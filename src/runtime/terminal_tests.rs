@@ -218,7 +218,7 @@ pub(super) fn held() -> (Takes, Receiver<()>, Gate) {
     )
 }
 
-/// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
+/// A terminal whose writes take a time, and then fail or draw; it keeps the time of each frame.
 pub(super) struct Odd(
     pub(super) TestBackend,
     pub(super) Takes,
@@ -226,8 +226,13 @@ pub(super) struct Odd(
     pub(super) Flushes,
 );
 
+/// The result of the test backend, which has no error, as a result of a terminal.
+fn drawn<T>(done: Result<T, <TestBackend as Backend>::Error>) -> io::Result<T> {
+    done.map_err(|never| match never {})
+}
+
 impl Backend for Odd {
-    type Error = <TestBackend as Backend>::Error;
+    type Error = io::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
         &mut self,
@@ -251,32 +256,34 @@ impl Backend for Odd {
                 }
             }
         }
-        assert!(!self.2, "the terminal of the test breaks");
-        self.0.draw(content)
+        if self.2 {
+            return Err(io::Error::other("the terminal of the test breaks"));
+        }
+        drawn(self.0.draw(content))
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
-        self.0.hide_cursor()
+        drawn(self.0.hide_cursor())
     }
     fn show_cursor(&mut self) -> Result<(), Self::Error> {
-        self.0.show_cursor()
+        drawn(self.0.show_cursor())
     }
     fn get_cursor_position(&mut self) -> Result<Position, Self::Error> {
-        self.0.get_cursor_position()
+        drawn(self.0.get_cursor_position())
     }
     fn set_cursor_position<P: Into<Position>>(&mut self, position: P) -> Result<(), Self::Error> {
-        self.0.set_cursor_position(position)
+        drawn(self.0.set_cursor_position(position))
     }
     fn clear(&mut self) -> Result<(), Self::Error> {
-        self.0.clear()
+        drawn(self.0.clear())
     }
     fn clear_region(&mut self, clear_type: ClearType) -> Result<(), Self::Error> {
-        self.0.clear_region(clear_type)
+        drawn(self.0.clear_region(clear_type))
     }
     fn size(&self) -> Result<Size, Self::Error> {
-        self.0.size()
+        drawn(self.0.size())
     }
     fn window_size(&mut self) -> Result<WindowSize, Self::Error> {
-        self.0.window_size()
+        drawn(self.0.window_size())
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
         let text = self.0.buffer().content().iter().map(Cell::symbol).collect();
@@ -285,7 +292,7 @@ impl Backend for Odd {
             .lock()
             .unwrap()
             .push((Instant::now(), text, cursor, self.0.buffer().clone()));
-        self.0.flush()
+        drawn(self.0.flush())
     }
 }
 

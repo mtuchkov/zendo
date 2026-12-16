@@ -19,7 +19,7 @@ fn crash() -> Crash {
 #[test]
 fn the_message_says_what_is_lost_and_where_the_report_is() {
     let file = Path::new("/r/.zendo/panic.log");
-    let said = crash().message(Some((file, Ok(()))));
+    let said = crash().message(true, Some((file, Ok(()))));
     for part in [
         "a defect in zendo",
         "index out of bounds",
@@ -37,13 +37,15 @@ fn the_message_says_what_is_lost_and_where_the_report_is() {
 #[test]
 fn a_report_that_is_not_written_keeps_the_panic_in_the_message() {
     let file = Path::new("/r/.zendo/panic.log");
-    let said = crash().message(Some((file, Err(io::Error::other("no space")))));
+    let said = crash().message(false, Some((file, Err(io::Error::other("no space")))));
     assert!(
         said.contains("index out of bounds")
             && said.contains("could not write the report to /r/.zendo/panic.log: no space"),
         "{said:?}"
     );
     assert!(!said.contains("The report is in"), "{said:?}");
+    // A command of zendo with no editor has no text that is not saved.
+    assert!(!said.contains("since the last save"), "{said:?}");
 }
 
 // FAIL-11: the report holds the text of the panic, its place, the thread, the version and the

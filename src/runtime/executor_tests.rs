@@ -1286,8 +1286,8 @@ async fn a_safe_command_gets_no_answer() {
 static ENDS_BY_A_PANIC: AtomicBool = AtomicBool::new(false);
 
 // FAIL-9 (ADR 0044): once zendo ends by a panic, no command is performed: a write that waits in
-// the lane behind a write that runs is not started, and neither is a command that the loop asks
-// for then, in order or on a thread of its own. The write that ran at the panic ends.
+// the lane behind a write that runs is not started, and neither is a write that the loop asks
+// for then. The write that ran at the panic ends.
 #[tokio::test]
 async fn no_command_starts_once_zendo_ends_by_a_panic() {
     fn stopped() -> bool {
@@ -1300,9 +1300,6 @@ async fn no_command_starts_once_zendo_ends_by_a_panic() {
     started("stop-first");
     ENDS_BY_A_PANIC.store(true, Ordering::SeqCst);
     executor.run(write("asked after the panic"));
-    executor.run(Cmd::LoadState {
-        root: "asked after the panic".into(),
-    });
     let_go("stop-first");
     let first = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
     executor.finish(LIMIT);
@@ -1312,4 +1309,49 @@ async fn no_command_starts_once_zendo_ends_by_a_panic() {
         later.is_empty(),
         "a command started after the panic: {later:?}"
     );
+}
+
+// FAIL-9 (ADR 0044): once zendo ends by a panic, the executor starts no command that it does on
+// the thread of the loop either: a cancel aborts no task, and the writer of the telemetry gets no
+// event. A command that reaches `perform` on a thread of its own is not performed.
+#[tokio::test]
+async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
+    use crate::core::app::SafeCmd;
+    fn stopped() -> bool {
+        true
+    }
+    fn performs(command: Cmd, _: &Context) -> Vec<Msg> {
+        panic!("performed after the stop: {command:?}")
+    }
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-executor-stopped-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&data);
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((performs, stopped), Context::default(), results);
+    let ticket = app::Latest::<()>::default().start().0;
+    let read = step_read(ticket, 1);
+    executor.aborts.keep(&read);
+    let task = executor.aborts.take(&read).expect("the task of the read");
+    executor.services.borrow_mut().telemetry = telemetry::Telemetry::start(&data, 7);
+    let event = telemetry::Event {
+        at: chrono::Utc::now(),
+        pane: keys::Pane::Global,
+        action: "quit",
+        trigger: telemetry::Trigger::Key,
+        wait: None,
+    };
+    executor.run(Cmd::Safe(SafeCmd::Cancel(Task::Step, ticket)));
+    executor.run(Cmd::Safe(SafeCmd::Record(event)));
+    let held = executor.services.borrow().telemetry.waiting().to_vec();
+    executor.finish(LIMIT);
+    let _ = fs::remove_dir_all(&data);
+    assert!(!task.aborted(), "the cancel ran after the stop");
+    assert!(
+        held.is_empty(),
+        "the telemetry took an event after the stop"
+    );
+    let command = Cmd::LoadState { root: "r".into() };
+    let done = super::unless_stopped(stopped, performs, command, &Context::default());
+    assert!(done.is_empty() && answers.try_recv().is_err());
 }

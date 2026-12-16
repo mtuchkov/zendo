@@ -4092,6 +4092,7 @@ digraph app {
   "atomic::lock::fn" -> "atomic::stop::fn" [label="uses"];
   "atomic::lock::fn" -> "atomic::fn" [label="uses"];
   "atomic::lock::fn" -> "setup::config::paths::fn" [label="uses"];
+  "atomic::fn" -> "atomic::stop::fn" [label="uses"];
   "bin::zendo-mock-agent::tasks::fn" -> "bin::zendo-mock-agent::tasks::Script" [label="uses"];
   "bin::zendo-mock-agent::turn::fn" -> "bin::zendo-mock-agent::tasks::fn" [label="uses"];
   "bin::zendo-mock-lsp::main::fn" -> "bin::zendo-mock-lsp::main::Log" [label="uses"];
@@ -4100,17 +4101,16 @@ digraph app {
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::Step" [label="has"];
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::FileTokens" [label="has"];
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::fn" [label="uses"];
+  "bin::zendo-mock-panic::main::fn" -> "atomic::fn" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "core::app::cmd::Own" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "core::app::msg::Msg" [label="uses"];
-  "bin::zendo-mock-panic::main::fn" -> "core::tips::Cmd" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::executor::Executor" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::frames::Writer" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::perform::Context" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::terminal::modes::fn" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::terminal::panic::Restore" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::tty::fn" [label="uses"];
-  "bin::zendo-mock-panic::main::fn" -> "setup::state::fn" [label="uses"];
   "board::beats::Beat" -> "board::beats::SessionInfo" [label="has"];
   "board::compact::fn" -> "board::events::Msg" [label="uses"];
   "board::compact::fn" -> "board::events::Event" [label="uses"];
@@ -10728,7 +10728,7 @@ digraph app {
   "runtime::driver::steps::Terminal" -> "runtime::pointer::fn" [label="uses"];
   "runtime::executor::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::executor::Executor" -> "agent::Event" [label="uses"];
-  "runtime::executor::Executor" -> "atomic::stop::fn" [label="uses"];
+  "runtime::executor::Executor" -> "atomic::fn" [label="uses"];
   "runtime::executor::Executor" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::executor::Executor" -> "core::agent::Msg" [label="uses"];
   "runtime::executor::Executor" -> "core::app::cmd::Cmd" [label="uses"];

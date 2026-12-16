@@ -184,13 +184,14 @@ fn settle(repo: &Path, locks: &Path, change: &Change, (old, new): (Option<Entry>
         return Ok(Landed::Ready);
     }
     match (now, new) {
-        (_, None) => std_fs::remove_file(&path).map(|()| drop_empty(repo, &path)),
+        // FAIL-9: no delete and no link starts while zendo ends by a panic.
+        (_, None) => atomic::alive().and_then(|()| std_fs::remove_file(&path)).map(|()| drop_empty(repo, &path)),
         (Some(Entry::Link(_)), Some(Entry::File(bytes))) => atomic::replace(&path, &bytes).and_then(|()| mode(&path, &change.new_mode)),
         (now, Some(Entry::File(bytes))) => {
             let old = match now { Some(Entry::File(old)) => Some(old), _ => None };
             locked.write(old.as_deref(), &bytes).and_then(|()| mode(&path, &change.new_mode))
         }
-        (_, Some(Entry::Link(target))) => link_over(&path, &target),
+        (_, Some(Entry::Link(target))) => atomic::alive().and_then(|()| link_over(&path, &target)),
     }
     .map(|()| Landed::Wrote)
 }

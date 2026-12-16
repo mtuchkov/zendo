@@ -209,6 +209,8 @@ async fn main() -> Result<()> {
     if let Some(words) = conflict::exit_words(&app) {
         eprintln!("zendo: {words}");
     }
+    // FAIL-13: a panic of another thread ends zendo now: the status is not the one of a success.
+    terminal::Restore::wait_for_the_end();
     result?;
     if app.update.upgrade_now() {
         upgrade_and_restart(exe).await;

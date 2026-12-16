@@ -8,12 +8,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 static STOPPED: AtomicBool = AtomicBool::new(false);
 
 /// No write starts from now on. Only the hook of a panic calls it: the process ends then.
-pub fn stop() {
+pub(super) fn stop() {
     STOPPED.store(true, Ordering::SeqCst);
 }
 
 /// zendo ends by a panic: no command and no write starts.
-pub fn stopped() -> bool {
+pub(super) fn stopped() -> bool {
     STOPPED.load(Ordering::SeqCst)
 }
 
@@ -25,7 +25,9 @@ pub(super) fn alive() -> io::Result<()> {
 /// The error of a write that would start after the stop.
 fn refuse(stopped: bool) -> io::Result<()> {
     match stopped {
-        true => Err(io::Error::other("zendo ends by a defect of its own: no write starts")),
+        true => Err(io::Error::other(
+            "zendo ends by a defect of its own: no write starts",
+        )),
         false => Ok(()),
     }
 }

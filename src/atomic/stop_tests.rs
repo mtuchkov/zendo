@@ -7,5 +7,8 @@ use super::{alive, refuse};
 fn a_write_after_the_stop_gets_an_error() {
     let refused = refuse(true).unwrap_err().to_string();
     assert!(refused.contains("no write starts"), "{refused}");
-    assert!(refuse(false).is_ok() && alive().is_ok(), "no panic ended this process");
+    assert!(
+        refuse(false).is_ok() && alive().is_ok(),
+        "no panic ended this process"
+    );
 }

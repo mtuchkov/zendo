@@ -158,14 +158,13 @@ impl Writer {
 
     fn end(&mut self) {
         self.slot.close();
-        // At a panic the terminal went back: the thread writes nothing more, and a terminal that
-        // blocks does not hold the end of the program (FAIL-8).
+        // A test that fails unwinds: its writer can wait on a terminal that takes no byte.
+        #[cfg(test)]
         if thread::panicking() {
             return;
         }
         if let Some(thread) = self.thread.take() {
-            // A writer that panicked has nothing more to write.
-            let _ = thread.join();
+            thread.join().expect("the writer of the frames panicked");
         }
     }
 }

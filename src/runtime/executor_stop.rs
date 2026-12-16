@@ -30,11 +30,7 @@ impl Executor {
     }
 
     /// As `start`, with `perform` for each command: a test and a test program give their own.
-    pub fn start_with(
-        perform: Perform,
-        context: Context,
-        results: UnboundedSender<Msg>,
-    ) -> Self {
+    pub fn start_with(perform: Perform, context: Context, results: UnboundedSender<Msg>) -> Self {
         Self::start_stopping((perform, atomic::stopped), context, results)
     }
 }

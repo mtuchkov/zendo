@@ -32,9 +32,10 @@ impl Crash {
         format!("{panic}{text}{at}{place}{on}{thread}")
     }
 
-    /// The message for the user (FAIL-10); `kept` is the file of the report, or why the report is
-    /// not in it (FAIL-12). `None`: this program keeps no report.
-    pub(super) fn message(&self, kept: Option<(&Path, io::Result<()>)>) -> String {
+    /// The message for the user (FAIL-10); `editor`: the program held the terminal, so a document
+    /// can have text that is not saved; `kept` is the file of the report, or why the report is not
+    /// in it (FAIL-12). `None`: this program keeps no report.
+    pub(super) fn message(&self, editor: bool, kept: Option<(&Path, io::Result<()>)>) -> String {
         let said = self.said("", "\n  at ", ", on the thread ");
         let report = match kept {
             Some((file, Ok(()))) => format!("\nThe report is in {}.", file.display()),
@@ -44,9 +45,13 @@ impl Crash {
             ),
             None => String::new(),
         };
+        let lost = match editor {
+            true => " The text since the last save is lost.",
+            false => "",
+        };
         format!(
             "zendo stopped because of a defect in zendo (a panic): {said}\n\
-             The files that zendo saved are not changed. The text since the last save is lost.\n\
+             The files that zendo saved are not changed.{lost}\n\
              If a write ran at that moment, its backup `name~~` is beside the file, and the next start asks which version stays.{report}"
         )
     }

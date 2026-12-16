@@ -6,7 +6,7 @@
 //! process ends. No thread unwinds, and no code catches the panic.
 use std::backtrace::Backtrace;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 #[cfg(not(test))]
 use std::sync::LazyLock;
 use std::sync::{Arc, Once, OnceLock};
@@ -48,9 +48,9 @@ static REPORTS: OnceLock<(PathBuf, AddReport)> = OnceLock::new();
 /// The exit status of a program that a panic ended, as Rust gives it.
 const PANICKED: i32 = 101;
 
-/// The longest time from a panic to the end of the process: a terminal that does not read blocks
-/// the way back and the message, and does not keep zendo alive (FAIL-9).
-const END_LIMIT: Duration = Duration::from_secs(5);
+/// The longest time from a panic to the end of the process, in milliseconds: a terminal that
+/// does not read blocks the way back and the message, and does not keep zendo alive (FAIL-9).
+static END_LIMIT_MS: AtomicU64 = AtomicU64::new(5000);
 
 /// The terminal that the writer of the frames and the way back share (FAIL-8), through `given`: in
 /// a test build each thread has its own.
@@ -109,8 +109,21 @@ impl Restore {
         let _ = REPORTS.set((log, add));
     }
 
+    /// The end by a panic takes at most `limit` (FAIL-9): a test program gives a short one.
+    pub fn ends_within(limit: Duration) {
+        END_LIMIT_MS.store(u64::try_from(limit.as_millis()).unwrap_or(u64::MAX), Ordering::SeqCst);
+    }
+
+    /// A panic ends the program now: the thread that asks waits for that end, and does not go on
+    /// to the end of `main` with the status of a success (FAIL-13).
+    pub fn wait_for_the_end() {
+        while ENDS.load(Ordering::SeqCst) {
+            thread::park();
+        }
+    }
+
     /// From now on a panic of any thread ends the program (FAIL-9). A program calls it first,
-    /// before it starts a thread, and before `ratatui::init`.
+    /// before it gives work to a thread, and before `ratatui::init`.
     pub fn ends_by_panic() {
         ENDING.call_once(|| {
             let _ = PRINTS.set(panic::take_hook());
@@ -123,7 +136,7 @@ impl Restore {
     /// for the writer of the frames, goes.
     pub fn arm() -> Self {
         Self::ends_by_panic();
-        drop(panic::take_hook());
+        // `set_hook` drops the hook of ratatui: no moment has the hook of Rust.
         panic::set_hook(Box::new(end));
         ARMED.store(true, Ordering::SeqCst);
         Self
@@ -140,13 +153,19 @@ fn end(panic: &panic::PanicHookInfo) {
             thread::park();
         }
     }
-    // The end has a limit, also when the terminal takes no byte.
-    drop(thread::Builder::new().spawn(|| {
-        thread::sleep(END_LIMIT);
+    // The end has a limit, also when the terminal takes no byte. A thread that does not start,
+    // as at the limit of the threads, leaves the end with no limit.
+    let limit = Duration::from_millis(END_LIMIT_MS.load(Ordering::SeqCst));
+    drop(thread::Builder::new().spawn(move || {
+        thread::sleep(limit);
         process::exit(PANICKED);
     }));
     let crash = crash_of(panic);
-    if ARMED.load(Ordering::SeqCst) && !GAVE_BACK.swap(true, Ordering::SeqCst) {
+    // The report needs no terminal: it is written before the way back, which can block.
+    let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S %z").to_string();
+    let kept = REPORTS.get().map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
+    let armed = ARMED.load(Ordering::SeqCst);
+    if armed && !GAVE_BACK.swap(true, Ordering::SeqCst) {
         // The writer of the frames writes nothing more (S81-1).
         Restore::given_back(|| {
             terminal_off();
@@ -156,9 +175,7 @@ fn end(panic: &panic::PanicHookInfo) {
     if let Some(prints) = PRINTS.get() {
         prints(panic);
     }
-    let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S %z").to_string();
-    let kept = REPORTS.get().map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
-    eprintln!("{}", crash.message(kept));
+    eprintln!("{}", crash.message(armed, kept));
     process::exit(PANICKED);
 }
 
@@ -166,9 +183,7 @@ impl Drop for Restore {
     fn drop(&mut self) {
         // A panic of another thread ends the program now: its hook holds the terminal, and this
         // thread, the loop, does not go on to the end of `main` (FAIL-9, FAIL-10).
-        while ENDS.load(Ordering::SeqCst) {
-            thread::park();
-        }
+        Self::wait_for_the_end();
         if !GAVE_BACK.swap(true, Ordering::SeqCst) {
             Self::given_back(|| {
                 terminal_off();

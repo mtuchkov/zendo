@@ -12,6 +12,7 @@ use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
 use crate::common;
 use std::fs::Permissions;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{env, fs, mem, thread};
 use zendo::runtime::test_folder;
@@ -645,6 +646,71 @@ fn a_panic_of_a_command_on_its_own_thread_ends_the_program() {
     assert_eq!(reports.matches("\npanic: ").count(), 1, "{reports}");
 }
 
+// FAIL-13: the loop that ends while the hook of a panic of another thread runs waits for the end
+// of the program by that panic: it does not go on to its own end, with the status of a success.
+#[test]
+fn the_loop_that_ends_during_a_panic_waits_for_its_end() {
+    let said = "a panic of a thread for the test of the terminal";
+    let reports = ends_by_a_panic("drop", "panic-drop", said);
+    assert_eq!(reports.matches("\npanic: ").count(), 1, "{reports}");
+}
+
+// FAIL-9 (ADR 0044): after the stop of a panic, each way of `zendo::atomic` to change a file of
+// the user refuses, also under a lock that was taken before, and the executor of the program
+// performs no command, in order or on a thread of its own: the folder is as it was.
+#[test]
+fn nothing_writes_after_the_stop_of_a_panic() {
+    let (dir, _, _) = folder_of_a_panic("panic-stopped");
+    let before = files_of(&dir);
+    let output = Command::new(env!("CARGO_BIN_EXE_zendo-mock-panic"))
+        .args(["stopped", &dir.display().to_string()])
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(output.status.success(), "{said} {:?}", output.stderr);
+    let tried: Vec<&str> = said.lines().collect();
+    assert_eq!(tried.len(), 6, "{said}");
+    for line in tried {
+        assert!(line.contains("no write starts"), "a write started: {said}");
+    }
+    assert_eq!(
+        files_of(&dir),
+        before,
+        "a command or a write changed the folder"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+// FAIL-9, FAIL-11 (ADR 0044): with a terminal that takes no byte, the way back and the message
+// block; the program still ends, at the limit of the end, with a failure, and the report is in
+// its file: it is written before the way back. The program finds a full terminal with poll(2):
+// the test runs on Linux.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_terminal_that_takes_no_byte_does_not_hold_the_end() {
+    let (dir, log, _) = folder_of_a_panic("panic-blocked");
+    let full = dir.join(".zendo-full");
+    let (full_arg, log_arg) = (full.display().to_string(), log.display().to_string());
+    let Program {
+        mut child, screen, ..
+    } = panics_with(&["writer", &full_arg, &log_arg], false);
+    until("the terminal is full and the loop panics", &screen, || {
+        full.exists()
+    });
+    until(
+        "the program ends with a terminal that never reads",
+        &screen,
+        || child.try_wait().unwrap().is_some(),
+    );
+    assert!(!child.wait().unwrap().success());
+    let reports = fs::read_to_string(&log).unwrap_or_default();
+    assert!(
+        reports.contains("panic: a panic of the loop while the writer writes"),
+        "the report is not there: {reports:?}"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
 // FAIL-9, FAIL-10: two threads that panic at the same moment end the program once: one message,
 // one report, and a failure as the exit status.
 #[test]
@@ -770,6 +836,12 @@ fn ends_by_a_panic_first(name: &str, code: &[&str], at: usize) {
             .iter()
             .any(|line| line.starts_with("terminal::Restore::reports_in(")),
         "{name} names no file for the reports of its panics"
+    );
+    // zendo itself adds each report with the function of its state, which has its own test.
+    let zendo = "terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report);";
+    assert!(
+        name != "src/main.rs" || code.contains(&zendo),
+        "{name} does not add its reports with `state::add_report`"
     );
 }
 

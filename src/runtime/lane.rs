@@ -187,7 +187,7 @@ impl Lane {
         }
         drop(state);
         if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+            worker.join().expect("the thread of the lane panicked");
         }
         None
     }

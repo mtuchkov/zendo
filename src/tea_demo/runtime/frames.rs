@@ -110,8 +110,7 @@ impl<B: Backend> Drop for Writer<B> {
     fn drop(&mut self) {
         self.slot.close();
         if let Some(thread) = self.thread.take() {
-            // A writer that panicked has nothing more to write.
-            let _ = thread.join();
+            drop(thread.join().expect("the writer of the frames panicked"));
         }
     }
 }

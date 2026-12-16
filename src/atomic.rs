@@ -20,12 +20,27 @@ pub(crate) use in_place::{Step, disk};
 #[cfg(test)]
 pub(crate) use in_place::backup_of;
 pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, read_within_up_to, try_lock, user_locks};
-pub use stop::{stop, stopped};
 pub use update::update;
 #[cfg(test)]
 pub(crate) use update::meet_halfway;
 #[cfg(test)]
 pub(crate) use lock::{on_first_pause, pauses};
+
+/// No write starts from now on (FAIL-9). Only the hook of a panic calls it: the process ends then.
+pub fn stop() {
+    stop::stop();
+}
+
+/// zendo ends by a panic: no command and no write starts.
+pub fn stopped() -> bool {
+    stop::stopped()
+}
+
+/// The error of a write, a move or a delete that would start while zendo ends by a panic. A
+/// change of user data that is no write of this module asks it first.
+pub fn alive() -> io::Result<()> {
+    stop::alive()
+}
 
 /// Write `contents` to `path`: the whole content, or nothing.
 pub fn write(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
@@ -45,7 +60,12 @@ pub fn replace(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
 }
 
 fn write_at(target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    stop::alive()?;
+    write_when(stop::alive(), target, fill)
+}
+
+/// The write of `write_at`, when zendo is `alive`: else its error, and no file (FAIL-9).
+fn write_when(alive: io::Result<()>, target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    alive?;
     let tmp = temp_beside(target);
     let done = put(target, &tmp, fill);
     if done.is_err() {
