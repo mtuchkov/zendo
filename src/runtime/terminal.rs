@@ -32,6 +32,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use crate::core::{app, ending};
 use crate::runtime::pointer::Mouse;
+use crate::runtime::sink::Sink;
 use ratatui::backend::Backend;
 use std::mem;
 use std::cell::RefCell;
@@ -53,7 +54,7 @@ pub async fn run(term: ratatui::DefaultTerminal, app: &mut App, keys: &mut mpsc:
 /// `hold` says, with the executor of `begin`.
 pub(super) async fn run_on<B: Backend<Error: 'static> + Send + 'static>((term, out, hold): (ratatui::Terminal<B>, impl Write + Send + 'static, frames::Hold), app: &mut App, keys: &mut mpsc::UnboundedReceiver<Input>, start: &mut Start, begin: Begin) -> Result<()> {
     let (results_tx, mut results) = mpsc::unbounded_channel();
-    tell_the_sync(start, &results_tx);
+    tell_the_sync(start, Sink::new(&results_tx, Msg::docs));
     let size = term.size().ok();
     let mut screen = open_screen((term, out, hold));
     let mut executor = begin(app, start, results_tx);

@@ -16,6 +16,10 @@ pub(super) type Won = Vec<(usize, Vec<String>)>;
 /// Does one ask on the journal in a folder: `ask`, or a fake of a test.
 pub(super) type Does = Box<dyn FnMut(&Path, BoardAsk) -> Won + Send>;
 
+/// The answers of one batch: the messages of the board link, and the failure of the guard when
+/// the batch panicked, which goes after them (COMMAND-10).
+pub(super) type Batch = (Vec<Link>, Option<Msg>);
+
 /// The place in the journal after the lines that the board got, and its folder.
 type At = (PathBuf, Place);
 
@@ -36,15 +40,15 @@ impl Cursor {
         Self { at: None, does }
     }
 
-    /// The asks of one batch in their order, then one read of the journal: the messages for the
-    /// board link, the new lines first, then the answer of each ask, each wrapped once into the
-    /// message of the root (ADR 0043, COMP-6). A batch that panics answers each of its asks that
+    /// The asks of one batch in their order, then one read of the journal: the messages of the
+    /// board link, the new lines first, then the answer of each ask, which the sink of the board
+    /// wraps (ADR 0043, COMP-6). A batch that panics answers each of its asks that
     /// it failed, with what the board takes twice (`BoardAsk::again`), and the failure of the
     /// command once, which the guard gives (COMMAND-10); the place stays where it was (COMMAND-2,
     /// FAIL-1).
-    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
+    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Batch {
         let Some(first) = asks.first() else {
-            return Vec::new();
+            return (Vec::new(), None);
         };
         let named = app::Cmd::agent(first.clone());
         let failed: Vec<Link> = asks
@@ -55,12 +59,8 @@ impl Cursor {
             })
             .collect();
         match catch_unwind(AssertUnwindSafe(|| self.run(asks))) {
-            Ok(links) => links.into_iter().map(Msg::agent).collect(),
-            Err(panic) => failed
-                .into_iter()
-                .map(Msg::agent)
-                .chain([super::guard::failure(&named, panic.as_ref())])
-                .collect(),
+            Ok(links) => (links, None),
+            Err(panic) => (failed, Some(super::guard::failure(&named, panic.as_ref()))),
         }
     }
 

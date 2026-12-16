@@ -85,8 +85,9 @@ Until the end of the phase:
 - Steps 19 to 21 type what `perform` calls for `docs`, `conflicts`, `agent`, `background`,
   `agent_log`, `lsp`, `codex_trust`, `link_open`, `tips`, `syntax_ask`, `rekey`, `fonts` and
   `base_pick`; for a command of the root, a function gives the data of the message, which
-  `perform` builds. The services and their sinks, the language servers and the copy worker
-  included, and `executor.tell` send `Msg` until step 22; the guard stays untyped (ADR 0043).
+  `perform` builds. Step 22 types the sinks of the services, which wrap into `Msg` at the
+  entry of the loop; the guard stays untyped (ADR 0043), and the pointer tells `Msg` until
+  step 23.
 
 No temporary requirement gets an ID.
 

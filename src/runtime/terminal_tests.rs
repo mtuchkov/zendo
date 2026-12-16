@@ -9,11 +9,12 @@ use crate::core::app::new::tests;
 use crate::core::app::{At, Cmd, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
-use crate::core::{agent, docs, library, music as core_music, terms_io, writes};
+use crate::core::{agent, docs, library, music as core_music, terms_io, version, writes};
 use crate::docs::{disk, notes};
 use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
+use crate::runtime::sink::Sink;
 use crate::runtime::{budget, test_folder};
 use crate::setup::sync::Syncer;
 use crate::setup::{state, sync};
@@ -28,6 +29,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, process, thread};
+use tokio::sync::oneshot;
 use tokio::{task, time};
 
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
@@ -1183,3 +1185,8 @@ fn the_way_back_takes_the_terminal_of_the_writer() {
     .join()
     .unwrap();
 }
+
+// ADR 0043, COMP-6: the sync of the notes tells the library, and the check for a newer zendo the
+// check of the version, each through the sink of its owner.
+const _: fn(&Start, Sink<library::News>) = super::start::tell_the_sync;
+const _: fn(oneshot::Receiver<Option<String>>, Sink<version::Msg>) = super::start::tell_the_update;

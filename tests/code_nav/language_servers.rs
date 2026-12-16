@@ -19,6 +19,7 @@ use zendo::core::lsp::State;
 use zendo::core::{app, lsp as core_lsp};
 use zendo::procs;
 use zendo::runtime::lsp_servers::Servers;
+use zendo::runtime::sink::Sink;
 use zendo::runtime::{Driver as App, clock};
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
@@ -382,7 +383,7 @@ async fn a_hung_server_takes_no_time_of_the_quit() {
 async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
     let p = Mock::new(&format!("finish-{run}"), json!({"deaf": true}));
     let (sink, _inbox) = mpsc::unbounded_channel();
-    let mut servers = Servers::new(sink);
+    let mut servers = Servers::new(Sink::new(&sink, app::Msg::Lsp));
     let key = core_lsp::Key {
         checkout: p.root.clone(),
         language: "rust".into(),

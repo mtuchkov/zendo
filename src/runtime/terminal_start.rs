@@ -7,6 +7,7 @@ use super::send;
 use crate::core::app::{App, Msg};
 use crate::core::{app, library, music as core_music, tips as core_tips, version};
 use crate::runtime::perform::Context;
+use crate::runtime::sink::Sink;
 use crate::runtime::{Executor, frames};
 use crate::setup::sync::Syncer;
 use crate::{atomic, telemetry};
@@ -109,14 +110,20 @@ pub(super) fn begin_with(
         executor.set_telemetry(telemetry);
     }
     if let Some(update) = start.update.take() {
-        tokio::spawn(async move {
-            if let Ok(found) = update.await {
-                let _ = results.send(Msg::Version(version::Msg::Found(found)));
-            }
-        });
+        tell_the_update(update, Sink::new(&results, Msg::Version));
     }
     executor_run(&executor, mem::take(&mut start.first));
     executor
+}
+
+/// The answer of the check for a newer zendo comes to the check of the version by itself, when it
+/// comes (ASYNC-1, ADR 0043).
+pub(super) fn tell_the_update(update: Receiver<Option<String>>, sink: Sink<version::Msg>) {
+    tokio::spawn(async move {
+        if let Ok(found) = update.await {
+            sink.send(version::Msg::Found(found));
+        }
+    });
 }
 
 /// The first size of the terminal, each later one comes as an event (LAYOUT-4); then its keyboard
@@ -159,13 +166,12 @@ where
     screen
 }
 
-/// What the notes sync wants the user to know comes to the core by itself when it changes
-/// (NOTESREP-17, ASYNC-1).
-pub(super) fn tell_the_sync(start: &Start, results: &mpsc::UnboundedSender<Msg>) {
+/// What the notes sync wants the user to know comes to the library by itself when it changes
+/// (NOTESREP-17, ASYNC-1, ADR 0043).
+pub(super) fn tell_the_sync(start: &Start, sink: Sink<library::News>) {
     if let Some(syncer) = &start.syncer {
-        let told = results.clone();
         syncer.tell(Box::new(move |label| {
-            drop(told.send(Msg::docs(library::News::Sync(label))))
+            sink.send(library::News::Sync(label));
         }));
     }
 }

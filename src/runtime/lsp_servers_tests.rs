@@ -1,5 +1,6 @@
 //! The look for the languages of a checkout (LSP-2, LSP-3, LSP-8).
-use super::{Looked, LspCmd, News, Path, PathBuf, Run, look, perform};
+use super::{Looked, LspCmd, News, Path, PathBuf, Run, Servers, look, perform};
+use crate::runtime::sink::Sink;
 use crate::core::lsp::Key;
 use crate::lsp::client;
 use crate::{lsp, test_folder};
@@ -81,3 +82,6 @@ fn a_command_of_the_servers_answers_their_news() {
 
 // ADR 0043, COMP-6: a command of the servers answers with the news of the servers only.
 const _: fn(LspCmd) -> Option<News> = perform;
+
+// ADR 0043, COMP-6: the events of the servers go through the sink of the news of the servers.
+const _: fn(Sink<News>) -> Servers = Servers::new;

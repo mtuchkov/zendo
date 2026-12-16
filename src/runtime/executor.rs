@@ -21,7 +21,6 @@ use crate::text::decor::{Decor, Highlight};
 use crate::{agent, telemetry};
 use std::cell::RefCell;
 use std::{mem, thread};
-use tokio::sync::Notify;
 #[cfg(test)]
 use tokio::sync::mpsc;
 
@@ -74,7 +73,8 @@ impl Executor {
         let cx = Arc::clone(&context);
         // A command that panics gives its failure, and the lane does the next one (FAIL-1).
         let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
-        let writer = Writer::start(Arc::clone(&does), results.clone());
+        let ended = super::sink::Sink::new(&results, Msg::docs);
+        let writer = Writer::start(Arc::clone(&does), results.clone(), ended);
         let (to_writer, out, aborts) = (
             writer.clone(),
             results.clone(),
@@ -223,12 +223,15 @@ impl Executor {
             match release {
                 Release::Send(command) => drop(self.services.borrow_mut().take(command)),
                 Release::NotSent { key, why } => {
-                    self.tell(Msg::agent(core_agent::Msg::QuestionNotSent { key, why }))
+                    self.tell(Msg::agent, core_agent::Msg::QuestionNotSent { key, why })
                 }
-                Release::Stopped(key) => self.tell(Msg::agent(agent::Event::TurnEnd {
-                    key,
-                    stop: "cancelled".into(),
-                })),
+                Release::Stopped(key) => self.tell(
+                    Msg::agent,
+                    agent::Event::TurnEnd {
+                        key,
+                        stop: "cancelled".into(),
+                    },
+                ),
             }
         }
     }
@@ -255,19 +258,10 @@ impl Executor {
     }
 
     /// A message that the loop made itself goes into the queue of the results, as each other
-    /// result does (MSG-1).
-    pub fn tell(&self, msg: Msg) {
-        let _ = self.results.send(msg);
-    }
-
-    /// Wakes the loop when a terminal printed.
-    pub fn printed(&self) -> Arc<Notify> {
-        self.services.borrow().printed()
-    }
-
-    /// The screens of the terminals that changed.
-    pub fn screens(&self) -> Option<Msg> {
-        self.services.borrow_mut().screens()
+    /// result does (MSG-1): the answer of the component whose message `wrap` wraps into the
+    /// message of the root, once (COMP-6, ADR 0043).
+    pub fn tell<M>(&self, wrap: fn(M) -> Msg, answer: M) {
+        super::sink::Sink::new(&self.results, wrap).send(answer);
     }
 
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).
@@ -324,17 +318,6 @@ impl Executor {
     /// The log of the actions of the user that the start of the program opened.
     pub fn set_telemetry(&self, telemetry: telemetry::Telemetry) {
         self.services.borrow_mut().telemetry = telemetry;
-    }
-
-    /// Wakes the loop when a service has messages.
-    pub fn wake(&self) -> Arc<Notify> {
-        self.services.borrow().wake()
-    }
-
-    /// The messages that the services have now.
-    pub fn service_messages(&self) -> Vec<Msg> {
-        self.release();
-        self.services.borrow_mut().poll()
     }
 
     /// At the exit: the log of the actions is written, and the commands in order and the writes of
@@ -399,6 +382,8 @@ fn send(results: &UnboundedSender<Msg>, messages: Vec<Msg>) {
 mod due;
 #[path = "executor_late.rs"]
 mod late;
+#[path = "executor_news.rs"]
+mod news;
 
 #[cfg(test)]
 #[path = "executor_tests.rs"]

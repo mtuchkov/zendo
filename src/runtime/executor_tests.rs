@@ -1368,3 +1368,8 @@ async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_
         "a work that ends sends nothing"
     );
 }
+
+// ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, with the
+// wrap of that owner: the agent group for a question that did not go.
+type Wrap = fn(core_agent::Msg) -> Msg;
+const _: fn(&Executor, Wrap, core_agent::Msg) = Executor::tell;

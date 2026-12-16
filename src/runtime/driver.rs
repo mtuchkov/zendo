@@ -146,14 +146,15 @@ impl Driver {
             };
             // The facts of the terminals for the quit come at once, not through the inbox.
             if let Cmd::Agent(agent::Cmd::Term(TermCmd::Tell { ticket })) = command {
-                let told = self.services.tell_terms(ticket);
+                let told = Msg::agent(self.services.tell_terms(ticket));
                 waiting.extend(step::update(&mut self.app, told, at));
                 continue;
             }
             // An ask of the board is done at once, in place of the journal worker (ADR 0021).
             if let Cmd::Agent(agent::Cmd::Board(ask)) = command {
-                let answers = self.journal.batch(vec![ask]);
-                waiting.extend(answers.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)));
+                let (links, failure) = self.journal.batch(vec![ask]);
+                let answers = links.into_iter().map(Msg::agent).chain(failure);
+                waiting.extend(answers.flat_map(|msg| step::update(&mut self.app, msg, at)));
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };
@@ -191,8 +192,8 @@ impl Driver {
         }
         // A terminal that printed wakes the loop, and its screen comes before the frame.
         self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
-        if let Some(msg) = self.services.screens() {
-            self.send_at(msg, at);
+        if let Some(news) = self.services.screens() {
+            self.send_at(Msg::agent(news), at);
         }
         let area = frame.area();
         if self.app.screen != area.as_size() {
@@ -245,7 +246,7 @@ impl Driver {
         self.settle();
         self.poll_terminals();
         let groups: Vec<u32> = self.app.bg.list().iter().map(|b| b.pgid).collect();
-        self.send(super::sources::scan(&groups));
+        self.send(Msg::Background(super::sources::scan(&groups)));
     }
 
     /// The subscription of the process scans, as the source of the program serves it: no scan
@@ -256,7 +257,7 @@ impl Driver {
         let since = *self.scanned.get_or_insert(now);
         if now.duration_since(since) >= Duration::from_secs(1) {
             self.scanned = Some(now);
-            self.send(super::sources::scan(&groups));
+            self.send(Msg::Background(super::sources::scan(&groups)));
         }
     }
 
@@ -264,7 +265,7 @@ impl Driver {
     fn look_at_board(&mut self) {
         let watch = sub::subscriptions(&self.app).into_iter().find_map(|sub| if let app::Sub::Board(watch) = sub { Some(watch) } else { None });
         if let Some(msg) = watch.and_then(|watch| self.board.look(&watch)) {
-            self.send(msg);
+            self.send(Msg::agent(msg));
         }
     }
 
@@ -283,7 +284,7 @@ impl Driver {
         // The screens follow the subscriptions of the model, as after each step of the loop.
         self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
         let news = [self.services.term_news(), self.services.screens()];
-        news.into_iter().flatten().for_each(|msg| self.send(msg));
+        news.into_iter().flatten().for_each(|news| self.send(Msg::agent(news)));
     }
 
     /// Give the core the messages that came from the agent and the light model, without a wait.
@@ -307,7 +308,8 @@ impl Driver {
 
     /// Take what the find service has now.
     pub fn poll_find(&mut self) {
-        self.services.poll().into_iter().for_each(|msg| self.send(msg));
+        let (found, terms) = self.services.poll();
+        found.into_iter().map(Msg::docs).chain(terms.map(Msg::agent)).for_each(|msg| self.send(msg));
     }
 
     pub fn edge_scroll(&mut self) {

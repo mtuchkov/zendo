@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::{Does, Writer};
 use crate::core::app::new::tests;
@@ -12,6 +12,7 @@ use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
 use crate::core::{conflicts, docs, library, writes};
 use crate::docs::notes;
+use crate::runtime::sink::Sink;
 use crate::runtime::{clock, perform};
 use crate::testing::waits;
 use crate::{runtime, test_folder};
@@ -112,7 +113,8 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
         let disk = Arc::clone(&disk);
         Arc::new(move |command| disk.write(command))
     };
-    (disk, Writer::start(does, results), answers)
+    let ended = Sink::new(&results, Msg::docs);
+    (disk, Writer::start(does, results, ended), answers)
 }
 
 /// A write that the core built on the file with the text `base`.
@@ -545,3 +547,8 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
+// writes; the answers of `does` are messages of the root, which the dispatch of `perform` or the
+// guard made.
+const _: fn(Does, UnboundedSender<Msg>, Sink<writes::News>) -> Writer = Writer::start;

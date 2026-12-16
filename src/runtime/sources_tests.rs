@@ -1,9 +1,9 @@
 //! The sources with real threads and a real folder.
 use super::{
-    Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Seen, Sources, Sub,
-    ToldTree, Watched,
+    Arc, BoardEye, BoardWatch, Duration, Look, Msg, Mutex, PtySubs, Ptys, Scan, Seen, Sink, Sinks,
+    Sources, Sub, Told, ToldTree, Watched,
 };
-use crate::core::{agent, board_link, docs, library, status, tree};
+use crate::core::{agent, background, board_link, docs, library, status, tree};
 use crate::runtime::tree_watcher::Backend;
 use crate::runtime::{test_folder, tree_watch};
 use crate::testing::waits::{WITHIN, wait_until};
@@ -77,6 +77,8 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     std_fs::create_dir_all(root.join("docs")).unwrap();
     let (sink, mut inbox) = mpsc::unbounded_channel();
     let mut sources = Sources::new(sink);
+    // The senders that the sources keep: the sinks of the owners and the queue of the guard.
+    let kept = inbox.sender_strong_count();
     (sources.look, sources.disk_every) = (counted::<0>, Duration::from_millis(100));
     sources.sync(&[Sub::Disk(look(&root))], &mut Record::default());
     assert!(
@@ -99,9 +101,9 @@ fn the_disk_source_tells_a_change_and_is_quiet_without_one() {
     one_more_look::<0>();
     assert!(inbox.try_recv().is_err());
     sources.sync(&[], &mut Record::default());
-    // The sources keep one sender: the thread of the source ended, and no message came before
-    // the end; a look that began before the stop told nothing, as nothing changed.
-    ended(&inbox, 1);
+    // The sources keep their senders only: the thread of the source ended, and no message came
+    // before the end; a look that began before the stop told nothing, as nothing changed.
+    ended(&inbox, kept);
     assert!(
         inbox.try_recv().is_err(),
         "the subscription is gone: its source is quiet"
@@ -163,11 +165,12 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
     let (sink, mut inbox) = mpsc::unbounded_channel();
     let watched: Watched<Scan> = Arc::new(Mutex::new(Some(scan)));
     let theirs = Arc::clone(&watched);
+    let sinks = Sinks::new(sink).tree;
     thread::spawn(move || {
         tree_watch::watch_tree(
             Duration::from_millis(100),
             theirs,
-            sink,
+            sinks,
             &ToldTree::default(),
             Backend::system(),
         )
@@ -558,8 +561,9 @@ fn a_watch_that_does_not_start_is_told() {
     let _ = std_fs::remove_dir_all(&root);
 }
 
-// COMP-5, COMP-6, BOARD-1: the source of the board tells a change of the journal as the message
-// of the board link in the message of the agent group, and is quiet while nothing changes.
+// COMP-5, COMP-6, BOARD-1, ADR 0043: the source of the board tells a change of the journal as the
+// message of the board link, which the sink of the board of the sources wraps into the message of
+// the agent group; it is quiet while nothing changes.
 #[test]
 fn the_board_source_tells_the_board_link_through_the_agent_group() {
     let dir = test_folder::temp("zendo-sources-board");
@@ -572,11 +576,31 @@ fn the_board_source_tells_the_board_link_through_the_agent_group() {
         sessions: Vec::new(),
     };
     let mut eye = BoardEye::default();
-    let told = eye.look(&watch);
-    let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(board_link::Msg::Stirred(alive)) if alive.is_empty());
+    let told = eye.look(&watch).expect("the first look tells the journal");
     assert!(
-        matches!(&told, Some(Msg::Agent(msg)) if link(msg)),
+        matches!(&told, board_link::Msg::Stirred(alive) if alive.is_empty()),
         "the first look tells the journal: {told:?}"
     );
     assert!(eye.look(&watch).is_none(), "nothing changed: no message");
+    let (queue, mut inbox) = mpsc::unbounded_channel();
+    Sinks::new(queue).board.send(told);
+    let link = |msg: &agent::Msg| matches!(msg, agent::Msg::Board(board_link::Msg::Stirred(_)));
+    let wrapped = inbox.try_recv();
+    assert!(
+        matches!(&wrapped, Ok(Msg::Agent(msg)) if link(msg)),
+        "{wrapped:?}"
+    );
 }
+
+// ADR 0043, COMP-6: each source tells the answers of its owner through the sink of that owner:
+// the disk the library and the status bar, the tree its facts, the process tree the background
+// processes, the board its link.
+type Looks = fn(&Look) -> Seen;
+type DiskSinks = (Sink<library::News>, Sink<status::Msg>);
+const _: fn(&Told, &Sink<library::News>, (&Look, Looks)) -> bool = super::tell_disk;
+const _: fn(Watched<Look>, DiskSinks, (&Told, Looks), Duration) = super::watch_disk;
+const _: fn(&ToldTree, &Sink<tree::News>, Scan, bool) = super::tell_tree;
+const _: fn(Watched<Vec<u32>>, Sink<background::Msg>) = super::watch_procs;
+const _: fn(Watched<BoardWatch>, Sink<board_link::Msg>) = super::watch_board;
+const _: fn(&mut BoardEye, &BoardWatch) -> Option<board_link::Msg> = BoardEye::look;
+const _: fn(&[u32]) -> background::Msg = super::scan;

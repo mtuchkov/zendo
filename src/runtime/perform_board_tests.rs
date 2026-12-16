@@ -144,6 +144,7 @@ fn a_new_file_with_the_id_of_the_old_one_starts_again() {
     );
 }
 
-// ADR 0043, COMP-6: a batch of the board answers with the messages of the board link only; the
-// worker wraps them.
+// ADR 0043, COMP-6: a batch of the board answers with the messages of the board link only, and
+// the failure of the guard apart from them (COMMAND-10); the sink of the board link wraps them.
 const _: fn(&mut Cursor, Vec<Ask>) -> Vec<Link> = Cursor::run;
+const _: fn(&mut Cursor, Vec<Ask>) -> super::Batch = Cursor::batch;

@@ -126,8 +126,8 @@ impl Driver {
                 Instant::now() < end,
                 "not within 30 s: the end of the walk and the search of the find panel"
             );
-            if let Some(msg) = self.services.wait(Duration::from_millis(50)) {
-                self.send(msg);
+            if let Some(news) = self.services.wait(Duration::from_millis(50)) {
+                self.send(Msg::docs(news));
             }
         }
     }

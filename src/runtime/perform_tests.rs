@@ -9,7 +9,7 @@ use crate::core::app::{
 };
 use crate::core::rekey::KeyTarget;
 use crate::core::{
-    agent, agent_log, app, attention as core_attention, background, conflicts, docs, fonts,
+    agent, agent_log, app, attention as core_attention, background, conflicts, copies, docs, fonts,
     library, link_open, rekey, shared, syntax_ask, tips, work, writes,
 };
 use crate::runtime::perform_backup::reconcile;
@@ -18,7 +18,7 @@ use crate::runtime::perform_link::link_open;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;
 use crate::text::loglet::Loglet;
-use crate::text::ot;
+use crate::text::{clipboard, ot};
 use crate::{atomic, testing};
 use std::collections::BTreeMap;
 use std::fs::Permissions;
@@ -1568,15 +1568,14 @@ fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
 // zendo tried. The tools are a parameter: the test changes no variable of the process.
 #[test]
 fn a_copy_that_no_tool_takes_names_the_tools() {
-    use crate::core::copies;
     let tools: [(&str, &[&str]); 2] = [
         ("zendo-no-such-copy-tool", &[]),
         ("zendo-no-such-copy-tool-2", &["--in"]),
     ];
-    let answers = super::copied("hello", &tools);
+    let answer = super::copied("hello", &tools);
     assert!(
-        matches!(&answers[..], [Msg::Copies(copies::Msg::Failed { tools })] if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
-        "one failure that names the tools: {answers:?}"
+        matches!(&answer, Some(copies::Msg::Failed { tools }) if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
+        "one failure of the copies, with no wrap, that names the tools: {answer:?}"
     );
 }
 
@@ -1588,8 +1587,8 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
     let exe = env::current_exe().expect("the program of the test");
     let tool = exe.to_str().expect("a path of text");
     let tools: [(&str, &[&str]); 2] = [("zendo-no-such-copy-tool", &[]), (tool, &["--list"])];
-    let answers = super::copied("hello", &tools);
-    assert!(answers.is_empty(), "{answers:?}");
+    let answer = super::copied("hello", &tools);
+    assert!(answer.is_none(), "{answer:?}");
 }
 
 // LINK-4, COMP-6, ADR 0043: the open of a web address answers with the news of the search of the
@@ -1729,3 +1728,7 @@ const _: fn(&Path, Own, &str) -> io::Result<()> = super::write_own;
 const _: fn(&Context, &FileOp) -> Result<Option<String>, Refusal> = super::file;
 const _: fn(&Context, &Path, &layers::Sources, &Setting) -> Option<String> = super::set_config;
 const _: fn(PasteInto) -> super::Pasted = super::read_clipboard;
+
+// ADR 0043, COMP-6: a copy that no tool takes answers the copies only, through the sink of the
+// worker of the copies.
+const _: fn(&str, &[clipboard::Tool]) -> Option<copies::Msg> = super::copied;

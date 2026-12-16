@@ -360,13 +360,10 @@ fn logged(root: &Path, ask: agent_log::Cmd) -> Option<agent_log::Msg> {
 pub(super) const SYSTEM_TOOLS: &[clipboard::Tool] = &clipboard::COPY_TOOLS;
 
 /// The copy of `text` with the first of the clipboard `tools` that takes it. A success gives no
-/// message; when no tool takes it, the failure names the tools: the copy went only to the
-/// clipboard of the terminal (COMMAND-8, FAIL-6).
-pub(super) fn copied(text: &str, tools: &[(&str, &[&str])]) -> Vec<Msg> {
-    if clipboard::copy_outside(text, tools) {
-        return Vec::new();
-    }
-    vec![Msg::Copies(core_copies::Msg::Failed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })]
+/// answer; when no tool takes it, the failure of the copies names the tools: the copy went only
+/// to the clipboard of the terminal (COMMAND-8, FAIL-6, ADR 0043).
+pub(super) fn copied(text: &str, tools: &[(&str, &[&str])]) -> Option<core_copies::Msg> {
+    (!clipboard::copy_outside(text, tools)).then(|| core_copies::Msg::Failed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })
 }
 
 /// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8).

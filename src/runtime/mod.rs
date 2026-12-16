@@ -36,6 +36,7 @@ pub mod pointer;
 pub mod range_read;
 pub mod range_scan;
 pub mod services;
+pub mod sink;
 pub mod sources;
 pub mod syntax_load;
 mod syntax_watch;
