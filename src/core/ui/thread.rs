@@ -31,10 +31,9 @@ pub(crate) fn panel_tail(
     n: usize,
 ) -> Vec<Line<'static>> {
     let key = info::key(app);
-    let rows = app
-        .agent
+    let rows = query::agent(app)
         .view()
-        .tail(&key, app.agent.threads(), now)
+        .tail(&key, query::agent(app).threads(), now)
         .keyed(&app.keys)
         .lit(decor);
     rows.window(rows.len().saturating_sub(n)..rows.len(), |row| row.line(t))
@@ -108,8 +107,8 @@ pub(super) fn draw_transcript(
     (w, start): (usize, usize),
 ) {
     let h = body.height as usize;
-    let on = app.agent.view().transcript().on() && query::focus(app) == Focus::Claude;
-    let tr = app.agent.view().transcript();
+    let on = query::agent(app).view().transcript().on() && query::focus(app) == Focus::Claude;
+    let tr = query::agent(app).view().transcript();
     let (row, col) = tr.cursor();
     let sel = delta::mix(t.bg, t.acc2, 0.42);
     let table = if on { tr.table(rows) } else { None };

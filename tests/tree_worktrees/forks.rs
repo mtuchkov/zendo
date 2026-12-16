@@ -243,18 +243,21 @@ fn send(a: &mut App, q: &str) {
 }
 
 fn answered(a: &App, key: &str) -> bool {
-    a.agent
+    query::agent(a)
         .threads()
         .get(key)
         .is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))
 }
 
 async fn ask_in(a: &mut App, key: &str, q: &str) {
-    let before = a.agent.threads().get(key).map_or(0, |t| t.items.len());
+    let before = query::agent(a)
+        .threads()
+        .get(key)
+        .map_or(0, |t| t.items.len());
     send(a, q);
     until(a, "the next answer of the fork", |a| {
         answered(a, key)
-            && a.agent
+            && query::agent(a)
                 .threads()
                 .get(key)
                 .is_some_and(|t| t.items.len() > before + 1)
@@ -272,7 +275,7 @@ fn shown(a: &App) -> String {
 
 /// The keys of the tabs of agent session `s`.
 fn tabs(a: &App, s: usize) -> Vec<String> {
-    a.agent
+    query::agent(a)
         .sides()
         .of(s)
         .iter()
@@ -283,8 +286,8 @@ fn tabs(a: &App, s: usize) -> Vec<String> {
 /// The MCP server of zendo session `session` on the board of `a`.
 fn server(a: &App, session: usize) -> Ctx {
     Ctx {
-        journal: Journal::at(a.agent.board().dir().clone().unwrap()),
-        repo: a.agent.board().repo().clone(),
+        journal: Journal::at(query::agent(a).board().dir().clone().unwrap()),
+        repo: query::agent(a).board().repo().clone(),
         session,
         exe: "zendo".into(),
         choose_for: Duration::ZERO,
@@ -376,11 +379,11 @@ async fn a_fork_asks_for_an_edit_outside_its_worktree() {
         key(a, KeyCode::Enter);
     };
 
-    let before = a.agent.threads().get(&fork).unwrap().items.len();
+    let before = query::agent(&a).threads().get(&fork).unwrap().items.len();
     ask_file(&mut a, &inside);
     until(&mut a, "the next answer of the fork", |a| {
         answered(a, &fork)
-            && a.agent
+            && query::agent(a)
                 .threads()
                 .get(&fork)
                 .is_some_and(|t| t.items.len() > before + 1)
@@ -395,14 +398,13 @@ async fn a_fork_asks_for_an_edit_outside_its_worktree() {
     fs::write(root.join(NOTE), "# Parser\n\n- reads tabs\n").unwrap();
     ask_file(&mut a, &root.join(NOTE));
     until(&mut a, "a question of the agent", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&fork)
             .is_some_and(|t| t.asking().is_some())
     })
     .await;
-    let ask = a
-        .agent
+    let ask = query::agent(&a)
         .threads()
         .get(&fork)
         .unwrap()
@@ -432,8 +434,7 @@ async fn forks_come_back_after_a_restart() {
         answered(a, "(fork 1-0)")
     })
     .await;
-    let id = a
-        .agent
+    let id = query::agent(&a)
         .threads()
         .get("(fork 1-0)")
         .unwrap()
@@ -447,11 +448,14 @@ async fn forks_come_back_after_a_restart() {
     alt(&mut b, 'l');
     assert_eq!(shown(&b), "(fork 1-0)");
     until(&mut b, "the replayed history", |b| {
-        b.agent.threads().get("(fork 1-0)").is_some_and(|t| {
-            t.items
-                .iter()
-                .any(|i| matches!(i, Item::Agent(s) if s.contains("replayed")))
-        })
+        query::agent(b)
+            .threads()
+            .get("(fork 1-0)")
+            .is_some_and(|t| {
+                t.items
+                    .iter()
+                    .any(|i| matches!(i, Item::Agent(s) if s.contains("replayed")))
+            })
     })
     .await;
     ask_in(&mut b, "(fork 1-0)", "again").await;
@@ -479,7 +483,7 @@ async fn the_parent_hears_of_its_fork() {
     alt(&mut a, 'h');
     let turns = record(&root, "mock-prompts.json").len();
     let lines = |a: &App| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(CHAT_KEY)
             .unwrap()
@@ -506,7 +510,7 @@ async fn the_parent_hears_of_its_fork() {
         "{text}"
     );
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .unwrap()
@@ -546,7 +550,7 @@ async fn a_fork_and_its_parent_talk_on_the_board() {
     )
     .unwrap()
     .unwrap();
-    until(&mut a, "the message of the fork in the chat", |a| a.agent.threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0-0") && u.contains("which parser?"))))).await;
+    until(&mut a, "the message of the fork in the chat", |a| query::agent(a).threads().get(CHAT_KEY).is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0-0") && u.contains("which parser?"))))).await;
     let parent = server(&a, 0);
     tools::call(
         &parent,
@@ -555,7 +559,7 @@ async fn a_fork_and_its_parent_talk_on_the_board() {
     )
     .unwrap()
     .unwrap();
-    until(&mut a, "the message of the chat in the fork", |a| a.agent.threads().get("(fork 0-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0 ·") && u.contains("the new one"))))).await;
+    until(&mut a, "the message of the chat in the fork", |a| query::agent(a).threads().get("(fork 0-0)").is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(u) if u.starts_with("from 0 ·") && u.contains("the new one"))))).await;
     remove(&[&root, &dir]);
 }
 
@@ -607,7 +611,7 @@ async fn a_new_thread_asks_while_the_checkout_has_changes() {
     ctrl(&mut a, 'n');
     assert!(flash(&a).contains("not committed"), "{}", flash(&a));
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.session.is_some()),
@@ -615,7 +619,7 @@ async fn a_new_thread_asks_while_the_checkout_has_changes() {
     );
     ctrl(&mut a, 'n');
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .is_none_or(|t| t.session.is_none()),
@@ -692,7 +696,7 @@ async fn a_queued_new_thread_closes_the_forks_at_once() {
     alt(&mut a, 'h');
     send(&mut a, "second");
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.busy.is_some()),
@@ -701,7 +705,7 @@ async fn a_queued_new_thread_closes_the_forks_at_once() {
     send(&mut a, "/new");
     assert!(tabs(&a, 0).is_empty(), "{:?}", tabs(&a, 0));
     until(&mut a, "the end of each turn and queue", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .values()
             .all(|t| t.busy.is_none() && t.queue.is_empty())
@@ -738,7 +742,7 @@ async fn a_new_thread_asks_while_a_fork_has_changes() {
     );
     assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.session.is_some()),
@@ -747,7 +751,7 @@ async fn a_new_thread_asks_while_a_fork_has_changes() {
     key(&mut a, KeyCode::Enter);
     assert!(tabs(&a, 0).is_empty(), "the second press closes the fork");
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .is_none_or(|t| t.session.is_none()),
@@ -775,7 +779,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 
 /// The slot of the terminal that shows on the full screen.
 fn view(a: &App) -> Option<usize> {
-    a.agent.cli().view()
+    query::agent(a).cli().view()
 }
 
 /// A fork of session 0 that answered once, in an app with the mock command line.
@@ -796,8 +800,7 @@ async fn answered_fork(name: &str) -> (PathBuf, PathBuf, App) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_fork_goes_on_in_its_own_terminal() {
     let (root, dir, mut a) = answered_fork("fork-cli").await;
-    let id = a
-        .agent
+    let id = query::agent(&a)
         .threads()
         .get("(fork 0-0)")
         .unwrap()
@@ -909,7 +912,7 @@ async fn a_new_thread_waits_for_a_fork_in_its_terminal() {
         flash(&a)
     );
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.session.is_some()),
@@ -937,8 +940,7 @@ fn parent_in_claude_code(a: &mut App) -> usize {
 async fn a_new_thread_that_does_not_go_keeps_the_forks() {
     let (root, dir, mut a) = answered_fork("fork-new-in-cli").await;
     parent_in_claude_code(&mut a);
-    let id = a
-        .agent
+    let id = query::agent(&a)
         .threads()
         .get(CHAT_KEY)
         .and_then(|t| t.session.clone());
@@ -952,7 +954,7 @@ async fn a_new_thread_that_does_not_go_keeps_the_forks() {
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Claude);
     let open_in = |a: &App| {
-        a.agent.threads().get(CHAT_KEY).map_or(0, |t| {
+        query::agent(a).threads().get(CHAT_KEY).map_or(0, |t| {
             t.items
                 .iter()
                 .filter(|i| matches!(i, Item::Info(t) if t.contains("open in")))
@@ -968,7 +970,7 @@ async fn a_new_thread_that_does_not_go_keeps_the_forks() {
     );
     assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
     assert_eq!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(CHAT_KEY)
             .and_then(|t| t.session.clone()),
@@ -1155,14 +1157,14 @@ async fn ctrl_o_on_a_busy_fork_waits_for_its_turn() {
     let (root, dir, mut a) = answered_fork("fork-cli-hold").await;
     send(&mut a, "slow");
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get("(fork 0-0)")
             .is_some_and(|t| t.busy.is_some())
     );
     ctrl(&mut a, 'o');
     assert!(
-        a.agent.hold().is_some() && view(&a).is_none(),
+        query::agent(&a).hold().is_some() && view(&a).is_none(),
         "the view waits for the turn of the fork"
     );
     until(&mut a, "the session view", |a| view(a).is_some()).await;
@@ -1182,16 +1184,21 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
     send(&mut a, "slow");
     send(&mut a, "/fork go on");
     assert_eq!(shown(&a), "(fork 0-0)");
-    assert!(a.agent.threads().get("(fork 0-0)").is_some_and(|t| {
-        t.items
-            .iter()
-            .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
-    }));
+    assert!(
+        query::agent(&a)
+            .threads()
+            .get("(fork 0-0)")
+            .is_some_and(|t| {
+                t.items
+                    .iter()
+                    .any(|i| matches!(i, Item::Info(s) if s.contains("waits")))
+            })
+    );
     a.on_agent(zendo_agent::Event::Exited {
         text: "agent stopped".into(),
     });
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get("(fork 0-0)")
             .is_some_and(|t| t.busy.is_none())
@@ -1227,8 +1234,7 @@ fn send_then_switch(a: &mut App, q: &str) -> Vec<core_app::Cmd> {
 
 /// The thread of session 2 kept its session, and got no question.
 fn session_2_untouched(a: &App) {
-    let t = a
-        .agent
+    let t = query::agent(a)
         .threads()
         .get(&session_key(2))
         .expect("the thread of session 2");
@@ -1245,7 +1251,12 @@ fn session_2_untouched(a: &App) {
 
 /// The input of agent session `n`.
 fn input_of(a: &App, n: usize) -> String {
-    a.agent.chat().composer(n).input().text().to_string()
+    query::agent(a)
+        .chat()
+        .composer(n)
+        .input()
+        .text()
+        .to_string()
 }
 
 // HISTORY-12: the answer of the check of the checkout of session 0 comes after the user went to
@@ -1287,8 +1298,7 @@ async fn a_board_message_to_an_empty_fork_forks_the_thread() {
     let (root, dir, mut a) = fork_app("fork-board-empty");
     a.open_panel();
     ask_in(&mut a, CHAT_KEY, "first").await;
-    let parent = a
-        .agent
+    let parent = query::agent(&a)
         .threads()
         .get(CHAT_KEY)
         .unwrap()

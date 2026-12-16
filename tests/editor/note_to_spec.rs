@@ -31,7 +31,7 @@ fn asked(a: &App) -> Vec<String> {
 
 /// The questions of the user in the chat of agent session `n`.
 fn asked_in(a: &App, n: usize) -> Vec<String> {
-    a.agent
+    query::agent(a)
         .threads()
         .get(&session_key(n))
         .map_or(Vec::new(), |t| {
@@ -158,7 +158,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     typ(&mut a, "first question");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of each turn", |a| {
-        a.agent.threads().values().all(|t| t.busy.is_none())
+        query::agent(a).threads().values().all(|t| t.busy.is_none())
             && a.state
                 .session(&query::cfg(a).threads_key(), &session_key(0))
                 .is_some()
@@ -175,7 +175,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
     assert_eq!(
-        a.agent.chat().composer(1).input().text(),
+        query::agent(&a).chat().composer(1).input().text(),
         "draft",
         "the draft of session 1 stays"
     );
@@ -219,7 +219,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     }));
     s_on_note(&mut a);
     assert!(
-        a.agent.titles().keeps_name(float),
+        query::agent(&a).titles().keeps_name(float),
         "the task in the input names the file: it keeps its name"
     );
     assert_eq!(a.state.session, 0, "the active session");
@@ -329,7 +329,10 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
     a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
@@ -341,7 +344,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     }));
     s_on_note(&mut a);
     assert!(
-        !a.agent.titles().keeps_name(float),
+        !query::agent(&a).titles().keeps_name(float),
         "no task names the file: a title can still rename it"
     );
     assert_eq!(
@@ -351,11 +354,14 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     );
     assert!(info::composer(&a).is_blank());
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
-    let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| {
-        t.items
-            .iter()
-            .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
-    });
+    let said = query::agent(&a)
+        .threads()
+        .get(&session_key(0))
+        .is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
+        });
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
@@ -383,7 +389,7 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     s_on_note(&mut a);
     assert_eq!(a.state.session, 1, "the free session with the lowest id");
     until(&mut a, "the end of each turn", |a| {
-        a.agent.threads().values().all(|t| t.busy.is_none())
+        query::agent(a).threads().values().all(|t| t.busy.is_none())
     })
     .await;
     (root, a)
@@ -461,7 +467,7 @@ async fn the_task_names_the_note_where_it_is() {
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "two questions and the end of the turns", |a| {
-        asked(a).len() == 2 && a.agent.threads().values().all(|t| t.busy.is_none())
+        asked(a).len() == 2 && query::agent(a).threads().values().all(|t| t.busy.is_none())
     })
     .await;
     assert!(
@@ -579,9 +585,13 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     a.agent_msg(agent::Msg::Terms(choice::Msg::Pane(Some(0))));
     click(&mut a, x + 3, y);
     assert!(a.docs.writer().float().is_none(), "the float is closed");
-    assert_eq!(a.agent.cli().view(), None, "the full screen is closed");
     assert_eq!(
-        a.agent.cli().pane(),
+        query::agent(&a).cli().view(),
+        None,
+        "the full screen is closed"
+    );
+    assert_eq!(
+        query::agent(&a).cli().pane(),
         None,
         "the chat shows, not the terminal in its place"
     );
@@ -706,7 +716,12 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
     let note = click_spec_in_the_float(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
     // The question for a title at the close runs, and then its answer is in.
-    let titling = |a: &App| a.agent.jobs().job().is_some_and(|j| j.title.is_some());
+    let titling = |a: &App| {
+        query::agent(a)
+            .jobs()
+            .job()
+            .is_some_and(|j| j.title.is_some())
+    };
     until(&mut a, "the title runs", titling).await;
     until(&mut a, "the end of the title", |a| !titling(a)).await;
     let text = fs::read_to_string(&note).unwrap();

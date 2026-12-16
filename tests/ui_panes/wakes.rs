@@ -344,8 +344,7 @@ async fn a_turn_with_no_news_wakes_when_it_gets_quiet() {
     let (root, mut a) = chat_app("wakes-quiet");
     a.open_panel();
     ask_slow(&mut a);
-    let asked = a
-        .agent
+    let asked = query::agent(&a)
         .threads()
         .get(&info::key(&a))
         .and_then(|t| t.busy)

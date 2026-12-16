@@ -149,7 +149,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "a question of the agent", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.asking().is_some())
@@ -165,7 +165,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     assert!(screen(&mut a).contains("● No"));
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.busy.is_none())
@@ -191,7 +191,7 @@ async fn an_own_answer_goes_to_the_agent() {
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "a question of the agent", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.asking().is_some())
@@ -200,7 +200,7 @@ async fn an_own_answer_goes_to_the_agent() {
     typ(&mut a, "maybe later");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.busy.is_none())
@@ -308,8 +308,7 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
     let (root, mut a) = busy_chat("act-hours");
     let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
     a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
-    let start = a
-        .agent
+    let start = query::agent(&a)
         .threads()
         .get(&session_key(0))
         .and_then(|t| t.busy)

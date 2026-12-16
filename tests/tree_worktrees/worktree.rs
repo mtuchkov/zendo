@@ -421,7 +421,10 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
     common::start_agent(&mut a);
-    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).link_view().ready
+    })
+    .await;
     let recap = |a: &App| {
         a.state
             .files
@@ -461,7 +464,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
         next.saturating_duration_since(query::now(&a).instant)
     );
     tick(&mut a, next - Duration::from_secs(5 * 60));
-    assert!(a.agent.jobs().free(), "no recap at 5 minutes");
+    assert!(query::agent(&a).jobs().free(), "no recap at 5 minutes");
     tick(&mut a, next);
     until(&mut a, "a new recap", |a| {
         recap(a).is_some_and(|(_, h)| h != first)
@@ -472,9 +475,12 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     // No change: no recap.
     let next = due(&a).expect("the next check");
     tick(&mut a, next);
-    assert!(a.agent.jobs().free(), "no recap without a change");
+    assert!(query::agent(&a).jobs().free(), "no recap without a change");
     assert!(
-        a.agent.threads().values().all(|t| t.items.is_empty()),
+        query::agent(&a)
+            .threads()
+            .values()
+            .all(|t| t.items.is_empty()),
         "the chat has no recap"
     );
 }
@@ -519,7 +525,7 @@ fn screen(a: &mut App) -> String {
 
 /// The file that the last question of agent session `n` attached, from the root.
 fn attached(a: &App, n: usize) -> Option<String> {
-    a.agent
+    query::agent(a)
         .threads()
         .get(&session_key(n))?
         .files
@@ -537,7 +543,7 @@ async fn ask(a: &mut App) {
     key(a, KeyCode::Enter);
     let k = info::key(a);
     until(a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(&k).is_some_and(|t| {
+        query::agent(a).threads().get(&k).is_some_and(|t| {
             t.busy.is_none()
                 && t.items
                     .iter()
@@ -677,7 +683,7 @@ async fn choosing_a_terminal_keeps_the_document() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(
-        a.agent.cli().pane().is_some(),
+        query::agent(&a).cli().pane().is_some(),
         "the terminal is in the chat pane"
     );
     assert_eq!(

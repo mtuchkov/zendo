@@ -9,10 +9,12 @@ use ratatui::crossterm::event;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::work::ENGAGED;
 
+use zendo::core::reviews::Reviews;
 use zendo::core::{agent, editor, jobs, recaps};
 use zendo::docs::delta;
 use zendo::runtime::{Driver as App, test_folder};
@@ -118,7 +120,10 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
     common::start_agent(&mut a);
-    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).link_view().ready
+    })
+    .await;
 
     // On request.
     // `r`: recap now.
@@ -141,7 +146,12 @@ async fn recaps_on_request_and_when_idle() {
     );
     assert!(!r.text.contains("Open"), "{}", r.text);
     // Recaps never show up as chat threads.
-    assert!(a.agent.threads().values().all(|t| t.items.is_empty()));
+    assert!(
+        query::agent(&a)
+            .threads()
+            .values()
+            .all(|t| t.items.is_empty())
+    );
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
     interact(&mut a, ENGAGED);
@@ -167,7 +177,7 @@ async fn recaps_on_request_and_when_idle() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(a.agent.jobs().free());
+    assert!(query::agent(&a).jobs().free());
     assert_eq!(a.state.files[REL].recap.as_ref().unwrap().at, at);
 }
 
@@ -176,7 +186,10 @@ async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
     common::start_agent(&mut a);
-    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).link_view().ready
+    })
+    .await;
     interact(&mut a, ENGAGED);
     a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
         Instant::now(),
@@ -185,7 +198,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(a.agent.jobs().free());
+    assert!(query::agent(&a).jobs().free());
 }
 
 // WORK-18, WORK-2, WORK-9: with `auto_recap = false` in the settings, a file that the user worked
@@ -200,7 +213,10 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     .unwrap();
     let mut a = app(&root);
     common::start_agent(&mut a);
-    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).link_view().ready
+    })
+    .await;
     interact(&mut a, ENGAGED);
     fs::write(
         root.join(REL),
@@ -216,7 +232,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     for _ in 0..10 {
         a.tick();
     }
-    assert!(a.agent.jobs().free());
+    assert!(query::agent(&a).jobs().free());
     assert!(
         a.state
             .files
@@ -257,19 +273,16 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.reload();
     a.open_file(root.join(REL));
     common::start_agent(&mut a);
-    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
-    let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
-    a.on_key(ctrl_r);
-    assert!(
-        !a.agent.jobs().reviews().waits(REL),
-        "one ctrl-r waits for the second"
-    );
-    a.on_key(ctrl_r);
-    until(&mut a, "the review", |a| {
-        a.agent.jobs().reviews().shown().as_ref().is_some()
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).link_view().ready
     })
     .await;
-    let r = a.agent.jobs().reviews().shown().as_ref().cloned().unwrap();
+    let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
+    a.on_key(ctrl_r);
+    assert!(!reviews(&a).waits(REL), "one ctrl-r waits for the second");
+    a.on_key(ctrl_r);
+    until(&mut a, "the review", |a| reviews(a).shown().is_some()).await;
+    let r = reviews(&a).shown().clone().unwrap();
     assert_eq!(r.lines, vec![(3, "\"soon\" says no time.".to_string())]);
     let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();
@@ -300,7 +313,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.open_file(other);
     term.draw(|f| a.draw(f)).unwrap();
     assert!(
-        a.agent.jobs().reviews().shown().as_ref().is_none(),
+        reviews(&a).shown().is_none(),
         "the review goes when another file opens"
     );
     a.open_file(root.join(REL));
@@ -310,6 +323,11 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
         !rows.iter().any(|r| r.contains("REVIEW")),
         "zendo does not keep it: {rows:#?}"
     );
+}
+
+/// The reviews of the jobs of the agent group.
+fn reviews(a: &App) -> &Reviews {
+    query::agent(a).jobs().reviews()
 }
 
 /// The rows of a screen of 120 x 30 cells.

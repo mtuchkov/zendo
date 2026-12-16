@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{env, fs};
 use tokio::runtime::Builder;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SPEC_BUTTON};
 use zendo::core::find::FindMode;
 use zendo::core::{app as core_app, editor};
@@ -311,8 +312,7 @@ async fn an_included_file_is_not_a_note() {
         screen.join("\n")
     );
     key(&mut a, KeyCode::Char('s'));
-    let asked = a
-        .agent
+    let asked = query::agent(&a)
         .threads()
         .values()
         .flat_map(|t| t.items.iter())

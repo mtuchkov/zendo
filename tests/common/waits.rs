@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 use tokio::time;
+use zendo::core::app::query;
 use zendo::runtime::Driver as App;
 
 /// The deadline of a wait of a test for another thread or process: far above its time, also on a
@@ -123,7 +124,7 @@ pub fn looked_again(a: &mut App, root: &Path, n: usize) {
     ] {
         fs::write(&state, word).unwrap();
         tick_until(a, &format!("the hook word {word}"), |a| {
-            a.agent.cli().state(n) == Some(seen)
+            query::agent(a).cli().state(n) == Some(seen)
         });
     }
 }

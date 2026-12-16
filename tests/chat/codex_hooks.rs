@@ -117,11 +117,11 @@ async fn codex_gets_the_hooks_of_zendo() {
     // The mock command line runs the commands of the hooks of its options, as Codex does.
     typ(&mut a, "w");
     wait(&mut a, "the state waits", |a| {
-        a.agent.cli().state(0) == Some(State::Waits)
+        query::agent(a).cli().state(0) == Some(State::Waits)
     });
     typ(&mut a, "i");
     wait(&mut a, "the state idle", |a| {
-        a.agent.cli().state(0) == Some(State::Idle)
+        query::agent(a).cli().state(0) == Some(State::Idle)
     });
     let text = a.terminal_printed(0);
     assert!(
@@ -139,7 +139,10 @@ async fn a_popup_asks_to_trust_the_hooks_of_zendo() {
     let (root, config, mut a) = codex_app("codex-hooks-popup", Some(USER));
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
-    assert!(!a.agent.cli().running(0), "Codex waits for the answer");
+    assert!(
+        !query::agent(&a).cli().running(0),
+        "Codex waits for the answer"
+    );
     typ(&mut a, "y");
     wait(&mut a, "the hooks in the arguments", |a| {
         a.terminal_printed(0).contains("hooks.SessionStart=")

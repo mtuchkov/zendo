@@ -944,7 +944,7 @@ fn a_source_pushes_its_events() {
         "the quiet source got no call after its start"
     );
     assert_eq!(
-        core.agent.cli().text(1),
+        query::agent(&core).cli().text(1),
         "",
         "the core got no message of the session"
     );
@@ -958,7 +958,7 @@ fn a_source_pushes_its_events() {
         )])),
         later(at, 1000),
     );
-    assert_eq!(core.agent.cli().text(1), "one output");
+    assert_eq!(query::agent(&core).cli().text(1), "one output");
 }
 
 /// A fake service of the screens: the test has no terminal.
@@ -1283,7 +1283,7 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
         }),
     );
     assert!(
-        core.agent.cli().running(slot),
+        query::agent(&core).cli().running(slot),
         "the model waits for the shell"
     );
     step::update(
@@ -1294,7 +1294,10 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
         }),
         at,
     );
-    assert!(!core.agent.cli().running(slot), "no terminal in the slot");
+    assert!(
+        !query::agent(&core).cli().running(slot),
+        "no terminal in the slot"
+    );
     assert_eq!(
         flash(&core),
         "could not start the shell: No such file or directory"
@@ -1415,14 +1418,14 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert!(
-        app.agent.threads()[key.as_str()].busy.is_some(),
+        query::agent(&app).threads()[key.as_str()].busy.is_some(),
         "the question is on its way"
     );
     app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
         key: key.clone(),
         why: "2026-11-18-a.md: no room".into(),
     }));
-    let thread = &app.agent.threads()[key.as_str()];
+    let thread = &query::agent(&app).threads()[key.as_str()];
     assert!(thread.busy.is_none(), "the turn ended");
     let error = thread
         .items
@@ -1516,7 +1519,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     }
     let key = info::key(&app);
     assert_eq!(
-        app.agent.threads()[key.as_str()].queue.len(),
+        query::agent(&app).threads()[key.as_str()].queue.len(),
         1,
         "the second question waits in the queue"
     );
@@ -1540,7 +1543,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
         info::composer(&app).input().text(),
         "first question\nsecond question"
     );
-    let error = app.agent.threads()[key.as_str()]
+    let error = query::agent(&app).threads()[key.as_str()]
         .items
         .iter()
         .map(|i| format!("{i:?}"))

@@ -9,6 +9,7 @@ use common::{ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::{app, transcript};
 use zendo::runtime::Driver as App;
@@ -59,7 +60,10 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     tick_until_told(a, what, done, |a| {
         format!(
             "{:?}",
-            a.agent.threads().get(&session_key(0)).map(|t| &t.items)
+            query::agent(a)
+                .threads()
+                .get(&session_key(0))
+                .map(|t| &t.items)
         )
     });
 }
@@ -69,7 +73,7 @@ fn leave(a: &mut App) {
 }
 
 fn items(a: &App) -> Vec<Item> {
-    a.agent
+    query::agent(a)
         .threads()
         .get(&session_key(0))
         .map(|t| t.items.to_vec())
@@ -139,7 +143,7 @@ async fn the_end_of_the_session_replaces_the_messages() {
     });
     a.term_write(0, b"q");
     wait(&mut a, "the end of Claude Code", |a| {
-        !a.agent.cli().running(0)
+        !query::agent(a).cli().running(0)
     });
     assert!(
         !answered(&a, "answer: hello"),

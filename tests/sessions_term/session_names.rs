@@ -25,7 +25,7 @@ use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {
-    if a.state.session != n || !a.agent.view().shown() {
+    if a.state.session != n || !query::agent(a).view().shown() {
         a.switch_session(n);
     }
     a.focus_on(Focus::Claude);
@@ -33,7 +33,7 @@ async fn ask(a: &mut App, n: usize, q: &str) {
     key(a, KeyCode::Enter);
     let key = session_key(n);
     until(a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(&key).is_some_and(|t| {
+        query::agent(a).threads().get(&key).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
@@ -92,7 +92,7 @@ async fn the_first_agent_message_names_the_session() {
     })
     .await;
     assert_eq!(names::session_name(&a, 0).as_deref(), Some("mock"));
-    let t = &a.agent.threads()[&session_key(0)];
+    let t = &query::agent(&a).threads()[&session_key(0)];
     assert!(t.busy.is_some(), "the turn still runs");
     assert!(
         t.items.iter().any(|i| matches!(i, Item::Agent(_))),
@@ -116,7 +116,7 @@ async fn the_first_agent_message_names_the_session() {
         screen.iter().any(|r| r.trim_end().ends_with("F5")),
         "the F5 button has no name: {screen:#?}"
     );
-    let users: Vec<&Item> = a.agent.threads()[&session_key(0)]
+    let users: Vec<&Item> = query::agent(&a).threads()[&session_key(0)]
         .items
         .iter()
         .filter(|i| matches!(i, Item::User(_)))
@@ -136,8 +136,11 @@ async fn a_named_session_keeps_its_name() {
     let root = repo("names-keep", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     assert_eq!(named(&mut a, 0).await, "mock");
-    let id = a.agent.threads()[&session_key(0)].session.clone().unwrap();
-    let first = a.agent.names().asked(&id).map(|c| c.size);
+    let id = query::agent(&a).threads()[&session_key(0)]
+        .session
+        .clone()
+        .unwrap();
+    let first = query::agent(&a).names().asked(&id).map(|c| c.size);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     ask(&mut a, 0, &"a new topic ".repeat(30)).await;
     // The questions for a name are due at a tick: after more characters, or after more time of
@@ -145,7 +148,7 @@ async fn a_named_session_keeps_its_name() {
     a.tick();
     a.pass(STEP_TIME);
     assert_eq!(
-        a.agent.names().asked(&id).map(|c| c.size),
+        query::agent(&a).names().asked(&id).map(|c| c.size),
         first,
         "no more questions for a name"
     );
@@ -341,7 +344,7 @@ async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(
-        a.agent.cli().pane().is_some(),
+        query::agent(&a).cli().pane().is_some(),
         "the terminal is in the chat pane"
     );
     let screen = draw(&mut a, 160, 30);
@@ -407,7 +410,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
     assert!(
-        a.agent.cli().pane().is_some(),
+        query::agent(&a).cli().pane().is_some(),
         "the terminal is in the chat pane"
     );
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
@@ -421,7 +424,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(
-        a.agent.cli().pane().is_none(),
+        query::agent(&a).cli().pane().is_none(),
         "the terminal left the chat pane"
     );
     assert_eq!(
@@ -546,7 +549,7 @@ async fn an_error_of_the_light_model_shows_once() {
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     // The second question got its answer, an error again.
     until(&mut a, "the answer of the second question", |a| {
-        cli.asked().len() >= 2 && a.agent.link_view().asks.is_empty()
+        cli.asked().len() >= 2 && query::agent(a).link_view().asks.is_empty()
     })
     .await;
     assert!(

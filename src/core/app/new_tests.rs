@@ -20,6 +20,13 @@ pub(crate) fn focus_in(app: &mut App, pane: Focus) {
     app.focus = pane;
 }
 
+/// A unit test of the core changes the agent group past the root: it builds a thread with chosen
+/// items (`Agent::threads_mut`), or gives the group a message and drops its out-messages, the
+/// world of a test that no message of the root makes (MODEL-3).
+pub(crate) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
+    &mut app.agent
+}
+
 /// A unit test gives the config of a model the folders `root` and `notes_dir`, while its documents
 /// keep the folders of its start: the world of the tests of the loop with two notes, which no
 /// message makes (MODEL-3). A model of `app_of` has the folders in its documents too.

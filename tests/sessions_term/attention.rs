@@ -70,7 +70,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 fn report(a: &mut App, key: &[u8], state: State) {
     a.term_write(0, key);
     wait(a, &format!("the state {state:?}"), |a| {
-        a.agent.cli().state(0) == Some(state)
+        query::agent(a).cli().state(0) == Some(state)
     });
 }
 
@@ -209,7 +209,7 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     let (root, mut a) = app_here("attn-term");
     key(&mut a, KeyCode::F(5));
     assert_eq!(
-        a.agent.cli().pane(),
+        query::agent(&a).cli().pane(),
         Some(shell(0)),
         "F5 shows the F5 terminal"
     );
@@ -218,11 +218,15 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     });
     // The command runs until the test ends its input.
     a.term_write(shell(0), b"cat >/dev/null\r");
-    wait(&mut a, "the command runs", |a| a.agent.cli().busy(0));
+    wait(&mut a, "the command runs", |a| {
+        query::agent(a).cli().busy(0)
+    });
     leave(&mut a);
     a.term_write(shell(0), b"\x04");
     // The end of the command comes with the fact that the shell is free, and rings at that tick.
-    wait(&mut a, "the command ends", |a| !a.agent.cli().busy(0));
+    wait(&mut a, "the command ends", |a| {
+        !query::agent(a).cli().busy(0)
+    });
     assert_eq!(query::attention(&a).bells(), 1);
     assert!(
         app_attention::blink(&a, shell(0)).is_some(),
@@ -278,7 +282,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
     typ(&mut a, "/new");
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(&session_key(2))
             .map(|t| t.queue.len()),
@@ -480,7 +484,7 @@ async fn a_blinking_session_shows_in_the_top_line_while_the_chat_is_closed() {
     assert_eq!(chip.1, sound.1);
     click(&mut a, (chip.0 + 1, chip.1));
     assert!(
-        a.agent.view().shown() && a.state.session == 1,
+        query::agent(&a).view().shown() && a.state.session == 1,
         "the click opens the chat of session 2"
     );
     a.tick();

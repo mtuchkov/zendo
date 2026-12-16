@@ -37,8 +37,8 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     }
     // A terminal shows in place of the thread and the input (TERM-37, TERM-40); `update` gave
     // it the size of its area (LAYOUT-3).
-    let (Some(rows), None) = (places.rows, app.agent.cli().pane()) else {
-        let n = app.agent.cli().pane().unwrap_or_default();
+    let (Some(rows), None) = (places.rows, query::agent(app).cli().pane()) else {
+        let n = query::agent(app).cli().pane().unwrap_or_default();
         return draw_pane_terminal(
             f,
             app,
@@ -60,7 +60,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     draw_head(f, app, t, pass, head, w);
     draw_thread(f, app, fr, t, body, w);
     super::background::draw(f, app, fr, t, bg);
-    let focused = query::focus(app) == Focus::Claude && !app.agent.view().transcript().on();
+    let focused = query::focus(app) == Focus::Claude && !query::agent(app).view().transcript().on();
     let hint = info::composer(app)
         .input()
         .is_empty()
@@ -99,12 +99,15 @@ fn draw_thread(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, body: Rect, 
     // first row, colors the rows of the screen, and changes nothing (MODEL-7, LAYOUT-3, VIEW-1).
     let (now, hold, h) = (fr.now(), transcript_holds(app), body.height as usize);
     let key = info::key(app);
-    let (rows, new) = app
-        .agent
-        .view()
-        .drawn((&key, w), hold, app.agent.threads(), now);
+    let (rows, new) =
+        query::agent(app)
+            .view()
+            .drawn((&key, w), hold, query::agent(app).threads(), now);
     let rows = rows.keyed(&app.keys).lit(fr.decor());
-    let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
+    let start = query::agent(app)
+        .view()
+        .start_rows(&rows, h, hold)
+        .min(rows.len());
     let window = rows.window(start..start + h, |row| row.line(t));
     fr.transcript_chips = transcript_chip_rects(&window.chips, body, start);
     super::thread::draw_transcript(f, app, fr, t, body, (window, &rows), (w, start));
@@ -131,13 +134,11 @@ fn draw_new_rows(f: &mut Frame, t: &Theme, body: Rect, new: usize) {
 
 /// The hint of the empty input: where a question goes, and the keys for it.
 fn input_hint(app: &App, pass: Pass, key: &str) -> String {
-    let busy = app
-        .agent
+    let busy = query::agent(app)
         .threads()
         .get(key)
         .is_some_and(|th| th.busy.is_some());
-    if app
-        .agent
+    if query::agent(app)
         .cli()
         .running(app.state.session.min(app::SESSIONS - 1))
     {
@@ -178,7 +179,7 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
 /// The session that the chat pane shows: the terminal in the chat pane, else the active agent
 /// session (CLAUDE-32, TERM-15).
 fn shown_session(app: &App) -> usize {
-    app.agent.cli().pane().unwrap_or(app.state.session)
+    query::agent(app).cli().pane().unwrap_or(app.state.session)
 }
 
 /// The buttons of the terminals on the right edge, in the color of the text, and the one in the chat
@@ -206,7 +207,7 @@ fn draw_terminals(
     }
     let top = if under_agents { rule + 2 } else { area.y + 2 };
     let terms: Vec<usize> = (0..TERMINALS)
-        .filter(|i| *i == 0 || app.agent.cli().running(session::shell(*i)))
+        .filter(|i| *i == 0 || query::agent(app).cli().running(session::shell(*i)))
         .collect();
     let plus = top + 2 * terms.len() as u16;
     if terms.len() < TERMINALS && plus < area.bottom() {

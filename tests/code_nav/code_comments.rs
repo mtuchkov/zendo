@@ -12,6 +12,7 @@ use ratatui::style::Modifier;
 use serde_json::json;
 use std::fs;
 use zendo::core::app::code_nav::hover;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Cmd, Focus, Msg, fit};
 use zendo::core::editor::read;
 use zendo::core::{app, copies, editor};
@@ -397,7 +398,7 @@ async fn a_table_renders_in_the_transcript_and_in_a_comment() {
     key(&mut a, KeyCode::Enter);
     let key = CHAT_KEY;
     until(&mut a, "the answer of the agent with the grid table", |a| {
-        a.agent.threads().get(key).is_some_and(|t| {
+        query::agent(a).threads().get(key).is_some_and(|t| {
             t.busy.is_none()
                 && t.items
                     .iter()

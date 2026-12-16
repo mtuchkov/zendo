@@ -51,10 +51,9 @@ fn screen(a: &mut App) -> String {
 /// Put the transcript cursor on the row that holds `text`.
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
-    let row = a
-        .agent
+    let row = query::agent(a)
         .view()
-        .rows(a.agent.threads())
+        .rows(query::agent(a).threads())
         .texts()
         .iter()
         .position(|r| r.contains(text))
@@ -719,7 +718,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         core_key(core, KeyCode::Char('x'));
         core_key(core, KeyCode::Esc);
         assert!(
-            core.agent.view().shown() && query::focus(core) == Focus::Note,
+            query::agent(core).view().shown() && query::focus(core) == Focus::Note,
             "the chat shows, the note pane has the keys"
         );
         core_key(core, KeyCode::Esc)
@@ -749,7 +748,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             "{name}: the read of the click is cancelled: {left:?}"
         );
         assert!(
-            !core.agent.view().shown() || ["switch", "write", "float"].contains(&name),
+            !query::agent(&core).view().shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
         let (before, mode) = (shown_doc(&core), core.docs.writer().mode());

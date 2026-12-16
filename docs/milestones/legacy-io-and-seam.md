@@ -68,12 +68,11 @@ Until the end of the phase:
   A key at 0 keeps its line at 0 until the merge.
 - The item of `parent_doors` ends at 1 (decision D2): its reason names the public fields of `App`
   and the last door, `Agent::board_mut`, which serves the fuse test of the board.
-- The test driver keeps its methods, each a send of a message or of a key. Step 4 changed
-  `composer` to return `()`: its outs do not come back through `update`.
+- The test driver keeps its methods, each a send of a message or of a key. Step 4 made
+  `composer` return `()`: its outs bypass `update`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
-  fact of the runtime: `PlainMsg` narrows each child to the requests of a test (`TryFrom`),
-  with no text or line that a child saves, nor a file that it moves; `Document`,
-  `AskAnnotations` and `KeepAsIs` write nothing.
+  fact of the runtime: `PlainMsg` narrows each child to the requests of a test (`TryFrom`) that
+  save no text and move no file.
 - Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
   `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`).
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
@@ -82,6 +81,8 @@ Until the end of the phase:
 - Step 8 reads `App` through `core::app::query`; the unit tests still read `state`.
 - Step 9 makes 20 fields private; tests set the focus with a message, core unit tests with
   `focus_in`; `root_in` gives the loop tests with two notes their config folders.
+- Step 10 reads `agent`, public for the fuse test, through its query; core unit tests change it
+  with `agent_in`.
 - Steps 19 to 21 type what `perform` calls for each component; for a command of the root, a function
   gives the data of the message, which `perform` builds. Step 22 types the sinks, which wrap at the
   entry of the loop; the guard stays untyped (ADR 0043). Step 23 types the read of the screen; input

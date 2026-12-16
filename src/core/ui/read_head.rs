@@ -1,5 +1,6 @@
 //! The head of a note: its title rows and its recap.
 use super::{App, Line, Modifier, Span, Style, Theme, markdown};
+use crate::core::app::query;
 
 /// The title of a note, bold, wrapped to the width.
 pub(crate) fn title_rows(title: &str, width: usize, t: &Theme) -> Vec<Line<'static>> {
@@ -27,7 +28,7 @@ pub(super) fn recap_lines(
     }
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
-    let writing = app.agent.jobs().job().is_some_and(|j| j.rel == rel);
+    let writing = query::agent(app).jobs().job().is_some_and(|j| j.rel == rel);
     let recap = app.state.files.get(rel).and_then(|f| f.recap.as_ref());
     let bar = Span::styled("▎ ", Style::new().fg(t.acc));
     match recap {

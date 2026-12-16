@@ -17,7 +17,7 @@ use std::time::Duration;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.agent.view().shown()
+    query::agent(app).view().shown()
         && query::focus(app) == Focus::Claude
         && query::picker(app).view().list.is_none()
         && !query::overlays(app).has(overlays::Overlay::Find)
@@ -156,10 +156,10 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
         }
     };
     let shell = claude && terminal::pane_terminal(app, pass).is_some_and(|n| n >= SESSIONS);
-    let view = app.agent.view();
+    let view = query::agent(app).view();
     let block = || {
         view.transcript()
-            .block(&view.rows(app.agent.threads()).drawn())
+            .block(&view.rows(query::agent(app).threads()).drawn())
             .is_some()
     };
     KeysOf {
@@ -194,7 +194,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return format!("no {} · run zendo init", structure::FILE);
     }
     if claude {
-        return if app.agent.link_view().ready {
+        return if query::agent(app).link_view().ready {
             info::agent_short(app)
         } else {
             String::new()

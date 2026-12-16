@@ -1,4 +1,5 @@
 //! What the end of a draw tells the core.
+use crate::core::app::new::tests::agent_in;
 use super::super::tests::{Flushes, Odd, WITHIN, held};
 use super::{Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown, written};
 use crate::{agent, telemetry};
@@ -56,7 +57,7 @@ async fn the_frame_after_messages_lays_its_rows_first() {
     step::update(&mut app, Msg::Resize { width: 120, height: 40 }, at);
     step::update(&mut app, Msg::agent(core_agent::Msg::View(ViewMsg::Open)), at);
     let key = info::key(&app);
-    app.agent.threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
+    agent_in(&mut app).threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
     step::update(&mut app, Msg::Tick, at);
     step::update(&mut app, Msg::agent(agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
     let (results, _answers) = mpsc::unbounded_channel();

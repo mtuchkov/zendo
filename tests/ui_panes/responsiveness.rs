@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use zendo::agent;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::{app, transcript};
 use zendo::keys::Pane;
@@ -101,7 +102,7 @@ async fn an_action_waits_for_the_work_that_it_started() {
     // The action started a turn: the thread of the chat answers.
     let key = info::key(&a);
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(&key)
             .is_some_and(|t| t.busy.is_some()),

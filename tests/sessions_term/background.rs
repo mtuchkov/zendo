@@ -37,7 +37,7 @@ async fn ask(a: &mut App, q: &str) {
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.busy.is_none() && t.items.len() > 1)
@@ -147,7 +147,10 @@ async fn a_claude_code_session_shows_its_background_process() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
@@ -177,11 +180,14 @@ async fn one_process_stops_and_the_turn_goes_on() {
     typ(&mut a, "background 6301 6302 slow");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the first agent message", |a| {
-        a.agent.threads().get(&session_key(0)).is_some_and(|t| {
-            t.items
-                .iter()
-                .any(|i| matches!(i, core_app::Item::Agent(s) if s.contains("parser")))
-        })
+        query::agent(a)
+            .threads()
+            .get(&session_key(0))
+            .is_some_and(|t| {
+                t.items
+                    .iter()
+                    .any(|i| matches!(i, core_app::Item::Agent(s) if s.contains("parser")))
+            })
     })
     .await;
     scan_until(&mut a, "two processes", |a| query::bg(a).list().len() == 2);
@@ -199,7 +205,7 @@ async fn one_process_stops_and_the_turn_goes_on() {
     assert_eq!(query::bg(&a).list().len(), 1, "only the first one ended");
     assert_ne!(query::bg(&a).list()[0].pgid, first);
     assert!(
-        a.agent
+        query::agent(&a)
             .threads()
             .get(&session_key(0))
             .unwrap()

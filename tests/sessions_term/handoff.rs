@@ -43,7 +43,7 @@ async fn asking(name: &str) -> (PathBuf, App) {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the session of the thread", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.session.is_some())
@@ -54,7 +54,7 @@ async fn asking(name: &str) -> (PathBuf, App) {
 }
 
 fn answering(a: &App) -> bool {
-    a.agent
+    query::agent(a)
         .threads()
         .get(&session_key(0))
         .is_some_and(|t| t.busy.is_some())
@@ -72,7 +72,7 @@ fn args(a: &App) -> String {
 /// of the turn. The end of the turn takes the mark of the dropped turn away.
 async fn late_events(a: &mut App) {
     until(a, "the end of the dropped turn", |a| {
-        !a.agent.threads()[&session_key(0)].dropped
+        !query::agent(a).threads()[&session_key(0)].dropped
     })
     .await;
 }
@@ -92,9 +92,9 @@ fn done(root: &Path, a: &mut App) {
 async fn ctrl_o_during_a_turn_waits_for_its_end() {
     let (root, mut a) = asking("handoff-wait").await;
     ctrl(&mut a, 'o');
-    assert!(a.agent.hold().is_some(), "the session view waits");
+    assert!(query::agent(&a).hold().is_some(), "the session view waits");
     assert!(
-        !a.agent.cli().running(0),
+        !query::agent(&a).cli().running(0),
         "Claude Code does not start while the turn runs"
     );
     let s = screen(&mut a);
@@ -107,13 +107,16 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
         s.contains("again: stop the turn"),
         "the bottom line shows the stop:\n{s}"
     );
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
     assert_eq!(
-        a.agent.cli().view(),
+        query::agent(&a).cli().view(),
         Some(0),
         "Claude Code shows in the session view"
     );
-    assert!(a.agent.hold().is_none());
+    assert!(query::agent(&a).hold().is_none());
     assert!(!answering(&a), "Claude Code started after the turn ended");
     until(&mut a, "the arguments of Claude Code", |a| {
         !args(a).is_empty()
@@ -135,14 +138,14 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
     ctrl(&mut a, 'o');
     ctrl(&mut a, 'o');
     assert!(
-        a.agent
+        query::agent(&a)
             .hold()
             .as_ref()
             .is_some_and(|h| h.stopped().is_some()),
         "the turn stops"
     );
     assert!(
-        !a.agent.cli().running(0),
+        !query::agent(&a).cli().running(0),
         "Claude Code waits for the end of the turn"
     );
     let s = screen(&mut a);
@@ -150,7 +153,10 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
         s.contains("stopping the turn"),
         "the bottom line shows the stop:\n{s}"
     );
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
     until(&mut a, "the arguments of Claude Code", |a| {
         !args(a).is_empty()
     })
@@ -172,19 +178,23 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
     ctrl(&mut a, 'o');
     // No agent event goes to the app: for zendo, the turn does not end. The 5 s pass on the clock
     // of the driver.
-    let stopped = a
-        .agent
+    let stopped = query::agent(&a)
         .hold()
         .as_ref()
         .and_then(|h| h.stopped())
         .expect("the time of the stop");
     a.send_at(Msg::Tick, clock::at(stopped + HOLD_AGAIN));
-    assert!(!a.agent.cli().running(0), "zendo waited for the turn");
+    assert!(
+        !query::agent(&a).cli().running(0),
+        "zendo waited for the turn"
+    );
     a.send_at(
         Msg::Tick,
         clock::at(stopped + HOLD_AGAIN + Duration::from_millis(1)),
     );
-    tick_until(&mut a, "Claude Code starts", |a| a.agent.cli().running(0));
+    tick_until(&mut a, "Claude Code starts", |a| {
+        query::agent(a).cli().running(0)
+    });
     assert!(
         query::status(&a)
             .view()
@@ -197,7 +207,7 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
         !answering(&a),
         "the turn ended in the chat: its timer stops"
     );
-    let items = |a: &App| a.agent.threads()[&session_key(0)].items.clone();
+    let items = |a: &App| query::agent(a).threads()[&session_key(0)].items.clone();
     let stopped = items(&a)
         .iter()
         .rposition(|i| matches!(i, Item::Info(s) if s == "stopped"));
@@ -244,13 +254,16 @@ async fn keys_in_the_waiting_view() {
         "",
         "no key and no paste goes to the chat input"
     );
-    assert!(a.agent.hold().is_some());
+    assert!(query::agent(&a).hold().is_some());
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
-    assert!(a.agent.hold().is_none(), "alt-q leaves the waiting view");
+    assert!(
+        query::agent(&a).hold().is_none(),
+        "alt-q leaves the waiting view"
+    );
     until(&mut a, "the end of the turn", |a| !answering(a)).await;
     a.tick();
     assert!(
-        !a.agent.cli().running(0),
+        !query::agent(&a).cli().running(0),
         "Claude Code does not start after the user left"
     );
     done(&root, &mut a);
@@ -264,13 +277,16 @@ async fn queued_questions_go_to_the_input() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.agent.threads()[&session_key(0)].queue.len(),
+        query::agent(&a).threads()[&session_key(0)].queue.len(),
         1,
         "the second question waits in the queue"
     );
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
-    assert!(a.agent.threads()[&session_key(0)].queue.is_empty());
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
+    assert!(query::agent(&a).threads()[&session_key(0)].queue.is_empty());
     assert!(
         !answering(&a),
         "the queued question did not go to the agent"

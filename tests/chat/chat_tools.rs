@@ -10,6 +10,7 @@ use ratatui::crossterm::event::{
 };
 use std::fs;
 use std::path::Path;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::core::editor;
 
@@ -75,13 +76,13 @@ async fn ask(a: &mut App, q: &str) -> String {
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
     })
     .await;
-    let items = &a.agent.threads()[CHAT_KEY].items;
+    let items = &query::agent(a).threads()[CHAT_KEY].items;
     let from = items
         .iter()
         .rposition(|i| matches!(i, Item::User(_)))
@@ -206,7 +207,7 @@ async fn the_keys_move_between_the_input_and_the_tools() {
     typ(&mut a, "Z");
     assert_eq!(input(&a), "helXYZlo", "esc goes back to the input");
     assert_eq!(
-        a.agent.threads()[CHAT_KEY]
+        query::agent(&a).threads()[CHAT_KEY]
             .items
             .iter()
             .filter(|i| matches!(i, Item::User(_)))
@@ -277,12 +278,12 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
     key(&mut a, KeyCode::Enter);
     let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(&k).is_some_and(|t| {
+        query::agent(a).threads().get(&k).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
-    let answer: String = a.agent.threads()[&k]
+    let answer: String = query::agent(&a).threads()[&k]
         .items
         .iter()
         .filter_map(|i| {

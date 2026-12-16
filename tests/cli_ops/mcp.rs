@@ -11,6 +11,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command as Process, Stdio};
 use zendo::core::app::Focus;
+use zendo::core::app::query;
 use zendo::core::{app as core_app, transcript};
 use zendo::mcp;
 use zendo::runtime::Driver as App;
@@ -150,7 +151,7 @@ async fn the_chat_opens_its_session_with_the_server() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the session of the thread", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(1))
             .is_some_and(|t| t.session.is_some())

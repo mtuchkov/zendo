@@ -2,6 +2,7 @@
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
 use crate::core::shared::items;
 use crate::core::transcript::laid;
@@ -103,7 +104,7 @@ pub(super) fn chat_app() -> (App, At) {
 pub(super) fn long_app(n: usize) -> (App, At) {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = app.agent.threads_mut().entry_in_test(&key);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&key);
     (0..n.saturating_sub(2)).for_each(|i| th.push(item(i, at.instant), at.instant));
     let q = agent::Question {
         field: "f".into(),
@@ -135,7 +136,7 @@ pub(super) struct Work {
 
 /// The work of the model of the thread of the chat of `app` so far.
 fn laid_work(app: &App) -> laid::Work {
-    app.agent
+    query::agent(app)
         .threads()
         .get(&info::key(app))
         .map(|t| t.laid().work())
@@ -179,7 +180,7 @@ fn key(app: &mut App, code: KeyCode, at: At) {
 
 /// The rows that the items of the thread of the chat hold in its model.
 fn held(app: &App) -> usize {
-    app.agent
+    query::agent(app)
         .threads()
         .get(&info::key(app))
         .map_or(0, |t| t.laid().held())
@@ -190,7 +191,7 @@ fn long_message() -> (App, At, ratatui::Terminal<TestBackend>) {
     let (mut app, at) = long_app(100);
     let k = info::key(&app);
     let big: String = (0..60).map(agent_text).collect::<Vec<_>>().join("\n");
-    app.agent
+    agent_in(&mut app)
         .threads_mut()
         .entry_in_test(&k)
         .push(Item::Agent(big), at.instant);
@@ -282,7 +283,7 @@ fn count_all(
 ) -> (usize, f64, bool) {
     let (mut cycles, mut worst) = (0, 0f64);
     let left = |app: &App| {
-        app.agent
+        query::agent(app)
             .threads()
             .get(&info::key(app))
             .is_some_and(|t| t.laid().counts_left())
@@ -437,7 +438,7 @@ fn thread_probe_of_a_long_transcript() {
     step::update(&mut warm, Msg::Tick, warm_at);
     let (mut app, at) = long_app(5000);
     let k = info::key(&app);
-    let bytes: usize = app.agent.threads().get(&k).map_or(0, |t| {
+    let bytes: usize = query::agent(&app).threads().get(&k).map_or(0, |t| {
         t.items
             .iter()
             .map(|i| {
@@ -462,7 +463,10 @@ fn thread_probe_of_a_long_transcript() {
     let (streamed, burst) = (stream_into_a_long_message(), burst_into_a_long_message());
     println!(
         "transcript: {} items, {} KB; rows held by the drawn thread: {held_now}",
-        app.agent.threads().get(&k).map_or(0, |t| t.items.len()),
+        query::agent(&app)
+            .threads()
+            .get(&k)
+            .map_or(0, |t| t.items.len()),
         bytes / 1024
     );
     for (name, w) in steps.into_iter().chain(events).chain([
@@ -490,11 +494,11 @@ fn thread_probe_of_an_item_over_the_limit() {
             .map(|i| format!("let v{i} = f({i});\n"))
             .collect::<String>()
     );
-    app.agent
+    agent_in(&mut app)
         .threads_mut()
         .entry_in_test(&k)
         .push(Item::Agent(big), at.instant);
-    app.agent
+    agent_in(&mut app)
         .threads_mut()
         .entry_in_test(&k)
         .push(Item::Info("last".into()), at.instant);
@@ -531,7 +535,7 @@ fn thread_probe_of_a_long_turn() {
         fresh: false,
     };
     transcript::update(
-        app.agent.threads_mut(),
+        agent_in(&mut app).threads_mut(),
         transcript::Msg::Send {
             key: k.clone(),
             out,
@@ -539,7 +543,7 @@ fn thread_probe_of_a_long_turn() {
         },
         at,
     );
-    let th = app.agent.threads_mut().entry_in_test(&k);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&k);
     (0..20_000).for_each(|i| {
         th.push(
             if i % 2 == 0 {

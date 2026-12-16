@@ -202,19 +202,22 @@ async fn a_failed_server_turns_off_only_navigation() {
     key(&mut a, KeyCode::Enter);
     let key = CHAT_KEY;
     until(&mut a, "the answer of the agent", |a| {
-        a.agent.threads().get(key).is_some_and(|t| {
+        query::agent(a).threads().get(key).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(_)))
         })
     })
     .await;
-    let user = a.agent.threads()[key]
+    let user = query::agent(&a).threads()[key]
         .items
         .iter()
         .any(|i| matches!(i, app::Item::User(q) if q.contains("what is in it")));
     assert!(
         user,
         "the agent got the question: {:?}",
-        a.agent.threads()[key].items.iter().collect::<Vec<_>>()
+        query::agent(&a).threads()[key]
+            .items
+            .iter()
+            .collect::<Vec<_>>()
     );
     // A second word would be a new flash with a later time.
     let now = query::status(&a)

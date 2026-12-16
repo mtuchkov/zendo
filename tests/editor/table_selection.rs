@@ -213,7 +213,7 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     let ctx = chip.context.clone().unwrap_or_default();
     assert!(ctx.contains(NOTE) && ctx.contains("> Before the"), "{ctx}");
     assert!(
-        a.agent.view().shown() && query::focus(&a) == Focus::Claude,
+        query::agent(&a).view().shown() && query::focus(&a) == Focus::Claude,
         "the focus goes to the input"
     );
     let _ = fs::remove_dir_all(&root);

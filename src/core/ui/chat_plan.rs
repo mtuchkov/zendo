@@ -69,8 +69,7 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
         height: inner.height.saturating_sub(2),
         ..inner
     };
-    let rows = app
-        .agent
+    let rows = query::agent(app)
         .cli()
         .pane()
         .is_none()
@@ -122,5 +121,5 @@ fn chat_rows(app: &App, inner: Rect) -> ChatRows {
 
 /// The transcript has the keys: its rows stay, and new output waits below (PANES-51).
 pub fn transcript_holds(app: &App) -> bool {
-    app.agent.view().transcript().on() && query::focus(app) == Focus::Claude
+    query::agent(app).view().transcript().on() && query::focus(app) == Focus::Claude
 }

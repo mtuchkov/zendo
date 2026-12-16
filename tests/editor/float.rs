@@ -482,10 +482,10 @@ async fn pane_keys_do_nothing_in_the_float() {
     );
     assert_eq!(
         (
-            a.agent.view().shown(),
+            query::agent(&a).view().shown(),
             a.state.tree,
             a.docs.work_view().open,
-            a.agent.cli().pane()
+            query::agent(&a).cli().pane()
         ),
         (false, false, false, None),
         "no pane opened"
@@ -761,7 +761,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     a.agent_msg(agent::Msg::Link(link::Msg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(
-        a.agent.link_view().running,
+        query::agent(&a).link_view().running,
         "the agent starts for the title"
     );
     a.stop_all();
@@ -800,7 +800,7 @@ async fn the_api_titles_the_note_after_three_lines() {
         "{prompt}"
     );
     assert!(
-        !a.agent.link_view().running,
+        !query::agent(&a).link_view().running,
         "the agent does not start for a title"
     );
     let _ = fs::remove_dir_all(&root);
@@ -831,7 +831,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     );
     assert_eq!(cli.asked().len(), 1);
     assert!(
-        !a.agent.link_view().running,
+        !query::agent(&a).link_view().running,
         "the agent does not start for a title"
     );
     let _ = fs::remove_dir_all(&root);
@@ -1261,12 +1261,12 @@ async fn a_broken_strict_setting_names_no_note() {
         idle(&mut a);
         // A question would wait for its answer, which the test does not take.
         assert!(
-            a.agent.link_view().asks.is_empty(),
+            query::agent(&a).link_view().asks.is_empty(),
             "{off}: no question to the light model"
         );
         assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
         assert!(
-            !a.agent.link_view().running,
+            !query::agent(&a).link_view().running,
             "{off}: no agent starts for a title"
         );
         assert!(note_with(&root, "leaked").is_none(), "{off}");
@@ -1282,7 +1282,7 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    assert!(!a.agent.cli().running(0), "no Claude Code session");
+    assert!(!query::agent(&a).cli().running(0), "no Claude Code session");
     assert!(
         query::red(&a).iter().any(|m| m.contains("env: broken")),
         "{:?}",

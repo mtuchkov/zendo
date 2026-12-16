@@ -78,7 +78,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
     if app.docs.writer().seen(pass).float().is_some()
-        || !(app.agent.view().shown() && query::focus(app) == Focus::Claude)
+        || !(query::agent(app).view().shown() && query::focus(app) == Focus::Claude)
     {
         f.set_cursor_position((
             col.x + vx.min(wide.width as usize) as u16,

@@ -605,9 +605,15 @@ async fn the_ask_about_the_changes_diffs_in_a_command() {
             .any(|c| matches!(c, Cmd::Docs(WorkAsk(WorkCmd::DeltaText(_))))),
         "the key asks for the text of the changes: {cmds:?}"
     );
-    assert!(!a.agent.view().shown(), "the chat waits for the answer");
+    assert!(
+        !query::agent(&a).view().shown(),
+        "the chat waits for the answer"
+    );
     a.perform_now(cmds);
-    assert!(a.agent.view().shown(), "the chat opens with the changes");
+    assert!(
+        query::agent(&a).view().shown(),
+        "the chat opens with the changes"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

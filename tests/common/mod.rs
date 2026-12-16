@@ -303,7 +303,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     app.input(event::Event::Key(send), asked);
     let key = session_key(app.state.session);
     assert!(
-        app.agent
+        query::agent(app)
             .threads()
             .get(&key)
             .is_some_and(|t| t.busy == Some(asked)),

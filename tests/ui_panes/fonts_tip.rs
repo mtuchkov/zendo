@@ -81,7 +81,7 @@ fn picker(a: &mut App) -> String {
 }
 
 fn users(a: &App) -> usize {
-    a.agent.threads().get(CHAT_KEY).map_or(0, |t| {
+    query::agent(a).threads().get(CHAT_KEY).map_or(0, |t| {
         t.items
             .iter()
             .filter(|i| matches!(i, Item::User(_)))

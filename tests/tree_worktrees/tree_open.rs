@@ -6,6 +6,7 @@ use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, fit};
 use zendo::core::editor::read;
 use zendo::core::{editor, tree};
@@ -80,12 +81,12 @@ async fn claude_answers_about_the_file(a: &mut App) {
     typ(a, "what is in it");
     key(a, KeyCode::Enter);
     until(a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(CHAT_KEY).is_some_and(|t| {
+        query::agent(a).threads().get(CHAT_KEY).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
-    let items = &a.agent.threads()[CHAT_KEY].items;
+    let items = &query::agent(a).threads()[CHAT_KEY].items;
     assert!(
         items
             .iter()
