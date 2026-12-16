@@ -14,7 +14,6 @@ use crate::core::transcript::lay::steps;
 use crate::core::transcript::{Choice, Msg};
 use crate::core::ui::{ink, questions, theme as ui_theme};
 use crate::core::{agent as core_agent, app, editor, transcript};
-use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::{decor, markdown};
 use proptest::option;
@@ -380,10 +379,8 @@ fn the_tail_is_the_end_of_the_rows() {
     let all = model_rows(&mut app, &t, 70, at).lines;
     assert_eq!(all, reference(&app, &t, 70, at).lines);
     let tail = after::thread_after(&app, editor::Pass::Front, 70);
-    app.agent.update(
-        core_agent::Msg::View(ViewMsg::Tail(tail)),
-        testing::at(at.instant),
-    );
+    app.agent
+        .update(core_agent::Msg::View(ViewMsg::Tail(tail)), at);
     let th = &app.agent.threads()[&k];
     let decor = decor_of(&Shown::new(th.laid(), &th.items, &[], None));
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {

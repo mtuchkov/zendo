@@ -6,7 +6,6 @@ use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::{agent, docs, editor, link, terms_io};
 use crate::keys::{KeyConfig, Pane};
 use crate::session::{Fact, State};
-use crate::testing;
 use crate::text::ink::Place;
 use crate::{keys, session};
 use std::time::Duration;
@@ -25,10 +24,9 @@ fn with_session(state: State) -> App {
         facts: vec![Some(fact)],
         ..Default::default()
     };
-    let now = app.now.instant;
     app.agent.update(
         agent::Msg::from(terms_io::News::Terms(Box::new(news))),
-        testing::at(now),
+        app.now,
     );
     app
 }

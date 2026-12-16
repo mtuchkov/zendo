@@ -3,7 +3,6 @@ use super::{ChatPane, Cmd, ComposerMsg, EditMsg, Msg, News, Out};
 use crate::agent as crate_agent;
 use crate::agent::Attachment;
 use crate::core::chat_input::window;
-use crate::core::shared::At;
 use crate::docs::disk::Opened;
 use crate::setup::state::InputDraft;
 use crate::testing;
@@ -233,14 +232,7 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
 #[test]
 fn the_pane_gives_the_time_of_its_update_to_the_input() {
     let mut p = ChatPane::default();
-    let noon = chrono::NaiveDate::from_ymd_opt(2026, 12, 3).and_then(|d| d.and_hms_opt(12, 0, 0));
-    let local = noon
-        .and_then(|t| t.and_local_timezone(chrono::Local).single())
-        .expect("a time");
-    let day = At {
-        local,
-        ..testing::now()
-    };
+    let day = testing::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, 3).expect("a date"));
     for c in "//".chars() {
         let msg = EditMsg::Type {
             c,

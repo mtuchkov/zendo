@@ -70,10 +70,8 @@ impl Agent {
     /// The news of the thread `key` (ACT-2); true when the chat ended the late turn of the thread
     /// (HANDOFF-6), which the transcript tells.
     fn news(&mut self, key: String, at: At) -> bool {
-        let msg = TMsg::News {
-            key,
-            now: at.instant,
-        };
+        let now = at.instant;
+        let msg = TMsg::News { key, now };
         view::before_event(&mut self.view, &self.threads, &msg);
         let told = transcript::update(&mut self.threads, msg);
         // The news tells only that the turn is late.
@@ -95,6 +93,7 @@ impl Agent {
     /// An event of a thread of the chat, or of none: the transcript takes it, or the link, or the
     /// chat inputs, or the root.
     fn thread_event(&mut self, e: Event, at: At, out: &mut Vec<Out>) {
+        let now = at.instant;
         let to = match e {
             Event::Ready {
                 agent,
@@ -104,18 +103,10 @@ impl Agent {
             } => return self.ready(agent, can_image, can_fork, at, out),
             Event::Session { key, id, resumed } => return self.session(key, id, resumed, at, out),
             Event::Replay { key, user, text } => To::Thread(TMsg::Replay { key, user, text }),
-            Event::UserText { key, text } => To::Thread(TMsg::User {
-                key,
-                text,
-                now: at.instant,
-            }),
-            Event::Text { key, text } => To::Thread(TMsg::Text {
-                key,
-                text,
-                now: at.instant,
-            }),
+            Event::UserText { key, text } => To::Thread(TMsg::User { key, text, now }),
+            Event::Text { key, text } => To::Thread(TMsg::Text { key, text, now }),
             Event::Thought { key } => To::Thread(TMsg::Thought { key }),
-            Event::Blocked { key, title } => To::Thread(blocked(key, title, at.instant)),
+            Event::Blocked { key, title } => To::Thread(blocked(key, title, now)),
             Event::Permission {
                 request, choices, ..
             } => return self.allow(request, &choices, at, out),
@@ -145,11 +136,7 @@ impl Agent {
                     info,
                     ..Default::default()
                 };
-                To::Thread(TMsg::Tool {
-                    key,
-                    tool,
-                    now: at.instant,
-                })
+                To::Thread(TMsg::Tool { key, tool, now })
             }
             Event::TurnEnd { key, stop } => To::Root(Heard::TurnEnd { key, stop }),
             Event::Refused { key, text } => To::Root(Heard::Refused { key, text }),

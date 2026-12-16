@@ -5,14 +5,7 @@ use crate::testing;
 
 /// The time of an update at noon of `day` of December 2026.
 fn noon(day: u32) -> At {
-    let noon = chrono::NaiveDate::from_ymd_opt(2026, 12, day).and_then(|d| d.and_hms_opt(12, 0, 0));
-    let local = noon
-        .and_then(|t| t.and_local_timezone(chrono::Local).single())
-        .expect("a time");
-    At {
-        local,
-        ..testing::now()
-    }
+    testing::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, day).expect("a date"))
 }
 
 fn ty(c: char) -> EditMsg {

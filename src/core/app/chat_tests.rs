@@ -9,7 +9,6 @@ use crate::core::app::{
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::chat_input::window;
 use crate::core::{agent, agent as core_agent, images, transcript};
-use crate::testing;
 use std::path::PathBuf;
 
 // CLAUDE-59, CLAUDE-60: the root takes what leaves the chat input as the value that its caller
@@ -58,7 +57,7 @@ fn background_changes_go_to_the_input_of_their_session() {
                 at_end: false,
             },
         },
-        testing::at(a.now.instant),
+        a.now,
     );
     // A turn runs, so the next question waits in the queue.
     transcript::update(
