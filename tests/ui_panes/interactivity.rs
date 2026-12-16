@@ -2,6 +2,7 @@
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
 
 use crate::common;
+use crate::common::session_key;
 use common::{app, ask_slow, draw, key, repo};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -10,9 +11,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::core::app::{
-    Focus, Task, ToolUse, ViewMsg, fit, info, new, overlays, session_key, step,
-};
+use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, fit, info, new, overlays, step};
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::pointer as core_pointer;
 use zendo::core::shared::FileRequest;

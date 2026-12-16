@@ -3,6 +3,7 @@
 //! checkout (SESSIONS-23).
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
@@ -519,7 +520,7 @@ fn screen(a: &mut App) -> String {
 fn attached(a: &App, n: usize) -> Option<String> {
     a.agent
         .threads()
-        .get(&core_app::session_key(n))?
+        .get(&session_key(n))?
         .files
         .last()
         .cloned()

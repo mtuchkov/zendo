@@ -30,12 +30,9 @@ In scope:
   visit, is a new message of the child that owns the work (decision D3).
 - The unit tests of the runtime and the integration tests drive the app with the messages and the
   keys of the user, and read the model through the queries (step 7 of the plan):
-  - the pure helpers of the core that they call and that read no model (`session_key`,
-    `fork_key`, `spec_question`, `ui::occurrence_bg`, `selection_bg` and
-    `cursor_map::shown_to_source_in`) leave the core, as step 2 did for the helpers that the
-    runtime called;
-  - the counters of the view that they read (`made`, `lines_hashed` and `bytes_hashed` of
-    `ui::memo`, and `ink::rows_colored`) leave the core with their thread-local cells;
+  - they call no pure helper of the core: a test builds the keys of a thread and the question of a
+    note, mixes the selection colors from constants, and reads the read cursor through a query;
+  - the counters of the view leave the core with their thread-local cells (`text::counts`);
   - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
     `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
 - `App` gets one query for each of its 25 public fields, and the fields become private.
@@ -72,8 +69,7 @@ each item of the graph keys.
 Until the end of the phase:
 
 - The keys above 0 are exceptions with an item in the table `[numbers]` of their baseline (#229).
-  `tea_tests_past_update` is a new exception (decision D1), which raised `governance_exceptions`
-  by 1.
+  A key at 0 keeps its line at 0 until the merge.
 - The item of `parent_doors` ends at 1 (decision D2): its reason names the 25 fields of `App` and
   the last door, `Agent::board_mut`, which serves the fuse test of the board.
 - The test driver keeps its methods, each a send of a message or of a key. Step 4 changed
@@ -85,8 +81,10 @@ Until the end of the phase:
   and has no fit of the read view. A root variant would raise `graph_core_cross_edges`, and a
   variant of `docs::Msg` `tea_flat_messages`.
 - Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
-  `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`). Four tests of `document_text.rs`
-  keep `alone`: they read the view before the fit of a change.
+  `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`).
+- Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
+  send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
+  `graph_cross_edges`.
 
 No temporary requirement gets an ID.
 
@@ -110,10 +108,9 @@ The milestone is accepted when:
 
 ## Open items
 
-The items of `tea_tests_past_update` and `parent_doors` have the end `by_design = "2026-12-16"` in
-place of an issue, because the user forbade new issues: #188 ends the first, and #160 ends the
-last door of the second. The body of the pull request approves both
-(`Exception approved: numbers.tea_tests_past_update`, `Exception approved: numbers.parent_doors`).
+The item of `parent_doors` has the end `by_design = "2026-12-16"` in place of an issue, because
+the user forbade new issues: #160 ends its last door. The body of the pull request approves it
+(`Exception approved: numbers.parent_doors`).
 
 On 2026-12-16 the user chose the default of each decision of the plan of #188:
 

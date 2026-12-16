@@ -2,6 +2,7 @@
 //! and the terminal of a Claude Code session that zendo starts with it.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::wait_for;
 use common::{app, ctrl, key, repo, typ, until};
 use serde_json::{Value, json};
@@ -9,7 +10,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command as Process, Stdio};
-use zendo::core::app::{Focus, session_key};
+use zendo::core::app::Focus;
 use zendo::core::{app as core_app, transcript};
 use zendo::mcp;
 use zendo::runtime::Driver as App;

@@ -6,6 +6,7 @@ use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info,
 use crate::core::shared::items;
 use crate::core::transcript::laid;
 use crate::core::{app, editor, transcript, ui};
+use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::{agent, testing};
 use ratatui::backend::TestBackend;
@@ -138,7 +139,11 @@ fn laid_work(app: &App) -> laid::Work {
 }
 
 pub(super) fn measure(app: &mut App, f: impl FnOnce(&mut App)) -> Work {
-    let (before, bytes, walked) = (laid_work(app), ui::bytes_hashed(), items::items_walked());
+    let (before, bytes, walked) = (
+        laid_work(app),
+        counts::bytes_hashed(),
+        items::items_walked(),
+    );
     let t0 = Instant::now();
     f(app);
     let ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -148,7 +153,7 @@ pub(super) fn measure(app: &mut App, f: impl FnOnce(&mut App)) -> Work {
         laid: after.laid - before.laid,
         counted: after.counted - before.counted,
         visited: after.visited - before.visited,
-        bytes: ui::bytes_hashed() - bytes,
+        bytes: counts::bytes_hashed() - bytes,
         walked: items::items_walked() - walked,
     }
 }

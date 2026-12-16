@@ -2,13 +2,14 @@
 //! line `zendo-mock-cli` in the place of `claude`.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::{over, tick_until_told, within_three_runs};
 use common::{ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, process};
-use zendo::core::app::{Focus, info, session_key};
+use zendo::core::app::{Focus, info};
 use zendo::core::{app, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;

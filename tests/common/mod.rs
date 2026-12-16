@@ -15,6 +15,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs};
+use zendo::board::ids;
 use zendo::core::app::{Config, Focus, sub, wake};
 use zendo::core::{agent, app as core_app, editor, library, link, transcript, ui};
 use zendo::docs::disk;
@@ -22,6 +23,22 @@ use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
 use zendo::setup::state;
+
+/// The key of the chat thread of agent session `n`, from 0, as the agent, the board and the saved
+/// state name it: `(chat)`, then `(chat 2)` and on.
+pub fn session_key(n: usize) -> String {
+    if n == 0 {
+        core_app::CHAT_KEY.into()
+    } else {
+        format!("(chat {})", n + 1)
+    }
+}
+
+/// The key of the thread of the fork with the zendo session id `id` (FORK-1), as the agent names
+/// it: `(fork 0-1)`.
+pub fn fork_key(id: usize) -> String {
+    format!("(fork {})", ids::show(id))
+}
 
 /// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
 /// `objects` and `refs` (ZENDO-8).
@@ -239,7 +256,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
         event::Event::Key(KeyEvent::new(send.code, modifiers)),
         asked,
     );
-    let key = core_app::session_key(app.state.session);
+    let key = session_key(app.state.session);
     assert!(
         app.agent
             .threads()

@@ -7,9 +7,10 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::Focus;
+use zendo::text::counts;
 
+use zendo::core::app as core_app;
 use zendo::core::editor::read;
-use zendo::core::{app as core_app, ui};
 use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::setup::state::Recap;
@@ -423,9 +424,9 @@ async fn a_peek_with_a_recap_hashes_no_text_on_a_draw() {
         "the text of main with its recap\n{}",
         screen.join("\n")
     );
-    let bytes = ui::bytes_hashed();
+    let bytes = counts::bytes_hashed();
     draw(&mut a, 120, 30);
-    let bytes = ui::bytes_hashed() - bytes;
+    let bytes = counts::bytes_hashed() - bytes;
     assert!(a.docs.library_view().peek.is_some(), "the peek goes on");
     assert!(
         bytes < body.len() / 8,

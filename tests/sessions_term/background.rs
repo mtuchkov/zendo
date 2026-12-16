@@ -6,13 +6,14 @@
 //! tests run one at a time (`#[serial]`).
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::wait_until;
 use common::{app, ctrl, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serial_test::serial;
 use std::fs;
 use std::time::Instant;
-use zendo::core::app::{Bg, Focus, info, session_key};
+use zendo::core::app::{Bg, Focus, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, background, transcript};
 use zendo::procs;

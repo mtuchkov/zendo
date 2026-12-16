@@ -2,6 +2,7 @@
 //! first start, the pause without focus, and the chime of a turn. A test output plays nothing.
 
 use crate::common;
+use crate::common::session_key;
 use common::{on_branch, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -12,7 +13,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::agent::Event;
-use zendo::core::app::{info, session_key};
+use zendo::core::app::info;
 use zendo::core::music::Output;
 use zendo::core::music::State;
 use zendo::core::{app, music};

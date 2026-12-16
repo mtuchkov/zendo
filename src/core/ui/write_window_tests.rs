@@ -17,6 +17,7 @@ use crate::core::ui::read_window::tests;
 use crate::core::ui::read_window::tests::over_limit;
 use crate::core::ui::theme::THEMES;
 use crate::testing;
+use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::{Mark, render_block, render_live_blocks};
 use crate::text::{code, decor, editor};
@@ -530,7 +531,7 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
         kept.live(1_000, true).expect("a live block"),
         kept.live(9_000, true).expect("a live block"),
     );
-    let (renders, colored) = (kept.renders(), ui::rows_colored());
+    let (renders, colored) = (kept.renders(), counts::rows_colored());
     let of = WindowOf {
         kept: &kept,
         live: &live,
@@ -559,7 +560,7 @@ fn the_window_colors_only_the_rows_of_the_screen_and_the_margin() {
         "the window renders no block: it reads the model"
     );
     assert_eq!(
-        ui::rows_colored(),
+        counts::rows_colored(),
         colored,
         "the window colors no row: the draw colors the rows that it shows"
     );

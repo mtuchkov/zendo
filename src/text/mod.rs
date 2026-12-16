@@ -18,6 +18,7 @@ pub mod markdown;
 pub mod align;
 pub mod boxtable;
 pub mod clipboard;
+pub mod counts;
 pub mod softstop;
 pub mod select;
 pub mod link_ref;

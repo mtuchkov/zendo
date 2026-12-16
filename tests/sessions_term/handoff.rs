@@ -2,6 +2,7 @@
 //! the start of Claude Code, with the mock agent and the mock command line `zendo-mock-cli`.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::{tick_until, wait_until};
 use common::{ctrl, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -9,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::app;
-use zendo::core::app::{Focus, Item, session_key};
+use zendo::core::app::{Focus, Item};
 use zendo::core::app::{Msg, info};
 use zendo::core::hold::HOLD_AGAIN;
 use zendo::runtime::Driver as App;

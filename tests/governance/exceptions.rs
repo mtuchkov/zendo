@@ -275,8 +275,10 @@ fn each_exception_names_its_issue_or_its_approval() {
         files().iter().any(|f| f == LISTS),
         "{LISTS} is a baseline of tests/"
     );
+    // A bound far under the count of the exceptions, which only goes down: the check reads the
+    // items of the files, not none.
     assert!(
-        all().len() > 100,
+        all().len() > 50,
         "the check reads the items of each baseline"
     );
 }

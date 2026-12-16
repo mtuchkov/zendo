@@ -2,6 +2,7 @@
 //! `enter` opens the link under the cursor in a tab, at its line; a web address goes to the program
 //! of the system.
 use crate::common;
+use crate::common::session_key;
 use common::{app, draw, follow_out, key, repo, status_bar};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -12,7 +13,7 @@ use std::sync::Mutex;
 use std::{fs, io};
 use zendo::agent::Event;
 use zendo::core::agent::Msg as AgentMsg;
-use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, session_key, wake};
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, wake};
 use zendo::core::{app as core_app, editor, transcript};
 
 use zendo::runtime::Driver as App;

@@ -7,9 +7,9 @@ use crate::common::waits::wait_for_async;
 use serde_json::{Value, json};
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
-use zendo::core::app::{Focus, cursor_map, fit, info, lsp};
+use zendo::core::app;
+use zendo::core::app::{Focus, cursor_map, lsp};
 use zendo::core::lsp::State;
-use zendo::core::{app, editor, ui};
 use zendo::runtime::test_folder;
 
 /// The folder of a test: the repository `repo` with `Cargo.toml` and `src/main.rs`, and the mock
@@ -166,17 +166,7 @@ pub fn current(a: &App, root: &Path) -> String {
 /// The source line and char, from 0, of the read cursor.
 pub fn read_cursor(a: &mut App) -> (usize, usize) {
     draw(a, 120, 30);
-    let pass = editor::Pass::Front;
-    let note = info::note(a).expect("a document shows");
-    let src = ui::doc_lines(a, pass, note);
-    let shown = fit::shown(a, pass);
-    cursor_map::shown_to_source_in(
-        &shown.text,
-        &shown.rows,
-        (&shown.code, &shown.note),
-        &src[..],
-        a.docs.writer().view().cursor(),
-    )
+    cursor_map::read_cursor(a).expect("a document shows")
 }
 
 pub const MAIN: &str =

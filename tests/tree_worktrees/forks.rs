@@ -2,6 +2,7 @@
 //! (FORK, forks.md and forks-talk.md).
 
 use crate::common;
+use crate::common::session_key;
 
 use common::waits::{looked_again, tick_until};
 use common::{app, config, ctrl, key, repo, saved, typ, until};
@@ -1203,7 +1204,7 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
 /// them, until the user went to session 2, whose thread has the session `s2`.
 fn send_then_switch(a: &mut App, q: &str) -> Vec<core_app::Cmd> {
     a.transcript(transcript::Msg::Session {
-        key: core_app::session_key(2),
+        key: session_key(2),
         id: "s2".into(),
         resumed: false,
     });
@@ -1229,7 +1230,7 @@ fn session_2_untouched(a: &App) {
     let t = a
         .agent
         .threads()
-        .get(&core_app::session_key(2))
+        .get(&session_key(2))
         .expect("the thread of session 2");
     assert_eq!(
         t.session.as_deref(),
@@ -1336,7 +1337,7 @@ async fn a_second_press_in_another_session_asks_again() {
     fs::write(root.join(".worktrees/2/README.txt"), "changed\n").unwrap();
     let mut a = app(&root);
     a.transcript(transcript::Msg::Session {
-        key: core_app::session_key(2),
+        key: session_key(2),
         id: "s2".into(),
         resumed: false,
     });

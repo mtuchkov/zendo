@@ -10,6 +10,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use ratatui::style::Color;
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,9 +20,27 @@ use zendo::core::app::overlays::Overlay;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
 use zendo::core::find::FindMode;
 use zendo::core::lsp::{LspCmd, SETTLE};
+use zendo::core::ui::theme::Theme;
 use zendo::core::{app, lsp as core_lsp, ui};
+use zendo::docs::delta;
 use zendo::lsp::client;
 use zendo::runtime::Driver as App;
+
+/// The selection color of the theme `t`, or its dim form, as the theme mixes it.
+fn selection_bg(t: &Theme, dim: bool) -> Color {
+    let shade = if dim {
+        ui::SELECTION_DIM
+    } else {
+        ui::SELECTION
+    };
+    delta::mix(t.bg, t.acc2, shade)
+}
+
+/// NAV-28: the background of an occurrence of the name under the cursor: the selection color where
+/// the name is written, the dim selection color where it is read.
+fn occurrence_bg(t: &Theme, write: bool) -> Color {
+    selection_bg(t, !write)
+}
 
 /// `src/main.rs` of the searches: `Store` on line 4, `open` defined on line 8 and called on lines
 /// 5 and 11.
@@ -482,18 +501,18 @@ async fn the_occurrences_of_a_name_have_a_background() {
     let bg = |dx: u16| buf[(x0 + dx, y)].bg;
     assert_eq!(
         bg(11),
-        ui::occurrence_bg(&t, true),
+        occurrence_bg(&t, true),
         "the second `x` is written: the selection color"
     );
     assert_eq!(
         bg(21),
-        ui::occurrence_bg(&t, false),
+        occurrence_bg(&t, false),
         "the third `x` is read: the dim selection color"
     );
-    assert_ne!(ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false));
+    assert_ne!(occurrence_bg(&t, true), occurrence_bg(&t, false));
     for dx in [4, 10, 12, 18, 19, 20, 22] {
         assert!(
-            ![ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false)].contains(&bg(dx)),
+            ![occurrence_bg(&t, true), occurrence_bg(&t, false)].contains(&bg(dx)),
             "the cell {dx} has no background of an occurrence"
         );
     }
@@ -614,7 +633,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
     assert_eq!(
         (buf[(x0 + 11, y)].bg, buf[(x0 + 21, y)].bg),
-        (ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false))
+        (occurrence_bg(&t, true), occurrence_bg(&t, false))
     );
     press(&mut a, KeyCode::Char('y'), KeyModifiers::NONE);
     assert!(!code_nav_occurrences::shows(&a), "the text changed");
@@ -652,12 +671,12 @@ async fn a_selection_keeps_its_color_over_an_occurrence() {
         let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
         assert_eq!(
             buf[(x0 + 4, y)].bg,
-            ui::occurrence_bg(&t, true),
+            occurrence_bg(&t, true),
             "the first `x`, a write outside the selection (write mode {write})"
         );
         assert_eq!(
             buf[(x0 + 21, y)].bg,
-            ui::selection_bg(&t, false),
+            selection_bg(&t, false),
             "the selection over the third `x` (write mode {write})"
         );
     }

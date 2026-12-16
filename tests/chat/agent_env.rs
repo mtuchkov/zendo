@@ -3,6 +3,7 @@
 //! worktree whose `.envrc` git ignores.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::{tick_until_told, wait_until};
 use common::{ask_slow, ctrl, make_repo, rekey, repo};
 use std::os::unix::fs::PermissionsExt;
@@ -12,7 +13,7 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::agent::api;
 use zendo::agent::api::Api;
-use zendo::core::app::{Config, Focus, info, session_key};
+use zendo::core::app::{Config, Focus, info};
 use zendo::core::{app, status, transcript};
 
 use zendo::runtime::{Driver as App, clock, test_folder};

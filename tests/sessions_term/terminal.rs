@@ -2,13 +2,14 @@
 //! `F5` and `[>]` terminals, with `/bin/sh` as the shell.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{ctrl, draw, key, repo, status_bar, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
-use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays, session_key};
+use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays};
 use zendo::core::{agent, app, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;

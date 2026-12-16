@@ -2,12 +2,13 @@
 //! of a chat, the OSC 133 marks that the shell of the user sends, and a shell without marks.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{fs, process};
-use zendo::core::app::{Focus, Item, ViewMsg, info, session_key};
+use zendo::core::app::{Focus, Item, ViewMsg, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app};
 use zendo::runtime::Driver as App;

@@ -1,6 +1,7 @@
 //! Jumps inside a document (docs/zendo/panes/jumps.md): a link to a place of the open document
 //! moves the cursor there, and a back button at that line, or `alt-left`, leads back.
 use crate::common;
+use crate::common::session_key;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -12,8 +13,8 @@ use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs};
 
+use zendo::core::editor;
 use zendo::core::editor::Msg as EditorMsg;
-use zendo::core::{app as core_app, editor};
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -318,7 +319,7 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     let mut a = on(&root, "docs/a.md");
     a.open_panel();
     a.on_agent(agent::Event::Text {
-        key: core_app::session_key(0),
+        key: session_key(0),
         text: "see docs/a.md please".into(),
     });
     a.tick();

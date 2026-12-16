@@ -2,14 +2,13 @@
 //! a note into specifications.
 
 use crate::common;
+use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
-use zendo::core::app::{
-    Chip, ComposerMsg, Focus, Item, Mode, info, session_key, spec_question, version,
-};
+use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, editor, library, titles, transcript};
 use zendo::runtime::Driver as App;
@@ -18,6 +17,11 @@ use zendo::session;
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";
 const DESIGN: &str = "docs/design.md";
 const BUTTON: &str = "[ → spec ]";
+
+/// The question in the chat for the note `rel`, as the user sees it in the chat input.
+fn spec_question(rel: &str) -> String {
+    format!("Turn {rel} into specifications: update the ones that cover it, or write new ones.")
+}
 
 /// The questions of the user in the chat of the active agent session.
 fn asked(a: &App) -> Vec<String> {

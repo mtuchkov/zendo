@@ -1,4 +1,5 @@
 //! The editor of the note pane and the float without an app (COMP-4).
+use crate::text::counts;
 use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
 use crate::testing;
 use crate::core::shared as core_shared;
@@ -168,11 +169,11 @@ fn the_end_of_write_mode_holds_the_saved_text() {
     update(&mut w, Msg::Mode(Mode::Write), testing::now());
     update(&mut w, Msg::Cursor { row: 2, col: 4 }, testing::now());
     update(&mut w, Msg::TypeStr("x \n\n".into()), testing::now());
-    let hashed = ui::lines_hashed();
+    let hashed = counts::lines_hashed();
     update(&mut w, Msg::Mode(Mode::Read), testing::now());
     assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
     assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
-    assert_eq!(ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(counts::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.held_hash(), None, "the edited text is keyed by its version");
 }
 
@@ -205,9 +206,9 @@ fn a_hold_of_the_same_text_hashes_nothing() {
     update(&mut w, Msg::Cursor { row: 2, col: 4 }, testing::now());
     update(&mut w, Msg::TypeStr("x".into()), testing::now());
     update(&mut w, Msg::Mode(Mode::Read), testing::now());
-    let (version, hashed) = (w.editor().version(), ui::lines_hashed());
+    let (version, hashed) = (w.editor().version(), counts::lines_hashed());
     update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntextx".into() }, testing::now());
-    assert_eq!(ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(counts::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.editor().version(), version, "the version stays");
     assert_eq!(w.held_hash(), None, "the text is keyed by its version");
 }

@@ -3,6 +3,7 @@
 //! `zendo-mock-cli`.
 
 use crate::common;
+use crate::common::session_key;
 use common::claude::{mock_claude, mock_claude_with};
 use common::waits::{looked_again, over, tick_until, within_three_runs_async};
 use common::{app, ctrl, draw, key, repo, typ, until};
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 #[cfg(unix)]
 use zendo::core::app::work::names;
-use zendo::core::app::{Cmd, Focus, Item, PasteInto, info, session_key};
+use zendo::core::app::{Cmd, Focus, Item, PasteInto, info};
 
 use zendo::core::names::STEP_TIME;
 use zendo::core::{agent, app as core_app, link};

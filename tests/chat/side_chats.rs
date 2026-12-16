@@ -2,6 +2,7 @@
 //! and the *no* to each of its permission requests, against the mock agent.
 
 use crate::common;
+use crate::common::session_key;
 
 use common::waits::WITHIN;
 use common::{config, ctrl, draw, key, repo, select_open_document, typ};
@@ -15,7 +16,6 @@ use std::{env, fs, process};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
 use zendo::agent::{self, AgentHandle, Cmd, Event};
-use zendo::core::app::session_key;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
 use zendo::runtime::Driver as App;
 

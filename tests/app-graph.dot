@@ -3625,6 +3625,10 @@ digraph app {
     "text::code_kinds::fn" [label="fn", shape=note];
     "text::code_kinds::CodeKinds" [label="CodeKinds"];
   }
+  subgraph "cluster_text::counts" {
+    label="text::counts";
+    "text::counts::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_text::decor" {
     label="text::decor";
     "text::decor::fn" [label="fn", shape=note];
@@ -9506,6 +9510,7 @@ digraph app {
   "core::ui::memo::fn" -> "core::ui::memo::Fast" [label="uses"];
   "core::ui::memo::fn" -> "docs::notes::Note" [label="reads"];
   "core::ui::memo::fn" -> "docs::notes::Note" [label="uses"];
+  "core::ui::memo::fn" -> "text::counts::fn" [label="uses"];
   "core::ui::memo::Memo" -> "core::ui::memo::fn" [label="uses"];
   "core::ui::memo::Fast" -> "core::ui::memo::fn" [label="uses"];
   "core::ui::fn" -> "core::app::cli::fn" [label="uses"];
@@ -13015,6 +13020,7 @@ digraph app {
   "text::ink::fn" -> "text::ink::Ink" [label="uses"];
   "text::ink::fn" -> "text::ink::Tone" [label="uses"];
   "text::ink::Row" -> "core::ui::theme::Theme" [label="uses"];
+  "text::ink::Row" -> "text::counts::fn" [label="uses"];
   "text::ink::Row" -> "text::highlight::Kind" [label="has"];
   "text::ink::Row" -> "text::highlight::Kind" [label="uses"];
   "text::ink::Row" -> "text::ink::Ink" [label="has"];

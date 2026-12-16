@@ -2,6 +2,7 @@
 //! board-watch.md): the MCP server of one session writes, the zendo app delivers to another.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::WITHIN;
 use common::{ctrl, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -13,7 +14,7 @@ use std::{env, fs, process, thread};
 use tokio::time;
 use zendo::board::tools::{Ctx, call};
 use zendo::board::{FUSE, How, Journal};
-use zendo::core::app::{Focus, Item, board as app_board, new, session_key};
+use zendo::core::app::{Focus, Item, board as app_board, new};
 use zendo::core::{agent, app, board_link, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::{board as zendo_board, runtime, session};

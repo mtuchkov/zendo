@@ -110,6 +110,16 @@ where
     (v + k, c + view_skips.get(k).copied().unwrap_or(0))
 }
 
+/// The source line and char, from 0, of the read cursor of the document that shows, in its text
+/// as read mode shows it; none when no document shows.
+pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
+    let note = info::note(app)?;
+    let src = ui::doc_lines(app, Pass::Front, note);
+    let shown = fit::shown(app, Pass::Front);
+    let cursor = app.docs.writer().view().cursor();
+    Some(shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], cursor))
+}
+
 /// Read → write: the editor cursor on the char of the read cursor.
 /// The lines of the editor are read in place: no copy of the note (BUDGET-1).
 pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {

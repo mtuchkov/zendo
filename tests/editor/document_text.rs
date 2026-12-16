@@ -17,6 +17,7 @@ use zendo::core::ui::theme;
 use zendo::core::{app as core_app, docs, editor, library, status, ui};
 use zendo::runtime::{Driver, clock, perform};
 use zendo::setup::state::Recap;
+use zendo::text::counts;
 use zendo::text::markdown;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -1107,14 +1108,14 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
     typ(&mut a, "x #tag");
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
-    let (lines, bytes) = (ui::lines_hashed(), ui::bytes_hashed());
+    let (lines, bytes) = (counts::lines_hashed(), counts::bytes_hashed());
     let area = ui::layout(&a, editor::Pass::Front)
         .editor_area()
         .expect("write mode shows");
     let _ = ui::write_plan(&a, editor::Pass::Front, area);
     let small = |what: &str| {
         assert!(
-            ui::bytes_hashed() - bytes < size / 8,
+            counts::bytes_hashed() - bytes < size / 8,
             "{what} hashes no text of the size of the note"
         )
     };
@@ -1129,7 +1130,7 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
         draw(&mut a, 80, 50);
     }
     assert_eq!(
-        ui::lines_hashed(),
+        counts::lines_hashed(),
         lines,
         "the moves and their draws hash no line of the editor"
     );
@@ -1932,7 +1933,7 @@ async fn write_mode_renders_and_reads_only_the_window() {
     }
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
-    let (made, bytes) = (blocks_made(&a), ui::bytes_hashed());
+    let (made, bytes) = (blocks_made(&a), counts::bytes_hashed());
     typ(&mut a, "x");
     let screen = draw(&mut a, 80, 50);
     assert!(
@@ -1959,7 +1960,7 @@ async fn write_mode_renders_and_reads_only_the_window() {
         made <= 2,
         "the block of the cursor line, and its live render: {made}"
     );
-    let bytes = ui::bytes_hashed() - bytes;
+    let bytes = counts::bytes_hashed() - bytes;
     assert!(
         bytes < size / 8,
         "the hashes read the window, not the note: {bytes} of {size}"
@@ -2000,16 +2001,16 @@ async fn read_mode_draws_only_the_window() {
         "the window has the rows of the model",
     );
     assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
-    let colored = ui::rows_colored();
+    let colored = counts::rows_colored();
     view_alone(&a, 80, 50);
-    let colored = ui::rows_colored() - colored;
+    let colored = counts::rows_colored() - colored;
     assert!(
         colored <= 3 * 50,
         "a draw colors the rows of the window, not the 10,000 of the note: {colored}"
     );
     let (made, bytes, size) = (
         blocks_made(&a),
-        ui::bytes_hashed(),
+        counts::bytes_hashed(),
         a.docs.writer().editor().text().len(),
     );
     key(&mut a, KeyCode::Down);
@@ -2019,7 +2020,7 @@ async fn read_mode_draws_only_the_window() {
         made,
         "a move of the cursor renders no block"
     );
-    let bytes = ui::bytes_hashed() - bytes;
+    let bytes = counts::bytes_hashed() - bytes;
     assert!(
         bytes < size / 8,
         "a move and its draw hash no text in the size of the note: {bytes} of {size}"
@@ -2056,12 +2057,12 @@ async fn a_move_in_the_window_renders_at_most_two_blocks() {
     draw(&mut a, 80, 50);
     let size = a.docs.writer().editor().text().len();
     for _ in 0..12 {
-        let (before, bytes) = (blocks_made(&a), ui::bytes_hashed());
+        let (before, bytes) = (blocks_made(&a), counts::bytes_hashed());
         key(&mut a, KeyCode::Down);
         draw(&mut a, 80, 50);
         let made = blocks_made(&a) - before;
         assert!(made <= 2, "a move renders two blocks at most: {made}");
-        let bytes = ui::bytes_hashed() - bytes;
+        let bytes = counts::bytes_hashed() - bytes;
         assert!(
             bytes < size / 8,
             "a move hashes the window, not the note: {bytes} of {size}"
@@ -2098,14 +2099,14 @@ async fn a_draw_in_write_mode_renders_nothing() {
         &[KeyCode::Char('`'), KeyCode::Char('`'), KeyCode::Char('`')],
     ] {
         keys.iter().for_each(|k| key(&mut a, *k));
-        let (made, colored) = (blocks_made(&a), ui::rows_colored());
+        let (made, colored) = (blocks_made(&a), counts::rows_colored());
         let screen = view_alone(&a, 80, 50);
         assert_eq!(
             blocks_made(&a),
             made,
             "the draw after {keys:?} renders no block"
         );
-        let colored = ui::rows_colored() - colored;
+        let colored = counts::rows_colored() - colored;
         assert!(
             colored <= 50,
             "the draw after {keys:?} colors the rows of the screen: {colored}"
@@ -2471,9 +2472,9 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
 fn work() -> [usize; 4] {
     [
         markdown::lines_read(),
-        ui::lines_hashed(),
-        ui::bytes_hashed(),
-        ui::made("tags"),
+        counts::lines_hashed(),
+        counts::bytes_hashed(),
+        counts::made("tags"),
     ]
 }
 
@@ -2851,11 +2852,11 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
         &format!("# B\n\n{note}"),
     );
     typ(&mut a, "y");
-    let before = ui::lines_hashed();
+    let before = counts::lines_hashed();
     let open = info::note(&a).expect("the note is open");
     let (key, _) = ui::read_key(&a, editor::Pass::Front, open, 80);
     assert_eq!(
-        ui::lines_hashed(),
+        counts::lines_hashed(),
         before,
         "the key hashes no line of the editor"
     );

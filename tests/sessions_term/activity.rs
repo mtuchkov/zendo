@@ -2,6 +2,7 @@
 //! that runs, the time since the last news, and the failed steps.
 
 use crate::common;
+use crate::common::session_key;
 use common::{app, ask_slow, config, draw, key, repo, typ, until};
 use ratatui::backend::TestBackend;
 use std::fs;
@@ -10,7 +11,7 @@ use std::time::Duration;
 use zendo::agent;
 use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app as core_app;
-use zendo::core::app::{Focus, attention, session_key, wake};
+use zendo::core::app::{Focus, attention, wake};
 use zendo::runtime::{Driver as App, clock};
 
 /// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the

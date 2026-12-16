@@ -3,6 +3,7 @@
 //! `ZENDO_UPDATE_SNAPSHOTS=1 cargo nextest run --test evidence snapshots::` writes their snapshots.
 
 use crate::common;
+use crate::common::fork_key;
 use crate::evidence;
 
 use common::waits::WITHIN;
@@ -201,7 +202,7 @@ async fn fork_blink() {
     a.switch_session(1);
     let at = a.now();
     let ended = zendo_agent::Event::TurnEnd {
-        key: side_chats::fork_key(fork),
+        key: fork_key(fork),
         stop: "end_turn".into(),
     };
     a.send_at(Msg::agent(ended), at);

@@ -1,5 +1,6 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
+use crate::common::session_key;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -538,7 +539,7 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
     ));
     log.push((
         Msg::agent(Event::Text {
-            key: core_app::session_key(0),
+            key: session_key(0),
             text: "an answer".into(),
         }),
         after(2800),
@@ -1339,10 +1340,7 @@ fn a_scan_places_its_new_group_in_a_thread() {
         .iter()
         .map(|b| (b.pgid, b.label.clone(), b.key.clone()))
         .collect();
-    assert_eq!(
-        found,
-        [(20, "sleep 9".to_string(), core_app::session_key(0))]
-    );
+    assert_eq!(found, [(20, "sleep 9".to_string(), session_key(0))]);
 }
 
 // FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure
@@ -1558,7 +1556,7 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
     typ(&mut app, "a question");
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
-    assert_eq!(key, core_app::session_key(2));
+    assert_eq!(key, session_key(2));
     app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
         key,
         why: "2026-11-18-a.md: no room".into(),

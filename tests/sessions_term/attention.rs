@@ -2,6 +2,8 @@
 //! of an agent session or the command of a terminal ends, and the sound button.
 
 use crate::common;
+use crate::common::fork_key;
+use crate::common::session_key;
 use common::waits::tick_until;
 use common::{ask_slow, config, ctrl, key, on_branch, repo, typ};
 use ratatui::Terminal;
@@ -16,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::agent::Event;
 use zendo::board::ids;
-use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info, session_key};
+use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info};
 use zendo::core::{agent, app, attention as core_attention, side_chats, transcript};
 use zendo::runtime::{Driver as App, clock};
 use zendo::session::{Command, State, shell};
@@ -349,7 +351,7 @@ async fn a_blinking_button_fades_to_the_accent_and_back() {
 async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
     let (root, mut a) = app_here("attn-fork");
     let fork = ids::fork(0, 0);
-    let key = side_chats::fork_key(fork);
+    let key = fork_key(fork);
     let sides = |msg| agent::Msg::Sides(msg);
     a.agent_msg(sides(side_chats::Msg::OpenFork {
         session: 0,

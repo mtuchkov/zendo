@@ -2,11 +2,12 @@
 //! and `up` and `down` in the chat input (docs/zendo/chat-history.md).
 
 use crate::common;
+use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::Path;
-use zendo::core::app::{ComposerMsg, Focus, Item, info, session_key};
+use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;
