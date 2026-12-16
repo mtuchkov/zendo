@@ -165,10 +165,7 @@ pub fn is_backup(path: &Path) -> bool {
 /// that did not end: nothing writes over it or removes it (WRITE-26, WRITE-30). A `name~~` that is
 /// a link to no file is no backup (WRITE-40).
 fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
-    match found(fs::symlink_metadata(backup))? {
-        Some(_) if !to_no_file(backup) => Err(waits(shown)),
-        _ => Ok(()),
-    }
+    if super::holds_backup(backup) { Err(waits(shown)) } else { Ok(()) }
 }
 
 /// Before a write of the file or of its backup, under its lock: a `name~~` that is a link to no

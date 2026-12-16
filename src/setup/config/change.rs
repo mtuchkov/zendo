@@ -63,9 +63,12 @@ pub fn failure(locks: &Path, path: &Path, error: &io::Error) -> String {
 /// The backup `name~~` of `path` that a write of zendo left when it did not end, or none (WRITE-23,
 /// FAIL-7): the message names the two files and the step for the user (FAIL-6). zendo does not
 /// write the file while the backup is there (WRITE-26), and no editor of zendo opens these files.
+/// A `name~~` that links to no file is no backup: the next write removes it (WRITE-40).
 pub fn left_backup(path: &Path) -> Option<String> {
     let backup = atomic::backup_for(path);
-    std_fs::symlink_metadata(&backup).ok()?;
+    if !atomic::holds_backup(&backup) {
+        return None;
+    }
     let (file, kept) = (path.display(), backup.display());
     Some(format!("{kept} holds the text of {file} from before a write of zendo that did not end, and zendo does not write {file} while it is there: compare the two files, keep the text that you want in {file}, then delete {kept}"))
 }

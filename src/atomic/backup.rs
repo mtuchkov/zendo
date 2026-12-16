@@ -28,7 +28,7 @@ impl Locked {
     /// file, counts as a backup that is there, so that no write goes past a backup that zendo
     /// cannot read; no file is no backup, as `versions` reads it.
     pub fn backup_there(&self) -> bool {
-        !fs::metadata(&self.backup).is_err_and(|e| super::no_file(&e))
+        super::holds_backup(&self.backup)
     }
 
     /// Keeps `text` in a new backup beside the file, which keeps what it holds (WRITE-19). A

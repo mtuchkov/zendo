@@ -4078,8 +4078,10 @@ digraph app {
   "agent::tool_events::Parts" -> "agent::ToolState" [label="has"];
   "atomic::in_place::Locked" -> "atomic::in_place::Step" [label="uses"];
   "atomic::in_place::Locked" -> "atomic::in_place::fn" [label="uses"];
+  "atomic::in_place::Locked" -> "atomic::lock::fn" [label="uses"];
   "atomic::in_place::Locked" -> "atomic::fn" [label="uses"];
   "atomic::in_place::fn" -> "atomic::in_place::Step" [label="uses"];
+  "atomic::in_place::fn" -> "atomic::lock::fn" [label="uses"];
   "atomic::in_place::fn" -> "atomic::fn" [label="uses"];
   "atomic::lock::fn" -> "atomic::in_place::Locked" [label="uses"];
   "atomic::lock::fn" -> "atomic::in_place::fn" [label="uses"];

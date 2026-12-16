@@ -109,3 +109,16 @@ fn a_note_whose_backup_waits_keeps_its_copy() {
     assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "a whole note");
     let _ = fs::remove_dir_all(&base);
 }
+
+// WRITE-40: a `name~~` beside a note that is a link to no file is no backup: the note
+// syncs, also when the user edits it only outside zendo.
+#[test]
+fn a_note_whose_backup_links_to_no_file_syncs() {
+    let (base, real, stage, locks) = folders("backup-link-to-no-file");
+    let note = real.join("n.md");
+    fs::write(&note, "a note").unwrap();
+    symlink(real.join("gone"), real.join("n.md~~")).unwrap();
+    mirror(&real, &stage, &locks).unwrap();
+    assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "a note", "the note syncs");
+    let _ = fs::remove_dir_all(&base);
+}

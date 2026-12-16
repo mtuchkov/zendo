@@ -102,8 +102,9 @@ fn copy(real: &Path, stage: &Path, kind: &FileType, locks: &Path) -> io::Result<
     let Some(held) = atomic::hold(locks, real)? else {
         return Ok(());
     };
-    // Under the lock no write runs: a backup beside the note is of a write that did not end.
-    if fs::symlink_metadata(atomic::backup_for(real)).is_ok() {
+    // Under the lock no write runs: a backup beside the note is of a write that did not end. A
+    // `name~~` that links to no file is no backup (WRITE-40).
+    if atomic::holds_backup(&atomic::backup_for(real)) {
         return Ok(());
     }
     let read = fs::read(real).and_then(|bytes| Ok((bytes, fs::metadata(real)?)));

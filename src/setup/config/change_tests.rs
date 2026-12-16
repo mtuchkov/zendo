@@ -5,6 +5,7 @@ use crate::runtime::test_folder;
 use std::fs;
 use std::cell::RefCell;
 use std::fs::Permissions;
+use std::os::unix::fs::symlink;
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.
 fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
@@ -184,4 +185,17 @@ fn the_start_reads_the_whole_config_during_a_write() {
     let (cfg, problems) = atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::UserConfig::read_in(&locks, &path));
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!((cfg.width, cfg.agent.as_deref(), cfg.music), (Some(80), Some("codex"), Some(false)));
+}
+
+// WRITE-35, WRITE-40: a `config.toml~~` that is a link to no file is no backup: the start and
+// doctor name no left backup, and a save writes the config and removes only the link.
+#[test]
+fn a_backup_link_to_no_file_is_no_left_backup() {
+    let (locks, path) = config_with("link-to-no-file", "width = 80\n");
+    let backup = path.with_file_name("config.toml~~");
+    symlink(path.with_file_name("gone"), &backup).unwrap();
+    assert_eq!(super::left_backup(&path), None, "a link to no file is no backup");
+    assert!(left_backups(&locks, &path).is_empty(), "the start and doctor name no backup");
+    super::super::UserConfig::update(&locks, &path, |u| u.music = Some(false)).unwrap();
+    assert!(fs::symlink_metadata(&backup).is_err(), "the save removed the link");
 }
