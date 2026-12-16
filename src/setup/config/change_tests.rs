@@ -199,3 +199,37 @@ fn a_backup_link_to_no_file_is_no_left_backup() {
     super::super::UserConfig::update(&locks, &path, |u| u.music = Some(false)).unwrap();
     assert!(fs::symlink_metadata(&backup).is_err(), "the save removed the link");
 }
+
+/// Takes the right to search a folder while it lives, and gives it back at its end, also when the
+/// test fails.
+struct Closed(PathBuf);
+
+impl Drop for Closed {
+    fn drop(&mut self) {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&self.0, Permissions::from_mode(0o755));
+    }
+}
+
+// FAIL-6, WRITE-26: a look at `name~~` that fails other than at no file is no backup that waits:
+// in a folder that zendo cannot search, the read of a settings file fails with the error of the
+// system, and the start and doctor name no left backup.
+#[test]
+fn a_folder_that_cannot_be_searched_shows_no_backup() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::io::ErrorKind;
+    let leftover = test_folder::temp("zendo-change-unsearchable").join("closed");
+    let _ = fs::set_permissions(&leftover, Permissions::from_mode(0o755));
+    let (locks, path) = config_with("unsearchable", "");
+    let closed = path.with_file_name("closed");
+    fs::create_dir_all(&closed).unwrap();
+    let file = closed.join("a.toml");
+    fs::write(&file, "a = 1\n").unwrap();
+    let held = atomic::lock(&locks, &file).unwrap();
+    fs::set_permissions(&closed, Permissions::from_mode(0o600)).unwrap();
+    let _closed = Closed(closed);
+    let read = held.read().map_err(|e| e.kind());
+    assert_eq!(read, Err(ErrorKind::PermissionDenied), "the error of the system");
+    drop(held);
+    assert_eq!(super::left_backup(&file), None, "no backup is named");
+}

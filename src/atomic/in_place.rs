@@ -163,8 +163,10 @@ pub fn is_backup(path: &Path) -> bool {
 
 /// A backup that this write did not make waits for a choice, or for the recovery of a write
 /// that did not end: nothing writes over it or removes it (WRITE-26, WRITE-30). A `name~~` that is
-/// a link to no file is no backup (WRITE-40).
+/// a link to no file is no backup (WRITE-40). A look at the name that fails stops the write with
+/// its own error (FAIL-6).
 fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
+    found(fs::symlink_metadata(backup))?;
     if super::holds_backup(backup) { Err(waits(shown)) } else { Ok(()) }
 }
 
@@ -180,7 +182,7 @@ pub(super) fn no_link_to_no_file(backup: &Path) -> io::Result<()> {
 
 /// Whether `path` is a link to no file, also through a file: a link to itself, or one that zendo
 /// may not follow, is not.
-fn to_no_file(path: &Path) -> bool {
+pub(super) fn to_no_file(path: &Path) -> bool {
     let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
     link && fs::metadata(path).is_err_and(|e| super::no_file(&e))
 }

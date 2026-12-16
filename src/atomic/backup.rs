@@ -24,9 +24,9 @@ impl Locked {
     }
 
     /// Whether the backup of the file is there, a backup that waits for the choice of the user
-    /// (WRITE-26): a write waits for it. It reads no byte. A look that fails, other than at no
-    /// file, counts as a backup that is there, so that no write goes past a backup that zendo
-    /// cannot read; no file is no backup, as `versions` reads it.
+    /// (WRITE-26): a write waits for it. It reads no byte, and reads the name as `holds_backup`
+    /// does: a link that zendo cannot follow counts as a backup that is there, so that no write
+    /// goes past a backup that zendo cannot read; no file is no backup, as `versions` reads it.
     pub fn backup_there(&self) -> bool {
         super::holds_backup(&self.backup)
     }
