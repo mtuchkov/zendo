@@ -81,18 +81,6 @@ impl Driver {
         world(&mut self.app)
     }
 
-    /// The core asks for the move of `old` to `target`, as the title of a closed float does
-    /// (FLOAT-20): the library passes the message up to the root, and its commands wait until the
-    /// next step, as while the runtime works on them.
-    pub fn move_asked(&mut self, old: &Path, target: &Path) {
-        let (old, target) = (old.to_path_buf(), target.to_path_buf());
-        let request = LibraryPlain::Request(Request::MoveFile { old, target });
-        let msg = Msg::docs(PlainMsg::Library(request));
-        let at = self.step_time();
-        let commands = self.commands_of(msg, at);
-        self.waiting.extend(commands);
-    }
-
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
     /// after a message, at the time of the steps (`step_time`).
     pub fn perform_now(&mut self, commands: Vec<app::Cmd>) {

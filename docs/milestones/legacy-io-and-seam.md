@@ -73,13 +73,14 @@ Until the end of the phase:
 - The item of `parent_doors` ends at 1 (decision D2): its reason names the 25 fields of `App` and
   the last door, `Agent::board_mut`, which serves the fuse test of the board.
 - The test driver keeps its methods, each a send of a message or of a key. Step 4 changed
-  `composer` to return `()`, since the outs of the chat input do not come back through `update`,
-  and `tests/editor/note_to_spec.rs` reads the input through a query. It moved `docs_msg` and
-  seven methods to step 5: `docs::Msg` is not `Send`.
+  `composer` to return `()`, as its outs do not come back through `update`, and
+  `tests/editor/note_to_spec.rs` reads the input through a query. It moved `docs_msg` and seven
+  methods to step 5: `docs::Msg` is not `Send`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
   fact of the runtime: `PlainMsg` narrows each child to the requests of a test, with `TryFrom`,
-  and has no fit of the read view. A root variant would raise `graph_core_cross_edges`, and a
-  variant of `docs::Msg` `tea_flat_messages`.
+  and no text, line or path that the editor saves; `Document` and `AskAnnotations` of the read
+  view write nothing. A root variant would raise `graph_core_cross_edges`, and a variant of
+  `docs::Msg` `tea_flat_messages`.
 - Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
   `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`).
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime

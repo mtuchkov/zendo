@@ -710,10 +710,16 @@ async fn the_question_shows_every_lost_change() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    let mine: String = (0..12)
-        .map(|n| format!("{}\n\n", paragraph(n, "mine")))
-        .collect();
-    a.editor(editor::Msg::Retitle(format!("# A\n\n{}", mine.trim_end())));
+    // The user writes the end of each paragraph again: `base` becomes `mine`.
+    for n in 0..12 {
+        let col = paragraph(n, "base").len();
+        a.editor(editor::Msg::Cursor {
+            row: 2 + 2 * n,
+            col,
+        });
+        (0..4).for_each(|_| key(&mut a, KeyCode::Backspace));
+        typ(&mut a, "mine");
+    }
     let theirs: String = (0..12)
         .map(|n| format!("{}\n\n", paragraph(n, "theirs")))
         .collect();
@@ -1026,7 +1032,14 @@ async fn edits_that_make_the_version_that_stays_say_nothing() {
     let mut a = conflict(&root);
     let path = root.join(A);
     key(&mut a, KeyCode::Esc);
-    a.editor(editor::Msg::Retitle("# A theirs\n\nfirst".into()));
+    // The user writes `theirs` over `mine` in the first line: the text is the version that stays.
+    a.editor(editor::Msg::Cursor { row: 0, col: 8 });
+    (0..4).for_each(|_| key(&mut a, KeyCode::Backspace));
+    typ(&mut a, "theirs");
+    assert_eq!(
+        a.docs.writer().editor().text().trim_end(),
+        "# A theirs\n\nfirst"
+    );
     a.save();
     key(&mut a, KeyCode::Char('n'));
     assert_eq!(read(&path).as_deref(), Some("# A theirs\n\nfirst\n"));

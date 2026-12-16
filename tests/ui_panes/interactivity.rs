@@ -805,8 +805,15 @@ fn driver_doc(a: &App) -> Option<PathBuf> {
 // the answer of the read comes after it: the file does not open, and the picker stays open.
 #[tokio::test]
 async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
-    let (root, mut a, before) = click_waits("inter-click-then-picker");
-    theme_picker(&mut a);
+    // The focus is on the note before the click, so only the picker changes the view after it.
+    let (root, mut a, before) =
+        click_waits_after("inter-click-then-picker", |a| a.focus_on(Focus::Note));
+    assert_eq!(
+        a.focus,
+        Focus::Note,
+        "the click keeps the focus on the note"
+    );
+    key(&mut a, KeyCode::Char('t'));
     assert!(a.picker.open(), "the picker stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open");
     let _ = fs::remove_dir_all(&root);
@@ -833,12 +840,6 @@ fn open_tree_in_chat(a: &mut App) {
     a.focus_on(Focus::Claude);
 }
 
-/// The theme picker opens from the chat: the user goes to the note, whose `t` opens it.
-fn theme_picker(a: &mut App) {
-    a.focus_on(Focus::Note);
-    key(a, KeyCode::Char('t'));
-}
-
 // INTER-9, TICKET-1 (A5R-40, A5R-50, A5R-60): the file of a step click opens only in the view of
 // the click: any panel, overlay, side panel or pane that the user opens, closes or focuses before
 // the answer of the read keeps the screen as it is. With no change, the same answer opens the file.
@@ -847,15 +848,17 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
     let changes: [(&str, Change, Change); 11] = [
         ("help", |_| {}, |a| key(a, KeyCode::F(1))),
         ("find", |_| {}, |a| a.open_find()),
-        ("picker", |_| {}, theme_picker),
-        // The user goes to the note, whose `o` opens the Notes view of the tree.
+        // The focus is on the note before the click, whose `t` opens the theme picker after it.
+        (
+            "picker",
+            |a| a.focus_on(Focus::Note),
+            |a| key(a, KeyCode::Char('t')),
+        ),
+        // The focus is on the note before the click, whose `o` opens the Notes view of the tree.
         (
             "notes",
-            |_| {},
-            |a| {
-                a.focus_on(Focus::Note);
-                key(a, KeyCode::Char('o'));
-            },
+            |a| a.focus_on(Focus::Note),
+            |a| key(a, KeyCode::Char('o')),
         ),
         ("tree", |_| {}, |a| a.toggle_tree()),
         (

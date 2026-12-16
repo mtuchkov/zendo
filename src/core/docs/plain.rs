@@ -12,11 +12,14 @@ use std::path::PathBuf;
 /// child, as a key, a click or a part of the core sends it, narrowed to the requests that a test
 /// sends (`EditorPlain`, `LibraryPlain`, `FindPlain`, `TreePlain` and `WorkPlain`, each with
 /// `TryFrom` from the `Msg` of its child). It carries no message of the group itself, as a write
-/// of a document or the follow of a move, and no message of a child that only the core composes,
-/// as a text that the editor holds or saves, or the news of the runtime: a test does not make the
-/// core write a text that it did not decide (CORE-3). Only a unit test of the runtime, which drives
-/// a model with no editor on a disk of its own, asks for the write of a document (`Write`); the
-/// program and the integration tests have no such message.
+/// of a document or the follow of a move, no text, line or path that the editor saves, and no news
+/// of the runtime: a test does not make the core write a text or move a file that it did not
+/// decide (CORE-3). Two messages that the core composes for the read view keep a plain form, as
+/// they write nothing: the render of its rows and the ask of annotations (`EditorPlain`). Only a
+/// unit test of the runtime, which drives a model on a disk of its own, asks for the write of a
+/// document (`Write`), a file operation of the tree with no question (`LibraryPlain::File`) or the
+/// move of a title (`FileRequest::MoveFile`); the program and the integration tests have no such
+/// message.
 #[derive(Debug)]
 pub enum PlainMsg {
     Library(LibraryPlain),

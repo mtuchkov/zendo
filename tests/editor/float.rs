@@ -1001,7 +1001,20 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     );
     let _ = fs::remove_dir_all(&root);
     let (root, mut a) = float_right_of_a_wide_tree("float-external-wide");
-    a.editor(editor::Msg::AsksExternal(true));
+    // Another program changes the saved note of the float, and its undo asks first (UNDO-12).
+    typ(&mut a, "mine");
+    a.save();
+    let path = a
+        .docs
+        .writer()
+        .path()
+        .cloned()
+        .expect("the float has a file");
+    let disk = fs::read_to_string(&path).unwrap();
+    fs::write(&path, format!("theirs\n\n{disk}")).unwrap();
+    a.reload();
+    ctrl(&mut a, 'z');
+    assert!(a.docs.writer().asks_external(), "the undo asks first");
     let at = click_on(&mut a, &Target::ExternalAnswer(true));
     assert!(
         !a.docs.writer().asks_external() && a.docs.writer().float().is_some(),

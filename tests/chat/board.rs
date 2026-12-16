@@ -14,7 +14,7 @@ use std::{env, fs, process, thread};
 use tokio::time;
 use zendo::board::tools::{Ctx, call};
 use zendo::board::{FUSE, How, Journal};
-use zendo::core::app::{Focus, Item, board as app_board, new};
+use zendo::core::app::{Focus, Item, new};
 use zendo::core::{agent, app, board_link, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::{board as zendo_board, runtime, session};
@@ -90,13 +90,49 @@ fn from_board(a: &App, n: usize) -> Vec<String> {
         })
 }
 
-/// The posts that the next question of session `n` carries: the query reads them, and the board
-/// marks them as seen, as it does when the question asks for them (BOARD-17).
-fn next_question_posts(a: &mut App, n: usize) -> String {
-    let text = app_board::posts_context(a, n);
-    let now = a.now.local.timestamp_millis().max(0) as u64;
-    a.agent_msg(agent::Msg::Board(board_link::Msg::Context { n, now }));
-    text
+/// The text of the question that the user asks with `question` in the chat of agent session `n`,
+/// as the agent got it: the posts that the question carries, which the board marks as seen
+/// (BOARD-17). It waits for the end of the turn, so that the next question goes at once.
+async fn next_question_posts(a: &mut App, n: usize, question: &str) -> String {
+    a.switch_session(n);
+    a.focus_on(Focus::Claude);
+    typ(a, question);
+    key(a, KeyCode::Enter);
+    let root = a.cfg.root.clone();
+    let line = format!("Question: {question}");
+    let sent = || asked(&root).into_iter().find(|text| text.ends_with(&line));
+    let ended = |x: &[&mut App]| {
+        x[0].agent
+            .threads()
+            .get(&session_key(n))
+            .is_some_and(|t| t.busy.is_none())
+    };
+    drive(
+        &mut [a],
+        "the question in the agent log, and its end",
+        |x| sent().is_some() && ended(x),
+    )
+    .await;
+    sent().unwrap_or_default()
+}
+
+/// The texts of the questions that zendo sent to the agent, from the agent log.
+fn asked(root: &Path) -> Vec<String> {
+    let log = fs::read_to_string(root.join(".zendo/agent.log")).unwrap_or_default();
+    let sent = log
+        .lines()
+        .filter_map(|l| l.split_once(" Stdin "))
+        .filter_map(|(_, json)| serde_json::from_str::<Value>(json).ok());
+    sent.filter(|m| m["method"] == "session/prompt")
+        .map(|m| {
+            let blocks = m["params"]["prompt"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let text: Vec<&str> = blocks.iter().filter_map(|b| b["text"].as_str()).collect();
+            text.join("\n")
+        })
+        .collect()
 }
 
 /// Tick the apps and feed their agent events until `done` holds, at most `WITHIN`; the failure
@@ -387,12 +423,13 @@ async fn a_post_reaches_another_repository() {
         a.agent.threads().values().all(|t| t.busy.is_none()),
         "no turn starts for a post"
     );
-    let first = next_question_posts(&mut a, 1);
+    let first = next_question_posts(&mut a, 1, "first").await;
     assert!(
         first.contains("port:5220") && first.contains("/another/repo"),
         "{first}"
     );
-    assert_eq!(next_question_posts(&mut a, 1), "", "one time");
+    let again = next_question_posts(&mut a, 1, "again").await;
+    assert!(!again.contains("port:5220"), "one time: {again}");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -428,8 +465,10 @@ async fn an_expired_lease_shows_its_age() {
     let v = tool(&server(&a, 4), "posts", json!({}));
     assert_eq!(v["posts"][0]["lease_live"], false);
     assert!(v["posts"][0]["expired_for_seconds"].is_u64());
-    assert!(next_question_posts(&mut a, 4).contains("lease expired"));
-    assert_eq!(next_question_posts(&mut a, 4), "", "one time");
+    let first = next_question_posts(&mut a, 4, "first").await;
+    assert!(first.contains("lease expired"), "{first}");
+    let again = next_question_posts(&mut a, 4, "again").await;
+    assert!(!again.contains("lease expired"), "one time: {again}");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -539,9 +578,10 @@ async fn the_author_hears_of_a_tombstone_once() {
         x[0].agent.board().state().history().count() == 1
     })
     .await;
-    let text = next_question_posts(&mut a, 2);
+    let text = next_question_posts(&mut a, 2, "first").await;
     assert!(text.contains("tombstoned by session 1 of /other"), "{text}");
-    assert_eq!(next_question_posts(&mut a, 2), "");
+    let again = next_question_posts(&mut a, 2, "again").await;
+    assert!(!again.contains("tombstoned"), "one time: {again}");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }

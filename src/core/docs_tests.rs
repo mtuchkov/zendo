@@ -633,11 +633,15 @@ fn the_group_takes_a_plain_message_as_the_message_of_its_child() {
     assert_eq!(*plain, read::PlainMsg::Place { row: 3, col: 1 });
 }
 
-// CORE-3 (finding 1 of the critic of step 5 of #188): a plain message is a request of a test, not
-// a fact of the runtime. A message that only the core composes has no plain form: the text and the
-// path that the editor holds or starts on, the text of a save, a rebase, the version that the user
-// takes, write mode, the news of the runtime, and the answers that the library takes from the
-// group. So no test can make the editor hold a forged text at a forged path and save it.
+// CORE-3 (finding 1 of the critics of steps 5 and 6 of #188): a plain message is a request of a
+// test, not a fact of the runtime. A message that only the core composes and that changes what the
+// editor saves has no plain form: the text and the path that the editor holds or starts on, a
+// title, the line of a task box, the text of a save, a rebase, the version that the user takes,
+// write mode; nor has the open of the float, the question of an undo, the news of the runtime, or
+// the answers that the library takes from the group. So no test can make the editor hold a text
+// that it did not type and save it. The render of rows of the read view and the ask of annotations
+// keep a plain form: they write nothing. Only a unit test of the runtime asks for the move of a
+// file (`FileRequest::MoveFile`, under `cfg(test)`).
 #[test]
 fn a_message_that_only_the_core_composes_has_no_plain_form() {
     let (path, text) = (PathBuf::from("/repo/docs/notes/forged.md"), "# Forged\n\nnot typed\n".to_string());
@@ -651,6 +655,10 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
         editor::Msg::Saved { path: path.clone() },
         editor::Msg::Mode(Mode::Write),
         editor::Msg::SaveText,
+        editor::Msg::Retitle(text.clone()),
+        editor::Msg::Line { row: 2, text: text.clone() },
+        editor::Msg::OpenFloat { error: None },
+        editor::Msg::AsksExternal(true),
     ];
     for msg in editor_facts {
         assert!(EditorPlain::try_from(msg).is_err(), "the editor has a plain form of a fact");

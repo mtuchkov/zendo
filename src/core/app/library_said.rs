@@ -24,6 +24,7 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         Out::Request(Request::OpenInTab { path, line }) => {
             note_tabs::open_in_tab(app, cmds, path, line)
         }
+        #[cfg(test)]
         Out::Request(Request::MoveFile { old, target }) => {
             apply::move_file(app, cmds, &old, &target)
         }

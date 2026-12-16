@@ -47,9 +47,10 @@ fn reload_msg() -> Msg {
     Msg::docs(PlainMsg::Library(LibraryPlain::Reload))
 }
 
-/// The float opens for a new note (FLOAT-1).
+/// The float opens for a new note, as `alt-n` opens it (FLOAT-1).
 fn float_msg() -> Msg {
-    Msg::docs(PlainMsg::Editor(EditorPlain::OpenFloat { error: None }))
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    Msg::Key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT))
 }
 
 /// Write mode starts on a new note (FILES-19).

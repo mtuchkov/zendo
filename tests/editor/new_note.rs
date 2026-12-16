@@ -5,7 +5,6 @@ use crate::common;
 
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
-use std::collections::BTreeMap;
 use std::fs;
 use std::fs::Permissions;
 use std::path::Path;
@@ -563,86 +562,5 @@ async fn a_new_note_written_again_takes_a_free_name() {
         None,
         "S76-22: a new note had no file that another program deleted"
     );
-    let _ = fs::remove_dir_all(&root);
-}
-
-/// The texts of the notes of `root`, by the name of their file.
-fn notes(root: &Path) -> BTreeMap<String, String> {
-    let dir = root.join("docs/notes");
-    fs::read_dir(&dir)
-        .unwrap()
-        .flatten()
-        .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
-        .map(|e| {
-            (
-                e.file_name().to_string_lossy().into_owned(),
-                fs::read_to_string(e.path()).unwrap(),
-            )
-        })
-        .collect()
-}
-
-// NOTE-35, WRITE-10, FLOAT-20 (S76-27): the core asked for the move of a note, and before the
-// answer a new note gets the old name of that note and is saved: the moved note keeps its text,
-// and the new note goes into a file of its own; nothing is lost.
-#[tokio::test]
-async fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
-    let name = format!("docs/notes/{}-plan.md", today());
-    let root = repo("new-note-moving", &[(&name, "# Plan\n\nthe first plan\n")]);
-    let mut a = app(&root);
-    let moved = root.join(format!("docs/notes/{}-the-first-plan.md", today()));
-    a.editor(editor::Msg::WriteNew);
-    a.focus_on(Focus::Note);
-    typ(&mut a, "# Plan");
-    key(&mut a, KeyCode::Enter);
-    typ(&mut a, "mine");
-    // The move waits while the new note is saved; the runtime does the move first, then the
-    // write, in the order of its lane.
-    a.move_asked(&root.join(&name), &moved);
-    a.save();
-    let texts = notes(&root);
-    assert_eq!(
-        fs::read_to_string(&moved).ok().as_deref(),
-        Some("# Plan\n\nthe first plan\n"),
-        "the moved note keeps its text: {texts:?}"
-    );
-    let mine: Vec<&String> = texts
-        .iter()
-        .filter(|(_, text)| text.contains("mine"))
-        .map(|(name, _)| name)
-        .collect();
-    assert_eq!(
-        mine.len(),
-        1,
-        "the new note is in a file of its own: {texts:?}"
-    );
-    assert_ne!(root.join("docs/notes").join(mine[0]), moved);
-    let _ = fs::remove_dir_all(&root);
-}
-
-// FILES-13, NOTE-35 (S76-35): two moves of a note in one step, and the first is refused, as another
-// program made a file under the second name after the last load: that file is not moved, and the
-// note keeps its file.
-#[tokio::test]
-async fn a_refused_move_takes_its_second_move_back_with_it() {
-    let root = repo("moves-refused", &[("docs/notes/a.md", "# A\n")]);
-    let mut a = app(&root);
-    let folder = root.join("docs/notes");
-    fs::write(folder.join("b.md"), "# Foreign\n").unwrap();
-    a.move_asked(&folder.join("a.md"), &folder.join("b.md"));
-    a.move_asked(&folder.join("b.md"), &folder.join("c.md"));
-    a.reload();
-    let texts = notes(&root);
-    assert_eq!(
-        texts.get("a.md").map(String::as_str),
-        Some("# A\n"),
-        "{texts:?}"
-    );
-    assert_eq!(
-        texts.get("b.md").map(String::as_str),
-        Some("# Foreign\n"),
-        "the file of the other program stays: {texts:?}"
-    );
-    assert!(!texts.contains_key("c.md"), "{texts:?}");
     let _ = fs::remove_dir_all(&root);
 }

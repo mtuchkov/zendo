@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::board::ids;
 use zendo::core::app::{Config, Focus, sub, wake};
-use zendo::core::{agent, app as core_app, editor, library, link, transcript, ui};
+use zendo::core::{app as core_app, editor, library, transcript, ui};
 use zendo::docs::disk;
 use zendo::keys::Pane;
 use zendo::runtime;
@@ -343,22 +343,14 @@ pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
     a.transcript(transcript::Msg::OpenStepFile { place, line });
 }
 
-/// The agent process starts, as the first question or the chat starts it: the link of the agent
-/// group gets the start with the agent of the config (CLAUDE-1).
+/// The agent process starts, as the chat starts it when the user opens it: the open of the chat
+/// starts it through `chat::ensure_agent`, with its checks, and the focus goes back to the pane
+/// that had it (CLAUDE-1).
 #[allow(dead_code)]
 pub fn start_agent(a: &mut App) {
-    let (command, env, root) = (
-        a.cfg.agent.clone(),
-        a.cfg.agent_env.vars.clone(),
-        a.cfg.root.clone(),
-    );
-    let log = state::dir(&root).join("agent.log");
-    a.agent_msg(agent::Msg::Link(link::Msg::Start {
-        command,
-        env,
-        root,
-        log,
-    }));
+    let focus = a.focus;
+    a.open_panel();
+    a.focus_on(focus);
 }
 
 /// The model runs by its timers, as the program does with no input, until the chat transcript ends

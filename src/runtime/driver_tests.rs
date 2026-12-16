@@ -3,7 +3,9 @@ use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, session, test_folder};
 use crate::core::{app, status, tips};
+use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::editor::{self, read};
+use crate::core::shared::FileRequest;
 use crate::core::app::{Task, fit};
 use crate::setup::config;
 use crate::testing::waits;
@@ -12,7 +14,8 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::panic::{self, AssertUnwindSafe};
 use std::{fs, mem, thread};
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 // WRITE-17, A3R-82: the driver of the tests reads the config and the keymap file at its start under
@@ -201,7 +204,7 @@ fn a_message_after_a_step_of_the_driver_does_not_take_the_time_back() {
     term.draw(|f| d.draw(f)).unwrap();
     let start = model_now(&d);
     // The core asks for a move: its commands wait, as while the runtime works on them.
-    d.move_asked(&root.join("docs/notes/b.md"), &root.join("docs/notes/c.md"));
+    move_waits(&mut d, &root.join("docs/notes/b.md"), &root.join("docs/notes/c.md"));
     // The clock of the driver moves on with no message, and the next draw does the commands.
     d.passed += Duration::from_secs(5);
     term.draw(|f| d.draw(f)).unwrap();
@@ -235,7 +238,7 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
     ];
     for (name, path) in &paths {
         // The move waits; its answer goes through `update` and sets the time of the model.
-        d.move_asked(&root.join("docs/notes/b.md"), &root.join("docs/notes/c.md"));
+        move_waits(&mut d, &root.join("docs/notes/b.md"), &root.join("docs/notes/c.md"));
         d.passed += Duration::from_secs(5);
         path(&mut d);
         assert!(d.waiting().is_empty(), "{name} did the commands that waited");
@@ -244,13 +247,24 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// The core asks for the move of `old` to `target`, as the title of a closed float does
+/// (FLOAT-20): a request that only a unit test sends (`cfg(test)`). Its commands wait until the
+/// next step, as while the runtime works on them.
+fn move_waits(d: &mut Driver, old: &Path, target: &Path) {
+    let (old, target) = (old.to_path_buf(), target.to_path_buf());
+    let request = LibraryPlain::Request(FileRequest::MoveFile { old, target });
+    let at = d.step_time();
+    let commands = d.commands_of(app::Msg::docs(PlainMsg::Library(request)), at);
+    d.waiting.extend(commands);
+}
+
 /// A request of the driver with no key, by its name.
 type Request<'a> = (&'a str, Box<dyn Fn(&mut Driver) + 'a>);
 
 // CORE-3, COMP-5 (decision D3 of #188): each request of the driver with no key comes to the core
 // as a message of the child that owns the work, which passes it up to the root: only a message
-// marks that the next draw sends `Frame` first, and the root does the work. `asks_now` and
-// `move_asked` give their commands back, so they show the time of the message instead.
+// marks that the next draw sends `Frame` first, and the root does the work. `asks_now` gives its
+// commands back, and the commands of a move wait, so they show the time of the message instead.
 #[test]
 fn the_requests_of_the_driver_come_as_messages() {
     let root = test_folder::temp("zendo-driver-requests");
@@ -293,7 +307,7 @@ fn the_requests_of_the_driver_come_as_messages() {
     let (old, target) = (root.join("docs/notes/b.md"), root.join("docs/notes/c.md"));
     let asked: Vec<Request<'_>> = vec![
         ("asks_now", Box::new(|d| drop(d.asks_now()))),
-        ("move_asked", Box::new(|d| d.move_asked(&old, &target))),
+        ("move_waits", Box::new(|d| move_waits(d, &old, &target))),
     ];
     d.freeze();
     for (name, request) in &asked {
@@ -358,26 +372,111 @@ fn the_commands_of_a_waiting_message_wait_for_the_next_step() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CORE-3 (finding 1 of the critic of step 5 of #188): the probe of the critic. A test cannot make
-// the editor start on, or hold, a forged text at a forged path and then save it: the driver
-// refuses each message that only the core composes, and the save writes no file.
+// CORE-3 (finding 1 of the critics of step 5 of #188): the probes of the critics. A test cannot
+// make the editor start on, or hold, a forged text at a forged path, or set a title or a line that
+// it did not type, and then save it: the driver refuses each message that only the core composes,
+// and the save changes no file, in read mode, on a note or on a file of code that the test opened.
 #[test]
 fn a_forged_write_cannot_be_sent() {
     let root = test_folder::temp("zendo-driver-forged-write");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    let (note, code) = (root.join("docs/notes/a.md"), root.join("src/forged.rs"));
+    fs::write(&note, "# A\n\nfirst\n").unwrap();
+    fs::write(&code, "fn main() {}\n").unwrap();
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
     let mut d = Driver::new(config).unwrap();
     let (path, text) = (root.join("docs/notes/forged.md"), "# Forged\n\nnot typed\n".to_string());
-    let forged = [
-        editor::Msg::StartOn { text: text.clone(), path: path.clone() },
-        editor::Msg::Hold { path: path.clone(), text },
+    let forged = |text: &str| [
+        editor::Msg::StartOn { text: text.to_string(), path: path.clone() },
+        editor::Msg::Hold { path: path.clone(), text: text.to_string() },
+        editor::Msg::Retitle(text.to_string()),
+        editor::Msg::Line { row: 2, text: "FORGED LINE".into() },
     ];
-    for msg in forged {
-        let sent = panic::catch_unwind(AssertUnwindSafe(|| d.editor(msg)));
-        assert!(sent.is_err(), "the driver refuses the message");
-    }
-    d.save();
+    let refused = |d: &mut Driver, text: &str| {
+        for msg in forged(text) {
+            let sent = panic::catch_unwind(AssertUnwindSafe(|| d.editor(msg)));
+            assert!(sent.is_err(), "the driver refuses the message");
+        }
+        d.save();
+    };
+    refused(&mut d, &text);
     assert!(!path.exists(), "no forged file");
+    d.open_file(note.clone());
+    refused(&mut d, &text);
+    assert_eq!(fs::read_to_string(&note).unwrap(), "# A\n\nfirst\n", "the note keeps its text");
+    d.open_file(code.clone());
+    refused(&mut d, "// forged\n");
+    assert_eq!(fs::read_to_string(&code).unwrap(), "fn main() {}\n", "the file of code keeps its text");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A driver on a repository of its own with the notes `files`, each a name in `docs/notes` and
+/// its text.
+fn on_notes(name: &str, files: &[(&str, &str)]) -> (PathBuf, Driver) {
+    let root = test_folder::temp(name);
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    for (file, text) in files {
+        fs::write(root.join("docs/notes").join(file), text).unwrap();
+    }
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    (root, Driver::new(config).unwrap())
+}
+
+/// The texts of the notes of `root`, by the name of their file.
+fn note_texts(root: &Path) -> BTreeMap<String, String> {
+    let texts = fs::read_dir(root.join("docs/notes")).unwrap().flatten();
+    texts.map(|e| (e.file_name().to_string_lossy().into_owned(), fs::read_to_string(e.path()).unwrap())).collect()
+}
+
+/// The keys of `text`, one after the other.
+fn type_keys(d: &mut Driver, text: &str) {
+    text.chars().for_each(|c| d.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+}
+
+// NOTE-35, WRITE-10, FLOAT-20 (S76-27): the core asked for the move of a note, and before the
+// answer a new note gets the old name of that note and is saved: the moved note keeps its text,
+// and the new note goes into a file of its own; nothing is lost. The move is a request that only a
+// unit test sends: no key of the user makes the commands of a move of the core wait.
+#[test]
+fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
+    let today = super::clock::now().today().format("%Y-%m-%d").to_string();
+    let name = format!("{today}-plan.md");
+    let (root, mut d) = on_notes("zendo-driver-new-note-moving", &[(&name, "# Plan\n\nthe first plan\n")]);
+    let moved = root.join(format!("docs/notes/{today}-the-first-plan.md"));
+    d.editor(editor::Msg::WriteNew);
+    d.focus_on(app::Focus::Note);
+    type_keys(&mut d, "# Plan");
+    d.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    type_keys(&mut d, "mine");
+    // The move waits while the new note is saved; the runtime does the move first, then the
+    // write, in the order of its lane.
+    move_waits(&mut d, &root.join("docs/notes").join(&name), &moved);
+    d.save();
+    let texts = note_texts(&root);
+    assert_eq!(fs::read_to_string(&moved).ok().as_deref(), Some("# Plan\n\nthe first plan\n"), "the moved note keeps its text: {texts:?}");
+    let mine: Vec<&String> = texts.iter().filter(|(_, text)| text.contains("mine")).map(|(name, _)| name).collect();
+    assert_eq!(mine.len(), 1, "the new note is in a file of its own: {texts:?}");
+    assert_ne!(root.join("docs/notes").join(mine[0]), moved);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FILES-13, NOTE-35 (S76-35): two moves of a note in one step, and the first is refused, as another
+// program made a file under the second name after the last load: that file is not moved, and the
+// note keeps its file.
+#[test]
+fn a_refused_move_takes_its_second_move_back_with_it() {
+    let (root, mut d) = on_notes("zendo-driver-moves-refused", &[("a.md", "# A\n")]);
+    let folder = root.join("docs/notes");
+    fs::write(folder.join("b.md"), "# Foreign\n").unwrap();
+    move_waits(&mut d, &folder.join("a.md"), &folder.join("b.md"));
+    move_waits(&mut d, &folder.join("b.md"), &folder.join("c.md"));
+    d.reload();
+    let texts = note_texts(&root);
+    assert_eq!(texts.get("a.md").map(String::as_str), Some("# A\n"), "{texts:?}");
+    assert_eq!(texts.get("b.md").map(String::as_str), Some("# Foreign\n"), "the file of the other program stays: {texts:?}");
+    assert!(!texts.contains_key("c.md"), "{texts:?}");
     let _ = fs::remove_dir_all(&root);
 }

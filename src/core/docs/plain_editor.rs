@@ -1,20 +1,21 @@
 //! The messages of the editor that a test sends, in plain data: a request of a test, not a fact
-//! of the runtime (CORE-3, issue #188). The texts and the paths that only the core gives the editor
-//! have no plain form: a held text, a change from outside, the start of write mode on a text, the
-//! text of a save, a rebase, the version that the user takes, and the news of the runtime. So a
-//! test does not make the editor write a text that the core did not decide.
+//! of the runtime (CORE-3, issue #188). A text or a line that the editor saves, and a path, have
+//! no plain form: a held text, a change from outside, the start of write mode on a text, a title,
+//! a line of a task box, the text of a save, a rebase, the version that the user takes, the open
+//! of the float, the question of an undo, and the news of the runtime. So a test does not make
+//! the editor write a text that the core did not decide. Two messages that only the core composes
+//! keep a plain form, as they change only what the read view shows and write nothing: the render
+//! of rows of the read view (`Document`, as a page down asks for it) and the ask of annotations
+//! (`AskAnnotations`, as the fit asks for it).
 use crate::core::editor::{DocumentChange, Mode, Msg, read};
 
-/// A message of the editor that a test sends, as a key or a click sends it: each variant is the
-/// one of `editor::Msg` with its name, but `ReadMode`, which is `Mode(Mode::Read)`.
+/// A message of the editor that a test sends, as a key or a click sends it, or as the core asks
+/// the read view (`Document`, `AskAnnotations`): each variant is the one of `editor::Msg` with its
+/// name, but `ReadMode`, which is `Mode(Mode::Read)`.
 #[derive(Debug)]
 pub enum EditorPlain {
     Anchor((usize, usize)),
     AskAnnotations(Vec<(usize, usize)>),
-    AsksExternal(bool),
-    OpenFloat {
-        error: Option<String>,
-    },
     CloseFloat,
     Cursor {
         row: usize,
@@ -22,14 +23,9 @@ pub enum EditorPlain {
     },
     Document(Box<DocumentChange>),
     EndSay,
-    Line {
-        row: usize,
-        text: String,
-    },
     /// Read mode: a test starts write mode only with a key or with `WriteNew`.
     ReadMode,
     Read(read::PlainMsg),
-    Retitle(String),
     Save,
     TypeStr(String),
     WriteNew,
@@ -43,16 +39,12 @@ impl TryFrom<Msg> for EditorPlain {
         Ok(match msg {
             Msg::Anchor(at) => EditorPlain::Anchor(at),
             Msg::AskAnnotations(reserve) => EditorPlain::AskAnnotations(reserve),
-            Msg::AsksExternal(open) => EditorPlain::AsksExternal(open),
-            Msg::OpenFloat { error } => EditorPlain::OpenFloat { error },
             Msg::CloseFloat => EditorPlain::CloseFloat,
             Msg::Cursor { row, col } => EditorPlain::Cursor { row, col },
             Msg::Document(change) => EditorPlain::Document(change),
             Msg::EndSay => EditorPlain::EndSay,
-            Msg::Line { row, text } => EditorPlain::Line { row, text },
             Msg::Mode(Mode::Read) => EditorPlain::ReadMode,
             Msg::Read(msg) => EditorPlain::Read(*msg),
-            Msg::Retitle(title) => EditorPlain::Retitle(title),
             Msg::Save => EditorPlain::Save,
             Msg::TypeStr(text) => EditorPlain::TypeStr(text),
             Msg::WriteNew => EditorPlain::WriteNew,
@@ -67,16 +59,12 @@ impl EditorPlain {
         match self {
             EditorPlain::Anchor(at) => Msg::Anchor(at),
             EditorPlain::AskAnnotations(reserve) => Msg::AskAnnotations(reserve),
-            EditorPlain::AsksExternal(open) => Msg::AsksExternal(open),
-            EditorPlain::OpenFloat { error } => Msg::OpenFloat { error },
             EditorPlain::CloseFloat => Msg::CloseFloat,
             EditorPlain::Cursor { row, col } => Msg::Cursor { row, col },
             EditorPlain::Document(change) => Msg::Document(change),
             EditorPlain::EndSay => Msg::EndSay,
-            EditorPlain::Line { row, text } => Msg::Line { row, text },
             EditorPlain::ReadMode => Msg::Mode(Mode::Read),
             EditorPlain::Read(msg) => Msg::Read(Box::new(msg)),
-            EditorPlain::Retitle(title) => Msg::Retitle(title),
             EditorPlain::Save => Msg::Save,
             EditorPlain::TypeStr(text) => Msg::TypeStr(text),
             EditorPlain::WriteNew => Msg::WriteNew,

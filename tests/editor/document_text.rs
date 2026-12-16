@@ -285,7 +285,7 @@ async fn two_floats_opened_at_one_time_show_their_own_text() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let float = |a: &mut Driver, typed: &str| {
-        a.editor(EditorMsg::OpenFloat { error: None });
+        a.on_key(KeyEvent::new(KeyCode::Char('n'), event::KeyModifiers::ALT));
         let opened = a.docs.writer().float().map(|f| f.opened);
         typ(a, typed);
         let screen = draw(a, 80, 30).join("\n");
@@ -2279,24 +2279,38 @@ fn write_mode_on(name: &str, body: &str, row: usize) -> (PathBuf, Driver) {
     (root, a)
 }
 
-// DOC-1, DOC-7 (D21-1): a line that the app sets in write mode, far from the cursor, shows in the
-// rows of the model at the next draw, before any other change of the text: the change names its
-// own row.
+// DOC-1, DOC-7, TEXT-14 (D21-1): a line that the app sets in write mode, far from the cursor, as a
+// click on the box of a task sets it, shows in the rows of the model at the next draw, before any
+// other change of the text: the change names its own row.
 #[tokio::test]
 async fn a_line_set_in_write_mode_shows_at_the_next_draw() {
     let paragraphs: String = (0..40)
-        .map(|i| format!("paragraph {i} of the note\n\n"))
+        .map(|i| match i {
+            2 => "- [ ] task 2 of the note\n\n".to_string(),
+            _ => format!("paragraph {i} of the note\n\n"),
+        })
         .collect();
     let (root, mut a) = write_mode_on("doc-text-line-set", &format!("# A\n\n{paragraphs}"), 20);
-    assert_eq!(a.docs.writer().editor().lines[6], "paragraph 2 of the note");
-    a.editor(EditorMsg::Line {
-        row: 6,
-        text: "a line that the app set".into(),
-    });
+    assert_eq!(
+        a.docs.writer().editor().lines[6],
+        "- [ ] task 2 of the note"
+    );
+    let screen = draw(&mut a, 80, 50);
+    let y = screen
+        .iter()
+        .position(|r| r.contains('☐'))
+        .unwrap_or_else(|| panic!("the box of the task: {screen:#?}"));
+    let x = screen[y].chars().position(|c| c == '☐').unwrap();
+    click(&mut a, x as u16, y as u16);
+    assert_eq!(
+        a.docs.writer().editor().row,
+        20,
+        "the cursor stays far from the task"
+    );
     let screen = draw(&mut a, 80, 50);
     assert!(
-        screen.iter().any(|r| r.contains("a line that the app set"))
-            && !screen.iter().any(|r| r.contains("paragraph 2 of")),
+        screen.iter().any(|r| r.contains("☑ task 2 of the note"))
+            && !screen.iter().any(|r| r.contains('☐')),
         "{screen:#?}"
     );
     let _ = fs::remove_dir_all(&root);

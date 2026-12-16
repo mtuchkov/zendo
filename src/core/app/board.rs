@@ -104,13 +104,6 @@ pub fn board_posts_context(app: &mut App, n: usize) -> String {
     outs.into_iter().find_map(context).unwrap_or_default()
 }
 
-/// The posts that the next question of session `n` carries, read with no change: a query
-/// (BOARD-17, CORE-3).
-pub fn posts_context(app: &App, n: usize) -> String {
-    let now = app.now.local.timestamp_millis().max(0) as u64;
-    app.agent.board().unseen_posts(n, now)
-}
-
 fn board_state(app: &App, n: usize) -> &'static str {
     let t = app.agent.threads().get(&key_of_id(n));
     match () {
