@@ -24,13 +24,13 @@ use start::{begin, open_screen, started, tell_the_sync, told_the_terminal};
 use effects::run as executor_run;
 use frame::{Redraw, Screen, draw, shown, written};
 
-use crate::core::app::{App, Commands, Msg, cli, step, sub, wake};
+use crate::core::app::{App, Msg, query, step, sub, wake};
 use crate::runtime::{EXIT_LIMIT, Executor, budget, clock, exit, frames, tty};
 use anyhow::Result;
 use ratatui::crossterm::event::Event;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
-use crate::core::app;
+use crate::core::{app, exit as core_exit};
 use crate::runtime::pointer::Mouse;
 use ratatui::backend::Backend;
 use std::mem;
@@ -230,27 +230,21 @@ fn of_core(commands: Vec<app::Cmd>) -> Vec<app::Cmd> {
     commands
 }
 
-/// The result of a step of the core and its commands, which `of_core` takes.
-fn stepped<T>((value, commands): (T, Vec<app::Cmd>)) -> (T, Vec<app::Cmd>) {
-    (value, of_core(commands))
-}
-
 /// The most results that the loop takes before it draws again.
 const RESULTS_AT_ONCE: usize = 256;
 
-/// The commands that the steps of the loop outside `update` left go to the executor. At a quit,
-/// the exit of `runtime::exit` in its order: the writes of documents within the limit while the
-/// screen draws, then the steps of the quit, then the rest of the commands in order (WRITE-7). A
-/// write that fails keeps zendo open. True when the program ends; `given_up` gets what the exit
-/// gave up, for the terminal after it (S76-5).
+/// At a quit, the exit of `runtime::exit` in its order: the writes of documents within the limit
+/// while the screen draws, then the steps of the quit, which the message of the exit asks for and
+/// the query `quits` answers (CORE-3), then the rest of the commands in order (WRITE-7). A write
+/// that fails keeps zendo open. True when the program ends; `given_up` gets what the exit gave up,
+/// for the terminal after it (S76-5).
 async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, results: &mut mpsc::UnboundedReceiver<Msg>, (given_up, deadline): (&mut Option<String>, &mut Option<Instant>)) -> bool {
-    executor_run(executor, of_core(step::finish(app, Commands::default())));
     let step = |app: &mut App, executor: &Executor, msg: Msg| send(app, executor, msg);
     let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
     let settle = |app: &mut App, executor: &Executor| {
-        let (quits, commands) = stepped(step::run(app, cli::settle_quit));
-        executor_run(executor, commands);
+        send(app, executor, Msg::Exit(core_exit::Msg::Settle));
+        let quits = query::quits(app);
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).
         if quits {

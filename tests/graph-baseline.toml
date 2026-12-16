@@ -9,7 +9,7 @@
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
 # allows (the messages, the commands, the subscriptions with what they carry, and the types of the
 # seam and of the queries) does not count (CORE-3).
-graph_cross_edges = 1229
+graph_cross_edges = 1226
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
@@ -72,7 +72,7 @@ tea_components_without_alone_test = 5
 # arguments of `init` (CORE-6) count not; a model is named whole, and a part of it counts. Another
 # `update` of a child or of a part of the root counts: the runtime gives each message to the root.
 # A key of phase 3 of the structural refactor: the plan of #188 (pull requests 2 to 7) drives it to 0.
-tea_runtime_past_update = 35
+tea_runtime_past_update = 28
 
 # Distinct calls of free functions of src/core in the unit tests of src/runtime (`*_tests.rs`)
 # and in the integration tests of tests/, past the seam of tea_runtime_past_update (CORE-3): a test
@@ -82,7 +82,7 @@ tea_runtime_past_update = 35
 # integration test a path of `zendo`, or of a name that a `use` of zendo brings in its module or its
 # function, names the core; `crate` names the test program. Decision D1 of the plan of #188 adds
 # the key; phase 3 of the structural refactor drives it to 0.
-tea_tests_past_update = 159
+tea_tests_past_update = 158
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception

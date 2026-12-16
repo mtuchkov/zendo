@@ -142,6 +142,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let codex_config = codex.map(|home| codex_trust::config_of(&cfg.agent_env.vars, home));
     let root = cfg.root.clone();
     let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
+    let find_api = link::Msg::FindApi { kind, hints: user.hint_model(kind), env: cfg.agent_env.vars.clone() };
     let mut app = App {
         identity,
         now: at,
@@ -173,6 +174,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         red: Default::default(),
         responsiveness: Responsiveness::for_process(measured),
         quit: false,
+        exit: Default::default(),
         font_tip: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),
@@ -190,17 +192,22 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         fork_waits: Default::default(),
         key_seq: key_seq::KeySeq::default(),
     };
-    settings_file(&mut app, cmds, user, at);
-    cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
-    let env = app.cfg.agent_env.vars.clone();
-    events::agent_msg(&mut app, cmds, agent::Msg::Link(link::Msg::FindApi { kind, hints: user.hint_model(kind), env }));
-    files::reload(&mut app, cmds);
-    if connect {
-        with_agent(&mut app, cmds, user);
-    }
+    first_asks(&mut app, cmds, (user, at), (find_api, connect));
     place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
     let first = step::finish(&mut app, mem::take(cmds));
     (app, first)
+}
+
+/// The first asks of the start, in their order: the settings of the config file, the saved state,
+/// the light model (`find_api`), the documents, and with `connect` the agent.
+fn first_asks(app: &mut App, cmds: &mut Commands, (user, at): (&UserConfig, At), (find_api, connect): (link::Msg, bool)) {
+    settings_file(app, cmds, user, at);
+    cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
+    events::agent_msg(app, cmds, agent::Msg::Link(find_api));
+    files::reload(app, cmds);
+    if connect {
+        with_agent(app, cmds, user);
+    }
 }
 
 /// The start with the agent: it connects, and the search for the syntaxes that the agent can find

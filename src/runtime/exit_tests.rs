@@ -1,13 +1,13 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
-use crate::core::app::{App, Cmd, Commands, Mode, Msg, cli, conflict, files, files_apply, find, fit, float, info, input, library_said, modes, overlays, step};
+use crate::core::app::{App, Cmd, Commands, Mode, Msg, cli, conflict, files, files_apply, find, fit, float, info, input, library_said, modes, overlays, query, step};
 use crate::runtime::perform::Context;
 use crate::testing::waits::{WITHIN, never_answers, wait_until};
 use crate::testing::{over, within_three_runs, within_three_runs_now};
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use crate::{keys, runtime};
-use crate::core::{app, conflicts, docs, library, picker, writes};
+use crate::core::{app, conflicts, docs, exit as core_exit, library, picker, writes};
 use crate::core::app::new::tests;
 use crate::docs::notes;
 use crate::keys::KeyConfig;
@@ -371,15 +371,46 @@ async fn one_limit_holds_across_the_calls_of_the_exit() {
     .await;
 }
 
-/// The exit with the steps of the quit of the program (`settle_quit`).
+/// The exit with the steps of the quit of the program, as the loop runs them: the message of the
+/// exit, and the query of the end (CORE-3).
 async fn exit_settled(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>) -> Exit {
     let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
     let settle = |app: &mut App, executor: &Executor| {
-        let (quits, cmds) = step::run(app, cli::settle_quit);
-        cmds.into_iter().for_each(|c| executor.run(c));
-        quits
+        step(app, executor, Msg::Exit(core_exit::Msg::Settle));
+        query::quits(app)
     };
     exit(app, executor, answers, Instant::now() + WITHIN, (step, settle), |_: &mut App, _: &Executor| {}).await
+}
+
+#[tokio::test]
+async fn the_exit_with_no_write_ends_through_the_message_of_the_exit() {
+    // WRITE-7, CORE-3: with no write and no terminal, the steps of the quit, which the loop asks
+    // for with the message of the exit, end zendo, and the exit gives up nothing.
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_with(disk, Context::default(), results);
+    let mut app = tests::app();
+    let quit = Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    step::update(&mut app, quit, clock::now()).into_iter().for_each(|c| executor.run(c));
+    assert!(!query::quits(&app), "the quit key decides no end");
+    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(None));
+    assert!(query::quits(&app), "the steps of the quit end zendo");
+}
+
+#[tokio::test]
+async fn what_the_exit_gave_up_shows_on_its_last_screen() {
+    // WRITE-7, FAIL-6: the words of what the exit gave up go to the status bar with a message of
+    // the core, and the last draw shows them.
+    let (mut app, mut executor, mut answers) = quitting("never\n");
+    let mut last = String::new();
+    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let draw = |app: &mut App, _: &Executor| {
+        drop(step::update(app, Msg::Resize { width: 100, height: 20 }, clock::now()));
+        last = screen(app);
+    };
+    let exit = exit(&mut app, &mut executor, &mut answers, Instant::now() + Duration::from_millis(200), (step, |_: &mut App, _: &Executor| true), draw).await;
+    assert!(matches!(exit, Exit::Ends(Some(_))), "{exit:?}");
+    assert!(last.contains("zendo ended before"), "{last}");
 }
 
 #[tokio::test]

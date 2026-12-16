@@ -8,8 +8,8 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
-use crate::core::app::{App, Msg, cli, info, input, step};
-use crate::core::{app, docs};
+use crate::core::app::{App, Msg, cli, step};
+use crate::core::{app, docs, exit as core_exit, status};
 use crate::runtime::{clock, writer};
 use std::{iter, time as std_time};
 use std::path::PathBuf;
@@ -101,8 +101,9 @@ fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, d
 /// still runs.
 fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let why = why?;
-    // The commands of this step have no executor to go to: it ends.
-    let ((), _late) = step::run(app, |app, _| info::flash(app, why.clone()));
+    // The words go to the status bar as a message; the commands of this step have no executor to
+    // go to: it ends.
+    let _late = step::update(app, Msg::Status(status::Msg::Say(why.clone())), clock::now());
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
     // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
@@ -180,10 +181,9 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, un
 /// panic can have left half changed: the executor does the writes that were asked before it.
 pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> Result<T, E> {
     if result.is_err() {
-        if !app.quit {
-            let ((), saves) = step::run(app, input::quit);
-            saves.into_iter().for_each(|command| executor.run(command));
-        }
+        // The core quits unless the quit asked for its writes already (B4B-21).
+        let saves = step::update(app, Msg::Exit(core_exit::Msg::WayOut), clock::now());
+        saves.into_iter().for_each(|command| executor.run(command));
         let end = std_time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);
         // The moves that wait now: the answer of a move can release a held move, whose command no

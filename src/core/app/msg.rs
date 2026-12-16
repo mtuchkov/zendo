@@ -4,7 +4,7 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
-    agent, agent_log, attention, background, base_pick, codex_trust, copies, docs, fonts,
+    agent, agent_log, attention, background, base_pick, codex_trust, copies, docs, exit, fonts,
     link_open, lsp, music, pointer, rekey, status, syntax_ask, tips, version, watch_limit,
 };
 
@@ -143,6 +143,10 @@ pub enum Msg {
     },
     /// The languages of a checkout, or an event of a language server (ADR 0037).
     Lsp(lsp::News),
+    /// A message of the exit, which the root passes on to the exit (COMP-5): the loop tells with
+    /// it that it leaves at an error of its draw, and that the writes of the exit ended, so that
+    /// the steps of the quit run (WRITE-7, CORE-3).
+    Exit(exit::Msg),
 }
 
 impl Msg {

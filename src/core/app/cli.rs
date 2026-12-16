@@ -4,8 +4,8 @@ use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS
 use crate::keys::{Pane, SessionAct};
 use crate::session::{Message, QUIT_AGAIN, keys};
 use crate::{keys as crate_keys, session};
-use crate::core::{agent as core_agent, background as core_background, board_link, hold, side_chats, terms_io, transcript};
-use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, side_chat, side_info, work};
+use crate::core::{agent as core_agent, background as core_background, board_link, exit as core_exit, hold, side_chats, terms_io, transcript};
+use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
 use crate::core::app::work::names;
 use crate::core::terms_io::choice;
 
@@ -185,6 +185,22 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
     false
+}
+
+/// A message of the exit of the loop (WRITE-7, COMP-3): a way out quits as the quit key does,
+/// unless a quit is asked already; the steps of the quit run, and the exit keeps what they
+/// decided, which the loop reads through `query::quits` (CORE-3).
+pub(crate) fn exit_msg(app: &mut App, cmds: &mut Commands, msg: core_exit::Msg) {
+    for out in app.exit.update(msg) {
+        match out {
+            core_exit::Out::Quit if !app.quit => input::quit(app, cmds),
+            core_exit::Out::Quit => {}
+            core_exit::Out::Settle => {
+                let ends = settle_quit(app, cmds);
+                exit_msg(app, cmds, core_exit::Msg::Settled(ends));
+            }
+        }
+    }
 }
 
 /// The Claude Code sessions and the terminal commands that run at the answer of the terminals to

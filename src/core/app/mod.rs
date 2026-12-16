@@ -26,6 +26,7 @@ pub mod wake;
 use crate::core::agent::Agent;
 use crate::core::base_pick::BasePick;
 pub(crate) use crate::core::chat_input::composer;
+use crate::core::exit::Exit;
 use crate::core::fonts::FontTip;
 use crate::core::link_open::LinkOpen;
 use crate::core::lsp::Lsp;
@@ -69,6 +70,7 @@ pub mod new;
 pub mod note_tabs;
 pub mod overlays;
 pub(crate) mod pointer;
+pub mod query;
 mod read;
 use overlays::Overlay;
 mod base_pick;
@@ -210,6 +212,8 @@ pub struct App {
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     pub responsiveness: Responsiveness,
     pub quit: bool,
+    /// The exit of the loop: what the steps of the quit decided (WRITE-7).
+    exit: Exit,
     /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
     pub attention: Attention,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
