@@ -43,20 +43,15 @@ pub(super) struct Copier {
 }
 
 impl Copier {
-    /// The worker whose `copy` copies one text and gives its answer, which goes to `sink`; a panic
-    /// in it sends the failure of the guard, and the next copy goes on (COMMAND-2).
+    /// The worker whose `copy` copies one text and gives its answer, which goes to `sink`.
     pub(super) fn start(
         sink: UnboundedSender<Msg>,
         mut copy: impl FnMut(&str) -> Vec<Msg> + Send + 'static,
     ) -> Self {
         let (copies, taken) = mpsc::channel::<String>();
         thread::spawn(move || {
-            // The guard names the command by its kind, with none of its text.
-            let command = Cmd::Copies(copies::Cmd::Copy(String::new()));
             for text in taken {
-                super::guard::caught(&sink, &command, || {
-                    copy(&text).into_iter().for_each(|msg| drop(sink.send(msg)))
-                });
+                copy(&text).into_iter().for_each(|msg| drop(sink.send(msg)));
             }
         });
         Self { copies }

@@ -68,7 +68,7 @@ impl Writer {
     /// The number of the next request of `path`, which the caller pushes after each request that
     /// it numbered before: the requests of a path come in the order of their numbers.
     pub fn expect(&self, path: &Path) -> u64 {
-        let mut asked = self.shared.asked.lock().unwrap_or_else(|e| e.into_inner());
+        let mut asked = self.shared.asked.lock().unwrap();
         let n = asked.entry(path.to_path_buf()).or_default();
         *n += 1;
         *n
@@ -76,12 +76,7 @@ impl Writer {
 
     /// The number of the last request of `path`, while it has not ended.
     pub fn pending(&self, path: &Path) -> Option<u64> {
-        let last = *self
-            .shared
-            .asked
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(path)?;
+        let last = *self.shared.asked.lock().unwrap().get(path)?;
         let done = self.shared.lock().get(path).map_or(0, |q| q.done);
         (done < last).then_some(last)
     }
@@ -96,7 +91,7 @@ impl Writer {
             .wait_while(paths, |paths| {
                 paths.get(path).is_none_or(|q| q.done < number)
             })
-            .unwrap_or_else(|e| e.into_inner());
+            .unwrap();
         paths[path]
             .failed
             .iter()
@@ -129,7 +124,7 @@ impl Writer {
         // Without a thread of its own, the caller does the write: it is late, not lost.
         let job = Arc::new(Mutex::new(Some(command)));
         let (theirs, shared) = (Arc::clone(&job), Arc::clone(&self.shared));
-        let take = |job: &Mutex<Option<Cmd>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let take = |job: &Mutex<Option<Cmd>>| job.lock().unwrap().take();
         let thread = Builder::new().name("zendo-write".into());
         if thread
             .spawn(move || {
@@ -162,16 +157,12 @@ impl Writer {
         let mut paths = self.shared.lock();
         while paths.values().any(|q| q.busy) {
             paths = match until {
-                None => self
-                    .shared
-                    .ended
-                    .wait(paths)
-                    .unwrap_or_else(|e| e.into_inner()),
+                None => self.shared.ended.wait(paths).unwrap(),
                 Some(end) if Instant::now() < end => {
                     self.shared
                         .ended
                         .wait_timeout(paths, end - Instant::now())
-                        .unwrap_or_else(|e| e.into_inner())
+                        .unwrap()
                         .0
                 }
                 Some(_) => return false,
@@ -183,7 +174,7 @@ impl Writer {
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, Paths> {
-        self.paths.lock().unwrap_or_else(|e| e.into_inner())
+        self.paths.lock().unwrap()
     }
 
     fn answer(&self, messages: Vec<Msg>) {

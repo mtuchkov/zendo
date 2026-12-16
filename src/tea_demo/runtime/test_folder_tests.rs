@@ -1,6 +1,5 @@
 //! AGENTS.md, Tests (D27-6): a second run of a test waits for the first.
 use super::{Path, PathBuf, WAITING, WITHIN, checkout, folder, lock_of, wait_until};
-use std::sync::PoisonError;
 use std::{env, fs, thread};
 
 // AGENTS.md, Tests (D27-6): a second run of the same test, as in another process, waits for the
@@ -46,11 +45,7 @@ fn a_second_run_of_a_test_waits_for_the_first() {
 /// True while a thread of this process waits for the lock file `lock`, which another run holds:
 /// the lock holds the thread back.
 fn waits_for(lock: &Path) -> bool {
-    WAITING
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .iter()
-        .any(|w| w == lock)
+    WAITING.lock().unwrap().iter().any(|w| w == lock)
 }
 
 // AGENTS.md, Tests (D27-8): the lock of the folder of a test is in one folder of the locks of the

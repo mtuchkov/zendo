@@ -184,8 +184,11 @@ async fn main() -> Result<()> {
     let exe = exe::exe();
     let (mut app, mut start) = open_app(cfg).await?;
 
+    // FAIL-11: a panic adds its report to a file of zendo in the repository.
+    terminal::Restore::reports_in(state::panic_log(&app.cfg.root), state::add_report);
     let term = ratatui::init();
-    // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
+    // FAIL-8, FAIL-9: each way out of the loop gives the terminal back, and a panic of any thread
+    // ends zendo.
     let restore = terminal::Restore::arm();
     terminal::terminal_on();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use std::thread;
 use std::cell::RefCell;
 use std::path::Path;
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError, mpsc};
+use std::sync::{Condvar, Mutex, MutexGuard, mpsc};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 #[cfg(not(target_os = "macos"))]
@@ -62,7 +62,7 @@ impl Signal {
     }
 
     fn lock(&self) -> MutexGuard<'_, bool> {
-        self.set.lock().unwrap_or_else(PoisonError::into_inner)
+        self.set.lock().unwrap()
     }
 
     pub(crate) fn set(&self) {
@@ -78,7 +78,7 @@ impl Signal {
     /// Waits until the signal is set, at most `limit`: true when it is set. A held fake waits
     /// with twice `WITHIN`, so that a test that never opens its gate ends, and fails.
     pub(crate) fn set_within(&self, limit: Duration) -> bool {
-        *self.changed.wait_timeout_while(self.lock(), limit, |set| !*set).unwrap_or_else(PoisonError::into_inner).0
+        *self.changed.wait_timeout_while(self.lock(), limit, |set| !*set).unwrap().0
     }
 }
 

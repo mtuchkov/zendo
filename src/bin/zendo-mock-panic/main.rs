@@ -2,20 +2,22 @@
 //! (tests/sessions_term/program_terminal.rs): the alternate screen and the raw mode of
 //! `ratatui::init`, the guard `zendo::runtime::terminal::Restore`, and the modes of
 //! `zendo::runtime::terminal::terminal_on`, in the order of `main` of zendo. With the argument
-//! `thread` another thread panics, and the program goes on and ends as zendo ends; with `tty` it
-//! tells how the writer of the frames writes to the terminal, and panics not; with `writer`
-//! the loop panics while the writer of the frames writes frames that fill a terminal that does
-//! not read, and makes the file that the next argument names when the terminal is full, before
-//! the panic; else the thread of the loop panics. zendo itself has no such switch.
+//! `thread` another thread panics while the loop waits for it, and the loop would draw and make
+//! the file that the third argument names if the program went on (FAIL-9); with `tty` it tells
+//! how the writer of the frames writes to the terminal, and panics not; with `writer` the loop
+//! panics while the writer of the frames writes frames that fill a terminal that does not read,
+//! and makes the file that the next argument names when the terminal is full, before the panic;
+//! else the thread of the loop panics. With `loop` and `thread`, the second argument names the
+//! file of the reports (FAIL-11). zendo itself has no such switch.
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{OFlags, fcntl_getfl};
 use std::io::Write;
-use std::panic::AssertUnwindSafe;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use std::{env, fs as std_fs, io, panic, process, thread};
+use std::{env, fs as std_fs, io, thread};
 use zendo::runtime::{frames, terminal, tty};
 
 /// The frames of the writer: more than a terminal that does not read takes, so that the writer
@@ -60,15 +62,9 @@ fn writer_panics(terminal: ratatui::DefaultTerminal, full: Option<String>) -> ! 
         }
         let _ = std_fs::write(full, "");
     }
-    let panicked = panic::catch_unwind(AssertUnwindSafe(|| {
-        panic!("a panic of the loop while the writer writes")
-    }));
-    // The writer has a frame to write after the panic: none may come (S81-1). The end of the
-    // writer waits for its thread, which took each frame that waited, so a frame that it would
-    // write is written before the program ends.
-    writer.show(frame(60), None, 0);
-    drop((writer, panicked));
-    process::exit(101);
+    // The panic ends the program in its hook, which gives the terminal back first: the writer,
+    // blocked in the middle of a frame, writes nothing after it (S81-1, FAIL-9).
+    panic!("a panic of the loop while the writer writes")
 }
 
 /// The terminal takes no more bytes: a write to it would block.
@@ -91,10 +87,23 @@ fn tell_the_writer() {
     );
 }
 
+/// Adds `report` to the file `log` of the reports, as zendo does (FAIL-11).
+fn add_report(log: &Path, report: &str) -> io::Result<()> {
+    log.parent().map_or(Ok(()), std_fs::create_dir_all)?;
+    let mut file = std_fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)?;
+    file.write_all(report.as_bytes())
+}
+
 fn main() {
     let mode = env::args().nth(1).unwrap_or_default();
     if mode == "tty" {
         return tell_the_writer();
+    }
+    if let Some(log) = env::args().nth(2).filter(|_| mode != "writer") {
+        terminal::Restore::reports_in(PathBuf::from(log), add_report);
     }
     let terminal = ratatui::init();
     let restore = terminal::Restore::arm();
@@ -107,9 +116,11 @@ fn main() {
         "a panic of the loop for the test of the terminal"
     );
     drop(thread::spawn(|| panic!("a panic of a thread for the test of the terminal")).join());
-    // The loop still has the screen: it draws on.
+    // The panic of the thread ended the program: the loop never comes here (FAIL-9).
     print!("the loop draws on");
     let _ = io::stdout().flush();
-    thread::sleep(Duration::from_millis(300));
+    if let Some(after) = env::args().nth(3) {
+        let _ = std_fs::write(after, "written after the panic");
+    }
     drop(restore);
 }

@@ -6,7 +6,7 @@
 //! and the end of a parse, also by a panic, frees its run.
 use super::{Ask, BTreeMap, Decor, Filled, fill, run_id};
 use fill::fill_while;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 /// The highlight that `update` asks for, as a command (DOC-3, ASYNC-4): the asks of the windows of
 /// a frame, which name each run that a window wants, and, in the runtime, the parse of one run.
@@ -98,7 +98,7 @@ impl<'a> Running<'a> {
 impl Drop for Running<'_> {
     fn drop(&mut self) {
         if self.armed {
-            self.decor.lock().unwrap_or_else(PoisonError::into_inner).runs.remove(&self.id);
+            self.decor.lock().unwrap().runs.remove(&self.id);
         }
     }
 }
@@ -112,7 +112,7 @@ pub fn run(decor: &Mutex<Decor>, id: u64, ask: Ask) -> Filled {
 /// `run` with the fill `fill` of each ask, which asks before each parse whether to go on.
 pub(super) fn run_with(decor: &Mutex<Decor>, id: u64, mut ask: Ask, fill: impl Fn(&Mutex<Decor>, &Ask, &mut dyn FnMut() -> bool) -> Filled) -> Filled {
     let mut running = Running::new(decor, id);
-    let lock = || decor.lock().unwrap_or_else(PoisonError::into_inner);
+    let lock = || decor.lock().unwrap();
     // The ask that `begin` gave the parse is the first one that the run took.
     let (mut asked, mut new) = (0, false);
     loop {

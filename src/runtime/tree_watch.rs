@@ -29,7 +29,7 @@ use crate::testing::waits;
 #[cfg(test)]
 use crate::testing::waits::Signal;
 #[cfg(test)]
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 /// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);
@@ -213,7 +213,7 @@ static ROUNDS: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
 /// A source of the tree of `root` begins a round.
 #[cfg(test)]
 fn round(root: &Path) {
-    let mut rounds = ROUNDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut rounds = ROUNDS.lock().unwrap();
     match rounds.iter_mut().find(|(known, _)| known == root) {
         Some((_, count)) => *count += 1,
         None => rounds.push((root.to_path_buf(), 1)),
@@ -223,7 +223,7 @@ fn round(root: &Path) {
 /// The rounds that the source of the tree of `root` began so far.
 #[cfg(test)]
 pub(crate) fn rounds(root: &Path) -> usize {
-    ROUNDS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
+    ROUNDS.lock().unwrap().iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
 }
 
 /// The gates of the scans of the tree that tests hold, by their roots.
@@ -253,7 +253,7 @@ impl Hold {
 impl Drop for Hold {
     fn drop(&mut self) {
         self.gate.set();
-        let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut holds = HOLDS.lock().unwrap();
         holds.retain(|(known, gate)| *known != self.root || !Arc::ptr_eq(gate, &self.gate));
     }
 }
@@ -262,7 +262,7 @@ impl Drop for Hold {
 #[cfg(test)]
 pub(crate) fn hold(root: &Path) -> Hold {
     let gate = Gate::default();
-    let mut holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut holds = HOLDS.lock().unwrap();
     holds.retain(|(known, _)| known != root);
     holds.push((root.to_path_buf(), Gate::clone(&gate)));
     Hold { root: root.to_path_buf(), gate }
@@ -272,7 +272,7 @@ pub(crate) fn hold(root: &Path) -> Hold {
 /// a test that never opens its gate ends, and fails.
 #[cfg(test)]
 pub(super) fn held(scan: &Scan) {
-    let gate = HOLDS.lock().unwrap_or_else(PoisonError::into_inner).iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
+    let gate = HOLDS.lock().unwrap().iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
     if let Some(gate) = gate {
         let _ = gate.set_within(waits::WITHIN * 2);
     }

@@ -252,15 +252,9 @@ impl Services {
                 self.term(term);
                 return None;
             }
-            // The writer of the telemetry owns the write of the event (TELEM-5, TELEM-11); the
-            // take of it runs under the guard (COMMAND-10).
-            Cmd::Safe(record @ SafeCmd::Record(_)) => {
-                let telemetry = &mut self.telemetry;
-                super::guard::safe(&self.sink, record, |record| {
-                    if let SafeCmd::Record(event) = record {
-                        telemetry.record(event);
-                    }
-                });
+            // The writer of the telemetry owns the write of the event (TELEM-5, TELEM-11).
+            Cmd::Safe(SafeCmd::Record(event)) => {
+                self.telemetry.record(event);
                 return None;
             }
             Cmd::Music(ask) => {

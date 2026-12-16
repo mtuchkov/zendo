@@ -1,7 +1,7 @@
 //! The frame writer (chapter 13 of the zendo book). The loop builds a frame in memory and puts
 //! it into a slot for one frame; a thread of its own writes it to the terminal (FRAME-1, FRAME-3).
 
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -36,7 +36,7 @@ pub struct Slot {
 impl Slot {
     /// Puts a frame; a frame that still waits is replaced (FRAME-2). True if one was replaced.
     pub fn put(&self, frame: Frame) -> bool {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.state.lock().unwrap();
         let replaced = state.0.replace(frame).is_some();
         self.ready.notify_one();
         replaced
@@ -44,16 +44,16 @@ impl Slot {
 
     /// Waits for a frame; `None` after `close`.
     pub fn take(&self) -> Option<Frame> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        let state = self.state.lock().unwrap();
         let mut state = self
             .ready
             .wait_while(state, |(frame, closed)| frame.is_none() && !*closed)
-            .unwrap_or_else(PoisonError::into_inner);
+            .unwrap();
         state.0.take()
     }
 
     pub fn close(&self) {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner).1 = true;
+        self.state.lock().unwrap().1 = true;
         self.ready.notify_one();
     }
 }

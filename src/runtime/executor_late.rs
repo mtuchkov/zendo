@@ -1,7 +1,7 @@
 //! The commands that a step asks for after the end of the executor: in the end of a way out, the
 //! answer of a move releases the move held behind it and the saves held behind that (WRITE-7,
 //! B4B-120, B4B-141). They are done here, in their order, until the end of the one limit.
-use super::{Executor, guarded, send};
+use super::{Executor, send};
 #[cfg(test)]
 use crate::core::app;
 use crate::core::app::Cmd;
@@ -53,7 +53,7 @@ impl Executor {
                     );
                     let (ended, end) = mpsc::channel();
                     thread::spawn(move || {
-                        send(&results, guarded(perform, command, &context));
+                        send(&results, perform(command, &context));
                         let _ = ended.send(());
                     });
                     if end

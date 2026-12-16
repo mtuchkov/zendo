@@ -3,7 +3,7 @@
 //! waits for the terminal (FRAME-1, FRAME-3). The bytes that the loop writes between frames, the
 //! escape sequences of its commands, go through the same thread: one writer of the terminal.
 use std::io::{ErrorKind, Write};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -53,7 +53,7 @@ pub struct Slot {
 
 impl Slot {
     fn lock(&self) -> MutexGuard<'_, Waits> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        self.state.lock().unwrap()
     }
 
     /// Puts a frame; a frame that still waits is replaced: the new one shows all that it showed
@@ -74,7 +74,7 @@ impl Slot {
     /// Waits for a frame or bytes; `None` after `close`, when nothing waits.
     fn take(&self) -> Option<(Option<Frame>, Vec<u8>)> {
         let state = self.lock();
-        let mut state = self.ready.wait_while(state, |s| s.frame.is_none() && s.bytes.is_empty() && !s.closed).unwrap_or_else(PoisonError::into_inner);
+        let mut state = self.ready.wait_while(state, |s| s.frame.is_none() && s.bytes.is_empty() && !s.closed).unwrap();
         let taken = (state.frame.take(), mem::take(&mut state.bytes));
         (taken.0.is_some() || !taken.1.is_empty()).then_some(taken)
     }
@@ -148,7 +148,7 @@ impl Writer {
             thread::sleep(Duration::from_millis(5));
         }
         match self.thread.take_if(|thread| !thread.is_finished()) {
-            Some(_left) => self.slot.writing.lock().unwrap_or_else(PoisonError::into_inner).map(|(number, started)| (number, started.elapsed())),
+            Some(_left) => self.slot.writing.lock().unwrap().map(|(number, started)| (number, started.elapsed())),
             None => {
                 self.end();
                 None
@@ -238,14 +238,14 @@ impl Slot {
             return Drew::Skipped;
         }
         let started = Instant::now();
-        *self.writing.lock().unwrap_or_else(PoisonError::into_inner) = Some((frame.number, started));
+        *self.writing.lock().unwrap() = Some((frame.number, started));
         let drawn = terminal.draw(|f| {
             f.buffer_mut().clone_from(&frame.buffer);
             if let Some(cursor) = frame.cursor {
                 f.set_cursor_position(cursor);
             }
         });
-        *self.writing.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.writing.lock().unwrap() = None;
         match drawn {
             Ok(_) => Drew::Wrote(Written { number: frame.number, shows: frame.shows, took: started.elapsed() }),
             Err(error) if passes(&error) => Drew::Skipped,

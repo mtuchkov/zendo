@@ -39,7 +39,7 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {
             let free = free_beside(&path);
-            context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
+            context.placed.lock().unwrap().insert(path.clone(), free.clone());
             let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
             vec![Msg::docs(writes::News::Placed { asked: path, at: free.clone() }), written(free.clone(), done)]
         }
@@ -85,7 +85,7 @@ fn free_beside(path: &Path) -> PathBuf {
 /// and a name inside a folder that moved before is inside its new name, also the target of a move
 /// (B4B-190).
 pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
-    let placed = context.placed.lock().unwrap_or_else(|e| e.into_inner());
+    let placed = context.placed.lock().unwrap();
     match op {
         FileOp::Delete { path } => FileOp::Delete { path: placed.real(path) },
         FileOp::Move { old, target, done } => FileOp::Move { old: placed.real(old), target: placed.inside(target), done },
@@ -179,7 +179,7 @@ pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> Vec<M
     use crate::text::decor::{Filled, Highlight, run};
     let runs = match highlight {
         Highlight::Run(id, ask) => vec![(id, ask)],
-        asks => context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(&asks),
+        asks => context.decor.lock().unwrap().begin(&asks),
     };
     runs.into_iter().filter_map(|(id, ask)| (run(&context.decor, id, ask) == Filled::New).then_some(Msg::Highlighted)).collect()
 }
@@ -189,7 +189,7 @@ pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> Vec<M
 /// (VIEW-7). A diff that the cache has comes again with no work.
 fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
     use crate::core::work::News;
-    let lock = || context.decor.lock().unwrap_or_else(|e| e.into_inner());
+    let lock = || context.decor.lock().unwrap();
     let diffed = |rows| Diffed { key: ask.key, path: ask.path.clone(), rows };
     if let Some((rows, kept)) = lock().reuse_diff(ask.key) {
         return News::Diffed(Box::new(diffed(rows)), kept);

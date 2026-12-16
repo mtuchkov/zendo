@@ -2657,12 +2657,6 @@ digraph app {
     "runtime::frames::fn" [label="fn", shape=note];
     "runtime::frames::Drew" [label="Drew"];
   }
-  subgraph "cluster_runtime::guard" {
-    label="runtime::guard";
-    "runtime::guard::fn" [label="fn", shape=note];
-    "runtime::guard::Asked" [label="Asked"];
-    "runtime::guard::Word" [label="Word"];
-  }
   subgraph "cluster_runtime::lane" {
     label="runtime::lane";
     "runtime::lane::fn" [label="fn", shape=note];
@@ -2775,6 +2769,11 @@ digraph app {
     label="runtime::terminal::caret";
     "runtime::terminal::caret::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_runtime::terminal::crash" {
+    label="runtime::terminal::crash";
+    "runtime::terminal::crash::Crash" [label="Crash"];
+    "runtime::terminal::crash::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_runtime::terminal::effects" {
     label="runtime::terminal::effects";
     "runtime::terminal::effects::fn" [label="fn", shape=note];
@@ -2794,7 +2793,6 @@ digraph app {
   subgraph "cluster_runtime::terminal::panic" {
     label="runtime::terminal::panic";
     "runtime::terminal::panic::fn" [label="fn", shape=note];
-    "runtime::terminal::panic::Unguard" [label="Unguard"];
     "runtime::terminal::panic::Restore" [label="Restore"];
   }
   subgraph "cluster_runtime::terminal::sound" {
@@ -4410,12 +4408,14 @@ digraph app {
   "core::app::attention::fn" -> "setup::state::State" [label="reads"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::background::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::background::fn" -> "core::agent_log::Msg" [label="uses"];
   "core::app::background::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::background::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::background::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::App" [label="reads"];
   "core::app::background::fn" -> "core::app::App" [label="uses"];
+  "core::app::background::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::sub::Sub" [label="uses"];
   "core::app::background::fn" -> "core::background::Bg" [label="uses"];
@@ -6416,6 +6416,7 @@ digraph app {
   "core::app::selection::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::selection::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::selection::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
+  "core::app::selection::fn" -> "core::copies::Copies" [label="reads"];
   "core::app::selection::fn" -> "core::copies::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::copies::Out" [label="uses"];
   "core::app::selection::fn" -> "core::docs::Docs" [label="reads"];
@@ -7295,6 +7296,7 @@ digraph app {
   "core::background::Msg" -> "procs::Proc" [label="has"];
   "core::background::Out" -> "core::background::Cmd" [label="has"];
   "core::background::Out" -> "core::background::Group" [label="has"];
+  "core::background::Out" -> "core::shared::LogFailure" [label="has"];
   "core::background::fn" -> "core::background::Bg" [label="reads"];
   "core::background::fn" -> "core::background::Bg" [label="uses"];
   "core::background::fn" -> "core::background::Cmd" [label="uses"];
@@ -10604,10 +10606,7 @@ digraph app {
   "runtime::copy_worker::Copying" -> "runtime::copy_worker::Copier" [label="has"];
   "runtime::copy_worker::Copying" -> "runtime::copy_worker::Copier" [label="uses"];
   "runtime::copy_worker::Copying" -> "runtime::perform::fn" [label="uses"];
-  "runtime::copy_worker::Copier" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::copy_worker::Copier" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::copy_worker::Copier" -> "core::copies::Cmd" [label="uses"];
-  "runtime::copy_worker::Copier" -> "runtime::guard::fn" [label="uses"];
   "runtime::digest::Digest" -> "runtime::digest::fn" [label="uses"];
   "runtime::digest::Minutes" -> "runtime::digest::Digest" [label="has"];
   "runtime::digest::Minutes" -> "runtime::digest::Digest" [label="reads"];
@@ -10743,7 +10742,6 @@ digraph app {
   "runtime::executor::Executor" -> "runtime::digest::fn" [label="uses"];
   "runtime::executor::Executor" -> "runtime::digest::Minutes" [label="has"];
   "runtime::executor::Executor" -> "runtime::executor::fn" [label="uses"];
-  "runtime::executor::Executor" -> "runtime::guard::fn" [label="uses"];
   "runtime::executor::Executor" -> "runtime::lane::Lane" [label="has"];
   "runtime::executor::Executor" -> "runtime::lane::Lane" [label="reads"];
   "runtime::executor::Executor" -> "runtime::lane::Lane" [label="uses"];
@@ -10913,74 +10911,6 @@ digraph app {
   "runtime::frames::fn" -> "runtime::tty::Shared" [label="uses"];
   "runtime::frames::fn" -> "runtime::tty::Hold" [label="uses"];
   "runtime::frames::Drew" -> "runtime::frames::Written" [label="has"];
-  "runtime::guard::fn" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::guard::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::guard::fn" -> "core::conflicts::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::find::cmd::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::jobs::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::recaps::Cmd" [label="uses"];
-  "runtime::guard::fn" -> "core::status::Msg" [label="uses"];
-  "runtime::guard::fn" -> "runtime::guard::Asked" [label="uses"];
-  "runtime::guard::fn" -> "runtime::guard::Word" [label="uses"];
-  "runtime::guard::fn" -> "runtime::perform::Context" [label="uses"];
-  "runtime::guard::fn" -> "runtime::terminal::panic::Restore" [label="uses"];
-  "runtime::guard::Asked" -> "core::agent::cmd::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::app::cmd::PasteInto" [label="has"];
-  "runtime::guard::Asked" -> "core::app::cmd::Why" [label="has"];
-  "runtime::guard::Asked" -> "core::app::cmd::Own" [label="has"];
-  "runtime::guard::Asked" -> "core::app::cmd::setting::Setting" [label="has"];
-  "runtime::guard::Asked" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::guard::Asked" -> "core::app::new::Saved" [label="uses"];
-  "runtime::guard::Asked" -> "core::base_pick::Msg" [label="uses"];
-  "runtime::guard::Asked" -> "core::base_pick::git::Cmd" [label="has"];
-  "runtime::guard::Asked" -> "core::chat_input::cmd::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::chat_input::cmd::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::conflicts::Found" [label="uses"];
-  "runtime::guard::Asked" -> "core::conflicts::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::conflicts::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::docs::cmd::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::docs::large::LargeCmd" [label="has"];
-  "runtime::guard::Asked" -> "core::find::cmd::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::find::msg::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::fonts::Msg" [label="uses"];
-  "runtime::guard::Asked" -> "core::fonts::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::jobs::Msg" [label="uses"];
-  "runtime::guard::Asked" -> "core::jobs::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::library::msg::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::library::msg::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::link::cmd::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::link::cmd::Question" [label="has"];
-  "runtime::guard::Asked" -> "core::link::cmd::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::recaps::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::recaps::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::rekey::msg::Msg" [label="uses"];
-  "runtime::guard::Asked" -> "core::rekey::msg::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::shared::file_op::FileOp" [label="has"];
-  "runtime::guard::Asked" -> "core::shared::file_op::Refusal" [label="uses"];
-  "runtime::guard::Asked" -> "core::shared::latest::Ticket" [label="has"];
-  "runtime::guard::Asked" -> "core::side_chats::forks::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::side_chats::forks::Told" [label="uses"];
-  "runtime::guard::Asked" -> "core::side_chats::forks::ForkEdit" [label="has"];
-  "runtime::guard::Asked" -> "core::status::Msg" [label="uses"];
-  "runtime::guard::Asked" -> "core::tree::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::tree::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::work::msg::News" [label="uses"];
-  "runtime::guard::Asked" -> "core::work::msg::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::writes::msg::Cmd" [label="uses"];
-  "runtime::guard::Asked" -> "core::writes::msg::News" [label="uses"];
-  "runtime::guard::Asked" -> "docs::disk::StructureNow" [label="uses"];
-  "runtime::guard::Asked" -> "docs::disk::Opened" [label="uses"];
-  "runtime::guard::Asked" -> "docs::tree::base::BaseSaid" [label="uses"];
-  "runtime::guard::Asked" -> "docs::tree::base::AtBase" [label="uses"];
-  "runtime::guard::Asked" -> "docs::tree::scan::Scan" [label="has"];
-  "runtime::guard::Asked" -> "docs::tree::scan::Scanned" [label="uses"];
-  "runtime::guard::Asked" -> "runtime::perform_forks::fn" [label="uses"];
-  "runtime::guard::Asked" -> "runtime::range_read::fn" [label="uses"];
-  "runtime::guard::Asked" -> "setup::state::State" [label="uses"];
   "runtime::lane::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::lane::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
@@ -11057,7 +10987,6 @@ digraph app {
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
   "runtime::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::perform::Context" -> "core::app::msg::Msg" [label="has"];
   "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform::Context" -> "runtime::perform_files::Placed" [label="has"];
   "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
@@ -11154,11 +11083,9 @@ digraph app {
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform_backup::fn" -> "runtime::perform::fn" [label="uses"];
-  "runtime::perform_board::Cursor" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::board_link::cmd::Cmd" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::board_link::msg::Msg" [label="uses"];
-  "runtime::perform_board::Cursor" -> "runtime::guard::fn" [label="uses"];
   "runtime::perform_board::Cursor" -> "runtime::perform_board::fn" [label="uses"];
   "runtime::perform_board::fn" -> "board::events::How" [label="uses"];
   "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
@@ -11310,7 +11237,6 @@ digraph app {
   "runtime::services::Services" -> "runtime::find::worker::Settings" [label="uses"];
   "runtime::services::Services" -> "runtime::find::worker::Worker" [label="has"];
   "runtime::services::Services" -> "runtime::find::worker::Worker" [label="uses"];
-  "runtime::services::Services" -> "runtime::guard::fn" [label="uses"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="has"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="reads"];
   "runtime::services::Services" -> "runtime::lsp_servers::Servers" [label="uses"];
@@ -11340,20 +11266,16 @@ digraph app {
   "runtime::sources::fn" -> "runtime::tree_git::fn" [label="uses"];
   "runtime::sources::PtySubs" -> "core::app::sub::Sub" [label="uses"];
   "runtime::sources::PtySubs" -> "runtime::sources::Ptys" [label="uses"];
-  "runtime::sources::Sources" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::sources::Sources" -> "core::app::msg::Msg" [label="has"];
   "runtime::sources::Sources" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sources::Sources" -> "core::app::sub::Sub" [label="uses"];
   "runtime::sources::Sources" -> "core::board_link::BoardWatch" [label="has"];
-  "runtime::sources::Sources" -> "core::library::msg::Cmd" [label="uses"];
-  "runtime::sources::Sources" -> "core::tree::Cmd" [label="uses"];
   "runtime::sources::Sources" -> "docs::disk::Look" [label="has"];
   "runtime::sources::Sources" -> "docs::disk::Look" [label="uses"];
   "runtime::sources::Sources" -> "docs::disk::Seen" [label="has"];
   "runtime::sources::Sources" -> "docs::tree::scan::Scan" [label="has"];
   "runtime::sources::Sources" -> "docs::tree::scan::Scan" [label="uses"];
   "runtime::sources::Sources" -> "runtime::disk_look::fn" [label="uses"];
-  "runtime::sources::Sources" -> "runtime::guard::fn" [label="uses"];
   "runtime::sources::Sources" -> "runtime::sources::fn" [label="uses"];
   "runtime::sources::Sources" -> "runtime::sources::Ptys" [label="uses"];
   "runtime::sources::Sources" -> "runtime::sources::PtySubs" [label="has"];
@@ -11475,10 +11397,10 @@ digraph app {
   "runtime::terminal::modes::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::terminal::modes::fn" -> "core::ui::caret::fn" [label="uses"];
   "runtime::terminal::modes::fn" -> "runtime::terminal::caret::fn" [label="uses"];
+  "runtime::terminal::panic::fn" -> "runtime::terminal::crash::Crash" [label="uses"];
   "runtime::terminal::panic::fn" -> "runtime::tty::Shared" [label="uses"];
   "runtime::terminal::panic::Restore" -> "runtime::terminal::modes::fn" [label="uses"];
   "runtime::terminal::panic::Restore" -> "runtime::terminal::panic::fn" [label="uses"];
-  "runtime::terminal::panic::Restore" -> "runtime::terminal::panic::Unguard" [label="uses"];
   "runtime::terminal::panic::Restore" -> "runtime::tty::Shared" [label="uses"];
   "runtime::terminal::start::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::terminal::start::fn" -> "core::app::app_config::Config" [label="reads"];

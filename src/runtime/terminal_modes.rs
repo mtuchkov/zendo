@@ -8,7 +8,7 @@ use crate::core::ui::caret as ui_caret;
 use crate::core::ui::caret::Caret;
 use ratatui::crossterm::style::Print;
 use std::io;
-use std::sync::{Mutex, PoisonError, TryLockError};
+use std::sync::{Mutex, TryLockError};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// CAN: the terminal drops an escape sequence that it has not ended.
@@ -42,8 +42,7 @@ pub fn terminal_off() {
     // A panic of the loop inside `cursor_shape` holds the lock: the hook of the panic does not wait.
     match SHAPE.try_lock() {
         Ok(mut shape) => *shape = None,
-        Err(TryLockError::Poisoned(shape)) => *shape.into_inner() = None,
-        Err(TryLockError::WouldBlock) => {}
+        Err(TryLockError::Poisoned(_) | TryLockError::WouldBlock) => {}
     }
 }
 
@@ -59,7 +58,7 @@ static SHAPE: Mutex<Option<Caret>> = Mutex::new(None);
 /// to `out`, the bytes of the loop for the terminal, only when it changes.
 pub(super) fn cursor_shape(app: &App, out: &mut impl io::Write) {
     let want = ui_caret::caret(app);
-    let mut last = SHAPE.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut last = SHAPE.lock().unwrap();
     if last.replace(want) != Some(want) {
         let _ = out.write_all(caret::seq(want).as_bytes()).and_then(|()| out.flush());
     }

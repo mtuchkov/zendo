@@ -1,11 +1,9 @@
 //! The asks of the message board on its journal (ADR 0021): the cursor keeps the place in the
 //! journal after the last lines that the board got, does the asks of one batch in their order,
 //! reads the journal once after them, and answers each ask with its ticket (COMP-6, TICKET-1).
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 use crate::board::{How, Journal, Place};
-use crate::core::app;
 use crate::core::app::{BoardAsk, Msg};
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
 use std::process;
@@ -37,33 +35,8 @@ impl Cursor {
     }
 
     /// The asks of one batch in their order, then one read of the journal: the messages for the
-    /// board link, the new lines first, then the answer of each ask. A batch that panics answers
-    /// each of its asks that it failed, with what the board takes twice (`BoardAsk::again`), and
-    /// the failure of the command once; the place stays where it was (COMMAND-2, FAIL-1).
+    /// board link, the new lines first, then the answer of each ask.
     pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
-        let Some(first) = asks.first() else {
-            return Vec::new();
-        };
-        let named = app::Cmd::agent(first.clone());
-        let failed: Vec<Msg> = asks
-            .iter()
-            .map(|a| {
-                link(Link::Failed {
-                    ticket: a.ticket,
-                    again: a.ask.again(),
-                })
-            })
-            .collect();
-        match catch_unwind(AssertUnwindSafe(|| self.run(asks))) {
-            Ok(messages) => messages,
-            Err(panic) => failed
-                .into_iter()
-                .chain([super::guard::failure(&named, panic.as_ref())])
-                .collect(),
-        }
-    }
-
-    fn run(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
         let dir = asks.last().map(|a| a.dir.clone()).unwrap_or_default();
         let done: Vec<Msg> = asks
             .into_iter()

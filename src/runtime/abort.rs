@@ -6,7 +6,7 @@
 //! dropped. The ticket keeps the screen right in each case; the abort only saves work (TICKET-3).
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::core::app::{Cmd, Task, Ticket};
 use crate::core::app;
@@ -27,7 +27,7 @@ pub(super) struct Handle {
 
 impl Aborts {
     fn lock(&self) -> MutexGuard<'_, HashMap<Key, Arc<AtomicBool>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.lock().unwrap()
     }
 
     /// A command with a ticket gets its handle when it goes to the runtime.

@@ -5,7 +5,7 @@ use super::run_to;
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
-use crate::core::{attention, copies, fonts, status};
+use crate::core::{attention, copies, fonts};
 use crate::testing::waits;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -49,23 +49,6 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let mut terminal: Vec<u8> = Vec::new();
     run_to(&executor, vec![Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, || true);
     assert!(terminal.is_empty());
-}
-
-// COMMAND-10: the bell, which the loop does itself, runs under the guard: a player of the sound
-// that panics sends the failure of the guard, named `Attention`, and the commands after it still
-// go: the copy is written, and its tool goes to the executor.
-#[tokio::test]
-async fn a_bell_whose_player_panics_sends_its_failure_and_the_loop_goes_on() {
-    let (results, mut answers) = unbounded_channel();
-    let executor = Executor::start_with(names, context(), results);
-    let mut terminal: Vec<u8> = Vec::new();
-    let ring = Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring));
-    run_to(&executor, vec![ring, Cmd::Copies(copies::Cmd::Copy("after".into()))], &mut terminal, || panic!("a defect in the player"));
-    assert_eq!(String::from_utf8_lossy(&terminal), "\x1b]52;c;YWZ0ZXI=\x07", "the copy after the bell is written");
-    let failed = time::timeout(waits::WITHIN, answers.recv()).await;
-    assert!(matches!(&failed, Ok(Some(Msg::Status(status::Msg::CommandFailed { command, error }))) if command == "Attention" && error.contains("a defect in the player")), "{failed:?}");
-    let copied = time::timeout(waits::WITHIN, answers.recv()).await;
-    assert!(matches!(&copied, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["zendo-no-such-copy-tool"]), "{copied:?}");
 }
 
 // ASYNC-2: no command thread and no helper of the text writes to the terminal: a sequence from

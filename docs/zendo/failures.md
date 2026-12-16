@@ -79,10 +79,10 @@ its own setting (CMD-17).
 
 **`a_panic_ends_zendo_and_touches_no_file`** (test with the program `zendo-mock-panic`; verifies FAIL-9, FAIL-10)
 
-- Given a folder with a file and its backup, and a write that waits behind a command.
-- When that command panics.
-- Then the program ends with a non-zero exit status, the message is printed, and the folder is
-  not changed.
+- Given a folder with a file and its backup, and a loop that makes a file when a thread ends.
+- When that thread panics.
+- Then the program ends with a non-zero exit status, the message is printed, the file and the
+  backup are not changed, and no new file is there.
 
 ## Detailed requirements
 

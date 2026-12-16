@@ -11,7 +11,7 @@ use crate::atomic;
 use notify::event::ModifyKind;
 use std::{fs, mem, thread};
 #[cfg(test)]
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 /// A change wakes the look when its folder is quiet this long (S75-1, S75-5)...
 const QUIET: Duration = Duration::from_millis(100);
@@ -219,13 +219,13 @@ static REFUSED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// The system refuses the watch of `folder` from now on, in this test process.
 #[cfg(test)]
 pub(super) fn refuse(folder: &Path) {
-    REFUSED.lock().unwrap_or_else(PoisonError::into_inner).push(folder.to_path_buf());
+    REFUSED.lock().unwrap().push(folder.to_path_buf());
 }
 
 /// The refusal of the watch of `folder` that a test asked for.
 #[cfg(test)]
 fn refused(folder: &Path) -> Option<notify::Error> {
-    let refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|f| f == folder);
+    let refused = REFUSED.lock().unwrap().iter().any(|f| f == folder);
     refused.then(|| notify::Error::generic("the test refuses the watch"))
 }
 

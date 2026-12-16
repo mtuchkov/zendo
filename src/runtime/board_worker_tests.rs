@@ -5,7 +5,7 @@ use std::sync::mpsc;
 use super::{Cursor, JournalWorker, Msg};
 use crate::board;
 use crate::board::{Event, Journal, Kind, Line};
-use crate::core::board_link::{Again, BoardAsk, Cmd as Ask, Msg as Link};
+use crate::core::board_link::{BoardAsk, Cmd as Ask, Msg as Link};
 use crate::core::{agent, status};
 use crate::runtime::test_folder;
 use crate::testing::waits::WITHIN;
@@ -217,61 +217,6 @@ fn a_compaction_gives_one_restart_and_no_event_twice() {
         matches!(&news[..], [Some(Link::Done { ticket: 3, .. })]),
         "nothing comes twice: {news:?}"
     );
-}
-
-// COMMAND-2, FAIL-1 (R2C-21, R2C-22): a batch that panics answers each of its asks that it
-// failed, with what the board takes twice for it to go again, and the status bar names the
-// command of the board once. The place in the journal stays: the next batch reads what the
-// failed one appended, once, and the worker goes on.
-#[test]
-fn a_failure_of_the_journal_answers_each_waiting_ask() {
-    let dir = journal("failure");
-    let (does, started, go) = held();
-    let (worker, messages) = worker(does);
-    worker.ask(ask(&dir, 1, BoardAsk::Poll));
-    assert!(started.recv_timeout(WITHIN).is_ok(), "the first batch runs");
-    let choice = Event::Choice {
-        msg: "m1".into(),
-        to: Some(2),
-    };
-    worker.ask(ask(
-        &dir,
-        2,
-        BoardAsk::Append(vec![choice.clone(), question("q")]),
-    ));
-    worker.ask(ask(&dir, 3, BoardAsk::Claim(vec![(0, vec!["m2".into()])])));
-    worker.ask(ask(
-        &dir,
-        4,
-        BoardAsk::Land {
-            session: 9,
-            ids: vec!["m3".into()],
-        },
-    ));
-    go.send(()).unwrap();
-    assert!(
-        matches!(&until(&messages, 1)[..], [Some(Link::Restart(lines)), Some(Link::Done { ticket: 1, .. })] if lines.len() == 1)
-    );
-    let mut failed = until(&messages, 4);
-    failed.push(next(&messages, "the failure of the batch"));
-    let land = Some(Again::Land {
-        session: 9,
-        ids: vec!["m3".into()],
-    });
-    assert!(
-        matches!(&failed[..], [Some(Link::Failed { ticket: 2, again: Some(Again::Choices(events)) }), Some(Link::Failed { ticket: 3, again: None }), Some(Link::Failed { ticket: 4, again }), None] if events[..] == [choice.clone()] && *again == land),
-        "{failed:?}"
-    );
-    worker.ask(ask(&dir, 5, BoardAsk::Poll));
-    let news = until(&messages, 5);
-    assert!(
-        matches!(
-            &news[..],
-            [Some(Link::Events(_)), Some(Link::Done { ticket: 5, .. })]
-        ),
-        "{news:?}"
-    );
-    assert_eq!(ids(&news), ["q"], "the lines of the failed batch come once");
 }
 
 // BOARD-22, WRITE-7: the exit waits for the asks of the board within its limit: the quit removes

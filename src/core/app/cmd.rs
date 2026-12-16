@@ -106,8 +106,7 @@ pub enum Cmd {
 }
 
 /// A command that gets no answer: it only changes the memory of the runtime, or hands its work
-/// over to a worker that owns the result (COMMAND-9, ADR 0042). A panic in its work sends the
-/// failure of the guard (COMMAND-10).
+/// over to a worker that owns the result (COMMAND-9, ADR 0042).
 #[derive(Clone, Debug, PartialEq)]
 pub enum SafeCmd {
     /// Cancel the task of the request `ticket` of the field `task`: its answer is old (TICKET-6,

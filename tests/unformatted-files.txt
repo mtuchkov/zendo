@@ -315,7 +315,6 @@ src/runtime/folder_watch.rs
 src/runtime/folder_watch_tests.rs
 src/runtime/frames.rs
 src/runtime/frames_tests.rs
-src/runtime/guard.rs
 src/runtime/lane_tests.rs
 src/runtime/large_save.rs
 src/runtime/link_resolve.rs

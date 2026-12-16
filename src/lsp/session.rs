@@ -26,7 +26,7 @@ use crate::procs;
 use std::{io, mem, process};
 use std::collections::{BTreeSet, VecDeque};
 use std::io::ErrorKind;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use tokio::time;
 
 /// The bytes of the standard error of a server that the client keeps, for the text of a failure.
@@ -63,7 +63,7 @@ static GROUPS: Mutex<Groups> = Mutex::new(Groups {
 fn groups() -> MutexGuard<'static, Groups> {
     GROUPS
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap()
 }
 
 impl Group {

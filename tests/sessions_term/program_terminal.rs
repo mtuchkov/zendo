@@ -488,43 +488,152 @@ fn the_terminal_goes_back_after_a_panic_of_the_loop() {
     );
 }
 
-// FAIL-8: a panic of another thread does not end the loop, so it leaves the screen to it: the
-// program stays on the alternate screen and draws, and the failure is printed after its end,
-// on the screen of the shell.
+/// The folder of a test of a panic, with a file of the user and a backup beside it; the file
+/// of the reports and the file that the program would make if it went on are in it too.
+fn folder_of_a_panic(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let dir = test_folder::own(
+        env::temp_dir().join(format!("zendo-program-{name}-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("note.md"), "the saved text\n").unwrap();
+    fs::write(dir.join("note.md~~"), "the text of a backup that waits\n").unwrap();
+    (dir.clone(), dir.join(".zendo/panic.log"), dir.join("after"))
+}
+
+/// The names and the contents of the files of `dir`, without the folder `.zendo` of zendo.
+fn files_of(dir: &Path) -> Vec<(String, String)> {
+    let mut files: Vec<(String, String)> = fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .filter(|entry| entry.file_name() != ".zendo")
+        .map(|entry| {
+            let text = fs::read_to_string(entry.path()).unwrap_or_default();
+            (entry.file_name().to_string_lossy().into_owned(), text)
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+// FAIL-9, FAIL-10, FAIL-8 (ADR 0044): a panic of another thread ends the program at once, as a
+// panic of the loop does. The loop, which waits for that thread, never goes on: it draws nothing
+// and makes no file. The file of the user and the backup beside it are as they were; the
+// terminal goes back before the message, and the exit status is not zero.
 #[test]
-fn a_panic_of_another_thread_leaves_the_screen_to_the_loop() {
+fn a_panic_ends_zendo_and_touches_no_file() {
+    let (dir, log, after) = folder_of_a_panic("panic-thread");
+    let before = files_of(&dir);
+    let (log_arg, after_arg) = (log.display().to_string(), after.display().to_string());
     let Program {
         mut child,
         screen,
         wrote,
+        read_all,
         ..
-    } = panics("thread");
+    } = panics_with(&["thread", &log_arg, &after_arg], true);
     until("the program ends", &screen, || {
         child.try_wait().unwrap().is_some()
     });
-    let said = "a panic of a thread for the test of the terminal";
-    until("the failure is printed", &screen, || {
-        String::from_utf8_lossy(&wrote.lock().unwrap()).contains(said)
+    assert!(
+        !child.wait().unwrap().success(),
+        "the panic of a thread did not end the program with a failure"
+    );
+    until("the terminal read the end of the output", &screen, || {
+        read_all.load(Ordering::SeqCst)
     });
     let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
     assert!(
-        child.wait().unwrap().success(),
-        "the program ended with a failure: {output:?}"
+        !output.contains("the loop draws on") && !after.exists(),
+        "the program went on after the panic: {output:?}"
     );
-    let drawn = output
-        .find("the loop draws on")
-        .expect("the loop drew after the panic of the thread");
-    assert!(
-        !output[..drawn].contains(LEAVE_SCREEN) && !output[..drawn].contains(said),
-        "the panic of the thread took the screen from the loop: {output:?}"
+    assert_eq!(
+        files_of(&dir),
+        before,
+        "a file or a backup changed after the panic"
     );
     let left = output
         .rfind(LEAVE_SCREEN)
-        .expect("the program left the alternate screen at its end");
+        .expect("the program did not leave the alternate screen");
+    for said in [
+        "a panic of a thread for the test of the terminal",
+        "The text since the last save is lost.",
+        "The files that zendo saved are not changed.",
+    ] {
+        assert!(
+            output.rfind(said).is_some_and(|message| message > left),
+            "{said:?} is not printed after the screen went back: {output:?}"
+        );
+    }
     assert!(
-        output.rfind(said).is_some_and(|message| message > left),
-        "the failure of the thread is printed after the screen went back: {output:?}"
+        output.contains(&format!("The report is in {log_arg}.")),
+        "the message does not name the report: {output:?}"
     );
+    let _ = fs::remove_dir_all(dir);
+}
+
+// FAIL-11: the report of a panic is in the file of the reports, with the text of the panic, its
+// place, the thread, the version and a trace; the panic of a later run adds a second report.
+#[test]
+fn each_panic_adds_its_report_to_the_file() {
+    let (dir, log, _) = folder_of_a_panic("panic-reports");
+    let log_arg = log.display().to_string();
+    for _ in 0..2 {
+        let Program {
+            mut child, screen, ..
+        } = panics_with(&["loop", &log_arg], true);
+        until("the program ends", &screen, || {
+            child.try_wait().unwrap().is_some()
+        });
+    }
+    let reports = fs::read_to_string(&log).unwrap();
+    assert_eq!(
+        reports
+            .matches("panic: a panic of the loop for the test of the terminal")
+            .count(),
+        2,
+        "{reports}"
+    );
+    for part in [
+        concat!("--- zendo ", env!("CARGO_PKG_VERSION")),
+        "place: src/bin/zendo-mock-panic/main.rs:",
+        "thread: main",
+        "trace:",
+    ] {
+        assert!(reports.contains(part), "{part:?} is not in {reports}");
+    }
+    let _ = fs::remove_dir_all(dir);
+}
+
+// FAIL-12: a file of the reports that cannot be written does not take the panic from the
+// message: the place of the reports is under a file, which is no folder.
+#[test]
+fn a_report_that_cannot_be_written_leaves_the_message() {
+    let (dir, _, _) = folder_of_a_panic("panic-no-report");
+    let log_arg = dir.join("note.md/panic.log").display().to_string();
+    let before = files_of(&dir);
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        read_all,
+        ..
+    } = panics_with(&["loop", &log_arg], true);
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
+    until("the terminal read the end of the output", &screen, || {
+        read_all.load(Ordering::SeqCst)
+    });
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(
+        output.contains("a panic of the loop for the test of the terminal")
+            && output.contains(&format!("zendo could not write the report to {log_arg}")),
+        "{output:?}"
+    );
+    assert!(!child.wait().unwrap().success());
+    assert_eq!(files_of(&dir), before);
+    let _ = fs::remove_dir_all(dir);
 }
 
 /// Whether a `use` item of `text` brings `zendo::runtime::terminal` under its own name.

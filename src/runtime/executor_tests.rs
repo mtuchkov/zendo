@@ -6,11 +6,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use super::{Context, Executor};
 use crate::agent::AgentHandle;
 use crate::agent::api::Api;
-use crate::core::app::cmd::own_text::OwnText;
 use crate::core::app::{Cmd, Msg, Own, Task};
-use crate::core::{
-    agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
-};
+use crate::core::{agent as core_agent, app, docs, find, library, link, music, tree, writes};
 use crate::docs::disk as docs_disk;
 use crate::keys;
 use crate::runtime::{digest, test_folder};
@@ -19,7 +16,7 @@ use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
 use crate::{agent, telemetry};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::{env, fs, iter, thread};
 use tokio::time;
@@ -447,56 +444,6 @@ async fn the_music_output_comes_to_the_core_by_itself() {
     );
 }
 
-/// As `slow`; a write of the text "boom" panics, as a defect in a command does.
-fn bomb(command: Cmd, cx: &Context) -> Vec<Msg> {
-    assert!(
-        !matches!(&command, Cmd::Write { text: OwnText::Made(text), .. } if text == "boom"),
-        "a defect in a command"
-    );
-    slow(command, cx)
-}
-
-#[tokio::test]
-async fn a_panic_in_an_ordered_command_keeps_the_lane() {
-    // COMMAND-2, FAIL-1, WRITE-1: the write that panicked answers with its failure, and the
-    // lane does the write behind it.
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(bomb, Context::default(), results);
-    executor.run(Cmd::Write {
-        file: Own::State,
-        text: "boom".into(),
-    });
-    executor.run(write("0"));
-    let first = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
-    let second = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
-    executor.finish(LIMIT);
-    assert!(
-        text(first).contains("a defect in a command"),
-        "the failure of the write that panicked"
-    );
-    assert_eq!(text(second), "0", "the write after it");
-}
-
-#[tokio::test]
-async fn a_panic_in_a_plain_command_gives_an_answer() {
-    // COMMAND-2, FAIL-1: a command on a thread of its own that panics sends its failure.
-    fn plain(_: Cmd, _: &Context) -> Vec<Msg> {
-        panic!("a defect in a read");
-    }
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(plain, Context::default(), results);
-    executor.run(Cmd::Tips {
-        ask: tips::Cmd::Load(Default::default()),
-        layers: Default::default(),
-    });
-    let got = time::timeout(WITHIN, answers.recv()).await;
-    executor.finish(LIMIT);
-    assert!(
-        matches!(&got, Ok(Some(Msg::Status(status::Msg::CommandFailed { command, error }))) if command == "Tips" && error.contains("a defect in a read")),
-        "{got:?}"
-    );
-}
-
 // DOC-3, TICKET-10 (D25-5): the highlight goes through the dedupe of the executor: a frame whose
 // window has no checkpoint parses from the top with the text of its ask and colors the window in
 // one answer, and the same frame again, which the cache has, starts no parse and gives no answer.
@@ -663,7 +610,7 @@ static DISK: Mutex<Held> = Mutex::new(Held {
 static CHANGED: Condvar = Condvar::new();
 
 fn disk() -> MutexGuard<'static, Held> {
-    DISK.lock().unwrap_or_else(PoisonError::into_inner)
+    DISK.lock().unwrap()
 }
 
 /// The commands with `key` wait until the test lets them go.
@@ -691,7 +638,7 @@ fn started(key: &str) {
         .wait_timeout_while(disk(), WITHIN, |disk| {
             !disk.started.iter().any(|started| started == key)
         })
-        .unwrap_or_else(PoisonError::into_inner);
+        .unwrap();
     drop(held);
     assert!(
         !waited.timed_out(),
@@ -1122,10 +1069,7 @@ static PREVIEWS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         Cmd::Docs(docs::Cmd::Find(find::Cmd::Preview { ticket, line, .. })) => {
-            PREVIEWS
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(line);
+            PREVIEWS.lock().unwrap().push(line);
             held_here(&format!("preview-{line}"));
             vec![Msg::docs(find::News::Preview {
                 ticket,
@@ -1134,10 +1078,7 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
             })]
         }
         Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { dir, .. })) => {
-            PREVIEWS
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(dir.to_string_lossy().len());
+            PREVIEWS.lock().unwrap().push(dir.to_string_lossy().len());
             Vec::new()
         }
         other => slow(other, context),
@@ -1208,10 +1149,7 @@ fn a_cancelled_request_that_waits_does_not_start() {
         executor.idle()
     });
     assert!(
-        !PREVIEWS
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&7003),
+        !PREVIEWS.lock().unwrap().contains(&7003),
         "the load did not start"
     );
     assert_eq!(executor.aborts.len(), 0, "the load left no handle");
@@ -1341,30 +1279,4 @@ async fn a_safe_command_gets_no_answer() {
     );
     assert_eq!(held, [event], "the writer of the telemetry holds the event");
     assert!(answers.try_recv().is_err(), "no message comes");
-}
-
-// COMMAND-10: `Executor::safely`, which runs the work of a safe command on the thread of the loop
-// before `perform`, runs it under the guard: a panic in it sends the failure of the guard to the
-// core. The abort of a cancel in `Executor::run` calls it, and the take of an event in
-// `Services::take` calls `guard::safe` alike; their work has no place where a test can make it
-// panic.
-#[tokio::test]
-async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_the_guard() {
-    use crate::core::app::SafeCmd;
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start(Context::default(), results);
-    let ticket = app::Latest::<()>::default().start().0;
-    let cancel = SafeCmd::Cancel(Task::Step, ticket);
-    executor.safely(cancel, |_| panic!("a defect in a cancel"));
-    executor.safely(SafeCmd::Cancel(Task::Step, ticket), |_| {});
-    executor.finish(LIMIT);
-    let got = answers.try_recv();
-    assert!(
-        matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
-        "{got:?}"
-    );
-    assert!(
-        answers.try_recv().is_err(),
-        "a work that ends sends nothing"
-    );
 }

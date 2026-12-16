@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::agent_gate::{AgentGate, Release};
-use super::guard::guarded;
 use super::lane::Lane;
 use super::perform::{Context, perform};
 use super::services::Services;
@@ -72,8 +71,8 @@ impl Executor {
     ) -> Self {
         let context = Arc::new(context);
         let cx = Arc::clone(&context);
-        // A command that panics gives its failure, and the lane does the next one (FAIL-1).
-        let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
+        // A command that panics ends zendo in the hook of the panic (FAIL-9).
+        let does: Does = Arc::new(move |command| perform(command, &cx));
         let writer = Writer::start(Arc::clone(&does), results.clone());
         let (to_writer, out, aborts) = (
             writer.clone(),
@@ -122,12 +121,9 @@ impl Executor {
 
     /// Starts one command and returns at once (COMMAND-6).
     pub fn run(&self, command: Cmd) {
-        // A cancel sets the abort handle of the task of its request (TICKET-8), under the guard
-        // (COMMAND-10).
+        // A cancel sets the abort handle of the task of its request (TICKET-8).
         if let Cmd::Safe(SafeCmd::Cancel(task, ticket)) = command {
-            return self.safely(SafeCmd::Cancel(task, ticket), |_| {
-                self.aborts.abort(task, ticket)
-            });
+            return self.aborts.abort(task, ticket);
         }
         self.aborts.keep(&command);
         let Some(command) = self.gated(command) else {
@@ -155,12 +151,7 @@ impl Executor {
         if let Cmd::Highlight(highlight) = &command
             && !matches!(**highlight, Highlight::Run(..))
         {
-            let runs = self
-                .context
-                .decor
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .begin(highlight);
+            let runs = self.context.decor.lock().unwrap().begin(highlight);
             return runs
                 .into_iter()
                 .for_each(|(id, ask)| self.run(Cmd::Highlight(Box::new(Highlight::Run(id, ask)))));
@@ -176,17 +167,9 @@ impl Executor {
         thread::spawn(move || {
             send(
                 &out,
-                super::abort::unless_aborted(&aborts, command, |command| {
-                    guarded(perform, command, &cx)
-                }),
+                super::abort::unless_aborted(&aborts, command, |command| perform(command, &cx)),
             )
         });
-    }
-
-    /// `work` of the safe command `command` on the thread of the loop, before `perform`: a panic
-    /// in it sends the failure of the guard to the core (COMMAND-10).
-    pub fn safely(&self, command: SafeCmd, work: impl FnOnce(SafeCmd)) {
-        super::guard::safe(&self.results, command, work);
     }
 
     /// A write of a document gets its number; a command for the agent goes, or waits for the

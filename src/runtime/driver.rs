@@ -16,7 +16,6 @@ use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rek
 use crate::runtime::syntax_load;
 use crate::setup::config::layers;
 use std::{mem, thread};
-use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 use tokio::time;
 use tokio::sync::mpsc;
@@ -193,7 +192,7 @@ impl Driver {
             self.send_at(Msg::Frame, at);
             self.sent = false;
         }
-        let decor = self.context.decor.lock().unwrap_or_else(PoisonError::into_inner);
+        let decor = self.context.decor.lock().unwrap();
         let hits = fit::draw(&self.app, frame, at, &decor);
         drop(decor);
         self.terminal.mouse.show(hits);

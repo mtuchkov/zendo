@@ -11,7 +11,7 @@ use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::within_three_runs_now;
 use std::fs::Permissions;
 use std::sync::mpsc::Sender;
-use std::sync::{Arc, Mutex, PoisonError, mpsc as std_sync_mpsc};
+use std::sync::{Arc, Mutex, mpsc as std_sync_mpsc};
 use std::time::SystemTime;
 use std::{env, fs, thread, time};
 use tokio::sync::mpsc as tokio_sync_mpsc;
@@ -763,7 +763,7 @@ fn a_hold_that_goes_lets_the_scans_of_its_root_go() {
         gate.set_within(Duration::ZERO),
         "the gate opened when the hold went"
     );
-    let holds = HOLDS.lock().unwrap_or_else(PoisonError::into_inner);
+    let holds = HOLDS.lock().unwrap();
     assert!(
         !holds.iter().any(|(known, _)| *known == root),
         "no hold of the root is left"

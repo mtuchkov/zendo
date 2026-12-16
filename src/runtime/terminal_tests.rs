@@ -24,7 +24,7 @@ use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, PoisonError, mpsc as sync_mpsc};
+use std::sync::{Arc, Mutex, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, process, thread};
 use tokio::{task, time};
 
@@ -643,11 +643,11 @@ pub(super) fn waits(timers: [Option<time::Instant>; 4], kept: time::Instant, on_
         .flatten()
         .min()
         .map(time::Instant::into_std);
-    *WAIT.lock().unwrap_or_else(PoisonError::into_inner) = Some((Instant::now(), first, on_way));
+    *WAIT.lock().unwrap() = Some((Instant::now(), first, on_way));
     WAIT_RECORDED.store(super::scenario::steps(), Ordering::SeqCst);
     let after_work = KEPT
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap()
         .replace(kept)
         .is_some_and(|last| last != kept);
     if !after_work {
@@ -667,8 +667,8 @@ pub(super) fn waits_so_far() -> u64 {
 
 /// The waits of a loop of an earlier test are not the waits of this one.
 pub(super) fn forget_the_waits() {
-    *WAIT.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    *KEPT.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    *WAIT.lock().unwrap() = None;
+    *KEPT.lock().unwrap() = None;
 }
 
 /// The last wait of the loop began after `after`, and its first timer comes when `comes` holds
@@ -680,11 +680,9 @@ fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
 /// As `waits_so`; with `settled`, also no frame was on its way to the terminal when the wait
 /// began. One read of the wait, so that its parts are of one wait.
 fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
-    WAIT.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .is_some_and(|(began, first, on_way)| {
-            began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at))
-        })
+    WAIT.lock().unwrap().is_some_and(|(began, first, on_way)| {
+        began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at))
+    })
 }
 
 /// The last wait of the loop began after `after`, and it has no timer before the end of the
@@ -1068,7 +1066,7 @@ fn begin_hanging_log(
     let executor = begin_never(app, start, results);
     let (began, go) = LOG_HANGS
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap()
         .take()
         .expect("the hang of the test");
     let hangs = move |_: &Path, _: &str| {
@@ -1092,7 +1090,7 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     let _ = fs::remove_dir_all(idle_stats());
     forget_the_waits();
     let ((began, begins), (lets_go, go)) = (sync_mpsc::channel(), sync_mpsc::channel());
-    *LOG_HANGS.lock().unwrap_or_else(PoisonError::into_inner) = Some((began, go));
+    *LOG_HANGS.lock().unwrap() = Some((began, go));
     let (mut app, mut start) = (two_notes(), Start::default());
     scripted(
         &mut app,

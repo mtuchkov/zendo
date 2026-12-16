@@ -3,6 +3,8 @@
 
 #[path = "terminal_caret.rs"]
 mod caret;
+#[path = "terminal_crash.rs"]
+mod crash;
 #[path = "terminal_effects.rs"]
 mod effects;
 #[path = "terminal_frame.rs"]

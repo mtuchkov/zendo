@@ -5,7 +5,7 @@ use super::history::History;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs;
+use std::{fs, io};
 use std::path::{Path, PathBuf};
 use crate::core::tabs::saved;
 
@@ -182,7 +182,21 @@ pub fn dir(root: &Path) -> PathBuf {
 }
 
 /// The files of `.zendo` that git does not see: the state, the loglets (UNDO-4) and the log.
-const IGNORED: &str = "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\n";
+const IGNORED: &str = "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\npanic.log\n";
+
+/// The file of the reports of the panics of zendo in the repository `root`: a file of zendo
+/// itself, which each start keeps (FAIL-11).
+pub fn panic_log(root: &Path) -> PathBuf {
+    dir(root).join("panic.log")
+}
+
+/// Add `report` to the file `log` behind the reports that it holds (FAIL-11); the folder comes
+/// when it is missing.
+pub fn add_report(log: &Path, report: &str) -> io::Result<()> {
+    use std::io::Write;
+    log.parent().map_or(Ok(()), fs::create_dir_all)?;
+    fs::OpenOptions::new().create(true).append(true).open(log)?.write_all(report.as_bytes())
+}
 
 /// `.zendo/.gitignore` gets the files of IGNORED that it does not have; its other lines stay.
 pub(crate) fn ignore(d: &Path) {

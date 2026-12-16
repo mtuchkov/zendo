@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
@@ -61,7 +61,7 @@ static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// Takes the lock `lock` at `name`, which another run holds, when that run lets it go; while the
 /// thread waits, the test sees it in `WAITING`.
 fn wait_for(lock: &File, name: PathBuf) {
-    let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let waiting = || WAITING.lock().unwrap();
     waiting().push(name.clone());
     let locked = lock.lock();
     waiting().retain(|w| *w != name);

@@ -148,7 +148,7 @@ fn watch(waits: Vec<(PathBuf, u64)>, writer: &Writer, wake: Arc<Notify>) -> Outc
     };
     let job = Arc::new(Mutex::new(Some(wait)));
     let theirs = Arc::clone(&job);
-    let take = |job: &Mutex<Option<_>>| job.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let take = |job: &Mutex<Option<_>>| job.lock().unwrap().take();
     let thread = Builder::new().name("zendo-ask".into());
     if thread
         .spawn(move || take(&theirs).into_iter().for_each(|wait| wait()))
