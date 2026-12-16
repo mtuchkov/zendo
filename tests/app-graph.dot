@@ -834,6 +834,10 @@ digraph app {
     "core::board_link::msg::Session" [label="Session"];
     "core::board_link::msg::Out" [label="Out"];
   }
+  subgraph "cluster_core::board_link::posts" {
+    label="core::board_link::posts";
+    "core::board_link::posts::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::chat_input" {
     label="core::chat_input";
     "core::chat_input::EditMsg" [label="EditMsg"];
@@ -5189,6 +5193,7 @@ digraph app {
   "core::app::events::fn" -> "core::app::questions::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::side_chat::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::side_info::fn" [label="uses"];
+  "core::app::events::fn" -> "core::app::steps::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::events::fn" -> "core::app::terminal::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::work::meta::fn" [label="uses"];
@@ -7403,6 +7408,7 @@ digraph app {
   "core::board_link::BoardLink" -> "core::board_link::msg::Session" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::msg::Out" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::fn" [label="uses"];
+  "core::board_link::BoardLink" -> "core::board_link::posts::fn" [label="uses"];
   "core::board_link::BoardLink" -> "core::shared::fn" [label="uses"];
   "core::chat_input::composer::chip_view::ChipView" -> "core::chat_input::composer::chip_view::chip_rows::RowStarts" [label="has"];
   "core::chat_input::composer::chip_view::ChipView" -> "core::chat_input::composer::chip_view::chip_rows::RowStarts" [label="reads"];
@@ -10742,6 +10748,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::shared::At" [label="has"];
   "runtime::driver::Driver" -> "core::shared::At" [label="reads"];
   "runtime::driver::Driver" -> "core::shared::At" [label="uses"];
+  "runtime::driver::Driver" -> "core::status::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::terms_io::choice::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::terms_io::TermCmd" [label="uses"];
   "runtime::driver::Driver" -> "core::terms_io::Msg" [label="uses"];

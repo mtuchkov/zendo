@@ -18,8 +18,8 @@ use zendo::core::app::{
 };
 use zendo::core::terms_io::choice;
 use zendo::core::{
-    agent as core_agent, app as core_app, background, docs, library, link, status, terms_io,
-    tree as core_tree, writes,
+    agent as core_agent, app as core_app, background, docs, editor, library, link, status,
+    terms_io, tree as core_tree, writes,
 };
 use zendo::docs::{notes, tree as docs_tree};
 use zendo::runtime::clock;
@@ -96,7 +96,7 @@ fn the_time_of_the_core_is_the_time_of_its_messages() {
     at.instant += Duration::from_secs(10 * 24 * 3600);
     at.local += chrono::Duration::days(10);
     app.send_at(Msg::Tick, at);
-    app.step(|app, _| info::flash(app, "the time is data"));
+    app.status_msg(status::Msg::Say("the time is data".into()));
     let shows = |app: &mut App, at| {
         screen(app, at)
             .content()
@@ -138,7 +138,7 @@ async fn the_clipboard_comes_as_a_message() {
         text: Some(text.to_string()),
         files: None,
     };
-    app.step(|app, cmds| app_files::start_write(app, cmds, true));
+    app.editor(editor::Msg::WriteNew);
     let commands = app.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         at,
@@ -227,7 +227,8 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let root = repo("messages-paste-esc", &[(A, "# A\n\nfirst\n")]);
     let mut app = app(&root);
     app.focus_on(Focus::Note);
-    app.step(|app, cmds| app_files::start_write(app, cmds, false));
+    key(&mut app, KeyCode::Char('i'));
+
     let _ = app.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         app.now(),

@@ -15,8 +15,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs};
-use zendo::core::app::{Config, Focus, steps, sub, wake};
-use zendo::core::{app as core_app, editor, library, ui};
+use zendo::core::app::{Config, Focus, sub, wake};
+use zendo::core::{agent, app as core_app, editor, library, link, transcript, ui};
 use zendo::docs::disk;
 use zendo::keys::Pane;
 use zendo::runtime;
@@ -322,8 +322,26 @@ pub fn after_a_pause(a: &mut App, pause: Duration) {
 /// answer, with the ticket of the click (S81-74).
 #[allow(dead_code)]
 pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
-    a.alone(|app, cmds| steps::open_step_file(app, cmds, place.into(), line, None));
-    a.settle();
+    let place = place.into();
+    a.transcript(transcript::Msg::OpenStepFile { place, line });
+}
+
+/// The agent process starts, as the first question or the chat starts it: the link of the agent
+/// group gets the start with the agent of the config (CLAUDE-1).
+#[allow(dead_code)]
+pub fn start_agent(a: &mut App) {
+    let (command, env, root) = (
+        a.cfg.agent.clone(),
+        a.cfg.agent_env.vars.clone(),
+        a.cfg.root.clone(),
+    );
+    let log = state::dir(&root).join("agent.log");
+    a.agent_msg(agent::Msg::Link(link::Msg::Start {
+        command,
+        env,
+        root,
+        log,
+    }));
 }
 
 /// The model runs by its timers, as the program does with no input, until the chat transcript ends

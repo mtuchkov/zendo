@@ -50,6 +50,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
         }
         Msg::Choose { key, choice } => return ask::choose(threads, &key, choice).into_iter().collect(),
         Msg::Step { key, item, step } => ask::toggle_step(threads, &key, item, step),
+        Msg::OpenStepFile { place, line } => return vec![Out::OpenStepFile { place, line }],
         Msg::Rename { old, new } => threads.rename(&old, new),
         _ => {}
     }

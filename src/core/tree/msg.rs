@@ -61,10 +61,9 @@ pub enum Msg {
         saved: String,
         all: bool,
     },
-    /// The next view (`v`), with the hint of the strip from the time of the message, or the view
-    /// `view` (FILES-73, FILES-74, FILES-76).
+    /// The next view (`v`), with the hint of the strip from the time of the message (FILES-74,
+    /// FILES-76).
     NextView,
-    PickView(View),
     /// The first row of the view.
     FirstViewRow,
     /// The tree shows the open document again, now and at each draw.
@@ -124,6 +123,10 @@ pub enum Msg {
     /// of a test with no key (decision D3 of #188).
     Fill,
     Toggle,
+    /// The tree shows the view `view`, as a click on its letter or `o` shows it (FILES-73,
+    /// FILES-76): the tree picks it, and the parent fills the tree and shows the row of the open
+    /// document. A test sends it with no click (decision D3 of #188).
+    ShowView(View),
 }
 
 /// What the file tree tells its parent.
@@ -172,6 +175,9 @@ pub enum Out {
     /// Fill the tree (FILES-25); open or close the tree pane (FILES-4).
     Fill,
     Toggle,
+    /// The view that `ShowView` picked shows: the parent fills the tree, and shows the row of the
+    /// open document and the first row of the view (FILES-73).
+    Shown,
     /// A command for the runtime: a scan, which goes after the commands of the root, or the read
     /// of `project-structure.toml`.
     Do(Cmd),

@@ -11,7 +11,10 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::{array, fs};
-use zendo::core::app::{Focus, Mode, Msg, files, fit, step};
+use zendo::core::app::{Focus, Mode, Msg, fit};
+use zendo::core::docs::PlainMsg;
+use zendo::core::editor as core_editor;
+
 use zendo::docs::notes;
 use zendo::runtime::Driver as App;
 use zendo::text::decor::Decor;
@@ -251,19 +254,20 @@ fn cost_of<R>(run: impl FnOnce() -> R) -> (Cost, R) {
 }
 
 /// The bytes of the note, and what the core costs for a save and for Esc after a typed key at its
-/// end: the steps of the core alone, with no write of the runtime.
+/// end: the steps of their messages, whose commands wait, with no write of the runtime.
 fn cost_of_a_save(n: usize) -> (usize, Cost, Cost) {
     let (mut a, root, len) = at_the_end(n, "save");
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::End);
     key(&mut a, KeyCode::Char('x'));
-    let (save, ()) = cost_of(|| a.alone(files::save));
+    let save_msg = Msg::docs(PlainMsg::Editor(core_editor::Msg::Save));
+    let (save, ()) = cost_of(|| a.send_waiting(save_msg));
     a.settle();
     key(&mut a, KeyCode::Char('y'));
     let at = a.now();
     let esc = Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    let (esc, cmds) = cost_of(|| a.alone(|app, _| step::update(app, esc, at)));
-    a.perform_now(cmds);
+    let (esc, ()) = cost_of(|| a.send_waiting_at(esc, at));
+    a.settle();
     assert!(
         fs::read_to_string(root.join(A))
             .unwrap()

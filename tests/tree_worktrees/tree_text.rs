@@ -7,7 +7,7 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{Focus, info, tree as app_tree};
+use zendo::core::app::{Focus, info};
 use zendo::core::tree as core_tree;
 use zendo::docs::tree::View;
 
@@ -25,7 +25,8 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     let mut a = app(&root);
     a.toggle_tree();
     a.focus_on(Focus::Tree);
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
+    a.tree(core_tree::Msg::ShowView(View::Text));
+
     a.settle();
     draw(&mut a, 140, 30);
     a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
@@ -127,7 +128,8 @@ fn the_extensions_have_the_colors_of_the_theme() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     // As a click on its letter: `v` would dim the tree under its hint (FILES-74).
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
+    a.tree(core_tree::Msg::ShowView(View::Text));
+
     a.settle();
     a.tree(core_tree::Msg::Reveal(PathBuf::from(Path::new(
         "src/main.rs",

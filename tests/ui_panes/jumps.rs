@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 use zendo::agent;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
-use zendo::core::app::{Focus, Mode, ViewMsg, fit, float, note_tabs};
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs};
+
 use zendo::core::editor::Msg as EditorMsg;
 use zendo::core::{app as core_app, editor};
 use zendo::runtime::Driver as App;
@@ -262,7 +263,8 @@ async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
 async fn the_float_has_no_jumps() {
     let root = scratch("float");
     let mut a = on(&root, "docs/a.md");
-    a.step(float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
     let row = a.docs.writer().editor().row;
     a.editor(EditorMsg::Cursor { row, col: 6 });

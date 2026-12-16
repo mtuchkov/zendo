@@ -8,7 +8,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
-use zendo::core::app::{Focus, Mode, files as app_files, fit, overlays};
+use zendo::core::app::{Focus, Mode, fit, overlays};
+
 use zendo::core::{app as core_app, docs, editor, find, library, ui};
 use zendo::docs::notes;
 use zendo::runtime::{Driver as App, clock, perform, test_folder};
@@ -682,7 +683,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let root = repo("find-open-hidden", &files());
     large_code(&root, "src/large.rs");
     let mut a = under_a_terminal(&root);
-    a.alone(|app, cmds| app_files::open_file(app, cmds, root.join("src/large.rs")));
+    a.open_waiting(root.join("src/large.rs"));
     let asked = a.waiting().iter().find_map(|c| match c {
         Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
             ticket,

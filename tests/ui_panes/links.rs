@@ -12,8 +12,9 @@ use std::sync::Mutex;
 use std::{fs, io};
 use zendo::agent::Event;
 use zendo::core::agent::Msg as AgentMsg;
-use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, session_key, steps, wake};
-use zendo::core::editor;
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, session_key, wake};
+use zendo::core::{app as core_app, editor, transcript};
+
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -181,15 +182,12 @@ async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
     let mut a = on_note(&root);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
-    a.alone(|app, cmds| {
-        steps::open_step_file(
-            app,
-            cmds,
-            "docs/notes/2026-12-01-other.md".into(),
-            Some(1),
-            None,
-        )
-    });
+    a.send_waiting(core_app::Msg::agent(AgentMsg::Transcript(
+        transcript::Msg::OpenStepFile {
+            place: "docs/notes/2026-12-01-other.md".into(),
+            line: Some(1),
+        },
+    )));
     key(&mut a, KeyCode::Enter);
     assert!(
         current(&a).ends_with("src/a.rs"),

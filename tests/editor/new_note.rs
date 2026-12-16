@@ -10,7 +10,8 @@ use std::fs;
 use std::fs::Permissions;
 use std::path::Path;
 use zendo::atomic;
-use zendo::core::app::{Focus, Mode, conflict, files, sub};
+use zendo::core::app::{Focus, Mode, conflict, sub};
+
 use zendo::core::{app as core_app, docs, editor, library};
 use zendo::runtime::{Driver, clock, disk_look};
 
@@ -27,7 +28,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let root = repo("new-note-name", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
-    a.step(|app, cmds| files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     assert_eq!(a.docs.writer().mode(), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
@@ -82,7 +83,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
         a.docs.worktree_of(1).is_some(),
         "session 1 has its worktree"
     );
-    a.step(|app, cmds| files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     a.focus_on(Focus::Note);
     typ(&mut a, "Plan");
     key(&mut a, KeyCode::Enter);
@@ -98,7 +99,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
 }
 
 fn new_note(a: &mut Driver, title: &str, text: &str) {
-    a.step(|app, cmds| files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     a.focus_on(Focus::Note);
     typ(a, title);
     key(a, KeyCode::Enter);
@@ -127,7 +128,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         new_note(&mut a, "Plan", "of this morning");
         a.save();
         typ(&mut a, " and more");
-        a.step(files::finish_write);
+        key(&mut a, KeyCode::Esc);
         a.tick();
         draw(&mut a, 120, 30);
         assert!(
@@ -182,7 +183,7 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
     let mut names = Vec::new();
     for round in 0..3 {
         new_note(&mut a, "# Plan", "mine");
-        a.step(files::finish_write);
+        key(&mut a, KeyCode::Esc);
         a.tick();
         let path = a.docs.library_view().current.cloned().unwrap();
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
@@ -530,7 +531,7 @@ async fn a_new_note_written_again_takes_a_free_name() {
     let root = repo("new-note-again", &[(A, "# A\n\nfirst\n")]);
     let notes = root.join("docs/notes");
     let mut a = app(&root);
-    a.step(|app, cmds| files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Fresh");
     key(&mut a, KeyCode::Enter);
@@ -590,7 +591,7 @@ async fn a_new_note_at_the_name_of_a_waiting_move_loses_nothing() {
     let root = repo("new-note-moving", &[(&name, "# Plan\n\nthe first plan\n")]);
     let mut a = app(&root);
     let moved = root.join(format!("docs/notes/{}-the-first-plan.md", today()));
-    a.step(|app, cmds| files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);

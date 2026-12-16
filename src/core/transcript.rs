@@ -82,6 +82,9 @@ pub enum Msg {
     Choose { key: String, choice: Choice },
     /// A step of the item `item` opens or closes; none: all steps of the run (INTER-2).
     Step { key: String, item: usize, step: Option<usize> },
+    /// The file `place` of a step opens at its `line`, as a click on it opens it (INTER-9): the
+    /// parent reads it. A step of a test with no click (decision D3 of #188).
+    OpenStepFile { place: String, line: Option<u32> },
     /// The thread of the file `old` is the thread of `new` now.
     Rename { old: String, new: String },
     /// A cycle of the chat pane, `width` wide, that shows the thread `key`: its laid rows follow
@@ -127,6 +130,8 @@ pub enum Out {
     Reply { request: u64, picks: Option<Vec<Pick>> },
     /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6).
     Late(String),
+    /// Open the file `place` of a step at its `line` (INTER-9).
+    OpenStepFile { place: String, line: Option<u32> },
 }
 
 /// The transcript after the event at the time `at` of the message of the root (MSG-3): the laid

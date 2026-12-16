@@ -53,8 +53,8 @@ Out of scope:
 
 ## The counters
 
-The keys count what is left. Each key only goes down, and each pull request of the phase lowers
-its numbers in the same commit.
+Each key only goes down, and each pull request of the phase lowers its numbers in the same
+commit.
 
 | Key | Baseline | Counts | Start | Target |
 | --- | -------- | ------ | ----: | -----: |
@@ -76,16 +76,17 @@ Until the end of the phase:
   by 1.
 - The item of `parent_doors` ends at 1 (decision D2): its reason names the 25 fields of `App` and
   the last door, `Agent::board_mut`, which serves the fuse test of the board.
-- The test driver keeps its methods; each becomes a send of a message or of a key, so the
-  integration tests change little. Step 4 of the plan changed
-  `composer` to return `()`, and `tests/editor/note_to_spec.rs` to read the text of the input
-  through a query, because the outs of the chat input do not come back through `update`. It
-  stopped `tea_runtime_past_update` at 24 and moved `docs_msg` and seven methods to step 5,
-  because `docs::Msg` is not `Send`.
+- The test driver keeps its methods, each a send of a message or of a key. Step 4 changed
+  `composer` to return `()`, since the outs of the chat input do not come back through `update`,
+  and `tests/editor/note_to_spec.rs` reads the input through a query. It moved `docs_msg` and
+  seven methods to step 5: `docs::Msg` is not `Send`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, the one news that is no answer
   of a command. Its `PlainMsg` carries only the messages of the children that the driver sends,
-  and no fit of the read view, whose rows stay in an `Rc`, not an `Arc`. A root variant would
-  raise `graph_core_cross_edges`, and a variant of `docs::Msg` `tea_flat_messages`.
+  and no fit of the read view, whose rows stay in an `Rc`. A root variant would raise
+  `graph_core_cross_edges`, and a variant of `docs::Msg` `tea_flat_messages`.
+- Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
+  `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`). Four tests of `document_text.rs`
+  keep `alone`: they read the view before the fit of a change.
 
 No temporary requirement gets an ID.
 

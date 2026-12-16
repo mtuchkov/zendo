@@ -11,9 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{
-    At, Focus, Mode, NEW_KEY, chat, files as app_files, fit, info, input, overlays,
-};
+use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
 use zendo::core::editor::read;
 use zendo::core::{agent, app as core_app, editor, library, link, music};
 use zendo::docs::tree;
@@ -338,7 +336,7 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
 async fn the_float_leaves_the_focus_of_the_screen_behind() {
     let root = repo("float-behind-focus", &files());
     let mut a = app(&root);
-    a.step(chat::toggle_chat);
+    a.open_panel();
     a.focus_on(Focus::Claude);
     alt(&mut a, 'n');
     typ(&mut a, "Typed");
@@ -1082,7 +1080,8 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     let root = repo("float-outside-behind", &files());
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
-    a.step(|app, cmds| app_files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
+
     alt(&mut a, 'n');
     let disk = fs::read_to_string(root.join(NOTE)).unwrap();
     fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();

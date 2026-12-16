@@ -104,6 +104,28 @@ impl Driver {
         self.perform(commands, self.step_time());
     }
 
+    /// A message of a test whose commands the executor still works on, at the time of the steps
+    /// (`step_time`): they wait until the next step of the driver, and a test reads them with
+    /// `waiting` (TICKET-1).
+    pub fn send_waiting(&mut self, msg: Msg) {
+        let at = self.step_time();
+        self.send_waiting_at(msg, at);
+    }
+
+    /// `send_waiting` at the time `at`, as an input event that the test gives a time.
+    pub fn send_waiting_at(&mut self, msg: Msg, at: At) {
+        let commands = self.commands_of(msg, at);
+        self.waiting.extend(commands);
+        (self.sent, self.touched) = (true, true);
+    }
+
+    /// The open of `path`, whose read waits until the next step of the driver, as while the
+    /// runtime reads the file.
+    pub fn open_waiting(&mut self, path: PathBuf) {
+        let request = library::Msg::Request(Request::OpenFile(path));
+        self.send_waiting(Msg::docs(PlainMsg::Library(request)));
+    }
+
     /// The commands of the steps of the core alone that wait for the next step of the driver.
     pub fn waiting(&self) -> &[app::Cmd] {
         &self.waiting

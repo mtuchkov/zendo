@@ -9,7 +9,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
-use zendo::core::app::{Focus, Msg, events, fit};
+use zendo::core::app::{Focus, Msg, fit};
 use zendo::core::editor::read;
 use zendo::core::{agent, editor, jobs, reviews};
 use zendo::runtime::Driver;
@@ -122,7 +122,8 @@ async fn a_confusing_line_far_down_is_marked_on_its_row() {
         failed: None,
         at: chrono::Local::now(),
     };
-    a.step(|app, cmds| events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Reviews(done))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(done)));
+
     place_on(&mut a, "paragraph 210");
     let (rows, buf) = frame(&mut a, 100, 40);
     let y = rows

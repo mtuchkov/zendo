@@ -82,7 +82,7 @@ tea_runtime_past_update = 5
 # integration test a path of `zendo`, or of a name that a `use` of zendo brings in its module or its
 # function, names the core; `crate` names the test program. Decision D1 of the plan of #188 adds
 # the key; phase 3 of the structural refactor drives it to 0.
-tea_tests_past_update = 158
+tea_tests_past_update = 88
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception

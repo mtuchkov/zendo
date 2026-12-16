@@ -6,7 +6,7 @@ use crate::core::app::{App, ComposerMsg, fit, side_info, step};
 use crate::core::docs::PlainMsg;
 use crate::core::editor::read;
 use crate::core::{
-    agent, app, attention, background, editor, library, music, tips, transcript, tree,
+    agent, app, attention, background, editor, library, music, status, tips, transcript, tree,
 };
 use crate::text::decor::Decor;
 use ratatui::layout::Rect;
@@ -56,6 +56,12 @@ impl Driver {
     /// (COMP-5): the driver names no function of the core for it.
     pub fn agent_msg(&mut self, msg: agent::Msg) {
         self.send_step(app::Msg::agent(msg));
+    }
+
+    /// A message of the status bar, which the root gives to the status bar as the runtime tells
+    /// it (COMP-5), at the time of the steps: a message that the core shows there.
+    pub fn status_msg(&mut self, msg: status::Msg) {
+        self.send_step(app::Msg::Status(msg));
     }
 
     /// A message of the tips, which the root gives to the tips as the runtime tells it (COMP-5).

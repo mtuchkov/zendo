@@ -9,9 +9,10 @@ use ratatui::crossterm::event;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
-use zendo::core::app::work::recap;
-use zendo::core::app::{Config, Mode, chat, delta as app_delta, work};
-use zendo::core::work::ENGAGED;
+use zendo::core::app::{Config, Mode, work};
+use zendo::core::docs::PlainMsg;
+use zendo::core::work::{self as core_work, ENGAGED};
+
 use zendo::core::{agent, editor, jobs, recaps};
 use zendo::docs::delta;
 use zendo::runtime::{Driver as App, test_folder};
@@ -46,12 +47,18 @@ fn app(root: &Path) -> App {
 
 const REL: &str = "docs/notes/2026-11-11-log.md";
 
+/// `n` scrolls and clicks on the note on screen: its visit starts, and counts them (WORK-1).
+fn interact(a: &mut App, n: u32) {
+    a.sync_visit();
+    a.docs_msg(PlainMsg::Work(core_work::Msg::Interact(n)));
+}
+
 #[tokio::test]
 async fn brief_open_does_not_count_but_work_does() {
     let root = repo("visit");
     let mut a = app(&root);
     a.sync_visit();
-    a.step(|app, cmds| work::interact(app, cmds, 3));
+    interact(&mut a, 3);
     a.open_find();
     a.sync_visit();
     assert!(
@@ -63,7 +70,7 @@ async fn brief_open_does_not_count_but_work_does() {
         event::KeyCode::Esc,
         event::KeyModifiers::NONE,
     ));
-    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    interact(&mut a, ENGAGED);
     a.open_find();
     a.sync_visit();
     let f = &a.state.files[REL];
@@ -81,7 +88,7 @@ async fn brief_open_does_not_count_but_work_does() {
     a.reload();
     a.editor(editor::Msg::Mode(Mode::Read));
     // WORK-6: the last visit is the base after the base of the worktree.
-    a.step(app_delta::switch_base);
+    a.docs_msg(PlainMsg::Work(core_work::Msg::SwitchBase));
     let (label, old) = work::delta_base(&a, editor::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
     let d = delta::compute(&old, &work::note_text(&a, editor::Pass::Front).unwrap(), 2);
@@ -110,11 +117,12 @@ async fn recaps_on_request_and_when_idle() {
     git(&root, &["add", "."]);
     git(&root, &["commit", "-q", "-m", "add the event log"]);
     let mut a = app(&root);
-    a.step(chat::ensure_agent);
+    common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
 
     // On request.
-    a.step(recap::recap_now);
+    // `r`: recap now.
+    a.on_key(event::KeyEvent::from(event::KeyCode::Char('r')));
     until(&mut a, "the recap of the note", |a| {
         a.state
             .files
@@ -136,7 +144,7 @@ async fn recaps_on_request_and_when_idle() {
     assert!(a.agent.threads().values().all(|t| t.items.is_empty()));
 
     // Work on the note, change it, then go idle: Claude writes a new recap by itself.
-    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    interact(&mut a, ENGAGED);
     fs::write(
         root.join(REL),
         "# Event log\n\n- a\n- WHEN x, the log shall y.\n",
@@ -167,9 +175,9 @@ async fn recaps_on_request_and_when_idle() {
 async fn no_auto_recap_while_the_user_is_active() {
     let root = repo("active");
     let mut a = app(&root);
-    a.step(chat::ensure_agent);
+    common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
-    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    interact(&mut a, ENGAGED);
     a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
         Instant::now(),
     ))));
@@ -191,9 +199,9 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     )
     .unwrap();
     let mut a = app(&root);
-    a.step(chat::ensure_agent);
+    common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
-    a.step(|app, cmds| work::interact(app, cmds, ENGAGED));
+    interact(&mut a, ENGAGED);
     fs::write(
         root.join(REL),
         "# Event log\n\n- a\n- WHEN x, the log shall y.\n",
@@ -218,7 +226,8 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
         "no recap while idle"
     );
 
-    a.step(recap::recap_now);
+    // `r`: recap now.
+    a.on_key(event::KeyEvent::from(event::KeyCode::Char('r')));
     until(&mut a, "the recap on request", |a| {
         a.state
             .files
@@ -247,7 +256,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     let mut a = app(&root);
     a.reload();
     a.open_file(root.join(REL));
-    a.step(chat::ensure_agent);
+    common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);
     a.on_key(ctrl_r);

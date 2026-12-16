@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{array, fs, iter};
-use zendo::core::app::{Focus, Mode, Msg, files, fit, info, wake};
+use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::editor::{Msg as EditorMsg, read};
 use zendo::core::ui::theme;
-use zendo::core::{app as core_app, docs, editor, library, ui};
+use zendo::core::{app as core_app, docs, editor, library, status, ui};
 use zendo::runtime::{Driver, clock, perform};
 use zendo::setup::state::Recap;
 use zendo::text::markdown;
@@ -1259,7 +1259,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
         });
         a.open_file(root.join(A));
         a.tick();
-        a.alone(|app, cmds| files::open_file(app, cmds, root.join(BIG)));
+        a.open_waiting(root.join(BIG));
         let opens: Vec<(String, bool)> = a
             .waiting()
             .iter()
@@ -1444,7 +1444,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
+    a.open_waiting(root.join(B));
     let (ticket, width) = a
         .waiting()
         .iter()
@@ -1497,7 +1497,7 @@ async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
     a.open_file(root.join(A));
     a.tick();
     a.focus_on(Focus::Note);
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
+    a.open_waiting(root.join(B));
     key(&mut a, KeyCode::Char('i'));
     a.tick();
     assert_eq!(
@@ -1541,8 +1541,8 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.step(|app, _| info::flash(app, "a message"));
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(BIG)));
+    a.status_msg(status::Msg::Say("a message".into()));
+    a.open_waiting(root.join(BIG));
     let ms = Duration::from_millis;
     assert!(
         !screen_at(&mut a, ms(50)).0.contains(BIG),
@@ -1593,7 +1593,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(LOADS)));
+    a.open_waiting(root.join(LOADS));
     let open = |cmds: &[core_app::Cmd]| {
         cmds.iter().find_map(|c| {
             if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
@@ -1759,7 +1759,7 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join("src/x.rs")));
+    a.open_waiting(root.join("src/x.rs"));
     let start = a.now.instant;
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let _ = a.commands_of(
@@ -2742,7 +2742,7 @@ async fn an_open_renders_only_the_visible_part() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
+    a.open_waiting(root.join(B));
     let open = a.waiting().iter().find_map(|c| match c {
         core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
             ticket,

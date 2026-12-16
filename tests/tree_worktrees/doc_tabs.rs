@@ -14,9 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app::note_tabs::colors;
-use zendo::core::app::{
-    Focus, Mode, files as app_files, fit, float as app_float, info, modes, note_tabs, overlays,
-};
+use zendo::core::app::{Focus, Mode, fit, info, note_tabs, overlays};
 use zendo::core::editor::read;
 use zendo::core::tabs::saved as tabs_saved;
 use zendo::core::tabs::whose::Whose;
@@ -396,7 +394,7 @@ async fn an_empty_new_note_does_not_hold_the_tab() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     typ(&mut a, "x");
     key(&mut a, KeyCode::Backspace);
     alt(&mut a, ',');
@@ -940,7 +938,9 @@ async fn a_click_on_the_float_closes_no_tab() {
     let rows = draw(&mut a, 120, 30);
     let at = rows[1].find(" c.md ×").unwrap();
     let x = (rows[1][..at].chars().count() + "c.md".len() + 2) as u16;
-    a.step(app_float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+
     draw(&mut a, 120, 30);
     let float = a.docs.writer().float().map(|f| f.rect).expect("the float");
     assert!(
@@ -1418,7 +1418,9 @@ async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     let d = with_others("float");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    a.step(app_float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+
     a.open_file(root.join("target/gen.md"));
     a.tick();
     assert!(a.docs.writer().float().is_some(), "the float stays");
@@ -1446,7 +1448,7 @@ async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
     // The source of the tree, which runs while the tree shows, walks the whole tree again after a
     // change of the rules of git.
-    a.step(modes::toggle_tree);
+    a.toggle_tree();
     a.tick();
     fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
     let walks = a.docs.tree_view().walks;

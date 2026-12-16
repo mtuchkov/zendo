@@ -9,9 +9,8 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 use zendo::agent as zendo_agent;
-use zendo::core::app::{Focus, Mode, chat, files, info, input, modes, overlays};
-use zendo::core::{agent as core_agent, app as core_app, docs, library, music, picker, tips};
-use zendo::keys::Pane;
+use zendo::core::app::{Focus, Mode, info, overlays};
+use zendo::core::{agent as core_agent, app as core_app, docs, library, music, tips};
 use zendo::runtime::{Driver, clock};
 
 const A: &str = "docs/notes/2026-11-30-a.md";
@@ -30,7 +29,7 @@ async fn the_mode_belongs_to_its_panel() {
     );
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "new ");
     let text = a.docs.writer().editor().text();
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
@@ -103,7 +102,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
     a.open_file(root.join(A));
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::Char('y'));
     assert!(
         a.docs.writer().editor().text().contains('y'),
@@ -127,9 +126,9 @@ async fn a_paste_goes_only_to_the_active_panel() {
     let root = repo("active-panel-paste", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     a.open_find();
-    a.step(|app, _| input::open_help(app, Pane::Global));
+    press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
     a.on_paste("PASTED".to_string());
     assert!(
         !a.docs.writer().editor().text().contains("PASTED")
@@ -156,10 +155,10 @@ fn places() -> Vec<Place> {
         ("read mode", |a, root| a.open_file(root.join(A))),
         ("write mode", |a, root| {
             a.open_file(root.join(A));
-            a.step(|app, cmds| files::start_write(app, cmds, false));
+            key(a, KeyCode::Char('i'));
         }),
         ("the chat input", |a, _| {
-            a.step(chat::toggle_chat);
+            a.open_panel();
             a.focus_on(Focus::Claude);
         }),
         ("the file tree", |a, _| {
@@ -176,7 +175,7 @@ fn places() -> Vec<Place> {
             a.music_msg(music::Msg::Start(music::Output::Test))
         }),
         ("the help", |a, _| {
-            a.step(|app, _| input::open_help(app, Pane::Read))
+            press(a, KeyCode::F(1), KeyModifiers::NONE)
         }),
         ("the find panel", |a, _| a.open_find()),
         ("a file question", |a, _| {
@@ -189,7 +188,7 @@ fn places() -> Vec<Place> {
         }),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
-            a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+            key(a, KeyCode::Char('t'));
         }),
     ]
 }
@@ -229,7 +228,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     let root = repo("active-panel-modified", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "Xy");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert!(
@@ -248,7 +247,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
     assert_eq!(a.docs.writer().editor().row, row - 1, "ctrl-up moves up");
     key(&mut a, KeyCode::Esc);
-    a.step(chat::toggle_chat);
+    a.open_panel();
     a.focus_on(Focus::Claude);
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
@@ -307,7 +306,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
             .push(s.session, "old message", Vec::new(), chrono::Local::now())
     });
     let mut a = app(&root);
-    a.step(chat::toggle_chat);
+    a.open_panel();
     a.focus_on(Focus::Claude);
     typ(&mut a, "draft");
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
@@ -332,7 +331,7 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
 async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     let root = repo("active-panel-slash-arrow", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
-    a.step(chat::toggle_chat);
+    a.open_panel();
     a.focus_on(Focus::Claude);
     let command = |name: &str| zendo_agent::Command {
         name: name.into(),
@@ -365,8 +364,9 @@ async fn the_chat_closes_the_theme_picker() {
     let root = repo("active-panel-picker-chat", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Next));
+    // `t` opens the theme picker, and `j` shows the next theme.
+    key(&mut a, KeyCode::Char('t'));
+    key(&mut a, KeyCode::Char('j'));
     let shown = info::theme(&a).name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert!(!a.picker.open(), "the chat closed the picker");
@@ -376,7 +376,8 @@ async fn the_chat_closes_the_theme_picker() {
         "the preview stays on the screen"
     );
     // From the float the chat opens behind it, and the picker behind the float stays.
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    a.focus_on(Focus::Note);
+    key(&mut a, KeyCode::Char('t'));
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
     assert!(a.picker.open(), "the picker behind the float stays");
@@ -394,8 +395,9 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     );
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Next));
+    // `t` opens the theme picker, and `j` shows the next theme.
+    key(&mut a, KeyCode::Char('t'));
+    key(&mut a, KeyCode::Char('j'));
     let shown = info::theme(&a).name;
     a.open_file(root.join(b));
     assert_eq!((a.picker.open(), info::theme(&a).name), (false, shown));
@@ -412,7 +414,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
     );
     let mut a = app(&root);
     a.open_file(root.join(A));
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    key(&mut a, KeyCode::Char('t'));
     draw(&mut a, 140, 30);
     let before = a.docs.writer().view().cursor();
     for kind in [
@@ -451,8 +453,9 @@ async fn an_open_with_the_theme_picker_asks_for_one_wrap() {
         height: 30,
     });
     a.open_file(root.join(A));
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join("other/b.md")));
+    key(&mut a, KeyCode::Char('t'));
+    a.open_waiting(root.join("other/b.md"));
+
     let start = a.now;
     let later = clock::at(start.instant + Duration::from_millis(400));
     let mut asked = a.commands_of(core_app::Msg::Tick, start);

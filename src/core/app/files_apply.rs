@@ -21,6 +21,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
         docs::Out::Editor(editor::Out::Copy(text)) => cmds.copy(text),
         docs::Out::Editor(editor::Out::Save) => files::save(app, cmds),
+        docs::Out::Editor(editor::Out::WriteNew) => files::start_write(app, cmds, true),
         // The keys of write mode see the edits themselves, and do an action that no shared edit
         // took (`write.rs`, `undo.rs`, `date_keys.rs`).
         docs::Out::Editor(editor::Out::Edited | editor::Out::Unused) => {}

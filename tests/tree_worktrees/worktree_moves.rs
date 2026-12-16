@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use ratatui::style::Modifier;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
-use zendo::core::app::{FileOp, Focus, Refusal, Target, tree as app_tree};
+use zendo::core::app::{FileOp, Focus, Refusal, Target};
 use zendo::core::tree::Change;
 use zendo::core::{app as core_app, tree as core_tree, writes};
 use zendo::docs::tree::View;
@@ -75,7 +75,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     if !a.state.tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
     tick_until(
         &mut a,
         "the answer of git in the worktree changed view",
@@ -179,7 +179,8 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(old.clone()), "[←]");
     assert_eq!(selected(&a), old, "the way back selects the old place");
     // The other views show no letters.
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Worktree));
+    a.tree(core_tree::Msg::ShowView(View::Worktree));
+
     a.settle();
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(

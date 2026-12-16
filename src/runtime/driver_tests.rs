@@ -2,7 +2,7 @@
 use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, session, test_folder};
-use crate::core::{app, tips};
+use crate::core::{app, status, tips};
 use crate::core::editor::read;
 use crate::core::app::{Task, fit};
 use crate::setup::config;
@@ -328,5 +328,33 @@ fn a_step_before_the_first_message_goes_at_the_start() {
     d.toggle_tree();
     d.send_at(app::Msg::Tick, at);
     assert_eq!(d.last, Some(at.instant), "the message of the test went at its own time");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CORE-3, TICKET-1: a message whose commands the executor still works on goes through `update`,
+// and its commands wait until the next step of the driver: the file of an open waits for its read,
+// and the next step reads it. A message of the status bar goes at the time of the steps.
+#[test]
+fn the_commands_of_a_waiting_message_wait_for_the_next_step() {
+    let root = test_folder::temp("zendo-driver-waiting");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    for name in ["a", "b"] {
+        fs::write(root.join(format!("docs/notes/{name}.md")), format!("# {name}\n")).unwrap();
+    }
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let b = root.join("docs/notes/b.md");
+    d.open_file(root.join("docs/notes/a.md"));
+    d.sent = false;
+    d.open_waiting(b.clone());
+    assert!(d.sent, "it came as a message: the next draw sends `Frame` first");
+    assert!(!d.waiting().is_empty(), "the read waits");
+    assert_ne!(d.docs.library_view().current, Some(&b), "the file does not open before its read");
+    d.settle();
+    assert!(d.waiting().is_empty(), "the next step did the commands");
+    assert_eq!(d.docs.library_view().current, Some(&b), "the file opened with its read");
+    d.status_msg(status::Msg::Say("a message".into()));
+    assert_eq!(d.status.view().said.as_deref(), Some("a message"), "the status bar shows it");
     let _ = fs::remove_dir_all(&root);
 }

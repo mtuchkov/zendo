@@ -8,7 +8,8 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
-use zendo::core::app::{Focus, Mode, SafeCmd, files};
+use zendo::core::app::{Focus, Mode, SafeCmd};
+
 use zendo::core::{app as core_app, docs, library, writes};
 use zendo::runtime::{Driver as App, perform as runtime_perform};
 
@@ -48,7 +49,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     let root = repo("rename-open", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     assert_eq!(a.docs.writer().mode(), Mode::Write);
@@ -73,9 +74,9 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     let root = repo("rename-visit", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "edit ");
-    a.step(files::finish_write);
+    key(&mut a, KeyCode::Esc);
     a.tick();
     rename(&mut a, A, "2026-11-20-z.md");
     a.look();
@@ -118,7 +119,7 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let root = repo("rename-race", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     a.tick();
@@ -191,7 +192,7 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
@@ -272,7 +273,7 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     a.tick();

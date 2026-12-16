@@ -13,7 +13,8 @@ use std::{env, fs, process};
 use zendo::agent::api;
 use zendo::agent::api::Api;
 use zendo::core::app::{Config, Focus, info, session_key};
-use zendo::core::{app, transcript};
+use zendo::core::{app, status, transcript};
+
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
@@ -486,15 +487,10 @@ fn the_messages_of_the_start_show_one_after_another() {
         let over = a.status.ends_at().unwrap() + Duration::from_secs(1);
         a.send_at(app::Msg::Tick, clock::at(over));
     };
-    a.step(|app, _| {
-        info::flash_each(
-            app,
-            [
-                "[keys] 1 problem(s)".to_string(),
-                ".envrc: zendo skipped line 5".to_string(),
-            ],
-        )
-    });
+    a.status_msg(status::Msg::SayEach(vec![
+        "[keys] 1 problem(s)".to_string(),
+        ".envrc: zendo skipped line 5".to_string(),
+    ]));
     assert_eq!(a.status.view().said.as_deref(), Some("[keys] 1 problem(s)"));
     ends(&mut a);
     assert_eq!(

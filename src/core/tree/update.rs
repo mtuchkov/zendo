@@ -111,7 +111,7 @@ impl FileTree {
     /// The views, the keys, the filter and the rows of the tree.
     fn tree_keys(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
-            Msg::PickView(view) => Some(Out::View(self.pick_view(view))),
+            Msg::ShowView(view) => return vec![Out::View(self.pick_view(view)), Out::Shown],
             Msg::Activate => Self::picked(self.activate()),
             Msg::Key(act) => self.key_said(act),
             Msg::FilterChanged => {
@@ -217,7 +217,7 @@ impl FileTree {
             | Msg::Reveal(_)
             | Msg::Fit { .. } => None,
             Msg::NextView
-            | Msg::PickView(_)
+            | Msg::ShowView(_)
             | Msg::Activate
             | Msg::Key(_)
             | Msg::FilterChanged

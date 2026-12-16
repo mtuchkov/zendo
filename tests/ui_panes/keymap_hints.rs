@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use zendo::core::app::work::review;
-use zendo::core::app::{ComposerMsg, Focus, hold as app_hold, modes, tree};
+use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
 use zendo::core::find::FindMode;
-use zendo::core::{agent, app, hold as core_hold, music};
+use zendo::core::{agent, app, hold as core_hold, jobs, music, reviews, tree as core_tree};
+
 use zendo::docs::tree::View;
 use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};
 use zendo::runtime::Driver as App;
@@ -70,7 +70,11 @@ fn screen(a: &mut App) -> String {
 #[test]
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
-    a.step(review::review_key);
+    // The review key of the keymap, `ctrl-y`.
+    a.on_key(event::KeyEvent::new(
+        event::KeyCode::Char('y'),
+        event::KeyModifiers::CONTROL,
+    ));
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
     let _ = fs::remove_dir_all(&root);
@@ -124,7 +128,8 @@ fn the_screen_without_notes_names_its_keys() {
         "{s}"
     );
     assert!(!s.contains("alt-?"), "{s}");
-    a.step(modes::open_notes);
+    // `o`: the Notes view of the tree.
+    key(&mut a, event::KeyCode::Char('o'));
     let s = screen(&mut a);
     assert!(
         s.contains("No notes yet. Press N."),
@@ -140,7 +145,7 @@ fn the_empty_docs_view_names_the_view_key() {
     if !a.state.tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| tree::show_tree_view(app, cmds, View::Docs));
+    a.tree(core_tree::Msg::ShowView(View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
@@ -189,8 +194,11 @@ fn an_action_without_a_key_has_no_hint() {
         !status.contains(" keys "),
         "the status bar shows no hint without a key: {status}"
     );
-    a.step(review::review_key);
+    // No key asks for the review: its message, as a key of it would send it.
+    let at = a.now().instant;
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Key(at))));
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
+
     let _ = fs::remove_dir_all(&root);
 }
 

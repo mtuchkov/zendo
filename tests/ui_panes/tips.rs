@@ -10,9 +10,10 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use zendo::core::app::{Focus, info};
+use zendo::core::app::Focus;
 use zendo::core::music::Output;
-use zendo::core::{app, music, tips, tree};
+use zendo::core::{app, music, status, tips, tree};
+
 use zendo::runtime::Driver as App;
 use zendo::setup::config::UserConfig;
 
@@ -123,7 +124,7 @@ fn the_status_bar_shows_a_tip_only_with_room_and_no_message() {
         !small.iter().any(|r| r.contains(TIP)),
         "no room: the tip gives way (TIPS-9)"
     );
-    a.step(|app, _| info::flash(app, "saved"));
+    a.status_msg(status::Msg::Say("saved".into()));
     assert!(!last(&mut a, 260).contains(TIP), "a message comes first");
 }
 
@@ -152,7 +153,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
             "the flash is over, and no other waits"
         );
         if flash {
-            a.step(|app, _| info::flash(app, msg));
+            a.status_msg(status::Msg::Say(msg.into()));
         }
         let rows = draw(&mut a, 100, 30);
         assert_eq!(

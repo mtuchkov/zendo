@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::core::app::wake::{SETTLE_EVERY, next_wake, timers};
-use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, files, info, new, step};
+use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, info, new, step};
 use zendo::core::{app as core_app, docs, library, tree};
 use zendo::runtime;
 use zendo::runtime::{Driver, clock};
@@ -263,7 +263,8 @@ async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
     });
     a.open_file(root.join("docs/a.md"));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join("big/loads.md")));
+    a.open_waiting(root.join("big/loads.md"));
+
     let resized = later(clock::at(a.now.instant), 10);
     let _ = a.commands_of(
         Msg::Resize {

@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::{
-    Chip, ComposerMsg, Focus, Item, Mode, files, info, session_key, spec_question, version,
+    Chip, ComposerMsg, Focus, Item, Mode, info, session_key, spec_question, version,
 };
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, editor, library, titles, transcript};
@@ -620,7 +620,8 @@ async fn a_late_title_goes_into_the_open_editor() {
     float_with_a_line(&mut a, &root);
     let note = click_spec_in_the_float(&mut a);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
+
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);
     }

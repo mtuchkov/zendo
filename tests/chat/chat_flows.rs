@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
 use zendo::core::app::{
-    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, SAY_HERE, TAB_PAUSE, ViewMsg, chat as app_chat, chips,
-    fit, info,
+    CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, chips, fit,
+    info,
 };
 use zendo::core::editor::read;
 use zendo::core::{agent, app as core_app, editor, link};
@@ -576,6 +576,16 @@ async fn a_session_id_is_kept_only_after_the_first_question() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// The clipboard of the system has the image `png` for the paste key of the chat input (CLAUDE-17).
+fn paste_image(a: &mut App, png: PathBuf) {
+    a.send(core_app::Msg::Clipboard {
+        into: PasteInto::Chat,
+        image: Some(png),
+        text: None,
+        files: None,
+    });
+}
+
 // CLAUDE-17: an image pasted from the clipboard is the chip `Image #n`, n the lowest number that no
 // chip in the input has.
 #[tokio::test]
@@ -585,15 +595,15 @@ async fn pasted_images_are_numbered_chips() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     let png = |n: &str| root.join(format!("docs/{n}.png"));
-    a.step(|app, cmds| app_chat::attach_pasted_image(app, cmds, png("paste-1")));
-    a.step(|app, cmds| app_chat::attach_pasted_image(app, cmds, png("paste-2")));
+    paste_image(&mut a, png("paste-1"));
+    paste_image(&mut a, png("paste-2"));
     assert_eq!(info::composer(&a).input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
     // Delete the first chip with the key, as the user does.
     a.focus_on(Focus::Claude);
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::Delete);
     key(&mut a, KeyCode::End);
-    a.step(|app, cmds| app_chat::attach_pasted_image(app, cmds, png("paste-3")));
+    paste_image(&mut a, png("paste-3"));
     assert!(
         info::composer(&a).input().text().ends_with("⟦Image #1⟧ "),
         "the free number: {}",
@@ -617,7 +627,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     .await;
     let png = root.join("docs/paste.png");
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    a.step(|app, cmds| app_chat::attach_pasted_image(app, cmds, png.clone()));
+    paste_image(&mut a, png.clone());
     assert_eq!(
         info::composer(&a).input().text(),
         "⟦Image #1⟧ ",
@@ -650,7 +660,12 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
         images: false,
         fork: true,
     }));
-    a.alone(|app, cmds| app_chat::attach_pasted_image(app, cmds, png));
+    a.send_waiting(core_app::Msg::Clipboard {
+        into: PasteInto::Chat,
+        image: Some(png),
+        text: None,
+        files: None,
+    });
     let asked = a
         .waiting()
         .iter()

@@ -5,8 +5,8 @@
 use crate::common;
 use common::repo;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Mode, modes, overlays};
-use zendo::core::{library, picker};
+use zendo::core::app::{Mode, overlays};
+use zendo::core::library;
 use zendo::runtime::Driver as App;
 
 const KEYS: &str = r#"
@@ -47,7 +47,9 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    // `t`: the theme picker.
+    press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
+
     let first = a.picker.view().theme;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert_eq!(a.picker.view().theme, first, "j is not the key any more");
@@ -59,7 +61,9 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
         (false, first),
         "esc is fixed"
     );
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    // `t`: the theme picker.
+    press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
+
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     assert!(!a.picker.open());

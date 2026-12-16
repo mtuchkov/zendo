@@ -8,11 +8,10 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use std::fs;
 use std::rc::Rc;
-use zendo::core::app::{App, Focus, Msg, fit, input, modes, overlays};
+use zendo::core::app::{App, Focus, Msg, fit, overlays};
+use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::core::ui::{Base, Body, layout, read_plan};
-use zendo::core::{editor, picker};
-use zendo::keys::Pane;
 use zendo::runtime::Driver;
 use zendo::setup::state::Recap;
 
@@ -70,7 +69,7 @@ async fn update_and_view_have_the_same_sizes() {
             shown.last().is_some_and(|(_, rect)| rect.right() <= width),
             "{shown:?}"
         );
-        a.step(|app, _| input::open_help(app, Pane::Read));
+        key(&mut a, KeyCode::F(1));
         a.send(Msg::Tick);
         assert_eq!(
             shown,
@@ -451,15 +450,20 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
         model(&a).text.iter().any(|row| row.contains("RECAP")),
         "the head has the recap"
     );
+    // `t` opens the theme picker beside the note, and `j` shows the next theme in it.
+    key(&mut a, KeyCode::Char('t'));
     let start = model(&a);
     let theme = a.picker.view().theme;
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Show(theme + 1)));
+    key(&mut a, KeyCode::Char('j'));
     a.send(Msg::Tick);
     assert_ne!(a.picker.view().theme, theme, "another theme shows");
     assert!(
         Rc::ptr_eq(&start, &model(&a)),
         "another theme keeps the rows of the model"
     );
+    // `enter` keeps the theme, and the picker closes.
+    key(&mut a, KeyCode::Enter);
+
     key(&mut a, KeyCode::F(9));
     assert!(
         !model(&a).text.iter().any(|row| row.contains("RECAP")),

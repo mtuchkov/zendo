@@ -7,8 +7,7 @@ use common::rekey::{app_with, click, find, frame, mods, open_float, press, scree
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Duration;
-use zendo::core::app::modes;
-use zendo::core::picker;
+
 use zendo::keys::{KeySeq, Pane};
 
 fn key(s: &str) -> KeySeq {
@@ -128,7 +127,8 @@ fn esc_does_not_change() {
         fs::read_to_string(root.join("keymap.toml")).unwrap(),
         before
     );
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    // `t`: the theme picker.
+    press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
     frame(&mut a);
     assert!(
         a.screen()

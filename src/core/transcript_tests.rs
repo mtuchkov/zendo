@@ -371,3 +371,14 @@ fn the_items_and_a_held_turn_take_the_time_of_the_update() {
     let held = th.get("h").unwrap();
     assert_eq!((held.busy, held.news), (Some(t0 + Duration::from_secs(80)), Some(t0 + Duration::from_secs(80))), "the held turn starts at 80 s");
 }
+
+// CORE-3, COMP-3, INTER-9 (decision D3 of #188): a test asks for the file of a step at its line,
+// as a click on it does; the transcript tells its parent, which reads the file, and keeps no
+// thread for it.
+#[test]
+fn the_file_of_a_step_goes_to_the_parent() {
+    let mut th = Threads::default();
+    let out = update(&mut th, Msg::OpenStepFile { place: "docs/a.md".into(), line: Some(3) }, testing::now());
+    assert!(matches!(&out[..], [Out::OpenStepFile { place, line: Some(3) }] if place == "docs/a.md"), "{out:?}");
+    assert!(th.values().next().is_none(), "no thread");
+}

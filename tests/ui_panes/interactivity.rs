@@ -11,13 +11,15 @@ use std::path::PathBuf;
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app::{
-    Focus, Task, ToolUse, ViewMsg, chat as app_chat, files, fit, float as app_float, info, input,
-    modes, new, overlays, session_key, step, steps, tree as app_tree, work,
+    Focus, Task, ToolUse, ViewMsg, chat as app_chat, files, fit, float as app_float, info, new,
+    overlays, session_key, step, steps,
 };
+use zendo::core::docs::PlainMsg;
 use zendo::core::terms_io::choice;
-use zendo::core::{agent, app as core_app, editor, picker, transcript};
+use zendo::core::{tree as core_tree, work as core_work};
+
+use zendo::core::{agent, app as core_app, editor, transcript};
 use zendo::docs::tree as docs_tree;
-use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock};
 use zendo::setup::config::UserConfig;
@@ -758,7 +760,13 @@ fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBu
         .opening
         .or(a.docs.library_view().current)
         .cloned();
-    a.alone(|app, cmds| steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
+    let place = "docs/a.md".into();
+    a.send_waiting(core_app::Msg::agent(agent::Msg::Transcript(
+        transcript::Msg::OpenStepFile {
+            place,
+            line: Some(1),
+        },
+    )));
     (root, a, before)
 }
 
@@ -776,7 +784,7 @@ fn driver_doc(a: &App) -> Option<PathBuf> {
 #[tokio::test]
 async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
     let (root, mut a, before) = click_waits("inter-click-then-picker");
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    theme_picker(&mut a);
     assert!(a.picker.open(), "the picker stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open");
     let _ = fs::remove_dir_all(&root);
@@ -799,8 +807,14 @@ async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
 
 /// The tree opens, and the focus goes back to the chat.
 fn open_tree_in_chat(a: &mut App) {
-    a.step(modes::toggle_tree);
+    a.toggle_tree();
     a.focus_on(Focus::Claude);
+}
+
+/// The theme picker opens from the chat: the user goes to the note, whose `t` opens it.
+fn theme_picker(a: &mut App) {
+    a.focus_on(Focus::Note);
+    key(a, KeyCode::Char('t'));
 }
 
 // INTER-9, TICKET-1 (A5R-40, A5R-50, A5R-60): the file of a step click opens only in the view of
@@ -809,30 +823,36 @@ fn open_tree_in_chat(a: &mut App) {
 #[tokio::test]
 async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_screen() {
     let changes: [(&str, Change, Change); 11] = [
-        (
-            "help",
-            |_| {},
-            |a| a.step(|app, _| input::open_help(app, Pane::Read)),
-        ),
+        ("help", |_| {}, |a| key(a, KeyCode::F(1))),
         ("find", |_| {}, |a| a.open_find()),
+        ("picker", |_| {}, theme_picker),
+        // The user goes to the note, whose `o` opens the Notes view of the tree.
         (
-            "picker",
+            "notes",
             |_| {},
-            |a| a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open)),
+            |a| {
+                a.focus_on(Focus::Note);
+                key(a, KeyCode::Char('o'));
+            },
         ),
-        ("notes", |_| {}, |a| a.step(modes::open_notes)),
-        ("tree", |_| {}, |a| a.step(modes::toggle_tree)),
-        ("delta", |_| {}, |a| a.step(work::toggle_delta)),
-        ("float", |_| {}, |a| a.step(app_float::open_float)),
+        ("tree", |_| {}, |a| a.toggle_tree()),
+        (
+            "delta",
+            |_| {},
+            |a| a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle)),
+        ),
+        (
+            "float",
+            |_| {},
+            |a| a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT)),
+        ),
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
         ("tree view", open_tree_in_chat, |a| {
-            a.step(|app, cmds| app_tree::show_tree_view(app, cmds, docs_tree::View::Text))
+            a.tree(core_tree::Msg::ShowView(docs_tree::View::Text))
         }),
         // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
-        ("tree close", open_tree_in_chat, |a| {
-            a.step(modes::toggle_tree)
-        }),
+        ("tree close", open_tree_in_chat, |a| a.toggle_tree()),
         (
             "session view",
             |_| {},

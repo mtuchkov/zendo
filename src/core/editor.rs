@@ -132,6 +132,10 @@ pub enum Msg {
     /// The user saves the editor: the parent writes its text (WRITE-2). A step of a test with no
     /// key (decision D3 of #188).
     Save,
+    /// The user writes a new note in the note pane, as `write` does where no note shows: the
+    /// parent starts write mode on an empty text. A step of a test with no key (decision
+    /// D3 of #188).
+    WriteNew,
     /// A message of the read view in plain data, which a test sends across the threads of the
     /// runtime: the read view takes it as the message that it names (CORE-3).
     Read(Box<read::PlainMsg>),
@@ -174,8 +178,9 @@ pub enum Out {
     History { log: Loglet, text: text_shared::Shared },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
     SaveText((text_shared::Shared, bool)),
-    /// Save the editor (WRITE-2).
+    /// Save the editor (WRITE-2); write a new note.
     Save,
+    WriteNew,
     /// A command for the runtime: the room of a first save.
     Do(Cmd),
     /// The read cursor moved over this many words or chars: they count as work.
@@ -276,6 +281,7 @@ fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
         }
         Msg::SaveText => vec![Out::SaveText(e.saved_text())],
         Msg::Save => vec![Out::Save],
+        Msg::WriteNew => vec![Out::WriteNew],
         other => return Err(other),
     })
 }

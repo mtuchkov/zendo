@@ -74,7 +74,8 @@ impl Docs {
             | TreeOut::Stale
             | TreeOut::Structured
             | TreeOut::Fill
-            | TreeOut::Toggle) => vec![Out::Tree(out)],
+            | TreeOut::Toggle
+            | TreeOut::Shown) => vec![Out::Tree(out)],
         }
     }
 

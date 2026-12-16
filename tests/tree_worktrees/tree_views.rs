@@ -12,7 +12,7 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use zendo::core::app::{Focus, Mode, info, tree as app_tree, wake};
+use zendo::core::app::{Focus, Mode, info, wake};
 use zendo::core::tree as core_tree;
 use zendo::docs::tree::View;
 use zendo::runtime::Driver as App;
@@ -168,7 +168,8 @@ async fn a_click_on_a_letter_keeps_the_view() {
     click(&mut a, x, y);
     assert_eq!(a.docs.tree_view().view, View::Docs);
     a.scan_tree();
-    a.step(app_tree::apply_tree_view);
+    // The structure comes again, as while zendo runs: the tree takes the view of the state.
+    a.load_structure();
     assert_eq!(
         a.docs.tree_view().view,
         View::Docs,
@@ -475,9 +476,10 @@ async fn the_hint_dims_the_tree() {
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Notes));
+    a.tree(core_tree::Msg::ShowView(View::Notes));
     assert_eq!(a.state.tree_view, View::Notes.name());
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Docs));
+    a.tree(core_tree::Msg::ShowView(View::Docs));
+
     assert_eq!(a.state.tree_view, View::Docs.name());
     a.settle();
     let saved = fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();

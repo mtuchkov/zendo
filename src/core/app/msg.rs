@@ -47,7 +47,8 @@ pub enum Msg {
     },
     /// A message of the status bar, which the root passes on to the status bar (COMP-5): the
     /// runtime tells with it a failure that the user sees there, a command that ended by a defect
-    /// of zendo and a watch that did not start (COMMAND-2, FAIL-1).
+    /// of zendo and a watch that did not start (COMMAND-2, FAIL-1); a test shows with it a
+    /// message there (decision D3 of #188).
     Status(status::Msg),
     /// A message of the question of the limit of the watches, which the root passes on to the
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of

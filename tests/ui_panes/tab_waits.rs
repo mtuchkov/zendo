@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs, step};
+use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs};
 use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::core::{app as core_app, docs, editor, writes};
@@ -87,11 +87,8 @@ fn flash(a: &App) -> String {
 
 /// A key whose commands the executor still works on: they are done with the next step.
 fn key_not_done_yet(a: &mut App, key: KeyEvent) {
-    a.alone(|app, cmds| {
-        step::update(app, Msg::Key(key), clock::now())
-            .into_iter()
-            .for_each(|c| cmds.push(c))
-    });
+    let at = a.now();
+    a.send_waiting_at(Msg::Key(key), at);
 }
 
 // TABS-3: a key of an agent session, as the user presses it. The session that the user

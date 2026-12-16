@@ -526,7 +526,7 @@ fn the_group_gives_the_tree_the_open_document_and_the_notes() {
     let at = |path: &str, days| Note::of(Path::new(path), "# N\n".to_string(), now - chrono::Days::new(days));
     let notes = vec![at("/r/docs/notes/a.md", 3), at("/r/docs/notes/b.md", 0)];
     d.update(Msg::Library(FilesMsg::Loaded { ticket, notes, gone: vec![], waiting: vec![], busy: vec![] }), testing::now());
-    d.update(Msg::Tree(core_tree::Msg::PickView(docs_tree::View::Notes)), testing::now());
+    d.update(Msg::Tree(core_tree::Msg::ShowView(docs_tree::View::Notes)), testing::now());
     let view = d.tree_view();
     let rows: Vec<&Path> = view.rows.iter().filter(|r| r.kind == docs_tree::Kind::File).map(|r| r.rel.as_path()).collect();
     assert_eq!(rows, [Path::new("docs/notes/b.md"), Path::new("docs/notes/a.md")]);

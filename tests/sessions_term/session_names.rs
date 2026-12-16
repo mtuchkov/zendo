@@ -14,9 +14,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 #[cfg(unix)]
-use zendo::core::app::chat;
 use zendo::core::app::work::names;
-use zendo::core::app::{Cmd, Focus, Item, info, session_key};
+use zendo::core::app::{Cmd, Focus, Item, PasteInto, info, session_key};
+
 use zendo::core::names::STEP_TIME;
 use zendo::core::{agent, app as core_app, link};
 use zendo::runtime::Driver as App;
@@ -491,7 +491,12 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     a.focus_on(Focus::Claude);
     let png = root.join("paste.png");
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    a.alone(|app, cmds| chat::attach_pasted_image(app, cmds, png));
+    a.send_waiting(core_app::Msg::Clipboard {
+        into: PasteInto::Chat,
+        image: Some(png),
+        text: None,
+        files: None,
+    });
     let throwaway = a
         .waiting()
         .iter()

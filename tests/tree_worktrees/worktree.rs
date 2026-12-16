@@ -6,11 +6,12 @@ use crate::common;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
-use zendo::core::app::{Focus, Mode, chat, files as app_files, fit, info, tree as app_tree, wake};
+use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::library::prompt::FilePrompt;
 use zendo::core::{app as core_app, editor, library, tree as core_tree};
 use zendo::docs::disk;
@@ -76,7 +77,7 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
     };
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, view));
+    a.tree(core_tree::Msg::ShowView(view));
     // FILES-79: the text views walk the files on a thread.
     a.settle();
     a
@@ -197,8 +198,11 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
         width: 120,
         height: 30,
     });
-    // The step alone: the scan is a command that the runtime has not done yet.
-    a.alone(|app, cmds| chat::switch_session(app, cmds, 1));
+    // The key of agent session 1: the scan is a command that the runtime has not done yet.
+    a.send_waiting(core_app::Msg::Key(KeyEvent::new(
+        KeyCode::F(7),
+        KeyModifiers::NONE,
+    )));
     assert!(
         a.docs.tree_view().scanning,
         "git runs away from the UI loop"
@@ -311,7 +315,7 @@ async fn the_worktree_views_follow_the_agent_session() {
         screen.contains("has no") && screen.contains("worktree yet"),
         "{screen}"
     );
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
+    a.tree(core_tree::Msg::ShowView(View::Text));
     key(&mut a, KeyCode::Char('v'));
     a.settle();
     assert!(
@@ -414,7 +418,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
-    a.step(chat::ensure_agent);
+    common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
     let recap = |a: &App| {
         a.state
@@ -796,7 +800,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.settle();
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     for c in "idea\n\nwritten in one".chars() {
         key(
             &mut a,
@@ -822,7 +826,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle();
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -864,7 +868,7 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     .unwrap();
     a.switch_session(1);
     a.settle();
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
     }
@@ -1134,7 +1138,7 @@ fn session_0_shows_the_changes_against_origin_main() {
     common::saved(&root, |s| s.session = 0);
     let mut a = app(&root);
     a.toggle_tree();
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
     settle(&mut a);
     let rows: Vec<String> = a
         .docs
@@ -1168,7 +1172,7 @@ fn session_0_cannot_choose_the_worktree_view() {
             .any(|(_, v)| *v == View::Worktree),
         "W takes no click"
     );
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
+    a.tree(core_tree::Msg::ShowView(View::Text));
     a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('v'));
     assert_eq!(a.docs.tree_view().view, View::WorktreeChanged, "v passes W");

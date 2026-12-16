@@ -213,10 +213,7 @@ fn toggle_tree_filter(app: &mut App, cmds: &mut Commands) {
 
 /// A click on a letter of the view strip or a name of its hint; `o` (FILES-73, FILES-76).
 pub fn show_tree_view(app: &mut App, cmds: &mut Commands, view: docs_tree::View) {
-    tree(app, cmds, TreeMsg::PickView(view));
-    info::scan_tree(app, cmds);
-    tree(app, cmds, TreeMsg::RevealCurrent);
-    tree(app, cmds, TreeMsg::FirstViewRow);
+    tree(app, cmds, TreeMsg::ShowView(view));
 }
 
 /// Enter on a tree row: open the file, or open / close the folder.
@@ -341,6 +338,11 @@ fn said(app: &mut App, cmds: &mut Commands, out: TreeOut, sent: Sent) -> Option<
         TreeOut::Deleted => info::flash(app, "deleted in the worktree: it does not open"),
         TreeOut::Fill => info::scan_tree(app, cmds),
         TreeOut::Toggle => modes::toggle_tree(app, cmds),
+        TreeOut::Shown => {
+            info::scan_tree(app, cmds);
+            tree(app, cmds, TreeMsg::RevealCurrent);
+            tree(app, cmds, TreeMsg::FirstViewRow);
+        }
         TreeOut::FilterOpen(rel) => {
             open_file(app, cmds, rel.clone(), true);
             tree(app, cmds, TreeMsg::Reveal(rel));

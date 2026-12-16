@@ -10,8 +10,9 @@ use ratatui::crossterm::event::{
 };
 use std::fs;
 use std::path::Path;
-use zendo::core::app::{CHAT_KEY, Focus, Item, files as app_files, info};
-use zendo::core::library;
+use zendo::core::app::{CHAT_KEY, Focus, Item, info};
+use zendo::core::{editor, library};
+
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
@@ -401,7 +402,7 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
     let root = repo("tools-new-note", &files());
     let mut a = chat(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     typ(&mut a, "A new idea");
     select_open_document(&mut a);
     a.save();

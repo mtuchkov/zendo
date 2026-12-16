@@ -253,3 +253,13 @@ fn a_save_goes_to_the_parent() {
     assert_eq!(update(&mut w, Msg::Save, testing::now()), [Out::Save]);
     assert_eq!(w.editor().text(), "a note\n");
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): a test asks for a new note in the note pane, as
+// `write` asks for it where no note shows; the editor tells its parent, which starts write mode,
+// and its text does not change.
+#[test]
+fn a_new_note_goes_to_the_parent() {
+    let mut w = writer("a note\n");
+    assert_eq!(update(&mut w, Msg::WriteNew, testing::now()), [Out::WriteNew]);
+    assert_eq!(w.editor().text(), "a note\n");
+}

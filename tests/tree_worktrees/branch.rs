@@ -6,7 +6,8 @@ use common::{app, draw, key, saved};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
-use zendo::core::app::{Focus, float};
+use zendo::core::app::Focus;
+
 use zendo::core::editor::read;
 use zendo::core::{app as core_app, ui};
 use zendo::docs::tree::View;
@@ -231,7 +232,8 @@ async fn the_float_names_the_branch_of_the_document() {
     a.switch_session(1);
     a.open_file(notes.join("a.md"));
     a.focus_on(Focus::Claude);
-    a.step(float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     let screen = draw(&mut a, 120, 40);
     let line = screen
         .iter()

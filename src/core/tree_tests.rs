@@ -23,7 +23,7 @@ fn up(f: &mut FileTree, msg: Msg) -> Vec<Out> {
 fn the_tree_changes_by_its_messages() {
     let mut f = FileTree::default();
     assert!(
-        matches!(&up(&mut f, Msg::PickView(View::Notes))[..], [Out::View(name)] if *name == View::Notes.name())
+        matches!(&up(&mut f, Msg::ShowView(View::Notes))[..], [Out::View(name), Out::Shown] if *name == View::Notes.name())
     );
     assert!(
         matches!(&up(&mut f, Msg::NextView)[..], [Out::View(name)] if *name != View::Notes.name())
@@ -63,7 +63,7 @@ fn a_new_base_asks_for_its_scan_at_once() {
             main: false,
         },
     );
-    up(&mut f, Msg::PickView(View::WorktreeChanged));
+    up(&mut f, Msg::ShowView(View::WorktreeChanged));
     let out = up(
         &mut f,
         Msg::SetBase {
@@ -123,7 +123,7 @@ fn a_key_on_the_selected_file_tells_the_file() {
         up(&mut f, Msg::Key(TreeAct::NewNote)).is_empty(),
         "no note outside the Notes view"
     );
-    up(&mut f, Msg::PickView(View::Notes));
+    up(&mut f, Msg::ShowView(View::Notes));
     assert!(matches!(
         &up(&mut f, Msg::Key(TreeAct::NewNote))[..],
         [Out::NewNote]
@@ -175,7 +175,7 @@ fn the_recap_asks_for_the_worktree_of_the_view_with_its_base() {
         },
     );
     assert!(up(&mut f, Msg::Recap).is_empty(), "no worktree view");
-    up(&mut f, Msg::PickView(View::WorktreeChanged));
+    up(&mut f, Msg::ShowView(View::WorktreeChanged));
     assert!(
         matches!(&up(&mut f, Msg::Recap)[..], [Out::Recap { wt: at, base: None, name }] if *at == wt && name == "main")
     );
@@ -540,7 +540,7 @@ fn the_tree_takes_what_the_library_gives() {
             today,
         },
     );
-    up(&mut f, Msg::PickView(View::Notes));
+    up(&mut f, Msg::ShowView(View::Notes));
     let rows: Vec<(String, bool)> = f
         .view()
         .rows
@@ -600,4 +600,18 @@ fn the_fill_and_the_toggle_go_to_the_parent() {
     let mut f = FileTree::default();
     assert!(matches!(&up(&mut f, Msg::Fill)[..], [Out::Fill]));
     assert!(matches!(&up(&mut f, Msg::Toggle)[..], [Out::Toggle]));
+}
+
+// CORE-3, COMP-3, FILES-73 (decision D3 of #188): a test asks for a view of the tree as a click on
+// its letter does; the tree picks it, and tells its parent, which keeps the view and fills the
+// tree, and asks for no scan itself.
+#[test]
+fn a_shown_view_is_picked_and_goes_to_the_parent() {
+    let mut f = FileTree::default();
+    let out = up(&mut f, Msg::ShowView(View::Notes));
+    assert!(
+        matches!(&out[..], [Out::View(name), Out::Shown] if *name == View::Notes.name()),
+        "{out:?}"
+    );
+    assert_eq!(f.view().view, View::Notes, "the tree shows the view");
 }

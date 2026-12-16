@@ -89,6 +89,15 @@ fn from_board(a: &App, n: usize) -> Vec<String> {
         })
 }
 
+/// The posts that the next question of session `n` carries: the query reads them, and the board
+/// marks them as seen, as it does when the question asks for them (BOARD-17).
+fn next_question_posts(a: &mut App, n: usize) -> String {
+    let text = app_board::posts_context(a, n);
+    let now = a.now.local.timestamp_millis().max(0) as u64;
+    a.agent_msg(agent::Msg::Board(board_link::Msg::Context { n, now }));
+    text
+}
+
 /// Tick the apps and feed their agent events until `done` holds, at most `WITHIN`; the failure
 /// names `what`.
 async fn drive(apps: &mut [&mut App], what: &str, done: impl Fn(&[&mut App]) -> bool) {
@@ -377,16 +386,12 @@ async fn a_post_reaches_another_repository() {
         a.agent.threads().values().all(|t| t.busy.is_none()),
         "no turn starts for a post"
     );
-    let first = a.step(|app, _| app_board::board_posts_context(app, 1));
+    let first = next_question_posts(&mut a, 1);
     assert!(
         first.contains("port:5220") && first.contains("/another/repo"),
         "{first}"
     );
-    assert_eq!(
-        a.step(|app, _| app_board::board_posts_context(app, 1)),
-        "",
-        "one time"
-    );
+    assert_eq!(next_question_posts(&mut a, 1), "", "one time");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -422,15 +427,8 @@ async fn an_expired_lease_shows_its_age() {
     let v = tool(&server(&a, 4), "posts", json!({}));
     assert_eq!(v["posts"][0]["lease_live"], false);
     assert!(v["posts"][0]["expired_for_seconds"].is_u64());
-    assert!(
-        a.step(|app, _| app_board::board_posts_context(app, 4))
-            .contains("lease expired")
-    );
-    assert_eq!(
-        a.step(|app, _| app_board::board_posts_context(app, 4)),
-        "",
-        "one time"
-    );
+    assert!(next_question_posts(&mut a, 4).contains("lease expired"));
+    assert_eq!(next_question_posts(&mut a, 4), "", "one time");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -540,9 +538,9 @@ async fn the_author_hears_of_a_tombstone_once() {
         x[0].agent.board().state().history().count() == 1
     })
     .await;
-    let text = a.step(|app, _| app_board::board_posts_context(app, 2));
+    let text = next_question_posts(&mut a, 2);
     assert!(text.contains("tombstoned by session 1 of /other"), "{text}");
-    assert_eq!(a.step(|app, _| app_board::board_posts_context(app, 2)), "");
+    assert_eq!(next_question_posts(&mut a, 2), "");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }

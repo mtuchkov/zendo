@@ -3,13 +3,17 @@
 
 use crate::common;
 use common::{app, draw, repo, saved};
-use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
-use zendo::core::app::{Focus, Msg, chat as app_chat, modes, work};
+use zendo::core::app::{Focus, Msg};
+use zendo::core::docs::PlainMsg;
 use zendo::core::ui::{Base, Body, layout};
-use zendo::core::{editor, picker};
+use zendo::core::{editor, work as core_work};
+
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-30-a.md";
@@ -36,7 +40,7 @@ fn opened(name: &str, width: u16) -> (PathBuf, App) {
 }
 
 fn delta(a: &mut App) {
-    a.step(work::toggle_delta);
+    a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle));
     a.settle();
 }
 
@@ -83,7 +87,9 @@ async fn a_narrow_screen_shows_the_side_panel_that_opened_last() {
 async fn the_theme_picker_is_a_side_panel() {
     let (root, mut a) = opened("side-theme", 150);
     a.open_panel();
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    // The user goes to the note, whose `t` opens the theme picker.
+    a.focus_on(Focus::Note);
+    a.on_key(KeyEvent::from(KeyCode::Char('t')));
     a.settle();
     let (panes, themes) = screen(&mut a);
     assert_eq!(panes, [Focus::Note], "the chat gives its place");
@@ -326,7 +332,9 @@ async fn the_side_panel_that_opened_last_shows_with_each_width_of_the_user() {
         "the note gives its place"
     );
     assert_eq!(a.focus, Focus::Claude);
-    a.step(app_chat::toggle_chat);
+    // `esc` in the empty chat input closes the chat, and goes back to the note.
+    a.on_key(KeyEvent::from(KeyCode::Esc));
+
     a.settle();
     assert_eq!(
         screen(&mut a).0,

@@ -13,7 +13,7 @@ use std::{env, fs, process};
 use zendo::board::tools::Ctx;
 use zendo::board::{Beat, Journal, SessionInfo};
 use zendo::board::{ids, tools};
-use zendo::core::app::{CHAT_KEY, Focus, Item, Pass, SESSIONS, chat, info};
+use zendo::core::app::{CHAT_KEY, Focus, Item, SESSIONS, info};
 use zendo::core::{agent as core_agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;
 use zendo::session::TERMINALS;
@@ -362,12 +362,19 @@ async fn a_fork_asks_for_an_edit_outside_its_worktree() {
     let inside = root.join(".worktrees/0-0/docs/notes/2026-12-03-parser.md");
     fs::create_dir_all(inside.parent().unwrap()).unwrap();
     fs::write(&inside, "# Parser\n\n- reads tabs\n").unwrap();
-    // The question names the file, as a question about the open note does.
+    // The question names the file, as a question about the open note does: its lines go with
+    // `ctrl-j`, the new line of the chat input.
     let ask_file = |a: &mut App, p: &Path| {
-        let scope = info::scope(a, Pass::Front);
-        let q = format!("edit\nNote file: {}\nQuestion: add a line", p.display());
-        a.step(|app, cmds| chat::ask(app, cmds, q, scope));
+        a.focus_on(Focus::Claude);
+        let lines = ["edit".to_string(), format!("Note file: {}", p.display())];
+        for line in lines {
+            typ(a, &line);
+            ctrl(a, 'j');
+        }
+        typ(a, "Question: add a line");
+        key(a, KeyCode::Enter);
     };
+
     let before = a.agent.threads().get(&fork).unwrap().items.len();
     ask_file(&mut a, &inside);
     until(&mut a, "the next answer of the fork", |a| {

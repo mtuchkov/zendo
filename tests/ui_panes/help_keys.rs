@@ -4,7 +4,8 @@ use crate::common;
 use common::{app, draw, key, repo, status_bar};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
-use zendo::core::app::{Focus, Mode, ViewMsg, modes, overlays};
+use zendo::core::app::{Focus, Mode, ViewMsg, overlays};
+
 use zendo::core::{agent, editor};
 use zendo::keys::Pane;
 use zendo::runtime::Driver;
@@ -34,7 +35,8 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
                 a.open_panel();
                 a.focus_on(Focus::Claude);
             }
-            3 => a.step(modes::open_notes),
+            // `o`: the Notes view of the tree.
+            3 => key(&mut a, KeyCode::Char('o')),
             4 => a.open_find(),
             _ => {}
         }

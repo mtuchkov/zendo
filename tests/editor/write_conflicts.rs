@@ -13,7 +13,7 @@ use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode, conflict as app_conflict};
-use zendo::core::{app as core_app, docs, editor, writes};
+use zendo::core::{app as core_app, docs, editor, library, writes};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -435,10 +435,16 @@ async fn the_core_asks_for_no_move_while_a_backup_waits() {
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
     let path = root.join(A);
-    let held = a.step(|app, cmds| {
-        app_conflict::holds_op(app, cmds, &FileOp::Delete { path: path.clone() })
+    // The delete of the file tree: its question, and `y`.
+    a.files(library::Msg::FileAct {
+        rel: Some(A.into()),
+        what: 'd',
+        works: false,
+        at: String::new(),
     });
-    assert!(held && path.exists());
+    key(&mut a, KeyCode::Char('y'));
+    assert!(path.exists(), "the delete is held");
+
     assert!(flash(&a).contains("choose it first"), "{}", flash(&a));
     assert!(
         screen(&mut a).contains("two versions"),

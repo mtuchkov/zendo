@@ -1176,7 +1176,7 @@ const NAMED: [(&str, &str); 36] = [
     ("StateLoaded", WHY_ONCE),
     (
         "Status",
-        "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, the news of the source of the disk or of the tree that a watch does not start, told once, and the words of what the exit gave up, told once at its end",
+        "a failure that the status bar shows: the end of a command that ended by a defect of zendo, applied once, the news of the source of the disk or of the tree that a watch does not start, told once, and the words of what the exit gave up, told once at its end; and a message that the status bar shows, a step of a test with no key, which no request waits for",
     ),
     (
         "Syntax",
