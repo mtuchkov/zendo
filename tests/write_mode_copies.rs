@@ -12,8 +12,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::{array, fs};
 use zendo::core::app::{Focus, Mode, Msg, fit};
-use zendo::core::docs::PlainMsg;
-use zendo::core::editor as core_editor;
+use zendo::core::docs::{EditorPlain, PlainMsg};
 
 use zendo::docs::notes;
 use zendo::runtime::Driver as App;
@@ -260,7 +259,7 @@ fn cost_of_a_save(n: usize) -> (usize, Cost, Cost) {
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::End);
     key(&mut a, KeyCode::Char('x'));
-    let save_msg = Msg::docs(PlainMsg::Editor(core_editor::Msg::Save));
+    let save_msg = Msg::docs(PlainMsg::Editor(EditorPlain::Save));
     let (save, ()) = cost_of(|| a.send_waiting(save_msg));
     a.settle();
     key(&mut a, KeyCode::Char('y'));

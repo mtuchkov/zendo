@@ -14,9 +14,9 @@ use zendo::core::app::{
     Focus, Task, ToolUse, ViewMsg, chat as app_chat, files, fit, float as app_float, info, new,
     overlays, session_key, step, steps,
 };
-use zendo::core::docs::PlainMsg;
+use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::terms_io::choice;
-use zendo::core::{tree as core_tree, work as core_work};
+use zendo::core::tree as core_tree;
 
 use zendo::core::{agent, app as core_app, editor, transcript};
 use zendo::docs::tree as docs_tree;
@@ -839,7 +839,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         (
             "delta",
             |_| {},
-            |a| a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle)),
+            |a| a.docs_msg(PlainMsg::Work(WorkPlain::Toggle)),
         ),
         (
             "float",

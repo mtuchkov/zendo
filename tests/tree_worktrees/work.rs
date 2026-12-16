@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use zendo::core::app::{Config, Mode, work};
-use zendo::core::docs::PlainMsg;
-use zendo::core::work::{self as core_work, ENGAGED};
+use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::work::ENGAGED;
 
 use zendo::core::{agent, editor, jobs, recaps};
 use zendo::docs::delta;
@@ -50,7 +50,7 @@ const REL: &str = "docs/notes/2026-11-11-log.md";
 /// `n` scrolls and clicks on the note on screen: its visit starts, and counts them (WORK-1).
 fn interact(a: &mut App, n: u32) {
     a.sync_visit();
-    a.docs_msg(PlainMsg::Work(core_work::Msg::Interact(n)));
+    a.docs_msg(PlainMsg::Work(WorkPlain::Interact(n)));
 }
 
 #[tokio::test]
@@ -88,7 +88,7 @@ async fn brief_open_does_not_count_but_work_does() {
     a.reload();
     a.editor(editor::Msg::Mode(Mode::Read));
     // WORK-6: the last visit is the base after the base of the worktree.
-    a.docs_msg(PlainMsg::Work(core_work::Msg::SwitchBase));
+    a.docs_msg(PlainMsg::Work(WorkPlain::SwitchBase));
     let (label, old) = work::delta_base(&a, editor::Pass::Front);
     assert!(label.starts_with("since your last visit"), "{label}");
     let d = delta::compute(&old, &work::note_text(&a, editor::Pass::Front).unwrap(), 2);

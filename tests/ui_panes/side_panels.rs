@@ -10,9 +10,9 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::{Focus, Msg};
-use zendo::core::docs::PlainMsg;
+use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::editor;
 use zendo::core::ui::{Base, Body, layout};
-use zendo::core::{editor, work as core_work};
 
 use zendo::runtime::Driver as App;
 
@@ -40,7 +40,7 @@ fn opened(name: &str, width: u16) -> (PathBuf, App) {
 }
 
 fn delta(a: &mut App) {
-    a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle));
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     a.settle();
 }
 

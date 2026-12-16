@@ -22,6 +22,13 @@ use zendo::text::markdown;
 const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-20-b.md";
 
+/// The file `path` changes on disk to `text`, and the look of the library takes it: the note pane
+/// holds the new text (DOC-1).
+fn changed_on_disk(a: &mut Driver, path: &Path, text: &str) {
+    fs::write(path, text).unwrap();
+    a.look();
+}
+
 fn rows(a: &Driver) -> Vec<String> {
     fit::shown(a, editor::Pass::Front).text.to_vec()
 }
@@ -43,10 +50,7 @@ async fn read_mode_shows_the_held_text() {
         height: 30,
     });
     a.open_file(root.join(A));
-    a.editor(EditorMsg::Hold {
-        path: root.join(A),
-        text: "# A\n\nthe held text".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nthe held text");
     a.send(Msg::Tick);
     assert!(
         rows(&a).iter().any(|row| row == "the held text"),
@@ -109,17 +113,11 @@ async fn a_change_of_the_file_in_read_mode_is_the_new_held_text() {
     a.open_file(root.join(A));
     a.send(Msg::Tick);
     let before = a.docs.writer().editor().version();
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nnew");
     assert_eq!(a.docs.writer().editor().text(), "# A\n\nnew");
     let changed = a.docs.writer().editor().version();
     assert!(changed > before, "a new version");
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nnew");
     assert_eq!(
         a.docs.writer().editor().version(),
         changed,
@@ -456,10 +454,7 @@ async fn the_task_click_takes_the_held_text() {
         height: 30,
     });
     a.open_file(root.join(A));
-    a.editor(EditorMsg::Hold {
-        path: root.join(A),
-        text: "# A\n\nheld line\n\n- [ ] milk".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nheld line\n\n- [ ] milk");
     let screen = draw(&mut a, 120, 30);
     let y = screen
         .iter()
@@ -486,10 +481,7 @@ async fn write_mode_starts_on_the_held_text() {
     });
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.editor(EditorMsg::Hold {
-        path: root.join(A),
-        text: "# A\n\nthe held text".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nthe held text");
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(a.docs.writer().editor().text(), "# A\n\nthe held text");
     let _ = fs::remove_dir_all(&root);
@@ -954,10 +946,11 @@ async fn a_new_text_keeps_the_cursor_on_its_line() {
     let row = rows(&a).iter().position(|row| row == "gamma").unwrap();
     a.reader(read::Msg::Place { row, col: 2 });
     a.send(Msg::Tick);
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew\n\nlines\n\nalpha\n\nbeta\n\ngamma".into(),
-    });
+    changed_on_disk(
+        &mut a,
+        &root.join(A),
+        "# A\n\nnew\n\nlines\n\nalpha\n\nbeta\n\ngamma",
+    );
     a.send(Msg::Tick);
     assert_eq!(
         rows(&a)[a.docs.writer().view().row()],
@@ -1069,10 +1062,11 @@ async fn the_other_end_on_a_bullet_goes_with_its_item() {
         .unwrap();
     a.reader(read::Msg::Place { row: after, col: 4 });
     a.send(Msg::Tick);
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew\n\nlines\n\n- the first item\n- the second item\n\nafter the list".into(),
-    });
+    changed_on_disk(
+        &mut a,
+        &root.join(A),
+        "# A\n\nnew\n\nlines\n\n- the first item\n- the second item\n\nafter the list",
+    );
     a.send(Msg::Resize {
         width: 60,
         height: 30,

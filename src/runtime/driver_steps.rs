@@ -2,13 +2,10 @@
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::{Commands, Focus, ViewMsg, count, find as app_find, fit, query, step};
-use crate::core::docs::PlainMsg;
+use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::shared::FileRequest as Request;
 use crate::core::terms_io::choice;
-use crate::core::{
-    agent, app, copies, editor, ending, find, library, pointer as core_pointer, terms_io, tree,
-    work, writes,
-};
+use crate::core::{agent, app, copies, ending, pointer as core_pointer, terms_io, tree, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
@@ -91,7 +88,7 @@ impl Driver {
     /// next step, as while the runtime works on them.
     pub fn move_asked(&mut self, old: &Path, target: &Path) {
         let (old, target) = (old.to_path_buf(), target.to_path_buf());
-        let request = library::Msg::Request(Request::MoveFile { old, target });
+        let request = LibraryPlain::Request(Request::MoveFile { old, target });
         let msg = Msg::docs(PlainMsg::Library(request));
         let at = self.step_time();
         let commands = self.commands_of(msg, at);
@@ -122,7 +119,7 @@ impl Driver {
     /// The open of `path`, whose read waits until the next step of the driver, as while the
     /// runtime reads the file.
     pub fn open_waiting(&mut self, path: PathBuf) {
-        let request = library::Msg::Request(Request::OpenFile(path));
+        let request = LibraryPlain::Request(Request::OpenFile(path));
         self.send_waiting(Msg::docs(PlainMsg::Library(request)));
     }
 
@@ -273,7 +270,7 @@ impl Driver {
 /// #188). The driver names no function of the core for them.
 impl Driver {
     pub fn save(&mut self) {
-        self.docs_msg(PlainMsg::Editor(editor::Msg::Save));
+        self.docs_msg(PlainMsg::Editor(EditorPlain::Save));
     }
 
     pub fn focus_on(&mut self, pane: Focus) {
@@ -285,14 +282,14 @@ impl Driver {
     }
 
     pub fn open_file(&mut self, path: PathBuf) {
-        self.docs_msg(PlainMsg::Library(library::Msg::Request(Request::OpenFile(
+        self.docs_msg(PlainMsg::Library(LibraryPlain::Request(Request::OpenFile(
             path,
         ))));
     }
 
     pub fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) {
         let request = Request::OpenInTab { path, line };
-        self.docs_msg(PlainMsg::Library(library::Msg::Request(request)));
+        self.docs_msg(PlainMsg::Library(LibraryPlain::Request(request)));
     }
 
     pub fn toggle_tree(&mut self) {
@@ -300,7 +297,7 @@ impl Driver {
     }
 
     pub fn open_find(&mut self) {
-        self.docs_msg(PlainMsg::Find(find::Msg::Show));
+        self.docs_msg(PlainMsg::Find(FindPlain::Show));
     }
 
     pub fn open_panel(&mut self) {
@@ -312,15 +309,15 @@ impl Driver {
     }
 
     pub fn sync_visit(&mut self) {
-        self.docs_msg(PlainMsg::Work(work::Msg::SyncVisit));
+        self.docs_msg(PlainMsg::Work(WorkPlain::SyncVisit));
     }
 
     pub fn end_visit(&mut self) {
-        self.docs_msg(PlainMsg::Work(work::Msg::EndVisit));
+        self.docs_msg(PlainMsg::Work(WorkPlain::EndVisit));
     }
 
     pub fn reload(&mut self) {
-        self.docs_msg(PlainMsg::Library(library::Msg::Reload));
+        self.docs_msg(PlainMsg::Library(LibraryPlain::Reload));
     }
 
     pub fn scan_tree(&mut self) {

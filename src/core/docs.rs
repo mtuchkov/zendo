@@ -118,10 +118,11 @@ pub enum News {
     /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
     /// the label of the sync (ADR 0008).
     Library(library::News),
-    /// The one news that is no answer of a command: a step of a test with no key, which the test
-    /// driver sends as a key sends it (decision D3 of #188). It carries only the message of a
-    /// child that a test sends (`PlainMsg`), in plain data, as the root `Msg` is `Send`; the group
-    /// takes it as that message, and the children pass its requests up.
+    /// The one news that is a request of a test, not a fact of the runtime: a step of a test with
+    /// no key, which the test driver sends as a key sends it (decision D3 of #188). It carries the
+    /// message of one child, narrowed to the requests that a test sends (`PlainMsg`), in plain
+    /// data, as the root `Msg` is `Send`; the group takes it as that message, and the children
+    /// pass its requests up.
     Plain(Box<PlainMsg>),
 }
 
@@ -421,7 +422,11 @@ mod moves;
 mod wrap;
 pub use moves::Follow;
 mod plain;
-pub use plain::PlainMsg;
+mod plain_editor;
+mod plain_library;
+pub use plain::{FindPlain, PlainMsg, TreePlain, WorkPlain};
+pub use plain_editor::EditorPlain;
+pub use plain_library::LibraryPlain;
 
 #[cfg(test)]
 #[path = "docs_tests.rs"]

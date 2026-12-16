@@ -363,10 +363,9 @@ async fn an_answer_of_an_old_ask_or_text_is_dropped() {
     })));
     assert_eq!(rows(&a), plain, "the answer of an older ask is dropped");
     let (ticket, version) = a.docs.writer().annotations_asked().expect("the second ask");
-    a.editor(EditorMsg::Hold {
-        path: path.clone(),
-        text: format!("// a new first line\n{THREE}"),
-    });
+    // The file changes on disk, and the look of the library gives the note pane its new text.
+    fs::write(&path, format!("// a new first line\n{THREE}")).unwrap();
+    a.look();
     a.tick();
     let plain = rows(&a);
     a.send(annotated(Box::new(Annotated {

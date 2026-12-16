@@ -14,8 +14,8 @@ use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::{Cmd, Focus, Msg, fit};
 use zendo::core::docs::Cmd::Work as WorkAsk;
-use zendo::core::docs::PlainMsg;
-use zendo::core::work::{Cmd as WorkCmd, Diffed, Msg as WorkMsg, News};
+use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::work::{Cmd as WorkCmd, Diffed, News};
 
 use zendo::core::{app as core_app, editor, ui};
 use zendo::docs::delta;
@@ -28,7 +28,7 @@ const NOTE: &str = "docs/notes/2026-11-20-delta.md";
 
 /// WORK-6: the delta compares with the last visit, the base after the base of the worktree.
 fn since_last_visit(a: &mut App) {
-    a.docs_msg(PlainMsg::Work(WorkMsg::SwitchBase));
+    a.docs_msg(PlainMsg::Work(WorkPlain::SwitchBase));
 }
 const W: u16 = 150;
 const H: u16 = 50;

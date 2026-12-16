@@ -80,10 +80,10 @@ Until the end of the phase:
   `composer` to return `()`, since the outs of the chat input do not come back through `update`,
   and `tests/editor/note_to_spec.rs` reads the input through a query. It moved `docs_msg` and
   seven methods to step 5: `docs::Msg` is not `Send`.
-- Step 5 sends the steps of the docs group in `docs::News::Plain`, the one news that is no answer
-  of a command. Its `PlainMsg` carries only the messages of the children that the driver sends,
-  and no fit of the read view, whose rows stay in an `Rc`. A root variant would raise
-  `graph_core_cross_edges`, and a variant of `docs::Msg` `tea_flat_messages`.
+- Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
+  fact of the runtime: `PlainMsg` narrows each child to the requests of a test, with `TryFrom`,
+  and has no fit of the read view. A root variant would raise `graph_core_cross_edges`, and a
+  variant of `docs::Msg` `tea_flat_messages`.
 - Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
   `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`). Four tests of `document_text.rs`
   keep `alone`: they read the view before the fit of a change.

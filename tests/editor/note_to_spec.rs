@@ -401,12 +401,20 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
         note,
         "a question still names the note of the user"
     );
+    // The user renames the note in the file tree: its question, the new name, `enter`.
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
-    fs::rename(&note, &moved).unwrap();
-    a.files(library::Msg::Moved {
-        old: note.clone(),
-        new: moved.clone(),
+    a.files(library::Msg::FileAct {
+        rel: Some(note.strip_prefix(&root).unwrap().to_path_buf()),
+        what: 'r',
+        works: false,
+        at: String::new(),
     });
+    for _ in 0..60 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "2026-11-17-green-tea.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
     assert_eq!(a.docs.library_view().current, Some(&moved));
     assert_eq!(
         version::session_path(&a, &moved),

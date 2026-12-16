@@ -3,13 +3,14 @@ use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, session, test_folder};
 use crate::core::{app, status, tips};
-use crate::core::editor::read;
+use crate::core::editor::{self, read};
 use crate::core::app::{Task, fit};
 use crate::setup::config;
 use crate::testing::waits;
 use ratatui::buffer;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::panic::{self, AssertUnwindSafe};
 use std::{fs, mem, thread};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -356,5 +357,29 @@ fn the_commands_of_a_waiting_message_wait_for_the_next_step() {
     assert_eq!(d.docs.library_view().current, Some(&b), "the file opened with its read");
     d.status_msg(status::Msg::Say("a message".into()));
     assert_eq!(d.status.view().said.as_deref(), Some("a message"), "the status bar shows it");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// CORE-3 (finding 1 of the critic of step 5 of #188): the probe of the critic. A test cannot make
+// the editor start on, or hold, a forged text at a forged path and then save it: the driver
+// refuses each message that only the core composes, and the save writes no file.
+#[test]
+fn a_forged_write_cannot_be_sent() {
+    let root = test_folder::temp("zendo-driver-forged-write");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let (path, text) = (root.join("docs/notes/forged.md"), "# Forged\n\nnot typed\n".to_string());
+    let forged = [
+        editor::Msg::StartOn { text: text.clone(), path: path.clone() },
+        editor::Msg::Hold { path: path.clone(), text },
+    ];
+    for msg in forged {
+        let sent = panic::catch_unwind(AssertUnwindSafe(|| d.editor(msg)));
+        assert!(sent.is_err(), "the driver refuses the message");
+    }
+    d.save();
+    assert!(!path.exists(), "no forged file");
     let _ = fs::remove_dir_all(&root);
 }

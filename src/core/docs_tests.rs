@@ -6,7 +6,8 @@ use crate::core::shared::{BaseHash, Visible};
 use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 use crate::testing;
-use crate::core::{app, conflicts, docs, editor, library, logs, shared as core_shared, tree as core_tree, writes};
+use crate::core::{app, conflicts, docs, editor, find, library, logs, shared as core_shared, tree as core_tree, work, writes};
+use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
 use crate::core::editor::{Annotated, Annotation, DocumentChange, read};
 use crate::core::find::FindItem;
 use crate::docs::{disk, grep, tree as docs_tree};
@@ -429,7 +430,7 @@ fn the_news_of_the_writes_go_to_the_writes() {
 // is the one that the delta pane shows.
 #[test]
 fn the_news_of_the_work_go_to_the_work() {
-    use crate::core::work::{Diffed, News, Out as WorkOut};
+    use work::{Diffed, News, Out as WorkOut};
     let (mut d, at) = (Docs::default(), chrono::Local::now());
     let told = d.update(Msg::News(super::News::Work(News::Told { label: "vs git HEAD".into(), diff: "+a\n".into() })), news_at(at));
     assert!(matches!(&told[..], [Out::Work(WorkOut::Changes { label, .. })] if label == "vs git HEAD"), "{told:?}");
@@ -623,11 +624,53 @@ fn the_group_takes_a_plain_message_as_the_message_of_its_child() {
     fn sent<T: Send>(_: &T) {}
     let path = PathBuf::from("/repo/a.md");
     let request = core_shared::FileRequest::OpenFile(path);
-    let plain = docs::PlainMsg::Library(FilesMsg::Request(request.clone()));
+    let plain = docs::PlainMsg::Library(LibraryPlain::Request(request.clone()));
     sent(&plain);
     let outs = Docs::default().update(Msg::News(News::from(plain)), testing::now());
     assert!(matches!(&outs[..], [Out::Library(Effect::Request(r))] if *r == request), "{outs:?}");
-    let place = docs::PlainMsg::Editor(editor::Msg::Read(Box::new(read::PlainMsg::Place { row: 3, col: 1 })));
+    let place = docs::PlainMsg::Editor(EditorPlain::Read(read::PlainMsg::Place { row: 3, col: 1 }));
     let Msg::Editor(editor::Msg::Read(plain)) = Msg::from(place) else { panic!("a message of the read view") };
     assert_eq!(*plain, read::PlainMsg::Place { row: 3, col: 1 });
+}
+
+// CORE-3 (finding 1 of the critic of step 5 of #188): a plain message is a request of a test, not
+// a fact of the runtime. A message that only the core composes has no plain form: the text and the
+// path that the editor holds or starts on, the text of a save, a rebase, the version that the user
+// takes, write mode, the news of the runtime, and the answers that the library takes from the
+// group. So no test can make the editor hold a forged text at a forged path and save it.
+#[test]
+fn a_message_that_only_the_core_composes_has_no_plain_form() {
+    let (path, text) = (PathBuf::from("/repo/docs/notes/forged.md"), "# Forged\n\nnot typed\n".to_string());
+    let editor_facts = [
+        editor::Msg::StartOn { text: text.clone(), path: path.clone() },
+        editor::Msg::Hold { path: path.clone(), text: text.clone() },
+        editor::Msg::External { path: path.clone(), text: text.clone() },
+        editor::Msg::Take { path: path.clone(), text: text.clone() },
+        editor::Msg::Rebase { path: path.clone(), text: text_shared::Shared::from(text.clone()) },
+        editor::Msg::Flush { text: text_shared::Shared::from(text.clone()), whole: true },
+        editor::Msg::Saved { path: path.clone() },
+        editor::Msg::Mode(Mode::Write),
+        editor::Msg::SaveText,
+    ];
+    for msg in editor_facts {
+        assert!(EditorPlain::try_from(msg).is_err(), "the editor has a plain form of a fact");
+    }
+    assert!(matches!(EditorPlain::try_from(editor::Msg::Save), Ok(EditorPlain::Save)));
+    assert!(matches!(EditorPlain::try_from(editor::Msg::Mode(Mode::Read)), Ok(EditorPlain::ReadMode)));
+    let ticket = load(&mut Docs::default());
+    let library_facts = [
+        FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] },
+        FilesMsg::Saved { path: path.clone(), body: text_shared::Shared::from(text.clone()) },
+        FilesMsg::Moved { old: path.clone(), new: path.clone() },
+        FilesMsg::Sync(None),
+        FilesMsg::Done { op: core_shared::FileOp::Delete { path: path.clone() }, result: Ok(None) },
+        FilesMsg::Hashed { body: text_shared::Shared::from(text.clone()), hash: "h".into() },
+        FilesMsg::Reload,
+    ];
+    let plain: Vec<bool> = library_facts.into_iter().map(|msg| LibraryPlain::try_from(msg).is_ok()).collect();
+    assert_eq!(plain, [false, false, false, false, false, false, true], "only the reload is a request of a test");
+    assert!(TreePlain::try_from(core_tree::Msg::Open(None)).is_err(), "the open document comes from the group");
+    assert!(TreePlain::try_from(core_tree::Msg::ShowView(docs_tree::View::Notes)).is_ok());
+    assert!(WorkPlain::try_from(work::Msg::Fit(3)).is_err(), "a fit comes from the core");
+    assert!(FindPlain::try_from(find::Msg::Symbols(Vec::new())).is_err(), "symbols come from a server");
 }

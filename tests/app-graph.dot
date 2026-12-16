@@ -1057,6 +1057,17 @@ digraph app {
   subgraph "cluster_core::docs::plain" {
     label="core::docs::plain";
     "core::docs::plain::PlainMsg" [label="PlainMsg"];
+    "core::docs::plain::TreePlain" [label="TreePlain"];
+    "core::docs::plain::WorkPlain" [label="WorkPlain"];
+    "core::docs::plain::FindPlain" [label="FindPlain"];
+  }
+  subgraph "cluster_core::docs::plain_editor" {
+    label="core::docs::plain_editor";
+    "core::docs::plain_editor::EditorPlain" [label="EditorPlain"];
+  }
+  subgraph "cluster_core::docs::plain_library" {
+    label="core::docs::plain_library";
+    "core::docs::plain_library::LibraryPlain" [label="LibraryPlain"];
   }
   subgraph "cluster_core::docs::tree_feed" {
     label="core::docs::tree_feed";
@@ -7814,11 +7825,21 @@ digraph app {
   "core::docs::moves::fn" -> "core::library::out::Out" [label="uses"];
   "core::docs::moves::fn" -> "core::shared::At" [label="uses"];
   "core::docs::moves::fn" -> "core::writes::msg::Msg" [label="uses"];
-  "core::docs::plain::PlainMsg" -> "core::editor::Msg" [label="has"];
-  "core::docs::plain::PlainMsg" -> "core::find::msg::Msg" [label="has"];
-  "core::docs::plain::PlainMsg" -> "core::library::msg::Msg" [label="has"];
-  "core::docs::plain::PlainMsg" -> "core::tree::msg::Msg" [label="has"];
-  "core::docs::plain::PlainMsg" -> "core::work::msg::Msg" [label="has"];
+  "core::docs::plain::PlainMsg" -> "core::docs::plain::TreePlain" [label="has"];
+  "core::docs::plain::PlainMsg" -> "core::docs::plain::WorkPlain" [label="has"];
+  "core::docs::plain::PlainMsg" -> "core::docs::plain::FindPlain" [label="has"];
+  "core::docs::plain::PlainMsg" -> "core::docs::plain_editor::EditorPlain" [label="has"];
+  "core::docs::plain::PlainMsg" -> "core::docs::plain_library::LibraryPlain" [label="has"];
+  "core::docs::plain::TreePlain" -> "core::tree::msg::Msg" [label="has"];
+  "core::docs::plain::TreePlain" -> "core::tree::msg::Msg" [label="uses"];
+  "core::docs::plain::WorkPlain" -> "core::work::msg::Msg" [label="uses"];
+  "core::docs::plain::FindPlain" -> "core::find::msg::Msg" [label="uses"];
+  "core::docs::plain_editor::EditorPlain" -> "core::editor::geometry::Change" [label="has"];
+  "core::docs::plain_editor::EditorPlain" -> "core::editor::kinds::Mode" [label="uses"];
+  "core::docs::plain_editor::EditorPlain" -> "core::editor::read::plain::PlainMsg" [label="has"];
+  "core::docs::plain_editor::EditorPlain" -> "core::editor::Msg" [label="uses"];
+  "core::docs::plain_library::LibraryPlain" -> "core::library::msg::Msg" [label="uses"];
+  "core::docs::plain_library::LibraryPlain" -> "core::shared::file_op::FileRequest" [label="has"];
   "core::docs::tree_feed::fn" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::docs::Out" [label="uses"];
@@ -10731,12 +10752,16 @@ digraph app {
   "runtime::driver::Driver" -> "core::conflicts::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::plain::PlainMsg" [label="uses"];
+  "runtime::driver::Driver" -> "core::docs::plain::TreePlain" [label="uses"];
+  "runtime::driver::Driver" -> "core::docs::plain::WorkPlain" [label="uses"];
+  "runtime::driver::Driver" -> "core::docs::plain::FindPlain" [label="uses"];
+  "runtime::driver::Driver" -> "core::docs::plain_editor::EditorPlain" [label="uses"];
+  "runtime::driver::Driver" -> "core::docs::plain_library::LibraryPlain" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::read::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::read::plain::PlainMsg" [label="uses"];
   "runtime::driver::Driver" -> "core::editor::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::ending::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::find::cmd::Cmd" [label="uses"];
-  "runtime::driver::Driver" -> "core::find::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::library::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::library::msg::News" [label="uses"];
   "runtime::driver::Driver" -> "core::link::cmd::Cmd" [label="uses"];
@@ -10755,7 +10780,6 @@ digraph app {
   "runtime::driver::Driver" -> "core::tips::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::transcript::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::tree::msg::Msg" [label="uses"];
-  "runtime::driver::Driver" -> "core::work::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::writes::msg::News" [label="uses"];
   "runtime::driver::Driver" -> "runtime::clock::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::disk_look::fn" [label="uses"];

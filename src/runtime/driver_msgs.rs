@@ -3,7 +3,7 @@
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
 use crate::core::app::{App, ComposerMsg, fit, side_info, step};
-use crate::core::docs::PlainMsg;
+use crate::core::docs::{EditorPlain, LibraryPlain, PlainMsg, TreePlain};
 use crate::core::editor::read;
 use crate::core::{
     agent, app, attention, background, editor, library, music, status, tips, transcript, tree,
@@ -29,19 +29,26 @@ impl Driver {
         self.editor(editor::Msg::Read(Box::new(plain)));
     }
 
-    /// A message of the editor of the note pane and the float.
+    /// A message of the editor of the note pane and the float, which a test sends as a key or a
+    /// click sends it: a message that only the core composes is no request of a test.
     pub fn editor(&mut self, msg: editor::Msg) {
-        self.docs_msg(PlainMsg::Editor(msg));
+        let plain = EditorPlain::try_from(msg)
+            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the editor"));
+        self.docs_msg(PlainMsg::Editor(plain));
     }
 
-    /// A message of the tree.
+    /// A message of the tree, which a test sends as a key or a click sends it.
     pub fn tree(&mut self, msg: tree::Msg) {
-        self.docs_msg(PlainMsg::Tree(msg));
+        let plain = TreePlain::try_from(msg)
+            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the tree"));
+        self.docs_msg(PlainMsg::Tree(plain));
     }
 
-    /// A message of the library.
+    /// A message of the library, which a test sends as a key or a click sends it.
     pub fn files(&mut self, msg: library::Msg) {
-        self.docs_msg(PlainMsg::Library(msg));
+        let plain = LibraryPlain::try_from(msg)
+            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the library"));
+        self.docs_msg(PlainMsg::Library(plain));
     }
 
     /// A message of the chat input of the active agent session, which the root gives to the

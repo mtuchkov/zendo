@@ -12,9 +12,9 @@ use std::{env, fs, process};
 use zendo::core::app::{Focus, info, work};
 use zendo::core::base_pick;
 use zendo::core::base_pick::BasePick;
-use zendo::core::docs::PlainMsg;
+use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::tree as core_tree;
-use zendo::core::work::{self as core_work, Base};
+use zendo::core::work::Base;
 
 use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, test_folder};
@@ -265,7 +265,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle));
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base main".into(), "# b\n".into())
@@ -275,7 +275,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     a.focus_on(Focus::Note);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle));
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     assert_eq!(a.docs.work_view().base, Base::Worktree);
     assert_eq!(
         delta_text(&mut a),
@@ -306,7 +306,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
         (Base::Main, "vs main"),
         (Base::OriginMain, "vs origin/main"),
     ] {
-        a.docs_msg(PlainMsg::Work(core_work::Msg::SwitchBase));
+        a.docs_msg(PlainMsg::Work(WorkPlain::SwitchBase));
         assert_eq!(a.docs.work_view().base, base);
         let (got, text) = delta_text(&mut a);
         assert_eq!(got, label);
@@ -331,7 +331,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join("a.md"));
     a.tick();
-    a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle));
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base origin/main".into(), "# a\n".into())
@@ -342,7 +342,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.docs_msg(PlainMsg::Work(core_work::Msg::Toggle));
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     let (label, text) = delta_text(&mut a);
     assert!(
         label.starts_with("vs git HEAD (no worktree base: ") && label.contains("main"),
