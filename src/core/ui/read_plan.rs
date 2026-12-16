@@ -174,4 +174,4 @@ fn read_shown(
 
 #[cfg(test)]
 #[path = "read_plan_tests.rs"]
-mod tests;
+pub(crate) mod tests;

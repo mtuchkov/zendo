@@ -11,10 +11,11 @@ use std::path::PathBuf;
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app::{
-    Focus, Task, ToolUse, ViewMsg, chat as app_chat, files, fit, float as app_float, info, new,
-    overlays, session_key, step, steps,
+    Focus, Task, ToolUse, ViewMsg, fit, info, new, overlays, session_key, step,
 };
-use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
+use zendo::core::pointer as core_pointer;
+use zendo::core::shared::FileRequest;
 use zendo::core::terms_io::choice;
 use zendo::core::tree as core_tree;
 
@@ -565,10 +566,24 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
 
 /// A click on the file `place` of a step: the commands of the click.
 fn click_step_file(core: &mut core_app::App, place: &str) -> Vec<core_app::Cmd> {
-    step::run(core, |app, cmds| {
-        steps::open_step_file(app, cmds, place.into(), Some(1), None)
-    })
-    .1
+    let click = transcript::Msg::OpenStepFile {
+        place: place.into(),
+        line: Some(1),
+    };
+    agent_step(core, agent::Msg::Transcript(click))
+}
+
+/// A message of the agent group to the core, at the time of the model: the commands of its step.
+fn agent_step(core: &mut core_app::App, msg: agent::Msg) -> Vec<core_app::Cmd> {
+    let at = core.now;
+    step::update(core, core_app::Msg::agent(msg), at)
+}
+
+/// A message of a child of the docs group to the core, at the time of the model: the commands of
+/// its step.
+fn docs_step(core: &mut core_app::App, msg: PlainMsg) -> Vec<core_app::Cmd> {
+    let at = core.now;
+    step::update(core, core_app::Msg::docs(msg), at)
 }
 
 /// The read of the file of a step among `cmds`, with the field and the ticket of its task.
@@ -660,10 +675,8 @@ fn the_latest_click_on_the_file_of_a_step_wins() {
 fn an_open_of_another_file_drops_the_click_on_the_file_of_a_step() {
     let (root, mut core) = step_core("inter-click-then-open");
     let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
-    let open = step::run(&mut core, |app, cmds| {
-        files::open_file(app, cmds, root.join("docs/b.md"))
-    })
-    .1;
+    let request = FileRequest::OpenFile(root.join("docs/b.md"));
+    let open = docs_step(&mut core, PlainMsg::Library(LibraryPlain::Request(request)));
     assert_eq!(
         cancels_of(&open),
         [task],
@@ -693,9 +706,14 @@ fn core_key(core: &mut core_app::App, code: KeyCode) -> Vec<core_app::Cmd> {
 // its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
-    let switch: Leave =
-        |core| step::run(core, |app, cmds| app_chat::switch_session(app, cmds, 1)).1;
-    let close: Leave = |core| step::run(core, app_chat::toggle_chat).1;
+    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(choice::Msg::Session(1)));
+    // `c` in the note pane closes the chat.
+    let close: Leave = |core| {
+        let at = core.now;
+        let note = core_app::Msg::Mouse(core_pointer::Msg::Focus(Focus::Note));
+        drop(step::update(core, note, at));
+        core_key(core, KeyCode::Char('c'))
+    };
     let esc_in_chat: Leave = |core| core_key(core, KeyCode::Esc);
     // A typed question keeps the chat at `esc`, and the keys go to the note pane.
     let esc_in_note: Leave = |core| {
@@ -707,8 +725,13 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         );
         core_key(core, KeyCode::Esc)
     };
-    let write: Leave = |core| step::run(core, |app, cmds| files::start_write(app, cmds, true)).1;
-    let float: Leave = |core| step::run(core, app_float::open_float).1;
+    let write: Leave = |core| docs_step(core, PlainMsg::Editor(EditorPlain::WriteNew));
+    // `alt-n` opens a float for a new note.
+    let float: Leave = |core| {
+        let key = KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT);
+        let at = core.now;
+        step::update(core, core_app::Msg::Key(key), at)
+    };
     for (name, leave) in [
         ("switch", switch),
         ("close", close),
@@ -718,7 +741,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         ("float", float),
     ] {
         let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
-        step::run(&mut core, app_chat::open_panel);
+        agent_step(&mut core, agent::Msg::View(ViewMsg::Open));
         let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
         let left = leave(&mut core);
         assert_eq!(

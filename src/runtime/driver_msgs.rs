@@ -2,7 +2,7 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, fit, side_info, step};
+use crate::core::app::{App, ComposerMsg, fit, side_info};
 use crate::core::docs::{EditorPlain, LibraryPlain, PlainMsg, TreePlain};
 use crate::core::editor::read;
 use crate::core::{
@@ -126,12 +126,6 @@ impl Driver {
         self.agent_msg(agent::Msg::Transcript(msg));
     }
 
-    /// The commands of one message, which the driver does not do: a test of what `update` asks.
-    pub fn commands_of(&mut self, msg: app::Msg, at: app::At) -> Vec<app::Cmd> {
-        self.went_to(at);
-        self.arrange(|app| step::update(app, msg, at))
-    }
-
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
     pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: app::At) -> Vec<(Rect, app::Target)> {
@@ -163,12 +157,5 @@ impl Driver {
     /// asks (FIND-61).
     pub fn titles_read(&self) -> &[PathBuf] {
         &self.titles
-    }
-
-    /// The world of a test, before the step that needs it: what a real run takes from the
-    /// config, the machine or the saved state (a mock program, a config file, a saved session).
-    /// No command comes from it.
-    pub fn arrange<R>(&mut self, world: impl FnOnce(&mut App) -> R) -> R {
-        self.alone(|app, _| world(app))
     }
 }

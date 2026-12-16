@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 use super::clock;
 use super::perform::{Context, perform};
 use crate::agent::Event;
-use crate::core::app::{App, At, Cmd, Commands, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
+use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rekey};
 use crate::runtime::syntax_load;
@@ -44,13 +44,16 @@ pub struct Driver {
     ptys: super::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
     pub(super) terminal: steps::Terminal,
-    /// The commands of a step of the core alone, which the executor has not done yet.
+    /// The commands of the messages of a test that the executor still works on (`send_waiting`).
     waiting: Vec<Cmd>,
     /// Messages came since the last draw: the next draw sends the message of the frame first,
     /// as the loop does (MSG-8).
     sent: bool,
-    /// A step of the core alone changed the model with no message: the next draw corrects it.
+    /// Commands wait: the next draw does them first.
     touched: bool,
+    /// A test arranged the model with no message: the next draw or settle corrects it with a
+    /// message that changes nothing, as `update` corrects a model after a message.
+    arranged: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: HashMap<PathBuf, u64>,
     /// The files whose title the find panel asked the runtime for, in the order of the asks.
@@ -82,7 +85,7 @@ impl Driver {
         let at = clock::now();
         let (app, first) = new::init(config, &user, app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
         let (sink, inbox) = mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, arranged: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -99,20 +102,24 @@ impl Driver {
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
         self.went_to(at);
-        self.sent = true;
+        (self.sent, self.arranged) = (true, false);
         let mut commands = mem::take(&mut self.waiting);
         commands.extend(step::update(&mut self.app, msg, at));
         self.perform(commands, at);
     }
 
-    /// Does the commands that a direct call of a test left in the core, as `send` does for a
-    /// message, at the time of the steps (`step_time`).
+    /// Does the commands of the messages whose commands wait (`send_waiting`), as `send` does for
+    /// a message, at the time of the steps (`step_time`).
     pub fn settle(&mut self) {
         self.settle_at(self.step_time());
     }
 
     fn settle_at(&mut self, at: At) {
-        self.finish_at(Commands::default(), at);
+        let mut commands = mem::take(&mut self.waiting);
+        if mem::take(&mut self.arranged) {
+            commands.extend(step::update(&mut self.app, Msg::Highlighted, at));
+        }
+        self.perform(commands, at);
     }
 
     /// Each command at once, and the messages of its result, until none is left. The results
@@ -174,10 +181,9 @@ impl Driver {
     }
 
     /// One frame at `at`, as the loop draws it: the size of the terminal of the test, then, after
-    /// messages, `Frame` (MSG-8), then the draw. A step of the core alone that changed the model
-    /// with no message gets the corrections of `update` first.
+    /// messages, `Frame` (MSG-8), then the draw. The commands that wait are done first.
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
-        if mem::take(&mut self.touched) {
+        if mem::take(&mut self.touched) || self.arranged {
             self.settle_at(at);
         }
         // A terminal that printed wakes the loop, and its screen comes before the frame.

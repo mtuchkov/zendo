@@ -12,10 +12,8 @@ use std::time::Duration;
 use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::core::app::{
-    Msg, Refusal, events, files as app_files, fit, info, modes, new, step, sub, tree as app_tree,
-    wake,
-};
+use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
+use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
 use zendo::core::terms_io::choice;
 use zendo::core::{
     agent as core_agent, app as core_app, background, docs, editor, library, link, status,
@@ -326,10 +324,8 @@ fn the_first_frame_does_not_wait() {
         first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"),
         "{first_frame}"
     );
-    step::run(&mut core, modes::toggle_tree);
-    step::run(&mut core, |app, cmds| {
-        app_tree::show_tree_view(app, cmds, docs_tree::View::Notes)
-    });
+    tree_msg(&mut core, core_tree::Msg::Toggle);
+    tree_msg(&mut core, core_tree::Msg::ShowView(docs_tree::View::Notes));
     let with_tree = frame_text(&mut core, at);
     assert_eq!(
         with_tree.matches("Reading the notes").count(),
@@ -470,8 +466,8 @@ fn a_late_answer_of_an_old_request_does_not_show() {
             }
         })
     };
-    let old = ticket(step::run(&mut core, app_files::reload).1).expect("the first load");
-    let new = ticket(step::run(&mut core, app_files::reload).1).expect("the second load");
+    let old = ticket(reload(&mut core)).expect("the first load");
+    let new = ticket(reload(&mut core)).expect("the second load");
     step::update(
         &mut core,
         Msg::docs(library::News::Loaded {
@@ -558,8 +554,7 @@ fn a_replayed_log_gives_the_same_state() {
     use zendo::core::app::Cmd;
     let play = || {
         let (mut core, at, root) = bare("replay");
-        let ticket = step::run(&mut core, app_files::reload)
-            .1
+        let ticket = reload(&mut core)
             .into_iter()
             .find_map(|c| {
                 if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
@@ -625,7 +620,7 @@ fn later(at: core_app::At, ms: u64) -> core_app::At {
 fn nothing_runs_while_nothing_changes() {
     use zendo::core::app::Sub;
     let (mut core, at, root) = bare("rest");
-    let ticket = load_ticket(&step::run(&mut core, app_files::reload).1).expect("a load");
+    let ticket = load_ticket(&reload(&mut core)).expect("a load");
     step::update(
         &mut core,
         Msg::docs(library::News::Loaded {
@@ -656,7 +651,11 @@ fn nothing_runs_while_nothing_changes() {
 
 /// A message of the status bar at `rest` goes after its time: the timer message ends it.
 fn a_message_of_the_status_bar_goes_after_its_time(core: &mut core_app::App, rest: core_app::At) {
-    info::flash(core, "a message");
+    let said = status::Msg::Say("a message".into());
+    step::update(core, Msg::Status(said), rest);
+    // The step of the message settles the model at its timer, in the same instant: the next wake
+    // is the end of the message.
+    step::update(core, Msg::Tick, rest);
     let end = wake::next_wake(core).expect("the message has an end");
     let shows = end.duration_since(rest.instant);
     assert!(
@@ -712,7 +711,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         !closed.iter().any(|sub| matches!(sub, Sub::Tree(_))),
         "the tree is closed: no source"
     );
-    let mut asked = scans_of(&step::run(&mut core, modes::toggle_tree).1);
+    let mut asked = scans_of(&tree_msg(&mut core, core_tree::Msg::Toggle));
     asked.extend(scans_of(&step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else {
         panic!("one scan when the tree opens: {asked:?}")
@@ -758,7 +757,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         2,
         "the answer of the source shows"
     );
-    step::run(&mut core, modes::toggle_tree);
+    tree_msg(&mut core, core_tree::Msg::Toggle);
     assert!(
         !sub::subscriptions(&core)
             .iter()
@@ -1114,7 +1113,23 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
 /// A message of the agent group to a bare core, as its parent sends one; the commands that it asks
 /// for are not done.
 fn agent(core: &mut core_app::App, msg: core_agent::Msg) {
-    step::run(core, |app, cmds| events::agent_msg(app, cmds, msg));
+    let at = core.now;
+    drop(step::update(core, Msg::agent(msg), at));
+}
+
+/// A message of the tree to a bare core, at the time of the model, as a key or a click sends it:
+/// the commands of the step.
+fn tree_msg(core: &mut core_app::App, msg: core_tree::Msg) -> Vec<core_app::Cmd> {
+    let at = core.now;
+    let plain = TreePlain::try_from(msg).expect("a request of a test");
+    step::update(core, Msg::docs(PlainMsg::Tree(plain)), at)
+}
+
+/// The documents are read again, at the time of the model: the commands of the step.
+fn reload(core: &mut core_app::App) -> Vec<core_app::Cmd> {
+    let at = core.now;
+    let msg = Msg::docs(PlainMsg::Library(LibraryPlain::Reload));
+    step::update(core, msg, at)
 }
 
 /// The message of the status bar, or no text.
@@ -1127,9 +1142,7 @@ fn flash(core: &core_app::App) -> String {
 #[test]
 fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let (mut core, at, root) = bare("notes-failed");
-    let reload = |core: &mut core_app::App| {
-        load_ticket(&step::run(core, app_files::reload).1).expect("a load")
-    };
+    let reload = |core: &mut core_app::App| load_ticket(&reload(core)).expect("a load");
     let ticket = reload(&mut core);
     step::update(
         &mut core,
@@ -1254,16 +1267,13 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     use zendo::core::terms_io::Msg as Io;
     let (mut core, at, root) = bare("term-failed");
     let slot = session::shell(0);
-    step::run(&mut core, |app, cmds| {
-        events::agent_msg(
-            app,
-            cmds,
-            core_agent::Msg::TermIo(Io::OpenShell {
-                i: 0,
-                root: root.clone(),
-            }),
-        )
-    });
+    agent(
+        &mut core,
+        core_agent::Msg::TermIo(Io::OpenShell {
+            i: 0,
+            root: root.clone(),
+        }),
+    );
     assert!(
         core.agent.cli().running(slot),
         "the model waits for the shell"

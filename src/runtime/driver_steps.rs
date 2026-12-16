@@ -1,7 +1,7 @@
 //! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
-use crate::core::app::{Commands, Focus, ViewMsg, count, find as app_find, fit, query, step};
+use crate::core::app::{Focus, ViewMsg, count, find as app_find, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::shared::FileRequest as Request;
 use crate::core::terms_io::choice;
@@ -11,9 +11,9 @@ use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event;
+use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use std::{io, mem};
 
 impl Driver {
     /// The time of now on the clock of the driver: the clock of the machine and the time that the
@@ -64,23 +64,21 @@ impl Driver {
         self.context.opener = opener;
     }
 
-    /// A step that a test takes with no message: `change` changes the state with the commands
-    /// of a step, and each command that it asks for is done, as after a message, at the time of
-    /// the steps (`step_time`).
-    pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut Commands) -> R) -> R {
-        let mut cmds = Commands::default();
-        let out = change(&mut self.app, &mut cmds);
-        self.finish_at(cmds, self.step_time());
-        out
+    /// The commands of one message, which the driver does not do: a test of what `update` asks.
+    /// The next draw does the commands that wait, as after a step of the loop.
+    pub fn commands_of(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
+        self.went_to(at);
+        self.touched = true;
+        step::update(&mut self.app, msg, at)
     }
 
-    /// A step of the core alone: its commands wait until the next step of the driver, as while
-    /// the executor of the program still works on them.
-    pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut Commands) -> R) -> R {
-        let (out, commands) = step::run(&mut self.app, change);
-        self.waiting.extend(commands);
-        self.touched = true;
-        out
+    /// The world of a test, before the step that needs it: what a real run takes from the
+    /// config, the machine or the saved state (a mock program, a config file, a saved session).
+    /// No command comes from it; the next message, draw or settle gives the model the corrections
+    /// of `update`.
+    pub fn arrange<R>(&mut self, world: impl FnOnce(&mut App) -> R) -> R {
+        self.arranged = true;
+        world(&mut self.app)
     }
 
     /// The core asks for the move of `old` to `target`, as the title of a closed float does
@@ -123,18 +121,9 @@ impl Driver {
         self.send_waiting(Msg::docs(PlainMsg::Library(request)));
     }
 
-    /// The commands of the steps of the core alone that wait for the next step of the driver.
+    /// The commands of the messages of a test that wait for the next step of the driver.
     pub fn waiting(&self) -> &[app::Cmd] {
         &self.waiting
-    }
-
-    /// The end of a step: the parts that it changed, the overlays and the side panels follow
-    /// them, as after a message (OVERLAY-1, SIDE-6), and each command of the step is done.
-    pub(super) fn finish_at(&mut self, mut cmds: Commands, at: At) {
-        fit::fit(&mut self.app, &mut cmds);
-        let mut commands = mem::take(&mut self.waiting);
-        commands.extend(step::finish(&mut self.app, cmds));
-        self.perform(commands, at);
     }
 
     /// Wait until the walk and the search of the find panel end, at most 30 s, far above their

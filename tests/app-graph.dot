@@ -10729,7 +10729,6 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::driver::Driver" -> "core::app::commands::Commands" [label="uses"];
   "runtime::driver::Driver" -> "core::app::count::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::find::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::fit::fn" [label="uses"];

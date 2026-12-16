@@ -143,7 +143,7 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
 // CORE-3, COMP-5, MSG-8: the driver gives a message of the chat input to the core through
 // `update`, wrapped by the root and the agent group: the text goes into the input of the active
 // session, and leaves it. Only a message marks that the next draw sends `Frame` first, as the loop
-// does; a step of the core alone does not. `tea_runtime_past_update` of the app graph checks that
+// does; a world that a test arranges does not. `tea_runtime_past_update` of the app graph checks that
 // the driver names no function of the core for it.
 #[test]
 fn the_messages_of_the_driver_go_through_update() {
@@ -185,7 +185,7 @@ fn a_step_of_the_driver_goes_at_the_time_of_the_last_message() {
 }
 
 // S81-84, MSG-3: the time of the model does not go back. A draw after the clock moved on does the
-// commands that a step of the core alone left waiting at the time of the draw, and their answers
+// commands of a message that the driver did not do at the time of the draw, and their answers
 // set the time of the model there: a message of a step after them goes no earlier.
 #[test]
 fn a_message_after_a_step_of_the_driver_does_not_take_the_time_back() {
@@ -212,7 +212,7 @@ fn a_message_after_a_step_of_the_driver_does_not_take_the_time_back() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// S81-84, MSG-3: a step of the driver, a settle and the commands of `perform_now` take no time:
+// S81-84, MSG-3: a settle and the commands of `perform_now` take no time:
 // the answers to their commands go at the time of the last message, also when the clock of the
 // driver moved on in between.
 #[test]
@@ -227,7 +227,6 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
     d.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
     let at = model_now(&d);
     let paths: Vec<Request<'_>> = vec![
-        ("step", Box::new(|d| d.step(|_, _| ()))),
         ("settle", Box::new(Driver::settle)),
         ("perform_now", Box::new(|d| {
             let commands = mem::take(&mut d.waiting);
@@ -290,8 +289,7 @@ fn the_requests_of_the_driver_come_as_messages() {
     assert_eq!(d.docs.library_view().current, Some(&note), "the note opened");
     assert_eq!(d.state.session, 1, "the chat shows agent session 1");
     // The steps whose commands the driver does not do come as messages too: a message has the
-    // time that the driver gives it (MSG-3), and a step of the core alone leaves the time of the
-    // model as it was.
+    // time that the driver gives it (MSG-3).
     let (old, target) = (root.join("docs/notes/b.md"), root.join("docs/notes/c.md"));
     let asked: Vec<Request<'_>> = vec![
         ("asks_now", Box::new(|d| drop(d.asks_now()))),
