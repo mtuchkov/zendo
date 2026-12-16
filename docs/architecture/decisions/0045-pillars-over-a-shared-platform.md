@@ -1,7 +1,8 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-16"
 date: "2026-12-16"
-note: "From a discussion of the user in session 4 on 2026-12-15 and 2026-12-16 about the grab bag of `core::library::Library` (#177, #301). The user approved the map of the pillars and the platform, and decided that file watching, git, and file reads and writes are platform, not a pillar, and that the folders of the pillars come before the workspace of #191."
+note: "From a discussion of the user in session 4 on 2026-12-15 and 2026-12-16 about the grab bag of `core::library::Library` (#177, #301). The user approved the map of the pillars and the platform, and decided that file watching, git, and file reads and writes are platform, not a pillar, and that the folders of the pillars come before the workspace of #191. The user approved this record on 2026-12-16, with the guards against rot, the charter of each pillar and the skill that keeps their roles mutually exclusive."
 sources:
   - "0028-a-core-that-decides-and-a-runtime-that-does.md"
   - "0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md"
