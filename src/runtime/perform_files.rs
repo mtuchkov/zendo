@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::perform::Context;
 use super::write_locked::{Over, under_lock};
-use crate::core::app::{BaseHash, FileOp, Msg, Refusal};
+use crate::core::app::{BaseHash, FileOp, Refusal};
 use crate::docs::{delta, disk, notes};
 use crate::atomic;
 use crate::atomic::Locked;
@@ -169,14 +169,15 @@ pub(super) fn find_preview(context: &Context, ticket: app::Ticket, path: &Path, 
 /// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,
 /// ASYNC-4): the parse of a run, or the asks of a frame, whose parses start and run here, one after
 /// the other, as the executor starts them (the driver of the tests). A message asks for a draw when
-/// the cache got something new.
-pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> Vec<Msg> {
+/// the cache got something new: the answer is the number of runs that filled it with something
+/// new, one message of the root (`Highlighted`) each, which `perform` builds.
+pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize {
     use crate::text::decor::{Filled, Highlight, run};
     let runs = match highlight {
         Highlight::Run(id, ask) => vec![(id, ask)],
         asks => context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(&asks),
     };
-    runs.into_iter().filter_map(|(id, ask)| (run(&context.decor, id, ask) == Filled::New).then_some(Msg::Highlighted)).collect()
+    runs.into_iter().map(|(id, ask)| run(&context.decor, id, ask)).filter(|filled| *filled == Filled::New).count()
 }
 
 /// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the
@@ -285,12 +286,13 @@ impl Placed {
     }
 }
 
-/// The text of a read.
-pub(super) fn was_read(context: &Context, why: app::Why, source: disk::Source) -> Msg {
+/// The text of a read, for the message of the root (`WasRead`); none when there is no such file or
+/// commit.
+pub(super) fn read_text(context: &Context, source: disk::Source) -> Option<String> {
     use crate::docs::disk::Source;
-    match (why, source) {
-        (why, Source::At { root, rel, rev }) => Msg::WasRead { why, text: super::tree_git_read::at_base(&root, &rel, &rev).text },
-        (why, source) => Msg::WasRead { why, text: disk::read(&context.locks, &source) },
+    match source {
+        Source::At { root, rel, rev } => super::tree_git_read::at_base(&root, &rel, &rev).text,
+        source => disk::read(&context.locks, &source),
     }
 }
 

@@ -2,8 +2,10 @@
 use super::super::Driver;
 use crate::core::app;
 use crate::core::app::{Focus, Mode, fit, info, write_large};
+use crate::docs::disk::Source;
 use crate::runtime::clock;
 use crate::test_folder;
+use crate::text::decor::Highlight;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -219,3 +221,9 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
     assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
     let _ = fs::remove_dir_all(&root);
 }
+
+// ADR 0043, COMP-6: a read and a highlight are commands of the root; they answer with the data of
+// its message, which the arm of `perform` builds: the text of the read, and the number of runs
+// that filled the cache with something new.
+const _: fn(&super::Context, Source) -> Option<String> = super::read_text;
+const _: fn(&super::Context, Highlight) -> usize = super::highlight;

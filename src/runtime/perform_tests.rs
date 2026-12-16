@@ -4,13 +4,16 @@ use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
 use crate::core::app::new::tests;
-use crate::core::app::{BaseHash, Cmd, FileOp, Msg, Refusal, Visible, step};
+use crate::core::app::{
+    BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
+};
 use crate::core::rekey::KeyTarget;
 use crate::core::{
-    agent, agent_log, app, attention as core_attention, background, conflicts, docs, library,
-    link_open, rekey, shared, tips, work, writes,
+    agent, agent_log, app, attention as core_attention, background, conflicts, docs, fonts,
+    library, link_open, rekey, shared, syntax_ask, tips, work, writes,
 };
 use crate::runtime::perform_backup::reconcile;
+use crate::runtime::perform_fonts;
 use crate::runtime::perform_link::link_open;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;
@@ -20,7 +23,7 @@ use crate::{atomic, testing};
 use std::collections::BTreeMap;
 use std::fs::Permissions;
 use std::sync::mpsc;
-use std::{fs, process, thread};
+use std::{fs, io, process, thread};
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
 fn folder(name: &str) -> PathBuf {
@@ -980,17 +983,15 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
         Some(b"tip"),
         theirs.as_bytes(),
         || {
-            perform(
-                Cmd::Tips {
-                    ask: tips::Cmd::Load(config.clone()),
-                    layers: Default::default(),
-                },
+            super::tips(
+                tips::Cmd::Load(config.clone()),
+                &Default::default(),
                 &context,
             )
         },
     );
     assert!(
-        matches!(&tips[..], [Msg::Tips(tips::Msg::Loaded(false))]),
+        matches!(tips, tips::Msg::Loaded(false)),
         "the whole config: {tips:?}"
     );
 }
@@ -1270,18 +1271,9 @@ fn a_change_of_a_team_key_goes_into_the_overrides() {
         keys: vec![key],
         word: "ask".into(),
     };
-    let got = perform(
-        Cmd::Rekey {
-            ask,
-            layers: Some(layers),
-        },
-        &context(&dir),
-    );
+    let got: rekey::Msg<()> = super::rekey(ask, true, &layers, &context(&dir));
     assert!(
-        matches!(
-            &got[..],
-            [Msg::Rekey(rekey::Msg::Written { result: Ok(_), .. })]
-        ),
+        matches!(got, rekey::Msg::Written { result: Ok(_), .. }),
         "{got:?}"
     );
     let over = fs::read_to_string(overrides_file(&config)).unwrap();
@@ -1326,18 +1318,9 @@ fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
         keys: vec![key],
         word: "ask".into(),
     };
-    let got = perform(
-        Cmd::Rekey {
-            ask,
-            layers: Some(layers),
-        },
-        &context(&dir),
-    );
+    let got: rekey::Msg<()> = super::rekey(ask, true, &layers, &context(&dir));
     assert!(
-        matches!(
-            &got[..],
-            [Msg::Rekey(rekey::Msg::Written { result: Ok(_), .. })]
-        ),
+        matches!(got, rekey::Msg::Written { result: Ok(_), .. }),
         "{got:?}"
     );
     let over = fs::read_to_string(overrides_file(&config)).unwrap_or_default();
@@ -1492,9 +1475,9 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
             key: "highlight",
             config: config.clone(),
         };
-        let got = one(&dir, Cmd::Syntax { ask, layers });
+        let got = super::syntax(ask, &layers, &context(&dir));
         assert!(
-            matches!(&got, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file),
+            matches!(&got, SyntaxMsg::Found { file: f, .. } if *f == file),
             "{got:?}"
         );
     }
@@ -1708,3 +1691,41 @@ const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
 const _: fn(&Path, background::Cmd) -> Vec<background::Msg> = super::background;
 const _: fn(&Path, agent_log::Cmd) -> Option<agent_log::Msg> = super::logged;
 const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
+
+// FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the
+// dispatch of `perform` wraps the answer once into the message of the root.
+#[test]
+fn a_look_at_the_fonts_answers_the_font_list() {
+    let dir = folder("fonts-look");
+    let look = || fonts::Cmd::Look {
+        dirs: vec![dir.join("no-fonts")],
+        recipes: dir.join("no-recipes.toml"),
+        terminal: "none".into(),
+    };
+    let seen = perform_fonts::fonts(look(), &context(&dir).locks);
+    assert!(
+        matches!(&seen, fonts::Msg::Seen { installed, missing: true, works: false, current: None } if installed.is_empty()),
+        "no font and no recipe: {seen:?}"
+    );
+    let answers = perform(Cmd::Fonts(look()), &context(&dir));
+    assert!(
+        matches!(&answers[..], [Msg::Fonts(fonts::Msg::Seen { .. })]),
+        "{answers:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+// ADR 0043, COMP-6: a command of the settings answers with the message of its owner only: the
+// tips, the question about the syntaxes, the change of a key and the font list.
+const _: fn(tips::Cmd, &layers::Sources, &Context) -> tips::Msg = super::tips;
+const _: fn(syntax_ask::Cmd, &layers::Sources, &Context) -> syntax_ask::Msg = super::syntax;
+const _: fn(rekey::Cmd, bool, &layers::Sources, &Context) -> rekey::Msg<()> = super::rekey;
+const _: fn(fonts::Cmd, &Path) -> fonts::Msg = perform_fonts::fonts;
+
+// ADR 0043, COMP-6: a command of the root answers with the data of a message of the root, and only
+// the arm of `perform` builds that message: no function of a command of the root can build the
+// message of a child.
+const _: fn(&Path, Own, &str) -> io::Result<()> = super::write_own;
+const _: fn(&Context, &FileOp) -> Result<Option<String>, Refusal> = super::file;
+const _: fn(&Context, &Path, &layers::Sources, &Setting) -> Option<String> = super::set_config;
+const _: fn(PasteInto) -> super::Pasted = super::read_clipboard;

@@ -11210,6 +11210,7 @@ digraph app {
   "runtime::perform::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::shared::file_op::FileOp" [label="uses"];
+  "runtime::perform::fn" -> "core::shared::file_op::Refusal" [label="uses"];
   "runtime::perform::fn" -> "core::shared::recap_input::RecapInput" [label="uses"];
   "runtime::perform::fn" -> "core::shared::LogFailure" [label="uses"];
   "runtime::perform::fn" -> "core::syntax_ask::Msg" [label="uses"];
@@ -11278,8 +11279,6 @@ digraph app {
   "runtime::perform_board::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
-  "runtime::perform_files::fn" -> "core::app::cmd::Why" [label="uses"];
-  "runtime::perform_files::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_files::fn" -> "core::find::msg::News" [label="uses"];
   "runtime::perform_files::fn" -> "core::library::msg::News" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
@@ -11313,7 +11312,6 @@ digraph app {
   "runtime::perform_files::fn" -> "text::decor::run::fn" [label="uses"];
   "runtime::perform_files::fn" -> "text::markdown::kept::Kept" [label="uses"];
   "runtime::perform_files::fn" -> "text::markdown::fn" [label="uses"];
-  "runtime::perform_fonts::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_fonts::fn" -> "core::fonts::Font" [label="uses"];
   "runtime::perform_fonts::fn" -> "core::fonts::Msg" [label="uses"];
   "runtime::perform_fonts::fn" -> "core::fonts::Cmd" [label="uses"];
@@ -11623,7 +11621,6 @@ digraph app {
   "runtime::tree_git::fn" -> "runtime::tree_walk::Walk" [label="uses"];
   "runtime::tree_git::fn" -> "runtime::tree_walk::Walked" [label="uses"];
   "runtime::tree_git::fn" -> "setup::sync::git::fn" [label="uses"];
-  "runtime::tree_git_base::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::tree_git_base::fn" -> "core::base_pick::Msg" [label="uses"];
   "runtime::tree_git_base::fn" -> "core::base_pick::git::Cmd" [label="uses"];
   "runtime::tree_git_base::fn" -> "core::base_pick::git::Answer" [label="uses"];

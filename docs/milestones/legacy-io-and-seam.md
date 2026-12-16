@@ -82,10 +82,11 @@ Until the end of the phase:
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
-- Steps 19 and 20 type what `perform` calls for `docs`, `conflicts`, `agent`, `background`,
-  `agent_log` and `lsp`. The services and sinks (`services.rs`, `sources.rs`, `writer.rs`,
-  `terminal_start.rs`, the board worker, `executor.tell`) send `Msg` until step 22; the guard
-  stays untyped (ADR 0043).
+- Steps 19 to 21 type what `perform` calls for `docs`, `conflicts`, `agent`, `background`,
+  `agent_log`, `lsp`, `codex_trust`, `link_open`, `tips`, `syntax_ask`, `rekey`, `fonts` and
+  `base_pick`; for a command of the root, a function gives the data of the message, which
+  `perform` builds. The services and their sinks, the language servers and the copy worker
+  included, and `executor.tell` send `Msg` until step 22; the guard stays untyped (ADR 0043).
 
 No temporary requirement gets an ID.
 
@@ -116,13 +117,8 @@ The item of `parent_doors` ends `by_design = "2026-12-16"`, not with an issue: t
 new issues, and #160 ends its last door. The body of the pull request approves it
 (`Exception approved: numbers.parent_doors`).
 
-On 2026-12-16 the user chose the default of each decision of the plan of #188:
-
-- D1: the key `tea_tests_past_update` counts the calls of the tests into the core, and raises
-  `governance_exceptions` by 1 until it reaches 0.
-- D2: the phase ends with `parent_doors = 1`.
-- D3: the requests of the runtime become new messages of the child that owns the work, with no
-  change of the screen.
+On 2026-12-16 the user chose the default of each decision of the plan of #188: D1, the key
+`tea_tests_past_update`, an exception until it reaches 0; D2 and D3, as above.
 
 ## Completion record
 

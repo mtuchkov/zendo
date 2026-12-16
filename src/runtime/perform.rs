@@ -1,8 +1,11 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2), or only its failure where a success tells the core nothing
-//! (COMMAND-8). A call can block; the caller chooses its thread (ASYNC-3).
+//! (COMMAND-8). A call can block; the caller chooses its thread (ASYNC-3). The function of a
+//! command answers with the message of its owner only, and `perform` wraps it once; a command of
+//! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
+//! ADR 0043).
 use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, SafeCmd, Setting};
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::{logs, state};
 use super::perform_files as files;
@@ -74,16 +77,16 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             safe(command, context);
             Vec::new()
         }
-        Cmd::File(op) => file(context, op),
-        Cmd::SetConfig { config, layers, setting } => vec![set_config(context, &config, &layers, setting)],
-        Cmd::Rekey { ask, layers } => rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context),
+        Cmd::File(op) => vec![Msg::FileDone { result: file(context, &op), op }],
+        Cmd::SetConfig { config, layers, setting } => vec![Msg::ConfigSet { failure: set_config(context, &config, &layers, &setting), setting }],
+        Cmd::Rekey { ask, layers } => vec![Msg::Rekey(rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context))],
         // The commands that read the disk or git.
         Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::State::load(&root)), logs: Box::new(logs::load(&root)) })],
-        Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
-        Cmd::Highlight(highlight) => files::highlight(context, *highlight),
-        Cmd::Tips { ask, layers } => tips(ask, &layers, context),
-        Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
-        Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
+        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: files::read_text(context, source) }],
+        Cmd::Highlight(highlight) => (0..files::highlight(context, *highlight)).map(|_| Msg::Highlighted).collect(),
+        Cmd::Tips { ask, layers } => vec![Msg::Tips(tips(ask, &layers, context))],
+        Cmd::Syntax { ask, layers } => vec![Msg::Syntax(syntax(ask, &layers, context))],
+        Cmd::Base(cmd) => vec![Msg::Base(super::tree_git_base::perform(cmd))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told).map(Msg::Codex).into_iter().collect(),
         Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
         Cmd::Large(command) => vec![Msg::docs(super::range_read::perform(command, &context.locks))],
@@ -94,11 +97,14 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // failure the guard gives to the core (COMMAND-2).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
-        Cmd::ReadClipboard { into } => vec![read_clipboard(into)],
+        Cmd::ReadClipboard { into } => {
+            let (image, text, files) = read_clipboard(into);
+            vec![Msg::Clipboard { into, image, text, files }]
+        }
         Cmd::Background(ask) => background(&context.root, ask).into_iter().map(Msg::Background).collect(),
         Cmd::AgentLog(ask) => logged(&context.root, ask).map(Msg::AgentLog).into_iter().collect(),
         Cmd::Agent(ask) => agent_group(ask, context).into_iter().map(Msg::agent).collect(),
-        Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
+        Cmd::Fonts(ask) => vec![Msg::Fonts(super::perform_fonts::fonts(ask, &context.locks))],
         Cmd::Lsp(command) => super::lsp_servers::perform(command).map(Msg::Lsp).into_iter().collect(),
     }
 }
@@ -118,34 +124,39 @@ fn safe(command: SafeCmd, context: &Context) {
     }
 }
 
-/// A change of a file of the user: a move, a copy, a delete, after a backup that waits.
-fn file(context: &Context, op: FileOp) -> Vec<Msg> {
+/// A change of a file of the user: a move, a copy, a delete, after a backup that waits. The
+/// answer is the result of the message of the root (`FileDone`).
+fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
     let real = files::in_place(context, op.clone());
     let result = super::perform_backup::file_op_waits(&real).map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the
     // file under its new name until the core follows it (FILES-13), from the name that
     // the file left (B4B-190).
-    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (&op, &real, &result) {
+    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (op, &real, &result) {
         context.placed.lock().unwrap_or_else(|e| e.into_inner()).moved(asked.clone(), old.clone(), target.clone());
     }
-    vec![Msg::FileDone { op, result }]
+    result
 }
 
 /// A setting that a button changed, into the file of the config over the `layers` of the run.
-fn set_config(context: &Context, config: &Path, layers: &config::layers::Sources, setting: Setting) -> Msg {
+/// The answer is the failure of the message of the root (`ConfigSet`).
+fn set_config(context: &Context, config: &Path, layers: &config::layers::Sources, setting: &Setting) -> Option<String> {
     let file = config::layers::file_for_in(&context.locks, config, layers, setting.key());
-    let written = match &setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, config, layers, exts)), other => other.clone() };
-    let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
-    Msg::ConfigSet { setting, failure }
+    let written = match setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, config, layers, exts)), other => other.clone() };
+    UserConfig::update(&context.locks, &file, |user| written.apply(user)).err()
 }
+
+/// What a read of the clipboard gives the message of the root (`Clipboard`): the image, the text,
+/// and the files that the text names.
+type Pasted = (Option<PathBuf>, Option<String>, Option<Vec<PathBuf>>);
 
 /// The clipboard of the system for a paste into `into`: an image for the chat first, else the
 /// text, and the files that the text of a paste into the chat names.
-fn read_clipboard(into: PasteInto) -> Msg {
+fn read_clipboard(into: PasteInto) -> Pasted {
     let image = (into == PasteInto::Chat).then(select::paste_image).flatten();
     let text = image.is_none().then(select::paste).flatten();
     let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
-    Msg::Clipboard { into, image, text, files }
+    (image, text, files)
 }
 
 /// A command of a child of the docs group, for the one function of its owner, whose type holds
@@ -363,40 +374,42 @@ fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
     LogFailure { file: agent_log(root), error: error.to_string() }
 }
 
-/// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7).
-fn tips(ask: core_tips::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+/// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7), in
+/// the message of the tips (COMP-6).
+fn tips(ask: core_tips::Cmd, layers: &config::layers::Sources, context: &Context) -> core_tips::Msg {
     let core_tips::Cmd::Load(config) = ask;
     let wanted = config::layers::load_in(&context.locks, &config, layers).cfg.tips != Some(false);
-    vec![Msg::Tips(core_tips::Msg::Loaded(wanted))]
+    core_tips::Msg::Loaded(wanted)
 }
 
 /// A command of the question about the syntaxes: the search for the extensions of the repository
 /// that no syntax covers, with the file of the settings over the `layers` of the run that a decline
 /// goes to (SYNTAX-1, REPO-3), or the load of the syntaxes of the plugin folder, built again
-/// (SYNTAX-5).
-fn syntax(ask: syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> Msg {
+/// (SYNTAX-5). The answer is the message of the question (COMP-6).
+fn syntax(ask: syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> syntax_ask::Msg {
     use crate::core::syntax_ask::{Cmd as Ask, Msg as Told};
-    Msg::Syntax(match ask {
+    match ask {
         Ask::FindUncovered { root, declined, key, config } => Told::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, layers, key) },
         Ask::Load { dir } => {
             super::syntax_load::load(&dir);
             Told::Loaded
         }
-    })
+    }
 }
 
 /// A command of the change of a key: write the keys of one action over the `layers` of the run and read the keymap again (REKEY-2,
 /// REKEY-16), a failed write changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
-fn rekey(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+/// The answer is the message of the change of a key, whatever panel it names (COMP-6).
+fn rekey<A>(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> core_rekey::Msg<A> {
     let (config, target, keys, word) = match ask {
         core_rekey::Cmd::Write { config, target, keys, word } => (config, target, keys, word),
-        core_rekey::Cmd::Ask { api, generation, prompt } => return vec![Msg::Rekey(core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::Question::Keys(generation), &prompt, None).ok() })],
+        core_rekey::Cmd::Ask { api, generation, prompt } => return core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::Question::Keys(generation), &prompt, None).ok() },
     };
     // A write without the layers of the run (`layered`) would go into the wrong file (REPO-1): it fails, and changes no key.
-    if !layered { return vec![Msg::Rekey(core_rekey::Msg::Written { word, result: Err("no layers of the run".into()) })] }
+    if !layered { return core_rekey::Msg::Written { word, result: Err("no layers of the run".into()) } }
     let (over, file) = (config::layers::keys_override(&context.locks, &config, layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
     let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, layers, path)));
-    vec![Msg::Rekey(core_rekey::Msg::Written { word, result })]
+    core_rekey::Msg::Written { word, result }
 }
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
