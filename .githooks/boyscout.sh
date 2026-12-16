@@ -11,13 +11,12 @@
 # of the head of the pull request, not of the merge with the base, and fails when: the file is
 # missing; its field pr, or a field of a part, is wrong; part III is missing, names no run, has no
 # step, or has a step that is not within its gate (its verdict, or its number of the head above
-# its gate); no branch holds the file of the top pull request with such a table; a finding has no
-# part,
-# no severity or no outcome; the reviewed commit is not an ancestor of the head; the file is earlier than the
-# reviewed commit; the pull request changed a Rust file or a file of docs/ after it (a file that a
-# merge brought from the base unchanged does not count); or the head still holds a .boyscout file
-# that the base holds. CI runs it in
-# .github/workflows/pr-requirements.yml.
+# its gate; "new step" and "removed" pass); no branch holds the file of the top pull request with
+# such a table and its field compared; a finding has no part, no severity or no outcome; the
+# reviewed commit is not an ancestor of the head; the file is earlier than the reviewed commit; the
+# pull request changed a Rust file or a file of docs/ after it (a file that a merge brought from
+# the base unchanged does not count); or the head still holds a .boyscout file that the base
+# holds. CI runs it in .github/workflows/pr-requirements.yml.
 set -eu
 
 pr=$1
@@ -34,15 +33,16 @@ fail() {
 
 text=$(git show "$head:$file" 2>/dev/null) || fail "$file is missing"
 
-# The lines of the table `[$1]`: from its header to the next header; none for the top level.
+# The lines of the table `[$1]` of the evidence $2 (the file of the pull request when none): from
+# its header to the next header; none for the top level.
 table() {
-    printf '%s\n' "$text" | awk -v t="[$1]" 'index($0, "[") == 1 { seen = 1; on = ($0 == t); next } on || (t == "[]" && !seen)'
+    printf '%s\n' "${2-$text}" | awk -v t="[$1]" 'index($0, "[") == 1 { seen = 1; on = ($0 == t); next } on || (t == "[]" && !seen)'
 }
 
-# The value of the field `$2 = "value"` or `$2 = value` of the table `$1` ("" for the top level),
-# without a comment at the end.
+# The value of the field `$2 = "value"` or `$2 = value` of the table `$1` ("" for the top level)
+# of the evidence $3 (the file of the pull request when none), without a comment at the end.
 field() {
-    table "$1" | sed -n "s/^$2[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"#]*[^\"#[:space:]]\)\"\{0,1\}[[:space:]]*\(#.*\)\{0,1\}\$/\1/p" | head -n 1
+    table "$1" "${3-$text}" | sed -n "s/^$2[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\"#]*[^\"#[:space:]]\)\"\{0,1\}[[:space:]]*\(#.*\)\{0,1\}\$/\1/p" | head -n 1
 }
 
 [ "$(field '' pr)" = "$pr" ] || fail "the field pr of $file is not $pr"
@@ -60,14 +60,16 @@ perf_rows() {
         grep -vE '^[|[:space:]-]*$' | grep -vE '\|[[:space:]]*verdict[[:space:]]*\|[[:space:]]*$' || true
 }
 
-# The rows of $1 that are not within their gate: a verdict other than "within" or "lower the
-# reference", or a number of the head (the sixth column) that is not a number or is above the gate
-# (the fourth column).
+# The rows of $1 that are not within their gate: a verdict other than "within", "lower the
+# reference", "new step" (a step that main has not, with the gate of the head) or "removed" (a step
+# that the head has not), or, but for a removed step, a number of the head (the sixth column) that
+# is not a number or is above the gate (the fourth column).
 over_rows() {
     printf '%s\n' "$1" | awk -F '|' '{
         verdict = $9; gsub(/^[ \t]+|[ \t]+$/, "", verdict)
         number = "^[ \t]*[0-9]+([.][0-9]+)?[ \t]+ms[ \t]*$"
-        within = (verdict == "within" || verdict == "lower the reference") && $5 ~ number && $7 ~ number && $7 + 0 <= $5 + 0
+        measured = verdict == "within" || verdict == "lower the reference" || verdict == "new step"
+        within = verdict == "removed" || (measured && $5 ~ number && $7 ~ number && $7 + 0 <= $5 + 0)
         if (!within) print
     }'
 }
@@ -81,8 +83,9 @@ if [ -n "$top" ]; then
     esac
     held=""
     for ref in $(git for-each-ref --format='%(objectname)' refs/heads refs/remotes); do
-        top_rows=$(perf_rows "$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null || true)")
-        if [ -n "$top_rows" ] && [ -z "$(over_rows "$top_rows")" ]; then
+        top_text=$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null || true)
+        top_rows=$(perf_rows "$top_text")
+        if [ -n "$(field performance compared "$top_text")" ] && [ -n "$top_rows" ] && [ -z "$(over_rows "$top_rows")" ]; then
             held=$ref
             break
         fi

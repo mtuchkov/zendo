@@ -337,3 +337,35 @@ fn a_step_with_no_value_fails() {
     altered(&dir, "| 1.110 ms | +14.4 % | within |", "| - | - | no value |");
     fails_with(&check(&dir), "part III: a step is over its gate");
 }
+
+#[test]
+fn a_new_step_within_the_gate_of_the_head_passes() {
+    let dir = repo("new-step");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.970 ms | 1.110 ms | +14.4 % | within |", "| perf-tree | tree_open | 1.000 ms | 1.200 ms | - | 1.110 ms | - | new step |");
+    let out = check(&dir);
+    assert!(out.status.success(), "a new step does not block: {}", String::from_utf8_lossy(&out.stderr));
+    altered(&dir, "| - | 1.110 ms | - | new step |", "| - | 1.300 ms | - | new step |");
+    fails_with(&check(&dir), "part III: a step is over its gate");
+}
+
+#[test]
+fn a_removed_step_passes() {
+    let dir = repo("removed-step");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| 0.970 ms | 1.110 ms | +14.4 % | within |", "| 0.970 ms | - | - | removed |");
+    let out = check(&dir);
+    assert!(out.status.success(), "a removed step does not block: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn the_top_of_a_stack_without_its_run_fails() {
+    let dir = repo("stack-compared");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
+    top_of_the_stack(&dir, &PERFORMANCE.replace("compared = \"origin/main 31f37065 -> HEAD 5b86915d\"", "compared = \"\""));
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout with a table within its gates");
+}

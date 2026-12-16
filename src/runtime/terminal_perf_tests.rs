@@ -2,7 +2,7 @@
 //! executor and disk, a test terminal, and generated data in a folder of the test. The user opens
 //! and browses large documents, writes in them and saves, browses a long transcript in the chat,
 //! and opens a large tree. The budget of zero makes each cycle and each `update` a record of the
-//! telemetry (BUDGET-2).
+//! telemetry.
 //!
 //! Each step of the user has a reference, its longest cycle on `main` rounded up to the next whole
 //! millisecond, and a gate 20 % above it (`terminal_perf_reference_tests.rs`). The test runs at
@@ -10,9 +10,9 @@
 //! a bound of its own: the test passes after the first run at which no step is above its gate,
 //! also when no single run had each step within it. A step with no reference fails. The start of
 //! the app, up to its first frame, is the step `start`: it has no gate, and its numbers are
-//! information. The budget of 8 ms for a cycle (BUDGET-1) and the 4 ms of an `update` (BUDGET-6)
-//! are printed for each step and fail no step: on `main` the open of the chat on a long transcript
-//! and the open of every folder of a large tree (`*`) are over them.
+//! information. The budget of 8 ms for a cycle and the 4 ms of a slow `update` are printed for
+//! each step and fail no step: on `main` the open of the chat on a long transcript and the open of
+//! every folder of a large tree (`*`) are over them.
 //!
 //! A step ends when the loop waits again with no frame on its way to the terminal. The harness
 //! does not see the commands of the step that still run: a thread of a command, the ordered lane,
@@ -28,7 +28,7 @@ use crate::runtime::budget::BUDGET;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
 use ratatui::backend::TestBackend;
-use reference::{Bound, Verdict, bound, change};
+use reference::{Bound, Verdict, bound, change, listed};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use user::{Frames, HEIGHT, Step, User, WIDTH, Watched};
@@ -45,8 +45,8 @@ mod user;
 /// The step of the start of the app, up to its first frame: no gate.
 const START: &str = "start";
 
-/// The budget of a cycle (BUDGET-1), and half of it, where an `update` gets a record of its own
-/// (BUDGET-6), in microseconds: information for each step.
+/// The budget of a cycle, and half of it, where an `update` gets a record of its own, in
+/// microseconds: information for each step.
 const BUDGET_MICROS: u64 = BUDGET.as_micros() as u64;
 const UPDATE_MICROS: u64 = BUDGET_MICROS / 2;
 
@@ -169,7 +169,7 @@ fn report(n: &Numbers, bound: Bound, verdict: Verdict) -> String {
     let ms = |micros: u64| format!("{:.3} ms", micros as f64 / 1_000.0);
     let budget = |value: u64, of: u64| if value <= of { format!("within {}", ms(of)) } else { format!("over {}", ms(of)) };
     format!(
-        "{}: cycle {} (reference {}, gate {}, {:+.1} %): {}; information: cycle {} of BUDGET-1, update {} {} of BUDGET-6; {} cycles, {} ms; {}",
+        "{}: cycle {} (reference {}, gate {}, {:+.1} %): {}; information: cycle {} of the budget, update {} {} of a slow update; {} cycles, {} ms; {}",
         n.step,
         ms(n.cycle),
         ms(bound.reference),
@@ -227,16 +227,27 @@ fn kept(best: &mut Vec<Numbers>, numbers: Vec<Numbers>) {
     }
 }
 
-/// Runs `run` at most three times, one after the other (AGENTS.md, Tests), and keeps the best
-/// numbers of each step: the test passes after the first run at which no step is over its gate.
+/// The number of runs that `ZENDO_PERF_RUNS` asks for: 1, 2 or 3; none for any other value.
+fn runs_asked(value: Option<&str>) -> Option<usize> {
+    value.and_then(|value| value.parse().ok()).filter(|runs| (1..=3).contains(runs))
+}
+
+/// Runs `run` one time after the other and keeps the best numbers of each step. With
+/// `ZENDO_PERF_RUNS` (`.githooks/perf-compare.sh`), exactly that many runs, and then the check of
+/// the best of them; else at most three runs (AGENTS.md, Tests), and the test passes after the
+/// first run at which no step is over its gate. First the reference table of the test, for the
+/// script.
 async fn best_of_three<F: std::future::Future<Output = Vec<Numbers>>>(test: &str, mut run: impl FnMut() -> F) {
     if cfg!(debug_assertions) {
         eprintln!("{test}: skipped in a debug build; run it with `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1`");
         return;
     }
+    for (step, bound) in listed(test) {
+        println!("PERF-REF\t{test}\t{step}\t{}\t{}", bound.reference, bound.gate);
+    }
     let best = std::cell::RefCell::new(Vec::new());
     let mut count = 0;
-    crate::testing::within_three_runs(|| {
+    let mut one = || {
         count += 1;
         let (number, ran, best) = (count, run(), &best);
         async move {
@@ -246,28 +257,30 @@ async fn best_of_three<F: std::future::Future<Output = Vec<Numbers>>>(test: &str
             kept(&mut best, numbers);
             checked(test, number, &best)
         }
-    })
-    .await;
+    };
+    let Some(runs) = runs_asked(std::env::var("ZENDO_PERF_RUNS").ok().as_deref()) else {
+        return crate::testing::within_three_runs(one).await;
+    };
+    let mut last = Ok(());
+    for _ in 0..runs {
+        last = one().await;
+    }
+    last.unwrap_or_else(|over| panic!("the best of {runs} runs: {over}"));
 }
 
-/// A run of the document of `bytes` bytes: opened, browsed in read mode and in write mode, written
-/// in and saved.
+/// A run of the document of `bytes` bytes: the app starts with no document; the user opens it with
+/// the find panel, browses it in read mode and in write mode, writes in it and saves.
 async fn document_run(test: &str, bytes: usize) -> Vec<Numbers> {
     let root = root(test);
     let file = root.join("large.md");
     std::fs::write(&file, data::markdown(bytes)).unwrap();
-    let (mut app, mut first) = app_at(&root, true);
-    let ((), opened) = crate::core::app::step::run(&mut app, |app, cmds| {
-        crate::core::app::files::open_file(app, cmds, file.clone());
-        app.focus = crate::core::app::Focus::Note;
-    });
-    first.extend(opened);
+    let (mut app, first) = app_at(&root, true);
     let (steps, records) = drive(&mut app, first, &root, move |user| steps::document(user, &file)).await;
     let _ = std::fs::remove_dir_all(&root);
     numbers(&steps, &records)
 }
 
-// BUDGET-1, BUDGET-6: a document of 10 MB opens, scrolls with the wheel and by pages, goes to its
+// BUDGET-1: a document of 10 MB opens, scrolls with the wheel and by pages, goes to its
 // end and its top, in read mode and in write mode, takes typed keys and saves, with the longest
 // cycle of each step within its gate.
 #[tokio::test]
@@ -277,7 +290,7 @@ async fn a_document_of_10_mb_stays_within_its_gates() {
     best_of_three(test, || document_run(test, 10 << 20)).await;
 }
 
-// BUDGET-1, BUDGET-6: as for 10 MB, with a document of 50 MB.
+// BUDGET-1: as for 10 MB, with a document of 50 MB.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_document_of_50_mb_stays_within_its_gates() {
@@ -300,7 +313,7 @@ async fn transcript_run(test: &str) -> Vec<Numbers> {
     numbers(&steps, &records)
 }
 
-// BUDGET-1, BUDGET-6: the chat opens on a transcript of the size and the shape of the largest real
+// BUDGET-1: the chat opens on a transcript of the size and the shape of the largest real
 // session, takes more events of the agent, scrolls with the wheel and by pages, and goes to the top
 // and the end of the transcript, with the longest cycle of each step within its gate.
 #[tokio::test]
@@ -321,7 +334,7 @@ async fn tree_run(test: &str) -> Vec<Numbers> {
     numbers(&steps, &records)
 }
 
-// BUDGET-1, BUDGET-6: the tree of a folder of 5,000 files opens, scans, opens each folder, and goes
+// BUDGET-1: the tree of a folder of 5,000 files opens, scans, opens each folder, and goes
 // to its end and its top, with the longest cycle of each step within its gate.
 #[tokio::test]
 #[serial_test::serial(shown)]
@@ -330,15 +343,15 @@ async fn the_scan_of_a_large_tree_stays_within_its_gates() {
     best_of_three(test, || tree_run(test)).await;
 }
 
-// BUDGET-1, BUDGET-6: the reference of a step is its longest cycle on `main` rounded up to the
+// BUDGET-1: the reference of a step is its longest cycle on `main` rounded up to the
 // next whole millisecond, and its gate is the reference +20 %: a step whose longest cycle is above
 // its gate fails, a step at its gate passes, and a step with no reference fails. A step faster than
 // its reference by a whole millisecond or more asks for a lower reference and passes. The budget of
-// a cycle (BUDGET-1) and of an `update` (BUDGET-6) is information and fails no step.
+// a cycle and of an `update` is information and fails no step.
 #[test]
 fn a_step_over_its_gate_fails_the_check() {
-    assert_eq!(bound("perf-tree", "tree_expand"), Some(Bound { reference: 11_000, gate: 13_200 }), "10,124 us on main");
-    assert_eq!(bound("perf-tree", "tree_rows"), Some(Bound { reference: 1_000, gate: 1_200 }), "621 us on main");
+    assert_eq!(bound("perf-tree", "tree_expand"), Some(Bound { reference: 11_000, gate: 13_200 }), "10,196 us on main");
+    assert_eq!(bound("perf-tree", "tree_rows"), Some(Bound { reference: 1_000, gate: 1_200 }), "775 us on main");
     let two = Bound::of_millis(2);
     assert_eq!([Verdict::of(two, 2_400), Verdict::of(two, 2_401)], [Verdict::Within, Verdict::Over], "the gate of 2 ms is 2.4 ms");
     assert_eq!([Verdict::of(two, 1_001), Verdict::of(two, 1_000)], [Verdict::Within, Verdict::Lower], "faster by a whole millisecond");
@@ -362,4 +375,23 @@ fn each_step_keeps_its_best_of_the_runs() {
     kept(&mut best, vec![step("open", 1_000, 40), step("rows", 600, 90), step("ends", 500, 10)]);
     let kept: Vec<(&str, u64, u64, &str)> = best.iter().map(|n| (n.step.as_str(), n.cycle, n.update, n.what.as_str())).collect();
     assert_eq!(kept, [("open", 900, 40, "open 900"), ("rows", 600, 80, "rows 600"), ("ends", 500, 10, "ends 500")]);
+}
+
+// BUDGET-1: `.githooks/perf-compare.sh` asks for exactly three runs with ZENDO_PERF_RUNS=3, so that
+// each step keeps its best of three; a value that is not 1, 2 or 3 asks for nothing, and the test
+// stops at the first run within its gates.
+#[test]
+fn the_runs_that_perf_compare_asks_for() {
+    assert_eq!([runs_asked(Some("3")), runs_asked(Some("1")), runs_asked(None)], [Some(3), Some(1), None]);
+    assert_eq!([runs_asked(Some("0")), runs_asked(Some("4")), runs_asked(Some("three"))], [None, None, None]);
+}
+
+// BUDGET-1: a test prints the reference table of its steps for `.githooks/perf-compare.sh`, which
+// tells a removed step from a step with no number.
+#[test]
+fn a_test_lists_the_references_of_its_steps() {
+    let tree: Vec<(&str, Bound)> = listed("perf-tree");
+    assert_eq!(tree.iter().map(|(step, _)| *step).collect::<Vec<_>>(), ["tree_open", "tree_scan", "tree_expand", "tree_ends", "tree_rows"]);
+    assert_eq!(tree[2].1, Bound::of_millis(11));
+    assert!(listed("no-such-test").is_empty());
 }

@@ -103,8 +103,8 @@ The budget finds a slow `update`; it does not prevent it.
 
 **`a_long_transcript_stays_within_its_gates`** (release build; verifies BUDGET-1)
 
-- Given a transcript like the longest real session.
-- When events come and the user browses the chat.
+- Given a transcript like the longest session.
+- When events come and the user browses.
 - Then no step exceeds its gate.
 
 **`the_scan_of_a_large_tree_stays_within_its_gates`** (release build; verifies BUDGET-1)
@@ -114,8 +114,8 @@ The budget finds a slow `update`; it does not prevent it.
 - Then no step exceeds its gate.
 
 The gate of a step is its longest cycle on `main`, rounded up to whole milliseconds, +20 %. The
-8 ms are information: on `main`, opening the chat on a long transcript and expanding every folder
-take more.
+8 ms are printed as information: on `main`, opening the chat on a long transcript and expanding
+every folder take more.
 
 ## Detailed requirements
 

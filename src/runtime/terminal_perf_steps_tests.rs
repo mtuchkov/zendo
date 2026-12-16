@@ -42,11 +42,20 @@ fn browse(user: &mut User, mode: &str, at: (u16, u16), from: From) {
     });
 }
 
-/// The document `file`: it opens; the wheel, the pages, the end and the top in read mode, with
-/// pages up from the end; the same keys in write mode; typed keys, and the save.
+/// The document `file`: the user finds it by its name in the find panel and opens it, until its
+/// top shows; the wheel, the pages, the end and the top in read mode, with pages up from the end;
+/// the same keys in write mode; typed keys, and the save.
 pub(super) fn document(user: &mut User, file: &Path) {
-    let began = Instant::now();
-    user.step("open", |user| user.shows(began, "the document opens", |text| text.contains("ZFIRST") && loaded(text)));
+    let name = file.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
+    user.step("open", |user| {
+        let sent = Instant::now();
+        user.press(KeyCode::Char('/'), KeyModifiers::ALT);
+        name.chars().take(5).for_each(|c| user.key(KeyCode::Char(c)));
+        user.shows(sent, "the document in the find panel", |text| text.contains(&name));
+        let sent = Instant::now();
+        user.key(KeyCode::Enter);
+        user.shows(sent, "the document opens", |text| text.contains("ZFIRST") && loaded(text));
+    });
     browse(user, "read", NOTE, From::Top);
     user.step("read_ends", |user| {
         let sent = Instant::now();

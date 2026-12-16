@@ -59,6 +59,11 @@ impl Bound {
     }
 }
 
+/// The steps of the test `test` in the table, with their bounds.
+pub(super) fn listed(test: &str) -> Vec<(&'static str, Bound)> {
+    REFERENCE.iter().filter(|(t, ..)| *t == test).map(|(_, step, millis)| (*step, Bound::of_millis(*millis))).collect()
+}
+
 /// The bound of the step `step` of the test `test`.
 pub(super) fn bound(test: &str, step: &str) -> Option<Bound> {
     REFERENCE.iter().find(|(t, s, _)| *t == test && *s == step).map(|(_, _, millis)| Bound::of_millis(*millis))

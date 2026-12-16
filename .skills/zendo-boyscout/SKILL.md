@@ -127,21 +127,36 @@ The details:
   pause their builds and tests, and check that no cargo runs (`ps`). Release the post at the end.
 - **The run.** `.githooks/perf-compare.sh origin/main <head>`. It builds each revision in a copy
   of its own with a target of its own (some GB under `$TMPDIR`), runs the perf tests of
-  `src/runtime/terminal_perf_tests.rs` in a release build, and prints the part `[performance]`:
-  for each step the reference, the gate, the longest cycle of `main` and of the head, the change,
-  and the verdict of the head. The test runs at most three times, and each step keeps its best of
-  the runs: the least longest cycle of any run. The script stops when `main` gives no numbers,
-  because the gates come only from `main`.
+  `src/runtime/terminal_perf_tests.rs` in a release build exactly three times
+  (`ZENDO_PERF_RUNS=3`), and prints the part `[performance]`: for each step the reference, the
+  gate, the longest cycle of `main` and of the head (the best of the three runs: the least longest
+  cycle), the change, and the verdict of the head. Alone, without the variable, the test runs at
+  most three times and passes at the first run within its gates. The script stops when `main` or
+  the head gives no numbers.
 - **The gate.** The reference of a step is its longest cycle on `main`, the best of three runs on
   a quiet machine, rounded up to the next whole millisecond (the table of
-  `src/runtime/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. "OVER its
-  gate" blocks the stack: fix the code, not the reference. "no value" (a step that one side has
-  not) blocks it too. "lower the reference" (faster by a whole millisecond or more) asks for a
-  lower reference, measured again on a quiet machine. The step `start`, the start of the app up
-  to its first frame, has no gate: the script prints its numbers apart, as information. The 8 ms
-  of BUDGET-1 and the 4 ms of BUDGET-6 are information too.
-- **The check.** `.githooks/boyscout.sh` fails on a row whose verdict is not "within" or "lower
-  the reference", or whose number of the head is above its gate.
+  `src/runtime/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. The step
+  `start`, the start of the app up to its first frame, has no gate: the script prints its numbers
+  apart, as information. The 8 ms of the budget and the 4 ms of a slow `update` are information
+  too.
+- **The verdicts.**
+  - "within" passes; "lower the reference" (faster by a whole millisecond or more) passes and asks
+    for a lower reference, measured again on a quiet machine.
+  - "OVER its gate" blocks the stack: fix the code, not the reference.
+  - "new step" (a step that `main` has not) passes; its gate comes from the table of the head, and
+    above it the verdict is "OVER its gate".
+  - "removed" (a step of `main` that the table of the head no longer lists) passes.
+  - "no value" blocks: a step that the table of the head lists but that gave no number, or a step
+    with no reference.
+- **A change of the steps.** A pull request that adds, renames or removes a step, or changes what
+  a step does, changes the table of references in the same pull request. The new references come
+  from the quiet run of the head: take the column of the head of `.githooks/perf-compare.sh`,
+  round each value up to the next whole millisecond, and name the run in the comment of the table.
+  The table of `main` gates the steps that `main` has; the new references gate the next pull
+  requests.
+- **The check.** `.githooks/boyscout.sh` fails on a row whose verdict blocks, or whose number of
+  the head is above its gate; for `top = <n>`, on no branch with `.boyscout/pr-<n>.boyscout` that
+  holds the field `compared` and a table within its gates.
 
 ## Findings
 
