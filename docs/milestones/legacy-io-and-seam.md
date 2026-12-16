@@ -74,10 +74,10 @@ Until the end of the phase:
 - The test driver keeps its methods, each a send of a message or of a key. Step 4 changed
   `composer` to return `()`: its outs do not come back through `update`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
-  fact of the runtime: `PlainMsg` narrows each child to the requests of a test, with `TryFrom`,
-  and no text, line or path that the editor saves; `Document` and `AskAnnotations` of the read
-  view write nothing. A root variant would raise `graph_core_cross_edges`, and a variant of
-  `docs::Msg` `tea_flat_messages`.
+  fact of the runtime: `PlainMsg` narrows each child to the requests of a test (`TryFrom`),
+  with no text or line that a child saves, nor a file that it moves; `Document`,
+  `AskAnnotations` and `KeepAsIs` write nothing. A root variant would raise
+  `graph_core_cross_edges`, and a variant of `docs::Msg` `tea_flat_messages`.
 - Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
   `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`).
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime

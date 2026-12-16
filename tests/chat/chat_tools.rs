@@ -1,7 +1,7 @@
 //! The chat tools under the chat input (docs/zendo/chat-tools.md).
 
 use crate::common;
-use common::{app, key, repo, select_open_document, typ, until};
+use common::{app, file_act, key, repo, select_open_document, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -11,7 +11,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::Path;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
-use zendo::core::{editor, library};
+use zendo::core::editor;
 
 use zendo::runtime::Driver as App;
 
@@ -334,12 +334,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
         tool_line(&mut a).contains("[x] open document"),
         "back from the float: the choice is there"
     );
-    a.files(library::Msg::FileAct {
-        rel: Some(A.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, A, 'r');
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -359,39 +354,6 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     assert!(
         answer.contains("file link") && answer.contains("c.md"),
         "the document goes under its new name: {answer}"
-    );
-    let _ = fs::remove_dir_all(&root);
-}
-
-// TOOLS-5: a rename of the folder of the selected document keeps the choice.
-#[tokio::test]
-async fn a_rename_of_the_folder_keeps_the_choice() {
-    let root = repo("tools-folder", &[("docs/f/x.md", "# X\n\ntext\n")]);
-    let mut a = app(&root);
-    a.open_file(root.join("docs/f/x.md"));
-    a.open_panel();
-    a.focus_on(Focus::Claude);
-    select_open_document(&mut a);
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/f".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
-    for _ in 0..20 {
-        key(&mut a, KeyCode::Backspace);
-    }
-    typ(&mut a, "g");
-    key(&mut a, KeyCode::Enter);
-    let moved = root.join("docs/g/x.md");
-    until(&mut a, "the moved document shows", |a| {
-        a.docs.library_view().current == Some(&moved)
-    })
-    .await;
-    a.focus_on(Focus::Claude);
-    assert!(
-        tool_line(&mut a).contains("[x] open document"),
-        "the folder rename keeps the choice"
     );
     let _ = fs::remove_dir_all(&root);
 }

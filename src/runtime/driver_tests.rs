@@ -2,16 +2,17 @@
 use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, session, test_folder};
-use crate::core::{app, status, tips};
+use crate::core::{app, library, status, tips};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::editor::{self, read};
 use crate::core::shared::FileRequest;
 use crate::core::app::{Task, fit};
-use crate::setup::config;
+use crate::repo::tests::make_repo;
+use crate::setup::{config, state};
 use crate::testing::waits;
 use ratatui::buffer;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::panic::{self, AssertUnwindSafe};
 use std::{fs, mem, thread};
 use std::collections::BTreeMap;
@@ -164,9 +165,10 @@ fn the_messages_of_the_driver_go_through_update() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// MSG-8, CORE-3 (finding 6 of the critic of step 7 of #188): a world that a test arranges is
-// corrected by one message that changes nothing, which marks that the next draw sends `Frame`
-// first, as each message does; a message of `commands_of` corrects it too, and no second one goes.
+// MSG-8, CORE-3 (finding 6 of the critic of step 7 of #188, finding 4 of the critic of its fix): a
+// world that a test arranges is corrected by one message that changes nothing, which marks that
+// the next draw sends `Frame` first, as each message does; a message of `commands_of` corrects it
+// too, and then nothing is arranged and no command waits, which is all that a settle corrects.
 #[test]
 fn an_arranged_world_is_corrected_by_one_message() {
     let root = test_folder::temp("zendo-driver-arranged");
@@ -178,12 +180,10 @@ fn an_arranged_world_is_corrected_by_one_message() {
     d.arrange(|_| ());
     d.settle();
     assert!(d.sent && !d.arranged, "the correction is a message: the next draw sends `Frame` first");
-    d.sent = false;
     d.arrange(|_| ());
     drop(d.asks_now());
     assert!(!d.arranged, "the message of `commands_of` corrected the world");
-    d.settle();
-    assert!(!d.sent, "no second correction");
+    assert!(d.waiting().is_empty(), "no second correction: a settle has nothing to do");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -395,10 +395,13 @@ fn the_commands_of_a_waiting_message_wait_for_the_next_step() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// CORE-3 (finding 1 of the critics of step 5 of #188): the probes of the critics. A test cannot
-// make the editor start on, or hold, a forged text at a forged path, or set a title or a line that
-// it did not type, and then save it: the driver refuses each message that only the core composes,
-// and the save changes no file, in read mode, on a note or on a file of code that the test opened.
+// CORE-3 (finding 1 of the critics of step 5 of #188, findings 1 and 2 of the critic of its fix):
+// the probes of the critics. A test cannot make the editor start on, or hold, a forged text at a
+// forged path, set a title or a line that it did not type, or put a text in read mode (Q2, Q3),
+// and then save it: the driver refuses each message that only the core composes, and the save
+// changes no file, in read mode, on a note or on a file of code that the test opened. Nor can it
+// give the file action of the tree a path of its own: a delete or a move of a file outside the
+// repository (Q1, Q4) is refused, and the keys that would confirm it change no file.
 #[test]
 fn a_forged_write_cannot_be_sent() {
     let root = test_folder::temp("zendo-driver-forged-write");
@@ -416,6 +419,7 @@ fn a_forged_write_cannot_be_sent() {
         editor::Msg::Hold { path: path.clone(), text: text.to_string() },
         editor::Msg::Retitle(text.to_string()),
         editor::Msg::Line { row: 2, text: "FORGED LINE".into() },
+        editor::Msg::TypeStr(text.to_string()),
     ];
     let refused = |d: &mut Driver, text: &str| {
         for msg in forged(text) {
@@ -427,12 +431,31 @@ fn a_forged_write_cannot_be_sent() {
     refused(&mut d, &text);
     assert!(!path.exists(), "no forged file");
     d.open_file(note.clone());
-    refused(&mut d, &text);
+    d.editor(editor::Msg::Cursor { row: 2, col: 0 });
+    refused(&mut d, "FORGED ");
     assert_eq!(fs::read_to_string(&note).unwrap(), "# A\n\nfirst\n", "the note keeps its text");
     d.open_file(code.clone());
     refused(&mut d, "// forged\n");
     assert_eq!(fs::read_to_string(&code).unwrap(), "fn main() {}\n", "the file of code keeps its text");
+    forged_file_acts(&mut d, &root);
     let _ = fs::remove_dir_all(&root);
+}
+
+/// Q1 and Q4 of the critic: the file action of the tree on a file outside the repository `root`,
+/// a delete confirmed with `y` and a move into `docs/notes` confirmed with `enter`.
+fn forged_file_acts(d: &mut Driver, root: &Path) {
+    let outside = root.with_file_name(format!("{}-outside.md", root.file_name().unwrap().to_string_lossy()));
+    fs::write(&outside, "outside\n").unwrap();
+    let keys: [(char, &str); 2] = [('d', "y"), ('m', "docs/notes\n")];
+    for (what, typed) in keys {
+        let act = library::Msg::FileAct { rel: Some(outside.clone()), what, works: false, at: String::new() };
+        let sent = panic::catch_unwind(AssertUnwindSafe(|| d.files(act)));
+        assert!(sent.is_err(), "the driver refuses a path of the test for `{what}`");
+        typed.chars().for_each(|c| d.on_key(KeyEvent::new(if c == '\n' { KeyCode::Enter } else { KeyCode::Char(c) }, KeyModifiers::NONE)));
+        assert_eq!(fs::read_to_string(&outside).ok().as_deref(), Some("outside\n"), "the file outside stays after `{what}`");
+    }
+    assert!(!root.join("docs/notes").join(outside.file_name().unwrap()).exists(), "no file moved in");
+    let _ = fs::remove_file(&outside);
 }
 
 /// A driver on a repository of its own with the notes `files`, each a name in `docs/notes` and
@@ -501,5 +524,84 @@ fn a_refused_move_takes_its_second_move_back_with_it() {
     assert_eq!(texts.get("a.md").map(String::as_str), Some("# A\n"), "{texts:?}");
     assert_eq!(texts.get("b.md").map(String::as_str), Some("# Foreign\n"), "the file of the other program stays: {texts:?}");
     assert!(!texts.contains_key("c.md"), "{texts:?}");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A driver on a git repository of its own with the files `files`, each a path from the root
+/// and its text, with the document `docs/a.md` open. The chat shows: no question starts the agent.
+fn on_repo(name: &str, files: &[(&str, &str)]) -> (PathBuf, Driver) {
+    let root = test_folder::temp(name);
+    let _ = fs::remove_dir_all(&root);
+    make_repo(&root);
+    for (file, text) in [("docs/a.md", "# A\n")].iter().chain(files) {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), text).unwrap();
+    }
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: false, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.open_file(root.join("docs/a.md"));
+    d.focus_on(app::Focus::Note);
+    d.tick();
+    (root, d)
+}
+
+/// The rows of the screen of the driver at `width` × `height`.
+fn rows(d: &mut Driver, (width, height): (u16, u16)) -> Vec<String> {
+    let mut term = ratatui::Terminal::new(TestBackend::new(width, height)).unwrap();
+    term.draw(|f| d.draw(f)).unwrap();
+    let buf = term.backend().buffer().clone();
+    (0..height).map(|y| (0..width).map(|x| buf[(x, y)].symbol()).collect()).collect()
+}
+
+/// The rename of the folder `docs/f` of `root` to `docs/g`, as the question of the tree asks for
+/// it: the key of the tree renames only a file (FILES-13), so only a unit test asks for it.
+fn rename_folder(d: &mut Driver, root: &Path) {
+    let (old, target) = (root.join("docs/f"), root.join("docs/g"));
+    d.files(library::Msg::File(app::FileOp::Move { old, target, done: Some("renamed") }));
+    d.tick();
+}
+
+// TABS-14, FIND-8 (B4B-223): a rename of a folder in zendo changes the paths of the tabs and of
+// the recent files under it, as the editor follows its document; the state file has the new
+// paths.
+#[tokio::test]
+async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
+    let (root, mut d) = on_repo("zendo-driver-folder-tabs", &[("docs/f/x.md", "# X\n"), ("docs/f/y.md", "# Y\n")]);
+    let tabs = |d: &Driver| app::note_tabs::tabs(d).map(|t| t.docs().iter().map(|doc| doc.path.clone()).collect::<Vec<_>>()).unwrap_or_default();
+    for name in ["docs/f/x.md", "docs/f/y.md"] {
+        d.open_in_tab(root.join(name), None);
+        d.tick();
+    }
+    assert_eq!(tabs(&d), ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
+    rename_folder(&mut d, &root);
+    assert!(root.join("docs/g/y.md").is_file(), "the folder has its new name");
+    assert_eq!(tabs(&d), ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
+    let recent: Vec<String> = d.state.recent.iter().map(|o| o.path.clone()).collect();
+    assert!(!recent.iter().any(|p| p.starts_with("docs/f/")) && recent.iter().any(|p| p == "docs/g/y.md"), "{recent:?}");
+    let saved = state::State::load(&root);
+    let saved: Vec<String> = saved.session_tabs.get(&0).map(|t| t.docs.iter().map(|doc| doc.path.clone()).collect()).unwrap_or_default();
+    assert_eq!(saved, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// TOOLS-5: a rename of the folder of the selected document keeps the choice of the tool `open
+// document`.
+#[tokio::test]
+async fn a_rename_of_the_folder_keeps_the_choice() {
+    let (root, mut d) = on_repo("zendo-driver-folder-choice", &[("docs/f/x.md", "# X\n\ntext\n")]);
+    d.open_file(root.join("docs/f/x.md"));
+    d.open_panel();
+    d.focus_on(app::Focus::Claude);
+    let tool = |d: &mut Driver| rows(d, (160, 40)).into_iter().find(|r| r.contains("open document")).unwrap_or_default();
+    drop(rows(&mut d, (160, 40)));
+    let r = d.screen().doc_line().expect("the tool `open document` under the chat input");
+    for kind in [MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left)] {
+        d.on_mouse(MouseEvent { kind, column: r.x, row: r.y, modifiers: KeyModifiers::NONE });
+    }
+    assert!(tool(&mut d).contains("[x] open document"), "the tool is selected");
+    rename_folder(&mut d, &root);
+    assert_eq!(d.docs.library_view().current, Some(&root.join("docs/g/x.md")), "the moved document shows");
+    d.focus_on(app::Focus::Claude);
+    assert!(tool(&mut d).contains("[x] open document"), "the folder rename keeps the choice");
     let _ = fs::remove_dir_all(&root);
 }

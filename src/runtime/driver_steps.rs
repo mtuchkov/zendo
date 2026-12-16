@@ -65,7 +65,9 @@ impl Driver {
     }
 
     /// The commands of one message, which the driver does not do: a test of what `update` asks.
-    /// The next draw does the commands that wait, as after a step of the loop.
+    /// The next draw does the commands that wait, as after a step of the loop. The message
+    /// corrects an arranged world, but it does not mark that the next draw sends `Frame` (MSG-8):
+    /// it is a probe of `update`, and `send_waiting` marks it for a message of a step.
     pub fn commands_of(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.went_to(at);
         (self.touched, self.arranged) = (true, false);

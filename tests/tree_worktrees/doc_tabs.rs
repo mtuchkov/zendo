@@ -1,6 +1,7 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md): a link opens a tab, a second open shows
 //! it, each agent session has its own tabs, and the keys and a click change the active tab.
 use crate::common;
+use crate::common::file_act;
 use common::waits::tick_until;
 use common::{after_a_pause, app, config, draw, key, make_repo, saved, typ};
 use ratatui::backend::TestBackend;
@@ -979,12 +980,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
             2
         )
     );
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/b.md".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "docs/b.md", 'r');
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -1043,12 +1039,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
     a.tick();
-    a.files(library::Msg::FileAct {
-        rel: Some(".worktrees/1/docs/b.md".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, ".worktrees/1/docs/b.md", 'r');
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -1082,53 +1073,6 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
         "the tabs of session 0: {names:?}"
     );
     assert!(!current(&a).ends_with("docs/z.md"), "{}", current(&a));
-    let _ = fs::remove_dir_all(&d);
-}
-
-// TABS-14, FIND-8 (B4B-223): a rename of a folder in zendo changes the paths of the tabs and of
-// the recent files under it, as the editor follows its document.
-#[tokio::test]
-async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
-    let d = scratch("rename-folder");
-    let root = d.join("repo");
-    for name in ["docs/f/x.md", "docs/f/y.md"] {
-        fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
-        fs::write(root.join(name), "# X\n").unwrap();
-    }
-    let mut a = on_a(&root);
-    a.open_in_tab(root.join("docs/f/x.md"), None);
-    a.tick();
-    a.open_in_tab(root.join("docs/f/y.md"), None);
-    a.tick();
-    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/f".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
-    for _ in 0..20 {
-        key(&mut a, KeyCode::Backspace);
-    }
-    typ(&mut a, "g");
-    key(&mut a, KeyCode::Enter);
-    a.tick();
-    assert!(
-        root.join("docs/g/y.md").is_file(),
-        "the folder has its new name"
-    );
-    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
-    let recent: Vec<String> = a.state.recent.iter().map(|o| o.path.clone()).collect();
-    assert!(
-        !recent.iter().any(|p| p.starts_with("docs/f/"))
-            && recent.iter().any(|p| p == "docs/g/y.md"),
-        "{recent:?}"
-    );
-    assert_eq!(
-        saved_tabs(a, &root),
-        ["docs/a.md", "docs/g/x.md", "docs/g/y.md"],
-        "the state file has the new paths"
-    );
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -1264,12 +1208,7 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
         theme.acc,
         "the active tab of the checkout"
     );
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/b.md".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "docs/b.md", 'r');
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
     }

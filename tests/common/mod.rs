@@ -17,8 +17,9 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::board::ids;
 use zendo::core::app::{Config, Focus, sub, wake};
-use zendo::core::{app as core_app, editor, library, transcript, ui};
+use zendo::core::{app as core_app, editor, library, transcript, tree, ui};
 use zendo::docs::disk;
+use zendo::docs::tree::View as TreeView;
 use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
@@ -222,6 +223,66 @@ pub fn typ(app: &mut App, text: &str) {
     }
 }
 
+/// The first key of the keymap of the test for `action` in `pane`, with its modifiers.
+pub fn key_of(app: &App, pane: Pane, action: &str) -> KeyEvent {
+    let key = app
+        .keys
+        .keys_of(pane, action)
+        .first()
+        .copied()
+        .unwrap_or_else(|| panic!("a key for `{action}`"))
+        .first;
+    let modifiers = [
+        (key.ctrl, KeyModifiers::CONTROL),
+        (key.alt, KeyModifiers::ALT),
+        (key.shift, KeyModifiers::SHIFT),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .fold(KeyModifiers::NONE, |all, (_, m)| all | m);
+    KeyEvent::new(key.code, modifiers)
+}
+
+/// The file action `what` (`d` delete, `r` rename, `m` move) on the file `rel` of the tree, as the
+/// user does it: the tree shows and has the focus, it selects `rel`, and the key of the action in
+/// the keymap of the test goes (FILES-13). Where the view of the tree does not hold
+/// `rel`, the tree shows the view that does: a worktree view for a file of `.worktrees`, else the
+/// text view, after a scan for a file that is new. A test gives the file action no path of its own
+/// (CORE-3).
+pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
+    let rel = rel.into();
+    let action = match what {
+        'd' => "delete",
+        'r' => "rename",
+        _ => "move",
+    };
+    if !app.state.tree {
+        app.toggle_tree();
+        // The text views walk the files on a thread (FILES-79).
+        app.settle();
+    }
+    if !selects(app, &rel) {
+        let view = if rel.starts_with(".worktrees") {
+            TreeView::Worktree
+        } else {
+            TreeView::Text
+        };
+        app.tree(tree::Msg::ShowView(view));
+        app.tree(tree::Msg::ScanAgain);
+        app.settle();
+        assert!(selects(app, &rel), "the tree selects {}", rel.display());
+    }
+    let key = key_of(app, Pane::Tree, action);
+    app.on_key(key);
+}
+
+/// Whether the tree, with the focus, selects the file `rel` that it reveals.
+fn selects(app: &mut App, rel: &Path) -> bool {
+    app.focus_on(Focus::Tree);
+    app.tree(tree::Msg::Reveal(rel.to_path_buf()));
+    app.docs.tree_view().file.as_deref() == Some(rel)
+}
+
 /// A question that the mock agent answers slowly goes at `asked` from the chat of the session that
 /// shows, and the focus goes back: its turn runs, since the events of the agent reach the app only
 /// when the test takes them (`until`, `tick`).
@@ -236,26 +297,9 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     app.focus_on(Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
-    let send = app
-        .keys
-        .keys_of(Pane::Chat, "send")
-        .first()
-        .copied()
-        .expect("a send key")
-        .first;
-    let modifiers = [
-        (send.ctrl, KeyModifiers::CONTROL),
-        (send.alt, KeyModifiers::ALT),
-        (send.shift, KeyModifiers::SHIFT),
-    ]
-    .into_iter()
-    .filter(|(on, _)| *on)
-    .fold(KeyModifiers::NONE, |all, (_, m)| all | m);
+    let send = key_of(app, Pane::Chat, "send");
     let asked = asked.unwrap_or_else(|| app.now().instant);
-    app.input(
-        event::Event::Key(KeyEvent::new(send.code, modifiers)),
-        asked,
-    );
+    app.input(event::Event::Key(send), asked);
     let key = session_key(app.state.session);
     assert!(
         app.agent

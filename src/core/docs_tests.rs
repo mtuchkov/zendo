@@ -633,15 +633,17 @@ fn the_group_takes_a_plain_message_as_the_message_of_its_child() {
     assert_eq!(*plain, read::PlainMsg::Place { row: 3, col: 1 });
 }
 
-// CORE-3 (finding 1 of the critics of steps 5 and 6 of #188): a plain message is a request of a
-// test, not a fact of the runtime. A message that only the core composes and that changes what the
-// editor saves has no plain form: the text and the path that the editor holds or starts on, a
-// title, the line of a task box, the text of a save, a rebase, the version that the user takes,
-// write mode; nor has the open of the float, the question of an undo, the news of the runtime, or
-// the answers that the library takes from the group. So no test can make the editor hold a text
-// that it did not type and save it. The render of rows of the read view and the ask of annotations
-// keep a plain form: they write nothing. Only a unit test of the runtime asks for the move of a
-// file (`FileRequest::MoveFile`, under `cfg(test)`).
+// CORE-3 (finding 1 of the critics of steps 5 and 6 of #188, findings 1 and 2 of the critic of its
+// fix): a plain message is a request of a test, not a fact of the runtime. A message that only the
+// core composes and that changes what the editor saves has no plain form: the text and the path
+// that the editor holds or starts on, a text put into it, a title, the line of a task box, the text
+// of a save, a rebase, the version that the user takes, write mode; nor has the open of the float,
+// the question of an undo, the news of the runtime, the answers that the library takes from the
+// group, or the file action of the tree with its file. So no test can make the editor hold a text
+// that it did not type and save it, or name the file of a delete or a move. The render of rows of
+// the read view, the ask of annotations and the keep of a document as it is keep a plain form:
+// they write nothing. Only a unit test of the runtime asks for the move of a file
+// (`FileRequest::MoveFile`, under `cfg(test)`).
 #[test]
 fn a_message_that_only_the_core_composes_has_no_plain_form() {
     let (path, text) = (PathBuf::from("/repo/docs/notes/forged.md"), "# Forged\n\nnot typed\n".to_string());
@@ -659,6 +661,7 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
         editor::Msg::Line { row: 2, text: text.clone() },
         editor::Msg::OpenFloat { error: None },
         editor::Msg::AsksExternal(true),
+        editor::Msg::TypeStr(text.clone()),
     ];
     for msg in editor_facts {
         assert!(EditorPlain::try_from(msg).is_err(), "the editor has a plain form of a fact");
@@ -673,10 +676,11 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
         FilesMsg::Sync(None),
         FilesMsg::Done { op: core_shared::FileOp::Delete { path: path.clone() }, result: Ok(None) },
         FilesMsg::Hashed { body: text_shared::Shared::from(text.clone()), hash: "h".into() },
+        FilesMsg::FileAct { rel: Some(path.clone()), what: 'd', works: false, at: String::new() },
         FilesMsg::Reload,
     ];
     let plain: Vec<bool> = library_facts.into_iter().map(|msg| LibraryPlain::try_from(msg).is_ok()).collect();
-    assert_eq!(plain, [false, false, false, false, false, false, true], "only the reload is a request of a test");
+    assert_eq!(plain, [false, false, false, false, false, false, false, true], "only the reload is a request of a test");
     assert!(TreePlain::try_from(core_tree::Msg::Open(None)).is_err(), "the open document comes from the group");
     assert!(TreePlain::try_from(core_tree::Msg::ShowView(docs_tree::View::Notes)).is_ok());
     assert!(WorkPlain::try_from(work::Msg::Fit(3)).is_err(), "a fit comes from the core");

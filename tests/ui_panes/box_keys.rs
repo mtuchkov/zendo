@@ -3,10 +3,9 @@
 //! PANES-48).
 
 use crate::common;
-use common::repo;
+use common::{file_act, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use zendo::core::app::{Mode, overlays};
-use zendo::core::library;
 use zendo::runtime::Driver as App;
 
 const KEYS: &str = r#"
@@ -99,12 +98,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
 #[test]
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/notes/2026-11-18-a.md".into()),
-        what: 'm',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "docs/notes/2026-11-18-a.md", 'm');
     let text = |a: &App| {
         a.docs
             .library_view()

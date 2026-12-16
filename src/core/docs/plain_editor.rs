@@ -1,17 +1,19 @@
 //! The messages of the editor that a test sends, in plain data: a request of a test, not a fact
 //! of the runtime (CORE-3, issue #188). A text or a line that the editor saves, and a path, have
-//! no plain form: a held text, a change from outside, the start of write mode on a text, a title,
-//! a line of a task box, the text of a save, a rebase, the version that the user takes, the open
-//! of the float, the question of an undo, and the news of the runtime. So a test does not make
-//! the editor write a text that the core did not decide. Two messages that only the core composes
-//! keep a plain form, as they change only what the read view shows and write nothing: the render
-//! of rows of the read view (`Document`, as a page down asks for it) and the ask of annotations
-//! (`AskAnnotations`, as the fit asks for it).
+//! no plain form: a held text, a change from outside, the start of write mode on a text, a typed
+//! text, a title, a line of a task box, the text of a save, a rebase, the version that the user
+//! takes, the open of the float, the question of an undo, and the news of the runtime. So a test
+//! does not make the editor write a text that the core did not decide: it types the text with the
+//! keys, in write mode, as the user does. Two messages that only the core composes keep a plain
+//! form, as they change only what the read view shows and write nothing: the render of rows of the
+//! read view (`Document`, as a page down asks for it) and the ask of annotations (`AskAnnotations`,
+//! as the fit asks for it).
 use crate::core::editor::{DocumentChange, Mode, Msg, read};
 
 /// A message of the editor that a test sends, as a key or a click sends it, or as the core asks
-/// the read view (`Document`, `AskAnnotations`): each variant is the one of `editor::Msg` with its
-/// name, but `ReadMode`, which is `Mode(Mode::Read)`.
+/// the read view (`Document`, `AskAnnotations`; `LibraryPlain::KeepAsIs` is the third message that
+/// the core composes): each variant is the one of `editor::Msg` with its name, but `ReadMode`, which
+/// is `Mode(Mode::Read)`.
 #[derive(Debug)]
 pub enum EditorPlain {
     Anchor((usize, usize)),
@@ -27,7 +29,6 @@ pub enum EditorPlain {
     ReadMode,
     Read(read::PlainMsg),
     Save,
-    TypeStr(String),
     WriteNew,
 }
 
@@ -46,7 +47,6 @@ impl TryFrom<Msg> for EditorPlain {
             Msg::Mode(Mode::Read) => EditorPlain::ReadMode,
             Msg::Read(msg) => EditorPlain::Read(*msg),
             Msg::Save => EditorPlain::Save,
-            Msg::TypeStr(text) => EditorPlain::TypeStr(text),
             Msg::WriteNew => EditorPlain::WriteNew,
             other => return Err(other),
         })
@@ -66,7 +66,6 @@ impl EditorPlain {
             EditorPlain::ReadMode => Msg::Mode(Mode::Read),
             EditorPlain::Read(msg) => Msg::Read(Box::new(msg)),
             EditorPlain::Save => Msg::Save,
-            EditorPlain::TypeStr(text) => Msg::TypeStr(text),
             EditorPlain::WriteNew => Msg::WriteNew,
         }
     }

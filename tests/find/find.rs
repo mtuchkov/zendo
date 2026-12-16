@@ -3,7 +3,7 @@
 //! The search in the text runs on a worker: `settle_find` waits for it.
 
 use crate::common;
-use common::{app, draw, draw_at, key, repo, typ};
+use common::{app, draw, draw_at, file_act, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -332,12 +332,7 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.files(library::Msg::FileAct {
-        rel: Some(PathBuf::from(A)),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, A, 'r');
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);
     }

@@ -1,7 +1,11 @@
 //! The messages of the library that a test sends, in plain data: a request of a test, not a fact
 //! of the runtime (CORE-3, issue #188). The answers and the news of the runtime, as the documents
 //! of a load, the end of a file operation, a save, a move, a hash or the label of the sync, have no
-//! plain form: only the docs group gives them to the library.
+//! plain form: only the docs group gives them to the library. Nor has the file action of the tree,
+//! whose file the selection of the tree gives: a test selects the row and presses the key of the
+//! action, as the user does, so it names no file that a delete, a rename or a move changes. The
+//! keep of a document as it is after its move to spec (`KeepAsIs`, which the core composes) keeps a
+//! plain form: it sets what the view shows and writes nothing.
 use crate::core::library::Msg;
 #[cfg(test)]
 use crate::core::shared::FileOp;
@@ -14,12 +18,6 @@ use std::path::PathBuf;
 pub enum LibraryPlain {
     NewFile {
         folder: bool,
-        works: bool,
-        at: String,
-    },
-    FileAct {
-        rel: Option<PathBuf>,
-        what: char,
         works: bool,
         at: String,
     },
@@ -38,17 +36,6 @@ impl TryFrom<Msg> for LibraryPlain {
     fn try_from(msg: Msg) -> Result<Self, Msg> {
         Ok(match msg {
             Msg::NewFile { folder, works, at } => LibraryPlain::NewFile { folder, works, at },
-            Msg::FileAct {
-                rel,
-                what,
-                works,
-                at,
-            } => LibraryPlain::FileAct {
-                rel,
-                what,
-                works,
-                at,
-            },
             Msg::Reload => LibraryPlain::Reload,
             Msg::Request(request) => LibraryPlain::Request(request),
             Msg::KeepAsIs(path) => LibraryPlain::KeepAsIs(path),
@@ -64,17 +51,6 @@ impl LibraryPlain {
     pub(super) fn into_msg(self) -> Msg {
         match self {
             LibraryPlain::NewFile { folder, works, at } => Msg::NewFile { folder, works, at },
-            LibraryPlain::FileAct {
-                rel,
-                what,
-                works,
-                at,
-            } => Msg::FileAct {
-                rel,
-                what,
-                works,
-                at,
-            },
             LibraryPlain::Reload => Msg::Reload,
             LibraryPlain::Request(request) => Msg::Request(request),
             LibraryPlain::KeepAsIs(path) => Msg::KeepAsIs(path),

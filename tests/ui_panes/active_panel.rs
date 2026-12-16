@@ -1,7 +1,7 @@
 //! The active panel and its mode (docs/zendo/internals/active-panel-and-overlays.md).
 
 use crate::common;
-use common::{app, draw, key, repo, typ};
+use common::{app, draw, file_act, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -93,15 +93,11 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
         &[(A, "# A\n\nfirst line\n"), (b, "# B\n")],
     );
     let mut a = app(&root);
-    a.files(library::Msg::FileAct {
-        rel: Some(b.into()),
-        what: 'd',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, b, 'd');
     key(&mut a, KeyCode::Char('y'));
     assert!(!root.join(b).exists(), "the tree confirmed the delete");
     a.open_file(root.join(A));
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::Char('y'));
     assert!(
@@ -178,14 +174,7 @@ fn places() -> Vec<Place> {
             press(a, KeyCode::F(1), KeyModifiers::NONE)
         }),
         ("the find panel", |a, _| a.open_find()),
-        ("a file question", |a, _| {
-            a.files(library::Msg::FileAct {
-                rel: Some(A.into()),
-                what: 'r',
-                works: false,
-                at: String::new(),
-            })
-        }),
+        ("a file question", |a, _| file_act(a, A, 'r')),
         ("the theme picker", |a, root| {
             a.open_file(root.join(A));
             key(a, KeyCode::Char('t'));

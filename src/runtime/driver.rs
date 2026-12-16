@@ -54,7 +54,7 @@ pub struct Driver {
     /// A test arranged the model with no message: the next draw or settle corrects it with a
     /// message that changes nothing, as `update` corrects a model after a message. That message
     /// is a message for MSG-8: the next draw sends `Frame` after it. Each other message of a
-    /// test, also the one of `commands_of`, corrects the model as well.
+    /// test, also the one of `commands_of`, corrects the model as well; that one marks no `Frame`.
     arranged: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: HashMap<PathBuf, u64>,

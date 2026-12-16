@@ -130,10 +130,12 @@ which passes it up to the root; a message of a child of the docs group goes in p
 (`docs::News::Plain`), since the root `Msg` is `Send`. It is the one news that is a request of a
 test, not a fact of the runtime: its `PlainMsg` narrows the message of each child to the requests
 that a test sends (`EditorPlain`, `LibraryPlain` and the others, with `TryFrom`), never a message of
-the group itself, as a write or the follow of a move, nor a text, a line or a path that a child
-saves or moves, nor a news of the runtime. Two messages that the core composes for the read view,
-the render of its rows and the ask of annotations, keep a plain form: they write nothing. A new
-request of a test goes into the plain form of its child.
+the group itself, as a write or the follow of a move, nor a text or a line that a child saves, nor
+the path of a file that a delete, a rename or a move changes, nor a news of the runtime: a test
+types a text with the keys and selects the row of a file action in the tree. Three messages that
+the core composes keep a plain form, as they write nothing: the render of the rows of the read view
+(`Document`), the ask of annotations (`AskAnnotations`) and the keep of a document as it is after
+its move to spec (`KeepAsIs`). A new request of a test goes into the plain form of its child.
 
 A variant that moves or gets a new name changes these places with it:
 

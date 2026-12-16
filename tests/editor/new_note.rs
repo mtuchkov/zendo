@@ -2,6 +2,7 @@
 //! notes that it loaded, so the runtime gives a new note a free file name.
 
 use crate::common;
+use crate::common::file_act;
 
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
@@ -188,12 +189,7 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
-        a.files(library::Msg::FileAct {
-            rel: Some(rel),
-            what: 'd',
-            works: false,
-            at: String::new(),
-        });
+        file_act(&mut a, rel, 'd');
         key(&mut a, KeyCode::Char('y'));
         a.tick();
         assert!(!path.exists(), "the note is deleted");

@@ -2,6 +2,7 @@
 //! a note into specifications.
 
 use crate::common;
+use crate::common::file_act;
 use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyEvent;
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
 use zendo::core::terms_io::choice;
-use zendo::core::{agent, app as core_app, editor, library, titles, transcript};
+use zendo::core::{agent, app as core_app, editor, titles, transcript};
 use zendo::runtime::Driver as App;
 use zendo::session;
 
@@ -407,12 +408,7 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     );
     // The user renames the note in the file tree: its question, the new name, `enter`.
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
-    a.files(library::Msg::FileAct {
-        rel: Some(note.strip_prefix(&root).unwrap().to_path_buf()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, note.strip_prefix(&root).unwrap().to_path_buf(), 'r');
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
     }

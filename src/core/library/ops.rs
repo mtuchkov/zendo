@@ -7,12 +7,18 @@ use crate::keys::QuestionAct;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::HashMap;
 use std::iter;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 impl Library {
     /// Ask about a file: `d` delete, `r` rename, `m` move.
     pub(super) fn ask_file(&mut self, rel: Option<PathBuf>, what: char) -> Option<Out> {
-        let Some(rel) = rel else {
+        // The tree selects a file of the repository: a path that is absolute or leaves it is no
+        // selection (CORE-3).
+        let inside = |rel: &PathBuf| {
+            rel.components()
+                .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+        };
+        let Some(rel) = rel.filter(inside) else {
             return Out::flash("select a file first");
         };
         let name = rel

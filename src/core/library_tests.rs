@@ -596,6 +596,38 @@ fn a_component_runs_alone() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// CORE-3 (finding 2 of the critic of the fixes of steps 5 and 6 of #188): a file action
+// asks only about a file of the repository, as the tree selects it: a path that is absolute or
+// that leaves the repository with `..` opens no question, so no key deletes, renames or moves a
+// file outside the repository.
+#[test]
+fn a_file_action_on_a_path_outside_the_repository_asks_nothing() {
+    let (root, mut f) = repo("outside");
+    let paths = [
+        root.join("docs/a.md"),
+        PathBuf::from("../a.md"),
+        PathBuf::from("docs/../../a.md"),
+    ];
+    for rel in paths {
+        for what in ['d', 'r', 'm'] {
+            let act = library::Msg::FileAct {
+                rel: Some(rel.clone()),
+                what,
+                works: false,
+                at: String::new(),
+            };
+            let out = f.update(act, testing::now());
+            assert_eq!(
+                out,
+                [Out::Flash("select a file first".into())],
+                "{rel:?} {what}"
+            );
+            assert!(f.prompt().is_none(), "no question for {rel:?} {what}");
+        }
+    }
+    let _ = fs::remove_dir_all(&root);
+}
+
 /// The open of `path` with its answer, as the runtime gives it (DOC-9).
 fn open_now(f: &mut Library, path: PathBuf) {
     if let Some(Out::Open { ticket, path, text }) = f.open(path, Instant::now()) {

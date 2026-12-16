@@ -3,6 +3,7 @@
 //! checkout (SESSIONS-23).
 
 use crate::common;
+use crate::common::file_act;
 use crate::common::session_key;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::library::prompt::FilePrompt;
-use zendo::core::{app as core_app, editor, library, tree as core_tree};
+use zendo::core::{app as core_app, editor, tree as core_tree};
 use zendo::docs::disk;
 use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};
@@ -980,12 +981,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle();
     open_in(&mut a, &root, "c.md");
-    a.files(library::Msg::FileAct {
-        rel: Some(PathBuf::from("b.md")),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "b.md", 'r');
     for _ in 0.."b.md".len() {
         key(&mut a, KeyCode::Backspace);
     }

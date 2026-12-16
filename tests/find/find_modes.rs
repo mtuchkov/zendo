@@ -2,15 +2,15 @@
 //! row; the global `/`.
 
 use crate::common;
-use common::{app, draw, key, repo, typ};
+use common::{app, draw, file_act, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
+use zendo::core::agent;
 use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
 use zendo::core::find::FindMode;
-use zendo::core::{agent, library};
 use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
@@ -193,12 +193,7 @@ async fn slash_opens_find_where_no_text_is_typed() {
         }),
         ("rename field", false, |a| {
             alt(a, 'b');
-            a.files(library::Msg::FileAct {
-                rel: Some("docs/find.md".into()),
-                what: 'r',
-                works: false,
-                at: String::new(),
-            });
+            file_act(a, "docs/find.md", 'r');
             assert!(a.docs.library_view().prompt.is_some(), "the rename field");
         }),
     ];

@@ -3,6 +3,7 @@
 //! test in a repository of its own.
 
 use crate::common;
+use crate::common::file_act;
 
 use common::{app, draw, key, repo, status_bar, typ};
 use ratatui::crossterm::event;
@@ -13,7 +14,7 @@ use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode, conflict as app_conflict};
-use zendo::core::{app as core_app, docs, editor, library, writes};
+use zendo::core::{app as core_app, docs, editor, writes};
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -436,12 +437,7 @@ async fn the_core_asks_for_no_move_while_a_backup_waits() {
     key(&mut a, KeyCode::Esc);
     let path = root.join(A);
     // The delete of the file tree: its question, and `y`.
-    a.files(library::Msg::FileAct {
-        rel: Some(A.into()),
-        what: 'd',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, A, 'd');
     key(&mut a, KeyCode::Char('y'));
     assert!(path.exists(), "the delete is held");
 

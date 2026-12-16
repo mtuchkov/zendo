@@ -2,6 +2,7 @@
 //! screen, esc saves and gives the screen back.
 
 use crate::common;
+use crate::common::file_act;
 use common::claude::{MockClaude, mock_claude};
 use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
 use ratatui::backend::TestBackend;
@@ -13,7 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
 use zendo::core::editor::read;
-use zendo::core::{agent, app as core_app, editor, library, link, music};
+use zendo::core::{agent, app as core_app, editor, link, music};
 use zendo::docs::tree;
 use zendo::keys::Pane;
 use zendo::runtime::Driver as App;
@@ -1043,12 +1044,7 @@ async fn a_paste_goes_into_the_float_on_top() {
     );
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.files(library::Msg::FileAct {
-        rel: Some(NOTE.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, NOTE, 'r');
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(
@@ -1191,7 +1187,9 @@ async fn the_float_shows_the_error_of_the_notes() {
 }
 
 // PROFILE-16: with the notes off, a paste goes into no float, and a save (the autosave, `[ → spec ]`)
-// writes no note (the review of the merge of main, R-1).
+// writes no note (the review of the merge of main, R-1). A text that comes into the float all the
+// same writes no note either: the unit test `the_float_with_the_notes_off_writes_no_text` of the
+// core puts it there, as a test of the user cannot.
 #[tokio::test]
 async fn the_float_with_the_notes_off_saves_no_paste() {
     let root = repo("float-notes-off-paste", &files());
@@ -1207,8 +1205,6 @@ async fn the_float_with_the_notes_off_saves_no_paste() {
         !a.docs.writer().editor().text().contains("Pasted"),
         "the paste goes nowhere"
     );
-    // Text that came into the float all the same: the save writes no note.
-    a.editor(editor::Msg::TypeStr("Typed text.".into()));
     a.save();
     assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
     a.stop_all();
