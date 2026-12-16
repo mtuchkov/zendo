@@ -98,8 +98,8 @@ Each guard is a check, not a rule in prose.
   one pull request per pillar, and no number of `tests/graph-baseline.toml` rises.
 - #301 changes its criterion: the pillars first; the graph of cohesion checks the groups inside a
   pillar; a parent of the TEA only where its leaves exchange messages.
-- `library` splits inside Documents: the catalog of the documents, the file actions, and the state
-  of the disk and of the repository (a new issue under #177).
+- `library` splits inside Documents into parts of one purpose each; the work that places it in its
+  pillar chooses the parts.
 - `AGENTS.md`, the skill of a TEA component and the boyscout skill gain a step: choose the pillar,
   and read its charter.
 - A module that fits no pillar is a question for the user, not a new pillar by default.
