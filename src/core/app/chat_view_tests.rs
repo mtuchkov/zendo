@@ -162,7 +162,7 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
     // Fifty items of four rows at the width 10, of eight at the width 6.
     (0..50).for_each(|i| th.entry_in_test("a").push(app::Item::Error(format!("item{i:0>6} rows{i:0>6} of_{i:0>7} it{i:0>8}")), now));
     let fit = |t: &mut ChatView, th: &mut Threads, width: usize| {
-        update(th, T::Fit { key: "a".into(), width });
+        update(th, T::Fit { key: "a".into(), width }, testing::now());
         send(t, Msg::Fit { key: "a".into(), width, height: 10, hold: false, now: testing::now() }, th);
         t.view_start(t.rows(th).len(), 10)
     };
@@ -172,6 +172,6 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
     assert_eq!(fit(&mut t, &mut th, 10), 210);
     assert_eq!(fit(&mut t, &mut th, 6), 210, "the same first row of the 450 rows of the other width");
     // At one width, the view follows its first row: here an item that went before the first one.
-    update(&mut th, T::Session { key: "a".into(), id: "s".into(), resumed: true });
+    update(&mut th, T::Session { key: "a".into(), id: "s".into(), resumed: true }, testing::now());
     assert_eq!(fit(&mut t, &mut th, 6), 212, "two rows came above the view");
 }

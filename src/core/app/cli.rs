@@ -137,8 +137,8 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let sent = session::plain(&text);
     events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
     events::agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::UserAsked));
-    let (key, now) = (info::key(app), app.now.instant);
-    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::ToCli { key, sent, shown, info: Some(format!("sent to {}; it queues the message while it works", info::names(app).cli)), now }));
+    let key = info::key(app);
+    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::ToCli { key, sent, shown, info: Some(format!("sent to {}; it queues the message while it works", info::names(app).cli)) }));
     events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::ToEnd));
     chat::save_drafts(app, cmds);
 }
@@ -152,7 +152,7 @@ pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     }
     let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
     let (key, cli) = (info::key(app), info::names(app).cli);
-    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in {cli}{shows}")), now: app.now.instant }));
+    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in {cli}{shows}")) }));
     true
 }
 
@@ -236,7 +236,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) 
         }
         Said::Message(n, Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
         Said::Message(n, message) => {
-            let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message, now: app.now.instant };
+            let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message };
             events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
         }
         Said::Ended(n) if !session::agent(n) => {}

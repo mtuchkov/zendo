@@ -102,11 +102,9 @@ pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> 
 
 /// A line of the background processes in the chat of the thread `key` (BG-7, BG-8).
 fn info(app: &mut App, cmds: &mut Commands, key: String, text: String) {
-    let now = app.now.instant;
     let item = transcript::Msg::Item {
         key,
         item: Item::Info(text),
-        now,
     };
     events::agent_msg(app, cmds, agent::Msg::Transcript(item));
 }

@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::core::app::{At, Focus, Item, ViewMsg, info};
 use zendo::core::{agent, app as core_app, transcript};
 use zendo::runtime::{Driver as App, clock};
@@ -80,7 +80,6 @@ fn chat_with_rows(name: &str, n: usize) -> (PathBuf, App) {
         a.transcript(transcript::Msg::Item {
             key: k.clone(),
             item: Item::Info(format!("row {i}")),
-            now: Instant::now(),
         })
     });
     follow_out(&mut a);
@@ -337,7 +336,6 @@ fn the_wheel_reaches_the_top_of_a_long_message_while_the_transcript_has_the_keys
     a.transcript(transcript::Msg::Item {
         key: k,
         item: Item::Agent(text),
-        now: Instant::now(),
     });
     follow_out(&mut a);
     let screen = draw(&mut a, 140, 30);

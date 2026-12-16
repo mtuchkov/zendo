@@ -182,7 +182,7 @@ fn turn_end(app: &mut App, cmds: &mut Commands, key: String, stop: String) {
     if app.docs.writer().say().is_some_and(|s| s.key == key) {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
     }
-    let end = TMsg::TurnEnd { held: app_hold::holds(app, &key), key, stop, now: app.now };
+    let end = TMsg::TurnEnd { held: app_hold::holds(app, &key), key, stop };
     agent_msg(app, cmds, core_agent::Msg::Transcript(end));
 }
 
@@ -192,7 +192,7 @@ fn on_error(app: &mut App, cmds: &mut Commands, key: Option<String>, text: Strin
     let tab = key.clone().filter(|k| side_chats::is_tab(k));
     let key = key.unwrap_or_else(|| side_info::thread_key(app));
     let item = Item::Error(error_text(app, text));
-    agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Item { key, item, now: app.now.instant }));
+    agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Item { key, item }));
     if let Some(tab) = tab {
         side_chat::side_failed(app, cmds, &tab);
     }

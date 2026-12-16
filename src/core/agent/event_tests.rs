@@ -129,10 +129,7 @@ fn the_events_of_a_job_go_to_the_jobs() {
 #[test]
 fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
     let (mut g, now, key) = (running(), Instant::now(), session_key(0));
-    let late = transcript::Msg::Late {
-        key: key.clone(),
-        now,
-    };
+    let late = transcript::Msg::Late { key: key.clone() };
     g.update(Msg::Transcript(late), testing::at(now));
     assert!(g.threads.get(&key).is_some_and(|t| t.dropped));
     let denied = g.update(Msg::from(permission(&key)), testing::at(now));

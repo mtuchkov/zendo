@@ -16,7 +16,7 @@ use crate::keys::Pane;
 use crate::session::Fact;
 use crate::text::decor;
 use crate::text::decor::{Decor, Highlight};
-use crate::{agent as crate_agent, session};
+use crate::{agent as crate_agent, session, testing};
 use proptest::collection;
 use proptest::prelude::{ProptestConfig, proptest};
 use proptest::test_runner::RngSeed;
@@ -73,6 +73,7 @@ fn settle_model(app: &mut App, key: &str, h: usize, rows: impl Fn(usize) -> Rang
                 key: key.to_string(),
                 rows: range,
             },
+            testing::now(),
         );
         if app.agent.threads()[key].laid().moves() == moves {
             break;
@@ -90,6 +91,7 @@ fn compare(app: &mut App, key: &str, (w, t): (usize, &Theme), now: At, whole: bo
             key: key.to_string(),
             width: w,
         },
+        now,
     );
     let tail = |n: usize| n.saturating_sub(H)..n;
     settle_model(app, key, H, tail);
@@ -142,8 +144,8 @@ proptest! {
         let (themes, mut shown) = (theme::THEMES, (70, 0));
         for (n, op) in ops.iter().enumerate() {
             let len = app.agent.threads().get(&k).map_or(0, |t| t.items.len());
-            if let Some(msg) = message(op, &k, now, len) {
-                update(app.agent.threads_mut(), msg);
+            if let Some(msg) = message(op, &k, len) {
+                update(app.agent.threads_mut(), msg, now);
             }
             match *op {
                 Op::Later => now = At { instant: now.instant + Duration::from_millis(1700), ..now },
@@ -208,7 +210,6 @@ fn update_lays_the_window_of_the_chat_in_the_model() {
         let chunk = core_agent::Msg::Transcript(Msg::Text {
             key: k.clone(),
             text: " and more".into(),
-            now: at.instant,
         });
         step::run(&mut app, |a, c| events::agent_msg(a, c, chunk));
         let chunk = app.agent.threads()[&k].laid().work();

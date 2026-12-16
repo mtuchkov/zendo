@@ -4222,6 +4222,7 @@ digraph app {
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
+  "core::agent::view::fn" -> "core::shared::At" [label="uses"];
   "core::agent::view::fn" -> "core::transcript::threads::Threads" [label="uses"];
   "core::agent::view::fn" -> "core::transcript::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::transcript::Out" [label="uses"];
@@ -5175,7 +5176,6 @@ digraph app {
   "core::app::events::fn" -> "core::link::cmd::Question" [label="uses"];
   "core::app::events::fn" -> "core::link::Msg" [label="uses"];
   "core::app::events::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::events::fn" -> "core::shared::At" [label="reads"];
   "core::app::events::fn" -> "core::shared::Item" [label="uses"];
   "core::app::events::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::events::fn" -> "core::transcript::Msg" [label="uses"];
@@ -6279,7 +6279,6 @@ digraph app {
   "core::app::questions::fn" -> "core::app::App" [label="reads"];
   "core::app::questions::fn" -> "core::app::App" [label="uses"];
   "core::app::questions::fn" -> "core::shared::fn" [label="uses"];
-  "core::app::questions::fn" -> "core::shared::At" [label="reads"];
   "core::app::questions::fn" -> "core::shared::Item" [label="uses"];
   "core::app::questions::fn" -> "core::shared::Ask" [label="uses"];
   "core::app::questions::fn" -> "core::transcript::thread::fn" [label="uses"];
@@ -6488,7 +6487,6 @@ digraph app {
   "core::app::side_chat::fn" -> "core::shared::question::Question" [label="uses"];
   "core::app::side_chat::fn" -> "core::shared::fn" [label="uses"];
   "core::app::side_chat::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::side_chat::fn" -> "core::shared::At" [label="reads"];
   "core::app::side_chat::fn" -> "core::shared::Item" [label="uses"];
   "core::app::side_chat::fn" -> "core::shared::Outgoing" [label="reads"];
   "core::app::side_chat::fn" -> "core::shared::Outgoing" [label="uses"];
@@ -7456,6 +7454,7 @@ digraph app {
   "core::chat_input::pane::ChatPane" -> "core::chat_input::window::fn" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "core::chat_input::fn" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "core::shared::fn" [label="uses"];
+  "core::chat_input::pane::ChatPane" -> "core::shared::At" [label="reads"];
   "core::chat_input::pane::ChatPane" -> "core::shared::At" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "core::shared::Chip" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "setup::state::InputDraft" [label="has"];
@@ -9001,7 +9000,6 @@ digraph app {
   "core::transcript::threads::Threads" -> "core::transcript::thread::Thread" [label="uses"];
   "core::transcript::threads::Threads" -> "core::transcript::Msg" [label="uses"];
   "core::transcript::threads::Threads" -> "core::transcript::Out" [label="uses"];
-  "core::transcript::Msg" -> "core::shared::At" [label="has"];
   "core::transcript::Msg" -> "core::shared::ToolUse" [label="has"];
   "core::transcript::Msg" -> "core::shared::Item" [label="has"];
   "core::transcript::Msg" -> "core::shared::Outgoing" [label="has"];

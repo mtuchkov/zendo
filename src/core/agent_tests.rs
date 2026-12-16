@@ -53,7 +53,6 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
             key: key.clone(),
             stop: "end_turn".into(),
             held: true,
-            now: at0,
         }),
         at0,
     );
@@ -88,8 +87,8 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
                 fresh: false,
             },
             known: None,
-            now: t0,
         },
+        at0,
     );
     let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + Duration::from_secs(6))), at0);
     assert!(
@@ -152,7 +151,6 @@ fn asked(g: &mut Agent, request: u64) {
         Msg::Transcript(transcript::Msg::Item {
             key: app::session_key(0),
             item,
-            now: Instant::now(),
         }),
         testing::now(),
     );

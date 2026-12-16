@@ -193,8 +193,8 @@ fn the_parent_routes_an_out_message() {
         transcript::Msg::Item {
             key: key.clone(),
             item: app::Item::Info("a line".into()),
-            now: app.now.instant,
         },
+        app.now,
     );
     super::file_done(&mut app, &mut cmds, FileOp::Delete { path }, Ok(None));
     assert!(

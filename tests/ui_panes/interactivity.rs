@@ -248,7 +248,6 @@ fn click_a_titled_step_at(
         "" => a.transcript(transcript::Msg::Item {
             key: session_key(0),
             item,
-            now: Instant::now(),
         }),
         _ => a.on_agent(tool("r1", title, "read", ToolState::Done, info)),
     }

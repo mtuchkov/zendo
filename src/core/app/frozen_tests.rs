@@ -61,14 +61,14 @@ fn the_rows_stay_while_the_transcript_has_the_keys() {
 #[test]
 fn a_message_that_grows_keeps_its_frozen_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    let now = Instant::now();
-    update(&mut th, Msg::User { key: "a".into(), text: "question".into(), now });
-    update(&mut th, Msg::Text { key: "a".into(), text: "the answer starts".into(), now });
-    update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
+    let now = testing::now();
+    update(&mut th, Msg::User { key: "a".into(), text: "question".into() }, now);
+    update(&mut th, Msg::Text { key: "a".into(), text: "the answer starts".into() }, now);
+    update(&mut th, Msg::Fit { key: "a".into(), width: 80 }, now);
     on(&mut t, &mut th);
     let (frozen, _) = view(&mut t, &mut th, ("a", 80), true, &[]);
-    update(&mut th, Msg::Text { key: "a".into(), text: " here and\n\ngoes on".into(), now });
-    update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
+    update(&mut th, Msg::Text { key: "a".into(), text: " here and\n\ngoes on".into() }, now);
+    update(&mut th, Msg::Fit { key: "a".into(), width: 80 }, now);
     let (shown, new) = view(&mut t, &mut th, ("a", 80), true, &[]);
     assert_eq!((shown, new), (frozen, 2), "the frozen rows of the message, and its rows that wait");
 }
@@ -133,16 +133,16 @@ fn a_new_width_or_a_step_freezes_the_new_rows() {
 #[test]
 fn a_freeze_lays_no_rows() {
     let (mut t, mut th) = (ChatView::default(), Threads::default());
-    let now = Instant::now();
-    (0..5000).for_each(|i| th.entry_in_test("a").push(Item::Info(format!("message {i}")), now));
-    update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
+    let now = testing::now();
+    (0..5000).for_each(|i| th.entry_in_test("a").push(Item::Info(format!("message {i}")), now.instant));
+    update(&mut th, Msg::Fit { key: "a".into(), width: 80 }, now);
     view(&mut t, &mut th, ("a", 80), false, &[]);
     on(&mut t, &mut th);
     let before = th["a"].laid().work();
     view(&mut t, &mut th, ("a", 80), true, &[]);
     assert_eq!(th["a"].laid().work().laid, before.laid, "the freeze lays no item");
-    update(&mut th, Msg::Item { key: "a".into(), item: Item::Info("the last one".into()), now });
-    update(&mut th, Msg::Fit { key: "a".into(), width: 80 });
+    update(&mut th, Msg::Item { key: "a".into(), item: Item::Info("the last one".into()) }, now);
+    update(&mut th, Msg::Fit { key: "a".into(), width: 80 }, now);
     let (shown, new) = view(&mut t, &mut th, ("a", 80), true, &[]);
     assert_eq!((shown.len(), new), (10_000, 2), "the frozen rows and the rows that wait");
     assert_eq!(shown[9998], "message 4999", "the frozen rows of the last message");

@@ -527,8 +527,8 @@ fn thread_probe_of_a_long_turn() {
             key: k.clone(),
             out,
             known: None,
-            now: at.instant,
         },
+        at,
     );
     let th = app.agent.threads_mut().entry_in_test(&k);
     (0..20_000).for_each(|i| {

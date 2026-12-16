@@ -9,7 +9,6 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::Modifier;
 use std::path::PathBuf;
-use std::time::Instant;
 use std::{fs, iter};
 use zendo::agent as zendo_agent;
 use zendo::core::app::{Cmd, Focus, Msg, ViewMsg, fit, info};
@@ -571,7 +570,6 @@ fn chat(name: &str) -> (PathBuf, App) {
     a.transcript(transcript::Msg::Item {
         key,
         item: core_app::Item::User("a question".into()),
-        now: Instant::now(),
     });
     draw(&mut a, 100, 50);
     (root, a)

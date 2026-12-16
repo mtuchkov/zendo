@@ -75,8 +75,8 @@ fn background_changes_go_to_the_input_of_their_session() {
                 fresh: false,
             },
             known: None,
-            now: a.now.instant,
         },
+        a.now,
     );
     transcript::update(
         a.agent.threads_mut(),
@@ -93,6 +93,7 @@ fn background_changes_go_to_the_input_of_their_session() {
                 fresh: false,
             },
         },
+        a.now,
     );
     a.state.session = 1;
     chat_keys::queue_to_input(&mut a, &mut cmds, &session_key(0));

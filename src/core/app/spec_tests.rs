@@ -43,15 +43,15 @@ fn the_spec_task_asks_for_a_plan_first() {
 #[test]
 fn a_session_with_a_question_is_not_free() {
     let mut app = tests::app();
-    let now = app.now.instant;
+    let now = app.now;
     assert_eq!(free_session(&app), Some(0));
     transcript::update(
         app.agent.threads_mut(),
         transcript::Msg::Item {
             key: session_key(0),
             item: Item::Info("a line".into()),
-            now,
         },
+        now,
     );
     assert_eq!(free_session(&app), Some(0), "no question yet");
     transcript::update(
@@ -59,16 +59,16 @@ fn a_session_with_a_question_is_not_free() {
         transcript::Msg::Item {
             key: session_key(0),
             item: Item::User("a question".into()),
-            now,
         },
+        now,
     );
     transcript::update(
         app.agent.threads_mut(),
         transcript::Msg::Item {
             key: session_key(0),
             item: Item::Agent("an answer".into()),
-            now,
         },
+        now,
     );
     assert_eq!(free_session(&app), Some(1), "session 0 got a question");
 }

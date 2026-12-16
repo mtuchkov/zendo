@@ -17,8 +17,7 @@ pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Ve
 
 /// An item in the thread `key`.
 pub(crate) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) {
-    let now = app.now.instant;
-    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Item { key: key.to_string(), item, now }));
+    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Item { key: key.to_string(), item }));
 }
 
 /// A message of the chat input of the thread `key`: of its tab, or of its agent session.
@@ -93,8 +92,7 @@ pub(crate) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
         input_of_key(app, cmds, &key, ComposerMsg::PutBack(out.question));
         return say_in(app, cmds, &key, Item::Error("the thread has no messages yet, so there is nothing to fork".into()));
     }
-    let now = app.now.instant;
-    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Hold { key: key.clone(), out: out.clone(), now }));
+    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Hold { key: key.clone(), out: out.clone() }));
     let waits = fork_id(&key).is_some() && app.agent.threads().get(&parent).is_some_and(|t| t.busy.is_some());
     if waits {
         say_in(app, cmds, &key, Item::Info("the fork waits for the end of the turn of the thread".into()));
