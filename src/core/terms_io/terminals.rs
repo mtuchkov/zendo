@@ -18,11 +18,10 @@ pub(super) struct Slot {
 }
 
 /// The ask of the quit for the facts of the terminals at this moment (TERM-18, TICKET-1).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum QuitAsk {
     /// No quit asks.
-    #[default]
-    None,
+    Idle,
     /// The quit asked, and the answer has not come.
     Waits,
     /// The answer came: the count of the programs that ran at it, with which the quit decides.
@@ -65,7 +64,7 @@ pub struct Terminals {
     finished: Vec<usize>,
     messages: Vec<(usize, Message)>,
     /// Where the ask of the quit for the facts of this moment is.
-    pub(super) told: QuitAsk,
+    pub(super) quit_ask: QuitAsk,
     /// The ticket of the last ask of the quit: only its answer counts (TICKET-1).
     pub(super) asked: u64,
     /// For the spinners.
@@ -94,7 +93,7 @@ impl Default for Terminals {
             ended: Vec::new(),
             finished: Vec::new(),
             messages: Vec::new(),
-            told: QuitAsk::None,
+            quit_ask: QuitAsk::Idle,
             asked: 0,
             born: None,
         }

@@ -273,11 +273,11 @@ impl Sessions {
 
     /// The facts of the slots as they are now, also when nothing is new: the quit asked. A shell
     /// tells whether it runs a command from a look at its terminal now, not from the last look of
-    /// its thread, so a command that the shell started before the ask counts (its group holds the
-    /// terminal; a line typed a moment before may not have started yet) (TERM-18). The next news tells
-    /// the facts of the thread again where they differ, also the older fact of a thread that did
-    /// not look since the command started: the quit decides with this answer, not with that news
-    /// (`Said::QuitReady` of the terminals).
+    /// its thread, so a command that the shell started before the ask counts, as its group holds
+    /// the terminal, but a line typed a moment before may not have started yet (TERM-18). The next
+    /// news tells the facts of the thread again where they differ, also the older fact of a thread
+    /// that did not look since the command started: the quit decides with this answer, not with
+    /// that news (`Said::QuitReady` of the terminals).
     pub fn tell(&mut self) -> News {
         let news = self.news().unwrap_or_default();
         self.told = (0..SLOTS).map(|n| self.fresh(n)).collect();
