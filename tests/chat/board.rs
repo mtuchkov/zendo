@@ -1,7 +1,5 @@
 //! The message board between zendo sessions (docs/zendo/board.md, board-posts.md, board-leases.md,
 //! board-watch.md): the MCP server of one session writes, the zendo app delivers to another.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::WITHIN;
@@ -15,6 +13,7 @@ use std::{env, fs, process, thread};
 use tokio::time;
 use zendo::board::tools::{Ctx, call};
 use zendo::board::{FUSE, How, Journal};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::{agent, app, board_link, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};

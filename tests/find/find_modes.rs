@@ -1,7 +1,5 @@
 //! Find modes (docs/zendo/find-modes.md): Notes, Docs, Code and All; `tab` and `shift-tab`; the mode
 //! row; the global `/`.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, file_act, key, repo, typ};
 use ratatui::Terminal;
@@ -10,6 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
 use zendo::core::agent;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;

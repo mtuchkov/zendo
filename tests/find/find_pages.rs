@@ -1,12 +1,11 @@
 //! Find: pages (docs/zendo/find-pages.md): the order dir searches the files in the order of the
 //! paths, a page at a time. The search runs on a worker: `settle_find` waits for it.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;

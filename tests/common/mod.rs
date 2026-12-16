@@ -1,6 +1,5 @@
 //! A zendo app in a test: a repository in a temp folder, the mock agent, a test terminal, keys.
 #![allow(dead_code)]
-use zendo::core::app::query;
 
 pub mod claude;
 pub mod lsp;
@@ -17,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 use zendo::board::ids;
+use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, sub, wake};
 use zendo::core::{app as core_app, editor, library, transcript, tree, ui};
 use zendo::docs::disk;

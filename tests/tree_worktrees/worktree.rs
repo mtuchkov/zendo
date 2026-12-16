@@ -1,8 +1,6 @@
 //! The worktree views of the file tree and the recap of the worktree (FILES-26 to FILES-37), in a
 //! real git repository with a worktree for agent session 1; agent session 0 works in the main
 //! checkout (SESSIONS-23).
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::file_act;
 use crate::common::session_key;
@@ -14,6 +12,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::library::prompt::FilePrompt;
 use zendo::core::{app as core_app, editor, tree as core_tree};

@@ -1,7 +1,5 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
-use zendo::core::app::query;
-
 use crate::common;
 
 use common::{app, key, repo};
@@ -13,6 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use std::path::{Path, PathBuf};
 use std::{env, fs, time};
+use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
 use zendo::core::{app as core_app, attention, docs, editor, library, ui};
 use zendo::docs::notes;

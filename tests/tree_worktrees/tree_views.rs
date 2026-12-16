@@ -1,6 +1,4 @@
 //! The view strip of the file tree and the Notes view (docs/zendo/files/files-view-column.md).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, key, repo};
 use ratatui::Terminal;
@@ -13,6 +11,7 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, wake};
 use zendo::core::tree as core_tree;
 use zendo::docs::tree::View;

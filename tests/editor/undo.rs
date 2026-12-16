@@ -1,12 +1,11 @@
 //! Undo and redo in every input, with the loglets of documents in `.zendo/db.log.json`
 //! (UNDO-1 to UNDO-15).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
 use zendo::core::editor;
 use zendo::keys::{Keymap, Pane};

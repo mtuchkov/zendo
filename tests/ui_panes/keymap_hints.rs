@@ -1,7 +1,5 @@
 //! Key hints and messages take their keys from the keymap in effect (docs/zendo/panes/keymap.md: PANES-28,
 //! PANES-29): with other keys in the config, no hint shows a default key.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{ask_slow, draw, key, repo, typ};
 use ratatui::crossterm::event;
@@ -9,6 +7,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
+use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
 use zendo::core::find::FindMode;
 use zendo::core::{agent, app, hold as core_hold, jobs, music, reviews, tree as core_tree};

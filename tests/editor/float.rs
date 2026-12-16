@@ -1,7 +1,5 @@
 //! The new note in a float (docs/zendo/float.md): alt-n from every pane, only the float on the
 //! screen, esc saves and gives the screen back.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::file_act;
 use common::claude::{MockClaude, mock_claude};
@@ -13,6 +11,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
 use zendo::core::editor::read;
 use zendo::core::{agent, app as core_app, editor, link, music};

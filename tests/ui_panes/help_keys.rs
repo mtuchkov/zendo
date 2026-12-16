@@ -1,10 +1,9 @@
 //! The keys help: f1 or alt-? in every pane and mode, and its hint in the status bar.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo, status_bar};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, overlays};
 
 use zendo::core::{agent, editor};

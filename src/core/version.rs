@@ -91,17 +91,9 @@ impl Update {
         newer
     }
 
-    pub fn latest(&self) -> Option<&String> {
-        self.latest.as_ref()
-    }
-
     /// Upgrade after the quit.
     fn upgrade(&mut self) {
         self.now = true;
-    }
-
-    pub fn upgrade_now(&self) -> bool {
-        self.now
     }
 
     /// What the version shows (VIEW-1).

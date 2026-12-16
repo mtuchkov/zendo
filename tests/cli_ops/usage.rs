@@ -1,8 +1,6 @@
 //! Usage counts (docs/zendo/usage.md): each action of the keymap becomes an event of the telemetry
 //! log with its pane, its action and its trigger, at the place where it runs; zendo never reads the
 //! log.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{draw, key, measured_app, repo, typ};
 use ratatui::crossterm::event::{
@@ -11,6 +9,7 @@ use ratatui::crossterm::event::{
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Mode, input};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, test_folder};

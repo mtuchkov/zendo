@@ -1,7 +1,5 @@
 //! One text of the open document for read mode and write mode (DOC-1, DOC-2; plan 6.1 (b)): the
 //! note pane holds the document in read mode too, and the read view shows that text.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, ctrl, draw, key, open_step, read_view_is, repo, saved, typ, until};
 use ratatui::backend::TestBackend;
@@ -12,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{array, fs, iter};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::editor::{Msg as EditorMsg, read};
 use zendo::core::ui::theme;

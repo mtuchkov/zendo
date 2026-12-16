@@ -1,7 +1,5 @@
 //! The activity of the agent in the chat (docs/zendo/activity.md): the status line with the step
 //! that runs, the time since the last news, and the failed steps.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::{app, ask_slow, config, draw, key, repo, typ, until};
@@ -12,6 +10,7 @@ use std::time::Duration;
 use zendo::agent;
 use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app as core_app;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, attention, wake};
 use zendo::runtime::{Driver as App, clock};
 

@@ -1,7 +1,5 @@
 //! The mouse in a terminal (docs/zendo/terminal/terminal-mouse.md): the wheel and the selection, in the chat
 //! pane and on the full screen, with `/bin/sh` as the shell.
-use zendo::core::app::query;
-
 use crate::common;
 use common::waits::{tick_until_told, wait_for};
 use common::{ctrl, draw, repo};
@@ -13,6 +11,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::app;
 use zendo::core::app::Focus;
+use zendo::core::app::query;
 use zendo::runtime::Driver as App;
 use zendo::session::shell;
 

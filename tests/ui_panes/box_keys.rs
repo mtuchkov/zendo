@@ -1,11 +1,10 @@
 //! The keys of the search box, the find panel, the file name filter of the tree, the theme list and
 //! the question of a file come from the keymap; only `esc` stays fixed (docs/zendo/panes/keymap.md,
 //! PANES-48).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{file_act, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::core::app::query;
 use zendo::core::app::{Mode, overlays};
 use zendo::runtime::Driver as App;
 

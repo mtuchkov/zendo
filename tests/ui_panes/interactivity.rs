@@ -1,7 +1,5 @@
 //! What the user can do on the steps of a turn (docs/zendo/interactivity.md): open a step, open
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::{app, ask_slow, draw, key, repo};
@@ -12,6 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 use zendo::agent::{Event, ToolInfo, ToolState};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, fit, info, new, overlays, step};
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::pointer as core_pointer;

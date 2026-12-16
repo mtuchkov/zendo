@@ -2,14 +2,13 @@
 //! `next_wake`. Each test here runs the model as the program does, by its timers alone, and
 //! waits for one timed change; a timer that is not in `wake::timers` never fires in the program,
 //! and its test fails.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, ask_slow, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs};
+use zendo::core::app::query;
 use zendo::core::app::wake::{SETTLE_EVERY, next_wake, timers};
 use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, info, new, step};
 use zendo::core::{app as core_app, docs, library, tree};

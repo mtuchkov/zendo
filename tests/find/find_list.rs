@@ -2,8 +2,6 @@
 //! click on a row opens it and the wheel moves the selection; `PageUp` and `PageDown` page the
 //! list by the rows that the screen shows, and a page step skips no row that was visible. The
 //! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
@@ -12,6 +10,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
+use zendo::core::app::query;
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 

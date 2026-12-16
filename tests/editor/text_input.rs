@@ -1,12 +1,11 @@
 //! Text input: the rich editors (the note in write mode, the chat input) format and go on with
 //! lists and code blocks; every one-line field has the keys of a text box (TEXT-1 to TEXT-11).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, info, overlays};
 use zendo::core::editor::read;
 use zendo::core::{editor, library};

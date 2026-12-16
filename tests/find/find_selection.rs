@@ -1,12 +1,11 @@
 //! Find with the selection (docs/zendo/find.md, FIND-19, FIND-20): `/` in read mode and `alt-/` put
 //! the selected text in the query, each line break as `⏎`, and the query finds the text across lines.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, overlays};
 use zendo::core::editor;
 use zendo::core::editor::read;

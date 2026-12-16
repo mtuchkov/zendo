@@ -1,11 +1,10 @@
 //! The view of the chat transcript follows new output by a scroll to the end, not by a jump
 //! (docs/zendo/panes/transcript-follow.md).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, follow_out, repo};
 use std::fs;
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 use zendo::core::app::wake::{next_wake, timers};
 use zendo::core::app::{Focus, Item, Msg, ViewMsg, info};
 use zendo::core::{agent, transcript};

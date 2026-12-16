@@ -1,7 +1,5 @@
 //! A click in a pane moves the focus and the keys there, as `tab` does (PANES-46); a click off a
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{
@@ -11,6 +9,7 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::agent;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, input, overlays};
 use zendo::keys::Pane;
 use zendo::runtime::Driver as App;

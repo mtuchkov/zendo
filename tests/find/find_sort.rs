@@ -1,7 +1,5 @@
 //! Find: sort (docs/zendo/find-sort.md) and pages (docs/zendo/find-pages.md): the order of the list
 //! and its limits. The search in the text runs on a worker: `settle_find` waits for it.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{
@@ -11,6 +9,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 use zendo::core::app as core_app;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
 use zendo::core::find::FindMode;
 use zendo::runtime::{Driver as App, test_folder};

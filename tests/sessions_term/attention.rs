@@ -1,7 +1,5 @@
 //! The attention of the user (docs/zendo/attention.md): the bell and the blinking button when the turn
 //! of an agent session or the command of a terminal ends, and the sound button.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::fork_key;
 use crate::common::session_key;
@@ -19,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use zendo::agent::Event;
 use zendo::board::ids;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info};
 use zendo::core::{agent, app, attention as core_attention, side_chats, transcript};
 use zendo::runtime::{Driver as App, clock};

@@ -1,7 +1,5 @@
 //! The result of the last command of a terminal (docs/zendo/terminal/terminal-output.md): `alt-o` in the input
 //! of a chat, the OSC 133 marks that the shell of the user sends, and a shell without marks.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::tick_until_told;
@@ -9,6 +7,7 @@ use common::{key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, ViewMsg, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app};

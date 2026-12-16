@@ -110,11 +110,27 @@ fn reads_the_root(index: &Index, module: &[String], sig: &syn::Signature) -> boo
     sig.inputs.iter().any(root)
 }
 
+/// True if the value of `sig` names a model that the graph cannot type by the outer path of the
+/// value (`Option<&A>`, a tuple, a slice): a read through it would count nowhere (COMP-2).
+fn hides_a_model(graph: &Graph, index: &Index, module: &[String], sig: &syn::Signature) -> bool {
+    let syn::ReturnType::Type(_, ty) = &sig.output else {
+        return false;
+    };
+    let typed = inner_path(ty).and_then(|path| index.resolve(module, &path, None));
+    let mut named = Paths::default();
+    named.visit_type(ty);
+    named
+        .0
+        .iter()
+        .filter_map(|(path, _)| index.resolve(module, path, None))
+        .any(|n| graph.models.contains(&n) && Some(n) != typed)
+}
+
 /// The free node of `core::app::query` when each of its functions is a query of the root: it
 /// reads `&App`, changes nothing and gives a value (CORE-3). `graph_cross_edges` does not count a
 /// call of the runtime into it, as it does not count a type of the seam: it is the door of the
-/// seam. A function of another kind, a constant or a static in the module closes the door: the
-/// free node stands for them too.
+/// seam. A function of another kind, a function that hides a model in its value, a constant or a
+/// static in the module closes the door: the free node stands for them too.
 fn query_door(
     graph: &Graph,
     index: &Index,
@@ -130,7 +146,9 @@ fn query_door(
                 syn::Item::Fn(f) => {
                     let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
                     any = true;
-                    all &= query && reads_the_root(index, module, &f.sig);
+                    all &= query
+                        && reads_the_root(index, module, &f.sig)
+                        && !hides_a_model(graph, index, module, &f.sig);
                 }
                 syn::Item::Const(_) | syn::Item::Static(_) => all = false,
                 _ => {}

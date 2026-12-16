@@ -1,7 +1,5 @@
 //! A new note and the files that are on the disk already (NOTE-35): the model knows only the
 //! notes that it loaded, so the runtime gives a new note a free file name.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::file_act;
 
@@ -11,6 +9,7 @@ use std::fs;
 use std::fs::Permissions;
 use std::path::Path;
 use zendo::atomic;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, sub};
 
 use zendo::core::{app as core_app, docs, editor, library};

@@ -4,8 +4,6 @@
 //! with a test of another process, as under nextest, or of another checkout. In one process, as
 //! under `cargo test`, the mock agents of the tests of this file are all under it: there the
 //! tests run one at a time (`#[serial]`).
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::wait_until;
@@ -14,6 +12,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use serial_test::serial;
 use std::fs;
 use std::time::Instant;
+use zendo::core::app::query;
 use zendo::core::app::{Bg, Focus, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, background, transcript};

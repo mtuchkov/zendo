@@ -1,14 +1,13 @@
 //! The change of a key in place (docs/zendo/panes/key-change.md): a click on a key of the status
 //! bar or of the help makes it a button, a click on the button opens the key float, and the next
 //! key goes to the keymap file.
-use zendo::core::app::query;
-
 use crate::common;
 use common::rekey::{app_with, click, find, frame, mods, open_float, press, screen, status_row};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Duration;
 
+use zendo::core::app::query;
 use zendo::keys::{KeySeq, Pane};
 
 fn key(s: &str) -> KeySeq {

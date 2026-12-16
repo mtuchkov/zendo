@@ -1,8 +1,6 @@
 //! The agent environment (docs/zendo/agent-env.md) and the threads of the profiles
 //! (docs/zendo/agent-profiles.md): every agent that zendo starts gets the same variables, also in a
 //! worktree whose `.envrc` git ignores.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::{tick_until_told, wait_until};
@@ -14,6 +12,7 @@ use std::time::Duration;
 use std::{env, fs, process};
 use zendo::agent::api;
 use zendo::agent::api::Api;
+use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, info};
 use zendo::core::{app, status, transcript};
 

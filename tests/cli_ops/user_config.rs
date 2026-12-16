@@ -1,11 +1,10 @@
 //! The config file of the user that the app reads and writes: the file that `Config` names, not
 //! the `~/.zendo/config.toml` of the user who runs the tests (AGENTS.md, Tests).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{config, repo};
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{Config, new};
 use zendo::core::{app, attention, music, tips};
 use zendo::runtime;

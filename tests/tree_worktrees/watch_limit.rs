@@ -1,7 +1,5 @@
 //! The question of the limit of the watches of the tree (docs/zendo/files/files-watch.md): it
 //! shows when the limit stops the watch, and an answer types its command in the F5 terminal.
-use zendo::core::app::query;
-
 use crate::common;
 use common::repo;
 use common::waits::tick_until_told;
@@ -13,6 +11,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
 use zendo::core::terms_io::choice;
 use zendo::core::watch_limit::GRACE;

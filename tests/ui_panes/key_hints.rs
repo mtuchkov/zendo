@@ -1,7 +1,5 @@
 //! The suggestions of the light model in the key float (docs/zendo/panes/key-hints.md, ADR 0013):
 //! `haiku` with low effort through a mock `claude -p`, without a wait for the user.
-use zendo::core::app::query;
-
 use crate::common;
 use common::claude::{mock_claude, mock_claude_thinking};
 use common::rekey::{App, app_with, open_float, press, take_until};
@@ -9,6 +7,7 @@ use common::waits::WITHIN;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Instant;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::{link, rekey};
 use zendo::keys::{KeySeq, Pane};

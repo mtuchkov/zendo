@@ -518,6 +518,8 @@ impl Reads<'_> {
             .iter()
             .map(|s| s.ident.to_string())
             .collect();
+        // A `use … as b` renames the query: its name is the last name of the path it brings.
+        let path = self.index.expand(self.module, &path);
         let to = self.index.resolve(self.module, &path, self.this)?;
         (Some(to) == self.queries.free)
             .then(|| self.queries.gives.get(path.last()?).copied())

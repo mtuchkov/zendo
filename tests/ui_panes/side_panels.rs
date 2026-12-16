@@ -1,7 +1,5 @@
 //! The side panels beside the note and the class of the screen
 //! (docs/zendo/panes/side-panels.md).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, repo, saved};
 use ratatui::crossterm::event::{
@@ -10,6 +8,7 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg};
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::editor;

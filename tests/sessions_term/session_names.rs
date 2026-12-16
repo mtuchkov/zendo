@@ -1,8 +1,6 @@
 //! The names of the agent sessions (docs/zendo/session-names/session-names.md), with the mock agent,
 //! which names each conversation `mock`, `stub` or `fake`, and the mock command line
 //! `zendo-mock-cli`.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::claude::{mock_claude, mock_claude_with};
@@ -15,6 +13,7 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 #[cfg(unix)]
 use zendo::core::app::work::names;
 use zendo::core::app::{Cmd, Focus, Item, PasteInto, info};

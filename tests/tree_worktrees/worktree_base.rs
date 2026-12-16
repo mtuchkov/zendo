@@ -1,8 +1,6 @@
 //! The base of the worktree changed view that the user chooses, and the bases of the delta
 //! (FILES-91 to FILES-97, WORK-6, WORK-14 to WORK-16), in a real git repository with a worktree for
 //! agent session 1.
-use zendo::core::app::query;
-
 use crate::common;
 use common::rekey::{click, find, frame, screen};
 use common::waits::{tick_until_told, wait_for};
@@ -10,6 +8,7 @@ use common::{app, key, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, info, work};
 use zendo::core::base_pick;
 use zendo::core::base_pick::BasePick;

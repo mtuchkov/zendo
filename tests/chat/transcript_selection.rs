@@ -1,7 +1,5 @@
 //! The selection in the chat transcript: a range of its rows, frozen while the transcript has the
 //! keys (docs/zendo/panes/transcript-selection.md, ADR 0026).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, follow_out, key, repo, status_bar, typ, until};
 use ratatui::backend::TestBackend;
@@ -12,6 +10,7 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, ViewMsg, info};
 use zendo::core::{agent, app as core_app, transcript};
 use zendo::runtime::{Driver as App, clock};

@@ -1,7 +1,5 @@
 //! The terminals of zendo (docs/zendo/terminal/terminal.md): shell blocks in the chat, `F5`, `alt-F5`, and the
 //! `F5` and `[>]` terminals, with `/bin/sh` as the shell.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::tick_until_told;
@@ -10,6 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays};
 use zendo::core::{agent, app, transcript};
 use zendo::procs;

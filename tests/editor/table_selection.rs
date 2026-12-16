@@ -1,12 +1,11 @@
 //! A selection that starts in a table with box borders keeps to the columns (PANES-34): the keys of
 //! read mode and the mouse.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, fit, info};
 use zendo::core::editor;
 use zendo::core::editor::read;

@@ -790,7 +790,8 @@ fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
 // CORE-3 (issue #188): a call of the runtime into `core::app::query`, whose every function reads
 // `&App`, changes nothing and gives a value, goes through the door of the seam and adds no pair to
 // `graph_cross_edges`. A call into another function of the core still counts, and so does a call
-// into the module of the queries once a function of it changes the model or reads another model.
+// into the module of the queries once a function of it changes the model, reads another model, or
+// gives a model that the graph cannot type (`Option<&A>`, a tuple, a slice).
 #[test]
 fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
     let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
@@ -835,6 +836,20 @@ fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
             "a constant or a static closes the door: {item}"
         );
     }
+    // A model that the graph cannot type in the value of a query would hide each read through it.
+    for value in [
+        "Option<&crate::core::a::A>",
+        "(&crate::core::a::A, usize)",
+        "&[crate::core::a::A]",
+    ] {
+        let hidden =
+            format!("{query}pub fn a(app: &crate::core::app::App) -> {value} {{ todo!() }}\n");
+        assert_eq!(
+            with(&hidden),
+            [other_pair, query_pair],
+            "a query that gives {value} closes the door"
+        );
+    }
 }
 
 // CORE-3 (issue #188): the door of the queries is a door of the runtime only: a call into
@@ -854,8 +869,9 @@ fn a_call_of_a_query_from_another_top_module_counts() {
 
 // COMP-2, CORE-3 (issue #188): a method call or a field read on the value of a query of the root
 // reads the type of that value, as the same read through the field of `App` does: it counts in
-// `graph_cross_edges` and `graph_foreign_reads`, and a model that a query gives does not become a
-// type of the seam. A query of a plain value adds no read.
+// `graph_cross_edges` and `graph_foreign_reads`, also through a name that a `use` gives the query,
+// and a model that a query gives does not become a type of the seam. A query of a plain value adds
+// no read.
 #[test]
 fn a_read_through_a_query_of_the_root_counts() {
     let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
@@ -874,7 +890,9 @@ fn a_read_through_a_query_of_the_root_counts() {
         "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).n }\n";
     let bound = "pub fn run(app: &crate::core::app::App) -> usize {\n\
                  let a = crate::core::app::query::a(app); a.count() }\n";
-    for runtime in [call, field, bound] {
+    let renamed = "use crate::core::app::query::a as b;\n\
+                   pub fn run(app: &crate::core::app::App) -> usize { b(app).count() }\n";
+    for runtime in [call, field, bound, renamed] {
         let (cross, foreign) = pairs(runtime);
         assert_eq!(cross, [read], "{runtime}");
         assert_eq!(foreign, [read], "{runtime}");

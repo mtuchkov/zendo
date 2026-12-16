@@ -1,7 +1,5 @@
 //! Flows of the chat: one thread for every file, the file that goes with a question, slash
 //! commands, and the keys of the chat input.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::backend::TestBackend;
@@ -10,6 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, thread};
+use zendo::core::app::query;
 use zendo::core::app::{
     CHAT_KEY, Cmd, ComposerMsg, Focus, Item, PasteInto, SAY_HERE, TAB_PAUSE, ViewMsg, chips, fit,
     info,

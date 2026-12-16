@@ -1,7 +1,5 @@
 //! The geometry of the screen is a pure function of the model: `update` and the view take it
 //! from the same function (chapter 6 of the zendo book).
-use zendo::core::app::query;
-
 use crate::common;
 
 use common::{app, app_with_keys, draw, key, open_step, read_view_is, repo, saved, typ};
@@ -9,6 +7,7 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use std::fs;
 use std::rc::Rc;
+use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, overlays};
 use zendo::core::editor;
 use zendo::core::editor::read;

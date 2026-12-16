@@ -1,12 +1,11 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
 use zendo::agent::Event;
+use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
 use zendo::core::editor::read;
 use zendo::core::library::prompt::FilePrompt;

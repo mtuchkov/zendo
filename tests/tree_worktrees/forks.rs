@@ -1,7 +1,5 @@
 //! Forks: a child zendo session of a thread, in its own worktree, that its parent knows and talks to
 //! (FORK, forks.md and forks-talk.md).
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 
@@ -15,6 +13,7 @@ use std::{env, fs, process};
 use zendo::board::tools::Ctx;
 use zendo::board::{Beat, Journal, SessionInfo};
 use zendo::board::{ids, tools};
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, SESSIONS, info};
 use zendo::core::{agent as core_agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;

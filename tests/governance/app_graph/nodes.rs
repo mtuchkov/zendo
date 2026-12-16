@@ -342,6 +342,24 @@ impl Index {
         }
     }
 
+    /// `path` with its first name in place of the path that a `use` of `module` gives it
+    /// (`use crate::a::b as c;` makes `c::d` the path `crate::a::b::d`), so that a renamed import
+    /// keeps the name of what it brings; `path` itself when no `use` names it.
+    pub fn expand(&self, module: &[String], path: &[String]) -> Vec<String> {
+        let full = path.first().and_then(|first| {
+            let found = self.uses_of(module).iter().find(|(name, _)| name == first);
+            found.and_then(|(_, full)| full.clone())
+        });
+        match full {
+            Some(full) => ["crate".to_string()]
+                .into_iter()
+                .chain(full)
+                .chain(path[1..].iter().cloned())
+                .collect(),
+            None => path.to_vec(),
+        }
+    }
+
     fn uses_of(&self, module: &[String]) -> &[Named] {
         self.uses.get(module).map_or(&[], Vec::as_slice)
     }

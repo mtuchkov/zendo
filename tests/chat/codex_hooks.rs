@@ -1,7 +1,5 @@
 //! The hooks of zendo for Codex in a terminal (docs/zendo/codex-hooks.md): the mock command line in
 //! its Codex mode in the place of `codex`, and a Codex home of each test.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::tick_until_told;
@@ -10,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::Focus;
 use zendo::core::app::overlays::Overlay;
+use zendo::core::app::query;
 use zendo::core::{app, transcript};
 use zendo::runtime::Driver as App;
 use zendo::session::{Command, State};

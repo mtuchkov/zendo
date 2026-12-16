@@ -1,7 +1,5 @@
 //! Note to spec (docs/zendo/note-to-spec.md): `[ → spec ]` and `s` give the agent the task to turn
 //! a note into specifications.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::file_act;
 use crate::common::session_key;
@@ -10,6 +8,7 @@ use ratatui::crossterm::event::KeyEvent;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
+use zendo::core::app::query;
 use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, editor, titles, transcript};

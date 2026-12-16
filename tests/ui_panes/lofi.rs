@@ -1,7 +1,5 @@
 //! The lofi music in the app (docs/zendo/lofi.md): the music button, the key, the question at the
 //! first start, the pause without focus, and the chime of a turn. A test output plays nothing.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::{on_branch, repo};
@@ -15,6 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::agent::Event;
 use zendo::core::app::info;
+use zendo::core::app::query;
 use zendo::core::music::Output;
 use zendo::core::music::State;
 use zendo::core::{app, music};

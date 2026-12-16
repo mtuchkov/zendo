@@ -1,14 +1,13 @@
 //! Find (docs/zendo/find.md): `alt-/` and `/` open the find panel; with an empty query it lists the
 //! recent files, with a query the files by path and then by text; the preview shows the selection.
 //! The search in the text runs on a worker: `settle_find` waits for it.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, draw_at, file_act, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, overlays};
 
 use zendo::core::{app as core_app, docs, editor, find, library, ui};

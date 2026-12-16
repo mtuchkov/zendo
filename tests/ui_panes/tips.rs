@@ -1,7 +1,5 @@
 //! The tips (docs/zendo/tips.md): the tip menu at start, after the music question at the first
 //! start, its option, and a tip in the status bar.
-use zendo::core::app::query;
-
 use crate::common;
 use common::rekey::{find, frame, screen};
 use common::{draw, key, repo};
@@ -12,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::app::Focus;
+use zendo::core::app::query;
 use zendo::core::music::Output;
 use zendo::core::{app, music, status, tips, tree};
 

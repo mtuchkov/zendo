@@ -1,8 +1,6 @@
 //! Write conflicts and the recovery of a backup `name~~` (docs/zendo/internals/file-writes/
 //! write-conflicts.md, WRITE-23 of file-writes.md): the runtime of the test on real files, each
 //! test in a repository of its own.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::file_act;
 
@@ -13,6 +11,7 @@ use std::fs as std_fs;
 use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::wake::SAVING_AFTER;
 use zendo::core::app::{FileOp, Focus, Mode};
 use zendo::core::{app as core_app, docs, editor, writes};

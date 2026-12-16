@@ -1,6 +1,4 @@
 //! The active panel and its mode (docs/zendo/internals/active-panel-and-overlays.md).
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, draw, file_act, key, repo, typ};
 use ratatui::crossterm::event::{
@@ -10,6 +8,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 use zendo::agent as zendo_agent;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
 use zendo::core::{agent as core_agent, app as core_app, docs, library, music, tips};
 use zendo::runtime::{Driver, clock};

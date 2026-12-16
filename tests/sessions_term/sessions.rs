@@ -1,7 +1,5 @@
 //! Claude Code sessions in terminals that zendo owns (docs/zendo/sessions.md), with the mock command
 //! line `zendo-mock-cli` in the place of `claude`.
-use zendo::core::app::query;
-
 use crate::common;
 use crate::common::session_key;
 use common::waits::{over, tick_until_told, within_three_runs};
@@ -10,6 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::{app, transcript};
 use zendo::procs;

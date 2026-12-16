@@ -1,13 +1,12 @@
 //! The font list of the theme picker (docs/zendo/fonts-tip.md): the list, the font that it sets by
 //! the recipe of the terminal, and the tip without a recipe.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Item, Mode};
 use zendo::runtime;
 use zendo::runtime::Driver as App;

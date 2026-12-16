@@ -6,13 +6,13 @@ use super::{DEV_BUILD, INSTALL_LINE, Msg, Out, RELEASE_BUILD, Update};
 #[test]
 fn a_newer_commit_stays() {
     let mut u = Update::default();
-    assert!(!u.found(None) && u.latest().is_none());
+    assert!(!u.found(None) && u.view().latest.is_none());
     assert!(u.found(Some("abc1234".to_string())));
     assert!(!u.found(None));
-    assert_eq!(u.latest().map(String::as_str), Some("abc1234"));
-    assert!(!u.upgrade_now());
+    assert_eq!(u.view().latest.as_deref(), Some("abc1234"));
+    assert!(!u.view().upgrades);
     u.upgrade();
-    assert!(u.upgrade_now());
+    assert!(u.view().upgrades);
 }
 
 // COMP-4, CMD-11: the version alone: a newer commit says so once, and the upgrade quits.
@@ -25,7 +25,7 @@ fn the_version_runs_alone() {
         [Out::Flash("a new version of zendo is available".into())]
     );
     assert_eq!(u.update(Msg::Upgrade), [Out::Quit]);
-    assert!(u.upgrade_now());
+    assert!(u.view().upgrades);
 }
 
 // VIEW-1, CMD-11: the view of the version gives the newer commit and the upgrade at the quit.
@@ -48,7 +48,7 @@ fn a_dev_build_does_not_upgrade() {
     let mut u = Update::of_build(true, false);
     assert_eq!(u.update(Msg::Upgrade), [Out::Flash(DEV_BUILD.into())]);
     assert!(DEV_BUILD.contains("install-dev.sh"), "{DEV_BUILD}");
-    assert!(!u.upgrade_now());
+    assert!(!u.view().upgrades);
     let mut released = Update::of_build(false, false);
     assert_eq!(released.update(Msg::Upgrade), [Out::Quit]);
 }
@@ -59,7 +59,7 @@ fn a_dev_build_does_not_upgrade() {
 fn a_release_build_takes_no_commit_of_main() {
     let mut u = Update::of_build(false, true);
     assert_eq!(u.update(Msg::Found(Some("abc1234".into()))), []);
-    assert!(u.latest().is_none());
+    assert!(u.view().latest.is_none());
     let mut from_git = Update::of_build(false, false);
     assert_eq!(
         from_git.update(Msg::Found(Some("abc1234".into()))),
@@ -78,5 +78,5 @@ fn the_upgrade_key_of_a_release_build_names_install_sh() {
         "{RELEASE_BUILD}"
     );
     assert!(INSTALL_LINE.ends_with("/install.sh | sh"), "{INSTALL_LINE}");
-    assert!(!u.upgrade_now());
+    assert!(!u.view().upgrades);
 }

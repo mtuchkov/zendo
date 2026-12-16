@@ -1,12 +1,11 @@
 //! The update suggestion (docs/zendo/cli/upgrade.md): a newer zendo shows as a message and an
 //! upgrade button in the top line, not as a key.
-use zendo::core::app::query;
-
 use crate::common;
 use common::{app, config, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::version::RELEASE_BUILD;
 use zendo::core::{app as core_app, version};
 use zendo::runtime;
@@ -69,7 +68,7 @@ async fn the_upgrade_button_upgrades() {
     let rows = draw(&mut a, 160, 30);
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
-    assert!(query::update(&a).upgrade_now() && query::quit(&a));
+    assert!(query::upgrades(&a) && query::quit(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -94,7 +93,7 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
     click(&mut a, at);
     let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(flash.contains("install-dev.sh"), "{flash}");
-    assert!(!query::update(&a).upgrade_now() && !query::quit(&a));
+    assert!(!query::upgrades(&a) && !query::quit(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -146,6 +145,6 @@ async fn the_upgrade_key_of_a_release_build_names_install_sh() {
         rows.iter().any(|r| r.contains(&flash)),
         "the whole message in 80 columns: {rows:#?}"
     );
-    assert!(!query::update(&a).upgrade_now() && !query::quit(&a));
+    assert!(!query::upgrades(&a) && !query::quit(&a));
     let _ = fs::remove_dir_all(&root);
 }

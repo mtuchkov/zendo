@@ -80,8 +80,8 @@ Until the end of the phase:
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
 - Step 8 reads `App` through `core::app::query`; the unit tests still read `state`.
-- Step 9 makes 20 fields private; tests set the focus with a message, unit tests of the core with
-  `focus_in`; `root_in` gives two loop tests their config folders.
+- Step 9 makes 20 fields private; tests set the focus with a message, core unit tests with
+  `focus_in`; `root_in` gives the loop tests with two notes their config folders.
 - Steps 19 to 21 type what `perform` calls for each component; for a command of the root, a function
   gives the data of the message, which `perform` builds. Step 22 types the sinks, which wrap at the
   entry of the loop; the guard stays untyped (ADR 0043). Step 23 types the read of the screen; input
