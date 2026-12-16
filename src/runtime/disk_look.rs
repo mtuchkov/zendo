@@ -39,12 +39,12 @@ pub fn look(look: &Look) -> Seen {
 
 /// The files whose backup `name~~` is there, with their stamps: of the entries of the notes
 /// folder, and of the open document `open`, whose backup is beside the file that a link names
-/// (WRITE-24, WRITE-28, S71-27, W72-5).
+/// (WRITE-24, WRITE-28, S71-27, W72-5). A link to no file is no backup (WRITE-40).
 fn backups(entries: &[DirEntry], open: Option<&Path>) -> BTreeMap<PathBuf, Stamp> {
     use std::os::unix::ffi::OsStrExt;
     let file_of = |backup: PathBuf| backup.as_os_str().as_bytes().strip_suffix(b"~~").map(|file| PathBuf::from(OsStr::from_bytes(file)));
-    let notes = entries.iter().map(DirEntry::path).filter(|p| atomic::is_backup(p)).filter_map(file_of);
-    let open = open.filter(|p| fs::symlink_metadata(atomic::backup_for(p)).is_ok()).map(Path::to_path_buf);
+    let notes = entries.iter().map(DirEntry::path).filter(|p| atomic::is_backup(p) && atomic::holds_backup(p)).filter_map(file_of);
+    let open = open.filter(|p| atomic::holds_backup(&atomic::backup_for(p))).map(Path::to_path_buf);
     notes.chain(open).map(|file| (file.clone(), stamp(&file))).collect()
 }
 

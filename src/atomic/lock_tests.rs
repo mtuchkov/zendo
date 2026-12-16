@@ -413,3 +413,23 @@ fn a_backup_that_links_to_nothing_stops_no_change() {
     assert_eq!(looked.err(), Some(Some(rustix_io::Errno::LOOP.raw_os_error())), "a link to itself cannot be looked at");
     assert!(super::backup_waits(&path).is_some(), "a backup that zendo cannot look at waits");
 }
+
+// WRITE-26, WRITE-40: one reading of a `name~~` for each place that asks whether a backup waits:
+// a file or a link to a file is a backup; no name, a link to nothing and a link through a file
+// are none; a name that zendo cannot look at, as a link to itself, counts as a backup.
+#[test]
+fn a_backup_is_a_name_that_names_a_file() {
+    let (files, _) = dirs("holds-backup");
+    let (file, backup) = (files.join("a.md"), files.join("a.md~~"));
+    fs::write(&file, "text\n").unwrap();
+    assert!(!super::holds_backup(&backup), "no name is no backup");
+    fs::write(&backup, "old\n").unwrap();
+    assert!(super::holds_backup(&backup), "a file is a backup");
+    let links = [(files.join("other"), true, "a link to a file"), (files.join("gone"), false, "a link to nothing"), (file.join("x"), false, "a link through a file"), (backup.clone(), true, "a link to itself")];
+    fs::write(files.join("other"), "old\n").unwrap();
+    for (target, waits, what) in links {
+        fs::remove_file(&backup).unwrap();
+        unix_fs::symlink(&target, &backup).unwrap();
+        assert_eq!(super::holds_backup(&backup), waits, "{what}");
+    }
+}

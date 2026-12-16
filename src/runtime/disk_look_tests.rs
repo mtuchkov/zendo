@@ -90,3 +90,19 @@ fn the_look_stamps_the_files_that_it_lists() {
     assert_eq!(look(&Look { root: root.clone(), notes: root.join("docs/notes"), ..Look::default() }).stamps, [], "no file to stamp");
     let _ = std_fs::remove_dir_all(&root);
 }
+
+// WRITE-40, WRITE-24: a `name~~` that is a link to no file is no backup: the look lists it neither
+// for a note nor for the open document.
+#[test]
+fn the_look_lists_no_backup_link_to_no_file() {
+    let root = repo("look-link-to-no-file");
+    std_fs::create_dir_all(root.join("docs/notes")).unwrap();
+    std_fs::write(root.join("docs/notes/a.md"), "# a\n").unwrap();
+    std_fs::write(root.join("docs/plan.md"), "# plan\n").unwrap();
+    unix_fs::symlink(root.join("gone"), root.join("docs/notes/a.md~~")).unwrap();
+    unix_fs::symlink(root.join("gone"), root.join("docs/plan.md~~")).unwrap();
+    let open = Some(root.join("docs/plan.md"));
+    let seen = look(&Look { root: root.clone(), notes: root.join("docs/notes"), open, ..Look::default() });
+    assert!(seen.backups.is_empty(), "{:?}", seen.backups);
+    let _ = std_fs::remove_dir_all(&root);
+}
