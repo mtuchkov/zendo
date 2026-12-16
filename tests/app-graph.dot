@@ -4410,12 +4410,14 @@ digraph app {
   "core::app::attention::fn" -> "setup::state::State" [label="reads"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::background::fn" -> "core::agent::Msg" [label="uses"];
+  "core::app::background::fn" -> "core::agent_log::Msg" [label="uses"];
   "core::app::background::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::background::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::background::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::App" [label="reads"];
   "core::app::background::fn" -> "core::app::App" [label="uses"];
+  "core::app::background::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::background::fn" -> "core::app::sub::Sub" [label="uses"];
   "core::app::background::fn" -> "core::background::Bg" [label="uses"];
@@ -7295,6 +7297,7 @@ digraph app {
   "core::background::Msg" -> "procs::Proc" [label="has"];
   "core::background::Out" -> "core::background::Cmd" [label="has"];
   "core::background::Out" -> "core::background::Group" [label="has"];
+  "core::background::Out" -> "core::shared::LogFailure" [label="has"];
   "core::background::fn" -> "core::background::Bg" [label="reads"];
   "core::background::fn" -> "core::background::Bg" [label="uses"];
   "core::background::fn" -> "core::background::Cmd" [label="uses"];
@@ -11057,7 +11060,6 @@ digraph app {
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
   "runtime::fn" -> "text::editor::date::DateFormat" [label="uses"];
-  "runtime::perform::Context" -> "core::app::msg::Msg" [label="has"];
   "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform::Context" -> "runtime::perform_files::Placed" [label="has"];
   "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
