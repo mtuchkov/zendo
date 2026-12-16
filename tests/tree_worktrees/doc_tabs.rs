@@ -263,25 +263,25 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let d = scratch("outside");
     let root = d.join("repo");
     let mut a = on_a(&root);
+    a.freeze();
     ctrl_click(&mut a, "outside.md", 2);
     assert!(current(&a).ends_with("outside.md"));
-    let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
-    t.draw(|f| a.draw(f)).unwrap();
-    let buf = t.backend().buffer().clone();
-    let x = (0..119)
-        .find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u")
-        .expect("the tab");
+    let (paths, index) = tabs(&a);
+    assert!(
+        paths.len() == 2 && paths[1].ends_with("outside.md") && index == 1,
+        "the tabs after the click on the link outside: {paths:?}, active {index}"
+    );
     let theme = *info::theme(&a);
-    assert_eq!(buf[(x, 1)].bg, theme.danger, "the active tab outside");
+    assert_eq!(
+        tab_colors(&mut a, "outside.md").1,
+        theme.danger,
+        "the active tab outside"
+    );
     // An inactive tab outside: the danger ink on the page, told apart from the active one.
     alt(&mut a, ',');
-    t.draw(|f| a.draw(f)).unwrap();
-    let buf = t.backend().buffer().clone();
-    let x = (0..119)
-        .find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u")
-        .expect("the tab");
+    assert_eq!(tabs(&a).1, 0, "the active tab after alt+,: {:?}", tabs(&a));
     assert_eq!(
-        (buf[(x, 1)].fg, buf[(x, 1)].bg),
+        tab_colors(&mut a, "outside.md"),
         (theme.danger, theme.bg),
         "the inactive tab outside"
     );
