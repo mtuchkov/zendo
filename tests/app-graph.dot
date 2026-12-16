@@ -4103,8 +4103,8 @@ digraph app {
   "bin::zendo-mock-lsp::script::Script" -> "bin::zendo-mock-lsp::script::fn" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "atomic::fn" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "core::app::cmd::Cmd" [label="uses"];
-  "bin::zendo-mock-panic::main::fn" -> "core::app::cmd::Own" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "core::app::msg::Msg" [label="uses"];
+  "bin::zendo-mock-panic::main::fn" -> "core::tips::Cmd" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::executor::Executor" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::frames::Writer" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::perform::Context" [label="uses"];

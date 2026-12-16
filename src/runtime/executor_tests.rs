@@ -7,7 +7,7 @@ use super::{Context, Executor};
 use crate::agent::AgentHandle;
 use crate::agent::api::Api;
 use crate::core::app::{Cmd, Msg, Own, Task};
-use crate::core::{agent as core_agent, app, docs, find, library, link, music, tree, writes};
+use crate::core::{agent as core_agent, app, docs, find, library, link, music, tips, tree, writes};
 use crate::docs::disk as docs_disk;
 use crate::keys;
 use crate::runtime::{digest, test_folder};
@@ -1359,12 +1359,29 @@ async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
 /// The asks of the test of the own thread whether zendo ends by a panic, so far.
 static ASKED_IF_STOPPED: AtomicUsize = AtomicUsize::new(0);
 
-/// A command was performed in a test of the stop that comes after the start of the command.
+/// A command was performed in the test of the own thread.
+static PERFORMED_ON_A_THREAD: AtomicBool = AtomicBool::new(false);
+
+/// A command was performed in the test of the late command.
 static PERFORMED_LATE: AtomicBool = AtomicBool::new(false);
 
-fn marks_late(_: Cmd, _: &Context) -> Vec<Msg> {
-    PERFORMED_LATE.store(true, Ordering::SeqCst);
-    Vec::new()
+/// A command that is not in order and that no service takes: it goes to a thread of its own.
+fn plain() -> Cmd {
+    let command = Cmd::Tips {
+        ask: tips::Cmd::Load(Default::default()),
+        layers: Default::default(),
+    };
+    assert!(
+        !command.in_order(),
+        "the command of the test goes to the lane"
+    );
+    command
+}
+
+/// The answers until each sender of them is gone: each thread of a command is at its end then.
+async fn threads_ended(answers: &mut UnboundedReceiver<Msg>) -> bool {
+    let ended = async { while answers.recv().await.is_some() {} };
+    time::timeout(WITHIN, ended).await.is_ok()
 }
 
 // FAIL-9 (ADR 0044): a panic that comes after the loop started a command on a thread of its own,
@@ -1375,39 +1392,50 @@ async fn a_command_on_its_own_thread_is_not_performed_after_the_stop() {
     fn stopped() -> bool {
         ASKED_IF_STOPPED.fetch_add(1, Ordering::SeqCst) > 0
     }
+    fn marks(_: Cmd, _: &Context) -> Vec<Msg> {
+        PERFORMED_ON_A_THREAD.store(true, Ordering::SeqCst);
+        Vec::new()
+    }
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_stopping((marks_late, stopped), Context::default(), results);
-    executor.run(Cmd::LoadState { root: "r".into() });
+    let mut executor = Executor::start_stopping((marks, stopped), Context::default(), results);
+    executor.run(plain());
     executor.finish(LIMIT);
     drop(executor);
-    let ended = time::timeout(WITHIN, async { while answers.recv().await.is_some() {} }).await;
-    assert!(ended.is_ok(), "the thread of the command did not end");
+    assert!(
+        threads_ended(&mut answers).await,
+        "the thread of the command did not end"
+    );
     assert_eq!(
         ASKED_IF_STOPPED.load(Ordering::SeqCst),
         2,
         "the loop and the thread ask"
     );
     assert!(
-        !PERFORMED_LATE.load(Ordering::SeqCst),
+        !PERFORMED_ON_A_THREAD.load(Ordering::SeqCst),
         "performed after the stop"
     );
 }
 
 // FAIL-9 (ADR 0044): a command that the exit does late, on a thread of its own, is not performed
-// once zendo ends by a panic; the exit waits for the end of that thread.
+// once zendo ends by a panic.
 #[tokio::test]
 async fn a_late_command_is_not_performed_after_the_stop() {
     fn stopped() -> bool {
         true
     }
-    let (results, _answers) = unbounded_channel();
-    let mut executor = Executor::start_stopping((marks_late, stopped), Context::default(), results);
-    let left = executor.do_late(
-        vec![Cmd::LoadState { root: "r".into() }],
-        Instant::now() + LIMIT,
-    );
+    fn marks(_: Cmd, _: &Context) -> Vec<Msg> {
+        PERFORMED_LATE.store(true, Ordering::SeqCst);
+        Vec::new()
+    }
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((marks, stopped), Context::default(), results);
+    executor.do_late(vec![plain()], Instant::now() + LIMIT);
     executor.finish(LIMIT);
-    assert!(left.is_empty(), "the late command had its turn");
+    drop(executor);
+    assert!(
+        threads_ended(&mut answers).await,
+        "the thread of the late command did not end"
+    );
     assert!(
         !PERFORMED_LATE.load(Ordering::SeqCst),
         "performed after the stop"

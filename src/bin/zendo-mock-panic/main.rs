@@ -26,7 +26,8 @@ use std::time::{Duration, Instant};
 use std::{env, fs as std_fs, io, thread};
 use tokio::sync::mpsc;
 use zendo::atomic;
-use zendo::core::app::{Cmd, Msg, Own};
+use zendo::core::app::{Cmd, Msg};
+use zendo::core::tips;
 use zendo::runtime::perform::Context;
 use zendo::runtime::{Executor, frames, terminal, tty};
 
@@ -103,11 +104,8 @@ fn tell_the_writer() {
 fn add_report(log: &Path, report: &str) -> io::Result<()> {
     append(log, report)?;
     let dir = log.parent().and_then(Path::parent).unwrap_or(log);
-    let tried = atomic::in_place(
-        &dir.join(".zendo/locks"),
-        &dir.join("note.md"),
-        "written after the panic",
-    );
+    let tried = atomic::lock(&dir.join(".zendo/locks"), &dir.join("note.md"))
+        .and_then(|locked| locked.write(None, b"written after the panic"));
     append(log, &format!("a write after the panic: {tried:?}\n"))
 }
 
@@ -133,12 +131,12 @@ fn command_panics(mode: &str) {
     let (results, _answers) = mpsc::unbounded_channel();
     let executor = Executor::start_with(bomb, Context::new(PathBuf::new()), results);
     executor.run(match mode {
-        "ordered" => Cmd::Write {
-            file: Own::State,
-            text: "boom".to_string().into(),
-        },
-        _ => Cmd::LoadState {
+        "ordered" => Cmd::LoadState {
             root: PathBuf::new(),
+        },
+        _ => Cmd::Tips {
+            ask: tips::Cmd::Load(PathBuf::new()),
+            layers: Default::default(),
         },
     });
     // The loop of zendo waits for its next message here; the panic ends the program first.
@@ -165,16 +163,20 @@ fn after_the_stop(dir: &Path) {
     let _ = PERFORMED.set(dir.join("performed"));
     let held = atomic::lock(&locks, &note).expect("the lock of the note, before the stop");
     atomic::stop();
-    let (results, _answers) = mpsc::unbounded_channel();
+    let (results, mut answers) = mpsc::unbounded_channel();
     let mut executor = Executor::start_with(marks, Context::new(dir.to_path_buf()), results);
-    executor.run(Cmd::Write {
-        file: Own::State,
-        text: "after the stop".to_string().into(),
-    });
     executor.run(Cmd::LoadState {
         root: PathBuf::new(),
     });
+    executor.run(Cmd::Tips {
+        ask: tips::Cmd::Load(PathBuf::new()),
+        layers: Default::default(),
+    });
     executor.finish(Duration::from_secs(10));
+    // Each thread of a command holds a sender of the answers until its end: when the last one
+    // went, a command on a thread of its own that was performed has made its file.
+    drop(executor);
+    while answers.blocking_recv().is_some() {}
     let tries = [
         ("locked write", held.write(None, b"new")),
         ("keep beside", held.keep_beside(b"new")),

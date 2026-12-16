@@ -335,8 +335,8 @@ impl Executor {
         let end = Instant::now() + limit;
         let mut board = None;
         if !mem::replace(&mut self.finished, true) {
-            // Each way out ends here, a panic too: the digest of the minute goes to the log
-            // before it ends (FRAME-9, S81-19).
+            // Each way out but a panic ends here: the digest of the minute goes to the log before
+            // it ends (FRAME-9, S81-19).
             let last = self.minutes.borrow_mut().flush();
             // The records that the limit dropped and that no record counted go too (S81-90).
             let dropped = self.budget.borrow_mut().dropped();
@@ -365,12 +365,13 @@ impl Executor {
     }
 }
 
-/// Each way out of the loop ends the executor: also an error of the draw and a panic do the
-/// writes and the events of the log that end within the time limit (WRITE-7, TELEM-9).
+/// Each way out of the loop but a panic ends the executor: also an error of the draw does the
+/// writes and the events of the log that end within the time limit (WRITE-7, TELEM-9). A panic
+/// ends the program in its hook, and no thread unwinds to here (FAIL-9).
 impl Drop for Executor {
     fn drop(&mut self) {
-        // The exit gave up already, and a way out with no exit (an error of the draw, a panic)
-        // waits only to the time limit too: a write in place that stops keeps its backup, which
+        // The exit gave up already, and a way out with no exit (an error of the draw) waits only
+        // to the time limit too: a write in place that stops keeps its backup, which
         // the next start reconciles (WRITE-7, FAIL-7, S76-2).
         if !self.given_up {
             let _ = self.finish(EXIT_LIMIT);
