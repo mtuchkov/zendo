@@ -17,6 +17,18 @@ pub(super) struct Slot {
     screen: Option<Snap>,
 }
 
+/// The ask of the quit for the facts of the terminals at this moment (TERM-18, TICKET-1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum QuitAsk {
+    /// No quit asks.
+    #[default]
+    None,
+    /// The quit asked, and the answer has not come.
+    Waits,
+    /// The answer came: the count of the programs that ran at it, with which the quit decides.
+    Told(usize),
+}
+
 pub struct Terminals {
     /// The command line; `None`: the one of the agent profile.
     command: Option<Command>,
@@ -52,9 +64,8 @@ pub struct Terminals {
     ended: Vec<usize>,
     finished: Vec<usize>,
     messages: Vec<(usize, Message)>,
-    /// The quit asked the service for the facts of this moment: none while their answer has not
-    /// come, then the count of the programs that run at the answer, with which the quit decides.
-    pub(super) told: Option<Option<usize>>,
+    /// Where the ask of the quit for the facts of this moment is.
+    pub(super) told: QuitAsk,
     /// The ticket of the last ask of the quit: only its answer counts (TICKET-1).
     pub(super) asked: u64,
     /// For the spinners.
@@ -83,7 +94,7 @@ impl Default for Terminals {
             ended: Vec::new(),
             finished: Vec::new(),
             messages: Vec::new(),
-            told: None,
+            told: QuitAsk::None,
             asked: 0,
             born: None,
         }

@@ -1,5 +1,5 @@
 //! The shells of the terminals, as the model knows them (docs/zendo/terminal/terminal.md).
-use super::{SESSIONS, TERMINALS, TermCmd, Terminals, agent, shell};
+use super::{QuitAsk, SESSIONS, TERMINALS, TermCmd, Terminals, agent, shell};
 use crate::session::output::Output;
 
 impl Terminals {
@@ -75,7 +75,8 @@ impl Terminals {
 
     /// The quit decides whether a command runs in a terminal: with a terminal that runs, the quit
     /// asks the service once and goes on with its answer. The service answers with a look at each
-    /// shell at the ask, so a command that started a moment ago counts (TERM-18); the news that
+    /// shell at the ask, so a command that the shell started before the ask counts (its group
+    /// holds the terminal; a line typed a moment before may not have started yet) (TERM-18); the news that
     /// the threads of the terminals tell on their own is no answer, and neither is the answer to an
     /// earlier ask (TICKET-1). The count of the programs that run: zero when no slot runs (the
     /// slots hold the agent sessions and the terminals), else the count at the answer, also when
@@ -84,29 +85,32 @@ impl Terminals {
         if self.slots.iter().all(Option::is_none) {
             return Some(0);
         }
-        if self.told.is_none() {
-            self.told = Some(None);
+        if self.told == QuitAsk::None {
+            self.told = QuitAsk::Waits;
             self.asked = self.asked.wrapping_add(1);
             asks.push(TermCmd::Tell { ticket: self.asked });
         }
-        self.told.flatten()
+        match self.told {
+            QuitAsk::Told(n) => Some(n),
+            QuitAsk::None | QuitAsk::Waits => None,
+        }
     }
 
     /// The service answered the ask of the quit with the ticket `ticket` (`TermCmd::Tell`), and
     /// its facts apply: the answer to the last ask keeps the count of the programs that run.
     pub(in crate::core::terms_io) fn answered(&mut self, ticket: u64) {
-        if ticket == self.asked && self.told.is_some() {
-            self.told = Some(Some(self.count()));
+        if ticket == self.asked && self.told != QuitAsk::None {
+            self.told = QuitAsk::Told(self.count());
         }
     }
 
     /// The quit waits for the facts of the service: it asked, and it did not decide yet.
     pub fn quit_waits(&self) -> bool {
-        self.told.is_some()
+        self.told != QuitAsk::None
     }
 
     /// The quit decided, or a step called it off: the next one asks for the facts again.
     pub(in crate::core::terms_io) fn forget_ask(&mut self) {
-        self.told = None;
+        self.told = QuitAsk::None;
     }
 }
