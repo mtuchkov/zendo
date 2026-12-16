@@ -133,6 +133,7 @@ pub(crate) fn writes_news(app: &mut App, cmds: &mut Commands, news: docs::News) 
         match out {
             docs::Out::Writes(writes::Out::Go(steps)) => written(app, cmds, steps),
             docs::Out::Writes(writes::Out::Failed { path, error, stopped }) => not_written(app, cmds, path, error, stopped),
+            docs::Out::Writes(writes::Out::Placed { asked, at }) => files_apply::note_placed(app, cmds, &asked, &at),
             out => files_apply::docs_said(app, cmds, out),
         }
     }

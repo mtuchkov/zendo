@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
 use crate::agent::{AgentHandle, Event};
-use crate::core::app::{Cmd, Msg};
+use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::terms_io::TermCmd;
@@ -31,6 +31,8 @@ pub struct Services {
     agent: Option<AgentHandle>,
     /// The journal worker of the message board, started with its first ask.
     journal: Option<super::board_worker::JournalWorker>,
+    /// The copies to the clipboard of the system, in their order (PANES-69).
+    pub(super) copying: super::copy_worker::Copying,
     /// The Claude Code sessions and the shells in their terminals.
     terms: Sessions,
     /// The log of the actions of the user; off until the start of the program turns it on
@@ -55,6 +57,7 @@ impl Services {
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
         let servers = super::lsp_servers::Servers::new(sink.clone());
+        let copying = super::copy_worker::Copying::new(sink.clone());
         Self {
             sink,
             wake: terms.changed.clone(),
@@ -62,6 +65,7 @@ impl Services {
             walk: super::find::walk,
             agent: None,
             journal: None,
+            copying,
             terms,
             telemetry: Default::default(),
             speaker,
@@ -248,14 +252,23 @@ impl Services {
                 self.term(term);
                 return None;
             }
-            Cmd::Record(event) => {
-                self.telemetry.record(event);
+            // The writer of the telemetry owns the write of the event (TELEM-5, TELEM-11); the
+            // take of it runs under the guard (COMMAND-10).
+            Cmd::Safe(record @ SafeCmd::Record(_)) => {
+                let telemetry = &mut self.telemetry;
+                super::guard::safe(&self.sink, record, |record| {
+                    if let SafeCmd::Record(event) = record {
+                        telemetry.record(event);
+                    }
+                });
                 return None;
             }
             Cmd::Music(ask) => {
                 super::perform_music::music(&mut self.speaker, ask);
                 return None;
             }
+            // The worker of the copies takes them in their order, off the lane (PANES-69).
+            Cmd::Copies(ask) => return self.copying.take(ask),
             Cmd::Lsp(LspCmd::Send(run, command)) => {
                 self.servers.send(&run, command);
                 return None;

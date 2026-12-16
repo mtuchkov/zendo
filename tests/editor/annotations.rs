@@ -9,10 +9,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 use zendo::core::app::{Cmd, Focus, Msg, Pointed, Target, Under, fit};
+use zendo::core::copies;
 use zendo::core::docs::Cmd as DocsCmd;
 use zendo::core::editor::{
-    Annotated, Annotation, Cmd as EditorCmd, Geometry, Msg as EditorMsg, News as EditorNews, Pass,
-    read,
+    Annotated, Annotation, Geometry, Msg as EditorMsg, News as EditorNews, Pass, read,
 };
 use zendo::runtime::{Driver, clock};
 use zendo::text::ink::{Ink, Row};
@@ -309,54 +309,33 @@ fn click_on(a: &Driver, row: usize) -> Msg {
     })
 }
 
-// DOC-23: a click on an annotation gives the core the message of that annotation, which goes to
-// its source; the cursor does not go into it.
+// DOC-22: a click on an annotation, or on a place that the structure reserved, keeps the cursor
+// out of it; the message of the annotation goes up to the root with the click (DOC-23,
+// `a_click_on_an_annotation_tells_its_message`), and no command goes to the runtime: no source
+// of annotations runs.
 #[tokio::test]
-async fn a_click_on_an_annotation_gives_its_message() {
+async fn a_click_on_an_annotation_keeps_the_cursor_out() {
     let (root, mut a) = opened("annotations-click", THREE);
     ask(&mut a, &[]);
     answer(&mut a, &AUTHORS);
     let author = shown(&a).rows[METHODS[1]] - 1;
     let before = a.docs.writer().view().cursor();
     let cmds = a.commands_of(click_on(&a, author), clock::now());
-    let clicks: Vec<u64> = cmds
-        .iter()
-        .filter_map(|c| {
-            if let Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { click, .. })) = c {
-                Some(*click)
-            } else {
-                None
-            }
-        })
-        .collect();
-    assert_eq!(
-        clicks,
-        [2],
-        "the message of the author row of the second method"
+    assert!(
+        !cmds
+            .iter()
+            .any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(_)))),
+        "{cmds:?}"
     );
     assert_eq!(
         a.docs.writer().view().cursor(),
         before,
         "the cursor stays out of the annotation"
     );
-    let text = shown(&a).rows[METHODS[1]];
-    let cmds = a.commands_of(click_on(&a, text), clock::now());
-    assert!(
-        !cmds
-            .iter()
-            .any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))),
-        "a click on text gives no message of an annotation"
-    );
-    // A2: a place that the structure reserved has no message before its answer.
+    // A2: a place that the structure reserved, before its answer.
     ask(&mut a, &[(10, 1)]);
     let place = shown(&a).rows[10] - 1;
-    let cmds = a.commands_of(click_on(&a, place), clock::now());
-    assert!(
-        !cmds
-            .iter()
-            .any(|c| matches!(c, Cmd::Docs(DocsCmd::Editor(EditorCmd::Annotation { .. })))),
-        "a reserved place with no answer gives no message"
-    );
+    a.commands_of(click_on(&a, place), clock::now());
     assert!(
         !shown(&a).note[a.docs.writer().view().row()],
         "the cursor stays out of it"
@@ -705,7 +684,7 @@ fn copied(a: &mut Driver) -> String {
     let cmds = a.commands_of(y, clock::now());
     cmds.into_iter()
         .find_map(|c| {
-            if let Cmd::Copy(text) = c {
+            if let Cmd::Copies(copies::Cmd::Copy(text)) = c {
                 Some(text)
             } else {
                 None

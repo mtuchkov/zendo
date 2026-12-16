@@ -153,9 +153,6 @@ pub enum News {
 pub enum Cmd {
     /// Make room for the text of a save of `bytes` bytes, with its pages, off the loop (BUDGET-1).
     Spare { bytes: usize },
-    /// The user clicked an annotation of the document `path`: its source takes the message of the
-    /// annotation (DOC-23). No source of annotations runs yet.
-    Annotation { path: PathBuf, click: u64 },
 }
 
 /// What the editor tells its parent.
@@ -171,12 +168,14 @@ pub enum Out {
     History { log: Loglet, text: text_shared::Shared },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
     SaveText((text_shared::Shared, bool)),
-    /// A command for the runtime: the room of a first save, the message of an annotation.
+    /// A command for the runtime: the room of a first save.
     Do(Cmd),
     /// The read cursor moved over this many words or chars: they count as work.
     Steps(u32),
     /// A click of the read view was on an annotation: the cursor does not go into it (DOC-22).
-    OnAnnotation,
+    /// `click`: the message of the annotation; none for a place whose content did not come yet
+    /// (DOC-23).
+    OnAnnotation { click: Option<u64> },
 }
 
 /// The active editor of the writer after the message.

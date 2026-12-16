@@ -4,8 +4,8 @@ use super::{App, Cmd, Commands, PointerMsg, paste_text, pointer_msg};
 use crate::core::app::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{selection, step, wake};
-use crate::core::pointer;
 use crate::core::pointer::Context as PointerContext;
+use crate::core::{copies, pointer};
 use crate::text::select::Region;
 use crate::text::select::Selection;
 use ratatui::crossterm::event::KeyCode;
@@ -58,9 +58,12 @@ fn the_text_of_the_screen_goes_to_the_clipboard() {
         chat: false,
     };
     let cmds = step::update(&mut app, Msg::Mouse(text), at);
-    let copies: Vec<&Cmd> = cmds.iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
+    let copies: Vec<&Cmd> = cmds
+        .iter()
+        .filter(|c| matches!(c, Cmd::Copies(_)))
+        .collect();
     assert!(
-        matches!(&copies[..], [Cmd::Copy(t)] if t == "word"),
+        matches!(&copies[..], [Cmd::Copies(copies::Cmd::Copy(t))] if t == "word"),
         "one copy: {cmds:?}"
     );
     let mut cmds = Commands::default();

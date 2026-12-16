@@ -1,4 +1,4 @@
-use super::Cmd;
+use super::{Cmd, SafeCmd};
 use crate::agent::api::Api;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::Latest;
@@ -74,7 +74,7 @@ fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not(
 // the look at the fonts reads beside it, and the loop writes an escape sequence itself.
 #[test]
 fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
-    use crate::core::fonts::Cmd as FontsCmd;
+    use crate::core::fonts::{Cmd as FontsCmd, SafeCmd as FontsSafe};
     let set = FontsCmd::Set {
         recipes: "recipes.toml".into(),
         terminal: "kitty".into(),
@@ -88,8 +88,9 @@ fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
         terminal: "kitty".into(),
     };
     assert!(!Cmd::Fonts(look).in_order(), "a look at the fonts");
+    let escape = FontsSafe::Escape("\x1b[1m".into());
     assert!(
-        !Cmd::Fonts(FontsCmd::Escape("\x1b[1m".into())).in_order(),
+        !Cmd::Safe(SafeCmd::Fonts(escape)).in_order(),
         "an escape sequence"
     );
 }
@@ -114,4 +115,45 @@ fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
     assert!(Cmd::LinkOpen(find).in_order(), "a search of a link");
     let open = LinkCmd::Open("https://example.com".into());
     assert!(!Cmd::LinkOpen(open).in_order(), "a web address");
+}
+
+// NOTE-35, FILES-13, ADR 0042: the core follows the file of a new note after the writes that it
+// asked for before, so `NoteFollowed` keeps its order; a cancel goes at once, the event of the
+// telemetry goes to its writer, and the loop writes the bell and an escape sequence itself.
+#[test]
+fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
+    use crate::core::app::Task;
+    use crate::core::{attention, fonts};
+    use crate::telemetry::{Event, Trigger};
+    use chrono::DateTime;
+    let follow = SafeCmd::NoteFollowed {
+        asked: "/r/docs/new.md".into(),
+    };
+    assert!(Cmd::Safe(follow).in_order(), "the follow of a note");
+    let event = Event {
+        at: DateTime::UNIX_EPOCH,
+        pane: Pane::Global,
+        action: "quit",
+        trigger: Trigger::Key,
+        wait: None,
+    };
+    let others = [
+        SafeCmd::Cancel(Task::Step, Latest::<()>::default().start().0),
+        SafeCmd::Record(event),
+        SafeCmd::Attention(attention::SafeCmd::Ring),
+        SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into())),
+    ];
+    for other in others {
+        assert!(!Cmd::Safe(other.clone()).in_order(), "{other:?}");
+    }
+}
+
+// PANES-13, COMMAND-8, ADR 0042: a copy is no command of the lane: no write of a document waits
+// behind a tool of the clipboard; the line of the log of the start keeps its order, as the
+// signals of a quit do.
+#[test]
+fn a_copy_is_out_of_the_lane_and_the_log_of_the_start_is_in_it() {
+    use crate::core::{agent_log, copies};
+    assert!(!Cmd::Copies(copies::Cmd::Copy("word".into())).in_order());
+    assert!(Cmd::AgentLog(agent_log::Cmd::Append(vec!["zendo: trusted".into()])).in_order());
 }

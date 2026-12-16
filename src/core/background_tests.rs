@@ -1,5 +1,6 @@
 //! The background processes alone (COMP-4).
 use super::{Background, Bg, Cmd, Duration, FORCE_AFTER, Group, Instant, Msg, Out, Proc};
+use crate::core::shared::LogFailure;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
@@ -166,6 +167,27 @@ fn a_stop_that_does_not_end_goes_by_force() {
     let text = "zendo did not stop job 8: its group 8 is not a background process";
     assert_eq!(refused, [Out::Flash(text.into())]);
     assert_eq!(b.list.iter().map(|b| b.pgid).collect::<Vec<_>>(), [7]);
+}
+
+// COMMAND-8, FAIL-1, COMP-3, #354: the log of a stop that zendo cannot append goes up to the
+// parent each time, which gives it to the one owner of the log file; the background processes
+// keep no state for it, and the stop itself went on.
+#[test]
+fn a_log_of_the_stops_that_fails_goes_up() {
+    let (mut b, at) = (Background::default(), Instant::now());
+    let failure = LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
+    };
+    let failed = || Msg::LogFailed(failure.clone());
+    assert_eq!(
+        b.update(failed(), at, &[]),
+        [Out::LogFailed(failure.clone())]
+    );
+    assert_eq!(
+        b.update(failed(), at, &[]),
+        [Out::LogFailed(failure.clone())]
+    );
 }
 
 type Places = (Option<Rect>, Vec<(Rect, u32, bool)>);

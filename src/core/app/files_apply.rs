@@ -1,6 +1,6 @@
 //! The app side of the file actions: what an out-message of the library changes in the chat, the
 //! sessions, the tree and the focus (ADR 0008).
-use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, Path, PathBuf, Refusal};
+use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, Path, PathBuf, Refusal, SafeCmd};
 use crate::core::{agent, docs, editor, logs, titles, transcript, writes};
 use crate::core::app::{Task, cmd, events, field_keys, files, files_open, find, info, library, library_said, new, version, work, write_large};
 use crate::core::app::chip_keys::tools;
@@ -27,8 +27,9 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         // where it asks for it (`files::save`).
         docs::Out::Editor(editor::Out::History { .. } | editor::Out::SaveText(_)) => {}
         // A move by words counts as work where the read keys move (`read::move_word`), and a click
-        // keeps the cursor out of an annotation where the click is (`read::click_annotation`).
-        docs::Out::Editor(editor::Out::Steps(_) | editor::Out::OnAnnotation) => {}
+        // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
+        // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
+        docs::Out::Editor(editor::Out::Steps(_) | editor::Out::OnAnnotation { .. }) => {}
         docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         docs::Out::Work(out) => work::work_said(app, cmds, out),
@@ -41,9 +42,11 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         // tell (`note_tabs::tabs_msg`); a question of the colors that is not new and an answer
         // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
         docs::Out::Tabs(_) => {}
-        docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Cancel(Task::TabsWhose(session), ticket)),
+        docs::Out::BackupFailed(path) => super::conflict::backup_failed(app, &path),
+        docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket))),
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         docs::Out::Cmd(cmd) => cmds.files.push(cmd),
+        docs::Out::Cancel { task, ticket } => cmds.files.push(Cmd::Safe(SafeCmd::Cancel(task, ticket))),
         docs::Out::Large(out) => write_large::told(app, cmds, out),
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
@@ -82,7 +85,7 @@ pub(crate) fn note_placed(app: &mut App, cmds: &mut Commands, asked: &Path, at: 
     docs_msg(app, cmds, docs::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf(), follow: docs::Follow::Now });
     keys_moved(app, cmds, asked, at);
     events::agent_msg(app, cmds, agent::Msg::Titles(titles::Msg::Moved { old: asked.to_path_buf(), new: at.to_path_buf() }));
-    cmds.push(Cmd::NoteFollowed { asked: asked.to_path_buf() });
+    cmds.push(Cmd::Safe(SafeCmd::NoteFollowed { asked: asked.to_path_buf() }));
     info::flash(app, format!("saved as {}: a file with the first name is there", info::rel(app, at)));
 }
 
@@ -169,7 +172,7 @@ pub(crate) fn file_moved(app: &mut App, cmds: &mut Commands, old: &Path, target:
     keys_moved(app, cmds, old, target);
     // The editors, the writes and the visit followed the file in the docs group (`Docs::update`).
     events::agent_msg(app, cmds, agent::Msg::Titles(titles::Msg::Moved { old: old.to_path_buf(), new: target.to_path_buf() }));
-    cmds.push(Cmd::NoteFollowed { asked: old.to_path_buf() });
+    cmds.push(Cmd::Safe(SafeCmd::NoteFollowed { asked: old.to_path_buf() }));
     info::scan_tree(app, cmds);
     // Show the file under its new name, also when a name filter found it.
     super::tree::close_filter(app, cmds);
@@ -214,6 +217,12 @@ pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refus
     let why = match refusal {
         Refusal::Exists => return undo_move(app, cmds, &op, "a file with that name exists".to_string()),
         Refusal::Failed(error) => error,
+        // The core asks the backups to look at the two files, so that the question shows
+        // (WRITE-26, WRITE-23).
+        Refusal::Waits { path, why } => {
+            super::conflict::look(app, cmds, path);
+            why
+        }
     };
     let text = match &op {
         FileOp::Delete { .. } => format!("delete failed: {why}"),

@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 use super::clock;
 use super::perform::{Context, perform};
 use crate::agent::Event;
-use crate::core::app::{App, At, Cmd, Commands, Config, Msg, fit, lsp, new, step, sub};
+use crate::core::app::{App, At, Cmd, Commands, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rekey};
 use crate::runtime::syntax_load;
@@ -121,7 +121,7 @@ impl Driver {
         let mut waiting: VecDeque<Cmd> = commands.into();
         while let Some(command) = waiting.pop_front() {
             // Each command is done at once, so no task waits when a cancel comes (TICKET-8).
-            if matches!(command, Cmd::Cancel(..)) {
+            if matches!(command, Cmd::Safe(SafeCmd::Cancel(..))) {
                 continue;
             }
             // A test rings no bell and does not change the clipboard of the machine: the

@@ -6,6 +6,7 @@ pub mod block_sum;
 mod board_worker;
 pub mod budget;
 pub mod clock;
+mod copy_worker;
 pub mod digest;
 pub mod disk_look;
 mod driver;

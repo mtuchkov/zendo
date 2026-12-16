@@ -4,8 +4,8 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
-    agent, attention, background, base_pick, codex_trust, docs, fonts, link_open, lsp, music,
-    pointer, rekey, status, syntax_ask, tips, version, watch_limit,
+    agent, agent_log, attention, background, base_pick, codex_trust, copies, docs, fonts,
+    link_open, lsp, music, pointer, rekey, status, syntax_ask, tips, version, watch_limit,
 };
 
 /// What can change the state. A message holds data only (MSG-6).
@@ -53,11 +53,6 @@ pub enum Msg {
     /// question (COMP-5): the source of the tree tells with it that the limit of the watches of
     /// the user stopped the watch of the folders of the tree (FILES-104).
     WatchLimit(watch_limit::Msg),
-    /// A new note got the file `at`: a file with the name `asked` was there (NOTE-35).
-    NotePlaced {
-        asked: PathBuf,
-        at: PathBuf,
-    },
     /// An answer of the runtime to the search of a link, which the root passes on to it (COMP-5,
     /// COMP-6): what the link at a cursor opens (LINK-3, TICKET-1), and whether the program of the
     /// system took a web address (LINK-4, LINK-12).
@@ -97,8 +92,15 @@ pub enum Msg {
     /// slot, the sound button.
     Attention(attention::Msg),
     /// A message of the background processes, which the root passes on to them (COMP-5): the
-    /// runtime tells with it a scan of the process tree, and a group that got no stop signal.
+    /// runtime tells with it a scan of the process tree, a group that got no stop signal, and a
+    /// line of a stop that did not go into the log (COMMAND-8).
     Background(background::Msg),
+    /// A message of the copies, which the root passes on to them (COMP-5): the runtime tells with
+    /// it a copy that no tool of the clipboard of the system took (COMMAND-8).
+    Copies(copies::Msg),
+    /// A message of the log of the start, which the root passes on to it (COMP-5): the runtime
+    /// tells with it a line that did not go into the log (COMMAND-8).
+    AgentLog(agent_log::Msg),
     /// A message of the change of a key, which the root passes on to it (COMP-5): the runtime
     /// tells with it the end of a write of the keys and the answer of the light model (REKEY-2,
     /// REKEY-7, REKEY-27).

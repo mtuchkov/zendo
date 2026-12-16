@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::{Cmd, Focus, Mode, Msg, Task, Ticket, fit, note_tabs, step};
+use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs, step};
 use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
 use zendo::core::{app as core_app, docs, editor, writes};
@@ -635,7 +635,7 @@ async fn a_second_search_of_a_link_cancels_the_first() {
     let cancels: Vec<_> = cmds
         .iter()
         .filter_map(|c| {
-            if let Cmd::Cancel(task, ticket) = c {
+            if let Cmd::Safe(SafeCmd::Cancel(task, ticket)) = c {
                 Some((*task, *ticket))
             } else {
                 None

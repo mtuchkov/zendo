@@ -1,7 +1,8 @@
 //! The commands of a step, and their order for the runtime.
 use super::{Cmd, Commands};
-use crate::core::app::{Msg, Own, held, pointer, step};
+use crate::core::app::{App, Msg, Own, held, pointer, step};
 use crate::core::app::new::tests;
+use crate::core::copies;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn write(text: &str) -> Cmd {
@@ -62,8 +63,34 @@ fn the_end_of_the_step_copies_the_last_text() {
     let mut cmds = Commands::default();
     cmds.copy("one".into());
     cmds.copy("two".into());
-    let copies: Vec<Cmd> = step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copy(_))).collect();
-    assert!(matches!(&copies[..], [Cmd::Copy(t)] if t == "two"), "{copies:?}");
+    let copies: Vec<Cmd> = step::finish(&mut app, cmds).into_iter().filter(|c| matches!(c, Cmd::Copies(_))).collect();
+    assert!(matches!(&copies[..], [Cmd::Copies(copies::Cmd::Copy(t))] if t == "two"), "{copies:?}");
     let pasted = pointer::paste_text(&mut app, &mut Commands::default(), None);
     assert_eq!(pasted.as_deref(), Some("two"), "the pointer keeps the last copy");
+}
+
+// FAIL-1, COMMAND-8, PANES-13: a copy that no tool of the system took waits behind the words of
+// the copy, which stay in sight; a copy after the failure says what it said before it.
+#[test]
+fn a_copy_that_no_tool_took_waits_behind_the_words_of_the_copy() {
+    use crate::core::status::{self, FLASH};
+    use std::time::Duration;
+    let mut app = tests::app();
+    let at = app.now;
+    let said = |app: &App| app.status.view().said.unwrap_or_default();
+    let mut cmds = Commands::default();
+    cmds.copy("word".into());
+    step::finish(&mut app, cmds);
+    assert_eq!(said(&app), "copied 4 characters");
+    let failed = copies::Msg::Failed { tools: vec!["xsel".into()] };
+    step::update(&mut app, Msg::Copies(failed), at);
+    assert_eq!(said(&app), "copied 4 characters", "the failure hides the words of the copy not");
+    let later = at.instant + FLASH + Duration::from_millis(1);
+    app.status.update(status::Msg::Tick, later);
+    let text = "the copy went only to the terminal: no clipboard tool took it; install one of xsel";
+    assert_eq!(said(&app), text, "the failure shows after them");
+    let mut cmds = Commands::default();
+    cmds.copy("again".into());
+    step::finish(&mut app, cmds);
+    assert_eq!(said(&app), "copied 5 characters");
 }

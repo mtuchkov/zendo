@@ -1,4 +1,4 @@
-use super::{Attention, Cmd, Instant, Msg, Out, PathBuf};
+use super::{Attention, Instant, Msg, Out, PathBuf, SafeCmd};
 use crate::board::ids;
 use std::time::Duration;
 
@@ -88,8 +88,8 @@ fn the_attention_runs_alone() {
 #[test]
 fn a_call_rings_the_bell_by_a_command() {
     let mut at = attention();
-    assert_eq!(at.update(Msg::Ring), [Out::Do(Cmd::Ring)]);
-    assert_eq!(at.update(Msg::Ring), [Out::Do(Cmd::Ring)]);
+    assert_eq!(at.update(Msg::Ring), [Out::Safe(SafeCmd::Ring)]);
+    assert_eq!(at.update(Msg::Ring), [Out::Safe(SafeCmd::Ring)]);
     assert_eq!(at.bells(), 2);
 }
 

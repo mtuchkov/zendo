@@ -1,6 +1,6 @@
 //! The attention component in the app (docs/zendo/attention.md): the parent tells it whether the
 //! user sees a slot, and makes its call a chime in the music or the bell (COMP-3, COMP-7).
-use super::{App, Cmd, Commands, Mode, SESSIONS, Setting};
+use super::{App, Cmd, Commands, Mode, SESSIONS, SafeCmd, Setting};
 use crate::core::app::side_info::{id_of_key, key_of_id};
 use crate::core::app::{events, files, music as app_music, side_info, terminal};
 use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
@@ -98,7 +98,7 @@ pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
                 setting: Setting::Sound(on),
             }),
             // The loop of the program rings the bell (ATTN-12).
-            AttentionOut::Do(ask) => cmds.push(Cmd::Attention(ask)),
+            AttentionOut::Safe(ask) => cmds.push(Cmd::Safe(SafeCmd::Attention(ask))),
         }
     }
 }

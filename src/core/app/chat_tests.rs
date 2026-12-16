@@ -1,5 +1,6 @@
 use super::{input, take_attach, take_message, take_text};
 use crate::agent::Attachment;
+use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
     App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, events, info,
@@ -143,7 +144,7 @@ fn the_cancel_of_an_older_open_of_a_chip_goes_first() {
     click(&mut app, &mut cmds, "@/repo/b.md");
     let second = cmds.into_vec();
     assert!(
-        matches!(&second[..], [Cmd::Cancel(Task::Chip(0), old), Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { session: 0, .. }))] if *old == ticket),
+        matches!(&second[..], [Cmd::Safe(SafeCmd::Cancel(Task::Chip(0), old)), Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { session: 0, .. }))] if *old == ticket),
         "{second:?}"
     );
 }

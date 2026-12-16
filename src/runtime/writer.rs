@@ -271,9 +271,12 @@ fn failure(path: &Path, answers: &[Msg]) -> Option<String> {
     }) {
         Some(Ok(_)) => None,
         Some(Err(why)) => Some(why.clone()),
-        None if answers
-            .iter()
-            .any(|msg| matches!(msg, Msg::Docs(docs::News::Backup { .. }))) =>
+        None if answers.iter().any(|msg| {
+            matches!(
+                msg,
+                Msg::Docs(docs::News::Writes(writes::News::Waits { .. }))
+            )
+        }) =>
         {
             Some(format!("{name}: {name}~~ waits for a choice"))
         }

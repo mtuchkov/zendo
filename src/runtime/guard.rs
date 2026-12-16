@@ -1,6 +1,7 @@
 //! A command that panics: its failure comes to the core as a message, as the failure of each
 //! other command does (COMMAND-2, FAIL-1), and the thread that did it goes on: the lane of the
-//! commands in order does the next write.
+//! commands in order does the next write. A safe command that panics sends the failure of the
+//! guard too (COMMAND-10).
 use std::any::Any;
 use std::fmt::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -8,7 +9,8 @@ use std::path::PathBuf;
 
 use super::executor::Perform;
 use super::perform::Context;
-use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Ticket, Why};
+use super::terminal::Restore;
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting, Ticket, Why};
 use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, fonts, jobs, library, link, recaps, rekey, side_chats, status, tree as core_tree, work, writes};
 use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
@@ -17,13 +19,13 @@ use crate::docs::{disk, tree as docs_tree};
 use crate::docs::disk::StructureNow;
 use crate::docs::tree::base::{AtBase, BaseSaid};
 use crate::setup::state;
-use std::fmt;
+use std::{fmt, thread};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// `perform` of `command`; a panic in it gives the failure of the command.
 pub(super) fn guarded(perform: Perform, command: Cmd, context: &Context) -> Vec<Msg> {
     let (name, asked) = (name_of(&command), Asked::of(&command));
-    match catch_unwind(AssertUnwindSafe(|| perform(command, context))) {
+    match catch(|| perform(command, context)) {
         Ok(messages) => messages,
         Err(panic) => asked.failed(name, reason(panic.as_ref())),
     }
@@ -33,9 +35,25 @@ pub(super) fn guarded(perform: Perform, command: Cmd, context: &Context) -> Vec<
 /// source: a panic in it sends the failure of the command to `sink`.
 pub(super) fn caught(sink: &UnboundedSender<Msg>, command: &Cmd, work: impl FnOnce()) {
     let (name, asked) = (name_of(command), Asked::of(command));
-    if let Err(panic) = catch_unwind(AssertUnwindSafe(work)) {
+    if let Err(panic) = catch(work) {
         asked.failed(name, reason(panic.as_ref())).into_iter().for_each(|msg| drop(sink.send(msg)));
     }
+}
+
+/// `work` of the safe command `command` (COMMAND-9) where the runtime takes it before `perform`,
+/// such as the abort of a cancel on the thread of the loop: a panic in it sends the failure of the
+/// guard to `sink` (COMMAND-10). A safe command has no answer, so the failure is all that comes.
+pub(super) fn safe(sink: &UnboundedSender<Msg>, command: SafeCmd, work: impl FnOnce(SafeCmd)) {
+    let name = word(&command);
+    if let Err(panic) = catch(|| work(command)) {
+        drop(sink.send(Msg::Status(status::Msg::CommandFailed { command: name, error: reason(panic.as_ref()) })));
+    }
+}
+
+/// `work`, with its panic caught: the hook of the terminal leaves the terminal to the loop, which
+/// goes on, also where the work runs on the thread of the loop (COMMAND-10, FAIL-8).
+fn catch<R>(work: impl FnOnce() -> R) -> thread::Result<R> {
+    catch_unwind(AssertUnwindSafe(|| Restore::guarded(work)))
 }
 
 /// What the core waits for after a command, with the part of the command that its answer names.
@@ -143,7 +161,7 @@ impl Asked {
         let answer = match self {
             Asked::Write(file) => Msg::Wrote { file, failure: Some(error) },
             Asked::Note(path) => Msg::docs(writes::News::Written { path, result: Err(error) }),
-            Asked::Backup(path) => Msg::docs(docs::News::Backup { path, found: conflicts::Found::Failed(error) }),
+            Asked::Backup(path) => Msg::docs(conflicts::News::Found { path, found: conflicts::Found::Failed(error) }),
             Asked::Notes(ticket) => Msg::docs(library::News::LoadFailed { ticket, error }),
             Asked::Large(command) => super::range_read::told(command.failed(error)),
             Asked::Font(family, name) => Msg::Fonts(fonts::Msg::Set { family, name, result: Err(error) }),
@@ -159,7 +177,7 @@ impl Asked {
                 Msg::docs(work::News::Read { rel, ticket, read })
             }
             Asked::Api(question) => Msg::agent(link::News::Answer { question, result: Err(error) }),
-            Asked::Lost(ticket) => Msg::docs(docs::News::Explained { ticket, answer: Err(error) }),
+            Asked::Lost(ticket) => Msg::docs(conflicts::News::Explained { ticket, answer: Err(error) }),
             Asked::Chip(session, ticket, label) => Msg::agent(News::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) }),
             // The structure file with a reason why it does not read (FAIL-1).
             Asked::Structure => Msg::docs(core_tree::News::Structure(Box::new(StructureNow { structure: Some(Err(error)), ..Default::default() }))),
@@ -210,17 +228,11 @@ pub(super) fn failure(command: &Cmd, panic: &(dyn Any + Send)) -> Msg {
 /// A command of the agent group is named by the command of its child (`Board`), which tells the
 /// user more than the wrapper.
 fn name_of(command: &Cmd) -> String {
-    /// Takes the first word of a text and stops the writer of the rest.
-    struct Word(String);
-    impl Write for Word {
-        fn write_str(&mut self, text: &str) -> fmt::Result {
-            let word: String = text.chars().take_while(|c| c.is_alphanumeric()).collect();
-            self.0.push_str(&word);
-            if word.len() == text.len() { Ok(()) } else { Err(fmt::Error) }
-        }
-    }
     let mut name = Word(String::new());
     let _ = match command {
+        // A safe command is named by its own kind: `Cancel`, `NoteFollowed`, `Record`,
+        // `Attention` and `Fonts`.
+        Cmd::Safe(inner) => write!(name, "{inner:?}"),
         // The commands of the chat inputs keep the names that they had before the agent group:
         // `ListFiles`, `OpenChip` and `DroppedFiles`.
         Cmd::Agent(agent::Cmd::ChatInput(inner)) => write!(name, "{inner:?}"),
@@ -244,8 +256,7 @@ fn name_of(command: &Cmd) -> String {
         // The commands of the work keep the names that they had before the docs group: `Diff`,
         // `DeltaText`, and `Read` for the text of a base.
         Cmd::Docs(docs::Cmd::Work(inner)) => write!(name, "{inner:?}"),
-        // The commands of the editor keep the names that they had before the docs group: `Spare`
-        // and `Annotation`.
+        // The command of the editor keeps the name that it had before the docs group: `Spare`.
         Cmd::Docs(docs::Cmd::Editor(inner)) => write!(name, "{inner:?}"),
         // The commands of the file tree keep the names that they had before the docs group:
         // `ScanTree` and `LoadStructure`.
@@ -263,6 +274,24 @@ fn name_of(command: &Cmd) -> String {
         }),
         command => write!(name, "{command:?}"),
     };
+    name.0
+}
+
+/// Takes the first word of a text and stops the writer of the rest.
+struct Word(String);
+
+impl Write for Word {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        let word: String = text.chars().take_while(|c| c.is_alphanumeric()).collect();
+        self.0.push_str(&word);
+        if word.len() == text.len() { Ok(()) } else { Err(fmt::Error) }
+    }
+}
+
+/// The first word of the debug text of `value`: the name of its kind, with none of its data.
+fn word(value: &impl fmt::Debug) -> String {
+    let mut name = Word(String::new());
+    let _ = write!(name, "{value:?}");
     name.0
 }
 

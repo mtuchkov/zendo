@@ -3,6 +3,7 @@
 use crate::setup::config;
 use std::{env, fs, io, mem, path, process, thread};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -28,34 +29,77 @@ pub fn osc52(text: &str) -> String {
     format!("\x1b]52;c;{}\x07", base64(text.as_bytes()))
 }
 
-/// Copy with the system tool if there is one. It writes nothing to the terminal.
-pub fn copy_outside(text: &str) {
+/// A tool of the clipboard of the system: its program and its arguments.
+pub type Tool = (&'static str, &'static [&'static str]);
+
+/// The tools of the system that take a copy, each with its arguments, in the order that zendo
+/// tries them.
+pub const COPY_TOOLS: [Tool; 4] = [
+    ("pbcopy", &[]),
+    ("wl-copy", &[]),
+    ("xclip", &["-selection", "clipboard"]),
+    ("xsel", &["--clipboard", "--input"]),
+];
+
+/// How long zendo waits for a tool of the clipboard: each tool ends, or goes on in the background,
+/// at once. A tool that runs longer hangs: zendo stops it, the copy counts as failed for it, and
+/// the next tool and the next copy go on (FAIL-1).
+const TOOL_WAIT: Duration = Duration::from_secs(5);
+
+/// How often the wait for a tool looks whether the tool ended.
+const TOOL_LOOK: Duration = Duration::from_millis(10);
+
+/// Copy `text` with the first of `tools` that takes it: false when none does. It writes nothing
+/// to the terminal, and it waits for each tool up to `TOOL_WAIT`: the caller chooses its thread
+/// (ASYNC-3).
+pub fn copy_outside(text: &str, tools: &[(&str, &[&str])]) -> bool {
+    tools.iter().any(|(tool, args)| took(text, tool, args))
+}
+
+/// Whether the tool `tool` with `args` took `text`: it started, read the text and ended well
+/// within `TOOL_WAIT`.
+fn took(text: &str, tool: &str, args: &[&str]) -> bool {
+    took_within(text, tool, args, TOOL_WAIT)
+}
+
+/// As `took`, with the wait `bound`. The text goes to the tool on a thread of its own, which closes
+/// the input at its end, so a tool that reads no more holds no wait past `bound`: when the bound
+/// stops the tool, the write ends with the pipe.
+fn took_within(text: &str, tool: &str, args: &[&str], bound: Duration) -> bool {
     use std::io::Write;
-    let text = text.to_string();
-    thread::spawn(move || {
-        let tools: [(&str, &[&str]); 4] = [
-            ("pbcopy", &[]),
-            ("wl-copy", &[]),
-            ("xclip", &["-selection", "clipboard"]),
-            ("xsel", &["--clipboard", "--input"]),
-        ];
-        for (cmd, args) in tools {
-            let child = process::Command::new(cmd)
-                .args(args)
-                .stdin(process::Stdio::piped())
-                .stdout(process::Stdio::null())
-                .stderr(process::Stdio::null())
-                .spawn();
-            if let Ok(mut child) = child {
-                if let Some(mut stdin) = child.stdin.take() {
-                    let _ = stdin.write_all(text.as_bytes());
-                }
-                if child.wait().is_ok_and(|s| s.success()) {
-                    return;
-                }
+    let Ok(mut child) = spawn(tool, args) else { return false };
+    if let Some(mut stdin) = child.stdin.take() {
+        let text = text.to_owned();
+        thread::spawn(move || drop(stdin.write_all(text.as_bytes())));
+    }
+    ended_within(&mut child, bound)
+}
+
+/// The tool `tool` with `args`, started with its input open and its output dropped.
+fn spawn(tool: &str, args: &[&str]) -> io::Result<process::Child> {
+    process::Command::new(tool)
+        .args(args)
+        .stdin(process::Stdio::piped())
+        .stdout(process::Stdio::null())
+        .stderr(process::Stdio::null())
+        .spawn()
+}
+
+/// Whether `child` ended well within `bound`: a child that runs longer is stopped, and counts as
+/// failed.
+fn ended_within(child: &mut process::Child, bound: Duration) -> bool {
+    let end = Instant::now() + bound;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < end => thread::sleep(TOOL_LOOK),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
             }
         }
-    });
+    }
 }
 
 /// Read the system clipboard with the system tool. None over SSH or without a tool.
@@ -160,3 +204,7 @@ pub fn open_outside(path: &Path) -> io::Result<()> {
     thread::spawn(move || child.wait());
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "clipboard_tests.rs"]
+mod tests;

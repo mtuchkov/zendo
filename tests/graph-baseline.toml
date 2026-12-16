@@ -9,7 +9,7 @@
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
 # allows (the messages, the commands, the subscriptions with what they carry, and the types of the
 # seam and of the queries) does not count (CORE-3).
-graph_cross_edges = 1231
+graph_cross_edges = 1230
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
@@ -56,7 +56,7 @@ tea_edges_past_the_parent = 183
 # also in a Box, an Rc or an Arc, an enum of the child whose name ends with `Msg` or `Cmd`, or an
 # enum that one of them carries directly (an answer), and no other field holds a type of a
 # component other than the parent (#243). #187 lowers it with each component.
-tea_flat_messages = 28
+tea_flat_messages = 27
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).
@@ -77,7 +77,7 @@ tea_runtime_past_update = 38
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 105
+governance_exceptions = 101
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -110,9 +110,5 @@ tea_runtime_past_update = { reason = "paths of the runtime into the core past `u
 "core::app::msg::Msg::Clipboard" = { reason = "routed by `PasteInto` as `Paste` is: to the chat input, the editor or a field", issue = 187 }
 "core::app::msg::Msg::StateLoaded" = { reason = "the start, which fans out to many children", issue = 187 }
 "core::app::cmd::Cmd::LoadState" = { reason = "the start, which fans out to many children", issue = 187 }
-"core::app::cmd::Cmd::Log" = { reason = "a control of the runtime: a line of the log", issue = 187 }
-"core::app::cmd::Cmd::Record" = { reason = "a control of the runtime: the telemetry of the root", issue = 187 }
-"core::app::cmd::Cmd::Cancel" = { reason = "a control of the runtime: its `Task` names the owner, and the runtime takes it before `perform`", issue = 187 }
 "core::app::cmd::Cmd::Highlight" = { reason = "the frame protocol: the root gathers the asks of the highlight from `docs` and `agent`", issue = 187 }
 "core::app::cmd::Cmd::ReadClipboard" = { reason = "routed by `PasteInto` as `Paste` is: to the chat input, the editor or a field", issue = 187 }
-"core::app::cmd::Cmd::Copy" = { reason = "the root collects each copy of its children in one command, and tells `pointer`", issue = 187 }

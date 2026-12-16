@@ -97,3 +97,68 @@ fn the_tree_is_read_only_around_commands() {
         "a command that runs"
     );
 }
+
+// BG-3, FAIL-1, COMMAND-8, #354: a refused stop whose line of the log fails: the refusal shows,
+// and the failure of the log waits for it, so the user sees both.
+#[test]
+fn a_refused_stop_whose_log_fails_shows_both() {
+    use super::{App, Commands, background_msg};
+    use crate::core::app::new::tests;
+    use crate::core::background::Msg as BgMsg;
+    use crate::core::shared::LogFailure;
+    use crate::core::status::{self, FLASH};
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let refused = BgMsg::Refused {
+        pgid: 1,
+        label: "npm run dev".into(),
+    };
+    let failure = LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
+    };
+    background_msg(&mut app, &mut cmds, refused);
+    background_msg(&mut app, &mut cmds, BgMsg::LogFailed(failure.clone()));
+    let said = |app: &App| app.status.view().said.unwrap_or_default();
+    let text = "zendo did not stop npm run dev: its group 1 is not a background process";
+    assert_eq!(said(&app), text, "the refusal stays in sight");
+    let later = app.now.instant + FLASH + Duration::from_millis(1);
+    app.status.update(status::Msg::Tick, later);
+    assert_eq!(
+        said(&app),
+        failure.words(),
+        "the failure of the log shows after it"
+    );
+}
+
+// FAIL-1, COMMAND-8, COMP-3, #354: one broken log file shows once in a run: the failure of the
+// log of the start shows, and the failure of the log of a stop, which the background processes
+// pass up, shows nothing new.
+#[test]
+fn a_broken_log_shows_once_for_the_start_and_the_stops() {
+    use super::{App, Commands, background_msg};
+    use crate::core::agent_log;
+    use crate::core::app::new::{agent_log_msg, tests};
+    use crate::core::background::Msg as BgMsg;
+    use crate::core::shared::LogFailure;
+    use crate::core::status::{self, FLASH};
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let failure = LogFailure {
+        file: "/repo/.zendo/agent.log".into(),
+        error: "Not a directory".into(),
+    };
+    agent_log_msg(&mut app, &mut cmds, agent_log::Msg::Failed(failure.clone()));
+    let said = |app: &App| app.status.view().said.unwrap_or_default();
+    assert_eq!(
+        said(&app),
+        failure.words(),
+        "the failure of the start shows"
+    );
+    app.status
+        .update(status::Msg::Say("one".into()), app.now.instant);
+    background_msg(&mut app, &mut cmds, BgMsg::LogFailed(failure.clone()));
+    let later = app.now.instant + FLASH + Duration::from_millis(1);
+    app.status.update(status::Msg::Tick, later);
+    assert_eq!(said(&app), "", "the failure of the stop shows nothing new");
+}

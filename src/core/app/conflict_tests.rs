@@ -1,10 +1,11 @@
 //! The action "explain the lost changes" of the question of a backup (WRITE-20): a button of the
 //! question asks the light model of Claude, off the loop, with a ticket (TICKET-1).
-use super::{App, Found, PathBuf, Pointed, Side, Target};
+use super::{App, PathBuf, Pointed, Side, Target};
 use crate::agent::api::Api;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{Cmd, Under, conflict, step};
+use crate::core::conflicts::Found;
 use crate::core::conflicts::{Version, Versions};
 use crate::core::shared::At;
 use crate::core::{conflicts, docs, editor, link, ui};
@@ -62,7 +63,7 @@ fn asking_at(
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path: path.clone(),
             found: Found::Both(versions),
         }),
@@ -210,7 +211,7 @@ fn the_answer_of_claude_shows_in_the_question() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("The heading loses the word mine.".into()),
         }),
@@ -240,7 +241,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -248,7 +249,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path: path.clone(),
             found: Found::Chosen(Side::File),
         }),
@@ -260,7 +261,7 @@ fn a_late_answer_after_the_choice_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -292,7 +293,7 @@ fn an_answer_about_older_versions_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -300,7 +301,7 @@ fn an_answer_about_older_versions_is_dropped() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -329,7 +330,7 @@ fn with_no_light_model_the_question_says_so() {
     let ticket = asked(&click(&mut app, at, &Target::ConflictExplain))[0].0;
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Err("claude: no answer in 60 s".into()),
         }),
@@ -360,7 +361,7 @@ fn the_question_with_its_button_and_answer_fits_80_by_24() {
     let answer = "The note loses three long paragraphs. ".repeat(30);
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok(answer),
         }),
@@ -388,7 +389,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: Ok("old words".into()),
         }),
@@ -396,7 +397,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
     );
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Failed("the disk is full".into()),
         }),
@@ -420,7 +421,7 @@ fn a_question_back_after_a_failed_choice_can_ask_again() {
 fn answer(app: &mut App, at: At, ticket: u64, result: Result<String, String>) {
     step::update(
         app,
-        Msg::docs(docs::News::Explained {
+        Msg::docs(conflicts::News::Explained {
             ticket,
             answer: result,
         }),
@@ -446,7 +447,7 @@ fn the_answer_of_an_old_ticket_is_dropped() {
     };
     step::update(
         &mut app,
-        Msg::docs(docs::News::Backup {
+        Msg::docs(conflicts::News::Found {
             path,
             found: Found::Both(versions),
         }),
@@ -981,5 +982,36 @@ fn a_long_path_before_chinese_text_starts_on_the_row_of_the_name() {
     assert!(
         rows.iter().any(|row| row.contains("Claude: src/core/app")),
         "{rows:#?}"
+    );
+}
+
+// COMP-6, WRITE-26, WRITE-23 (S73-1, S73-9): the runtime refuses a delete of a file whose backup
+// waits with the path of the backup; the core asks the backups to look at the two files, and the
+// status bar says why.
+#[test]
+fn a_refusal_for_a_backup_that_waits_asks_for_its_look() {
+    use crate::core::app::{FileOp, Refusal};
+    let mut app = tests::app();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let why = "a.md~~ waits: open a.md to choose".to_string();
+    let refused = Msg::FileDone {
+        op: FileOp::Delete { path: path.clone() },
+        result: Err(Refusal::Waits {
+            path: path.clone(),
+            why,
+        }),
+    };
+    let commands = step::update(&mut app, refused, testing::now());
+    assert!(
+        commands.iter().any(|c| matches!(
+            c,
+            Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path
+        )),
+        "{commands:?}"
+    );
+    let said = app.status.view().said.unwrap_or_default();
+    assert!(
+        said.contains("delete failed") && said.contains("a.md~~"),
+        "{said}"
     );
 }

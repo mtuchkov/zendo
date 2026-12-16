@@ -1,7 +1,8 @@
 //! The font list of the theme picker as a component (COMP-1, COMP-4; docs/zendo/fonts-tip.md): the
 //! recommended fonts on the machine, set in the terminal by the recipe of the terminal, without
 //! the agent. It asks the runtime with its own commands, which the root wraps in `Cmd::Fonts`, and
-//! the runtime answers with its messages (COMP-5, COMP-6). A key or a click that the closed list
+//! the runtime answers with its messages (COMP-5, COMP-6); the root wraps its safe command in
+//! `SafeCmd::Fonts`, which gets no answer (COMMAND-9). A key or a click that the closed list
 //! does not take goes back to the parent (COMP-3).
 use std::iter;
 use std::path::PathBuf;
@@ -102,6 +103,12 @@ pub enum Cmd {
         family: String,
         name: String,
     },
+}
+
+/// A command of the font list that gets no answer: the writer of the frames owns its work
+/// (COMMAND-9, ADR 0042).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SafeCmd {
     /// An escape sequence of the recipe for the terminal of zendo: the loop writes it between
     /// two frames.
     Escape(String),
@@ -112,6 +119,8 @@ pub enum Cmd {
 pub enum Out {
     /// A command for the runtime (COMP-6).
     Do(Cmd),
+    /// A safe command for the runtime (COMP-6, COMMAND-9).
+    Safe(SafeCmd),
     /// A line for the flash line (FONT-38).
     Flash(String),
     /// The list is closed: the key or the click is for the parent (COMP-3).
@@ -231,7 +240,7 @@ impl FontTip {
                 self.current = Some(family);
                 let flash = Out::Flash(format!("Font: {name}"));
                 iter::once(flash)
-                    .chain(escape.map(|e| Out::Do(Cmd::Escape(e))))
+                    .chain(escape.map(|e| Out::Safe(SafeCmd::Escape(e))))
                     .collect()
             }
             Err(e) => vec![Out::Flash(format!(

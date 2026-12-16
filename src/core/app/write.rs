@@ -158,7 +158,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
                 | Out::History { .. }
                 | Out::SaveText(_)
                 | Out::Steps(_)
-                | Out::OnAnnotation,
+                | Out::OnAnnotation { .. },
             )) => files_apply::docs_said(app, cmds, out),
             // The docs group gives a message of the editor to the editor alone, so no other child
             // tells anything here; what one would tell, the root does as for any message.
@@ -173,7 +173,9 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
             | docs::Out::Write(_)
             | docs::Out::Cmd(_)
             | docs::Out::Large(_)
-            | docs::Out::TabsCancel { .. }) => files_apply::docs_said(app, cmds, out),
+            | docs::Out::TabsCancel { .. }
+            | docs::Out::Cancel { .. }
+            | docs::Out::BackupFailed(_)) => files_apply::docs_said(app, cmds, out),
         }
     }
     Some(edited)

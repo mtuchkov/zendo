@@ -1,4 +1,5 @@
 //! The commands on real files, each test in a folder of its own.
+use crate::core::app::SafeCmd;
 use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
@@ -75,7 +76,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [Msg::NotePlaced { asked: a, at }, Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
@@ -95,9 +96,9 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     // The core follows the file: the first name is the file of the other program again.
     assert!(
         perform(
-            Cmd::NoteFollowed {
+            Cmd::Safe(SafeCmd::NoteFollowed {
                 asked: asked.clone()
-            },
+            }),
             &context
         )
         .is_empty()
@@ -547,9 +548,10 @@ fn file_that_is_not_utf8_is_not_written_over() {
 
 #[test]
 fn write_after_a_failed_restore_is_refused() {
-    // WRITE-26, WRITE-23 (S71-2): a half file beside its backup is not a change from outside:
-    // the write waits for any base, and the core gets the two files as the two versions of the
-    // recovery, not the half file as a change.
+    // WRITE-26, WRITE-23 (S71-2), COMP-6: a half file beside its backup is not a change from
+    // outside: the write waits for any base, and tells the writes that the backup waits; the look
+    // of the backups gets the two files as the two versions of the recovery, not the half file as
+    // a change.
     let dir = folder("after-restore");
     let path = dir.join("a.md");
     fs::write(&path, "one two t").unwrap();
@@ -558,12 +560,21 @@ fn write_after_a_failed_restore_is_refused() {
     assert!(
         matches!(
             &answer,
-            Msg::Docs(docs::News::Backup {
-                found: conflicts::Found::Both(_),
-                ..
-            })
+            Msg::Docs(docs::News::Writes(writes::News::Waits { path: p })) if *p == path
         ),
         "{answer:?}"
+    );
+    let look = Cmd::docs(conflicts::Cmd::Look { path: path.clone() });
+    let looked = one(&dir, look);
+    assert!(
+        matches!(
+            &looked,
+            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
+                found: conflicts::Found::Both(_),
+                ..
+            }))
+        ),
+        "{looked:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one two t");
 }
@@ -694,7 +705,7 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [Msg::NotePlaced { at, .. }, Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { at, .. })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");
@@ -758,9 +769,9 @@ fn a_move_after_the_move_of_its_folder_goes_inside_the_new_folder() {
     );
     drop(placed);
     super::perform(
-        Cmd::NoteFollowed {
+        Cmd::Safe(SafeCmd::NoteFollowed {
             asked: at("f/a.md"),
-        },
+        }),
         &context,
     );
     let after = context.real(at("g/a.md"));
@@ -1499,7 +1510,7 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
 fn the_room_for_a_save_answers_through_the_docs_group() {
     // BUDGET-1, COMP-6: the room for the text of the next save comes back in the news of the docs
     // group for the editor, which the group gives to it; the runtime does not know where the
-    // editor is. The message of an annotation has no source yet, and no answer (DOC-23).
+    // editor is.
     use crate::core::editor::{Cmd as EditorCmd, News};
     let answer = perform(
         Cmd::docs(EditorCmd::Spare { bytes: 64 }),
@@ -1509,12 +1520,86 @@ fn the_room_for_a_save_answers_through_the_docs_group() {
         matches!(&answer[..], [Msg::Docs(docs::News::Editor(News::Spare(room)))] if room.capacity() >= 64),
         "{answer:?}"
     );
-    let click = perform(
-        Cmd::docs(EditorCmd::Annotation {
-            path: "/r/a.rs".into(),
-            click: 7,
-        }),
-        &Context::default(),
+}
+
+#[test]
+fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
+    // COMMAND-8, FAIL-1, FAIL-6, #354: in a repository whose `.zendo` is a file, a line of the log
+    // gives one failure that names the log file; in one whose `.zendo` is a folder, it gives no
+    // message.
+    use crate::core::agent_log;
+    let append = |lines: &[&str]| {
+        Cmd::AgentLog(agent_log::Cmd::Append(
+            lines.iter().map(|line| line.to_string()).collect(),
+        ))
+    };
+    let broken = folder("log-broken");
+    fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
+    let lines = ["zendo: one", "zendo: two"];
+    let answers = perform(append(&lines), &Context::new(broken.clone()));
+    let log = broken.join(".zendo").join("agent.log");
+    assert!(
+        matches!(&answers[..], [Msg::AgentLog(agent_log::Msg::Failed(failure))] if failure.file == log && !failure.error.is_empty()),
+        "one failure that names the log file: {answers:?}"
     );
-    assert!(click.is_empty(), "{click:?}");
+    let fine = folder("log-fine");
+    fs::create_dir(fine.join(".zendo")).unwrap();
+    let answers = perform(append(&lines), &Context::new(fine.clone()));
+    assert!(
+        answers.is_empty(),
+        "a line that zendo appends gives no message: {answers:?}"
+    );
+    let written = fs::read_to_string(fine.join(".zendo").join("agent.log")).unwrap();
+    assert_eq!(written, "zendo: one\nzendo: two\n");
+    fs::remove_dir_all(broken).unwrap();
+    fs::remove_dir_all(fine).unwrap();
+}
+
+#[test]
+fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
+    // COMMAND-8, FAIL-1, #354: the log of a stop is a message of the background processes when
+    // zendo cannot append it; the group 1 gets no signal (BG-3).
+    use crate::core::background::{Cmd as BgCmd, Msg as BgMsg};
+    let dir = folder("stop-log-broken");
+    fs::write(dir.join(".zendo"), "a file in the place of the folder").unwrap();
+    let stop = BgCmd::Stop {
+        pgid: 1,
+        force: false,
+        label: "npm run dev".into(),
+    };
+    let answers = perform(Cmd::Background(stop), &Context::new(dir.clone()));
+    let log = dir.join(".zendo").join("agent.log");
+    assert!(
+        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, .. }), Msg::Background(BgMsg::LogFailed(failure))] if failure.file == log && !failure.error.is_empty()),
+        "{answers:?}"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+// COMMAND-8, FAIL-6: when no tool of the clipboard takes the text, one failure names the tools that
+// zendo tried. The tools are a parameter: the test changes no variable of the process.
+#[test]
+fn a_copy_that_no_tool_takes_names_the_tools() {
+    use crate::core::copies;
+    let tools: [(&str, &[&str]); 2] = [
+        ("zendo-no-such-copy-tool", &[]),
+        ("zendo-no-such-copy-tool-2", &["--in"]),
+    ];
+    let answers = super::copied("hello", &tools);
+    assert!(
+        matches!(&answers[..], [Msg::Copies(copies::Msg::Failed { tools })] if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
+        "one failure that names the tools: {answers:?}"
+    );
+}
+
+// COMMAND-8: a copy that a tool takes gives no message. The tool is the program of this test,
+// which lists its tests and ends well: the test starts no other program.
+#[test]
+fn a_copy_that_a_tool_takes_tells_nothing() {
+    use std::env;
+    let exe = env::current_exe().expect("the program of the test");
+    let tool = exe.to_str().expect("a path of text");
+    let tools: [(&str, &[&str]); 2] = [("zendo-no-such-copy-tool", &[]), (tool, &["--list"])];
+    let answers = super::copied("hello", &tools);
+    assert!(answers.is_empty(), "{answers:?}");
 }

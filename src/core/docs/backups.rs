@@ -6,8 +6,8 @@ use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
 use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
-use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
-use crate::core::conflicts::{Msg as ConflictsMsg, Out as ConflictsOut};
+use crate::core::writes::{Msg as WritesMsg, News as WritesNews, Out as WritesOut};
+use crate::core::conflicts::{Msg as ConflictsMsg, News as ConflictsNews, Out as ConflictsOut};
 use std::path::PathBuf;
 use crate::core::{editor, shared as core_shared};
 use crate::text::{merge3, shared as text_shared};
@@ -16,6 +16,23 @@ use crate::text::{merge3, shared as text_shared};
 /// functions of its own module; no code outside it reaches the children this way (COMP-11).
 pub(super) fn conflicts_msg(docs: &mut Docs, msg: ConflictsMsg, at: core_shared::At) -> Vec<Out> {
     docs.conflicts_msg(msg, at)
+}
+
+/// What the runtime tells the backups goes to them as their own message (COMP-5).
+pub(super) fn conflicts_news(docs: &mut Docs, news: ConflictsNews, at: core_shared::At) -> Vec<Out> {
+    docs.conflicts_msg(ConflictsMsg::News(news), at)
+}
+
+/// What the writes tell of a new note or of a write that met a backup that waits: the group, the
+/// nearest common parent, gives the backup to the backups (WRITE-26, COMP-7); a new note goes to
+/// the root, which keeps the names of the new notes (NOTE-35, COMP-3).
+pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At) -> Vec<Out> {
+    let outs = docs.writes_update(WritesMsg::News(news));
+    let said = |docs: &mut Docs, out| match out {
+        WritesOut::BackupWaits(path) => docs.conflicts_msg(ConflictsMsg::Look(path), at),
+        out => vec![Out::Writes(out)],
+    };
+    outs.into_iter().flat_map(|out| said(docs, out)).collect()
 }
 
 /// The newest load came: the editors take the changes, or keep both versions (WRITE-12, WRITE-18).
@@ -47,6 +64,9 @@ impl Docs {
                 Vec::new()
             }
             ConflictsOut::Flash(text) => vec![Out::Library(LibraryOut::Flash(text))],
+            // A command of the backup that failed goes to the root too, which keeps the words of a
+            // quit (WRITE-7).
+            ConflictsOut::Failed(path) => vec![Out::BackupFailed(path)],
             ConflictsOut::Unsaved(path) => {
                 editor::update(&mut self.writer, editor::Msg::NotWritten(path));
                 Vec::new()
@@ -195,7 +215,10 @@ impl Docs {
             ConflictsOut::Hold(_) => None,
             // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`); these
             // cannot go to `conflict_said`, which needs `at`, which `loaded_into_editors` lacks (#282).
-            ConflictsOut::Done { .. } | ConflictsOut::Flash(_) | ConflictsOut::Unsaved(_) => None,
+            ConflictsOut::Done { .. }
+            | ConflictsOut::Flash(_)
+            | ConflictsOut::Unsaved(_)
+            | ConflictsOut::Failed(_) => None,
         };
         outs.into_iter().filter_map(said).collect()
     }

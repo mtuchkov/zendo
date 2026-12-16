@@ -55,3 +55,30 @@ fn every_load_looks_at_the_files_of_failed_writes() {
         "the reload after a choice with no text"
     );
 }
+
+// COMP-5, COMP-6, WRITE-7 (S74-26): the news of a command of the backups goes to the backups as
+// their own message; a failed one is told to the root too, which keeps the words of a quit.
+#[test]
+fn a_failed_command_of_a_backup_is_told_to_the_root() {
+    use crate::core::conflicts::{Found, News};
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let failed = News::Found {
+        path: path.clone(),
+        found: Found::Failed("no room".into()),
+    };
+    let outs = d.update(Msg::News(failed.into()), testing::now());
+    assert!(
+        matches!(&outs[..], [Out::Library(library::Out::Flash(f)), Out::BackupFailed(p)] if f.contains("no room") && *p == path),
+        "{outs:?}"
+    );
+    let none = News::Found {
+        path,
+        found: Found::None,
+    };
+    let outs = d.update(Msg::News(none.into()), testing::now());
+    assert!(
+        !outs.iter().any(|o| matches!(o, Out::BackupFailed(_))),
+        "{outs:?}"
+    );
+}

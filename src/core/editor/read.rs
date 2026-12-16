@@ -88,14 +88,12 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     out
 }
 
-/// A click on the row `row` of the document, past its head: on an annotation, the message of the
-/// annotation goes to its source, and the parent keeps the cursor out of it (DOC-22, DOC-23).
+/// A click on the row `row` of the document, past its head: on an annotation, the parent gets the
+/// message of the annotation and keeps the cursor out of it (DOC-22, DOC-23). A reserved place
+/// whose content did not come yet gives no message.
 fn click(writer: &Writer, row: usize) -> Vec<Out> {
-    let Some(d) = writer.document() else { return Vec::new() };
-    let Some(click) = d.kept().annotation_at(row).map(|a| a.click) else { return Vec::new() };
-    // A reserved place whose content did not come yet gives no message (DOC-23).
-    let ask = click.map(|click| Out::Do(super::Cmd::Annotation { path: d.path().to_path_buf(), click }));
-    ask.into_iter().chain([Out::OnAnnotation]).collect()
+    let annotation = writer.document().and_then(|d| d.kept().annotation_at(row));
+    annotation.map(|a| Out::OnAnnotation { click: a.click }).into_iter().collect()
 }
 
 /// The corrections of the view for the screen: they read no rows of the model, and the place of

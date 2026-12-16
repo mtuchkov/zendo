@@ -71,6 +71,13 @@ fn the_news_of_each_child_becomes_the_news_of_the_group() {
         News::from(failed),
         News::Library(library::News::LoadFailed { .. })
     ));
+    assert!(matches!(
+        News::from(conflicts::News::Explained {
+            ticket: 4,
+            answer: Ok(String::new())
+        }),
+        News::Conflicts(conflicts::News::Explained { ticket: 4, .. })
+    ));
 }
 
 // COMP-5: the command of each child that the group wraps becomes the command of the group for

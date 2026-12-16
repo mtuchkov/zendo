@@ -8,7 +8,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread::{Builder, JoinHandle};
 use std::time::{Duration, Instant};
 
-use crate::core::app::{Cmd, Own};
+use crate::core::app::{Cmd, Own, SafeCmd};
 use crate::core::{agent, chat_input, docs, library, rekey, tree};
 use crate::runtime::writer;
 use std::path::PathBuf;
@@ -37,7 +37,9 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
         Cmd::Write {
             file: Own::Logs, ..
         } => "the write of the undo history",
-        Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::NoteFollowed { .. } => "the write of a document",
+        Cmd::Docs(docs::Cmd::Writes(_)) | Cmd::Safe(SafeCmd::NoteFollowed { .. }) => {
+            "the write of a document"
+        }
         Cmd::Docs(docs::Cmd::Conflicts(_)) => "the choice of a version of a document",
         Cmd::File(_) => "a file operation",
         Cmd::SetConfig { .. }
@@ -45,7 +47,7 @@ pub(super) fn change_of(command: &Cmd) -> Option<&'static str> {
             ask: rekey::Cmd::Write { .. },
             ..
         } => "the write of the config",
-        Cmd::Background(_) | Cmd::Log(_) => "the signals of the quit",
+        Cmd::Background(_) | Cmd::AgentLog(_) => "the signals of the quit",
         _ => "a command",
     })
 }

@@ -184,3 +184,22 @@ pub struct Programs {
     /// The home folder of the shells; none: the one of the user.
     pub home: Option<PathBuf>,
 }
+
+/// A line that did not go into the log of the agent (TRUST-10): the log file and the error. Each
+/// owner of a line of the log says it with the same words (COMMAND-8, FAIL-1, FAIL-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogFailure {
+    pub file: PathBuf,
+    pub error: String,
+}
+
+impl LogFailure {
+    /// The words of the failure for the status bar: the dependency that it names (FAIL-6).
+    pub fn words(&self) -> String {
+        format!(
+            "zendo cannot write its log {}: {}",
+            self.file.display(),
+            self.error
+        )
+    }
+}

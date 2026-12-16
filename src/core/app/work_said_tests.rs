@@ -1,5 +1,6 @@
 //! What the names and the titles tell the root, without a runtime.
 use super::{App, ask_head_of, mark_tree, meta_said, names_said, reviews_said, titles_said};
+use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, events, files_apply, step, tree as app_tree};
 use crate::core::{app, docs, editor, library, tree as core_tree, work};
@@ -220,7 +221,7 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
     assert!(
         asked
             .iter()
-            .any(|c| matches!(c, Cmd::Cancel(Task::Marks, t) if *t == older)),
+            .any(|c| matches!(c, Cmd::Safe(SafeCmd::Cancel(Task::Marks, t)) if *t == older)),
         "{asked:?}"
     );
     let at = testing::now();

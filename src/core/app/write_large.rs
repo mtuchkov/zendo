@@ -7,7 +7,7 @@
 //! texts. Esc twice drops such edits; the quit leaves without them the second time (A6W-102,
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
-use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, PathBuf, Task};
+use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, PathBuf, SafeCmd, Task};
 use crate::core::app::read::large as read_large;
 use crate::core::app::{chat, conflict, files_apply, info, modes, work};
 use crate::core::docs::large::{self, CONFLICT, Edit, Large, Move, News, Saved, Step, Waiting};
@@ -226,9 +226,9 @@ pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
 pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
     match out {
         large::Out::Do(cmd) => cmds.files.push(Cmd::Large(cmd)),
-        large::Out::Cancel { doc, part, ticket } => {
-            cmds.files.push(Cmd::Cancel(Task::Large(doc, part), ticket))
-        }
+        large::Out::Cancel { doc, part, ticket } => cmds
+            .files
+            .push(Cmd::Safe(SafeCmd::Cancel(Task::Large(doc, part), ticket))),
         large::Out::Flash(words) => info::flash(app, words),
     }
 }
@@ -296,7 +296,7 @@ fn saved_words(
 /// The backup of a save waits: its question shows with the bytes and the hashes of the two files
 /// (WRITE-26, A6W-110).
 fn backup_waits(app: &mut App, cmds: &mut Commands, waiting: &Waiting) {
-    conflict::backup_found(app, cmds, waiting.path.clone(), waiting.found());
+    conflict::backup_found(app, cmds, waiting.path.clone(), waiting.versions());
 }
 
 fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {

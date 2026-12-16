@@ -1,5 +1,6 @@
 //! A move of a file and the answers that are on their way.
 use super::{App, Cmd, Commands, FileOp, Path, PathBuf, Refusal, docs_msg};
+use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
@@ -147,10 +148,35 @@ fn the_runtime_forgets_a_move_when_the_model_follows_it() {
         assert!(
             commands
                 .iter()
-                .any(|c| matches!(c, Cmd::NoteFollowed { asked } if *asked == old)),
+                .any(|c| matches!(c, Cmd::Safe(SafeCmd::NoteFollowed { asked }) if *asked == old)),
             "{done:?}: {commands:?}"
         );
     }
+}
+
+// COMP-6, COMP-3, NOTE-35: the runtime tells the writes that a new note took the next free name;
+// the writes tell it up to the root, which makes the document follow the file, tells the user,
+// and says to the runtime that the model follows the new name.
+#[test]
+fn a_placed_note_is_news_of_the_writes_that_the_root_follows() {
+    let mut app = tests::app();
+    let (asked, at) = (
+        PathBuf::from("/r/docs/notes/2026-11-20-a.md"),
+        PathBuf::from("/r/docs/notes/2026-11-20-a-2.md"),
+    );
+    let placed = writes::News::Placed {
+        asked: asked.clone(),
+        at,
+    };
+    let commands = step::update(&mut app, Msg::docs(placed), testing::now());
+    assert!(
+        commands
+            .iter()
+            .any(|c| matches!(c, Cmd::Safe(SafeCmd::NoteFollowed { asked: a }) if *a == asked)),
+        "{commands:?}"
+    );
+    let said = app.status.view().said.unwrap_or_default();
+    assert!(said.contains("saved as"), "{said}");
 }
 
 // COMP-3: the file `notes/a.md` is deleted: the library tells its parent, the root gives the
@@ -1315,7 +1341,7 @@ fn a_title_move_asked_before_the_answer_of_a_folder_rename_follows_the_folder() 
     );
     assert!(
         said.iter()
-            .any(|cmd| matches!(cmd, Cmd::NoteFollowed { asked } if *asked == at("g/a.md"))),
+            .any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::NoteFollowed { asked }) if *asked == at("g/a.md"))),
         "{said:?}"
     );
     assert!(!app.docs.moves_wait(), "the title move ended");

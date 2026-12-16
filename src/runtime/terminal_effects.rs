@@ -4,9 +4,9 @@
 use std::io::Write;
 
 use super::{shown, sound};
-use crate::core::app::Cmd;
+use crate::core::app::{Cmd, SafeCmd};
 use crate::runtime::{Executor, frames, pointer};
-use crate::core::{attention as core_attention, fonts};
+use crate::core::{attention, copies, fonts};
 use crate::text::select;
 use std::io;
 use std::sync::{Mutex, PoisonError};
@@ -35,15 +35,17 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
     let mut write = |bytes: &[u8]| drop(out.write_all(bytes).and_then(|()| out.flush()));
     for command in commands {
         match command {
-            // An escape sequence of the font recipe (FONT-35).
-            Cmd::Fonts(fonts::Cmd::Escape(text)) => write(text.as_bytes()),
+            // An escape sequence of the font recipe (FONT-35) and the bell, under the guard
+            // (COMMAND-10).
+            Cmd::Safe(safe @ (SafeCmd::Fonts(_) | SafeCmd::Attention(_))) => {
+                executor.safely(safe, |safe| bytes(safe, played).iter().for_each(|bytes| write(bytes)));
+            }
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.
-            Cmd::Copy(text) => {
+            Cmd::Copies(copies::Cmd::Copy(text)) => {
                 write(select::osc52(&text).as_bytes());
-                executor.run(Cmd::Copy(text));
+                executor.run(Cmd::Copies(copies::Cmd::Copy(text)));
             }
-            Cmd::Attention(ask) => attention(ask, played).into_iter().for_each(&mut write),
             // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
             Cmd::Pointer(ask) => {
                 let shown = shown();
@@ -54,11 +56,14 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
     }
 }
 
-/// The bytes of a command of the attention: the terminal bell rings where zendo has no player of
-/// its own (ATTN-12).
-fn attention(ask: core_attention::Cmd, played: fn() -> bool) -> Option<&'static [u8]> {
-    match ask {
-        core_attention::Cmd::Ring => (!played()).then_some(sound::BELL),
+/// The bytes of a safe command for the terminal: an escape sequence of the font recipe
+/// (FONT-35), or the terminal bell where zendo has no player of its own (ATTN-12); none for each
+/// other safe command.
+fn bytes(command: SafeCmd, played: fn() -> bool) -> Option<Vec<u8>> {
+    match command {
+        SafeCmd::Fonts(fonts::SafeCmd::Escape(text)) => Some(text.into_bytes()),
+        SafeCmd::Attention(attention::SafeCmd::Ring) => (!played()).then(|| sound::BELL.to_vec()),
+        _ => None,
     }
 }
 

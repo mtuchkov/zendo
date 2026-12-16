@@ -3,7 +3,7 @@
 //! note of a notes folder outside the repository (TABS-6, FILES-49). For a file of the repository
 //! the tabs ask the runtime and keep its answer; the tab row only reads it (TABS-21, TABS-22).
 use super::{App, Cmd, Commands, Pass, PathBuf};
-use crate::core::app::{Task, docs_calls, files_apply, lsp, new, note_tabs, version};
+use crate::core::app::{SafeCmd, Task, docs_calls, files_apply, lsp, new, note_tabs, version};
 use crate::core::docs;
 use crate::core::tabs::SessionMsg;
 use crate::core::tabs::whose::{Files, Msg as WhoseMsg, Whose};
@@ -130,7 +130,9 @@ pub(crate) fn tabs_go(app: &App, cmds: &mut Commands) {
         .docs
         .all_tabs()
         .filter_map(|(session, tabs)| tabs.whose().waiting().map(|ticket| (session, ticket)));
-    waiting.for_each(|(session, ticket)| cmds.push(Cmd::Cancel(Task::TabsWhose(session), ticket)));
+    waiting.for_each(|(session, ticket)| {
+        cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
+    });
 }
 
 /// A message of whose files the tabs of agent session `session` show, while it has tabs; the

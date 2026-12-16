@@ -1,6 +1,6 @@
 //! What the library of documents tells the root (COMP-3, ADR 0008): one router for each of its
 //! out-messages.
-use super::{App, Cmd, Commands};
+use super::{App, Cmd, Commands, SafeCmd};
 use crate::core::app::read::large;
 use crate::core::app::{files, files_open, info, library, worktree};
 use crate::core::library::Out;
@@ -40,7 +40,7 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         // The model follows the file since it asked for the move (`move_file`).
         Out::Followed { old, target } => {
             super::tree::moved_here(app, cmds, &old, &target);
-            cmds.push(Cmd::NoteFollowed { asked: old });
+            cmds.push(Cmd::Safe(SafeCmd::NoteFollowed { asked: old }));
         }
         Out::Refused { op, refusal } => apply::file_refused(app, cmds, op, refusal),
         Out::Loaded => apply::notes_came(app, cmds),

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::core::app::{BaseHash, Cmd, Msg};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versions};
-use crate::core::{app, docs, writes};
+use crate::core::{app, conflicts, docs, writes};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::test_folder;
 use std::fs;
@@ -32,7 +32,11 @@ fn found(context: &Context, r: BackupCmd) -> Found {
         .cloned()
         .expect("a command of a backup names its file");
     match &perform(Cmd::docs(r), context)[..] {
-        [Msg::Docs(docs::News::Backup { path: told, found })] if *told == path => found.clone(),
+        [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path: told, found }))]
+            if *told == path =>
+        {
+            found.clone()
+        }
         other => panic!("not the answer of a backup: {other:?}"),
     }
 }
@@ -142,10 +146,10 @@ fn a_choice_over_a_changed_file_changes_nothing() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
 
-// WRITE-26: a write of a file whose backup waits writes nothing, and tells the two files: it does
-// not fail.
+// WRITE-26, COMP-6: a write of a file whose backup waits writes nothing, and tells the writes
+// that the backup waits: it does not fail. The backups look at the two files themselves.
 #[test]
-fn a_write_over_a_backup_that_waits_tells_the_versions() {
+fn a_write_over_a_backup_that_waits_tells_the_writes() {
     let (path, context) = file("write-waits");
     fs::write(backup(&path), "zendo\n").unwrap();
     let write = Cmd::docs(writes::Cmd::Write {
@@ -156,12 +160,33 @@ fn a_write_over_a_backup_that_waits_tells_the_versions() {
         new: false,
     });
     let answers = perform(write, &context);
-    let both = Found::Both(Versions {
-        file: text("outside\n"),
-        backup: text("zendo\n"),
-    });
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Backup { found, .. })] if *found == both),
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Waits { path: p }))] if *p == path),
+        "{answers:?}"
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
+    assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+}
+
+// WRITE-26: a backup that waits and that zendo cannot read still stops the write: the file
+// keeps what it holds, and the writes hear that the backup waits.
+#[test]
+fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
+    use std::os::unix::fs::PermissionsExt;
+    let (path, context) = file("write-waits-unreadable");
+    fs::write(backup(&path), "zendo\n").unwrap();
+    fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o000)).unwrap();
+    let write = Cmd::docs(writes::Cmd::Write {
+        path: path.clone(),
+        body: "new\n".into(),
+        base: Some(BaseHash::of("outside\n")),
+        queued: false,
+        new: false,
+    });
+    let answers = perform(write, &context);
+    fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Waits { path: p }))] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -173,9 +198,9 @@ fn file_op(context: &Context, op: app::FileOp) -> Vec<Msg> {
     perform(Cmd::File(op), context)
 }
 
-// WRITE-26, WRITE-23, FAIL-7 (S73-1): a move or a delete of a file whose backup waits changes
-// neither file: the refusal names the backup and the step, and the core gets the two versions, so
-// that the question of the backup shows.
+// WRITE-26, WRITE-23, FAIL-7 (S73-1), COMP-6: a move or a delete of a file whose backup waits
+// changes neither file: the one answer is the refusal, which names the backup, the step and the
+// path whose backup waits; the core asks for the look itself.
 #[test]
 fn a_move_or_a_delete_waits_for_the_backup() {
     use crate::core::app::{FileOp, Refusal};
@@ -192,7 +217,7 @@ fn a_move_or_a_delete_waits_for_the_backup() {
     ] {
         let answers = file_op(&context, op);
         assert!(
-            matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Backup { found: Found::Both(_), .. })] if why.contains("a.md~~") && why.contains("open a.md")),
+            matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Waits { path: p, why }), .. }] if why.contains("a.md~~") && why.contains("open a.md") && *p == path),
             "{answers:?}"
         );
         assert_eq!(
@@ -206,8 +231,9 @@ fn a_move_or_a_delete_waits_for_the_backup() {
     }
 }
 
-// WRITE-23 (S73-1): a new file with the name of a backup that waits with no file is not made: the
-// core gets the backup as a version, and the question of the recovery shows.
+// WRITE-23 (S73-1), COMP-6: a new file with the name of a backup that waits with no file is not
+// made: the refusal names the path, and the look of the core gets the backup as a version, so the
+// question of the recovery shows.
 #[test]
 fn a_new_file_over_an_orphan_backup_asks_for_it() {
     use crate::core::app::{FileOp, Refusal};
@@ -222,15 +248,19 @@ fn a_new_file_over_an_orphan_backup_asks_for_it() {
             template: None,
         },
     );
+    assert!(
+        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Waits { path: p, .. }), .. }] if *p == path),
+        "{answers:?}"
+    );
+    assert!(!path.exists());
     let both = Found::Both(Versions {
         file: Version::Missing,
         backup: text("before\n"),
     });
-    assert!(
-        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(_)), .. }, Msg::Docs(docs::News::Backup { found, .. })] if *found == both),
-        "{answers:?}"
+    assert_eq!(
+        found(&context, BackupCmd::Look { path: path.clone() }),
+        both
     );
-    assert!(!path.exists());
 }
 
 // WRITE-19, WRITE-30 (S74-13, m15): a keep over a backup that is there writes nothing and tells
@@ -256,8 +286,9 @@ fn a_keep_over_a_backup_tells_it() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "older\n");
 }
 
-// WRITE-23, WRITE-26 (S73-9): a move onto the name of a file whose backup waits with no file is
-// refused as a new file of that name is: the moved note stays, and the question shows.
+// WRITE-23, WRITE-26 (S73-9), COMP-6: a move onto the name of a file whose backup waits with no
+// file is refused as a new file of that name is: the moved note stays, and the refusal names the
+// target, whose look shows the question.
 #[test]
 fn a_move_onto_an_orphan_backup_waits_for_it() {
     use crate::core::app::{FileOp, Refusal};
@@ -272,12 +303,8 @@ fn a_move_onto_an_orphan_backup_waits_for_it() {
             done: Some("renamed"),
         },
     );
-    let both = Found::Both(Versions {
-        file: Version::Missing,
-        backup: text("before\n"),
-    });
     assert!(
-        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Failed(why)), .. }, Msg::Docs(docs::News::Backup { path: p, found })] if why.contains("b.md~~") && *p == target && *found == both),
+        matches!(&answers[..], [Msg::FileDone { result: Err(Refusal::Waits { path: p, why }), .. }] if why.contains("b.md~~") && *p == target),
         "{answers:?}"
     );
     assert!(path.exists() && !target.exists());

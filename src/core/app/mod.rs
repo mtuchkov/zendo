@@ -35,7 +35,7 @@ use crate::core::rekey::Rekey;
 use crate::core::side::SidePanels;
 use crate::core::syntax_ask::SyntaxAsk;
 use crate::core::watch_limit::WatchLimit;
-use crate::core::{docs, key_seq, status};
+use crate::core::{agent_log, copies, docs, key_seq, status};
 use crate::keys;
 use crate::responsiveness::Responsiveness;
 use std::collections::HashSet;
@@ -133,7 +133,7 @@ pub use background::{Background, Bg, ran};
 pub use chat_view::frozen::{Refreeze, Rows};
 pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
-pub use cmd::{Cmd, Own, PasteInto, Setting, Why};
+pub use cmd::{Cmd, Own, PasteInto, SafeCmd, Setting, Why};
 pub use commands::Commands;
 pub use composer::Composer;
 pub use composer::chip_view::{ChipMove, ChipView, context_lines};
@@ -214,6 +214,12 @@ pub struct App {
     pub attention: Attention,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
     pub bg: Background,
+    /// The copies to the clipboard of the system, and whether one went only to the terminal
+    /// (PANES-13, COMMAND-8).
+    copies: copies::Copies,
+    /// The lines of the log of the start, and whether one did not go into the log (TRUST-10,
+    /// COMMAND-8).
+    agent_log: agent_log::AgentLog,
     /// The lofi music, its button, and the question at the first start (LOFI-8 to LOFI-15).
     pub music: Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).

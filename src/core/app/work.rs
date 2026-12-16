@@ -309,7 +309,7 @@ pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
             interactions,
             edited,
         } => visit_ended(app, cmds, &path, (interactions, edited)),
-        Out::Cancel(ticket) => cmds.push(app::Cmd::Cancel(Task::Head, ticket)),
+        Out::Cancel(ticket) => cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket))),
         Out::Changes { label, diff } => delta_told(app, cmds, &label, &diff),
         Out::NoChanges => info::flash(app, "no changes to ask about"),
     }

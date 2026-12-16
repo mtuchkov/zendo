@@ -1,6 +1,6 @@
 //! The docs group without the root (COMP-4, COMP-7).
 use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
-use crate::core::app::{Cmd, Mode};
+use crate::core::app::Mode;
 use crate::core::library::{Msg as FilesMsg, Out as Effect};
 use crate::core::shared::{BaseHash, Visible};
 use crate::docs::notes::Note;
@@ -295,13 +295,14 @@ fn only_the_newest_load_marks_the_file_of_a_failed_write() {
     assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "the mark of the newest load stays");
 }
 
-// TICKET-6 (B4A-2): a load that replaces one that waits gives the cancel of the older one.
+// TICKET-6 (B4A-2), COMP-5: a load that replaces one that waits gives the cancel of the older one,
+// as an out that the root wraps in its own command.
 #[test]
 fn a_new_load_cancels_the_load_that_waits() {
     let mut d = Docs::default();
     let first = load(&mut d);
     let outs = d.update(Msg::Library(FilesMsg::Reload), testing::now());
-    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cmd(Cmd::Cancel(app::Task::Notes, t)) = o { Some(*t) } else { None }).collect();
+    let cancelled: Vec<_> = outs.iter().filter_map(|o| if let Out::Cancel { task: app::Task::Notes, ticket } = o { Some(*ticket) } else { None }).collect();
     assert_eq!(cancelled, [first], "{outs:?}");
     assert!(outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Library(library::Cmd::LoadNotes { .. })))), "the new load goes");
 }
@@ -341,24 +342,44 @@ fn the_group_says_when_the_undo_history_changes() {
     assert!(matches!(&d.update(gone("docs/a.md"), testing::now())[..], [Out::Logs]));
 }
 
+// COMP-6, COMP-7, WRITE-26: a write that met a backup that waits is news of the writes; the group,
+// the nearest common parent, gives it to the backups, which look at the two files.
+#[test]
+fn a_write_over_a_backup_that_waits_goes_to_the_backups_through_the_group() {
+    let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
+    let outs = d.update(Msg::News(writes::News::Waits { path: path.clone() }.into()), news_at(at));
+    assert!(matches!(&outs[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p }))] if *p == path), "{outs:?}");
+    assert!(d.backup_holds(&path), "the writes of the file wait for the look");
+}
+
+// COMP-6, COMP-3, NOTE-35: a new note that took the next free name is news of the writes, which the
+// group tells the root: the root keeps the names of the new notes.
+#[test]
+fn a_placed_note_goes_up_through_the_group() {
+    let (mut d, at) = (Docs::default(), chrono::Local::now());
+    let (asked, placed) = (PathBuf::from("/r/docs/a.md"), PathBuf::from("/r/docs/a-2.md"));
+    let outs = d.update(Msg::News(writes::News::Placed { asked: asked.clone(), at: placed.clone() }.into()), news_at(at));
+    assert!(matches!(&outs[..], [Out::Writes(writes::Out::Placed { asked: a, at: p })] if *a == asked && *p == placed), "{outs:?}");
+}
+
 // COMP-5, COMP-6, WRITE-23, WRITE-20: the backups ask the runtime with a command of the group, the
 // answer of the runtime comes down to them in the news of the group; so do their question to the
 // light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
     use crate::agent::api::Api;
-    use crate::core::conflicts::{Found, Light, Msg as BackupMsg, Version, Versions};
+    use crate::core::conflicts::{Found, Light, Msg as BackupMsg, News as BackupNews, Version, Versions};
     let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
     let stamp = disk::Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };
     let asked = d.update(Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into())), news_at(at));
     assert!(matches!(&asked[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p }))] if *p == path), "{asked:?}");
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };
-    d.update(Msg::News(News::Backup { path: path.clone(), found: Found::Both(versions) }), news_at(at));
+    d.update(Msg::News(BackupNews::Found { path: path.clone(), found: Found::Both(versions) }.into()), news_at(at));
     assert!(d.backup_holds(&path) && d.conflicts_view().shows, "the question of the backup shows");
     let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     let explain = d.update(Msg::Conflicts(BackupMsg::Explain { light: Light::Ready(api), agent: "claude".into() }), news_at(at));
     assert!(matches!(&explain[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Explain { ticket: 1, prompt, .. }))] if prompt.contains("zendo")), "{explain:?}");
-    d.update(Msg::News(News::Explained { ticket: 1, answer: Ok("The heading loses a word.".into()) }), news_at(at));
+    d.update(Msg::News(BackupNews::Explained { ticket: 1, answer: Ok("The heading loses a word.".into()) }.into()), news_at(at));
     assert_eq!(d.conflicts_view().explanation.as_deref(), Some("claude: The heading loses a word."));
 }
 
@@ -418,9 +439,9 @@ fn the_news_of_the_work_go_to_the_work() {
     assert_eq!(d.work().diffed(Path::new("/r/a.md")), Some(&diffed));
 }
 
-// COMP-6, BUDGET-1, DOC-23: what the editor asks the runtime for goes up as a command of the
-// group, the room of a first save and the message of an annotation alike, and what the runtime
-// tells the editor comes to the group as its news, which the group gives to the editor.
+// COMP-6, BUDGET-1, DOC-23: what the editor asks the runtime for, the room of a first save, goes up
+// as a command of the group, and what the runtime tells the editor comes to the group as its news,
+// which the group gives to the editor; the message of a click on an annotation goes up to the root.
 #[test]
 fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     use crate::core::editor::{Cmd as EditorCmd, Msg as EditorMsg, News as EditorNews};
@@ -440,8 +461,8 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     assert!(d.update(Msg::News(News::Editor(EditorNews::Annotated(Box::new(answer)))), news_at(at)).is_empty());
     let author = d.writer().document().expect("a document").geometry().rows[1] - 1;
     let clicked = d.update(Msg::Reader(read::Msg::Click(author)), testing::now());
-    let on = editor::Out::OnAnnotation;
-    assert!(matches!(&clicked[..], [Out::Do(super::Cmd::Editor(EditorCmd::Annotation { click: 7, .. })), Out::Editor(out)] if *out == on), "{clicked:?}");
+    let on = editor::Out::OnAnnotation { click: Some(7) };
+    assert!(matches!(&clicked[..], [Out::Editor(out)] if *out == on), "{clicked:?}");
 }
 
 // COMP-6, FIND-36, FIND-3, TEXT-3: what the find panel asks the runtime for goes up as a command of

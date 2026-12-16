@@ -6,7 +6,7 @@ use crate::core::app::{
     note_tabs, step, tips as app_tips, tree, work,
 };
 use crate::core::terms_io::choice;
-use crate::core::{agent, app, fonts, terms_io, tips as core_tips, writes};
+use crate::core::{agent, app, copies, terms_io, tips as core_tips, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
@@ -280,8 +280,8 @@ impl Terminal {
     /// is in the cells of the last frame (MOUSE-2).
     pub(super) fn take(&mut self, command: Cmd) -> Result<Option<Msg>, Box<Cmd>> {
         match command {
-            Cmd::Attention(_) | Cmd::Fonts(fonts::Cmd::Escape(_)) => Ok(None),
-            Cmd::Copy(text) => {
+            Cmd::Safe(app::SafeCmd::Attention(_) | app::SafeCmd::Fonts(_)) => Ok(None),
+            Cmd::Copies(copies::Cmd::Copy(text)) => {
                 self.copied = Some(text);
                 Ok(None)
             }

@@ -12,6 +12,7 @@ use crate::core::{
     agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
 };
 use crate::docs::disk as docs_disk;
+use crate::keys;
 use crate::runtime::{digest, test_folder};
 use crate::testing::waits::{Signal, WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
@@ -1288,4 +1289,82 @@ async fn a_cancelled_read_of_the_file_of_a_step_gives_no_answer() {
         "only the read of the later click answers"
     );
     assert_eq!(executor.aborts.len(), 0, "the ended reads leave no handle");
+}
+
+// COMMAND-9: a command that only changes the memory of the runtime, or hands its work over to a
+// worker, gets no answer: the cancel aborts the task of its ticket, the core follows the file of
+// a new note, and the writer of the telemetry holds the event.
+#[tokio::test]
+async fn a_safe_command_gets_no_answer() {
+    use crate::core::app::SafeCmd;
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-executor-safe-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&data);
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start(Context::default(), results);
+    let ticket = app::Latest::<()>::default().start().0;
+    let read = step_read(ticket, 1);
+    executor.aborts.keep(&read);
+    let task = executor.aborts.take(&read).expect("the task of the read");
+    let (asked, file) = (
+        PathBuf::from("/r/docs/new.md"),
+        PathBuf::from("/r/docs/new-2.md"),
+    );
+    executor
+        .context
+        .placed
+        .lock()
+        .unwrap()
+        .insert(asked.clone(), file.clone());
+    executor.services.borrow_mut().telemetry = telemetry::Telemetry::start(&data, 7);
+    let event = telemetry::Event {
+        at: chrono::Utc::now(),
+        pane: keys::Pane::Global,
+        action: "quit",
+        trigger: telemetry::Trigger::Key,
+        wait: None,
+    };
+    executor.run(Cmd::Safe(SafeCmd::Cancel(Task::Step, ticket)));
+    executor.run(Cmd::Safe(SafeCmd::NoteFollowed {
+        asked: asked.clone(),
+    }));
+    executor.run(Cmd::Safe(SafeCmd::Record(event.clone())));
+    let held = executor.services.borrow().telemetry.waiting().to_vec();
+    executor.finish(LIMIT);
+    let _ = fs::remove_dir_all(&data);
+    assert!(task.aborted(), "the task of the ticket is aborted");
+    assert_eq!(
+        executor.context.real(asked.clone()),
+        asked,
+        "the placed name is gone"
+    );
+    assert_eq!(held, [event], "the writer of the telemetry holds the event");
+    assert!(answers.try_recv().is_err(), "no message comes");
+}
+
+// COMMAND-10: `Executor::safely`, which runs the work of a safe command on the thread of the loop
+// before `perform`, runs it under the guard: a panic in it sends the failure of the guard to the
+// core. The abort of a cancel in `Executor::run` calls it, and the take of an event in
+// `Services::take` calls `guard::safe` alike; their work has no place where a test can make it
+// panic.
+#[tokio::test]
+async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_the_guard() {
+    use crate::core::app::SafeCmd;
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start(Context::default(), results);
+    let ticket = app::Latest::<()>::default().start().0;
+    let cancel = SafeCmd::Cancel(Task::Step, ticket);
+    executor.safely(cancel, |_| panic!("a defect in a cancel"));
+    executor.safely(SafeCmd::Cancel(Task::Step, ticket), |_| {});
+    executor.finish(LIMIT);
+    let got = answers.try_recv();
+    assert!(
+        matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
+        "{got:?}"
+    );
+    assert!(
+        answers.try_recv().is_err(),
+        "a work that ends sends nothing"
+    );
 }

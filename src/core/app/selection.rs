@@ -2,7 +2,7 @@
 use super::{App, Cmd, Commands, Focus, KeyEvent, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region, Selection, ViewMsg, chips};
 use crate::docs::search::NEW_LINE;
 use crate::keys;
-use crate::core::{agent, docs, editor, ui};
+use crate::core::{agent, copies, docs, editor, ui};
 use crate::core::app::{ComposerMsg, chat, code_nav, count, docs_calls, events, files_apply, fit, info, pointer, side_info, work};
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
@@ -113,14 +113,24 @@ pub(crate) fn selected(app: &mut App, cmds: &mut Commands, text: String, chat: O
     }
 }
 
-/// The text that a step put on the clipboard goes to the runtime as a command, and the
-/// status bar says so.
+/// The text that a step put on the clipboard goes to the copies, and the status bar says so.
 pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
     let Some(text) = cmds.clip.take() else { return };
-    cmds.push(Cmd::Copy(text.clone()));
+    copies_msg(app, cmds, copies::Msg::Copy(text.clone()));
     let n = text.chars().count();
     pointer::pointer_msg(app, cmds, PointerMsg::Copied(text));
     info::flash(app, format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
+}
+
+/// A message of the copies: their command goes to the runtime, and their words wait for the words
+/// that show (COMP-3, FAIL-1, COMMAND-8).
+pub(crate) fn copies_msg(app: &mut App, cmds: &mut Commands, msg: copies::Msg) {
+    for out in app.copies.update(msg) {
+        match out {
+            copies::Out::Do(ask) => cmds.push(Cmd::Copies(ask)),
+            copies::Out::Tell(text) => info::flash_each(app, [text]),
+        }
+    }
 }
 
 /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes

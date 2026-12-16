@@ -1,5 +1,5 @@
 //! Which commands keep their order among the commands of their kind.
-use super::Cmd;
+use super::{Cmd, SafeCmd};
 use crate::core::docs::large::LargeCmd;
 use crate::core::{agent, chat_input, docs, fonts, link_open, rekey};
 
@@ -16,7 +16,6 @@ impl Cmd {
             Cmd::Docs(cmd @ docs::Cmd::Conflicts(_)) => cmd.backup_in_order(),
             Cmd::Write { .. }
             | Cmd::Docs(docs::Cmd::Writes(_))
-            | Cmd::NoteFollowed { .. }
             | Cmd::File(_)
             | Cmd::SetConfig { .. }
             | Cmd::Rekey {
@@ -41,29 +40,28 @@ impl Cmd {
             // The journal worker of the board does its asks in their order (ADR 0021).
             Cmd::Lsp(_)
             | Cmd::Agent(agent::Cmd::Term(_))
-            | Cmd::Attention(_)
             | Cmd::Tips { .. }
-            | Cmd::Record(_)
             | Cmd::Music(_)
             | Cmd::Agent(agent::Cmd::Board(_))
             | Cmd::Pointer(_) => false,
             Cmd::Fonts(fonts::Cmd::Set { .. }) | Cmd::LoadState { .. } => true,
-            // The look at the fonts reads, and the loop writes an escape sequence itself.
+            // The look at the fonts reads.
             Cmd::Fonts(_) => false,
+            Cmd::Safe(safe) => safe.in_order(),
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).
             Cmd::Codex(_) => true,
-            // The last copy is the one that the clipboard keeps.
-            Cmd::Copy(_) => true,
+            // The copies go to the worker of the copies, in their order (PANES-69): no write
+            // waits behind a tool of the clipboard, and its failure comes back (COMMAND-8).
+            Cmd::Copies(_) => false,
             // The signals of a quit go out before the program ends.
-            Cmd::Background(_) | Cmd::Log(_) => true,
+            Cmd::Background(_) | Cmd::AgentLog(_) => true,
             // A web address goes to the program of the system beside the writes.
             Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
             // The comments of a line come from the cache of the highlight: no write changes them.
             Cmd::LinkOpen(link_open::Cmd::Comments { .. }) => false,
             // The link: the start of the agent, the commands for it, which the gate of the agent
             // holds in their order (COMMAND-7), and the questions of the light model.
-            Cmd::Cancel(..)
-            | Cmd::Agent(agent::Cmd::Link(_))
+            Cmd::Agent(agent::Cmd::Link(_))
             | Cmd::Rekey {
                 ask: rekey::Cmd::Ask { .. },
                 ..
@@ -78,6 +76,22 @@ impl Cmd {
             // a hash, an open, the folders of a question and the changes of a worktree must not hold
             // a write (ADR 0009).
             Cmd::Docs(cmd @ docs::Cmd::Library(_)) => cmd.library_in_order(),
+        }
+    }
+}
+
+impl SafeCmd {
+    /// Whether the order of this safe command among the commands of its kind counts: the core
+    /// follows the file of a new note after the writes that it asked for before (NOTE-35,
+    /// FILES-13). A cancel goes at once, the event of the telemetry goes to its writer, and the
+    /// loop writes the bell and an escape sequence itself.
+    pub fn in_order(&self) -> bool {
+        match self {
+            SafeCmd::NoteFollowed { .. } => true,
+            SafeCmd::Cancel(..)
+            | SafeCmd::Record(_)
+            | SafeCmd::Attention(_)
+            | SafeCmd::Fonts(_) => false,
         }
     }
 }

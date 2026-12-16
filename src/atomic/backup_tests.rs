@@ -234,3 +234,52 @@ fn the_look_of_a_busy_file_does_not_wait() {
     assert!(try_lock(&locks, &path).unwrap().is_none());
     assert_eq!(atomic::pauses(), before, "the look paused for a second try");
 }
+
+// WRITE-40, WRITE-19: in a conflict, the text of zendo goes into a new `name~~`; a `name~~` that is
+// a link to no file goes first, under the lock. The target of the link is not made, and the file
+// keeps its text.
+#[test]
+fn a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo() {
+    let (path, locks) = file("keep-over-link-to-no-file");
+    let gone = path.with_file_name("gone");
+    unix_fs::symlink(&gone, backup(&path)).unwrap();
+    let locked = lock(&locks, &path).unwrap();
+    locked.keep_beside(b"zendo\n").expect("the keep removes the link and keeps the text");
+    let (file, kept) = locked.versions().unwrap();
+    drop(locked);
+    assert_eq!(kept.as_deref(), Some(&b"zendo\n"[..]), "the backup holds the text of zendo");
+    assert!(!fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "a real backup");
+    assert!(fs::symlink_metadata(&gone).is_err(), "the target of no link is made");
+    assert_eq!(file.as_deref(), Some(&b"outside\n"[..]), "the file keeps its text");
+    // WRITE-30: a link to a file that is there, and a link to itself, stay, and the keep fails as
+    // it does for a real backup.
+    let there = path.with_file_name("there.txt");
+    fs::write(&there, "kept\n").unwrap();
+    let stays = |make: &dyn Fn(&Path)| {
+        fs::remove_file(backup(&path)).unwrap();
+        make(&backup(&path));
+        let kept = lock(&locks, &path).unwrap().keep_beside(b"zendo again\n");
+        assert_eq!(kept.map_err(|e| e.kind()), Err(io::ErrorKind::AlreadyExists));
+        assert!(fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "the link stays");
+    };
+    stays(&|b| unix_fs::symlink(&there, b).unwrap());
+    stays(&|b| unix_fs::symlink(b, b).unwrap());
+    assert_eq!(fs::read_to_string(&there).unwrap(), "kept\n");
+}
+
+// WRITE-23, WRITE-26: a `name~~` that is a link through a file (`plain/x`, where `plain` is a
+// file) names no file, as a link to no file: the look reads it as no backup, so it shows no
+// failure of a read and asks no question, and no write waits for it.
+#[test]
+fn a_backup_link_through_a_file_is_no_backup_for_the_look() {
+    let (path, locks) = file("link-through-a-file");
+    let plain = path.with_file_name("plain");
+    fs::write(&plain, "plain\n").unwrap();
+    unix_fs::symlink(plain.join("x"), backup(&path)).unwrap();
+    let locked = lock(&locks, &path).unwrap();
+    let (file, kept) = locked.versions().expect("the look reads no failure");
+    assert!(!locked.backup_there(), "no write waits for it");
+    drop(locked);
+    assert_eq!(kept, None, "no backup");
+    assert_eq!(file.as_deref(), Some(&b"outside\n"[..]));
+}

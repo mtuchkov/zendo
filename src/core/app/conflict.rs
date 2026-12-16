@@ -3,7 +3,7 @@
 //! while it shows.
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
-use crate::core::conflicts::{Found, Msg as ConflictsMsg, Side};
+use crate::core::conflicts::{Msg as ConflictsMsg, Side, Versions};
 use crate::core::{docs, status, ui, writes};
 use crate::docs::disk;
 use std::collections::BTreeMap;
@@ -12,20 +12,18 @@ fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));
 }
 
-/// What the runtime found at the file `path` and its backup, or did with them.
-pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, found: Found) {
-    let failed = matches!(found, Found::Failed(_));
-    let news = docs::News::Backup {
-        path: path.clone(),
-        found,
-    };
-    files_apply::docs_msg(app, cmds, docs::Msg::News(news));
-    // A keep that fails after the quit stayed for its text: the message keeps the words of the
-    // quit (WRITE-7, S74-26).
-    if failed
-        && !app.quit
-        && app.docs.writes().stopped_for(&path)
-        && app.docs.texts_in_no_file().contains(&path)
+/// What a save of a large document found at the file `path` and its backup that waits (WRITE-26,
+/// A6W-110).
+pub(crate) fn backup_found(app: &mut App, cmds: &mut Commands, path: PathBuf, versions: Versions) {
+    conflicts_msg(app, cmds, ConflictsMsg::Waits { path, versions });
+}
+
+/// A command of the backup of `path` failed. A keep that fails after the quit stayed for its text:
+/// the message keeps the words of the quit (WRITE-7, S74-26).
+pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
+    if !app.quit
+        && app.docs.writes().stopped_for(path)
+        && app.docs.texts_in_no_file().contains(path)
     {
         app.status.update(
             status::Msg::Append("zendo stays open: quit again to leave without it".into()),
@@ -160,6 +158,12 @@ pub fn explanation(app: &App) -> Option<String> {
 /// refused change of it (S73-8).
 pub(crate) fn show(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     conflicts_msg(app, cmds, ConflictsMsg::Show(path));
+}
+
+/// A file operation met the backup of `path` that waits: the backups look at the two files, and
+/// the writes of the file wait (WRITE-26, WRITE-23, S73-1).
+pub(crate) fn look(app: &mut App, cmds: &mut Commands, path: PathBuf) {
+    conflicts_msg(app, cmds, ConflictsMsg::Look(path));
 }
 
 /// A move, a rename or a delete of a file whose backup waits does not go: the status bar says

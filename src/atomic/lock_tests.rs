@@ -392,3 +392,24 @@ fn a_bounded_read_stops_at_its_bound() {
     assert_eq!(endless.map_err(|e| e.kind()), Err(io::ErrorKind::FileTooLarge), "a source without an end");
     assert_eq!(up_to(&b"0123456789"[..], 10).unwrap(), b"0123456789", "a source of the size of the bound");
 }
+
+// WRITE-26: a `name~~` that links to nothing, also through a file, is no backup that waits, as the
+// look of the backups reads it: a move or a delete of the file goes on, where a look would find no
+// question to show. A `name~~` that zendo cannot look at, as a link to itself, still stops them.
+#[test]
+fn a_backup_that_links_to_nothing_stops_no_change() {
+    let (files, _) = dirs("backup-link-to-nothing");
+    let path = files.join("a.md");
+    fs::write(&path, "text\n").unwrap();
+    let backup = files.join("a.md~~");
+    unix_fs::symlink(files.join("gone"), &backup).unwrap();
+    assert!(super::backup_waits(&path).is_none(), "a link to nothing is no backup");
+    fs::remove_file(&backup).unwrap();
+    unix_fs::symlink(path.join("x"), &backup).unwrap();
+    assert!(super::backup_waits(&path).is_none(), "a link through a file is no backup");
+    fs::remove_file(&backup).unwrap();
+    unix_fs::symlink(&backup, &backup).unwrap();
+    let looked = fs::metadata(&backup).map_err(|e| e.raw_os_error());
+    assert_eq!(looked.err(), Some(Some(rustix_io::Errno::LOOP.raw_os_error())), "a link to itself cannot be looked at");
+    assert!(super::backup_waits(&path).is_some(), "a backup that zendo cannot look at waits");
+}

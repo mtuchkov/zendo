@@ -1,12 +1,12 @@
 //! The failure of a command that panics, for each kind of answer.
 use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
-use crate::core::app::{Task, Visible};
+use crate::core::app::{SafeCmd, Task, Visible};
 use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
 use crate::core::terms_io::TermCmd;
 use crate::core::{
-    agent, app, attention, docs, fonts, jobs, library, pointer, recaps, status, tabs, tips, tree,
-    work, writes,
+    agent, app, attention, conflicts, docs, fonts, jobs, library, pointer, recaps, status, tabs,
+    tips, tree, work, writes,
 };
 use crate::docs::disk::Opened;
 use crate::docs::tree::base::AtBase;
@@ -92,7 +92,10 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
         matches!(&tips[..], [Msg::Status(status::Msg::CommandFailed { command, .. })] if command == "Tips"),
         "{tips:?}"
     );
-    assert_eq!(name_of(&Cmd::Attention(attention::Cmd::Ring)), "Attention");
+    assert_eq!(
+        name_of(&Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))),
+        "Attention"
+    );
 }
 
 // A6b draft (read off the loop), FAIL-1, COMP-6: a scan or a read of a large document that panics
@@ -149,7 +152,7 @@ fn a_command_that_ends_gives_its_messages() {
     assert!(matches!(
         &guarded(
             tells,
-            Cmd::Attention(attention::Cmd::Ring),
+            Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
             &Context::default()
         )[..],
         [Msg::Tick]
@@ -296,7 +299,11 @@ fn a_look_and_a_scan_that_panic_send_their_failure() {
         failure,
         Ok(Msg::Status(status::Msg::CommandFailed { .. }))
     ));
-    caught(&sink, &Cmd::Attention(attention::Cmd::Ring), || {});
+    caught(
+        &sink,
+        &Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
+        || {},
+    );
     assert!(
         answers.try_recv().is_err(),
         "a work that ends sends nothing"
@@ -355,7 +362,7 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
     let answers = failed(look);
     let failure = |found: &Found| matches!(found, Found::Failed(error) if error.contains("a defect in a command"));
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Backup { path, found })] if path.ends_with("a.md") && failure(found)),
+        matches!(&answers[..], [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path, found }))] if path.ends_with("a.md") && failure(found)),
         "{answers:?}"
     );
 }
@@ -446,7 +453,7 @@ fn a_question_of_a_backup_to_the_light_model_that_panics_answers_its_ticket() {
     assert_eq!(name_of(&ask), "AskApi");
     let answers = failed(ask);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Explained { ticket: 3, answer: Err(error) })] if error.contains("a defect in a command")),
+        matches!(&answers[..], [Msg::Docs(docs::News::Conflicts(conflicts::News::Explained { ticket: 3, answer: Err(error) }))] if error.contains("a defect in a command")),
         "{answers:?}"
     );
 }
@@ -481,13 +488,6 @@ fn the_commands_of_the_editor_keep_their_names() {
     assert!(
         matches!(&spare[..], [Msg::Status(status::Msg::CommandFailed { command, .. })] if command == "Spare"),
         "{spare:?}"
-    );
-    assert_eq!(
-        name_of(&Cmd::docs(EditorCmd::Annotation {
-            path: "/r/a.rs".into(),
-            click: 7
-        })),
-        "Annotation"
     );
 }
 
@@ -558,20 +558,21 @@ fn a_read_of_the_delta_base_that_panics_says_why() {
     );
 }
 
-// COMMAND-2, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read of the screen
-// to its terminal, and the executor aborts the task of a cancel, before `perform`. `perform`
-// refuses such a command with a panic, and in the program the guard gives its failure to the core
-// as a message, so a command that reaches `perform` by a defect shows.
+// COMMAND-2, COMMAND-10, FAIL-1 (issue #186): the loop writes the escapes, the bell and the read
+// of the screen to its terminal, and the executor aborts the task of a cancel, before `perform`.
+// `perform` refuses such a command with a panic, and in the program the guard gives its failure to
+// the core as a message, so a command that reaches `perform` by a defect shows: the read of the
+// screen by COMMAND-2, and the safe commands by COMMAND-10.
 #[test]
 fn a_command_that_the_runtime_takes_before_perform_fails_in_perform() {
     use crate::text::select::{Region, Selection};
     let ticket = app::Latest::<()>::default().start().0;
     let selection = Selection::start(Region::Note, Rect::default(), 0, 0);
     let before = [
-        Cmd::Fonts(fonts::Cmd::Escape("\x1b[1m".into())),
-        Cmd::Attention(attention::Cmd::Ring),
+        Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))),
+        Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)),
         Cmd::Pointer(pointer::Cmd::ReadScreen(selection)),
-        Cmd::Cancel(Task::Preview, ticket),
+        Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket)),
     ];
     for command in before {
         let name = name_of(&command);
@@ -680,5 +681,39 @@ fn the_commands_of_the_chat_inputs_keep_their_names() {
     assert!(
         matches!(&opened[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(News::ChipOpened { session: 1, ticket: t, opened: Opened::Failed(error), .. })))] if *t == ticket && error.contains("a defect in a command")),
         "{opened:?}"
+    );
+}
+
+// COMMAND-10, FAIL-8: each guard runs its work as a guarded work, so the hook of a panic leaves
+// the terminal to the loop, which goes on; a panic of a safe command still sends its failure. The
+// test changes no hook of the process.
+#[test]
+fn each_guard_runs_its_work_as_guarded() {
+    use crate::runtime::terminal::Restore;
+    fn depth(_: Cmd, _: &Context) -> Vec<Msg> {
+        vec![Msg::Status(status::Msg::Say(Restore::depth().to_string()))]
+    }
+    let (sink, mut told) = mpsc::unbounded_channel();
+    let mut depths = Vec::new();
+    let ticket = app::Latest::<()>::default().start().0;
+    super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
+        depths.push(Restore::depth())
+    });
+    let structure = Cmd::docs(tree::Cmd::LoadStructure { root: "/r".into() });
+    caught(&sink, &structure, || depths.push(Restore::depth()));
+    let answer = guarded(depth, structure, &Context::default());
+    assert_eq!(depths, [1, 1], "the work of `safe` and of `caught`");
+    assert!(
+        matches!(&answer[..], [Msg::Status(status::Msg::Say(d))] if d == "1"),
+        "{answer:?}"
+    );
+    assert_eq!(Restore::depth(), 0, "no work runs now");
+    super::safe(&sink, SafeCmd::Cancel(Task::Step, ticket), |_| {
+        panic!("a defect in a cancel")
+    });
+    let got = told.try_recv();
+    assert!(
+        matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
+        "{got:?}"
     );
 }

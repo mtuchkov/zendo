@@ -1,7 +1,7 @@
 //! The font list of the theme picker under the root (docs/zendo/fonts-tip.md): the root gives it
 //! its messages, passes its commands to the runtime, and shows its lines in the flash line
 //! (COMP-3, COMP-6).
-use super::{App, Cmd, Commands, KeyCode, KeyEvent, Pointed, Target};
+use super::{App, Cmd, Commands, KeyCode, KeyEvent, Pointed, SafeCmd, Target};
 use crate::core::app::info;
 use crate::core::fonts::{Key, Msg as FontsMsg, Out as FontsOut};
 use crate::keys;
@@ -13,6 +13,7 @@ pub(crate) fn fonts_msg(app: &mut App, cmds: &mut Commands, msg: FontsMsg) -> bo
     for out in app.font_tip.update(msg) {
         match out {
             FontsOut::Do(ask) => cmds.push(Cmd::Fonts(ask)),
+            FontsOut::Safe(ask) => cmds.push(Cmd::Safe(SafeCmd::Fonts(ask))),
             FontsOut::Flash(text) => info::flash(app, text),
             FontsOut::Unused => used = false,
         }

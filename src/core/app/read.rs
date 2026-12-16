@@ -129,7 +129,7 @@ pub(crate) fn click_annotation(app: &mut App, cmds: &mut Commands, row: usize) -
     }
     let click = docs::Msg::Reader(read::Msg::Click(row - shown.head));
     let outs = docs_calls::docs_update(app, cmds, click);
-    let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor::Out::OnAnnotation));
+    let on = |o: &docs::Out| matches!(o, docs::Out::Editor(editor::Out::OnAnnotation { .. }));
     let (on, said): (Vec<_>, Vec<_>) = outs.into_iter().partition(on);
     said.into_iter().for_each(|out| files_apply::docs_said(app, cmds, out));
     if on.is_empty() {

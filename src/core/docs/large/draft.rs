@@ -54,10 +54,10 @@ pub struct Waiting {
 impl Waiting {
     /// The two files as the question of a backup shows them: the bytes and the hash of each, not
     /// their text (A6W-110).
-    pub fn found(&self) -> conflicts::Found {
-        use crate::core::conflicts::{Found, Version, Versions};
+    pub fn versions(&self) -> conflicts::Versions {
+        use crate::core::conflicts::{Version, Versions};
         let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
-        Found::Both(Versions { file: version(&self.file), backup: version(&self.kept) })
+        Versions { file: version(&self.file), backup: version(&self.kept) }
     }
 }
 

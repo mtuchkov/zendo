@@ -6,16 +6,29 @@ use std::fs;
 use std::io;
 
 use super::found;
-use super::in_place::{Disk, Locked, Step, disk, same_access, waits};
+use super::in_place::{Disk, Locked, Step, disk, no_link_to_no_file, same_access, waits};
 use std::path::Path;
 
 /// The bytes of a file and of its backup; none for a file that is not there.
 pub type Bytes = (Option<Vec<u8>>, Option<Vec<u8>>);
 
 impl Locked {
-    /// The bytes of the file and of its backup (WRITE-23).
+    /// The bytes of the file and of its backup (WRITE-23). A backup that names no file, also a
+    /// link through a file, is no backup (WRITE-23, WRITE-26).
     pub fn versions(&self) -> io::Result<Bytes> {
-        Ok((found(fs::read(&self.path))?, found(fs::read(&self.backup))?))
+        let backup = match fs::read(&self.backup) {
+            Err(e) if super::no_file(&e) => None,
+            read => Some(read?),
+        };
+        Ok((found(fs::read(&self.path))?, backup))
+    }
+
+    /// Whether the backup of the file is there, a backup that waits for the choice of the user
+    /// (WRITE-26): a write waits for it. It reads no byte. A look that fails, other than at no
+    /// file, counts as a backup that is there, so that no write goes past a backup that zendo
+    /// cannot read; no file is no backup, as `versions` reads it.
+    pub fn backup_there(&self) -> bool {
+        !fs::metadata(&self.backup).is_err_and(|e| super::no_file(&e))
     }
 
     /// Keeps `text` in a new backup beside the file, which keeps what it holds (WRITE-19). A
@@ -28,6 +41,8 @@ impl Locked {
     }
 
     pub(crate) fn keep_beside_with(&self, text: &[u8], disk: Disk) -> io::Result<()> {
+        // A `name~~` that is a link to no file is no backup: it goes first (WRITE-40).
+        no_link_to_no_file(&self.backup)?;
         let temp = super::temp_beside(&self.backup);
         let named = disk(Step::Backup(&temp, text))
             .and_then(|()| if self.path.exists() { same_access(&self.path, &temp) } else { Ok(()) })

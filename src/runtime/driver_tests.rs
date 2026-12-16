@@ -1,4 +1,5 @@
 //! The start of the driver of the tests.
+use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, test_folder};
 use crate::core::app;
@@ -97,7 +98,7 @@ fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
     };
     let before = shown(&d);
     let ticket = app::Latest::<()>::default().start().0;
-    d.perform(vec![app::Cmd::Cancel(Task::Preview, ticket)], at);
+    d.perform(vec![app::Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))], at);
     assert_eq!(shown(&d), before, "the cancel changes nothing that shows");
     let _ = fs::remove_dir_all(&root);
 }

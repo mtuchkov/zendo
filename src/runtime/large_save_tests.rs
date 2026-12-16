@@ -1,5 +1,6 @@
 //! The save of a large document on real files, each test in a folder of its own, with its lock
 //! files in a folder of their own beside it.
+use crate::core::app::SafeCmd;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -11,7 +12,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Commands, Focus, Msg, files, step};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::docs::large::Scan;
-use crate::core::{docs, library};
+use crate::core::{conflicts, docs, library};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::range_scan::scan;
 use crate::{test_folder, testing};
@@ -249,10 +250,10 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
     };
     match &perform(Cmd::docs(choose), &context)[..] {
         [
-            Msg::Docs(docs::News::Backup {
+            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
                 found: Found::Chosen(Side::Backup),
                 ..
-            }),
+            })),
         ] => {}
         other => panic!("the choice is not on the disk: {other:?}"),
     }
@@ -302,7 +303,7 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
     let mut queue: VecDeque<Cmd> = cmds.into();
     while let Some(cmd) = queue.pop_front() {
         match cmd {
-            Cmd::Cancel(task, ticket) => queue
+            Cmd::Safe(SafeCmd::Cancel(task, ticket)) => queue
                 .retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
             cmd @ (Cmd::Large(_)
             | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::{FileOp, Focus, Refusal, Target, tree as app_tree};
 use zendo::core::tree::Change;
-use zendo::core::{app as core_app, tree as core_tree};
+use zendo::core::{app as core_app, tree as core_tree, writes};
 use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, test_folder};
 
@@ -280,10 +280,10 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
     let root = repo("no-moves");
     let wt = root.join(".worktrees/1");
     let mut a = changed_view(&root);
-    a.send(core_app::Msg::NotePlaced {
+    a.send(core_app::Msg::docs(writes::News::Placed {
         asked: wt.join("b.md"),
         at: wt.join("b-2.md"),
-    });
+    }));
     let refused = FileOp::Move {
         old: wt.join("a.md"),
         target: wt.join("z.md"),

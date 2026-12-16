@@ -41,7 +41,7 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
             let free = free_beside(&path);
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
             let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
-            vec![Msg::NotePlaced { asked: path, at: free.clone() }, written(free.clone(), done)]
+            vec![Msg::docs(writes::News::Placed { asked: path, at: free.clone() }), written(free.clone(), done)]
         }
         Ok(Some(Over::Disk(disk))) => vec![Msg::docs(writes::News::Outside { path, disk })],
         Ok(Some(Over::Waits(told))) => vec![*told],
