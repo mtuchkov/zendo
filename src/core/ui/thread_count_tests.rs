@@ -142,6 +142,7 @@ fn budget(app: &mut App, bytes: usize) {
     transcript::update(
         app.agent.threads_mut(),
         transcript::Msg::Budget { key, bytes },
+        testing::now(),
     );
 }
 
@@ -910,6 +911,7 @@ fn budget_work(app: &mut App, w: usize) -> usize {
         drop(transcript::update(
             app.agent.threads_mut(),
             transcript::Msg::Fit { key, width: w },
+            testing::now(),
         ))
     })
 }
@@ -940,8 +942,8 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
         transcript::Msg::Text {
             key,
             text: " more".into(),
-            now: at.instant,
         },
+        at,
     );
     assert!(
         budget_work(&mut app, 90) > 3,
@@ -969,8 +971,8 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
             rows: 2..usize::MAX,
         },
     );
-    transcript::update(app.agent.threads_mut(), fit.clone());
-    transcript::update(app.agent.threads_mut(), settle);
+    transcript::update(app.agent.threads_mut(), fit.clone(), at);
+    transcript::update(app.agent.threads_mut(), settle, at);
     let guesses = |app: &App| {
         (0..1000)
             .filter(|&i| !app.agent.threads()[&key].laid().sure(i))
@@ -978,14 +980,14 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
     };
     assert_eq!(guesses(&app), 1, "the first item is the guess");
     budget(&mut app, COUNT_BYTES);
-    transcript::update(app.agent.threads_mut(), fit.clone());
+    transcript::update(app.agent.threads_mut(), fit.clone(), at);
     assert_eq!(
         guesses(&app),
         1,
         "one cycle walks a part of the counted items"
     );
     let cycles = (1..20).find(|_| {
-        transcript::update(app.agent.threads_mut(), fit.clone());
+        transcript::update(app.agent.threads_mut(), fit.clone(), at);
         guesses(&app) == 0
     });
     assert!(
@@ -998,13 +1000,13 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
 // it: no guess stays between the counted items and the items in front.
 #[test]
 fn the_counts_arrive_after_an_item_went_in_front() {
-    let (mut app, _) = long_app(200);
+    let (mut app, at) = long_app(200);
     let key = info::key(&app);
     let fit = transcript::Msg::Fit {
         key: key.clone(),
         width: 90,
     };
-    transcript::update(app.agent.threads_mut(), fit.clone());
+    transcript::update(app.agent.threads_mut(), fit.clone(), at);
     let guesses = |app: &App| {
         (0..app.agent.threads()[&key].items.len())
             .filter(|&i| !app.agent.threads()[&key].laid().sure(i))
@@ -1019,11 +1021,12 @@ fn the_counts_arrive_after_an_item_went_in_front() {
                 id: format!("earlier-{i}"),
                 resumed: true,
             },
+            at,
         );
-        transcript::update(app.agent.threads_mut(), fit.clone());
+        transcript::update(app.agent.threads_mut(), fit.clone(), at);
     }
     let cycles = (0..400).find(|_| {
-        transcript::update(app.agent.threads_mut(), fit.clone());
+        transcript::update(app.agent.threads_mut(), fit.clone(), at);
         guesses(&app) == 0
     });
     assert!(
@@ -1230,6 +1233,7 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
     transcript::update(
         app.agent.threads_mut(),
         transcript::Msg::Spare { key, rows: spare },
+        at,
     );
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
@@ -1266,6 +1270,7 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
                 key: key.clone(),
                 rows: spare,
             },
+            at,
         ))
     });
     let h = body(&app).1;

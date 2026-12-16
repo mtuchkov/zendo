@@ -55,7 +55,6 @@ fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
     let item = |text: String| transcript::Msg::Item {
         key: k.clone(),
         item: Item::Agent(text),
-        now: Instant::now(),
     };
     a.transcript(item(
         (0..20)

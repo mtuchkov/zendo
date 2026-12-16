@@ -14,7 +14,6 @@ use crate::core::side_chats::ForkEdit;
 use crate::core::transcript::Msg as TMsg;
 use crate::core::{jobs, link, side_chats, transcript};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 /// What the group heard from the agent that the root does with the data of the root: the docs,
 /// the profile, the state, the attention and the side chats that the root keeps (COMP-3).
@@ -70,10 +69,9 @@ impl Agent {
     /// The news of the thread `key` (ACT-2); true when the chat ended the late turn of the thread
     /// (HANDOFF-6), which the transcript tells.
     fn news(&mut self, key: String, at: At) -> bool {
-        let now = at.instant;
-        let msg = TMsg::News { key, now };
+        let msg = TMsg::News { key };
         view::before_event(&mut self.view, &self.threads, &msg);
-        let told = transcript::update(&mut self.threads, msg);
+        let told = transcript::update(&mut self.threads, msg, at);
         // The news tells only that the turn is late.
         matches!(told[..], [transcript::Out::Late(_)])
     }
@@ -93,7 +91,6 @@ impl Agent {
     /// An event of a thread of the chat, or of none: the transcript takes it, or the link, or the
     /// chat inputs, or the root.
     fn thread_event(&mut self, e: Event, at: At, out: &mut Vec<Out>) {
-        let now = at.instant;
         let to = match e {
             Event::Ready {
                 agent,
@@ -103,10 +100,10 @@ impl Agent {
             } => return self.ready(agent, can_image, can_fork, at, out),
             Event::Session { key, id, resumed } => return self.session(key, id, resumed, at, out),
             Event::Replay { key, user, text } => To::Thread(TMsg::Replay { key, user, text }),
-            Event::UserText { key, text } => To::Thread(TMsg::User { key, text, now }),
-            Event::Text { key, text } => To::Thread(TMsg::Text { key, text, now }),
+            Event::UserText { key, text } => To::Thread(TMsg::User { key, text }),
+            Event::Text { key, text } => To::Thread(TMsg::Text { key, text }),
             Event::Thought { key } => To::Thread(TMsg::Thought { key }),
-            Event::Blocked { key, title } => To::Thread(blocked(key, title, now)),
+            Event::Blocked { key, title } => To::Thread(blocked(key, title)),
             Event::Permission {
                 request, choices, ..
             } => return self.allow(request, &choices, at, out),
@@ -136,7 +133,7 @@ impl Agent {
                     info,
                     ..Default::default()
                 };
-                To::Thread(TMsg::Tool { key, tool, now })
+                To::Thread(TMsg::Tool { key, tool })
             }
             Event::TurnEnd { key, stop } => To::Root(Heard::TurnEnd { key, stop }),
             Event::Refused { key, text } => To::Root(Heard::Refused { key, text }),
@@ -307,9 +304,9 @@ fn files_of(root: &Path, diffs: Vec<DiffView>) -> Vec<PathBuf> {
 }
 
 /// A shell command of the thread `key` that a policy blocked, as an item of the thread.
-fn blocked(key: String, title: String, now: Instant) -> TMsg {
+fn blocked(key: String, title: String) -> TMsg {
     let item = Item::Blocked(title);
-    TMsg::Item { key, item, now }
+    TMsg::Item { key, item }
 }
 
 /// The thread an event belongs to.

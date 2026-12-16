@@ -12,7 +12,6 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
-use std::time::Instant;
 use zendo::agent::Event;
 use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
 use zendo::core::{agent, transcript};
@@ -70,7 +69,6 @@ fn chat(name: &str, n: usize) -> (PathBuf, App) {
             } else {
                 Item::Agent(long_text(i))
             },
-            now: Instant::now(),
         })
     });
     (root, a)

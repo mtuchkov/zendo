@@ -106,6 +106,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
             key: k.clone(),
             width: w,
         },
+        now,
     );
     while app
         .agent
@@ -119,6 +120,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
                 key: k.clone(),
                 width: w,
             },
+            now,
         );
     }
     transcript::update(
@@ -127,6 +129,7 @@ pub(super) fn model_rows(app: &mut App, t: &Theme, w: usize, now: At) -> Rows {
             key: k.clone(),
             rows: 0..usize::MAX,
         },
+        now,
     );
     let th = &app.agent.threads()[&k];
     let after = after::thread_after(app, editor::Pass::Front, w);
@@ -180,8 +183,8 @@ fn a_running_step_shows_the_time_of_now() {
         Msg::Tool {
             key: k.clone(),
             tool,
-            now: at.instant,
         },
+        at,
     );
     model_rows(&mut app, &t, 90, at);
     let th = &app.agent.threads()[&k];
@@ -210,6 +213,7 @@ fn a_running_step_shows_the_time_of_now() {
             id: "s".into(),
             resumed: true,
         },
+        at,
     );
     let later = At {
         instant: at.instant + Duration::from_secs(9),
@@ -234,8 +238,8 @@ fn two_apps_keep_their_own_rows() {
         Msg::Text {
             key: k,
             text: "other text".into(),
-            now: at.instant,
         },
+        at,
     );
     let t = theme();
     for _ in 0..2 {
@@ -261,9 +265,8 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
     let text = |text: &str| Msg::Text {
         key: k.clone(),
         text: text.into(),
-        now: at.instant,
     };
-    transcript::update(app.agent.threads_mut(), text("the first thread"));
+    transcript::update(app.agent.threads_mut(), text("the first thread"), at);
     model_rows(&mut app, &t, 80, at);
     transcript::update(
         app.agent.threads_mut(),
@@ -271,8 +274,9 @@ fn a_new_thread_of_a_key_shows_its_own_rows() {
             key: k.clone(),
             keep_queue: false,
         },
+        at,
     );
-    transcript::update(app.agent.threads_mut(), text("the new thread"));
+    transcript::update(app.agent.threads_mut(), text("the new thread"), at);
     let rows = model_rows(&mut app, &t, 80, at);
     assert_same(&rows, &reference(&app, &t, 80, at), "the new thread");
     assert!(
@@ -294,8 +298,8 @@ fn an_event_of_the_agent_leaves_the_rows_of_a_transcript_with_the_keys() {
         Msg::Item {
             key: k.clone(),
             item: Item::Agent("Run:\n\n```sh\nls -la\n```\n\nDone.".into()),
-            now: at.instant,
         },
+        at,
     );
     press(&mut app, KeyCode::Tab, at);
     assert!(
@@ -372,8 +376,8 @@ fn the_tail_is_the_end_of_the_rows() {
                 fresh: false,
             },
             known: None,
-            now: at.instant,
         },
+        at,
     );
     let t = theme();
     let all = model_rows(&mut app, &t, 70, at).lines;
@@ -406,6 +410,7 @@ fn a_stamp_older_than_the_log_shows_an_early_change() {
             item: 1,
             step: Some(1),
         },
+        at,
     );
     for i in 0..CHANGES + 76 {
         transcript::update(
@@ -413,8 +418,8 @@ fn a_stamp_older_than_the_log_shows_an_early_change() {
             Msg::Item {
                 key: k.clone(),
                 item: Item::Info(format!("note {i}")),
-                now: at.instant,
             },
+            at,
         );
     }
     assert_same(
@@ -436,16 +441,16 @@ fn a_message_with_front_matter_has_the_rows_of_its_layout() {
         Msg::Item {
             key: k.clone(),
             item: Item::Agent(text.into()),
-            now: at.instant,
         },
+        at,
     );
     transcript::update(
         app.agent.threads_mut(),
         Msg::Item {
             key: k.clone(),
             item: Item::Info("the last item".into()),
-            now: at.instant,
         },
+        at,
     );
     let t = *info::theme(&app);
     assert_same(
@@ -520,8 +525,8 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
             key: k.clone(),
             out,
             known: None,
-            now: at.instant,
         },
+        at,
     );
     let tool = ToolUse {
         id: "x".into(),
@@ -530,14 +535,7 @@ fn the_status_line_of_a_long_turn_walks_no_items() {
         state: ToolState::Running,
         ..Default::default()
     };
-    transcript::update(
-        app.agent.threads_mut(),
-        Msg::Tool {
-            key: k,
-            tool,
-            now: at.instant,
-        },
-    );
+    transcript::update(app.agent.threads_mut(), Msg::Tool { key: k, tool }, at);
     let k = key(&app);
     let th = app.agent.threads_mut().entry_in_test(&k);
     (0..2000).for_each(|i| {
@@ -588,8 +586,8 @@ fn the_status_line_names_the_last_step_that_runs() {
             key: k.clone(),
             out,
             known: None,
-            now: at.instant,
         },
+        at,
     );
     let tool = |id: &str, title: &str, state| Msg::Tool {
         key: k.clone(),
@@ -600,15 +598,16 @@ fn the_status_line_names_the_last_step_that_runs() {
             state,
             ..Default::default()
         },
-        now: at.instant,
     };
     transcript::update(
         app.agent.threads_mut(),
         tool("1", "Read a.md", ToolState::Running),
+        at,
     );
     transcript::update(
         app.agent.threads_mut(),
         tool("2", "Read b.md", ToolState::Running),
+        at,
     );
     let status = |app: &App| {
         thread_after(app, editor::Pass::Front, &theme(), 100, at)
@@ -622,7 +621,7 @@ fn the_status_line_names_the_last_step_that_runs() {
         "the last step that runs: {}",
         status(&app)
     );
-    transcript::update(app.agent.threads_mut(), tool("2", "", ToolState::Done));
+    transcript::update(app.agent.threads_mut(), tool("2", "", ToolState::Done), at);
     assert!(
         status(&app).contains("reading Read a.md"),
         "the step before it: {}",
@@ -678,40 +677,25 @@ pub(super) fn op() -> impl Strategy<Value = Op> {
 }
 
 /// The message of the transcript of `op` in the thread `key`.
-pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
+pub(super) fn message(op: &Op, key: &str, len: usize) -> Option<Msg> {
     let key = key.to_string();
     let text = |k: usize| TEXTS[k].to_string();
     Some(match *op {
-        Op::Text(k) => Msg::Text {
-            key,
-            text: text(k),
-            now: now.instant,
-        },
-        Op::User(k) => Msg::User {
-            key,
-            text: text(k),
-            now: now.instant,
-        },
+        Op::Text(k) => Msg::Text { key, text: text(k) },
+        Op::User(k) => Msg::User { key, text: text(k) },
         Op::Send(k) => Msg::Send {
             key,
             out: outgoing(k),
             known: None,
-            now: now.instant,
         },
         Op::Tool(id, done) => Msg::Tool {
             key,
             tool: read_tool(id, done),
-            now: now.instant,
         },
-        Op::Note(n) => Msg::Item {
-            key,
-            item: note(n),
-            now: now.instant,
-        },
+        Op::Note(n) => Msg::Item { key, item: note(n) },
         Op::Question => Msg::Item {
             key,
             item: Item::Question(Box::new(ask())),
-            now: now.instant,
         },
         Op::Choose => Msg::Choose {
             key,
@@ -736,7 +720,6 @@ pub(super) fn message(op: &Op, key: &str, now: At, len: usize) -> Option<Msg> {
             key,
             stop: "end_turn".into(),
             held: false,
-            now,
         },
         Op::Later | Op::Check(..) => return None,
     })

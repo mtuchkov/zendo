@@ -6,7 +6,7 @@ use common::waits::tick_until_told;
 use common::{ctrl, draw, key, repo, status_bar, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays, session_key};
 use zendo::core::{agent, app, transcript};
@@ -35,7 +35,6 @@ fn answer(a: &mut App, command: &str) {
     a.transcript(transcript::Msg::Item {
         key: session_key(0),
         item: Item::Agent(format!("Run this:\n\n```sh\n{command}\n```\n")),
-        now: Instant::now(),
     });
     a.focus_on(Focus::Claude);
     a.agent_msg(agent::Msg::View(ViewMsg::Focus(true)));

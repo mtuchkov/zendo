@@ -223,7 +223,7 @@ impl Agent {
             Msg::Images(msg) => self.images.update(msg).into_iter().for_each(|o| self.image_said(o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
-                transcript::update(&mut self.threads, msg).into_iter().for_each(|o| self.transcript_said(o, at, out));
+                transcript::update(&mut self.threads, msg, at).into_iter().for_each(|o| self.transcript_said(o, at, out));
             }
             Msg::Hold(msg) => {
                 let outs = hold::update(&mut self.hold, msg);
@@ -235,7 +235,7 @@ impl Agent {
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
-                let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg);
+                let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
                 told.into_iter().for_each(|o| self.transcript_said(o, at, out));
                 out.extend(said.into_iter().map(Out::View));
             }
@@ -375,7 +375,7 @@ impl Agent {
             match o {
                 H::Cancel(n) => self.route(Msg::Link(link::Msg::Send(agent::Cmd::Cancel { key: self.key_of_slot(n) })), at, out),
                 H::Late(n) => {
-                    self.route(Msg::Transcript(T::Late { key: self.key_of_slot(n), now: at.instant }), at, out);
+                    self.route(Msg::Transcript(T::Late { key: self.key_of_slot(n) }), at, out);
                     late = true;
                 }
                 // The queued questions go to the chat input first (HANDOFF-11).

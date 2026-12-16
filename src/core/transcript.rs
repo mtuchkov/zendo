@@ -17,15 +17,16 @@ pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key}
 pub use threads::Threads;
 use std::time::Instant;
 
-/// A message of the transcript: an event of the agent for the thread `key`.
+/// A message of the transcript: an event of the agent for the thread `key`. The time of an event
+/// is the time of the update that it comes with (MSG-3).
 #[derive(Clone, Debug)]
 pub enum Msg {
-    /// A turn of the thread runs, and an event of it came at this time (ACT-2).
-    News { key: String, now: Instant },
+    /// A turn of the thread runs, and an event of it came (ACT-2).
+    News { key: String },
     /// The question of the user, as the agent tells it.
-    User { key: String, text: String, now: Instant },
+    User { key: String, text: String },
     /// A part of the answer of the agent.
-    Text { key: String, text: String, now: Instant },
+    Text { key: String, text: String },
     /// The agent thinks.
     Thought { key: String },
     /// An earlier message of a resumed session.
@@ -33,31 +34,31 @@ pub enum Msg {
     /// The thread has the Claude session `id`; `resumed`: an earlier one.
     Session { key: String, id: String, resumed: bool },
     /// A tool call, new or an update of a known one.
-    Tool { key: String, tool: ToolUse, now: Instant },
+    Tool { key: String, tool: ToolUse },
     /// An item that tells something: a blocked command, an error.
-    Item { key: String, item: Item, now: Instant },
+    Item { key: String, item: Item },
     /// The turn ended with `stop`. `held`: the hold of the turn waits for its end.
-    TurnEnd { key: String, stop: String, held: bool, now: At },
+    TurnEnd { key: String, stop: String, held: bool },
     /// The agent process ended: no turn runs.
     Exited,
     /// The user asks `out` in the thread: it waits in the queue while a turn runs (CLAUDE-66).
     Ask { key: String, out: Outgoing },
     /// `out` goes to the agent now: the thread shows it and its turn runs. `known`: the session
     /// of the thread that the repository keeps, to resume (CLAUDE-5).
-    Send { key: String, out: Outgoing, known: Option<String>, now: Instant },
+    Send { key: String, out: Outgoing, known: Option<String> },
     /// `out` shows in the thread of a tab and its turn runs, but its prompt waits for the fork of
     /// the thread (ASIDE-1, FORK-13).
-    Hold { key: String, out: Outgoing, now: Instant },
+    Hold { key: String, out: Outgoing },
     /// The thread forgets its session: its next question makes a new one (ASIDE-24).
     Unsession(String),
     /// The first question of a tab leaves its thread, which waits no more; it and the questions of
     /// its queue go back (ASIDE-18).
     Unsend { key: String, question: String },
     /// A message of the Claude Code session of the thread (CLIMSG-1, CLIMSG-8, CLIMSG-9).
-    Cli { key: String, message: Message, now: Instant },
+    Cli { key: String, message: Message },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
     /// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
-    ToCli { key: String, sent: String, shown: String, info: Option<String>, now: Instant },
+    ToCli { key: String, sent: String, shown: String, info: Option<String> },
     /// The thread goes: its session ended, or its file.
     Remove(String),
     /// A new thread in the place of `key`; `keep_queue`: the questions that wait go with it
@@ -74,7 +75,7 @@ pub enum Msg {
     Started { key: String, id: String, clear: bool },
     /// The turn did not stop in time: the thread ends it, and its late messages do not show
     /// (HANDOFF-6).
-    Late { key: String, now: Instant },
+    Late { key: String },
     /// The late turn of the thread ended: it takes messages again (HANDOFF-6).
     Undrop(String),
     /// The question of the agent that waits in the thread takes `choice` (ACT-4, ACT-5).
@@ -128,22 +129,24 @@ pub enum Out {
     Late(String),
 }
 
-/// The transcript after the event: the laid rows of a thread follow its items (MODEL-7).
-pub fn update(threads: &mut Threads, msg: Msg) -> Vec<Out> {
+/// The transcript after the event at the time `at` of the message of the root (MSG-3): the laid
+/// rows of a thread follow its items (MODEL-7).
+pub fn update(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
     let out = match msg {
         Msg::Fit { .. } | Msg::Settle { .. } => threads.cycle(msg),
         #[cfg(test)]
         Msg::Budget { .. } | Msg::Spare { .. } => threads.cycle(msg),
-        msg => event(threads, msg),
+        msg => event(threads, msg, at),
     };
     threads.follow();
     out
 }
 
-/// The transcript after an event of the agent or of the user.
-fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
+/// The transcript after an event of the agent or of the user, at the time `at`.
+fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
+    let now = at.instant;
     match msg {
-        Msg::News { key, now } => {
+        Msg::News { key } => {
             if let Some(t) = threads.get_mut(&key).filter(|t| t.busy.is_some()) {
                 t.news = Some(now);
             }
@@ -151,13 +154,13 @@ fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
                 return vec![Out::Late(key)];
             }
         }
-        Msg::User { key, text, now } => {
+        Msg::User { key, text } => {
             let t = threads.entry(&key);
             if t.busy.is_none() || matches!(t.items.last(), Some(Item::Info(_))) {
                 t.push(Item::User(text), now);
             }
         }
-        Msg::Text { key, text, now } => {
+        Msg::Text { key, text } => {
             let t = threads.entry(&key);
             t.thinking = false;
             let last = t.items.len().saturating_sub(1);
@@ -168,9 +171,9 @@ fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
         Msg::Thought { key } => threads.entry(&key).thinking = true,
         Msg::Replay { key, user, text } => replay(threads, &key, user, text),
         Msg::Session { key, id, resumed } => return session(threads, key, id, resumed).into_iter().collect(),
-        Msg::Tool { key, tool, now } => return tools::tool_call(threads, &key, tool, now).into_iter().collect(),
-        Msg::Item { key, item, now } => threads.entry(&key).push(item, now),
-        Msg::TurnEnd { key, stop, held, now } => return turn_end(threads, key, stop, held, now),
+        Msg::Tool { key, tool } => return tools::tool_call(threads, &key, tool, now).into_iter().collect(),
+        Msg::Item { key, item } => threads.entry(&key).push(item, now),
+        Msg::TurnEnd { key, stop, held } => return turn_end(threads, key, stop, held, at),
         Msg::Ask { key, out } => {
             let out = numbered(threads, out);
             match threads.get_mut(&key).filter(|t| t.busy.is_some()) {
@@ -178,18 +181,18 @@ fn event(threads: &mut Threads, msg: Msg) -> Vec<Out> {
                 None => return vec![Out::Dispatch { key, out }],
             }
         }
-        Msg::Send { key, out, known, now } => return send(threads, key, out, known, now),
+        Msg::Send { key, out, known } => return send(threads, key, out, known, now),
         // The session of the fork is kept when it comes (CLAUDE-40).
-        Msg::Hold { key, out, now } => drop(send(threads, key, out, None, now)),
+        Msg::Hold { key, out } => drop(send(threads, key, out, None, now)),
         Msg::Unsend { key, question } => return life::unsend(threads, key, question),
-        Msg::Cli { key, message, now } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
-        Msg::ToCli { key, sent, shown, info, now } => cli::to_cli(threads, &key, sent, shown, info, now),
+        Msg::Cli { key, message } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
+        Msg::ToCli { key, sent, shown, info } => cli::to_cli(threads, &key, sent, shown, info, now),
         Msg::Exited => {
             for t in threads.values_mut() {
                 (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
             }
         }
-        other => return life::life(threads, other),
+        other => return life::life(threads, other, now),
     }
     vec![]
 }

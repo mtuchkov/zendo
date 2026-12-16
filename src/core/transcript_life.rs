@@ -3,9 +3,11 @@
 use super::{Item, Msg, Out, Threads, ask};
 use crate::core::shared::Items;
 use std::iter;
+use std::time::Instant;
 
-/// The life of a thread: it goes, starts again, opens, ends a late turn; its queue.
-pub(super) fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
+/// The life of a thread at the time `now`: it goes, starts again, opens, ends a late turn; its
+/// queue.
+pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
     match msg {
         Msg::Remove(key) => drop(threads.remove(&key)),
         Msg::Fresh { key, keep_queue } => {
@@ -35,7 +37,7 @@ pub(super) fn life(threads: &mut Threads, msg: Msg) -> Vec<Out> {
                 t.items.new_conversation();
             }
         }
-        Msg::Late { key, now } => {
+        Msg::Late { key } => {
             let t = threads.entry(&key);
             (t.busy, t.thinking, t.dropped) = (None, false, true);
             t.push(Item::Info("stopped".into()), now);

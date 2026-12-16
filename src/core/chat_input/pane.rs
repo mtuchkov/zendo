@@ -74,8 +74,9 @@ pub enum Msg {
     },
     /// The inputs from the drafts of the state, at the start.
     Load(BTreeMap<usize, InputDraft>),
-    /// The time is this: the pane looks whether its drafts changed, and whether they are due.
-    Tick(Instant),
+    /// The time of the update came: the pane looks whether its drafts changed, and whether they
+    /// are due.
+    Tick,
     /// The drafts went to the state.
     Saved,
     /// The tab with the input of slot `n` closed: its input goes (ASIDE-12).
@@ -182,7 +183,7 @@ impl ChatPane {
             Msg::Window { session, msg } => return self.window(session, msg),
             Msg::LabelImage { path, name } => self.label_image(&path, &name),
             Msg::Load(drafts) => self.load(&drafts),
-            Msg::Tick(now) => return self.due(now).then_some(Out::Due).into_iter().collect(),
+            Msg::Tick => return Vec::from_iter(self.due(at.instant).then_some(Out::Due)),
             Msg::Saved => self.mark_saved(),
             Msg::Forget(n) => drop(self.tabs.remove(&n)),
             Msg::Pasted(text) => return vec![Out::Do(Cmd::DroppedFiles { text })],

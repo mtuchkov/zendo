@@ -14,14 +14,12 @@ fn kept(id: &str) -> App {
     let key = session_key(0);
     app.state
         .set_session(&app.cfg.threads_key(), &key, id.into());
-    let now = app.now.instant;
     events::agent_msg(
         &mut app,
         &mut cmds,
         core_agent::Msg::Transcript(transcript::Msg::Item {
             key,
             item: Item::User("q".into()),
-            now,
         }),
     );
     app

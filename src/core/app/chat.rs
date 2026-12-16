@@ -140,7 +140,7 @@ pub(crate) fn dispatch(app: &mut App, cmds: &mut Commands, key: String, out: Out
 /// Send `out` to the agent in the thread `key` now, as it is: a message of the board takes no
 /// boundary and no notice of a fork.
 pub(crate) fn send_now(app: &mut App, cmds: &mut Commands, key: String, out: Outgoing, known: Option<String>) {
-    events::agent_msg(app, cmds, agent::Msg::Transcript(transcript::Msg::Send { key, out, known, now: app.now.instant }));
+    events::agent_msg(app, cmds, agent::Msg::Transcript(transcript::Msg::Send { key, out, known }));
 }
 
 /// Put a file or an image into the chat input as a chip; it goes with the next prompt.

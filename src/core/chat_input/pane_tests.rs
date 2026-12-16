@@ -246,3 +246,21 @@ fn the_pane_gives_the_time_of_its_update_to_the_input() {
         "the date of the update: {text}"
     );
 }
+
+// MSG-3, ADR 0011 (#362): a tick holds no time: the pane takes the time of its update, and the
+// drafts are due 2 s after the last change at the times of the updates.
+#[test]
+fn a_tick_takes_the_time_of_the_update() {
+    let mut p = ChatPane::default();
+    let t0 = testing::now().instant;
+    let tick = |p: &mut ChatPane, after: u64| {
+        p.update(Msg::Tick, testing::at(t0 + Duration::from_secs(after)))
+    };
+    p.composer_mut(0).update(ComposerMsg::TypeStr("a".into()));
+    assert!(tick(&mut p, 0).is_empty(), "the change starts the 2 s");
+    assert!(tick(&mut p, 1).is_empty(), "1 s after the change");
+    assert!(
+        matches!(tick(&mut p, 2)[..], [Out::Due]),
+        "2 s after the change"
+    );
+}

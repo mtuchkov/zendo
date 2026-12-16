@@ -16,7 +16,7 @@ fn fit_at(t: &mut ChatView, th: &mut Threads, n: usize, at: Instant) {
     if th.get("a").is_none() {
         th.entry_in_test("a").push(app::Item::Info("first".into()), at);
     }
-    transcript::update(th, transcript::Msg::Fit { key: "a".into(), width: 80 });
+    transcript::update(th, transcript::Msg::Fit { key: "a".into(), width: 80 }, testing::now());
     let rows = (0..n).map(|i| Row::of(vec![piece(format!("row {i}"), Ink::default())])).collect();
     send(t, Msg::After { rows, names: Vec::new() }, th);
     send(t, Msg::Fit { key: "a".into(), width: 80, height: H, hold: false, now: testing::at(at) }, th);
@@ -271,7 +271,7 @@ fn another_thread_ends_the_scroll_to_the_end_of_the_old() {
     fit_at(&mut t, &mut th, 160, t0);
     tick_at(&mut t, &mut th, 160, t0);
     th.entry_in_test("b").push(app::Item::Info("other".into()), t0);
-    transcript::update(&mut th, transcript::Msg::Fit { key: "b".into(), width: 80 });
+    transcript::update(&mut th, transcript::Msg::Fit { key: "b".into(), width: 80 }, testing::now());
     send(&mut t, Msg::Fit { key: "b".into(), width: 80, height: H, hold: false, now: testing::at(t0) }, &mut th);
     assert!(t.follow_at(&t.rows(&th), t0).is_none(), "no scroll");
     assert_eq!(t.start_rows(&t.rows(&th), H, false), t.rows(&th).len().saturating_sub(H), "the end of the other thread");
@@ -342,11 +342,11 @@ fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
         th.entry_in_test("a").push(app::Item::Info("first".into()), t0);
         let cycle = move |th: &mut Threads| {
             if !counted {
-                update(th, T::Budget { key: "a".into(), bytes: 0 });
+                update(th, T::Budget { key: "a".into(), bytes: 0 }, testing::now());
             }
-            update(th, T::Fit { key: "a".into(), width: 100 });
+            update(th, T::Fit { key: "a".into(), width: 100 }, testing::now());
             if counted {
-                update(th, T::Settle { key: "a".into(), rows: 0..usize::MAX });
+                update(th, T::Settle { key: "a".into(), rows: 0..usize::MAX }, testing::now());
             }
         };
         cycle(&mut th);

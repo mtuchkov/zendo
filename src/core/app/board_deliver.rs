@@ -76,7 +76,6 @@ pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
             item: Item::Info(format!(
                 "the board started {FUSE} turns in a row: messages from other sessions wait until you ask a question"
             )),
-            now: app.now.instant,
         }),
     );
     if r < SESSIONS {
@@ -96,7 +95,6 @@ pub(super) fn board_show_watched(app: &mut App, cmds: &mut Commands, r: usize, m
         agent::Msg::Transcript(transcript::Msg::Item {
             key: key_of_id(r),
             item: Item::User(shown),
-            now: app.now.instant,
         }),
     );
 }
@@ -124,7 +122,6 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
         agent::Msg::Transcript(transcript::Msg::Item {
             key: key_of_id(m.from),
             item: Item::Question(Box::new(Ask::new(request, vec![q]))),
-            now: app.now.instant,
         }),
     );
     // A fork's id is not a slot: its tab shows the waiting question with `!` (ASIDE-20).
@@ -160,7 +157,6 @@ fn board_send_cli(
             sent,
             shown,
             info: None,
-            now: app.now.instant,
         }),
     );
 }

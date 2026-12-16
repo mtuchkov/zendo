@@ -16,7 +16,6 @@ pub(crate) fn on_question(app: &mut App, cmds: &mut Commands, key: String, ask: 
         agent::Msg::Transcript(transcript::Msg::Item {
             key: key.to_string(),
             item: Item::Question(ask),
-            now: app.now.instant,
         }),
     );
     if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {

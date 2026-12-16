@@ -3,17 +3,19 @@
 //! them in the transcript and tells the view.
 use crate::core::app::{ChatView, Threads, ViewMsg, ViewOut};
 use crate::core::transcript::{Msg as TranscriptMsg, Out as TranscriptOut};
+use crate::core::shared::At;
 use crate::core::transcript;
 
 /// A message of the view. Each round of rows that it asks to lay goes to the transcript, and the
-/// view goes on with `Settled`. What the view tells the root, and what the transcript tells.
-pub(super) fn view_msg(view: &mut ChatView, threads: &mut Threads, msg: ViewMsg) -> (Vec<ViewOut>, Vec<TranscriptOut>) {
+/// view goes on with `Settled`, at the time `at` of the message of the root (MSG-3). What the view
+/// tells the root, and what the transcript tells.
+pub(super) fn view_msg(view: &mut ChatView, threads: &mut Threads, msg: ViewMsg, at: At) -> (Vec<ViewOut>, Vec<TranscriptOut>) {
     let (mut said, mut told, mut next) = (Vec::new(), Vec::new(), Some(msg));
     while let Some(msg) = next.take() {
         for o in view.update(msg, threads) {
             match o {
                 ViewOut::Settle { key, rows } => {
-                    told.extend(transcript::update(threads, TranscriptMsg::Settle { key, rows }));
+                    told.extend(transcript::update(threads, TranscriptMsg::Settle { key, rows }, at));
                     next = Some(ViewMsg::Settled);
                 }
                 o => said.push(o),
