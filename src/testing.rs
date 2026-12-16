@@ -19,8 +19,8 @@ pub(crate) fn at(instant: Instant) -> At {
     At { instant, local: chrono::Local::now() }
 }
 
-/// The time now on the clock that only goes forward, at noon of `day` on the calendar, for a
-/// message of a test that needs a date.
+/// A time for a test that needs a date: its calendar time is noon of `day` in the local zone, and
+/// its instant is the instant of now.
 pub(crate) fn noon(day: chrono::NaiveDate) -> At {
     let noon = day.and_hms_opt(12, 0, 0).and_then(|t| t.and_local_timezone(chrono::Local).single());
     At { local: noon.expect("noon of a day is a local time"), ..now() }
