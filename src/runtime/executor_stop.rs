@@ -1,4 +1,6 @@
 //! The stop of the commands when zendo ends by a panic (ADR 0044, FAIL-9).
+use std::io;
+
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::{Executor, Perform};
@@ -25,6 +27,12 @@ pub(crate) fn unless_stopped(
 }
 
 impl Executor {
+    /// The error of a change of a file that would start while zendo ends by a panic, for a
+    /// command of the runtime that changes a file with no write of `zendo::atomic` (FAIL-9).
+    pub(crate) fn alive() -> io::Result<()> {
+        atomic::alive()
+    }
+
     pub fn start(context: Context, results: UnboundedSender<Msg>) -> Self {
         Self::start_with(perform, context, results)
     }

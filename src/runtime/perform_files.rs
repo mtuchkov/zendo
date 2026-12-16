@@ -2,6 +2,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+use super::Executor;
 use super::perform::Context;
 use super::write_locked::{Over, under_lock};
 use crate::core::app::{BaseHash, FileOp, Msg, Refusal, fit};
@@ -95,7 +96,14 @@ pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
 }
 
 pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
+    file_op_when(Executor::alive(), locks, op)
+}
+
+/// `file_op`, when zendo is `alive`: else its error, and no change of a file (FAIL-9). The gate
+/// is here, directly before the change, and not only at the start of the command.
+pub(super) fn file_op_when(alive: io::Result<()>, locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
     let failed = |error: io::Error| Refusal::Failed(error.to_string());
+    alive.map_err(failed)?;
     let folder_of = |path: &Path| path.parent().map_or(Ok(()), fs::create_dir_all);
     match op {
         FileOp::Delete { path } => fs::remove_file(path).map(|()| None).map_err(failed),

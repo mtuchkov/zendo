@@ -79,9 +79,9 @@ its own setting (CMD-17).
 
 **`a_panic_ends_zendo_and_touches_no_file`** (test with the program `zendo-mock-panic`; verifies FAIL-9, FAIL-10, FAIL-13)
 
-- Given a folder with a file and its backup, and a loop that makes a file when a thread ends.
-- When that thread panics.
-- Then the program ends with a failure and the message; the folder is not changed.
+- Given a folder with a file and its backup, and a loop that would make a file.
+- When another thread panics.
+- Then the program ends with a failure and the message; the folder stays.
 
 ## Detailed requirements
 
@@ -92,7 +92,7 @@ its own setting (CMD-17).
 | FAIL-6 | Ubiquitous | The message of a failure shall name the dependency and, where one exists, the command or the key that fixes it. | Design |
 | FAIL-7 | Unwanted   | If zendo stops during a write of user data, then the backup of the write shall stay beside the file, with the content that the file had before the write. | User, 2026-11-21 |
 | FAIL-8 | Unwanted | If the TUI ends by an error or a panic, then the system shall give the terminal back as it got it, before it prints the failure. | User, 2026-11-28 |
-| FAIL-10 | Event | When zendo ends by a panic, zendo shall print a message that names the defect, says that the saved files are not changed and that the text since the last save is lost, and names the report when zendo wrote one. | User, 2026-12-15 |
+| FAIL-10 | Event | When zendo ends by a panic, zendo shall print a message that names the defect, says that the saved files are not changed and, when zendo held the terminal, that the text since the last save is lost, and names the report when zendo wrote one. | User, 2026-12-15 |
 | FAIL-11 | Event | When zendo ends by a panic, zendo shall add a report to a file of its own: the text of the panic, its place in the code, the thread, the version and the trace of the stack. | User, 2026-12-15 |
 | FAIL-12 | Unwanted | If the write of the report fails, then zendo shall still print the message with the text of the panic. | User, 2026-12-15 |
 | FAIL-13 | Event | When zendo ends by a panic, the exit status of the process shall be non-zero. | User, 2026-12-15 |

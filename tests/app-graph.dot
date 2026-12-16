@@ -11130,6 +11130,7 @@ digraph app {
   "runtime::perform_files::fn" -> "docs::disk::Source" [label="uses"];
   "runtime::perform_files::fn" -> "docs::notes::Store" [label="uses"];
   "runtime::perform_files::fn" -> "docs::notes::fn" [label="uses"];
+  "runtime::perform_files::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::perform_files::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_files::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform_files::fn" -> "runtime::perform_backup::fn" [label="uses"];

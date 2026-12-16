@@ -196,7 +196,8 @@ static IN_THE_HOOK: AtomicBool = AtomicBool::new(false);
 static WENT_ON: AtomicBool = AtomicBool::new(false);
 
 /// Adds the report, tells the loop that the hook runs, and gives the loop half a second to go on
-/// behind the drop of its guard: a loop that waits for the end, as it shall, does not.
+/// behind the drop of its guard: a loop that waits for the end, as it shall, does not. The wait
+/// never fails a good run; on a very busy machine it can miss a loop that goes on.
 fn add_report_and_hold(log: &Path, report: &str) -> io::Result<()> {
     let added = append(log, report);
     IN_THE_HOOK.store(true, Ordering::SeqCst);

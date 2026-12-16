@@ -16,7 +16,7 @@ use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
 use crate::{agent, telemetry};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::{env, fs, iter, thread};
@@ -1354,4 +1354,62 @@ async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
     let command = Cmd::LoadState { root: "r".into() };
     let done = super::unless_stopped(stopped, performs, command, &Context::default());
     assert!(done.is_empty() && answers.try_recv().is_err());
+}
+
+/// The asks of the test of the own thread whether zendo ends by a panic, so far.
+static ASKED_IF_STOPPED: AtomicUsize = AtomicUsize::new(0);
+
+/// A command was performed in a test of the stop that comes after the start of the command.
+static PERFORMED_LATE: AtomicBool = AtomicBool::new(false);
+
+fn marks_late(_: Cmd, _: &Context) -> Vec<Msg> {
+    PERFORMED_LATE.store(true, Ordering::SeqCst);
+    Vec::new()
+}
+
+// FAIL-9 (ADR 0044): a panic that comes after the loop started a command on a thread of its own,
+// and before that thread performs it: the command is not performed. The stop is false for the
+// loop and true from then on; the thread is at its end when the last sender of the answers went.
+#[tokio::test]
+async fn a_command_on_its_own_thread_is_not_performed_after_the_stop() {
+    fn stopped() -> bool {
+        ASKED_IF_STOPPED.fetch_add(1, Ordering::SeqCst) > 0
+    }
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((marks_late, stopped), Context::default(), results);
+    executor.run(Cmd::LoadState { root: "r".into() });
+    executor.finish(LIMIT);
+    drop(executor);
+    let ended = time::timeout(WITHIN, async { while answers.recv().await.is_some() {} }).await;
+    assert!(ended.is_ok(), "the thread of the command did not end");
+    assert_eq!(
+        ASKED_IF_STOPPED.load(Ordering::SeqCst),
+        2,
+        "the loop and the thread ask"
+    );
+    assert!(
+        !PERFORMED_LATE.load(Ordering::SeqCst),
+        "performed after the stop"
+    );
+}
+
+// FAIL-9 (ADR 0044): a command that the exit does late, on a thread of its own, is not performed
+// once zendo ends by a panic; the exit waits for the end of that thread.
+#[tokio::test]
+async fn a_late_command_is_not_performed_after_the_stop() {
+    fn stopped() -> bool {
+        true
+    }
+    let (results, _answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((marks_late, stopped), Context::default(), results);
+    let left = executor.do_late(
+        vec![Cmd::LoadState { root: "r".into() }],
+        Instant::now() + LIMIT,
+    );
+    executor.finish(LIMIT);
+    assert!(left.is_empty(), "the late command had its turn");
+    assert!(
+        !PERFORMED_LATE.load(Ordering::SeqCst),
+        "performed after the stop"
+    );
 }

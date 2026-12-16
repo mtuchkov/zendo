@@ -283,7 +283,7 @@ pub(crate) fn filled(kept: &Kept) -> Decor {
     for run in kept.code_runs(0..kept.totals().0) {
         let _ = fill(&decor, &ask(kept, &run));
     }
-    decor.into_inner().unwrap_or_default()
+    decor.into_inner().unwrap()
 }
 
 /// The rows of the blocks of `kept` before the first block that is not current, with the

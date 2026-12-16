@@ -49,7 +49,8 @@ Option B.
   process with an exit status that is not zero, with a time limit, also when the terminal takes
   no byte. No thread unwinds, so no thread sees a poisoned lock.
 - The message shall say that zendo stopped by a defect of its own, that the saved files are as
-  they were, that the text since the last save is lost, and where the report is.
+  they were, where the report is, and, when zendo held the terminal, that the text since the last
+  save is lost.
 - The report shall be a file of zendo itself, `.zendo/panic.log`, not user data: the text of the
   panic, its place in the code, the thread, the version of zendo, and the trace of the stack.
   zendo shall add each report to the file.
@@ -86,8 +87,8 @@ text of the user.
 ## Verification
 
 - A panic on the thread of the loop, in a command in order, in a command on its own thread, and
-  on any other thread, which stands for a worker: each ends the program with the terminal given back, the message printed, and an exit
-  status that is not zero.
+  on any other thread, which stands for a worker: each ends the program with the terminal
+  given back, the message printed, and an exit status that is not zero.
 - After the panic, the folder of the test is as it was: no file and no backup is new, changed or
   gone, and a write that waits in the lane is not started.
 - The report holds the text of the panic, the thread, the version and a trace; a second panic of a

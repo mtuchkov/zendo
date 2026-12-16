@@ -1,9 +1,9 @@
 //! The end of zendo by a panic (ADR 0044). A panic of any thread ends the program in the hook of
-//! the panic, on the thread that panicked. First no command and no write starts any more
-//! (FAIL-9). Then the terminal goes back, when zendo holds it (FAIL-8): the modes that
-//! `terminal_on` set first, then the alternate screen and the raw mode. Then the panic is
-//! printed, the report goes to its file (FAIL-11), the message is printed (FAIL-10), and the
-//! process ends. No thread unwinds, and no code catches the panic.
+//! the panic, on the thread that panicked, in this order. No command and no write starts any more
+//! (FAIL-9), and the end gets its time limit. The report goes to its file (FAIL-11). The terminal
+//! goes back, when zendo holds it (FAIL-8): the modes that `terminal_on` set first, then the
+//! alternate screen and the raw mode. The panic and the message are printed (FAIL-10), and the
+//! process ends with a failure (FAIL-13). No thread unwinds, and no code catches the panic.
 use std::backtrace::Backtrace;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

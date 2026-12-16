@@ -843,6 +843,11 @@ fn ends_by_a_panic_first(name: &str, code: &[&str], at: usize) {
         name != "src/main.rs" || code.contains(&zendo),
         "{name} does not add its reports with `state::add_report`"
     );
+    // FAIL-13: the end of `main` waits for the end by a panic of another thread.
+    assert!(
+        name != "src/main.rs" || code.contains(&"terminal::Restore::wait_for_the_end();"),
+        "{name} can end with the status of a success while a panic ends it"
+    );
 }
 
 // FAIL-8: zendo arms the guard of the terminal directly after it takes the terminal, before

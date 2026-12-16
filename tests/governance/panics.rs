@@ -1,12 +1,12 @@
 //! ADR 0044, FAIL-9: a panic ends zendo, so no code of `src` catches a panic, takes the data of
 //! a lock that a panic poisoned, goes on when a lock is poisoned, or goes on when a thread ended
-//! by a panic. The check has no list of exceptions. A test file of `src` (`*_tests.rs`) may catch
-//! the panic that it makes.
+//! by a panic, or sets a hook of a panic that does not call the hook of the end. The check has
+//! no list of exceptions. A test file of `src` (`*_tests.rs`) may catch the panic that it makes.
 //!
 //! The check reads the code with no comment and no white space, so a call over several lines is
 //! one text.
 
-use regex::Regex;
+use regex::{Captures, Regex};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -22,25 +22,23 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The code of `text` as one line: an empty string for each string and each character, no
-/// comment of a line or of a block, and no white space. The strings go first: `"src/**/*.rs"` and
-/// `"http://x"` open no comment.
+/// comment of a line or of a block, and no white space. One pass from the left takes each token
+/// where it starts: a quote in a comment opens no string, the end of the string `"user"` opens no
+/// raw string, and `"src/**/*.rs"` opens no comment.
 fn code(text: &str) -> String {
-    let steps = [
-        r##"(?s)r#+".*?"#+"##,
-        r#"r"[^"]*""#,
-        r#"'(?:\\.|\\u\{[0-9a-fA-F]+\}|[^'\\])'"#,
-        r#""(?:\\.|[^"\\])*""#,
+    let tokens = [
         r"//[^\n]*",
         r"(?s)/\*.*?\*/",
+        r##"(?s)\bb?r#+".*?"#+"##,
+        r#"\bb?r"[^"]*""#,
+        r#"(?s)b?"(?:\\.|[^"\\])*""#,
+        r"b?'(?:\\u\{[0-9a-fA-F]+\}|\\.|[^'\\])'",
     ];
-    let mut code = text.to_string();
-    for (n, step) in steps.into_iter().enumerate() {
-        let empty = if n < 4 { "\"\"" } else { "" };
-        code = Regex::new(step)
-            .unwrap()
-            .replace_all(&code, empty)
-            .into_owned();
-    }
+    let token = Regex::new(&tokens.map(|t| format!("(?:{t})")).join("|")).unwrap();
+    let code = token.replace_all(text, |found: &Captures| {
+        let comment = found[0].starts_with("//") || found[0].starts_with("/*");
+        if comment { "" } else { "\"\"" }.to_string()
+    });
     code.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
@@ -53,24 +51,32 @@ const ON: &str = "ok|err|map|map_err|map_or|map_or_else|and_then|or_else|is_ok|i
 /// The forms that go on with a lock that a panic poisoned, or with a thread that ended by a
 /// panic; `ON` stands for the methods above, and `LOCK` for `lock`, and for `read` and `write`
 /// too in a file that names a `RwLock`: in another file they are the read and the write of a
-/// file. A `Poisoned(_)` arm that takes no data is the way back of the terminal, which must not
-/// panic. Not found: a result that is bound to a name first, and a `try_lock`, which is the lock
-/// of a file too.
-const GOES_ON: [&str; 14] = [
+/// file; `INNER` stands for `into_inner` and `get_mut` in a file that names a `Mutex`. A
+/// `Poisoned(_)` arm that takes no data is the way back of the terminal, which must not
+/// panic. Not found: a result that is bound to a name with no `_` at its start, a `try_lock`,
+/// which is the lock of a file too, and the result of a task of tokio (`task.await`).
+const GOES_ON: [&str; 21] = [
     r"PoisonError",
     r"is_poisoned",
     r"clear_poison",
     r"Poisoned\((?:[^_]|_[^)])",
-    r"\|\w+\|\w+\.into_inner\(\)",
+    r"unwrap_or_else\(\|\w+\|\w+\.into_inner\(\)\)",
     r"\.(LOCK)\(\)\.(ON)\(",
+    r"Mutex::lock\(|RwLock::(read|write)\(",
+    r"matches!\([^;{}]*\.(LOCK)\(\),",
     r"(Ok|Err)\([^=;{}]*\)=[^=;{}]*\.(LOCK)\(\)(else)?\{",
     r"(Ok|Err)\([^=;{}]*\)=[^=;{}]*\.(LOCK)\(\)else",
     r"match[^;{}]*\.(LOCK)\(\)\{",
     r"\.wait_(while|timeout|timeout_while)\([^;{}]*\)\.(ON)\(",
+    r"\.wait\([^();{}]+\)\.(ok|err|is_ok|is_err|map_err)\(",
+    r"(Ok|Err)\([^=;{}]*\)=[^=;{}]*\.wait(_while|_timeout|_timeout_while)?\([^();{}]+",
+    r"\.(INNER)\(\)\.(ON)\(",
     r"\.join\(\)\.(ON)\(",
     r"(Ok|Err)\([^=;{}]*\)=[^=;{}]*\.join\(\)",
     r"match[^;{}]*\.join\(\)\{",
-    r"(let_=|drop\()[^=;{}]*\.join\(\)[;)]",
+    r"matches!\([^;{}]*\.join\(\),",
+    r"(let_\w*=|drop\()[^=;{}]*\.join\(\)[;)]",
+    r"[;{}]_=[^=;{}]*\.join\(\);",
 ];
 
 /// The forms of `forms` in the code `text`, each with the text that it found.
@@ -84,7 +90,16 @@ fn found_in(text: &str, forms: &[&str]) -> Vec<String> {
             } else {
                 "lock"
             };
-            let form = Regex::new(&form.replace("ON", ON).replace("LOCK", locks)).unwrap();
+            let inner = if code.contains("Mutex") {
+                "into_inner|get_mut"
+            } else {
+                "no_mutex_here"
+            };
+            let form = form
+                .replace("INNER", inner)
+                .replace("ON", ON)
+                .replace("LOCK", locks);
+            let form = Regex::new(&form).unwrap();
             form.find_iter(&code)
                 .map(|found| found.as_str().to_string())
                 .collect::<Vec<_>>()
@@ -165,12 +180,27 @@ fn the_check_finds_each_form_and_skips_comments() {
         "drop(changed.wait_timeout_while(state, limit, |s| s.busy).map(drop))",
         "Err(TryLockError::Poisoned(_guard)) => _guard.into_inner(),",
         "let glob = \"src/**/*.rs\";\nm.lock().ok();\nlet end = \"*/\";",
+        "let who = \"user\"; m.lock().ok(); let b = \"x\";",
+        "let nl = b\"\\r\"; let _ = worker.join(); let b = \"x\";",
+        "// a 5\" wide pane\nm.lock().ok(); let b = \"x\";",
+        "let q = '\"'; m.lock().ok(); let b = \"x\";",
+        "fn f() { _ = worker.join(); }",
+        "let _done = worker.join();",
+        "changed.wait(state).ok()",
+        "if let Ok(s) = changed.wait(state) {",
+        "let Ok(g) = changed.wait_while(state, |s| s.busy) else { return };",
+        "let m = Mutex::new(0); m.into_inner().unwrap_or_default()",
+        "let m: Mutex<u8>; m.get_mut().unwrap_or_else(|e| e.into_inner())",
+        "matches!(m.lock(), Ok(_))",
+        "Mutex::lock(&m).ok()",
         "let url = \"http://x\"; m.lock().ok()",
     ];
     for text in goes_on {
         assert!(!found_in(text, &GOES_ON).is_empty(), "not found: {text}");
     }
     assert!(!found_in("panic::catch_unwind(work)", &CATCHES).is_empty());
+    let hidden = "let a = \"for\"; panic::catch_unwind(work); let b = \"\";";
+    assert!(!found_in(hidden, &CATCHES).is_empty(), "behind a string");
     let fine = [
         "// m.lock().ok() in a comment\nlet a = 1; // catch_unwind\n/* PoisonError\n */",
         "m.lock().unwrap().push(1)",
@@ -182,6 +212,9 @@ fn the_check_finds_each_form_and_skips_comments() {
         "let _ = fs::remove_file(dir.join(\"agent.log\"));",
         "drop(thread.join().expect(\"the writer panicked\"));",
         "finder.wait(timeout).map(|out| out.len())",
+        "o.map(|c| c.into_inner())",
+        "if let Ok(status) = child.wait() {",
+        "let who = \"user\"; m.lock().unwrap(); let b = \"x\";",
         "match self.lock.try_lock() {",
         "file.read_to_string(&mut text).ok()",
     ];
@@ -192,20 +225,47 @@ fn the_check_finds_each_form_and_skips_comments() {
     }
 }
 
-// ADR 0044: the hook of the end is the one hook of a panic of zendo. The tea demo, which names
-// nothing of zendo (TEA-1), has a hook of its own in front of it, for its mouse.
+/// A hook of a panic that calls the hook that it took: the hook of the end, which the program
+/// set first, still runs behind it.
+const CHAINS: &str = r"let(\w+)=panic::take_hook\(\);panic::set_hook\(Box::new\(move\|(\w+)\|\{[^}]*\b(\w+)\((\w+)\);\}\)\);";
+
+/// The uses of the hook of a panic in the code `text` that do not keep the hook of the end: each
+/// `set_hook` and each `take_hook` outside a hook that chains (`CHAINS`, with the same names).
+fn breaks_the_end(text: &str) -> usize {
+    let code = code(text);
+    let chains = Regex::new(CHAINS).unwrap();
+    let chained = chains
+        .captures_iter(&code)
+        .filter(|found| found[1] == found[3] && found[2] == found[4])
+        .count();
+    let uses = code.matches("set_hook").count() + code.matches("take_hook").count();
+    uses - 2 * chained.min(uses / 2)
+}
+
+// ADR 0044: the hook of the end is the hook of a panic of zendo, and `terminal_panic.rs` is its
+// home. Any other code may only put a hook in front of it that calls it: the rule has no list.
 #[test]
-fn only_the_end_by_a_panic_sets_a_hook() {
-    let found: Vec<String> = places(&[r"set_hook"])
-        .into_iter()
-        .map(|place| place.split(':').next().unwrap_or_default().to_string())
+fn each_other_hook_of_a_panic_calls_the_hook_of_the_end() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all = Vec::new();
+    files(&root.join("src"), &mut all);
+    let home = root.join("src/runtime/terminal_panic.rs");
+    let breaks: Vec<_> = all
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "rs") && **p != home)
+        .filter(|p| !p.to_string_lossy().ends_with("_tests.rs"))
+        .filter(|p| breaks_the_end(&fs::read_to_string(p).unwrap()) > 0)
         .collect();
-    let hooks = [
-        "src/runtime/terminal_panic.rs",
-        "src/tea_demo/runtime/mod.rs",
-    ];
     assert!(
-        found.iter().all(|file| hooks.contains(&file.as_str())),
-        "a hook of a panic outside the end of zendo: {found:?}"
+        breaks.is_empty(),
+        "a hook of a panic that does not call the hook of the end (FAIL-9): {breaks:?}"
     );
+    let chains = "let leave = panic::take_hook();\npanic::set_hook(Box::new(move |panic| {\n    off();\n    leave(panic);\n}));";
+    assert_eq!(breaks_the_end(chains), 0);
+    let alone = "panic::set_hook(Box::new(|_| {}));";
+    let taken = "drop(panic::take_hook());";
+    let other = "let leave = panic::take_hook();\npanic::set_hook(Box::new(move |panic| {\n    off(panic);\n}));";
+    for text in [alone, taken, other] {
+        assert!(breaks_the_end(text) > 0, "{text}");
+    }
 }
