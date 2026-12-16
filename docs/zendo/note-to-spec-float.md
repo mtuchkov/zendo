@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-15"
 revision: "1"
 date: "2026-12-15"
 parent: "zendo.md"
 prev: "note-to-spec.md"
 next: "float.md"
 level: "the note to spec from the float of a new note: when the button shows, and what a title that comes after the click changes"
-note: "Split from note-to-spec.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged. Not reviewed by the user."
+note: "Split from note-to-spec.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged. Approved by the user on 2026-12-15 (#323)."
 ---
 
 # Note to spec from the float

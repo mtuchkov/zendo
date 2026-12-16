@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-15"
 revision: "1"
 date: "2026-12-15"
 parent: "zendo.md"
 prev: "attention-forks.md"
 next: "project-structure.md"
 level: "the sound when a turn ends: the sound button, its setting, and the system sound or the terminal bell"
-note: "Split from attention.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; attention.md is approved, and these requirements were part of it. Not reviewed by the user."
+note: "Split from attention.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; attention.md is approved, and these requirements were part of it. Approved by the user on 2026-12-15 (#323)."
 ---
 
 # Sound of attention

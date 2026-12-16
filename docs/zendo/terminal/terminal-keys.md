@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "implemented"
+approved: "2026-12-15"
 revision: "1"
 date: "2026-12-15"
 parent: "terminal.md"
 prev: "terminal-view.md"
 next: "terminal-buttons.md"
 level: "which keys of a terminal go to the shell and which ones zendo keeps, and how the user leaves a terminal"
-note: "Split from terminal-view.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; terminal-view.md is implemented, and these requirements were part of it. Not reviewed by the user."
+note: "Split from terminal-view.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; terminal-view.md is implemented, and these requirements were part of it. Approved by the user on 2026-12-15 (#323)."
 ---
 
 # Keys of a terminal

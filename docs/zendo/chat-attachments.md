@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-15"
 revision: "1"
 date: "2026-12-15"
 parent: "zendo.md"
 prev: "chat-text-chips.md"
 next: "chat-settings.md"
 level: "the attachments of the chat input: dropped and pasted files, pasted images, their names, and how they go to the agent"
-note: "Split from chat.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; chat.md is approved, and these requirements were part of it. Not reviewed by the user."
+note: "Split from chat.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; chat.md is approved, and these requirements were part of it. Approved by the user on 2026-12-15 (#323)."
 ---
 
 # Attachments of the chat input

@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-15"
 revision: "1"
 date: "2026-12-15"
 parent: "zendo.md"
 prev: "attention.md"
 next: "attention-sound.md"
 level: "what calls the user back when the answer of a fork or its turn in its terminal ends"
-note: "Split from attention.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged. ATTN-13 comes from the decision of the user on 2026-12-13 (issue #252), and waits for the review of the user."
+note: "Split from attention.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged. ATTN-13 comes from the decision of the user on 2026-12-13 (issue #252); the user approved it on 2026-12-15 (#296)."
 ---
 
 # Attention for forks
