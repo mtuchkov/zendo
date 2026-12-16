@@ -11,14 +11,29 @@ use std::path::PathBuf;
 #[test]
 fn the_command_of_an_open_carries_its_margin() {
     let mut app = tests::app();
-    step::update(&mut app, Msg::Resize { width: 100, height: 30 }, testing::now());
+    step::update(
+        &mut app,
+        Msg::Resize {
+            width: 100,
+            height: 30,
+        },
+        testing::now(),
+    );
     let mut cmds = Commands::default();
     files::open_file(&mut app, &mut cmds, PathBuf::from("/r/a.md"));
-    let visible = step::finish(&mut app, cmds).into_iter().find_map(|cmd| match cmd {
-        Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { visible, .. })) => Some(visible),
-        _ => None,
-    });
+    let visible = step::finish(&mut app, cmds)
+        .into_iter()
+        .find_map(|cmd| match cmd {
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { visible, .. })) => {
+                Some(visible)
+            }
+            _ => None,
+        });
     let visible = visible.expect("the command of the open");
     assert!(visible.height >= 4, "a screen of rows: {visible:?}");
-    assert_eq!(visible.margin, visible.height / 4, "a quarter of the screen: {visible:?}");
+    assert_eq!(
+        visible.margin,
+        visible.height / 4,
+        "a quarter of the screen: {visible:?}"
+    );
 }
