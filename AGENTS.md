@@ -297,6 +297,13 @@ zendo is built as a core that decides and a runtime that does
 - Before the agent sets the outcome `fixed`, at least one critic shall review the fix. A critic is
   a person or an agent with a new context that did not write the fix.
 - IF a critic rejects a fix, THEN the agent shall change the fix and get a new critic review.
+- WHEN a change has had five critic rounds, each later critic shall only check the fixes of the
+  findings of the earlier rounds: whether each fix is right, and whether each finding was valid.
+  It shall not build the whole project, run the full tests, or search the change for new
+  findings; the agent shall give it the log of its full check of the same tree.
+- IF such a later critic finds a regression that a fix brought, or a finding of high severity,
+  THEN the agent shall fix it in the change. The agent shall file each other new finding as an
+  issue (section Issues) and set its outcome to `skipped` with the number of the issue.
 - WHEN every finding has an outcome, the agent shall set the status of the report to `completed`.
 
 ## Handoffs
