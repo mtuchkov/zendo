@@ -33,11 +33,11 @@ pub(crate) fn pane_height(app: &App) -> Option<usize> {
 }
 
 fn transcript(app: &mut App, msg: TranscriptMsg) {
-    app.agent.update(agent::Msg::Transcript(msg), app.now.instant);
+    app.agent.update(agent::Msg::Transcript(msg), app.now);
 }
 
 fn view(app: &mut App, msg: ViewMsg) {
-    app.agent.update(agent::Msg::View(msg), app.now.instant);
+    app.agent.update(agent::Msg::View(msg), app.now);
 }
 
 /// The fit of the transcript of the screen `lay`: a cycle of its thread at the width of the pane,

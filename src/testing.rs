@@ -19,6 +19,13 @@ pub(crate) fn at(instant: Instant) -> At {
     At { instant, local: chrono::Local::now() }
 }
 
+/// A time for a test that needs a date: its calendar time is noon of `day` in the local zone, and
+/// its instant is the instant of now.
+pub(crate) fn noon(day: chrono::NaiveDate) -> At {
+    let noon = day.and_hms_opt(12, 0, 0).and_then(|t| t.and_local_timezone(chrono::Local).single());
+    At { local: noon.expect("noon of a day is a local time"), ..now() }
+}
+
 /// A new identity of an app of a test, for `app::new::init`: no two apps of the process get the
 /// same one, also beside the identities of the runtime, which count up from 1 (VIEW-6).
 pub(crate) fn identity() -> u64 {

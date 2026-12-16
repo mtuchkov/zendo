@@ -6,6 +6,7 @@ use crate::board::ids;
 use crate::core::app::{RecapJob, session_key};
 use crate::core::shared::{Item, RECAP_PREFIX};
 use crate::core::{jobs, link, side_chats, transcript};
+use crate::testing;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -18,7 +19,7 @@ fn running() -> Agent {
         root: "/r".into(),
         log: "/r/log".into(),
     };
-    g.update(Msg::Link(start), Instant::now());
+    g.update(Msg::Link(start), testing::now());
     g
 }
 
@@ -63,9 +64,9 @@ fn the_group_gives_an_event_of_a_thread_to_its_child() {
         key: key.clone(),
         text: "hello".into(),
     };
-    assert!(g.update(Msg::from(text), now).is_empty());
+    assert!(g.update(Msg::from(text), testing::at(now)).is_empty());
     assert!(g.threads.get(&key).is_some_and(|t| !t.items.is_empty()));
-    let allowed = g.update(Msg::from(permission(&key)), now);
+    let allowed = g.update(Msg::from(permission(&key)), testing::at(now));
     assert!(
         matches!(agent_commands(&allowed)[..], [AgentCmd::Answer { request: 7, option: Some(o) }] if o == "once"),
         "{allowed:?}"
@@ -76,7 +77,7 @@ fn the_group_gives_an_event_of_a_thread_to_its_child() {
         can_image: true,
         can_fork: false,
     };
-    assert!(g.update(Msg::from(ready), now).is_empty());
+    assert!(g.update(Msg::from(ready), testing::at(now)).is_empty());
     assert!(g.link_view().ready && g.link_view().images);
 }
 
@@ -90,13 +91,13 @@ fn the_events_of_a_job_go_to_the_jobs() {
         rel: "a.md".into(),
         ..Default::default()
     };
-    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), now);
+    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), testing::at(now));
     let text = Event::Text {
         key: key.clone(),
         text: "recap".into(),
     };
-    assert!(g.update(Msg::from(text), now).is_empty());
-    let denied = g.update(Msg::from(permission(&key)), now);
+    assert!(g.update(Msg::from(text), testing::at(now)).is_empty());
+    let denied = g.update(Msg::from(permission(&key)), testing::at(now));
     assert!(
         matches!(
             agent_commands(&denied)[..],
@@ -111,7 +112,7 @@ fn the_events_of_a_job_go_to_the_jobs() {
         key: key.clone(),
         stop: "end".into(),
     };
-    let out = g.update(Msg::from(end), now);
+    let out = g.update(Msg::from(end), testing::at(now));
     assert!(
         matches!(agent_commands(&out)[..], [AgentCmd::Forget { key: k }] if *k == key),
         "{out:?}"
@@ -132,9 +133,9 @@ fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
         key: key.clone(),
         now,
     };
-    g.update(Msg::Transcript(late), now);
+    g.update(Msg::Transcript(late), testing::at(now));
     assert!(g.threads.get(&key).is_some_and(|t| t.dropped));
-    let denied = g.update(Msg::from(permission(&key)), now);
+    let denied = g.update(Msg::from(permission(&key)), testing::at(now));
     assert!(matches!(
         agent_commands(&denied)[..],
         [AgentCmd::Answer { option: None, .. }]
@@ -143,14 +144,14 @@ fn a_late_event_of_a_dropped_turn_or_a_closed_side_chat_gets_no() {
         key: key.clone(),
         stop: "end".into(),
     };
-    assert!(g.update(Msg::from(end), now).is_empty());
+    assert!(g.update(Msg::from(end), testing::at(now)).is_empty());
     assert!(g.threads.get(&key).is_some_and(|t| !t.dropped));
     let side = Event::Question {
         key: side_chats::side_key(0, 1),
         request: 9,
         questions: Vec::new(),
     };
-    let replied = g.update(Msg::from(side), now);
+    let replied = g.update(Msg::from(side), testing::at(now));
     assert!(
         matches!(
             agent_commands(&replied)[..],
@@ -172,7 +173,7 @@ fn the_root_hears_the_events_that_need_it() {
         key: key.clone(),
         stop: "end".into(),
     };
-    let out = g.update(Msg::from(end), now);
+    let out = g.update(Msg::from(end), testing::at(now));
     assert!(
         matches!(&out[..], [Out::Heard(Heard::TurnEnd { key: k, stop })] if *k == key && stop == "end"),
         "{out:?}"
@@ -180,7 +181,7 @@ fn the_root_hears_the_events_that_need_it() {
     let exited = Event::Exited {
         text: "agent stopped".into(),
     };
-    let out = g.update(Msg::from(exited), now);
+    let out = g.update(Msg::from(exited), testing::at(now));
     assert!(
         matches!(&out[..], [Out::Heard(Heard::Exited { text })] if text == "agent stopped"),
         "{out:?}"
@@ -189,7 +190,7 @@ fn the_root_hears_the_events_that_need_it() {
         key: key.clone(),
         why: "no room".into(),
     };
-    let out = g.update(not_sent, now);
+    let out = g.update(not_sent, testing::at(now));
     assert!(
         matches!(&out[..], [Out::Heard(Heard::NotSent { key: k, why })] if *k == key && why == "no room"),
         "{out:?}"
@@ -218,7 +219,7 @@ fn a_tool_call_shows_its_file_from_the_root() {
         state: ToolState::default(),
         info,
     };
-    assert!(g.update(Msg::from(tool), now).is_empty());
+    assert!(g.update(Msg::from(tool), testing::at(now)).is_empty());
     let last = g.threads.get(&key).and_then(|t| t.items.last().cloned());
     let Some(Item::Tools { uses, .. }) = last else {
         panic!("no tool in the thread: {last:?}");
@@ -249,7 +250,7 @@ fn a_fork_asks_whether_its_edit_stays_in_its_worktree() {
         }],
         choices: Vec::new(),
     };
-    let out = g.update(Msg::from(edit), now);
+    let out = g.update(Msg::from(edit), testing::at(now));
     let tree = PathBuf::from("/r/.worktrees").join(ids::show(id));
     assert!(
         matches!(&out[..], [Out::Ask(Cmd::Forks(side_chats::Cmd::Edit(e)))] if e.tree == tree && e.paths == [PathBuf::from("/r/docs/a.md")] && !e.blind && e.request == 4),

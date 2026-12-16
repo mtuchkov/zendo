@@ -78,7 +78,7 @@ fn a_change_outside_reaches_the_editor() {
 fn the_date_of_today_reaches_the_library() {
     let mut d = Docs::default();
     let day = chrono::NaiveDate::from_ymd_opt(2030, 1, 2).expect("a date");
-    d.update(Msg::Library(FilesMsg::Today), core_shared::At { local: day.and_hms_opt(12, 0, 0).and_then(|t| t.and_local_timezone(chrono::Local).single()).expect("a time"), ..testing::now() });
+    d.update(Msg::Library(FilesMsg::Today), testing::noon(day));
     assert_eq!(d.library.today(), day);
 }
 

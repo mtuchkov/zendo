@@ -17,6 +17,10 @@ The work of epic #177 runs as one stack of draft pull requests. Each pull reques
 - **Work only in `.worktrees/4`.** Never force-push. Never run `git stash`, `checkout -- .` or `reset --hard`.
 - **Agents.** After a restart of the session, the harness does not resume a stopped agent, and launches a new one only when the user asks directly. Ask the user.
 
+- **One leaf ticket, one PR** (user, 2026-12-16): each PR closes exactly one leaf ticket; a finding of another ticket never goes into it.
+- **No new tickets** (user, 2026-12-16): no new GitHub issue; an out-of-scope finding goes to an existing issue (a comment) or to the plan below.
+- **After five critic rounds** a wrap-up critic only (`AGENTS.md`, Code review; template `/data0/tmp/s4-wrapup-template.md`).
+
 ## How each change goes
 
 As before (see [briefs.md](fix-answers-to-owner/briefs.md)): an implementer with TDD; then my full check on the exact tree, never during another build:
@@ -42,13 +46,17 @@ then a critic with a fresh context. Fix every finding, low ones too. Then push a
 - `AGENTS.md`, Code review: after five critic rounds a wrap-up critic only (c19e5466); template `/data0/tmp/s4-wrapup-template.md`.
 - ADR 0044 (a panic stops zendo) is approved by the user; fork 4-7 implements it on `docs/panic-stops-zendo`, stacked on this branch. Do not touch `guard.rs`, `terminal_panic.rs`, `Executor::safely` or COMMAND-10 here.
 
-## Next
+## Next (state of 2026-12-16)
 
-1. #293: the window of a date of approval. Option A (from the start of the stack) does not help in CI, where the stack below is merged already; the user was asked whether to take option B (the branch of fork 4-6, `fix/baseline-date-window`, from the first commit of the repository; the line `Exception approved:` is the gate). The branch is checked out in `.worktrees/4-6`: work on a new branch from its head. With B: fix the three low findings of `/data0/tmp/s4-critic-293-report.md` (shallow clone, negative tests, several root commits) and the `AGENTS.md` sentence about the date (text approved for A must be rewritten for B and shown to the user).
-2. Rebase the #233 commits 24685ed5, cbd60e77 and c9afb827 onto `fix/answers-to-owner` (new branch above it), fix the 4 low findings in [critic-233-r3.md](fix-answers-to-owner/critic-233-r3.md), check, critic, push, draft PR.
-3. Write the approvals of #296, #297 and #323 on their branches (see the decisions above).
-4. Then, in order: #302, #188 (typed answers, ADR 0043), #228, #191, #250, #251, #259, #268, #270, #275, #278, #280, #283, #287, #290, #295, #305, #310, #312, #314, #316, #320, #321, #254, #301, #307, the rest of #210, #214, #215, #216, #217, #355, #356.
-5. After each merge of the stack into `main` by the user: close by hand the issues that their PR names with `Refs`/`Part of` only (#179–#186, #192, #193, #202–#204, #206–#208, #223, #225, #227, #229).
+The stack above #353: #357 (#319, #354) → #358 (#233) → #359 (approvals of #296, #297, #323) → #361 (#302) → `docs/pillars` (ADR 0045, approved by the user on 2026-12-16; no PR) → `refactor/chat-input-time` (#360, not pushed yet: critic round 2 running). Not stacked yet: `fix/baseline-date-window-b` (#293, on `format/src-18`).
+
+1. #360: finish the critic, push, draft PR with base `docs/pillars`.
+2. Waits for the user: #293 (the `AGENTS.md` sentence for option B), #359 (the reading of the 18 siblings of #323), #188 (the plan `/data0/tmp/plan-188.md` with D1–D3).
+3. #362 (its own PR above #360), then #356 (its own PR), each closing one ticket.
+4. #188, after the user approves its plan: one PR per leaf sub-issue.
+5. Then, in the order of the plan update on #177 (comment 7763856252): the end of #187; #363 with #301 (pillars before the workspace); #191 cut by layer. #364 is closed (the library split is part of #363).
+6. Also open: #228, #250 (brief `/data0/tmp/s4-impl-250.md`), #251, #254, #259, #268, #270, #275, #278, #280, #283, #287, #290, #295, #305, #307, #310, #312, #314, #316, #320, #321, the rest of #210, #214, #215, #216, #217, #355 (later, by the user).
+7. After each merge of the stack into `main` by the user: close by hand the issues that their PR names with `Refs`/`Part of` only.
 
 ## What to watch
 

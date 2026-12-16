@@ -22,9 +22,7 @@ fn writer(text: &str) -> Writer {
 #[test]
 fn the_editor_types_and_moves() {
     let mut w = writer("");
-    let noon = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).and_then(|d| d.and_hms_opt(12, 0, 0));
-    let local = noon.and_then(|t| t.and_local_timezone(chrono::Local).single()).expect("a time");
-    let day = core_shared::At { local, ..testing::now() };
+    let day = testing::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, 2).expect("a date"));
     let ty = |c| Msg::Type { c, prose: true, width: 80, dates: DateFormat::default() };
     let narrow = Msg::Type { c: 'x', prose: true, width: 4, dates: DateFormat::default() };
     assert_eq!(update(&mut w, ty('a'), day), [Out::Edited]);

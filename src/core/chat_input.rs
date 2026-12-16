@@ -10,7 +10,7 @@ mod composer_msg;
 mod pane;
 pub mod tools;
 pub mod window;
-use crate::core::shared::Chip;
+use crate::core::shared::{At, Chip};
 use crate::keys::ChatAct;
 use crate::setup::history::Sent;
 use crate::text::edit;
@@ -31,12 +31,9 @@ pub enum EditMsg {
         width: usize,
         history: Vec<Sent>,
     },
-    /// A key with no action typed `c`; `//` at the start of a word becomes the date (TEXT-15).
-    Type {
-        c: char,
-        today: chrono::NaiveDate,
-        dates: DateFormat,
-    },
+    /// A key with no action typed `c`; `//` at the start of a word becomes the date of the update
+    /// (TEXT-15).
+    Type { c: char, dates: DateFormat },
     /// An arrow with a modifier and no action of its own: up or down by one row, without the
     /// history (TEXT-1, HISTORY-5).
     Move { up: bool, width: usize },
@@ -58,19 +55,20 @@ pub enum EditOut {
     Below,
 }
 
-/// The update of the input: a key that edits it.
-pub fn update(composer: &mut Composer, msg: EditMsg) -> Vec<EditOut> {
-    composer.edit(msg)
+/// The update of the input: a key that edits it, at the time `at` of the message of the root
+/// (MSG-3): a typed date takes its day.
+pub fn update(composer: &mut Composer, msg: EditMsg, at: At) -> Vec<EditOut> {
+    composer.edit(msg, at)
 }
 
 impl Composer {
-    fn edit(&mut self, msg: EditMsg) -> Vec<EditOut> {
+    fn edit(&mut self, msg: EditMsg, at: At) -> Vec<EditOut> {
         let (act, w, history) = match msg {
-            EditMsg::Type { c, today, dates } => {
+            EditMsg::Type { c, dates } => {
                 let e = self.input_mut();
                 e.type_over(c);
                 if c == '/' {
-                    e.slashes_to_date(today, dates);
+                    e.slashes_to_date(at.today(), dates);
                 }
                 return Vec::new();
             }

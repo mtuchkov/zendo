@@ -57,7 +57,7 @@ fn background_changes_go_to_the_input_of_their_session() {
                 at_end: false,
             },
         },
-        a.now.instant,
+        a.now,
     );
     // A turn runs, so the next question waits in the queue.
     transcript::update(

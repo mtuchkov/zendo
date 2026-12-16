@@ -667,7 +667,7 @@ fn running_turn_app() -> (App, At, String) {
     };
     app.agent.update(
         core_agent::Msg::from(terms_io::News::Terms(Box::new(news))),
-        at.instant,
+        at,
     );
     step::update(&mut app, app::Msg::Tick, at);
     (app, at, k)
@@ -772,10 +772,10 @@ fn a_copy_of_the_agent_line_has_the_name_of_its_key() {
     };
     app.agent.update(
         core_agent::Msg::from(terms_io::News::Terms(Box::new(news))),
-        at.instant,
+        at,
     );
     step::update(&mut app, app::Msg::Tick, at);
-    let view = |app: &mut App, msg| drop(app.agent.update(core_agent::Msg::View(msg), at.instant));
+    let view = |app: &mut App, msg| drop(app.agent.update(core_agent::Msg::View(msg), at));
     view(&mut app, ViewMsg::Focus(true));
     let texts = app.agent.view().rows(app.agent.threads()).texts();
     let row = texts
@@ -825,7 +825,7 @@ fn the_session_view_that_waits_colors_its_code() {
     step::update(&mut app, app::Msg::Frame, at);
     app.agent.update(
         core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 400 }),
-        at.instant,
+        at,
     );
     step::update(&mut app, app::Msg::Frame, at);
     let code: String = (0..20)

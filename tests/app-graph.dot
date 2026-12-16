@@ -4216,6 +4216,7 @@ digraph app {
   "core::agent::event::fn" -> "agent::Event" [label="uses"];
   "core::agent::event::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::event::fn" -> "core::agent::Out" [label="uses"];
+  "core::agent::event::fn" -> "core::shared::At" [label="uses"];
   "core::agent::event::fn" -> "core::shared::Item" [label="uses"];
   "core::agent::event::fn" -> "core::transcript::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
@@ -4272,6 +4273,8 @@ digraph app {
   "core::agent::Agent" -> "core::names::Names" [label="has"];
   "core::agent::Agent" -> "core::names::Names" [label="uses"];
   "core::agent::Agent" -> "core::shared::fn" [label="uses"];
+  "core::agent::Agent" -> "core::shared::At" [label="reads"];
+  "core::agent::Agent" -> "core::shared::At" [label="uses"];
   "core::agent::Agent" -> "core::shared::ToolUse" [label="uses"];
   "core::agent::Agent" -> "core::shared::Ask" [label="uses"];
   "core::agent::Agent" -> "core::side_chats::forks::ForkEdit" [label="uses"];
@@ -5469,7 +5472,6 @@ digraph app {
   "core::app::fit::chat::fn" -> "core::app::App" [label="uses"];
   "core::app::fit::chat::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::chat::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::fit::chat::fn" -> "core::shared::At" [label="reads"];
   "core::app::fit::chat::fn" -> "core::transcript::laid::follow::fn" [label="uses"];
   "core::app::fit::chat::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::fit::chat::fn" -> "core::ui::chat_plan::fn" [label="uses"];
@@ -6430,7 +6432,6 @@ digraph app {
   "core::app::selection::fn" -> "core::pointer::msg::Context" [label="uses"];
   "core::app::selection::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::selection::fn" -> "core::shared::At" [label="reads"];
   "core::app::selection::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::selection::fn" -> "docs::search::fn" [label="uses"];
   "core::app::selection::fn" -> "keys::Keymap" [label="reads"];
@@ -7407,6 +7408,7 @@ digraph app {
   "core::chat_input::composer::Composer" -> "core::shared::question::Question" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::shared::rank::fn" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::shared::fn" [label="uses"];
+  "core::chat_input::composer::Composer" -> "core::shared::At" [label="uses"];
   "core::chat_input::composer::Composer" -> "core::shared::Chip" [label="has"];
   "core::chat_input::composer::Composer" -> "core::shared::Chip" [label="uses"];
   "core::chat_input::composer::Composer" -> "docs::disk::Opened" [label="uses"];
@@ -7454,6 +7456,7 @@ digraph app {
   "core::chat_input::pane::ChatPane" -> "core::chat_input::window::fn" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "core::chat_input::fn" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "core::shared::fn" [label="uses"];
+  "core::chat_input::pane::ChatPane" -> "core::shared::At" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "core::shared::Chip" [label="uses"];
   "core::chat_input::pane::ChatPane" -> "setup::state::InputDraft" [label="has"];
   "core::chat_input::pane::ChatPane" -> "setup::state::InputDraft" [label="uses"];
@@ -7484,6 +7487,7 @@ digraph app {
   "core::chat_input::fn" -> "core::chat_input::composer::Composer" [label="uses"];
   "core::chat_input::fn" -> "core::chat_input::EditMsg" [label="uses"];
   "core::chat_input::fn" -> "core::chat_input::EditOut" [label="uses"];
+  "core::chat_input::fn" -> "core::shared::At" [label="uses"];
   "core::codex_trust::Cmd" -> "core::codex_trust::Question" [label="has"];
   "core::codex_trust::Msg" -> "core::codex_trust::Told" [label="has"];
   "core::codex_trust::Msg" -> "core::codex_trust::Answer" [label="has"];

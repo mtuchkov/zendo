@@ -24,9 +24,10 @@ fn with_session(state: State) -> App {
         facts: vec![Some(fact)],
         ..Default::default()
     };
-    let now = app.now.instant;
-    app.agent
-        .update(agent::Msg::from(terms_io::News::Terms(Box::new(news))), now);
+    app.agent.update(
+        agent::Msg::from(terms_io::News::Terms(Box::new(news))),
+        app.now,
+    );
     app
 }
 

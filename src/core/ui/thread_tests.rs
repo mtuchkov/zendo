@@ -380,7 +380,7 @@ fn the_tail_is_the_end_of_the_rows() {
     assert_eq!(all, reference(&app, &t, 70, at).lines);
     let tail = after::thread_after(&app, editor::Pass::Front, 70);
     app.agent
-        .update(core_agent::Msg::View(ViewMsg::Tail(tail)), at.instant);
+        .update(core_agent::Msg::View(ViewMsg::Tail(tail)), at);
     let th = &app.agent.threads()[&k];
     let decor = decor_of(&Shown::new(th.laid(), &th.items, &[], None));
     for n in [0, 1, 2, 3, 5, 13, 48, 200, all.len(), all.len() + 9] {

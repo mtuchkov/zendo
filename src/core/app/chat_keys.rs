@@ -48,7 +48,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
             Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, cmds, input_act(app, a)),
             _ => {
                 if let Some(c) = keys::typed(&k) {
-                    chat_input_msg(app, cmds, chat_input::EditMsg::Type { c, today: app.now.today(), dates: app.machine.dates });
+                    chat_input_msg(app, cmds, chat_input::EditMsg::Type { c, dates: app.machine.dates });
                 }
             }
         },
