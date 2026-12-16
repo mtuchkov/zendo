@@ -25,6 +25,8 @@ pub use facts::{Fact, News, Snap};
 pub use messages::{Message, plain};
 pub use pty::Cli;
 pub use shells::{TERMINALS, shell};
+#[cfg(test)]
+pub(crate) use teller::Gate;
 use watch::{Change, Seen};
 use std::{io, mem};
 use std::collections::BTreeMap;
@@ -269,16 +271,44 @@ impl Sessions {
         })
     }
 
-    /// The facts of the slots as they are now, also when nothing is new: the quit asked.
+    /// The facts of the slots as they are now, also when nothing is new: the quit asked. A shell
+    /// tells whether it runs a command from a look at its terminal now, not from the last look of
+    /// its thread, so a command that the shell started before the ask counts, as its group holds
+    /// the terminal, but a line typed a moment before may not have started yet (TERM-18). The next
+    /// news tells the facts of the thread again where they differ, also the older fact of a thread
+    /// that did not look since the command started: the quit decides with this answer, not with
+    /// that news (`Said::QuitReady` of the terminals).
     pub fn tell(&mut self) -> News {
         let news = self.news().unwrap_or_default();
+        self.told = (0..SLOTS).map(|n| self.fresh(n)).collect();
         News { facts: self.told.clone(), ..news }
+    }
+
+    /// The facts of slot `n`, with whether its shell runs a command now.
+    fn fresh(&self, n: usize) -> Option<Fact> {
+        Some(with_look(self.fact(n)?, self.cli(n)?.busy_now()))
     }
 
     fn fact(&self, n: usize) -> Option<Fact> {
         let (c, seen) = (self.cli(n)?, self.seen[n].clone()?);
         let pending = self.pending[n].as_ref().map(|(text, _)| text.clone());
         Some(Fact { state: seen.state, pid: c.pid(), busy: seen.busy, pending, result: seen.result })
+    }
+
+    /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.
+    #[cfg(test)]
+    pub(crate) fn looks_gate(&self, n: usize) -> Option<Gate> {
+        self.cli(n).map(Cli::gate)
+    }
+}
+
+/// The fact `fact` of a shell after a look `busy` at its terminal: a shell that runs a command
+/// works, a free one is idle. Where the look tells nothing (`None`), the fact stays as the thread of
+/// the terminal saw it (TERM-18, FAIL-1).
+fn with_look(fact: Fact, busy: Option<bool>) -> Fact {
+    match busy {
+        Some(busy) => Fact { state: if busy { State::Works } else { State::Idle }, busy, ..fact },
+        None => fact,
     }
 }
 

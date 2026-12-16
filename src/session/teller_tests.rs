@@ -1,6 +1,8 @@
 //! The reads of the files of the hooks by the thread of a terminal.
-use super::{Arc, Duration, Hooks, Instant, Ordering, OwnedFd, READ_ANYWAY, Shared, State, Tell, Teller};
+use super::{Arc, Duration, Hooks, Instant, Ordering, OwnedFd, READ_ANYWAY, Shared, State, Tell, Teller, foreground, runs_a_command};
 use crate::runtime::test_folder;
+use std::io::pipe;
+use std::os::fd::AsFd;
 use crate::session::pty::Replies;
 use crate::testing::waits;
 use std::{fs, thread};
@@ -57,4 +59,23 @@ fn a_look_at_the_screen_lets_the_reader_give_way() {
     drop(held);
     look.join().unwrap();
     assert_eq!(looks.load(Ordering::SeqCst), 1, "the look ended");
+}
+
+// TERM-18, FAIL-1: a shell runs a command when the foreground group of its terminal is not the
+// shell. A look that cannot read the group, or a shell without a pid, tells nothing, so the quit
+// keeps what the thread of the terminal saw last and does not take the shell for free.
+#[test]
+fn a_look_without_the_group_or_the_pid_tells_nothing() {
+    assert_eq!(runs_a_command(Some(42), Some(42)), Some(false), "the shell is in the foreground");
+    assert_eq!(runs_a_command(Some(43), Some(42)), Some(true), "a command is in the foreground");
+    assert_eq!(runs_a_command(None, Some(42)), None, "no group");
+    assert_eq!(runs_a_command(Some(43), None), None, "no pid");
+}
+
+// TERM-18, FAIL-1: the look at the foreground group of a terminal, which the thread of the terminal,
+// the look of the quit and the end of the exit share, tells nothing for a file that is no terminal.
+#[test]
+fn a_file_that_is_no_terminal_has_no_foreground_group() {
+    let (reader, _writer) = pipe().expect("a pipe");
+    assert_eq!(foreground(reader.as_fd()), None);
 }

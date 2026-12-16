@@ -1,12 +1,14 @@
-//! The start of the driver of the tests.
+//! The start of the driver of the tests, and its quit with a terminal.
 use crate::core::app::SafeCmd;
 use super::Driver;
-use crate::{atomic, test_folder};
+use crate::{atomic, session, test_folder};
 use crate::core::app;
 use crate::core::app::{Task, fit};
 use crate::setup::config;
+use crate::testing::waits;
 use ratatui::buffer;
 use ratatui::backend::TestBackend;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::{fs, thread};
 use std::path::Path;
 use std::time::Duration;
@@ -101,4 +103,37 @@ fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
     d.perform(vec![app::Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))], at);
     assert_eq!(shown(&d), before, "the cancel changes nothing that shows");
     let _ = fs::remove_dir_all(&root);
+}
+
+// TERM-18, SESSIONS-6 (issue #233): the quit asks while a terminal runs a command that no look of
+// the thread of the terminal saw yet. The test holds the looks of the terminal before the command
+// starts, so only a look at the quit itself can see the command.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
+    let root = test_folder::temp("zendo-driver-quit-fresh");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let programs = app::Programs { shell: Some("/bin/sh".into()), home: Some(root.clone()), ..Default::default() };
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), programs, ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let n = session::shell(0);
+    d.open_shell(0, &root);
+    waits::wait_until("the shell runs", || {
+        d.poll_terminals();
+        d.agent.cli().running(n)
+    });
+    let gate = d.services.looks_gate(n).expect("the terminal of the shell");
+    let held = gate.lock().unwrap();
+    // The command prints only after the shell gave its group the terminal: when its output is on
+    // the screen, the command runs in the foreground of the terminal.
+    d.term_write(n, b"sh -c 'echo started-$((6*7)); exec cat >/dev/null'\r");
+    waits::wait_until_telling("the output of the command", || d.terminal_text(n).contains("started-42"), || d.terminal_text(n));
+    d.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    let quits = d.settle_quit();
+    drop(held);
+    let said = d.status.view().said;
+    d.stop_all();
+    let _ = fs::remove_dir_all(&root);
+    assert!(!quits, "the quit asks while the command runs");
+    assert!(said.as_deref().is_some_and(|s| s.contains("quit again")), "{said:?}");
 }

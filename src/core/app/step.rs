@@ -3,6 +3,7 @@
 //! each message to its owner: the input and the clock, the answers of the disk, the agent, the
 //! services.
 use super::{App, At, Cmd, Commands, KeyEvent, Msg, Own, Pass, Setting, Why, held, overlays};
+use crate::core::app::cli;
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
@@ -101,6 +102,7 @@ pub fn finish(app: &mut App, mut cmds: Commands) -> Vec<Cmd> {
     settle_tree(app, &mut cmds);
     lsp::follow(app, &mut cmds);
     colors::follow_whose(app, &mut cmds);
+    cli::quit_off(app, &mut cmds);
     cmds.into_vec()
 }
 

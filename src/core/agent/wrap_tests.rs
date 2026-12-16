@@ -81,7 +81,10 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
         Cmd::from(files),
         Cmd::ChatInput(chat_input::Cmd::ListFiles { session: 2 })
     ));
-    assert!(matches!(Cmd::from(TermCmd::Tell), Cmd::Term(TermCmd::Tell)));
+    assert!(matches!(
+        Cmd::from(TermCmd::Tell { ticket: 1 }),
+        Cmd::Term(TermCmd::Tell { ticket: 1 })
+    ));
     let started = link::Cmd::StartAgent {
         command: "agent".into(),
         env: Default::default(),

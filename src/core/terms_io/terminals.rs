@@ -17,6 +17,17 @@ pub(super) struct Slot {
     screen: Option<Snap>,
 }
 
+/// The ask of the quit for the facts of the terminals at this moment (TERM-18, TICKET-1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum QuitAsk {
+    /// No quit asks.
+    Idle,
+    /// The quit asked, and the answer has not come.
+    Waits,
+    /// The answer came: the count of the programs that ran at it, with which the quit decides.
+    Told(usize),
+}
+
 pub struct Terminals {
     /// The command line; `None`: the one of the agent profile.
     command: Option<Command>,
@@ -52,9 +63,10 @@ pub struct Terminals {
     ended: Vec<usize>,
     finished: Vec<usize>,
     messages: Vec<(usize, Message)>,
-    /// The quit asked the service for the facts of this moment: false while their answer has
-    /// not come.
-    pub(super) told: Option<bool>,
+    /// Where the ask of the quit for the facts of this moment is.
+    pub(super) quit_ask: QuitAsk,
+    /// The ticket of the last ask of the quit: only its answer counts (TICKET-1).
+    pub(super) asked: u64,
     /// For the spinners.
     born: Option<Instant>,
 }
@@ -81,7 +93,8 @@ impl Default for Terminals {
             ended: Vec::new(),
             finished: Vec::new(),
             messages: Vec::new(),
-            told: None,
+            quit_ask: QuitAsk::Idle,
+            asked: 0,
             born: None,
         }
     }
@@ -107,11 +120,6 @@ impl Terminals {
 
     pub fn running(&self, n: usize) -> bool {
         self.slot(n).is_some()
-    }
-
-    /// A Claude Code session runs, or a terminal runs a command: quit asks first (SESSIONS-6, TERM-18).
-    pub fn any_running(&self) -> bool {
-        self.count() > 0
     }
 
     /// The Claude Code sessions that run, and the terminals that run a command.
@@ -236,7 +244,6 @@ impl Terminals {
     /// The service told what is new: the facts of each slot. A screen stays until its next
     /// snapshot; the screen of a program that ended goes.
     pub(in crate::core::terms_io) fn news(&mut self, news: News) {
-        self.told = self.told.map(|_| true);
         for (n, fact) in news.facts.into_iter().enumerate().take(SLOTS) {
             let screen = self.slots[n].take().and_then(|slot| slot.screen);
             self.slots[n] = fact.map(|fact| Slot { fact, screen });

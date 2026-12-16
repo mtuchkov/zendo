@@ -7,7 +7,7 @@ use super::output::Output;
 use super::screen::Shared;
 use super::watch::{Change, Look, Watch};
 use super::{Message, State};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,9 +19,15 @@ use tokio::sync::Notify;
 use std::sync::mpsc;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
+#[cfg(test)]
+use std::sync::{Mutex, PoisonError};
 
 /// The id of a terminal: a change goes to the terminal of its id, not to a later one in its slot.
 pub type Id = u64;
+
+/// The gate of the looks of a terminal: while a test holds it, no look runs.
+#[cfg(test)]
+pub type Gate = Arc<Mutex<()>>;
 
 /// The least time between two looks.
 const LOOK: Duration = Duration::from_millis(100);
@@ -56,6 +62,19 @@ impl Tell {
     }
 }
 
+/// Whether a shell with the pid `pid` runs a command, from the foreground process group `group` of
+/// its terminal: a group that is not the shell runs a command (TERM-18). None when the group or the
+/// pid is not known: the look tells nothing.
+pub fn runs_a_command(group: Option<i32>, pid: Option<u32>) -> Option<bool> {
+    group.zip(pid).map(|(group, pid)| i64::from(group) != i64::from(pid))
+}
+
+/// The foreground process group of the terminal whose file is `file`. None when the file is no
+/// terminal, or when the terminal has no foreground group.
+pub fn foreground(file: BorrowedFd<'_>) -> Option<i32> {
+    tcgetpgrp(file).ok().map(|group| group.as_raw_nonzero().get())
+}
+
 /// The files of the hooks of a session: the word of its state, and its messages for Claude Code.
 pub struct Hooks {
     pub state: PathBuf,
@@ -80,18 +99,27 @@ pub struct Teller {
     /// The looks that ended, with their changes sent: a test counts them.
     #[cfg(test)]
     done: Arc<AtomicUsize>,
+    /// The gate of the looks: while a test holds it, no look runs, and the next one waits.
+    #[cfg(test)]
+    gate: Gate,
 }
 
 impl Teller {
     pub fn new((shell, started): (bool, Instant), tell: Tell, hooks: Option<Hooks>, pid: Option<u32>, wants: Arc<AtomicBool>) -> Teller {
         let hooks = hooks.map(|hooks| (Stamp::default(), hooks));
-        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None), #[cfg(test)] done: Arc::default() }
+        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None), #[cfg(test)] done: Arc::default(), #[cfg(test)] gate: Arc::default() }
     }
 
     /// The count of the looks that ended, with their changes sent.
     #[cfg(test)]
     pub fn looks(&self) -> Arc<AtomicUsize> {
         Arc::clone(&self.done)
+    }
+
+    /// The gate of the looks, for a test that holds them.
+    #[cfg(test)]
+    pub fn gate(&self) -> Gate {
+        Arc::clone(&self.gate)
     }
 
     /// The program printed at `at`.
@@ -107,6 +135,10 @@ impl Teller {
 
     /// A look at `now`, when `LOOK` passed since the last one: the changes go to the loop.
     pub fn look(&mut self, file: &OwnedFd, screen: &Shared, now: Instant) {
+        #[cfg(test)]
+        let gate = self.gate();
+        #[cfg(test)]
+        let _held = gate.lock().unwrap_or_else(PoisonError::into_inner);
         if self.looked.is_some_and(|at| now.saturating_duration_since(at) < LOOK) {
             return;
         }
@@ -132,10 +164,12 @@ impl Teller {
         (read.then(|| super::hooks::read(&hooks.state)).flatten(), messages)
     }
 
-    /// A shell runs a command: the foreground process group of the terminal is not the shell.
+    /// A shell runs a command: the foreground process group of the terminal is not the shell. A
+    /// look that reads no group counts the shell as free: a terminal without a foreground group
+    /// has a shell that did not start yet or is gone. The look of the quit keeps the fact of this
+    /// thread there instead (`Cli::busy_now`).
     fn busy(&self, file: &OwnedFd) -> bool {
-        let group = self.shell.then(|| tcgetpgrp(file).ok()).flatten();
-        group.zip(self.pid).is_some_and(|(group, pid)| i64::from(group.as_raw_nonzero().get()) != i64::from(pid))
+        self.shell && runs_a_command(foreground(file.as_fd()), self.pid).unwrap_or(false)
     }
 
     /// The result of the command of a shell, looked at each `RESULT_LOOK`: a free quiet shell

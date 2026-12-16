@@ -6555,6 +6555,7 @@ digraph app {
   "core::app::step::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::base_pick::fn" [label="uses"];
+  "core::app::step::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Why" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::Own" [label="uses"];
@@ -11650,6 +11651,8 @@ digraph app {
   "session::messages::Inbox" -> "session::transcript::Tail" [label="uses"];
   "session::messages::fn" -> "session::messages::Message" [label="uses"];
   "session::fn" -> "core::shared::fn" [label="uses"];
+  "session::fn" -> "session::facts::Fact" [label="uses"];
+  "session::fn" -> "session::State" [label="uses"];
   "session::fn" -> "session::shells::fn" [label="uses"];
   "session::Sessions" -> "session::facts::Fact" [label="has"];
   "session::Sessions" -> "session::facts::Fact" [label="uses"];
@@ -11696,6 +11699,7 @@ digraph app {
   "session::pty::Cli" -> "session::screen::fn" [label="uses"];
   "session::pty::Cli" -> "session::shells::fn" [label="uses"];
   "session::pty::Cli" -> "session::stops::Stopped" [label="uses"];
+  "session::pty::Cli" -> "session::teller::fn" [label="uses"];
   "session::pty::Cli" -> "session::teller::Tell" [label="uses"];
   "session::pty::Cli" -> "session::teller::Hooks" [label="uses"];
   "session::pty::Cli" -> "session::teller::Teller" [label="uses"];
@@ -11707,6 +11711,7 @@ digraph app {
   "session::screen::Shared" -> "session::pty::Replies" [label="has"];
   "session::screen::Shared" -> "session::pty::Replies" [label="uses"];
   "session::shells::fn" -> "core::shared::fn" [label="uses"];
+  "session::stops::Stopped" -> "session::teller::fn" [label="uses"];
   "session::teller::Tell" -> "session::watch::Change" [label="has"];
   "session::teller::Tell" -> "session::watch::Change" [label="uses"];
   "session::teller::Hooks" -> "session::messages::Inbox" [label="has"];

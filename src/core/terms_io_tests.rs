@@ -143,3 +143,116 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
     let error = "No such file or directory".to_string();
     assert_eq!(outs, [Out::Said(Said::Failed { n, error })]);
 }
+
+/// The facts of the terminals where the shell of terminal 0 runs a command (`busy`) or waits at
+/// its prompt.
+fn shell_news(busy: bool) -> session::News {
+    let n = session::shell(0);
+    let mut facts = vec![None; n + 1];
+    let state = if busy {
+        session::State::Works
+    } else {
+        session::State::Idle
+    };
+    facts[n] = Some(session::Fact {
+        state,
+        pid: Some(7),
+        busy,
+        pending: None,
+        result: None,
+    });
+    session::News {
+        facts,
+        ..Default::default()
+    }
+}
+
+/// The news of a look of the thread of terminal 0 before its command started.
+fn idle_shell() -> session::News {
+    shell_news(false)
+}
+
+/// The answer to the ask with the ticket `ticket`: the shell of terminal 0 runs a command.
+fn busy_shell_told(ticket: u64) -> Msg {
+    Msg::News(News::Told {
+        ticket,
+        news: Box::new(shell_news(true)),
+    })
+}
+
+// TERM-18, SESSIONS-6, COMP-6, TICKET-1 (issue #233): with a terminal that runs, the quit asks
+// the service for the facts of this moment and waits for that answer. News that the threads of
+// the terminals told on their own can come before the answer: it does not answer the ask, and
+// neither does the answer to the ask of an earlier quit. The quit decides with the count of the
+// programs that run at its answer, and waits for no answer after it decided or was called off.
+#[test]
+fn only_the_answer_to_the_ask_lets_the_quit_decide() {
+    let now = Instant::now();
+    let mut t = Terminals::default();
+    let open = Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    update(&mut t, open, now);
+    assert!(!t.quit_waits(), "no quit waits before the first one");
+    let check = |t: &mut Terminals| update(t, Msg::CheckQuit, now);
+    assert_eq!(
+        check(&mut t),
+        [
+            Out::Said(Said::QuitReady(None)),
+            Out::Cmd(TermCmd::Tell { ticket: 1 })
+        ],
+        "the quit asks once"
+    );
+    assert!(t.quit_waits(), "the quit waits for its answer");
+    update(&mut t, Msg::News(News::Terms(Box::default())), now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(None))],
+        "the news of a look is no answer, and the quit does not ask again"
+    );
+    let told = |ticket| {
+        Msg::News(News::Told {
+            ticket,
+            news: Box::default(),
+        })
+    };
+    update(&mut t, told(1), now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(Some(0)))],
+        "the answer came: the shell runs no command"
+    );
+    update(&mut t, Msg::QuitOver, now);
+    assert!(!t.quit_waits(), "a quit that decided waits for no answer");
+    assert_eq!(
+        check(&mut t),
+        [
+            Out::Said(Said::QuitReady(None)),
+            Out::Cmd(TermCmd::Tell { ticket: 2 })
+        ],
+        "the next quit asks again"
+    );
+    // A step calls that quit off before its answer comes, and the root tells the terminals after
+    // the step (`cli::quit_off`); the answer comes during the quit after it.
+    update(&mut t, Msg::QuitOff, now);
+    assert!(
+        !t.quit_waits(),
+        "a quit that is called off waits for no answer"
+    );
+    check(&mut t);
+    update(&mut t, busy_shell_told(2), now);
+    assert!(t.busy(0), "the facts of the older answer apply");
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(None))],
+        "the answer to an older ask is no answer"
+    );
+    update(&mut t, busy_shell_told(3), now);
+    update(&mut t, Msg::News(News::Terms(Box::new(idle_shell()))), now);
+    assert_eq!(
+        check(&mut t),
+        [Out::Said(Said::QuitReady(Some(1)))],
+        "the quit decides with the facts of its answer, not with the older news after it"
+    );
+}

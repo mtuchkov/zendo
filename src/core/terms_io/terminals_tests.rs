@@ -21,7 +21,7 @@ fn a_session_runs_from_its_start_and_takes_commands() {
     t.open(0, &command(), "id-1", Some("go on"), Path::new("/repo"), &mut asks);
     t.open(0, &command(), "id-1", None, Path::new("/repo"), &mut asks);
     t.write(0, b"x", &mut asks);
-    assert!(t.running(0) && t.any_running() && t.state(0) == Some(State::Works));
+    assert!(t.running(0) && t.count() == 1 && t.state(0) == Some(State::Works));
     let asked = mem::take(&mut asks);
     assert!(matches!(&asked[..], [TermCmd::Open { n: 0, id, prompt: Some(_), .. }, TermCmd::Write { n: 0, .. }] if id == "id-1"), "{asked:?}");
     t.view = Some(0);

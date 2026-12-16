@@ -71,6 +71,9 @@ pub struct Cli {
     /// The looks of the thread of the looks that ended: a test counts them.
     #[cfg(test)]
     looks: Arc<AtomicUsize>,
+    /// The gate of the looks of the thread of the looks: a test holds it.
+    #[cfg(test)]
+    gate: super::teller::Gate,
 }
 
 fn pty_size((rows, cols): (u16, u16)) -> PtySize {
@@ -139,9 +142,9 @@ impl Cli {
         let state_file = hooks.as_ref().map(|hooks| hooks.state.clone());
         let teller = Teller::new((state_file.is_none(), started), tell, hooks, pid, Arc::clone(&wants));
         #[cfg(test)]
-        let looks = teller.looks();
+        let (looks, gate) = (teller.looks(), teller.gate());
         let threads = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)), (child, teller))?;
-        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched, #[cfg(test)] looks })
+        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched, #[cfg(test)] looks, #[cfg(test)] gate })
     }
 
     /// The terminal among the ones that ran.
@@ -161,6 +164,25 @@ impl Cli {
 
     pub fn pid(&self) -> Option<u32> {
         self.pid
+    }
+
+    /// Whether a shell runs a command now, from a look at its terminal at this moment
+    /// (`teller::runs_a_command`, TERM-18). None for the program of an agent session, and when the
+    /// look tells nothing.
+    pub fn busy_now(&self) -> Option<bool> {
+        let shell = self.state_file.is_none();
+        shell.then(|| super::teller::runs_a_command(self.foreground(), self.pid)).flatten()
+    }
+
+    /// The foreground process group of the terminal (`teller::foreground`).
+    fn foreground(&self) -> Option<i32> {
+        self.master_file().and_then(super::teller::foreground)
+    }
+
+    /// The file of the master of the terminal.
+    fn master_file(&self) -> Option<BorrowedFd<'_>> {
+        // SAFETY: `self.master` owns the file and keeps it open while the borrow of `self` lasts.
+        self.master.as_raw_fd().map(|raw| unsafe { BorrowedFd::borrow_raw(raw) })
     }
 
     /// Run `f` with the recorder of the results of the commands.
@@ -204,10 +226,9 @@ impl Cli {
     /// was stopped comes back for the end of the exit (S81-53).
     pub fn stop(self) -> super::stops::Stopped {
         // The group in the foreground before the stop changes it.
-        let foreground = self.master.process_group_leader();
+        let foreground = self.foreground();
         // A copy of the master: the end of the exit reads the foreground of the terminal again.
-        // SAFETY: `self.master` owns the file and keeps it open during this call.
-        let master = self.master.as_raw_fd().and_then(|raw| fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0).ok());
+        let master = self.master_file().and_then(|file| fcntl_dupfd_cloexec(file, 0).ok());
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
             let _ = fs::remove_file(state);
@@ -256,6 +277,12 @@ impl Cli {
     #[cfg(test)]
     pub(super) fn looks(&self) -> usize {
         self.looks.load(Ordering::SeqCst)
+    }
+
+    /// The gate of the looks at the terminal: while a test holds it, no look runs.
+    #[cfg(test)]
+    pub(super) fn gate(&self) -> super::teller::Gate {
+        Arc::clone(&self.gate)
     }
 }
 
