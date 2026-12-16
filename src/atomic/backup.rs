@@ -36,6 +36,7 @@ impl Locked {
     }
 
     pub(crate) fn keep_beside_with(&self, text: &[u8], disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         let temp = super::temp_beside(&self.backup);
         let named = disk(Step::Backup(&temp, text))
             .and_then(|()| if self.path.exists() { same_access(&self.path, &temp) } else { Ok(()) })
@@ -64,6 +65,7 @@ impl Locked {
     }
 
     pub(crate) fn choose_backup_with(&self, disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         let bytes = fs::read(&self.backup)?;
         disk(Step::Put(&self.path, &bytes))?;
         self.choose_file_with(disk)
@@ -75,6 +77,7 @@ impl Locked {
     }
 
     pub(crate) fn choose_file_with(&self, disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         found(fs::remove_file(&self.backup))?;
         disk(Step::Folder(&self.backup))
     }

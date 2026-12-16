@@ -5,8 +5,8 @@ use std::sync::mpsc;
 use super::{Cursor, JournalWorker, Msg};
 use crate::board;
 use crate::board::{Event, Journal, Kind, Line};
+use crate::core::agent;
 use crate::core::board_link::{BoardAsk, Cmd as Ask, Msg as Link};
-use crate::core::{agent, status};
 use crate::runtime::test_folder;
 use crate::testing::waits::WITHIN;
 use std::time::Instant;
@@ -41,21 +41,13 @@ fn worker(does: super::super::perform_board::Does) -> (JournalWorker, mpsc::Rece
     )
 }
 
-/// The next message of the worker as the message of the board link; the failure that the status
-/// bar shows is `None`.
+/// The next message of the worker as the message of the board link.
 fn next(messages: &mpsc::Receiver<Msg>, what: &str) -> Option<Link> {
     match messages
         .recv_timeout(WITHIN)
         .unwrap_or_else(|_| panic!("not within {WITHIN:?}: {what}"))
     {
         Msg::Agent(agent::Msg::Board(link)) => Some(link),
-        Msg::Status(status::Msg::CommandFailed { command, error }) => {
-            assert!(
-                command == "Board" && error.contains("a defect in the journal"),
-                "the failure names the command of the board: {command}: {error}"
-            );
-            None
-        }
         other => panic!("not a message of the board: {other:?}"),
     }
 }
@@ -68,7 +60,7 @@ fn until(messages: &mpsc::Receiver<Msg>, ticket: u64) -> Vec<Option<Link>> {
             messages,
             &format!("the answer of the ask {ticket}, after {got:?}"),
         );
-        let end = matches!(&link, Some(Link::Done { ticket: t, .. } | Link::Failed { ticket: t, .. }) if *t == ticket);
+        let end = matches!(&link, Some(Link::Done { ticket: t, .. }) if *t == ticket);
         got.push(link);
         if end {
             return got;
@@ -121,7 +113,7 @@ fn ids(news: &[Option<Link>]) -> Vec<String> {
 fn tickets(news: &[Option<Link>]) -> Vec<u64> {
     news.iter()
         .filter_map(|link| {
-            if let Some(Link::Done { ticket, .. } | Link::Failed { ticket, .. }) = link {
+            if let Some(Link::Done { ticket, .. }) = link {
                 Some(*ticket)
             } else {
                 None
@@ -147,9 +139,6 @@ fn held() -> (
                 on_go.recv_timeout(WITHIN * 2).is_ok(),
                 "the test lets the first batch go"
             );
-        }
-        if matches!(ask, BoardAsk::Land { session: 9, .. }) {
-            panic!("a defect in the journal");
         }
         super::super::perform_board::ask(dir, ask)
     });

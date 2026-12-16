@@ -12,6 +12,7 @@ use std::process;
 mod backup;
 mod in_place;
 mod lock;
+mod stop;
 mod update;
 
 pub use in_place::{Locked, in_place, is_backup};
@@ -19,6 +20,7 @@ pub(crate) use in_place::{Step, disk};
 #[cfg(test)]
 pub(crate) use in_place::backup_of;
 pub use lock::{Held, backup_for, backup_waits, hold, lock, read, read_within, read_within_up_to, try_lock, user_locks};
+pub use stop::{stop, stopped};
 pub use update::update;
 #[cfg(test)]
 pub(crate) use update::meet_halfway;
@@ -43,6 +45,7 @@ pub fn replace(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
 }
 
 fn write_at(target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    stop::alive()?;
     let tmp = temp_beside(target);
     let done = put(target, &tmp, fill);
     if done.is_err() {

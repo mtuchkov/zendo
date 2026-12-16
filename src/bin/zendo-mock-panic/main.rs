@@ -7,8 +7,10 @@
 //! how the writer of the frames writes to the terminal, and panics not; with `writer` the loop
 //! panics while the writer of the frames writes frames that fill a terminal that does not read,
 //! and makes the file that the next argument names when the terminal is full, before the panic;
-//! else the thread of the loop panics. With `loop` and `thread`, the second argument names the
-//! file of the reports (FAIL-11). zendo itself has no such switch.
+//! with `ordered` and `plain` the executor of zendo performs a command that panics, in the lane
+//! of the commands in order or on a thread of its own; with `two` two threads panic at the same
+//! moment; with `loop` the thread of the loop panics. Without `writer`, the second argument names
+//! the file of the reports (FAIL-11). zendo itself has no such switch.
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
@@ -16,9 +18,16 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{OFlags, fcntl_getfl};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Barrier};
 use std::time::{Duration, Instant};
 use std::{env, fs as std_fs, io, thread};
-use zendo::runtime::{frames, terminal, tty};
+use tokio::sync::mpsc;
+use zendo::atomic;
+use zendo::core::app::{Cmd, Msg, Own};
+use zendo::core::tips;
+use zendo::runtime::perform::Context;
+use zendo::runtime::{Executor, frames, terminal, tty};
+use zendo::setup::state;
 
 /// The frames of the writer: more than a terminal that does not read takes, so that the writer
 /// blocks in the middle of a frame, and the loop panics then (S81-1, S81-10).
@@ -87,14 +96,58 @@ fn tell_the_writer() {
     );
 }
 
-/// Adds `report` to the file `log` of the reports, as zendo does (FAIL-11).
+/// Adds `report` to the file `log` of the reports, as zendo does (FAIL-11). It runs in the hook
+/// of the panic, after the stop: it then tries a write of the file `note.md` beside the folder of
+/// the log, as a thread that goes on would, and adds what the write answered (FAIL-9).
 fn add_report(log: &Path, report: &str) -> io::Result<()> {
-    log.parent().map_or(Ok(()), std_fs::create_dir_all)?;
-    let mut file = std_fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log)?;
-    file.write_all(report.as_bytes())
+    state::add_report(log, report)?;
+    let dir = log.parent().and_then(Path::parent).unwrap_or(log);
+    let tried = atomic::in_place(
+        &dir.join(".zendo/locks"),
+        &dir.join("note.md"),
+        "written after the panic",
+    );
+    state::add_report(log, &format!("a write after the panic: {tried:?}\n"))
+}
+
+/// A command that panics, as a defect in `perform` does.
+fn bomb(_: Cmd, _: &Context) -> Vec<Msg> {
+    panic!("a panic of a command for the test of the terminal")
+}
+
+/// The executor of zendo performs a command that panics: with `ordered` in the lane of the
+/// commands in order, else on a thread of its own. The loop waits and would go on (FAIL-9).
+fn command_panics(mode: &str) {
+    let (results, _answers) = mpsc::unbounded_channel();
+    let executor = Executor::start_with(bomb, Context::new(PathBuf::new()), results);
+    executor.run(match mode {
+        "ordered" => Cmd::Write {
+            file: Own::State,
+            text: "boom".to_string().into(),
+        },
+        _ => Cmd::Tips {
+            ask: tips::Cmd::Load(PathBuf::new()),
+            layers: Default::default(),
+        },
+    });
+    // The loop of zendo waits for its next message here; the panic ends the program first.
+    thread::park_timeout(Duration::from_secs(30));
+}
+
+/// Two threads panic at the same moment: one ends the program, and the other waits for that end
+/// (FAIL-9, FAIL-10).
+fn two_panic() {
+    let together = Arc::new(Barrier::new(2));
+    let threads: Vec<_> = (0..2)
+        .map(|_| {
+            let together = Arc::clone(&together);
+            thread::spawn(move || {
+                together.wait();
+                panic!("a panic of a thread for the test of the terminal")
+            })
+        })
+        .collect();
+    threads.into_iter().for_each(|thread| drop(thread.join()));
 }
 
 fn main() {
@@ -102,21 +155,24 @@ fn main() {
     if mode == "tty" {
         return tell_the_writer();
     }
+    // As `main` of zendo: the end by a panic first, then the place of the reports.
+    terminal::Restore::ends_by_panic();
     if let Some(log) = env::args().nth(2).filter(|_| mode != "writer") {
         terminal::Restore::reports_in(PathBuf::from(log), add_report);
     }
     let terminal = ratatui::init();
     let restore = terminal::Restore::arm();
     terminal::terminal_on();
-    if mode == "writer" {
-        writer_panics(terminal, env::args().nth(2));
+    match mode.as_str() {
+        "writer" => writer_panics(terminal, env::args().nth(2)),
+        "loop" => panic!("a panic of the loop for the test of the terminal"),
+        "ordered" | "plain" => command_panics(&mode),
+        "two" => two_panic(),
+        _ => drop(
+            thread::spawn(|| panic!("a panic of a thread for the test of the terminal")).join(),
+        ),
     }
-    assert!(
-        mode == "thread",
-        "a panic of the loop for the test of the terminal"
-    );
-    drop(thread::spawn(|| panic!("a panic of a thread for the test of the terminal")).join());
-    // The panic of the thread ended the program: the loop never comes here (FAIL-9).
+    // The panic ended the program: the loop never comes here (FAIL-9).
     print!("the loop draws on");
     let _ = io::stdout().flush();
     if let Some(after) = env::args().nth(3) {

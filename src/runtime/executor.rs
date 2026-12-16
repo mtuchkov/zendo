@@ -7,7 +7,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::agent_gate::{AgentGate, Release};
 use super::lane::Lane;
-use super::perform::{Context, perform};
+use super::perform::Context;
 use super::services::Services;
 use super::writer::{Does, Writer};
 #[cfg(test)]
@@ -25,13 +25,14 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc;
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
-pub(crate) type Perform = fn(Cmd, &Context) -> Vec<Msg>;
+pub type Perform = fn(Cmd, &Context) -> Vec<Msg>;
 
 /// The time that the exit gives to the commands in order that wait (WRITE-7).
 pub const EXIT_LIMIT: Duration = Duration::from_secs(2);
 
 pub struct Executor {
     perform: Perform,
+    stopped: Stopped,
     context: Arc<Context>,
     results: UnboundedSender<Msg>,
     /// The commands whose order counts go to one thread, which does them one by one.
@@ -60,19 +61,17 @@ pub struct Executor {
 }
 
 impl Executor {
-    pub fn start(context: Context, results: UnboundedSender<Msg>) -> Self {
-        Self::start_with(perform, context, results)
-    }
-
-    pub(crate) fn start_with(
-        perform: Perform,
+    /// As `start_with`; `stopped` says whether zendo ends by a panic.
+    pub(crate) fn start_stopping(
+        (perform, stopped): (Perform, Stopped),
         context: Context,
         results: UnboundedSender<Msg>,
     ) -> Self {
         let context = Arc::new(context);
         let cx = Arc::clone(&context);
-        // A command that panics ends zendo in the hook of the panic (FAIL-9).
-        let does: Does = Arc::new(move |command| perform(command, &cx));
+        // A command that panics ends zendo in the hook of the panic, and no command is performed
+        // from then on (FAIL-9).
+        let does: Does = Arc::new(move |command| unless_stopped(stopped, perform, command, &cx));
         let writer = Writer::start(Arc::clone(&does), results.clone());
         let (to_writer, out, aborts) = (
             writer.clone(),
@@ -102,6 +101,7 @@ impl Executor {
         let senders = results.strong_count();
         Self {
             perform,
+            stopped,
             context,
             results,
             lane,
@@ -119,8 +119,12 @@ impl Executor {
         }
     }
 
-    /// Starts one command and returns at once (COMMAND-6).
+    /// Starts one command and returns at once (COMMAND-6). Once zendo ends by a panic of another
+    /// thread, it starts none (FAIL-9).
     pub fn run(&self, command: Cmd) {
+        if (self.stopped)() {
+            return;
+        }
         // A cancel sets the abort handle of the task of its request (TICKET-8).
         if let Cmd::Safe(SafeCmd::Cancel(task, ticket)) = command {
             return self.aborts.abort(task, ticket);
@@ -158,8 +162,9 @@ impl Executor {
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
-        let (perform, cx, out, aborts) = (
+        let (perform, stopped, cx, out, aborts) = (
             self.perform,
+            self.stopped,
             Arc::clone(&self.context),
             self.results.clone(),
             self.aborts.clone(),
@@ -167,7 +172,9 @@ impl Executor {
         thread::spawn(move || {
             send(
                 &out,
-                super::abort::unless_aborted(&aborts, command, |command| perform(command, &cx)),
+                super::abort::unless_aborted(&aborts, command, |command| {
+                    unless_stopped(stopped, perform, command, &cx)
+                }),
             )
         });
     }
@@ -380,6 +387,10 @@ fn send(results: &UnboundedSender<Msg>, messages: Vec<Msg>) {
 
 #[path = "executor_due.rs"]
 mod due;
+#[path = "executor_stop.rs"]
+mod stop;
+pub(crate) use stop::{Stopped, unless_stopped};
+
 #[path = "executor_late.rs"]
 mod late;
 

@@ -1,5 +1,5 @@
 //! The messages of the board link (BOARD, ADR 0021).
-use super::{Again, Cmd};
+use super::Cmd;
 use crate::board;
 use std::path::PathBuf;
 
@@ -23,9 +23,6 @@ pub enum Msg {
         ticket: u64,
         won: Vec<(usize, Vec<String>)>,
     },
-    /// The ask `ticket` failed with no answer: what it asked and the board takes twice
-    /// (`BoardAsk::again`, COMMAND-2, FAIL-1).
-    Failed { ticket: u64, again: Option<Again> },
     /// After a message: each session as it is now.
     Tick {
         sessions: Vec<Session>,

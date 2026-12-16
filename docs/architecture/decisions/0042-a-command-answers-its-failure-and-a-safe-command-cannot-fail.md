@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-12-15"
 date: "2026-12-15"
-note: "From issue #319, step 4, and the decision of the user on #226 of 2026-12-15: no exception for the commands with no answer. Revision 2: the owner of the work decides the answer; COMMAND-2 is split into COMMAND-2, COMMAND-8, COMMAND-9 and COMMAND-10 (User, 2026-12-15). Revision 1 was approved on 2026-12-15 and conflicted with TELEM-11, ADR 0035 and COMMAND-2. The check of #226 stays off in #177; typed answers in #188 take its place. The user approved revision 2 on 2026-12-15."
+note: "From issue #319, step 4, and the decision of the user on #226 of 2026-12-15: no exception for the commands with no answer. Revision 2: the owner of the work decides the answer; COMMAND-2 is split into COMMAND-2, COMMAND-8, COMMAND-9 and COMMAND-10 (User, 2026-12-15). Revision 1 was approved on 2026-12-15 and conflicted with TELEM-11, ADR 0035 and COMMAND-2. The check of #226 stays off in #177; typed answers in #188 take its place. The user approved revision 2 on 2026-12-15. ADR 0044 replaces the part on the guard of a panic: a panic ends zendo, and COMMAND-10 is retired (User, 2026-12-15)."
 sources:
   - "../../zendo/internals/commands.md (COMMAND-2, COMMAND-5, COMMAND-8 to COMMAND-10)"
   - "../../zendo/internals/components.md (COMP-5, COMP-6)"

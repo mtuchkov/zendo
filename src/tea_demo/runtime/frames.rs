@@ -91,7 +91,8 @@ impl<B: Backend + Send + 'static> Writer<B> {
     /// Writes the frame that waits, and gives the terminal back.
     pub fn finish(mut self) -> Option<Terminal<B>> {
         self.slot.close();
-        self.thread.take()?.join().ok()
+        let terminal = self.thread.take()?.join();
+        Some(terminal.expect("the writer of the frames panicked"))
     }
 }
 

@@ -569,7 +569,89 @@ fn a_panic_ends_zendo_and_touches_no_file() {
         output.contains(&format!("The report is in {log_arg}.")),
         "the message does not name the report: {output:?}"
     );
+    // The hook of the panic stops the writes first: the write that the program tries in the hook,
+    // as a thread that still runs would, does not start.
+    let reports = fs::read_to_string(&log).unwrap();
+    assert!(
+        reports.contains("a write after the panic: Err(") && reports.contains("no write starts"),
+        "{reports}"
+    );
     let _ = fs::remove_dir_all(dir);
+}
+
+/// The test program with `mode` and the folder of `name`: it ends by a panic that says `said`,
+/// with a failure, after the terminal went back, and the folder is as it was. Gives the report.
+fn ends_by_a_panic(mode: &str, name: &str, said: &str) -> String {
+    let (dir, log, after) = folder_of_a_panic(name);
+    let before = files_of(&dir);
+    let (log_arg, after_arg) = (log.display().to_string(), after.display().to_string());
+    let Program {
+        mut child,
+        screen,
+        wrote,
+        read_all,
+        ..
+    } = panics_with(&[mode, &log_arg, &after_arg], true);
+    until("the program ends", &screen, || {
+        child.try_wait().unwrap().is_some()
+    });
+    assert!(
+        !child.wait().unwrap().success(),
+        "{mode}: the panic did not end the program with a failure"
+    );
+    until("the terminal read the end of the output", &screen, || {
+        read_all.load(Ordering::SeqCst)
+    });
+    let output = String::from_utf8_lossy(&wrote.lock().unwrap()).into_owned();
+    assert!(
+        !output.contains("the loop draws on") && !after.exists(),
+        "{mode}: the program went on after the panic: {output:?}"
+    );
+    assert_eq!(files_of(&dir), before, "{mode}: a file changed");
+    let left = output
+        .rfind(LEAVE_SCREEN)
+        .unwrap_or_else(|| panic!("{mode}: the program did not leave the alternate screen"));
+    for part in [said, "The text since the last save is lost."] {
+        assert!(
+            output.rfind(part).is_some_and(|message| message > left),
+            "{mode}: {part:?} is not printed after the screen went back: {output:?}"
+        );
+    }
+    assert_eq!(
+        output.matches("zendo stopped because of a defect").count(),
+        1,
+        "{mode}: one message: {output:?}"
+    );
+    let reports = fs::read_to_string(&log).unwrap();
+    let _ = fs::remove_dir_all(dir);
+    reports
+}
+
+// FAIL-9, FAIL-10, FAIL-8 (ADR 0044, Verification): a panic of a command in the lane of the
+// commands in order ends the program, as a panic of the loop does.
+#[test]
+fn a_panic_of_a_command_in_order_ends_the_program() {
+    let said = "a panic of a command for the test of the terminal";
+    let reports = ends_by_a_panic("ordered", "panic-ordered", said);
+    assert!(reports.contains("thread: zendo-ordered"), "{reports}");
+}
+
+// FAIL-9, FAIL-10, FAIL-8 (ADR 0044, Verification): a panic of a command on a thread of its own
+// ends the program.
+#[test]
+fn a_panic_of_a_command_on_its_own_thread_ends_the_program() {
+    let said = "a panic of a command for the test of the terminal";
+    let reports = ends_by_a_panic("plain", "panic-plain", said);
+    assert_eq!(reports.matches("\npanic: ").count(), 1, "{reports}");
+}
+
+// FAIL-9, FAIL-10: two threads that panic at the same moment end the program once: one message,
+// one report, and a failure as the exit status.
+#[test]
+fn two_panics_at_once_end_the_program_once() {
+    let said = "a panic of a thread for the test of the terminal";
+    let reports = ends_by_a_panic("two", "panic-two", said);
+    assert_eq!(reports.matches("\npanic: ").count(), 1, "{reports}");
 }
 
 // FAIL-11: the report of a panic is in the file of the reports, with the text of the panic, its
@@ -675,6 +757,22 @@ fn the_guard_is_found_only_in_its_exact_form() {
     assert!(!takes_terminal("use zendo::runtime::x_terminal;"));
 }
 
+/// FAIL-9, FAIL-11: the program `name`, with the lines `code`, sets the end by a panic before it
+/// takes the terminal at the line `at`, and names the file of its reports between the two.
+fn ends_by_a_panic_first(name: &str, code: &[&str], at: usize) {
+    let ends = code
+        .iter()
+        .position(|line| *line == "terminal::Restore::ends_by_panic();")
+        .unwrap_or_else(|| panic!("{name} does not end by a panic"));
+    assert!(ends < at, "{name} sets the end by a panic too late");
+    assert!(
+        code[ends..at]
+            .iter()
+            .any(|line| line.starts_with("terminal::Restore::reports_in(")),
+        "{name} names no file for the reports of its panics"
+    );
+}
+
 // FAIL-8: zendo arms the guard of the terminal directly after it takes the terminal, before
 // the modes go on; the test program above holds the terminal in the same order.
 #[test]
@@ -710,6 +808,7 @@ fn zendo_arms_the_guard_of_the_terminal() {
             "{name}: {:?}",
             &code[at..at + 3]
         );
+        ends_by_a_panic_first(name, &code, at);
         assert!(
             !text.contains(concat!("ZENDO_TEST", "_PANIC")),
             "{name} reads a variable that makes it panic"

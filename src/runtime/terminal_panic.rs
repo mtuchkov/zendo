@@ -1,21 +1,34 @@
-//! The end of zendo by a panic (ADR 0044). A panic of any thread ends the program at once, in
-//! the hook of the panic, on the thread that panicked: the terminal goes back before the failure
-//! is printed (FAIL-8), the modes that `terminal_on` set first, then the alternate screen and the
-//! raw mode; the report goes to its file (FAIL-11), the message is printed (FAIL-10), and the
-//! process ends. No thread goes on, and no code catches the panic (FAIL-9).
+//! The end of zendo by a panic (ADR 0044). A panic of any thread ends the program in the hook of
+//! the panic, on the thread that panicked. First no command and no write starts any more
+//! (FAIL-9). Then the terminal goes back, when zendo holds it (FAIL-8): the modes that
+//! `terminal_on` set first, then the alternate screen and the raw mode. Then the panic is
+//! printed, the report goes to its file (FAIL-11), the message is printed (FAIL-10), and the
+//! process ends. No thread unwinds, and no code catches the panic.
 use std::backtrace::Backtrace;
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(test))]
+use std::sync::LazyLock;
+use std::sync::{Arc, Once, OnceLock};
+use std::time::Duration;
+use std::{io, panic, process, thread};
 
 use super::crash::Crash;
 use super::modes::terminal_off;
+use crate::atomic;
 use crate::runtime::frames::Given;
-use std::{panic, process, thread};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
-#[cfg(not(test))]
-use std::sync::LazyLock;
+
+/// zendo holds the terminal: `arm` ran, after `ratatui::init`.
+static ARMED: AtomicBool = AtomicBool::new(false);
+
+/// A hook of a panic.
+type Hook = Box<dyn Fn(&panic::PanicHookInfo) + Send + Sync>;
+
+/// The hook that prints a panic as Rust does, from before zendo set its own.
+static PRINTS: OnceLock<Hook> = OnceLock::new();
+
+/// The hook of the end is set once.
+static ENDING: Once = Once::new();
 
 /// The terminal is back at the shell: by the hook of a panic, or by the end of the loop. A second
 /// leave of the alternate screen would put the cursor back above the failure, and the shell
@@ -34,6 +47,10 @@ static REPORTS: OnceLock<(PathBuf, AddReport)> = OnceLock::new();
 
 /// The exit status of a program that a panic ended, as Rust gives it.
 const PANICKED: i32 = 101;
+
+/// The longest time from a panic to the end of the process: a terminal that does not read blocks
+/// the way back and the message, and does not keep zendo alive (FAIL-9).
+const END_LIMIT: Duration = Duration::from_secs(5);
 
 /// The terminal that the writer of the frames and the way back share (FAIL-8), through `given`: in
 /// a test build each thread has its own.
@@ -92,39 +109,66 @@ impl Restore {
         let _ = REPORTS.set((log, add));
     }
 
-    /// After `ratatui::init`: a panic of any thread ends the program in this hook (FAIL-9). The
-    /// modes of zendo go off, then the hook of ratatui leaves the raw mode and the alternate
-    /// screen and prints the panic (FAIL-8); then come the report and the message.
+    /// From now on a panic of any thread ends the program (FAIL-9). A program calls it first,
+    /// before it starts a thread, and before `ratatui::init`.
+    pub fn ends_by_panic() {
+        ENDING.call_once(|| {
+            let _ = PRINTS.set(panic::take_hook());
+            panic::set_hook(Box::new(end));
+        });
+    }
+
+    /// After `ratatui::init`: zendo holds the terminal, and the hook of the end gives it back
+    /// before it prints (FAIL-8). The hook of ratatui, which would leave the screen with no wait
+    /// for the writer of the frames, goes.
     pub fn arm() -> Self {
-        let leave = panic::take_hook();
-        panic::set_hook(Box::new(move |panic| {
-            if ENDS.swap(true, Ordering::SeqCst) {
-                // Another thread ends the program now: this one does nothing more.
-                loop {
-                    thread::park();
-                }
-            }
-            let crash = crash_of(panic);
-            if GAVE_BACK.swap(true, Ordering::SeqCst) {
-                leave(panic);
-            } else {
-                // The writer of the frames writes nothing more (S81-1).
-                Self::given_back(|| {
-                    terminal_off();
-                    leave(panic);
-                });
-            }
-            let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S %z").to_string();
-            let kept = REPORTS.get().map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
-            eprintln!("{}", crash.message(kept));
-            process::exit(PANICKED);
-        }));
+        Self::ends_by_panic();
+        drop(panic::take_hook());
+        panic::set_hook(Box::new(end));
+        ARMED.store(true, Ordering::SeqCst);
         Self
     }
 }
 
+/// The end of the program by the panic `panic`, on its thread.
+fn end(panic: &panic::PanicHookInfo) {
+    // First: no command and no write starts from now on, on any thread (FAIL-9).
+    atomic::stop();
+    if ENDS.swap(true, Ordering::SeqCst) {
+        // Another thread ends the program now: this one does nothing more.
+        loop {
+            thread::park();
+        }
+    }
+    // The end has a limit, also when the terminal takes no byte.
+    drop(thread::Builder::new().spawn(|| {
+        thread::sleep(END_LIMIT);
+        process::exit(PANICKED);
+    }));
+    let crash = crash_of(panic);
+    if ARMED.load(Ordering::SeqCst) && !GAVE_BACK.swap(true, Ordering::SeqCst) {
+        // The writer of the frames writes nothing more (S81-1).
+        Restore::given_back(|| {
+            terminal_off();
+            ratatui::restore();
+        });
+    }
+    if let Some(prints) = PRINTS.get() {
+        prints(panic);
+    }
+    let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S %z").to_string();
+    let kept = REPORTS.get().map(|(log, add)| (log.as_path(), add(log, &crash.report(&at))));
+    eprintln!("{}", crash.message(kept));
+    process::exit(PANICKED);
+}
+
 impl Drop for Restore {
     fn drop(&mut self) {
+        // A panic of another thread ends the program now: its hook holds the terminal, and this
+        // thread, the loop, does not go on to the end of `main` (FAIL-9, FAIL-10).
+        while ENDS.load(Ordering::SeqCst) {
+            thread::park();
+        }
         if !GAVE_BACK.swap(true, Ordering::SeqCst) {
             Self::given_back(|| {
                 terminal_off();

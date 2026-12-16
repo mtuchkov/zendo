@@ -80,29 +80,6 @@ impl Decor {
     }
 }
 
-/// The parse of a run, while it lives: its end by a panic frees the run (D25-5); a parse that ends
-/// well frees it itself, under the lock with which it saw no newer ask.
-pub struct Running<'a> {
-    decor: &'a Mutex<Decor>,
-    id: u64,
-    armed: bool,
-}
-
-impl<'a> Running<'a> {
-    /// The parse of the run `id`, which `begin` started.
-    pub fn new(decor: &'a Mutex<Decor>, id: u64) -> Self {
-        Running { decor, id, armed: true }
-    }
-}
-
-impl Drop for Running<'_> {
-    fn drop(&mut self) {
-        if self.armed {
-            self.decor.lock().unwrap().runs.remove(&self.id);
-        }
-    }
-}
-
 /// The parse of the run `id` from the ask `ask`, then from each newer ask that a window gave the
 /// run while it ran, until it has each of them or no window wants it (TICKET-10).
 pub fn run(decor: &Mutex<Decor>, id: u64, ask: Ask) -> Filled {
@@ -111,7 +88,6 @@ pub fn run(decor: &Mutex<Decor>, id: u64, ask: Ask) -> Filled {
 
 /// `run` with the fill `fill` of each ask, which asks before each parse whether to go on.
 pub(super) fn run_with(decor: &Mutex<Decor>, id: u64, mut ask: Ask, fill: impl Fn(&Mutex<Decor>, &Ask, &mut dyn FnMut() -> bool) -> Filled) -> Filled {
-    let mut running = Running::new(decor, id);
     let lock = || decor.lock().unwrap();
     // The ask that `begin` gave the parse is the first one that the run took.
     let (mut asked, mut new) = (0, false);
@@ -131,7 +107,6 @@ pub(super) fn run_with(decor: &Mutex<Decor>, id: u64, mut ask: Ask, fill: impl F
         let next = d.runs.get(&id).filter(|r| (r.asked != asked || stopped) && d.wanted(id)).map(|r| (r.ask.clone(), r.asked));
         let Some(next) = next else {
             d.runs.remove(&id);
-            running.armed = false;
             return if new { Filled::New } else { Filled::Nothing };
         };
         (ask, asked) = next;

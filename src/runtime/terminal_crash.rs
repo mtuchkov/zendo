@@ -38,7 +38,10 @@ impl Crash {
         let said = self.said("", "\n  at ", ", on the thread ");
         let report = match kept {
             Some((file, Ok(()))) => format!("\nThe report is in {}.", file.display()),
-            Some((file, Err(error))) => format!("\nzendo could not write the report to {}: {error}.", file.display()),
+            Some((file, Err(error))) => format!(
+                "\nzendo could not write the report to {}: {error}.",
+                file.display()
+            ),
             None => String::new(),
         };
         format!(

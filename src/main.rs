@@ -162,6 +162,8 @@ fn mcp_session() -> Option<usize> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // FAIL-9: a panic of any thread ends zendo, in each command of zendo, from its first step.
+    terminal::Restore::ends_by_panic();
     // Before anything else: the server only answers on stdin and stdout.
     if let Some(n) = mcp_session() {
         return Ok(mcp::serve(io::stdin().lock(), io::stdout().lock(), n)?);
@@ -182,13 +184,12 @@ async fn main() -> Result<()> {
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = exe::exe();
+    // FAIL-11: a panic adds its report to a file of zendo in the repository.
+    terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report);
     let (mut app, mut start) = open_app(cfg).await?;
 
-    // FAIL-11: a panic adds its report to a file of zendo in the repository.
-    terminal::Restore::reports_in(state::panic_log(&app.cfg.root), state::add_report);
     let term = ratatui::init();
-    // FAIL-8, FAIL-9: each way out of the loop gives the terminal back, and a panic of any thread
-    // ends zendo.
+    // FAIL-8: each way out of the loop, also a panic, gives the terminal back.
     let restore = terminal::Restore::arm();
     terminal::terminal_on();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();

@@ -17,20 +17,17 @@ sources:
 A panic is a defect of the code of zendo. It is not the failure of a dependency, which FAIL-1
 covers.
 
-Before 2026-12-03 a panic of a command ended only the thread of the commands in order, and each
-later write was lost with no message. The fix of that day (`src/runtime/guard.rs`) catches the
-panic, sends it to the core as the failure of the command, and lets the thread go on. No
-requirement stated that choice. COMMAND-10 (ADR 0042) took the guard to the thread of the loop.
+Since 2026-12-03 a guard (`src/runtime/guard.rs`) catches the panic of a command, sends it to the
+core as the failure of the command, and lets the thread go on. No requirement stated that choice.
+COMMAND-10 (ADR 0042) took the guard to the thread of the loop.
 
 The guard has three costs:
 
 - The state that a panic leaves is not known. A lock that the thread held can guard data that is
   half changed, and the next write can put a wrong text into a file of the user.
-- The code has two habits for a poisoned lock: `src/agent` panics again at each later lock, the
-  rest of the runtime takes the data as it is.
-- Each path needs its own guard, and a missing or wrong one is silent: on the thread of the loop
-  the hook gives the terminal back (FAIL-8) before the guard catches, so zendo runs on with no
-  screen.
+- The code has two habits for a poisoned lock: one part panics again, the rest takes the data.
+- Each path needs its own guard, and a wrong one is silent: on the thread of the loop the hook
+  gives the terminal back (FAIL-8) before the guard catches, so zendo runs on with no screen.
 
 ## Options
 
@@ -46,21 +43,23 @@ Option B.
 
 - If any thread of zendo panics, then zendo shall end at once: it shall perform no further
   command, and shall not write, move or delete a file of the user or a backup.
-- zendo shall not save the unsaved text of the editor. The text since the last save is lost; the
-  message of the panic says so.
-- The end is in the panic hook, on the thread that panicked: zendo gives the terminal back
-  (FAIL-8), writes the report, prints the message, and ends the process with an exit status that is
-  not zero. No thread unwinds further, so no other thread sees a poisoned lock or goes on.
-- The message shall say in plain words that zendo stopped by a defect of its own, that the saved
-  files are as they were, that the text since the last save is lost, and where the report is.
-- The report shall be a file of zendo itself, not user data: the text of the panic, its place in
-  the code, the name of the thread, the version of zendo, and the trace of the stack. zendo shall
-  add each report to the file and shall keep earlier reports.
+- zendo shall not save the unsaved text of the editor: the text since the last save is lost.
+- The end is in the panic hook, on the thread that panicked. Each command of zendo sets the hook
+  as its first step. The hook first stops each start of a command and of a write in the process;
+  then it gives the terminal back (FAIL-8), writes the report, prints the message, and ends the
+  process with an exit status that is not zero, within 5 seconds also when the terminal takes no
+  byte. No thread unwinds, so no thread sees a poisoned lock.
+- The message shall say that zendo stopped by a defect of its own, that the saved files are as
+  they were, that the text since the last save is lost, and where the report is.
+- The report shall be a file of zendo itself, `.zendo/panic.log`, not user data: the text of the
+  panic, its place in the code, the thread, the version of zendo, and the trace of the stack.
+  zendo shall add each report to the file. The file has no size limit, and the text of a panic
+  can hold text of the user.
 - If the write of the report fails, then zendo shall still print the message, with the text of
   the panic, and end.
 - No code of `src` shall call `catch_unwind`.
-- A lock that a panic poisoned shall panic at its next use (`lock().unwrap()`): no code recovers
-  the data of a poisoned lock.
+- A lock that a panic poisoned, and the join of a thread that panicked, shall panic at the next
+  use: no code goes on with either.
 - A write of user data that runs when the panic comes stops with the process. FAIL-7 holds: its
   backup keeps the content before the write, and the next start asks which version stays
   (WRITE-23, WRITE-26).
@@ -74,13 +73,13 @@ specification of the failures gets the requirements above with new identifiers.
 - `src/runtime/guard.rs` loses `guarded`, `caught` and `safe`; a function that names a command
   for a failure of a dependency stays only where a caller needs it. `Executor::safely` goes, and
   so does the `catch_unwind` of the journal worker of the board.
-- Each `unwrap_or_else(PoisonError::into_inner)` of `src` becomes `lock().unwrap()`. A check in
-  `cargo test` counts `catch_unwind` and `into_inner` of a poisoned lock in the code of `src`
-  that is not a test: zero and zero.
-- The panic hook holds all of the end. A panic inside the hook aborts the process.
-- The tests that expect the failure of a command after a panic change or go: a test of the
-  library cannot let the process end, so the end is tested through the program
-  `zendo-mock-panic`, and the parts of the hook (the message, the report) as functions.
+- Each recovery of a poisoned lock in `src` becomes `lock().unwrap()`. A check in `cargo test`
+  finds `catch_unwind` and each form that goes on after a poisoned lock in the code of `src` that
+  is not a test.
+- A panic inside the hook aborts the process. The messages of the core for a command or an ask
+  of the board that ended by a panic go.
+- The tests that expect the failure of a command after a panic go. A test of the library cannot
+  let the process end: the end is tested through the program `zendo-mock-panic`.
 - ADR 0042 stays valid in all other parts.
 
 ## Verification
@@ -93,4 +92,5 @@ specification of the failures gets the requirements above with new identifiers.
 - The report holds the text of the panic, the thread, the version and a trace; a second panic of a
   later run adds a second report.
 - With a report file that cannot be written, the message still shows the text of the panic.
+- Two threads that panic at once end the program once.
 - The check of `catch_unwind` and of poisoned locks passes with no exception.

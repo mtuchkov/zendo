@@ -63,7 +63,6 @@ pub struct Cli {
     last_output: Arc<Mutex<Instant>>,
     /// The file of the state of a session, which its hooks write; none for a shell.
     state_file: Option<PathBuf>,
-    started: Instant,
     /// Text waits for the prompt: the thread of the terminal tells when it is ready.
     wants: Arc<AtomicBool>,
     /// The model watches the screen: only then does output wake the loop (SUB-2).
@@ -141,7 +140,7 @@ impl Cli {
         #[cfg(test)]
         let looks = teller.looks();
         let threads = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)), (child, teller))?;
-        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, started, wants, watched, #[cfg(test)] looks })
+        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, wants, watched, #[cfg(test)] looks })
     }
 
     /// The terminal among the ones that ran.
@@ -170,7 +169,7 @@ impl Cli {
 
     /// The time of the last output of the program.
     pub fn last_output(&self) -> Instant {
-        self.last_output.lock().map(|t| *t).unwrap_or(self.started)
+        *self.last_output.lock().unwrap()
     }
 
     pub fn with_screen<T>(&self, f: impl FnOnce(&vt100::Screen) -> T) -> T {

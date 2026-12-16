@@ -39,7 +39,8 @@ pub fn terminal_off() {
     let mut stdout = io::stdout().lock();
     let _ = stdout.write_all(&off).and_then(|()| stdout.flush());
     drop(stdout);
-    // A panic of the loop inside `cursor_shape` holds the lock: the hook of the panic does not wait.
+    // A panic of the loop inside `cursor_shape` holds the lock: the hook of the panic does not wait,
+    // and it must not panic, so a poisoned lock, which only a test makes, is left as it is.
     match SHAPE.try_lock() {
         Ok(mut shape) => *shape = None,
         Err(TryLockError::Poisoned(_) | TryLockError::WouldBlock) => {}

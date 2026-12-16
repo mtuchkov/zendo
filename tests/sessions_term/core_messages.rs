@@ -18,7 +18,7 @@ use zendo::core::app::{
 };
 use zendo::core::terms_io::choice;
 use zendo::core::{
-    agent as core_agent, app as core_app, background, docs, library, link, status, terms_io,
+    agent as core_agent, app as core_app, background, docs, library, link, terms_io,
     tree as core_tree, writes,
 };
 use zendo::docs::{notes, tree as docs_tree};
@@ -1332,26 +1332,6 @@ fn a_scan_places_its_new_group_in_a_thread() {
         found,
         [(20, "sleep 9".to_string(), core_app::session_key(0))]
     );
-}
-
-// FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure
-// once, and the model goes on with the next message: the failure is a message, and `update`
-// alone decides what the user sees of it.
-#[test]
-fn a_command_that_failed_shows_its_failure() {
-    let (mut core, at, _root) = bare("command-failed");
-    let failed = status::Msg::CommandFailed {
-        command: "Tips".into(),
-        error: "a defect in zendo: no file".into(),
-    };
-    step::update(&mut core, Msg::Status(failed), at);
-    let shown = core.status.view().said.unwrap_or_default();
-    assert!(
-        shown.contains("Tips") && shown.contains("a defect in zendo: no file"),
-        "the status bar: {shown:?}"
-    );
-    step::update(&mut core, Msg::Tick, later(at, 100));
-    assert!(core.status.view().said.is_some(), "the model goes on");
 }
 
 // MSG-1: each event of the terminal becomes a message, a value that says what occurred.

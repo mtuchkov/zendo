@@ -45,7 +45,7 @@ mod comments;
 pub use delta::{DeltaText, Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};
-pub use run::{Highlight, Running, run};
+pub use run::{Highlight, run};
 pub use text::{Chunks, Text};
 pub use chat::Code;
 

@@ -16,6 +16,7 @@ use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
 use crate::{agent, telemetry};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::{env, fs, iter, thread};
@@ -453,7 +454,7 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
     let (results, mut answers) = unbounded_channel();
     let context = Context::default();
     let decor = Arc::clone(&context.decor);
-    let mut executor = Executor::start_with(super::perform, context, results);
+    let mut executor = Executor::start(context, results);
     let lines: String = (0..2_000)
         .map(|i| format!("let x{i} = {i}; // n\n"))
         .collect();
@@ -1279,4 +1280,36 @@ async fn a_safe_command_gets_no_answer() {
     );
     assert_eq!(held, [event], "the writer of the telemetry holds the event");
     assert!(answers.try_recv().is_err(), "no message comes");
+}
+
+/// Whether the test of the stop said that zendo ends by a panic: only that test sets it.
+static ENDS_BY_A_PANIC: AtomicBool = AtomicBool::new(false);
+
+// FAIL-9 (ADR 0044): once zendo ends by a panic, no command is performed: a write that waits in
+// the lane behind a write that runs is not started, and neither is a command that the loop asks
+// for then, in order or on a thread of its own. The write that ran at the panic ends.
+#[tokio::test]
+async fn no_command_starts_once_zendo_ends_by_a_panic() {
+    fn stopped() -> bool {
+        ENDS_BY_A_PANIC.load(Ordering::SeqCst)
+    }
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((slow, stopped), Context::default(), results);
+    executor.run(held_write("stop-first"));
+    executor.run(write("waits in the lane"));
+    started("stop-first");
+    ENDS_BY_A_PANIC.store(true, Ordering::SeqCst);
+    executor.run(write("asked after the panic"));
+    executor.run(Cmd::LoadState {
+        root: "asked after the panic".into(),
+    });
+    let_go("stop-first");
+    let first = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
+    executor.finish(LIMIT);
+    assert_eq!(text(first), "held:stop-first", "the write that ran ends");
+    let later = answers_now(&mut answers);
+    assert!(
+        later.is_empty(),
+        "a command started after the panic: {later:?}"
+    );
 }

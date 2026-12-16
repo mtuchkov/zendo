@@ -41,7 +41,8 @@ impl Shared {
         loop {
             match self.lock.try_lock() {
                 Ok(guard) => return Some(guard),
-                // A thread of a test panicked with the lock: the terminal goes back without it.
+                // The way back of the terminal runs in the hook of a panic and must not panic: with a
+                // poisoned lock, which only a test makes, the terminal goes back without the lock.
                 Err(TryLockError::Poisoned(_)) => return None,
                 Err(TryLockError::WouldBlock) if Instant::now() < until => thread::sleep(Duration::from_millis(5)),
                 Err(TryLockError::WouldBlock) => return None,
