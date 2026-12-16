@@ -1,13 +1,13 @@
 ---
 status: "approved"
-approved: "2026-11-19"
+approved: "2026-12-15"
 revision: "7"
 date: "2026-12-15"
 parent: "zendo.md"
 prev: "terminal/terminal.md"
 next: "attention-forks.md"
 level: "how zendo calls the user back when a turn of an agent or a command of a terminal ends: the bell, the blinking button, the sound button"
-note: "From the requests of the user on 2026-11-12 and 2026-11-14. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (ATTN-7). It answers the open point on the bell in sessions.md. Revision 5, after the code review of 2026-11-19: `/new` with no text is no question (ATTN-5); approved by the user on 2026-11-19. Revision 6 (decision of the user on 2026-12-13, issue #252): ATTN-13, the blink at the end of the turn of a fork; it waits for the review of the user in the pull request of #252. Revision 7 (2026-12-15, issue #238), to keep each document within two pages: row ATTN-13 moved unchanged to attention-forks.md; rows ATTN-7, ATTN-8, ATTN-9 and ATTN-12 moved unchanged to attention-sound.md."
+note: "From the requests of the user on 2026-11-12 and 2026-11-14. Approved by the user on 2026-11-14. On 2026-11-18 the user moved the branch left of the buttons (ATTN-7). It answers the open point on the bell in sessions.md. Revision 5, after the code review of 2026-11-19: `/new` with no text is no question (ATTN-5); approved by the user on 2026-11-19. Revision 6 (decision of the user on 2026-12-13, issue #252): ATTN-13, the blink at the end of the turn of a fork; approved by the user on 2026-12-15 (#296). Revision 7 (2026-12-15, issue #238), to keep each document within two pages: row ATTN-13 moved unchanged to attention-forks.md; rows ATTN-7, ATTN-8, ATTN-9 and ATTN-12 moved unchanged to attention-sound.md."
 ---
 
 # Attention

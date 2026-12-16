@@ -1,12 +1,13 @@
 ---
-status: "draft"
+status: "approved"
+approved: "2026-12-15"
 revision: "1"
 date: "2026-12-15"
 parent: "zendo.md"
 prev: "background-line.md"
 next: "terminal/terminal.md"
 level: "how zendo finds the background processes in its own process tree: which ones count, and when and how it reads the tree"
-note: "Split from background.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; background.md is approved, and these requirements were part of it. BG-13 and BG-14 wait for the review of the user, as in background.md. Not reviewed by the user."
+note: "Split from background.md on 2026-12-15, to keep each document within two pages. The requirement text is unchanged; background.md is approved, and these requirements were part of it. BG-13 and BG-14 wait for the review of the user, as in background.md. Approved by the user on 2026-12-15 (#323)."
 ---
 
 # Process tree of the background processes
