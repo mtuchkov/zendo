@@ -33,32 +33,22 @@ then a critic with a fresh context. Fix every finding, low ones too. Then push a
    - the work goes to a worker with no answer only where no state of the model depends on its outcome, so `Music` keeps an answer.
 4. **The reviews of #296 (ATTN-13), #297 (FONT-34/37) and #323 (STRUCT-10, FILES-58, the 18 siblings) are approved.** The user confirmed this in session 4. Each pull request has a comment with the approval.
 
-## Done in this branch
+## Done in this branch (state of 2026-12-15, evening)
 
-- a325b506: ADR 0042, revision 1 (it is replaced by revision 2 after the user's review).
-- 0775069a, ccc262cb, d653b982: #319 steps 1–3. My full check passed on d653b982 (4695 tests).
-- The critic REJECTED them with 6 findings: [critic-319-s123.md](fix-answers-to-owner/critic-319-s123.md). The key is 16, not 15, because `waits` builds `conflicts::Found`.
-- Issue #354 is filed (Bug, P3): a failed append of the agent log shows no failure.
-
-## In progress (uncommitted in `.worktrees/4`)
-
-The implementer was fixing finding 1 when the session restarted. Its changes are in `src/atomic/backup.rs`, `src/runtime/perform_backup.rs` and `src/runtime/perform_backup_tests.rs`, and are not checked. Keep them if they are right.
+- #319 steps 1–3, 6, 4a and 4b, and eight critic rounds of fixes: pushed as draft PR #357 (base `format/src-18`). The wrap-up critic (round 8) ACCEPTED 86da8d6a; the last full check passed on c19e5466 (4727 tests). The key of #226, measured by hand with a8cdfb3c applied, is 14: 5 safe commands by design, `Copies` and 7 commands of services (settled by #188), and `Pointer`.
+- #354 is closed by #357 (Bug; `Closes`).
+- New requirements approved by the user on 2026-12-15: WRITE-40 (a backup link to no file goes before a write of the file or its backup) and PANES-69 (copies in their order). The config and the sync still read such a link as a backup: #356 (Bug, P3).
+- The views of `copies` and `agent_log` have no reader yet: the journal view #355 (Feature, P3), decision of the user.
+- `AGENTS.md`, Code review: after five critic rounds a wrap-up critic only (c19e5466); template `/data0/tmp/s4-wrapup-template.md`.
+- ADR 0044 (a panic stops zendo) is approved by the user; fork 4-7 implements it on `docs/panic-stops-zendo`, stacked on this branch. Do not touch `guard.rs`, `terminal_panic.rs`, `Executor::safely` or COMMAND-10 here.
 
 ## Next
 
-1. The 6 findings and step 6 (ask the user whether an implementer agent does them or the session itself). For step 6, `editor::Cmd::Annotation` is built on a click (DOC-23). The default: the runtime answers it with the existing answer of a source of annotations, saying there is no source. If no variant fits, stop.
-2. Then my check, a new critic, and a key measured by hand (15 after the fixes, 14 after step 6).
-3. Step 4 by [plan-319-step4.md](fix-answers-to-owner/plan-319-step4.md), with its order of commits.
-4. Write the approvals of #296, #297 and #323 on `feat/fork-end-blinks`, `fix/fonts-one-missing` and `docs/doc-limits`:
-   - set `status: approved` and `approved: "2026-12-15"`;
-   - drop "waits for the review of the user" from the notes and the bodies of the pull requests;
-   - lower `tests/traceability-baseline.toml` where the list of drafts goes down;
-   - merge each branch up the stack, with no force-push.
-   This needs a clean worktree.
-5. Rebase the #233 commits 24685ed5, cbd60e77 and c9afb827 onto this branch. Fix the 4 low findings in [critic-233-r3.md](fix-answers-to-owner/critic-233-r3.md), then run a check and a critic, then push and open the pull request.
-6. Push `fix/answers-to-owner` with `Refs: #226, #319`.
-7. #293: fork 4-6 fixes it on `fix/baseline-date-window` and sends a message when it is ready to stack.
-8. Then, in order: #302, #188 (with the typed answers), #228, #191, #250, #251, #259, #268, #270, #275, #278, #280, #283, #287, #290, #295, and the follow-ups #305, #310, #312, #314, #316, #320, #321, #254.
+1. #293: the window of a date of approval. Option A (from the start of the stack) does not help in CI, where the stack below is merged already; the user was asked whether to take option B (the branch of fork 4-6, `fix/baseline-date-window`, from the first commit of the repository; the line `Exception approved:` is the gate). The branch is checked out in `.worktrees/4-6`: work on a new branch from its head. With B: fix the three low findings of `/data0/tmp/s4-critic-293-report.md` (shallow clone, negative tests, several root commits) and the `AGENTS.md` sentence about the date (text approved for A must be rewritten for B and shown to the user).
+2. Rebase the #233 commits 24685ed5, cbd60e77 and c9afb827 onto `fix/answers-to-owner` (new branch above it), fix the 4 low findings in [critic-233-r3.md](fix-answers-to-owner/critic-233-r3.md), check, critic, push, draft PR.
+3. Write the approvals of #296, #297 and #323 on their branches (see the decisions above).
+4. Then, in order: #302, #188 (typed answers, ADR 0043), #228, #191, #250, #251, #259, #268, #270, #275, #278, #280, #283, #287, #290, #295, #305, #310, #312, #314, #316, #320, #321, #254, #301, #307, the rest of #210, #214, #215, #216, #217, #355, #356.
+5. After each merge of the stack into `main` by the user: close by hand the issues that their PR names with `Refs`/`Part of` only (#179–#186, #192, #193, #202–#204, #206–#208, #223, #225, #227, #229).
 
 ## What to watch
 
