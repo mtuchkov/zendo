@@ -211,10 +211,7 @@ fn title_into_float(app: &mut App, cmds: &mut Commands, title: &str, new: &str) 
         files_apply::docs_msg(
             app,
             cmds,
-            docs::Msg::Editor(editor::Msg::Saved {
-                path: target,
-                at: app.now.local,
-            }),
+            docs::Msg::Editor(editor::Msg::Saved { path: target }),
         );
     }
 }

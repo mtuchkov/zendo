@@ -5,7 +5,7 @@ use common::{app, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, fit};
 use zendo::core::editor::read;
 use zendo::core::{editor, tree};
@@ -61,8 +61,8 @@ fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
         "write mode works on the file"
     );
     typ(a, "Added ");
-    a.editor(editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
-    a.tick();
+    a.editor(editor::Msg::Touch);
+    a.pass(Duration::from_secs(2));
     assert!(
         fs::read_to_string(root.join(DESIGN))
             .unwrap()

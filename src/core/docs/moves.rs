@@ -4,6 +4,7 @@
 //! the move before it is done, and goes back with it when the runtime refuses it (S76-34, S76-35).
 use super::{Docs, Out, loads};
 use crate::core::app::FileOp;
+use crate::core::shared::At;
 use crate::core::{app, editor, library, work, writes};
 use crate::text::shared;
 use std::mem;
@@ -201,8 +202,8 @@ impl Moves {
 
 /// What the library said goes on, in the docs group (S76-35). The parent calls these functions
 /// of its own module; no code outside it reaches the children this way (COMP-11).
-pub(super) fn library_said(docs: &mut Docs, effect: library::Out) -> Vec<Out> {
-    docs.library_said(effect)
+pub(super) fn library_said(docs: &mut Docs, effect: library::Out, at: At) -> Vec<Out> {
+    docs.library_said(effect, at)
 }
 
 /// A held write whose move went back goes under the name where its file is: its writes follow it
@@ -217,8 +218,8 @@ pub(super) fn send_back(docs: &mut Docs, was: PathBuf, write: HeldWrite) -> Out 
 }
 
 /// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
-pub(super) fn follow(docs: &mut Docs, old: PathBuf, new: PathBuf, editors: bool) {
-    docs.follow(old, new, editors);
+pub(super) fn follow(docs: &mut Docs, old: PathBuf, new: PathBuf, editors: bool, at: At) {
+    docs.follow(old, new, editors, at);
 }
 
 impl Docs {
@@ -263,7 +264,7 @@ impl Docs {
 
     /// What the library said goes on; a move that is done sends the moves that waited for it
     /// (S76-35).
-    fn library_said(&mut self, effect: library::Out) -> Vec<Out> {
+    fn library_said(&mut self, effect: library::Out, at: At) -> Vec<Out> {
         let held = match &effect {
             library::Out::Followed { target, .. } => self.moving.release(target),
             _ => Vec::new(),
@@ -278,7 +279,7 @@ impl Docs {
             .into_iter()
             .map(|write| self.send_held(write))
             .collect();
-        let effect = self.moved(effect);
+        let effect = self.moved(effect, at);
         let moves = held.into_iter().map(|(old, target)| {
             Out::Cmd(app::Cmd::File(FileOp::Move {
                 old,
@@ -305,19 +306,19 @@ impl Docs {
     /// A file that moved: an editor that holds the document follows it, so its next save goes
     /// there; a write that waits and the visit follow it too. A save that the model asked for
     /// before this answer the runtime gave to the file under its new name already (FILES-13).
-    fn moved(&mut self, effect: library::Out) -> library::Out {
+    fn moved(&mut self, effect: library::Out, at: At) -> library::Out {
         match &effect {
             // The waiting moves asked before the answer take the file or the folder where it is now
             // (B4B-190).
             library::Out::Moved { old, target, .. } => {
                 self.moving.rebase(old, target);
-                self.follow(old.clone(), target.clone(), true);
+                self.follow(old.clone(), target.clone(), true, at);
             }
             // The visit followed at the ask; the editors and the writes follow now (S76-26). The
             // waiting moves have the names of this move since its ask (B4B-220).
             library::Out::Followed { old, target } => {
                 self.moving.answered(old, target);
-                self.follow_writes(old.clone(), target.clone());
+                self.follow_writes(old.clone(), target.clone(), at);
             }
             _ => {}
         }
@@ -326,22 +327,23 @@ impl Docs {
 
     /// The visit follows a moved file; with `editors`, the editors and the writes that wait too.
     /// These children tell nothing for a move.
-    fn follow(&mut self, old: PathBuf, new: PathBuf, editors: bool) {
+    fn follow(&mut self, old: PathBuf, new: PathBuf, editors: bool, at: At) {
         if editors {
-            self.follow_writes(old.clone(), new.clone());
+            self.follow_writes(old.clone(), new.clone(), at);
         }
         let said = self.work.update(work::Msg::VisitMoved { old, new });
         debug_assert!(said.is_empty(), "a move tells nothing: {said:?}");
     }
 
     /// The editors and the writes that wait follow a moved file. They tell nothing for a move.
-    fn follow_writes(&mut self, old: PathBuf, new: PathBuf) {
+    fn follow_writes(&mut self, old: PathBuf, new: PathBuf, at: At) {
         let mut said: Vec<Out> = editor::update(
             &mut self.writer,
             editor::Msg::Moved {
                 old: old.clone(),
                 new: new.clone(),
             },
+            at,
         )
         .into_iter()
         .map(super::editor_said)

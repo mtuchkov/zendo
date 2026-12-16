@@ -101,7 +101,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     // on disk (UNDO-16), and a write that fails comes back as a message.
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Flush { text, whole }));
     undo::keep_log(app, cmds, &path);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Saved { path: path.clone(), at: app.now.local }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }));
     // A new note does not take a file that is there (NOTE-35).
     files_apply::docs_msg(app, cmds, docs::Msg::Write { path: path.clone(), body: body.clone(), new });
     // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.

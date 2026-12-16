@@ -39,11 +39,7 @@ pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         None => write_key(app, cmds, k),
     };
     if edited {
-        files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Editor(editor::Msg::Touch(app.now.instant)),
-        );
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     }
 }
 

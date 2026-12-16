@@ -371,22 +371,29 @@ async fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
 async fn two_floats_opened_at_one_time_show_their_own_text() {
     let root = repo("doc-text-two-floats", &[(A, "# A\n\nthe note\n")]);
     let mut a = app(&root);
+    // Each message of the test comes at one time: the floats open at the time of their step.
+    a.freeze();
     a.send(Msg::Resize {
         width: 80,
         height: 30,
     });
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    let at = a.now.local;
     let float = |a: &mut Driver, typed: &str| {
-        a.editor(EditorMsg::OpenFloat { at, error: None });
+        a.editor(EditorMsg::OpenFloat { error: None });
+        let opened = a.docs.writer().float().map(|f| f.opened);
         typ(a, typed);
         let screen = draw(a, 80, 30).join("\n");
         a.editor(EditorMsg::CloseFloat);
-        screen
+        (screen, opened)
     };
-    assert!(float(&mut a, "AAAA").contains("AAAA"));
-    let screen = float(&mut a, "BBBB");
+    let (screen, first) = float(&mut a, "AAAA");
+    assert!(screen.contains("AAAA"));
+    let (screen, second) = float(&mut a, "BBBB");
+    assert!(
+        first.is_some() && first == second,
+        "one time: {first:?}, {second:?}"
+    );
     assert!(
         screen.contains("BBBB") && !screen.contains("AAAA"),
         "{screen}"

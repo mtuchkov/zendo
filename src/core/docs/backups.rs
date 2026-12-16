@@ -36,8 +36,8 @@ pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At
 }
 
 /// The newest load came: the editors take the changes, or keep both versions (WRITE-12, WRITE-18).
-pub(super) fn loaded_into_editors(docs: &mut Docs) -> Vec<Out> {
-    docs.loaded_into_editors()
+pub(super) fn loaded_into_editors(docs: &mut Docs, at: core_shared::At) -> Vec<Out> {
+    docs.loaded_into_editors(at)
 }
 
 /// The text of zendo `own` meets the file `path` (WRITE-19).
@@ -59,7 +59,7 @@ impl Docs {
                 self.writes_update(WritesMsg::Hold { path: path.clone(), text: None, disk: None });
                 // A text of zendo that waits and that no file holds is not saved (WRITE-3, S74-20).
                 if self.writes.text_of(&path).is_some_and(|(_, latest)| self.conflicts.text_of_zendo(&path) != Some(latest)) {
-                    editor::update(&mut self.writer, editor::Msg::NotWritten(path));
+                    editor::update(&mut self.writer, editor::Msg::NotWritten(path), at);
                 }
                 Vec::new()
             }
@@ -68,7 +68,7 @@ impl Docs {
             // quit (WRITE-7).
             ConflictsOut::Failed(path) => vec![Out::BackupFailed(path)],
             ConflictsOut::Unsaved(path) => {
-                editor::update(&mut self.writer, editor::Msg::NotWritten(path));
+                editor::update(&mut self.writer, editor::Msg::NotWritten(path), at);
                 Vec::new()
             }
             ConflictsOut::Done { path, side, versions, apart: true, .. } => {
@@ -159,7 +159,7 @@ impl Docs {
     /// The editors and the library take `text` as the text of the document.
     fn take(&mut self, path: PathBuf, text: String, at: core_shared::At) -> Vec<Out> {
         let own = text.trim_end_matches('\n').to_string();
-        editor::update(&mut self.writer, editor::Msg::Take { path: path.clone(), text: own });
+        editor::update(&mut self.writer, editor::Msg::Take { path: path.clone(), text: own }, at);
         self.library.update(LibraryMsg::HasText { path, body: text.into() }, at);
         Vec::new()
     }
@@ -178,7 +178,7 @@ impl Docs {
         let mut told: Vec<Out> = self.library.update(LibraryMsg::Reload, at).into_iter().flat_map(|effect| said(self, effect)).collect();
         if waited {
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            editor::update(&mut self.writer, editor::Msg::NotWritten(path));
+            editor::update(&mut self.writer, editor::Msg::NotWritten(path), at);
             told.push(Out::Library(LibraryOut::Flash(format!("{name}: the version that stays has no text: the text of zendo is only in the editor, not saved"))));
         }
         told
@@ -187,7 +187,7 @@ impl Docs {
     /// The newest load came: each editor that writes a document takes its change (WRITE-12), but
     /// where a write or a backup waits. A change that meets the text that the editor did not save
     /// keeps both: the text of zendo goes beside the file, and the writes wait (WRITE-18).
-    fn loaded_into_editors(&mut self) -> Vec<Out> {
+    fn loaded_into_editors(&mut self, at: core_shared::At) -> Vec<Out> {
         let docs = self.writer.written_docs().into_iter().filter(|path| !self.writes.waits(path) && !self.conflicts.holds(path));
         let changes: Vec<_> = docs.filter_map(|path| self.library.text_of(&path).map(|text| (path, text))).collect();
         let mut said = Vec::new();
@@ -195,7 +195,7 @@ impl Docs {
             let meets = self.writer.unsaved_of(&path).filter(|(saved, own)| merge3::meet(saved, own, &text));
             match meets {
                 Some((_, own)) => said.extend(self.keep_both(path, format!("{}\n", own.trim_end()), false)),
-                None => drop(editor::update(&mut self.writer, editor::Msg::External { path, text })),
+                None => drop(editor::update(&mut self.writer, editor::Msg::External { path, text }, at)),
             }
         }
         said
@@ -213,8 +213,7 @@ impl Docs {
             // The `WritesMsg::Hold` above holds the writes of the file already, with the text of
             // zendo and what the disk has: the keep needs no second hold.
             ConflictsOut::Hold(_) => None,
-            // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`); these
-            // cannot go to `conflict_said`, which needs `at`, which `loaded_into_editors` lacks (#282).
+            // A keep tells only the two above (`a_conflict_keeps_the_text_of_zendo_and_asks`).
             ConflictsOut::Done { .. }
             | ConflictsOut::Flash(_)
             | ConflictsOut::Unsaved(_)

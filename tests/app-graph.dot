@@ -1680,6 +1680,7 @@ digraph app {
   subgraph "cluster_core::terms_io::terminals" {
     label="core::terms_io::terminals";
     "core::terms_io::terminals::Slot" [label="Slot"];
+    "core::terms_io::terminals::QuitAsk" [label="QuitAsk"];
     "core::terms_io::terminals::Terminals" [label="Terminals"];
   }
   subgraph "cluster_core::tips" {
@@ -5083,7 +5084,6 @@ digraph app {
   "core::app::date_keys::fn" -> "core::docs::Out" [label="uses"];
   "core::app::date_keys::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::date_keys::fn" -> "core::editor::Out" [label="uses"];
-  "core::app::date_keys::fn" -> "core::shared::At" [label="reads"];
   "core::app::date_keys::fn" -> "keys::Keymap" [label="reads"];
   "core::app::date_keys::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::date_keys::fn" -> "text::editor::date::DateKey" [label="uses"];
@@ -5533,7 +5533,6 @@ digraph app {
   "core::app::float::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::float::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::float::fn" -> "core::editor::Msg" [label="uses"];
-  "core::app::float::fn" -> "core::shared::At" [label="reads"];
   "core::app::float::fn" -> "keys::Keymap" [label="reads"];
   "core::app::float::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::fonts::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -6331,7 +6330,6 @@ digraph app {
   "core::app::read::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::read::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::read::fn" -> "core::shared::other::Other" [label="uses"];
-  "core::app::read::fn" -> "core::shared::At" [label="reads"];
   "core::app::read::fn" -> "core::version::Msg" [label="uses"];
   "core::app::read::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::read::fn" -> "setup::state::State" [label="reads"];
@@ -6756,7 +6754,6 @@ digraph app {
   "core::app::tasks::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::tasks::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::tasks::fn" -> "core::editor::Msg" [label="uses"];
-  "core::app::tasks::fn" -> "core::shared::At" [label="reads"];
   "core::app::tasks::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::tasks::fn" -> "text::markdown::blocks::fn" [label="uses"];
   "core::app::tasks::fn" -> "text::select::fn" [label="uses"];
@@ -7765,6 +7762,7 @@ digraph app {
   "core::docs::moves::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::moves::fn" -> "core::docs::Out" [label="uses"];
   "core::docs::moves::fn" -> "core::library::out::Out" [label="uses"];
+  "core::docs::moves::fn" -> "core::shared::At" [label="uses"];
   "core::docs::moves::fn" -> "core::writes::msg::Msg" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::docs::field::FieldMsg" [label="uses"];
   "core::docs::tree_feed::fn" -> "core::docs::Docs" [label="uses"];
@@ -8042,6 +8040,8 @@ digraph app {
   "core::editor::fn" -> "core::editor::News" [label="uses"];
   "core::editor::fn" -> "core::editor::Cmd" [label="uses"];
   "core::editor::fn" -> "core::editor::Out" [label="uses"];
+  "core::editor::fn" -> "core::shared::At" [label="reads"];
+  "core::editor::fn" -> "core::shared::At" [label="uses"];
   "core::editor::fn" -> "text::edit::fn" [label="uses"];
   "core::editor::fn" -> "text::editor::Editor" [label="uses"];
   "core::find::cmd::Cmd" -> "core::find::cmd::WorkerCmd" [label="has"];
@@ -8842,6 +8842,8 @@ digraph app {
   "core::terms_io::terminals::Terminals" -> "core::terms_io::choice::fn" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "core::terms_io::terminals::Slot" [label="has"];
   "core::terms_io::terminals::Terminals" -> "core::terms_io::terminals::Slot" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::terms_io::terminals::QuitAsk" [label="has"];
+  "core::terms_io::terminals::Terminals" -> "core::terms_io::terminals::QuitAsk" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "core::terms_io::TermCmd" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "session::facts::Fact" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "session::facts::News" [label="reads"];

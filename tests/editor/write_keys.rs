@@ -4,7 +4,7 @@ use crate::common;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
 use zendo::core::editor;
 use zendo::core::editor::read;
@@ -54,8 +54,8 @@ async fn writing_saves_after_a_pause() {
             .contains("New "),
         "not while typing"
     );
-    a.editor(editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
-    a.tick();
+    a.editor(editor::Msg::Touch);
+    a.pass(Duration::from_secs(2));
     assert!(
         fs::read_to_string(root.join(NOTE))
             .unwrap()
@@ -94,8 +94,8 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
         a.docs.writer().editor().row,
         a.docs.writer().editor().col,
     );
-    a.editor(editor::Msg::Touch(Instant::now() - Duration::from_secs(2)));
-    a.tick();
+    a.editor(editor::Msg::Touch);
+    a.pass(Duration::from_secs(2));
     assert!(
         fs::read_to_string(root.join(NOTE))
             .unwrap()
