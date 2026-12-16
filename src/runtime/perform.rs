@@ -8,7 +8,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, agent_log, app, background as core_background, chat_input as core_chat_input, conflicts, copies as core_copies, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::{agent, agent_log, app, background as core_background, chat_input as core_chat_input, codex_trust as core_codex_trust, conflicts, copies as core_copies, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::core::shared::LogFailure;
 use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
@@ -84,8 +84,8 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Tips { ask, layers } => tips(ask, &layers, context),
         Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
-        Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
-        Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
+        Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told).map(Msg::Codex).into_iter().collect(),
+        Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
         Cmd::Large(command) => vec![Msg::docs(super::range_read::perform(command, &context.locks))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
@@ -95,11 +95,11 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // failure the guard gives to the core (COMMAND-2).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         Cmd::ReadClipboard { into } => vec![read_clipboard(into)],
-        Cmd::Background(ask) => background(&context.root, ask),
-        Cmd::AgentLog(ask) => logged(&context.root, ask),
-        Cmd::Agent(ask) => agent_group(ask, context),
+        Cmd::Background(ask) => background(&context.root, ask).into_iter().map(Msg::Background).collect(),
+        Cmd::AgentLog(ask) => logged(&context.root, ask).map(Msg::AgentLog).into_iter().collect(),
+        Cmd::Agent(ask) => agent_group(ask, context).into_iter().map(Msg::agent).collect(),
         Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
-        Cmd::Lsp(command) => super::lsp_servers::perform(command),
+        Cmd::Lsp(command) => super::lsp_servers::perform(command).map(Msg::Lsp).into_iter().collect(),
     }
 }
 
@@ -217,24 +217,26 @@ fn editor(ask: core_editor::Cmd) -> core_editor::News {
     core_editor::News::Spare(shared::spare(bytes))
 }
 
-/// A command of a child of the agent group, for the one function of its owner, which answers with
-/// the message of that child in the message of the group (COMP-6).
-fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
+/// A command of a child of the agent group, for the one function of its owner, whose type holds
+/// only the answers of that child (COMP-6, ADR 0043): a question about the forks, a command of the
+/// chat inputs, of the link or of the jobs. Each answer is wrapped once, with `From`, into the
+/// message of the group.
+fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
     match ask {
         // The journal worker of the services takes each command of the board (ADR 0021).
         agent::Cmd::Board(_) => Vec::new(),
         // The services take each command of the terminals.
         agent::Cmd::Term(_) => Vec::new(),
-        agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
-        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context)],
-        agent::Cmd::Link(ask) => link(ask).into_iter().collect(),
-        agent::Cmd::Jobs(ask) => vec![jobs(ask, context)],
+        agent::Cmd::Forks(ask) => vec![super::perform_forks::perform(ask, &context.root).into()],
+        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
+        agent::Cmd::Link(ask) => link(ask).map(agent::Msg::from).into_iter().collect(),
+        agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
     }
 }
 
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
-/// The answer is the news of the recaps in the message of the group (COMP-6).
-fn jobs(ask: core_jobs::Cmd, context: &Context) -> Msg {
+/// The answer is the news of the recaps in the message of the jobs (COMP-6).
+fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
     use crate::core::recaps::{Cmd as Ask, News};
     use crate::core::shared::RecapInput;
     let news = match ask {
@@ -244,14 +246,14 @@ fn jobs(ask: core_jobs::Cmd, context: &Context) -> Msg {
             News::Input { auto, input }
         }
     };
-    Msg::agent(core_jobs::Msg::Read(news))
+    core_jobs::Msg::Read(news)
 }
 
 /// A command of the link: the services took the start of the agent and the commands for it; the
-/// light model answers in the news of the link, in the message of the group (COMP-6): the light
-/// models on the machine with the variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of
-/// the `claude` login (NAMES-21), and the answer to one question.
-fn link(ask: core_link::Cmd) -> Option<Msg> {
+/// light model answers in the news of the link (COMP-6): the light models on the machine with the
+/// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
+/// (NAMES-21), and the answer to one question.
+fn link(ask: core_link::Cmd) -> Option<core_link::News> {
     use crate::agent::api::Api;
     use crate::core::link::{Cmd as Ask, Find, News, Question};
     let news = match ask {
@@ -270,22 +272,20 @@ fn link(ask: core_link::Cmd) -> Option<Msg> {
             News::Answer { result: api::ask(&api, &asked, &prompt, image.as_deref()), question }
         }
     };
-    Some(Msg::agent(news))
+    Some(news)
 }
 
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
 /// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
-/// that a paste names (CLAUDE-16). The answer is the news of the chat inputs in the message of
-/// the group (COMP-6).
-fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> Msg {
+/// that a paste names (CLAUDE-16). The answer is the news of the chat inputs (COMP-6).
+fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> core_chat_input::News {
     use crate::core::chat_input::{Cmd as Ask, News};
     use crate::docs::disk;
-    let news = match ask {
+    match ask {
         Ask::ListFiles { session } => News::FilesListed { session, files: disk::repo_files(&context.root) },
         Ask::OpenChip { session, ticket, label, path, image } => News::ChipOpened { session, ticket, label, opened: disk::open_chip(&path, image, context.opener) },
         Ask::DroppedFiles { text } => News::Dropped { files: select::dropped_files(&text), text },
-    };
-    Msg::agent(news)
+    }
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.
@@ -312,15 +312,15 @@ fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path:
 
 /// A command of the background processes. A stop sends the signal to the group `pgid` and writes
 /// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
-/// background processes hear it (BG-3, BG-9).
-fn background(root: &Path, ask: core_background::Cmd) -> Vec<Msg> {
+/// background processes hear it (BG-3, BG-9): the answer is their messages only (ADR 0043).
+fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Msg> {
     let core_background::Cmd::Stop { pgid, force, label } = ask;
     let sent = procs::stop(pgid, force);
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
     let logged = log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
     let refused = (!sent).then_some(core_background::Msg::Refused { pgid, label });
     let failed = logged.err().map(|error| core_background::Msg::LogFailed(log_failure(root, &error)));
-    refused.into_iter().chain(failed).map(Msg::Background).collect()
+    refused.into_iter().chain(failed).collect()
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
@@ -337,11 +337,12 @@ fn agent_log(root: &Path) -> PathBuf {
     state::dir(root).join("agent.log")
 }
 
-/// The lines of the log of the start in the log of `root`: only a failure answers (COMMAND-8).
-fn logged(root: &Path, ask: agent_log::Cmd) -> Vec<Msg> {
+/// The lines of the log of the start in the log of `root`: only a failure answers, in the message
+/// of the log (COMMAND-8, ADR 0043).
+fn logged(root: &Path, ask: agent_log::Cmd) -> Option<agent_log::Msg> {
     let agent_log::Cmd::Append(lines) = ask;
     let failed = lines.iter().try_for_each(|line| log_line(root, line)).err();
-    failed.map(|error| Msg::AgentLog(agent_log::Msg::Failed(log_failure(root, &error)))).into_iter().collect()
+    failed.map(|error| agent_log::Msg::Failed(log_failure(root, &error)))
 }
 
 /// The tools of the clipboard of the system that a copy tries (PANES-13).

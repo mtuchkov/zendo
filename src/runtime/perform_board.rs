@@ -37,48 +37,45 @@ impl Cursor {
     }
 
     /// The asks of one batch in their order, then one read of the journal: the messages for the
-    /// board link, the new lines first, then the answer of each ask. A batch that panics answers
-    /// each of its asks that it failed, with what the board takes twice (`BoardAsk::again`), and
-    /// the failure of the command once; the place stays where it was (COMMAND-2, FAIL-1).
+    /// board link, the new lines first, then the answer of each ask, each wrapped once into the
+    /// message of the root (ADR 0043, COMP-6). A batch that panics answers each of its asks that
+    /// it failed, with what the board takes twice (`BoardAsk::again`), and the failure of the
+    /// command once, which the guard gives (COMMAND-10); the place stays where it was (COMMAND-2,
+    /// FAIL-1).
     pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
         let Some(first) = asks.first() else {
             return Vec::new();
         };
         let named = app::Cmd::agent(first.clone());
-        let failed: Vec<Msg> = asks
+        let failed: Vec<Link> = asks
             .iter()
-            .map(|a| {
-                link(Link::Failed {
-                    ticket: a.ticket,
-                    again: a.ask.again(),
-                })
+            .map(|a| Link::Failed {
+                ticket: a.ticket,
+                again: a.ask.again(),
             })
             .collect();
         match catch_unwind(AssertUnwindSafe(|| self.run(asks))) {
-            Ok(messages) => messages,
+            Ok(links) => links.into_iter().map(Msg::agent).collect(),
             Err(panic) => failed
                 .into_iter()
+                .map(Msg::agent)
                 .chain([super::guard::failure(&named, panic.as_ref())])
                 .collect(),
         }
     }
 
-    fn run(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
+    /// The asks of one batch, then one read of the journal: the messages of the board link only
+    /// (ADR 0043, COMP-6).
+    fn run(&mut self, asks: Vec<Ask>) -> Vec<Link> {
         let dir = asks.last().map(|a| a.dir.clone()).unwrap_or_default();
-        let done: Vec<Msg> = asks
+        let done: Vec<Link> = asks
             .into_iter()
-            .map(|a| {
-                link(Link::Done {
-                    ticket: a.ticket,
-                    won: (self.does)(&a.dir, a.ask),
-                })
+            .map(|a| Link::Done {
+                ticket: a.ticket,
+                won: (self.does)(&a.dir, a.ask),
             })
             .collect();
-        read(&mut self.at, dir)
-            .map(link)
-            .into_iter()
-            .chain(done)
-            .collect()
+        read(&mut self.at, dir).into_iter().chain(done).collect()
     }
 }
 
@@ -133,11 +130,6 @@ pub(super) fn ask(dir: &Path, ask: BoardAsk) -> Won {
             Vec::new()
         }
     }
-}
-
-/// The message of the board link, which the root and the agent group pass down to it (COMP-6).
-fn link(msg: Link) -> Msg {
-    Msg::agent(msg)
 }
 
 #[cfg(test)]

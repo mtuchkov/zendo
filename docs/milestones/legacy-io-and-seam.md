@@ -83,7 +83,8 @@ Until the end of the phase:
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
-- Step 19 types `docs` and `conflicts`; other owners return `Msg` until steps 20 to 23.
+- Steps 19 and 20 type `docs`, `conflicts`, `agent`, `background`, `agent_log` and `lsp`; others
+  return `Msg`.
 
 No temporary requirement gets an ID.
 

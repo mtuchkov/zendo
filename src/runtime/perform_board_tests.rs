@@ -1,10 +1,9 @@
 //! The cursor of the journal of the board on a journal in a folder of each test (ADR 0021).
 use std::path::{Path, PathBuf};
 
-use super::{Ask, BoardAsk, Cursor, Journal, Link, Msg};
+use super::{Ask, BoardAsk, Cursor, Journal, Link};
 use crate::board;
 use crate::board::{Event, How, Kind, Line};
-use crate::core::agent;
 use crate::runtime::test_folder;
 use std::fs;
 use std::fs::OpenOptions;
@@ -33,24 +32,14 @@ fn message(id: &str, kind: Kind) -> Event {
     })
 }
 
-/// The messages of one poll of the journal in `dir` with the ticket `ticket`, as the messages
-/// of the board link.
+/// The messages of one poll of the journal in `dir` with the ticket `ticket`: the messages of
+/// the board link, with no wrap (ADR 0043).
 fn poll(cursor: &mut Cursor, dir: &Path, ticket: u64) -> Vec<Link> {
-    let asked = cursor.batch(vec![Ask {
+    cursor.run(vec![Ask {
         dir: dir.to_path_buf(),
         ticket,
         ask: BoardAsk::Poll,
-    }]);
-    asked
-        .into_iter()
-        .map(|msg| {
-            if let Msg::Agent(agent::Msg::Board(link)) = msg {
-                link
-            } else {
-                panic!("not a message of the board: {msg:?}")
-            }
-        })
-        .collect()
+    }])
 }
 
 /// The ids of the messages in the lines of `lines`.

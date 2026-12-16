@@ -80,15 +80,16 @@ impl Servers {
 }
 
 /// A command of the core for the servers that runs away from the loop: the look for the languages
-/// of a checkout. A command for a server goes to `Servers::send`.
-pub fn perform(command: LspCmd) -> Vec<Msg> {
+/// of a checkout, and the free memory. The answer is the news of the servers only, which the
+/// dispatch of `perform` wraps (ADR 0043, COMP-6). A command for a server goes to `Servers::send`.
+pub fn perform(command: LspCmd) -> Option<News> {
     match command {
         LspCmd::Look { checkout, langs } => {
             let looked = look(&checkout, &langs);
-            vec![Msg::Lsp(News::Found { checkout, looked })]
+            Some(News::Found { checkout, looked })
         }
-        LspCmd::Send(..) => Vec::new(),
-        LspCmd::Memory => vec![Msg::Lsp(News::Memory(free_memory()))],
+        LspCmd::Send(..) => None,
+        LspCmd::Memory => Some(News::Memory(free_memory())),
     }
 }
 

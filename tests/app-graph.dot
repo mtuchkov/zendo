@@ -11156,7 +11156,6 @@ digraph app {
   "runtime::lsp_servers::Servers" -> "runtime::lsp_client::Server" [label="has"];
   "runtime::lsp_servers::Servers" -> "runtime::lsp_client::Server" [label="uses"];
   "runtime::lsp_servers::Servers" -> "runtime::lsp_client::fn" [label="uses"];
-  "runtime::lsp_servers::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::lsp_servers::fn" -> "core::lsp::msgs::LspCmd" [label="uses"];
   "runtime::lsp_servers::fn" -> "core::lsp::msgs::News" [label="uses"];
   "runtime::lsp_servers::fn" -> "core::lsp::msgs::Looked" [label="uses"];
@@ -11176,6 +11175,7 @@ digraph app {
   "runtime::perform::fn" -> "agent::api::Api" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
   "runtime::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::agent::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::agent_log::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::agent_log::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -11188,6 +11188,8 @@ digraph app {
   "runtime::perform::fn" -> "core::background::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::background::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::chat_input::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::chat_input::cmd::News" [label="uses"];
+  "runtime::perform::fn" -> "core::codex_trust::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::perform::fn" -> "core::copies::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::docs::cmd::Cmd" [label="uses"];
@@ -11203,6 +11205,7 @@ digraph app {
   "runtime::perform::fn" -> "core::link::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::link::cmd::Find" [label="uses"];
   "runtime::perform::fn" -> "core::link::cmd::Question" [label="uses"];
+  "runtime::perform::fn" -> "core::link::cmd::News" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
@@ -11271,7 +11274,6 @@ digraph app {
   "runtime::perform_board::Cursor" -> "runtime::perform_board::fn" [label="uses"];
   "runtime::perform_board::fn" -> "board::events::How" [label="uses"];
   "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
-  "runtime::perform_board::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::cmd::BoardAsk" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
@@ -11324,14 +11326,13 @@ digraph app {
   "runtime::perform_forks::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
-  "runtime::perform_forks::fn" -> "core::codex_trust::Msg" [label="uses"];
+  "runtime::perform_forks::fn" -> "core::codex_trust::Told" [label="uses"];
   "runtime::perform_forks::fn" -> "core::side_chats::forks::Cmd" [label="uses"];
   "runtime::perform_forks::fn" -> "core::side_chats::forks::Told" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::answers::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::answers::Answers" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::fonts::recipe::fn" [label="uses"];
-  "runtime::perform_link::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_link::fn" -> "core::link_open::LinkAsk" [label="reads"];
   "runtime::perform_link::fn" -> "core::link_open::LinkAsk" [label="uses"];
   "runtime::perform_link::fn" -> "core::link_open::Opening" [label="uses"];

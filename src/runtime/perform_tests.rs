@@ -1534,11 +1534,20 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
         matches!(&answers[..], [Msg::AgentLog(agent_log::Msg::Failed(failure))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
+    // ADR 0043: the function of the log answers with the message of the log, with no wrap.
+    let failed = super::logged(&broken, agent_log::Cmd::Append(vec!["zendo: three".into()]));
+    assert!(
+        matches!(&failed, Some(agent_log::Msg::Failed(failure)) if failure.file == log),
+        "{failed:?}"
+    );
     let fine = folder("log-fine");
     fs::create_dir(fine.join(".zendo")).unwrap();
-    let answers = perform(append(&lines), &Context::new(fine.clone()));
+    let answers = super::logged(
+        &fine,
+        agent_log::Cmd::Append(lines.map(String::from).to_vec()),
+    );
     assert!(
-        answers.is_empty(),
+        answers.is_none(),
         "a line that zendo appends gives no message: {answers:?}"
     );
     let written = fs::read_to_string(fine.join(".zendo").join("agent.log")).unwrap();
@@ -1559,10 +1568,12 @@ fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
         force: false,
         label: "npm run dev".into(),
     };
-    let answers = perform(Cmd::Background(stop), &Context::new(dir.clone()));
+    // ADR 0043: the function of the background processes answers with their messages, with no
+    // wrap.
+    let answers = super::background(&dir, stop);
     let log = dir.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, .. }), Msg::Background(BgMsg::LogFailed(failure))] if failure.file == log && !failure.error.is_empty()),
+        matches!(&answers[..], [BgMsg::Refused { pgid: 1, .. }, BgMsg::LogFailed(failure)] if failure.file == log && !failure.error.is_empty()),
         "{answers:?}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -1594,4 +1605,72 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
     let tools: [(&str, &[&str]); 2] = [("zendo-no-such-copy-tool", &[]), (tool, &["--list"])];
     let answers = super::copied("hello", &tools);
     assert!(answers.is_empty(), "{answers:?}");
+}
+
+// LINK-4, COMP-6, ADR 0043: the open of a web address answers with the news of the search of the
+// link, with no wrap of the root; the opener of the test takes the address.
+#[test]
+fn an_open_of_a_link_answers_the_search_of_the_link() {
+    use crate::core::link_open::{Cmd as LinkOpenCmd, News};
+    use crate::runtime::perform_link::link_open;
+    let context = Context {
+        opener: |_| Ok(()),
+        ..Context::default()
+    };
+    let news = link_open(LinkOpenCmd::Open("https://example.com".into()), &context);
+    assert!(
+        matches!(&news, News::Opened { target, failure: None } if target == "https://example.com"),
+        "{news:?}"
+    );
+}
+
+// CLAUDE-16, COMP-6, ADR 0043: the files of a paste answer with the news of the chat inputs, and
+// the agent group wraps them once into its own message; `perform` wraps the message of the group
+// into the message of the root.
+#[test]
+fn a_command_of_the_agent_group_answers_its_child() {
+    use crate::core::agent;
+    use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
+    let ask = || ChatCmd::DroppedFiles {
+        text: "no file".into(),
+    };
+    let dropped =
+        |news: &News| matches!(news, News::Dropped { text, files: None } if text == "no file");
+    let news = super::chat_input(ask(), &Context::default());
+    assert!(dropped(&news), "{news:?}");
+    let group = super::agent_group(agent::Cmd::ChatInput(ask()), &Context::default());
+    assert!(
+        matches!(&group[..], [agent::Msg::Chat(ChatMsg::News(news))] if dropped(news)),
+        "{group:?}"
+    );
+    let root = perform(Cmd::agent(ask()), &Context::default());
+    assert!(
+        matches!(&root[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(news)))] if dropped(news)),
+        "{root:?}"
+    );
+}
+
+// WORK-12, COMP-6, ADR 0043: the input of a recap answers with the message of the jobs; with no
+// file that needs a recap there is no input.
+#[test]
+fn the_input_of_a_recap_answers_the_jobs() {
+    use crate::core::jobs::{Cmd as JobsCmd, Msg as JobsMsg};
+    use crate::core::recaps::{Cmd as RecapsCmd, News};
+    let dir = folder("recap-input");
+    let ask = JobsCmd::Recaps(RecapsCmd::Input {
+        candidates: Vec::new(),
+        auto: true,
+    });
+    let answer = super::jobs(ask, &context(&dir));
+    assert!(
+        matches!(
+            &answer,
+            JobsMsg::Read(News::Input {
+                auto: true,
+                input: None
+            })
+        ),
+        "{answer:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }

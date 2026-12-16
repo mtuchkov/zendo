@@ -1,5 +1,5 @@
-use super::{Ask, Msg, Path, PathBuf, Told, perform, resolved, uncommitted};
-use crate::core::{agent, side_chats};
+use super::{Ask, Path, PathBuf, Told, codex, perform, resolved, uncommitted};
+use crate::core::codex_trust;
 use std::{env, fs as std_fs, process};
 use std::os::unix::fs as unix_fs;
 
@@ -31,16 +31,27 @@ fn a_path_resolves_dots_and_links() {
     let _ = std_fs::remove_dir_all(&d);
 }
 
-// FORK-7, COMP-6: the number of a new fork is the first one from the next number up whose worktree
-// is not there; the answer goes to the side chats in the message of the agent group, with the
-// ticket of the question.
+// FORK-7, COMP-6, ADR 0043: the number of a new fork is the first one from the next number up whose
+// worktree is not there; the answer is the answer of the side chats, with the ticket of the
+// question, and no wrap of the agent group.
 #[test]
 fn a_fork_number_skips_the_worktrees_that_are_there() {
     let d = dir("number");
     std_fs::create_dir_all(d.join(".worktrees/2-1")).unwrap();
     let told = perform(Ask::Number { parent: 2, start: 1, ticket: 9 }, &d);
-    let number = |m: &Msg| matches!(m, Msg::Agent(agent::Msg::Sides(side_chats::Msg::Told(Told::Number { n: Some(2), ticket: 9 }))));
-    assert!(matches!(told.as_slice(), [m] if number(m)), "{told:?}");
+    assert!(matches!(told, Told::Number { n: Some(2), ticket: 9 }), "{told:?}");
+    let _ = std_fs::remove_dir_all(&d);
+}
+
+// CMD-31, CMD-32, COMP-6, ADR 0043: a machine with no Codex home has no question about Codex, in
+// the answer of the questions; an answer of the user tells nothing back.
+#[test]
+fn a_question_about_codex_answers_the_questions_only() {
+    let d = dir("codex");
+    let check = codex_trust::Cmd::Check { config: d.join("no-home/config.toml"), answers: None, needs_home: true };
+    assert!(matches!(codex(check, &d.join("locks")), Some(codex_trust::Told::NoCodex)));
+    let answered = codex_trust::Cmd::Answered { answers: d.join("answers.toml"), question: codex_trust::Question::Trust, state: "s".into(), no: false };
+    assert!(codex(answered, &d.join("locks")).is_none(), "an answer of the user tells nothing");
     let _ = std_fs::remove_dir_all(&d);
 }
 
