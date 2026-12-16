@@ -100,6 +100,7 @@ impl Locked {
 
     pub(crate) fn write_with(&self, old: Option<&[u8]>, contents: &[u8], disk: Disk) -> io::Result<()> {
         no_backup(&self.backup, &self.shown(&self.backup))?;
+        no_link_to_no_file(&self.backup)?;
         if let Some(old) = old {
             self.back_up(old, disk)?;
         }
@@ -161,12 +162,28 @@ pub fn is_backup(path: &Path) -> bool {
 }
 
 /// A backup that this write did not make waits for a choice, or for the recovery of a write
-/// that did not end: nothing writes over it or removes it (WRITE-26, WRITE-30).
+/// that did not end: nothing writes over it or removes it (WRITE-26, WRITE-30). A `name~~` that is
+/// a link to no file is no backup (WRITE-40).
 fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
     match found(fs::symlink_metadata(backup))? {
-        Some(_) => Err(waits(shown)),
-        None => Ok(()),
+        Some(_) if !to_no_file(backup) => Err(waits(shown)),
+        _ => Ok(()),
     }
+}
+
+/// Before a write, under its lock: a `name~~` that is a link to no file goes, only the link, never
+/// the file (WRITE-40). A removal that fails fails the write with its error (FAIL-1).
+fn no_link_to_no_file(backup: &Path) -> io::Result<()> {
+    if to_no_file(backup) {
+        found(fs::remove_file(backup))?;
+    }
+    Ok(())
+}
+
+/// Whether `path` is a link to no file: a link to itself, or one that zendo cannot follow, is not.
+fn to_no_file(path: &Path) -> bool {
+    let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
+    link && fs::metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
 }
 
 /// A backup of zendo, named `name`, with its folder when it is not beside the name that the user

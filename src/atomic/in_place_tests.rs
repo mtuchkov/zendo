@@ -323,3 +323,31 @@ fn take_one(left: &AtomicUsize) -> bool {
     }
     false
 }
+
+// WRITE-40: a `name~~` that is a link to no file goes before the write of the file: the save writes
+// the file and leaves no `name~~`, and the target that the link named stays absent. A link to a
+// file that is there, a link to itself and a real backup still stop the save, and stay.
+#[test]
+fn a_save_removes_a_backup_link_to_no_file_and_no_other_backup() {
+    let (d, locks) = dirs("backup-link-to-no-file");
+    let path = d.join("a.md");
+    fs::write(&path, "old\n").unwrap();
+    unix_fs::symlink(d.join("gone"), backup_of(&path)).unwrap();
+    in_place(&locks, &path, "new\n").expect("the save writes the file");
+    assert_eq!(read(&path), "new\n");
+    assert!(fs::symlink_metadata(backup_of(&path)).is_err(), "the link is gone");
+    assert!(fs::symlink_metadata(d.join("gone")).is_err(), "the target of no link is made");
+    fs::write(d.join("there.txt"), "kept\n").unwrap();
+    let waits = |backup: &dyn Fn(&Path)| {
+        let _ = fs::remove_file(backup_of(&path));
+        backup(&backup_of(&path));
+        let saved = in_place(&locks, &path, "newer\n");
+        assert_eq!(saved.map_err(|e| e.kind()), Err(io::ErrorKind::AlreadyExists));
+        assert_eq!(read(&path), "new\n", "the file keeps its text");
+        assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "the backup stays");
+    };
+    waits(&|b| unix_fs::symlink(d.join("there.txt"), b).unwrap());
+    waits(&|b| unix_fs::symlink(b, b).unwrap());
+    waits(&|b| fs::write(b, "zendo\n").unwrap());
+    assert_eq!(read(&d.join("there.txt")), "kept\n");
+}

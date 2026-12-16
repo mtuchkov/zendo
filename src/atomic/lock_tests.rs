@@ -410,29 +410,3 @@ fn a_backup_that_links_to_nothing_stops_no_change() {
     assert_eq!(looked.err(), Some(Some(rustix_io::Errno::LOOP.raw_os_error())), "a link to itself cannot be looked at");
     assert!(super::backup_waits(&path).is_some(), "a backup that zendo cannot look at waits");
 }
-
-// WRITE-40: at the start, a `name~~` that is a link to no file is an abandoned backup: the link
-// goes, and nothing else does. A link to a file that is there stays, and so does the file that it
-// names, the file of each backup, a backup that is a file, and a link whose file a zendo writes
-// now, under the lock of the file.
-#[test]
-fn the_start_removes_a_backup_link_to_no_file_and_nothing_else() {
-    let (dir, locks) = dirs("abandoned-links");
-    let names = ["a.md", "b.md", "c.md", "d.md", "kept.txt"];
-    names.iter().for_each(|name| fs::write(dir.join(name), "text\n").unwrap());
-    let link = |name: &str, to: &str| unix_fs::symlink(dir.join(to), dir.join(name)).unwrap();
-    link("a.md~~", "gone");
-    link("b.md~~", "kept.txt");
-    fs::write(dir.join("c.md~~"), "zendo\n").unwrap();
-    link("d.md~~", "gone too");
-    let held = lock(&locks, &dir.join("d.md")).unwrap();
-    let removed = super::remove_abandoned(&locks, &dir);
-    drop(held);
-    assert_eq!(removed, [dir.join("a.md~~")]);
-    let there = |name: &str| fs::symlink_metadata(dir.join(name)).is_ok();
-    assert!(!there("a.md~~"), "the link to no file is gone");
-    for name in ["a.md", "b.md", "b.md~~", "c.md", "c.md~~", "d.md", "d.md~~", "kept.txt"] {
-        assert!(there(name), "{name} stays");
-    }
-    assert_eq!(fs::read_to_string(dir.join("kept.txt")).unwrap(), "text\n");
-}

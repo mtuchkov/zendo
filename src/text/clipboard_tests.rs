@@ -2,6 +2,7 @@
 use super::{ended_within, spawn, took_within};
 use crate::testing::waits;
 use std::io::{self, IsTerminal, Read};
+use std::sync::mpsc;
 use std::time::Duration;
 use std::{env, thread};
 
@@ -47,10 +48,16 @@ fn a_tool_that_ends_well_took_the_text() {
 #[test]
 fn a_large_text_to_a_tool_that_reads_no_more_fails_after_its_bound() {
     let exe = env::current_exe().expect("the program of the test");
-    let tool = exe.to_str().expect("a path of text");
-    let text = "a".repeat(256 * 1024);
-    let args = [READS_ONE_BYTE, "--exact", "--ignored"];
-    let took = took_within(&text, tool, &args, Duration::from_millis(100));
+    let tool = exe.to_str().expect("a path of text").to_owned();
+    let (told, took) = mpsc::channel();
+    thread::spawn(move || {
+        let text = "a".repeat(256 * 1024);
+        let args = [READS_ONE_BYTE, "--exact", "--ignored"];
+        let took = took_within(&text, &tool, &args, Duration::from_millis(100));
+        told.send(took).expect("the test waits for the copy");
+    });
+    let took = took.recv_timeout(waits::WITHIN);
+    let took = took.expect("the copy waited past its bound for a tool that reads no more");
     assert!(!took, "a tool that reads no more counts as failed");
 }
 
@@ -60,7 +67,7 @@ fn a_large_text_to_a_tool_that_reads_no_more_fails_after_its_bound() {
 #[ignore = "the tool of a_tool_that_does_not_end_fails_after_its_bound"]
 fn a_tool_reads_its_input_to_its_end() {
     let input = io::stdin();
-    if !input.is_terminal() {
+    if started_as_the_tool(READS_ITS_INPUT) && !input.is_terminal() {
         let _ = io::read_to_string(input);
     }
 }
@@ -71,10 +78,18 @@ fn a_tool_reads_its_input_to_its_end() {
 #[test]
 #[ignore = "the tool of a_large_text_to_a_tool_that_reads_no_more_fails_after_its_bound"]
 fn a_tool_reads_one_byte_and_waits() {
-    let mut byte = [0u8; 1];
-    if io::stdin().read(&mut byte).is_ok_and(|n| n == 1) {
+    let (mut input, mut byte) = (io::stdin(), [0u8; 1]);
+    let tool = started_as_the_tool(READS_ONE_BYTE) && !input.is_terminal();
+    if tool && input.read(&mut byte).is_ok_and(|n| n == 1) {
         loop {
             thread::park();
         }
     }
+}
+
+/// Whether the test that runs is the tool `name` that its test started: that test gives the full
+/// name of the tool to the program, and a run of all the ignored tests gives none, so a helper does
+/// nothing there.
+fn started_as_the_tool(name: &str) -> bool {
+    env::args().any(|arg| arg == name)
 }

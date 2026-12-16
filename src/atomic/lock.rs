@@ -6,12 +6,11 @@
 //! reader can tell a file that zendo never wrote from a file that zendo writes now.
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::{io, thread};
-use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::in_place::{Locked, backup_of, is_backup};
+use super::in_place::{Locked, backup_of};
 use super::target;
 use crate::setup::config;
 #[cfg(test)]
@@ -81,33 +80,6 @@ pub fn backup_waits(path: &Path) -> Option<io::Error> {
     let folder = |p: &Path| p.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
     let shown = if folder(path) == backup.parent().map(Path::to_path_buf) { super::name(&backup) } else { backup.display().to_string() };
     Some(super::in_place::waits(&shown))
-}
-
-/// Removes each `name~~` in `folder` that is a link to no file, under the lock of its file in
-/// `locks`: an abandoned backup, which leaves the file with no backup (WRITE-40). It removes only
-/// the link, never a file that a link names nor the file itself; a link to a file that is there
-/// stays, and so does a link whose file a zendo writes now. The links that went come back.
-pub fn remove_abandoned(locks: &Path, folder: &Path) -> Vec<PathBuf> {
-    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-    let links = entries.map(|entry| entry.path()).filter(|path| abandoned(path));
-    links.filter(|link| removed(locks, link)).collect()
-}
-
-/// Whether `path` is a backup `name~~` that is a link to no file.
-fn abandoned(path: &Path) -> bool {
-    let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
-    is_backup(path) && link && fs::metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
-}
-
-/// The abandoned backup `link` went, under the lock of its file: a zendo that writes the file now
-/// holds the lock, and its backup is no abandoned one.
-fn removed(locks: &Path, link: &Path) -> bool {
-    let name = link.file_name().and_then(|name| name.as_bytes().strip_suffix(b"~~"));
-    let Some(file) = name.map(|name| link.with_file_name(OsStr::from_bytes(name))) else {
-        return false;
-    };
-    let Ok(Some(_locked)) = try_lock(locks, &file) else { return false };
-    abandoned(link) && fs::remove_file(link).is_ok()
 }
 
 /// The shared lock of zendo on a file of the user: while it is held, no write of zendo changes
