@@ -19,20 +19,23 @@ use std::time::{Duration, Instant};
 #[test]
 fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     let (mut g, path) = (Agent::default(), PathBuf::from("/tmp/a.png"));
-    g.chat.update(ChatMsg::Input {
-        session: 0,
-        msg: ComposerMsg::AddChip {
-            base: "Image #1".into(),
-            context: None,
-            attach: Some(Attachment::Image(path.clone())),
-            at_end: false,
+    g.chat.update(
+        ChatMsg::Input {
+            session: 0,
+            msg: ComposerMsg::AddChip {
+                base: "Image #1".into(),
+                context: None,
+                attach: Some(Attachment::Image(path.clone())),
+                at_end: false,
+            },
         },
-    });
+        testing::now(),
+    );
     let answer = link::News::Answer {
         question: link::Question::Image(path),
         result: Ok("red car".into()),
     };
-    let out = g.update(Msg::from(answer), Instant::now());
+    let out = g.update(Msg::from(answer), testing::now());
     assert!(out.is_empty(), "{out:?}");
     assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
 }
@@ -43,19 +46,16 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
 #[test]
 fn the_waiting_view_and_the_transcript_talk_in_the_group() {
     let (mut g, t0) = (Agent::default(), Instant::now());
-    let key = app::session_key(0);
+    let (key, at0) = (app::session_key(0), testing::at(t0));
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
     let out = g.update(
         Msg::Transcript(transcript::Msg::TurnEnd {
             key: key.clone(),
             stop: "end_turn".into(),
             held: true,
-            now: app::At {
-                instant: t0,
-                local: chrono::Local::now(),
-            },
+            now: at0,
         }),
-        t0,
+        at0,
     );
     assert!(
         matches!(
@@ -91,7 +91,7 @@ fn the_waiting_view_and_the_transcript_talk_in_the_group() {
             now: t0,
         },
     );
-    let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + Duration::from_secs(6))), t0);
+    let out = g.update(Msg::Hold(hold::Msg::Tick(t0 + Duration::from_secs(6))), at0);
     assert!(
         matches!(
             &out[..],
@@ -121,7 +121,7 @@ fn running() -> Agent {
         root: "/r".into(),
         log: "/r/log".into(),
     };
-    g.update(Msg::Link(start), Instant::now());
+    g.update(Msg::Link(start), testing::now());
     g
 }
 
@@ -154,7 +154,7 @@ fn asked(g: &mut Agent, request: u64) {
             item,
             now: Instant::now(),
         }),
-        Instant::now(),
+        testing::now(),
     );
 }
 
@@ -169,7 +169,7 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
                 key: app::session_key(0),
                 choice: transcript::Choice::Answer(String::new()),
             }),
-            Instant::now(),
+            testing::now(),
         )
     };
     asked(&mut g, BOARD_REQUEST + 1);
@@ -193,24 +193,25 @@ fn an_answer_goes_to_the_board_or_to_the_agent() {
 fn the_group_asks_the_agent_in_order() {
     let (mut g, t0) = (running(), Instant::now());
     hold::update(&mut g.hold, hold::Msg::Start { n: 0, at: t0 });
-    let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), t0));
+    let sent = agent_commands(g.update(Msg::Hold(hold::Msg::Again(t0)), testing::at(t0)));
     assert!(matches!(&sent[..], [agent::Cmd::Cancel { key }] if *key == app::session_key(0)));
     let images = link::Msg::Ready {
         name: "claude".into(),
         images: true,
         fork: true,
     };
-    let mut sent = agent_commands(g.update(Msg::Link(images), t0));
-    sent.extend(agent_commands(
-        g.update(Msg::Link(link::Msg::NameModel(Some("light".into()))), t0),
-    ));
+    let mut sent = agent_commands(g.update(Msg::Link(images), testing::at(t0)));
+    sent.extend(agent_commands(g.update(
+        Msg::Link(link::Msg::NameModel(Some("light".into()))),
+        testing::at(t0),
+    )));
     sent.extend(agent_commands(g.update(
         Msg::Images(images::Msg::Pasted {
             path: "/tmp/a.png".into(),
             api: false,
             sessions: true,
         }),
-        t0,
+        testing::at(t0),
     )));
     assert!(
         matches!(&sent[..], [agent::Cmd::Model { model, .. }, agent::Cmd::Prompt { .. }] if model == "light")
@@ -239,7 +240,7 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         hints: None,
         env: Default::default(),
     };
-    let out = g.update(Msg::Link(find), t0);
+    let out = g.update(Msg::Link(find), testing::at(t0));
     assert!(
         matches!(&out[..], [Out::Ask(Cmd::Link(link::Cmd::FindApi(_)))]),
         "{out:?}"
@@ -248,7 +249,7 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         names: Some(api()),
         hints: Some(api()),
     };
-    let out = g.update(Msg::from(found), t0);
+    let out = g.update(Msg::from(found), testing::at(t0));
     assert!(
         matches!(
             &out[..],
@@ -259,7 +260,10 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         ),
         "{out:?}"
     );
-    g.update(Msg::from(link::News::ApiChecked(Some(api()))), t0);
+    g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::at(t0),
+    );
     let opened = chrono::Local::now();
     let named = link::News::Answer {
         question: link::Question::Name {
@@ -272,8 +276,8 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
         question: link::Question::Title { opened, old: None },
         result: Ok("A title".into()),
     };
-    let mut out = g.update(Msg::from(named), t0);
-    out.extend(g.update(Msg::from(titled), t0));
+    let mut out = g.update(Msg::from(named), testing::at(t0));
+    out.extend(g.update(Msg::from(titled), testing::at(t0)));
     assert!(
         matches!(
             &out[..],
@@ -292,21 +296,24 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
 #[test]
 fn a_throwaway_session_names_a_pasted_image_in_the_group() {
     let (mut g, t0, path) = (running(), Instant::now(), PathBuf::from("/tmp/a.png"));
-    g.chat.update(ChatMsg::Input {
-        session: 0,
-        msg: ComposerMsg::AddChip {
-            base: "Image #1".into(),
-            context: None,
-            attach: Some(Attachment::Image(path.clone())),
-            at_end: false,
+    g.chat.update(
+        ChatMsg::Input {
+            session: 0,
+            msg: ComposerMsg::AddChip {
+                base: "Image #1".into(),
+                context: None,
+                attach: Some(Attachment::Image(path.clone())),
+                at_end: false,
+            },
         },
-    });
+        testing::now(),
+    );
     let pasted = images::Msg::Pasted {
         path,
         api: false,
         sessions: true,
     };
-    let sent = agent_commands(g.update(Msg::Images(pasted), t0));
+    let sent = agent_commands(g.update(Msg::Images(pasted), testing::at(t0)));
     let [agent::Cmd::Prompt { key, .. }] = &sent[..] else {
         panic!("the prompt of the image: {sent:?}")
     };
@@ -315,12 +322,12 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         key: key.clone(),
         text: "red car".into(),
     };
-    g.update(Msg::Images(text), t0);
+    g.update(Msg::Images(text), testing::at(t0));
     let ended = images::Msg::Ended {
         key: key.clone(),
         ok: true,
     };
-    let sent = agent_commands(g.update(Msg::Images(ended), t0));
+    let sent = agent_commands(g.update(Msg::Images(ended), testing::at(t0)));
     assert!(
         matches!(&sent[..], [agent::Cmd::Forget { key: k }] if k == key),
         "{sent:?}"
@@ -338,10 +345,10 @@ fn a_job_that_ended_forgets_its_session() {
         rel: "a.md".into(),
         ..Default::default()
     };
-    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), Instant::now());
+    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), testing::now());
     let out = g.update(
         Msg::Jobs(jobs::Msg::Ended("(recap) a.md".into())),
-        Instant::now(),
+        testing::now(),
     );
     let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { .. }));
     assert!(
@@ -365,8 +372,8 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
         in_work: false,
         offline: false,
     };
-    g.update(Msg::Jobs(jobs::Msg::Recaps(ask)), now);
-    let read = g.update(next(), now);
+    g.update(Msg::Jobs(jobs::Msg::Recaps(ask)), testing::at(now));
+    let read = g.update(next(), testing::at(now));
     assert!(
         matches!(
             &read[..],
@@ -386,15 +393,18 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
             input: Some(Box::new(input)),
         }))
     };
-    assert!(g.update(came(), now).is_empty(), "no name told yet");
+    assert!(
+        g.update(came(), testing::at(now)).is_empty(),
+        "no name told yet"
+    );
     let ready = link::Msg::Ready {
         name: "claude".into(),
         images: false,
         fork: false,
     };
-    g.update(Msg::Link(ready), now);
-    g.update(next(), now);
-    let start = g.update(came(), now);
+    g.update(Msg::Link(ready), testing::at(now));
+    g.update(next(), testing::at(now));
+    let start = g.update(came(), testing::at(now));
     assert!(
         matches!(&start[..], [Out::Jobs(jobs::Out::RecapStart { input, auto: false })] if input.rel == "a.md"),
         "{start:?}"
@@ -419,14 +429,14 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
             key: "a".into(),
             bytes: 0,
         }),
-        now,
+        testing::at(now),
     );
     g.update(
         Msg::Transcript(transcript::Msg::Fit {
             key: "a".into(),
             width: 40,
         }),
-        now,
+        testing::at(now),
     );
     let moves = |g: &Agent| g.threads().get("a").map(|t| t.laid().moves());
     let before = moves(&g);
@@ -437,7 +447,7 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
         hold: false,
         now: testing::now(),
     };
-    let out = g.update(Msg::View(fit), now);
+    let out = g.update(Msg::View(fit), testing::at(now));
     assert!(out.is_empty(), "{out:?}");
     assert_ne!(moves(&g), before, "the rows of the view are laid");
     // The view got `Settled` after each round and laid its window to the end: the same fit again
@@ -450,7 +460,7 @@ fn the_group_lays_the_rows_that_the_view_asks_for() {
         hold: false,
         now: testing::now(),
     };
-    g.update(Msg::View(fit), now);
+    g.update(Msg::View(fit), testing::at(now));
     assert_eq!(
         moves(&g),
         laid,
@@ -484,7 +494,7 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
             edit: Box::new(edit),
             outside: false,
         })),
-        Instant::now(),
+        testing::now(),
     );
     assert!(!out.iter().any(|o| matches!(o, Out::Sides(_))), "{out:?}");
     assert!(
@@ -506,8 +516,8 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
             at,
         },
     };
-    g.update(click(), at);
-    let asked = g.update(click(), at);
+    g.update(click(), testing::at(at));
+    let asked = g.update(click(), testing::at(at));
     let Some(Out::Ask(super::Cmd::ChatInput(ChatCmd::OpenChip { ticket, label, .. }))) =
         asked.into_iter().next()
     else {
@@ -520,7 +530,7 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
             label,
             opened: Opened::Outside,
         }),
-        at,
+        testing::at(at),
     );
     assert!(
         matches!(&out[..], [Out::ChipFlash(text)] if text.contains("opens in the program of the system")),
@@ -538,7 +548,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         i: 0,
         root: PathBuf::from("/repo"),
     };
-    let out = g.update(Msg::TermIo(open), Instant::now());
+    let out = g.update(Msg::TermIo(open), testing::now());
     assert!(
         matches!(
             &out[..],
@@ -551,7 +561,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         command: "ls".into(),
         run: true,
     };
-    let out = g.update(Msg::Terms(put), Instant::now());
+    let out = g.update(Msg::Terms(put), testing::now());
     assert!(
         matches!(
             &out[..],
@@ -576,14 +586,14 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
         command: "ls".into(),
         run: true,
     };
-    let out = g.update(Msg::Terms(put), Instant::now());
+    let out = g.update(Msg::Terms(put), testing::now());
     assert!(
         matches!(&out[..], [Out::OpenTerminal(0), Out::ThenPut { i: 0, command, run: true }] if command == "ls"),
         "{out:?}"
     );
-    g.update(Msg::Terms(choice::Msg::View(Some(0))), Instant::now());
+    g.update(Msg::Terms(choice::Msg::View(Some(0))), testing::now());
     let step = choice::Msg::StepFull { forward: true };
-    let out = g.update(Msg::Terms(step), Instant::now());
+    let out = g.update(Msg::Terms(step), testing::now());
     assert!(
         matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
         "{out:?}"
@@ -592,10 +602,10 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
         let root = PathBuf::from("/repo");
         g.update(
             Msg::TermIo(terms_io::Msg::OpenShell { i, root }),
-            Instant::now(),
+            testing::now(),
         );
     }
-    let out = g.update(Msg::Terms(choice::Msg::New), Instant::now());
+    let out = g.update(Msg::Terms(choice::Msg::New), testing::now());
     assert!(
         matches!(&out[..], [Out::TermFlash(text)] if text == "all 4 [>] terminals are open"),
         "{out:?}"
@@ -617,7 +627,7 @@ fn what_the_terminals_say_goes_up_to_the_root() {
     };
     let out = g.update(
         Msg::from(terms_io::News::Terms(Box::new(news))),
-        Instant::now(),
+        testing::now(),
     );
     assert!(
         matches!(&out[..], [Out::TermIo(Said::Message(2, Message::Text(text))), Out::TermIo(Said::Ended(2))] if text == "the parser"),
@@ -627,13 +637,13 @@ fn what_the_terminals_say_goes_up_to_the_root() {
         n: 3,
         error: "no shell".into(),
     };
-    let out = g.update(Msg::from(failed), Instant::now());
+    let out = g.update(Msg::from(failed), testing::now());
     assert!(
         matches!(&out[..], [Out::TermIo(Said::Failed { n: 3, error })] if error == "no shell"),
         "{out:?}"
     );
     let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
-    let out = g.update(Msg::TermIo(fork), Instant::now());
+    let out = g.update(Msg::TermIo(fork), testing::now());
     assert!(
         matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
         "{out:?}"

@@ -1,12 +1,26 @@
 //! The chat pane alone (COMP-4).
-use super::{ChatPane, Cmd, ComposerMsg, Msg, News, Out};
+use super::{ChatPane, Cmd, ComposerMsg, EditMsg, Msg, News, Out};
 use crate::agent as crate_agent;
 use crate::agent::Attachment;
 use crate::core::chat_input::window;
+use crate::core::shared::At;
 use crate::docs::disk::Opened;
 use crate::setup::state::InputDraft;
+use crate::testing;
+use crate::text::editor::DateFormat;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
+
+/// The update of the pane at the time now, for the tests that do not look at the time.
+trait UpNow {
+    fn up(&mut self, msg: Msg) -> Vec<Out>;
+}
+
+impl UpNow for ChatPane {
+    fn up(&mut self, msg: Msg) -> Vec<Out> {
+        self.update(msg, testing::now())
+    }
+}
 
 // CLAUDE-45: the drafts of the sessions go into the state and come back from it, with the chips,
 // their contexts and their files.
@@ -88,12 +102,12 @@ fn a_draft_comes_back_without_suggestions() {
 #[test]
 fn the_pane_asks_the_runtime_for_what_an_input_needs() {
     let mut p = ChatPane::default();
-    let typed = p.update(Msg::Input {
+    let typed = p.up(Msg::Input {
         session: 2,
         msg: ComposerMsg::TypeStr("@a".into()),
     });
     assert!(typed.is_empty(), "{typed:?}");
-    let at = p.update(Msg::Input {
+    let at = p.up(Msg::Input {
         session: 2,
         msg: ComposerMsg::UpdateAt(Vec::new()),
     });
@@ -109,8 +123,8 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
             at,
         },
     };
-    p.update(click("@/repo/a.md"));
-    let first = p.update(click("@/repo/a.md"));
+    p.up(click("@/repo/a.md"));
+    let first = p.up(click("@/repo/a.md"));
     let [
         Out::Do(Cmd::OpenChip {
             session: 3,
@@ -125,13 +139,13 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
     };
     assert_eq!(path, &PathBuf::from("/repo/a.md"));
     let ticket = *ticket;
-    p.update(click("@/repo/b.md"));
-    let second = p.update(click("@/repo/b.md"));
+    p.up(click("@/repo/b.md"));
+    let second = p.up(click("@/repo/b.md"));
     assert!(
         matches!(&second[..], [Out::Cancel { session: 3, ticket: old }, Out::Do(Cmd::OpenChip { session: 3, .. })] if *old == ticket),
         "{second:?}"
     );
-    let pasted = p.update(Msg::Pasted("/repo/a.md".into()));
+    let pasted = p.up(Msg::Pasted("/repo/a.md".into()));
     assert!(
         matches!(&pasted[..], [Out::Do(Cmd::DroppedFiles { text })] if text == "/repo/a.md"),
         "{pasted:?}"
@@ -157,13 +171,13 @@ fn image_click(at: Instant) -> Msg {
 fn the_answers_of_the_runtime_go_to_the_input_or_up() {
     let mut p = ChatPane::default();
     let at = Instant::now();
-    p.update(image_click(at));
-    let asked = p.update(image_click(at));
+    p.up(image_click(at));
+    let asked = p.up(image_click(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &asked[..] else {
         panic!("the chip asks for its file: {asked:?}")
     };
     let (ticket, label) = (*ticket, label.clone());
-    let failed = p.update(Msg::News(News::ChipOpened {
+    let failed = p.up(Msg::News(News::ChipOpened {
         session: 1,
         ticket,
         label: label.clone(),
@@ -176,16 +190,16 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         p.composer(0).view().is_none(),
         "only the window of its slot"
     );
-    p.update(Msg::Window {
+    p.up(Msg::Window {
         session: 1,
         msg: window::Msg::Close,
     });
-    p.update(image_click(at));
-    let again = p.update(image_click(at));
+    p.up(image_click(at));
+    let again = p.up(image_click(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &again[..] else {
         panic!("the chip asks for its file again: {again:?}")
     };
-    let outside = p.update(Msg::News(News::ChipOpened {
+    let outside = p.up(Msg::News(News::ChipOpened {
         session: 1,
         ticket: *ticket,
         label: label.clone(),
@@ -196,7 +210,7 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         "{outside:?}"
     );
     let files = vec![PathBuf::from("a.md")];
-    let listed = p.update(Msg::News(News::FilesListed {
+    let listed = p.up(Msg::News(News::FilesListed {
         session: 4,
         files: files.clone(),
     }));
@@ -204,12 +218,39 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         matches!(&listed[..], [Out::FilesListed { session: 4, files: f }] if *f == files),
         "{listed:?}"
     );
-    let dropped = p.update(Msg::News(News::Dropped {
+    let dropped = p.up(Msg::News(News::Dropped {
         text: "a.md".into(),
         files: Some(files.clone()),
     }));
     assert!(
         matches!(&dropped[..], [Out::Dropped { text, files: Some(f) }] if text == "a.md" && *f == files),
         "{dropped:?}"
+    );
+}
+
+// MSG-3, TEXT-15 (#360): the pane gives the time of its update to the input of the slot: `//`
+// becomes the date of that time.
+#[test]
+fn the_pane_gives_the_time_of_its_update_to_the_input() {
+    let mut p = ChatPane::default();
+    let noon = chrono::NaiveDate::from_ymd_opt(2026, 12, 3).and_then(|d| d.and_hms_opt(12, 0, 0));
+    let local = noon
+        .and_then(|t| t.and_local_timezone(chrono::Local).single())
+        .expect("a time");
+    let day = At {
+        local,
+        ..testing::now()
+    };
+    for c in "//".chars() {
+        let msg = EditMsg::Type {
+            c,
+            dates: DateFormat::default(),
+        };
+        p.update(Msg::Edit { session: 1, msg }, day);
+    }
+    let text = p.composer(1).input().text();
+    assert!(
+        text.starts_with("2026-12-03"),
+        "the date of the update: {text}"
     );
 }

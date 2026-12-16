@@ -196,7 +196,7 @@ Some rules came up with them:
   to that function (`scroll_lines` waits for `Out::Lines`); an answer that no function waits for
   goes to the fallback of the core.
 - A child takes the time that the message of the root brought (MSG-3) as a parameter of `update`
-  (`update(msg, at)`), as `agent::update(msg, now)` does, not as a field of its messages.
+  (`update(msg, at)`), as `agent::update(msg, at)` does, not as a field of its messages.
 - A bound that a module of IO knows (the count of the slots of `session`) comes from the parent as
   data (`Attention::new(sound, config, slots)`); the child names no module of IO.
 - A message that only the test driver sends has a reason in `NAMED` that says so.

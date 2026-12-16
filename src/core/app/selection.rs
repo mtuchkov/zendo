@@ -66,7 +66,7 @@ pub(crate) fn drag_selection(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// The selected text of the transcript, or the message under its cursor: the rows of the
 /// selection get the counts of their render first.
 pub(crate) fn transcript_text(app: &mut App) -> String {
-    app.agent.update(agent::Msg::View(ViewMsg::SettleSelection), app.now.instant);
+    app.agent.update(agent::Msg::View(ViewMsg::SettleSelection), app.now);
     app.agent.view().transcript().text(&app.agent.view().rows(app.agent.threads()))
 }
 

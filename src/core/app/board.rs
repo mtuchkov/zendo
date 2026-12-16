@@ -91,10 +91,9 @@ pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
 /// them, as context of its next question (BOARD-17).
 pub fn board_posts_context(app: &mut App, n: usize) -> String {
     let now = app.now.local.timestamp_millis().max(0) as u64;
-    let outs = app.agent.update(
-        agent::Msg::Board(BoardMsg::Context { n, now }),
-        app.now.instant,
-    );
+    let outs = app
+        .agent
+        .update(agent::Msg::Board(BoardMsg::Context { n, now }), app.now);
     let context = |out| {
         if let agent::Out::Board(BoardOut::Context(text)) = out {
             Some(text)

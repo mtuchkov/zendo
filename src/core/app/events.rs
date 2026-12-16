@@ -39,7 +39,7 @@ pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Ms
 /// the group into the step, with the cancel of an old open of a chip in its order before the new
 /// open; the other outs come back to the caller.
 pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> Vec<AgentOut> {
-    let outs = app.agent.update(msg, app.now.instant);
+    let outs = app.agent.update(msg, app.now);
     let mut rest = Vec::new();
     for out in outs {
         match out {

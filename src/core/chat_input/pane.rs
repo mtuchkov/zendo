@@ -6,7 +6,7 @@ use super::{Cmd, Composer, ComposerMsg, ComposerOut, EditMsg, EditOut, News};
 use crate::agent::{Attachment, Command};
 use crate::core::chat_input;
 use crate::core::chat_input::window;
-use crate::core::shared::{Chip, SESSIONS, Ticket};
+use crate::core::shared::{At, Chip, SESSIONS, Ticket};
 use crate::setup::state::InputDraft;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -164,7 +164,8 @@ fn window_said(session: usize, out: window::Out) -> Out {
 }
 
 impl ChatPane {
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message goes to its input, at the time `at` of the message of the root (MSG-3).
+    pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
             Msg::Commands(list) => self.set_commands(list),
             Msg::Input { session, msg } => {
@@ -172,7 +173,7 @@ impl ChatPane {
                 return outs.into_iter().map(|o| input_said(session, o)).collect();
             }
             Msg::Edit { session, msg } => {
-                let outs = chat_input::update(self.composer_mut(session), msg);
+                let outs = chat_input::update(self.composer_mut(session), msg, at);
                 return outs
                     .into_iter()
                     .map(|out| Out::Edit { session, out })
