@@ -11,12 +11,14 @@
 # of the head of the pull request, not of the merge with the base, and fails when: the file is
 # missing; its field pr, or a field of a part, is wrong; part III is missing, names no run, has no
 # step, or has a step that is not within its gate (its verdict, or its number of the head above
-# its gate; "new step" and "removed" pass); no branch holds the file of the top pull request with
-# such a table and its field compared; a finding has no part, no severity or no outcome; the
-# reviewed commit is not an ancestor of the head; the file is earlier than the reviewed commit; the
-# pull request changed a Rust file or a file of docs/ after it (a file that a merge brought from
-# the base unchanged does not count); or the head still holds a .boyscout file that the base
-# holds. CI runs it in .github/workflows/pr-requirements.yml.
+# its gate; "new step" and "removed" pass), or does not match the table of references of the
+# head (a step of it with no row, or a row "removed" whose step it lists); no branch holds the
+# file of the top pull request with such a table, matched against the table of that branch, and
+# a field compared that names the head of that branch or an ancestor of it; a finding has no part,
+# no severity or no outcome; the reviewed commit is not an ancestor of the head; the file is
+# earlier than the reviewed commit; the pull request changed a Rust file or a file of docs/ after
+# it (a file that a merge brought from the base unchanged does not count); or the head still holds
+# a .boyscout file that the base holds. CI runs it in .github/workflows/pr-requirements.yml.
 set -eu
 
 pr=$1
@@ -74,6 +76,32 @@ over_rows() {
     }'
 }
 
+# The steps of the table of references of the perf tests at the commit $1, "test|step" a line.
+listed_steps() {
+    git show "$1:src/runtime/terminal_perf_reference_tests.rs" 2>/dev/null |
+        sed -n 's/^[[:space:]]*("\([^"]*\)",[[:space:]]*"\([^"]*\)",[[:space:]]*[0-9][0-9]*),.*/\1|\2/p'
+}
+
+# What the rows $1 and the steps $2 ("test|step" a line) do not agree on: a step with no row, and a
+# row "removed" whose step the table of references still lists.
+disagree() {
+    { printf '%s\n' "$2" | sed 's/^/S|/'; printf '%s\n' "$1"; } | awk -F '|' '
+        function trim(v) { gsub(/^[ \t]+|[ \t]+$/, "", v); return v }
+        $1 == "S" { if ($2 != "") listed[$2 "|" $3] = 1; next }
+        {
+            key = trim($2) "|" trim($3); row[key] = 1
+            if (trim($9) == "removed" && (key in listed)) print "a removed step that the head lists: " key
+        }
+        END { for (k in listed) if (!(k in row)) print "no row for the step " k }'
+}
+
+# The table of the evidence $1 agrees with the steps of the commit $2, and each of its steps is
+# within its gate.
+holds_table() {
+    held_rows=$(perf_rows "$1")
+    [ -n "$held_rows" ] && [ -z "$(over_rows "$held_rows")" ] && [ -z "$(disagree "$held_rows" "$(listed_steps "$2")")" ]
+}
+
 printf '%s\n' "$text" | grep -qx '\[performance\]' || fail "part III: $file has no [performance]"
 [ -n "$(field performance compared)" ] || fail "part III: the field compared of [performance] is empty"
 top=$(field performance top)
@@ -81,22 +109,29 @@ if [ -n "$top" ]; then
     case $top in
         "$pr" | *[!0-9]*) fail "part III: the field top of [performance] is not the number of another pull request" ;;
     esac
+    # A branch holds the file of the top pull request, whose run (the last word of its field
+    # compared) is the head of that branch or an ancestor of it, with a table of the steps of the
+    # branch, each within its gate.
     held=""
     for ref in $(git for-each-ref --format='%(objectname)' refs/heads refs/remotes); do
         top_text=$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null || true)
-        top_rows=$(perf_rows "$top_text")
-        if [ -n "$(field performance compared "$top_text")" ] && [ -n "$top_rows" ] && [ -z "$(over_rows "$top_rows")" ]; then
+        measured=$(field performance compared "$top_text" | awk '{ print $NF }')
+        if [ -n "$measured" ] && git merge-base --is-ancestor "$measured" "$ref" 2>/dev/null && holds_table "$top_text" "$ref"; then
             held=$ref
             break
         fi
     done
-    [ -n "$held" ] || fail "part III: no branch holds $dir/pr-$top.boyscout with a table within its gates"
+    [ -n "$held" ] || fail "part III: no branch holds $dir/pr-$top.boyscout with a run of its head and a table of its steps within their gates"
 else
     rows=$(perf_rows "$text")
     [ -n "$rows" ] || fail "part III: the table of [performance] has no step; run .githooks/perf-compare.sh"
     over=$(over_rows "$rows")
     [ -z "$over" ] || fail "part III: a step is over its gate:
 $over"
+    steps=$(listed_steps "$head")
+    [ -n "$steps" ] || fail "part III: the head has no table of references in src/runtime/terminal_perf_reference_tests.rs"
+    unmatched=$(disagree "$rows" "$steps")
+    [ -z "$unmatched" ] || fail "part III: the table does not match the steps of the head: $unmatched"
 fi
 
 reviewed=$(field '' reviewed)

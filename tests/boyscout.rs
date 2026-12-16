@@ -34,6 +34,7 @@ fn repo(name: &str) -> PathBuf {
     write(&dir, "src/b.rs", "b\n");
     write(&dir, ".boyscout/.gitkeep", "");
     write(&dir, ".boyscout/pr-1.boyscout", "pr = 1\n");
+    write(&dir, REFERENCES_PATH, REFERENCES);
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "base"]);
     git(&dir, &["switch", "-q", "-c", "work"]);
@@ -41,6 +42,11 @@ fn repo(name: &str) -> PathBuf {
     git(&dir, &["commit", "-q", "-a", "-m", "code"]);
     dir
 }
+
+/// The table of references of the perf tests of the repository: the steps that part III shall
+/// have a row for.
+const REFERENCES_PATH: &str = "src/runtime/terminal_perf_reference_tests.rs";
+const REFERENCES: &str = "const REFERENCE: [(&str, &str, u64); 3] = [\n    (\"perf-document-10-mb\", \"open\", 2), // 1,371 us\n    (\"perf-tree\", \"tree_open\", 1),           // 970 us\n    (\"perf-tree\", \"tree_expand\", 11),        // 10,124 us\n];\n";
 
 /// Part III of the evidence: the table of `.githooks/perf-compare.sh`, every step within its gate.
 const PERFORMANCE: &str = "\n[performance]\ncompared = \"origin/main 31f37065 -> HEAD 5b86915d\"\ntable = \"\"\"\n| test | step | reference | gate | origin/main | HEAD | change | verdict |\n|---|---|---|---|---|---|---|---|\n| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.970 ms | 1.110 ms | +14.4 % | within |\n| perf-tree | tree_expand | 11.000 ms | 13.200 ms | 10.124 ms | 9.900 ms | -2.2 % | within |\n| perf-document-10-mb | open | 2.000 ms | 2.400 ms | 1.371 ms | 0.980 ms | -28.5 % | lower the reference |\n\"\"\"\n";
@@ -287,6 +293,8 @@ fn a_performance_part_with_no_step_or_no_run_fails() {
 /// `table`; the branch `work` stays checked out.
 fn top_of_the_stack(dir: &Path, table: &str) {
     git(dir, &["switch", "-q", "-c", "top"]);
+    let measured = git(dir, &["rev-parse", "--short", "HEAD"]);
+    let table = table.replace("-> HEAD 5b86915d", &format!("-> HEAD {measured}"));
     write(dir, ".boyscout/pr-9.boyscout", &format!("pr = 9\n{table}"));
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "-q", "-m", "evidence of the top"]);
@@ -300,7 +308,7 @@ fn a_pull_request_of_a_stack_names_the_top_of_its_stack() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     altered(&dir, "+14.4 % | within |", "+54.4 % | OVER its gate |");
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout with a table within its gates");
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
     top_of_the_stack(&dir, PERFORMANCE);
     let out = check(&dir);
     assert!(out.status.success(), "the table of the top pull request counts: {}", String::from_utf8_lossy(&out.stderr));
@@ -317,7 +325,7 @@ fn the_top_of_a_stack_with_a_step_over_its_gate_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     top_of_the_stack(&dir, &PERFORMANCE.replace("+14.4 % | within |", "+54.4 % | OVER its gate |"));
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout with a table within its gates");
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
 }
 
 #[test]
@@ -355,9 +363,44 @@ fn a_removed_step_passes() {
     let dir = repo("removed-step");
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
     evidence(&dir, &reviewed, "agreed", "");
-    altered(&dir, "| 0.970 ms | 1.110 ms | +14.4 % | within |", "| 0.970 ms | - | - | removed |");
+    let gone = "| perf-tree | tree_gone | 1.000 ms | 1.200 ms | 0.970 ms | - | - | removed |\n";
+    altered(&dir, "lower the reference |\n", &format!("lower the reference |\n{gone}"));
     let out = check(&dir);
     assert!(out.status.success(), "a removed step does not block: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_removed_step_that_the_head_still_has_fails() {
+    let dir = repo("removed-listed");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| 0.970 ms | 1.110 ms | +14.4 % | within |", "| 0.970 ms | - | - | removed |");
+    fails_with(&check(&dir), "part III: the table does not match the steps of the head: a removed step that the head lists: perf-tree|tree_open");
+}
+
+#[test]
+fn a_step_of_the_head_without_a_row_fails() {
+    let dir = repo("no-row");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| perf-tree | tree_expand | 11.000 ms | 13.200 ms | 10.124 ms | 9.900 ms | -2.2 % | within |\n", "");
+    fails_with(&check(&dir), "part III: the table does not match the steps of the head: no row for the step perf-tree|tree_expand");
+}
+
+#[test]
+fn the_top_of_a_stack_whose_run_is_not_in_its_branch_fails() {
+    let dir = repo("stack-elsewhere");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
+    git(&dir, &["switch", "-q", "-c", "elsewhere", "main"]);
+    write(&dir, "src/b.rs", "b elsewhere\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "elsewhere"]);
+    let elsewhere = git(&dir, &["rev-parse", "--short", "HEAD"]);
+    git(&dir, &["switch", "-q", "work"]);
+    top_of_the_stack(&dir, &PERFORMANCE.replace("-> HEAD 5b86915d", &format!("-> {elsewhere} {elsewhere}")));
+    git(&dir, &["branch", "-q", "-D", "elsewhere"]);
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
 }
 
 #[test]
@@ -367,5 +410,5 @@ fn the_top_of_a_stack_without_its_run_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     top_of_the_stack(&dir, &PERFORMANCE.replace("compared = \"origin/main 31f37065 -> HEAD 5b86915d\"", "compared = \"\""));
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout with a table within its gates");
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
 }

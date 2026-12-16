@@ -43,7 +43,8 @@ fn browse(user: &mut User, mode: &str, at: (u16, u16), from: From) {
 }
 
 /// The document `file`: the user finds it by its name in the find panel and opens it, until its
-/// top shows; the wheel, the pages, the end and the top in read mode, with pages up from the end;
+/// top shows; the step `open` also holds the cycles of the keys of the find panel (alt-/ and five
+/// typed keys), so its longest cycle can be one of them. The wheel, the pages, the end and the top in read mode, with pages up from the end;
 /// the same keys in write mode; typed keys, and the save.
 pub(super) fn document(user: &mut User, file: &Path) {
     let name = file.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();

@@ -148,15 +148,19 @@ The details:
   - "removed" (a step of `main` that the table of the head no longer lists) passes.
   - "no value" blocks: a step that the table of the head lists but that gave no number, or a step
     with no reference.
-- **A change of the steps.** A pull request that adds, renames or removes a step, or changes what
-  a step does, changes the table of references in the same pull request. The new references come
-  from the quiet run of the head: take the column of the head of `.githooks/perf-compare.sh`,
-  round each value up to the next whole millisecond, and name the run in the comment of the table.
-  The table of `main` gates the steps that `main` has; the new references gate the next pull
-  requests.
+- **A change of the steps.** A step keeps its name while it does the same work, and a renamed
+  step keeps the reference of `main`: a rename is no "new step", so the pull request copies the
+  line of `main` under the new name. A step whose work changes gets a new name, and its reference
+  comes from the quiet run of the head: the column of the head of `.githooks/perf-compare.sh`,
+  rounded up to the next whole millisecond, with the run named in the comment of the table. A
+  removed step leaves the table. Part II of the review checks each new or changed line of the
+  table against that run.
 - **The check.** `.githooks/boyscout.sh` fails on a row whose verdict blocks, or whose number of
-  the head is above its gate; for `top = <n>`, on no branch with `.boyscout/pr-<n>.boyscout` that
-  holds the field `compared` and a table within its gates.
+  the head is above its gate; on a step of the table of references of the head with no row, and on
+  a row "removed" whose step that table still lists; for `top = <n>`, on no branch with
+  `.boyscout/pr-<n>.boyscout` whose field `compared` names the head of that branch or an ancestor
+  of it, and whose table matches the table of references of that branch, each step within its
+  gate.
 
 ## Findings
 
