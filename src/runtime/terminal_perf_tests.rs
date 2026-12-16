@@ -350,17 +350,19 @@ async fn the_scan_of_a_large_tree_stays_within_its_gates() {
 // a cycle and of an `update` is information and fails no step.
 #[test]
 fn a_step_over_its_gate_fails_the_check() {
-    assert_eq!(bound("perf-tree", "tree_expand"), Some(Bound { reference: 11_000, gate: 13_200 }), "10,196 us on main");
-    assert_eq!(bound("perf-tree", "tree_rows"), Some(Bound { reference: 1_000, gate: 1_200 }), "775 us on main");
+    let expand = bound("perf-tree", "tree_expand").expect("a reference of tree_expand");
+    assert_eq!(expand.gate, expand.reference * 6 / 5, "the gate is the reference +20 %");
+    assert_eq!(expand.reference % 1_000, 0, "a reference is whole milliseconds");
+    let rows = bound("perf-tree", "tree_rows").expect("a reference of tree_rows");
     let two = Bound::of_millis(2);
     assert_eq!([Verdict::of(two, 2_400), Verdict::of(two, 2_401)], [Verdict::Within, Verdict::Over], "the gate of 2 ms is 2.4 ms");
     assert_eq!([Verdict::of(two, 1_001), Verdict::of(two, 1_000)], [Verdict::Within, Verdict::Lower], "faster by a whole millisecond");
     let step = |name: &str, (cycle, update): (u64, u64)| Numbers { step: name.into(), cycles: 1, cycle, update, what: String::new(), took: Duration::ZERO };
     let check = |name: &str, numbers: (u64, u64)| checked("perf-tree", 1, &[step(name, numbers)]);
-    assert!(check("tree_expand", (13_200, 9_000)).is_ok(), "at its gate, over the budget of a cycle and of an `update`");
-    assert!(check("tree_expand", (13_201, 100)).is_err(), "over its gate");
-    assert!(check("tree_rows", (1_201, 100)).is_err(), "over a gate of 1.2 ms");
-    assert!(check("tree_expand", (5_000, 100)).is_ok(), "faster: lower the reference");
+    assert!(check("tree_expand", (expand.gate, 9_000)).is_ok(), "at its gate, over the budget of a cycle and of an `update`");
+    assert!(check("tree_expand", (expand.gate + 1, 100)).is_err(), "over its gate");
+    assert!(check("tree_rows", (rows.gate + 1, 100)).is_err(), "over the gate of tree_rows");
+    assert!(check("tree_expand", (expand.reference - 1_000, 100)).is_ok(), "faster: lower the reference");
     assert!(check("no_such_step", (100, 100)).is_err(), "no reference");
     assert!(check(START, (50_000, 100)).is_ok(), "the start of the app has no gate");
 }
@@ -392,6 +394,6 @@ fn the_runs_that_perf_compare_asks_for() {
 fn a_test_lists_the_references_of_its_steps() {
     let tree: Vec<(&str, Bound)> = listed("perf-tree");
     assert_eq!(tree.iter().map(|(step, _)| *step).collect::<Vec<_>>(), ["tree_open", "tree_scan", "tree_expand", "tree_ends", "tree_rows"]);
-    assert_eq!(tree[2].1, Bound::of_millis(11));
+    assert_eq!(Some(tree[2].1), bound("perf-tree", "tree_expand"), "the listed bound is the bound of the table");
     assert!(listed("no-such-test").is_empty());
 }

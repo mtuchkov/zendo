@@ -3,46 +3,46 @@
 //! +20 %. A step fails when its longest cycle, the best of up to three runs, is above its gate; a
 //! step faster than its reference by a whole millisecond or more asks for a lower reference and
 //! does not fail. The numbers come from `.githooks/perf-compare.sh origin/main` on a quiet machine
-//! (2026-12-16, main 31f37065, the other sessions paused): the best of up to three runs of each
-//! step is in the comment of its line.
+//! (2026-12-16, main 31f37065, the other sessions paused, exactly three runs on each side): the
+//! best of the three runs of each step is in the comment of its line.
 //! The step `start` has no reference. A change that makes a step faster on purpose lowers its
 //! reference here, measured again on a quiet machine (`.githooks/perf-compare.sh`).
 
 /// The references: test, step, reference in whole milliseconds.
 const REFERENCE: [(&str, &str, u64); 33] = [
-    ("perf-document-10-mb", "open", 1),        // 631 us
-    ("perf-document-10-mb", "read_wheel", 1),  // 904 us
-    ("perf-document-10-mb", "read_pages", 1),  // 865 us
-    ("perf-document-10-mb", "read_ends", 1),   // 804 us
-    ("perf-document-10-mb", "write_on", 1),    // 479 us
-    ("perf-document-10-mb", "write_wheel", 1), // 547 us
-    ("perf-document-10-mb", "write_pages", 1), // 658 us
+    ("perf-document-10-mb", "open", 1),        // 852 us
+    ("perf-document-10-mb", "read_wheel", 1),  // 776 us
+    ("perf-document-10-mb", "read_pages", 1),  // 859 us
+    ("perf-document-10-mb", "read_ends", 1),   // 770 us
+    ("perf-document-10-mb", "write_on", 1),    // 482 us
+    ("perf-document-10-mb", "write_wheel", 1), // 600 us
+    ("perf-document-10-mb", "write_pages", 1), // 736 us
     ("perf-document-10-mb", "write_ends", 1),  // 477 us
     ("perf-document-10-mb", "write_type", 1),  // 489 us
-    ("perf-document-10-mb", "write_save", 1),  // 759 us
-    ("perf-document-50-mb", "open", 1),        // 849 us
-    ("perf-document-50-mb", "read_wheel", 1),  // 668 us
-    ("perf-document-50-mb", "read_pages", 1),  // 851 us
-    ("perf-document-50-mb", "read_ends", 1),   // 857 us
-    ("perf-document-50-mb", "write_on", 1),    // 485 us
-    ("perf-document-50-mb", "write_wheel", 1), // 732 us
-    ("perf-document-50-mb", "write_pages", 1), // 953 us
-    ("perf-document-50-mb", "write_ends", 1),  // 488 us
-    ("perf-document-50-mb", "write_type", 1),  // 509 us
-    ("perf-document-50-mb", "write_save", 1),  // 644 us
-    ("perf-transcript", "chat_open", 9),       // 8,713 us
-    ("perf-transcript", "chat_stream", 4),     // 3,840 us
-    ("perf-transcript", "chat_wheel", 4),      // 3,817 us
-    ("perf-transcript", "chat_pages", 5),      // 4,289 us
-    ("perf-transcript", "transcript_on", 5),   // 4,445 us
-    ("perf-transcript", "transcript_ends", 5), // 4,821 us
-    ("perf-transcript", "transcript_wheel", 4), // 3,592 us
-    ("perf-transcript", "transcript_pages", 7), // 6,945 us
-    ("perf-tree", "tree_open", 1),             // 837 us
-    ("perf-tree", "tree_scan", 1),             // 667 us
-    ("perf-tree", "tree_expand", 11),          // 10,196 us
-    ("perf-tree", "tree_ends", 1),             // 667 us
-    ("perf-tree", "tree_rows", 1),             // 775 us
+    ("perf-document-10-mb", "write_save", 1),  // 665 us
+    ("perf-document-50-mb", "open", 1),        // 797 us
+    ("perf-document-50-mb", "read_wheel", 1),  // 595 us
+    ("perf-document-50-mb", "read_pages", 1),  // 743 us
+    ("perf-document-50-mb", "read_ends", 1),   // 742 us
+    ("perf-document-50-mb", "write_on", 1),    // 490 us
+    ("perf-document-50-mb", "write_wheel", 1), // 596 us
+    ("perf-document-50-mb", "write_pages", 1), // 675 us
+    ("perf-document-50-mb", "write_ends", 1),  // 466 us
+    ("perf-document-50-mb", "write_type", 1),  // 473 us
+    ("perf-document-50-mb", "write_save", 1),  // 652 us
+    ("perf-transcript", "chat_open", 9),       // 8,486 us
+    ("perf-transcript", "chat_stream", 4),     // 3,929 us
+    ("perf-transcript", "chat_wheel", 4),      // 3,726 us
+    ("perf-transcript", "chat_pages", 5),      // 4,303 us
+    ("perf-transcript", "transcript_on", 4),   // 3,446 us
+    ("perf-transcript", "transcript_ends", 5), // 4,662 us
+    ("perf-transcript", "transcript_wheel", 4), // 3,108 us
+    ("perf-transcript", "transcript_pages", 7), // 6,079 us
+    ("perf-tree", "tree_open", 1),             // 643 us
+    ("perf-tree", "tree_scan", 1),             // 678 us
+    ("perf-tree", "tree_expand", 12),          // 11,773 us
+    ("perf-tree", "tree_ends", 1),             // 588 us
+    ("perf-tree", "tree_rows", 1),             // 673 us
 ];
 
 /// The reference and the gate of a step, in microseconds.

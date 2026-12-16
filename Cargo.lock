@@ -3642,7 +3642,7 @@ dependencies = [
 
 [[package]]
 name = "zendo"
-version = "0.163.79"
+version = "0.163.80"
 dependencies = [
  "ab_glyph",
  "agent-client-protocol",
