@@ -1451,9 +1451,10 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
     );
 }
 
-// SYNTAX-4, REPO-3: the search for the extensions without a syntax names the file that a decline
-// in zendo goes to, for the instructions of the agent: the overrides file while the repository
-// file sets `[highlight]`, else the config.
+// SYNTAX-4, REPO-3, ADR 0043: the search for the extensions without a syntax names the file that a
+// decline in zendo goes to, for the instructions of the agent: the overrides file while the
+// repository file sets `[highlight]`, else the config. The function of the question answers with
+// no wrap, and the arm of `perform` gives it the layers of the command and wraps it once.
 #[test]
 fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
     use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg};
@@ -1469,16 +1470,21 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
         ("width = 90\n", config.clone()),
     ] {
         let layers = team(&dir, team_text, None);
-        let ask = SyntaxCmd::FindUncovered {
+        let ask = || SyntaxCmd::FindUncovered {
             root: dir.join("no-repository"),
             declined: Vec::new(),
             key: "highlight",
             config: config.clone(),
         };
-        let got = super::syntax(ask, &layers, &context(&dir));
+        let got = super::syntax(ask(), &layers, &context(&dir));
         assert!(
             matches!(&got, SyntaxMsg::Found { file: f, .. } if *f == file),
             "{got:?}"
+        );
+        let wrapped = one(&dir, Cmd::Syntax { ask: ask(), layers });
+        assert!(
+            matches!(&wrapped, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file),
+            "{wrapped:?}"
         );
     }
 }
@@ -1692,7 +1698,8 @@ const _: fn(&Path, agent_log::Cmd) -> Option<agent_log::Msg> = super::logged;
 const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
 
 // FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the
-// dispatch of `perform` wraps the answer once into the message of the root.
+// dispatch of `perform` wraps the answer once into the message of the root. The look runs where
+// FONT-34 lists nothing: no font in the folders and no recipe of the terminal.
 #[test]
 fn a_look_at_the_fonts_answers_the_font_list() {
     let dir = folder("fonts-look");

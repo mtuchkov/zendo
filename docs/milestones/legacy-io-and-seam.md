@@ -86,8 +86,8 @@ Until the end of the phase:
   `agent_log`, `lsp`, `codex_trust`, `link_open`, `tips`, `syntax_ask`, `rekey`, `fonts` and
   `base_pick`; for a command of the root, a function gives the data of the message, which
   `perform` builds. Step 22 types the sinks of the services, which wrap into `Msg` at the
-  entry of the loop; the guard stays untyped (ADR 0043), and the pointer tells `Msg` until
-  step 23.
+  entry of the loop; the guard stays untyped (ADR 0043). `pointer::screen_text`, the terminal
+  effects, `Terminal::take` and `ended_of` return `Msg` until step 23.
 
 No temporary requirement gets an ID.
 

@@ -4,7 +4,8 @@ use super::super::tree_git_read::{file_at, file_in, read_at, read_head};
 use crate::docs::tree::base::{AtBase, BaseSaid, Rev};
 use std::path::PathBuf;
 use crate::docs::tree::worktree;
-use crate::core::base_pick;
+use crate::core::{app, base_pick};
+use crate::runtime::perform;
 use crate::runtime::test_folder;
 use std::{env, fs as std_fs, process};
 use std::ffi::OsStr;
@@ -374,7 +375,8 @@ fn a_link_at_the_base_is_not_read() {
 }
 
 // FILES-93, ADR 0043, COMP-6: the check of a name answers the base window with the name and the
-// folder that it asked about, in the message of the window with no wrap.
+// folder that it asked about, in the message of the window with no wrap; the arm of `perform`
+// wraps it once into the message of the root.
 #[test]
 fn a_check_answers_the_base_window() {
     use base_pick::{Answer, Cmd, Msg};
@@ -383,6 +385,12 @@ fn a_check_answers_the_base_window() {
     assert!(
         matches!(&answer, Msg::Answer(Answer::Checked { dir, name, found: Found::Commit(full) }) if *dir == Path::new(".") && name == "main" && full == "refs/heads/main"),
         "{answer:?}"
+    );
+    let check = app::Cmd::Base(Cmd::Check { root: d.clone(), dir: ".".into(), name: "main".into() });
+    let wrapped = perform::perform(check, &perform::Context::default());
+    assert!(
+        matches!(&wrapped[..], [app::Msg::Base(Msg::Answer(Answer::Checked { found: Found::Commit(_), .. }))]),
+        "{wrapped:?}"
     );
     let _ = std_fs::remove_dir_all(&d);
 }
