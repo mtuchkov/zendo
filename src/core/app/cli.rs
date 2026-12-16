@@ -4,7 +4,7 @@ use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS
 use crate::keys::{Pane, SessionAct};
 use crate::session::{Message, QUIT_AGAIN, keys};
 use crate::{keys as crate_keys, session};
-use crate::core::{agent as core_agent, background as core_background, board_link, exit as core_exit, hold, side_chats, terms_io, transcript};
+use crate::core::{agent as core_agent, background as core_background, board_link, ending, hold, side_chats, terms_io, transcript};
 use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
 use crate::core::app::work::names;
 use crate::core::terms_io::choice;
@@ -187,17 +187,17 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     false
 }
 
-/// A message of the exit of the loop (WRITE-7, COMP-3): a way out quits as the quit key does,
-/// unless a quit is asked already; the steps of the quit run, and the exit keeps what they
+/// A message of the ending of the loop (WRITE-7, COMP-3): a way out quits as the quit key does,
+/// unless a quit is asked already; the steps of the quit run, and the ending keeps what they
 /// decided, which the loop reads through `query::quits` (CORE-3).
-pub(crate) fn exit_msg(app: &mut App, cmds: &mut Commands, msg: core_exit::Msg) {
-    for out in app.exit.update(msg) {
+pub(crate) fn ending_msg(app: &mut App, cmds: &mut Commands, msg: ending::Msg) {
+    for out in app.ending.update(msg) {
         match out {
-            core_exit::Out::Quit if !app.quit => input::quit(app, cmds),
-            core_exit::Out::Quit => {}
-            core_exit::Out::Settle => {
+            ending::Out::Quit if !app.quit => input::quit(app, cmds),
+            ending::Out::Quit => {}
+            ending::Out::Settle => {
                 let ends = settle_quit(app, cmds);
-                exit_msg(app, cmds, core_exit::Msg::Settled(ends));
+                ending_msg(app, cmds, ending::Msg::Settled(ends));
             }
         }
     }

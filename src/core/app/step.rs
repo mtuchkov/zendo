@@ -173,7 +173,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Copies(msg) => selection::copies_msg(app, cmds, msg),
         Msg::AgentLog(msg) => new::agent_log_msg(app, cmds, msg),
         Msg::Lsp(news) => lsp::lsp_news(app, cmds, news),
-        Msg::Exit(msg) => cli::exit_msg(app, cmds, msg),
+        Msg::Ending(msg) => cli::ending_msg(app, cmds, msg),
     }
 }
 

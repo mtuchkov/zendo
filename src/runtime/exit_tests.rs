@@ -7,7 +7,7 @@ use crate::testing::{over, within_three_runs, within_three_runs_now};
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use crate::{keys, runtime};
-use crate::core::{app, conflicts, docs, exit as core_exit, library, picker, writes};
+use crate::core::{app, conflicts, docs, ending, library, picker, writes};
 use crate::core::app::new::tests;
 use crate::docs::notes;
 use crate::keys::KeyConfig;
@@ -376,7 +376,7 @@ async fn one_limit_holds_across_the_calls_of_the_exit() {
 async fn exit_settled(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>) -> Exit {
     let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
     let settle = |app: &mut App, executor: &Executor| {
-        step(app, executor, Msg::Exit(core_exit::Msg::Settle));
+        step(app, executor, Msg::Ending(ending::Msg::Settle));
         query::quits(app)
     };
     exit(app, executor, answers, Instant::now() + WITHIN, (step, settle), |_: &mut App, _: &Executor| {}).await

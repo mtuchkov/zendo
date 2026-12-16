@@ -1139,12 +1139,12 @@ digraph app {
     "core::editor::writer::pass::Pass" [label="Pass"];
     "core::editor::writer::pass::Seen" [label="Seen"];
   }
-  subgraph "cluster_core::exit" {
-    label="core::exit";
-    "core::exit::Exit" [label="Exit"];
-    "core::exit::Shown" [label="Shown"];
-    "core::exit::Msg" [label="Msg"];
-    "core::exit::Out" [label="Out"];
+  subgraph "cluster_core::ending" {
+    label="core::ending";
+    "core::ending::Ending" [label="Ending"];
+    "core::ending::Shown" [label="Shown"];
+    "core::ending::Msg" [label="Msg"];
+    "core::ending::Out" [label="Out"];
   }
   subgraph "cluster_core::find" {
     label="core::find";
@@ -4752,8 +4752,8 @@ digraph app {
   "core::app::cli::fn" -> "core::background::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::cli::fn" -> "core::exit::Msg" [label="uses"];
-  "core::app::cli::fn" -> "core::exit::Out" [label="uses"];
+  "core::app::cli::fn" -> "core::ending::Msg" [label="uses"];
+  "core::app::cli::fn" -> "core::ending::Out" [label="uses"];
   "core::app::cli::fn" -> "core::hold::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::shared::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::At" [label="reads"];
@@ -5944,7 +5944,7 @@ digraph app {
   "core::app::App" -> "core::base_pick::BasePick" [label="has"];
   "core::app::App" -> "core::copies::Copies" [label="has"];
   "core::app::App" -> "core::docs::Docs" [label="has"];
-  "core::app::App" -> "core::exit::Exit" [label="has"];
+  "core::app::App" -> "core::ending::Ending" [label="has"];
   "core::app::App" -> "core::fonts::FontTip" [label="has"];
   "core::app::App" -> "core::help::KeyHelp" [label="has"];
   "core::app::App" -> "core::key_seq::KeySeq" [label="has"];
@@ -6089,7 +6089,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::copies::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::News" [label="has"];
   "core::app::msg::Msg" -> "core::docs::News" [label="uses"];
-  "core::app::msg::Msg" -> "core::exit::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::ending::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::fonts::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::link_open::News" [label="has"];
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
@@ -6293,7 +6293,7 @@ digraph app {
   "core::app::pointer::fn" -> "core::shared::At" [label="reads"];
   "core::app::query::fn" -> "core::app::App" [label="reads"];
   "core::app::query::fn" -> "core::app::App" [label="uses"];
-  "core::app::query::fn" -> "core::exit::Exit" [label="reads"];
+  "core::app::query::fn" -> "core::ending::Ending" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::questions::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::questions::fn" -> "core::app::attention::fn" [label="uses"];
@@ -8073,9 +8073,9 @@ digraph app {
   "core::editor::fn" -> "core::shared::At" [label="uses"];
   "core::editor::fn" -> "text::edit::fn" [label="uses"];
   "core::editor::fn" -> "text::editor::Editor" [label="uses"];
-  "core::exit::Exit" -> "core::exit::Shown" [label="uses"];
-  "core::exit::Exit" -> "core::exit::Msg" [label="uses"];
-  "core::exit::Exit" -> "core::exit::Out" [label="uses"];
+  "core::ending::Ending" -> "core::ending::Shown" [label="uses"];
+  "core::ending::Ending" -> "core::ending::Msg" [label="uses"];
+  "core::ending::Ending" -> "core::ending::Out" [label="uses"];
   "core::find::cmd::Cmd" -> "core::find::cmd::WorkerCmd" [label="has"];
   "core::find::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::find::cmd::WorkerCmd" -> "docs::grep::Ask" [label="has"];
@@ -10808,7 +10808,7 @@ digraph app {
   "runtime::exit::fn" -> "core::app::step::fn" [label="uses"];
   "runtime::exit::fn" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::exit::fn" -> "core::docs::Docs" [label="reads"];
-  "runtime::exit::fn" -> "core::exit::Msg" [label="uses"];
+  "runtime::exit::fn" -> "core::ending::Msg" [label="uses"];
   "runtime::exit::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::exit::fn" -> "core::status::Msg" [label="uses"];
   "runtime::exit::fn" -> "runtime::clock::fn" [label="uses"];
@@ -11437,7 +11437,7 @@ digraph app {
   "runtime::terminal::fn" -> "core::app::step::fn" [label="uses"];
   "runtime::terminal::fn" -> "core::app::sub::fn" [label="uses"];
   "runtime::terminal::fn" -> "core::app::wake::fn" [label="uses"];
-  "runtime::terminal::fn" -> "core::exit::Msg" [label="uses"];
+  "runtime::terminal::fn" -> "core::ending::Msg" [label="uses"];
   "runtime::terminal::fn" -> "core::shared::At" [label="uses"];
   "runtime::terminal::fn" -> "runtime::budget::fn" [label="uses"];
   "runtime::terminal::fn" -> "runtime::clock::fn" [label="uses"];

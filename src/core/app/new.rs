@@ -174,7 +174,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         red: Default::default(),
         responsiveness: Responsiveness::for_process(measured),
         quit: false,
-        exit: Default::default(),
+        ending: Default::default(),
         font_tip: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),

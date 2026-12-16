@@ -4,5 +4,5 @@ use super::App;
 
 /// The steps of the quit ended zendo: the loop ends (WRITE-7).
 pub fn quits(app: &App) -> bool {
-    app.exit.view().ends
+    app.ending.view().ends
 }

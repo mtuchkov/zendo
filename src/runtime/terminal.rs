@@ -30,7 +30,7 @@ use anyhow::Result;
 use ratatui::crossterm::event::Event;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
-use crate::core::{app, exit as core_exit};
+use crate::core::{app, ending};
 use crate::runtime::pointer::Mouse;
 use ratatui::backend::Backend;
 use std::mem;
@@ -243,7 +243,7 @@ async fn leaves(screen: &mut Screen, app: &mut App, executor: &mut Executor, res
     let until = deadline.unwrap_or_else(|| Instant::now() + EXIT_LIMIT);
     let screen = RefCell::new(screen);
     let settle = |app: &mut App, executor: &Executor| {
-        send(app, executor, Msg::Exit(core_exit::Msg::Settle));
+        send(app, executor, Msg::Ending(ending::Msg::Settle));
         let quits = query::quits(app);
         // The program ends: the last frame is written within the limit, and its write is in the
         // telemetry before the telemetry ends (FRAME-8).
