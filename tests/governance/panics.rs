@@ -49,7 +49,7 @@ fn code(text: &str) -> String {
 const CATCHES: [&str; 1] = ["catch_unwind"];
 
 /// The methods of a result that go on with its error.
-const ON: &str = "ok|err|map|map_err|map_or|map_or_else|and|and_then|or|or_else|is_ok|is_err|is_ok_and|is_err_and|unwrap_or|unwrap_or_else|unwrap_or_default|into_iter|iter|iter_mut|as_ref|as_mut|as_deref|as_deref_mut|inspect|inspect_err";
+const ON: &str = "ok|err|map|map_err|map_or|map_or_else|and|and_then|or|or_else|is_ok|is_err|is_ok_and|is_err_and|unwrap_or|unwrap_or_else|unwrap_or_default|into_iter|iter|iter_mut|as_ref|as_mut|as_deref|as_deref_mut|inspect|inspect_err|unwrap_err|expect_err";
 
 /// The forms that go on with a lock that a panic poisoned, or with a thread that ended by a
 /// panic. `ON` stands for the methods above. `LOCK` stands for `lock`, and for `read` and `write`
@@ -57,16 +57,22 @@ const ON: &str = "ok|err|map|map_err|map_or|map_or_else|and|and_then|or|or_else|
 /// file. `INNER` stands for `into_inner` and `get_mut` in a file that names a `Mutex` or a
 /// `RwLock`, and `WAIT` for `wait` in a file that names a `Condvar`: in another file it is the
 /// wait for a process. A `Poisoned(_)` arm that takes no data is the way back of the terminal,
-/// which must not panic. Not found: a result that is bound to a name with no `_` at its start, a
-/// `try_lock`, which is the lock of a file too, and the result of a task of tokio (`task.await`).
-const GOES_ON: [&str; 27] = [
+/// which must not panic. Not found: a result that is bound to a name with no `_` at its start, or
+/// handed on (`?`, `return`, an argument of a call, a tuple, a `for`); a closure with a block in
+/// the call; a `try_lock`, which is the lock of a file too; and the result of a task of tokio
+/// (`task.await`). The `lock()` of a file is found as the lock of a `Mutex`.
+const GOES_ON: [&str; 31] = [
+    r"(Mutex|RwLock|JoinHandle)::(lock|read|write|join)\b",
+    r"LockResult",
+    r"(let_\w*=|drop\()[^=;{}]*\.(WAIT|wait_while|wait_timeout|wait_timeout_while|INNER)\([^;{}]*\)[;)]",
+    r"match[^;{}]*\.(WAIT|wait_while|wait_timeout|wait_timeout_while)\([^;{}]*\)\{",
+    r"matches!\([^;{}]*\.(WAIT|wait_while|wait_timeout|wait_timeout_while|INNER)\([^;{}]*\),",
     r"PoisonError",
     r"is_poisoned",
     r"clear_poison",
     r"Poisoned\((?:[^_]|_[^)])",
     r"unwrap_or_else\(\|\w+\|\w+\.into_inner\(\)\)",
     r"\.(LOCK)\(\)\.(ON)\(",
-    r"Mutex::lock\(|RwLock::(read|write)\(",
     r"matches!\([^;{}]*\.(LOCK)\(\),",
     r"(Ok|Err)\([^=;{}]*\)=[^=;{}]*\.(LOCK)\(\)(else|&&)?\{",
     r"(Ok|Err)\([^=;{}]*\)=[^=;{}]*\.(LOCK)\(\)(else|&&)",
@@ -158,7 +164,7 @@ fn no_code_goes_on_after_a_panic_of_another_thread() {
     assert!(
         found.is_empty(),
         "a poisoned lock and a thread that panicked end zendo (ADR 0044); these places go on \
-         (use `unwrap()` or `expect(..)`; a `read()`, a `write()`, an `into_inner()`, a \
+         (use `unwrap()` or `expect(..)`; a `lock()`, a `read()`, a `write()`, an `into_inner()`, a \
          `get_mut()`, a `join()` or a `wait(..)` of a type that is no lock and no thread is found \
          too: use `?` there, or bind the result to a name that says what it is):\n{}",
         found.join("\n")
@@ -205,6 +211,15 @@ const PROBES_FOUND: &[&str] = &[
     "if let Ok(g) = m.lock() && ready {",
     "if let (Ok(a), Ok(b)) = (m.lock(), n.lock()) {",
     "let _guard = m.lock();",
+    "m.lock().unwrap_err()",
+    "handles.into_iter().map(JoinHandle::join)",
+    "fn held(&self) -> LockResult<MutexGuard<'_, u8>> {",
+    "let c: Condvar; let _ = c.wait(state);",
+    "let c: Condvar; drop(c.wait_timeout(state, limit));",
+    "let c: Condvar; match c.wait(state) {",
+    "let c: Condvar; matches!(c.wait(state), Ok(_))",
+    "let m: Mutex<u8>; let _ = m.into_inner();",
+    "let m: Mutex<u8>; matches!(m.into_inner(), Ok(_))",
     "let _ = m.lock();",
     "drop(m.lock());",
     "m.lock().as_ref().ok()",
@@ -263,8 +278,10 @@ fn the_check_finds_each_form_and_skips_comments() {
 
 /// A hook of a panic that calls the hook that it took as its last step: the hook of the end,
 /// which the program set first, still runs behind it. The body has no block; `breaks_the_end`
-/// refuses a body that ends the program or names the taken hook again before that call.
-const CHAINS: &str = r"let(\w+)=panic::take_hook\(\);panic::set_hook\(Box::new\(move\|(\w+)\|\{[^}]*\b(\w+)\((\w+)\);\}\)\);";
+/// refuses a body that ends the program or names the taken hook again before that call. The
+/// check takes the other steps before the last call on trust: a step that never returns, such as
+/// a park, is not found.
+const CHAINS: &str = r"let(\w+)=(?:std::)?panic::take_hook\(\);(?:std::)?panic::set_hook\(Box::new\(move\|(\w+)\|\{[^}]*\b(\w+)\((\w+)\);\}\)\);";
 
 /// The uses of the hook of a panic in the code `text` that do not keep the hook of the end: each
 /// `set_hook` and each `take_hook` outside a hook that chains (`CHAINS`, with the same names).
@@ -277,7 +294,7 @@ fn breaks_the_end(text: &str) -> usize {
         .filter(|found| {
             let again = format!("let{}=", &found[1]);
             let body = &found[0][found[0].find("|{").unwrap_or(0)..];
-            !["exit(", "abort(", "loop{", &again]
+            !["exit(", "abort(", &again]
                 .iter()
                 .any(|ends| body.contains(ends))
         })

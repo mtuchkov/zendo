@@ -128,7 +128,7 @@ impl Writer {
         Bytes(Arc::clone(&self.slot))
     }
 
-    /// The writer thread is gone: it ended or panicked.
+    /// The writer thread is gone: it ended; in a test, it can have panicked.
     pub fn gone(&self) -> bool {
         self.thread.as_ref().is_none_or(JoinHandle::is_finished)
     }

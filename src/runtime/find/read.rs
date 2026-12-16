@@ -85,8 +85,9 @@ pub(super) fn run_readers<'f, R>(read_file: impl Fn(&mut Searcher, &PathBuf) -> 
     })
 }
 
-/// The answer of a reader for one file. It goes also when the reader unwinds in the middle of the
-/// file, so that the search does not wait for it for good; the scope passes the panic on.
+/// The answer of a reader for one file. In a test, where a panic unwinds, it goes also when the
+/// reader unwinds in the middle of the file, so that the search does not wait for it for good; the
+/// scope passes the panic on. In zendo a panic ends the program (FAIL-9).
 struct Answer<'a> {
     done: &'a mpsc::Sender<Option<Hit>>,
     hit: Option<Hit>,

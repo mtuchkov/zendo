@@ -157,7 +157,7 @@ impl Lane {
         move || shared.lock().closes
     }
 
-    /// The thread of the lane is gone, by its end or by a panic of a command.
+    /// The thread of the lane is gone, by its end; in a test, also by a panic of a command.
     fn gone(&self) -> bool {
         self.worker.as_ref().is_none_or(JoinHandle::is_finished)
     }
