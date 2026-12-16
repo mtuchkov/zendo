@@ -1,6 +1,7 @@
 //! The base of the worktree changed view that the user chooses, and the bases of the delta
 //! (FILES-91 to FILES-97, WORK-6, WORK-14 to WORK-16), in a real git repository with a worktree for
 //! agent session 1.
+use zendo::core::app::query;
 
 use crate::common;
 use common::rekey::{click, find, frame, screen};
@@ -170,7 +171,7 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
         find(&buf, "worktree Δ vs main", None).expect("the name of the view"),
     );
     assert!(info::base_armed(&a));
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     key(&mut a, KeyCode::Down);
     assert!(!info::base_armed(&a), "a key takes the button back");
     open_window(&mut a);

@@ -1,4 +1,5 @@
 //! The view strip of the file tree and the Notes view (docs/zendo/files/files-view-column.md).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, key, repo};
@@ -285,7 +286,11 @@ async fn the_notes_view_lists_the_notes_by_age() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(
-        (a.docs.tree_view().view, a.focus, a.docs.writer().mode()),
+        (
+            a.docs.tree_view().view,
+            query::focus(&a),
+            a.docs.writer().mode()
+        ),
         (View::Notes, Focus::Tree, Mode::Read)
     );
     let b = screen(&mut a);
@@ -328,7 +333,9 @@ async fn o_opens_the_notes_view() {
     let mut a = app(&root);
     assert!(!a.state.tree);
     key(&mut a, KeyCode::Char('o'));
-    assert!(a.state.tree && a.docs.tree_view().view == View::Notes && a.focus == Focus::Tree);
+    assert!(
+        a.state.tree && a.docs.tree_view().view == View::Notes && query::focus(&a) == Focus::Tree
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

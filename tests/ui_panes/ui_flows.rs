@@ -1,4 +1,5 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
@@ -111,7 +112,7 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
     let root = repo("flow-attach", &files());
     let mut a = in_tree(&root, "zendo/zendo.md");
     key(&mut a, KeyCode::Char('a'));
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     assert!(
         info::composer(&a)
             .chips()
@@ -560,7 +561,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     ctrl_shift(&mut a, 'c');
     let screen = draw(&mut a, 140, 30);
     assert!(a.agent.view().shown(), "the chat is open");
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert!(
         screen.iter().any(|r| r.contains("The first paragraph")),
         "the text stays: {screen:#?}"
@@ -570,7 +571,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
         "the chat pane: {screen:#?}"
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, Focus::Note, "esc goes back to the text");
+    assert_eq!(query::focus(&a), Focus::Note, "esc goes back to the text");
     assert_eq!(a.docs.writer().mode(), Mode::Write, "still writing");
     assert!(
         !a.agent.view().shown(),
@@ -578,7 +579,7 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     );
     ctrl(&mut a, 'g');
     assert!(
-        a.agent.view().shown() && a.focus == Focus::Claude,
+        a.agent.view().shown() && query::focus(&a) == Focus::Claude,
         "ctrl-g opens it in any terminal"
     );
     let _ = fs::remove_dir_all(&root);

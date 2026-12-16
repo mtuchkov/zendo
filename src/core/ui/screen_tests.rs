@@ -36,8 +36,12 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
         layout(&app, editor::Pass::Front).layers.is_empty(),
         "no overlay, no layer"
     );
-    app.tips.update(tips::Msg::Loaded(true));
-    app.tips.update(tips::Msg::MusicWaits(false));
+    step::update(&mut app, Msg::Tips(tips::Msg::Loaded(true)), testing::now());
+    step::update(
+        &mut app,
+        Msg::Tips(tips::Msg::MusicWaits(false)),
+        testing::now(),
+    );
     step::update(&mut app, Msg::Tick, testing::now());
     input::open_help(&mut app, Pane::Read);
     let lay = layout(&app, editor::Pass::Front);

@@ -1,6 +1,7 @@
 //! The names of the agent sessions (docs/zendo/session-names/session-names.md), with the mock agent,
 //! which names each conversation `mock`, `stub` or `fake`, and the mock command line
 //! `zendo-mock-cli`.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -530,7 +531,7 @@ async fn an_error_of_the_light_model_shows_once() {
     ))));
     ask(&mut a, 0, "first question").await;
     until(&mut a, "the error of the light model", |a| {
-        a.status
+        query::status(a)
             .view()
             .said
             .is_some_and(|f| f.contains("claude: Not logged in"))
@@ -540,7 +541,7 @@ async fn an_error_of_the_light_model_shows_once() {
     // An hour passes: the message of the status bar is over.
     a.pass(Duration::from_secs(3600));
     assert!(
-        a.status.view().said.is_none(),
+        query::status(&a).view().said.is_none(),
         "the flash is over, and no other waits"
     );
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
@@ -550,9 +551,9 @@ async fn an_error_of_the_light_model_shows_once() {
     })
     .await;
     assert!(
-        a.status.view().said.is_none(),
+        query::status(&a).view().said.is_none(),
         "the error shows once: {:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     done(&root, &mut a);
 }

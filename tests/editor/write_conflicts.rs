@@ -1,6 +1,7 @@
 //! Write conflicts and the recovery of a backup `name~~` (docs/zendo/internals/file-writes/
 //! write-conflicts.md, WRITE-23 of file-writes.md): the runtime of the test on real files, each
 //! test in a repository of its own.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::file_act;
@@ -13,7 +14,7 @@ use std::fs::Permissions;
 use std::os::unix::fs as unix_fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::wake::SAVING_AFTER;
-use zendo::core::app::{FileOp, Focus, Mode, conflict as app_conflict};
+use zendo::core::app::{FileOp, Focus, Mode};
 use zendo::core::{app as core_app, docs, editor, writes};
 use zendo::runtime::Driver as App;
 
@@ -247,7 +248,7 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
     std_fs::write(backup(&path), b"\xfe\xff").unwrap();
     let mut a = app(&root);
     a.tick();
-    let said = a.status.view().said.unwrap_or_default();
+    let said = query::status(&a).view().said.unwrap_or_default();
     assert!(
         said.contains("2026-11-20-a.md~~") && said.contains("delete"),
         "{said}"
@@ -264,7 +265,7 @@ async fn no_valid_version_shows_a_failure_and_looks_again() {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// A conflict of the first line of A: the file has the version from outside, `name~~` the text of
@@ -755,7 +756,7 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     outside_changes_first_line(&mut a, &root);
     key(&mut a, KeyCode::Esc);
     a.quit();
-    assert!(!a.quit, "zendo stays open");
+    assert!(!query::quit(&a), "zendo stays open");
     let said = flash(&a);
     assert!(
         said.contains("2026-11-20-a.md")
@@ -764,14 +765,17 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
         "{said}"
     );
     a.quit();
-    assert!(a.quit, "the second quit leaves");
+    assert!(query::quit(&a), "the second quit leaves");
     let _ = std_fs::remove_dir_all(&root);
 
     let root = repo("conflict-quit-edits", &[(A, "# A\n\nfirst\n")]);
     let mut a = conflict(&root);
     key(&mut a, KeyCode::Esc);
     a.quit();
-    assert!(a.quit, "the text of zendo is in name~~: the quit goes");
+    assert!(
+        query::quit(&a),
+        "the text of zendo is in name~~: the quit goes"
+    );
     let _ = std_fs::remove_dir_all(&root);
 
     let root = repo("conflict-quit-typed", &[(A, "# A\n\nfirst\n")]);
@@ -780,7 +784,10 @@ async fn a_quit_while_a_text_is_in_no_file_stays_once() {
     a.editor(editor::Msg::Cursor { row: 2, col: 5 });
     typ(&mut a, " word");
     a.quit();
-    assert!(!a.quit, "the words typed after the question are in no file");
+    assert!(
+        !query::quit(&a),
+        "the words typed after the question are in no file"
+    );
     let _ = std_fs::remove_dir_all(&root);
 }
 
@@ -1013,7 +1020,7 @@ async fn a_failed_keep_at_the_quit_keeps_the_words_of_the_quit() {
     outside_changes_first_line(&mut a, &root);
     a.quit();
     let said = flash(&a);
-    let stays = !a.quit;
+    let stays = !query::quit(&a);
     std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(stays, "zendo stays open");
     assert!(said.contains("quit again"), "{said}");
@@ -1191,7 +1198,7 @@ async fn a_document_deleted_outside_after_a_failed_write_is_written_again_and_to
         "the text goes to its path again"
     );
     // S76-22: the words go to the terminal after the exit, which clears the screen.
-    let said = app_conflict::exit_words(&a).unwrap_or_default().to_string();
+    let said = query::exit_words(&a).unwrap_or_default().to_string();
     assert!(
         said.contains("written again")
             && said.contains("2026-11-20-a.md")
@@ -1214,7 +1221,7 @@ async fn an_unreadable_file_after_a_failed_write_is_not_deleted() {
     std_fs::set_permissions(&path, Permissions::from_mode(0o644)).unwrap();
     a.quit();
     assert_eq!(read(&path).as_deref(), Some("# A mine\n\nfirst\n"));
-    assert_eq!(app_conflict::exit_words(&a), None);
+    assert_eq!(query::exit_words(&a), None);
     let _ = std_fs::remove_dir_all(&root);
 }
 
@@ -1230,15 +1237,15 @@ async fn a_deleted_file_whose_write_fails_again_is_not_written_again() {
     a.reload();
     std_fs::set_permissions(&notes, Permissions::from_mode(0o555)).unwrap();
     a.quit();
-    let stays = !a.quit;
+    let stays = !query::quit(&a);
     a.quit();
-    let leaves = a.quit;
+    let leaves = query::quit(&a);
     std_fs::set_permissions(&notes, Permissions::from_mode(0o755)).unwrap();
     assert!(
         stays && leaves,
         "the first quit stays for the failed write, the second leaves"
     );
-    assert_eq!(app_conflict::exit_words(&a), None);
+    assert_eq!(query::exit_words(&a), None);
     let _ = std_fs::remove_dir_all(&root);
 }
 

@@ -2,6 +2,7 @@
 //! fit of a change.
 use super::{App, Note, read_area, read_key};
 use crate::core::app::new::tests;
+use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::editor::Msg as EditorMsg;
@@ -50,7 +51,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
                 text: text.into(),
                 width: 60,
             }),
-            app.now,
+            query::now(app),
         ))
     };
     app.state.file(&rel).recap = Some(recap("- Decides: the hall."));
@@ -159,7 +160,7 @@ fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
         path: PathBuf::from(A),
         text: "# Idea\n\nBBBB #bravo".into(),
     };
-    drop(app.docs.update(docs::Msg::Editor(hold), app.now));
+    drop(app.docs.update(docs::Msg::Editor(hold), query::now(&app)));
     let head = head_now(&app);
     assert!(
         head.contains("#bravo") && !head.contains("#alpha"),
@@ -182,7 +183,7 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
             row: 2,
             text: line.to_string(),
         };
-        drop(app.docs.update(docs::Msg::Editor(edit), app.now));
+        drop(app.docs.update(docs::Msg::Editor(edit), query::now(&app)));
         let head = head_now(&app);
         (app, head)
     };

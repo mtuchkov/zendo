@@ -13,6 +13,7 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use zendo::agent::Event;
+use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
 use zendo::core::{agent, transcript};
 use zendo::keys::Pane;
@@ -382,7 +383,7 @@ async fn the_cursor_keeps_its_text_after_the_key_of_the_tree() {
     let before = cursor(&a);
     let len = a.agent.view().rows(a.agent.threads()).len();
     act(&mut a, Pane::Global, "toggle_tree");
-    assert!(a.agent.view().transcript().on() && a.focus == Focus::Tree);
+    assert!(a.agent.view().transcript().on() && query::focus(&a) == Focus::Tree);
     let mut moved = Vec::new();
     for cycle in 0..60 {
         a.send(Msg::Tick);

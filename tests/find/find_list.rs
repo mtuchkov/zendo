@@ -2,6 +2,7 @@
 //! click on a row opens it and the wheel moves the selection; `PageUp` and `PageDown` page the
 //! list by the rows that the screen shows, and a page step skips no row that was visible. The
 //! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo, typ};
@@ -124,7 +125,7 @@ async fn the_mouse_works_in_every_mode() {
         mouse(&mut a, MouseEventKind::Down(MouseButton::Left), row);
         mouse(&mut a, MouseEventKind::Up(MouseButton::Left), row);
         assert!(
-            !a.overlays.has(Overlay::Find),
+            !query::overlays(&a).has(Overlay::Find),
             "{mode:?}: the click opened the row"
         );
         assert_eq!(
@@ -289,7 +290,7 @@ async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
     assert_eq!(a.docs.find_view().rows.len(), 2);
     click_more(&mut a);
     assert_eq!(a.docs.find_view().rows.len(), 3, "the next page");
-    assert!(a.overlays.has(Overlay::Find), "no file opens");
+    assert!(query::overlays(&a).has(Overlay::Find), "no file opens");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -305,6 +306,6 @@ async fn a_click_on_the_more_row_in_rank_switches_to_dir() {
     let (root, mut a) = with_more("find-list-more-rank", &files, "rank_by_path = 2\n");
     click_more(&mut a);
     assert_eq!(a.docs.find_view().order, "dir");
-    assert!(a.overlays.has(Overlay::Find), "no file opens");
+    assert!(query::overlays(&a).has(Overlay::Find), "no file opens");
     let _ = fs::remove_dir_all(&root);
 }

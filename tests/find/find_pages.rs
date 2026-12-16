@@ -1,5 +1,6 @@
 //! Find: pages (docs/zendo/find-pages.md): the order dir searches the files in the order of the
 //! paths, a page at a time. The search runs on a worker: `settle_find` waits for it.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo, typ};
@@ -95,7 +96,10 @@ async fn dir_comes_in_pages_in_the_order_of_the_paths() {
     assert_eq!(a.docs.find_view().sel, 2, "the first row of the new page");
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 3 ") && !more_row(&mut a), "{row}");
-    assert!(a.overlays.has(overlays::Overlay::Find), "no file opens");
+    assert!(
+        query::overlays(&a).has(overlays::Overlay::Find),
+        "no file opens"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

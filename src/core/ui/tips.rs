@@ -3,6 +3,7 @@ use super::{
     App, Block, Cache, Clear, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
     markdown,
 };
+use crate::core::app::query;
 use crate::core::app::tips::TIPS;
 
 const OK: &str = "[ OK ]";
@@ -28,7 +29,7 @@ fn tips_lines(app: &App, t: &Theme, width: u16) -> (Vec<Line<'static>>, String) 
         .collect();
     let option = format!(
         "{} Do not show tips at start",
-        if app.tips.off() { "[x]" } else { "[ ]" }
+        if query::tips(app).off() { "[x]" } else { "[ ]" }
     );
     lines.extend([
         Line::raw(""),

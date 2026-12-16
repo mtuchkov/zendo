@@ -45,7 +45,7 @@ graph_core_to_io = 371
 # function or a view of their own (COMP-1). A view is a `view` or a `draw` that draws into a
 # `&mut Frame`, or that reads its model and gives a value that is no reference, no option, no
 # number and no text: a getter named `view` is none.
-tea_components_without_shape = 23
+tea_components_without_shape = 22
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two components of src/core whose
 # source is not the parent of the target: a child that names its parent or the root, a sibling

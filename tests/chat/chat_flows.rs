@@ -1,5 +1,6 @@
 //! Flows of the chat: one thread for every file, the file that goes with a question, slash
 //! commands, and the keys of the chat input.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo, select_open_document, typ, until};
@@ -251,7 +252,7 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     draw(&mut a, 160, 30);
     key(&mut a, KeyCode::Tab);
     assert!(
-        a.agent.view().transcript().on() && a.focus == Focus::Claude,
+        a.agent.view().transcript().on() && query::focus(&a) == Focus::Claude,
         "tab: the transcript"
     );
     let bar = draw(&mut a, 160, 30)
@@ -485,7 +486,7 @@ async fn edit_is_applied_without_a_question() {
 
 /// Where the keys go: the chat input, its transcript, or another pane.
 fn place(a: &App) -> &'static str {
-    match a.focus {
+    match query::focus(a) {
         Focus::Claude if a.agent.view().transcript().on() => "transcript",
         Focus::Claude => "chat",
         Focus::Note => "note",
@@ -536,7 +537,7 @@ async fn the_first_tab_goes_to_the_sister_pane_of_the_chat() {
 
 /// The session ID that zendo keeps in the repository for the active thread.
 fn kept(a: &App) -> Option<String> {
-    state::State::load(&a.cfg.root).session(&a.cfg.threads_key(), &info::key(a))
+    state::State::load(&query::cfg(a).root).session(&query::cfg(a).threads_key(), &info::key(a))
 }
 
 // CLAUDE-40: a session that the chat opens and that gets no question leaves no session ID, so the

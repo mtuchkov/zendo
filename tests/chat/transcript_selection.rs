@@ -1,5 +1,6 @@
 //! The selection in the chat transcript: a range of its rows, frozen while the transcript has the
 //! keys (docs/zendo/panes/transcript-selection.md, ADR 0026).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, follow_out, key, repo, status_bar, typ, until};
@@ -165,7 +166,7 @@ fn a_drag_at_the_edge_scrolls_at_its_wakes() {
             edge(&a).is_some_and(|at| wake <= at),
             "the wake comes with the next row at the latest"
         );
-        let now = a.now.instant;
+        let now = query::now(&a).instant;
         a.send_at(
             core_app::Msg::Tick,
             clock::at(edge(&a).unwrap_or(wake).max(now)),
@@ -192,7 +193,7 @@ fn a_drag_past_an_edge_scrolls_to_its_side_and_a_press_does_not() {
     let start = top(&mut a);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, b.y);
     assert!(
-        a.pointer.view(Default::default()).rows,
+        query::pointer(&a).view(Default::default()).rows,
         "the press is in the transcript"
     );
     scroll(&mut a);

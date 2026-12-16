@@ -1,5 +1,6 @@
 //! The font list of the theme picker (docs/zendo/fonts-tip.md): the list, the font that it sets by
 //! the recipe of the terminal, and the tip without a recipe.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{draw, key, repo};
@@ -76,7 +77,7 @@ const LINE: &str = "file = \"$ROOT/term.conf\"\nprefix = \"font\"\nline = \"font
 
 fn picker(a: &mut App) -> String {
     key(a, KeyCode::Char('t'));
-    assert!(a.picker.open());
+    assert!(query::picker(a).open());
     draw(a, 160, 40).join("\n")
 }
 
@@ -136,7 +137,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
         fs::read_to_string(root.join("term.conf")).unwrap(),
         "theme = dark\nfont = Iosevka Term\n"
     );
-    assert!(a.picker.open(), "the picker stays open");
+    assert!(query::picker(&a).open(), "the picker stays open");
     assert!(
         draw(&mut a, 160, 40)
             .join("\n")
@@ -200,7 +201,7 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
     picker(&mut a);
     key(&mut a, KeyCode::Char('f'));
     key(&mut a, KeyCode::Enter);
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"),
         "{flash}"

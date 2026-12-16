@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use std::{fs, process};
 use zendo::core::app;
 use zendo::core::app::code_nav::hover;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::lsp::{LspCmd, News, Run, State};
 use zendo::lsp::client::{self, Answer, Event};
@@ -131,7 +132,7 @@ async fn a_pause_on_a_name_shows_its_hover_and_a_move_hides_it() {
     point_at(&mut a, (x, y));
     // The core keeps the timer of the pause: its wake comes half a second after the move.
     let due = hover_timer(&a).expect("the pause has a wake");
-    assert_eq!(due, a.now.instant + Duration::from_millis(500));
+    assert_eq!(due, query::now(&a).instant + Duration::from_millis(500));
     a.pass(Duration::from_millis(500));
     until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     let (signature, documentation) = (
@@ -275,7 +276,7 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| {
         matches!(
-            rust(a, &a.cfg.root),
+            rust(a, &query::cfg(a).root),
             State::Reading {
                 percent: Some(42),
                 ..
@@ -284,7 +285,7 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     })
     .await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);
-    let flash = |a: &App| a.status.view().said;
+    let flash = |a: &App| query::status(a).view().said;
     let before = flash(&a);
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(600);
@@ -344,7 +345,11 @@ async fn a_pause_asks_nothing_while_another_pane_has_the_focus() {
         a.toggle_tree();
     }
     let (x, y) = cell_of(&mut a, "Store::new", 2);
-    assert_eq!(a.focus, Focus::Tree, "the tree shows and has the focus");
+    assert_eq!(
+        query::focus(&a),
+        Focus::Tree,
+        "the tree shows and has the focus"
+    );
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(500);
     assert!(asked(&mut a, pause).is_none());

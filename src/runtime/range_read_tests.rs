@@ -5,7 +5,7 @@ use super::{
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::query;
-use crate::core::app::{App, Cmd, Focus, Latest, Msg, step};
+use crate::core::app::{App, Cmd, Focus, Latest, Msg, PointerMsg, step};
 use crate::core::docs::News as Docs;
 use crate::core::docs::large::{LargeDocs, Part, Scan};
 use crate::core::docs::{LibraryPlain, PlainMsg};
@@ -595,8 +595,12 @@ fn opened_from_disk(context: &super::super::perform::Context, name: &str, text: 
     );
     perform_all(&mut app, context, cmds);
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
-    let cmds = step::update(&mut app, Msg::docs(open), testing::now());
-    app.focus = Focus::Note;
+    let mut cmds = step::update(&mut app, Msg::docs(open), testing::now());
+    cmds.extend(step::update(
+        &mut app,
+        Msg::Mouse(PointerMsg::Focus(Focus::Note)),
+        testing::now(),
+    ));
     perform_all(&mut app, context, cmds);
     app
 }

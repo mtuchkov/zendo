@@ -1,5 +1,6 @@
 //! The side panels beside the note and the class of the screen
 //! (docs/zendo/panes/side-panels.md).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, repo, saved};
@@ -257,7 +258,7 @@ async fn a_side_panel_shows_in_a_window_too_narrow_for_it_and_the_note() {
         "the chat in 80 columns"
     );
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Claude,
         "the focus stays in the chat that opened"
     );
@@ -331,7 +332,7 @@ async fn the_side_panel_that_opened_last_shows_with_each_width_of_the_user() {
         [(Focus::Claude, 100)],
         "the note gives its place"
     );
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     // `esc` in the empty chat input closes the chat, and goes back to the note.
     a.on_key(KeyEvent::from(KeyCode::Esc));
 

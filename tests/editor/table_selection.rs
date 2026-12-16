@@ -1,5 +1,6 @@
 //! A selection that starts in a table with box borders keeps to the columns (PANES-34): the keys of
 //! read mode and the mouse.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo};
@@ -213,7 +214,7 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     let ctx = chip.context.clone().unwrap_or_default();
     assert!(ctx.contains(NOTE) && ctx.contains("> Before the"), "{ctx}");
     assert!(
-        a.agent.view().shown() && a.focus == Focus::Claude,
+        a.agent.view().shown() && query::focus(&a) == Focus::Claude,
         "the focus goes to the input"
     );
     let _ = fs::remove_dir_all(&root);

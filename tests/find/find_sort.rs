@@ -1,5 +1,6 @@
 //! Find: sort (docs/zendo/find-sort.md) and pages (docs/zendo/find-pages.md): the order of the list
 //! and its limits. The search in the text runs on a worker: `settle_find` waits for it.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo, typ, until};
@@ -510,7 +511,7 @@ async fn a_more_row_opens_no_file() {
     key(&mut a, KeyCode::Enter);
     a.settle_find();
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "the panel stays open"
     );
     assert_eq!(

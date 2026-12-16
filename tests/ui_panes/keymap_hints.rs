@@ -1,5 +1,6 @@
 //! Key hints and messages take their keys from the keymap in effect (docs/zendo/panes/keymap.md: PANES-28,
 //! PANES-29): with other keys in the config, no hint shows a default key.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{ask_slow, draw, key, repo, typ};
@@ -39,9 +40,9 @@ new_note = ["N"]
 fn remapped(root: &Path) -> App {
     let a = common::app_with_keys(root, KEYS);
     assert!(
-        a.key_help.problems().is_empty(),
+        query::key_help(&a).problems().is_empty(),
         "{:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     a
 }
@@ -59,7 +60,7 @@ fn without_notes(name: &str) -> (PathBuf, App) {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 fn screen(a: &mut App) -> String {
@@ -178,7 +179,7 @@ fn an_action_without_a_key_has_no_hint() {
     assert!(
         a.keys.keys_of(Pane::Global, "quit").is_empty(),
         "no key: {:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     let s = screen(&mut a);
     assert!(!s.contains("Press  ") && !s.contains("Press C"), "{s}");
@@ -338,14 +339,14 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     );
     let mut a = common::app_with_keys(&root, SCREEN_KEYS);
     assert!(
-        a.key_help.problems().is_empty(),
+        query::key_help(&a).problems().is_empty(),
         "{:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     // The question of the first start of the music, its two answers, and what its answer says.
     a.music_msg(music::Msg::Start(music::Output::Test));
     assert!(
-        a.overlays.has(app::overlays::Overlay::MusicQuestion),
+        query::overlays(&a).has(app::overlays::Overlay::MusicQuestion),
         "the question of the music is open"
     );
     let asks = screen(&mut a);

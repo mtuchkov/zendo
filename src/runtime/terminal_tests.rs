@@ -854,8 +854,7 @@ pub(super) fn two_notes() -> App {
     let steps = [Msg::docs(loaded), Msg::docs(open), music_answered()];
     let _ = sent_at(&mut app, steps, setup);
     // b was open before: the find panel offers it first.
-    app.cfg.root = PathBuf::from("/loop");
-    app.cfg.notes_dir = PathBuf::from("/loop/docs/notes");
+    tests::root_in(&mut app, Path::new("/loop"), Path::new("/loop/docs/notes"));
     app.state.recent = vec![state::Opened {
         path: "docs/notes/2026-11-21-b.md".into(),
         at: chrono::Local::now(),

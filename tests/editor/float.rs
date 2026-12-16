@@ -1,5 +1,6 @@
 //! The new note in a float (docs/zendo/float.md): alt-n from every pane, only the float on the
 //! screen, esc saves and gives the screen back.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::file_act;
@@ -201,7 +202,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     assert_eq!(
         (
             a.docs.writer().mode(),
-            a.focus,
+            query::focus(&a),
             a.docs.writer().view().row(),
             a.docs.writer().view().anchor(),
             a.docs.writer().view().scroll()
@@ -254,13 +255,13 @@ async fn n_opens_the_float() {
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(
-        (a.docs.tree_view().view, a.focus),
+        (a.docs.tree_view().view, query::focus(&a)),
         (tree::View::Notes, Focus::Tree)
     );
     key(&mut a, KeyCode::Char('n'));
     assert!(in_float(&a), "n in the Notes view");
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, Focus::Tree, "back in the Notes view");
+    assert_eq!(query::focus(&a), Focus::Tree, "back in the Notes view");
     key(&mut a, KeyCode::Enter);
     assert!(
         a.docs.writer().float().is_none()
@@ -343,7 +344,7 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
     typ(&mut a, "Typed");
     a.on_paste("pasted".to_string());
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Claude,
         "the focus of the screen behind stays"
     );
@@ -359,7 +360,7 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (a.docs.writer().float().is_none(), a.focus),
+        (a.docs.writer().float().is_none(), query::focus(&a)),
         (true, Focus::Claude)
     );
     let _ = fs::remove_dir_all(&root);
@@ -496,7 +497,7 @@ async fn pane_keys_do_nothing_in_the_float() {
         "the same note"
     );
     key(&mut a, KeyCode::Tab);
-    assert_eq!(a.focus, Focus::Note, "tab does not move the focus");
+    assert_eq!(query::focus(&a), Focus::Note, "tab does not move the focus");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -853,7 +854,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
     assert!(
-        a.docs.writer().float().is_some() && a.overlays.has(overlays::Overlay::Help),
+        a.docs.writer().float().is_some() && query::overlays(&a).has(overlays::Overlay::Help),
         "the help over the float: {:?}",
         a.docs.writer().mode()
     );
@@ -883,7 +884,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
         });
     }
     assert!(
-        a.rekey.button().is_some(),
+        query::rekey(&a).button().is_some(),
         "the first click on a key of the help makes a button"
     );
     let _ = fs::remove_dir_all(&root);
@@ -927,7 +928,7 @@ async fn the_key_float_shows_over_the_float() {
         draw(&mut a, 120, 40);
     }
     assert!(
-        a.rekey.float().is_some(),
+        query::rekey(&a).float().is_some(),
         "two clicks on the key open the key float"
     );
     let screen = draw(&mut a, 120, 40).join("\n");
@@ -990,14 +991,15 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     // The first start with no music setting: the question opens once the output plays (LOFI-12).
     a.music_msg(music::Msg::Start(music::Output::Test));
     assert!(
-        a.overlays.has(overlays::Overlay::MusicQuestion),
+        query::overlays(&a).has(overlays::Overlay::MusicQuestion),
         "the question of the first start"
     );
     let at = click_on(&mut a, &Target::MusicAnswer(true));
     assert!(
-        !a.overlays.has(overlays::Overlay::MusicQuestion) && a.docs.writer().float().is_some(),
+        !query::overlays(&a).has(overlays::Overlay::MusicQuestion)
+            && a.docs.writer().float().is_some(),
         "the music answer at {at:?}: asking {}, float {}",
-        a.overlays.has(overlays::Overlay::MusicQuestion),
+        query::overlays(&a).has(overlays::Overlay::MusicQuestion),
         a.docs.writer().float().is_some()
     );
     let _ = fs::remove_dir_all(&root);
@@ -1077,7 +1079,7 @@ async fn say_in_the_float_leaves_the_focus_behind() {
         info::composer(&a).input().text()
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -1283,9 +1285,9 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     ctrl(&mut a, 'o');
     assert!(!a.agent.cli().running(0), "no Claude Code session");
     assert!(
-        a.red.iter().any(|m| m.contains("env: broken")),
+        query::red(&a).iter().any(|m| m.contains("env: broken")),
         "{:?}",
-        a.red
+        query::red(&a)
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -1347,7 +1349,7 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
         modifiers: KeyModifiers::NONE,
     };
     // The frame before the selection, at the time of the frame after it.
-    let at = a.now;
+    let at = query::now(&a);
     let frame = |app: &core_app::App| frame_at(app, at);
     let plain = frame(&a);
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), x));
@@ -1355,12 +1357,12 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     draw(&mut a, 160, 40);
     let model: &core_app::App = &a;
     assert!(
-        model.pointer.view(Default::default()).sel.is_some()
+        query::pointer(model).view(Default::default()).sel.is_some()
             && model.docs.writer().float().is_some(),
         "a selection in the float"
     );
     let before = model_stamp(model);
-    let buf = frame_at(model, model.now);
+    let buf = frame_at(model, query::now(model));
     assert_eq!(model_stamp(model), before);
     let rows: Vec<String> = (0..40)
         .map(|y| (0..160).map(|x| buf[(x, y)].symbol().to_string()).collect())
@@ -1435,9 +1437,9 @@ fn model_stamp(app: &core_app::App) -> String {
             w.float_number(),
             front,
             behind,
-            app.pointer.view(Default::default()).sel,
-            app.pointer.view(Default::default()).rows,
-            app.focus
+            query::pointer(app).view(Default::default()).sel,
+            query::pointer(app).view(Default::default()).rows,
+            query::focus(app)
         )
     )
 }

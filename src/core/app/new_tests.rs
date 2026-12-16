@@ -1,5 +1,6 @@
 //! The start: the first model from the config.
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, UserConfig, init};
+use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{fonts as app_fonts, step};
 use crate::core::fonts as core_fonts;
@@ -9,8 +10,27 @@ use std::path::Path;
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {
+    app_of(Config::default())
+}
+
+/// A unit test of the core puts the focus on `pane` and changes nothing else: the world of a test
+/// that no message makes, as the search moves it to the note and keeps the keys of the transcript
+/// (MODEL-3). A focus message also gives the keys of the chat to its input (PANES-46).
+pub(crate) fn focus_in(app: &mut App, pane: Focus) {
+    app.focus = pane;
+}
+
+/// A unit test gives the config of a model the folders `root` and `notes_dir`, while its documents
+/// keep the folders of its start: the world of the tests of the loop with two notes, which no
+/// message makes (MODEL-3). A model of `app_of` has the folders in its documents too.
+pub(crate) fn root_in(app: &mut App, root: &Path, notes_dir: &Path) {
+    (app.cfg.root, app.cfg.notes_dir) = (root.to_path_buf(), notes_dir.to_path_buf());
+}
+
+/// The model of a unit test: the start of a run with the config `cfg`, now.
+pub(crate) fn app_of(cfg: Config) -> App {
     init(
-        Config::default(),
+        cfg,
         &UserConfig::default(),
         Machine::default(),
         testing::now(),

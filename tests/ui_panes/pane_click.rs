@@ -1,5 +1,6 @@
 //! A click in a pane moves the focus and the keys there, as `tab` does (PANES-46); a click off a
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo};
@@ -71,7 +72,7 @@ fn a_click_in_the_transcript_gives_it_the_keys() {
     let (root, mut a) = three_panes("pane-click-transcript");
     let body = region(&a, Region::Panel);
     click(&mut a, body.x + 2, body.y + 1);
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert_eq!(input::key_pane(&a), Pane::Transcript);
     let _ = fs::remove_dir_all(&root);
 }
@@ -86,7 +87,7 @@ fn a_click_in_the_chat_input_takes_the_keys_from_the_transcript() {
     let chat = pane(&a, Focus::Claude);
     // The input box is under the transcript, above the bottom of the pane.
     click(&mut a, body.x + 4, chat.bottom() - 2);
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert_eq!(input::key_pane(&a), Pane::Chat);
     let _ = fs::remove_dir_all(&root);
 }
@@ -97,7 +98,7 @@ fn a_click_in_the_tree_below_its_rows_gives_it_the_keys() {
     let (root, mut a) = three_panes("pane-click-tree");
     let tree = pane(&a, Focus::Tree);
     click(&mut a, tree.x + 2, tree.bottom() - 1);
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     assert_eq!(input::key_pane(&a), Pane::Tree);
     let _ = fs::remove_dir_all(&root);
 }
@@ -110,12 +111,12 @@ fn a_click_in_the_note_takes_the_keys_from_the_chat() {
     click(&mut a, body.x + 2, body.y + 1);
     let note = region(&a, Region::Note);
     click(&mut a, note.x + 1, note.y);
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     assert_eq!(input::key_pane(&a), Pane::Read);
     // `tab` from the note comes into the chat at the input, as after a key.
     key(&mut a, KeyCode::Tab);
     draw(&mut a, 160, 30);
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert_eq!(input::key_pane(&a), Pane::Chat);
     let _ = fs::remove_dir_all(&root);
 }
@@ -138,7 +139,7 @@ async fn a_click_off_the_float_closes_it() {
         "a click off the float closes it"
     );
     assert_eq!(
-        (a.docs.writer().mode(), a.focus),
+        (a.docs.writer().mode(), query::focus(&a)),
         (Mode::Read, Focus::Note),
         "the screen as it was before the float"
     );
@@ -166,11 +167,14 @@ fn a_click_off_the_find_panel_closes_it() {
     draw(&mut a, 160, 30);
     click(&mut a, 40, 10);
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "a click in the panel keeps it"
     );
     click(&mut a, 0, 10);
-    assert_eq!((a.docs.writer().mode(), a.focus), (Mode::Read, Focus::Note));
+    assert_eq!(
+        (a.docs.writer().mode(), query::focus(&a)),
+        (Mode::Read, Focus::Note)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -178,7 +182,7 @@ fn a_click_off_the_find_panel_closes_it() {
 fn behind(a: &App) -> String {
     format!(
         "focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}",
-        a.focus,
+        query::focus(a),
         a.docs.writer().mode(),
         a.docs.tree_view().sel,
         a.docs.library_view().current.cloned(),

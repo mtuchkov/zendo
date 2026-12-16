@@ -11,7 +11,7 @@ use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, m
 use crate::agent;
 use crate::core::app::new::tests;
 use crate::core::app::query;
-use crate::core::app::{Cmd, FileOp, Focus, ViewMsg, fit, info};
+use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
 use crate::core::docs::{PlainMsg, TreePlain};
 use crate::core::{agent as core_agent, docs, library, tree};
 use crate::docs::disk;
@@ -732,7 +732,7 @@ fn chat() -> App {
     let mut app = tests::app();
     let open = Msg::agent(core_agent::Msg::View(ViewMsg::Open));
     let _ = sent(&mut app, [open, music_answered()]);
-    app.focus = Focus::Claude;
+    let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Claude))]);
     app
 }
 
@@ -1001,12 +1001,17 @@ async fn a_key_is_handled_while_a_command_runs() {
     *lock(&DELETED) = None;
     let (lets_go, ends) = sync_mpsc::channel::<()>();
     *lock(&DELETE) = (false, Some(ends));
-    let mut app = tests::app();
-    (app.cfg.root, app.cfg.notes_dir, app.state.tree) = (root.clone(), root.join("docs"), true);
+    let cfg = Config {
+        root: root.clone(),
+        notes_dir: root.join("docs"),
+        ..Config::default()
+    };
+    let mut app = tests::app_of(cfg);
+    app.state.tree = true;
     let fill = TreePlain::try_from(tree::Msg::Fill).expect("a request of a test");
     let first = sent(&mut app, [Msg::docs(PlainMsg::Tree(fill))]);
     let _ = sent(&mut app, [music_answered()]);
-    app.focus = Focus::Tree;
+    let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Tree))]);
     let mut start = Start {
         first,
         ..Start::default()

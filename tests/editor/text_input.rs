@@ -1,5 +1,6 @@
 //! Text input: the rich editors (the note in write mode, the chat input) format and go on with
 //! lists and code blocks; every one-line field has the keys of a text box (TEXT-1 to TEXT-11).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
@@ -192,7 +193,7 @@ async fn the_find_field_is_a_text_box() {
     let mut a = app(&root);
     draw(&mut a, 120, 30);
     alt(&mut a, '/');
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     typ(&mut a, "docs zendo");
     press(&mut a, KeyCode::Left, KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);

@@ -1,5 +1,6 @@
 //! Claude Code sessions in terminals that zendo owns (docs/zendo/sessions.md), with the mock command
 //! line `zendo-mock-cli` in the place of `claude`.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -290,12 +291,12 @@ async fn quit_asks_while_sessions_run() {
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "the first quit asks");
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|s| s.contains("Claude Code")),
         "{:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     assert!(a.agent.cli().running(0), "the session runs");
     ctrl(&mut a, 'q');

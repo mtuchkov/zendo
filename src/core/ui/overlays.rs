@@ -5,6 +5,7 @@ use super::{
     Theme, UnicodeWidthStr, draw_chip_view, draw_find, markdown,
 };
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::{info, worktree};
 
 pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
@@ -17,7 +18,7 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
     };
     let dim = Style::new().fg(t.dim);
     let mut lines = vec![Line::styled("THEME", dim), Line::raw("")];
-    let row = app.picker.view().list;
+    let row = query::picker(app).view().list;
     for (i, th) in THEMES.iter().enumerate() {
         let sel = Some(i) == row;
         let mut spans = vec![
@@ -50,7 +51,7 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 /// Under the themes: the tip while a font is missing or the terminal has no working recipe
 /// (FONT-37), and the font list with a working recipe (FONT-34). Keeps the rects of the list.
 fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<Line<'static>>) {
-    let shown = app.font_tip.view();
+    let shown = query::font_tip(app).view();
     fr.font_items.clear();
     lines.push(Line::raw(""));
     if shown.tip {
@@ -133,7 +134,7 @@ pub(super) fn draw_overlays(
     let theme = *info::theme(app);
     let on_float = |yes: bool| if yes { theme.on_float() } else { theme };
     for &super::Layer { overlay, area: r } in &lay.layers {
-        let over_float = app.overlays.over(Overlay::Help, Overlay::Float);
+        let over_float = query::overlays(app).over(Overlay::Help, Overlay::Float);
         match overlay {
             Overlay::Find if pass == super::Pass::Screen => {
                 fr.cover();

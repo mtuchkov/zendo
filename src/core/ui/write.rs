@@ -6,6 +6,7 @@ use super::{
     occurrences_on, paint, say_arrow, spec_button_on, stamp, tint, title_rows,
 };
 use crate::core::app::code_nav::occurrences;
+use crate::core::app::query;
 use crate::core::app::write_rows::RowSpan;
 use crate::core::app::{DEFAULT_WORDS, info, spec};
 use crate::text::decor::Decor;
@@ -77,7 +78,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
     if app.docs.writer().seen(pass).float().is_some()
-        || !(app.agent.view().shown() && app.focus == Focus::Claude)
+        || !(app.agent.view().shown() && query::focus(app) == Focus::Claude)
     {
         f.set_cursor_position((
             col.x + vx.min(wide.width as usize) as u16,

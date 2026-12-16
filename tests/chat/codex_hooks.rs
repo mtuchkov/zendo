@@ -1,5 +1,6 @@
 //! The hooks of zendo for Codex in a terminal (docs/zendo/codex-hooks.md): the mock command line in
 //! its Codex mode in the place of `codex`, and a Codex home of each test.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -84,7 +85,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 fn trusted(config: &Path) -> bool {
@@ -92,7 +93,7 @@ fn trusted(config: &Path) -> bool {
 }
 
 fn popup(a: &App) -> bool {
-    a.overlays.has(Overlay::CodexTrust)
+    query::overlays(a).has(Overlay::CodexTrust)
 }
 
 const USER: &str =
@@ -269,7 +270,7 @@ async fn no_is_kept_until_the_trust_changes() {
 
 /// The popup of the font recipe is open.
 fn recipe_popup(a: &App) -> bool {
-    a.overlays.has(Overlay::RecipeQuestion)
+    query::overlays(a).has(Overlay::RecipeQuestion)
 }
 
 // CMD-31: after the upgrade of the top bar, zendo asks in popups the questions that the upgrade
@@ -379,7 +380,7 @@ async fn no_codex_no_question_after_the_upgrade() {
     });
     wait(&mut a, "the question of the recipe", recipe_popup);
     wait(&mut a, "the answer of the check", |a| {
-        !a.machine.codex.pending()
+        !query::machine(a).codex.pending()
     });
     assert!(!popup(&a), "no question about Codex");
     assert!(!root.join("codex-home").exists());
@@ -440,7 +441,7 @@ async fn a_mark_asks_only_while_its_state_is_not_fine() {
     let mut c = app_on(&root, with_fonts);
     wait(&mut c, "the question of the recipe", recipe_popup);
     wait(&mut c, "the answer of the check", |c| {
-        !c.machine.codex.pending()
+        !query::machine(c).codex.pending()
     });
     // The check of the trust ran: it dropped the mark of the trust, and found the trust fine.
     assert_eq!(answers.retries(), slice::from_ref(&recipe_mark));

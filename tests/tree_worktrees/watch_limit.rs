@@ -1,5 +1,6 @@
 //! The question of the limit of the watches of the tree (docs/zendo/files/files-watch.md): it
 //! shows when the limit stops the watch, and an answer types its command in the F5 terminal.
+use zendo::core::app::query;
 
 use crate::common;
 use common::repo;
@@ -210,7 +211,7 @@ async fn busy_terminals_show_the_command() {
         });
     }
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         flash.contains("run: sudo sysctl -w fs.inotify.max_user_watches=32768"),
         "{flash}"

@@ -4,6 +4,7 @@ use super::{
     App, Block, Cache, Clear, Focus, Frame, Line, Paragraph, Pass, Rect, ScreenLayout, Span, Style,
     Theme, UnicodeWidthStr, draw_selection, draw_write,
 };
+use crate::core::app::query;
 use crate::core::app::{branch, info};
 use crate::keys::Pane;
 use crate::text::editor;
@@ -115,7 +116,7 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 fn draw_float_top(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
     let path = match app.docs.writer().seen(pass).path() {
         Some(p) => info::rel(app, p),
-        None => format!("{}/new note", info::rel(app, &app.cfg.notes_dir)),
+        None => format!("{}/new note", info::rel(app, &query::cfg(app).notes_dir)),
     };
     let esc = app.keys.first(Pane::Write, "done");
     let mut right = vec![

@@ -2,7 +2,7 @@
 //! VIEW-4, VIEW-6). The timing test is ignored; run it in release:
 //! `cargo test --release --lib thread_probe -- --ignored --nocapture`.
 use crate::core::app::new::tests;
-use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, step};
+use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
 use crate::core::shared::items;
 use crate::core::transcript::laid;
 use crate::core::{app, editor, transcript, ui};
@@ -90,7 +90,11 @@ pub(super) fn chat_app() -> (App, At) {
         at,
     );
     step::run(&mut app, chat::toggle_chat);
-    app.focus = Focus::Claude;
+    assert_eq!(
+        query::focus(&app),
+        Focus::Claude,
+        "the open chat has the keys"
+    );
     (app, at)
 }
 

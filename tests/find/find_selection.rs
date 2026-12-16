@@ -1,5 +1,6 @@
 //! Find with the selection (docs/zendo/find.md, FIND-19, FIND-20): `/` in read mode and `alt-/` put
 //! the selected text in the query, each line break as `⏎`, and the query finds the text across lines.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, key, repo};
@@ -64,7 +65,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     select_and_find(&mut a, one, two);
     assert_eq!(
         (
-            a.overlays.has(overlays::Overlay::Find),
+            query::overlays(&a).has(overlays::Overlay::Find),
             a.docs.find_view().query.text()
         ),
         (true, "• item one⏎• item two")
@@ -121,7 +122,7 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
         (
-            a.overlays.has(overlays::Overlay::Find),
+            query::overlays(&a).has(overlays::Overlay::Find),
             a.docs.find_view().query.text()
         ),
         (true, "- item one⏎- item two")
@@ -136,7 +137,7 @@ async fn slash_without_a_selection_opens_an_empty_query() {
     key(&mut a, KeyCode::Char('/'));
     assert_eq!(
         (
-            a.overlays.has(overlays::Overlay::Find),
+            query::overlays(&a).has(overlays::Overlay::Find),
             a.docs.find_view().query.text()
         ),
         (true, "")

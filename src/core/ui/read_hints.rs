@@ -1,11 +1,12 @@
 //! The read pane without notes: the hints of the first steps (PANES-28, PANES-29).
 use super::{App, Frame, Line, Modifier, Paragraph, Rect, Style, Theme};
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::keys;
 
 /// The first hint without notes: the key of a new note, and where notes go (PANES-28).
 fn no_notes_new(app: &App) -> String {
-    let dir = info::rel(app, &app.cfg.notes_dir);
+    let dir = info::rel(app, &query::cfg(app).notes_dir);
     app.keys
         .key(keys::Pane::Read, "new")
         .map_or(format!("A new note goes to {dir}."), |k| {

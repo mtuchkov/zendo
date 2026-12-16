@@ -5,6 +5,7 @@ use super::super::{Line, Theme};
 use super::{BlockState, Kept};
 use super::{Window, WindowOf, window};
 use crate::core::app::fit as app_fit;
+use crate::core::app::query;
 use crate::core::app::write_rows::{self, RowSpan};
 use crate::core::app::{App, Msg, step};
 use crate::core::docs::{self, EditorPlain, PlainMsg};
@@ -639,7 +640,7 @@ fn write_mode_on(body: &str, row: usize) -> App {
 /// The cursor of write mode goes to the line `row` with no message: the fit of the move waits.
 fn cursor_alone(app: &mut App, row: usize) {
     let cursor = EditorMsg::Cursor { row, col: 0 };
-    drop(app.docs.update(docs::Msg::Editor(cursor), app.now));
+    drop(app.docs.update(docs::Msg::Editor(cursor), query::now(app)));
 }
 
 // DOC-7, DOC-10, VIEW-7 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no

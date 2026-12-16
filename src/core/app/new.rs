@@ -93,6 +93,9 @@ pub struct Machine {
     pub after_upgrade: bool,
     /// The questions whose yes did not persist: they come again at this start (CMD-33).
     pub ask_again: Vec<String>,
+    /// The bytes past which an open note shows as plain rows (`Facts::plain_past`); none: the
+    /// budget of the windows of a document. A test lowers it.
+    pub plain_past: Option<u64>,
 }
 
 /// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
@@ -135,7 +138,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board, measured, dev, release, codex, answers, zendo, after_upgrade, ask_again, .. } = machine;
+    let Machine { version, dates, fonts, board, measured, dev, release, codex, answers, zendo, after_upgrade, ask_again, plain_past, .. } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
@@ -160,7 +163,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         syntaxes: Default::default(),
         agent: Agent::of(name_model, naming_off, terminals, root),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates, plain_past: None, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
+        machine: Facts { version, dates, plain_past, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
         screen: Size::new(80, 24),
         sized: false,
         unfit: false,

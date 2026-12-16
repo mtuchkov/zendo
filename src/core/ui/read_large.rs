@@ -7,6 +7,7 @@
 use super::{
     App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint,
 };
+use crate::core::app::query;
 use crate::core::docs::large;
 use crate::text::select::Region;
 
@@ -25,14 +26,14 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
     fr.regions.push((Region::Note, col));
     let (width, active) = (
         usize::from(col.width),
-        app.focus == Focus::Note && app.docs.writer().mode() != Mode::Write,
+        query::focus(app) == Focus::Note && app.docs.writer().mode() != Mode::Write,
     );
     let failed = failed.unwrap_or_default();
     let writing = app
         .docs
         .large()
         .writing()
-        .filter(|writing| writing.on() && app.focus == Focus::Note);
+        .filter(|writing| writing.on() && query::focus(app) == Focus::Note);
     let lines: Vec<Line> = rows
         .iter()
         .enumerate()

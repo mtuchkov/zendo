@@ -85,8 +85,8 @@ fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
 
 /// The words for the terminal after the exit: the files that another program deleted after their
 /// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
-/// when the exit ends.
-pub fn exit_words(app: &App) -> Option<String> {
+/// when the exit ends. The runtime and the tests read it through `query::exit_words` (CORE-3).
+pub(crate) fn exit_words(app: &App) -> Option<String> {
     let again = app.docs.writes().view().again;
     let names: Vec<String> = again
         .iter()

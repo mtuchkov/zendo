@@ -1,6 +1,7 @@
 //! The badge of the status bar and its key hints, from the keymap: the first key of each action
 //! (PANES-29).
 use super::{App, Cache, Color, Theme};
+use crate::core::app::query;
 use crate::core::app::{info, overlays};
 use crate::keys::Pane;
 
@@ -72,7 +73,7 @@ fn status_keys(app: &App, fr: &Cache, t: &Theme, of: &KeysOf) -> Bar {
     if of.drag {
         return mouse_selection(t);
     }
-    if app.overlays.has(overlays::Overlay::Find) {
+    if query::overlays(app).has(overlays::Overlay::Find) {
         return ("FIND", t.acc, list_keys(app, "open"));
     }
     if let Some(waits) = super::status_seq::sequence(app, t) {

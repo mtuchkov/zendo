@@ -1,5 +1,6 @@
 //! A new note and the files that are on the disk already (NOTE-35): the model knows only the
 //! notes that it loaded, so the runtime gives a new note a free file name.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::file_act;
@@ -10,7 +11,7 @@ use std::fs;
 use std::fs::Permissions;
 use std::path::Path;
 use zendo::atomic;
-use zendo::core::app::{Focus, Mode, conflict, sub};
+use zendo::core::app::{Focus, Mode, sub};
 
 use zendo::core::{app as core_app, docs, editor, library};
 use zendo::runtime::{Driver, clock, disk_look};
@@ -216,7 +217,7 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
     a.open_file(latin.clone());
     a.tick();
     a.focus_on(Focus::Note);
-    let flash = |a: &Driver| a.status.view().said.unwrap_or_default();
+    let flash = |a: &Driver| query::status(a).view().said.unwrap_or_default();
     assert!(
         flash(&a).contains("latin.md: the file is not UTF-8 text"),
         "{}",
@@ -286,7 +287,7 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
 
 /// The line of the status bar.
 fn said(a: &Driver) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 // WRITE-33, FAIL-4, FAIL-6 (S71-24): a refused open ends: the pane says why while it shows; the
@@ -554,7 +555,7 @@ async fn a_new_note_written_again_takes_a_free_name() {
         "no backup"
     );
     assert_eq!(
-        conflict::exit_words(&a),
+        query::exit_words(&a),
         None,
         "S76-22: a new note had no file that another program deleted"
     );

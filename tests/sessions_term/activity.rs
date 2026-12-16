@@ -1,5 +1,6 @@
 //! The activity of the agent in the chat (docs/zendo/activity.md): the status line with the step
 //! that runs, the time since the last news, and the failed steps.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -231,7 +232,7 @@ async fn a_question_away_rings_and_blinks() {
         request: 1,
         questions: vec![q],
     });
-    assert_eq!(a.attention.bells(), 1, "the bell");
+    assert_eq!(query::attention(&a).bells(), 1, "the bell");
     assert!(attention::blink(&a, 0).is_some(), "the blink of its button");
     let _ = fs::remove_dir_all(&root);
 }
@@ -322,7 +323,7 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
         let Some(wake) = wake::next_wake(&a).filter(|wake| *wake <= end) else {
             break;
         };
-        let at = wake.max(a.now.instant);
+        let at = wake.max(query::now(&a).instant);
         a.send_at(core_app::Msg::Tick, clock::at(at));
     }
     let mut term = ratatui::Terminal::new(TestBackend::new(400, 40)).unwrap();

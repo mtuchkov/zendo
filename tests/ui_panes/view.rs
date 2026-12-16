@@ -1,5 +1,6 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
+use zendo::core::app::query;
 
 use crate::common;
 
@@ -79,7 +80,7 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &App) -> Vec<String> {
             drop(ui::draw(
                 f,
                 app,
-                app.now,
+                query::now(app),
                 editor::Pass::Screen,
                 Decor::none(),
             ))
@@ -107,7 +108,7 @@ fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript)
         app.docs.writer().view().col(),
         app.docs.tree_view().sel,
         app.docs.tree_view().scroll,
-        app.focus,
+        query::focus(app),
         (
             app.agent.view().rows(app.agent.threads()).len(),
             transcript.cursor(),
@@ -225,12 +226,13 @@ async fn an_animation_changes_only_the_style() {
 async fn the_draw_does_not_change_the_time_of_the_model() {
     use std::time::Duration;
     let (root, a) = long_document("view-time");
-    let before = a.now;
+    let before = query::now(&a);
     let later = clock::at(before.instant + Duration::from_secs(90_000));
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     terminal.draw(|f| drop(a.draw_alone(f, later))).unwrap();
     assert_eq!(
-        a.now, before,
+        query::now(&a),
+        before,
         "the draw left the time of the model as it was"
     );
     let _ = fs::remove_dir_all(&root);

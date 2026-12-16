@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app::note_tabs::colors;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, info, note_tabs, overlays};
 use zendo::core::editor::read;
 use zendo::core::tabs::saved as tabs_saved;
@@ -116,7 +117,7 @@ fn saved_tabs(a: App, root: &Path) -> Vec<String> {
         file,
         model,
         "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     drop(a);
     tabs(&app(root)).0
@@ -342,7 +343,7 @@ async fn a_failed_save_at_a_tab_change_is_said() {
     alt(&mut a, ',');
     fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|f| f.contains("not saved")),
@@ -372,7 +373,10 @@ async fn a_click_on_the_help_changes_no_tab() {
         .expect("the tab of a.md");
     a.on_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
     draw(&mut a, 120, 30);
-    assert!(a.overlays.has(overlays::Overlay::Help), "the help is open");
+    assert!(
+        query::overlays(&a).has(overlays::Overlay::Help),
+        "the help is open"
+    );
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),

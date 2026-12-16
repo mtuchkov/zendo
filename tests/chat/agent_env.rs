@@ -1,6 +1,7 @@
 //! The agent environment (docs/zendo/agent-env.md) and the threads of the profiles
 //! (docs/zendo/agent-profiles.md): every agent that zendo starts gets the same variables, also in a
 //! worktree whose `.envrc` git ignores.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -274,7 +275,7 @@ async fn threads_are_kept_per_profile() {
     save(&old, &root);
     let mut work = with(Some("work"));
     assert_eq!(
-        work.state.session(&work.cfg.threads_key(), &key),
+        work.state.session(&query::cfg(&work).threads_key(), &key),
         None,
         "the thread without a profile is not the one of work"
     );
@@ -282,12 +283,16 @@ async fn threads_are_kept_per_profile() {
     save(&work, &root);
     let none = with(None);
     assert_eq!(
-        none.state.session(&none.cfg.threads_key(), &key).as_deref(),
+        none.state
+            .session(&query::cfg(&none).threads_key(), &key)
+            .as_deref(),
         Some("before-profiles")
     );
     let work = with(Some("work"));
     assert_eq!(
-        work.state.session(&work.cfg.threads_key(), &key).as_deref(),
+        work.state
+            .session(&query::cfg(&work).threads_key(), &key)
+            .as_deref(),
         Some("of-work")
     );
 }
@@ -485,21 +490,24 @@ fn the_messages_of_the_start_show_one_after_another() {
     let mut a = app_in(&root, AgentEnv::default());
     let ends = |a: &mut App| {
         // The tick of the root comes a second after the time of the flash is over.
-        let over = a.status.ends_at().unwrap() + Duration::from_secs(1);
+        let over = query::status(a).ends_at().unwrap() + Duration::from_secs(1);
         a.send_at(app::Msg::Tick, clock::at(over));
     };
     a.status_msg(status::Msg::SayEach(vec![
         "[keys] 1 problem(s)".to_string(),
         ".envrc: zendo skipped line 5".to_string(),
     ]));
-    assert_eq!(a.status.view().said.as_deref(), Some("[keys] 1 problem(s)"));
+    assert_eq!(
+        query::status(&a).view().said.as_deref(),
+        Some("[keys] 1 problem(s)")
+    );
     ends(&mut a);
     assert_eq!(
-        a.status.view().said.as_deref(),
+        query::status(&a).view().said.as_deref(),
         Some(".envrc: zendo skipped line 5")
     );
     ends(&mut a);
-    assert!(a.status.view().said.is_none());
+    assert!(query::status(&a).view().said.is_none());
 }
 
 // TRUST-10: at the start, zendo writes the records of the trust that it found into the log of the

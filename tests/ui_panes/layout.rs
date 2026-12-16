@@ -1,5 +1,6 @@
 //! The geometry of the screen is a pure function of the model: `update` and the view take it
 //! from the same function (chapter 6 of the zendo book).
+use zendo::core::app::query;
 
 use crate::common;
 
@@ -233,7 +234,7 @@ async fn the_core_handles_a_click_without_a_frame() {
         (row, 5),
         "the cursor is on the cell of the click"
     );
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -256,7 +257,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     let at = a.docs.writer().view().row();
     // The help over the panes.
     key(&mut a, KeyCode::F(1));
-    assert!(a.overlays.has(overlays::Overlay::Help));
+    assert!(query::overlays(&a).has(overlays::Overlay::Help));
     a.send(Msg::Resize {
         width: 100,
         height: 12,
@@ -453,10 +454,10 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     // `t` opens the theme picker beside the note, and `j` shows the next theme in it.
     key(&mut a, KeyCode::Char('t'));
     let start = model(&a);
-    let theme = a.picker.view().theme;
+    let theme = query::picker(&a).view().theme;
     key(&mut a, KeyCode::Char('j'));
     a.send(Msg::Tick);
-    assert_ne!(a.picker.view().theme, theme, "another theme shows");
+    assert_ne!(query::picker(&a).view().theme, theme, "another theme shows");
     assert!(
         Rc::ptr_eq(&start, &model(&a)),
         "another theme keeps the rows of the model"
@@ -547,7 +548,7 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
         row,
         "the cursor is on line 15"
     );
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         !flash.contains("has no line"),
         "a line of the file says nothing: {flash}"
@@ -576,7 +577,7 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
         last,
         "the row of the last line"
     );
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(
         flash, "the file has no line 6 anymore: ¯\\_(ツ)_/¯",
         "the status bar says why"

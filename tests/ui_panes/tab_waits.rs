@@ -9,6 +9,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs};
 use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
@@ -82,7 +83,7 @@ fn current(a: &App) -> String {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// A key whose commands the executor still works on: they are done with the next step.

@@ -1,5 +1,6 @@
 //! One text of the open document for read mode and write mode (DOC-1, DOC-2; plan 6.1 (b)): the
 //! note pane holds the document in read mode too, and the read view shows that text.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, ctrl, draw, key, open_step, read_view_is, repo, saved, typ, until};
@@ -1417,7 +1418,7 @@ async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
 /// The screen at `after` the time of the model, as text, and its buffer.
 fn screen_at(a: &mut Driver, after: Duration) -> (String, Buffer) {
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
-    let at = clock::at(a.now.instant + after);
+    let at = clock::at(query::now(a).instant + after);
     term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
     let buffer = term.backend().buffer().clone();
     (
@@ -1461,7 +1462,7 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     assert_ne!(one, two, "the style moves with the time");
     assert!(wake::frame_wait(&a).is_some(), "frames while it loads");
     for after in [99, 150] {
-        let _ = a.commands_of(Msg::Tick, clock::at(a.now.instant + ms(after)));
+        let _ = a.commands_of(Msg::Tick, clock::at(query::now(&a).instant + ms(after)));
         assert_eq!(
             wake::frame_wait(&a),
             Some(ms(60)),
@@ -1510,7 +1511,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
         })
     };
     let (first, wide) = open(a.waiting()).expect("the open");
-    let start = a.now.instant;
+    let start = query::now(&a).instant;
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let asked: Vec<_> = [(90u16, 10u64), (80, 20), (70, 30)]
         .into_iter()
@@ -1661,7 +1662,7 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     a.open_file(root.join(A));
     a.tick();
     a.open_waiting(root.join("src/x.rs"));
-    let start = a.now.instant;
+    let start = query::now(&a).instant;
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let _ = a.commands_of(
         Msg::Resize {
@@ -1742,7 +1743,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
     let (root, mut a) = long_note_in_write_mode("doc-text-open-fence");
     let before = a.docs.writer().renders();
     typ(&mut a, "``");
-    let at = a.now;
+    let at = query::now(&a);
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('`'), event::KeyModifiers::NONE)),
         at,
@@ -1766,7 +1767,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
     // the screen and the margin render at once, and no command goes out (DOC-25).
     for page in 0..3 {
         let before = a.docs.writer().renders();
-        let at = a.now;
+        let at = query::now(&a);
         let cmds = a.commands_of(
             Msg::Key(KeyEvent::new(KeyCode::PageDown, event::KeyModifiers::NONE)),
             at,
@@ -2196,7 +2197,7 @@ fn whole_write(a: &Driver, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>
 /// whole (DOC-10, DOC-17, DOC-25). The rows above the window that are not rendered count as their
 /// source lines, so the rows of the screen are the ones of the whole moved by the same rows.
 fn write_screen_is_whole(a: &mut Driver, when: &str) {
-    let screen = draw(a, a.screen.width, 50);
+    let screen = draw(a, query::screen(a).width, 50);
     let area = ui::layout(a, editor::Pass::Front)
         .editor_area()
         .expect("write mode shows");

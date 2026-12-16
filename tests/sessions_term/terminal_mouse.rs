@@ -1,5 +1,6 @@
 //! The mouse in a terminal (docs/zendo/terminal/terminal-mouse.md): the wheel and the selection, in the chat
 //! pane and on the full screen, with `/bin/sh` as the shell.
+use zendo::core::app::query;
 
 use crate::common;
 use common::waits::{tick_until_told, wait_for};
@@ -166,7 +167,7 @@ fn the_program_gets_the_mouse(name: &str, full: bool) {
     a.focus_on(Focus::Note);
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
     assert!(
-        full || a.focus == Focus::Claude,
+        full || query::focus(&a) == Focus::Claude,
         "TERM-47: the press gives the keys to the terminal in the chat pane"
     );
     mouse(
@@ -186,7 +187,7 @@ fn the_program_gets_the_mouse(name: &str, full: bool) {
     );
     draw(&mut a, W, H);
     assert!(
-        a.pointer.view(Default::default()).sel.is_none() && a.clip().is_none(),
+        query::pointer(&a).view(Default::default()).sel.is_none() && a.clip().is_none(),
         "zendo does not select text itself"
     );
     done(root, a);

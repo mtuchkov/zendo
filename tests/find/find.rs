@@ -1,6 +1,7 @@
 //! Find (docs/zendo/find.md): `alt-/` and `/` open the find panel; with an empty query it lists the
 //! recent files, with a query the files by path and then by text; the preview shows the selection.
 //! The search in the text runs on a worker: `settle_find` waits for it.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, draw_at, file_act, key, repo, typ};
@@ -160,7 +161,7 @@ async fn alt_slash_opens_find_from_every_pane() {
         }
         assert_eq!(
             (
-                a.overlays.has(overlays::Overlay::Find),
+                query::overlays(&a).has(overlays::Overlay::Find),
                 a.docs.find_view().query.text()
             ),
             (true, ""),
@@ -432,7 +433,7 @@ async fn esc_changes_nothing() {
     assert_eq!(
         (
             a.docs.writer().mode(),
-            a.focus,
+            query::focus(&a),
             a.docs.library_view().current.cloned(),
             (a.docs.writer().editor().row, a.docs.writer().editor().col)
         ),
@@ -497,9 +498,9 @@ async fn ignored_files_are_not_searched() {
 async fn slash_in_the_notes_list_opens_find() {
     let (root, mut a) = find_app("find-notes-list");
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     key(&mut a, KeyCode::Char('/'));
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -607,7 +608,7 @@ async fn the_find_panel_draws_on_a_low_terminal() {
     });
     a.open_file(root.join("docs/notes/2026-11-20-a.md"));
     key(&mut a, KeyCode::Char('/'));
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     for height in (1..10).rev() {
         a.send(Msg::Resize { width: 80, height });
         draw(&mut a, 80, height);
@@ -620,12 +621,12 @@ async fn the_find_panel_draws_on_a_low_terminal() {
 async fn esc_gives_the_focus_back() {
     let (root, mut a) = find_app("find-focus-back");
     a.toggle_tree();
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     alt(&mut a, '/');
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Tree,
         "the focus of the pane under the panel comes back"
     );

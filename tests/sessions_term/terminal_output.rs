@@ -1,5 +1,6 @@
 //! The result of the last command of a terminal (docs/zendo/terminal/terminal-output.md): `alt-o` in the input
 //! of a chat, the OSC 133 marks that the shell of the user sends, and a shell without marks.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -224,12 +225,12 @@ async fn no_result_puts_nothing() {
     alt(&mut a, 'o');
     assert_eq!(input(&a), "");
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|s| s.contains("no terminal")),
         "{:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     done(&root, &mut a);
 }

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use zendo::agent;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs};
 
 use zendo::core::editor;
@@ -170,7 +171,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     );
     ctrl_click(&mut a, "nothing", 2);
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|f| f.contains("#nothing is not found"))
@@ -274,7 +275,7 @@ async fn the_float_has_no_jumps() {
     assert!(a.docs.writer().float().is_some(), "the float stays");
     assert!(last_jump(&a).is_none());
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|f| f.contains("not from the float")),
@@ -334,6 +335,6 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
     a.agent_msg(AgentMsg::View(ViewMsg::Place { row, col }));
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     let _ = fs::remove_dir_all(&root);
 }

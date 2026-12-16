@@ -1,5 +1,6 @@
 //! A zendo app in a test: a repository in a temp folder, the mock agent, a test terminal, keys.
 #![allow(dead_code)]
+use zendo::core::app::query;
 
 pub mod claude;
 pub mod lsp;
@@ -135,7 +136,7 @@ pub fn on_branch(app: &mut App, branch: &str) {
             }
         })
         .expect("the look of the disk");
-    let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
+    let branches = vec![(query::cfg(app).root.clone(), Some(branch.to_string()))];
     app.send(core_app::Msg::docs(library::News::Seen(Box::new(
         disk::Seen {
             branches,
@@ -293,7 +294,7 @@ pub fn ask_slow_at(app: &mut App, asked: Instant) {
 /// `ask_slow_at` at the time `asked`; with none, at the time of the clock of the driver when the
 /// question goes (S81-84).
 fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
-    let focus = app.focus;
+    let focus = query::focus(app);
     app.focus_on(Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
@@ -392,7 +393,7 @@ pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
 /// that had it (CLAUDE-1).
 #[allow(dead_code)]
 pub fn start_agent(a: &mut App) {
-    let focus = a.focus;
+    let focus = query::focus(a);
     a.open_panel();
     a.focus_on(focus);
 }
@@ -407,7 +408,7 @@ pub fn follow_out(a: &mut App) {
             .find(|(name, _)| *name == "follow")
             .and_then(|(_, at)| at);
         let Some(at) = at else { return };
-        let now = a.now.instant;
+        let now = query::now(a).instant;
         a.send_at(
             core_app::Msg::Tick,
             clock::at(at.max(now + Duration::from_millis(20))),

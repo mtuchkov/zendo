@@ -15,6 +15,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 use zendo::core::app;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::find::FindMode;
 use zendo::core::lsp::{Shows, State};
@@ -28,7 +29,7 @@ fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
 
 /// The find panel shows its Symbols tab (NAV-6).
 fn symbols_tab(a: &App) -> bool {
-    a.overlays.has(overlays::Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
+    query::overlays(a).has(overlays::Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
 }
 
 fn active_tab(a: &App) -> Option<String> {
@@ -114,7 +115,7 @@ async fn each_jump_goes_and_comes_back(a: &mut App, root: &Path) {
         let before = jumps::landing(a);
         press(a, code, modifiers);
         until(a, &format!("the jump to {doc}"), |a| {
-            a.docs.library_view().current == Some(&a.cfg.root.join(doc))
+            a.docs.library_view().current == Some(&query::cfg(a).root.join(doc))
                 && a.docs.library_view().opening.is_none()
                 && jumps::landing(a) != before
         })
@@ -181,7 +182,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| {
         matches!(
-            rust(a, &a.cfg.root),
+            rust(a, &query::cfg(a).root),
             State::Reading {
                 percent: Some(42),
                 ..
@@ -192,7 +193,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
     assert!(matches!(lsp::shows(&a), Some(Shows::Reading { .. })));
     ctrl_click(&mut a, "fn main", 4);
     // The flash line says it as the request goes: it shows for a few seconds only.
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(flash.starts_with("rust-analyzer reads the code"), "{flash}");
     until(&mut a, "the request of the definition", |_| {
         p.log()
@@ -200,7 +201,7 @@ async fn the_progress_of_the_server_shows_in_the_tab_row() {
             .any(|m| m["method"] == "textDocument/definition")
     })
     .await;
-    let now = a.now;
+    let now = query::now(&a);
     let first = tab_row(&mut a, now);
     let later = app::At {
         instant: now.instant + Duration::from_millis(300),
@@ -310,7 +311,7 @@ async fn no_place_is_said_in_the_flash_line() {
     let p = mock("none", |_| Vec::new());
     let mut a = ready(&p, "").await;
     ctrl_click(&mut a, "Store::new", 2);
-    let said = |a: &App| a.status.view().said.unwrap_or_default();
+    let said = |a: &App| query::status(a).view().said.unwrap_or_default();
     until(
         &mut a,
         "the word that the server knows no definition",
@@ -508,7 +509,7 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     typ(&mut a, "a question");
     cancelled(&p, &mut a).await;
     assert_eq!(
-        (a.focus, current(&a, &p.root)),
+        (query::focus(&a), current(&a, &p.root)),
         (Focus::Claude, "src/main.rs".to_string())
     );
     assert!(!symbols_tab(&a));
@@ -742,7 +743,7 @@ async fn an_action_with_no_known_place_says_so() {
     key(&mut a, KeyCode::Esc);
     a.tick();
     press(&mut a, KeyCode::F(12), KeyModifiers::NONE);
-    let said = a.status.view().said.unwrap_or_default();
+    let said = query::status(&a).view().said.unwrap_or_default();
     assert!(said.contains("not known yet"), "{said}");
     assert!(
         !p.log()
@@ -757,7 +758,7 @@ async fn an_action_with_no_known_place_says_so() {
 async fn a_read_key_of_the_list_comes_before_a_global_key() {
     let (_p, mut a) = listed_with("read-key", 60, "[keys.read]\npage_down = \"ctrl-q\"\n").await;
     press(&mut a, KeyCode::Char('q'), KeyModifiers::CONTROL);
-    assert!(!a.quit, "ctrl-q pages the list and does not quit");
+    assert!(!query::quit(&a), "ctrl-q pages the list and does not quit");
     assert!(selected(&a) > 1, "a page: {}", selected(&a));
 }
 
@@ -780,10 +781,13 @@ async fn the_list_closes_when_the_user_changes_the_session() {
     let (_p, mut a) = listed("leave-list", 3).await;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
     assert_eq!(a.state.session, 1);
-    assert!(!a.overlays.has(overlays::Overlay::Find), "the panel closed");
+    assert!(
+        !query::overlays(&a).has(overlays::Overlay::Find),
+        "the panel closed"
+    );
     assert!(a.docs.find_view().tab.is_none());
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Claude,
         "the focus of the new session, not the one under the panel"
     );
@@ -795,7 +799,7 @@ async fn the_list_closes_when_the_user_changes_the_session() {
 async fn the_find_panel_cancels_the_request_that_waits() {
     let (p, mut a) = waiting("leave-find").await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     cancelled(&p, &mut a).await;
     key(&mut a, KeyCode::Esc);
     a.tick();

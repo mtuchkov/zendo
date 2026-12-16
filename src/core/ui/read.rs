@@ -8,6 +8,7 @@ use super::{
     held_editor, markdown, memo, model_text, read_plan_lit, review_lines, say_row,
 };
 use crate::core::app::code_nav::occurrences;
+use crate::core::app::query;
 use crate::core::app::{info, spec, version};
 use crate::docs::notes;
 use crate::docs::tree::worktree;
@@ -114,7 +115,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         draw_over_limit(f, app, fr, t, area, col, y0.max(col.y as i64) as u16);
     }
     // The cursor and the selection show only where the keys go.
-    let active = info::reads(app, pass) && app.focus == Focus::Note;
+    let active = info::reads(app, pass) && query::focus(app) == Focus::Note;
     let marks = confusing_rows(
         app,
         &info::rel(app, &note.path),

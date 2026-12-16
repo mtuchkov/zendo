@@ -1,6 +1,6 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
-use crate::core::app::{App, Cmd, Mode, Msg, cli, conflict, fit, overlays, query, step};
+use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
 use crate::runtime::perform::Context;
@@ -299,8 +299,7 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes-float");
+    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-float"), ..Config::default() });
     sent(&mut app, [float_msg()]).into_iter().for_each(|c| executor.run(c));
     let key = |app: &mut App, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
     for c in "fails".chars() {
@@ -463,8 +462,7 @@ async fn the_quit_saves_once_before_the_wait() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes-once");
+    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-once"), ..Config::default() });
     let key = |app: &mut App, executor: &Executor, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
     let cmds = sent(&mut app, [float_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
@@ -483,8 +481,7 @@ async fn the_quit_from_the_find_panel_saves_first() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes-find");
+    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-find"), ..Config::default() });
     let run = |app: &mut App, executor: &Executor, msg: Msg| sent(app, [msg]).into_iter().for_each(|c| executor.run(c));
     run(&mut app, &executor, write_new_msg());
     let key = |app: &mut App, executor: &Executor, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
@@ -552,8 +549,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes-picker");
+    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-picker"), ..Config::default() });
     let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
     let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
@@ -583,8 +579,7 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app();
-    app.cfg.notes_dir = PathBuf::from("/exit/notes-read");
+    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-read"), ..Config::default() });
     let run = |app: &mut App, executor: &Executor, msg: Msg| sent(app, [msg]).into_iter().for_each(|c| executor.run(c));
     let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
     run(&mut app, &executor, write_new_msg());
@@ -618,7 +613,7 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
         let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
         let limit = Duration::from_millis(400);
         assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await, None, "no quit");
-        app.quit = true;
+        quit(&mut app, &executor);
         let asked = Instant::now();
         let first = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
         assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
@@ -630,8 +625,9 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
         let second = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
         assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
         let took = start.elapsed();
-        app.quit = false;
-        assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
+        // A model with no quit asked.
+        let mut calm = tests::app();
+        assert_eq!(leaving(&mut calm, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
         assert_eq!(deadline, None, "a call with no quit clears the deadline");
         over("the deadline of the first call holds", took, Duration::from_millis(300))
     })
@@ -645,12 +641,14 @@ async fn a_failed_write_is_no_write_that_runs() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = tests::app();
+    // The failure of the write stops the first quit; the second quit tries the text again, and its
+    // failure stops nothing: the quit stays asked with a failed write (S76-3, S76-12).
     write_of(&mut app, &executor, "failed.md", "fails\n");
-    while query::docs(&app).writes().unsaved().next().is_none() {
-        let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
-        step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
-    }
-    app.quit = true;
+    quit(&mut app, &executor);
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Stays, "the failure stops the first quit");
+    quit(&mut app, &executor);
+    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Ends, "the second failure stops nothing");
+    assert!(query::quit(&app) && query::docs(&app).writes().unsaved().next().is_some(), "the quit is asked, with a failed write");
     drop(step::update(&mut app, Msg::Resize { width: 100, height: 20 }, clock::now()));
     assert!(!screen(&app).contains("saving"), "a failed write runs no more");
     write_of(&mut app, &executor, "runs.md", "never\n");
@@ -1011,7 +1009,7 @@ async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
             let _ = fs::remove_dir_all(&root);
             assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
             assert_eq!(found, [Some("# A\nmore\n".to_string()), Some("other\n".to_string()), None]);
-            let words = conflict::exit_words(&app).unwrap_or_default();
+            let words = query::exit_words(&app).unwrap_or_default();
             assert!(words.contains("a.md") && words.contains("exists"), "{words}");
             over("the exit ends at once", took, Duration::from_secs(2))
         }
@@ -1069,7 +1067,7 @@ async fn a_held_save_does_not_go_against_a_file_of_another_program() {
     let _ = fs::remove_dir_all(&root);
     assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
     assert_eq!(found, [None, Some("# A\nmore\n".to_string()), Some("foreign\n".to_string()), None]);
-    let words = conflict::exit_words(&app).unwrap_or_default();
+    let words = query::exit_words(&app).unwrap_or_default();
     assert!(words.contains("c.md") && words.contains("exists"), "{words}");
 }
 
@@ -1085,7 +1083,7 @@ fn a_way_out_names_a_refused_move_and_not_its_held_move() {
     drop(executor);
     let _ = fs::remove_dir_all(&root);
     assert!(!given.as_deref().unwrap_or_default().contains("move of"), "{given:?}");
-    let words = conflict::exit_words(&app).unwrap_or_default();
+    let words = query::exit_words(&app).unwrap_or_default();
     assert!(words.contains("a.md") && words.contains("exists"), "{words}");
 }
 

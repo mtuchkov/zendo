@@ -4,7 +4,9 @@
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
-use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, selection, step, wake};
+use crate::core::app::new::tests as app_tests;
+use crate::core::app::query;
+use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selection, step, wake};
 use crate::core::transcript::laid::COUNT_BYTES;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, editor, picker, transcript, ui};
@@ -896,8 +898,10 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
         }
         (0..10).for_each(|_| press(&mut app, KeyCode::PageUp, at));
         let kept = screen(&app, at).0;
-        let other = (app.picker.view().theme + 1) % 2;
-        app.picker.update(picker::Msg::Show(other));
+        let other = (query::picker(&app).view().theme + 1) % 2;
+        step::run(&mut app, |app, cmds| {
+            modes::picker_msg(app, cmds, picker::Msg::Show(other))
+        });
         tick(&mut app, at);
         assert_eq!(screen(&app, at).0, kept, "{fronts} items in front");
     }
@@ -1109,7 +1113,7 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
                 .any(|row| row.contains("First new")),
         "the rows wait below the frozen rows: {new}"
     );
-    app.focus = Focus::Note;
+    app_tests::focus_in(&mut app, Focus::Note);
     tick(&mut app, at);
     let at = follow_out(&mut app, at);
     assert!(
@@ -1148,7 +1152,7 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
     act(&mut app, "select", at);
     (0..3).for_each(|_| act(&mut app, "up", at));
     let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
-    app.focus = Focus::Note;
+    app_tests::focus_in(&mut app, Focus::Note);
     for cycle in 0..60 {
         tick(&mut app, at);
         assert_eq!(
@@ -1174,7 +1178,7 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
         "counts arrived meanwhile: {} guesses",
         guesses(&app)
     );
-    app.focus = Focus::Claude;
+    app_tests::focus_in(&mut app, Focus::Claude);
     tick(&mut app, at);
     assert_eq!(
         (cursor_text(&app), selection::transcript_text(&mut app)),
@@ -1196,7 +1200,7 @@ fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
     act(&mut app, "select", at);
     (0..2).for_each(|_| act(&mut app, "up", at));
     let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
-    app.focus = Focus::Note;
+    app_tests::focus_in(&mut app, Focus::Note);
     tick(&mut app, at);
     let step = transcript::Msg::Step {
         key: key.clone(),

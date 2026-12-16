@@ -6,6 +6,7 @@ use super::{
 };
 use crate::board::ids;
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::work::names;
 use crate::core::app::{SESSIONS, attention, hold, side_info};
 use crate::core::ui::thread;
@@ -149,7 +150,7 @@ pub(crate) fn draw_pane_terminal(
         .cli()
         .with_screen(n, |s| paint(s, f.buffer_mut(), body))
         .flatten();
-    if let Some(pos) = pos.filter(|_| app.focus == Focus::Claude) {
+    if let Some(pos) = pos.filter(|_| query::focus(app) == Focus::Claude) {
         f.set_cursor_position(pos);
     }
     fr.regions.push((select::Region::Panel, body));
@@ -206,7 +207,7 @@ pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     }
     .to_string();
     let key_n = app::session_key(n);
-    let bg = app.bg.of(&key_n).count();
+    let bg = query::bg(app).of(&key_n).count();
     if bg > 0 && key_n != side_info::thread_key(app) {
         mark.push_str(&format!(" ⏵{bg}"));
     }
@@ -275,7 +276,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At),
         Style::new().fg(t.dim),
     ));
     // A message of zendo, such as a turn that did not stop (HANDOFF-6).
-    if let Some(msg) = app.status.view().said {
+    if let Some(msg) = query::status(app).view().said {
         spans.push(Span::styled(format!("   {msg}"), Style::new().fg(t.acc)));
     }
     f.render_widget(

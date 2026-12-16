@@ -4,7 +4,7 @@ use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, write_large};
 use crate::docs::disk::Source;
-use crate::runtime::clock;
+use crate::runtime::{clock, machine};
 use crate::test_folder;
 use crate::text::decor::Highlight;
 use ratatui::backend::TestBackend;
@@ -59,7 +59,7 @@ fn a_large_file_opens_from_its_windows() {
         height: 30,
     });
     a.open_file(path.clone());
-    a.arrange(|app| app.focus = Focus::Note);
+    a.focus_on(Focus::Note);
     assert!(
         info::note(&a).is_none() && query::docs(&a).body_of(&path).is_none(),
         "no note holds the text"
@@ -118,7 +118,7 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         height: 30,
     });
     a.open_file(grow.clone());
-    a.arrange(|app| app.focus = Focus::Note);
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let grown: String = "# Grow\n\nfirst\n".to_string()
@@ -174,15 +174,19 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         user_config: root.join("zendo-config.toml"),
         programs: Default::default(),
     };
-    let mut a = Driver::new(config).unwrap();
+    // The note shows as plain rows past 64 KiB, in place of the budget of the windows.
+    let small = app::Machine {
+        plain_past: Some(64 << 10),
+        ..machine()
+    };
+    let mut a = Driver::on_machine(config, small).unwrap();
     a.context.large = 64 << 10;
-    a.arrange(|app| app.machine.plain_past = Some(64 << 10));
     a.send(app::Msg::Resize {
         width: 100,
         height: 30,
     });
     a.open_file(grow.clone());
-    a.arrange(|app| app.focus = Focus::Note);
+    a.focus_on(Focus::Note);
     assert!(
         !screen(&a).contains("**bold**"),
         "a note within the budget shows its markdown"

@@ -1,6 +1,7 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
 use crate::common::session_key;
+use zendo::core::app::query;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -665,7 +666,7 @@ fn a_message_of_the_status_bar_goes_after_its_time(core: &mut core_app::App, res
     );
     step::update(core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
     assert!(
-        core.status.view().said.is_none() && wake::next_wake(core).is_none(),
+        query::status(core).view().said.is_none() && wake::next_wake(core).is_none(),
         "the timer message ended it"
     );
 }
@@ -807,7 +808,10 @@ fn the_size_of_the_terminal_comes_as_a_message() {
         },
         at,
     );
-    assert_eq!((core.screen.width, core.screen.height), (132, 43));
+    assert_eq!(
+        (query::screen(&core).width, query::screen(&core).height),
+        (132, 43)
+    );
     step::update(
         &mut core,
         Msg::Resize {
@@ -816,7 +820,10 @@ fn the_size_of_the_terminal_comes_as_a_message() {
         },
         later(at, 10),
     );
-    assert_eq!((core.screen.width, core.screen.height), (80, 24));
+    assert_eq!(
+        (query::screen(&core).width, query::screen(&core).height),
+        (80, 24)
+    );
 }
 
 /// A fake service of the screens: it records each start and each stop of a source.
@@ -1114,28 +1121,28 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
 /// A message of the agent group to a bare core, as its parent sends one; the commands that it asks
 /// for are not done.
 fn agent(core: &mut core_app::App, msg: core_agent::Msg) {
-    let at = core.now;
+    let at = query::now(core);
     drop(step::update(core, Msg::agent(msg), at));
 }
 
 /// A message of the tree to a bare core, at the time of the model, as a key or a click sends it:
 /// the commands of the step.
 fn tree_msg(core: &mut core_app::App, msg: core_tree::Msg) -> Vec<core_app::Cmd> {
-    let at = core.now;
+    let at = query::now(core);
     let plain = TreePlain::try_from(msg).expect("a request of a test");
     step::update(core, Msg::docs(PlainMsg::Tree(plain)), at)
 }
 
 /// The documents are read again, at the time of the model: the commands of the step.
 fn reload(core: &mut core_app::App) -> Vec<core_app::Cmd> {
-    let at = core.now;
+    let at = query::now(core);
     let msg = Msg::docs(PlainMsg::Library(LibraryPlain::Reload));
     step::update(core, msg, at)
 }
 
 /// The message of the status bar, or no text.
 fn flash(core: &core_app::App) -> String {
-    core.status.view().said.unwrap_or_default()
+    query::status(core).view().said.unwrap_or_default()
 }
 
 // FAIL-1, FAIL-4: a notes folder that the runtime cannot read keeps the documents of the model;
@@ -1334,8 +1341,7 @@ fn a_scan_places_its_new_group_in_a_thread() {
         exist: Vec::new(),
     };
     step::update(&mut core, Msg::Background(scan), at);
-    let found: Vec<_> = core
-        .bg
+    let found: Vec<_> = query::bg(&core)
         .list()
         .iter()
         .map(|b| (b.pgid, b.label.clone(), b.key.clone()))
@@ -1354,13 +1360,16 @@ fn a_command_that_failed_shows_its_failure() {
         error: "a defect in zendo: no file".into(),
     };
     step::update(&mut core, Msg::Status(failed), at);
-    let shown = core.status.view().said.unwrap_or_default();
+    let shown = query::status(&core).view().said.unwrap_or_default();
     assert!(
         shown.contains("Tips") && shown.contains("a defect in zendo: no file"),
         "the status bar: {shown:?}"
     );
     step::update(&mut core, Msg::Tick, later(at, 100));
-    assert!(core.status.view().said.is_some(), "the model goes on");
+    assert!(
+        query::status(&core).view().said.is_some(),
+        "the model goes on"
+    );
 }
 
 // MSG-1: each event of the terminal becomes a message, a value that says what occurred.
@@ -1635,8 +1644,7 @@ fn select(a: &mut App, rel: &str) {
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.
 fn has_note(a: &App, root: &Path, rel: &str) -> bool {
-    let said = a
-        .status
+    let said = query::status(a)
         .view()
         .said
         .is_some_and(|text| text.contains("deleted"));
@@ -1764,7 +1772,7 @@ fn the_result_of_a_command_comes_back_as_a_message() {
         result: Err(Refusal::Failed("permission denied".into())),
     });
     assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
-    let said = a.status.view().said.unwrap_or_default();
+    let said = query::status(&a).view().said.unwrap_or_default();
     assert!(
         said.starts_with("delete failed"),
         "the failure shows: {said}"

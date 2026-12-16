@@ -1,5 +1,6 @@
 //! The config file of the user that the app reads and writes: the file that `Config` names, not
 //! the `~/.zendo/config.toml` of the user who runs the tests (AGENTS.md, Tests).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{config, repo};
@@ -34,8 +35,12 @@ fn the_app_reads_the_config_file_that_config_names() {
     fs::write(&file, "music = false\nsound = false\n").unwrap();
     let mut a = app_with_config(&root, file);
     a.music_msg(music::Msg::Start(music::Output::Test));
-    assert_eq!(a.music.state(), music::State::Stopped, "music = false");
-    assert!(!a.attention.sound(), "sound = false");
+    assert_eq!(
+        query::music(&a).state(),
+        music::State::Stopped,
+        "music = false"
+    );
+    assert!(!query::attention(&a).sound(), "sound = false");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -45,12 +50,12 @@ fn without_the_config_file_the_app_starts_with_the_defaults() {
     let root = repo("user-config-none", &[]);
     let mut a = app_with_config(&root, root.join("zendo-config.toml"));
     a.music_msg(music::Msg::Start(music::Output::Test));
-    let asks = a.overlays.has(app::overlays::Overlay::MusicQuestion);
+    let asks = query::overlays(&a).has(app::overlays::Overlay::MusicQuestion);
     assert!(
-        a.music.state() == music::State::Plays && asks,
+        query::music(&a).state() == music::State::Plays && asks,
         "the music plays and the question comes"
     );
-    assert!(a.attention.sound());
+    assert!(query::attention(&a).sound());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -62,10 +67,10 @@ fn the_settings_go_to_the_config_file_that_config_names() {
     let a = app_with_config(&root, file.clone());
     assert_eq!(
         [
-            a.attention.config(),
-            a.music.config(),
-            a.tips.config(),
-            &a.rekey.config().to_path_buf()
+            query::attention(&a).config(),
+            query::music(&a).config(),
+            query::tips(&a).config(),
+            &query::rekey(&a).config().to_path_buf()
         ],
         [&file; 4]
     );
@@ -92,10 +97,10 @@ fn a_default_app_names_no_config_file() {
     let none = PathBuf::new();
     assert_eq!(
         [
-            a.attention.config(),
-            a.music.config(),
-            a.tips.config(),
-            &a.rekey.config().to_path_buf()
+            query::attention(&a).config(),
+            query::music(&a).config(),
+            query::tips(&a).config(),
+            &query::rekey(&a).config().to_path_buf()
         ],
         [&none; 4]
     );
@@ -125,9 +130,12 @@ fn the_buttons_write_the_file_that_sets_the_setting() {
         ..config(&root)
     })
     .unwrap();
-    assert!(!a.attention.sound(), "sound = false of the profile");
+    assert!(
+        !query::attention(&a).sound(),
+        "sound = false of the profile"
+    );
     a.tips_msg(tips::Msg::Start);
-    assert!(!a.tips.open(), "tips = false of the profile");
+    assert!(!query::tips(&a).open(), "tips = false of the profile");
     a.attention_msg(attention::Msg::ToggleSound);
     assert_eq!(
         fs::read_to_string(root.join("profiles/work.toml")).unwrap(),

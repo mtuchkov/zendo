@@ -12,6 +12,7 @@ use ratatui::layout::Rect;
 use ratatui::{Terminal, buffer};
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, fit};
 use zendo::core::docs::Cmd::Work as WorkAsk;
 use zendo::core::docs::{PlainMsg, WorkPlain};
@@ -244,7 +245,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     draw(&mut a, W, H);
     let (scroll, sel, shown) = (
         a.docs.work_view().scroll,
-        a.pointer.view(Default::default()).sel,
+        query::pointer(&a).view(Default::default()).sel,
         text(&cells(&a), body),
     );
     assert!(
@@ -267,7 +268,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     assert_eq!(
         (
             a.docs.work_view().scroll,
-            a.pointer.view(Default::default()).sel
+            query::pointer(&a).view(Default::default()).sel
         ),
         (scroll, sel),
         "before the answer"
@@ -282,7 +283,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     assert_eq!(
         (
             a.docs.work_view().scroll,
-            a.pointer.view(Default::default()).sel
+            query::pointer(&a).view(Default::default()).sel
         ),
         (scroll, sel),
         "after the answer"

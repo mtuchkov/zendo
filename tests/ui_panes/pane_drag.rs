@@ -1,4 +1,5 @@
 //! A drag of the edge between two panes changes the width of the pane (PANES-10).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, repo};
@@ -45,7 +46,10 @@ fn dragging_the_chat_edge_left_widens_the_chat() {
         let x = (edge as i32 + off) as u16;
         mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x);
         assert!(
-            a.pointer.view(Default::default()).grabbed.is_some(),
+            query::pointer(&a)
+                .view(Default::default())
+                .grabbed
+                .is_some(),
             "a press {off} columns off the edge grabs it"
         );
         mouse(&mut a, MouseEventKind::Drag(MouseButton::Left), x - 10);

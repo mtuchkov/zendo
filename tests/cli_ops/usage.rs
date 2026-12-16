@@ -1,6 +1,7 @@
 //! Usage counts (docs/zendo/usage.md): each action of the keymap becomes an event of the telemetry
 //! log with its pane, its action and its trigger, at the place where it runs; zendo never reads the
 //! log.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{draw, key, measured_app, repo, typ};
@@ -221,7 +222,7 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     a.drawn_at(a.now().instant);
     a.telemetry_mut()
         .tick(Instant::now() + Duration::from_secs(16));
-    assert_eq!(a.status.view().said, None, "no message");
+    assert_eq!(query::status(&a).view().said, None, "no message");
     assert_eq!(draw(&mut a, 120, 40), before, "the screen is as before");
     alt(&mut a, 'b');
     assert_eq!(
@@ -230,7 +231,11 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
         "the next action works and counts"
     );
     a.end_telemetry();
-    assert_eq!(a.status.view().said, None, "no message at the exit");
+    assert_eq!(
+        query::status(&a).view().said,
+        None,
+        "no message at the exit"
+    );
     let _ = fs::remove_file(&data);
     clean(&[&root]);
 }

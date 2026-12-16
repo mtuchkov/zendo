@@ -3,6 +3,7 @@ use super::{
     App, Cache, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Region, Style,
     Theme, UnicodeWidthStr,
 };
+use crate::core::app::query;
 use crate::core::app::work;
 use crate::keys::Pane;
 use std::path::Path;
@@ -112,7 +113,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 /// The head of the delta: the name of the file, and the key that asks about the delta, lit while
 /// the delta has the focus.
 fn draw_delta_head(f: &mut Frame, app: &App, t: &Theme, head: Rect) {
-    let focused = app.focus == Focus::Delta;
+    let focused = query::focus(app) == Focus::Delta;
     let name = app
         .docs
         .library_view()

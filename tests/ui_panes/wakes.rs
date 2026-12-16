@@ -2,6 +2,7 @@
 //! `next_wake`. Each test here runs the model as the program does, by its timers alone, and
 //! waits for one timed change; a timer that is not in `wake::timers` never fires in the program,
 //! and its test fails.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, ask_slow, repo};
@@ -33,7 +34,7 @@ fn later(at: At, millis: u64) -> At {
 /// `name` has another time or is over. The commands of these steps, and the time of the last.
 fn run_out(a: &mut Driver, name: &str) -> (Vec<Cmd>, Instant) {
     let due = timer(a, name).unwrap_or_else(|| panic!("the timer {name} does not run"));
-    let (mut commands, mut last) = (Vec::new(), a.now.instant);
+    let (mut commands, mut last) = (Vec::new(), query::now(a).instant);
     for _ in 0..50 {
         let Some(wake) = next_wake(a).filter(|_| timer(a, name) == Some(due)) else {
             break;
@@ -265,7 +266,7 @@ async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
     a.tick();
     a.open_waiting(root.join("big/loads.md"));
 
-    let resized = later(clock::at(a.now.instant), 10);
+    let resized = later(clock::at(query::now(&a).instant), 10);
     let _ = a.commands_of(
         Msg::Resize {
             width: 70,

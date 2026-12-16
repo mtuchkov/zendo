@@ -1,4 +1,5 @@
 //! The active panel and its mode (docs/zendo/internals/active-panel-and-overlays.md).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, file_act, key, repo, typ};
@@ -46,7 +47,7 @@ async fn the_mode_belongs_to_its_panel() {
     a.focus_on(Focus::Note);
     assert_eq!(
         (
-            a.focus,
+            query::focus(&a),
             a.docs.writer().mode(),
             a.docs.writer().editor().text()
         ),
@@ -73,7 +74,7 @@ async fn the_mode_belongs_to_its_panel() {
 fn state(a: &Driver) -> String {
     format!(
         "{:?} {:?} {:?} {:?} {:?} {:?}",
-        a.focus,
+        query::focus(a),
         a.docs.writer().mode(),
         a.docs.writer().editor().text(),
         a.docs.writer().view().cursor(),
@@ -256,10 +257,10 @@ async fn the_key_of_the_help_closes_the_help() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     press(&mut a, KeyCode::Char('?'), KeyModifiers::ALT);
-    assert!(a.overlays.has(overlays::Overlay::Help));
+    assert!(query::overlays(&a).has(overlays::Overlay::Help));
     press(&mut a, KeyCode::Char('?'), KeyModifiers::ALT);
     assert!(
-        !a.overlays.has(overlays::Overlay::Help),
+        !query::overlays(&a).has(overlays::Overlay::Help),
         "the second alt-? closes it"
     );
     let _ = fs::remove_dir_all(&root);
@@ -273,14 +274,16 @@ async fn the_music_key_works_in_the_float() {
     let mut a = app(&root);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     assert!(a.docs.writer().float().is_some());
-    let before = a.music.state();
+    let before = query::music(&a).state();
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
-    let said = a
-        .status
+    let said = query::status(&a)
         .view()
         .said
         .is_some_and(|text| text.contains("music"));
-    assert!(a.music.state() != before || said, "alt-m in the float");
+    assert!(
+        query::music(&a).state() != before || said,
+        "alt-m in the float"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -358,7 +361,7 @@ async fn the_chat_closes_the_theme_picker() {
     key(&mut a, KeyCode::Char('j'));
     let shown = info::theme(&a).name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
-    assert!(!a.picker.open(), "the chat closed the picker");
+    assert!(!query::picker(&a).open(), "the chat closed the picker");
     assert_eq!(
         info::theme(&a).name,
         shown,
@@ -369,7 +372,10 @@ async fn the_chat_closes_the_theme_picker() {
     key(&mut a, KeyCode::Char('t'));
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
-    assert!(a.picker.open(), "the picker behind the float stays");
+    assert!(
+        query::picker(&a).open(),
+        "the picker behind the float stays"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -389,7 +395,10 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     key(&mut a, KeyCode::Char('j'));
     let shown = info::theme(&a).name;
     a.open_file(root.join(b));
-    assert_eq!((a.picker.open(), info::theme(&a).name), (false, shown));
+    assert_eq!(
+        (query::picker(&a).open(), info::theme(&a).name),
+        (false, shown)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -445,7 +454,7 @@ async fn an_open_with_the_theme_picker_asks_for_one_wrap() {
     key(&mut a, KeyCode::Char('t'));
     a.open_waiting(root.join("other/b.md"));
 
-    let start = a.now;
+    let start = query::now(&a);
     let later = clock::at(start.instant + Duration::from_millis(400));
     let mut asked = a.commands_of(core_app::Msg::Tick, start);
     asked.extend(a.commands_of(core_app::Msg::Tick, later));

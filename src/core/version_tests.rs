@@ -28,6 +28,19 @@ fn the_version_runs_alone() {
     assert!(u.upgrade_now());
 }
 
+// VIEW-1, CMD-11: the view of the version gives the newer commit and the upgrade at the quit.
+#[test]
+fn the_view_gives_the_commit_and_the_upgrade() {
+    let mut u = Update::default();
+    let _ = u.update(Msg::Found(Some("abc1234".into())));
+    assert_eq!(
+        (u.view().latest.as_deref(), u.view().upgrades),
+        (Some("abc1234"), false)
+    );
+    let _ = u.update(Msg::Upgrade);
+    assert!(u.view().upgrades);
+}
+
 // CMD-29: a development build does not upgrade: the upgrade says to run install-dev.sh and
 // does not quit, so no upgrade runs at the quit.
 #[test]

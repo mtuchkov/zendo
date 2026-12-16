@@ -1,5 +1,6 @@
 //! Side chats at the agent level: a copy of a session over ACP (`session/fork`), its read-only mode,
 //! and the *no* to each of its permission requests, against the mock agent.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -317,7 +318,7 @@ fn side_app(name: &str, env: &[(&str, &str)]) -> (PathBuf, App) {
 
 /// The status line that shows.
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// Type `q` into the chat input and send it.

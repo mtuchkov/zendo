@@ -1,5 +1,6 @@
 //! The terminals of zendo (docs/zendo/terminal/terminal.md): shell blocks in the chat, `F5`, `alt-F5`, and the
 //! `F5` and `[>]` terminals, with `/bin/sh` as the shell.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -214,12 +215,12 @@ async fn five_busy_terminals_take_nothing() {
     f5(&mut a, true);
     assert_eq!(a.agent.cli().pane(), None, "no new terminal");
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|s| s.contains("terminals run")),
         "{:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     // Each busy terminal shows what it got before a mark that the test types after the F5: the
     // block is in none of them.
@@ -460,7 +461,7 @@ async fn alt_slash_opens_find_over_a_full_screen_session() {
     assert_eq!(a.agent.cli().view(), Some(shell(0)));
     alt(&mut a, '/');
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "the find panel is open"
     );
     let screen = draw(&mut a, 120, 40).join("\n");
@@ -492,7 +493,7 @@ async fn slash_goes_to_a_full_screen_session() {
     typ(&mut a, "echo a/b");
     key(&mut a, KeyCode::Enter);
     assert!(
-        !a.overlays.has(overlays::Overlay::Find),
+        !query::overlays(&a).has(overlays::Overlay::Find),
         "the panel does not open"
     );
     wait(&mut a, "the shell prints a/b", |a| {

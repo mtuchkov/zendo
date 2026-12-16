@@ -1,6 +1,7 @@
 //! The keys of the search box, the find panel, the file name filter of the tree, the theme list and
 //! the question of a file come from the keymap; only `esc` stays fixed (docs/zendo/panes/keymap.md,
 //! PANES-48).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{file_act, repo};
@@ -30,9 +31,9 @@ fn remapped(name: &str) -> App {
     );
     let a = common::app_with_keys(&root, KEYS);
     assert!(
-        a.key_help.problems().is_empty(),
+        query::key_help(&a).problems().is_empty(),
         "{:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     a
 }
@@ -49,14 +50,18 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
     // `t`: the theme picker.
     press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
 
-    let first = a.picker.view().theme;
+    let first = query::picker(&a).view().theme;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
-    assert_eq!(a.picker.view().theme, first, "j is not the key any more");
+    assert_eq!(
+        query::picker(&a).view().theme,
+        first,
+        "j is not the key any more"
+    );
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_ne!(a.picker.view().theme, first);
+    assert_ne!(query::picker(&a).view().theme, first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(
-        (a.picker.open(), a.picker.view().theme),
+        (query::picker(&a).open(), query::picker(&a).view().theme),
         (false, first),
         "esc is fixed"
     );
@@ -65,8 +70,12 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
 
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert!(!a.picker.open());
-    assert_ne!(a.picker.view().theme, first, "ctrl-o keeps the theme");
+    assert!(!query::picker(&a).open());
+    assert_ne!(
+        query::picker(&a).view().theme,
+        first,
+        "ctrl-o keeps the theme"
+    );
 }
 
 /// PANES-48: in the find panel, the keys of the keymap move and open; a plain char types. The
@@ -87,7 +96,7 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
     assert_eq!(a.docs.find_view().sel, 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "enter is not the key any more"
     );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);

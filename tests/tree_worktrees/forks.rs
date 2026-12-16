@@ -1,5 +1,6 @@
 //! Forks: a child zendo session of a thread, in its own worktree, that its parent knows and talks to
 //! (FORK, forks.md and forks-talk.md).
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -292,7 +293,7 @@ fn server(a: &App, session: usize) -> Ctx {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 fn remove(dirs: &[&Path]) {

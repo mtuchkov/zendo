@@ -8,6 +8,7 @@ use super::{
 };
 use crate::core::app;
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::keys::Pane;
 use crate::session;
 use crate::session::TERMINALS;
@@ -59,7 +60,7 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     draw_head(f, app, t, pass, head, w);
     draw_thread(f, app, fr, t, body, w);
     super::background::draw(f, app, fr, t, bg);
-    let focused = app.focus == Focus::Claude && !app.agent.view().transcript().on();
+    let focused = query::focus(app) == Focus::Claude && !app.agent.view().transcript().on();
     let hint = info::composer(app)
         .input()
         .is_empty()

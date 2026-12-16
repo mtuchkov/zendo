@@ -6,6 +6,7 @@ use super::{
 };
 #[cfg(test)]
 use crate::core::app::Item;
+use crate::core::app::query;
 use crate::core::app::{Shown, info};
 #[cfg(test)]
 use crate::core::editor::Pass;
@@ -107,7 +108,7 @@ pub(super) fn draw_transcript(
     (w, start): (usize, usize),
 ) {
     let h = body.height as usize;
-    let on = app.agent.view().transcript().on() && app.focus == Focus::Claude;
+    let on = app.agent.view().transcript().on() && query::focus(app) == Focus::Claude;
     let tr = app.agent.view().transcript();
     let (row, col) = tr.cursor();
     let sel = delta::mix(t.bg, t.acc2, 0.42);

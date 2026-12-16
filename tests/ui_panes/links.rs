@@ -13,6 +13,7 @@ use std::sync::Mutex;
 use std::{fs, io};
 use zendo::agent::Event;
 use zendo::core::agent::Msg as AgentMsg;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, wake};
 use zendo::core::{app as core_app, editor, transcript};
 
@@ -75,7 +76,7 @@ fn current(a: &App) -> String {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// The source line of the read cursor, from 1.
@@ -512,7 +513,7 @@ async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
     });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert!(
-        a.pointer.view(Default::default()).sel.is_none(),
+        query::pointer(&a).view(Default::default()).sel.is_none(),
         "no selection is left"
     );
     let _ = fs::remove_dir_all(&root);

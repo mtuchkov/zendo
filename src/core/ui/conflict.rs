@@ -9,6 +9,7 @@ use super::{
     App, Block, Clear, Color, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
     markdown,
 };
+use crate::core::app::query;
 use crate::core::app::{conflict, info};
 use crate::core::conflicts;
 use crate::core::conflicts::Row;
@@ -143,7 +144,7 @@ fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> S
 fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
     let n = app.docs.conflicts_view().rows.len();
     let (words, explanation) = texts(app, t, r.width);
-    let screen = Rect::new(0, 0, app.screen.width, app.screen.height);
+    let screen = Rect::new(0, 0, query::screen(app).width, query::screen(app).height);
     split(
         words.len(),
         r.height.saturating_sub(2) as usize,
@@ -163,7 +164,7 @@ pub(crate) fn conflict_list_room(app: &App) -> usize {
         conflict_rect(
             app,
             &t,
-            Rect::new(0, 0, app.screen.width, app.screen.height),
+            Rect::new(0, 0, query::screen(app).width, query::screen(app).height),
         ),
     )
     .list

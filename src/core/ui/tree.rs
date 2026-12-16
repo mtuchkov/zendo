@@ -6,6 +6,7 @@ use super::{
     markdown,
 };
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::core::tree;
 use crate::docs::tree::{Row, View};
 use crate::keys::Pane;
@@ -151,7 +152,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         scroll: tree.scroll,
         sel: tree.sel,
         current: tree.current.as_deref(),
-        focused: app.focus == Focus::Tree,
+        focused: query::focus(app) == Focus::Tree,
         deleted: tree.deleted,
         marked: app.docs.library_view().marked,
         extensions: tree.extensions,
@@ -227,7 +228,7 @@ fn head_filter(app: &App, tree: &tree::View, t: &Theme, n: usize) -> Option<Filt
         count,
         regex: tree.regex,
         bad: tree.regex && regex::Regex::new(q).is_err(),
-        focused: app.focus == Focus::Tree,
+        focused: query::focus(app) == Focus::Tree,
     })
 }
 

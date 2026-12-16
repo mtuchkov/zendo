@@ -1,5 +1,6 @@
 //! Undo and redo in every input, with the loglets of documents in `.zendo/db.log.json`
 //! (UNDO-1 to UNDO-15).
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
@@ -122,7 +123,7 @@ async fn undo_in_the_chat_input_and_a_field() {
     assert_eq!(info::composer(&a).input().text(), "hello world");
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     typ(&mut a, "zen");
     ctrl(&mut a, 'z');
     assert_eq!(a.docs.find_view().query.text(), "");

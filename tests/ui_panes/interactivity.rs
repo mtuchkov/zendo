@@ -1,5 +1,6 @@
 //! What the user can do on the steps of a turn (docs/zendo/interactivity.md): open a step, open
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -292,7 +293,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
         last,
         "at the row of the last line"
     );
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(
         window_lines(&a),
@@ -477,7 +478,7 @@ async fn a_step_at_a_line_of_its_file_opens_no_window() {
 #[tokio::test]
 async fn a_step_past_the_end_without_output_opens_no_window() {
     let (root, a) = click_a_step_at("inter-past-end-empty", 40, &[]);
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(window_lines(&a), None);
     let _ = fs::remove_dir_all(&root);
@@ -574,14 +575,14 @@ fn click_step_file(core: &mut core_app::App, place: &str) -> Vec<core_app::Cmd> 
 
 /// A message of the agent group to the core, at the time of the model: the commands of its step.
 fn agent_step(core: &mut core_app::App, msg: agent::Msg) -> Vec<core_app::Cmd> {
-    let at = core.now;
+    let at = query::now(core);
     step::update(core, core_app::Msg::agent(msg), at)
 }
 
 /// A message of a child of the docs group to the core, at the time of the model: the commands of
 /// its step.
 fn docs_step(core: &mut core_app::App, msg: PlainMsg) -> Vec<core_app::Cmd> {
-    let at = core.now;
+    let at = query::now(core);
     step::update(core, core_app::Msg::docs(msg), at)
 }
 
@@ -708,7 +709,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
     let switch: Leave = |core| agent_step(core, agent::Msg::Terms(choice::Msg::Session(1)));
     // `c` in the note pane closes the chat.
     let close: Leave = |core| {
-        let at = core.now;
+        let at = query::now(core);
         let note = core_app::Msg::Mouse(core_pointer::Msg::Focus(Focus::Note));
         drop(step::update(core, note, at));
         core_key(core, KeyCode::Char('c'))
@@ -719,7 +720,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         core_key(core, KeyCode::Char('x'));
         core_key(core, KeyCode::Esc);
         assert!(
-            core.agent.view().shown() && core.focus == Focus::Note,
+            core.agent.view().shown() && query::focus(core) == Focus::Note,
             "the chat shows, the note pane has the keys"
         );
         core_key(core, KeyCode::Esc)
@@ -728,7 +729,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
     // `alt-n` opens a float for a new note.
     let float: Leave = |core| {
         let key = KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT);
-        let at = core.now;
+        let at = query::now(core);
         step::update(core, core_app::Msg::Key(key), at)
     };
     for (name, leave) in [
@@ -809,12 +810,12 @@ async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
     let (root, mut a, before) =
         click_waits_after("inter-click-then-picker", |a| a.focus_on(Focus::Note));
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Note,
         "the click keeps the focus on the note"
     );
     key(&mut a, KeyCode::Char('t'));
-    assert!(a.picker.open(), "the picker stays open");
+    assert!(query::picker(&a).open(), "the picker stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open");
     let _ = fs::remove_dir_all(&root);
 }
@@ -825,7 +826,10 @@ async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
 async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
     let (root, mut a, before) = click_waits("inter-click-then-find");
     a.open_find();
-    assert!(a.overlays.has(overlays::Overlay::Find), "find stays open");
+    assert!(
+        query::overlays(&a).has(overlays::Overlay::Find),
+        "find stays open"
+    );
     assert_eq!(
         driver_doc(&a),
         before,

@@ -173,10 +173,10 @@ pub struct App {
     /// The identity of this app among the apps of the process, from the runtime: the key of a
     /// result of the cache of the view that names a text by its version has it (VIEW-6).
     identity: u64,
-    pub cfg: Config,
-    pub machine: Facts,
+    cfg: Config,
+    machine: Facts,
     /// The size of the terminal, as its last message told (LAYOUT-4).
-    pub screen: Size,
+    screen: Size,
     /// A message told the size of the terminal: before it, `screen` is a size to start with,
     /// and `update` corrects no scroll for it.
     sized: bool,
@@ -185,14 +185,14 @@ pub struct App {
     /// The open side panels in the order of their opening (SIDE-6).
     side: SidePanels,
     /// The theme picker and the theme that shows (PANES-15).
-    pub picker: ThemePicker,
+    picker: ThemePicker,
     pub state: State,
     /// The check for a newer zendo, and the upgrade at the quit.
-    pub update: Update,
+    update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.
-    pub key_help: KeyHelp,
+    key_help: KeyHelp,
 
-    pub focus: Focus,
+    focus: Focus,
     /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).
     pub docs: docs::Docs,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
@@ -200,24 +200,24 @@ pub struct App {
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.
     pub keys: keys::Keymap,
     /// The run of `tab`s (CLAUDE-36).
-    pub tab_run: TabRun,
+    tab_run: TabRun,
     /// The first key of a sequence of two keys, while it waits for the second (NAV-19).
     key_seq: key_seq::KeySeq,
     /// The width of the text column from the config, when the repository sets none.
     width_default: u16,
     /// The message of the status bar, and the ones that wait for it (ENV-7).
-    pub status: status::Status,
+    status: status::Status,
     /// The messages that show in red: the strict settings with an error (PROFILE-19).
-    pub red: HashSet<String>,
+    red: HashSet<String>,
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     pub responsiveness: Responsiveness,
-    pub quit: bool,
+    quit: bool,
     /// The exit of the loop: what the steps of the quit decided (WRITE-7).
     ending: Ending,
     /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
-    pub attention: Attention,
+    attention: Attention,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
-    pub bg: Background,
+    bg: Background,
     /// The copies to the clipboard of the system, and whether one went only to the terminal
     /// (PANES-13, COMMAND-8).
     copies: copies::Copies,
@@ -225,27 +225,27 @@ pub struct App {
     /// COMMAND-8).
     agent_log: agent_log::AgentLog,
     /// The lofi music, its button, and the question at the first start (LOFI-8 to LOFI-15).
-    pub music: Music,
+    music: Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).
-    pub font_tip: FontTip,
+    font_tip: FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
     watch_limit: WatchLimit,
     /// The question about the extensions that no syntax covers (SYNTAX-2).
     syntaxes: SyntaxAsk,
     /// The key button and the key float: the change of a key in place (REKEY-1).
-    pub rekey: Rekey<rekey::Active>,
+    rekey: Rekey<rekey::Active>,
     /// The name of the worktree changed view as a button, and the base window (FILES-91).
     base_pick: BasePick,
     /// The tip menu at start and the tip of the status bar (TIPS-1, TIPS-6).
-    pub tips: tips::Tips,
+    tips: tips::Tips,
     /// The open overlays in the order of opening; the top one is the active panel (OVERLAY-1).
-    pub overlays: overlays::Overlays,
+    overlays: overlays::Overlays,
     /// What the find panel stands over: the focus and a session on the full screen (FIND-12).
     find_back: Option<(Focus, Option<usize>)>,
     /// The mouse: its selection, the pane edge in a drag, and the text that it copies.
-    pub pointer: Pointer,
+    pointer: Pointer,
     /// The time of the message that `update` handles; the core reads no clock (MSG-3).
-    pub now: At,
+    now: At,
     /// What the start waits for: the first documents, the first look at the disk.
     start_waits: u8,
     /// The timed steps of the model.

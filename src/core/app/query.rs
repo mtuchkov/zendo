@@ -4,7 +4,7 @@
 //! live outside the core: the saved state, the keymap and the timing of the actions. A query that
 //! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
 use super::{App, Background, Config, Facts, Focus, KeyHelp, TabRun, Update};
-use super::{At, Attention, Pointer, overlays, rekey, status, tips};
+use super::{At, Attention, Pointer, conflict, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
 use crate::core::docs::Docs;
 use crate::core::fonts::FontTip;
@@ -134,3 +134,23 @@ pub fn pointer(app: &App) -> &Pointer {
 pub fn now(app: &App) -> At {
     app.now
 }
+
+/// The words for the terminal after the exit: the files that the one more try wrote again, and
+/// the moves that the disk refused during the quit (S76-17, FAIL-6).
+pub fn exit_words(app: &App) -> Option<String> {
+    conflict::exit_words(app)
+}
+
+/// The number of the problems of the keymap: the start names them once (ENV-7).
+pub fn key_problems(app: &App) -> usize {
+    app.key_help.problems().len()
+}
+
+/// The user asked for the upgrade at the quit: zendo upgrades and starts again.
+pub fn upgrades(app: &App) -> bool {
+    app.update.view().upgrades
+}
+
+#[cfg(test)]
+#[path = "query_tests.rs"]
+mod tests;

@@ -1,5 +1,6 @@
 //! The message board between zendo sessions (docs/zendo/board.md, board-posts.md, board-leases.md,
 //! board-watch.md): the MCP server of one session writes, the zendo app delivers to another.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::session_key;
@@ -98,7 +99,7 @@ async fn next_question_posts(a: &mut App, n: usize, question: &str) -> String {
     a.focus_on(Focus::Claude);
     typ(a, question);
     key(a, KeyCode::Enter);
-    let root = a.cfg.root.clone();
+    let root = query::cfg(a).root.clone();
     let line = format!("Question: {question}");
     let sent = || asked(&root).into_iter().find(|text| text.ends_with(&line));
     let ended = |x: &[&mut App]| {

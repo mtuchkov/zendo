@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
 use crate::core::app::new::tests;
-use crate::core::app::{App, Cmd, Focus, Msg, step};
+use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::docs::large::Scan;
 use crate::core::docs::{LibraryPlain, PlainMsg};
@@ -349,7 +349,12 @@ fn a_large_document_saves_its_edits_from_the_file() {
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path.clone())));
     let cmds = step::update(&mut app, Msg::docs(open), testing::now());
     drive(&mut app, &context, cmds);
-    app.focus = Focus::Note;
+    let cmds = step::update(
+        &mut app,
+        Msg::Mouse(PointerMsg::Focus(Focus::Note)),
+        testing::now(),
+    );
+    drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
     let row = query::docs(&app).large_view().unwrap().row();
     assert!(

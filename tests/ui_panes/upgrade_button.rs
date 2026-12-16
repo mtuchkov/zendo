@@ -1,5 +1,6 @@
 //! The update suggestion (docs/zendo/cli/upgrade.md): a newer zendo shows as a message and an
 //! upgrade button in the top line, not as a key.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, config, draw, key, repo};
@@ -48,7 +49,7 @@ fn click(a: &mut App, (column, row): (u16, u16)) {
 #[tokio::test]
 async fn a_newer_version_shows_a_message_and_a_button() {
     let (root, mut a) = with_newer("upgrade-button-shows");
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(flash, "a new version of zendo is available");
     let rows = draw(&mut a, 160, 30);
     let top = &rows[0];
@@ -68,7 +69,7 @@ async fn the_upgrade_button_upgrades() {
     let rows = draw(&mut a, 160, 30);
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
-    assert!(a.update.upgrade_now() && a.quit);
+    assert!(query::update(&a).upgrade_now() && query::quit(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -91,9 +92,9 @@ async fn the_upgrade_button_of_a_dev_build_says_to_run_install_dev() {
     let rows = draw(&mut a, 160, 30);
     let at = find(&rows, "[upgrade]").expect("the upgrade button");
     click(&mut a, at);
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(flash.contains("install-dev.sh"), "{flash}");
-    assert!(!a.update.upgrade_now() && !a.quit);
+    assert!(!query::update(&a).upgrade_now() && !query::quit(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -113,7 +114,7 @@ async fn a_release_build_suggests_no_update_from_main() {
     a.send(core_app::Msg::Version(version::Msg::Found(Some(
         "abc1234".to_string(),
     ))));
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(!flash.contains("new version"), "{flash}");
     let rows = draw(&mut a, 160, 30);
     assert!(
@@ -138,13 +139,13 @@ async fn the_upgrade_key_of_a_release_build_names_install_sh() {
     };
     let mut a = App::on_machine(config(&root), machine).unwrap();
     key(&mut a, KeyCode::Char('U'));
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(flash, RELEASE_BUILD);
     let rows = draw(&mut a, 80, 24);
     assert!(
         rows.iter().any(|r| r.contains(&flash)),
         "the whole message in 80 columns: {rows:#?}"
     );
-    assert!(!a.update.upgrade_now() && !a.quit);
+    assert!(!query::update(&a).upgrade_now() && !query::quit(&a));
     let _ = fs::remove_dir_all(&root);
 }

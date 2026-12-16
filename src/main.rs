@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use zendo::core::app::{App, Config, conflict, info, new};
+use zendo::core::app::{App, Config, info, new, query};
 use zendo::setup::config::{UserConfig, layers, self};
 use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state, sync};
 use std::path::{Path, PathBuf};
@@ -202,11 +202,11 @@ async fn main() -> Result<()> {
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");
         }
-    if let Some(words) = conflict::exit_words(&app) {
+    if let Some(words) = query::exit_words(&app) {
         eprintln!("zendo: {words}");
     }
     result?;
-    if app.update.upgrade_now() {
+    if query::upgrades(&app) {
         upgrade_and_restart(exe).await;
     }
     Ok(())
@@ -253,9 +253,9 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     let machine = machine(fonts, board, stats);
     let (mut app, first) = new::init(cfg, &user, machine, clock::now(), runtime::app_identity(), connect);
     let telemetry = telemetry::Telemetry::for_process(stats);
-    let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
+    let said = start_notices(query::key_problems(&app), &query::cfg(&app).agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
-    let off: Vec<String> = app.cfg.agent_env.off.values().cloned().chain(config::held_notices()).collect();
+    let off: Vec<String> = query::cfg(&app).agent_env.off.values().cloned().chain(config::held_notices()).collect();
     info::flash_red(&mut app, off);
     info::flash_each(&mut app, said);
     Ok((app, terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, ..Default::default() }))

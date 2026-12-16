@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
 use zendo::core::app;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, cursor_map, lsp};
 use zendo::core::lsp::State;
 use zendo::runtime::test_folder;
@@ -198,7 +199,7 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
     );
     let mut a = App::new(p.config_with(&lsp)).unwrap();
     until(&mut a, "the server is ready", |a| {
-        rust(a, &a.cfg.root) == State::Ready
+        rust(a, &query::cfg(a).root) == State::Ready
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));

@@ -3,6 +3,7 @@ use super::{
     ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style,
     Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled,
 };
+use crate::core::app::query;
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
 use crate::core::side::Side;
 use crate::docs::notes;
@@ -95,7 +96,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
                 && app.docs.library_view().current.is_some()
                 && app.agent.view().pinned().is_none()
         }
-        Side::Theme => app.picker.view().list.is_some(),
+        Side::Theme => query::picker(app).view().list.is_some(),
     };
     let all = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];
     let open = all.map(|side| (side, shows(side)));
@@ -140,7 +141,11 @@ pub(crate) fn column(area: Rect, width: u16) -> Rect {
 pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let left = top_path(app, fr);
     // PROFILE-8: the profile of the agents stands first, as the badge of the pane in the status bar.
-    let badge = app.cfg.agent_env.profile.as_ref().map(|p| format!(" {p} "));
+    let badge = query::cfg(app)
+        .agent_env
+        .profile
+        .as_ref()
+        .map(|p| format!(" {p} "));
     let lead = badge.as_ref().map_or(0, |b| b.width() + 2);
     let badge = badge.map(|b| {
         [
@@ -165,7 +170,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let right = draw_top_right(f, app, fr, t, area);
 
     // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if app.update.latest().is_some() && app.picker.view().list.is_none() {
+    if query::update(app).view().latest.is_some() && query::picker(app).view().list.is_none() {
         let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
         let x = area.right().saturating_sub(right + 5 + w);
         if x > area.x + (lead + left.width()) as u16 + 4 {
@@ -206,7 +211,7 @@ fn top_path(app: &App, fr: &Cache) -> String {
             }
         },
         _ => match app.agent.view().pinned() {
-            Some(ALL_KEY) => format!("{} · all notes", info::rel(app, &app.cfg.notes_dir)),
+            Some(ALL_KEY) => format!("{} · all notes", info::rel(app, &query::cfg(app).notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
             _ if app.docs.library_view().peek.is_some() => {
                 let doc = app
@@ -223,7 +228,7 @@ fn top_path(app: &App, fr: &Cache) -> String {
             // FILES-34: the path in the worktree; the head of the note names the worktree.
             _ => info::note(app)
                 .map(|n| worktree::in_worktree(&info::rel(app, &n.path)))
-                .unwrap_or_else(|| info::rel(app, &app.cfg.notes_dir)),
+                .unwrap_or_else(|| info::rel(app, &query::cfg(app).notes_dir)),
         },
     };
     // FILES-80: the branch of the context stands first, before the path.
@@ -274,8 +279,8 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
         .iter()
         .map(|n| (format!(" {} ", titled(app, *n)), chip(*n)))
         .collect();
-    pieces.push((MUSIC.into(), switch(t, app.music.view().lit)));
-    pieces.push((SOUND.into(), switch(t, app.attention.sound())));
+    pieces.push((MUSIC.into(), switch(t, query::music(app).view().lit)));
+    pieces.push((SOUND.into(), switch(t, query::attention(app).sound())));
     let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
     let mut x = area.right().saturating_sub(width + 2);
     for (i, (text, style)) in pieces.into_iter().enumerate() {

@@ -1,5 +1,6 @@
 //! Find modes (docs/zendo/find-modes.md): Notes, Docs, Code and All; `tab` and `shift-tab`; the mode
 //! row; the global `/`.
+use zendo::core::app::query;
 
 use crate::common;
 use common::{app, draw, file_act, key, repo, typ};
@@ -157,7 +158,7 @@ async fn notes_mode_keeps_questions() {
     typ(&mut a, "?what is find");
     key(&mut a, KeyCode::Enter);
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "Docs mode does not ask"
     );
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
@@ -204,7 +205,11 @@ async fn slash_opens_find_where_no_text_is_typed() {
         setup(&mut a);
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
-        assert_eq!(a.overlays.has(overlays::Overlay::Find), opens, "{name}");
+        assert_eq!(
+            query::overlays(&a).has(overlays::Overlay::Find),
+            opens,
+            "{name}"
+        );
         a.stop_all();
     }
     let _ = fs::remove_dir_all(&root);

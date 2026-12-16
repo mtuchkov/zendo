@@ -3,6 +3,7 @@ use super::{
     App, Block, Cache, Clear, Constraint, Frame, Layout, Line, Modifier, Paragraph, Rect, Span,
     Style, Theme, UnicodeWidthStr,
 };
+use crate::core::app::query;
 use crate::core::app::{code_nav, info};
 use crate::core::help::KeyHelp;
 use crate::core::rekey::KeyTarget;
@@ -45,18 +46,17 @@ pub(super) fn draw_help(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: 
         f.render_widget(Paragraph::new(lines), *a);
     }
     let package = concat!("zendo ", env!("CARGO_PKG_VERSION"));
-    let version = Some(app.machine.version.as_str())
+    let version = Some(query::machine(app).version.as_str())
         .filter(|line| !line.is_empty())
         .unwrap_or(package);
-    app.key_help
-        .draw(f, bottom, version, Style::new().fg(t.dim));
+    query::key_help(app).draw(f, bottom, version, Style::new().fg(t.dim));
 }
 
 /// The rows of the help in columns for an area of `height` rows, above its footer: a section for
 /// each pane that the help shows, after a free row.
 fn help_columns(app: &App, t: &Theme, height: u16) -> Vec<Vec<Row>> {
     // While the pane `code` applies, its keys come above the keys of the mode (NAV-21).
-    let sections = app.key_help.view(code_nav::applies(app));
+    let sections = query::key_help(app).view(code_nav::applies(app));
     let mut groups = Vec::new();
     for each in sections {
         let mut section = help_section(t, each);

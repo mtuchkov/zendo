@@ -1,5 +1,6 @@
 //! Note to spec (docs/zendo/note-to-spec.md): `[ → spec ]` and `s` give the agent the task to turn
 //! a note into specifications.
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::file_act;
@@ -160,7 +161,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     until(&mut a, "the end of each turn", |a| {
         a.agent.threads().values().all(|t| t.busy.is_none())
             && a.state
-                .session(&a.cfg.threads_key(), &session_key(0))
+                .session(&query::cfg(a).threads_key(), &session_key(0))
                 .is_some()
     })
     .await;
@@ -242,7 +243,11 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
         !info::composer(&a).has_context(),
         "no context apart from the task"
     );
-    assert_eq!(a.focus, Focus::Claude, "the chat input has the focus");
+    assert_eq!(
+        query::focus(&a),
+        Focus::Claude,
+        "the chat input has the focus"
+    );
     assert!(
         asked(&a).is_empty(),
         "nothing goes to the agent: {:?}",
@@ -611,7 +616,7 @@ async fn a_late_title_changes_only_the_note() {
         before,
         "the session, the mode and the chat stay"
     );
-    assert_eq!(a.focus, Focus::Note, "the focus stays");
+    assert_eq!(query::focus(&a), Focus::Note, "the focus stays");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

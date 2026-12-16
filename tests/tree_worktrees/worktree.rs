@@ -1,6 +1,7 @@
 //! The worktree views of the file tree and the recap of the worktree (FILES-26 to FILES-37), in a
 //! real git repository with a worktree for agent session 1; agent session 0 works in the main
 //! checkout (SESSIONS-23).
+use zendo::core::app::query;
 
 use crate::common;
 use crate::common::file_act;
@@ -456,9 +457,9 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
         "a wake at the check at the latest"
     );
     assert!(
-        next > a.now.instant + Duration::from_secs(9 * 60),
+        next > query::now(&a).instant + Duration::from_secs(9 * 60),
         "ten minutes after the last check: {:?}",
-        next.saturating_duration_since(a.now.instant)
+        next.saturating_duration_since(query::now(&a).instant)
     );
     tick(&mut a, next - Duration::from_secs(5 * 60));
     assert!(a.agent.jobs().free(), "no recap at 5 minutes");
@@ -737,7 +738,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
             wake <= ends,
             "a wake comes at the end of the held key at the latest"
         );
-        let now = a.now.instant;
+        let now = query::now(&a).instant;
         a.send_at(core_app::Msg::Tick, clock::at(wake.max(now)));
     }
     assert!(

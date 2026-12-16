@@ -29,6 +29,7 @@ mod memo;
 mod questions;
 pub mod theme;
 use crate::core::app;
+use crate::core::app::query;
 use crate::text::decor::Decor;
 pub use memo::asked;
 pub(crate) use memo::{Fast, stamp, stamp_lines, stamp_text, text_stamp};
@@ -176,7 +177,7 @@ fn draw_saving(f: &mut Frame, app: &App) {
 /// The selection of the mouse that the pass shows: the one of the float is not on the screen
 /// behind it.
 pub(crate) fn selection(app: &App, pass: Pass) -> Option<Selection> {
-    app.pointer
+    query::pointer(app)
         .view(app_selection::pointer_context(app))
         .sel
         .filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
@@ -252,9 +253,11 @@ fn draw_into(f: &mut Frame, app: &App, fr: &mut Cache) {
 /// The mouse selection on top of the frame. A selection in the transcript is one of its rows:
 /// the transcript paints it (PANES-50).
 pub(super) fn draw_selection(f: &mut Frame, app: &App, fr: &Cache, t: &Theme) {
-    let Some(sel) = selection(app, fr.pass)
-        .filter(|_| !app.pointer.view(app_selection::pointer_context(app)).rows)
-    else {
+    let Some(sel) = selection(app, fr.pass).filter(|_| {
+        !query::pointer(app)
+            .view(app_selection::pointer_context(app))
+            .rows
+    }) else {
         return;
     };
     // The model has the selection in the cells of its region; the frame knows where the region is.
@@ -277,8 +280,7 @@ fn draw_panes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, panes: &[(Foc
         }
         // The edge between panes: drag it to resize.
         if i > 0 {
-            let dragging = app
-                .pointer
+            let dragging = query::pointer(app)
                 .view(app_selection::pointer_context(app))
                 .grabbed
                 .is_some_and(|(d, _, _)| d == *p || (d == panes[i - 1].0 && *p == Focus::Note));
