@@ -13,9 +13,14 @@ use std::path::Path;
 pub type Bytes = (Option<Vec<u8>>, Option<Vec<u8>>);
 
 impl Locked {
-    /// The bytes of the file and of its backup (WRITE-23).
+    /// The bytes of the file and of its backup (WRITE-23). A backup that names no file, also a
+    /// link through a file, is no backup (WRITE-40).
     pub fn versions(&self) -> io::Result<Bytes> {
-        Ok((found(fs::read(&self.path))?, found(fs::read(&self.backup))?))
+        let backup = match fs::read(&self.backup) {
+            Err(e) if super::no_file(&e) => None,
+            read => Some(read?),
+        };
+        Ok((found(fs::read(&self.path))?, backup))
     }
 
     /// Whether the backup of the file is there, a backup that waits for the choice of the user

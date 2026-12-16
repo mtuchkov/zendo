@@ -252,3 +252,19 @@ fn a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo() {
     assert!(fs::symlink_metadata(&gone).is_err(), "the target of no link is made");
     assert_eq!(file.as_deref(), Some(&b"outside\n"[..]), "the file keeps its text");
 }
+
+// WRITE-40, WRITE-26: a `name~~` that is a link through a file (`plain/x`, where `plain` is a
+// file) names no file, as a link to no file: the look reads it as no backup, so it shows no
+// failure of a read and asks no question.
+#[test]
+fn a_backup_link_through_a_file_is_no_backup_for_the_look() {
+    let (path, locks) = file("link-through-a-file");
+    let plain = path.with_file_name("plain");
+    fs::write(&plain, "plain\n").unwrap();
+    unix_fs::symlink(plain.join("x"), backup(&path)).unwrap();
+    let locked = lock(&locks, &path).unwrap();
+    let (file, kept) = locked.versions().expect("the look reads no failure");
+    drop(locked);
+    assert_eq!(kept, None, "no backup");
+    assert_eq!(file.as_deref(), Some(&b"outside\n"[..]));
+}
