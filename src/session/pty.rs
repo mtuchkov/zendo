@@ -171,7 +171,18 @@ impl Cli {
     /// look tells nothing.
     pub fn busy_now(&self) -> Option<bool> {
         let shell = self.state_file.is_none();
-        shell.then(|| super::teller::runs_a_command(self.master.process_group_leader().map(i64::from), self.pid)).flatten()
+        shell.then(|| super::teller::runs_a_command(self.foreground(), self.pid)).flatten()
+    }
+
+    /// The foreground process group of the terminal (`teller::foreground`).
+    fn foreground(&self) -> Option<i32> {
+        self.master_file().and_then(super::teller::foreground)
+    }
+
+    /// The file of the master of the terminal.
+    fn master_file(&self) -> Option<BorrowedFd<'_>> {
+        // SAFETY: `self.master` owns the file and keeps it open while the borrow of `self` lasts.
+        self.master.as_raw_fd().map(|raw| unsafe { BorrowedFd::borrow_raw(raw) })
     }
 
     /// Run `f` with the recorder of the results of the commands.
@@ -215,10 +226,9 @@ impl Cli {
     /// was stopped comes back for the end of the exit (S81-53).
     pub fn stop(self) -> super::stops::Stopped {
         // The group in the foreground before the stop changes it.
-        let foreground = self.master.process_group_leader();
+        let foreground = self.foreground();
         // A copy of the master: the end of the exit reads the foreground of the terminal again.
-        // SAFETY: `self.master` owns the file and keeps it open during this call.
-        let master = self.master.as_raw_fd().and_then(|raw| fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0).ok());
+        let master = self.master_file().and_then(|file| fcntl_dupfd_cloexec(file, 0).ok());
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
             let _ = fs::remove_file(state);

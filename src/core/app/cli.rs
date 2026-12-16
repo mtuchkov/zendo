@@ -165,18 +165,15 @@ pub fn writes_done(app: &App) -> bool {
 /// True when zendo can quit now. While Claude Code sessions run, the first quit asks, and a
 /// second one within 5 s stops them (SESSIONS-6, SESSIONS-19).
 pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
-    // The quit stays asked for until the service told the terminals as they are now. The
-    // background processes get their signal after it, one time.
-    let ready = |o: &core_agent::Out| matches!(o, core_agent::Out::TermIo(terms_io::Said::QuitReady(true)));
-    let fresh = app.quit && events::agent_update(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::CheckQuit)).iter().any(ready);
-    if !fresh {
-        return false;
-    }
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitDecided));
+    // The quit stays asked for until the service told the terminals as they are now, and decides
+    // with the programs that run at that answer (TERM-18). The background processes get their
+    // signal after it, one time.
+    let Some(n) = app.quit.then(|| running_at_answer(app, cmds)).flatten() else { return false };
+    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitOver));
     if !app_background::background_msg(app, cmds, core_background::Msg::Quit { ok: app.keys.key(Pane::Question, "ok") }) {
         return false;
     }
-    if !app.agent.cli().any_running() {
+    if n == 0 {
         return quit_now(app, cmds);
     }
     if app.agent.cli().quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
@@ -185,18 +182,26 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     }
     app.quit = false;
     events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitAsked));
-    let n = app.agent.cli().count();
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
     false
 }
 
-/// After each step: a quit that is not asked for now (none came, it decided, or a step called it
-/// off) waits for no answer of the terminals, so the next quit asks them again (TERM-18,
-/// TICKET-1).
+/// The Claude Code sessions and the terminal commands that run at the answer of the terminals to
+/// the ask of the quit; none while the answer has not come.
+fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
+    let outs = events::agent_update(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::CheckQuit));
+    outs.into_iter().find_map(|o| match o {
+        core_agent::Out::TermIo(terms_io::Said::QuitReady(n)) => n,
+        _ => None,
+    })
+}
+
+/// After each step: a quit that a step called off while it waited for the answer of the
+/// terminals leaves that answer to no quit, so the next quit asks them again (TERM-18, TICKET-1).
 pub(crate) fn quit_off(app: &mut App, cmds: &mut Commands) {
-    if !app.quit {
-        events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitDecided));
+    if !app.quit && app.agent.cli().quit_waits() {
+        events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitOff));
     }
 }
 

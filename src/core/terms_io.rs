@@ -133,13 +133,16 @@ pub enum Msg {
     News(News),
     /// Each tick: the turns and the commands that ended (ATTN-1).
     Finished,
-    /// The quit: it decided, or no quit is asked for any more, so the next quit asks the runtime
-    /// again; the first quit asked, at the time of the message; stop each session.
-    QuitDecided,
+    /// The quit decided: the next quit asks the runtime for the facts again.
+    QuitOver,
+    /// A step called off the quit that waits for the facts: their answer is for no quit.
+    QuitOff,
+    /// The first quit asked whether to stop the sessions, at the time of the message.
     QuitAsked,
     /// The quit asks whether the terminals are known as they are now: with no session, or once
     /// the runtime told them; else the runtime is asked to tell them.
     CheckQuit,
+    /// Stop each session.
     StopAll,
 }
 
@@ -179,8 +182,10 @@ pub enum Said {
     Finished(usize),
     /// A message of the Claude Code session of agent session `n` (CLIMSG-1).
     Message(usize, Message),
-    /// The answer to `CheckQuit`: the quit can decide with the terminals as they are.
-    QuitReady(bool),
+    /// The answer to `CheckQuit`: the Claude Code sessions and the terminal commands that run at
+    /// the answer of the runtime, with which the quit decides (zero with no slot that runs); none
+    /// while the answer has not come.
+    QuitReady(Option<usize>),
     /// The answer to `ForkSlot`; none when all are taken.
     ForkSlot(Option<usize>),
     /// The program of slot `n` did not start, with the error of the system: the parent says so
@@ -222,7 +227,7 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
         Msg::Pressed(pressed) => t.pressed = pressed,
         Msg::News(news) => return told(t, news),
         Msg::Finished => return t.finished().into_iter().map(Said::Finished).collect(),
-        Msg::QuitDecided => t.quit_decided(),
+        Msg::QuitOver | Msg::QuitOff => t.forget_ask(),
         Msg::QuitAsked => t.quit_asked = Some(now),
         Msg::CheckQuit => return vec![Said::QuitReady(t.fresh_for_quit(asks))],
         Msg::StopAll => t.stop_all(asks),
@@ -232,29 +237,29 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
 
 /// What the runtime told: the news of the terminals, and then the messages of the Claude Code
 /// sessions and the sessions that ended, in the order of one tick (CLIMSG-1, SESSIONS-12), also as
-/// the answer to the ask of the quit (TERM-18); the screens that changed; a program that did not
-/// start (COMMAND-2).
+/// the answer to the ask of the quit, which keeps the programs that run at it (TERM-18); the
+/// screens that changed; a program that did not start (COMMAND-2).
 fn told(t: &mut Terminals, news: News) -> Vec<Said> {
-    if let News::Told { ticket, .. } = news {
-        t.answered(ticket);
-    }
-    match news {
-        News::Terms(news) | News::Told { news, .. } => {
-            t.news(*news);
-            let messages = t.messages().into_iter().map(|(n, m)| Said::Message(n, m));
-            messages
-                .chain(t.tick().into_iter().map(Said::Ended))
-                .collect()
-        }
+    let (ticket, news) = match news {
+        News::Terms(news) => (None, news),
+        News::Told { ticket, news } => (Some(ticket), news),
         News::Screens(snaps) => {
             t.screens(snaps);
-            Vec::new()
+            return Vec::new();
         }
         News::Failed { n, error } => {
             t.failed(n);
-            vec![Said::Failed { n, error }]
+            return vec![Said::Failed { n, error }];
         }
+    };
+    t.news(*news);
+    if let Some(ticket) = ticket {
+        t.answered(ticket);
     }
+    let messages = t.messages().into_iter().map(|(n, m)| Said::Message(n, m));
+    messages
+        .chain(t.tick().into_iter().map(Said::Ended))
+        .collect()
 }
 
 #[cfg(test)]

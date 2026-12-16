@@ -7,7 +7,7 @@ use super::output::Output;
 use super::screen::Shared;
 use super::watch::{Change, Look, Watch};
 use super::{Message, State};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -65,8 +65,14 @@ impl Tell {
 /// Whether a shell with the pid `pid` runs a command, from the foreground process group `group` of
 /// its terminal: a group that is not the shell runs a command (TERM-18). None when the group or the
 /// pid is not known: the look tells nothing.
-pub fn runs_a_command(group: Option<i64>, pid: Option<u32>) -> Option<bool> {
-    group.zip(pid).map(|(group, pid)| group != i64::from(pid))
+pub fn runs_a_command(group: Option<i32>, pid: Option<u32>) -> Option<bool> {
+    group.zip(pid).map(|(group, pid)| i64::from(group) != i64::from(pid))
+}
+
+/// The foreground process group of the terminal whose file is `file`. None when the file is no
+/// terminal, or when the terminal has no foreground group.
+pub fn foreground(file: BorrowedFd<'_>) -> Option<i32> {
+    tcgetpgrp(file).ok().map(|group| group.as_raw_nonzero().get())
 }
 
 /// The files of the hooks of a session: the word of its state, and its messages for Claude Code.
@@ -163,8 +169,7 @@ impl Teller {
     /// has a shell that did not start yet or is gone. The look of the quit keeps the fact of this
     /// thread there instead (`Cli::busy_now`).
     fn busy(&self, file: &OwnedFd) -> bool {
-        let group = || tcgetpgrp(file).ok().map(|group| i64::from(group.as_raw_nonzero().get()));
-        self.shell && runs_a_command(group(), self.pid).unwrap_or(false)
+        self.shell && runs_a_command(foreground(file.as_fd()), self.pid).unwrap_or(false)
     }
 
     /// The result of the command of a shell, looked at each `RESULT_LOOK`: a free quiet shell

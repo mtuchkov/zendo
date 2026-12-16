@@ -6,11 +6,10 @@
 //! the user keeps, such as a server that a tool started with `nohup` (C46).
 use super::{Cli, Sessions};
 use rustix::process::{Pid, Signal, getsid, kill_process, kill_process_group};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
-use rustix::termios::tcgetpgrp;
 use std::thread;
 
 /// A program that a stop asked to end: its pid, which is also its process group and its session,
@@ -36,8 +35,8 @@ impl Stopped {
     /// stop when the terminal has no session any more. Only a group of the session of the program
     /// counts: an id that another session took is not ours (S81-81).
     fn foreground(&self) -> Option<Pid> {
-        let now = self.master.as_ref().and_then(|fd| tcgetpgrp(fd).ok());
-        let group = now.or_else(|| self.foreground.and_then(Pid::from_raw))?;
+        let now = self.master.as_ref().and_then(|fd| super::teller::foreground(fd.as_fd()));
+        let group = now.or(self.foreground).and_then(Pid::from_raw)?;
         let ours = getsid(Some(group)).ok().zip(self.pid()).is_some_and(|(sid, pid)| sid == pid);
         (ours && Some(group) != self.pid()).then_some(group)
     }

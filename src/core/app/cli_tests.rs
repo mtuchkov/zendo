@@ -170,3 +170,61 @@ fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
         "the next quit asks again"
     );
 }
+
+/// The facts of the terminals where the shell of terminal 0 runs a command (`busy`) or waits at
+/// its prompt.
+fn shell_facts(busy: bool) -> Box<session::News> {
+    let n = session::shell(0);
+    let mut facts = vec![None; n + 1];
+    let state = if busy {
+        session::State::Works
+    } else {
+        session::State::Idle
+    };
+    facts[n] = Some(session::Fact {
+        state,
+        pid: Some(7),
+        busy,
+        pending: None,
+        result: None,
+    });
+    Box::new(session::News {
+        facts,
+        ..Default::default()
+    })
+}
+
+// TERM-18, TICKET-1 (issue #233): the quit decides with the facts of its answer. The thread of the
+// terminal can tell an older fact, of a look before the command started, after the answer and
+// before the quit decides: the quit still asks before it stops the command that the answer told.
+#[test]
+fn the_quit_decides_with_the_facts_of_its_answer() {
+    let mut app = tests::app();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    step::run(&mut app, |app, cmds| {
+        events::agent_msg(app, cmds, core_agent::Msg::TermIo(open))
+    });
+    app.quit = true;
+    let (_, cmds) = step::run(&mut app, settle_quit);
+    let ticket = told_ticket(&cmds).expect("the quit asks the terminals");
+    let at = app.now;
+    let answer = terms_io::News::Told {
+        ticket,
+        news: shell_facts(true),
+    };
+    step::update(&mut app, Msg::agent(answer), at);
+    step::update(
+        &mut app,
+        Msg::agent(terms_io::News::Terms(shell_facts(false))),
+        at,
+    );
+    let (quits, _) = step::run(&mut app, settle_quit);
+    assert!(
+        !quits,
+        "the quit asks before it stops the command of its answer"
+    );
+    assert!(!app.quit, "the quit waits for the second quit");
+}

@@ -52,9 +52,9 @@ pub struct Terminals {
     ended: Vec<usize>,
     finished: Vec<usize>,
     messages: Vec<(usize, Message)>,
-    /// The quit asked the service for the facts of this moment: false while their answer has
-    /// not come.
-    pub(super) told: Option<bool>,
+    /// The quit asked the service for the facts of this moment: none while their answer has not
+    /// come, then the count of the programs that run at the answer, with which the quit decides.
+    pub(super) told: Option<Option<usize>>,
     /// The ticket of the last ask of the quit: only its answer counts (TICKET-1).
     pub(super) asked: u64,
     /// For the spinners.
