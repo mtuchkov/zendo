@@ -81,13 +81,13 @@ pub const SELECTION: f32 = 0.42;
 pub const SELECTION_DIM: f32 = 0.21;
 
 /// The selection color of the text, and its dim form.
-pub fn selection_bg(t: &Theme, dim: bool) -> Color {
+pub(crate) fn selection_bg(t: &Theme, dim: bool) -> Color {
     delta::mix(t.bg, t.acc2, if dim { SELECTION_DIM } else { SELECTION })
 }
 
 /// The background of an occurrence of the name under the cursor: the selection color where the
 /// name is written, the dim selection color where it is read (NAV-28).
-pub fn occurrence_bg(t: &Theme, write: bool) -> Color {
+pub(crate) fn occurrence_bg(t: &Theme, write: bool) -> Color {
     selection_bg(t, !write)
 }
 

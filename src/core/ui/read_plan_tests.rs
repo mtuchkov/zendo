@@ -10,7 +10,7 @@ use crate::core::{docs, editor, library, pointer, ui, work};
 use crate::setup::state::Recap;
 use crate::testing;
 use crate::text::decor::Decor;
-use crate::text::{code, markdown};
+use crate::text::markdown;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -91,23 +91,10 @@ pub(crate) fn opened(path: &str, body: &str, (width, height): (u16, u16)) -> App
         })) = cmd
         {
             let body = text.unwrap_or_else(|| body.to_string());
-            let mut kept = (if wrap.code() {
-                markdown::Kept::code(&code::lang_of(&path))
-            } else {
-                markdown::Kept::new(true)
-            })
-            .named(&path);
-            let lead = visible.lead.min(visible.height);
-            let around = (
-                visible.height + lead,
-                visible.height + visible.margin - lead,
-            );
-            kept.open(
-                &markdown::plain(&body),
-                wrap.width(&body),
-                visible.line,
-                around,
-            );
+            // The blocks of the open, as the runtime makes them (`perform_files::open_document`).
+            let around = (visible.height, visible.lead, visible.margin);
+            let size = (wrap.code(), wrap.width(&body));
+            let kept = markdown::Kept::opened(&path, &body, size, visible.line, around);
             let read = Note::of(&path, body, chrono::Local::now());
             let news = library::News::Opened {
                 ticket,

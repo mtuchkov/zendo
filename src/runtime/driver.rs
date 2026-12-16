@@ -52,7 +52,9 @@ pub struct Driver {
     /// Commands wait: the next draw does them first.
     touched: bool,
     /// A test arranged the model with no message: the next draw or settle corrects it with a
-    /// message that changes nothing, as `update` corrects a model after a message.
+    /// message that changes nothing, as `update` corrects a model after a message. That message
+    /// is a message for MSG-8: the next draw sends `Frame` after it. Each other message of a
+    /// test, also the one of `commands_of`, corrects the model as well.
     arranged: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: HashMap<PathBuf, u64>,
@@ -118,6 +120,7 @@ impl Driver {
         let mut commands = mem::take(&mut self.waiting);
         if mem::take(&mut self.arranged) {
             commands.extend(step::update(&mut self.app, Msg::Highlighted, at));
+            self.sent = true;
         }
         self.perform(commands, at);
     }

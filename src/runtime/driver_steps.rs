@@ -68,7 +68,7 @@ impl Driver {
     /// The next draw does the commands that wait, as after a step of the loop.
     pub fn commands_of(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
         self.went_to(at);
-        self.touched = true;
+        (self.touched, self.arranged) = (true, false);
         step::update(&mut self.app, msg, at)
     }
 

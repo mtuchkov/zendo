@@ -275,10 +275,17 @@ fn each_exception_names_its_issue_or_its_approval() {
         files().iter().any(|f| f == LISTS),
         "{LISTS} is a baseline of tests/"
     );
-    // A bound far under the count of the exceptions, which only goes down: the check reads the
-    // items of the files, not none.
-    assert!(
-        all().len() > 50,
+    // The check reads each item of the files, not fewer: the count of the items is the number
+    // `governance_exceptions` of the graph baseline.
+    let graph = fs::read_to_string(root().join("tests/graph-baseline.toml")).unwrap();
+    let number = graph
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("{COUNT} = ")))
+        .and_then(|n| n.trim().parse::<usize>().ok())
+        .unwrap_or_else(|| panic!("{COUNT} in tests/graph-baseline.toml"));
+    assert_eq!(
+        all().len(),
+        number,
         "the check reads the items of each baseline"
     );
 }

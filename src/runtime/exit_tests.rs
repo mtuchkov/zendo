@@ -9,7 +9,7 @@ use crate::testing::{over, within_three_runs, within_three_runs_now};
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use crate::{keys, runtime};
-use crate::core::{app, conflicts, docs, ending, library, picker, status, writes};
+use crate::core::{app, conflicts, docs, ending, library, status, writes};
 use crate::core::app::new::tests;
 use crate::docs::notes;
 use crate::keys::KeyConfig;
@@ -547,23 +547,32 @@ fn the_last_words_name_the_sync_only_with_a_notes_repo() {
 #[tokio::test]
 async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     // WRITE-7, FAIL-1 (S76-9): a quit key with no modifier, which the theme picker hears, saves
-    // the note of write mode; a write that fails keeps zendo open.
+    // the note that is not saved; a write that fails keeps zendo open. The user writes the note,
+    // leaves write mode while its write fails, and opens the picker with `t` in read mode.
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = tests::app();
     app.cfg.notes_dir = PathBuf::from("/exit/notes-picker");
-    let run = |app: &mut App, executor: &Executor, msg: Msg| sent(app, [msg]).into_iter().for_each(|c| executor.run(c));
-    run(&mut app, &executor, write_new_msg());
-    let key = |app: &mut App, executor: &Executor, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
-    "fails".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
     let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
-    run(&mut app, &executor, Msg::Picker(picker::Msg::Open));
+    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let key = |app: &mut App, executor: &Executor, code: KeyCode| step(app, executor, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)));
+    step(&mut app, &executor, write_new_msg());
+    "fails in picker".chars().for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
+    key(&mut app, &executor, KeyCode::Esc);
+    while app.docs.writes().unsaved().next().is_none() {
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
+        step(&mut app, &executor, msg);
+    }
+    assert_ne!(app.docs.writer().mode(), Mode::Write, "read mode");
+    assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
+    key(&mut app, &executor, KeyCode::Char('t'));
     assert!(app.picker.open(), "the theme picker is open");
-    key(&mut app, &executor, KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE));
+    key(&mut app, &executor, KeyCode::F(10));
     assert!(app.quit, "the quit key of the theme picker quits");
     assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
+    assert_eq!(writes_of("fails-in-picker"), 2, "the quit wrote the note again");
 }
 
 #[tokio::test]

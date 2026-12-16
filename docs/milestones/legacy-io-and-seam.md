@@ -73,9 +73,7 @@ Until the end of the phase:
 - The item of `parent_doors` ends at 1 (decision D2): its reason names the 25 fields of `App` and
   the last door, `Agent::board_mut`, which serves the fuse test of the board.
 - The test driver keeps its methods, each a send of a message or of a key. Step 4 changed
-  `composer` to return `()`, as its outs do not come back through `update`, and
-  `tests/editor/note_to_spec.rs` reads the input through a query. It moved `docs_msg` and seven
-  methods to step 5: `docs::Msg` is not `Send`.
+  `composer` to return `()`: its outs do not come back through `update`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
   fact of the runtime: `PlainMsg` narrows each child to the requests of a test, with `TryFrom`,
   and no text, line or path that the editor saves; `Document` and `AskAnnotations` of the read
@@ -109,8 +107,11 @@ The milestone is accepted when:
 
 ## Open items
 
-The item of `parent_doors` has the end `by_design = "2026-12-16"` in place of an issue, because
-the user forbade new issues: #160 ends its last door. The body of the pull request approves it
+After the merge, a commit on `main` deletes the lines at 0 of `tea_runtime_past_update` and
+`tea_tests_past_update` from `tests/graph-baseline.toml`.
+
+The item of `parent_doors` ends `by_design = "2026-12-16"`, not with an issue: the user forbade
+new issues, and #160 ends its last door. The body of the pull request approves it
 (`Exception approved: numbers.parent_doors`).
 
 On 2026-12-16 the user chose the default of each decision of the plan of #188:

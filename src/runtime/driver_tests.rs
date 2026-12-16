@@ -146,8 +146,8 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
 // CORE-3, COMP-5, MSG-8: the driver gives a message of the chat input to the core through
 // `update`, wrapped by the root and the agent group: the text goes into the input of the active
 // session, and leaves it. Only a message marks that the next draw sends `Frame` first, as the loop
-// does; a world that a test arranges does not. `tea_runtime_past_update` of the app graph checks that
-// the driver names no function of the core for it.
+// does. `tea_runtime_past_update` of the app graph checks that the driver names no function of the
+// core for it.
 #[test]
 fn the_messages_of_the_driver_go_through_update() {
     let root = test_folder::temp("zendo-driver-sends");
@@ -161,6 +161,29 @@ fn the_messages_of_the_driver_go_through_update() {
     assert_eq!(app::info::composer(&d).input().text(), "a question", "the input has the text");
     d.composer(app::ComposerMsg::TakeText);
     assert!(app::info::composer(&d).is_blank(), "the text left the input");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// MSG-8, CORE-3 (finding 6 of the critic of step 7 of #188): a world that a test arranges is
+// corrected by one message that changes nothing, which marks that the next draw sends `Frame`
+// first, as each message does; a message of `commands_of` corrects it too, and no second one goes.
+#[test]
+fn an_arranged_world_is_corrected_by_one_message() {
+    let root = test_folder::temp("zendo-driver-arranged");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.sent = false;
+    d.arrange(|_| ());
+    d.settle();
+    assert!(d.sent && !d.arranged, "the correction is a message: the next draw sends `Frame` first");
+    d.sent = false;
+    d.arrange(|_| ());
+    drop(d.asks_now());
+    assert!(!d.arranged, "the message of `commands_of` corrected the world");
+    d.settle();
+    assert!(!d.sent, "no second correction");
     let _ = fs::remove_dir_all(&root);
 }
 

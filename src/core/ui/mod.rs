@@ -88,7 +88,7 @@ pub use layout::{MUSIC, NOTE_MIN, SOUND, UPGRADE, panes, shown_sides, side_width
 pub(crate) use layout::{column, date_label, draw_left, draw_top};
 use overlays::draw_themes;
 pub(crate) use paint::{Mark, draw_over_limit, occurrences_on, paint_marks, tint, tint_keep};
-pub use paint::{SELECTION, SELECTION_DIM, cursor_line, occurrence_bg, paint, selection_bg};
+pub use paint::{SELECTION, SELECTION_DIM, cursor_line, paint};
 pub(crate) use read::{HEAD_ROWS, draw_read, draw_spec_button, note_head, shows_code};
 pub(crate) use read_head::title_rows;
 pub(crate) use read_marks::{say_arrow, spec_button_on};

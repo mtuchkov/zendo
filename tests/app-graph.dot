@@ -6128,7 +6128,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::link_open::News" [label="has"];
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
   "core::app::msg::Msg" -> "core::music::Msg" [label="has"];
-  "core::app::msg::Msg" -> "core::picker::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
@@ -6639,7 +6638,6 @@ digraph app {
   "core::app::step::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::App" [label="reads"];
   "core::app::step::fn" -> "core::app::App" [label="uses"];
-  "core::app::step::fn" -> "core::app::modes::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::app::music::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::new::fn" [label="uses"];
@@ -13131,6 +13129,7 @@ digraph app {
   "text::markdown::kept::Block" -> "text::markdown::split::Parse" [label="uses"];
   "text::markdown::kept::Kept" -> "core::ui::memo::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "docs::notes::fn" [label="uses"];
+  "text::markdown::kept::Kept" -> "text::code::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::decor::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::decor::Run" [label="reads"];
   "text::markdown::kept::Kept" -> "text::decor::Run" [label="uses"];
@@ -13180,6 +13179,7 @@ digraph app {
   "text::markdown::kept::Kept" -> "text::markdown::kept::words::Place" [label="uses"];
   "text::markdown::kept::Kept" -> "text::markdown::Mark" [label="has"];
   "text::markdown::kept::Kept" -> "text::markdown::Mark" [label="uses"];
+  "text::markdown::kept::Kept" -> "text::markdown::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::markdown::spare::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::markdown::spare::Spare" [label="has"];
   "text::markdown::kept::Kept" -> "text::markdown::spare::Spare" [label="reads"];

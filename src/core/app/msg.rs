@@ -5,7 +5,7 @@ use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, 
 use crate::core::app::rekey::Active;
 use crate::core::{
     agent, agent_log, attention, background, base_pick, codex_trust, copies, docs, ending, fonts,
-    link_open, lsp, music, picker, pointer, rekey, status, syntax_ask, tips, version, watch_limit,
+    link_open, lsp, music, pointer, rekey, status, syntax_ask, tips, version, watch_limit,
 };
 
 /// What can change the state. A message holds data only (MSG-6).
@@ -153,9 +153,6 @@ pub enum Msg {
     /// and for the end of the actions (decision D3 of #188). `Settled` is the answer of the root to
     /// the ending, which the runtime cannot build.
     Ending(ending::Msg),
-    /// A message of the theme picker, which the root passes on to it (COMP-5): a test opens it
-    /// with no key, also in write mode, where no key opens it (decision D3 of #188).
-    Picker(picker::Msg),
 }
 
 impl Msg {

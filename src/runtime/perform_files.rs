@@ -126,13 +126,8 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
     let refused = loaded.as_ref().and_then(|l| l.as_ref().err()).filter(|_| path.exists()).map(unreadable);
     let read = loaded.and_then(Result::ok);
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
-    let kept = body.map(|body| {
-        let mut kept = (if wrap.code() { markdown::Kept::code(&code::lang_of(&path)) } else { markdown::Kept::new(true) }).named(&path);
-        let (height, lead) = (visible.height, visible.lead.min(visible.height));
-        let below = height + visible.margin - lead;
-        kept.open(&markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
-        Box::new(kept)
-    });
+    let around = (visible.height, visible.lead, visible.margin);
+    let kept = body.map(|body| Box::new(markdown::Kept::opened(&path, body, (wrap.code(), wrap.width(body)), visible.line, around)));
     library::News::Opened { ticket, path, read: read.map(Box::new), kept, refused }
 }
 
