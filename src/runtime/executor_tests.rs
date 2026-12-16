@@ -1369,7 +1369,7 @@ async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_
     );
 }
 
-// ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, with the
-// wrap of that owner: the agent group for a question that did not go.
-type Wrap = fn(core_agent::Msg) -> Msg;
-const _: fn(&Executor, Wrap, core_agent::Msg) = Executor::tell;
+// ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, whose type
+// names the wrap: the agent group for a question that did not go. A message of the root is no
+// answer of an owner (the `compile_fail` test of `runtime::sink`).
+const _: fn(&Executor, core_agent::Msg) = Executor::tell;

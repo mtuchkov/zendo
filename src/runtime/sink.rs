@@ -1,35 +1,120 @@
 //! The senders of the services, typed by the component that owns their answers (COMP-6, ADR
 //! 0043): a service sends the answer of its owner, and its sink wraps the answer into the message
-//! of the root once, as it enters the queue of the loop. The failure of a panic does not go this
-//! way: the guard sends it into the queue itself (COMMAND-10).
+//! of the root once, as it enters the queue of the loop. The type of the answer names its wrap
+//! (`Owned`), so a sink cannot carry the wrap of another owner. The failure of a panic does not
+//! go this way: the guard sends it into the queue itself (COMMAND-10).
+//!
+//! A message of the root is no answer of an owner, and a sink takes no wrap of its own; neither
+//! compiles:
+//!
+//! ```compile_fail,E0277
+//! use zendo::core::app::Msg;
+//! use zendo::runtime::sink::Sink;
+//!
+//! let (queue, _loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
+//! let _ = Sink::<Msg>::new(&queue);
+//! ```
+//!
+//! ```compile_fail,E0061
+//! use zendo::core::{app::Msg, music};
+//! use zendo::runtime::sink::Sink;
+//!
+//! let (queue, _loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
+//! let _ = Sink::<music::Msg>::new(&queue, |_| Msg::Tick);
+//! ```
+//!
+//! The answer of the music goes to the music:
+//!
+//! ```
+//! use zendo::core::{app::Msg, music};
+//! use zendo::runtime::sink::Sink;
+//!
+//! let (queue, mut loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
+//! Sink::<music::Msg>::new(&queue).send(music::Msg::Output(true));
+//! assert!(matches!(loop_end.try_recv(), Ok(Msg::Music(music::Msg::Output(true)))));
+//! ```
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::agent::Event;
 use crate::core::app::Msg;
+use crate::core::{agent, background, board_link, copies, library, lsp, music, pointer, status};
+use crate::core::{syntax_ask, terms_io, tree, version, watch_limit, writes};
+
+/// The answer of one component, which goes into the message of the root by the one route of its
+/// type (COMP-5, COMP-6). Only this module gives the route of a type.
+pub trait Owned: sealed::Sealed + Sized {
+    fn wrap(self) -> Msg;
+}
+
+mod sealed {
+    pub trait Sealed {}
+}
+
+/// Each answer that a sink carries, with the variant of the root, or the parent group, that
+/// gives it to its owner.
+macro_rules! owned {
+    ($($answer:ty => $wrap:expr),* $(,)?) => {$(
+        impl sealed::Sealed for $answer {}
+        impl Owned for $answer {
+            fn wrap(self) -> Msg {
+                $wrap(self)
+            }
+        }
+    )*};
+}
+
+owned! {
+    music::Msg => Msg::Music,
+    status::Msg => Msg::Status,
+    watch_limit::Msg => Msg::WatchLimit,
+    background::Msg => Msg::Background,
+    syntax_ask::Msg => Msg::Syntax,
+    copies::Msg => Msg::Copies,
+    version::Msg => Msg::Version,
+    lsp::News => Msg::Lsp,
+    pointer::Msg => Msg::Mouse,
+    library::News => Msg::docs,
+    tree::News => Msg::docs,
+    writes::News => Msg::docs,
+    agent::Msg => Msg::agent,
+    board_link::Msg => Msg::agent,
+    terms_io::News => Msg::agent,
+    Event => Msg::agent,
+}
 
 /// The sink of the answers `M` of one component into the queue of the loop.
 pub struct Sink<M> {
     queue: UnboundedSender<Msg>,
-    wrap: fn(M) -> Msg,
+    owner: fn(M) -> Msg,
+}
+
+impl<M: Owned> Sink<M> {
+    /// The sink into `queue` of the answers of the owner of `M`.
+    pub fn new(queue: &UnboundedSender<Msg>) -> Self {
+        Self {
+            queue: queue.clone(),
+            owner: M::wrap,
+        }
+    }
 }
 
 impl<M> Sink<M> {
-    /// The sink into `queue` of the answers that `wrap` wraps into the message of the root.
-    pub fn new(queue: &UnboundedSender<Msg>, wrap: fn(M) -> Msg) -> Self {
-        Self {
-            queue: queue.clone(),
-            wrap,
-        }
-    }
-
     /// The answer goes into the queue of the loop; false when the loop is gone and no one reads
     /// it.
     pub fn send(&self, answer: M) -> bool {
-        self.queue.send((self.wrap)(answer)).is_ok()
+        self.queue.send((self.owner)(answer)).is_ok()
     }
 
     /// The loop is gone: a source that tells into this sink ends.
     pub fn is_closed(&self) -> bool {
         self.queue.is_closed()
+    }
+
+    /// The queue of the loop under this sink, for what is wrapped already: the failure of the
+    /// guard of the worker that sends into this sink (COMMAND-10), and the answers of `perform`.
+    /// One value carries both ways, so they reach the same queue in the order of the sends.
+    pub(super) fn queue(&self) -> &UnboundedSender<Msg> {
+        &self.queue
     }
 }
 
@@ -38,7 +123,7 @@ impl<M> Clone for Sink<M> {
     fn clone(&self) -> Self {
         Self {
             queue: self.queue.clone(),
-            wrap: self.wrap,
+            owner: self.owner,
         }
     }
 }

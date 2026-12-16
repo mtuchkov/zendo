@@ -73,8 +73,7 @@ impl Executor {
         let cx = Arc::clone(&context);
         // A command that panics gives its failure, and the lane does the next one (FAIL-1).
         let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
-        let ended = super::sink::Sink::new(&results, Msg::docs);
-        let writer = Writer::start(Arc::clone(&does), results.clone(), ended);
+        let writer = Writer::start(Arc::clone(&does), super::sink::Sink::new(&results));
         let (to_writer, out, aborts) = (
             writer.clone(),
             results.clone(),
@@ -223,15 +222,12 @@ impl Executor {
             match release {
                 Release::Send(command) => drop(self.services.borrow_mut().take(command)),
                 Release::NotSent { key, why } => {
-                    self.tell(Msg::agent, core_agent::Msg::QuestionNotSent { key, why })
+                    self.tell(core_agent::Msg::QuestionNotSent { key, why })
                 }
-                Release::Stopped(key) => self.tell(
-                    Msg::agent,
-                    agent::Event::TurnEnd {
-                        key,
-                        stop: "cancelled".into(),
-                    },
-                ),
+                Release::Stopped(key) => self.tell(agent::Event::TurnEnd {
+                    key,
+                    stop: "cancelled".into(),
+                }),
             }
         }
     }
@@ -258,10 +254,10 @@ impl Executor {
     }
 
     /// A message that the loop made itself goes into the queue of the results, as each other
-    /// result does (MSG-1): the answer of the component whose message `wrap` wraps into the
-    /// message of the root, once (COMP-6, ADR 0043).
-    pub fn tell<M>(&self, wrap: fn(M) -> Msg, answer: M) {
-        super::sink::Sink::new(&self.results, wrap).send(answer);
+    /// result does (MSG-1): the answer of one component, which its type wraps into the message
+    /// of the root, once (COMP-6, ADR 0043).
+    pub fn tell<M: super::sink::Owned>(&self, answer: M) {
+        super::sink::Sink::new(&self.results).send(answer);
     }
 
     /// One record of a measurement of the runtime in the telemetry (BUDGET-7, FRAME-8).

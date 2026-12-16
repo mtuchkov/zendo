@@ -43,7 +43,7 @@ fn a_syntax_between_the_load_and_the_first_look_is_a_change() {
     let (tell, mut told) = mpsc::unbounded_channel();
     let source = Arc::clone(&watched);
     let changed = thread::scope(|s| {
-        s.spawn(|| watch_from(source, Sink::new(&tell, Msg::Syntax), |dir| loader.read_stamp(dir)));
+        s.spawn(|| watch_from(source, Sink::new(&tell), |dir| loader.read_stamp(dir)));
         let end = Instant::now() + waits::WITHIN;
         let mut changed = false;
         while !changed && Instant::now() < end {

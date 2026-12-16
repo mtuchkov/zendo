@@ -383,7 +383,7 @@ async fn a_hung_server_takes_no_time_of_the_quit() {
 async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
     let p = Mock::new(&format!("finish-{run}"), json!({"deaf": true}));
     let (sink, _inbox) = mpsc::unbounded_channel();
-    let mut servers = Servers::new(Sink::new(&sink, app::Msg::Lsp));
+    let mut servers = Servers::new(Sink::new(&sink));
     let key = core_lsp::Key {
         checkout: p.root.clone(),
         language: "rust".into(),

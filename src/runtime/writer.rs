@@ -59,14 +59,16 @@ pub(super) struct Writer {
 }
 
 impl Writer {
-    pub fn start(does: Does, results: UnboundedSender<Msg>, told: Sink<writes::News>) -> Self {
+    /// The writer whose requests `does` does; their answers and the end of the requests of a
+    /// path go into the one queue of `told`, in this order (WRITE-2).
+    pub fn start(does: Does, told: Sink<writes::News>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 paths: Mutex::default(),
                 ended: Condvar::new(),
                 asked: Mutex::default(),
                 does,
-                results,
+                results: told.queue().clone(),
                 told,
             }),
         }

@@ -54,14 +54,14 @@ impl Services {
     /// The services of a run whose reads of the settings take the locks of `locks`.
     pub fn new(queue: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The speaker tells the core each change of its output by itself (LOFI-3, ASYNC-1).
-        let told = Sink::new(&queue, Msg::Music);
+        let told = Sink::new(&queue);
         let speaker = crate_music::Speaker::telling(Arc::new(move |open| {
             told.send(core_music::Msg::Output(open));
         }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        let servers = super::lsp_servers::Servers::new(Sink::new(&queue, Msg::Lsp));
-        let copying = super::copy_worker::Copying::new(Sink::new(&queue, Msg::Copies), &queue);
+        let servers = super::lsp_servers::Servers::new(Sink::new(&queue));
+        let copying = super::copy_worker::Copying::new(Sink::new(&queue));
         Self {
             queue,
             wake: terms.changed.clone(),
@@ -81,7 +81,7 @@ impl Services {
     /// An agent process that runs: its commands go to it, and its events come as messages.
     pub fn adopt_agent(&mut self, handle: AgentHandle, mut events: UnboundedReceiver<Event>) {
         self.agent = Some(handle);
-        let sink: Sink<Event> = Sink::new(&self.queue, Msg::agent);
+        let sink: Sink<Event> = Sink::new(&self.queue);
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
                 if !sink.send(event) {
@@ -124,7 +124,7 @@ impl Services {
     /// A command for the terminals. A program that does not start says so with the news of the
     /// terminals.
     fn term(&mut self, command: TermCmd) {
-        let told: Sink<terms_io::News> = Sink::new(&self.queue, Msg::agent);
+        let told: Sink<terms_io::News> = Sink::new(&self.queue);
         let failed = |n: usize, error: io::Error| {
             told.send(terms_io::News::Failed {
                 n,
@@ -291,8 +291,7 @@ impl Services {
                 let queue = &self.queue;
                 self.journal
                     .get_or_insert_with(|| {
-                        let board = Sink::new(queue, Msg::agent);
-                        super::board_worker::JournalWorker::start(board, queue.clone())
+                        super::board_worker::JournalWorker::start(Sink::new(queue))
                     })
                     .ask(ask);
                 return None;

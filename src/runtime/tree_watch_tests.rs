@@ -87,9 +87,9 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
 /// The sinks of a source of the tree into the queue `queue`, as the sources make them.
 fn sinks(queue: &UnboundedSender<Msg>) -> Sinks {
     Sinks {
-        tree: Sink::new(queue, Msg::docs),
-        limit: Sink::new(queue, Msg::WatchLimit),
-        status: Sink::new(queue, Msg::Status),
+        tree: Sink::new(queue),
+        limit: Sink::new(queue),
+        status: Sink::new(queue),
     }
 }
 
@@ -390,7 +390,7 @@ fn known(
         named: Vec::new(),
     };
     let (queue, inbox) = tokio_sync_mpsc::unbounded_channel();
-    let (told, sink) = (ToldTree::default(), Sink::new(&queue, Msg::docs));
+    let (told, sink) = (ToldTree::default(), Sink::new(&queue));
     (full(&told, &sink, scan, 1), told, inbox, sink)
 }
 

@@ -2785,7 +2785,12 @@ digraph app {
   }
   subgraph "cluster_runtime::sink" {
     label="runtime::sink";
+    "runtime::sink::Owned" [label="Owned"];
     "runtime::sink::Sink" [label="Sink"];
+  }
+  subgraph "cluster_runtime::sink::sealed" {
+    label="runtime::sink::sealed";
+    "runtime::sink::sealed::Sealed" [label="Sealed"];
   }
   subgraph "cluster_runtime::sources" {
     label="runtime::sources";
@@ -10708,8 +10713,6 @@ digraph app {
   "runtime::budget::Budget" -> "runtime::budget::Calls" [label="has"];
   "runtime::clock::fn" -> "core::shared::At" [label="uses"];
   "runtime::copy_worker::Copying" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::copy_worker::Copying" -> "core::app::msg::Msg" [label="has"];
-  "runtime::copy_worker::Copying" -> "core::app::msg::Msg" [label="uses"];
   "runtime::copy_worker::Copying" -> "core::copies::Msg" [label="has"];
   "runtime::copy_worker::Copying" -> "core::copies::Msg" [label="uses"];
   "runtime::copy_worker::Copying" -> "core::copies::Cmd" [label="uses"];
@@ -10720,7 +10723,6 @@ digraph app {
   "runtime::copy_worker::Copying" -> "runtime::sink::Sink" [label="reads"];
   "runtime::copy_worker::Copying" -> "runtime::sink::Sink" [label="uses"];
   "runtime::copy_worker::Copier" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::copy_worker::Copier" -> "core::app::msg::Msg" [label="uses"];
   "runtime::copy_worker::Copier" -> "core::copies::Msg" [label="uses"];
   "runtime::copy_worker::Copier" -> "core::copies::Cmd" [label="uses"];
   "runtime::copy_worker::Copier" -> "runtime::guard::fn" [label="uses"];
@@ -10879,6 +10881,7 @@ digraph app {
   "runtime::executor::Executor" -> "runtime::perform::fn" [label="uses"];
   "runtime::executor::Executor" -> "runtime::services::Services" [label="has"];
   "runtime::executor::Executor" -> "runtime::services::Services" [label="uses"];
+  "runtime::executor::Executor" -> "runtime::sink::Owned" [label="uses"];
   "runtime::executor::Executor" -> "runtime::sink::Sink" [label="uses"];
   "runtime::executor::Executor" -> "runtime::sources::Sources" [label="has"];
   "runtime::executor::Executor" -> "runtime::sources::Sources" [label="uses"];
@@ -11447,6 +11450,7 @@ digraph app {
   "runtime::services::Services" -> "session::shells::fn" [label="uses"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="has"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="reads"];
+  "runtime::sink::Owned" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sink::Sink" -> "core::app::msg::Msg" [label="has"];
   "runtime::sink::Sink" -> "core::app::msg::Msg" [label="uses"];
   "runtime::sources::fn" -> "core::background::Msg" [label="uses"];
@@ -11472,6 +11476,7 @@ digraph app {
   "runtime::sources::Sinks" -> "core::background::Msg" [label="has"];
   "runtime::sources::Sinks" -> "core::board_link::msg::Msg" [label="has"];
   "runtime::sources::Sinks" -> "core::library::msg::News" [label="has"];
+  "runtime::sources::Sinks" -> "core::status::Msg" [label="has"];
   "runtime::sources::Sinks" -> "core::syntax_ask::Msg" [label="has"];
   "runtime::sources::Sinks" -> "runtime::sink::Sink" [label="has"];
   "runtime::sources::Sinks" -> "runtime::sink::Sink" [label="uses"];
@@ -11569,7 +11574,6 @@ digraph app {
   "runtime::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::terminal::effects::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::attention::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::copies::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::fonts::SafeCmd" [label="uses"];
@@ -11783,7 +11787,6 @@ digraph app {
   "runtime::writer::Shared" -> "runtime::sink::Sink" [label="reads"];
   "runtime::writer::Shared" -> "runtime::writer::fn" [label="uses"];
   "runtime::writer::Writer" -> "core::app::cmd::Cmd" [label="uses"];
-  "runtime::writer::Writer" -> "core::app::msg::Msg" [label="uses"];
   "runtime::writer::Writer" -> "core::writes::msg::News" [label="uses"];
   "runtime::writer::Writer" -> "runtime::sink::Sink" [label="uses"];
   "runtime::writer::Writer" -> "runtime::writer::fn" [label="uses"];

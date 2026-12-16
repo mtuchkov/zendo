@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Does, Writer};
 use crate::core::app::new::tests;
@@ -113,8 +113,7 @@ fn writer() -> (Arc<Disk>, Writer, UnboundedReceiver<Msg>) {
         let disk = Arc::clone(&disk);
         Arc::new(move |command| disk.write(command))
     };
-    let ended = Sink::new(&results, Msg::docs);
-    (disk, Writer::start(does, results, ended), answers)
+    (disk, Writer::start(does, Sink::new(&results)), answers)
 }
 
 /// A write that the core built on the file with the text `base`.
@@ -549,6 +548,6 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
 }
 
 // ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
-// writes; the answers of `does` are messages of the root, which the dispatch of `perform` or the
-// guard made.
-const _: fn(Does, UnboundedSender<Msg>, Sink<writes::News>) -> Writer = Writer::start;
+// writes; the answers of `does`, which the dispatch of `perform` or the guard made, go into the
+// queue of that sink, so that they keep their order (WRITE-2).
+const _: fn(Does, Sink<writes::News>) -> Writer = Writer::start;

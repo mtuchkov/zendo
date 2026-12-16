@@ -5,7 +5,7 @@ use crate::core::copies;
 use crate::runtime::sink::Sink;
 use crate::testing::waits;
 use std::sync::mpsc;
-use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::unbounded_channel;
 use tokio::time;
 
 // PANES-69, COMMAND-8: the worker takes the copies in their order: a copy that comes while the one
@@ -15,7 +15,7 @@ async fn the_copies_reach_the_tool_in_their_order() {
     let (sink, mut answers) = unbounded_channel();
     let (started, first_runs) = mpsc::channel();
     let (release, released) = mpsc::channel::<()>();
-    let copier = Copier::start(Sink::new(&sink, Msg::Copies), sink, move |text| {
+    let copier = Copier::start(Sink::new(&sink), move |text| {
         if text == "one" {
             started.send(()).expect("the test waits");
             released.recv().expect("the test releases the copy");
@@ -42,5 +42,5 @@ async fn the_copies_reach_the_tool_in_their_order() {
 }
 
 // ADR 0043, COMP-6: the copies answer through the sink of the copies; only the failure of the
-// guard goes into the queue of the loop itself (COMMAND-10).
-const _: fn(Sink<copies::Msg>, &UnboundedSender<Msg>) -> Copying = Copying::new;
+// guard goes into the queue of that sink itself (COMMAND-10).
+const _: fn(Sink<copies::Msg>) -> Copying = Copying::new;

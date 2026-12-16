@@ -66,6 +66,8 @@ pub(super) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 #[derive(Clone)]
 struct Sinks {
     seen: Sink<library::News>,
+    /// The status bar, for a watch of the disk that fails.
+    status: Sink<status::Msg>,
     tree: super::tree_watch::Sinks,
     procs: Sink<background::Msg>,
     board: Sink<board_link::Msg>,
@@ -76,9 +78,9 @@ struct Sinks {
 impl Sinks {
     /// The sinks of the sources into the queue of the loop `queue`.
     fn new(queue: UnboundedSender<Msg>) -> Self {
-        let status = Sink::new(&queue, Msg::Status);
-        let tree = super::tree_watch::Sinks { tree: Sink::new(&queue, Msg::docs), limit: Sink::new(&queue, Msg::WatchLimit), status };
-        Self { seen: Sink::new(&queue, Msg::docs), tree, procs: Sink::new(&queue, Msg::Background), board: Sink::new(&queue, Msg::agent), syntaxes: Sink::new(&queue, Msg::Syntax), guard: queue }
+        let status = Sink::new(&queue);
+        let tree = super::tree_watch::Sinks { tree: Sink::new(&queue), limit: Sink::new(&queue), status: Sink::clone(&status) };
+        Self { seen: Sink::new(&queue), status, tree, procs: Sink::new(&queue), board: Sink::new(&queue), syntaxes: Sink::new(&queue), guard: queue }
     }
 }
 
@@ -153,7 +155,7 @@ impl Sources {
         let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
         let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
         let (told, does, every, sinks) = (Arc::clone(&self.told), self.look, self.disk_every, &self.sinks);
-        follow(&mut self.disk, look, &(sinks.seen.clone(), sinks.tree.status.clone()), move |look, sinks| watch_disk(look, sinks, (&told, does), every));
+        follow(&mut self.disk, look, &(sinks.seen.clone(), sinks.status.clone()), move |look, sinks| watch_disk(look, sinks, (&told, does), every));
         let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
         follow(&mut self.procs, groups, &sinks.procs, watch_procs);
         follow(&mut self.board, board, &sinks.board, watch_board);

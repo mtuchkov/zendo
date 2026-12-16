@@ -110,7 +110,7 @@ pub(super) fn begin_with(
         executor.set_telemetry(telemetry);
     }
     if let Some(update) = start.update.take() {
-        tell_the_update(update, Sink::new(&results, Msg::Version));
+        tell_the_update(update, Sink::new(&results));
     }
     executor_run(&executor, mem::take(&mut start.first));
     executor

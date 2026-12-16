@@ -6,8 +6,6 @@
 use std::sync::mpsc;
 use std::time::Instant;
 
-use tokio::sync::mpsc::UnboundedSender;
-
 use super::perform_board::Cursor;
 use super::sink::Sink;
 use crate::core::app::Msg;
@@ -24,8 +22,9 @@ pub(super) struct JournalWorker {
 
 impl JournalWorker {
     /// The worker on the journal, which tells the messages of the board link into `sink`, and
-    /// the failure of a batch that panicked into the queue `guard` (COMMAND-10).
-    pub(super) fn start(sink: Sink<Link>, guard: UnboundedSender<Msg>) -> Self {
+    /// the failure of a batch that panicked into the queue of `sink` (COMMAND-10).
+    pub(super) fn start(sink: Sink<Link>) -> Self {
+        let guard = sink.queue().clone();
         let tell = move |link| {
             sink.send(link);
         };

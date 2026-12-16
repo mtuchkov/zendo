@@ -4,7 +4,7 @@
 use std::io::Write;
 
 use super::{shown, sound};
-use crate::core::app::{Cmd, Msg, SafeCmd};
+use crate::core::app::{Cmd, SafeCmd};
 use crate::runtime::{Executor, frames, pointer};
 use crate::core::{attention, copies, fonts};
 use crate::text::select;
@@ -50,7 +50,7 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
             // read gives the message of the pointer, which the loop wraps once (ADR 0043).
             Cmd::Pointer(ask) => {
                 let shown = shown();
-                executor.tell(Msg::Mouse, pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));
+                executor.tell(pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));
             }
             other => executor.run(other),
         }

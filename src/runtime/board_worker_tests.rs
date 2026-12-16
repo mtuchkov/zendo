@@ -12,7 +12,6 @@ use crate::runtime::test_folder;
 use crate::testing::waits::WITHIN;
 use std::time::Instant;
 use std::{fs, mem, process};
-use tokio::sync::mpsc::UnboundedSender;
 
 /// A clean folder for the journal of the test `name`.
 fn folder(name: &str) -> PathBuf {
@@ -305,5 +304,5 @@ fn the_exit_does_the_asks_that_wait() {
 }
 
 // ADR 0043, COMP-6: the worker of the program tells the messages of the board link through their
-// sink, and only the failure of the guard into the queue of the loop (COMMAND-10).
-const _: fn(Sink<Link>, UnboundedSender<Msg>) -> JournalWorker = JournalWorker::start;
+// sink, and only the failure of the guard into the queue of that sink itself (COMMAND-10).
+const _: fn(Sink<Link>) -> JournalWorker = JournalWorker::start;
