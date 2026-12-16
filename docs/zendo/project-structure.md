@@ -7,7 +7,7 @@ parent: "zendo.md"
 prev: "attention-sound.md"
 next: "cli/cli.md"
 level: "how zendo uses project-structure.toml, how zendo init makes it, and how zendo doctor repairs it"
-note: "Rewrite of the reference of zendo 0.9.1. Not reviewed by the user. Revision 2 moves the writes from zendo doctor to zendo init and zendo doctor --fix, and the repair by Claude to --agent, from the requests of the user on 2026-11-14 (see cli/cli.md). The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). Revision 3: on 2026-12-15 the text of STRUCT-10 was reworded to start with the word of its EARS pattern (issue #238); the user approved the new text on 2026-12-15 (#323)."
+note: "Rewrite of the reference of zendo 0.9.1. Revision 2 moves the writes from zendo doctor to zendo init and zendo doctor --fix, and the repair by Claude to --agent, from the requests of the user on 2026-11-14 (see cli/cli.md). The flags: `--claude` of doctor is `--agent`, and `--agent CMD` is `--agent-cmd CMD`, on the request of the user on 2026-11-18 (approved by the user on 2026-11-18). Revision 3: on 2026-12-15 the text of STRUCT-10 was reworded to start with the word of its EARS pattern (issue #238); the user approved the new text on 2026-12-15 (#323)."
 ---
 
 # Project structure
