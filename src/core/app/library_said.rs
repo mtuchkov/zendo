@@ -2,8 +2,9 @@
 //! out-messages.
 use super::{App, Cmd, Commands, SafeCmd};
 use crate::core::app::read::large;
-use crate::core::app::{files, files_open, info, library, worktree};
+use crate::core::app::{files, files_open, info, library, note_tabs, worktree};
 use crate::core::library::Out;
+use crate::core::shared::FileRequest as Request;
 
 /// What the library tells the root: a flash, a file op, and what a file that went, moved or came
 /// changes in the chat, the sessions, the tree and the focus; the open that shows, what a look
@@ -19,6 +20,13 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
             apply::file_moved(app, cmds, &old, &target, done)
         }
         Out::MadeFile(path) => apply::file_made(app, cmds, path),
+        Out::Request(Request::OpenFile(path)) => files::open_file(app, cmds, path),
+        Out::Request(Request::OpenInTab { path, line }) => {
+            note_tabs::open_in_tab(app, cmds, path, line)
+        }
+        Out::Request(Request::MoveFile { old, target }) => {
+            apply::move_file(app, cmds, &old, &target)
+        }
         Out::Open { ticket, path, text } => {
             files_open::open_document(app, cmds, ticket, path, text)
         }

@@ -15,3 +15,12 @@ fn the_choice_of_a_terminal_runs_alone() {
     assert_eq!(ring_step(&[1, 5, 6], 6, true), 1, "a ring");
     assert_eq!(ring_step(&[1, 5, 6], 1, false), 6);
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime shows the chat of an agent session as `F6` to
+// `F10` do; the choice tells its parent, and no slot goes on the full screen.
+#[test]
+fn the_chat_of_a_session_shows_through_the_parent() {
+    let mut terms = Terms::default();
+    assert_eq!(terms.choose(Msg::Session(3)), [Out::Session(3)]);
+    assert_eq!(terms.choose(Msg::StepFull { forward: true }), [], "no full screen");
+}

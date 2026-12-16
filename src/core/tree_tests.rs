@@ -592,3 +592,12 @@ fn the_view_gives_the_folder_of_the_selection() {
     assert_eq!(FileTree::default().view().folder, "", "no row: the root");
     let _ = fs::remove_dir_all(&root);
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks to fill the tree and to open or close
+// its pane; the tree tells its parent, which does each, and asks for no scan itself.
+#[test]
+fn the_fill_and_the_toggle_go_to_the_parent() {
+    let mut f = FileTree::default();
+    assert!(matches!(&up(&mut f, Msg::Fill)[..], [Out::Fill]));
+    assert!(matches!(&up(&mut f, Msg::Toggle)[..], [Out::Toggle]));
+}

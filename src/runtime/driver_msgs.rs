@@ -2,8 +2,8 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, files_apply, fit, side_info, step};
-use crate::core::docs::Msg as DocsMsg;
+use crate::core::app::{App, ComposerMsg, fit, side_info, step};
+use crate::core::docs::{Msg as DocsMsg, PlainMsg};
 use crate::core::editor::read;
 use crate::core::{
     agent, app, attention, background, editor, library, music, tips, transcript, tree,
@@ -14,9 +14,11 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 impl Driver {
-    /// A message of the docs group, with each command that it asks for.
+    /// A message of the docs group, which the root gives to the group as the parts of the core
+    /// give it (COMP-5): it goes in plain data, as the root message is `Send`, and the driver
+    /// names no function of the core for it.
     pub fn docs_msg(&mut self, msg: DocsMsg) {
-        self.step(|app, cmds| files_apply::docs_msg(app, cmds, msg));
+        self.send_step(app::Msg::docs(PlainMsg::from(msg)));
     }
 
     /// A message of the read view of the note pane.
@@ -29,9 +31,9 @@ impl Driver {
         self.docs_msg(DocsMsg::Editor(msg));
     }
 
-    /// A message of the tree, at the time of the step.
+    /// A message of the tree.
     pub fn tree(&mut self, msg: tree::Msg) {
-        self.step(|app, cmds| files_apply::docs_msg(app, cmds, DocsMsg::Tree(msg)));
+        self.docs_msg(DocsMsg::Tree(msg));
     }
 
     /// A message of the library.
@@ -60,18 +62,19 @@ impl Driver {
 
     /// A message of a step that a test takes with no key, at the time of the steps
     /// (`step_time`).
-    fn send_step(&mut self, msg: app::Msg) {
+    pub(super) fn send_step(&mut self, msg: app::Msg) {
         let at = self.step_time();
         self.send_at(msg, at);
     }
 
     /// The time of a step that a test takes with no key, and of the answers to its commands: the
-    /// step takes no time, so it goes at the time of the last message. A later message of the test
+    /// step takes no time, so it goes at the time of the last message, or before the first message
+    /// at the time of the model, which the start gave it. A later message of the test
     /// at a time that it gives does not go before it, and no step takes the time of the model back
     /// behind the answers of an earlier step (S81-84, MSG-3).
     pub(in crate::runtime) fn step_time(&self) -> app::At {
-        let now = self.now();
-        self.last.map_or(now, |last| {
+        let (now, model): (_, &App) = (self.now(), self);
+        self.last.map_or(model.now, |last| {
             let back = now.instant.saturating_duration_since(last);
             app::At {
                 instant: last,
@@ -129,9 +132,11 @@ impl Driver {
         &self.context.decor
     }
 
-    /// The commands that the end of a step with no change asks for, which the driver does not do.
+    /// The commands that a step with no change asks for, which the driver does not do: the step
+    /// of a message that changes nothing, at the time of the steps.
     pub fn asks_now(&mut self) -> Vec<app::Cmd> {
-        self.arrange(|app| step::finish(app, Default::default()))
+        let at = self.step_time();
+        self.commands_of(app::Msg::Highlighted, at)
     }
 
     /// The files whose title the find panel asked the runtime for so far, in the order of the

@@ -5,6 +5,7 @@ use crate::core::editor::{DocumentChange, TextPlace};
 use crate::text::{ink, markdown};
 use crate::text::ink::Ink;
 use crate::testing;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// A writer whose model has the rows of `lines` (DOC-2).
@@ -111,4 +112,19 @@ fn the_read_view_takes_the_time_of_its_update() {
     start(&mut w);
     press(&mut w, t0);
     assert_eq!(press(&mut w, t0 + Duration::from_millis(900)), (4, 8), "a slow press stops again");
+}
+
+// CORE-3 (#188): a message of the read view crosses the threads of the runtime in plain data, since
+// the root `Msg` is `Send`, and comes back as the message that it names: the rows of a fit come
+// back the same, in an `Rc` that the core makes, also in a message of the screen.
+#[test]
+fn a_plain_message_of_the_read_view_names_its_message() {
+    fn sent<T: Send>(_: &T) {}
+    let rows = editor::Geometry { key: 7, head: 2, ..Default::default() };
+    let fit = Msg::Fit { rows: Rc::new(rows.clone()), height: 9 };
+    let plain = super::PlainMsg::from(Msg::Screen(Box::new(fit)));
+    sent(&plain);
+    let Msg::Screen(inner) = Msg::from(plain) else { panic!("a message of the screen") };
+    let Msg::Fit { rows: back, height: 9 } = *inner else { panic!("a fit") };
+    assert_eq!(*back, rows);
 }

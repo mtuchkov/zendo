@@ -613,3 +613,30 @@ fn a_command_of_the_library_names_the_task_of_its_ticket() {
     let open = super::Cmd::Library(LibraryCmd::OpenDocument { ticket: 1, path: "/r/a.md".into(), text: None, wrap: core_shared::Wrap::Prose(80), visible: Default::default() });
     assert_eq!(open.task(), None);
 }
+
+// CORE-3 (#188): a message of the group crosses the threads of the runtime in plain data, since
+// the root `Msg` is `Send`, and comes back as the message that it names; a message of the read
+// view goes to the editor in plain data.
+#[test]
+fn a_plain_message_names_the_message_of_the_group() {
+    fn sent<T: Send>(_: &T) {}
+    let place = docs::PlainMsg::from(Msg::Reader(read::Msg::Place { row: 3, col: 1 }));
+    sent(&place);
+    let Msg::Editor(editor::Msg::Read(plain)) = Msg::from(place) else { panic!("a message of the read view") };
+    assert!(matches!(*plain, read::PlainMsg::Place { row: 3, col: 1 }));
+    let News::Plain(plain) = News::from(docs::PlainMsg::from(Msg::KeepLog { rel: "a.md".into() })) else {
+        panic!("a plain message")
+    };
+    assert!(matches!(Msg::from(*plain), Msg::KeepLog { rel } if rel == "a.md"));
+}
+
+// CORE-3, COMP-5 (decision D3 of #188): the group takes a plain message that the root gives it as
+// the message that it names: a request of the runtime goes to the library, which passes it up.
+#[test]
+fn the_group_takes_a_plain_message_as_its_message() {
+    let path = PathBuf::from("/repo/a.md");
+    let request = core_shared::FileRequest::OpenFile(path);
+    let plain = docs::PlainMsg::Library(FilesMsg::Request(request.clone()));
+    let outs = Docs::default().update(Msg::News(News::from(plain)), testing::now());
+    assert!(matches!(&outs[..], [Out::Library(Effect::Request(r))] if *r == request), "{outs:?}");
+}

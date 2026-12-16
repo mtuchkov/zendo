@@ -244,3 +244,12 @@ fn write_mode_on_the_held_text_asks_for_room() {
     update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: large() }, testing::now());
     assert!(room_asked(&update(&mut w, Msg::StartHeld, testing::now())).is_some(), "room for the first save");
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks for a save as the save key does; the
+// editor tells its parent, which writes the text, and its text does not change.
+#[test]
+fn a_save_goes_to_the_parent() {
+    let mut w = writer("a note\n");
+    assert_eq!(update(&mut w, Msg::Save, testing::now()), [Out::Save]);
+    assert_eq!(w.editor().text(), "a note\n");
+}

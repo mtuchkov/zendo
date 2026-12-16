@@ -312,6 +312,7 @@ pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
         Out::Cancel(ticket) => cmds.push(app::Cmd::Safe(app::SafeCmd::Cancel(Task::Head, ticket))),
         Out::Changes { label, diff } => delta_told(app, cmds, &label, &diff),
         Out::NoChanges => info::flash(app, "no changes to ask about"),
+        Out::SyncVisit => sync_visit(app, cmds),
     }
 }
 

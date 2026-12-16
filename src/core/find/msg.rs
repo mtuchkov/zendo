@@ -35,6 +35,9 @@ pub enum Msg {
         settings: (PathBuf, layers::Sources),
         code: Option<Box<FromCode>>,
     },
+    /// The user opens the panel, as `alt-/` opens it: the parent gives it the query and its
+    /// folders with `Open` (FIND-1). A step of a test with no key (decision D3 of #188).
+    Show,
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
@@ -167,6 +170,8 @@ pub enum Out {
     Took,
     /// Code opened the panel in another agent session than the active one (NAV-7).
     Left,
+    /// Open the panel, as `alt-/` opens it (FIND-1).
+    Show,
 }
 
 impl Find {
@@ -191,6 +196,7 @@ impl Find {
                 open,
                 places,
             }),
+            Msg::Show => vec![Out::Show],
             Msg::Close => self.close(),
             Msg::Mode { back } => self.next_mode(back),
             Msg::Move { down } => self.step(if down { 1 } else { -1 }),

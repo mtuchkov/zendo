@@ -72,7 +72,8 @@ pub enum Msg {
     /// and the news of the link: the light models, the check of the login, an answer of the light
     /// model, and the news of the jobs: the input of a recap (COMP-6); and the events of the agent
     /// process and a question that did not go to the agent, as the write of a note that it reads
-    /// failed (COMMAND-7).
+    /// failed (COMMAND-7); a test opens with it the chat panel and shows the chat of an agent
+    /// session (decision D3 of #188).
     Agent(agent::Msg),
     /// A message of the font list, which the root passes on to the font list (COMP-5): the
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
@@ -124,12 +125,13 @@ pub enum Msg {
     },
     /// A message of the pointer, which the root passes on to the pointer (COMP-5): the short
     /// timer of a drag at the edge of the transcript, and the text of a mouse selection as the
-    /// last frame showed it.
+    /// last frame showed it; a test moves with it the focus to a pane (decision D3 of #188).
     Mouse(pointer::Msg),
     /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
     /// COMP-6): room for the text of the next save (BUDGET-1), the answer of a scan, a read or a
     /// save of a large document (A6b draft), and the answer of a scan of the file tree and
-    /// `project-structure.toml` (ADR 0009).
+    /// `project-structure.toml` (ADR 0009); a test sends with it a message of the group in plain
+    /// data, with the requests that its children pass up (decision D3 of #188).
     Docs(docs::News),
     /// A file operation ended. A new file comes with its first text.
     FileDone {
@@ -145,8 +147,9 @@ pub enum Msg {
     Lsp(lsp::News),
     /// A message of the ending of the loop, which the root passes on to the ending (COMP-5): the
     /// loop tells with it that it leaves at an error of its draw, and that the writes of the exit
-    /// ended, so that the steps of the quit run (WRITE-7, CORE-3). Only these two come from the
-    /// runtime: `Settled` is the answer of the root to the ending, which the runtime does not send.
+    /// ended, so that the steps of the quit run (WRITE-7, CORE-3); a test asks with it for a quit
+    /// and for the end of the actions (decision D3 of #188). `Settled` is the answer of the root to
+    /// the ending, which the runtime cannot build.
     Ending(ending::Msg),
 }
 

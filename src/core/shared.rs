@@ -31,7 +31,7 @@ pub use renamed::renamed;
 pub mod changed;
 pub use changed::Changed;
 pub mod file_op;
-pub use file_op::{FileOp, Refusal};
+pub use file_op::{FileOp, FileRequest, Refusal};
 pub mod other;
 pub use other::Other;
 pub mod place;

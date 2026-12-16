@@ -24,6 +24,12 @@ pub enum Msg {
     WayOut,
     /// The writes of the exit ended, or its time limit did: the steps of the quit run (WRITE-7).
     Settle,
+    /// Quit, as the quit key does, also when a quit is asked already: a step of a test with no
+    /// key (decision D3 of #188).
+    Quit,
+    /// The run ends with no steps of the quit, as a test ends it: the actions that wait get their
+    /// events, and the log is written (RESP-9, TELEM-9).
+    EndActions,
     /// The steps of the quit decided: zendo ends, or it stays open (SESSIONS-6). Only the parent
     /// sends it, with what its steps of the quit decided; the runtime cannot build it (CORE-3).
     Settled(Decided),
@@ -37,8 +43,10 @@ pub struct Decided(pub(in crate::core) bool);
 /// What the ending tells its parent (COMP-3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
-    /// Quit, as the quit key does, unless a quit is asked already.
-    Quit,
+    /// Quit, as the quit key does; with no `again`, unless a quit is asked already.
+    Quit { again: bool },
+    /// The actions that wait get their events (RESP-9).
+    EndActions,
     /// Run the steps of the quit, and tell the ending what they decided.
     Settle,
 }
@@ -47,7 +55,9 @@ impl Ending {
     /// Take the message `msg` of the parent.
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::WayOut => vec![Out::Quit],
+            Msg::WayOut => vec![Out::Quit { again: false }],
+            Msg::Quit => vec![Out::Quit { again: true }],
+            Msg::EndActions => vec![Out::EndActions],
             Msg::Settle => {
                 self.ends = false;
                 vec![Out::Settle]

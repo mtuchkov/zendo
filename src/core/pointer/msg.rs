@@ -60,6 +60,9 @@ pub enum Msg {
     /// The system clipboard was read for a paste: its text, none where it cannot be read
     /// (TEXT-2).
     PasteText(Option<String>),
+    /// The focus goes to the pane, as a click moves it: a step of a test with no click
+    /// (decision D3 of #188).
+    Focus(Focus),
 }
 
 /// A command of the pointer for the runtime (COMP-6).
@@ -119,4 +122,6 @@ pub enum Out {
     /// The text of a paste: the text of the clipboard, else the last text that zendo copied
     /// (TEXT-2).
     Paste(Option<String>),
+    /// The focus goes to the pane (PANES-46).
+    Focus(Focus),
 }

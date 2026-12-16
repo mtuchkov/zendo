@@ -129,6 +129,12 @@ pub enum Msg {
     History,
     /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
     SaveText,
+    /// The user saves the editor: the parent writes its text (WRITE-2). A step of a test with no
+    /// key (decision D3 of #188).
+    Save,
+    /// A message of the read view in plain data, which a test sends across the threads of the
+    /// runtime: the read view takes it as the message that it names (CORE-3).
+    Read(Box<read::PlainMsg>),
     /// The write of `path` failed: the text stays, marked as not saved (WRITE-3).
     NotWritten(PathBuf),
     /// Write mode starts on a document: no save yet in this run of the editor.
@@ -168,6 +174,8 @@ pub enum Out {
     History { log: Loglet, text: text_shared::Shared },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
     SaveText((text_shared::Shared, bool)),
+    /// Save the editor (WRITE-2).
+    Save,
     /// A command for the runtime: the room of a first save.
     Do(Cmd),
     /// The read cursor moved over this many words or chars: they count as work.
@@ -184,6 +192,7 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
     let msg = match msg {
         Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg, at)),
         Msg::StartOn { .. } | Msg::StartHeld => return start(writer, msg, at),
+        Msg::Read(msg) => return read::update(writer, (*msg).into(), at.instant),
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {
@@ -266,6 +275,7 @@ fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
             vec![Out::History { log, text }]
         }
         Msg::SaveText => vec![Out::SaveText(e.saved_text())],
+        Msg::Save => vec![Out::Save],
         other => return Err(other),
     })
 }

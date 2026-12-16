@@ -50,6 +50,10 @@ pub enum Msg {
     /// A visit of `path` starts; the visit ends; the file of the visit moved.
     StartVisit(Option<PathBuf>),
     EndVisit,
+    /// The visit follows the note on screen: the parent ends the visit of the note that the user
+    /// left, and starts one for the note on screen (WORK-1). A step of a test with no key
+    /// (decision D3 of #188).
+    SyncVisit,
     VisitMoved {
         old: PathBuf,
         new: PathBuf,
@@ -117,6 +121,8 @@ pub enum Out {
     Changes { label: String, diff: String },
     /// The note has no changes to ask about.
     NoChanges,
+    /// Let the visit follow the note on screen (WORK-1).
+    SyncVisit,
 }
 
 /// The commit whose text the base `commit` reads: git HEAD (none), a branch, or the merge base of
@@ -217,6 +223,7 @@ impl Work {
                 });
             }
             Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
+            Msg::SyncVisit => return Some(Out::SyncVisit),
             Msg::LayRecap { text, width } => self.lay_recap(&text, width),
             // The other messages are taken in `update` and `pane_update`.
             _ => {}

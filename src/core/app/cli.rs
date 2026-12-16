@@ -188,13 +188,15 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
 }
 
 /// A message of the ending of the loop (WRITE-7, COMP-3): a way out quits as the quit key does,
-/// unless a quit is asked already; the steps of the quit run, and the ending keeps what they
-/// decided, which the loop reads through `query::quits` (CORE-3).
+/// unless a quit is asked already, and the quit of a test quits as the key does; the steps of the
+/// quit run, and the ending keeps what they decided, which the loop reads through `query::quits`
+/// (CORE-3); the end of a run ends the actions that wait (RESP-9).
 pub(crate) fn ending_msg(app: &mut App, cmds: &mut Commands, msg: ending::Msg) {
     for out in app.ending.update(msg) {
         match out {
-            ending::Out::Quit if !app.quit => input::quit(app, cmds),
-            ending::Out::Quit => {}
+            ending::Out::Quit { again } if again || !app.quit => input::quit(app, cmds),
+            ending::Out::Quit { .. } => {}
+            ending::Out::EndActions => count::end_actions(app, cmds),
             ending::Out::Settle => {
                 let ends = settle_quit(app, cmds);
                 ending_msg(app, cmds, ending::Msg::Settled(ending::Decided(ends)));

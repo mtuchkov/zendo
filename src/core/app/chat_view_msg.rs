@@ -27,6 +27,9 @@ pub enum Msg {
     Keep,
     /// The rows of the selection are laid, before its text is read.
     SettleSelection,
+    /// The user opens the chat panel: the parent starts the agent, and shows the view (PANES-15).
+    /// A step of a test with no key (decision D3 of #188).
+    Open,
     /// The chat pane opens, or closes.
     Show,
     Hide,
@@ -78,6 +81,8 @@ pub enum Out {
     /// Lay the items with a row in `rows` of the thread `key`, then send `Settled` (MODEL-7,
     /// COMP-3).
     Settle { key: String, rows: Range<usize> },
+    /// Open the chat panel (PANES-15).
+    Open,
 }
 
 impl ChatView {
@@ -108,6 +113,7 @@ impl ChatView {
             }
             Msg::SettleSelection => return self.selection_rounds(threads),
             Msg::Settled => return self.settled(threads),
+            Msg::Open => return vec![Out::Open],
             Msg::Show => self.shown = true,
             Msg::Hide => self.shown = false,
             Msg::Pin(key) => self.pinned = Some(key),

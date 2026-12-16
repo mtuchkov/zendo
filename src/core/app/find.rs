@@ -218,6 +218,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
         FindOut::Ask(q) => ask_all(app, cmds, q),
         FindOut::Open { path, line } => open_found(app, cmds, path, line),
         FindOut::OpenSymbol(row) => search::open_symbol(app, cmds, row),
+        FindOut::Show => open_find(app, cmds),
         // The sender of a key of the query line reads it (`line_took`).
         FindOut::Took => {}
         FindOut::Left => {

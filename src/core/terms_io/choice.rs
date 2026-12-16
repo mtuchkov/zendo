@@ -32,6 +32,9 @@ pub enum Msg {
     View(Option<usize>),
     /// The terminal in the chat pane, or none: the chat shows (TERM-37, SIDE-9).
     Pane(Option<usize>),
+    /// The chat of agent session `n` shows, as `F6` to `F10` show it: a step of a test with no
+    /// key (decision D3 of #188).
+    Session(usize),
 }
 
 /// What the choice tells its parent.
@@ -85,6 +88,7 @@ impl Terms {
                 }
                 return vec![show(next), Out::ThenFull(next)];
             }
+            Msg::Session(n) => return vec![Out::Session(n)],
             Msg::Full(n) => self.view = self.running(n).then_some(n),
             Msg::View(view) => self.view = view,
             Msg::Pane(pane) => self.pane = pane,

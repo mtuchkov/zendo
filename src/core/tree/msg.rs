@@ -119,6 +119,11 @@ pub enum Msg {
     Moves,
     /// Whether the tree was never filled, or has to fill again.
     Stale,
+    /// The user fills the tree, as its open fills it: the repository, or outside a repository only
+    /// the notes (FILES-25); the tree pane opens or closes (FILES-4). The parent does each: a step
+    /// of a test with no key (decision D3 of #188).
+    Fill,
+    Toggle,
 }
 
 /// What the file tree tells its parent.
@@ -128,7 +133,9 @@ pub enum Out {
     Changed,
     /// A base of the worktree changed view changed (FILES-93); `worktree`: of the worktree that the
     /// worktree views list.
-    BaseSet { worktree: bool },
+    BaseSet {
+        worktree: bool,
+    },
     /// The view is `name` now: the state keeps it.
     View(&'static str),
     /// Enter on the row of a file, or on the old place of a move, or a click on the button of a
@@ -141,7 +148,10 @@ pub enum Out {
     /// `enter` in the name filter: open this file, from the root of the repository.
     FilterOpen(PathBuf),
     /// A key of a file action on the selected file: `d` delete, `r` rename, `m` move (FILES-37).
-    File { rel: Option<PathBuf>, what: char },
+    File {
+        rel: Option<PathBuf>,
+        what: char,
+    },
     /// `a`: the selected file goes to the chat; none when no file is selected (FILES-15).
     Attach(Option<PathBuf>),
     /// `n` in the Notes view: a new note (FILES-69).
@@ -159,6 +169,9 @@ pub enum Out {
     Moves(Vec<(PathBuf, PathBuf)>),
     /// The tree was never filled, or has to fill again.
     Stale,
+    /// Fill the tree (FILES-25); open or close the tree pane (FILES-4).
+    Fill,
+    Toggle,
     /// A command for the runtime: a scan, which goes after the commands of the root, or the read
     /// of `project-structure.toml`.
     Do(Cmd),

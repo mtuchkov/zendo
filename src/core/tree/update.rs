@@ -192,6 +192,8 @@ impl FileTree {
             Msg::BaseOf(dir) => Some(Out::BaseOf(self.tree.base_of(&dir).map(str::to_string))),
             Msg::Moves => Some(Out::Moves(self.tree.own_moves().to_vec())),
             Msg::Stale => self.tree.stale().then_some(Out::Stale),
+            Msg::Fill => Some(Out::Fill),
+            Msg::Toggle => Some(Out::Toggle),
             // `update`, `tree_update` and `tree_keys` take these.
             Msg::Scan { .. }
             | Msg::ScanIn { .. }

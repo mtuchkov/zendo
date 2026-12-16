@@ -3,6 +3,7 @@ use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, session, test_folder};
 use crate::core::{app, tips};
+use crate::core::editor::read;
 use crate::core::app::{Task, fit};
 use crate::setup::config;
 use crate::testing::waits;
@@ -204,5 +205,71 @@ fn a_step_of_the_driver_leaves_the_time_of_the_model_no_later_than_its_messages(
     d.tips_msg(tips::Msg::Ok);
     let model: &app::App = &d;
     assert!(model.now.instant >= after_step, "the time of the model went back {:?}", after_step - model.now.instant);
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// A request of the driver with no key, by its name.
+type Request<'a> = (&'a str, Box<dyn Fn(&mut Driver) + 'a>);
+
+// CORE-3, COMP-5 (decision D3 of #188): each request of the driver with no key comes to the core
+// as a message of the child that owns the work, which passes it up to the root: only a message
+// marks that the next draw sends `Frame` first, and the root does the work.
+#[test]
+fn the_requests_of_the_driver_come_as_messages() {
+    let root = test_folder::temp("zendo-driver-requests");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    fs::write(root.join("docs/notes/a.md"), "# A\n").unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let note = root.join("docs/notes/a.md");
+    let requests: Vec<Request<'_>> = vec![
+        ("open_file", Box::new(|d| d.open_file(note.clone()))),
+        ("open_in_tab", Box::new(|d| d.open_in_tab(note.clone(), Some(1)))),
+        ("save", Box::new(Driver::save)),
+        ("reload", Box::new(Driver::reload)),
+        ("scan_tree", Box::new(Driver::scan_tree)),
+        ("load_structure", Box::new(Driver::load_structure)),
+        ("sync_visit", Box::new(Driver::sync_visit)),
+        ("end_visit", Box::new(Driver::end_visit)),
+        ("toggle_tree", Box::new(Driver::toggle_tree)),
+        ("focus_on", Box::new(|d| d.focus_on(app::Focus::Note))),
+        ("open_find", Box::new(Driver::open_find)),
+        ("open_panel", Box::new(Driver::open_panel)),
+        ("switch_session", Box::new(|d| d.switch_session(1))),
+        ("reader", Box::new(|d| d.reader(read::Msg::ToTop))),
+    ];
+    for (name, request) in &requests {
+        d.sent = false;
+        request(&mut d);
+        assert!(d.sent, "{name} came as a message");
+    }
+    assert_eq!(d.docs.library_view().current, Some(&note), "the note opened");
+    assert_eq!(d.state.session, 1, "the chat shows agent session 1");
+    // The move that the core asks for waits, as while the runtime works on it.
+    let (old, target) = (root.join("docs/notes/b.md"), root.join("docs/notes/c.md"));
+    d.move_asked(&old, &target);
+    let asked = |c: &app::Cmd| matches!(c, app::Cmd::File(app::FileOp::Move { old: o, target: t, .. }) if *o == old && *t == target);
+    assert!(d.waiting().iter().any(asked), "the move waits: {:?}", d.waiting());
+    let _ = fs::remove_dir_all(&root);
+}
+
+// S81-84: before the first message of a test, a step of the driver goes at the time of the model,
+// which the start of the driver gave it: a later message of the test at a time that it took after
+// the start does not go before it.
+#[test]
+fn a_step_before_the_first_message_goes_at_the_start() {
+    let root = test_folder::temp("zendo-driver-first-step");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.freeze();
+    let at = d.now();
+    // The clock of the driver moves on with no message.
+    d.passed += Duration::from_secs(1);
+    d.toggle_tree();
+    d.send_at(app::Msg::Tick, at);
+    assert_eq!(d.last, Some(at.instant), "the message of the test went at its own time");
     let _ = fs::remove_dir_all(&root);
 }

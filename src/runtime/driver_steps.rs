@@ -1,12 +1,14 @@
 //! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
-use crate::core::app::{
-    Commands, Focus, chat, cli, count, files, files_apply, find, fit, info, input, modes,
-    note_tabs, step, tree, work,
-};
+use crate::core::app::{Commands, Focus, ViewMsg, count, find as app_find, fit, query, step};
+use crate::core::docs::{Msg as DocsMsg, PlainMsg};
+use crate::core::shared::FileRequest as Request;
 use crate::core::terms_io::choice;
-use crate::core::{agent, app, copies, terms_io, writes};
+use crate::core::{
+    agent, app, copies, editor, ending, find, library, pointer as core_pointer, terms_io, tree,
+    work, writes,
+};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
@@ -85,9 +87,16 @@ impl Driver {
     }
 
     /// The core asks for the move of `old` to `target`, as the title of a closed float does
-    /// (FLOAT-20): its commands wait until the next step, as while the runtime works on them.
+    /// (FLOAT-20): the library passes the message up to the root, and its commands wait until the
+    /// next step, as while the runtime works on them.
     pub fn move_asked(&mut self, old: &Path, target: &Path) {
-        self.alone(|app, cmds| files_apply::move_file(app, cmds, old, target));
+        let (old, target) = (old.to_path_buf(), target.to_path_buf());
+        let msg = Msg::docs(PlainMsg::Library(library::Msg::Request(
+            Request::MoveFile { old, target },
+        )));
+        let at = self.step_time();
+        let commands = self.commands_of(msg, at);
+        self.waiting.extend(commands);
     }
 
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
@@ -115,7 +124,7 @@ impl Driver {
     pub fn settle_find(&mut self) {
         self.settle();
         let end = Instant::now() + Duration::from_secs(30);
-        while find::finding(&self.app) {
+        while app_find::finding(&self.app) {
             assert!(
                 Instant::now() < end,
                 "not within 30 s: the end of the walk and the search of the find panel"
@@ -154,11 +163,14 @@ impl Driver {
     }
 
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
-    /// service for the facts of this moment, and the step after their answer decides.
+    /// service for the facts of this moment, and the step after their answer decides. The
+    /// ending runs the steps of the quit, and the query `quits` gives what they decided (CORE-3).
     pub fn settle_quit(&mut self) -> bool {
-        let mut quits = self.step(cli::settle_quit);
+        self.send_step(Msg::Ending(ending::Msg::Settle));
+        let mut quits = query::quits(self);
         if !quits && self.app.quit {
-            quits = self.step(cli::settle_quit);
+            self.send_step(Msg::Ending(ending::Msg::Settle));
+            quits = query::quits(self);
         }
         quits
     }
@@ -216,7 +228,7 @@ impl Driver {
 
     /// The exit: the actions that wait get their events, and the log is written.
     pub fn end_telemetry(&mut self) {
-        self.step(count::end_actions);
+        self.send_step(Msg::Ending(ending::Msg::EndActions));
         self.services.telemetry.finish();
     }
 }
@@ -235,33 +247,70 @@ impl Driver {
     }
 }
 
-/// A step that a test takes with no key: the function of the state after `=`, and then each
-/// command that it asked for, as after a message.
-macro_rules! settled {
-    ($(fn $name:ident(&mut self $(, $arg:ident: $kind:ty)*) $(-> $out:ty)? = $step:path;)*) => {
-        impl Driver {
-            $(pub fn $name(&mut self $(, $arg: $kind)*) $(-> $out)? {
-                self.step(|app, cmds| $step(app, cmds $(, $arg)*))
-            })*
-        }
-    };
-}
+/// The requests that a test makes with no key: each is a message of the child that owns the work,
+/// which its parent wraps (COMP-5) and which the child passes up to the root (decision D3 of
+/// #188). The driver names no function of the core for them.
+impl Driver {
+    pub fn save(&mut self) {
+        self.docs_msg(DocsMsg::Editor(editor::Msg::Save));
+    }
 
-settled! {
-    fn save(&mut self) = files::save;
-    fn focus_on(&mut self, pane: Focus) = input::focus_on;
-    fn quit(&mut self) = input::quit;
-    fn open_file(&mut self, path: PathBuf) = files::open_file;
-    fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) = note_tabs::open_in_tab;
-    fn toggle_tree(&mut self) = modes::toggle_tree;
-    fn open_find(&mut self) = find::open_find;
-    fn open_panel(&mut self) = chat::open_panel;
-    fn switch_session(&mut self, n: usize) = chat::switch_session;
-    fn sync_visit(&mut self) = work::sync_visit;
-    fn end_visit(&mut self) = work::end_visit;
-    fn reload(&mut self) = files::reload;
-    fn scan_tree(&mut self) = info::scan_tree;
-    fn load_structure(&mut self) = tree::load_structure;
+    pub fn focus_on(&mut self, pane: Focus) {
+        self.send_step(Msg::Mouse(core_pointer::Msg::Focus(pane)));
+    }
+
+    pub fn quit(&mut self) {
+        self.send_step(Msg::Ending(ending::Msg::Quit));
+    }
+
+    pub fn open_file(&mut self, path: PathBuf) {
+        self.docs_msg(DocsMsg::Library(library::Msg::Request(Request::OpenFile(
+            path,
+        ))));
+    }
+
+    pub fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) {
+        let request = Request::OpenInTab { path, line };
+        self.docs_msg(DocsMsg::Library(library::Msg::Request(request)));
+    }
+
+    pub fn toggle_tree(&mut self) {
+        self.tree(tree::Msg::Toggle);
+    }
+
+    pub fn open_find(&mut self) {
+        self.docs_msg(DocsMsg::Find(find::Msg::Show));
+    }
+
+    pub fn open_panel(&mut self) {
+        self.agent_msg(agent::Msg::View(ViewMsg::Open));
+    }
+
+    pub fn switch_session(&mut self, n: usize) {
+        self.agent_msg(agent::Msg::Terms(choice::Msg::Session(n)));
+    }
+
+    pub fn sync_visit(&mut self) {
+        self.docs_msg(DocsMsg::Work(work::Msg::SyncVisit));
+    }
+
+    pub fn end_visit(&mut self) {
+        self.docs_msg(DocsMsg::Work(work::Msg::EndVisit));
+    }
+
+    pub fn reload(&mut self) {
+        self.docs_msg(DocsMsg::Library(library::Msg::Reload));
+    }
+
+    pub fn scan_tree(&mut self) {
+        self.tree(tree::Msg::Fill);
+    }
+
+    /// Ask for `project-structure.toml` of the repository again.
+    pub fn load_structure(&mut self) {
+        let root = self.cfg.root.clone();
+        self.tree(tree::Msg::LoadStructure(root));
+    }
 }
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.

@@ -20,6 +20,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
     match out {
         docs::Out::Library(out) => library_said::library_said(app, cmds, out),
         docs::Out::Editor(editor::Out::Copy(text)) => cmds.copy(text),
+        docs::Out::Editor(editor::Out::Save) => files::save(app, cmds),
         // The keys of write mode see the edits themselves, and do an action that no shared edit
         // took (`write.rs`, `undo.rs`, `date_keys.rs`).
         docs::Out::Editor(editor::Out::Edited | editor::Out::Unused) => {}

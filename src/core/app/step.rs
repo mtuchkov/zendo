@@ -208,7 +208,8 @@ fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
         | docs::News::Conflicts(_)
         | docs::News::Editor(_)
         | docs::News::Find(_)
-        | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
+        | docs::News::Tree(_)
+        | docs::News::Plain(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
     }
 }
 

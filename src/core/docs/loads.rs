@@ -178,6 +178,7 @@ pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
         | Out::Deleted(_)
         | Out::Moved { .. }
         | Out::MadeFile(_)
+        | Out::Request(_)
         | Out::Open { .. }
         | Out::Shown { .. }
         | Out::Unreadable { .. }

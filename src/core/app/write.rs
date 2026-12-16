@@ -152,6 +152,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
                 Out::Do(_)
                 | Out::History { .. }
                 | Out::SaveText(_)
+                | Out::Save
                 | Out::Steps(_)
                 | Out::OnAnnotation { .. },
             )) => files_apply::docs_said(app, cmds, out),

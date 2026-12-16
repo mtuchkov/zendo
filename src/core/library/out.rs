@@ -2,7 +2,7 @@
 //! out-message is for what it cannot reach, and its commands go up as `Out::Do`.
 use super::msg::{Asked, Cmd};
 use crate::core::shared;
-use crate::core::shared::{FileOp, Place, Refusal, Ticket};
+use crate::core::shared::{FileOp, FileRequest, Place, Refusal, Ticket};
 use crate::text::field::Typed;
 use std::path::PathBuf;
 
@@ -22,6 +22,8 @@ pub enum Out {
     },
     /// A new file: it opens to write.
     MadeFile(PathBuf),
+    /// Do the request of the runtime for a file.
+    Request(FileRequest),
     /// The open `ticket` of `path` starts, with the text that the library has (DOC-9): the parent
     /// gives it the wrap and the part of the screen of the read view (`Msg::Ask`).
     Open {

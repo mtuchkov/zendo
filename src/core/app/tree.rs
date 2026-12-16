@@ -339,6 +339,8 @@ fn said(app: &mut App, cmds: &mut Commands, out: TreeOut, sent: Sent) -> Option<
         TreeOut::NewNote => float::open_float(app, cmds),
         TreeOut::Open(rel) => open_file(app, cmds, rel, sent.focus_note),
         TreeOut::Deleted => info::flash(app, "deleted in the worktree: it does not open"),
+        TreeOut::Fill => info::scan_tree(app, cmds),
+        TreeOut::Toggle => modes::toggle_tree(app, cmds),
         TreeOut::FilterOpen(rel) => {
             open_file(app, cmds, rel.clone(), true);
             tree(app, cmds, TreeMsg::Reveal(rel));

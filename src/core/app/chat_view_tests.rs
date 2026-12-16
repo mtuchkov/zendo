@@ -175,3 +175,13 @@ fn a_new_width_keeps_the_number_of_the_first_row() {
     update(&mut th, T::Session { key: "a".into(), id: "s".into(), resumed: true }, testing::now());
     assert_eq!(fit(&mut t, &mut th, 6), 212, "two rows came above the view");
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime opens the chat panel as a key of the chat
+// does; the view tells its parent, which starts the agent and shows the view, and does not show
+// itself.
+#[test]
+fn the_open_of_the_chat_panel_goes_to_the_parent() {
+    let (mut t, th) = (ChatView::default(), Threads::default());
+    assert_eq!(t.update(Msg::Open, &th), [Out::Open]);
+    assert!(!t.shown, "the parent shows the view");
+}

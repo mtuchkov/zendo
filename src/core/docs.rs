@@ -118,6 +118,11 @@ pub enum News {
     /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
     /// the label of the sync (ADR 0008).
     Library(library::News),
+    /// A message of the group in plain data, which a test sends as the parts of the core send it,
+    /// and the requests of the runtime that the children pass up: to open, save or move a file,
+    /// to fill or toggle the tree, to open the find panel, to let the visit follow the note
+    /// (decision D3 of #188). The group takes it as the message that it names.
+    Plain(Box<PlainMsg>),
 }
 
 mod cmd;
@@ -379,6 +384,7 @@ impl Docs {
             Msg::News(News::Find(news)) => self.update(Msg::Find(find::Msg::News(news)), at),
             Msg::News(News::Tree(news)) => tree_feed::tree_update(self, tree::Msg::News(news), at),
             Msg::News(News::Library(news)) => library_feed::news(self, news, at),
+            Msg::News(News::Plain(msg)) => self.update((*msg).into(), at),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -414,6 +420,8 @@ mod move_names;
 mod moves;
 mod wrap;
 pub use moves::Follow;
+mod plain;
+pub use plain::PlainMsg;
 
 #[cfg(test)]
 #[path = "docs_tests.rs"]

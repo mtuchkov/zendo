@@ -1789,3 +1789,33 @@ fn the_place_waits_while_a_document_opens() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks to open a file, to open it in its tab and
+// to move it; the library tells its parent, which does each, and opens nothing itself.
+#[test]
+fn the_requests_of_the_runtime_go_to_the_parent() {
+    use shared::FileRequest as Request;
+    let mut f = Library::blank(
+        PathBuf::from("/repo"),
+        PathBuf::from("/repo/docs"),
+        testing::now(),
+    );
+    let (a, b) = (PathBuf::from("/repo/a.md"), PathBuf::from("/repo/b.md"));
+    let requests = [
+        Request::OpenFile(a.clone()),
+        Request::OpenInTab {
+            path: a.clone(),
+            line: Some(3),
+        },
+        Request::MoveFile { old: a, target: b },
+    ];
+    for request in requests {
+        let told = f.update(library::Msg::Request(request.clone()), testing::now());
+        assert_eq!(told, [Out::Request(request)]);
+    }
+    let view = f.view();
+    assert!(
+        view.current.is_none() && view.opening.is_none(),
+        "the library opens nothing itself"
+    );
+}

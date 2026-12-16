@@ -562,3 +562,12 @@ fn the_base_of_the_last_visit_is_the_text_that_the_visit_kept() {
         ("vs git HEAD (no visit saved yet)".to_string(), None, 0)
     );
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks the visit to follow the note on screen;
+// the work tells its parent, which knows the note on screen, and starts no visit itself.
+#[test]
+fn the_sync_of_the_visit_goes_to_the_parent() {
+    let mut w = Work::default();
+    assert!(matches!(&w.update(Msg::SyncVisit)[..], [Out::SyncVisit]));
+    assert_eq!(w.visit_path(), None, "no visit starts");
+}

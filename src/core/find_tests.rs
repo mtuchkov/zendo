@@ -1475,3 +1475,11 @@ fn the_view_gives_what_the_screen_draws() {
         "the row that searches more shows"
     );
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime opens the panel as `alt-/` opens it; the
+// panel tells its parent, which gives it the query and its folders, and asks for no walk itself.
+#[test]
+fn the_open_of_the_panel_goes_to_the_parent() {
+    let mut f = Find::default();
+    assert!(matches!(&f.update(Msg::Show)[..], [Out::Show]));
+}
