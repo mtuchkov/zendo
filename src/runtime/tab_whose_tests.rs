@@ -235,3 +235,6 @@ fn perform_gives_the_question_of_the_tabs_to_the_look() {
     assert!(matches!(&answers[..], [app::Msg::Docs(docs::News::Tabs(news))] if *news == whose), "{answers:?}");
     let _ = std_fs::remove_dir_all(&d);
 }
+
+// ADR 0043, COMP-6: the question of the tabs answers with the news of the tabs only.
+const _: fn(usize, app::Ticket, whose::Files, bool) -> tabs::News = perform;

@@ -394,3 +394,6 @@ fn a_small_file_reaches_the_core_with_its_text() {
         })
     );
 }
+
+// ADR 0043, COMP-6: the commands of the backups answer with the news of the backups only.
+const _: fn(&Context, conflicts::Cmd) -> conflicts::News = super::reconcile;

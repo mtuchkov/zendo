@@ -30,8 +30,7 @@ In scope:
   visit, is a new message of the child that owns the work (decision D3).
 - The unit tests of the runtime and the integration tests drive the app with the messages and the
   keys of the user, and read the model through the queries (step 7 of the plan):
-  - they call no pure helper of the core: a test builds the keys of a thread and the question of a
-    note, mixes the selection colors from constants, and reads the read cursor through a query;
+  - they call no pure helper of the core;
   - the counters of the view leave the core with their thread-local cells (`text::counts`);
   - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
     `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
@@ -83,8 +82,10 @@ Until the end of the phase:
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
-- Steps 19 and 20 type `docs`, `conflicts`, `agent`, `background`, `agent_log` and `lsp`; others
-  return `Msg`.
+- Steps 19 and 20 type what `perform` calls for `docs`, `conflicts`, `agent`, `background`,
+  `agent_log` and `lsp`. The services and sinks (`services.rs`, `sources.rs`, `writer.rs`,
+  `terminal_start.rs`, the board worker, `executor.tell`) send `Msg` until step 22; the guard
+  stays untyped (ADR 0043).
 
 No temporary requirement gets an ID.
 

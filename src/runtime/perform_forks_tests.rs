@@ -63,3 +63,7 @@ fn a_folder_without_git_has_no_changes() {
     assert!(!uncommitted(&d));
     let _ = std_fs::remove_dir_all(&d);
 }
+
+// ADR 0043, COMP-6: the questions of the side chats and about Codex answer their owner only.
+const _: fn(Ask, &Path) -> Told = perform;
+const _: fn(codex_trust::Cmd, &Path) -> Option<codex_trust::Told> = codex;

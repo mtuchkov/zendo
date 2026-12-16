@@ -7,9 +7,11 @@ use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, Cmd, FileOp, Msg, Refusal, Visible, step};
 use crate::core::rekey::KeyTarget;
 use crate::core::{
-    app, attention as core_attention, conflicts, docs, library, rekey, shared, tips, work, writes,
+    agent, agent_log, app, attention as core_attention, background, conflicts, docs, library,
+    link_open, rekey, shared, tips, work, writes,
 };
 use crate::runtime::perform_backup::reconcile;
+use crate::runtime::perform_link::link_open;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;
 use crate::text::loglet::Loglet;
@@ -1612,7 +1614,6 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
 #[test]
 fn an_open_of_a_link_answers_the_search_of_the_link() {
     use crate::core::link_open::{Cmd as LinkOpenCmd, News};
-    use crate::runtime::perform_link::link_open;
     let context = Context {
         opener: |_| Ok(()),
         ..Context::default()
@@ -1674,3 +1675,36 @@ fn the_input_of_a_recap_answers_the_jobs() {
     );
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
+
+// NOTE-35, COMP-6, ADR 0043: a new note over a file that is there answers through the dispatch of
+// `perform` with the place of the note before its write, each in the news of the docs group: the
+// core follows the file before it hears of the write.
+#[test]
+fn a_new_note_over_a_file_answers_its_place_before_its_write() {
+    let dir = folder("dispatch-placed");
+    let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
+    fs::write(&asked, "theirs\n").unwrap();
+    let write = writes::Cmd::Write {
+        path: asked.clone(),
+        body: "mine\n".into(),
+        base: None,
+        queued: false,
+        new: true,
+    };
+    let answers = perform(Cmd::docs(write), &context(&dir));
+    assert!(
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        "{answers:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+// ADR 0043, COMP-6: the type of each function that performs the commands of an owner holds only the
+// answers of that owner; a function that answers with a message of the root again does not build.
+const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
+const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
+const _: fn(&Context, work::Cmd) -> work::News = super::files::work;
+const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
+const _: fn(&Path, background::Cmd) -> Vec<background::Msg> = super::background;
+const _: fn(&Path, agent_log::Cmd) -> Option<agent_log::Msg> = super::logged;
+const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;

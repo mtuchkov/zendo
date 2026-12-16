@@ -78,3 +78,6 @@ fn a_command_of_the_servers_answers_their_news() {
     assert_eq!(perform(LspCmd::Send(run, client::Cmd::Stop)), None, "the service sends it to the server");
     let _ = std_fs::remove_dir_all(&dir);
 }
+
+// ADR 0043, COMP-6: a command of the servers answers with the news of the servers only.
+const _: fn(LspCmd) -> Option<News> = perform;
