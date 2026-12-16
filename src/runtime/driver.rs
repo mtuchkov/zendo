@@ -2,6 +2,7 @@
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
 use std::collections::{HashMap, VecDeque};
+use crate::core::app::query;
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -196,7 +197,7 @@ impl Driver {
             self.send_at(Msg::agent(news), at);
         }
         let area = frame.area();
-        if self.app.screen != area.as_size() {
+        if query::screen(&self.app) != area.as_size() {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
         if mem::take(&mut self.sent) {
@@ -245,7 +246,7 @@ impl Driver {
     pub fn scan_background_now(&mut self) {
         self.settle();
         self.poll_terminals();
-        let groups: Vec<u32> = self.app.bg.list().iter().map(|b| b.pgid).collect();
+        let groups: Vec<u32> = query::bg(&self.app).list().iter().map(|b| b.pgid).collect();
         self.send(Msg::Background(super::sources::scan(&groups)));
     }
 

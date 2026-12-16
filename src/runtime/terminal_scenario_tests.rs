@@ -10,6 +10,7 @@ use super::tests::{
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
 use crate::agent;
 use crate::core::app::new::tests;
+use crate::core::app::query;
 use crate::core::app::{Cmd, FileOp, Focus, ViewMsg, fit, info};
 use crate::core::docs::{PlainMsg, TreePlain};
 use crate::core::{agent as core_agent, docs, library, tree};
@@ -112,10 +113,13 @@ pub(super) fn asked(commands: &[Cmd]) {
 /// size and its time, with no cache, and the parts of the model that a screen may not show: the
 /// focus, the overlays, the saved state, the size and the quit.
 pub(super) fn state_of(app: &App) -> Vec<String> {
-    let (width, height) = (app.screen.width.max(1), app.screen.height.max(1));
+    let (width, height) = (
+        query::screen(app).width.max(1),
+        query::screen(app).height.max(1),
+    );
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).expect("a terminal");
     terminal
-        .draw(|f| drop(fit::draw(app, f, app.now, Decor::none())))
+        .draw(|f| drop(fit::draw(app, f, query::now(app), Decor::none())))
         .expect("a draw");
     let mut state: Vec<String> = terminal
         .backend()
@@ -125,9 +129,9 @@ pub(super) fn state_of(app: &App) -> Vec<String> {
         .map(|row| row.iter().map(|cell| cell.symbol()).collect())
         .collect();
     state.extend([
-        format!("{:?} {:?}", app.focus, app.overlays),
+        format!("{:?} {:?}", query::focus(app), query::overlays(app)),
         app.state.text(),
-        format!("{:?} quit {}", app.screen, app.quit),
+        format!("{:?} quit {}", query::screen(app), query::quit(app)),
     ]);
     state
 }
@@ -954,7 +958,11 @@ fn begin_slow_delete(
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
     super::start::begin_with(app, start, results, |app, results| {
-        Executor::start_with(slow_delete, Context::new(app.cfg.root.clone()), results)
+        Executor::start_with(
+            slow_delete,
+            Context::new(query::root(app).to_path_buf()),
+            results,
+        )
     })
 }
 

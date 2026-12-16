@@ -165,7 +165,7 @@ impl Driver {
     pub fn settle_quit(&mut self) -> bool {
         self.send_step(Msg::Ending(ending::Msg::Settle));
         let mut quits = query::quits(self);
-        if !quits && self.app.quit {
+        if !quits && query::quit(&self.app) {
             self.send_step(Msg::Ending(ending::Msg::Settle));
             quits = query::quits(self);
         }
@@ -305,7 +305,7 @@ impl Driver {
 
     /// Ask for `project-structure.toml` of the repository again.
     pub fn load_structure(&mut self) {
-        let root = self.cfg.root.clone();
+        let root = query::root(self).to_path_buf();
         self.tree(tree::Msg::LoadStructure(root));
     }
 }

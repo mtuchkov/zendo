@@ -2,7 +2,8 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, fit, side_info};
+use crate::core::app::query;
+use crate::core::app::{ComposerMsg, fit, side_info};
 use crate::core::docs::{EditorPlain, LibraryPlain, PlainMsg, TreePlain};
 use crate::core::editor::read;
 use crate::core::{
@@ -89,9 +90,8 @@ impl Driver {
     /// later. A later message of the test at a time that it gives does not go before it, and no
     /// step takes the time of the model back (S81-84, MSG-3).
     pub(in crate::runtime) fn step_time(&self) -> app::At {
-        let model: &App = self;
         match self.last {
-            Some(last) if last > model.now.instant => {
+            Some(last) if last > query::now(self).instant => {
                 let now = self.now();
                 let back = now.instant.saturating_duration_since(last);
                 app::At {
@@ -99,7 +99,7 @@ impl Driver {
                     local: now.local - chrono::Duration::from_std(back).unwrap_or_default(),
                 }
             }
-            _ => model.now,
+            _ => query::now(self),
         }
     }
 

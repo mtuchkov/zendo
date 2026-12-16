@@ -262,7 +262,7 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     let (mut app, executor, mut answers) = quitting("fails\n");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
-    let said = app.status.view().said.unwrap_or_default();
+    let said = query::status(&app).view().said.unwrap_or_default();
     assert!(said.contains("not saved") && said.contains("quit again"), "{said}");
     let cmds = sent(&mut app, [quit_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
@@ -307,11 +307,11 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
         key(&mut app, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
     }
     key(&mut app, KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
-    assert!(app.quit, "the quit key of the float quits");
+    assert!(query::quit(&app), "the quit key of the float quits");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
-    assert!(app.docs.writer().float().is_some(), "the float stays open");
-    assert!(app.docs.writer().editor().text().contains("fails") && app.docs.writer().editor().dirty, "{:?}", app.docs.writer().editor().text());
+    assert!(query::docs(&app).writer().float().is_some(), "the float stays open");
+    assert!(query::docs(&app).writer().editor().text().contains("fails") && query::docs(&app).writer().editor().dirty, "{:?}", query::docs(&app).writer().editor().text());
 }
 
 #[tokio::test]
@@ -494,9 +494,9 @@ async fn the_quit_from_the_find_panel_saves_first() {
     let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
     run(&mut app, &executor, Msg::docs(PlainMsg::Find(FindPlain::Show)));
-    assert_eq!(app.overlays.top(), Some(overlays::Overlay::Find), "the find panel is open");
+    assert_eq!(query::overlays(&app).top(), Some(overlays::Overlay::Find), "the find panel is open");
     key(&mut app, &executor, KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE));
-    assert!(app.quit, "the quit key of the find panel quits");
+    assert!(query::quit(&app), "the quit key of the find panel quits");
     assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
 }
 
@@ -561,16 +561,16 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     step(&mut app, &executor, write_new_msg());
     "fails in picker".chars().for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
     key(&mut app, &executor, KeyCode::Esc);
-    while app.docs.writes().unsaved().next().is_none() {
+    while query::docs(&app).writes().unsaved().next().is_none() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
         step(&mut app, &executor, msg);
     }
-    assert_ne!(app.docs.writer().mode(), Mode::Write, "read mode");
+    assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
     assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
     key(&mut app, &executor, KeyCode::Char('t'));
-    assert!(app.picker.open(), "the theme picker is open");
+    assert!(query::picker(&app).open(), "the theme picker is open");
     key(&mut app, &executor, KeyCode::F(10));
-    assert!(app.quit, "the quit key of the theme picker quits");
+    assert!(query::quit(&app), "the quit key of the theme picker quits");
     assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
     assert_eq!(writes_of("fails-in-picker"), 2, "the quit wrote the note again");
 }
@@ -592,12 +592,12 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     // `esc` ends write mode: the note is saved (WRITE-1).
     run(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
     // The failure, and the end of the requests of the path, which makes the path failed.
-    while app.docs.writes().unsaved().next().is_none() {
+    while query::docs(&app).writes().unsaved().next().is_none() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
         step(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
-    assert_ne!(app.docs.writer().mode(), Mode::Write, "read mode");
+    assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
     step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)));
     assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays, "the write at the quit fails: zendo stays");
     assert_eq!(writes_of("fails-in-read"), 2, "the quit wrote the text again");
@@ -646,7 +646,7 @@ async fn a_failed_write_is_no_write_that_runs() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = tests::app();
     write_of(&mut app, &executor, "failed.md", "fails\n");
-    while app.docs.writes().unsaved().next().is_none() {
+    while query::docs(&app).writes().unsaved().next().is_none() {
         let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
         step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
     }
@@ -687,11 +687,11 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     write_of(&mut app, &executor, "replaced.md", "two\n");
     write_of(&mut app, &executor, "replaced.md", "three\n");
     open_gate("replaced");
-    while !app.docs.writes().none_runs() {
+    while !query::docs(&app).writes().none_runs() {
         let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("not within {WITHIN:?}: no write runs after the answers") };
         step::update(&mut app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
     }
-    let unsaved: Vec<String> = app.docs.writes().unsaved().map(|(_, text, _)| text.to_string()).collect();
+    let unsaved: Vec<String> = query::docs(&app).writes().unsaved().map(|(_, text, _)| text.to_string()).collect();
     assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }
 
@@ -794,7 +794,7 @@ fn a_way_out_after_the_quit_saves_no_second_time() {
     let (mut app, mut executor, mut answers) = typed("way out quit");
     let saves = sent(&mut app, [quit_msg()]);
     saves.into_iter().for_each(|c| executor.run(c));
-    assert!(app.quit);
+    assert!(query::quit(&app));
     let broken: Result<(), &str> = Err("no terminal");
     let mut given = None;
     let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
@@ -1114,10 +1114,10 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     write_of(&mut app, &executor, "probe-q-bk-2.md", "backup two\n");
     // The answers of the writes, and of what their steps asked for.
     executor.drain(&mut answers, |answer| step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
-    assert_eq!(app.docs.texts_in_no_file().len(), 2, "two texts in no file");
+    assert_eq!(query::docs(&app).texts_in_no_file().len(), 2, "two texts in no file");
     quit(&mut app, &executor);
-    assert!(!app.quit, "the quit stays open once");
-    let said = app.status.view().said.unwrap_or_default();
+    assert!(!query::quit(&app), "the quit stays open once");
+    let said = query::status(&app).view().said.unwrap_or_default();
     assert!(said.contains("probe-q-bk-1.md") && said.contains("probe-q-bk-2.md"), "{said}");
 }
 
@@ -1138,11 +1138,11 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
             write_of(&mut app, &executor, &name, "backup\n");
             executor.drain(&mut answers, |answer| step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
             quit(&mut app, &executor);
-            assert!(!app.quit, "the first quit stays");
-            let said = app.status.view().said.unwrap_or_default();
+            assert!(!query::quit(&app), "the first quit stays");
+            let said = query::status(&app).view().said.unwrap_or_default();
             assert!(said.contains(&name) && said.contains("waits for the choice of a version"), "{said}");
             quit(&mut app, &executor);
-            assert!(app.quit, "the second quit leaves");
+            assert!(query::quit(&app), "the second quit leaves");
             let start = Instant::now();
             let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
             assert!(matches!(exit, Exit::Ends(_)), "{exit:?}");
@@ -1160,7 +1160,7 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
     let root = test_folder::temp("zendo-way-out-late-save");
     let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
     // The answer of the first move: the held move goes to the runtime.
-    while !app.docs.moves_waiting(false).is_empty() {
+    while !query::docs(&app).moves_waiting(false).is_empty() {
         let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of the first move") };
         step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
     }
@@ -1200,10 +1200,10 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     write_of(&mut app, &executor, "p15-bk-2.md", "backup two\n");
     executor.drain(&mut answers, |answer| step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
     quit(&mut app, &executor);
-    assert!(!app.quit);
+    assert!(!query::quit(&app));
     let found = conflicts::Found::Failed("no room".into());
     drop(step::update(&mut app, Msg::docs(conflicts::News::Found { path: PathBuf::from("/exit/p15-bk-2.md"), found }), clock::now()));
-    let said = app.status.view().said.unwrap_or_default();
+    let said = query::status(&app).view().said.unwrap_or_default();
     assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
 }
 
@@ -1227,7 +1227,7 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
 /// The answers that come, until `left` moves are held: the moves that the answers release go to
 /// the runtime.
 async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, left: usize) {
-    while app.docs.moves_waiting(false).len() > left {
+    while query::docs(app).moves_waiting(false).len() > left {
         let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of a move") };
         step::update(app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
     }
@@ -1452,8 +1452,8 @@ async fn all_answers(app: &mut App, executor: &Executor, answers: &mut Unbounded
     // move of the tree waits; a late answer of the disk under load is not lost (TIS-3). A move or a
     // write that waits for a choice of the user gets no answer.
     let settled = |app: &App| {
-        let tree = app.docs.tree_moves_under(Path::new("/")).is_some();
-        app.docs.moves_waiting(true).len() == app.docs.moves_waiting(false).len() && app.docs.writes().none_runs() && !tree
+        let tree = query::docs(app).tree_moves_under(Path::new("/")).is_some();
+        query::docs(app).moves_waiting(true).len() == query::docs(app).moves_waiting(false).len() && query::docs(app).writes().none_runs() && !tree
     };
     answers_until(app, executor, answers, settled).await;
     // Then the answers that follow them, until no command runs and no answer waits.
@@ -1579,7 +1579,7 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
         let root = test_folder::temp(&format!("zendo-title-there-and-back-{run}"));
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md")], Some(("b.md", "# A\n1\n"))), false);
         all_answers(&mut app, &executor, &mut answers).await;
-        let waits = app.docs.moves_wait();
+        let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("b.md", "# A\n2\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
@@ -1614,7 +1614,7 @@ async fn a_second_rename_of_a_folder_waits_for_the_first() {
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
         tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
         tree_now(&mut app, &executor, folder_rename(&root, "f", "h"));
-        let said = app.status.view().said.unwrap_or_default();
+        let said = query::status(&app).view().said.unwrap_or_default();
         moves_now(&mut app, &executor, &root, &[("f/a.md", "f/b.md")]);
         saves_now(&mut app, &executor, &root, &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;
@@ -1666,13 +1666,13 @@ async fn a_new_file_in_a_renamed_folder(name: &str, perform: super::super::execu
     let make = |name: &str| app::FileOp::Make { path: notes.join(name), title: Some("N".into()), template: None };
     tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
     tree_now(&mut app, &executor, make("f/n.md"));
-    let said = app.status.view().said.unwrap_or_default();
+    let said = query::status(&app).view().said.unwrap_or_default();
     all_answers(&mut app, &executor, &mut answers).await;
     tree_now(&mut app, &executor, make("g/n.md"));
     // The answer of the new file opens it in the editor.
-    answers_until(&mut app, &executor, &mut answers, |app| app.docs.writer().path() == Some(&notes.join("g/n.md"))).await;
+    answers_until(&mut app, &executor, &mut answers, |app| query::docs(app).writer().path() == Some(&notes.join("g/n.md"))).await;
     all_answers(&mut app, &executor, &mut answers).await;
-    let open = app.docs.writer().path().cloned();
+    let open = query::docs(&app).writer().path().cloned();
     saves_now(&mut app, &executor, &root, &[], true);
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);
@@ -1697,7 +1697,7 @@ async fn a_note_moved_into_a_folder_stays_in_the_library() {
         let cmds = sent(&mut app, [reload_msg()]);
         cmds.into_iter().for_each(|cmd| executor.run(cmd));
         all_answers(&mut app, &executor, &mut answers).await;
-        let kept = app.docs.body_of(&root.join("docs/notes/f/a.md")).map(str::to_string);
+        let kept = query::docs(&app).body_of(&root.join("docs/notes/f/a.md")).map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n3\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
@@ -1719,8 +1719,8 @@ async fn four_title_moves_end_at_the_last_name() {
         let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
         all_answers(&mut app, &executor, &mut answers).await;
-        let said = app.status.view().said.unwrap_or_default();
-        let waits = app.docs.moves_wait();
+        let said = query::status(&app).view().said.unwrap_or_default();
+        let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
@@ -1751,7 +1751,7 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
         all_answers(&mut app, &executor, &mut answers).await;
         load(&mut app, &executor);
         all_answers(&mut app, &executor, &mut answers).await;
-        let kept = app.docs.body_of(&notes.join("g/a.md")).map(str::to_string);
+        let kept = query::docs(&app).body_of(&notes.join("g/a.md")).map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n2\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
@@ -1774,8 +1774,8 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
         let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
         let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
         all_answers(&mut app, &executor, &mut answers).await;
-        let said = app.status.view().said.unwrap_or_default();
-        let waits = app.docs.moves_wait();
+        let said = query::status(&app).view().said.unwrap_or_default();
+        let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n2\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("a.md", "# A\n3\n")], true);

@@ -1,5 +1,6 @@
 //! The start of the driver of the tests, and its quit with a terminal.
 use crate::core::app::SafeCmd;
+use crate::core::app::query;
 use super::Driver;
 use super::steps::Terminal;
 use crate::core::{pointer as core_pointer, writes};
@@ -42,7 +43,7 @@ fn the_start_of_the_driver_reads_under_the_locks_of_its_context() {
         let whole = fs::read(file).unwrap();
         fs::write(atomic::backup_for(file), &whole).unwrap();
         fs::write(file, partial).unwrap();
-        let problems = Driver::new(config()).unwrap().key_help.problems().to_vec();
+        let problems = query::key_help(&Driver::new(config()).unwrap()).problems().to_vec();
         fs::write(file, &whole).unwrap();
         fs::remove_file(atomic::backup_for(file)).unwrap();
         drop(held);
@@ -104,7 +105,7 @@ fn a_cancel_in_the_driver_does_nothing_and_does_not_reach_perform() {
         let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
         term.draw(|f| drop(fit::draw(d, f, at, &d.decor().lock().unwrap()))).unwrap();
         let screen: String = term.backend().buffer().content().iter().map(buffer::Cell::symbol).collect();
-        (screen, d.status.view(), d.status.ends_at())
+        (screen, query::status(d).view(), query::status(d).ends_at())
     };
     let before = shown(&d);
     let ticket = app::Latest::<()>::default().start().0;
@@ -128,7 +129,7 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
     d.open_shell(0, &root);
     waits::wait_until("the shell runs", || {
         d.poll_terminals();
-        d.agent.cli().running(n)
+        query::agent(&d).cli().running(n)
     });
     let gate = d.services.looks_gate(n).expect("the terminal of the shell");
     let held = gate.lock().unwrap();
@@ -139,7 +140,7 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
     d.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
     let quits = d.settle_quit();
     drop(held);
-    let said = d.status.view().said;
+    let said = query::status(&d).view().said;
     d.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(!quits, "the quit asks while the command runs");
@@ -222,7 +223,7 @@ fn a_message_after_a_step_of_the_driver_does_not_take_the_time_back() {
     fs::create_dir_all(root.join("docs/notes")).unwrap();
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
     let mut d = Driver::new(config).unwrap();
-    let model_now = |d: &Driver| -> Instant { let model: &app::App = d; model.now.instant };
+    let model_now = |d: &Driver| -> Instant { query::now(d).instant };
     d.freeze();
     d.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
@@ -250,7 +251,7 @@ fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
     fs::create_dir_all(root.join("docs/notes")).unwrap();
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
     let mut d = Driver::new(config).unwrap();
-    let model_now = |d: &Driver| -> Instant { let model: &app::App = d; model.now.instant };
+    let model_now = |d: &Driver| -> Instant { query::now(d).instant };
     d.freeze();
     d.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
     let at = model_now(&d);
@@ -325,7 +326,7 @@ fn the_requests_of_the_driver_come_as_messages() {
         request(&mut d);
         assert!(d.sent, "{name} came as a message");
     }
-    assert_eq!(d.docs.library_view().current, Some(&note), "the note opened");
+    assert_eq!(query::docs(&d).library_view().current, Some(&note), "the note opened");
     assert_eq!(d.state.session, 1, "the chat shows agent session 1");
     // The steps whose commands the driver does not do come as messages too: a message has the
     // time that the driver gives it (MSG-3).
@@ -340,8 +341,7 @@ fn the_requests_of_the_driver_come_as_messages() {
         let at = d.now();
         d.went_to(at);
         request(&mut d);
-        let model: &app::App = &d;
-        assert_eq!(model.now.instant, at.instant, "{name} came as a message");
+        assert_eq!(query::now(&d).instant, at.instant, "{name} came as a message");
     }
     // The move that the core asks for waits, as while the runtime works on it.
     let moved = |c: &app::Cmd| matches!(c, app::Cmd::File(app::FileOp::Move { old: o, target: t, .. }) if *o == old && *t == target);
@@ -388,12 +388,12 @@ fn the_commands_of_a_waiting_message_wait_for_the_next_step() {
     d.open_waiting(b.clone());
     assert!(d.sent, "it came as a message: the next draw sends `Frame` first");
     assert!(!d.waiting().is_empty(), "the read waits");
-    assert_ne!(d.docs.library_view().current, Some(&b), "the file does not open before its read");
+    assert_ne!(query::docs(&d).library_view().current, Some(&b), "the file does not open before its read");
     d.settle();
     assert!(d.waiting().is_empty(), "the next step did the commands");
-    assert_eq!(d.docs.library_view().current, Some(&b), "the file opened with its read");
+    assert_eq!(query::docs(&d).library_view().current, Some(&b), "the file opened with its read");
     d.status_msg(status::Msg::Say("a message".into()));
-    assert_eq!(d.status.view().said.as_deref(), Some("a message"), "the status bar shows it");
+    assert_eq!(query::status(&d).view().said.as_deref(), Some("a message"), "the status bar shows it");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -602,7 +602,7 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     }
     assert!(tool(&mut d).contains("[x] open document"), "the tool is selected");
     rename_folder(&mut d, &root);
-    assert_eq!(d.docs.library_view().current, Some(&root.join("docs/g/x.md")), "the moved document shows");
+    assert_eq!(query::docs(&d).library_view().current, Some(&root.join("docs/g/x.md")), "the moved document shows");
     d.focus_on(app::Focus::Claude);
     assert!(tool(&mut d).contains("[x] open document"), "the folder rename keeps the choice");
     let _ = fs::remove_dir_all(&root);

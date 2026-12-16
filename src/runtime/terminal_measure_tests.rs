@@ -7,6 +7,7 @@
 //! the telemetry folder, and removes that folder at its end: the folder of the given file and the
 //! file stay as they are (A6W-181).
 use super::start::begin_with;
+use crate::core::app::query;
 use super::{App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
@@ -84,7 +85,7 @@ impl Backend for Watched {
 static DATA: OnceLock<PathBuf> = OnceLock::new();
 
 fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    Executor::start(Context::new(app.cfg.root.clone()), results)
+    Executor::start(Context::new(query::root(app).to_path_buf()), results)
 }
 
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {

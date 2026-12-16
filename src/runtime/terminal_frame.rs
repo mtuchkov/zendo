@@ -3,7 +3,7 @@
 //! (FRAME-1, FRAME-3).
 use super::modes::cursor_shape;
 use super::send;
-use crate::core::app::{App, Msg, Target, count, fit};
+use crate::core::app::{App, Msg, Target, count, fit, query};
 use crate::runtime::frames::{Writer, Written};
 use crate::runtime::{Executor, budget, clock, digest, frames};
 use anyhow::Result;
@@ -92,8 +92,9 @@ type Cells = (Buffer, Vec<(Rect, Target)>);
 /// The messages before a frame, and the frame.
 fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor, why: Redraw) -> Result<Filled> {
     // The frame has the size that the model knows: each new size comes as a message (LAYOUT-4).
-    if canvas.backend().buffer().area.as_size() != app.screen {
-        canvas.backend_mut().resize(app.screen.width, app.screen.height);
+    let size = query::screen(app);
+    if canvas.backend().buffer().area.as_size() != size {
+        canvas.backend_mut().resize(size.width, size.height);
     }
     // After messages, the core lays the rows that the frame shows (MSG-8); a frame of an
     // animation sends no message (VIEW-10).

@@ -175,7 +175,7 @@ fn on_results(app: &mut App, executor: &Executor, first: Msg, results: &mut mpsc
 fn on_inputs(app: &mut App, executor: &Executor, first: Input, keys: &mut mpsc::UnboundedReceiver<Input>) -> bool {
     on_input(app, executor, first);
     let until = Instant::now() + Duration::from_millis(12);
-    while !app.quit && Instant::now() < until {
+    while !query::quit(app) && Instant::now() < until {
         match keys.try_recv() {
             Ok(e) => on_input(app, executor, e),
             Err(_) => break,

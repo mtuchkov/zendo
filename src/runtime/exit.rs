@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
-use crate::core::app::{App, Msg, cli, step};
+use crate::core::app::{App, Msg, cli, query, step};
 use crate::core::{app, docs, ending, status};
 use crate::runtime::{clock, writer};
 use std::{iter, time as std_time};
@@ -53,7 +53,7 @@ pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut Unbounde
 /// deadline of the first call of a quit holds across the calls of the loop while the quit stays
 /// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
 pub async fn leaving(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, (deadline, limit): (&mut Option<std_time::Instant>, Duration), steps: (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), draw: impl FnMut(&mut App, &Executor)) -> Option<Exit> {
-    if !app.quit {
+    if !query::quit(app) {
         *deadline = None;
         return None;
     }
@@ -71,7 +71,7 @@ pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: D
             Ok(Some(msg)) => step(app, msg),
             _ => break,
         }
-        if !app.quit {
+        if !query::quit(app) {
             draw(app);
             return Left::Stays;
         }
@@ -118,9 +118,9 @@ fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: i
 fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[PathBuf]) -> Option<String> {
     // A write that waits for the answer of a move, or that the end of a way out did not send,
     // never went to the runtime: no backup holds its text, which is not saved (B4B-91, B4B-120).
-    let held = app.docs.writes_held_by_moves();
+    let held = query::docs(app).writes_held_by_moves();
     let not_sent = |p: &PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
-    let mut names: Vec<String> = app.docs.writes().view().running.iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
+    let mut names: Vec<String> = query::docs(app).writes().view().running.iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
     // Each text is named once: the saves of the names of a note wait under one name (B4B-191).
     let once: Vec<_> = held.iter().enumerate().filter(|(at, (path, _))| !held[..*at].iter().any(|(earlier, _)| earlier == path)).map(|(_, write)| write).collect();
@@ -151,7 +151,7 @@ fn ended_before(names: Vec<String>, change: Option<&'static str>, moves: Vec<Str
 /// The moves that the exit gives up, with their two names: when the commands in order all ended,
 /// only a held move (S76-38).
 fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
-    app.docs.moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display())).collect()
+    query::docs(app).moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display())).collect()
 }
 
 /// What a way out gave up, and the texts whose write failed or that a backup stopped, which are
@@ -162,9 +162,9 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, un
         names.sort();
         (!names.is_empty()).then(|| names.join(", "))
     };
-    let failed = names(app.docs.writes().view().failed);
+    let failed = names(query::docs(app).writes().view().failed);
     // Each text that a backup stopped waits for the choice of a version (WRITE-26, B4B-81).
-    let stopped = names(app.docs.texts_in_no_file());
+    let stopped = names(query::docs(app).texts_in_no_file());
     let not_saved: Vec<String> = [failed.map(|f| format!("the write of {f} failed: its text is not saved")), stopped.map(|s| format!("the text of {s} waits for the choice of a version: it is not saved"))].into_iter().flatten().collect();
     let not_saved = (!not_saved.is_empty()).then(|| not_saved.join("; "));
     match (given_up(app, change, moves, unsent), not_saved) {

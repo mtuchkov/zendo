@@ -1,5 +1,6 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
+use crate::core::app::query;
 use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
@@ -1180,7 +1181,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
         }
     });
     assert_eq!(
-        (app.attention.sound(), setting.clone()),
+        (query::attention(&app).sound(), setting.clone()),
         (true, Some(Setting::Sound(true)))
     );
     let held = atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
@@ -1213,8 +1214,11 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     for msg in set {
         step::update(&mut app, msg, testing::now());
     }
-    let shown = app.status.view().said.unwrap_or_default();
-    assert!(app.attention.sound(), "the sound stays on for the run");
+    let shown = query::status(&app).view().said.unwrap_or_default();
+    assert!(
+        query::attention(&app).sound(),
+        "the sound stays on for the run"
+    );
     assert!(
         shown.starts_with("sound on; not saved: ") && shown.contains("config.overrides.toml"),
         "{shown}"

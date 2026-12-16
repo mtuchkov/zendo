@@ -4,6 +4,7 @@ use super::{
 };
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
+use crate::core::app::query;
 use crate::core::app::{App, Cmd, Focus, Latest, Msg, step};
 use crate::core::docs::News as Docs;
 use crate::core::docs::large::{LargeDocs, Part, Scan};
@@ -661,7 +662,7 @@ fn a_large_document_shows_no_line_numbers() {
     let mut context = super::super::perform::Context::new(folder.clone());
     let mut whole = opened_from_disk(&context, "whole.rs", &text);
     assert!(
-        whole.docs.large_view().is_none()
+        query::docs(&whole).large_view().is_none()
             && screen(&mut whole)
                 .iter()
                 .any(|row| row.contains(" 1 fn alpha()")),
@@ -671,7 +672,7 @@ fn a_large_document_shows_no_line_numbers() {
     context.large = 64 << 10;
     let mut large = opened_from_disk(&context, "large.rs", &text);
     assert!(
-        large.docs.large_view().is_some(),
+        query::docs(&large).large_view().is_some(),
         "the file opens from its windows"
     );
     for _ in 0..20 {
@@ -682,7 +683,9 @@ fn a_large_document_shows_no_line_numbers() {
     }
     assert!(
         text_with_no_number(&mut large)
-            && large.docs.large_view().is_some_and(|view| view.top() > 400),
+            && query::docs(&large)
+                .large_view()
+                .is_some_and(|view| view.top() > 400),
         "past the head window: {:?}",
         screen(&mut large)
     );

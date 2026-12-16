@@ -44,8 +44,7 @@ Out of scope:
 - `src/runtime/guard.rs` and the panic hook of the terminal.
 - `Agent::board_mut`, the last door of a parent, which the fuse test of the board uses: issue #160
   removes it (decision D2).
-- The Cargo workspace of phase 6, which starts when the counters of this milestone reach their
-  targets and issue #160 is closed (decision D2).
+- The Cargo workspace of phase 6 (decision D2).
 
 ## The counters
 
@@ -82,6 +81,8 @@ Until the end of the phase:
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
+- Step 8 reads `App` through `core::app::query`; `state`, `keys` and `responsiveness`, typed
+  outside the core, get no query, and the unit tests read `state`.
 - Steps 19 to 21 type what `perform` calls for `docs`, `conflicts`, `agent`, `background`,
   `agent_log`, `lsp`, `codex_trust`, `link_open`, `tips`, `syntax_ask`, `rekey`, `fonts` and
   `base_pick`; for a command of the root, a function gives the data of the message, which

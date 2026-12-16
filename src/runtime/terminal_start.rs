@@ -4,7 +4,7 @@
 use super::effects::run as executor_run;
 use super::frame::Screen;
 use super::send;
-use crate::core::app::{App, Msg};
+use crate::core::app::{App, Msg, query};
 use crate::core::{app, library, music as core_music, tips as core_tips, version};
 use crate::runtime::perform::Context;
 use crate::runtime::sink::Sink;
@@ -91,7 +91,7 @@ pub(super) fn begin(app: &App, start: &mut Start, results: mpsc::UnboundedSender
 fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
     // The lock files of the documents are of the user: two zendo of two folders that write one
     // file wait for each other (WRITE-17).
-    let mut context = Context::new(app.cfg.root.clone());
+    let mut context = Context::new(query::root(app).to_path_buf());
     context.locks = atomic::user_locks();
     Executor::start(context, results)
 }
