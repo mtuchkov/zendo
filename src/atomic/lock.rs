@@ -78,12 +78,12 @@ pub fn holds_backup(backup: &Path) -> bool {
     fs::symlink_metadata(backup).is_ok() && !super::in_place::to_no_file(backup)
 }
 
-/// The refusal of a change of the file `path` while its backup `name~~` waits (WRITE-26): a move,
-/// a delete or a new file; none when no backup is there. The message names the backup with its
-/// folder when it is not beside `path` (FAIL-6, S73-1). A `name~~` that links to nothing is no
-/// backup, as the look of the backups reads it; a link that zendo cannot follow waits. A look at
-/// `name~~` that fails refuses no move or delete; each write still fails with the error of the
-/// system, in `no_backup` or, for `keep_beside`, at its link.
+/// The refusal of a change of the file `path` while its backup `name~~` waits (WRITE-26): a move, a
+/// delete or a new file; none when no backup is there. The message names the backup with its folder
+/// when it is not beside `path` (FAIL-6, S73-1). A `name~~` that links to nothing is no backup, as
+/// the look of the backups reads it; a link that zendo cannot follow waits. A look at `name~~` that
+/// fails refuses no move, delete or new file; each write still fails with the error of the system,
+/// in `no_backup` or, for `keep_beside`, at its temp file or its link.
 pub fn backup_waits(path: &Path) -> Option<io::Error> {
     let backup = backup_for(path);
     if !holds_backup(&backup) {

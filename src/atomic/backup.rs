@@ -28,7 +28,7 @@ impl Locked {
     /// does: a link that zendo cannot follow counts as a backup that is there, so that no write
     /// goes past a backup that zendo cannot read; no file is no backup, as `versions` reads it. A
     /// look at `name~~` that fails is no backup here; each write still fails with the error of the
-    /// system, in `no_backup` or, for `keep_beside`, at its link.
+    /// system, in `no_backup` or, for `keep_beside`, at its temp file or its link.
     pub fn backup_there(&self) -> bool {
         super::holds_backup(&self.backup)
     }
