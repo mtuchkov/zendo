@@ -402,7 +402,7 @@ fn a_save_whose_link_to_no_file_does_not_go_fails_with_its_error() {
     assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "the link stays");
 }
 
-// FAIL-6, WRITE-26: a look at `name~~` that fails stops the read with the error of the system, not
+// WRITE-26: a look at `name~~` that fails stops the read with the error of the system, not
 // with a backup that waits and not with a read past it: a file name of 254 bytes leaves no room
 // for its backup name.
 #[test]

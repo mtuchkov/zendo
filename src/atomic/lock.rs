@@ -68,10 +68,10 @@ pub fn backup_for(path: &Path) -> PathBuf {
     backup_of(&real_of(path))
 }
 
-/// Whether the name `backup`, a `name~~`, holds a backup of zendo (WRITE-26, WRITE-40): the name
-/// is there, and it is no link to no file, also through a file. A link that zendo cannot follow,
-/// as a link to itself, counts as a backup, so that nothing goes past a backup that zendo cannot
-/// read. A look at the name that fails says nothing of a backup: only the check of a write,
+/// Whether the name `backup`, a `name~~`, holds a backup of zendo (WRITE-26, WRITE-40): the name is
+/// there, and it is no link to no file, also through a file. A link that zendo cannot follow, as a
+/// link to itself, counts as a backup, so that nothing goes past a backup that zendo cannot read. A
+/// look at the name that fails says nothing of a backup: only the check of a read and of a write,
 /// `no_backup`, gives the error of the look; the other places say none, and the step after them
 /// gives the error of the system (FAIL-6). Each place that asks whether a backup waits reads it so.
 pub fn holds_backup(backup: &Path) -> bool {
@@ -82,7 +82,8 @@ pub fn holds_backup(backup: &Path) -> bool {
 /// a delete or a new file; none when no backup is there. The message names the backup with its
 /// folder when it is not beside `path` (FAIL-6, S73-1). A `name~~` that links to nothing is no
 /// backup, as the look of the backups reads it; a link that zendo cannot follow waits. A look at
-/// `name~~` that fails refuses no move or delete, and every write still stops in `no_backup`.
+/// `name~~` that fails refuses no move or delete; each write still fails with the error of the
+/// system, in `no_backup` or, for `keep_beside`, at its link.
 pub fn backup_waits(path: &Path) -> Option<io::Error> {
     let backup = backup_for(path);
     if !holds_backup(&backup) {
