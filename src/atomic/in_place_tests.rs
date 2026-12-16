@@ -401,3 +401,17 @@ fn a_save_whose_link_to_no_file_does_not_go_fails_with_its_error() {
     assert_eq!(read(&path), "old\n", "the file keeps its text");
     assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "the link stays");
 }
+
+// FAIL-6, WRITE-26: a look at `name~~` that fails stops the read with the error of the system, not
+// with a backup that waits and not with a read past it: a file name of 254 bytes leaves no room
+// for its backup name.
+#[test]
+fn a_backup_name_that_is_too_long_fails_the_read_with_its_error() {
+    use rustix::io::Errno;
+    let (d, locks) = dirs("backup-name-too-long");
+    let file = d.join(format!("{}.md", "a".repeat(251)));
+    fs::write(&file, "text\n").unwrap();
+    let locked = lock(&locks, &file).unwrap();
+    let read = locked.read().map_err(|e| e.raw_os_error());
+    assert_eq!(read, Err(Some(Errno::NAMETOOLONG.raw_os_error())), "the error of the name");
+}

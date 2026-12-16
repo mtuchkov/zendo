@@ -62,7 +62,8 @@ fn written(text: &[u8], block: u64) -> large::Written {
 }
 
 /// The backup of `path` that waits, with the bytes and the hash of the two files; none when no
-/// backup is there. The look takes no text into memory.
+/// backup is there. The look takes no text into memory. A look at `name~~` that fails refuses no
+/// move or delete, and every write still stops in `no_backup`.
 fn waiting(path: &Path) -> io::Result<Option<Waiting>> {
     if atomic::backup_waits(path).is_none() {
         return Ok(None);
