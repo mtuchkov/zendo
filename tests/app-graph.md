@@ -280,7 +280,7 @@ The 20 types with the largest fan-out.
 | `runtime::executor::Executor` | 32 | 6 | 0.84 |
 | `runtime::services::Services` | 32 | 2 | 0.94 |
 | `core::app::cmd::Cmd` | 29 | 64 | 0.31 |
-| `core::app::msg::Msg` | 28 | 31 | 0.47 |
+| `core::app::msg::Msg` | 28 | 30 | 0.48 |
 | `core::lsp::Lsp` | 27 | 4 | 0.87 |
 | `core::docs::large::owner::Large` | 26 | 3 | 0.90 |
 | `docs::tree::Tree` | 23 | 1 | 0.96 |
@@ -591,7 +591,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::clock` | 0.00 | 0 | 1 | core/shared: At |
 | `runtime::disk_look` | 0.00 | 0 | 10 | atomic: atomic::in_place::fn, atomic::lock::fn; docs: Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Seen, Stamp, docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; repo: repo::fn; setup: setup::state::fn |
 | `runtime::driver` | 0.00 | 0 | 75 | agent: Event; core/agent: Cmd, Msg; core/attention: Msg; core/background: Background.list, Msg; core/chat_input: Msg; core/conflicts: Cmd; core/docs: Cmd, EditorPlain, FindPlain, LibraryPlain, PlainMsg, TreePlain, WorkPlain; core/editor: Msg, PlainMsg; core/ending: Msg; core/find: Cmd; core/library: Msg, News; core/link: Cmd; core/music: Msg; core/pointer: Msg; core/rekey: Cmd; core/root: App, App.bg, App.quit, App.screen, Cmd, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, SafeCmd, Sub, Target, core::app::count::fn, core::app::find::fn, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::query::fn, core::app::side_info::fn, core::app::step::fn, core::app::sub::fn; core/shared: At, At.instant, FileRequest, Focus; core/status: Msg; core/terms_io: Msg, TermCmd; core/tips: Msg; core/transcript: Msg; core/tree: Msg; core/writes: News; runtime: BoardEye, BoardEye.look, Context, Context.clone, Context.decor, Context.opener, Cursor, Cursor.batch, Mouse.message, Mouse.place_of, Mouse.show, PtySubs, PtySubs.sync, Screen, Services, Services.poll, Services.screens, Services.servers, Services.stop_agent, Services.take, Services.telemetry, Services.tell_terms, Services.term_news, Services.terminal_printed, Services.terminal_text, Services.wait, Terminal, Terminal.copied, Terminal.frame, Terminal.mouse, Terminal.take, runtime::clock::fn, runtime::disk_look::fn, runtime::fn, runtime::perform::fn, runtime::sources::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::writer::fn; setup: AgentEnv.sources, setup::config::layers::fn; telemetry: Telemetry, Telemetry.finish; text: Decor |
-| `runtime::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/root: Cmd, Msg, SafeCmd; runtime: Mouse, runtime::pointer::fn |
+| `runtime::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/pointer: Msg; core/root: Cmd, SafeCmd; runtime: Mouse, runtime::pointer::fn |
 | `runtime::driver_screen` | 0.00 | 0 | 7 | core/rekey: FloatButton, KeyTarget; core/root: Target; core/shared: Focus; docs: View; runtime: Mouse, Mouse.place_of, Mouse.places; text: Region |
 | `runtime::find::file` | 0.00 | 0 | 5 | docs: Ask, Hit, Snippet, docs::notes::fn, docs::search_lines::fn |
 | `runtime::large_save` | 0.00 | 0 | 14 | atomic: Step, atomic::in_place::fn, atomic::lock::fn; core/docs: Base, Draft, Saved, Sized, Waiting, Written; core/shared: BaseHash; runtime: Over, Sum, runtime::perform_files::fn, runtime::write_locked::fn |
@@ -611,7 +611,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::tab_whose` | 0.00 | 0 | 6 | core/shared: Ticket; core/tabs: Facts, Files, Files.checkout, Files.tabs, Nested, News; text: text::paths::fn |
 | `runtime::terminal` | 0.00 | 0 | 28 | core/ending: Msg; core/root: App, App.quit, Cmd, Msg, core::app::query::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Sink, Start, Start.given_up, Start.music, Writes, Written, runtime::budget::fn, runtime::clock::fn, runtime::executor::fn, runtime::exit::fn, runtime::terminal::frame::fn, runtime::terminal::start::fn, runtime::tty::fn |
 | `runtime::terminal::caret` | 0.00 | 0 | 1 | core/root: Caret, Caret.block, Caret.color |
-| `runtime::terminal::effects` | 0.00 | 0 | 10 | core/attention: SafeCmd; core/copies: Cmd; core/fonts: SafeCmd; core/root: Cmd, SafeCmd; runtime: Bytes, Executor, runtime::pointer::fn, runtime::terminal::sound::fn; text: text::clipboard::fn |
+| `runtime::terminal::effects` | 0.00 | 0 | 11 | core/attention: SafeCmd; core/copies: Cmd; core/fonts: SafeCmd; core/root: Cmd, Msg, SafeCmd; runtime: Bytes, Executor, runtime::pointer::fn, runtime::terminal::sound::fn; text: text::clipboard::fn |
 | `runtime::terminal::modes` | 0.00 | 0 | 4 | core/root: App, Caret, core::ui::caret::fn; runtime: runtime::terminal::caret::fn |
 | `runtime::tree_git` | 0.00 | 0 | 12 | atomic: atomic::in_place::fn; docs: Change, ChangeKind, Made, Scan, Scanned, Want, docs::tree::scan::fn; runtime: Link, Walk, Walked; setup: setup::sync::git::fn |
 | `runtime::tree_git_base` | 0.00 | 0 | 5 | core/base_pick: Answer, Cmd, Found, Msg; setup: setup::sync::git::fn |
@@ -721,7 +721,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `session::pty` | 0.10 | 2 | 21 | mcp: mcp::fn; session: Command, Hooks, Inbox, Recorder, Resume, Resume.id, Resume.prompt, Shared, Shared.lock, Stopped, Tell, Teller, Threads, Threads.alive, Threads.input, Threads.reaped, Threads.stop, session::codex_hooks::fn, session::hooks::fn, session::pty_io::fn, session::screen::fn, session::shells::fn, session::teller::fn; setup: setup::exe::fn |
 | `core::agent::event` | 0.10 | 1 | 10 | agent: DiffView, Event; core/agent: Agent, Out; core/shared: Ask, At, Item; core/transcript: Msg |
 | `core::app::write_rows` | 0.10 | 1 | 10 | core/docs: Docs.writer, Msg; core/editor: Msg, Pass; core/root: App, App.docs, Commands, core::app::files_apply::fn, core::app::fit::fn; text: text::editor::fn |
-| `runtime::pointer` | 0.10 | 1 | 10 | core/pointer: Cmd, Msg; core/root: Msg, Pointed, Target, Under; text: Selection, Selection.chat, Selection.region |
 | `tea_demo::runtime::sources` | 0.10 | 1 | 10 | tea_demo: Event, Msg, Sub, Watch |
 | `core::terms_io::terminals` | 0.11 | 2 | 19 | core/shared: Programs, Programs.handoff, Programs.home, Programs.shell, core::shared::fn; core/terms_io: Msg, Out, TermCmd, core::terms_io::choice::fn; session: Command, Fact, Message, News, News.ended, News.facts, News.finished, News.messages, Output, Snap, State, session::fn, session::shells::fn |
 | `music::synth::piano` | 0.11 | 2 | 19 | music: Env, Env.active, Env.busy, Env.start, Env.tick, Osc, Osc.step, Rng, Svf, Svf.tick, Svf.tune, Voice, music::synth::dsp::fn |
@@ -733,6 +732,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::ui::delta_pane` | 0.11 | 1 | 9 | core/docs: Docs.library_view, Docs.work, Docs.work_view; core/root: App, App.docs, App.focus, Frame, Frame.regions, Theme, Theme.acc, Theme.dim, Theme.fg, Theme.line, core::app::work::fn; core/shared: Focus; keys: Pane; text: Region |
 | `keys::free` | 0.11 | 1 | 9 | keys: Key, Key.alt, Key.code, Key.ctrl, KeySeq, KeySeq.first, Keymap, Pane, keys::seq::fn |
 | `runtime::perform_board` | 0.11 | 1 | 9 | board: How, Journal; core/board_link: BoardAsk, Cmd, Msg; core/root: Cmd; runtime: runtime::guard::fn |
+| `runtime::pointer` | 0.11 | 1 | 9 | core/pointer: Cmd, Msg; core/root: Msg, Pointed, Target, Under; text: Selection, Selection.chat, Selection.region |
 | `core::transcript` | 0.12 | 2 | 17 | agent: Attachment, Pick; core/shared: At, At.instant, Item, Outgoing, Outgoing.attach, Outgoing.command, Outgoing.n, Outgoing.question, Outgoing.reads, Outgoing.sent, Outgoing.text, ToolUse; core/transcript: Choice, Threads, core::transcript::cli::fn, core::transcript::life::fn, core::transcript::tools::fn; session: Message |
 | `runtime::exit` | 0.12 | 2 | 17 | core/docs: Cmd, Docs.moves_waiting, Docs.texts_in_no_file, Docs.writes, Docs.writes_held_by_moves; core/ending: Msg; core/root: App, App.docs, App.quit, Cmd, Msg, SafeCmd, core::app::cli::fn, core::app::step::fn; core/shared: FileOp; core/status: Msg; runtime: Executor, runtime::clock::fn, runtime::executor::fn, runtime::writer::fn |
 | `core::app::chat_view::transcript` | 0.12 | 1 | 8 | core/root: Local, Places, Places.anchor, Places.press, Places.row, Shown; text: Dir, Range, SoftStop, SoftStop.step, text::boxtable::fn |

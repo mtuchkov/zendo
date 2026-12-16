@@ -10840,8 +10840,8 @@ digraph app {
   "runtime::driver_screen::Screen" -> "text::select::Region" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::app::cmd::SafeCmd" [label="uses"];
-  "runtime::driver::steps::Terminal" -> "core::app::msg::Msg" [label="uses"];
   "runtime::driver::steps::Terminal" -> "core::copies::Cmd" [label="uses"];
+  "runtime::driver::steps::Terminal" -> "core::pointer::msg::Msg" [label="uses"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::Mouse" [label="has"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::fn" [label="uses"];
   "runtime::executor::fn" -> "core::app::msg::Msg" [label="uses"];
@@ -11366,7 +11366,6 @@ digraph app {
   "runtime::pointer::Mouse" -> "core::app::target::Target" [label="uses"];
   "runtime::pointer::Mouse" -> "core::app::target::Under" [label="uses"];
   "runtime::pointer::Mouse" -> "core::app::target::Pointed" [label="uses"];
-  "runtime::pointer::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::pointer::fn" -> "core::app::target::Target" [label="uses"];
   "runtime::pointer::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "runtime::pointer::fn" -> "core::pointer::msg::Cmd" [label="uses"];
@@ -11570,6 +11569,7 @@ digraph app {
   "runtime::terminal::caret::fn" -> "core::ui::caret::Caret" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
+  "runtime::terminal::effects::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::attention::SafeCmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::copies::Cmd" [label="uses"];
   "runtime::terminal::effects::fn" -> "core::fonts::SafeCmd" [label="uses"];

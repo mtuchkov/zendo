@@ -4,6 +4,8 @@ use ratatui::layout::Rect;
 
 use super::Mouse;
 use crate::core::app::{Focus, Msg, Pointed, Target, overlays};
+use crate::core::pointer;
+use ratatui::buffer::Buffer;
 use crate::text::select::Region;
 
 fn event(kind: MouseEventKind, column: u16, row: u16) -> MouseEvent {
@@ -58,3 +60,7 @@ fn a_drag_tells_the_way_from_the_press() {
     assert_eq!(pointed(&mut mouse, MouseEventKind::Up(left), 13, 6).moved, (1, 0));
     assert_eq!(pointed(&mut mouse, MouseEventKind::Drag(left), 20, 9).moved, (0, 0), "no button is down");
 }
+
+// ADR 0043, COMP-6: the read of the screen answers with the message of the pointer; the loop
+// wraps it once.
+const _: fn(Option<&Buffer>, &Mouse, pointer::Cmd) -> pointer::Msg = super::screen_text;

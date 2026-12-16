@@ -139,7 +139,7 @@ impl Driver {
             let command = match self.terminal.take(command) {
                 Err(command) => *command,
                 Ok(answer) => {
-                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)).collect();
+                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|news| step::update(&mut self.app, Msg::Mouse(news), at)).collect();
                     waiting.extend(commands);
                     continue;
                 }
@@ -169,7 +169,7 @@ impl Driver {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);
-            for msg in perform(command, &self.context).into_iter().chain(ended) {
+            for msg in perform(command, &self.context).into_iter().chain(ended.map(Msg::docs)) {
                 waiting.extend(step::update(&mut self.app, msg, at));
             }
         }

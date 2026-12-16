@@ -1,6 +1,8 @@
 //! The start of the driver of the tests, and its quit with a terminal.
 use crate::core::app::SafeCmd;
 use super::Driver;
+use super::steps::Terminal;
+use crate::core::{pointer as core_pointer, writes};
 use crate::{atomic, session, test_folder};
 use crate::core::{app, library, status, tips};
 use crate::core::docs::{LibraryPlain, PlainMsg};
@@ -605,3 +607,10 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     assert!(tool(&mut d).contains("[x] open document"), "the folder rename keeps the choice");
     let _ = fs::remove_dir_all(&root);
 }
+
+// ADR 0043, COMP-6: the terminal of a test answers a command of the pointer with the message of
+// the pointer, and the end of the writes of a path is the news of the writes; the loop of the
+// driver wraps each once.
+type Taken = Result<Option<core_pointer::Msg>, Box<app::Cmd>>;
+const _: fn(&mut Terminal, app::Cmd) -> Taken = Terminal::take;
+const _: fn(&mut Driver, &app::Cmd) -> Option<writes::News> = Driver::ended_of;

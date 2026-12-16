@@ -5,7 +5,9 @@ use super::run_to;
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
-use crate::core::{attention, copies, fonts, status};
+use crate::core::{attention, copies, fonts, pointer, status};
+use crate::text::select::{Region, Selection};
+use ratatui::layout::Rect;
 use crate::testing::waits;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -66,6 +68,22 @@ async fn a_bell_whose_player_panics_sends_its_failure_and_the_loop_goes_on() {
     assert!(matches!(&failed, Ok(Some(Msg::Status(status::Msg::CommandFailed { command, error }))) if command == "Attention" && error.contains("a defect in the player")), "{failed:?}");
     let copied = time::timeout(waits::WITHIN, answers.recv()).await;
     assert!(matches!(&copied, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["zendo-no-such-copy-tool"]), "{copied:?}");
+}
+
+// MOUSE-2, COMP-6, ADR 0043: the loop reads the text of a mouse selection in the cells of its
+// last frame, and the answer reaches the queue once, as the message of the pointer in the message
+// of the root. The text depends on the last frame of the process, so only the shape is checked.
+#[tokio::test]
+async fn the_read_of_the_screen_answers_the_pointer() {
+    let (results, mut answers) = unbounded_channel();
+    let executor = Executor::start_with(names, context(), results);
+    let mut selection = Selection::start(Region::Note, Rect::default(), 0, 0);
+    selection.chat = true;
+    run_to(&executor, vec![Cmd::Pointer(pointer::Cmd::ReadScreen(selection))], &mut Vec::new(), silent);
+    let answer = time::timeout(waits::WITHIN, answers.recv()).await;
+    assert!(matches!(&answer, Ok(Some(Msg::Mouse(pointer::Msg::ScreenText { chat: true, .. })))), "the text of the selection: {answer:?}");
+    drop(executor);
+    assert!(answers.try_recv().is_err(), "one answer, and no command went to the executor");
 }
 
 // ASYNC-2: no command thread and no helper of the text writes to the terminal: a sequence from

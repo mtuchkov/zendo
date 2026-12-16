@@ -231,16 +231,16 @@ impl Driver {
 }
 
 impl Driver {
-    /// After a write of a document, the message of the writer of the program: the writes of its
-    /// path ended up to this one (S76-21).
-    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<Msg> {
+    /// After a write of a document, the news of the writer of the program: the writes of its
+    /// path ended up to this one (S76-21). The loop of the driver wraps it once (ADR 0043).
+    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<writes::News> {
         let path = writer::write_path(command)?;
         let done = self.ended.entry(path.clone()).or_default();
         *done += 1;
-        Some(Msg::docs(writes::News::Ended {
+        Some(writes::News::Ended {
             path: path.clone(),
             done: *done,
-        }))
+        })
     }
 }
 
@@ -321,9 +321,10 @@ pub(in crate::runtime) struct Terminal {
 
 impl Terminal {
     /// The commands that the loop of the program does itself, with its terminal: the answer of
-    /// one, if it has an answer. Each other command comes back. The text of a mouse selection
-    /// is in the cells of the last frame (MOUSE-2).
-    pub(super) fn take(&mut self, command: Cmd) -> Result<Option<Msg>, Box<Cmd>> {
+    /// one, if it has an answer, as the message of the pointer, which the loop of the driver
+    /// wraps once (ADR 0043). Each other command comes back. The text of a mouse selection is
+    /// in the cells of the last frame (MOUSE-2).
+    pub(super) fn take(&mut self, command: Cmd) -> Result<Option<core_pointer::Msg>, Box<Cmd>> {
         match command {
             Cmd::Safe(app::SafeCmd::Attention(_) | app::SafeCmd::Fonts(_)) => Ok(None),
             Cmd::Copies(copies::Cmd::Copy(text)) => {
