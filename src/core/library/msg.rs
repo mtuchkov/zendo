@@ -139,6 +139,10 @@ pub enum Msg {
     /// A request of the runtime for a file: the parent does it. A step of a test with no key
     /// (decision D3 of #188).
     Request(FileRequest),
+    /// The file operation `op`, as the tree asks for it after its question: a step of a unit test
+    /// of the runtime with no question (decision D3 of #188).
+    #[cfg(test)]
+    File(FileOp),
     /// Write mode starts on the document that opens, when it shows, or now when none opens
     /// (FILES-19); the user chose the document that shows: the open that waits is dropped (DOC-12).
     WriteWhenOpen,

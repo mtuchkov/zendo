@@ -19,7 +19,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use crate::{atomic, runtime, telemetry, test_folder};
 use crate::core::app;
-use crate::core::app::{Focus, files, new, step};
+use crate::core::app::{Focus, new, step};
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::pointer;
+use crate::core::shared::FileRequest;
 use crate::runtime::syntax_load;
 use crate::runtime::budget::Budget;
 use crate::setup::config::layers;
@@ -330,10 +333,9 @@ async fn measure_large_document() {
     let rss_before = rss_mb();
     let (t0, t0_utc) = (Instant::now(), chrono::Utc::now());
     let path = file.clone();
-    let ((), opened) = step::run(&mut app, |app, cmds| {
-        files::open_file(app, cmds, path);
-        app.focus = Focus::Note;
-    });
+    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
+    let opened = [Msg::docs(open), Msg::Mouse(pointer::Msg::Focus(Focus::Note))];
+    let opened: Vec<_> = opened.into_iter().flat_map(|msg| step::update(&mut app, msg, clock::now())).collect();
     let mut start = Start { first: first.into_iter().chain(sized).chain(opened).collect(), ..Start::default() };
     let frames = Frames::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();

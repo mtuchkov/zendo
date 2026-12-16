@@ -48,6 +48,7 @@ impl Msg {
             Msg::Docs(_) => "Docs",
             Msg::Lsp(_) => "Lsp",
             Msg::Ending(_) => "Ending",
+            Msg::Picker(_) => "Picker",
             // The messages that `kind` names itself.
             Msg::Key(_)
             | Msg::Paste(_)

@@ -2,7 +2,8 @@
 use super::Driver;
 use crate::test_folder;
 use crate::core::app;
-use crate::core::app::{fit, work};
+use crate::core::app::fit;
+use crate::core::docs::{PlainMsg, WorkPlain};
 use crate::runtime::clock;
 use crate::setup::state::Recap;
 use crate::text::markdown;
@@ -44,7 +45,7 @@ fn the_view_calls_no_renderer() {
     // The delta pane of the note: the diff with git HEAD (WORK-17), where the note is new, comes with a
     // command into the cache of the view, and the draw shows its rows.
     a.open_file(note);
-    a.step(work::toggle_delta);
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     a.send(app::Msg::Frame);
     a.send(app::Msg::Frame);
     let shown = drawn(&a, "the delta pane");

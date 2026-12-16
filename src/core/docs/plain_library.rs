@@ -3,6 +3,8 @@
 //! of a load, the end of a file operation, a save, a move, a hash or the label of the sync, have no
 //! plain form: only the docs group gives them to the library.
 use crate::core::library::Msg;
+#[cfg(test)]
+use crate::core::shared::FileOp;
 use crate::core::shared::FileRequest;
 use std::path::PathBuf;
 
@@ -24,6 +26,9 @@ pub enum LibraryPlain {
     Reload,
     Request(FileRequest),
     KeepAsIs(PathBuf),
+    /// The file operation of the tree, which only a unit test of the runtime sends.
+    #[cfg(test)]
+    File(FileOp),
 }
 
 impl TryFrom<Msg> for LibraryPlain {
@@ -47,6 +52,8 @@ impl TryFrom<Msg> for LibraryPlain {
             Msg::Reload => LibraryPlain::Reload,
             Msg::Request(request) => LibraryPlain::Request(request),
             Msg::KeepAsIs(path) => LibraryPlain::KeepAsIs(path),
+            #[cfg(test)]
+            Msg::File(op) => LibraryPlain::File(op),
             other => return Err(other),
         })
     }
@@ -71,6 +78,8 @@ impl LibraryPlain {
             LibraryPlain::Reload => Msg::Reload,
             LibraryPlain::Request(request) => Msg::Request(request),
             LibraryPlain::KeepAsIs(path) => Msg::KeepAsIs(path),
+            #[cfg(test)]
+            LibraryPlain::File(op) => Msg::File(op),
         }
     }
 }

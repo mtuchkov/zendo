@@ -5,6 +5,8 @@
 //! a diff or what the worker of the find panel found, has no plain form.
 use super::{EditorPlain, LibraryPlain, Msg};
 use crate::core::{find, tree, work};
+#[cfg(test)]
+use std::path::PathBuf;
 
 /// A request of a test to the docs group, not a fact of the runtime: the plain message of one
 /// child, as a key, a click or a part of the core sends it, narrowed to the requests that a test
@@ -12,7 +14,9 @@ use crate::core::{find, tree, work};
 /// `TryFrom` from the `Msg` of its child). It carries no message of the group itself, as a write
 /// of a document or the follow of a move, and no message of a child that only the core composes,
 /// as a text that the editor holds or saves, or the news of the runtime: a test does not make the
-/// core write a text that it did not decide (CORE-3).
+/// core write a text that it did not decide (CORE-3). Only a unit test of the runtime, which drives
+/// a model with no editor on a disk of its own, asks for the write of a document (`Write`); the
+/// program and the integration tests have no such message.
 #[derive(Debug)]
 pub enum PlainMsg {
     Library(LibraryPlain),
@@ -20,6 +24,14 @@ pub enum PlainMsg {
     Find(FindPlain),
     Tree(TreePlain),
     Work(WorkPlain),
+    /// The write of `body` to the document `path`, as a save asks for it (WRITE-13); `new` for
+    /// the first save of a new note.
+    #[cfg(test)]
+    Write {
+        path: PathBuf,
+        body: String,
+        new: bool,
+    },
 }
 
 impl From<PlainMsg> for Msg {
@@ -30,6 +42,12 @@ impl From<PlainMsg> for Msg {
             PlainMsg::Find(msg) => Msg::Find(msg.into_msg()),
             PlainMsg::Tree(msg) => Msg::Tree(msg.into_msg()),
             PlainMsg::Work(msg) => Msg::Work(msg.into_msg()),
+            #[cfg(test)]
+            PlainMsg::Write { path, body, new } => Msg::Write {
+                path,
+                body: body.into(),
+                new,
+            },
         }
     }
 }

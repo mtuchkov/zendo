@@ -4,9 +4,11 @@ use super::{
 };
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
-use crate::core::app::{App, Cmd, Commands, Focus, Latest, Msg, files, step};
+use crate::core::app::{App, Cmd, Focus, Latest, Msg, step};
 use crate::core::docs::News as Docs;
 use crate::core::docs::large::{LargeDocs, Part, Scan};
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::shared::FileRequest;
 use crate::core::{docs, editor, library, ui};
 use crate::testing::waits;
 use crate::testing::waits::Signal;
@@ -591,9 +593,8 @@ fn opened_from_disk(context: &super::super::perform::Context, name: &str, text: 
         testing::now(),
     );
     perform_all(&mut app, context, cmds);
-    let mut cmds = Commands::default();
-    files::open_file(&mut app, &mut cmds, path);
-    let cmds = step::finish(&mut app, cmds);
+    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
+    let cmds = step::update(&mut app, Msg::docs(open), testing::now());
     app.focus = Focus::Note;
     perform_all(&mut app, context, cmds);
     app

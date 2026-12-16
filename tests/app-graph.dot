@@ -6124,6 +6124,7 @@ digraph app {
   "core::app::msg::Msg" -> "core::link_open::News" [label="has"];
   "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
   "core::app::msg::Msg" -> "core::music::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::picker::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
@@ -6634,6 +6635,7 @@ digraph app {
   "core::app::step::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::App" [label="reads"];
   "core::app::step::fn" -> "core::app::App" [label="uses"];
+  "core::app::step::fn" -> "core::app::modes::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::msg::Msg" [label="uses"];
   "core::app::step::fn" -> "core::app::music::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::new::fn" [label="uses"];

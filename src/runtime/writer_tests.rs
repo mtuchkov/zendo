@@ -7,13 +7,15 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Does, Writer};
 use crate::core::app::new::tests;
-use crate::core::app::{App, BaseHash, Cmd, Commands, Msg, files, files_apply, step};
+use crate::core::app::{App, BaseHash, Cmd, Msg, step};
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::shared::FileRequest;
 use crate::core::{conflicts, docs, library, writes};
 use crate::docs::notes;
 use crate::runtime::{clock, perform};
 use crate::testing::waits;
 use crate::{runtime, test_folder};
-use std::{fs, iter, mem, thread};
+use std::{fs, iter, thread};
 
 /// The longest time that a test waits for a write.
 const LONG: Duration = waits::WITHIN;
@@ -422,12 +424,21 @@ fn the_writer_counts_the_requests_that_ended() {
     assert_eq!(ends, [1, 3], "two writes for three requests");
 }
 
-/// A core whose library holds the note `old` alone, with the commands that its steps left.
-fn one_note(old: &Path) -> (App, Commands) {
+/// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
+/// tests drive the core with messages (CORE-3).
+fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
+    msgs.into_iter()
+        .flat_map(|msg| step::update(app, msg, clock::now()))
+        .collect()
+}
+
+/// A core whose library holds the note `old` alone, with the commands of the load.
+fn one_note(old: &Path) -> (App, Vec<Cmd>) {
     let mut app = tests::app();
-    let mut cmds = Commands::default();
-    files::reload(&mut app, &mut cmds);
-    let loads = step::finish(&mut app, mem::take(&mut cmds));
+    let loads = sent(
+        &mut app,
+        [Msg::docs(PlainMsg::Library(LibraryPlain::Reload))],
+    );
     let ticket = loads
         .iter()
         .find_map(|command| {
@@ -439,7 +450,13 @@ fn one_note(old: &Path) -> (App, Commands) {
         })
         .expect("a load");
     let note = notes::Note::of(old, "# A\n".to_string(), chrono::Local::now());
-    files::notes_loaded(&mut app, &mut cmds, ticket, vec![note], &[], Vec::new());
+    let loaded = library::News::Loaded {
+        ticket,
+        notes: vec![note],
+        gone: Vec::new(),
+        busy: Vec::new(),
+    };
+    let cmds = sent(&mut app, [Msg::docs(loaded)]);
     (app, cmds)
 }
 
@@ -487,18 +504,22 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
     let (mut app, _) = one_note(&old);
     let (results, mut answers) = unbounded_channel();
     let executor = runtime::Executor::start(perform::Context::new(root.clone()), results);
-    let ((), commands) = step::run(&mut app, |app, cmds| {
-        files_apply::move_file(app, cmds, &old, &moved);
-        files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Write {
-                path: old.clone(),
-                body: "# New\n\nnew words\n".into(),
-                new: true,
-            },
-        );
-    });
+    let moving = FileRequest::MoveFile {
+        old: old.clone(),
+        target: moved.clone(),
+    };
+    let write = PlainMsg::Write {
+        path: old.clone(),
+        body: "# New\n\nnew words\n".into(),
+        new: true,
+    };
+    let commands = sent(
+        &mut app,
+        [
+            Msg::docs(PlainMsg::Library(LibraryPlain::Request(moving))),
+            Msg::docs(write),
+        ],
+    );
     pump(&mut app, &executor, &mut answers, commands).await;
     drop(executor);
     assert_eq!(

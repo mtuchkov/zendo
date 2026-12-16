@@ -4,9 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
 use crate::core::app::new::tests;
-use crate::core::app::{
-    BaseHash, Cmd, Commands, FileOp, Msg, Refusal, Visible, attention as app_attention, step,
-};
+use crate::core::app::{BaseHash, Cmd, FileOp, Msg, Refusal, Visible, step};
 use crate::core::rekey::KeyTarget;
 use crate::core::{
     app, attention as core_attention, conflicts, docs, library, rekey, shared, tips, work, writes,
@@ -1174,11 +1172,11 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     let context = context(&dir);
     // The user turns the sound on in the app: off, then on, as the button does.
     let mut app = tests::app();
-    let mut cmds = Commands::default();
-    for _ in 0..2 {
-        app_attention::attention_msg(&mut app, &mut cmds, core_attention::Msg::ToggleSound);
-    }
-    let setting = cmds.root.iter().rev().find_map(|c| {
+    let toggle = || Msg::Attention(core_attention::Msg::ToggleSound);
+    let cmds: Vec<Cmd> = (0..2)
+        .flat_map(|_| step::update(&mut app, toggle(), testing::now()))
+        .collect();
+    let setting = cmds.iter().rev().find_map(|c| {
         if let Cmd::SetConfig { setting, .. } = c {
             Some(setting.clone())
         } else {
