@@ -337,9 +337,9 @@ fn the_transcript_takes_the_time_of_the_update() {
     assert_eq!(took, [Duration::from_secs(3), Duration::from_secs(4)], "each run of tools ends at the time of the next update");
 }
 
-// MSG-3, COMP-4, ACT-1, HANDOFF-6, CLIMSG-4 (#362): the question of the user, a chunk, the
-// messages of Claude Code (a text, a question typed there, an answer), a question sent to it and
-// the stop of a late turn end the run of tools before them at the time of their update; a tool
+// MSG-3, COMP-4, ACT-1, HANDOFF-6, CLIMSG-1, CLIMSG-9 (#362): the question of the user, a chunk,
+// the messages of Claude Code (a text, a question typed there, an answer), a question sent to it
+// and the stop of a late turn end the run of tools before them at the time of their update; a tool
 // call of Claude Code starts its run at that time, and a held question starts its turn at it.
 #[test]
 fn the_items_and_a_held_turn_take_the_time_of_the_update() {
