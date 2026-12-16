@@ -41,7 +41,7 @@ Out of scope:
 - `Agent::board_mut`, the last door of a parent, which the fuse test of the board uses: issue #160
   removes it (decision D2).
 - The Cargo workspace of phase 6, which starts when the counters of this milestone reach their
-  targets.
+  targets and issue #160 is closed (decision D2).
 
 ## The counters
 
@@ -52,7 +52,7 @@ its numbers in the same commit.
 | --- | -------- | ------ | ----: | -----: |
 | `graph_core_to_io` | `tests/graph-baseline.toml` | Distinct pairs from `src/core` into the modules that do IO (CORE-1). | 371 | 0 |
 | `tea_runtime_past_update` | `tests/graph-baseline.toml` | Paths of the program files of `src/runtime` into the core past the seam (CORE-3). | 38 | 0 |
-| `tea_tests_past_update` | `tests/graph-baseline.toml` | The same paths in the unit tests of `src/runtime` and in the integration tests of `tests/` (CORE-3). | 217 | 0 |
+| `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `src/runtime` and in the integration tests of `tests/`; a type or a constant counts not (CORE-3). | 159 | 0 |
 | `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 1 |
 
 `tests/governance/app_graph.rs` computes the three keys of the graph, and
@@ -64,8 +64,12 @@ each item of the graph keys.
 Until the end of the phase:
 
 - The keys above 0 are exceptions with an item in the table `[numbers]` of their baseline (#229).
-  `tea_tests_past_update` is a new exception that the user approved with decision D1; it raised
-  `governance_exceptions` by 1, and its item leaves when the key reaches 0.
+  `tea_tests_past_update` is a new exception that the user approved with decision D1, with the
+  end `by_design = "2026-12-16"`; it raised `governance_exceptions` by 1, and its item goes with
+  the last step of #188.
+- The item of `parent_doors` ends at 1 (decision D2): its end is `by_design = "2026-12-16"`, and
+  its reason names the 25 fields of `App` and the last door, `Agent::board_mut`, which serves the
+  fuse test of the board and waits for issue #160.
 - The test driver keeps its methods; each becomes a send of a message or of a key, so the
   integration tests do not change while the driver changes.
 - `parent_doors` stays at 1 after the phase, for `Agent::board_mut`, until issue #160.
@@ -79,9 +83,10 @@ The milestone is accepted when:
 - `graph_core_to_io`, `tea_runtime_past_update` and `tea_tests_past_update` are 0, have left
   `tests/graph-baseline.toml`, and their checks are strict;
 - `parent_doors` is 1, for `Agent::board_mut`;
-- `governance_exceptions` has gone down by the items of the four keys, the item of
-  `tea_tests_past_update` included;
-- `graph_cross_edges` is not above its value at the start of the phase;
+- `governance_exceptions` has gone down by the items of the three keys of the graph; the item of
+  `tea_tests_past_update` goes with the last step of #188, and the item of `parent_doors` stays
+  for `Agent::board_mut`;
+- `graph_cross_edges` is not above 1230, its value at the start of the phase;
 - each function that performs the commands of a component returns its typed answer, and the doc
   test with `compile_fail` of ADR 0043 passes;
 - the acceptance test `the_runtime_does_only_what_the_core_asks` of
@@ -93,8 +98,8 @@ The milestone is accepted when:
 
 None. On 2026-12-16 the user chose the default of each decision of the plan of #188:
 
-- D1: the key `tea_tests_past_update` counts the tests, and raises `governance_exceptions` by 1
-  until it reaches 0.
+- D1: the key `tea_tests_past_update` counts the calls of the tests into the core, and raises
+  `governance_exceptions` by 1 until it reaches 0.
 - D2: the phase ends with `parent_doors = 1`.
 - D3: the requests of the runtime become new messages of the child that owns the work, with no
   change of the screen.

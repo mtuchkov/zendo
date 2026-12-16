@@ -363,7 +363,7 @@ pub fn keys(
         ),
         (
             "tea_components_without_alone_test",
-            super::tea_paths::without_alone_test(graph, index, &parents, tests, &places),
+            super::tea_alone::without_alone_test(graph, index, &parents, tests, &places),
         ),
         (
             "tea_runtime_past_update",

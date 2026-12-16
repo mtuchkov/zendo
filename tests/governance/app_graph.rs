@@ -30,6 +30,8 @@ mod report;
 mod skill_tests;
 #[path = "app_graph/tea.rs"]
 mod tea;
+#[path = "app_graph/tea_alone.rs"]
+mod tea_alone;
 #[path = "app_graph/tea_flat.rs"]
 mod tea_flat;
 #[path = "app_graph/tea_paths.rs"]

@@ -1,8 +1,8 @@
-//! The TEA keys of the app graph that read the paths of a file (issue #223): the unit tests of
-//! each component name no type of another component (COMP-4), and the runtime calls the core only
-//! through its messages, its commands and its subscriptions with what they carry, `init`,
-//! `update` and the view of the root, and the queries that read a model (CORE-3, phase 3 of the
-//! structural refactor).
+//! The TEA keys of the app graph that read the paths of a file (issue #223): the runtime calls the
+//! core only through its messages, its commands and its subscriptions with what they carry,
+//! `init`, `update` and the view of the root, and the queries that read a model (CORE-3, phase 3 of
+//! the structural refactor). The seam that this file finds serves the key of the tests too
+//! (`tea_test_paths.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,9 +10,7 @@ use syn::visit::Visit;
 
 use super::edges::{Locals, Paths};
 use super::nodes::{Index, Kind, Source, inner_path, walk};
-use super::tea::{children, components};
-use super::{Graph, Item, component, top};
-use crate::core_update::cells;
+use super::{Graph, Item, top};
 use syn::visit;
 
 /// The functions of the root of the core that the runtime may call, each with its module: `init`,
@@ -38,105 +36,6 @@ fn seam(module: &[String], name: &str) -> bool {
 /// The ends of the names of the types of the core that the runtime may name: the messages, the
 /// commands and the subscriptions.
 const SEAM_TYPES: [&str; 3] = ["Msg", "Cmd", "Sub"];
-
-/// The node that a path of the unit test `test` names: through a `use` of the test, from the
-/// module of the test for `crate`, `super` and `self`, else from the module that the test is in.
-pub fn in_test(
-    index: &Index,
-    test: &Source,
-    uses: &[(String, Option<Vec<String>>)],
-    path: &[String],
-) -> Option<usize> {
-    let first = path.first()?;
-    let parent = &test.module[..test.module.len().saturating_sub(1)];
-    match uses.iter().find(|(name, _)| name == first) {
-        Some((_, full)) => {
-            let full = ["crate".to_string()].into_iter().chain(full.clone()?);
-            index.resolve(
-                &[],
-                &full.chain(path[1..].iter().cloned()).collect::<Vec<_>>(),
-                None,
-            )
-        }
-        None if ["crate", "super", "self", "zendo"].contains(&first.as_str()) => {
-            index.resolve(&test.module, path, None)
-        }
-        None => index.resolve(parent, path, None),
-    }
-}
-
-/// The types of other components that the unit tests of `c` name, each at its first place; the
-/// types of `shared` and of the children of `c` do not count.
-fn foreign(
-    graph: &Graph,
-    index: &Index,
-    c: &str,
-    kids: &BTreeSet<String>,
-    tests: &[&Source],
-) -> BTreeMap<String, String> {
-    let mut found: BTreeMap<String, String> = BTreeMap::new();
-    for test in tests {
-        let uses = cells::uses_of(&test.tree, &test.module);
-        let mut paths = Paths::default();
-        paths.visit_file(&test.tree);
-        for (path, line) in paths.0 {
-            let Some(n) = in_test(index, test, &uses, &path) else {
-                continue;
-            };
-            let node = &graph.nodes[n];
-            let other =
-                component(&node.module).filter(|d| *d != c && *d != "shared" && !kids.contains(*d));
-            if other.is_some() && node.kind != Kind::Free {
-                let at = format!("{}:{line}", test.file);
-                found
-                    .entry(node.id())
-                    .and_modify(|first| *first = first.clone().min(at.clone()))
-                    .or_insert(at);
-            }
-        }
-    }
-    found
-}
-
-/// COMP-4: the components with no unit tests, or whose unit tests name a type of another
-/// component; `places` gives the first file of each component.
-pub fn without_alone_test(
-    graph: &Graph,
-    index: &Index,
-    parents: &BTreeMap<String, BTreeSet<String>>,
-    tests: &[Source],
-    places: &BTreeMap<String, String>,
-) -> Vec<Item> {
-    let item = |c: &String| {
-        let mine: Vec<&Source> = tests
-            .iter()
-            .filter(|t| component(&t.module) == Some(c.as_str()))
-            .collect();
-        let place = places.get(c).cloned().unwrap_or_default();
-        if mine.is_empty() {
-            return Some(Item {
-                at: place,
-                what: format!("core/{c}"),
-                detail: "no unit tests".into(),
-                fix: format!(
-                    "add a `*_tests.rs` file to `core/{c}` that gives its model a message and checks its model, its commands and its out-messages (COMP-4)"
-                ),
-            });
-        }
-        let found = foreign(graph, index, c, &children(parents, c), &mine);
-        let at = found.values().min()?.clone();
-        let named: Vec<String> = found.keys().map(|id| format!("`{id}`")).collect();
-        Some(Item {
-            at,
-            what: format!("core/{c}"),
-            detail: format!("names {}", named.join(", ")),
-            fix: format!(
-                "test `core/{c}` with its own model and messages, or move a type that both components use into `shared` (COMP-4)"
-            ),
-        })
-    };
-    components(graph).iter().filter_map(item).collect()
-}
 
 /// True if a function takes a `&mut` or a `mut self`: it can change what it gets.
 fn changes(sig: &syn::Signature) -> bool {
@@ -263,10 +162,19 @@ fn seam_types(graph: &Graph, signature: BTreeSet<usize>) -> BTreeSet<usize> {
     found
 }
 
+/// What a key counts past the seam: each path into the core (the runtime), or only each call of
+/// a free function of the core (the tests, section 5 of the plan of #188).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Count {
+    Paths,
+    Calls,
+}
+
 /// What the runtime may call and name in the core (CORE-3): the seam of the root, the queries,
-/// and the types of the seam.
+/// and the types of the seam; with the free functions of the core, for the count of the calls.
 pub struct Seam {
     queries: BTreeSet<(Vec<String>, String)>,
+    functions: BTreeSet<(Vec<String>, String)>,
     pub types: BTreeSet<usize>,
 }
 
@@ -275,17 +183,33 @@ impl Seam {
     pub fn of(graph: &Graph, index: &Index, sources: &[Source]) -> Self {
         let queries = queries(graph, index, sources);
         let types = seam_types(graph, signature_types(graph, index, sources, &queries));
-        Seam { queries, types }
+        let mut functions = BTreeSet::new();
+        for source in sources.iter().filter(|s| top(&s.module) == "core") {
+            walk(&source.tree.items, &source.module, &mut |item, module| {
+                if let syn::Item::Fn(f) = item {
+                    functions.insert((module.to_vec(), f.sig.ident.to_string()));
+                }
+            });
+        }
+        Seam {
+            queries,
+            functions,
+            types,
+        }
     }
 
     /// The text of the node `n` that a path with the last name `last` names, when the node is in
-    /// the core past the seam: a function that is no seam and no query, or another type.
-    fn past(&self, graph: &Graph, n: usize, last: &str) -> Option<String> {
+    /// the core past the seam: a function that is no seam and no query, or, for `Count::Paths`,
+    /// another type or a constant.
+    fn past(&self, graph: &Graph, n: usize, last: &str, count: Count) -> Option<String> {
         let node = &graph.nodes[n];
+        let place = (node.module.clone(), last.to_string());
+        let call = node.kind == Kind::Free && self.functions.contains(&place);
+        if count == Count::Calls && !call {
+            return None;
+        }
         let (allowed, text) = if node.kind == Kind::Free {
-            let query = self
-                .queries
-                .contains(&(node.module.clone(), last.to_string()));
+            let query = self.queries.contains(&place);
             (
                 seam(&node.module, last) || query,
                 format!("{}::{last}", node.module.join("::")),
@@ -307,22 +231,32 @@ pub fn seam_of(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<usi
 /// The paths past the seam, each `(file, module → node)` at its first line.
 pub type Found = BTreeMap<(String, String), usize>;
 
-/// The node that a path names, from the module where it is and the path.
-pub type Resolve<'a> = dyn Fn(&[String], &[String]) -> Option<usize> + 'a;
+/// The node that a path names in the scope of one item, with the name of the item that the path
+/// ends with, also behind a `use … as`.
+pub type Resolve<'a> = dyn Fn(&[String]) -> Option<(usize, String)> + 'a;
 
-/// Into `found`: the paths of `source` past the seam, each node from its module and its path by
-/// `resolve`.
+/// The resolver of the paths of an item, from the item and its module: the scope of its names.
+pub type Scope<'a> = dyn Fn(&syn::Item, &[String]) -> Box<Resolve<'a>> + 'a;
+
+/// Into `found`: the paths of `source` past the seam that `count` counts, each node from the
+/// scope of its item by `scope`. The calls also take a function that a macro names alone.
 pub fn collect(
     graph: &Graph,
     seam: &Seam,
+    count: Count,
     source: &Source,
-    resolve: &Resolve<'_>,
+    scope: &Scope<'_>,
     found: &mut Found,
 ) {
     walk(&source.tree.items, &source.module, &mut |item, module| {
-        for (path, line) in paths_of(item) {
-            let last = path.last().cloned().unwrap_or_default();
-            let Some(text) = resolve(module, &path).and_then(|n| seam.past(graph, n, &last)) else {
+        let resolve = scope(item, module);
+        let calls = match count {
+            Count::Calls => super::tea_test_paths::macro_calls(item),
+            Count::Paths => Vec::new(),
+        };
+        for (path, line) in paths_of(item).into_iter().chain(calls) {
+            let past = |(n, last): (usize, String)| seam.past(graph, n, &last, count);
+            let Some(text) = resolve(&path).and_then(past) else {
                 continue;
             };
             let what = format!("{} → {text}", source.module.join("::"));
@@ -332,12 +266,12 @@ pub fn collect(
     });
 }
 
-/// The items of the paths of `found`, each with `fix`.
-pub fn listed(found: Found, fix: &str) -> Vec<Item> {
+/// The items of the paths of `found`, each with `detail` and `fix`.
+pub fn listed(found: Found, detail: &str, fix: &str) -> Vec<Item> {
     let item = |((file, what), line): ((String, String), usize)| Item {
         at: format!("{file}:{line}"),
         what,
-        detail: "path".into(),
+        detail: detail.into(),
         fix: fix.into(),
     };
     found.into_iter().map(item).collect()
@@ -353,12 +287,19 @@ pub fn runtime_past_update(
     sources: &[Source],
 ) -> Vec<Item> {
     let mut found = Found::new();
-    let resolve = |module: &[String], path: &[String]| index.resolve(module, path, None);
+    let scope = |_: &syn::Item, module: &[String]| -> Box<Resolve<'_>> {
+        let module = module.to_vec();
+        Box::new(move |path| {
+            let last = path.last().cloned().unwrap_or_default();
+            index.resolve(&module, path, None).map(|n| (n, last))
+        })
+    };
     for source in sources.iter().filter(|s| top(&s.module) == "runtime") {
-        collect(graph, seam, source, &resolve, &mut found);
+        collect(graph, seam, Count::Paths, source, &scope, &mut found);
     }
     listed(
         found,
+        "path",
         "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
     )
 }

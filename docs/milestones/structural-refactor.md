@@ -38,8 +38,9 @@ Out of scope, each in a milestone of its own:
   [its milestone](legacy-io-and-seam.md), in `tests/graph-baseline.toml` and
   `tests/core-baseline.toml`, count what is left. It starts when phase 2 is complete.
 - Phase 6: a Cargo workspace with the crates of the core, the runtime, the demo and the mocks. It
-  starts when the keys of phase 3 reach the targets of its milestone and the user approves the
-  folder `crates/` and its decision record.
+  starts when the keys of phase 3 reach the targets of its milestone, issue #160 is closed
+  (decision D2 of the plan of #188), and the user approves the folder `crates/` and its decision
+  record.
 
 ## Differences from issue #177
 

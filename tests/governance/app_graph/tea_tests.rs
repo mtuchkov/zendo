@@ -179,32 +179,43 @@ fn past_update() -> Graph {
     )
 }
 
-/// A unit test of the runtime and an integration test that call `init`, a query and a function
-/// that changes the model, name a command, a message and what they carry, and a part of the model,
-/// through a path, a `use` of the crate (`zendo` in the integration test), a module that a `use`
-/// names, a glob and an inline module; `crate` in an integration test is the test program
+/// A unit test of the runtime in a module that is not named `tests`, and an integration test.
+/// They call `init`, a query, a function that changes the model and a helper that reads no model,
+/// and name a command, a message and what they carry, a type and a constant. They do it through a
+/// path, a `use` of the crate (`zendo` in the integration test) with a rename and nested groups, a
+/// module that a `use` names, a glob, a macro, a `use` in a function, and an inline module with a
+/// function of its own of the same name. `crate` in an integration test is the test program
 /// (CORE-3).
 fn tests_past_update() -> Graph {
     let app = format!(
         "{APP}pub fn poke(app: &mut App) {{}}\n\
-         pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n"
+         pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n\
+         pub fn ask() -> String {{ String::new() }}\npub fn mark() -> u8 {{ 0 }}\n\
+         pub const KEY: u8 = 0;\npub struct Seen;\n"
     );
     let init = "pub fn init() -> super::App { todo!() }\n";
-    let tree_of_root = "pub fn update(t: &mut super::App, m: u8) {}\n";
+    let tree_of_root =
+        "pub fn update(t: &mut super::App, m: u8) {}\npub fn shift(t: &mut super::App) {}\n";
     let runtime = "pub fn run(m: crate::core::app::Msg) {}\n";
     let unit = "use super::*;\nuse crate::core::app::poke;\n#[test]\nfn t() {\n\
                 let mut app = crate::core::app::new::init();\n\
                 poke(&mut app);\n\
-                let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load));\n\
+                let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load), \
+                crate::core::app::Seen, crate::core::app::KEY);\n\
                 run(crate::core::app::Msg::A(crate::core::a::Msg::Go));\n}\n";
-    let integration = "use zendo::core::app::{poke, App};\nuse zendo::core::a;\nuse zendo::core::app::tree::*;\n\
+    let integration = "use zendo::core::app::{poke, App, ask};\n\
+                       use zendo::core::{a, app::{tree::{shift as nudge}}};\n\
+                       use zendo::core::app::tree::*;\n\
+                       mod inner { fn ask() {} fn t() { ask(); zendo::core::app::tree::update(&mut todo!(), 2); } }\n\
+                       fn before() { mark(); }\n\
                        fn helper(app: &mut App) { poke(app); }\n\
                        #[test]\nfn t() {\n\
                        let mut app = zendo::core::app::new::init();\n\
-                       let _ = (a::A, zendo::core::app::count(&app), crate::core::b::B);\n\
+                       let _ = (a::A, zendo::core::app::count(&app), crate::core::app::mark(), zendo::core::app::KEY, zendo::core::b::B);\n\
                        update(&mut app, 1);\n\
-                       poke(&mut app);\n}\n\
-                       mod inner { fn t() { let _ = zendo::core::b::B; } }\n";
+                       nudge(&mut app);\n\
+                       assert_eq!(ask(), String::new());\n}\n\
+                       fn later() { use zendo::core::app::mark; mark(); }\n";
     tree(
         &[
             ("core::app", &app),
@@ -212,7 +223,7 @@ fn tests_past_update() -> Graph {
             ("core::app::tree", tree_of_root),
             ("runtime", runtime),
         ],
-        &[("runtime::tests", unit), ("tests::chat", integration)],
+        &[("runtime::scenario", unit), ("tests::chat", integration)],
     )
 }
 
@@ -474,28 +485,49 @@ fn a_runtime_path_past_update_counts() {
     );
 }
 
-// CORE-3 (plan of #188, D1): the unit tests of the runtime and the integration tests call the
-// core by the rule of `tea_runtime_past_update`: `init`, a query, the messages, the commands and
-// what they carry count not; a function that changes the model, a part of the model, and the
-// `update` of a part of the root count, each distinct path of a file once at its first line. A
-// path of `crate` in an integration test names the test program, not zendo.
+// CORE-3 (plan of #188, D1 and section 5): the unit tests of the runtime and the integration
+// tests count each call of a free function of the core past `update`, also of a helper that reads
+// no model, by its name in a macro too, each distinct function of a file once at its first line.
+// `init`, a query, a type and a constant count not. A `use` holds in its module or its function
+// only, and a path of `crate` in an integration test names the test program, not zendo.
 #[test]
-fn a_test_path_past_update_counts() {
+fn a_test_call_past_update_counts() {
     let graph = tests_past_update();
     assert_eq!(
         items(&graph, "tea_tests_past_update"),
         [
-            "src/runtime_tests.rs:6  runtime::tests → core::app::poke (path)",
-            "tests/chat.rs:8  tests::chat → core::a::A (path)",
-            "tests/chat.rs:4  tests::chat → core::app::poke (path)",
-            "tests/chat.rs:9  tests::chat → core::app::tree::update (path)",
-            "tests/chat.rs:12  tests::chat → core::b::B (path)",
+            "src/runtime/scenario.rs:6  runtime::scenario → core::app::poke (call)",
+            "tests/chat.rs:13  tests::chat → core::app::ask (call)",
+            "tests/chat.rs:15  tests::chat → core::app::mark (call)",
+            "tests/chat.rs:6  tests::chat → core::app::poke (call)",
+            "tests/chat.rs:12  tests::chat → core::app::tree::shift (call)",
+            "tests/chat.rs:4  tests::chat → core::app::tree::update (call)",
         ]
     );
     assert_eq!(
         items(&graph, "tea_runtime_past_update"),
         Vec::<String>::new(),
         "the tests are no program of the runtime"
+    );
+}
+
+// CORE-3 (plan of #188, D1): the key reads the unit tests of the runtime also where a `#[path]`
+// gives their module another name than `tests`, and each integration test with the module of its
+// file, where `mod.rs` is its folder.
+#[test]
+fn the_key_reads_each_unit_test_of_the_runtime_and_each_integration_test() {
+    let tests = super::tests();
+    let module = |file: &str| {
+        let found = tests.iter().find(|t| t.file == file);
+        found.map(|t| t.module.join("::"))
+    };
+    assert_eq!(
+        module("src/runtime/terminal_scenario_tests.rs").as_deref(),
+        Some("runtime::terminal::scenario")
+    );
+    assert_eq!(
+        module("tests/common/mod.rs").as_deref(),
+        Some("tests::common")
     );
 }
 
@@ -627,7 +659,7 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
             "tea_tests_past_update",
             tests_past_update(),
             &["CORE-3"],
-            "src/runtime_tests.rs:6  runtime::tests → core::app::poke (path)",
+            "src/runtime/scenario.rs:6  runtime::scenario → core::app::poke (call)",
             "send the message or press the key of the user, and read the model through a query that changes nothing (CORE-3)",
         ),
     ];
