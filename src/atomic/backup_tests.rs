@@ -234,3 +234,21 @@ fn the_look_of_a_busy_file_does_not_wait() {
     assert!(try_lock(&locks, &path).unwrap().is_none());
     assert_eq!(atomic::pauses(), before, "the look paused for a second try");
 }
+
+// WRITE-40, WRITE-19: in a conflict, the text of zendo goes into a new `name~~`; a `name~~` that is
+// a link to no file goes first, under the lock. The target of the link is not made, and the file
+// keeps its text.
+#[test]
+fn a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo() {
+    let (path, locks) = file("keep-over-link-to-no-file");
+    let gone = path.with_file_name("gone");
+    unix_fs::symlink(&gone, backup(&path)).unwrap();
+    let locked = lock(&locks, &path).unwrap();
+    locked.keep_beside(b"zendo\n").expect("the keep removes the link and keeps the text");
+    let (file, kept) = locked.versions().unwrap();
+    drop(locked);
+    assert_eq!(kept.as_deref(), Some(&b"zendo\n"[..]), "the backup holds the text of zendo");
+    assert!(!fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "a real backup");
+    assert!(fs::symlink_metadata(&gone).is_err(), "the target of no link is made");
+    assert_eq!(file.as_deref(), Some(&b"outside\n"[..]), "the file keeps its text");
+}

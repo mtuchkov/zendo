@@ -74,7 +74,7 @@ pub fn backup_for(path: &Path) -> PathBuf {
 /// backup, as the look of the backups reads it; a backup that zendo cannot look at waits.
 pub fn backup_waits(path: &Path) -> Option<io::Error> {
     let backup = backup_for(path);
-    if fs::metadata(&backup).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+    if fs::metadata(&backup).is_err_and(|e| super::no_file(&e)) {
         return None;
     }
     let folder = |p: &Path| p.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());

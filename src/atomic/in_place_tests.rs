@@ -11,6 +11,7 @@ use crate::runtime::test_folder;
 use rustix::process;
 use rustix::process::Gid;
 use std::os::unix::fs as unix_fs;
+use std::env;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
@@ -333,10 +334,19 @@ fn a_save_removes_a_backup_link_to_no_file_and_no_other_backup() {
     let path = d.join("a.md");
     fs::write(&path, "old\n").unwrap();
     unix_fs::symlink(d.join("gone"), backup_of(&path)).unwrap();
+    let locked = lock(&locks, &path).unwrap();
+    assert_eq!(locked.read().unwrap().as_deref(), Some(&b"old\n"[..]), "a read takes the link for no backup");
+    drop(locked);
+    assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "a read removes nothing");
     in_place(&locks, &path, "new\n").expect("the save writes the file");
     assert_eq!(read(&path), "new\n");
     assert!(fs::symlink_metadata(backup_of(&path)).is_err(), "the link is gone");
     assert!(fs::symlink_metadata(d.join("gone")).is_err(), "the target of no link is made");
+    // A link through a file names no file either.
+    fs::write(d.join("plain"), "a file\n").unwrap();
+    unix_fs::symlink(d.join("plain/x"), backup_of(&path)).unwrap();
+    in_place(&locks, &path, "new\n").expect("the save over a link through a file");
+    assert!(fs::symlink_metadata(backup_of(&path)).is_err(), "the link through a file is gone");
     fs::write(d.join("there.txt"), "kept\n").unwrap();
     let waits = |backup: &dyn Fn(&Path)| {
         let _ = fs::remove_file(backup_of(&path));
@@ -350,4 +360,44 @@ fn a_save_removes_a_backup_link_to_no_file_and_no_other_backup() {
     waits(&|b| unix_fs::symlink(b, b).unwrap());
     waits(&|b| fs::write(b, "zendo\n").unwrap());
     assert_eq!(read(&d.join("there.txt")), "kept\n");
+}
+
+/// Takes the right to write from a folder while it lives, and gives it back at its end, also when
+/// the test fails.
+struct ReadOnly(PathBuf);
+
+impl ReadOnly {
+    fn of(folder: &Path) -> Self {
+        fs::set_permissions(folder, Permissions::from_mode(0o555)).unwrap();
+        Self(folder.to_path_buf())
+    }
+}
+
+impl Drop for ReadOnly {
+    fn drop(&mut self) {
+        let _ = fs::set_permissions(&self.0, Permissions::from_mode(0o755));
+    }
+}
+
+// WRITE-40, FAIL-2: a link to no file that zendo cannot remove fails the save with its error, not
+// with a backup that waits: the file keeps its text, and the link stays.
+#[test]
+fn a_save_whose_link_to_no_file_does_not_go_fails_with_its_error() {
+    let name = "backup-link-stays";
+    // An interrupted earlier run left its folder with no right to write: it gets it back first.
+    let left = env::temp_dir().join(format!("zendo-in-place-{name}-{:016x}", test_folder::tag()));
+    let _ = fs::set_permissions(left.join("files/fixed"), Permissions::from_mode(0o755));
+    let (d, locks) = dirs(name);
+    let fixed = d.join("fixed");
+    fs::create_dir(&fixed).unwrap();
+    let path = fixed.join("r.md");
+    fs::write(&path, "old\n").unwrap();
+    unix_fs::symlink(fixed.join("gone"), backup_of(&path)).unwrap();
+    let saved = {
+        let _read_only = ReadOnly::of(&fixed);
+        in_place(&locks, &path, "new\n")
+    };
+    assert_eq!(saved.map_err(|e| e.kind()), Err(io::ErrorKind::PermissionDenied));
+    assert_eq!(read(&path), "old\n", "the file keeps its text");
+    assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "the link stays");
 }

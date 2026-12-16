@@ -3,7 +3,7 @@ use super::{ended_within, spawn, took_within};
 use crate::testing::waits;
 use std::io::{self, IsTerminal, Read};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, thread};
 
 /// The test that `a_tool_that_does_not_end_fails_after_its_bound` runs as its tool.
@@ -81,8 +81,10 @@ fn a_tool_reads_one_byte_and_waits() {
     let (mut input, mut byte) = (io::stdin(), [0u8; 1]);
     let tool = started_as_the_tool(READS_ONE_BYTE) && !input.is_terminal();
     if tool && input.read(&mut byte).is_ok_and(|n| n == 1) {
-        loop {
-            thread::park();
+        // Its test stops it at its bound of 100 ms; where a defect keeps it, it ends by itself.
+        let end = Instant::now() + 2 * waits::WITHIN;
+        while let Some(left) = end.checked_duration_since(Instant::now()) {
+            thread::park_timeout(left);
         }
     }
 }

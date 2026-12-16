@@ -393,9 +393,9 @@ fn a_bounded_read_stops_at_its_bound() {
     assert_eq!(up_to(&b"0123456789"[..], 10).unwrap(), b"0123456789", "a source of the size of the bound");
 }
 
-// WRITE-26, WRITE-40: a `name~~` that links to nothing is no backup, as the look of the backups reads it: a
-// move or a delete of the file goes on, where a look would find no question to show. A `name~~`
-// that zendo cannot look at, as a link to itself, still stops them.
+// WRITE-26: a `name~~` that links to nothing, also through a file, is no backup that waits, as the
+// look of the backups reads it: a move or a delete of the file goes on, where a look would find no
+// question to show. A `name~~` that zendo cannot look at, as a link to itself, still stops them.
 #[test]
 fn a_backup_that_links_to_nothing_stops_no_change() {
     let (files, _) = dirs("backup-link-to-nothing");
@@ -404,6 +404,9 @@ fn a_backup_that_links_to_nothing_stops_no_change() {
     let backup = files.join("a.md~~");
     unix_fs::symlink(files.join("gone"), &backup).unwrap();
     assert!(super::backup_waits(&path).is_none(), "a link to nothing is no backup");
+    fs::remove_file(&backup).unwrap();
+    unix_fs::symlink(path.join("x"), &backup).unwrap();
+    assert!(super::backup_waits(&path).is_none(), "a link through a file is no backup");
     fs::remove_file(&backup).unwrap();
     unix_fs::symlink(&backup, &backup).unwrap();
     let looked = fs::metadata(&backup).map_err(|e| e.raw_os_error());

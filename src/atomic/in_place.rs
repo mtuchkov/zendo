@@ -171,19 +171,21 @@ fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
     }
 }
 
-/// Before a write, under its lock: a `name~~` that is a link to no file goes, only the link, never
-/// the file (WRITE-40). A removal that fails fails the write with its error (FAIL-1).
-fn no_link_to_no_file(backup: &Path) -> io::Result<()> {
+/// Before a write of the file or of its backup, under its lock: a `name~~` that is a link to no
+/// file goes, only the link, never the file (WRITE-40). A removal that fails fails the write with
+/// its error, and the file keeps its text (FAIL-2).
+pub(super) fn no_link_to_no_file(backup: &Path) -> io::Result<()> {
     if to_no_file(backup) {
         found(fs::remove_file(backup))?;
     }
     Ok(())
 }
 
-/// Whether `path` is a link to no file: a link to itself, or one that zendo cannot follow, is not.
+/// Whether `path` is a link to no file, also through a file: a link to itself, or one that zendo
+/// may not follow, is not.
 fn to_no_file(path: &Path) -> bool {
     let link = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
-    link && fs::metadata(path).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+    link && fs::metadata(path).is_err_and(|e| super::no_file(&e))
 }
 
 /// A backup of zendo, named `name`, with its folder when it is not beside the name that the user
