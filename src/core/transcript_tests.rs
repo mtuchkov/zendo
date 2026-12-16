@@ -337,21 +337,25 @@ fn the_transcript_takes_the_time_of_the_update() {
     assert_eq!(took, [Duration::from_secs(3), Duration::from_secs(4)], "each run of tools ends at the time of the next update");
 }
 
-// MSG-3, COMP-4, ACT-1, HANDOFF-6 (#362): the question of the user, a chunk, a message of Claude
-// Code, a question sent to it and the stop of a late turn end the run of tools before them at the
-// time of their update, and a held question starts its turn at that time.
+// MSG-3, COMP-4, ACT-1, HANDOFF-6, CLIMSG-4 (#362): the question of the user, a chunk, the
+// messages of Claude Code (a text, a question typed there, an answer), a question sent to it and
+// the stop of a late turn end the run of tools before them at the time of their update; a tool
+// call of Claude Code starts its run at that time, and a held question starts its turn at it.
 #[test]
 fn the_items_and_a_held_turn_take_the_time_of_the_update() {
     use crate::session::Message;
     let (mut th, t0) = (Threads::default(), testing::now().instant);
     let at = |secs| testing::at(t0 + Duration::from_secs(secs));
     let k = || "k".to_string();
+    let cli = |message| Msg::Cli { key: k(), message };
     let items = [
         (Msg::User { key: k(), text: "why".into() }, 3),
         (Msg::Text { key: k(), text: "because".into() }, 9),
-        (Msg::Cli { key: k(), message: Message::Text("done".into()) }, 16),
-        (Msg::ToCli { key: k(), sent: "go".into(), shown: "go".into(), info: None }, 24),
-        (Msg::Late { key: k() }, 33),
+        (cli(Message::Text("done".into())), 16),
+        (cli(Message::Prompt("typed there".into())), 25),
+        (cli(Message::Answer("answered".into())), 35),
+        (Msg::ToCli { key: k(), sent: "go".into(), shown: "go".into(), info: None }, 46),
+        (Msg::Late { key: k() }, 58),
     ];
     let mut start = 0;
     for (n, (msg, secs)) in items.into_iter().enumerate() {
@@ -359,9 +363,11 @@ fn the_items_and_a_held_turn_take_the_time_of_the_update() {
         update(&mut th, msg, at(secs));
         start = secs + 1;
     }
+    update(&mut th, cli(Message::Tool { id: "c".into(), title: "Read".into(), kind: "read".into() }), at(60));
+    update(&mut th, Msg::Item { key: k(), item: Item::Info("after".into()) }, at(72));
     let took: Vec<_> = th.get("k").unwrap().items.iter().filter_map(|it| if let Item::Tools { took, .. } = it { *took } else { None }).collect();
-    assert_eq!(took, [3, 5, 6, 7, 8].map(Duration::from_secs), "each item ends the run before it at the time of its update");
-    update(&mut th, Msg::Hold { key: "h".into(), out: outgoing("fork") }, at(40));
+    assert_eq!(took, [3, 5, 6, 8, 9, 10, 11, 12].map(Duration::from_secs), "each item ends the run before it, and a tool call of Claude Code starts its run, at the time of its update");
+    update(&mut th, Msg::Hold { key: "h".into(), out: outgoing("fork") }, at(80));
     let held = th.get("h").unwrap();
-    assert_eq!((held.busy, held.news), (Some(t0 + Duration::from_secs(40)), Some(t0 + Duration::from_secs(40))), "the held turn starts at 40 s");
+    assert_eq!((held.busy, held.news), (Some(t0 + Duration::from_secs(80)), Some(t0 + Duration::from_secs(80))), "the held turn starts at 80 s");
 }
