@@ -250,13 +250,11 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
         file: Some(file.hash),
         backup: Some(kept.hash),
     };
-    match &perform(Cmd::docs(choose), &context)[..] {
-        [
-            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
-                found: Found::Chosen(Side::Backup),
-                ..
-            })),
-        ] => {}
+    match super::super::perform_backup::reconcile(&context, choose) {
+        conflicts::News::Found {
+            found: Found::Chosen(Side::Backup),
+            ..
+        } => {}
         other => panic!("the choice is not on the disk: {other:?}"),
     }
     assert_eq!(fs::read_to_string(&path).unwrap(), "theirs\n");

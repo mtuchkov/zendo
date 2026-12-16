@@ -69,7 +69,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         // The commands that change a file: of zendo itself, a document, the config.
         Cmd::Write { file, text } => vec![Msg::Wrote { file, failure: write_own(&context.root, file, &text.made()).err().map(|error| error.to_string()) }],
-        Cmd::Docs(command) => docs_group(command, context),
+        Cmd::Docs(command) => docs_group(command, context).into_iter().map(Msg::docs).collect(),
         Cmd::Safe(command) => {
             safe(command, context);
             Vec::new()
@@ -86,7 +86,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
         Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
-        Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
+        Cmd::Large(command) => vec![Msg::docs(super::range_read::perform(command, &context.locks))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
@@ -121,10 +121,7 @@ fn safe(command: SafeCmd, context: &Context) {
 /// A change of a file of the user: a move, a copy, a delete, after a backup that waits.
 fn file(context: &Context, op: FileOp) -> Vec<Msg> {
     let real = files::in_place(context, op.clone());
-    if let Some(refused) = super::perform_backup::file_op_waits(&op, &real) {
-        return vec![refused];
-    }
-    let result = files::file_op(&context.locks, &real);
+    let result = super::perform_backup::file_op_waits(&real).map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the
     // file under its new name until the core follows it (FILES-13), from the name that
     // the file left (B4B-190).
@@ -151,19 +148,21 @@ fn read_clipboard(into: PasteInto) -> Msg {
     Msg::Clipboard { into, image, text, files }
 }
 
-/// A command of a child of the docs group, for the one function of its owner (COMP-6): a command
-/// of a backup that waits, the question of the tabs of a session whose files they show, a write, a
-/// command of the work, of the editor, of the find panel or of the file tree.
-fn docs_group(command: docs::Cmd, context: &Context) -> Vec<Msg> {
+/// A command of a child of the docs group, for the one function of its owner, whose type holds
+/// only the answers of that child (COMP-6, ADR 0043): a command of a backup that waits, the
+/// question of the tabs of a session whose files they show, a write, a command of the work, of the
+/// editor, of the find panel, of the file tree or of the library. Each answer is wrapped once,
+/// with `From`, into the news of the group.
+fn docs_group(command: docs::Cmd, context: &Context) -> Vec<docs::News> {
     match command {
-        docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
-        docs::Cmd::Tabs { session, ask: tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
-        docs::Cmd::Writes(write) => files::write_note(context, write),
-        docs::Cmd::Work(ask) => vec![files::work(context, ask)],
-        docs::Cmd::Editor(ask) => editor(ask),
-        docs::Cmd::Find(ask) => find(ask, context),
-        docs::Cmd::Tree(ask) => vec![Msg::docs(tree(ask))],
-        docs::Cmd::Library(ask) => vec![Msg::docs(library(ask, context))],
+        docs::Cmd::Conflicts(r) => vec![super::perform_backup::reconcile(context, r).into()],
+        docs::Cmd::Tabs { session, ask: tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore).into()],
+        docs::Cmd::Writes(write) => files::write_note(context, write).into_iter().map(docs::News::from).collect(),
+        docs::Cmd::Work(ask) => vec![files::work(context, ask).into()],
+        docs::Cmd::Editor(ask) => vec![editor(ask).into()],
+        docs::Cmd::Find(ask) => find(ask, context).map(docs::News::from).into_iter().collect(),
+        docs::Cmd::Tree(ask) => vec![tree(ask).into()],
+        docs::Cmd::Library(ask) => vec![library(ask, context).into()],
     }
 }
 
@@ -200,23 +199,22 @@ fn tree(ask: core_tree::Cmd) -> core_tree::News {
     }
 }
 
-/// A command of the find panel: the titles of files and the file of its preview come back in the
-/// news of the docs group (COMP-6); the service of the worker took each command of the worker
-/// before (`Services::take`, ADR 0017).
-fn find(ask: core_find::Cmd, context: &Context) -> Vec<Msg> {
-    let news = match ask {
-        core_find::Cmd::Worker(_) => return Vec::new(),
-        core_find::Cmd::Titles { paths } => core_find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect()),
-        core_find::Cmd::Preview { ticket, path, line, width, height } => files::find_preview(context, ticket, &path, line, (width, height)),
-    };
-    vec![Msg::docs(news)]
+/// A command of the find panel: the titles of files and the file of its preview, in the news of the
+/// find panel (COMP-6); the service of the worker took each command of the worker before
+/// (`Services::take`, ADR 0017).
+fn find(ask: core_find::Cmd, context: &Context) -> Option<core_find::News> {
+    match ask {
+        core_find::Cmd::Worker(_) => None,
+        core_find::Cmd::Titles { paths } => Some(core_find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect())),
+        core_find::Cmd::Preview { ticket, path, line, width, height } => Some(files::find_preview(context, ticket, &path, line, (width, height))),
+    }
 }
 
-/// A command of the editor: the room for the text of a save, made off the loop, comes back in the
-/// news of the docs group (BUDGET-1).
-fn editor(ask: core_editor::Cmd) -> Vec<Msg> {
+/// A command of the editor: the room for the text of a save, made off the loop, in the news of the
+/// editor (BUDGET-1).
+fn editor(ask: core_editor::Cmd) -> core_editor::News {
     let core_editor::Cmd::Spare { bytes } = ask;
-    vec![Msg::docs(core_editor::News::Spare(shared::spare(bytes)))]
+    core_editor::News::Spare(shared::spare(bytes))
 }
 
 /// A command of a child of the agent group, for the one function of its owner, which answers with
@@ -401,11 +399,10 @@ fn rekey(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, 
 }
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
-/// changes, or its error, which the root gives to the backups through the docs group (WRITE-20,
-/// COMP-6).
-pub(super) fn explained(api: &api::Api, ticket: u64, prompt: &str) -> Msg {
+/// changes, or its error: the news of the backups (WRITE-20, COMP-6).
+pub(super) fn explained(api: &api::Api, ticket: u64, prompt: &str) -> conflicts::News {
     let answer = api::ask(api, &api::Question::Lost(ticket), prompt, None);
-    Msg::docs(conflicts::News::Explained { ticket, answer })
+    conflicts::News::Explained { ticket, answer }
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

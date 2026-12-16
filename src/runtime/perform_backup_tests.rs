@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::core::app::{BaseHash, Cmd, Msg};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side, Version, Versions};
-use crate::core::{app, conflicts, docs, writes};
+use crate::core::{app, conflicts, writes};
 use crate::runtime::perform::{Context, perform};
+use crate::runtime::perform_files::write_note;
 use crate::runtime::test_folder;
 use std::fs;
 
@@ -31,12 +32,8 @@ fn found(context: &Context, r: BackupCmd) -> Found {
         .path()
         .cloned()
         .expect("a command of a backup names its file");
-    match &perform(Cmd::docs(r), context)[..] {
-        [Msg::Docs(docs::News::Conflicts(conflicts::News::Found { path: told, found }))]
-            if *told == path =>
-        {
-            found.clone()
-        }
+    match super::reconcile(context, r) {
+        conflicts::News::Found { path: told, found } if told == path => found,
         other => panic!("not the answer of a backup: {other:?}"),
     }
 }
@@ -152,16 +149,9 @@ fn a_choice_over_a_changed_file_changes_nothing() {
 fn a_write_over_a_backup_that_waits_tells_the_writes() {
     let (path, context) = file("write-waits");
     fs::write(backup(&path), "zendo\n").unwrap();
-    let write = Cmd::docs(writes::Cmd::Write {
-        path: path.clone(),
-        body: "new\n".into(),
-        base: Some(BaseHash::of("outside\n")),
-        queued: false,
-        new: false,
-    });
-    let answers = perform(write, &context);
+    let answers = write_new(&context, &path);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Waits { path: p }))] if *p == path),
+        matches!(&answers[..], [writes::News::Waits { path: p }] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
@@ -176,21 +166,26 @@ fn a_write_over_an_unreadable_backup_that_waits_waits_too() {
     let (path, context) = file("write-waits-unreadable");
     fs::write(backup(&path), "zendo\n").unwrap();
     fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o000)).unwrap();
-    let write = Cmd::docs(writes::Cmd::Write {
-        path: path.clone(),
-        body: "new\n".into(),
-        base: Some(BaseHash::of("outside\n")),
-        queued: false,
-        new: false,
-    });
-    let answers = perform(write, &context);
+    let answers = write_new(&context, &path);
     fs::set_permissions(backup(&path), fs::Permissions::from_mode(0o644)).unwrap();
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Waits { path: p }))] if *p == path),
+        matches!(&answers[..], [writes::News::Waits { path: p }] if *p == path),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
+}
+
+/// The answers of the writes to a write of "new\n" over `path` with the base "outside\n".
+fn write_new(context: &Context, path: &Path) -> Vec<writes::News> {
+    let write = writes::Cmd::Write {
+        path: path.to_path_buf(),
+        body: "new\n".into(),
+        base: Some(BaseHash::of("outside\n")),
+        queued: false,
+        new: false,
+    };
+    write_note(context, write)
 }
 
 /// The answers of a file operation `op`.

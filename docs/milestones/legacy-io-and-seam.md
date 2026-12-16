@@ -15,7 +15,7 @@ Phase 3 of [the structural refactor](structural-refactor.md), planned in
 do IO, and the runtime and the tests still call functions of the core past `update`. This
 milestone moves that IO out of the core and closes the seam, so that the core and the runtime can
 become crates of their own in phase 6. It changes the structure of the code, not what the user
-sees: no snapshot changes.
+sees.
 
 ## Scope
 
@@ -50,8 +50,7 @@ Out of scope:
 
 ## The counters
 
-Each key only goes down, and each pull request of the phase lowers its numbers in the same
-commit.
+Each key only goes down; each pull request lowers its numbers in the same commit.
 
 | Key | Baseline | Counts | Start | Target |
 | --- | -------- | ------ | ----: | -----: |
@@ -84,6 +83,7 @@ Until the end of the phase:
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
+- Step 19 types `docs` and `conflicts`; other owners return `Msg` until steps 20 to 23.
 
 No temporary requirement gets an ID.
 

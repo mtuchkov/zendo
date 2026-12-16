@@ -24,7 +24,7 @@ use std::string::FromUtf8Error;
 /// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
 /// knows no file, does not take a file that is there: it gets the next free name beside it, and
 /// the core hears of it (NOTE-35).
-pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
+pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<writes::News> {
     let writes::Cmd::Write { path, body, base, new, .. } = write;
     let path = context.real(path);
     let written = |path: PathBuf, done: io::Result<Option<String>>| {
@@ -34,17 +34,17 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
             Err(error) => Err(error.to_string()),
         };
         let result = result.map_err(|error| format!("{}: {error}", name(&path)));
-        Msg::docs(writes::News::Written { path, result })
+        writes::News::Written { path, result }
     };
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {
             let free = free_beside(&path);
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
             let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
-            vec![Msg::docs(writes::News::Placed { asked: path, at: free.clone() }), written(free.clone(), done)]
+            vec![writes::News::Placed { asked: path, at: free.clone() }, written(free.clone(), done)]
         }
-        Ok(Some(Over::Disk(disk))) => vec![Msg::docs(writes::News::Outside { path, disk })],
-        Ok(Some(Over::Waits(told))) => vec![*told],
+        Ok(Some(Over::Disk(disk))) => vec![writes::News::Outside { path, disk }],
+        Ok(Some(Over::Waits(told))) => vec![told],
         done => vec![written(path, done.map(|over| over.map(|_| String::new())))],
     }
 }
@@ -52,11 +52,11 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
 /// Writes `body` over the file `path` if the file fits the base; else gives what the file holds.
 /// The base is the hash of the bytes of the file (WRITE-13). A file that is not UTF-8 is not
 /// written over: its text in zendo would not hold its bytes (FAIL-5); a new note goes beside it.
-fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> io::Result<Option<Over<String, Box<Msg>>>> {
+fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> io::Result<Option<Over<String, writes::News>>> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let waits = |locked: &Locked| Ok(super::perform_backup::waits(path, locked).map(Box::new));
+    let waits = |locked: &Locked| Ok(super::perform_backup::waits(path, locked));
     under_lock(locks, path, &atomic::disk, waits, |old| {
         // The file holds what the core knows, or what the core writes: the write goes on.
         let Some(bytes) = old.filter(|bytes| !base.as_ref().is_some_and(|base| base.is_of(bytes)) && *bytes != body.as_bytes()) else { return Ok(Ok(Cow::Borrowed(body.as_bytes()))) };
@@ -198,16 +198,15 @@ fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
 
 /// A command of the work, done: the diff of the delta pane, the text of the changes of the note
 /// for the chat (WORK-8), or the text of a base of the delta with what the base was (WORK-15,
-/// WORK-17). The answer goes to the work through the docs group (COMP-6).
-pub(super) fn work(context: &Context, command: core_work::Cmd) -> Msg {
+/// WORK-17). The answer is the news of the work, which `perform` gives to the docs group (COMP-6).
+pub(super) fn work(context: &Context, command: core_work::Cmd) -> core_work::News {
     use crate::core::work::{Cmd, News};
-    let news = match command {
+    match command {
         Cmd::Diff(ask) => diff(context, *ask),
         Cmd::DeltaText(ask) => News::Told { diff: delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label },
         Cmd::Read { rel, ticket, root, rev: Some(rev) } => News::Read { read: Box::new(super::tree_git_read::at_base(&root, &rel, &rev)), rel, ticket },
         Cmd::Read { rel, ticket, root, rev: None } => News::Read { read: Box::new(super::tree_git_read::at_head(&root, &rel)), rel, ticket },
-    };
-    Msg::docs(news)
+    }
 }
 
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of

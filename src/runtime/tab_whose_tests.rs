@@ -121,15 +121,14 @@ fn a_file_that_is_not_there_tells_nothing() {
 }
 
 // TABS-21, TABS-22, TICKET-4, COMP-6: the answer names the session, the ticket and the files of
-// the question, with the facts of each file in their order; it goes to the tabs through the docs
-// group.
+// the question, with the facts of each file in their order; it is the news of the tabs, with no
+// wrap of the docs group (ADR 0043).
 #[test]
 fn the_answer_returns_the_question() {
     let d = checkout("answer");
     let ticket = app::Latest::<()>::default().start().0;
     let files = whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs")), ("target/debug/build/x/out/gen.rs".into(), d.join("target/debug/build/x/out/gen.rs"))], ..Default::default() };
-    let msg = perform(2, ticket, files.clone(), false);
-    let app::Msg::Docs(docs::News::Tabs(tabs::News::Whose { session, ticket: told, files: named, facts, rules })) = msg else { panic!("{msg:?}") };
+    let tabs::News::Whose { session, ticket: told, files: named, facts, rules } = perform(2, ticket, files.clone(), false);
     assert!(rules.contains(&d.join(".gitignore")) && rules.contains(&d.join("src/.gitignore")), "the rule files: {rules:?}");
     assert_eq!((session, told, named, facts), (2, ticket, files, vec![PLAIN, IGNORED]));
     let _ = std_fs::remove_dir_all(&d);
@@ -216,7 +215,7 @@ fn the_exclude_file_of_a_worktree_is_the_one_of_its_repository() {
 fn an_answer_without_the_global_gitignore_does_not_list_it() {
     let d = checkout("no-global");
     let files = whose::Files { checkout: d.clone(), tabs: vec![("src/main.rs".into(), d.join("src/main.rs"))], ..Default::default() };
-    let app::Msg::Docs(docs::News::Tabs(tabs::News::Whose { rules, .. })) = perform(0, app::Latest::<()>::default().start().0, files.clone(), false) else { panic!() };
+    let tabs::News::Whose { rules, .. } = perform(0, app::Latest::<()>::default().start().0, files.clone(), false);
     assert_eq!(rules, [d.join(".git/info/exclude"), d.join(".gitignore"), d.join(".gitmodules"), d.join("src/.gitignore")]);
     let _ = std_fs::remove_dir_all(&d);
 }

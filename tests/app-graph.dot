@@ -11191,6 +11191,7 @@ digraph app {
   "runtime::perform::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::perform::fn" -> "core::copies::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::docs::cmd::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::docs::News" [label="uses"];
   "runtime::perform::fn" -> "core::editor::News" [label="uses"];
   "runtime::perform::fn" -> "core::editor::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::find::cmd::Cmd" [label="uses"];
@@ -11249,7 +11250,6 @@ digraph app {
   "runtime::perform::fn" -> "text::shared::fn" [label="uses"];
   "runtime::perform_backup::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::perform_backup::fn" -> "atomic::lock::fn" [label="uses"];
-  "runtime::perform_backup::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_backup::fn" -> "core::conflicts::Side" [label="uses"];
   "runtime::perform_backup::fn" -> "core::conflicts::Version" [label="uses"];
   "runtime::perform_backup::fn" -> "core::conflicts::Versions" [label="uses"];
@@ -11494,7 +11494,6 @@ digraph app {
   "runtime::syntax_watch::fn" -> "core::syntax_ask::Msg" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::tab_whose::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::News" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Facts" [label="uses"];

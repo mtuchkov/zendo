@@ -1,17 +1,48 @@
 //! The commands of a backup `name~~` that waits (WRITE-19, WRITE-23, WRITE-26 to WRITE-29): the
 //! runtime reads and changes the file and its backup under the lock of the file; the core
 //! decides (ADR 0028).
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::perform::Context;
 use crate::atomic;
 use crate::atomic::Locked;
-use crate::core::app::{BaseHash, Msg};
+use crate::core::app::BaseHash;
 use crate::core::conflicts::{Cmd, Found, News, Side, Version, Versions};
 use crate::core::{app, writes};
 use std::io;
 
-pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
+/// Does one command of the backups and answers with the news of the backups only, which the
+/// dispatch of `perform` gives to the docs group (ADR 0043, COMP-6). The type is the check: a
+/// function of the backups cannot answer with a message of the docs group, as the runtime still
+/// answered the old owner of the backups in #284; this does not compile:
+///
+/// ```compile_fail,E0308
+/// use std::path::PathBuf;
+/// use zendo::core::{conflicts, docs, writes};
+///
+/// fn reconcile(path: PathBuf) -> conflicts::News {
+///     docs::News::from(writes::News::Waits { path })
+/// }
+/// ```
+///
+/// The same message is an answer of the docs group, and the news of the backups is the answer of
+/// the backups:
+///
+/// ```
+/// use std::path::PathBuf;
+/// use zendo::core::{conflicts, docs, writes};
+///
+/// fn docs_group(path: PathBuf) -> docs::News {
+///     docs::News::from(writes::News::Waits { path })
+/// }
+///
+/// fn reconcile(path: PathBuf) -> conflicts::News {
+///     let found = conflicts::Found::None;
+///     conflicts::News::Found { path, found }
+/// }
+/// # let _ = (docs_group(PathBuf::new()), reconcile(PathBuf::new()));
+/// ```
+pub(super) fn reconcile(context: &Context, r: Cmd) -> News {
     let failed = |error: io::Error| Found::Failed(error.to_string());
     let (path, found) = match r {
         // The backup of a write of a second zendo that runs now is no backup that waits.
@@ -45,15 +76,12 @@ pub(super) fn reconcile(context: &Context, r: Cmd) -> Vec<Msg> {
             api,
             ticket,
             prompt,
-        } => return vec![super::perform::explained(&api, ticket, &prompt)],
+        } => return super::perform::explained(&api, ticket, &prompt),
     };
-    vec![told(path, shrink(found, context.large))]
-}
-
-/// The answer of a command of a backup, which the root gives to the backups through the docs group
-/// (COMP-6).
-fn told(path: PathBuf, found: Found) -> Msg {
-    Msg::docs(News::Found { path, found })
+    News::Found {
+        path,
+        found: shrink(found, context.large),
+    }
 }
 
 /// The answer as the core gets it: a version larger than `large`, the budget of the windows of a
@@ -126,7 +154,7 @@ fn choose(locked: &Locked, keep: Side, shown: (Option<BaseHash>, Option<BaseHash
 /// A move, a delete or a new file of a file whose backup waits changes neither file: the refusal
 /// names the backup, the step and the path, whose look the core asks for (WRITE-26, WRITE-23,
 /// S73-1, COMP-6). None when no backup waits.
-pub(super) fn file_op_waits(op: &app::FileOp, real: &app::FileOp) -> Option<Msg> {
+pub(super) fn file_op_waits(real: &app::FileOp) -> Option<app::Refusal> {
     use crate::core::app::{FileOp, Refusal};
     let paths = match real {
         FileOp::Delete { path } | FileOp::Make { path, .. } => vec![path.clone()],
@@ -138,19 +166,16 @@ pub(super) fn file_op_waits(op: &app::FileOp, real: &app::FileOp) -> Option<Msg>
         .into_iter()
         .find_map(|path| atomic::backup_waits(&path).map(|why| (path, why)))?;
     let why = why.to_string();
-    Some(Msg::FileDone {
-        op: op.clone(),
-        result: Err(Refusal::Waits { path, why }),
-    })
+    Some(Refusal::Waits { path, why })
 }
 
 /// The answer to a write of `path` over a backup that waits, which the writes get: the backups
 /// look at the two files themselves (WRITE-26, COMP-6).
-pub(super) fn waits(path: &Path, locked: &Locked) -> Option<Msg> {
+pub(super) fn waits(path: &Path, locked: &Locked) -> Option<writes::News> {
     let path = path.to_path_buf();
     locked
         .backup_there()
-        .then(|| Msg::docs(writes::News::Waits { path }))
+        .then_some(writes::News::Waits { path })
 }
 
 #[cfg(test)]
