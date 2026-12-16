@@ -30,10 +30,11 @@
 # requests it is the head of the pull request below, newer than many true approvals. So a true old
 # date passes, and so does a copied old date: the line of the user in the body is the gate, and the
 # date only catches a date to come, a date before the repository, a day that is not in the
-# calendar, and a new approval before the one that it replaces. Once the base has the check of the
-# exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a new number
-# are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
-# approved new exceptions. A pull request that closes an issue that an exception still names
+# calendar, and a new approval before the one that it replaces. The first commit is the earliest
+# root of the history, so a shallow clone stops the check with code 2. Once the base has the check
+# of the exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a new
+# number are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by
+# the approved new exceptions. A pull request that closes an issue that an exception still names
 # fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the approved
 # names; by hand, `--body <file>` gives it.
 #
@@ -532,7 +533,12 @@ if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
 	exit 2
 fi
 # The days of the first commit of the repository and of the head, in UTC: the window of a date of
-# approval (#293).
+# approval (#293). A shallow clone takes its oldest commit for the first commit, so the check needs
+# the whole history.
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+	echo "baseline-check needs the whole history of the repository (git fetch --unshallow)" >&2
+	exit 2
+fi
 utc_day() {
 	TZ=UTC0 git show -s --date=format-local:%Y-%m-%d --format=%cd "$1"
 }

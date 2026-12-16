@@ -763,6 +763,11 @@ fn a_true_date_of_approval_before_the_base_passes() {
     commit_on(&dir, "head", "2026-01-10T13:00:00Z");
     let body = "Exception approved: tea_b_kept.x::Msg::Paste";
     passes(&check_body_against(&dir, &base, body));
+    // The line of the user is the gate: the same old date fails without it.
+    fails_with(
+        &check_body_against(&dir, &base, ""),
+        "tea_b_kept.x::Msg::Paste of tests/graph-baseline.toml is a named exception that the base does not have",
+    );
 }
 
 #[test]
@@ -782,6 +787,74 @@ fn the_window_of_a_date_of_approval_is_one_day_wider_than_the_commits_in_utc() {
     fails_with(&check_end("2025-12-29"), "is before the first commit");
     passes(&check_end("2026-01-12"));
     fails_with(&check_end("2026-01-13"), "is after the day of the head");
+}
+
+#[test]
+fn the_window_starts_at_the_earliest_of_several_first_commits() {
+    // Issue #293: a repository that merged an unrelated history has two first commits; the window
+    // of a date of approval starts at the earlier one, also when git lists the later one first.
+    let dir = repo_on("two-roots", &[], Some("2026-01-08T12:00:00Z"));
+    git(&dir, &["checkout", "-q", "--orphan", "other"]);
+    git(&dir, &["rm", "-q", "-r", "--cached", "."]);
+    write(&dir, "other.txt", "an unrelated history\n");
+    git(&dir, &["add", "other.txt"]);
+    git_on(
+        &dir,
+        Some("2026-01-01T12:00:00Z"),
+        &["commit", "-q", "--no-verify", "-m", "other root"],
+    );
+    git(&dir, &["checkout", "-q", "-f", "main"]);
+    let base = git(&dir, &["rev-parse", "HEAD"]);
+    git_on(
+        &dir,
+        Some("2026-01-09T12:00:00Z"),
+        &[
+            "merge",
+            "-q",
+            "--no-verify",
+            "--allow-unrelated-histories",
+            "-m",
+            "merge",
+            "other",
+        ],
+    );
+    write(
+        &dir,
+        "tests/graph-baseline.toml",
+        &graph_with_paste("by_design = \"2026-01-03\""),
+    );
+    commit_on(&dir, "head", "2026-01-10T12:00:00Z");
+    let body = "Exception approved: tea_b_kept.x::Msg::Paste";
+    passes(&check_body_against(&dir, &base, body));
+}
+
+#[test]
+fn a_shallow_clone_fails_with_a_message_that_it_needs_the_whole_history() {
+    // Issue #293: a shallow clone takes its oldest commit for the first commit of the repository,
+    // so the check stops with code 2 and asks for the whole history.
+    let dir = repo_on("shallow-source", &[], Some("2026-01-01T12:00:00Z"));
+    write(&dir, "tests/below.txt", "below\n");
+    commit_on(&dir, "below", "2026-01-05T12:00:00Z");
+    write(&dir, "tests/head.txt", "head\n");
+    commit_on(&dir, "head", "2026-01-10T12:00:00Z");
+    let clone = test_folder::own(env::temp_dir().join(format!(
+        "zendo-baseline-check-shallow-clone-{}",
+        test_folder::tag()
+    )));
+    let _ = fs::remove_dir_all(&clone);
+    let url = format!("file://{}", dir.display());
+    let target = clone.to_string_lossy().into_owned();
+    git(&dir, &["clone", "-q", "--depth", "1", &url, &target]);
+    let out = check_against(&clone, "HEAD");
+    assert_eq!(
+        out.status.code(),
+        Some(2),
+        "the exit code of a shallow clone"
+    );
+    fails_with(
+        &out,
+        "baseline-check needs the whole history of the repository (git fetch --unshallow)",
+    );
 }
 
 #[test]
@@ -889,6 +962,11 @@ fn two_merged_tables_keep_the_ends_of_both() {
     );
     commit_on(&dir, "newer", "2026-01-10T14:00:00Z");
     passes(&check_body_against(&dir, &first, body));
+    // The line of the user is the gate: the same date fails without it.
+    fails_with(
+        &check_body_against(&dir, &first, ""),
+        "n.y::P of tests/graph-baseline.toml has the end by_design 2026-01-09",
+    );
 }
 
 #[test]
