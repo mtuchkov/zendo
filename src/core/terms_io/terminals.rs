@@ -112,11 +112,6 @@ impl Terminals {
         self.slot(n).is_some()
     }
 
-    /// A Claude Code session runs, or a terminal runs a command: quit asks first (SESSIONS-6, TERM-18).
-    pub fn any_running(&self) -> bool {
-        self.count() > 0
-    }
-
     /// The Claude Code sessions that run, and the terminals that run a command.
     pub fn count(&self) -> usize {
         self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|slot| agent(*n) || slot.fact.busy)).count()
