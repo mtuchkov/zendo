@@ -183,7 +183,7 @@ fn past_update() -> Graph {
 /// They call `init`, a query, a function that changes the model and a helper that reads no model,
 /// and name a command, a message and what they carry, a type and a constant. They do it through a
 /// path, a `use` of the crate (`zendo` in the integration test) with a rename and nested groups, a
-/// module that a `use` names, a glob, a macro, a `use` in a function, and an inline module with a
+/// module that a `use` names, a glob (`slide`, which only the glob names), a macro, a `use` in a function, and an inline module with a
 /// function of its own of the same name. `crate` in an integration test is the test program
 /// (CORE-3).
 fn tests_past_update() -> Graph {
@@ -194,8 +194,8 @@ fn tests_past_update() -> Graph {
          pub const KEY: u8 = 0;\npub struct Seen;\n"
     );
     let init = "pub fn init() -> super::App { todo!() }\n";
-    let tree_of_root =
-        "pub fn update(t: &mut super::App, m: u8) {}\npub fn shift(t: &mut super::App) {}\n";
+    let tree_of_root = "pub fn update(t: &mut super::App, m: u8) {}\npub fn shift(t: &mut super::App) {}\n\
+         pub fn slide(t: &mut super::App) {}\n";
     let runtime = "pub fn run(m: crate::core::app::Msg) {}\n";
     let unit = "use super::*;\nuse crate::core::app::poke;\n#[test]\nfn t() {\n\
                 let mut app = crate::core::app::new::init();\n\
@@ -213,6 +213,7 @@ fn tests_past_update() -> Graph {
                        let mut app = zendo::core::app::new::init();\n\
                        let _ = (a::A, zendo::core::app::count(&app), crate::core::app::mark(), zendo::core::app::KEY, zendo::core::b::B);\n\
                        update(&mut app, 1);\n\
+                       slide(&mut app);\n\
                        nudge(&mut app);\n\
                        assert_eq!(ask(), String::new());\n}\n\
                        fn later() { use zendo::core::app::mark; mark(); }\n";
@@ -497,10 +498,11 @@ fn a_test_call_past_update_counts() {
         items(&graph, "tea_tests_past_update"),
         [
             "src/runtime/scenario.rs:6  runtime::scenario → core::app::poke (call)",
-            "tests/chat.rs:13  tests::chat → core::app::ask (call)",
-            "tests/chat.rs:15  tests::chat → core::app::mark (call)",
+            "tests/chat.rs:14  tests::chat → core::app::ask (call)",
+            "tests/chat.rs:16  tests::chat → core::app::mark (call)",
             "tests/chat.rs:6  tests::chat → core::app::poke (call)",
-            "tests/chat.rs:12  tests::chat → core::app::tree::shift (call)",
+            "tests/chat.rs:13  tests::chat → core::app::tree::shift (call)",
+            "tests/chat.rs:12  tests::chat → core::app::tree::slide (call)",
             "tests/chat.rs:4  tests::chat → core::app::tree::update (call)",
         ]
     );

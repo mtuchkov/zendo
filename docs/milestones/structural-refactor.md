@@ -6,7 +6,7 @@ version: "0.163.12"
 parent: "tea-architecture.md"
 spec: "../zendo/internals/internals.md"
 level: "the scope, the temporary behavior, and the acceptance of one milestone"
-note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). On 2026-12-12 the user approved the document with the plan of issue #177, and the default of each open item. The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes. The fallback of the temporary behavior ended with the last pull request of issue #187, as its plan had it: step.rs and perform.rs are each one exhaustive match. With the plan of issue #188, which the user approved on 2026-12-16, the counters of phase 3 moved to its milestone, legacy-io-and-seam.md."
+note: "From issue #179 and the plan v12 of issue #177. The numbers are from main at 0.163.8 (31f37065). On 2026-12-12 the user approved the document with the plan of issue #177, and the default of each open item. The version is the one of the branch that adds the document; it changes to the version of main when the milestone completes. The fallback of the temporary behavior ended with the last pull request of issue #187, as its plan had it: step.rs and perform.rs are each one exhaustive match. With the plan of issue #188, which the user approved on 2026-12-16, the counters of phase 3 moved to its milestone, legacy-io-and-seam.md. With decision D2 of that plan, phase 6 also waits for #160, and phase 3 closes with its keys at the targets of its milestone, which changes the closing condition of #177."
 ---
 
 # Milestone: the structural refactor

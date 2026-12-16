@@ -29,7 +29,9 @@ In scope:
   the test driver send messages; a request of the runtime, such as to open a file or to end a
   visit, is a new message of the child that owns the work (decision D3).
 - The unit tests of the runtime and the integration tests drive the app with the messages and the
-  keys of the user, and read the model through the queries.
+  keys of the user, and read the model through the queries. The pure helpers of the core that
+  they call and that read no model (`session_key`, `fork_key`, `spec_question`, `ui::occurrence_bg`, `selection_bg`, `bytes_hashed`, `lines_hashed`, `made`, `ink::rows_colored` and `cursor_map::shown_to_source_in`) leave the core, as the helpers that the runtime
+  called did (step 7 of the plan).
 - `App` gets one query for each of its 25 public fields, and the fields become private.
 - Each function that performs the commands of a component returns the answer typed by its owner
   ([ADR 0043](../architecture/decisions/0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md),
@@ -52,7 +54,7 @@ its numbers in the same commit.
 | --- | -------- | ------ | ----: | -----: |
 | `graph_core_to_io` | `tests/graph-baseline.toml` | Distinct pairs from `src/core` into the modules that do IO (CORE-1). | 371 | 0 |
 | `tea_runtime_past_update` | `tests/graph-baseline.toml` | Paths of the program files of `src/runtime` into the core past the seam (CORE-3). | 38 | 0 |
-| `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `src/runtime` and in the integration tests of `tests/`; a type or a constant counts not (CORE-3). | 159 | 0 |
+| `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `src/runtime` and in the integration tests of `tests/`; a helper of the core that reads no model counts, a type or a constant counts not (CORE-3). | 159 | 0 |
 | `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 1 |
 
 `tests/governance/app_graph.rs` computes the three keys of the graph, and
@@ -69,10 +71,9 @@ Until the end of the phase:
   the last step of #188.
 - The item of `parent_doors` ends at 1 (decision D2): its end is `by_design = "2026-12-16"`, and
   its reason names the 25 fields of `App` and the last door, `Agent::board_mut`, which serves the
-  fuse test of the board and waits for issue #160.
+  fuse test of the board. `parent_doors` stays at 1 after the phase, until issue #160.
 - The test driver keeps its methods; each becomes a send of a message or of a key, so the
   integration tests do not change while the driver changes.
-- `parent_doors` stays at 1 after the phase, for `Agent::board_mut`, until issue #160.
 
 No temporary requirement gets an ID.
 
@@ -96,7 +97,12 @@ The milestone is accepted when:
 
 ## Open items
 
-None. On 2026-12-16 the user chose the default of each decision of the plan of #188:
+The items of `tea_tests_past_update` and `parent_doors` have the end `by_design = "2026-12-16"` in
+place of an issue, because the user forbade new issues: #188 ends the first, and #160 ends the
+last door of the second. The body of the pull request approves both
+(`Exception approved: numbers.tea_tests_past_update`, `Exception approved: numbers.parent_doors`).
+
+On 2026-12-16 the user chose the default of each decision of the plan of #188:
 
 - D1: the key `tea_tests_past_update` counts the calls of the tests into the core, and raises
   `governance_exceptions` by 1 until it reaches 0.
