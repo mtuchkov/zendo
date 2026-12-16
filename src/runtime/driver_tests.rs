@@ -137,3 +137,43 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
     assert!(!quits, "the quit asks while the command runs");
     assert!(said.as_deref().is_some_and(|s| s.contains("quit again")), "{said:?}");
 }
+
+// CORE-3, COMP-5: the driver gives a message of the chat input to the core through `update`,
+// wrapped by the root and the agent group: the text goes into the input of the active session, and
+// leaves it.
+#[test]
+fn the_messages_of_the_driver_go_through_update() {
+    let root = test_folder::temp("zendo-driver-sends");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let () = d.composer(app::ComposerMsg::TypeStr("a question".into()));
+    assert_eq!(app::info::composer(&d).input().text(), "a question", "the input has the text");
+    d.composer(app::ComposerMsg::TakeText);
+    assert!(app::info::composer(&d).is_blank(), "the text left the input");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// S81-84: a message of a step of the driver takes no time: it goes at the time of the last
+// message, so a later message of the test at a time that the test gives does not go before it,
+// also when the clock of the driver moved on in between.
+#[test]
+fn a_step_of_the_driver_goes_at_the_time_of_the_last_message() {
+    let root = test_folder::temp("zendo-driver-step-time");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.freeze();
+    let start = d.now();
+    d.send_at(app::Msg::Tick, start);
+    // The clock of the driver moves on with no message.
+    d.passed += Duration::from_secs(1);
+    d.composer(app::ComposerMsg::TypeStr("a question".into()));
+    let mut later = start;
+    later.instant += Duration::from_millis(100);
+    d.send_at(app::Msg::Tick, later);
+    assert_eq!(d.last, Some(later.instant), "the message of the test went at its own time");
+    let _ = fs::remove_dir_all(&root);
+}

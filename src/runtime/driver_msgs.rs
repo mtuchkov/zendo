@@ -2,10 +2,12 @@
 //! send them; and the world of a test: what a real run takes from the config, the machine or the
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
-use crate::core::app::{App, ComposerMsg, ComposerOut, chat, files_apply, fit, step};
+use crate::core::app::{App, ComposerMsg, files_apply, fit, side_info, step};
 use crate::core::docs::Msg as DocsMsg;
 use crate::core::editor::read;
-use crate::core::{agent, app, attention, background, editor, library, music, transcript, tree};
+use crate::core::{
+    agent, app, attention, background, editor, library, music, tips, transcript, tree,
+};
 use crate::text::decor::Decor;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
@@ -37,9 +39,38 @@ impl Driver {
         self.docs_msg(DocsMsg::Library(msg));
     }
 
-    /// A message of the chat input of the active agent session; its outs come back.
-    pub fn composer(&mut self, msg: ComposerMsg) -> Vec<ComposerOut> {
-        self.step(|app, cmds| chat::input(app, cmds, msg))
+    /// A message of the chat input of the active agent session, which the root gives to the
+    /// agent group (COMP-5); the input of the slot that the query names takes it. A test reads
+    /// what the input has through the model.
+    pub fn composer(&mut self, msg: ComposerMsg) {
+        let session = side_info::input_slot(self);
+        self.agent_msg(agent::Msg::Input { session, msg });
+    }
+
+    /// A message of the agent group, which the root gives to the group as the runtime tells it
+    /// (COMP-5): the driver names no function of the core for it.
+    pub fn agent_msg(&mut self, msg: agent::Msg) {
+        self.send_step(app::Msg::agent(msg));
+    }
+
+    /// A message of the tips, which the root gives to the tips as the runtime tells it (COMP-5).
+    pub fn tips_msg(&mut self, msg: tips::Msg) {
+        self.send_step(app::Msg::Tips(msg));
+    }
+
+    /// A message of a step that a test takes with no key: the step takes no time, so its message
+    /// goes at the time of the last message, and a later message of the test at a time that it
+    /// gives does not go before it (S81-84).
+    fn send_step(&mut self, msg: app::Msg) {
+        let now = self.now();
+        let at = self.last.map_or(now, |last| {
+            let back = now.instant.saturating_duration_since(last);
+            app::At {
+                instant: last,
+                local: now.local - chrono::Duration::from_std(back).unwrap_or_default(),
+            }
+        });
+        self.send_at(msg, at);
     }
 
     /// A message of the music, which the root gives to the music as the player of the runtime

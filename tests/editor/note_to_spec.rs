@@ -8,8 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::{
-    Chip, ComposerMsg, ComposerOut, Focus, Item, Mode, files, info, session_key, spec_question,
-    version,
+    Chip, ComposerMsg, Focus, Item, Mode, files, info, session_key, spec_question, version,
 };
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, editor, library, titles, transcript};
@@ -258,9 +257,8 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 
 /// The user takes `/new` away to ask in this thread: `s` still adds no second task.
 fn s_adds_no_second_task_without_new(a: &mut App) {
-    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else {
-        panic!("the text of the input")
-    };
+    let text = info::composer(a).input().text().to_string();
+    a.composer(ComposerMsg::TakeText);
     a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
     let without_new = info::composer(a).input().text();
     assert!(
@@ -284,13 +282,10 @@ fn the_next_question_goes_without_the_task(a: &mut App) {
     );
     a.focus_on(Focus::Claude);
     typ(a, "another question");
-    let [ComposerOut::Question(q)] = &a.composer(ComposerMsg::TakeQuestion(Default::default()))[..]
-    else {
-        panic!("the question")
-    };
-    let q = q.clone();
+    let q = info::composer(a).input().text().to_string();
+    a.composer(ComposerMsg::TakeQuestion(Default::default()));
     assert!(
-        q.text == "another question" && !info::composer(a).has_context(),
+        q == "another question" && !info::composer(a).has_context(),
         "the next question goes alone: {q:?}"
     );
 }
@@ -762,9 +757,8 @@ async fn a_task_without_its_instructions_is_put_again() {
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     let label = info::composer(&a).chips()[0].label.clone();
-    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else {
-        panic!("the text of the input")
-    };
+    let text = info::composer(&a).input().text().to_string();
+    a.composer(ComposerMsg::TakeText);
     let bare = text.replace(&label, "");
     a.composer(ComposerMsg::TypeStr(bare));
     s_on_note(&mut a);

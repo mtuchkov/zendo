@@ -9,7 +9,7 @@
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
 # allows (the messages, the commands, the subscriptions with what they carry, and the types of the
 # seam and of the queries) does not count (CORE-3).
-graph_cross_edges = 1226
+graph_cross_edges = 1225
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
@@ -19,7 +19,7 @@ graph_core_cross_edges = 630
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
-graph_split_structs = 64
+graph_split_structs = 63
 
 # Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
 # src/core without `shared` (COMP-2). A call of `update` on a model of a component is the
@@ -72,7 +72,7 @@ tea_components_without_alone_test = 5
 # arguments of `init` (CORE-6) count not; a model is named whole, and a part of it counts. Another
 # `update` of a child or of a part of the root counts: the runtime gives each message to the root.
 # A key of phase 3 of the structural refactor: the plan of #188 (pull requests 2 to 7) drives it to 0.
-tea_runtime_past_update = 28
+tea_runtime_past_update = 24
 
 # Distinct calls of free functions of src/core in the unit tests of src/runtime (`*_tests.rs`)
 # and in the integration tests of tests/, past the seam of tea_runtime_past_update (CORE-3): a test

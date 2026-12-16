@@ -10664,7 +10664,6 @@ digraph app {
   "runtime::driver::Driver" -> "core::agent::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::app::app_config::Config" [label="reads"];
   "runtime::driver::Driver" -> "core::app::app_config::Config" [label="uses"];
-  "runtime::driver::Driver" -> "core::app::chat::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::cli::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::driver::Driver" -> "core::app::cmd::Cmd" [label="uses"];
@@ -10682,6 +10681,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::app::new::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::new::Machine" [label="uses"];
+  "runtime::driver::Driver" -> "core::app::side_info::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::step::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::sub::Sub" [label="uses"];
   "runtime::driver::Driver" -> "core::app::sub::fn" [label="uses"];
@@ -10690,7 +10690,6 @@ digraph app {
   "runtime::driver::Driver" -> "core::background::Background" [label="reads"];
   "runtime::driver::Driver" -> "core::background::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Msg" [label="uses"];
-  "runtime::driver::Driver" -> "core::chat_input::composer_msg::Out" [label="uses"];
   "runtime::driver::Driver" -> "core::conflicts::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::driver::Driver" -> "core::docs::Msg" [label="uses"];
@@ -10709,6 +10708,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::terms_io::choice::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::terms_io::TermCmd" [label="uses"];
   "runtime::driver::Driver" -> "core::terms_io::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::tips::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::transcript::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::tree::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::writes::msg::News" [label="uses"];

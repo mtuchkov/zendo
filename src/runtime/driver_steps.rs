@@ -2,11 +2,11 @@
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::{
-    Commands, Focus, chat, cli, count, events, files, files_apply, find, fit, info, input, modes,
-    note_tabs, step, tips as app_tips, tree, work,
+    Commands, Focus, chat, cli, count, files, files_apply, find, fit, info, input, modes,
+    note_tabs, step, tree, work,
 };
 use crate::core::terms_io::choice;
-use crate::core::{agent, app, copies, terms_io, tips as core_tips, writes};
+use crate::core::{agent, app, copies, terms_io, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
@@ -261,8 +261,6 @@ settled! {
     fn reload(&mut self) = files::reload;
     fn scan_tree(&mut self) = info::scan_tree;
     fn load_structure(&mut self) = tree::load_structure;
-    fn tips_msg(&mut self, msg: core_tips::Msg) = app_tips::tips_msg;
-    fn agent_msg(&mut self, msg: agent::Msg) = events::agent_msg;
 }
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.
