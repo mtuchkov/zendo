@@ -14,7 +14,7 @@ pub type Bytes = (Option<Vec<u8>>, Option<Vec<u8>>);
 
 impl Locked {
     /// The bytes of the file and of its backup (WRITE-23). A backup that names no file, also a
-    /// link through a file, is no backup (WRITE-40).
+    /// link through a file, is no backup (WRITE-23, WRITE-26).
     pub fn versions(&self) -> io::Result<Bytes> {
         let backup = match fs::read(&self.backup) {
             Err(e) if super::no_file(&e) => None,

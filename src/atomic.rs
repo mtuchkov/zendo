@@ -78,13 +78,13 @@ fn temp_beside(target: &Path) -> PathBuf {
     target.with_file_name(format!(".{name}.zendo-{}-{n}.tmp", process::id()))
 }
 
-/// A file that is not there is an answer, not a failure.
 /// Whether `error` of a look at a path says that it names no file: none is there, or the path goes
 /// through a file (WRITE-40).
 fn no_file(error: &io::Error) -> bool {
     matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory)
 }
 
+/// A file that is not there is an answer, not a failure.
 fn found<T>(result: io::Result<T>) -> io::Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),

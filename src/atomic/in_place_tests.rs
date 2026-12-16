@@ -11,7 +11,6 @@ use crate::runtime::test_folder;
 use rustix::process;
 use rustix::process::Gid;
 use std::os::unix::fs as unix_fs;
-use std::env;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
@@ -384,9 +383,10 @@ impl Drop for ReadOnly {
 #[test]
 fn a_save_whose_link_to_no_file_does_not_go_fails_with_its_error() {
     let name = "backup-link-stays";
-    // An interrupted earlier run left its folder with no right to write: it gets it back first.
-    let left = env::temp_dir().join(format!("zendo-in-place-{name}-{:016x}", test_folder::tag()));
-    let _ = fs::set_permissions(left.join("files/fixed"), Permissions::from_mode(0o755));
+    // The folder of the test is taken first, under its lock; an interrupted earlier run left a part
+    // of it with no right to write, which gets it back before the folder is made new.
+    let top = test_folder::temp(&format!("zendo-in-place-{name}"));
+    let _ = fs::set_permissions(top.join("files/fixed"), Permissions::from_mode(0o755));
     let (d, locks) = dirs(name);
     let fixed = d.join("fixed");
     fs::create_dir(&fixed).unwrap();

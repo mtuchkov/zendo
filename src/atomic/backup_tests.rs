@@ -251,11 +251,25 @@ fn a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo() {
     assert!(!fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "a real backup");
     assert!(fs::symlink_metadata(&gone).is_err(), "the target of no link is made");
     assert_eq!(file.as_deref(), Some(&b"outside\n"[..]), "the file keeps its text");
+    // WRITE-30: a link to a file that is there, and a link to itself, stay, and the keep fails as
+    // it does for a real backup.
+    let there = path.with_file_name("there.txt");
+    fs::write(&there, "kept\n").unwrap();
+    let stays = |make: &dyn Fn(&Path)| {
+        fs::remove_file(backup(&path)).unwrap();
+        make(&backup(&path));
+        let kept = lock(&locks, &path).unwrap().keep_beside(b"zendo again\n");
+        assert_eq!(kept.map_err(|e| e.kind()), Err(io::ErrorKind::AlreadyExists));
+        assert!(fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "the link stays");
+    };
+    stays(&|b| unix_fs::symlink(&there, b).unwrap());
+    stays(&|b| unix_fs::symlink(b, b).unwrap());
+    assert_eq!(fs::read_to_string(&there).unwrap(), "kept\n");
 }
 
-// WRITE-40, WRITE-26: a `name~~` that is a link through a file (`plain/x`, where `plain` is a
+// WRITE-23, WRITE-26: a `name~~` that is a link through a file (`plain/x`, where `plain` is a
 // file) names no file, as a link to no file: the look reads it as no backup, so it shows no
-// failure of a read and asks no question.
+// failure of a read and asks no question, and no write waits for it.
 #[test]
 fn a_backup_link_through_a_file_is_no_backup_for_the_look() {
     let (path, locks) = file("link-through-a-file");
@@ -264,6 +278,7 @@ fn a_backup_link_through_a_file_is_no_backup_for_the_look() {
     unix_fs::symlink(plain.join("x"), backup(&path)).unwrap();
     let locked = lock(&locks, &path).unwrap();
     let (file, kept) = locked.versions().expect("the look reads no failure");
+    assert!(!locked.backup_there(), "no write waits for it");
     drop(locked);
     assert_eq!(kept, None, "no backup");
     assert_eq!(file.as_deref(), Some(&b"outside\n"[..]));
