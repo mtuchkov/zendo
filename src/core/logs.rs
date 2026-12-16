@@ -28,14 +28,11 @@ impl Debug for Logs {
 /// A message of the undo history of the documents.
 #[derive(Debug)]
 pub enum Msg {
-    /// Keep the history `log` of `rel` with its text.
+    /// Keep the history `log` of `rel` with its text, at the time of the update.
     Put {
         rel: String,
         log: Loglet,
         text: Shared,
-        /// The time of the save, which the root brought (MSG-3): the history keeps it as
-        /// `DocLog::at`, and the document saved first goes first.
-        at: chrono::DateTime<chrono::Local>,
     },
     /// The history of `rel` goes; the history of `old` is the history of `new` now.
     Remove(String),
@@ -55,10 +52,12 @@ pub enum Out {
 }
 
 impl Logs {
-    /// The history after the message (MODEL-4).
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The history after the message (MODEL-4). `at`: the time of the save, which the root
+    /// brought (MSG-3): the history keeps it as `DocLog::at`, and the document saved first goes
+    /// first.
+    pub fn update(&mut self, msg: Msg, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         let changed = match msg {
-            Msg::Put { rel, log, text, at } => {
+            Msg::Put { rel, log, text } => {
                 self.put(rel, log, text, at);
                 true
             }

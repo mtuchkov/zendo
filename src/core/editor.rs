@@ -10,7 +10,7 @@ use crate::text::loglet::Loglet;
 use ratatui::layout::Rect;
 use std::iter;
 use std::path::PathBuf;
-use std::time::Instant;
+use crate::core::shared::At;
 mod float;
 mod geometry;
 pub use geometry::{Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags, Geometry, LineRows, Moved, Texts};
@@ -29,9 +29,9 @@ use crate::text::editor::{DateFormat, DateKey, Editor};
 /// A message of the editor.
 #[derive(Clone, Debug)]
 pub enum Msg {
-    /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date and a
-    /// line longer than `width` breaks at a word; code only wraps (TEXT-15).
-    Type { c: char, prose: bool, width: usize, today: chrono::NaiveDate, dates: DateFormat },
+    /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date of the
+    /// update and a line longer than `width` breaks at a word; code only wraps (TEXT-15).
+    Type { c: char, prose: bool, width: usize, dates: DateFormat },
     /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
     Newline { prose: bool },
     Backspace,
@@ -56,8 +56,8 @@ pub enum Msg {
     TypeStr(String),
     /// The mode of the active editor (ACTIVE-2).
     Mode(Mode),
-    /// The text changed at this time: the autosave waits for a pause.
-    Touch(Instant),
+    /// The text changed at the time of the update: the autosave waits for a pause.
+    Touch,
     /// The text, the head or the width of the read view changed: the blocks that changed render
     /// again (DOC-2, DOC-7).
     Document(Box<geometry::Change>),
@@ -90,8 +90,8 @@ pub enum Msg {
     /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1); a large
     /// document asks for the room of its first save.
     StartHeld,
-    /// The text is on disk in `path` since `at`.
-    Saved { path: PathBuf, at: chrono::DateTime<chrono::Local> },
+    /// The text is on disk in `path` since the time of the update.
+    Saved { path: PathBuf },
     /// The text as it goes to disk: the history keeps it as saved, and shares it; `whole`: the text
     /// is the text of the editor (BUDGET-1).
     Flush { text: text_shared::Shared, whole: bool },
@@ -105,8 +105,8 @@ pub enum Msg {
     AsksExternal(bool),
     /// The external change stays (UNDO-12).
     KeepExternal,
-    /// The float opens at `at`, or closes (FLOAT-1, FLOAT-3).
-    OpenFloat { at: chrono::DateTime<chrono::Local>, error: Option<String> },
+    /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).
+    OpenFloat { error: Option<String> },
     CloseFloat,
     /// The float stands over this area of the screen (FLOAT-8).
     FloatRect(Rect),
@@ -178,11 +178,12 @@ pub enum Out {
     OnAnnotation { click: Option<u64> },
 }
 
-/// The active editor of the writer after the message.
-pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
+/// The active editor of the writer after the message, at the time `at` of the message of the root
+/// (MSG-3): a touch takes its instant, a save and a float its local time, a typed date its day.
+pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
     let msg = match msg {
-        Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg)),
-        Msg::StartOn { .. } | Msg::StartHeld => return start(writer, msg),
+        Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg, at)),
+        Msg::StartOn { .. } | Msg::StartHeld => return start(writer, msg, at),
         msg => msg,
     };
     let msg = match shared(writer.editor_mut(), msg) {
@@ -191,10 +192,10 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
     };
     let e = writer.editor_mut();
     let edited = match msg {
-        Msg::Type { c, prose, width, today, dates } => {
+        Msg::Type { c, prose, width, dates } => {
             e.type_over(c);
             if prose && c == '/' {
-                e.slashes_to_date(today, dates);
+                e.slashes_to_date(at.today(), dates);
             }
             if prose {
                 e.hard_wrap(width);
@@ -243,7 +244,7 @@ pub fn update(writer: &mut Writer, msg: Msg) -> Vec<Out> {
             true
         }
         other => {
-            life(writer, other);
+            life(writer, other, at);
             false
         }
     };
@@ -271,19 +272,19 @@ fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
 
 /// Write mode starts: a large document asks for the room of its first save, which the runtime
 /// makes off the loop (BUDGET-1).
-fn start(writer: &mut Writer, msg: Msg) -> Vec<Out> {
-    life(writer, msg);
+fn start(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
+    life(writer, msg, at);
     writer.editor().spare_wanted().map(|bytes| Out::Do(Cmd::Spare { bytes })).into_iter().collect()
 }
 
 /// The life of the editors of the writer: the mode, the document, the float, the saves.
-fn life(writer: &mut Writer, msg: Msg) {
+fn life(writer: &mut Writer, msg: Msg, at: At) {
     match msg {
         Msg::Mode(mode) => writer.set_mode(mode),
-        Msg::Touch(now) => writer.touch(now),
+        Msg::Touch => writer.touch(at.instant),
         Msg::Document(change) => writer.change_document(*change),
         Msg::Written(change) => writer.write_document(*change),
-        Msg::Live(at) => writer.live_document(at),
+        Msg::Live(live) => writer.live_document(live),
         Msg::NoDocument => writer.drop_document(),
         Msg::AskAnnotations(reserve) => writer.ask_annotations(&reserve),
         Msg::News(News::Annotated(answer)) => writer.annotated(*answer),
@@ -295,14 +296,14 @@ fn life(writer: &mut Writer, msg: Msg) {
         Msg::StartNew => writer.start_new(),
         Msg::StartOn { text, path } => writer.start_on(&text, path),
         Msg::StartHeld => writer.start_held(),
-        Msg::Saved { path, at } => writer.saved(path, at),
+        Msg::Saved { path } => writer.saved(path, at.local),
         Msg::Flush { text, whole } => writer.editor_mut().flush(text, whole),
         Msg::Moved { old, new } => writer.moved(&old, &new),
         Msg::External { path, text } => writer.external(&path, &text),
         Msg::Take { path, text } => writer.take(&path, &text),
         Msg::AsksExternal(on) => writer.set_asks_external(on),
         Msg::KeepExternal => writer.editor_mut().keep_external(),
-        Msg::OpenFloat { at, error } => writer.open_float(Float::new(at, error)),
+        Msg::OpenFloat { error } => writer.open_float(Float::new(at.local, error)),
         Msg::CloseFloat => drop(writer.take_float()),
         Msg::FloatRect(rect) => writer.place_float(rect),
         Msg::StartSay(say) => writer.start_say(say),

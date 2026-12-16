@@ -42,7 +42,7 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
     }
     let before = app.docs.writer().view().cursor();
     read_action(app, cmds, act, page);
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::SoftStop { act: act.name(), before, now: app.now.instant }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::SoftStop { act: act.name(), before }));
 }
 
 fn step_note(app: &mut App, cmds: &mut Commands, d: isize) {

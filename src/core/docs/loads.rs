@@ -276,13 +276,11 @@ pub(super) fn save(
     };
     docs.library.update(has, at);
     // The note pane in read mode that holds the document shows the new text (DOC-1).
-    editor::update(
-        &mut docs.writer,
-        editor::Msg::Rebase {
-            path: path.clone(),
-            text: body.trim_new_lines(),
-        },
-    );
+    let rebase = editor::Msg::Rebase {
+        path: path.clone(),
+        text: body.trim_new_lines(),
+    };
+    editor::update(&mut docs.writer, rebase, at);
     // A backup of the file waits: the write waits for the choice, and the question comes again
     // (WRITE-26).
     if held {

@@ -45,6 +45,6 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     }
     let text = toggle_task(&app.docs.writer().editor().lines[line]).unwrap_or_default();
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Line { row: line, text }));
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch(app.now.instant)));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     true
 }

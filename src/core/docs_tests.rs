@@ -6,7 +6,7 @@ use crate::core::shared::{BaseHash, Visible};
 use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 use crate::testing;
-use crate::core::{app, conflicts, docs, editor, library, shared as core_shared, tree as core_tree, writes};
+use crate::core::{app, conflicts, docs, editor, library, logs, shared as core_shared, tree as core_tree, writes};
 use crate::core::editor::{Annotated, Annotation, DocumentChange, read};
 use crate::core::find::FindItem;
 use crate::docs::{disk, grep, tree as docs_tree};
@@ -63,8 +63,8 @@ fn a_moved_file_takes_its_waiting_writes() {
 fn a_change_outside_reaches_the_editor() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    editor::update(&mut d.writer, editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
-    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write));
+    editor::update(&mut d.writer, editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() }, testing::now());
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), testing::now());
     let ticket = load(&mut d);
     d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }), testing::now());
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), new: false }, testing::now());
@@ -102,8 +102,8 @@ fn a_write_holds_the_whole_text_of_its_file() {
 fn the_merge_of_a_change_from_outside_keeps_its_base() {
     let mut d = Docs::default();
     let path = PathBuf::from("/r/docs/notes/a.md");
-    editor::update(&mut d.writer, editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() });
-    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write));
+    editor::update(&mut d.writer, editor::Msg::StartOn { text: "one\nmine".into(), path: path.clone() }, testing::now());
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), testing::now());
     let ticket = load(&mut d);
     d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/notes/a.md", "one\n")], gone: vec![], waiting: vec![], busy: vec![] }), testing::now());
     d.update(Msg::Write { path: path.clone(), body: "one\nmine\n".into(), new: false }, testing::now());
@@ -330,13 +330,12 @@ fn the_group_passes_up_what_the_large_documents_tell() {
 // its own out-message when the history file is to be written again.
 #[test]
 fn the_group_says_when_the_undo_history_changes() {
-    use crate::core::logs;
     let mut d = Docs::default();
     let gone = |rel: &str| Msg::Logs(logs::Msg::Remove(rel.into()));
     assert!(d.update(gone("docs/a.md"), testing::now()).is_empty(), "no history to go");
     let mut log = Loglet::default();
     log.record(ot::Op::diff("a", "ab"));
-    let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into(), at: chrono::Local::now() }), testing::now());
+    let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into() }), testing::now());
     assert!(matches!(&put[..], [Out::Logs]), "{put:?}");
     assert!(d.logs().get("docs/a.md").is_some(), "the history of the document");
     assert!(matches!(&d.update(gone("docs/a.md"), testing::now())[..], [Out::Logs]));
@@ -409,8 +408,8 @@ fn the_news_of_the_writes_go_to_the_writes() {
     use crate::core::writes::News as Told;
     let (mut d, at) = (Docs::default(), chrono::Local::now());
     let path = PathBuf::from("/r/docs/notes/a.md");
-    editor::update(&mut d.writer, editor::Msg::StartOn { text: "a".into(), path: path.clone() });
-    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write));
+    editor::update(&mut d.writer, editor::Msg::StartOn { text: "a".into(), path: path.clone() }, testing::now());
+    editor::update(&mut d.writer, editor::Msg::Mode(Mode::Write), testing::now());
     d.update(Msg::Write { path: path.clone(), body: "a\n".into(), new: false }, news_at(at));
     d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Ok("a\n".into()) })), news_at(at));
     d.update(Msg::News(News::Writes(Told::Ended { path: path.clone(), done: 1 })), news_at(at));
@@ -541,7 +540,8 @@ fn news_at(local: chrono::DateTime<chrono::Local>) -> core_shared::At {
 
 // MSG-3, COMP-5: the group takes the time of the message of the root as a parameter of its update
 // and gives each child the part of it that the child takes: the library the local time of a write,
-// the tree the instant of the hint of its strip.
+// the tree the instant of the hint of its strip, the editor the instant of a touch, the undo
+// history the local time of a save, the read view the instant of a soft stop (#302).
 #[test]
 fn each_child_takes_the_time_that_the_group_got() {
     let mut d = group();
@@ -551,6 +551,31 @@ fn each_child_takes_the_time_that_the_group_got() {
     assert_eq!(d.files().notes().iter().find(|n| n.path == path).map(|n| n.modified), Some(at.local), "the write is of the local time");
     d.update(Msg::Tree(core_tree::Msg::NextView), at);
     assert_eq!(d.tree_view().hint_until, Some(at.instant + Duration::from_millis(2500)), "the hint is of the instant");
+    d.update(Msg::Editor(editor::Msg::Touch), at);
+    assert_eq!(d.writer().last_edit(), Some(at.instant), "the touch is of the instant");
+    let mut log = Loglet::default();
+    log.record(ot::Op::diff("a", "ab"));
+    d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into() }), at);
+    assert_eq!(d.logs().get("docs/a.md").map(|doc| doc.at), Some(at.local), "the save is of the local time");
+    let quick = core_shared::At { instant: at.instant + Duration::from_millis(150), ..at };
+    assert_eq!(table_presses(&mut d, at, quick), (4, 10), "the read view takes the instant: a quick second press goes on");
+}
+
+/// Two presses of `select_right` at the right edge of a cell of a table in the read view, at
+/// `first` and at `second`: where the cursor ends (PANES-42).
+fn table_presses(d: &mut Docs, first: core_shared::At, second: core_shared::At) -> (usize, usize) {
+    let lines = ["```", "┌──────┬──────────┐", "│ Name │ Value    │", "├──────┼──────────┤", "│ a    │ first    │", "└──────┴──────────┘", "```"];
+    let src = lines.iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
+    let change = DocumentChange { key: 1, path: "/r/t.md".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    d.update(Msg::Editor(editor::Msg::Document(Box::new(change))), first);
+    for msg in [read::Msg::Place { row: 4, col: 4 }, read::Msg::Select, read::Msg::Place { row: 4, col: 8 }] {
+        d.update(Msg::Reader(msg), first);
+    }
+    for at in [first, second] {
+        d.update(Msg::Reader(read::Msg::MoveCol { right: true }), at);
+        d.update(Msg::Reader(read::Msg::SoftStop { act: "select_right", before: (4, 8) }), at);
+    }
+    d.writer().view().cursor()
 }
 
 // COMP-6, DOC-9: the group gives the news of the library to it: the answer of the open of now goes

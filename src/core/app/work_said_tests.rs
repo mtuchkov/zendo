@@ -181,10 +181,7 @@ fn the_root_does_what_the_docs_group_tells() {
     files_apply::docs_msg(
         &mut app,
         &mut cmds,
-        docs::Msg::Editor(editor::Msg::Saved {
-            path: path.clone(),
-            at: chrono::Local::now(),
-        }),
+        docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }),
     );
     files_apply::docs_msg(
         &mut app,

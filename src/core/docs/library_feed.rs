@@ -26,7 +26,7 @@ impl Docs {
     fn library_update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         let outs = self.library.update(msg, at);
         outs.into_iter()
-            .flat_map(|out| super::moves::library_said(self, out))
+            .flat_map(|out| super::moves::library_said(self, out, at))
             .collect()
     }
 
@@ -53,7 +53,7 @@ impl Docs {
         let into_editors = |docs: &mut Self, out: &LibraryOut| {
             let loaded = matches!(out, LibraryOut::Loaded);
             if loaded {
-                super::backups::loaded_into_editors(docs)
+                super::backups::loaded_into_editors(docs, at)
             } else {
                 Vec::new()
             }
@@ -143,10 +143,10 @@ impl Docs {
                     path: path.clone(),
                     kept: blocks,
                 };
-                let told = editor::update(&mut self.writer, blocks);
+                let told = editor::update(&mut self.writer, blocks, at);
                 said.extend(told.into_iter().map(super::editor_said));
             }
-            said.extend(super::moves::library_said(self, out));
+            said.extend(super::moves::library_said(self, out, at));
         }
         said
     }

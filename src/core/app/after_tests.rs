@@ -2,7 +2,7 @@
 //! and of the key that the draw fills (VIEW-8, KEYMAP-11, SESSIONS-20).
 use super::{App, Pass, Row, thread_after, transcript_after};
 use crate::core::app::new::tests;
-use crate::core::app::{events, files_apply, step};
+use crate::core::app::{At, Msg, events, files_apply, step};
 use crate::core::{agent, docs, editor, link, terms_io};
 use crate::keys::{KeyConfig, Pane};
 use crate::session::{Fact, State};
@@ -67,7 +67,13 @@ fn the_spinner_of_the_start_of_the_agent_turns_since_the_last_edit() {
     step::run(&mut app, |a, c| {
         events::agent_msg(a, c, agent::Msg::Link(start))
     });
-    let touch = docs::Msg::Editor(editor::Msg::Touch(edit));
+    // The edit comes in a step at its time: the editor takes the time of the step (MSG-3).
+    let at = At {
+        instant: edit,
+        ..app.now
+    };
+    step::update(&mut app, Msg::Tick, at);
+    let touch = docs::Msg::Editor(editor::Msg::Touch);
     step::run(&mut app, |a, c| files_apply::docs_msg(a, c, touch));
     let rows = transcript_after(&app, Pass::Front, 90);
     let row = rows.last().expect("a row after the items");

@@ -210,7 +210,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         paste_into_chat(app, cmds, s);
     } else if app.docs.writer().mode() == Mode::Write {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::TypeStr(s.to_string())));
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch(app.now.instant)));
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     }
 }
 

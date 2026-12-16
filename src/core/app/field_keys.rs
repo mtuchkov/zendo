@@ -114,11 +114,7 @@ pub(crate) fn clipboard(
                 cmds,
                 docs::Msg::Editor(editor::Msg::TypeStr(text.to_string())),
             );
-            files_apply::docs_msg(
-                app,
-                cmds,
-                docs::Msg::Editor(editor::Msg::Touch(app.now.instant)),
-            );
+            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
         }
         (PasteInto::Field, _, Some(text)) => drop(paste_into_field(app, cmds, &text)),
         (_, _, None) => info::flash(app, "the clipboard is empty, or zendo cannot read it here"),

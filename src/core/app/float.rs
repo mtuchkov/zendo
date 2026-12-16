@@ -18,7 +18,7 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
     }
     // The new note is the latest wish of the user: a step file that waits opens no more (A5R-30).
     steps::drop_step_read(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::OpenFloat { at: app.now.local, error: app.cfg.notes_off.clone() }));
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::OpenFloat { error: app.cfg.notes_off.clone() }));
 }
 
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.

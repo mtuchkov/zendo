@@ -30,11 +30,7 @@ pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: 
         _ => false,
     };
     if took && pane == Pane::Write {
-        files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Editor(editor::Msg::Touch(app.now.instant)),
-        );
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     }
     took
 }

@@ -39,11 +39,7 @@ pub(crate) fn key_write(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         None => write_key(app, cmds, k),
     };
     if edited {
-        files_apply::docs_msg(
-            app,
-            cmds,
-            docs::Msg::Editor(editor::Msg::Touch(app.now.instant)),
-        );
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     }
 }
 
@@ -125,7 +121,7 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
     };
     let width = fit::text_width(app);
     let prose = !app.docs.writer().file().is_some_and(code::is_code);
-    let (today, dates) = (app.now.today(), app.machine.dates);
+    let dates = app.machine.dates;
     edit(
         app,
         cmds,
@@ -133,7 +129,6 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
             c,
             prose,
             width,
-            today,
             dates,
         },
     );

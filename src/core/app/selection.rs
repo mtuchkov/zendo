@@ -242,7 +242,7 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane
     let Some(text) = text else { return false };
     cmds.copy(text);
     if pane == Pane::Write && cut {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch(app.now.instant)));
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     }
     count::did(app, cmds, Pane::Selected, act.name());
     true

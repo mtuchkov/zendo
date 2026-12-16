@@ -14,15 +14,24 @@ fn put(rel: &str) -> Msg {
         rel: rel.into(),
         log: loglet("a", "ab"),
         text: "ab".into(),
-        at: chrono::Local::now(),
     }
 }
 
 /// The history with the loglet of `rel`.
 fn with(rel: &str) -> Logs {
     let mut logs = Logs::default();
-    assert_eq!(logs.update(put(rel)), [Out::Changed]);
+    assert_eq!(logs.update(put(rel), chrono::Local::now()), [Out::Changed]);
     logs
+}
+
+// MSG-3, COMP-4 (#302): the history takes the time of the save as a parameter of its update, and
+// keeps it as the time of the loglet; its message holds no time.
+#[test]
+fn the_history_takes_the_time_of_its_update() {
+    let mut logs = Logs::default();
+    let at = chrono::Local::now() - chrono::Duration::days(3);
+    assert_eq!(logs.update(put("docs/a.md"), at), [Out::Changed]);
+    assert_eq!(logs.get("docs/a.md").map(|doc| doc.at), Some(at));
 }
 
 // UNDO-4, COMP-4: a save keeps the loglet of the document and its text, and the history file is
@@ -40,8 +49,14 @@ fn a_save_keeps_the_loglet_and_the_file_is_written() {
 #[test]
 fn the_history_of_a_deleted_document_goes() {
     let mut logs = with("docs/a.md");
-    assert_eq!(logs.update(Msg::Remove("docs/b.md".into())), []);
-    assert_eq!(logs.update(Msg::Remove("docs/a.md".into())), [Out::Changed]);
+    assert_eq!(
+        logs.update(Msg::Remove("docs/b.md".into()), chrono::Local::now()),
+        []
+    );
+    assert_eq!(
+        logs.update(Msg::Remove("docs/a.md".into()), chrono::Local::now()),
+        [Out::Changed]
+    );
     assert!(logs.get("docs/a.md").is_none());
 }
 
@@ -54,9 +69,12 @@ fn the_history_follows_a_new_name() {
         old: old.into(),
         new: new.into(),
     };
-    assert_eq!(logs.update(rename("docs/b.md", "docs/c.md")), []);
     assert_eq!(
-        logs.update(rename("docs/a.md", "docs/d.md")),
+        logs.update(rename("docs/b.md", "docs/c.md"), chrono::Local::now()),
+        []
+    );
+    assert_eq!(
+        logs.update(rename("docs/a.md", "docs/d.md"), chrono::Local::now()),
         [Out::Changed]
     );
     assert!(logs.get("docs/a.md").is_none() && logs.get("docs/d.md").is_some());
@@ -68,7 +86,10 @@ fn the_history_follows_a_new_name() {
 fn the_saved_histories_come_at_the_start() {
     let mut logs = with("docs/a.md");
     let saved = with("docs/b.md").view();
-    assert_eq!(logs.update(Msg::Loaded(Box::new(saved))), []);
+    assert_eq!(
+        logs.update(Msg::Loaded(Box::new(saved)), chrono::Local::now()),
+        []
+    );
     assert!(logs.get("docs/a.md").is_none() && logs.get("docs/b.md").is_some());
 }
 
@@ -83,9 +104,8 @@ fn the_oldest_documents_go() {
             rel: format!("docs/{i}.md"),
             log: loglet("", "x"),
             text: "x".into(),
-            at,
         };
-        assert_eq!(logs.update(msg), [Out::Changed]);
+        assert_eq!(logs.update(msg, at), [Out::Changed]);
     }
     assert_eq!(logs.view().len(), MAX_DOCS);
     assert!(
@@ -101,8 +121,7 @@ fn an_empty_loglet_goes() {
         rel: "docs/a.md".into(),
         log: Loglet::default(),
         text: "ab".into(),
-        at: chrono::Local::now(),
     };
-    assert_eq!(logs.update(empty), [Out::Changed]);
+    assert_eq!(logs.update(empty, chrono::Local::now()), [Out::Changed]);
     assert!(logs.get("docs/a.md").is_none());
 }
