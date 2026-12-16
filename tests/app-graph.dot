@@ -10786,6 +10786,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::app::sub::fn" [label="uses"];
   "runtime::driver::Driver" -> "core::app::target::Target" [label="uses"];
   "runtime::driver::Driver" -> "core::attention::Msg" [label="uses"];
+  "runtime::driver::Driver" -> "core::background::Background" [label="reads"];
   "runtime::driver::Driver" -> "core::background::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::conflicts::Cmd" [label="uses"];
@@ -10917,6 +10918,7 @@ digraph app {
   "runtime::exit::fn" -> "core::app::query::fn" [label="uses"];
   "runtime::exit::fn" -> "core::app::step::fn" [label="uses"];
   "runtime::exit::fn" -> "core::docs::cmd::Cmd" [label="uses"];
+  "runtime::exit::fn" -> "core::docs::Docs" [label="reads"];
   "runtime::exit::fn" -> "core::ending::Msg" [label="uses"];
   "runtime::exit::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::exit::fn" -> "core::status::Msg" [label="uses"];

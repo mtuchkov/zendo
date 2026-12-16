@@ -113,7 +113,8 @@ fn reads_the_root(index: &Index, module: &[String], sig: &syn::Signature) -> boo
 /// The free node of `core::app::query` when each of its functions is a query of the root: it
 /// reads `&App`, changes nothing and gives a value (CORE-3). `graph_cross_edges` does not count a
 /// call of the runtime into it, as it does not count a type of the seam: it is the door of the
-/// seam. A function of another kind in the module closes the door.
+/// seam. A function of another kind, a constant or a static in the module closes the door: the
+/// free node stands for them too.
 fn query_door(
     graph: &Graph,
     index: &Index,
@@ -122,13 +123,19 @@ fn query_door(
 ) -> Option<usize> {
     let (mut any, mut all) = (false, true);
     for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
-        walk(&source.tree.items, &source.module, &mut |item, module| {
-            if let syn::Item::Fn(f) = item {
-                let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
-                any = true;
-                all &= query && reads_the_root(index, module, &f.sig);
-            }
-        });
+        walk(
+            &source.tree.items,
+            &source.module,
+            &mut |item, module| match item {
+                syn::Item::Fn(f) => {
+                    let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
+                    any = true;
+                    all &= query && reads_the_root(index, module, &f.sig);
+                }
+                syn::Item::Const(_) | syn::Item::Static(_) => all = false,
+                _ => {}
+            },
+        );
     }
     let free = |n: &Node| n.kind == Kind::Free && n.module == QUERY_MODULE;
     (any && all).then(|| graph.nodes.iter().position(free))?
@@ -151,7 +158,7 @@ fn paths_of(item: &syn::Item) -> Vec<(Vec<String>, usize)> {
 
 /// The types that the signatures of the seam functions and of the queries of the core name: the
 /// model that the runtime holds to call `update` and the view, the arguments of `init` (CORE-6),
-/// and the values of the queries.
+/// and the values of the queries, but a model that a query gives.
 fn signature_types(
     graph: &Graph,
     index: &Index,
@@ -163,16 +170,23 @@ fn signature_types(
         walk(&source.tree.items, &source.module, &mut |item, module| {
             let syn::Item::Fn(f) = item else { return };
             let name = f.sig.ident.to_string();
-            if !seam(module, &name) && !queries.contains(&(module.to_vec(), name)) {
+            let query = !seam(module, &name);
+            if query && !queries.contains(&(module.to_vec(), name)) {
                 return;
             }
-            let mut paths = Paths::default();
-            paths.visit_signature(&f.sig);
-            let types = paths
-                .0
-                .iter()
-                .filter_map(|(p, _)| index.resolve(module, p, None));
-            found.extend(types.filter(|&n| graph.nodes[n].kind != Kind::Free));
+            let (mut inputs, mut output) = (Paths::default(), Paths::default());
+            f.sig.inputs.iter().for_each(|i| inputs.visit_fn_arg(i));
+            output.visit_return_type(&f.sig.output);
+            let resolve = |(p, _): &(Vec<String>, usize)| index.resolve(module, p, None);
+            let types = inputs.0.iter().filter_map(resolve);
+            // A model that a query gives is no type of the seam: a read of it counts (COMP-2).
+            let given = output.0.iter().filter_map(resolve);
+            let given = given.filter(|n| !(query && graph.models.contains(n)));
+            found.extend(
+                types
+                    .chain(given)
+                    .filter(|&n| graph.nodes[n].kind != Kind::Free),
+            );
         });
     }
     found

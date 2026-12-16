@@ -822,6 +822,63 @@ fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
         [other_pair, query_pair],
         "a read of a child is no query of the root"
     );
+    let unit = format!("{query}pub fn look(app: &crate::core::app::App) {{}}\n");
+    assert_eq!(
+        with(&unit),
+        [other_pair, query_pair],
+        "a function with no value is no query"
+    );
+    for item in ["pub const N: usize = 1;", "pub static N: usize = 1;"] {
+        assert_eq!(
+            with(&format!("{query}{item}\n")),
+            [other_pair, query_pair],
+            "a constant or a static closes the door: {item}"
+        );
+    }
+}
+
+// CORE-3 (issue #188): the door of the queries is a door of the runtime only: a call into
+// `core::app::query` from another top module still counts in `graph_cross_edges`.
+#[test]
+fn a_call_of_a_query_from_another_top_module_counts() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
+    let docs =
+        "pub fn d(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
+    let graph = tree(&[("core::app::query", query), ("docs", docs)], &[]);
+    let pairs = pairs_of(&graph, "graph_cross_edges");
+    assert!(
+        pairs.contains(&"docs::fn → core::app::query::fn (uses)".to_string()),
+        "{pairs:?}"
+    );
+}
+
+// COMP-2, CORE-3 (issue #188): a method call or a field read on the value of a query of the root
+// reads the type of that value, as the same read through the field of `App` does: it counts in
+// `graph_cross_edges` and `graph_foreign_reads`, and a model that a query gives does not become a
+// type of the seam. A query of a plain value adds no read.
+#[test]
+fn a_read_through_a_query_of_the_root_counts() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
+                 pub fn a(app: &crate::core::app::App) -> &crate::core::a::A { todo!() }\n";
+    let read = "runtime::fn → core::a::A (reads)";
+    let pairs = |runtime: &str| {
+        let graph = tree(&[("core::app::query", query), ("runtime", runtime)], &[]);
+        let foreign = pairs_of(&graph, "graph_foreign_reads");
+        (pairs_of(&graph, "graph_cross_edges"), foreign)
+    };
+    let plain =
+        "pub fn run(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
+    assert_eq!(pairs(plain), (vec![], vec![]), "a plain value is no read");
+    let call = "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).count() }\n";
+    let field =
+        "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).n }\n";
+    let bound = "pub fn run(app: &crate::core::app::App) -> usize {\n\
+                 let a = crate::core::app::query::a(app); a.count() }\n";
+    for runtime in [call, field, bound] {
+        let (cross, foreign) = pairs(runtime);
+        assert_eq!(cross, [read], "{runtime}");
+        assert_eq!(foreign, [read], "{runtime}");
+    }
 }
 
 // COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a

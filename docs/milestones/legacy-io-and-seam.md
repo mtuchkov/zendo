@@ -14,8 +14,7 @@ Phase 3 of [the structural refactor](structural-refactor.md), planned in
 [issue #188](https://github.com/mtuchkov/zendo/issues/188). The core still names the modules that
 do IO, and the runtime and the tests still call functions of the core past `update`. This
 milestone moves that IO out of the core and closes the seam, so that the core and the runtime can
-become crates of their own in phase 6. It changes the structure of the code, not what the user
-sees.
+become crates in phase 6. It changes the structure of the code, not what the user sees.
 
 ## Scope
 
@@ -34,7 +33,8 @@ In scope:
   - the counters of the view leave the core with their thread-local cells (`text::counts`);
   - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
     `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
-- `App` gets one query for each of its 25 public fields, and the fields become private.
+- `App` gets a query for 22 of its 25 public fields and `root`, and they become private;
+  `state`, `keys` and `responsiveness`, typed outside the core, wait for step 12 and later.
 - Each function that performs the commands of a component returns the answer typed by its owner
   ([ADR 0043](../architecture/decisions/0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md),
   COMP-6).
@@ -81,8 +81,7 @@ Until the end of the phase:
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
   `graph_cross_edges`.
-- Step 8 reads `App` through `core::app::query`; `state`, `keys` and `responsiveness`, typed
-  outside the core, get no query, and the unit tests read `state`.
+- Step 8 reads `App` through `core::app::query`; the unit tests still read `state`.
 - Steps 19 to 21 type what `perform` calls for `docs`, `conflicts`, `agent`, `background`,
   `agent_log`, `lsp`, `codex_trust`, `link_open`, `tips`, `syntax_ask`, `rekey`, `fonts` and
   `base_pick`; for a command of the root, a function gives the data of the message, which
