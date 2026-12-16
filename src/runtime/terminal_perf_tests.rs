@@ -1,0 +1,338 @@
+//! The acceptance test of the time budget (BUDGET-1, BUDGET-6) in the loop of the program: the real
+//! loop, executor and disk, a test terminal, and generated data in a folder of the test. The user
+//! opens and browses large documents, writes in them and saves, browses a long transcript in the
+//! chat, and opens a large tree. The budget of zero makes each cycle and each `update` a record of
+//! the telemetry (BUDGET-2). Each step has a reference, its longest cycle on `main` rounded up to the
+//! next whole millisecond, and a gate 20 % above it (`terminal_perf_reference_tests.rs`): a step
+//! fails when its longest cycle, the best of up to three runs, is above its gate. The budget of
+//! 8 ms for a cycle (BUDGET-1) and the 4 ms of an `update` (BUDGET-6) are printed for each step
+//! and fail no step: on `main` the chat on a long transcript and the open of every folder of a
+//! large tree (`*`) are over them, known.
+//!
+//! A build with debug checks is slower than the program, so a debug build skips the runs:
+//! `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1` runs them
+//! and prints the numbers of each step; `.githooks/perf-compare.sh` compares two revisions.
+use super::start::begin_with;
+use super::*;
+use crate::runtime::budget::BUDGET;
+use crate::runtime::frames::Hold;
+use crate::runtime::perform::Context;
+use ratatui::backend::TestBackend;
+use reference::{Bound, Verdict, bound, change};
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+use user::{Frames, HEIGHT, Step, User, WIDTH, Watched};
+
+#[path = "terminal_perf_data_tests.rs"]
+mod data;
+#[path = "terminal_perf_reference_tests.rs"]
+mod reference;
+#[path = "terminal_perf_steps_tests.rs"]
+mod steps;
+#[path = "terminal_perf_user_tests.rs"]
+mod user;
+
+/// The budget of a cycle (BUDGET-1), and half of it, where an `update` gets a record of its own
+/// (BUDGET-6), in microseconds: information for each step.
+const BUDGET_MICROS: u64 = BUDGET.as_micros() as u64;
+const UPDATE_MICROS: u64 = BUDGET_MICROS / 2;
+
+thread_local! {
+    /// The data folder of the telemetry of the run of this thread, for `begin_perf`.
+    static DATA: std::cell::RefCell<PathBuf> = const { std::cell::RefCell::new(PathBuf::new()) };
+}
+
+/// The channel of the messages of the services of the loop that runs: one loop runs at a time
+/// (`serial(shown)`).
+static RESULTS: std::sync::Mutex<Option<mpsc::UnboundedSender<Msg>>> = std::sync::Mutex::new(None);
+
+/// The executor of the program on the disk, with the telemetry in `DATA` and a budget of zero: each
+/// cycle and each `update` is a record with its time.
+fn begin_perf(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
+    *RESULTS.lock().unwrap() = Some(results.clone());
+    let executor = begin_with(app, start, results, |app, results| Executor::start(Context::new(app.cfg.root.clone()), results));
+    executor.set_telemetry(crate::telemetry::Telemetry::start(&DATA.with(|data| data.borrow().clone()), std::process::id()));
+    executor.set_budget(crate::runtime::budget::Budget::each_cycle());
+    executor
+}
+
+/// The folder of a run, which an earlier run left nothing in: `.git` and the config of the app,
+/// with no music and no tips. The end of the thread of the test removes it.
+fn root(name: &str) -> PathBuf {
+    let root = crate::test_folder::temp(name);
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join(".git/objects")).unwrap();
+    std::fs::create_dir_all(root.join(".git/refs")).unwrap();
+    std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    std::fs::write(root.join("zendo-config.toml"), "music = false\ntips = false\n").unwrap();
+    root
+}
+
+/// The app of the program in `root`, with the agent `/bin/false` or `offline`, and its first
+/// commands, with the size of the terminal.
+fn app_at(root: &Path, offline: bool) -> (App, Vec<crate::core::app::Cmd>) {
+    let user_config = root.join("zendo-config.toml");
+    let config = crate::core::app::Config { root: root.to_path_buf(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
+    let locks = Context::new(root.to_path_buf()).locks;
+    let user = crate::setup::config::layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
+    crate::runtime::syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
+    let (mut app, first) = crate::core::app::new::init(config, &user, crate::core::app::Machine { locks, ..crate::runtime::machine() }, clock::now(), crate::runtime::app_identity(), false);
+    let sized = crate::core::app::step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
+    (app, first.into_iter().chain(sized).collect())
+}
+
+/// The loop of `app` from the commands `first`, with the user of `script`, until the script ends
+/// and quits: the steps of the script, and the records of the telemetry in `root`.
+async fn drive(app: &mut App, first: Vec<crate::core::app::Cmd>, root: &Path, script: impl FnOnce(&mut User) + Send + 'static) -> (Vec<Step>, Vec<Value>) {
+    let data = root.join("telemetry-data");
+    DATA.with(|cell| *cell.borrow_mut() = data.clone());
+    // The loop runs on this thread: its cycles leave out the waits for a CPU of a loaded machine.
+    crate::runtime::budget::without_stalls();
+    tests::forget_the_waits();
+    let mut start = Start { first, ..Start::default() };
+    tests::plays_nothing(&mut start);
+    let (frames, (keys_tx, mut keys)) = (Frames::default(), mpsc::unbounded_channel());
+    let (watched, began) = (frames.clone(), (Instant::now(), chrono::Utc::now()));
+    let user = std::thread::spawn(move || {
+        // The loop has its channel of the services when its first frame is out.
+        let mut user = User::new(keys_tx.clone(), watched, began);
+        user.shows(began.0, "the first frame", |_| true);
+        user.with_results(RESULTS.lock().unwrap().clone());
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&mut user)));
+        let _ = keys_tx.send(tests::quit_key());
+        done.map(|()| user.steps)
+    });
+    let terminal = ratatui::Terminal::new(Watched(TestBackend::new(WIDTH, HEIGHT), frames)).unwrap();
+    let ran = run_on((terminal, std::io::sink(), Hold::EachFrame), app, &mut keys, &mut start, begin_perf);
+    let ended = tokio::time::timeout(tests::ENDS_WITHIN.saturating_mul(5), ran).await.expect("the loop ends");
+    let steps = tokio::task::spawn_blocking(move || user.join()).await.unwrap().expect("the user thread");
+    let steps = steps.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+    assert!(ended.is_ok(), "{ended:?}");
+    let last = steps.last().map(|step| step.to - chrono::Duration::milliseconds(1));
+    let records = crate::telemetry::read_when(&data, tests::WITHIN, |records| records.iter().any(|record| at_of(record).is_some_and(|at| last.is_none_or(|last| at >= last))));
+    (steps, records)
+}
+
+/// The numbers of a step: its cycles, the longest cycle and the longest `update`, in microseconds,
+/// with what they held, and its time.
+struct Numbers {
+    step: String,
+    cycles: usize,
+    cycle: u64,
+    update: u64,
+    what: String,
+    took: Duration,
+}
+
+/// The time of a record of the telemetry.
+fn at_of(record: &Value) -> Option<chrono::DateTime<chrono::Utc>> {
+    record["at"].as_str().and_then(|at| chrono::DateTime::parse_from_rfc3339(at).ok()).map(|at| at.with_timezone(&chrono::Utc))
+}
+
+fn micros(record: &Value) -> u64 {
+    record["micros"].as_u64().unwrap_or(0)
+}
+
+/// The numbers of each step from the records of its time.
+fn numbers(steps: &[Step], records: &[Value]) -> Vec<Numbers> {
+    let of = |step: &Step, kind: &str| -> Vec<&Value> {
+        // A record has the millisecond of its time; a step starts in a millisecond of its own.
+        let from = step.from.timestamp_millis();
+        let inside = |record: &&Value| at_of(record).is_some_and(|at| at.timestamp_millis() >= from && at <= step.to);
+        records.iter().filter(|record| record["kind"] == kind).filter(inside).collect()
+    };
+    let numbers = |step: &Step| {
+        let (cycles, updates) = (of(step, "slow_cycle"), of(step, "slow_update"));
+        let longest = cycles.iter().max_by_key(|record| micros(record));
+        let slowest = updates.iter().max_by_key(|record| micros(record));
+        let what = format!("cycle {}, update {}", longest.map_or(Value::Null, |record| record["messages"].clone()), slowest.map_or(Value::Null, |record| record["message"].clone()));
+        Numbers { step: step.name.clone(), cycles: cycles.len(), cycle: longest.map_or(0, |record| micros(record)), update: slowest.map_or(0, |record| micros(record)), what, took: step.took }
+    };
+    steps.iter().map(numbers).collect()
+}
+
+/// The report of the best numbers of a step against its bound, with the budget as information.
+fn report(n: &Numbers, bound: Bound, verdict: Verdict) -> String {
+    let ms = |micros: u64| format!("{:.3} ms", micros as f64 / 1_000.0);
+    let budget = |value: u64, of: u64| if value <= of { format!("within {}", ms(of)) } else { format!("over {}", ms(of)) };
+    format!(
+        "{}: cycle {} (reference {}, gate {}, {:+.1} %): {}; information: cycle {} of BUDGET-1, update {} {} of BUDGET-6; {} cycles, {} ms; {}",
+        n.step,
+        ms(n.cycle),
+        ms(bound.reference),
+        ms(bound.gate),
+        change(bound.reference, n.cycle),
+        verdict.word(),
+        budget(n.cycle, BUDGET_MICROS),
+        ms(n.update),
+        budget(n.update, UPDATE_MICROS),
+        n.cycles,
+        n.took.as_millis(),
+        n.what
+    )
+}
+
+/// Prints the numbers `numbers` of the run `run` of `test` against their bounds, and checks them:
+/// each step has its cycles and its reference, and no longest cycle is above its gate. The budget
+/// fails no step.
+fn checked(test: &str, run: usize, numbers: &[Numbers]) -> Result<(), String> {
+    let empty: Vec<&str> = numbers.iter().filter(|n| n.cycles == 0).map(|n| n.step.as_str()).collect();
+    assert!(empty.is_empty(), "a step with no cycle: {empty:?}");
+    let failed: Vec<String> = numbers
+        .iter()
+        .filter_map(|n| {
+            let Some(bound) = bound(test, &n.step) else {
+                return Some(format!("{}: no reference", n.step));
+            };
+            let verdict = Verdict::of(bound, n.cycle);
+            let line = report(n, bound, verdict);
+            eprintln!("{test} after run {run}: {line}");
+            (verdict == Verdict::Over).then_some(line)
+        })
+        .collect();
+    failed.is_empty().then_some(()).ok_or_else(|| format!("{test}, after run {run}, over the gate: {failed:#?}"))
+}
+
+/// Prints the line of each step of a run for `.githooks/perf-compare.sh`: test, step, longest
+/// cycle, longest `update`, cycles, time in ms, run, reference and gate, separated by tabs.
+fn printed(test: &str, run: usize, numbers: &[Numbers]) {
+    for n in numbers {
+        let bound = bound(test, &n.step).unwrap_or(Bound { reference: 0, gate: 0 });
+        println!("PERF\t{test}\t{}\t{}\t{}\t{}\t{}\t{run}\t{}\t{}", n.step, n.cycle, n.update, n.cycles, n.took.as_millis(), bound.reference, bound.gate);
+    }
+}
+
+/// Keeps in `best` the least longest cycle and the least longest `update` of each step of `numbers`.
+fn kept(best: &mut Vec<Numbers>, numbers: Vec<Numbers>) {
+    for n in numbers {
+        match best.iter_mut().find(|b| b.step == n.step) {
+            Some(b) if n.cycle < b.cycle => *b = Numbers { update: n.update.min(b.update), ..n },
+            Some(b) => b.update = b.update.min(n.update),
+            None => best.push(n),
+        }
+    }
+}
+
+/// Runs `run` at most three times, one after the other (AGENTS.md, Tests), and keeps the best
+/// numbers of each step: the test passes after the first run at which no step is over its gate.
+async fn best_of_three<F: std::future::Future<Output = Vec<Numbers>>>(test: &str, mut run: impl FnMut() -> F) {
+    if cfg!(debug_assertions) {
+        eprintln!("{test}: skipped in a debug build; run it with `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1`");
+        return;
+    }
+    let best = std::cell::RefCell::new(Vec::new());
+    let mut count = 0;
+    crate::testing::within_three_runs(|| {
+        count += 1;
+        let (number, ran, best) = (count, run(), &best);
+        async move {
+            let numbers = ran.await;
+            printed(test, number, &numbers);
+            let mut best = best.borrow_mut();
+            kept(&mut best, numbers);
+            checked(test, number, &best)
+        }
+    })
+    .await;
+}
+
+/// A run of the document of `bytes` bytes: opened, browsed in read mode and in write mode, written
+/// in and saved.
+async fn document_run(test: &str, bytes: usize) -> Vec<Numbers> {
+    let root = root(test);
+    let file = root.join("large.md");
+    std::fs::write(&file, data::markdown(bytes)).unwrap();
+    let (mut app, mut first) = app_at(&root, true);
+    let ((), opened) = crate::core::app::step::run(&mut app, |app, cmds| {
+        crate::core::app::files::open_file(app, cmds, file.clone());
+        app.focus = crate::core::app::Focus::Note;
+    });
+    first.extend(opened);
+    let (steps, records) = drive(&mut app, first, &root, move |user| steps::document(user, &file)).await;
+    let _ = std::fs::remove_dir_all(&root);
+    numbers(&steps, &records)
+}
+
+// BUDGET-1, BUDGET-6: a document of 10 MB opens, scrolls with the wheel and by pages, goes to its
+// end and its top, in read mode and in write mode, takes typed keys and saves, with the longest
+// cycle of each step within its gate.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_document_of_10_mb_stays_within_its_gates() {
+    let test = "perf-document-10-mb";
+    best_of_three(test, || document_run(test, 10 << 20)).await;
+}
+
+// BUDGET-1, BUDGET-6: as for 10 MB, with a document of 50 MB.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_document_of_50_mb_stays_within_its_gates() {
+    let test = "perf-document-50-mb";
+    best_of_three(test, || document_run(test, 50 << 20)).await;
+}
+
+/// A run of the transcript of the largest real session: the events come to the core as the agent
+/// sends them, then the user opens the chat and browses the transcript while more events come.
+async fn transcript_run(test: &str) -> Vec<Numbers> {
+    let root = root(test);
+    let (mut app, mut first) = app_at(&root, false);
+    let key = crate::core::app::info::key(&app);
+    for event in data::transcript(&key, &data::LARGEST) {
+        first.extend(crate::core::app::step::update(&mut app, Msg::Agent(event), clock::now()));
+    }
+    let more = data::transcript(&key, &data::Shape { users: 20, answers: 40, tools: 40 });
+    let (steps, records) = drive(&mut app, first, &root, move |user| steps::transcript(user, more)).await;
+    let _ = std::fs::remove_dir_all(&root);
+    numbers(&steps, &records)
+}
+
+// BUDGET-1, BUDGET-6: the chat opens on a transcript of the size and the shape of the largest real
+// session, takes more events of the agent, scrolls with the wheel and by pages, and goes to the top
+// and the end of the transcript, with the longest cycle of each step within its gate.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn a_long_transcript_stays_within_its_gates() {
+    let test = "perf-transcript";
+    best_of_three(test, || transcript_run(test)).await;
+}
+
+/// A run of the tree of 5,000 files: the tree opens and scans, opens each folder, and goes to its
+/// end and its top.
+async fn tree_run(test: &str) -> Vec<Numbers> {
+    let root = root(test);
+    data::tree(&root, 50);
+    let (mut app, first) = app_at(&root, true);
+    let (steps, records) = drive(&mut app, first, &root, steps::tree).await;
+    let _ = std::fs::remove_dir_all(&root);
+    numbers(&steps, &records)
+}
+
+// BUDGET-1, BUDGET-6: the tree of a folder of 5,000 files opens, scans, opens each folder, and goes
+// to its end and its top, with the longest cycle of each step within its gate.
+#[tokio::test]
+#[serial_test::serial(shown)]
+async fn the_scan_of_a_large_tree_stays_within_its_gates() {
+    let test = "perf-tree";
+    best_of_three(test, || tree_run(test)).await;
+}
+
+// BUDGET-1, BUDGET-6: the reference of a step is its longest cycle on `main` rounded up to the
+// next whole millisecond, and its gate is the reference +20 %: a step whose longest cycle is above
+// its gate fails, a step at its gate passes, and a step with no reference fails. A step faster than
+// its reference by a whole millisecond or more asks for a lower reference and passes. The budget of
+// a cycle (BUDGET-1) and of an `update` (BUDGET-6) is information and fails no step.
+#[test]
+fn a_step_over_its_gate_fails_the_check() {
+    assert_eq!(bound("perf-tree", "tree_expand"), Some(Bound { reference: 11_000, gate: 13_200 }), "10,124 us on main");
+    assert_eq!(bound("perf-tree", "tree_rows"), Some(Bound { reference: 1_000, gate: 1_200 }), "621 us on main");
+    let two = Bound::of_millis(2);
+    assert_eq!([Verdict::of(two, 2_400), Verdict::of(two, 2_401)], [Verdict::Within, Verdict::Over], "the gate of 2 ms is 2.4 ms");
+    assert_eq!([Verdict::of(two, 1_001), Verdict::of(two, 1_000)], [Verdict::Within, Verdict::Lower], "faster by a whole millisecond");
+    let step = |name: &str, (cycle, update): (u64, u64)| Numbers { step: name.into(), cycles: 1, cycle, update, what: String::new(), took: Duration::ZERO };
+    let check = |name: &str, numbers: (u64, u64)| checked("perf-tree", 1, &[step(name, numbers)]);
+    assert!(check("tree_expand", (13_200, 9_000)).is_ok(), "at its gate, over the budget of a cycle and of an `update`");
+    assert!(check("tree_expand", (13_201, 100)).is_err(), "over its gate");
+    assert!(check("tree_rows", (1_201, 100)).is_err(), "over a gate of 1.2 ms");
+    assert!(check("tree_expand", (5_000, 100)).is_ok(), "faster: lower the reference");
+    assert!(check("no_such_step", (100, 100)).is_err(), "no reference");
+}

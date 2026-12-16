@@ -1,7 +1,9 @@
 //! AGENTS.md, Boyscout review: `.githooks/boyscout.sh` checks that a pull request commits
 //! `.boyscout/pr-<number>.boyscout`, in which an architect (part I, TEA) and a reviewer (part II,
 //! requirements) reviewed the change and a critic agreed with each part, with no code of the pull
-//! request after the review and no file that `main` holds.
+//! request after the review and no file that `main` holds; part III holds the table of
+//! `.githooks/perf-compare.sh` with no step over its gate, or names the top pull request of the
+//! stack whose file holds it.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -40,12 +42,15 @@ fn repo(name: &str) -> PathBuf {
     dir
 }
 
-/// The evidence of a review of `reviewed`, with the critic of part II and `rest` after the parts;
-/// the file of `main` goes.
+/// Part III of the evidence: the table of `.githooks/perf-compare.sh`, every step within its gate.
+const PERFORMANCE: &str = "\n[performance]\ncompared = \"origin/main 31f37065 -> HEAD 5b86915d\"\ntable = \"\"\"\n| test | step | reference | gate | origin/main | HEAD | change | verdict |\n|---|---|---|---|---|---|---|---|\n| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.970 ms | 1.110 ms | +14.4 % | within |\n| perf-tree | tree_expand | 11.000 ms | 13.200 ms | 10.124 ms | 9.900 ms | -2.2 % | within |\n| perf-document-10-mb | open | 2.000 ms | 2.400 ms | 1.371 ms | 0.980 ms | -28.5 % | lower the reference |\n\"\"\"\n";
+
+/// The evidence of a review of `reviewed`, with the critic of part II, part III, and `rest` after
+/// the parts; the file of `main` goes.
 fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
     let _ = std::fs::remove_file(dir.join(".boyscout/pr-1.boyscout"));
     let text = format!(
-        "pr = {PR}\nreviewed = \"{reviewed}\"\ndate = \"2026-12-11\"\n\n[tea]\narchitect = \"done\"\ncritic = \"agreed\"\n\n[requirements]\nreviewer = \"done\"\ncritic = \"{critic}\"\n{rest}"
+        "pr = {PR}\nreviewed = \"{reviewed}\"\ndate = \"2026-12-11\"\n\n[tea]\narchitect = \"done\"\ncritic = \"agreed\"\n\n[requirements]\nreviewer = \"done\"\ncritic = \"{critic}\"\n{PERFORMANCE}{rest}"
     );
     write(dir, &format!(".boyscout/pr-{PR}.boyscout"), &text);
     git(dir, &["add", "-A"]);
@@ -243,4 +248,52 @@ fn a_merge_of_main_that_changes_a_file_of_the_pull_request_fails() {
     write(&dir, "src/a.rs", "a of the pull request and of main\n");
     git(&dir, &["commit", "-q", "-a", "-m", "merge main"]);
     fails_with(&check(&dir), "after the review");
+}
+
+#[test]
+fn evidence_without_its_performance_part_fails() {
+    let dir = repo("no-performance");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "[performance]", "[elsewhere]");
+    fails_with(&check(&dir), "part III: .boyscout/pr-7.boyscout has no [performance]");
+}
+
+#[test]
+fn a_step_over_its_gate_fails() {
+    let dir = repo("over-gate");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "+14.4 % | within |", "+54.4 % | OVER its gate |");
+    fails_with(&check(&dir), "part III: a step is over its gate");
+}
+
+#[test]
+fn a_performance_part_with_no_step_or_no_run_fails() {
+    let dir = repo("no-step");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    let path = dir.join(format!(".boyscout/pr-{PR}.boyscout"));
+    let text = std::fs::read_to_string(&path).unwrap();
+    let rows: String = text.lines().filter(|line| !line.starts_with("| perf-")).map(|line| format!("{line}\n")).collect();
+    std::fs::write(&path, rows).unwrap();
+    git(&dir, &["commit", "-q", "-a", "-m", "no step"]);
+    fails_with(&check(&dir), "part III: the table of [performance] has no step");
+    altered(&dir, "compared = \"origin/main 31f37065 -> HEAD 5b86915d\"", "compared = \"\"");
+    fails_with(&check(&dir), "part III: the field compared of [performance] is empty");
+}
+
+#[test]
+fn a_pull_request_of_a_stack_names_the_top_of_its_stack() {
+    let dir = repo("stack");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
+    altered(&dir, "+14.4 % | within |", "+54.4 % | OVER its gate |");
+    let out = check(&dir);
+    assert!(out.status.success(), "the table of the top pull request counts: {}", String::from_utf8_lossy(&out.stderr));
+    altered(&dir, "top = 9", "top = \"the last one\"");
+    fails_with(&check(&dir), "part III: the field top of [performance] is not the number of another pull request");
+    altered(&dir, "top = \"the last one\"", "top = 7");
+    fails_with(&check(&dir), "part III: the field top of [performance] is not the number of another pull request");
 }

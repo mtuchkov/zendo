@@ -89,6 +89,21 @@ The budget finds a slow `update`; it does not prevent it.
 - Then the telemetry log holds one record, of the first cycle: the paste type with a count of 1
   and 20 ms, and the cursor type with a count of 2.
 
+**`a_document_of_10_mb_stays_within_its_gates`** (real loop in a release build; verifies BUDGET-1)
+
+**`a_document_of_50_mb_stays_within_its_gates`** (real loop in a release build; verifies BUDGET-1)
+
+**`a_long_transcript_stays_within_its_gates`** (real loop in a release build; verifies BUDGET-1)
+
+**`the_scan_of_a_large_tree_stays_within_its_gates`** (real loop in a release build; verifies BUDGET-1)
+
+- Given the real loop, disk and executor, a test terminal, and generated data: a document of 10 MB
+  or 50 MB, a transcript of the shape of the largest real session, or a tree of 5,000 files.
+- When the user opens, browses, writes and saves, or opens every folder, one step at a time.
+- Then the longest cycle of each step, the best of up to three runs, is within its gate: the
+  longest cycle of the step on `main`, rounded up to the next whole millisecond, +20 %. The 8 ms
+  of the budget are printed as information.
+
 ## Detailed requirements
 
 | ID | Pattern | Requirement | Source |

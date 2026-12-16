@@ -411,7 +411,7 @@ fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
 
 /// As `waits_so`; with `settled`, also no frame was on its way to the terminal when the wait
 /// began. One read of the wait, so that its parts are of one wait.
-fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
+pub(super) fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
     WAIT.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_some_and(|(began, first, on_way)| began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at)))
 }
 

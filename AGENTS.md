@@ -164,6 +164,15 @@ zendo is built as a core that decides and a runtime that does
 - WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, the
   agent shall run the skill again.
 - The last commit of the skill shall delete each `.boyscout` file that `main` already holds.
+- Part III, performance: once for each stack of pull requests, at its end, before it leaves draft,
+  the agent shall run `.githooks/perf-compare.sh origin/main <head>` on the head of the top pull
+  request of the stack (a pull request without a stack: on its own head), on a quiet machine: a
+  board post `cpu:perf-measurement`, the other zendo sessions asked to pause, and no cargo
+  running. The gate of each step of the perf tests is its longest cycle on `main`, rounded up to
+  the next whole millisecond, +20 %. The table of the script shall go into the `.boyscout` file of
+  the top pull request; the file of each other pull request of the stack shall name that top pull
+  request and its run. IF a step is over its gate, THEN the stack shall not leave draft. No job of
+  CI runs the perf tests.
 - `.githooks/boyscout.sh` checks it in CI (`.github/workflows/pr-requirements.yml`) for each pull
   request that is not a draft.
 

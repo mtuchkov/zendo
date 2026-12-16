@@ -4,9 +4,13 @@
 # Each pull request carries the evidence of its boyscout review (AGENTS.md, "Boyscout review";
 # .skills/zendo-boyscout/SKILL.md): the file .boyscout/pr-<number>.boyscout. In part I an
 # architect reviewed the change against the core and the runtime (TEA); in part II a reviewer
-# reviewed it against the discipline of the requirements; a critic agreed with each part. The
-# check reads the files of the head of the pull request, not of the merge with the base, and fails
-# when: the file is missing; its field pr, or a field of a part, is wrong; a finding has no part,
+# reviewed it against the discipline of the requirements; a critic agreed with each part. Part III,
+# [performance], holds the table of .githooks/perf-compare.sh (field table, with the field
+# compared), or, in a pull request of a stack, the number of the top pull request of the stack
+# whose file holds it (field top, with the field compared of its run). The check reads the files
+# of the head of the pull request, not of the merge with the base, and fails when: the file is
+# missing; its field pr, or a field of a part, is wrong; part III is missing, names no run, has no
+# step, or has a step that is not within its gate; a finding has no part,
 # no severity or no outcome; the reviewed commit is not an ancestor of the head; the file is earlier than the
 # reviewed commit; the pull request changed a Rust file or a file of docs/ after it (a file that a
 # merge brought from the base unchanged does not count); or the head still holds a .boyscout file
@@ -44,6 +48,23 @@ field() {
 [ "$(field tea critic)" = agreed ] || fail "part I: the field critic of [tea] is not \"agreed\""
 [ "$(field requirements reviewer)" = done ] || fail "part II: the field reviewer of [requirements] is not \"done\""
 [ "$(field requirements critic)" = agreed ] || fail "part II: the field critic of [requirements] is not \"agreed\""
+
+# Part III: the table of the steps, each within its gate (or "lower the reference"), or the top
+# pull request of the stack.
+printf '%s\n' "$text" | grep -qx '\[performance\]' || fail "part III: $file has no [performance]"
+[ -n "$(field performance compared)" ] || fail "part III: the field compared of [performance] is empty"
+top=$(field performance top)
+if [ -n "$top" ]; then
+    case $top in
+        "$pr" | *[!0-9]*) fail "part III: the field top of [performance] is not the number of another pull request" ;;
+    esac
+else
+    rows=$(table performance | grep -E '^\|' | grep -vE '^[|[:space:]-]*$' | grep -vE '\|[[:space:]]*verdict[[:space:]]*\|[[:space:]]*$' || true)
+    [ -n "$rows" ] || fail "part III: the table of [performance] has no step; run .githooks/perf-compare.sh"
+    over=$(printf '%s\n' "$rows" | grep -vE '\|[[:space:]]*(within|lower the reference)[[:space:]]*\|[[:space:]]*$' || true)
+    [ -z "$over" ] || fail "part III: a step is over its gate:
+$over"
+fi
 
 reviewed=$(field '' reviewed)
 [ -n "$reviewed" ] || fail "$file names no reviewed commit"

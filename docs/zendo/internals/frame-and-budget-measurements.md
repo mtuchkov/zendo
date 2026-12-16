@@ -61,6 +61,18 @@ No record holds text of the user, a file name or a path (TELEM-7).
 This document has no architecturally significant requirement of its own: FRAME-1, BUDGET-2 and
 BUDGET-3 of [The frame and the time budget](frame-and-budget.md) cover the measurements.
 
+## Acceptance tests
+
+**`a_long_transcript_stays_within_its_gates`** (real loop in a release build; verifies BUDGET-6)
+
+- Given the tests of the time budget of [The frame and the time budget](frame-and-budget.md),
+  `a_document_of_10_mb_stays_within_its_gates`, `a_document_of_50_mb_stays_within_its_gates`,
+  `a_long_transcript_stays_within_its_gates` and `the_scan_of_a_large_tree_stays_within_its_gates`,
+  with a budget of zero.
+- When the user takes each step.
+- Then each `update` call gets a record of its own, and the test prints the longest `update` of
+  each step against the 4 ms of BUDGET-6, as information that fails no step.
+
 ## Detailed requirements
 
 | ID | Pattern | Requirement | Source |
