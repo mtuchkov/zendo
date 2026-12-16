@@ -29,9 +29,15 @@ In scope:
   the test driver send messages; a request of the runtime, such as to open a file or to end a
   visit, is a new message of the child that owns the work (decision D3).
 - The unit tests of the runtime and the integration tests drive the app with the messages and the
-  keys of the user, and read the model through the queries. The pure helpers of the core that
-  they call and that read no model (`session_key`, `fork_key`, `spec_question`, `ui::occurrence_bg`, `selection_bg`, `bytes_hashed`, `lines_hashed`, `made`, `ink::rows_colored` and `cursor_map::shown_to_source_in`) leave the core, as the helpers that the runtime
-  called did (step 7 of the plan).
+  keys of the user, and read the model through the queries (step 7 of the plan):
+  - the pure helpers of the core that they call and that read no model (`session_key`,
+    `fork_key`, `spec_question`, `ui::occurrence_bg`, `selection_bg` and
+    `cursor_map::shown_to_source_in`) leave the core, as step 2 did for the helpers that the
+    runtime called;
+  - the counters of the view that they read (`made`, `lines_hashed` and `bytes_hashed` of
+    `ui::memo`, and `ink::rows_colored`) leave the core with their thread-local cells;
+  - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
+    `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
 - `App` gets one query for each of its 25 public fields, and the fields become private.
 - Each function that performs the commands of a component returns the answer typed by its owner
   ([ADR 0043](../architecture/decisions/0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md),

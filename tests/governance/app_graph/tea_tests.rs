@@ -183,9 +183,9 @@ fn past_update() -> Graph {
 /// They call `init`, a query, a function that changes the model and a helper that reads no model,
 /// and name a command, a message and what they carry, a type and a constant. They do it through a
 /// path, a `use` of the crate (`zendo` in the integration test) with a rename and nested groups, a
-/// module that a `use` names, a glob (`slide`, which only the glob names), a macro, a `use` in a function, and an inline module with a
-/// function of its own of the same name. `crate` in an integration test is the test program
-/// (CORE-3).
+/// module that a `use` names, a glob (`slide`, which only the glob names), a macro, a `use` in a
+/// function, and an inline module with a function of its own of the same name. `crate` in an
+/// integration test is the test program (CORE-3).
 fn tests_past_update() -> Graph {
     let app = format!(
         "{APP}pub fn poke(app: &mut App) {{}}\n\

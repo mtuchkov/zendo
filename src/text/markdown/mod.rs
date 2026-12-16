@@ -245,8 +245,8 @@ pub fn plain(src: &str) -> Vec<(String, Mark)> {
     src.lines().map(|l| (l.to_string(), Mark::None)).collect()
 }
 
-/// The first text of a new markdown file (FILES-19, STRUCT-13): `title` in the text of the template of its folder,
-/// where the first heading becomes the title, or the title alone.
+/// The first text of a new markdown file (FILES-19, STRUCT-13): `title` in the text of the
+/// template of its folder, where the first heading becomes the title, or the title alone.
 pub fn new_text(title: &str, template: Option<&str>) -> String {
     let Some(t) = template else {
         return format!("# {title}\n\n");
