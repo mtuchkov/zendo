@@ -66,11 +66,12 @@ impl Driver {
     }
 
     /// A step that a test takes with no message: `change` changes the state with the commands
-    /// of a step, and each command that it asks for is done, as after a message.
+    /// of a step, and each command that it asks for is done, as after a message, at the time of
+    /// the steps (`step_time`).
     pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut Commands) -> R) -> R {
         let mut cmds = Commands::default();
         let out = change(&mut self.app, &mut cmds);
-        self.finish_at(cmds, self.now());
+        self.finish_at(cmds, self.step_time());
         out
     }
 
@@ -90,9 +91,9 @@ impl Driver {
     }
 
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
-    /// after a message.
+    /// after a message, at the time of the steps (`step_time`).
     pub fn perform_now(&mut self, commands: Vec<app::Cmd>) {
-        self.perform(commands, self.now());
+        self.perform(commands, self.step_time());
     }
 
     /// The commands of the steps of the core alone that wait for the next step of the driver.

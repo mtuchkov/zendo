@@ -1,5 +1,5 @@
 //! The ending alone (COMP-4).
-use super::{Ending, Msg, Out, Shown};
+use super::{Decided, Ending, Msg, Out, Shown};
 
 // WRITE-7, COMP-3: the loop leaves at an error of its draw; the ending asks its parent to quit, and
 // keeps no state of its own for it.
@@ -17,7 +17,7 @@ fn the_ending_keeps_what_the_steps_of_the_quit_decided() {
     let mut ending = Ending::default();
     assert_eq!(ending.view(), Shown { ends: false });
     assert_eq!(ending.update(Msg::Settle), [Out::Settle]);
-    assert!(ending.update(Msg::Settled(true)).is_empty());
+    assert!(ending.update(Msg::Settled(Decided(true))).is_empty());
     assert_eq!(ending.view(), Shown { ends: true });
 }
 
@@ -26,9 +26,9 @@ fn the_ending_keeps_what_the_steps_of_the_quit_decided() {
 #[test]
 fn a_new_settle_forgets_the_end_before_it() {
     let mut ending = Ending::default();
-    ending.update(Msg::Settled(true));
+    ending.update(Msg::Settled(Decided(true)));
     assert_eq!(ending.update(Msg::Settle), [Out::Settle]);
     assert_eq!(ending.view(), Shown { ends: false });
-    ending.update(Msg::Settled(false));
+    ending.update(Msg::Settled(Decided(false)));
     assert_eq!(ending.view(), Shown { ends: false });
 }

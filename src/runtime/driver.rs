@@ -106,9 +106,9 @@ impl Driver {
     }
 
     /// Does the commands that a direct call of a test left in the core, as `send` does for a
-    /// message.
+    /// message, at the time of the steps (`step_time`).
     pub fn settle(&mut self) {
-        self.settle_at(self.now());
+        self.settle_at(self.step_time());
     }
 
     fn settle_at(&mut self, at: At) {

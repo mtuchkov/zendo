@@ -25,9 +25,14 @@ pub enum Msg {
     /// The writes of the exit ended, or its time limit did: the steps of the quit run (WRITE-7).
     Settle,
     /// The steps of the quit decided: zendo ends, or it stays open (SESSIONS-6). Only the parent
-    /// sends it, with what its steps of the quit decided; the runtime does not (CORE-3).
-    Settled(bool),
+    /// sends it, with what its steps of the quit decided; the runtime cannot build it (CORE-3).
+    Settled(Decided),
 }
+
+/// What the steps of the quit decided: true when zendo ends. Only the core builds it, so the
+/// runtime cannot end the loop with no steps of the quit (CORE-3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Decided(pub(in crate::core) bool);
 
 /// What the ending tells its parent (COMP-3).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,7 +52,7 @@ impl Ending {
                 self.ends = false;
                 vec![Out::Settle]
             }
-            Msg::Settled(ends) => {
+            Msg::Settled(Decided(ends)) => {
                 self.ends = ends;
                 Vec::new()
             }

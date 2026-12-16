@@ -1144,6 +1144,7 @@ digraph app {
     "core::ending::Ending" [label="Ending"];
     "core::ending::Shown" [label="Shown"];
     "core::ending::Msg" [label="Msg"];
+    "core::ending::Decided" [label="Decided"];
     "core::ending::Out" [label="Out"];
   }
   subgraph "cluster_core::find" {
@@ -4753,6 +4754,7 @@ digraph app {
   "core::app::cli::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::cli::fn" -> "core::ending::Msg" [label="uses"];
+  "core::app::cli::fn" -> "core::ending::Decided" [label="uses"];
   "core::app::cli::fn" -> "core::ending::Out" [label="uses"];
   "core::app::cli::fn" -> "core::hold::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::shared::fn" [label="uses"];
@@ -8075,7 +8077,9 @@ digraph app {
   "core::editor::fn" -> "text::editor::Editor" [label="uses"];
   "core::ending::Ending" -> "core::ending::Shown" [label="uses"];
   "core::ending::Ending" -> "core::ending::Msg" [label="uses"];
+  "core::ending::Ending" -> "core::ending::Decided" [label="uses"];
   "core::ending::Ending" -> "core::ending::Out" [label="uses"];
+  "core::ending::Msg" -> "core::ending::Decided" [label="has"];
   "core::find::cmd::Cmd" -> "core::find::cmd::WorkerCmd" [label="has"];
   "core::find::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::find::cmd::WorkerCmd" -> "docs::grep::Ask" [label="has"];

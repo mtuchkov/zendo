@@ -2,7 +2,7 @@
 use crate::core::app::SafeCmd;
 use super::Driver;
 use crate::{atomic, session, test_folder};
-use crate::core::app;
+use crate::core::{app, tips};
 use crate::core::app::{Task, fit};
 use crate::setup::config;
 use crate::testing::waits;
@@ -138,9 +138,11 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
     assert!(said.as_deref().is_some_and(|s| s.contains("quit again")), "{said:?}");
 }
 
-// CORE-3, COMP-5: the driver gives a message of the chat input to the core through `update`,
-// wrapped by the root and the agent group: the text goes into the input of the active session, and
-// leaves it.
+// CORE-3, COMP-5, MSG-8: the driver gives a message of the chat input to the core through
+// `update`, wrapped by the root and the agent group: the text goes into the input of the active
+// session, and leaves it. Only a message marks that the next draw sends `Frame` first, as the loop
+// does; a step of the core alone does not. `tea_runtime_past_update` of the app graph checks that
+// the driver names no function of the core for it.
 #[test]
 fn the_messages_of_the_driver_go_through_update() {
     let root = test_folder::temp("zendo-driver-sends");
@@ -148,7 +150,9 @@ fn the_messages_of_the_driver_go_through_update() {
     fs::create_dir_all(root.join("docs/notes")).unwrap();
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
     let mut d = Driver::new(config).unwrap();
+    d.sent = false;
     let () = d.composer(app::ComposerMsg::TypeStr("a question".into()));
+    assert!(d.sent, "the text came as a message: the next draw sends `Frame` first");
     assert_eq!(app::info::composer(&d).input().text(), "a question", "the input has the text");
     d.composer(app::ComposerMsg::TakeText);
     assert!(app::info::composer(&d).is_blank(), "the text left the input");
@@ -175,5 +179,30 @@ fn a_step_of_the_driver_goes_at_the_time_of_the_last_message() {
     later.instant += Duration::from_millis(100);
     d.send_at(app::Msg::Tick, later);
     assert_eq!(d.last, Some(later.instant), "the message of the test went at its own time");
+    let _ = fs::remove_dir_all(&root);
+}
+
+// S81-84, MSG-3: the time of the model does not go back. A step of the driver and the answers to
+// its commands go at the time of the last message, as a message of a step does, also when the
+// clock of the driver moved on in between: a message of a step after them leaves the time of the
+// model where they left it.
+#[test]
+fn a_step_of_the_driver_leaves_the_time_of_the_model_no_later_than_its_messages() {
+    let root = test_folder::temp("zendo-driver-step-answers");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    d.freeze();
+    d.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+    // The clock of the driver moves on with no message.
+    d.passed += Duration::from_secs(5);
+    // The reload asks the runtime for the documents, and their answer goes through `update`.
+    d.reload();
+    let model: &app::App = &d;
+    let after_step = model.now.instant;
+    d.tips_msg(tips::Msg::Ok);
+    let model: &app::App = &d;
+    assert!(model.now.instant >= after_step, "the time of the model went back {:?}", after_step - model.now.instant);
     let _ = fs::remove_dir_all(&root);
 }

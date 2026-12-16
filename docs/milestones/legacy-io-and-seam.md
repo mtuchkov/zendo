@@ -79,7 +79,11 @@ Until the end of the phase:
   its reason names the 25 fields of `App` and the last door, `Agent::board_mut`, which serves the
   fuse test of the board. `parent_doors` stays at 1 after the phase, until issue #160.
 - The test driver keeps its methods; each becomes a send of a message or of a key, so the
-  integration tests do not change while the driver changes.
+  integration tests change little while the driver changes. Step 4 of the plan changed
+  `composer` to return `()`, and `tests/editor/note_to_spec.rs` to read the text of the input
+  through a query, because the outs of the chat input do not come back through `update`. It
+  stopped `tea_runtime_past_update` at 24 and moved `docs_msg` and seven methods to step 5,
+  because `docs::Msg` is not `Send`.
 
 No temporary requirement gets an ID.
 

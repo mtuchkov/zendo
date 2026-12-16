@@ -197,7 +197,7 @@ pub(crate) fn ending_msg(app: &mut App, cmds: &mut Commands, msg: ending::Msg) {
             ending::Out::Quit => {}
             ending::Out::Settle => {
                 let ends = settle_quit(app, cmds);
-                ending_msg(app, cmds, ending::Msg::Settled(ends));
+                ending_msg(app, cmds, ending::Msg::Settled(ending::Decided(ends)));
             }
         }
     }

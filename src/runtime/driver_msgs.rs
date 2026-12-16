@@ -58,19 +58,26 @@ impl Driver {
         self.send_step(app::Msg::Tips(msg));
     }
 
-    /// A message of a step that a test takes with no key: the step takes no time, so its message
-    /// goes at the time of the last message, and a later message of the test at a time that it
-    /// gives does not go before it (S81-84).
+    /// A message of a step that a test takes with no key, at the time of the steps
+    /// (`step_time`).
     fn send_step(&mut self, msg: app::Msg) {
+        let at = self.step_time();
+        self.send_at(msg, at);
+    }
+
+    /// The time of a step that a test takes with no key, and of the answers to its commands: the
+    /// step takes no time, so it goes at the time of the last message. A later message of the test
+    /// at a time that it gives does not go before it, and no step takes the time of the model back
+    /// behind the answers of an earlier step (S81-84, MSG-3).
+    pub(in crate::runtime) fn step_time(&self) -> app::At {
         let now = self.now();
-        let at = self.last.map_or(now, |last| {
+        self.last.map_or(now, |last| {
             let back = now.instant.saturating_duration_since(last);
             app::At {
                 instant: last,
                 local: now.local - chrono::Duration::from_std(back).unwrap_or_default(),
             }
-        });
-        self.send_at(msg, at);
+        })
     }
 
     /// A message of the music, which the root gives to the music as the player of the runtime
