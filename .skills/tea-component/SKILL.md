@@ -126,8 +126,10 @@ owner; `perform.rs` keeps an arm with no answer for it. A helper of the test dri
 component (such as `music_msg` in `src/runtime/driver_msgs.rs`) calls no function of the core: it
 sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A request of
 the driver with no key (open a file, end a visit) is a message of the child that owns the work,
-which passes it up to the root; a message of the docs group goes in plain data
-(`docs::News::Plain`), since the root `Msg` is `Send`.
+which passes it up to the root; a message of a child of the docs group goes in plain data
+(`docs::News::Plain`), since the root `Msg` is `Send`. It is the one news that is no answer of a
+command, and its `PlainMsg` carries only the messages that a test sends, never a message of the
+group itself, as a write or the follow of a move.
 
 A variant that moves or gets a new name changes these places with it:
 

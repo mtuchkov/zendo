@@ -72,18 +72,20 @@ each item of the graph keys.
 Until the end of the phase:
 
 - The keys above 0 are exceptions with an item in the table `[numbers]` of their baseline (#229).
-  `tea_tests_past_update` is a new exception that the user approved with decision D1, with the
-  end `by_design = "2026-12-16"`; it raised `governance_exceptions` by 1, and its item goes with
-  the last step of #188.
-- The item of `parent_doors` ends at 1 (decision D2): its end is `by_design = "2026-12-16"`, and
-  its reason names the 25 fields of `App` and the last door, `Agent::board_mut`, which serves the
-  fuse test of the board. `parent_doors` stays at 1 after the phase, until issue #160.
+  `tea_tests_past_update` is a new exception (decision D1), which raised `governance_exceptions`
+  by 1.
+- The item of `parent_doors` ends at 1 (decision D2): its reason names the 25 fields of `App` and
+  the last door, `Agent::board_mut`, which serves the fuse test of the board.
 - The test driver keeps its methods; each becomes a send of a message or of a key, so the
-  integration tests change little while the driver changes. Step 4 of the plan changed
+  integration tests change little. Step 4 of the plan changed
   `composer` to return `()`, and `tests/editor/note_to_spec.rs` to read the text of the input
   through a query, because the outs of the chat input do not come back through `update`. It
   stopped `tea_runtime_past_update` at 24 and moved `docs_msg` and seven methods to step 5,
   because `docs::Msg` is not `Send`.
+- Step 5 sends the steps of the docs group in `docs::News::Plain`, the one news that is no answer
+  of a command. Its `PlainMsg` carries only the messages of the children that the driver sends,
+  and no fit of the read view, whose rows stay in an `Rc`, not an `Arc`. A root variant would
+  raise `graph_core_cross_edges`, and a variant of `docs::Msg` `tea_flat_messages`.
 
 No temporary requirement gets an ID.
 

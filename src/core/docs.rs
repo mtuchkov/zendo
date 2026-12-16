@@ -118,10 +118,10 @@ pub enum News {
     /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
     /// the label of the sync (ADR 0008).
     Library(library::News),
-    /// A message of the group in plain data, which a test sends as the parts of the core send it,
-    /// and the requests of the runtime that the children pass up: to open, save or move a file,
-    /// to fill or toggle the tree, to open the find panel, to let the visit follow the note
-    /// (decision D3 of #188). The group takes it as the message that it names.
+    /// The one news that is no answer of a command: a step of a test with no key, which the test
+    /// driver sends as a key sends it (decision D3 of #188). It carries only the message of a
+    /// child that a test sends (`PlainMsg`), in plain data, as the root `Msg` is `Send`; the group
+    /// takes it as that message, and the children pass its requests up.
     Plain(Box<PlainMsg>),
 }
 

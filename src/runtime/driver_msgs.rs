@@ -3,7 +3,7 @@
 //! saved state (S12 step 3). A test changes the model only through these and the steps.
 use super::Driver;
 use crate::core::app::{App, ComposerMsg, fit, side_info, step};
-use crate::core::docs::{Msg as DocsMsg, PlainMsg};
+use crate::core::docs::PlainMsg;
 use crate::core::editor::read;
 use crate::core::{
     agent, app, attention, background, editor, library, music, tips, transcript, tree,
@@ -14,31 +14,34 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 impl Driver {
-    /// A message of the docs group, which the root gives to the group as the parts of the core
-    /// give it (COMP-5): it goes in plain data, as the root message is `Send`, and the driver
-    /// names no function of the core for it.
-    pub fn docs_msg(&mut self, msg: DocsMsg) {
-        self.send_step(app::Msg::docs(PlainMsg::from(msg)));
+    /// A step of a test with no key for the docs group: the message of one of its children,
+    /// which the root gives to the group (COMP-5). It goes in plain data, as the root message is
+    /// `Send`, and the driver names no function of the core for it.
+    pub fn docs_msg(&mut self, msg: PlainMsg) {
+        self.send_step(app::Msg::docs(msg));
     }
 
-    /// A message of the read view of the note pane.
+    /// A message of the read view of the note pane, as a key or a click sends it: the corrections
+    /// of the view, as a fit, come from the core alone, and a test does not send them.
     pub fn reader(&mut self, msg: read::Msg) {
-        self.docs_msg(DocsMsg::Reader(msg));
+        let plain = read::PlainMsg::try_from(msg)
+            .unwrap_or_else(|msg| panic!("a test sends no {msg:?} to the read view"));
+        self.editor(editor::Msg::Read(Box::new(plain)));
     }
 
     /// A message of the editor of the note pane and the float.
     pub fn editor(&mut self, msg: editor::Msg) {
-        self.docs_msg(DocsMsg::Editor(msg));
+        self.docs_msg(PlainMsg::Editor(msg));
     }
 
     /// A message of the tree.
     pub fn tree(&mut self, msg: tree::Msg) {
-        self.docs_msg(DocsMsg::Tree(msg));
+        self.docs_msg(PlainMsg::Tree(msg));
     }
 
     /// A message of the library.
     pub fn files(&mut self, msg: library::Msg) {
-        self.docs_msg(DocsMsg::Library(msg));
+        self.docs_msg(PlainMsg::Library(msg));
     }
 
     /// A message of the chat input of the active agent session, which the root gives to the
@@ -68,19 +71,23 @@ impl Driver {
     }
 
     /// The time of a step that a test takes with no key, and of the answers to its commands: the
-    /// step takes no time, so it goes at the time of the last message, or before the first message
-    /// at the time of the model, which the start gave it. A later message of the test
-    /// at a time that it gives does not go before it, and no step takes the time of the model back
-    /// behind the answers of an earlier step (S81-84, MSG-3).
+    /// step takes no time, so it goes at the time of the model, which the last message, the
+    /// answers of a draw or the start gave it, or at the time of the last message when that is
+    /// later. A later message of the test at a time that it gives does not go before it, and no
+    /// step takes the time of the model back (S81-84, MSG-3).
     pub(in crate::runtime) fn step_time(&self) -> app::At {
-        let (now, model): (_, &App) = (self.now(), self);
-        self.last.map_or(model.now, |last| {
-            let back = now.instant.saturating_duration_since(last);
-            app::At {
-                instant: last,
-                local: now.local - chrono::Duration::from_std(back).unwrap_or_default(),
+        let model: &App = self;
+        match self.last {
+            Some(last) if last > model.now.instant => {
+                let now = self.now();
+                let back = now.instant.saturating_duration_since(last);
+                app::At {
+                    instant: last,
+                    local: now.local - chrono::Duration::from_std(back).unwrap_or_default(),
+                }
             }
-        })
+            _ => model.now,
+        }
     }
 
     /// A message of the music, which the root gives to the music as the player of the runtime

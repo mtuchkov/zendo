@@ -10,9 +10,9 @@ use crate::testing::waits;
 use ratatui::buffer;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::{fs, thread};
+use std::{fs, mem, thread};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // WRITE-17, A3R-82: the driver of the tests reads the config and the keymap file at its start under
 // the folder of the locks of its context, in the folder of the test. While a second zendo holds a
@@ -183,28 +183,64 @@ fn a_step_of_the_driver_goes_at_the_time_of_the_last_message() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// S81-84, MSG-3: the time of the model does not go back. A step of the driver and the answers to
-// its commands go at the time of the last message, as a message of a step does, also when the
-// clock of the driver moved on in between: a message of a step after them leaves the time of the
-// model where they left it.
+// S81-84, MSG-3: the time of the model does not go back. A draw after the clock moved on does the
+// commands that a step of the core alone left waiting at the time of the draw, and their answers
+// set the time of the model there: a message of a step after them goes no earlier.
 #[test]
-fn a_step_of_the_driver_leaves_the_time_of_the_model_no_later_than_its_messages() {
+fn a_message_after_a_step_of_the_driver_does_not_take_the_time_back() {
     let root = test_folder::temp("zendo-driver-step-answers");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs/notes")).unwrap();
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
     let mut d = Driver::new(config).unwrap();
+    let model_now = |d: &Driver| -> Instant { let model: &app::App = d; model.now.instant };
     d.freeze();
     d.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
-    // The clock of the driver moves on with no message.
+    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    term.draw(|f| d.draw(f)).unwrap();
+    let start = model_now(&d);
+    // The core asks for a move: its commands wait, as while the runtime works on them.
+    d.move_asked(&root.join("docs/notes/b.md"), &root.join("docs/notes/c.md"));
+    // The clock of the driver moves on with no message, and the next draw does the commands.
     d.passed += Duration::from_secs(5);
-    // The reload asks the runtime for the documents, and their answer goes through `update`.
-    d.reload();
-    let model: &app::App = &d;
-    let after_step = model.now.instant;
+    term.draw(|f| d.draw(f)).unwrap();
+    let after_draw = model_now(&d);
+    assert!(after_draw > start, "the answer of the move came at the time of the draw");
     d.tips_msg(tips::Msg::Ok);
-    let model: &app::App = &d;
-    assert!(model.now.instant >= after_step, "the time of the model went back {:?}", after_step - model.now.instant);
+    assert!(model_now(&d) >= after_draw, "the time of the model went back {:?}", after_draw - model_now(&d));
+    let _ = fs::remove_dir_all(&root);
+}
+
+// S81-84, MSG-3: a step of the driver, a settle and the commands of `perform_now` take no time:
+// the answers to their commands go at the time of the last message, also when the clock of the
+// driver moved on in between.
+#[test]
+fn the_steps_of_the_driver_answer_at_the_time_of_the_last_message() {
+    let root = test_folder::temp("zendo-driver-step-paths");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("docs/notes")).unwrap();
+    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
+    let mut d = Driver::new(config).unwrap();
+    let model_now = |d: &Driver| -> Instant { let model: &app::App = d; model.now.instant };
+    d.freeze();
+    d.on_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE));
+    let at = model_now(&d);
+    let paths: Vec<Request<'_>> = vec![
+        ("step", Box::new(|d| d.step(|_, _| ()))),
+        ("settle", Box::new(Driver::settle)),
+        ("perform_now", Box::new(|d| {
+            let commands = mem::take(&mut d.waiting);
+            d.perform_now(commands);
+        })),
+    ];
+    for (name, path) in &paths {
+        // The move waits; its answer goes through `update` and sets the time of the model.
+        d.move_asked(&root.join("docs/notes/b.md"), &root.join("docs/notes/c.md"));
+        d.passed += Duration::from_secs(5);
+        path(&mut d);
+        assert!(d.waiting().is_empty(), "{name} did the commands that waited");
+        assert_eq!(model_now(&d), at, "{name} answers at the time of the last message, not of the clock");
+    }
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -213,7 +249,8 @@ type Request<'a> = (&'a str, Box<dyn Fn(&mut Driver) + 'a>);
 
 // CORE-3, COMP-5 (decision D3 of #188): each request of the driver with no key comes to the core
 // as a message of the child that owns the work, which passes it up to the root: only a message
-// marks that the next draw sends `Frame` first, and the root does the work.
+// marks that the next draw sends `Frame` first, and the root does the work. `asks_now` and
+// `move_asked` give their commands back, so they show the time of the message instead.
 #[test]
 fn the_requests_of_the_driver_come_as_messages() {
     let root = test_folder::temp("zendo-driver-requests");
@@ -238,6 +275,11 @@ fn the_requests_of_the_driver_come_as_messages() {
         ("open_panel", Box::new(Driver::open_panel)),
         ("switch_session", Box::new(|d| d.switch_session(1))),
         ("reader", Box::new(|d| d.reader(read::Msg::ToTop))),
+        ("end_telemetry", Box::new(Driver::end_telemetry)),
+        ("settle_quit", Box::new(|d| {
+            let _ = d.settle_quit();
+        })),
+        ("quit", Box::new(Driver::quit)),
     ];
     for (name, request) in &requests {
         d.sent = false;
@@ -246,11 +288,26 @@ fn the_requests_of_the_driver_come_as_messages() {
     }
     assert_eq!(d.docs.library_view().current, Some(&note), "the note opened");
     assert_eq!(d.state.session, 1, "the chat shows agent session 1");
-    // The move that the core asks for waits, as while the runtime works on it.
+    // The steps whose commands the driver does not do come as messages too: a message has the
+    // time that the driver gives it (MSG-3), and a step of the core alone leaves the time of the
+    // model as it was.
     let (old, target) = (root.join("docs/notes/b.md"), root.join("docs/notes/c.md"));
-    d.move_asked(&old, &target);
-    let asked = |c: &app::Cmd| matches!(c, app::Cmd::File(app::FileOp::Move { old: o, target: t, .. }) if *o == old && *t == target);
-    assert!(d.waiting().iter().any(asked), "the move waits: {:?}", d.waiting());
+    let asked: Vec<Request<'_>> = vec![
+        ("asks_now", Box::new(|d| drop(d.asks_now()))),
+        ("move_asked", Box::new(|d| d.move_asked(&old, &target))),
+    ];
+    d.freeze();
+    for (name, request) in &asked {
+        d.passed += Duration::from_secs(1);
+        let at = d.now();
+        d.went_to(at);
+        request(&mut d);
+        let model: &app::App = &d;
+        assert_eq!(model.now.instant, at.instant, "{name} came as a message");
+    }
+    // The move that the core asks for waits, as while the runtime works on it.
+    let moved = |c: &app::Cmd| matches!(c, app::Cmd::File(app::FileOp::Move { old: o, target: t, .. }) if *o == old && *t == target);
+    assert!(d.waiting().iter().any(moved), "the move waits: {:?}", d.waiting());
     let _ = fs::remove_dir_all(&root);
 }
 

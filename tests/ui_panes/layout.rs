@@ -11,7 +11,7 @@ use std::rc::Rc;
 use zendo::core::app::{App, Focus, Msg, fit, input, modes, overlays};
 use zendo::core::editor::read;
 use zendo::core::ui::{Base, Body, layout, read_plan};
-use zendo::core::{docs, editor, picker};
+use zendo::core::{editor, picker};
 use zendo::keys::Pane;
 use zendo::runtime::Driver;
 use zendo::setup::state::Recap;
@@ -413,7 +413,7 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
 }
 
 // DOC-2, DOC-3: the rows of the model follow each part of their key: the head (the recap hides),
-// the text (a write), and the width (a resize); after each, they are the rows that the view draws.
+// the text (a change on disk), and the width (a resize); after each, they are the rows that the view draws.
 // A theme changes no row: the model keeps its rows.
 #[tokio::test]
 async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
@@ -466,11 +466,9 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
         "the head has no recap"
     );
     same_as_view(&a, "after the recap hides");
-    a.docs_msg(docs::Msg::Write {
-        path: root.join(rel),
-        body: format!("{body}\nnew line\n").into(),
-        new: false,
-    });
+    // The text of the document changes on disk, and the next look of the library takes it.
+    fs::write(root.join(rel), format!("{body}\nnew line\n")).unwrap();
+    a.look();
     a.send(Msg::Tick);
     assert!(
         model(&a).text.iter().any(|row| row == "new line"),

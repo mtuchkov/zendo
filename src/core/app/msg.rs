@@ -130,8 +130,9 @@ pub enum Msg {
     /// What the runtime tells the docs group, which the root passes on to the group (COMP-5,
     /// COMP-6): room for the text of the next save (BUDGET-1), the answer of a scan, a read or a
     /// save of a large document (A6b draft), and the answer of a scan of the file tree and
-    /// `project-structure.toml` (ADR 0009); a test sends with it a message of the group in plain
-    /// data, with the requests that its children pass up (decision D3 of #188).
+    /// `project-structure.toml` (ADR 0009); a test sends with it a step with no key, the message
+    /// of a child of the group in plain data, whose requests the children pass up (decision D3 of
+    /// #188).
     Docs(docs::News),
     /// A file operation ended. A new file comes with its first text.
     FileDone {

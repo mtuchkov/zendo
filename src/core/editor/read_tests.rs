@@ -114,17 +114,15 @@ fn the_read_view_takes_the_time_of_its_update() {
     assert_eq!(press(&mut w, t0 + Duration::from_millis(900)), (4, 8), "a slow press stops again");
 }
 
-// CORE-3 (#188): a message of the read view crosses the threads of the runtime in plain data, since
-// the root `Msg` is `Send`, and comes back as the message that it names: the rows of a fit come
-// back the same, in an `Rc` that the core makes, also in a message of the screen.
+// CORE-3 (#188): a message of the read view that a test sends crosses the threads of the runtime
+// in plain data, since the root `Msg` is `Send`, and comes back as the message that it names; a
+// fit, a correction of the view that comes from the core alone, has no plain form.
 #[test]
 fn a_plain_message_of_the_read_view_names_its_message() {
     fn sent<T: Send>(_: &T) {}
-    let rows = editor::Geometry { key: 7, head: 2, ..Default::default() };
-    let fit = Msg::Fit { rows: Rc::new(rows.clone()), height: 9 };
-    let plain = super::PlainMsg::from(Msg::Screen(Box::new(fit)));
+    let plain = super::PlainMsg::try_from(Msg::SetPlace { scroll: 2, row: 5, col: 1 }).expect("a test sends it");
     sent(&plain);
-    let Msg::Screen(inner) = Msg::from(plain) else { panic!("a message of the screen") };
-    let Msg::Fit { rows: back, height: 9 } = *inner else { panic!("a fit") };
-    assert_eq!(*back, rows);
+    assert!(matches!(Msg::from(plain), Msg::SetPlace { scroll: 2, row: 5, col: 1 }));
+    let fit = Msg::Fit { rows: Rc::new(editor::Geometry::default()), height: 9 };
+    assert!(matches!(super::PlainMsg::try_from(fit), Err(Msg::Fit { height: 9, .. })), "a fit stays in the core");
 }

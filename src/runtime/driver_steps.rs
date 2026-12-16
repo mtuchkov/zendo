@@ -2,7 +2,7 @@
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::{Commands, Focus, ViewMsg, count, find as app_find, fit, query, step};
-use crate::core::docs::{Msg as DocsMsg, PlainMsg};
+use crate::core::docs::PlainMsg;
 use crate::core::shared::FileRequest as Request;
 use crate::core::terms_io::choice;
 use crate::core::{
@@ -91,9 +91,8 @@ impl Driver {
     /// next step, as while the runtime works on them.
     pub fn move_asked(&mut self, old: &Path, target: &Path) {
         let (old, target) = (old.to_path_buf(), target.to_path_buf());
-        let msg = Msg::docs(PlainMsg::Library(library::Msg::Request(
-            Request::MoveFile { old, target },
-        )));
+        let request = library::Msg::Request(Request::MoveFile { old, target });
+        let msg = Msg::docs(PlainMsg::Library(request));
         let at = self.step_time();
         let commands = self.commands_of(msg, at);
         self.waiting.extend(commands);
@@ -252,7 +251,7 @@ impl Driver {
 /// #188). The driver names no function of the core for them.
 impl Driver {
     pub fn save(&mut self) {
-        self.docs_msg(DocsMsg::Editor(editor::Msg::Save));
+        self.docs_msg(PlainMsg::Editor(editor::Msg::Save));
     }
 
     pub fn focus_on(&mut self, pane: Focus) {
@@ -264,14 +263,14 @@ impl Driver {
     }
 
     pub fn open_file(&mut self, path: PathBuf) {
-        self.docs_msg(DocsMsg::Library(library::Msg::Request(Request::OpenFile(
+        self.docs_msg(PlainMsg::Library(library::Msg::Request(Request::OpenFile(
             path,
         ))));
     }
 
     pub fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) {
         let request = Request::OpenInTab { path, line };
-        self.docs_msg(DocsMsg::Library(library::Msg::Request(request)));
+        self.docs_msg(PlainMsg::Library(library::Msg::Request(request)));
     }
 
     pub fn toggle_tree(&mut self) {
@@ -279,7 +278,7 @@ impl Driver {
     }
 
     pub fn open_find(&mut self) {
-        self.docs_msg(DocsMsg::Find(find::Msg::Show));
+        self.docs_msg(PlainMsg::Find(find::Msg::Show));
     }
 
     pub fn open_panel(&mut self) {
@@ -291,15 +290,15 @@ impl Driver {
     }
 
     pub fn sync_visit(&mut self) {
-        self.docs_msg(DocsMsg::Work(work::Msg::SyncVisit));
+        self.docs_msg(PlainMsg::Work(work::Msg::SyncVisit));
     }
 
     pub fn end_visit(&mut self) {
-        self.docs_msg(DocsMsg::Work(work::Msg::EndVisit));
+        self.docs_msg(PlainMsg::Work(work::Msg::EndVisit));
     }
 
     pub fn reload(&mut self) {
-        self.docs_msg(DocsMsg::Library(library::Msg::Reload));
+        self.docs_msg(PlainMsg::Library(library::Msg::Reload));
     }
 
     pub fn scan_tree(&mut self) {
