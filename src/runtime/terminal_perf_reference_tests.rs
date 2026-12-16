@@ -2,10 +2,11 @@
 //! longest cycle on `main`, rounded up to the next whole millisecond; its gate is the reference
 //! +20 %. A step fails when its longest cycle, the best of up to three runs, is above its gate; a
 //! step faster than its reference by a whole millisecond or more asks for a lower reference and
-//! does not fail. The numbers come from a measurement of `main` on a quiet machine (2026-12-16,
-//! the least of the runs of each step, in the comment of its line); a change that makes a step
-//! faster on purpose lowers its reference here, measured again on a quiet machine
-//! (`.githooks/perf-compare.sh`).
+//! does not fail. The numbers come from a measurement of `main` on a quiet machine (2026-12-16),
+//! with an earlier version of this test, whose first steps also held the start of the app: the
+//! least of the runs of each step is in the comment of its line, and the documents had one run.
+//! The step `start` has no reference. A change that makes a step faster on purpose lowers its
+//! reference here, measured again on a quiet machine (`.githooks/perf-compare.sh`).
 
 /// The references: test, step, reference in whole milliseconds.
 const REFERENCE: [(&str, &str, u64); 33] = [

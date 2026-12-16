@@ -10,7 +10,9 @@
 # whose file holds it (field top, with the field compared of its run). The check reads the files
 # of the head of the pull request, not of the merge with the base, and fails when: the file is
 # missing; its field pr, or a field of a part, is wrong; part III is missing, names no run, has no
-# step, or has a step that is not within its gate; a finding has no part,
+# step, or has a step that is not within its gate (its verdict, or its number of the head above
+# its gate); no branch holds the file of the top pull request with such a table; a finding has no
+# part,
 # no severity or no outcome; the reviewed commit is not an ancestor of the head; the file is earlier than the
 # reviewed commit; the pull request changed a Rust file or a file of docs/ after it (a file that a
 # merge brought from the base unchanged does not count); or the head still holds a .boyscout file
@@ -49,8 +51,27 @@ field() {
 [ "$(field requirements reviewer)" = done ] || fail "part II: the field reviewer of [requirements] is not \"done\""
 [ "$(field requirements critic)" = agreed ] || fail "part II: the field critic of [requirements] is not \"agreed\""
 
-# Part III: the table of the steps, each within its gate (or "lower the reference"), or the top
-# pull request of the stack.
+# Part III: the table of the steps, each within its gate, or the top pull request of the stack,
+# whose file in a branch holds such a table.
+
+# The rows of the steps of the table of part III of the evidence $1.
+perf_rows() {
+    printf '%s\n' "$1" | awk 'index($0, "[") == 1 { on = ($0 == "[performance]"); next } on && /^\|/' |
+        grep -vE '^[|[:space:]-]*$' | grep -vE '\|[[:space:]]*verdict[[:space:]]*\|[[:space:]]*$' || true
+}
+
+# The rows of $1 that are not within their gate: a verdict other than "within" or "lower the
+# reference", or a number of the head (the sixth column) that is not a number or is above the gate
+# (the fourth column).
+over_rows() {
+    printf '%s\n' "$1" | awk -F '|' '{
+        verdict = $9; gsub(/^[ \t]+|[ \t]+$/, "", verdict)
+        number = "^[ \t]*[0-9]+([.][0-9]+)?[ \t]+ms[ \t]*$"
+        within = (verdict == "within" || verdict == "lower the reference") && $5 ~ number && $7 ~ number && $7 + 0 <= $5 + 0
+        if (!within) print
+    }'
+}
+
 printf '%s\n' "$text" | grep -qx '\[performance\]' || fail "part III: $file has no [performance]"
 [ -n "$(field performance compared)" ] || fail "part III: the field compared of [performance] is empty"
 top=$(field performance top)
@@ -58,10 +79,19 @@ if [ -n "$top" ]; then
     case $top in
         "$pr" | *[!0-9]*) fail "part III: the field top of [performance] is not the number of another pull request" ;;
     esac
+    held=""
+    for ref in $(git for-each-ref --format='%(objectname)' refs/heads refs/remotes); do
+        top_rows=$(perf_rows "$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null || true)")
+        if [ -n "$top_rows" ] && [ -z "$(over_rows "$top_rows")" ]; then
+            held=$ref
+            break
+        fi
+    done
+    [ -n "$held" ] || fail "part III: no branch holds $dir/pr-$top.boyscout with a table within its gates"
 else
-    rows=$(table performance | grep -E '^\|' | grep -vE '^[|[:space:]-]*$' | grep -vE '\|[[:space:]]*verdict[[:space:]]*\|[[:space:]]*$' || true)
+    rows=$(perf_rows "$text")
     [ -n "$rows" ] || fail "part III: the table of [performance] has no step; run .githooks/perf-compare.sh"
-    over=$(printf '%s\n' "$rows" | grep -vE '\|[[:space:]]*(within|lower the reference)[[:space:]]*\|[[:space:]]*$' || true)
+    over=$(over_rows "$rows")
     [ -z "$over" ] || fail "part III: a step is over its gate:
 $over"
 fi

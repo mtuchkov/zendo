@@ -283,6 +283,16 @@ fn a_performance_part_with_no_step_or_no_run_fails() {
     fails_with(&check(&dir), "part III: the field compared of [performance] is empty");
 }
 
+/// The branch `top` with the evidence of the top pull request 9 of the stack: part III with
+/// `table`; the branch `work` stays checked out.
+fn top_of_the_stack(dir: &Path, table: &str) {
+    git(dir, &["switch", "-q", "-c", "top"]);
+    write(dir, ".boyscout/pr-9.boyscout", &format!("pr = 9\n{table}"));
+    git(dir, &["add", "-A"]);
+    git(dir, &["commit", "-q", "-m", "evidence of the top"]);
+    git(dir, &["switch", "-q", "work"]);
+}
+
 #[test]
 fn a_pull_request_of_a_stack_names_the_top_of_its_stack() {
     let dir = repo("stack");
@@ -290,10 +300,40 @@ fn a_pull_request_of_a_stack_names_the_top_of_its_stack() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     altered(&dir, "+14.4 % | within |", "+54.4 % | OVER its gate |");
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout with a table within its gates");
+    top_of_the_stack(&dir, PERFORMANCE);
     let out = check(&dir);
     assert!(out.status.success(), "the table of the top pull request counts: {}", String::from_utf8_lossy(&out.stderr));
     altered(&dir, "top = 9", "top = \"the last one\"");
     fails_with(&check(&dir), "part III: the field top of [performance] is not the number of another pull request");
     altered(&dir, "top = \"the last one\"", "top = 7");
     fails_with(&check(&dir), "part III: the field top of [performance] is not the number of another pull request");
+}
+
+#[test]
+fn the_top_of_a_stack_with_a_step_over_its_gate_fails() {
+    let dir = repo("stack-over");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
+    top_of_the_stack(&dir, &PERFORMANCE.replace("+14.4 % | within |", "+54.4 % | OVER its gate |"));
+    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout with a table within its gates");
+}
+
+#[test]
+fn a_number_of_the_head_over_its_gate_fails_whatever_its_verdict() {
+    let dir = repo("number-over");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| 1.110 ms | +14.4 % | within |", "| 1.201 ms | +23.8 % | within |");
+    fails_with(&check(&dir), "part III: a step is over its gate");
+}
+
+#[test]
+fn a_step_with_no_value_fails() {
+    let dir = repo("no-value");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| 1.110 ms | +14.4 % | within |", "| - | - | no value |");
+    fails_with(&check(&dir), "part III: a step is over its gate");
 }

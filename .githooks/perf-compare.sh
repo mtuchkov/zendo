@@ -14,10 +14,13 @@
 # `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1`.
 #
 # The script prints the part [performance] of the .boyscout file: for each step the reference and
-# the gate (from the table of rev-a), the longest cycle of rev-a and of rev-b (the least of the
-# runs of the test), the change, and the verdict of rev-b: "within", "lower the reference" (faster
-# than the reference by a whole millisecond or more), "OVER its gate" (above the gate) or
-# "no value". It exits with 1 when a step of rev-b is not within its gate.
+# the gate, only from the table of rev-a, the longest cycle of rev-a and of rev-b (for each step
+# the least of the runs of the test: each step keeps its best of up to three runs), the change,
+# and the verdict of rev-b: "within", "lower the reference" (faster than the reference by a whole
+# millisecond or more), "OVER its gate" (above the gate), or "no value" (a step that one side has
+# not, or that has no reference in rev-a). The step `start`, the start of the app, has no gate: its
+# numbers go to stderr as information. It exits with 2 when rev-a gives no numbers, and with 1
+# when a step of rev-b is not within its gate.
 set -eu
 
 [ $# -eq 2 ] || {
@@ -78,6 +81,11 @@ measure() {
 }
 
 measure a "$sha_a"
+# The gates come only from rev-a: with no numbers of rev-a there is nothing to compare.
+[ -s "$work/a.perf" ] || {
+    echo "perf-compare: $rev_a gives no numbers, so no step has a gate" >&2
+    exit 2
+}
 measure b "$sha_b"
 
 short_a=$(git rev-parse --short "$sha_a")
@@ -90,11 +98,8 @@ function ms(v) { return sprintf("%.3f ms", v / 1000) }
     if (!(key in seen)) { seen[key] = 1; order[++n] = key }
     if (rev == "a") {
         if (!(key in ca) || $4 + 0 < ca[key]) ca[key] = $4 + 0
-        ref[key] = $9 + 0; gate[key] = $10 + 0; from_a[key] = 1
-    } else {
-        if (!(key in cb) || $4 + 0 < cb[key]) cb[key] = $4 + 0
-        if (!(key in from_a)) { ref[key] = $9 + 0; gate[key] = $10 + 0 }
-    }
+        ref[key] = $9 + 0; gate[key] = $10 + 0
+    } else if (!(key in cb) || $4 + 0 < cb[key]) cb[key] = $4 + 0
 }
 END {
     print "| test | step | reference | gate | " name_a " | " name_b " | change | verdict |"
@@ -103,12 +108,18 @@ END {
         k = order[i]; split(k, p, "\t")
         va = (k in ca) ? ms(ca[k]) : "-"
         vb = (k in cb) ? ms(cb[k]) : "-"
+        # The start of the app has no gate: its numbers are information.
+        if (p[2] == "start" && ref[k] == 0) {
+            print "perf-compare: " p[1] " start, no gate: " name_a " " va ", " name_b " " vb | "cat 1>&2"
+            continue
+        }
+        gated = (k in ca) && ref[k] > 0
         change = ((k in ca) && (k in cb) && ca[k] > 0) ? sprintf("%+.1f %%", (cb[k] - ca[k]) * 100 / ca[k]) : "-"
-        if (!(k in cb) || ref[k] == 0) verdict = "no value"
+        if (!gated || !(k in cb)) verdict = "no value"
         else if (cb[k] > gate[k]) verdict = "OVER its gate"
         else if (cb[k] + 1000 <= ref[k]) verdict = "lower the reference"
         else verdict = "within"
-        print "| " p[1] " | " p[2] " | " ms(ref[k]) " | " ms(gate[k]) " | " va " | " vb " | " change " | " verdict " |"
+        print "| " p[1] " | " p[2] " | " (gated ? ms(ref[k]) : "-") " | " (gated ? ms(gate[k]) : "-") " | " va " | " vb " | " change " | " verdict " |"
         if (verdict != "within" && verdict != "lower the reference") bad++
     }
     exit (bad > 0)

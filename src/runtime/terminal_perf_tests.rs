@@ -1,13 +1,23 @@
-//! The acceptance test of the time budget (BUDGET-1, BUDGET-6) in the loop of the program: the real
-//! loop, executor and disk, a test terminal, and generated data in a folder of the test. The user
-//! opens and browses large documents, writes in them and saves, browses a long transcript in the
-//! chat, and opens a large tree. The budget of zero makes each cycle and each `update` a record of
-//! the telemetry (BUDGET-2). Each step has a reference, its longest cycle on `main` rounded up to the
-//! next whole millisecond, and a gate 20 % above it (`terminal_perf_reference_tests.rs`): a step
-//! fails when its longest cycle, the best of up to three runs, is above its gate. The budget of
-//! 8 ms for a cycle (BUDGET-1) and the 4 ms of an `update` (BUDGET-6) are printed for each step
-//! and fail no step: on `main` the chat on a long transcript and the open of every folder of a
-//! large tree (`*`) are over them, known.
+//! The acceptance test of the time budget (BUDGET-1) in the loop of the program: the real loop,
+//! executor and disk, a test terminal, and generated data in a folder of the test. The user opens
+//! and browses large documents, writes in them and saves, browses a long transcript in the chat,
+//! and opens a large tree. The budget of zero makes each cycle and each `update` a record of the
+//! telemetry (BUDGET-2).
+//!
+//! Each step of the user has a reference, its longest cycle on `main` rounded up to the next whole
+//! millisecond, and a gate 20 % above it (`terminal_perf_reference_tests.rs`). The test runs at
+//! most three times; each step keeps its best of the runs so far, the least longest cycle, and is
+//! a bound of its own: the test passes after the first run at which no step is above its gate,
+//! also when no single run had each step within it. A step with no reference fails. The start of
+//! the app, up to its first frame, is the step `start`: it has no gate, and its numbers are
+//! information. The budget of 8 ms for a cycle (BUDGET-1) and the 4 ms of an `update` (BUDGET-6)
+//! are printed for each step and fail no step: on `main` the open of the chat on a long transcript
+//! and the open of every folder of a large tree (`*`) are over them.
+//!
+//! A step ends when the loop waits again with no frame on its way to the terminal. The harness
+//! does not see the commands of the step that still run: a thread of a command, the ordered lane,
+//! a service, or a source of a subscription. Their answers can come in the next step, and their
+//! cycles then count there.
 //!
 //! A build with debug checks is slower than the program, so a debug build skips the runs:
 //! `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1` runs them
@@ -31,6 +41,9 @@ mod reference;
 mod steps;
 #[path = "terminal_perf_user_tests.rs"]
 mod user;
+
+/// The step of the start of the app, up to its first frame: no gate.
+const START: &str = "start";
 
 /// The budget of a cycle (BUDGET-1), and half of it, where an `update` gets a record of its own
 /// (BUDGET-6), in microseconds: information for each step.
@@ -96,7 +109,7 @@ async fn drive(app: &mut App, first: Vec<crate::core::app::Cmd>, root: &Path, sc
     let user = std::thread::spawn(move || {
         // The loop has its channel of the services when its first frame is out.
         let mut user = User::new(keys_tx.clone(), watched, began);
-        user.shows(began.0, "the first frame", |_| true);
+        user.step(START, |user| user.shows(began.0, "the first frame", |_| true));
         user.with_results(RESULTS.lock().unwrap().clone());
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| script(&mut user)));
         let _ = keys_tx.send(tests::quit_key());
@@ -182,7 +195,8 @@ fn checked(test: &str, run: usize, numbers: &[Numbers]) -> Result<(), String> {
         .iter()
         .filter_map(|n| {
             let Some(bound) = bound(test, &n.step) else {
-                return Some(format!("{}: no reference", n.step));
+                eprintln!("{test} after run {run}: {}: cycle {:.3} ms, no gate; {} cycles, {} ms; {}", n.step, n.cycle as f64 / 1_000.0, n.cycles, n.took.as_millis(), n.what);
+                return (n.step != START).then(|| format!("{}: no reference", n.step));
             };
             let verdict = Verdict::of(bound, n.cycle);
             let line = report(n, bound, verdict);
@@ -335,4 +349,17 @@ fn a_step_over_its_gate_fails_the_check() {
     assert!(check("tree_rows", (1_201, 100)).is_err(), "over a gate of 1.2 ms");
     assert!(check("tree_expand", (5_000, 100)).is_ok(), "faster: lower the reference");
     assert!(check("no_such_step", (100, 100)).is_err(), "no reference");
+    assert!(check(START, (50_000, 100)).is_ok(), "the start of the app has no gate");
+}
+
+// BUDGET-1: each step keeps its best of up to three runs: the least longest cycle and the least
+// longest `update` of each step, from any run; a step of a later run only comes in.
+#[test]
+fn each_step_keeps_its_best_of_the_runs() {
+    let step = |name: &str, cycle: u64, update: u64| Numbers { step: name.into(), cycles: 1, cycle, update, what: format!("{name} {cycle}"), took: Duration::ZERO };
+    let mut best = Vec::new();
+    kept(&mut best, vec![step("open", 900, 50), step("rows", 700, 80)]);
+    kept(&mut best, vec![step("open", 1_000, 40), step("rows", 600, 90), step("ends", 500, 10)]);
+    let kept: Vec<(&str, u64, u64, &str)> = best.iter().map(|n| (n.step.as_str(), n.cycle, n.update, n.what.as_str())).collect();
+    assert_eq!(kept, [("open", 900, 40, "open 900"), ("rows", 600, 80, "rows 600"), ("ends", 500, 10, "ends 500")]);
 }

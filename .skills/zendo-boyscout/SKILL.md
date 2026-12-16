@@ -115,24 +115,33 @@ authority", "No AI attribution", "Failure requirements", "Code", "Tests", "Book"
 
 ## Part III: performance
 
-`AGENTS.md`, section "Boyscout review", states the rule: when, on which machine, the gate, and where
-the table goes. The details:
+`AGENTS.md`, section "Boyscout review", states the rule: when, the gate, and where the table goes.
+The details:
 
 - **When.** Once for each stack of pull requests, after the last change of code of the stack and
   before the stack leaves draft, on the head of its top pull request. A pull request without a
-  stack gets its own run. A change of a Rust file after the run needs a new run.
+  stack gets its own run. A change of a Rust file after the run needs a new run. The lower pull
+  requests of the stack leave draft only after the top one has its table: `.githooks/boyscout.sh`
+  looks for it in the branches.
 - **A quiet machine.** Post `cpu:perf-measurement` on the board, ask the other zendo sessions to
   pause their builds and tests, and check that no cargo runs (`ps`). Release the post at the end.
 - **The run.** `.githooks/perf-compare.sh origin/main <head>`. It builds each revision in a copy
   of its own with a target of its own (some GB under `$TMPDIR`), runs the perf tests of
   `src/runtime/terminal_perf_tests.rs` in a release build, and prints the part `[performance]`:
-  for each step the reference, the gate, the longest cycle of `main` and of the head (the least of
-  up to three runs), the change, and the verdict of the head.
-- **The gate.** The reference of a step is its longest cycle on `main`, rounded up to the next
-  whole millisecond (the table of `src/runtime/terminal_perf_reference_tests.rs`); the gate is the
-  reference +20 %. "OVER its gate" blocks the stack: fix the code, not the reference. "lower the
-  reference" (faster by a whole millisecond or more) asks for a lower reference, measured again on
-  a quiet machine. The 8 ms of BUDGET-1 and the 4 ms of BUDGET-6 are information.
+  for each step the reference, the gate, the longest cycle of `main` and of the head, the change,
+  and the verdict of the head. The test runs at most three times, and each step keeps its best of
+  the runs: the least longest cycle of any run. The script stops when `main` gives no numbers,
+  because the gates come only from `main`.
+- **The gate.** The reference of a step is its longest cycle on `main`, the best of three runs on
+  a quiet machine, rounded up to the next whole millisecond (the table of
+  `src/runtime/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. "OVER its
+  gate" blocks the stack: fix the code, not the reference. "no value" (a step that one side has
+  not) blocks it too. "lower the reference" (faster by a whole millisecond or more) asks for a
+  lower reference, measured again on a quiet machine. The step `start`, the start of the app up
+  to its first frame, has no gate: the script prints its numbers apart, as information. The 8 ms
+  of BUDGET-1 and the 4 ms of BUDGET-6 are information too.
+- **The check.** `.githooks/boyscout.sh` fails on a row whose verdict is not "within" or "lower
+  the reference", or whose number of the head is above its gate.
 
 ## Findings
 
