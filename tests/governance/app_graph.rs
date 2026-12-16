@@ -34,11 +34,14 @@ mod tea;
 mod tea_flat;
 #[path = "app_graph/tea_paths.rs"]
 mod tea_paths;
+#[path = "app_graph/tea_test_paths.rs"]
+mod tea_test_paths;
 #[path = "app_graph/tea_tests.rs"]
 mod tea_tests;
 
 use edges::{Edge, EdgeKind};
 use nodes::{Index, Node, Source};
+use tea_test_paths::{files_in, integration};
 
 /// The baseline of the keys.
 const BASELINE: &str = "tests/graph-baseline.toml";
@@ -90,7 +93,8 @@ pub struct Graph {
     pub seam: BTreeSet<usize>,
 }
 
-/// The graph of `sources`, with `tests`, the unit tests of the core, for the TEA keys.
+/// The graph of `sources`, with `tests`, the unit tests of the core and of the runtime and the
+/// integration tests, for the TEA keys.
 pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     let index = Index::of(sources);
     let models = models(&index, sources);
@@ -296,21 +300,17 @@ fn sources() -> Vec<Source> {
     ungated(files().iter().map(|f| source(f)).collect())
 }
 
-/// The unit tests of the core: the files `*_tests.rs` of `src/core`, sorted.
+/// The tests of the TEA keys: the files `*_tests.rs` of `src/core` and of `src/runtime`, and the
+/// integration tests, the files `*.rs` of `tests/`, sorted.
 fn tests() -> Vec<Source> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        for path in fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
-            if path.is_dir() {
-                walk(&path, out);
-            } else if path.to_string_lossy().ends_with("_tests.rs") {
-                out.push(path);
-            }
-        }
-    }
-    let mut files = Vec::new();
-    walk(Path::new("src/core"), &mut files);
-    files.sort();
-    files.iter().map(|f| source(f)).collect()
+    let unit = |path: &Path| path.to_string_lossy().ends_with("_tests.rs");
+    let rust = |path: &Path| path.extension().is_some_and(|x| x == "rs");
+    let units = ["src/core", "src/runtime"].map(|dir| files_in(Path::new(dir), &unit));
+    let units = units.iter().flatten().map(|f| source(f));
+    let programs = files_in(Path::new("tests"), &rust);
+    units
+        .chain(programs.iter().map(|f| integration(f)))
+        .collect()
 }
 
 /// `sources` without the modules that only the unit tests declare (`#[cfg(test)] mod x;`) and

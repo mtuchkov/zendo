@@ -46,7 +46,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 11] = [
+pub const RULES: [(&str, &[&str], &str); 12] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -96,6 +96,11 @@ pub const RULES: [(&str, &[&str], &str); 11] = [
         "tea_runtime_past_update",
         &["CORE-3"],
         "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
+    ),
+    (
+        "tea_tests_past_update",
+        &["CORE-3"],
+        "send the message or press the key of the user, and read the model through a query that changes nothing (CORE-3)",
     ),
     (
         "governance_exceptions",

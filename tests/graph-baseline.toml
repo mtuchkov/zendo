@@ -73,11 +73,20 @@ tea_components_without_alone_test = 5
 # The second counter of phase 3 of the structural refactor; the plan of #188 may sharpen it.
 tea_runtime_past_update = 38
 
+# Distinct paths of the unit tests of src/runtime (`*_tests.rs`) and of the integration tests of
+# tests/ into src/core past the same seam, by the rule of tea_runtime_past_update (CORE-3): a test
+# drives the app with the messages and the keys of the user and reads the model through the
+# queries. In an integration test a path of `zendo`, or of a name that a `use` of zendo brings,
+# names the core; `crate` names the test program. A type or a constant of the core that the seam
+# does not carry counts, as in the runtime. The plan of #188 (decision D1) adds the key; phase 3 of
+# the structural refactor drives it to 0.
+tea_tests_past_update = 217
+
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 101
+governance_exceptions = 102
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -91,6 +100,7 @@ tea_edges_past_the_parent = { reason = "edges past the parent; the component pul
 tea_flat_messages = { reason = "flat variants of a parent; each component lowers it", issue = 187 }
 tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
 tea_runtime_past_update = { reason = "paths of the runtime into the core past `update`; phase 3 drives it to 0", issue = 188 }
+tea_tests_past_update = { reason = "paths of the tests into the core past `update`, approved with decision D1 of the plan of #188; its steps 6 and 7 drive the key to 0 and remove the item", by_design = "2026-12-16" }
 
 # The variants of the root that stay in the `Msg` and the `Cmd` of App: the inventory of #187
 # (https://github.com/mtuchkov/zendo/issues/187#issuecomment-7659519972, "Stay in the root

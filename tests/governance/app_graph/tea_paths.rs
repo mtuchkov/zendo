@@ -41,7 +41,7 @@ const SEAM_TYPES: [&str; 3] = ["Msg", "Cmd", "Sub"];
 
 /// The node that a path of the unit test `test` names: through a `use` of the test, from the
 /// module of the test for `crate`, `super` and `self`, else from the module that the test is in.
-fn in_test(
+pub fn in_test(
     index: &Index,
     test: &Source,
     uses: &[(String, Option<Vec<String>>)],
@@ -263,53 +263,102 @@ fn seam_types(graph: &Graph, signature: BTreeSet<usize>) -> BTreeSet<usize> {
     found
 }
 
+/// What the runtime may call and name in the core (CORE-3): the seam of the root, the queries,
+/// and the types of the seam.
+pub struct Seam {
+    queries: BTreeSet<(Vec<String>, String)>,
+    pub types: BTreeSet<usize>,
+}
+
+impl Seam {
+    /// The seam of the core of `sources`.
+    pub fn of(graph: &Graph, index: &Index, sources: &[Source]) -> Self {
+        let queries = queries(graph, index, sources);
+        let types = seam_types(graph, signature_types(graph, index, sources, &queries));
+        Seam { queries, types }
+    }
+
+    /// The text of the node `n` that a path with the last name `last` names, when the node is in
+    /// the core past the seam: a function that is no seam and no query, or another type.
+    fn past(&self, graph: &Graph, n: usize, last: &str) -> Option<String> {
+        let node = &graph.nodes[n];
+        let (allowed, text) = if node.kind == Kind::Free {
+            let query = self
+                .queries
+                .contains(&(node.module.clone(), last.to_string()));
+            (
+                seam(&node.module, last) || query,
+                format!("{}::{last}", node.module.join("::")),
+            )
+        } else {
+            (self.types.contains(&n), node.id())
+        };
+        (top(&node.module) == "core" && !allowed).then_some(text)
+    }
+}
+
 /// The types of the core that the runtime may name (CORE-3): the messages, the commands, the
 /// subscriptions and what they carry, and the types of the signatures of the seam and of the
 /// queries. `graph_cross_edges` does not count an edge of the runtime into one of them.
 pub fn seam_of(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<usize> {
-    let queries = queries(graph, index, sources);
-    seam_types(graph, signature_types(graph, index, sources, &queries))
+    Seam::of(graph, index, sources).types
+}
+
+/// The paths past the seam, each `(file, module → node)` at its first line.
+pub type Found = BTreeMap<(String, String), usize>;
+
+/// The node that a path names, from the module where it is and the path.
+pub type Resolve<'a> = dyn Fn(&[String], &[String]) -> Option<usize> + 'a;
+
+/// Into `found`: the paths of `source` past the seam, each node from its module and its path by
+/// `resolve`.
+pub fn collect(
+    graph: &Graph,
+    seam: &Seam,
+    source: &Source,
+    resolve: &Resolve<'_>,
+    found: &mut Found,
+) {
+    walk(&source.tree.items, &source.module, &mut |item, module| {
+        for (path, line) in paths_of(item) {
+            let last = path.last().cloned().unwrap_or_default();
+            let Some(text) = resolve(module, &path).and_then(|n| seam.past(graph, n, &last)) else {
+                continue;
+            };
+            let what = format!("{} → {text}", source.module.join("::"));
+            let entry = found.entry((source.file.clone(), what)).or_insert(line);
+            *entry = (*entry).min(line);
+        }
+    });
+}
+
+/// The items of the paths of `found`, each with `fix`.
+pub fn listed(found: Found, fix: &str) -> Vec<Item> {
+    let item = |((file, what), line): ((String, String), usize)| Item {
+        at: format!("{file}:{line}"),
+        what,
+        detail: "path".into(),
+        fix: fix.into(),
+    };
+    found.into_iter().map(item).collect()
 }
 
 /// CORE-3: the paths of the program files of `src/runtime` into the core other than the messages,
 /// the commands and what they carry, `init`, `update`, the view, the subscriptions and the queries
 /// with the types of their signatures, each distinct path of a file at its first line.
-pub fn runtime_past_update(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
-    let queries = queries(graph, index, sources);
-    let types = seam_types(graph, signature_types(graph, index, sources, &queries));
-    let mut found: BTreeMap<(String, String), usize> = BTreeMap::new();
+pub fn runtime_past_update(
+    graph: &Graph,
+    index: &Index,
+    seam: &Seam,
+    sources: &[Source],
+) -> Vec<Item> {
+    let mut found = Found::new();
+    let resolve = |module: &[String], path: &[String]| index.resolve(module, path, None);
     for source in sources.iter().filter(|s| top(&s.module) == "runtime") {
-        walk(&source.tree.items, &source.module, &mut |item, module| {
-            for (path, line) in paths_of(item) {
-                let Some(n) = index.resolve(module, &path, None) else {
-                    continue;
-                };
-                let node = &graph.nodes[n];
-                let last = path.last().cloned().unwrap_or_default();
-                let (allowed, text) = if node.kind == Kind::Free {
-                    let query = queries.contains(&(node.module.clone(), last.clone()));
-                    (
-                        seam(&node.module, &last) || query,
-                        format!("{}::{last}", node.module.join("::")),
-                    )
-                } else {
-                    (types.contains(&n), node.id())
-                };
-                if top(&node.module) == "core" && !allowed {
-                    let what = format!("{} → {text}", source.module.join("::"));
-                    let entry = found.entry((source.file.clone(), what)).or_insert(line);
-                    *entry = (*entry).min(line);
-                }
-            }
-        });
+        collect(graph, seam, source, &resolve, &mut found);
     }
-    let item = |((file, what), line): ((String, String), usize)| {
-        Item {
-        at: format!("{file}:{line}"),
-        what,
-        detail: "path".into(),
-        fix: "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)".into(),
-    }
-    };
-    found.into_iter().map(item).collect()
+    listed(
+        found,
+        "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
+    )
 }

@@ -114,6 +114,9 @@ Keys:
   message of the measure, so `agent::Cmd::Board(board_link::Cmd)` counts today.
 - `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.
+- `tea_tests_past_update` (CORE-3) counts the same paths in the unit tests of `src/runtime` and in
+  the integration tests of `tests/`: a test of the component sends its message or presses the key
+  of the user, and reads the model through a query.
 - `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `src/runtime` into the core past that
   seam; the command and the answer of the component add none.
 
