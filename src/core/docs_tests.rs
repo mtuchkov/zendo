@@ -541,7 +541,7 @@ fn news_at(local: chrono::DateTime<chrono::Local>) -> core_shared::At {
 // MSG-3, COMP-5: the group takes the time of the message of the root as a parameter of its update
 // and gives each child the part of it that the child takes: the library the local time of a write,
 // the tree the instant of the hint of its strip, the editor the instant of a touch, the undo
-// history the local time of a save (#302).
+// history the local time of a save, the read view the instant of a soft stop (#302).
 #[test]
 fn each_child_takes_the_time_that_the_group_got() {
     let mut d = group();
@@ -557,6 +557,25 @@ fn each_child_takes_the_time_that_the_group_got() {
     log.record(ot::Op::diff("a", "ab"));
     d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into() }), at);
     assert_eq!(d.logs().get("docs/a.md").map(|doc| doc.at), Some(at.local), "the save is of the local time");
+    let quick = core_shared::At { instant: at.instant + Duration::from_millis(150), ..at };
+    assert_eq!(table_presses(&mut d, at, quick), (4, 10), "the read view takes the instant: a quick second press goes on");
+}
+
+/// Two presses of `select_right` at the right edge of a cell of a table in the read view, at
+/// `first` and at `second`: where the cursor ends (PANES-42).
+fn table_presses(d: &mut Docs, first: core_shared::At, second: core_shared::At) -> (usize, usize) {
+    let lines = ["```", "┌──────┬──────────┐", "│ Name │ Value    │", "├──────┼──────────┤", "│ a    │ first    │", "└──────┴──────────┘", "```"];
+    let src = lines.iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
+    let change = DocumentChange { key: 1, path: "/r/t.md".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
+    d.update(Msg::Editor(editor::Msg::Document(Box::new(change))), first);
+    for msg in [read::Msg::Place { row: 4, col: 4 }, read::Msg::Select, read::Msg::Place { row: 4, col: 8 }] {
+        d.update(Msg::Reader(msg), first);
+    }
+    for at in [first, second] {
+        d.update(Msg::Reader(read::Msg::MoveCol { right: true }), at);
+        d.update(Msg::Reader(read::Msg::SoftStop { act: "select_right", before: (4, 8) }), at);
+    }
+    d.writer().view().cursor()
 }
 
 // COMP-6, DOC-9: the group gives the news of the library to it: the answer of the open of now goes

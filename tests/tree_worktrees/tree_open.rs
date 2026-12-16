@@ -61,7 +61,7 @@ fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
         "write mode works on the file"
     );
     typ(a, "Added ");
-    a.editor(editor::Msg::Touch);
+    // The pause of the autosave starts at the last typed key.
     a.pass(Duration::from_secs(2));
     assert!(
         fs::read_to_string(root.join(DESIGN))

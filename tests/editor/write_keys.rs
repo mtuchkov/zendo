@@ -54,7 +54,7 @@ async fn writing_saves_after_a_pause() {
             .contains("New "),
         "not while typing"
     );
-    a.editor(editor::Msg::Touch);
+    // The pause of the autosave starts at the last typed key.
     a.pass(Duration::from_secs(2));
     assert!(
         fs::read_to_string(root.join(NOTE))
@@ -94,7 +94,7 @@ async fn the_save_keeps_the_empty_lines_at_the_end() {
         a.docs.writer().editor().row,
         a.docs.writer().editor().col,
     );
-    a.editor(editor::Msg::Touch);
+    // The pause of the autosave starts at the last typed key.
     a.pass(Duration::from_secs(2));
     assert!(
         fs::read_to_string(root.join(NOTE))

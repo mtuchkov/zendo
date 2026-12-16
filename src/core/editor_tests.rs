@@ -17,25 +17,27 @@ fn writer(text: &str) -> Writer {
     w
 }
 
-// COMP-4, NOTE-29, TEXT-15: a key types its char; in prose `//` becomes the date and a long line
-// breaks at a word; a move does not change the text.
+// COMP-4, NOTE-29, TEXT-15, MSG-3 (#302): a key types its char; in prose `//` becomes the date of
+// the time of the update and a long line breaks at a word; a move does not change the text.
 #[test]
 fn the_editor_types_and_moves() {
     let mut w = writer("");
-    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).expect("a date");
-    let ty = |c| Msg::Type { c, prose: true, width: 80, today, dates: DateFormat::default() };
-    let narrow = Msg::Type { c: 'x', prose: true, width: 4, today, dates: DateFormat::default() };
-    assert_eq!(update(&mut w, ty('a'), testing::now()), [Out::Edited]);
-    update(&mut w, ty(' '), testing::now());
-    update(&mut w, ty('/'), testing::now());
-    update(&mut w, ty('/'), testing::now());
-    assert!(w.editor().text().starts_with("a 2026"), "{}", w.editor().text());
+    let noon = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).and_then(|d| d.and_hms_opt(12, 0, 0));
+    let local = noon.and_then(|t| t.and_local_timezone(chrono::Local).single()).expect("a time");
+    let day = core_shared::At { local, ..testing::now() };
+    let ty = |c| Msg::Type { c, prose: true, width: 80, dates: DateFormat::default() };
+    let narrow = Msg::Type { c: 'x', prose: true, width: 4, dates: DateFormat::default() };
+    assert_eq!(update(&mut w, ty('a'), day), [Out::Edited]);
+    update(&mut w, ty(' '), day);
+    update(&mut w, ty('/'), day);
+    update(&mut w, ty('/'), day);
+    assert!(w.editor().text().starts_with("a 2026-12-02"), "the date of the update: {}", w.editor().text());
     assert_eq!(update(&mut w, Msg::Left, testing::now()), []);
     assert_eq!(update(&mut w, Msg::Newline { prose: true }, testing::now()), [Out::Edited]);
     assert_eq!(update(&mut w, Msg::Backspace, testing::now()), [Out::Edited], "a delete is an edit");
     update(&mut w, Msg::Newline { prose: true }, testing::now());
     for c in "one two".chars() {
-        update(&mut w, Msg::Type { c, prose: true, width: 80, today, dates: DateFormat::default() }, testing::now());
+        update(&mut w, ty(c), testing::now());
     }
     update(&mut w, narrow, testing::now());
     assert!(w.editor().row >= 2, "a long line of prose breaks at a word (NOTE-29): {:?}", w.editor().lines);

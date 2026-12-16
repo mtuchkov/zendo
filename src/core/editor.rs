@@ -29,9 +29,9 @@ use crate::text::editor::{DateFormat, DateKey, Editor};
 /// A message of the editor.
 #[derive(Clone, Debug)]
 pub enum Msg {
-    /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date and a
-    /// line longer than `width` breaks at a word; code only wraps (TEXT-15).
-    Type { c: char, prose: bool, width: usize, today: chrono::NaiveDate, dates: DateFormat },
+    /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date of the
+    /// update and a line longer than `width` breaks at a word; code only wraps (TEXT-15).
+    Type { c: char, prose: bool, width: usize, dates: DateFormat },
     /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
     Newline { prose: bool },
     Backspace,
@@ -179,7 +179,7 @@ pub enum Out {
 }
 
 /// The active editor of the writer after the message, at the time `at` of the message of the root
-/// (MSG-3): a touch takes its instant, a save and a float its local time.
+/// (MSG-3): a touch takes its instant, a save and a float its local time, a typed date its day.
 pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
     let msg = match msg {
         Msg::Screen(msg) => return writer.on_screen(|writer| update(writer, *msg, at)),
@@ -192,10 +192,10 @@ pub fn update(writer: &mut Writer, msg: Msg, at: At) -> Vec<Out> {
     };
     let e = writer.editor_mut();
     let edited = match msg {
-        Msg::Type { c, prose, width, today, dates } => {
+        Msg::Type { c, prose, width, dates } => {
             e.type_over(c);
             if prose && c == '/' {
-                e.slashes_to_date(today, dates);
+                e.slashes_to_date(at.today(), dates);
             }
             if prose {
                 e.hard_wrap(width);
@@ -284,7 +284,7 @@ fn life(writer: &mut Writer, msg: Msg, at: At) {
         Msg::Touch => writer.touch(at.instant),
         Msg::Document(change) => writer.change_document(*change),
         Msg::Written(change) => writer.write_document(*change),
-        Msg::Live(at) => writer.live_document(at),
+        Msg::Live(live) => writer.live_document(live),
         Msg::NoDocument => writer.drop_document(),
         Msg::AskAnnotations(reserve) => writer.ask_annotations(&reserve),
         Msg::News(News::Annotated(answer)) => writer.annotated(*answer),
