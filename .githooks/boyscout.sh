@@ -15,13 +15,15 @@
 # merge brought from the base unchanged does not count); the head still holds a .boyscout file
 # that the base holds; or part III is missing or has a fault. A fault of a table of part III at a
 # head: its run (the commit after "->" in the field compared) is no ancestor of the head, or a
-# Rust file changed after it; it has no step, or a step that is not within its gate (its verdict,
-# or its number of the head above its gate; "new step" and "removed" pass); or it does not match
-# the tables of references of the head and of main: a step of the head with no row, a row
-# "removed" whose step the head lists, a row of another verdict whose step the head does not
-# list, a reference other than the one of .githooks/perf-compare.sh, or a gate other than the
-# reference +20 %. In a stack, no branch holds the file of the top pull request with a table with
-# no fault at the head of that branch. CI runs it in .github/workflows/pr-requirements.yml.
+# Rust file changed after it; the commit before "->" is no commit of the base or of main; it has
+# no step, or a step that is not within its gate (its verdict, or its number of the head above
+# its gate; "new step" and "removed" pass); or it does not match the tables of references of the
+# head and of main: a step of the head with no row, a row "removed" whose step the head lists, a
+# row of another verdict whose step the head does not list, a row "new step" whose step main
+# lists, a reference other than the one of .githooks/perf-compare.sh, or a gate other than the
+# reference +20 %. In a stack, no branch that contains the head holds the file of the top pull
+# request with a table with no fault at the head of that branch; the check prints the fault of
+# each branch that holds the file. CI runs it in .github/workflows/pr-requirements.yml.
 set -eu
 
 pr=$1
@@ -106,23 +108,27 @@ over_rows() {
 }
 
 # The steps of the table of references of the perf tests at the commit $1, "test|step|reference in
-# ms" a line; none when the commit has no such file. It fails when it reads another number of steps
-# than REFERENCE declares.
+# ms" a line; none when the commit has no such file. When it reads another number of steps than
+# REFERENCE declares, it prints the reason and returns 1.
 listed_steps() {
     listing=$(git show "$1:$references" 2>/dev/null) || return 0
     declared=$(printf '%s\n' "$listing" | sed -n 's/.*REFERENCE:[[:space:]]*\[([^]]*);[[:space:]]*\([0-9][0-9]*\)\].*/\1/p' | head -n 1)
     read_steps=$(printf '%s\n' "$listing" |
         sed -n 's/^[[:space:]]*("\([^"]*\)",[[:space:]]*"\([^"]*\)",[[:space:]]*\([0-9][0-9]*\)),.*/\1|\2|\3/p')
     count=$(printf '%s' "$read_steps" | grep -c '' || true)
-    [ "$count" = "$declared" ] || fail "part III: $references of $1 declares ${declared:-no number of} steps in REFERENCE, and the check reads $count"
+    [ "$count" = "$declared" ] || {
+        echo "$references of $1 declares ${declared:-no number of} steps in REFERENCE, and the check reads $count"
+        return 1
+    }
     printf '%s\n' "$read_steps"
 }
 
 # What the rows $1 and the tables of references do not agree on, with the steps of the head $2 and
 # of main $3 ("test|step|reference in ms" a line): a step of the head with no row; a row "removed"
-# whose step the head lists; a row of another verdict whose step the head does not list; a
-# reference other than the one that .githooks/perf-compare.sh takes (of the head for a "new step",
-# of main for any other row); a gate other than the reference +20 %.
+# whose step the head lists; a row of another verdict whose step the head does not list; a row
+# "new step" whose step main lists (perf-compare.sh gives such a step the verdict of the reference
+# of main); a reference other than the one that .githooks/perf-compare.sh takes (of the head for a
+# "new step", of main for any other row); a gate other than the reference +20 %.
 disagree() {
     { printf '%s\n' "$2" | sed 's/^/H|/'; printf '%s\n' "$3" | sed 's/^/M|/'; printf '%s\n' "$1"; } | awk -F '|' '
         function trim(v) { gsub(/^[ \t]+|[ \t]+$/, "", v); return v }
@@ -133,6 +139,7 @@ disagree() {
             key = trim($2) "|" trim($3); verdict = trim($9); row[key] = 1
             if (verdict == "removed" && (key in head)) print "a removed step that the head lists: " key
             if (verdict != "removed" && !(key in head)) print "a row for a step that the head does not list: " key
+            if (verdict == "new step" && (key in main)) print "a new step that main lists: " key
             if (verdict == "new step") { listed = (key in head); ms = head[key] } else { listed = (key in main); ms = main[key] }
             if (!listed) print "no reference of the table of " (verdict == "new step" ? "the head" : "main") " for " key
             else if (us($4) != ms * 1000) print "the reference of " key " is not " ms " ms"
@@ -141,11 +148,14 @@ disagree() {
         END { for (k in head) if (!(k in row)) print "no row for the step " k }'
 }
 
-# "ok", or the first fault of the table of part III of the evidence $1 at the head $2: no run, a run that is not
-# an ancestor of the head, a Rust file of the pull request changed after the run, no step, a step
-# over its gate, and what the rows and the tables of references do not agree on. The table of main
-# is that of the commit before "->" in the field compared, or, where that commit has none, the
-# table of the head: .githooks/perf-compare.sh then gives main the test of the checkout.
+# "ok", or the first fault of the table of part III of the evidence $1 at the head $2: no run, a
+# run that is not an ancestor of the head, a Rust file of the pull request changed after the run,
+# a commit before "->" in the field compared that is no commit of the base or of main, no step, a
+# step over its gate, a table of references that the check cannot read, and what the rows and the
+# tables of references do not agree on. The table of main is that of the commit before "->", or,
+# where that commit has none, the table of the head: .githooks/perf-compare.sh then gives main the
+# test of the checkout. The commit of main can be newer than the base of the top pull request of a
+# stack, whose base is the branch below it: it counts when origin/main or main holds it.
 table_faults() {
     compared=$(field performance compared "$1")
     run=$(printf '%s\n' "$compared" | awk '{ print $NF }')
@@ -155,13 +165,18 @@ table_faults() {
     late=$(changed_after "$run" "$2" '*.rs')
     [ -z "$late" ] || { echo "the pull request changed Rust files after the run $run:$late"; return; }
     git cat-file -e "$of_main^{commit}" 2>/dev/null || { echo "the field compared names no commit of main before \"->\""; return; }
+    in_main=""
+    for r in "$base" origin/main main; do
+        git merge-base --is-ancestor "$of_main" "$r" 2>/dev/null && in_main=$r && break
+    done
+    [ -n "$in_main" ] || { echo "the commit $of_main before \"->\" in the field compared is not a commit of main"; return; }
     held_rows=$(perf_rows "$1")
     [ -n "$held_rows" ] || { echo "the table of [performance] has no step; run .githooks/perf-compare.sh"; return; }
     over=$(over_rows "$held_rows")
     [ -z "$over" ] || { printf 'a step is over its gate:\n%s\n' "$over"; return; }
-    steps=$(listed_steps "$2") || { echo "the table of references of the head cannot be read"; return; }
+    steps=$(listed_steps "$2") || { echo "the table of references of the head cannot be read: $steps"; return; }
     [ -n "$steps" ] || { echo "the head has no table of references in $references"; return; }
-    main_steps=$(listed_steps "$of_main") || { echo "the table of references of main cannot be read"; return; }
+    main_steps=$(listed_steps "$of_main") || { echo "the table of references of main cannot be read: $main_steps"; return; }
     unmatched=$(disagree "$held_rows" "$steps" "${main_steps:-$steps}")
     [ -z "$unmatched" ] || { printf 'the table does not match the steps of the head: %s\n' "$unmatched"; return; }
     echo ok
@@ -174,14 +189,23 @@ if [ -n "$top" ]; then
     case $top in
         "$pr" | *[!0-9]*) fail "part III: the field top of [performance] is not the number of another pull request" ;;
     esac
-    # A branch holds the file of the top pull request with a table of part III with no fault at
-    # the head of that branch.
+    # A branch that contains the head holds the file of the top pull request with a table of
+    # part III with no fault at the head of that branch: its run then measured the code of the
+    # head. The fault of each branch that holds the file goes into the message.
     held=""
-    for ref in $(git for-each-ref --format='%(objectname)' refs/heads refs/remotes); do
+    tried=""
+    for ref in $(git for-each-ref --format='%(refname)' refs/heads refs/remotes); do
         top_text=$(git show "$ref:$dir/pr-$top.boyscout" 2>/dev/null) || continue
-        [ "$(table_faults "$top_text" "$ref" || true)" = ok ] && held=$ref && break
+        fault="does not contain the head of this pull request"
+        if git merge-base --is-ancestor "$head" "$ref"; then
+            fault=$(table_faults "$top_text" "$ref" || true)
+        fi
+        [ "$fault" = ok ] && held=$ref && break
+        name=${ref#refs/heads/}
+        tried="$tried
+  ${name#refs/remotes/}: ${fault:-the check of the table stopped}"
     done
-    [ -n "$held" ] || fail "part III: no branch holds $dir/pr-$top.boyscout with a run of its head and a table of its steps within their gates"
+    [ -n "$held" ] || fail "part III: no branch that contains the head of this pull request holds $dir/pr-$top.boyscout with a table that passes part III at the head of that branch${tried:+:$tried}"
 else
     faults=$(table_faults "$text" "$head" || true)
     [ "$faults" = ok ] || fail "part III: ${faults:-the check of the table stopped}"

@@ -97,8 +97,13 @@ fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
 }
 
 fn check(dir: &Path) -> Output {
+    check_against(dir, "main")
+}
+
+/// The check of the head of `dir` against the base `base`.
+fn check_against(dir: &Path, base: &str) -> Output {
     let head = git(dir, &["rev-parse", "HEAD"]);
-    Command::new("sh").arg(SCRIPT).args([PR, &head, "main"]).current_dir(dir).output().unwrap()
+    Command::new("sh").arg(SCRIPT).args([PR, &head, base]).current_dir(dir).output().unwrap()
 }
 
 fn fails_with(out: &Output, text: &str) {
@@ -352,7 +357,7 @@ fn a_pull_request_of_a_stack_names_the_top_of_its_stack() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     altered(&dir, "+14.4 % | within |", "+54.4 % | OVER its gate |");
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), "part III: no branch that contains the head of this pull request holds .boyscout/pr-9.boyscout");
     top_of_the_stack(&dir, PERFORMANCE);
     let out = check(&dir);
     assert!(out.status.success(), "the table of the top pull request counts: {}", String::from_utf8_lossy(&out.stderr));
@@ -369,7 +374,7 @@ fn the_top_of_a_stack_with_a_step_over_its_gate_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     top_of_the_stack(&dir, &PERFORMANCE.replace("+14.4 % | within |", "+54.4 % | OVER its gate |"));
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), "\n  top: a step is over its gate");
 }
 
 #[test]
@@ -392,10 +397,11 @@ fn a_step_with_no_value_fails() {
 
 #[test]
 fn a_new_step_within_the_gate_of_the_head_passes() {
-    let dir = repo("new-step");
+    let dir = repo_with("new-step", REFERENCES, &with_step(REFERENCES, "(\"perf-tree\", \"tree_new\", 1),"));
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
     evidence(&dir, &reviewed, "agreed", "");
-    altered(&dir, "| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.970 ms | 1.110 ms | +14.4 % | within |", "| perf-tree | tree_open | 1.000 ms | 1.200 ms | - | 1.110 ms | - | new step |");
+    let new = "| perf-tree | tree_new | 1.000 ms | 1.200 ms | - | 1.110 ms | - | new step |\n";
+    altered(&dir, "lower the reference |\n", &format!("lower the reference |\n{new}"));
     let out = check(&dir);
     assert!(out.status.success(), "a new step does not block: {}", String::from_utf8_lossy(&out.stderr));
     altered(&dir, "| - | 1.110 ms | - | new step |", "| - | 1.300 ms | - | new step |");
@@ -445,7 +451,7 @@ fn the_top_of_a_stack_whose_run_is_not_in_its_branch_fails() {
     git(&dir, &["switch", "-q", "work"]);
     top_of_the_stack(&dir, &PERFORMANCE.replace("-> HEAD 5b86915d", &format!("-> {elsewhere} {elsewhere}")));
     git(&dir, &["branch", "-q", "-D", "elsewhere"]);
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), &format!("\n  top: the run {elsewhere} is not an ancestor of the head"));
 }
 
 #[test]
@@ -455,7 +461,7 @@ fn the_top_of_a_stack_without_its_run_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     top_of_the_stack(&dir, &PERFORMANCE.replace("compared = \"origin/main 31f37065 -> HEAD 5b86915d\"", "compared = \"\""));
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), "\n  top: the field compared of [performance] is empty");
 }
 
 /// The table of references `table` of 3 steps with the step `tuple` added.
@@ -504,7 +510,7 @@ fn the_top_of_a_stack_with_a_change_of_rust_after_its_run_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     stack_top(&dir, PERFORMANCE, |_| {}, |dir| write(dir, "src/a.rs", "a of the top, after its run\n"));
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), "\n  top: the pull request changed Rust files after the run");
 }
 
 #[test]
@@ -572,7 +578,7 @@ fn the_top_of_a_stack_that_lacks_a_step_of_its_branch_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     top_of_the_stack(&dir, &PERFORMANCE.replace("| perf-tree | tree_expand | 11.000 ms | 13.200 ms | 10.124 ms | 9.900 ms | -2.2 % | within |\n", ""));
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), "\n  top: the table does not match the steps of the head: no row for the step perf-tree|tree_expand");
 }
 
 #[test]
@@ -590,7 +596,7 @@ fn the_top_of_a_stack_whose_branch_has_no_table_of_references_fails() {
     evidence(&dir, &reviewed, "agreed", "");
     altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
     stack_top(&dir, PERFORMANCE, |dir| references(dir, ""), |_| {});
-    fails_with(&check(&dir), "part III: no branch holds .boyscout/pr-9.boyscout");
+    fails_with(&check(&dir), "\n  top: the head has no table of references");
 }
 
 #[test]
@@ -600,5 +606,77 @@ fn a_table_of_references_that_the_check_cannot_read_fails() {
     let dir = repo_with("unread-table", REFERENCES, &split);
     let reviewed = git(&dir, &["rev-parse", "HEAD"]);
     evidence(&dir, &reviewed, "agreed", "");
-    fails_with(&check(&dir), "declares 3 steps in REFERENCE, and the check reads 2");
+    let out = check(&dir);
+    fails_with(&out, "part III: the table of references of the head cannot be read: src/runtime/terminal_perf_reference_tests.rs of ");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("declares 3 steps in REFERENCE, and the check reads 2"), "{err}");
+    assert_eq!(err.lines().count(), 2, "one message, and the hint once: {err}");
+}
+
+#[test]
+fn a_new_step_that_main_lists_fails() {
+    // perf-compare.sh calls a step "new step" only when main has no reference for it; a step of
+    // main keeps the reference of main, also when the head raises it.
+    let raised = REFERENCES.replace("(\"perf-tree\", \"tree_expand\", 11),", "(\"perf-tree\", \"tree_expand\", 20),");
+    let dir = repo_with("new-step-of-main", REFERENCES, &raised);
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "| tree_expand | 11.000 ms | 13.200 ms | 10.124 ms | 9.900 ms | -2.2 % | within |", "| tree_expand | 20.000 ms | 24.000 ms | - | 22.000 ms | - | new step |");
+    fails_with(&check(&dir), "the table does not match the steps of the head: a new step that main lists: perf-tree|tree_expand");
+}
+
+#[test]
+fn a_run_that_names_no_commit_of_main_before_its_arrow_fails() {
+    // Skill part III, the run: perf-compare.sh origin/main <head>; the head as "main" would give the
+    // references of the head.
+    let dir = repo("main-of-the-head");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    let main = git(&dir, &["rev-parse", "--short", "main"]);
+    let head = git(&dir, &["rev-parse", "--short", &reviewed]);
+    let line = compared(&dir);
+    altered(&dir, &line, &line.replace(&format!("origin/main {main}"), &format!("origin/main {head}")));
+    fails_with(&check(&dir), &format!("part III: the commit {head} before \"->\" in the field compared is not a commit of main"));
+}
+
+#[test]
+fn the_top_pull_request_of_a_stack_compares_with_main_and_not_with_its_base() {
+    // The base of the top pull request is the branch of the pull request below it; main went on
+    // after that branch was cut, and the run compares the head with the newer main.
+    let dir = repo("stack-base");
+    git(&dir, &["branch", "-q", "lower"]);
+    git(&dir, &["switch", "-q", "main"]);
+    write(&dir, "src/b.rs", "b of main\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "main goes on"]);
+    git(&dir, &["switch", "-q", "work"]);
+    git(&dir, &["merge", "-q", "--no-edit", "main"]);
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    let out = check_against(&dir, "lower");
+    assert!(out.status.success(), "a run against main counts for the top of a stack: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
+fn a_lower_pull_request_changed_after_the_top_of_its_stack_was_cut_fails() {
+    // Skill part III, when: one run after the last change of code of the stack; the branch of the
+    // top does not hold the code that the lower pull request changed after it was cut.
+    let dir = repo("stack-behind");
+    top_of_the_stack(&dir, PERFORMANCE);
+    write(&dir, "src/a.rs", "a of the lower pull request, after the top was cut\n");
+    git(&dir, &["commit", "-q", "-a", "-m", "code after the top was cut"]);
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
+    fails_with(&check(&dir), "\n  top: does not contain the head of this pull request");
+}
+
+#[test]
+fn a_branch_that_does_not_contain_the_head_does_not_count_for_the_top() {
+    let dir = repo("stack-unrelated");
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    altered(&dir, "table = \"\"\"", "top = 9\ntable = \"\"\"");
+    git(&dir, &["switch", "-q", "main"]);
+    top_of_the_stack(&dir, PERFORMANCE);
+    fails_with(&check(&dir), "\n  top: does not contain the head of this pull request");
 }
