@@ -245,6 +245,31 @@ pub fn plain(src: &str) -> Vec<(String, Mark)> {
     src.lines().map(|l| (l.to_string(), Mark::None)).collect()
 }
 
+/// The first text of a new markdown file (FILES-19, STRUCT-13): `title` in the text of the template of its folder,
+/// where the first heading becomes the title, or the title alone.
+pub fn new_text(title: &str, template: Option<&str>) -> String {
+    let Some(t) = template else {
+        return format!("# {title}\n\n");
+    };
+    match t.lines().position(|l| l.starts_with("# ")) {
+        Some(h) => {
+            t.lines()
+                .enumerate()
+                .map(|(i, l)| {
+                    if i == h {
+                        format!("# {title}")
+                    } else {
+                        l.to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+                + "\n"
+        }
+        None => format!("# {title}\n\n{t}"),
+    }
+}
+
 /// Merge old and new text into one list of marked lines.
 pub fn diff_lines(old: &str, new: &str) -> Vec<(String, Mark)> {
     use similar::{ChangeTag, TextDiff};

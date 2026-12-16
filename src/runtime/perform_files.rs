@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::perform::Context;
 use super::write_locked::{Over, under_lock};
-use crate::core::app::{BaseHash, FileOp, Msg, Refusal, fit};
+use crate::core::app::{BaseHash, FileOp, Msg, Refusal};
 use crate::docs::{delta, disk, notes};
 use crate::atomic;
 use crate::atomic::Locked;
@@ -103,7 +103,7 @@ pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refus
         FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| fs::rename(old, target)).map(|()| None).map_err(failed),
         FileOp::Make { path, title, template } => {
             let template = template.as_ref().and_then(|file| fs::read_to_string(file).ok());
-            let body = title.as_ref().map(|title| library::new_text(title, template.as_deref())).unwrap_or_default();
+            let body = title.as_ref().map(|title| markdown::new_text(title, template.as_deref())).unwrap_or_default();
             folder_of(path).and_then(|()| atomic::in_place(locks, path, &body)).map(|()| Some(body)).map_err(failed)
         }
         FileOp::MakeFolder { path } => fs::create_dir_all(path).map(|()| None).map_err(failed),
@@ -129,7 +129,7 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
     let kept = body.map(|body| {
         let mut kept = (if wrap.code() { markdown::Kept::code(&code::lang_of(&path)) } else { markdown::Kept::new(true) }).named(&path);
         let (height, lead) = (visible.height, visible.lead.min(visible.height));
-        let below = height + fit::margin(height) - lead;
+        let below = height + visible.margin - lead;
         kept.open(&markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
         Box::new(kept)
     });

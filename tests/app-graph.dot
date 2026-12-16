@@ -3917,6 +3917,10 @@ digraph app {
     label="text::ot::scan";
     "text::ot::scan::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_text::paths" {
+    label="text::paths";
+    "text::paths::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_text::select" {
     label="text::select";
     "text::select::Region" [label="Region"];
@@ -6967,6 +6971,7 @@ digraph app {
   "core::app::version::fn" -> "docs::tree::worktree::fn" [label="uses"];
   "core::app::version::fn" -> "setup::state::State" [label="reads"];
   "core::app::version::fn" -> "setup::state::LastDoc" [label="uses"];
+  "core::app::version::fn" -> "text::paths::fn" [label="uses"];
   "core::app::wake::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::wake::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
@@ -11177,11 +11182,9 @@ digraph app {
   "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::perform_files::fn" -> "core::app::cmd::Why" [label="uses"];
-  "runtime::perform_files::fn" -> "core::app::fit::fn" [label="uses"];
   "runtime::perform_files::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_files::fn" -> "core::find::msg::News" [label="uses"];
   "runtime::perform_files::fn" -> "core::library::msg::News" [label="uses"];
-  "runtime::perform_files::fn" -> "core::library::new::fn" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::file_op::Refusal" [label="uses"];
@@ -11397,13 +11400,13 @@ digraph app {
   "runtime::syntax_watch::fn" -> "runtime::sources::fn" [label="uses"];
   "runtime::syntax_watch::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::tab_whose::fn" -> "core::app::msg::Msg" [label="uses"];
-  "runtime::tab_whose::fn" -> "core::app::version::fn" [label="uses"];
   "runtime::tab_whose::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::News" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Facts" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Nested" [label="uses"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Files" [label="reads"];
   "runtime::tab_whose::fn" -> "core::tabs::whose::Files" [label="uses"];
+  "runtime::tab_whose::fn" -> "text::paths::fn" [label="uses"];
   "runtime::terminal::fn" -> "core::app::cli::fn" [label="uses"];
   "runtime::terminal::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::terminal::fn" -> "core::app::commands::Commands" [label="uses"];

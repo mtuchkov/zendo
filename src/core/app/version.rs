@@ -10,6 +10,7 @@ use crate::core::shared;
 pub use crate::core::shared::Other;
 use crate::docs::disk;
 use crate::keys::ReadAct;
+use crate::text::paths::lexical;
 use ratatui::crossterm::event::KeyEventKind;
 
 /// The path of a file of the repo without its worktree: `.worktrees/1/docs/a.md` → `docs/a.md`.
@@ -275,30 +276,13 @@ fn session_doc(app: &App) -> Option<(PathBuf, LastDoc)> {
 /// The key of a document in the state: its path in the repo without the worktree, else its
 /// whole path.
 pub(crate) fn doc_key(app: &App, p: &Path) -> String {
-    let p = lexical(&app.cfg.root.join(p));
+    let p = in_repo(app, p);
     doc_rel(app, &p).unwrap_or_else(|| p.display().to_string())
 }
 
-/// The path `p` without `.` and without `name/..`, with no look at the disk: a link can name a
-/// file through `..`, and the key of its tab names the file (TABS-6, TABS-21). Through a linked
-/// folder `link/..` is not the folder of the link, so it serves only paths with no link in them or
-/// paths that the runtime resolved already, as the target of a link (LINK-2).
-pub fn lexical(p: &Path) -> PathBuf {
-    use std::path::Component;
-    p.components().fold(PathBuf::new(), |mut out, part| {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir
-                if matches!(out.components().next_back(), Some(Component::Normal(_))) =>
-            {
-                out.pop();
-            }
-            // `..` of the root is the root.
-            Component::ParentDir if out.has_root() => {}
-            part => out.push(part),
-        }
-        out
-    })
+/// The path `p` in the repository, with no `.` and no `name/..` (TABS-6, TABS-21).
+pub(crate) fn in_repo(app: &App, p: &Path) -> PathBuf {
+    lexical(&app.cfg.root.join(p))
 }
 
 #[cfg(test)]

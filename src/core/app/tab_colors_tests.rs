@@ -22,8 +22,6 @@ fn a_key_has_no_dot_dot() {
     assert_eq!(version::doc_key(&app, Path::new("/r/docs/../../o.md")), "/o.md");
     assert!(note_tabs::tab_outside(&app, "docs/../../o.md"), "the path goes out of the repository");
     assert!(!note_tabs::tab_outside(&app, "docs/../a.md"));
-    assert_eq!(version::lexical(Path::new("/../a/./b/../c")), PathBuf::from("/a/c"));
-    assert_eq!(version::lexical(Path::new("../a/../../b")), PathBuf::from("../../b"));
 }
 
 // TICKET-7, TABS-13: the tabs of the saved state replace the tabs of the model: the question of

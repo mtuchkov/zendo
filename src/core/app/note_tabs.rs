@@ -335,7 +335,7 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
 
 /// A tab of a file outside the checkout of the session and outside the notes folder (TABS-6).
 pub fn tab_outside(app: &App, path: &str) -> bool {
-    let p = version::lexical(&app.cfg.root.join(path));
+    let p = version::in_repo(app, Path::new(path));
     version::doc_rel(app, &p).is_none() && !p.starts_with(app.docs.library_view().notes_dir)
 }
 

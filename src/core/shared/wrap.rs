@@ -11,13 +11,15 @@ pub enum Wrap {
 }
 
 /// The part of a document that its open renders (DOC-9): the screen of `height` rows and the
-/// margin, around the source line `line` where the open goes, the top for 0, with `lead` rows of
-/// the screen above it.
+/// `margin` rows after it (DOC-10), around the source line `line` where the open goes, the top
+/// for 0, with `lead` rows of the screen above it. The core gives the margin, so that the runtime
+/// renders it with no call into the core (CORE-3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Visible {
     pub line: usize,
     pub lead: usize,
     pub height: usize,
+    pub margin: usize,
 }
 
 impl Wrap {

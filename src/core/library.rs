@@ -280,7 +280,6 @@ pub(crate) mod field;
 mod msg;
 pub use msg::{Answer, Asked, Cmd, Msg, News};
 pub(crate) mod new;
-pub use new::new_text;
 mod opening;
 pub(crate) mod ops;
 mod out;

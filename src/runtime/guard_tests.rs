@@ -78,6 +78,7 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
             line: 0,
             lead: 0,
             height: 10,
+            margin: 2,
         },
     }));
     assert!(

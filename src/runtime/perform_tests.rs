@@ -619,6 +619,7 @@ fn open(dir: &Path, path: &Path) -> Msg {
         line: 0,
         lead: 0,
         height: 10,
+        margin: 2,
     };
     one(
         dir,

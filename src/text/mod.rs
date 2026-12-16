@@ -21,5 +21,6 @@ pub mod clipboard;
 pub mod softstop;
 pub mod select;
 pub mod link_ref;
+pub mod paths;
 pub mod shell;
 pub mod windows;

@@ -1511,6 +1511,7 @@ fn a_large_file_that_opens_tells_its_budget() {
             line: 3,
             lead: 1,
             height: 20,
+            margin: 5,
         },
     );
     let ask = f.update(
@@ -1594,6 +1595,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
         line: 9,
         lead: 2,
         height: 30,
+        margin: 7,
     };
     open.see_from(path::Path::new("/r/b.md"), now);
     assert!(

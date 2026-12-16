@@ -63,31 +63,6 @@ impl Library {
     }
 }
 
-/// The first text of a new markdown file: `title` in the text of the template of its folder,
-/// where the first heading becomes the title, or the title alone.
-pub fn new_text(title: &str, template: Option<&str>) -> String {
-    let Some(t) = template else {
-        return format!("# {title}\n\n");
-    };
-    match t.lines().position(|l| l.starts_with("# ")) {
-        Some(h) => {
-            t.lines()
-                .enumerate()
-                .map(|(i, l)| {
-                    if i == h {
-                        format!("# {title}")
-                    } else {
-                        l.to_string()
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-                + "\n"
-        }
-        None => format!("# {title}\n\n{t}"),
-    }
-}
-
 /// A path of the repository from a typed text, or why not.
 fn inside(root: &Path, text: &str) -> Result<PathBuf, String> {
     let t = text.trim().trim_start_matches('/');

@@ -23,7 +23,7 @@
 //! asks again, also while the tree does not show (TABS-22).
 use crate::core::app::{Msg, Ticket};
 use crate::core::tabs::whose::{Facts, Files, Nested};
-use crate::core::app::version::lexical;
+use crate::text::paths::lexical;
 use std::path::{Path, PathBuf};
 use crate::core::tabs;
 use ignore::gitignore;

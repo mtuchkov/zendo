@@ -1,4 +1,4 @@
-use super::{Ink, Mark, Rendered, TABLE_STRIPE, diff_lines, inline, plain, render, render_live};
+use super::{Ink, Mark, Rendered, TABLE_STRIPE, diff_lines, inline, new_text, plain, render, render_live};
 use unicode_width::UnicodeWidthStr;
 use crate::core::ui::theme::{THEMES, Theme};
 use ratatui::style::Modifier;
@@ -348,4 +348,14 @@ fn live_near_read(src: &[(String, Mark)]) {
         }
         if live < read * 4 + Duration::from_millis(20) { Ok(()) } else { Err(format!("read {read:?}, live {live:?}")) }
     });
+}
+
+// FILES-19, STRUCT-13: a new note starts with its title alone, or with the text of the template of
+// its folder, where the first heading becomes the title.
+#[test]
+fn a_new_note_starts_with_its_title_in_its_template() {
+    assert_eq!(new_text("Audit log", None), "# Audit log\n\n");
+    let template = "---\nstatus: draft\n---\n# [Title]\n\n## Scope\n";
+    assert_eq!(new_text("Audit log", Some(template)), "---\nstatus: draft\n---\n# Audit log\n\n## Scope\n");
+    assert_eq!(new_text("Plain", Some("## Scope\n")), "# Plain\n\n## Scope\n", "a template with no heading");
 }
