@@ -136,15 +136,12 @@ fn fix_of<'a>(key: &str, item: &'a Item) -> &'a str {
     }
 }
 
-/// What to do with the number: fix each new item, or lower the number, or delete its line at 0.
+/// What to do with the number: fix each new item, or lower the number, also to 0.
 fn closing(key: &str, baseline: usize, count: usize) -> String {
     match count {
         _ if count > baseline => {
             "Fix each new item: a number of the baseline does not go up (#229).".to_string()
         }
-        0 => format!(
-            "Fix: delete the line of `{key}` from {FILE}, where at 0 the check is strict, and run again with ZENDO_UPDATE_GRAPH=1."
-        ),
         _ => format!(
             "Fix: lower `{key}` to {count} in {FILE}, and run again with ZENDO_UPDATE_GRAPH=1."
         ),
@@ -152,7 +149,9 @@ fn closing(key: &str, baseline: usize, count: usize) -> String {
 }
 
 /// The failure of `key`, or none when the code has the number of the baseline. A key with no line
-/// in the baseline is strict at 0, and a line at 0 is no longer allowed. `before` holds the items
+/// in the baseline is strict at 0, and so is a line at 0: a key leaves the baseline only at 0 at
+/// the base (.githooks/baseline-check.sh, #227), so the line of a key that a pull request drives
+/// to 0 stays at 0 until a later one deletes it. `before` holds the items
 /// that the report lists for the key: an item of the code that it does not list is new, and an
 /// item that it lists and the code has not is removed.
 pub fn failure(
@@ -162,11 +161,6 @@ pub fn failure(
     before: &BTreeSet<String>,
 ) -> Option<String> {
     let (baseline, count) = (line.unwrap_or(0), items.len());
-    if line == Some(0) {
-        return Some(format!(
-            "`{key}` is 0 in {FILE}: delete its line; at 0 the check is strict."
-        ));
-    }
     if count == baseline {
         return None;
     }

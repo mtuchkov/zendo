@@ -572,7 +572,9 @@ fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
     );
 }
 
-// A key at 0 has no line in the baseline: it is strict, and a line at 0 fails.
+// A key with no line in the baseline is strict at 0. A line at 0 is strict too: a key leaves a
+// baseline only at 0 at the base (.githooks/baseline-check.sh, #227), so the pull request that
+// drives a key to 0 keeps its line at 0, and a later one deletes it.
 #[test]
 fn a_key_at_0_is_strict() {
     let item = Item {
@@ -590,8 +592,16 @@ fn a_key_at_0_is_strict() {
     assert!(strict.is_some_and(|text| {
         text.starts_with("`tea_flat_messages` is strict at 0, and the code has 1.")
     }));
-    let zero = failure::failure("tea_flat_messages", Some(0), &[], &none).unwrap();
-    assert!(zero.contains("delete its line"), "{zero}");
+    assert_eq!(
+        failure::failure("tea_flat_messages", Some(0), &[], &none),
+        None,
+        "a line at 0 holds the key at 0"
+    );
+    let zero = failure::failure("tea_flat_messages", Some(0), slice::from_ref(&item), &none);
+    assert!(
+        zero.is_some_and(|text| text.contains("is 0 in")),
+        "a line at 0 is strict"
+    );
     let lower = failure::failure(
         "tea_flat_messages",
         Some(1),
@@ -601,7 +611,7 @@ fn a_key_at_0_is_strict() {
     .unwrap();
     assert!(
         lower.contains("Removed:\n  core::app::Msg::Key (flat)")
-            && lower.contains("delete the line of `tea_flat_messages`"),
+            && lower.contains("lower `tea_flat_messages` to 0"),
         "{lower}"
     );
 }
