@@ -10,7 +10,7 @@ use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
 use crate::core::terms_io::{TermCmd, choice};
-use crate::core::{app, hold, images, jobs, link, recaps, terms_io, transcript};
+use crate::core::{app, hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
 use crate::testing;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -344,12 +344,19 @@ fn a_job_that_ended_forgets_its_session() {
         rel: "a.md".into(),
         ..Default::default()
     };
-    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), testing::now());
-    let out = g.update(
-        Msg::Jobs(jobs::Msg::Ended("(recap) a.md".into())),
+    g.update(
+        Msg::Jobs(jobs::Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job),
+        }),
         testing::now(),
     );
-    let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { .. }));
+    let end = agent::Event::TurnEnd {
+        key: "(recap) a.md".into(),
+        stop: "end".into(),
+    };
+    let out = g.update(Msg::from(end), testing::now());
+    let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { key }) if key == "(recap) a.md");
     assert!(
         matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)),
         "{out:?}"
@@ -365,7 +372,7 @@ fn a_job_that_ended_forgets_its_session() {
 #[test]
 fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
     let (mut g, now) = (running(), Instant::now());
-    let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next(now)));
+    let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next));
     let ask = recaps::Msg::Ask {
         rel: "a.md".into(),
         in_work: false,
@@ -495,7 +502,7 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
         })),
         testing::now(),
     );
-    assert!(!out.iter().any(|o| matches!(o, Out::Sides(_))), "{out:?}");
+    assert!(out.iter().all(|o| matches!(o, Out::LinkAsk(_))), "{out:?}");
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Answer { request: 4, option: Some(o) }] if o == "once")
     );
@@ -646,5 +653,123 @@ fn what_the_terminals_say_goes_up_to_the_root() {
     assert!(
         matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
         "{out:?}"
+    );
+}
+
+// COMP-3, COMP-7 (#316): the news of a thread whose late turn the chat ended, and the late event of
+// a side chat that the user closed, are for the group alone: the root is told nothing of them.
+#[test]
+fn the_late_outs_stay_in_the_group() {
+    use crate::core::transcript::Msg as T;
+    let mut g = running();
+    let key = app::session_key(0);
+    g.update(
+        Msg::Transcript(T::Late { key: key.clone() }),
+        testing::now(),
+    );
+    let news = g.update(Msg::Transcript(T::News { key }), testing::now());
+    assert!(news.is_empty(), "{news:?}");
+    let late = Msg::Sides(side_chats::Msg::Late("(side 0-1)".into()));
+    let told = g.update(late, testing::now());
+    assert!(told.is_empty(), "{told:?}");
+}
+
+// COMP-3, COMP-7, ASIDE-12 (#316): the group lifts what the side chats tell and the root hears
+// into outs of its own, and keeps the rest: a tab that opens, a notice that a session takes, and a
+// tab that closes, which the group alone hears.
+#[test]
+fn the_group_lifts_what_the_side_chats_tell() {
+    use crate::core::side_chats::Msg as Sides;
+    let mut g = running();
+    let opened = g.update(Msg::Sides(Sides::Open { session: 0 }), testing::now());
+    let key = match &opened[..] {
+        [Out::SideOpened { key, .. }] => key.clone(),
+        other => panic!("{other:?}"),
+    };
+    let tell = Sides::Tell {
+        session: 0,
+        text: "hello".into(),
+    };
+    assert!(g.update(Msg::Sides(tell), testing::now()).is_empty());
+    let told = g.update(Msg::Sides(Sides::TakeTells(0)), testing::now());
+    assert!(
+        matches!(&told[..], [Out::SideTells(t)] if t == &["hello".to_string()]),
+        "{told:?}"
+    );
+    let closed = g.update(Msg::Sides(Sides::Close(key)), testing::now());
+    assert!(closed.is_empty(), "{closed:?}");
+}
+
+// COMP-3, COMP-7 (#316): what the transcript tells and the root does comes up as outs of the group:
+// the turn that ends tells the root, and the questions of a thread of a side chat go back.
+#[test]
+fn the_group_lifts_what_the_transcript_tells() {
+    use crate::core::transcript::Msg as T;
+    let mut g = running();
+    let key = app::session_key(0);
+    g.update(Msg::Transcript(T::Open(key.clone())), testing::now());
+    let end = T::TurnEnd {
+        key: key.clone(),
+        stop: "end_turn".into(),
+        held: false,
+    };
+    let out = g.update(Msg::Transcript(end), testing::now());
+    assert!(
+        out.iter().any(
+            |o| matches!(o, Out::TurnEnded { key: k, stop, .. } if *k == key && stop == "end_turn")
+        ),
+        "{out:?}"
+    );
+}
+
+// FLOAT-18, FLOAT-19, NAMES-16 (#316): the group tells the root whether the agent has to start for a
+// title; the root reads no view of the link for it.
+#[test]
+fn the_group_tells_whether_the_agent_serves_titles() {
+    let (mut g, now) = (running(), testing::now());
+    assert!(
+        g.serves_titles(),
+        "no light model answers, and the agent is not down"
+    );
+    g.update(Msg::Link(link::Msg::Down("gone".into())), now);
+    assert!(!g.serves_titles(), "the agent is down");
+}
+
+// COMP-7, ADR 0008 (#316): the group tells the agent to forget the session of a job only when the
+// jobs gave that job back: the end of a turn with no job held, and the end of an old session while
+// another job runs, forget nothing.
+#[test]
+fn the_group_forgets_the_session_only_of_a_job_that_ended() {
+    let mut g = running();
+    let end = |key: &str| {
+        Msg::from(agent::Event::TurnEnd {
+            key: key.into(),
+            stop: "end".into(),
+        })
+    };
+    let none = g.update(end("(recap) a.md"), testing::now());
+    assert!(none.is_empty(), "no job held: {none:?}");
+    let review = RecapJob {
+        review: true,
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    let start = |key: &str, job| {
+        Msg::Jobs(jobs::Msg::Start {
+            key: key.into(),
+            job: Box::new(job),
+        })
+    };
+    g.update(start("(recap) review a.md", review), testing::now());
+    let job = RecapJob {
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    g.update(start("(recap) a.md", job), testing::now());
+    let old = g.update(end("(recap) review a.md"), testing::now());
+    assert!(old.is_empty(), "an old session: {old:?}");
+    let out = g.update(end("(recap) a.md"), testing::now());
+    assert!(
+        matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
     );
 }

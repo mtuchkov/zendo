@@ -15,7 +15,7 @@ pub fn review_key(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Key(app.now.instant))),
+        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Key)),
     );
 }
 
@@ -126,18 +126,21 @@ fn start_review(app: &mut App, cmds: &mut Commands, rel: String) -> bool {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel,
-            hash: fnv::hash(&text),
-            text,
-            buf: String::new(),
-            auto: false,
-            failed: None,
-            meta: None,
-            review: true,
-            name: None,
-            title: None,
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel,
+                hash: fnv::hash(&text),
+                text,
+                buf: String::new(),
+                auto: false,
+                failed: None,
+                meta: None,
+                review: true,
+                name: None,
+                title: None,
+            }),
+        }),
     );
     events::to_agent(
         app,

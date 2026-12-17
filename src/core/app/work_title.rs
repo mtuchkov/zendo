@@ -91,7 +91,7 @@ pub(crate) fn title_answered(
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
-pub(crate) fn titled(
+pub(super) fn titled(
     app: &mut App,
     cmds: &mut Commands,
     job: TitleJob,
@@ -163,13 +163,16 @@ fn send_title(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel,
-            hash: fnv::hash(&text),
-            text,
-            title: Some(job),
-            ..RecapJob::default()
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel,
+                hash: fnv::hash(&text),
+                text,
+                title: Some(job),
+                ..RecapJob::default()
+            }),
+        }),
     );
     events::ask_throwaway(app, cmds, key, prompt);
     true

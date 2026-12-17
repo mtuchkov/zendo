@@ -43,23 +43,19 @@ pub enum Msg {
         in_work: bool,
         offline: bool,
     },
-    /// A key or a click came at this time.
-    Input(Instant),
+    /// A key or a click came.
+    Input,
     /// The settings turn the automatic recaps off: a recap comes only on request (WORK-18).
     AutoOff,
     /// Something changed that can give a file a new text: the rest after "no file" ends.
     Stir,
     /// The agent is free and idle: the next recap can start.
-    Next(Instant),
+    Next,
     /// The files for an automatic recap, the last one worked on first, each with the hash of the
     /// text that its recap is of.
     Auto(Vec<(String, Option<String>)>),
     /// The input of a recap came, or no file needs one. `free`: the agent still has time.
-    Read {
-        news: News,
-        free: bool,
-        now: Instant,
-    },
+    Read { news: News, free: bool },
     /// The recap turn of `rel` ended with `answer`, or failed with `failed`. The recap is of the
     /// text `of_text` with the hash `of_hash`; `auto`: an automatic one.
     Done {
@@ -118,7 +114,8 @@ pub enum News {
 }
 
 impl Recaps {
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message changes the recaps; `now`: the time of the message (MSG-3).
+    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
         let out = match msg {
             Msg::Ask { rel, in_work, .. } if in_work || self.waits(&rel) => {
                 Some(Out::Flash("the recap is on its way".into()))
@@ -130,8 +127,8 @@ impl Recaps {
                 self.queue.push_back(rel);
                 Some(Out::Asked)
             }
-            Msg::Input(at) => {
-                self.last_input = Some(at);
+            Msg::Input => {
+                self.last_input = Some(now);
                 None
             }
             Msg::AutoOff => {
@@ -142,7 +139,7 @@ impl Recaps {
                 self.rested = None;
                 None
             }
-            Msg::Next(now) => self.next(now),
+            Msg::Next => self.next(now),
             Msg::Auto(candidates) if candidates.is_empty() => None,
             Msg::Auto(candidates) => {
                 self.input = Some(None);
@@ -154,7 +151,6 @@ impl Recaps {
             Msg::Read {
                 news: News::Input { auto, input },
                 free,
-                now,
             } => self.read(auto, input.map(|input| *input), free, now),
             Msg::Done {
                 rel,

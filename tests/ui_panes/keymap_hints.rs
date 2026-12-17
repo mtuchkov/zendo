@@ -195,8 +195,7 @@ fn an_action_without_a_key_has_no_hint() {
         "the status bar shows no hint without a key: {status}"
     );
     // No key asks for the review: its message, as a key of it would send it.
-    let at = a.now().instant;
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Key(at))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Key)));
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
 
     let _ = fs::remove_dir_all(&root);

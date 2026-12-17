@@ -1,6 +1,6 @@
 //! Recaps: when they run, and what they keep.
 use super::{
-    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, title,
+    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, names, title,
 };
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
@@ -57,10 +57,6 @@ pub(crate) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted: Option<
     );
 }
 
-fn agent_idle(app: &App) -> bool {
-    agent_free(app) && app.agent.threads().values().all(|t| t.busy.is_none())
-}
-
 /// The files for an automatic recap, the last one worked on first: worked on in the last
 /// week, each with the hash of the text that its recap is of. Any markdown file counts, also
 /// files opened from the tree (WORK-10).
@@ -104,7 +100,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
         .any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
     let ready = !app.cfg.offline && agent_idle(app) && (worked || work::visit_counts(app));
     ready
-        .then(|| app.agent.jobs().recaps().auto_at(app.now.instant))
+        .then(|| app.agent.jobs().recap_at(app.now.instant))
         .flatten()
 }
 
@@ -113,9 +109,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     // A title does not wait for the user: the agent starts for it, where no API answers
     // (FLOAT-18, FLOAT-19, NAMES-16).
-    let link = app.agent.link_view();
-    let (no_api, up) = (link.api.is_none() && !link.api_pending, link.down.is_none());
-    if title::wants_title(app) && no_api && up {
+    if title::wants_title(app) && app.agent.serves_titles() {
         chat::ensure_agent(app, cmds);
     }
     if !agent_free(app) {
@@ -141,7 +135,7 @@ pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Next(app.now.instant))),
+        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Next)),
     );
 }
 
@@ -152,13 +146,16 @@ pub(crate) fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput,
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel: input.rel,
-            hash: fnv::hash(&input.text),
-            text: input.text,
-            auto,
-            ..RecapJob::default()
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel: input.rel,
+                hash: fnv::hash(&input.text),
+                text: input.text,
+                auto,
+                ..RecapJob::default()
+            }),
+        }),
     );
     events::to_agent(
         app,
@@ -202,42 +199,18 @@ pub(crate) fn keep_recap(
     info::flash(app, format!("recap ready: {title}"));
 }
 
-/// The job of a throwaway session ended: its answer goes to the part that asked.
-pub(crate) fn job_ended(app: &mut App, cmds: &mut Commands, job: RecapJob) {
-    if job.meta.is_some() {
-        return meta::meta_done(app, cmds, job);
-    }
+/// The title of the float that a job asked for came (FLOAT-19).
+pub(crate) fn title_job_answered(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     if let Some(tj) = job.title {
-        return title::titled(app, cmds, tj, &job.buf, job.failed);
+        title::titled(app, cmds, tj, &job.buf, job.failed);
     }
+}
+
+/// The name of the agent session that a job asked for came (NAMES-1).
+pub(crate) fn name_job_answered(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     if let Some((n, id)) = job.name {
-        return names::named(app, cmds, n, id, &job.buf);
+        names::named(app, cmds, n, id, &job.buf);
     }
-    if job.review {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Done {
-                rel: job.rel,
-                buf: job.buf,
-                failed: job.failed,
-                at: app.now.local,
-            })),
-        );
-        return;
-    }
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Done {
-            rel: job.rel,
-            answer: job.buf,
-            failed: job.failed,
-            of_hash: job.hash,
-            of_text: job.text,
-            auto: job.auto,
-        })),
-    );
 }
 
 /// The recap prompt: the file, and its changes against git HEAD, or else its last commit (WORK-12).
@@ -261,8 +234,11 @@ fn recap_prompt(path: &Path, input: &RecapInput) -> String {
     prompt
 }
 
-/// The agent runs and has no job in the background.
+/// The agent is up and has no job in the background; the jobs know it alone (ADR 0008).
 fn agent_free(app: &App) -> bool {
-    let link = app.agent.link_view();
-    link.running && link.ready && app.agent.jobs().free()
+    app.agent.jobs().idle()
+}
+
+fn agent_idle(app: &App) -> bool {
+    agent_free(app) && app.agent.threads().values().all(|t| t.busy.is_none())
 }

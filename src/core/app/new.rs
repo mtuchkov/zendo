@@ -97,10 +97,10 @@ pub struct Machine {
 
 /// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
 /// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
-fn settings_file(app: &mut App, cmds: &mut Commands, user: &Settings, at: At) {
+fn settings_file(app: &mut App, cmds: &mut Commands, user: &Settings) {
     rekey::rekey_msg(app, cmds, core_rekey::Msg::Config(app.cfg.user_config.clone()));
     find::start_rules(app, cmds, user);
-    start_recaps(app, cmds, user, at);
+    start_recaps(app, cmds, user);
     log_trust(app, cmds);
 }
 
@@ -192,7 +192,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         fork_waits: Default::default(),
         key_seq: key_seq::KeySeq::default(),
     };
-    first_asks(&mut app, cmds, (user, at), (find_api, connect));
+    first_asks(&mut app, cmds, user, (find_api, connect));
     place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
     let first = step::finish(&mut app, mem::take(cmds));
     (app, first)
@@ -200,8 +200,8 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
 
 /// The first asks of the start, in their order: the settings of the config file, the saved state,
 /// the light model (`find_api`), the documents, and with `connect` the agent.
-fn first_asks(app: &mut App, cmds: &mut Commands, (user, at): (&Settings, At), (find_api, connect): (link::Msg, bool)) {
-    settings_file(app, cmds, user, at);
+fn first_asks(app: &mut App, cmds: &mut Commands, user: &Settings, (find_api, connect): (link::Msg, bool)) {
+    settings_file(app, cmds, user);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
     events::agent_msg(app, cmds, agent::Msg::Link(find_api));
     files::reload(app, cmds);
@@ -289,9 +289,9 @@ fn light_off(cfg: &Config, key: &str) -> bool {
 
 /// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
 /// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
-fn start_recaps(app: &mut App, cmds: &mut Commands, user: &Settings, at: At) {
+fn start_recaps(app: &mut App, cmds: &mut Commands, user: &Settings) {
     let send = |app: &mut App, cmds: &mut Commands, msg| events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(msg)));
-    send(app, cmds, recaps::Msg::Input(at.instant));
+    send(app, cmds, recaps::Msg::Input);
     if user.auto_recap == Some(false) || app.cfg.agent_env.off.contains_key("auto_recap") {
         send(app, cmds, recaps::Msg::AutoOff);
     }

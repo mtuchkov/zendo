@@ -5,24 +5,24 @@
 //! below the root.
 mod cmd;
 mod event;
+mod lift;
 mod reads;
 mod view;
 mod wrap;
 pub use cmd::Cmd;
 pub use event::Heard;
 
-use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
+use crate::core::app::{BoardLink, ChatView, Hold, Outgoing, Terminals, Threads, ViewMsg, ViewOut};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
 use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
 use crate::core::images::ImageNames;
 use crate::core::link::AgentLink;
-use crate::core::board_link::BOARD_REQUEST;
 use crate::core::chat_input::{ChatPane, ComposerMsg, ComposerOut, EditMsg, EditOut, window};
 use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
 use crate::core::shared::{At, Ticket};
 use crate::core::jobs::Jobs;
-use crate::core::side_chats::{FORK_ASK, SideChats};
+use crate::core::side_chats::SideChats;
 use crate::core::terms_io::choice;
 use crate::core::titles::Titles;
 use chrono::{DateTime, Local};
@@ -94,8 +94,20 @@ pub enum Msg {
 pub enum Out {
     /// A line for the status bar.
     Flash(String),
-    /// What the transcript tells, where the root has to act.
-    Transcript(transcript::Out),
+    /// What the transcript tells that the root does, each with the data of the root (COMP-3): keep
+    /// the session of the thread `key` in the repository; send `out` to the agent now; the
+    /// questions of the queue of the thread of a side chat go back into its input, and so do those
+    /// of its first question that left (ASIDE-18); ask the agent to open the session of the thread;
+    /// the Claude Code session of the thread answered; open the file of a step; the turn ended,
+    /// and `next` goes on.
+    KeepSession(String),
+    Dispatch { key: String, out: Outgoing },
+    Queued { key: String, parts: Vec<String> },
+    Unsent { key: String, parts: Vec<String> },
+    OpenSession(String),
+    CliAnswered(String),
+    OpenStepFile { place: String, line: Option<u32> },
+    TurnEnded { key: String, stop: String, follows: bool, next: Option<Outgoing> },
     /// A held turn ended: the agent may have changed files.
     Reload,
     /// Start Claude Code for agent session `n`, with the prompt to continue after a stop
@@ -119,7 +131,21 @@ pub enum Out {
     /// did not start, the turns that ended, and the answers to the quit and to the slot of a fork.
     TermIo(terms_io::Said),
     Jobs(jobs::Out),
-    Sides(side_chats::Out),
+    /// What the side chats tell that the root does or reads (COMP-3): a tab opened, the notices of
+    /// a session, the first question of a tab that waits, the boundary of a fork, the session that
+    /// forks again, the press that confirms; the answers about the checkouts of the forks, each
+    /// for the action that waits for its ticket (TICKET-1); and the edit of a fork outside its
+    /// worktree, a question for the user (FORK-10, ASK-2).
+    SideOpened { key: String, input: usize },
+    SideTells(Vec<String>),
+    SidePending(Box<Outgoing>),
+    SideBoundary(String),
+    SideRefork(String),
+    SideAgain,
+    SideNumber { n: Option<usize>, ticket: u64 },
+    SideDirty { dirty: Option<PathBuf>, ticket: u64 },
+    SideOutside { key: String, request: u64, title: String, choices: Vec<(String, String)> },
+    SideFailed { ticket: u64 },
     Input { session: usize, out: ComposerOut },
     Edit { session: usize, out: EditOut },
     /// A line of the chip window of a chat input for the status bar, as it is.
@@ -223,7 +249,7 @@ impl Agent {
             Msg::Images(msg) => self.images.update(msg).into_iter().for_each(|o| self.image_said(o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
-                transcript::update(&mut self.threads, msg, at).into_iter().for_each(|o| self.transcript_said(o, at, out));
+                transcript::update(&mut self.threads, msg, at).into_iter().for_each(|o| lift::transcript_said(self, o, at, out));
             }
             Msg::Hold(msg) => {
                 let outs = hold::update(&mut self.hold, msg);
@@ -236,15 +262,15 @@ impl Agent {
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
-                told.into_iter().for_each(|o| self.transcript_said(o, at, out));
+                told.into_iter().for_each(|o| lift::transcript_said(self, o, at, out));
                 out.extend(said.into_iter().map(Out::View));
             }
             Msg::Edit { session, msg } => self.chat_msg(ChatMsg::Edit { session, msg }, at, out),
             Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, at, out),
             Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, at, out),
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
-            Msg::Jobs(msg) => self.jobs.update(msg, at.instant).into_iter().for_each(|o| self.job_said(o, at, out)),
-            Msg::Sides(msg) => self.sides_msg(msg, at, out),
+            Msg::Jobs(msg) => self.jobs.update(msg, at).into_iter().for_each(|o| self.job_said(o, at, out)),
+            Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg, at.instant).into_iter().map(term_io_said)),
@@ -262,30 +288,10 @@ impl Agent {
         out.extend(self.chat.update(msg, at).into_iter().map(chat_said));
     }
 
-    /// A message of the side chats. A tab that closes takes its chat input with it (ASIDE-12),
-    /// the answer to an edit of a fork inside its worktree goes to the agent (FORK-10, ASK-1), and
-    /// a question for the runtime goes up as a command of the group (COMP-6); the root hears the
-    /// other outs.
-    fn sides_msg(&mut self, msg: side_chats::Msg, at: At, out: &mut Vec<Out>) {
-        use crate::core::side_chats::Out as SidesOut;
-        let outs = self.sides.update(msg);
-        for o in &outs {
-            if let SidesOut::Closed { input, .. } = o {
-                self.chat.update(ChatMsg::Forget(*input), at);
-            }
-        }
-        for o in outs {
-            match o {
-                SidesOut::Allow { request, option } => self.route(Msg::Link(link::Msg::Send(agent::Cmd::Answer { request, option })), at, out),
-                SidesOut::Ask(ask) => out.push(Out::Ask(Cmd::Forks(ask))),
-                o => out.push(Out::Sides(o)),
-            }
-        }
-    }
-
-    /// The throwaway session of a job that ended goes at the agent; the root routes its answer.
+    /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes
+    /// its answer.
     fn job_said(&mut self, o: jobs::Out, at: At, out: &mut Vec<Out>) {
-        if let jobs::Out::Ended { key, .. } = &o {
+        if let jobs::Out::Ended { key } = &o {
             self.route(Msg::Link(link::Msg::Send(agent::Cmd::Forget { key: key.clone() })), at, out);
         }
         out.push(Out::Jobs(o));
@@ -326,44 +332,6 @@ impl Agent {
             }
             Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
             Images::Named { path, name } => self.chat_msg(ChatMsg::LabelImage { path, name }, at, out),
-        }
-    }
-
-    fn transcript_said(&mut self, o: transcript::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::transcript::Out as T;
-        match o {
-            T::Prompt { key, known, text, attach, reads } => {
-                self.route(Msg::Link(link::Msg::Send(agent::Cmd::Prompt { key, known, text, attach, reads })), at, out);
-            }
-            // The answer of the user to an edit of a fork outside its worktree goes to the
-            // permission of the agent (FORK-10).
-            T::Reply { request, picks } if (FORK_ASK..BOARD_REQUEST).contains(&request) => {
-                let option = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).cloned();
-                self.route(Msg::Link(link::Msg::Send(agent::Cmd::Answer { request: request - FORK_ASK, option })), at, out);
-            }
-            T::Reply { request, picks } => {
-                let to = picks.as_deref().and_then(|p| p.first()).and_then(|p| p.values.first()).and_then(|v| v.parse().ok());
-                // The choice of the user goes to the journal with the command of the board.
-                let board = self.board.update(board_link::Msg::Reply { request, to });
-                let replied = board.iter().any(|o| matches!(o, board_link::Out::Replied));
-                out.extend(board.into_iter().map(Out::Board));
-                if !replied {
-                    self.route(Msg::Link(link::Msg::Send(agent::Cmd::Reply { request, picks })), at, out);
-                }
-            }
-            // The questions of the queue go back into the input of the session of the thread,
-            // also while another one is active (CLAUDE-47).
-            T::Queued { key, parts } if session_of(&key) < app::SESSIONS => {
-                let session = session_of(&key);
-                self.chat.update(ChatMsg::Input { session, msg: ComposerMsg::PutBack(parts.join("\n")) }, at);
-            }
-            T::Held(key) => {
-                out.push(Out::Reload);
-                // The slot of a fork is the one that its terminal has (FORK-20).
-                let n = side_chats::fork_id(&key).and_then(|zid| self.cli.slot_of_fork(zid)).unwrap_or_else(|| session_of(&key));
-                self.route(Msg::Hold(hold::Msg::TurnEnded(n)), at, out);
-            }
-            other => out.push(Out::Transcript(other)),
         }
     }
 

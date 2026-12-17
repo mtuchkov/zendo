@@ -6,14 +6,15 @@ use crate::core::app::RecapJob;
 use crate::core::meta::{self, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
-use crate::core::shared::RecapInput;
+use crate::core::shared::{At, RecapInput};
+use std::iter;
 use std::time::Instant;
 
 /// The job of the agent, and the components that wait for it.
 #[derive(Default)]
 pub struct Jobs {
     /// The job of the agent in the background: one at a time.
-    job: Option<RecapJob>,
+    job: Option<(String, RecapJob)>,
     recaps: Recaps,
     reviews: Reviews,
     meta: Metadata,
@@ -24,8 +25,11 @@ pub struct Jobs {
 /// A message of the jobs.
 #[derive(Debug)]
 pub enum Msg {
-    /// The job starts: its prompt went to the agent.
-    Start(Box<RecapJob>),
+    /// The job starts in the throwaway session `key`: its prompt went to the agent.
+    Start {
+        key: String,
+        job: Box<RecapJob>,
+    },
     /// A part of the answer of the job.
     Text(String),
     /// The turn of the job failed with this error.
@@ -53,11 +57,17 @@ pub enum Cmd {
 /// What the jobs tell their parent.
 #[derive(Debug)]
 pub enum Out {
-    /// The job of the throwaway session `key` ended with its answer.
+    /// The turn of the job in the throwaway session `key` ended, and the jobs gave the job back:
+    /// the group tells the agent to forget the session.
     Ended {
         key: String,
-        job: Box<RecapJob>,
     },
+    /// The answer of a job that ended, for the part of the root that asked: the metadata of a
+    /// file, the title of a float, the name of an agent session. The jobs give the answer of a
+    /// review and of a recap to their own children.
+    MetaAnswered(Box<RecapJob>),
+    TitleAnswered(Box<RecapJob>),
+    NameAnswered(Box<RecapJob>),
     /// What the recaps tell (COMP-3): the recap of the file waits, and the agent has to run;
     /// find the files for an automatic recap; ask the agent for the recap of `input`; keep `text`
     /// as the recap of `rel`, of the text `of_text` with the hash `of_hash`; a line for the status
@@ -107,33 +117,23 @@ fn recap_said(o: recaps::Out) -> Out {
 }
 
 impl Jobs {
-    /// The message changes the jobs; `now`: the time of the message (MSG-3).
-    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
+    /// The message changes the jobs; `at`: the time of the message (MSG-3).
+    pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
-            Msg::Start(job) => self.job = Some(*job),
-            Msg::Text(text) => self.job.iter_mut().for_each(|j| j.buf.push_str(&text)),
+            Msg::Start { key, job } => self.job = Some((key, *job)),
+            Msg::Text(text) => self.job.iter_mut().for_each(|(_, j)| j.buf.push_str(&text)),
             Msg::Failed(error) => self
                 .job
                 .iter_mut()
-                .for_each(|j| j.failed = Some(error.clone())),
-            Msg::Ended(key) => {
-                return self
-                    .job
-                    .take()
-                    .map(|job| Out::Ended {
-                        key,
-                        job: Box::new(job),
-                    })
-                    .into_iter()
-                    .collect();
-            }
+                .for_each(|(_, j)| j.failed = Some(error.clone())),
+            Msg::Ended(key) => return self.ended(key, at),
             Msg::Drop => self.job = None,
             Msg::AgentUp(up) => self.agent_up = up,
-            Msg::Recaps(msg) => return self.recap_msg(msg),
+            Msg::Recaps(msg) => return self.recap_msg(msg, at.instant),
             Msg::Reviews(msg) => {
                 return self
                     .reviews
-                    .update(msg)
+                    .update(msg, at)
                     .into_iter()
                     .map(Out::Reviews)
                     .collect();
@@ -143,15 +143,73 @@ impl Jobs {
                 // The input that comes ends the read: the agent is free when it runs and has no
                 // job.
                 let free = self.agent_up && self.job.is_none();
-                return self.recap_msg(recaps::Msg::Read { news, free, now });
+                return self.recap_msg(recaps::Msg::Read { news, free }, at.instant);
             }
         }
         Vec::new()
     }
 
-    fn recap_msg(&mut self, msg: recaps::Msg) -> Vec<Out> {
+    /// The turn in the throwaway session `key` ended: the job of that session goes back, with
+    /// its answer to the child that asked; the end of another session, or with no job, is none.
+    fn ended(&mut self, key: String, at: At) -> Vec<Out> {
+        if self.job.as_ref().is_none_or(|(held, _)| *held != key) {
+            return Vec::new();
+        }
+        let answers = self.job.take().map(|(_, job)| self.answered(job, at));
+        iter::once(Out::Ended { key })
+            .chain(answers.into_iter().flatten())
+            .collect()
+    }
+
+    /// The answer of the job that ended goes to the child that asked, a review or a recap; the
+    /// answers for the root go up (COMP-3, COMP-7).
+    fn answered(&mut self, job: RecapJob, at: At) -> Vec<Out> {
+        let RecapJob {
+            meta, title, name, ..
+        } = &job;
+        match (meta.is_some(), title.is_some(), name.is_some()) {
+            (true, ..) => vec![Out::MetaAnswered(Box::new(job))],
+            (_, true, _) => vec![Out::TitleAnswered(Box::new(job))],
+            (.., true) => vec![Out::NameAnswered(Box::new(job))],
+            _ => self.answered_here(job, at),
+        }
+    }
+
+    /// The answer of a review or of a recap goes to the child that asked.
+    fn answered_here(&mut self, job: RecapJob, at: At) -> Vec<Out> {
+        let RecapJob {
+            rel,
+            hash,
+            text,
+            buf,
+            auto,
+            failed,
+            review,
+            ..
+        } = job;
+        if review {
+            let done = reviews::Msg::Done { rel, buf, failed };
+            return self
+                .reviews
+                .update(done, at)
+                .into_iter()
+                .map(Out::Reviews)
+                .collect();
+        }
+        let done = recaps::Msg::Done {
+            rel,
+            answer: buf,
+            failed,
+            of_hash: hash,
+            of_text: text,
+            auto,
+        };
+        self.recap_msg(done, at.instant)
+    }
+
+    fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {
         self.recaps
-            .update(msg)
+            .update(msg, now)
             .into_iter()
             .map(recap_said)
             .collect()
@@ -159,7 +217,7 @@ impl Jobs {
 
     /// The job of the agent in the background.
     pub fn job(&self) -> Option<&RecapJob> {
-        self.job.as_ref()
+        self.job.as_ref().map(|(_, job)| job)
     }
 
     /// The agent has no job in the background, and no input of a recap is read.
@@ -167,9 +225,16 @@ impl Jobs {
         self.job.is_none() && !self.recaps.reads()
     }
 
-    /// The recaps: the ones that wait, and when an automatic one can start.
-    pub fn recaps(&self) -> &Recaps {
-        &self.recaps
+    /// The agent runs, told its name, has no job in the background, and no input of a recap is
+    /// read: the next job can start. The one place that knows that the agent is up (ADR 0008).
+    pub fn idle(&self) -> bool {
+        self.agent_up && self.free()
+    }
+
+    /// The time at which an automatic recap can start, from the settings and the idle user; none
+    /// while the automatic recaps are off (WORK-10, WORK-18).
+    pub fn recap_at(&self, now: Instant) -> Option<Instant> {
+        self.recaps.auto_at(now)
     }
 
     /// The reviews: the ones that wait, and the one on the screen.

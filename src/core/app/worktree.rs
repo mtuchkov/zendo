@@ -112,11 +112,12 @@ pub(crate) fn worktree_diff(
         return library::recap_again(app, cmds);
     }
     let text = recap_prompt(&rel, &name, &diff);
+    let key = format!("{RECAP_PREFIX}{rel}");
     events::to_agent(
         app,
         cmds,
         agent::Cmd::Prompt {
-            key: format!("{RECAP_PREFIX}{rel}"),
+            key: key.clone(),
             known: None,
             text,
             attach: vec![],
@@ -126,18 +127,21 @@ pub(crate) fn worktree_diff(
     events::agent_msg(
         app,
         cmds,
-        core_agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel,
-            hash,
-            text: String::new(),
-            buf: String::new(),
-            auto: true,
-            failed: None,
-            meta: None,
-            review: false,
-            name: None,
-            title: None,
-        }))),
+        core_agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel,
+                hash,
+                text: String::new(),
+                buf: String::new(),
+                auto: true,
+                failed: None,
+                meta: None,
+                review: false,
+                name: None,
+                title: None,
+            }),
+        }),
     );
 }
 

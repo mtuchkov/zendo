@@ -87,18 +87,21 @@ fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel,
-            hash: fnv::hash(&text),
-            text,
-            buf: String::new(),
-            auto: true,
-            failed: None,
-            meta: Some(meta),
-            review: false,
-            name: None,
-            title: None,
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel,
+                hash: fnv::hash(&text),
+                text,
+                buf: String::new(),
+                auto: true,
+                failed: None,
+                meta: Some(meta),
+                review: false,
+                name: None,
+                title: None,
+            }),
+        }),
     );
     events::to_agent(
         app,
@@ -114,7 +117,7 @@ fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
 }
 
 /// The metadata turn ended: the answer goes into the file.
-pub(super) fn meta_done(app: &mut App, cmds: &mut Commands, job: RecapJob) {
+pub(crate) fn meta_done(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     let Some(meta) = job.meta else { return };
     let Some(now) = app
         .docs
