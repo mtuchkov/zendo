@@ -156,6 +156,15 @@ impl super::Large {
     /// file that it wrote, keeping the lines of the view until they are read; or the view shows
     /// the file on the disk, and the edits are a conflict (A6W-102).
     pub(super) fn saved(&mut self, ticket: shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Out> {
+        // A backup that waits goes to the parent, which gives it to the question (COMP-3, WRITE-26).
+        let backup = match answer {
+            Ok(Saved::Waits(waiting)) => Some(Out::Backup(waiting.clone())),
+            _ => None,
+        };
+        backup.into_iter().chain(self.saved_scan(ticket, answer, view)).collect()
+    }
+
+    fn saved_scan(&mut self, ticket: shared::Ticket, answer: &Result<Saved, String>, view: Range<usize>) -> Vec<Out> {
         let told = match answer {
             Ok(Saved::Written(written)) => Told::Written(written.clone()),
             Ok(Saved::Changed) => Told::Changed,

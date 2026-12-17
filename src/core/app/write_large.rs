@@ -9,8 +9,8 @@
 //! (WRITE-26, A6W-110).
 use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, PathBuf, SafeCmd, Task};
 use crate::core::app::read::large as read_large;
-use crate::core::app::{chat, conflict, files_apply, info, modes, work};
-use crate::core::docs::large::{self, CONFLICT, Edit, Large, Move, News, Saved, Step, Waiting};
+use crate::core::app::{chat, files_apply, info, modes, work};
+use crate::core::docs::large::{self, CONFLICT, Edit, Large, Move, News, Saved, Step};
 use crate::core::{docs, status};
 use crate::keys;
 use crate::keys::WriteAct;
@@ -230,6 +230,8 @@ pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
             .files
             .push(Cmd::Safe(SafeCmd::Cancel(Task::Large(doc, part), ticket))),
         large::Out::Flash(words) => info::flash(app, words),
+        // The docs group gives it to the question of the backups (`docs::backups::large_said`).
+        large::Out::Backup(_) => {}
     }
 }
 
@@ -243,13 +245,13 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
                 .as_ref()
                 .map(|saved| matches!(saved, Saved::Written(_)))
                 .map_err(String::clone),
-            waiting(answer),
+            waits(answer),
         )),
         _ => None,
     };
     let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
     files_apply::docs_msg(app, cmds, docs::Msg::News(docs::News::Large(msg)));
-    let said = told.and_then(|told| saved_words(app, cmds, told));
+    let said = told.and_then(saved_words);
     // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
     // scan after a save that fails (A6W-102, A6W-132, A6W-190).
     let lost = (!was)
@@ -272,11 +274,7 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
 }
 
 /// The words of a save that did not write; a backup that waits shows its question.
-fn saved_words(
-    app: &mut App,
-    cmds: &mut Commands,
-    (path, written, waits): (PathBuf, Result<bool, String>, Option<Waiting>),
-) -> Option<String> {
+fn saved_words((path, written, waits): (PathBuf, Result<bool, String>, bool)) -> Option<String> {
     let name = path
         .file_name()
         .unwrap_or_default()
@@ -284,27 +282,17 @@ fn saved_words(
         .into_owned();
     Some(match (written, waits) {
         (Ok(true), _) => return None,
-        (_, Some(waiting)) => {
-            backup_waits(app, cmds, &waiting);
+        (_, true) => {
             format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
         }
-        (Ok(false), None) => format!("{name}: {}", CONFLICT),
-        (Err(error), None) => format!("{name}: not saved: {error}"),
+        (Ok(false), false) => format!("{name}: {}", CONFLICT),
+        (Err(error), false) => format!("{name}: not saved: {error}"),
     })
 }
 
-/// The backup of a save waits: its question shows with the bytes and the hashes of the two files
-/// (WRITE-26, A6W-110).
-fn backup_waits(app: &mut App, cmds: &mut Commands, waiting: &Waiting) {
-    conflict::backup_found(app, cmds, waiting.path.clone(), waiting.versions());
-}
-
-fn waiting(answer: &Result<Saved, String>) -> Option<Waiting> {
-    if let Ok(Saved::Waits(waiting)) = answer {
-        Some(waiting.clone())
-    } else {
-        None
-    }
+/// Whether a save met a backup that waits.
+fn waits(answer: &Result<Saved, String>) -> bool {
+    matches!(answer, Ok(Saved::Waits(_)))
 }
 
 #[cfg(test)]

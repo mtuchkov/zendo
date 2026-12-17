@@ -148,9 +148,9 @@ digraph app_top {
   "core/root" -> "core/board_link" [label="9"];
   "core/root" -> "core/chat_input" [label="33"];
   "core/root" -> "core/codex_trust" [label="12"];
-  "core/root" -> "core/conflicts" [label="6"];
+  "core/root" -> "core/conflicts" [label="5"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="169"];
+  "core/root" -> "core/docs" [label="168"];
   "core/root" -> "core/editor" [label="146"];
   "core/root" -> "core/ending" [label="6"];
   "core/root" -> "core/find" [label="3"];

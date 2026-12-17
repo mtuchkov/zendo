@@ -192,6 +192,9 @@ pub enum Out {
     Cancel { doc: u64, part: Part, ticket: Ticket },
     /// Words for the status line.
     Flash(String),
+    /// A save met a backup that waits for the choice of the user: the docs group, the parent of
+    /// the large documents and of the backups, gives it to the backups (COMP-3, WRITE-26).
+    Backup(Waiting),
 }
 
 impl Out {

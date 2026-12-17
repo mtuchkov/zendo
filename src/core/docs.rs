@@ -393,7 +393,10 @@ impl Docs {
                 moves::follow(self, old, new, follow == Follow::Now, at);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
-            Msg::Large(msg) => self.large.update(msg).into_iter().map(Out::Large).collect(),
+            Msg::Large(msg) => {
+                let outs = self.large.update(msg);
+                outs.into_iter().flat_map(|out| backups::large_said(self, out, at)).collect()
+            }
             Msg::News(News::Large(news)) => self.update(Msg::Large(large::Msg::News(news)), at),
             Msg::News(News::Editor(news)) => self.update(Msg::Editor(editor::Msg::News(news)), at),
             Msg::News(News::Conflicts(news)) => backups::conflicts_news(self, news, at),

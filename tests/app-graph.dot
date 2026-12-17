@@ -5161,7 +5161,6 @@ digraph app {
   "core::app::conflict::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::app::conflict::fn" -> "core::conflicts::explain::Light" [label="uses"];
   "core::app::conflict::fn" -> "core::conflicts::Side" [label="uses"];
-  "core::app::conflict::fn" -> "core::conflicts::Versions" [label="uses"];
   "core::app::conflict::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::Msg" [label="uses"];
@@ -7405,7 +7404,6 @@ digraph app {
   "core::app::write_large::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::write_large::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::write_large::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::write_large::fn" -> "core::app::conflict::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::app::App" [label="reads"];
@@ -7416,8 +7414,6 @@ digraph app {
   "core::app::write_large::fn" -> "core::app::wake::Wakes" [label="reads"];
   "core::app::write_large::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::docs::large::draft::Saved" [label="uses"];
-  "core::app::write_large::fn" -> "core::docs::large::draft::Waiting" [label="reads"];
-  "core::app::write_large::fn" -> "core::docs::large::draft::Waiting" [label="uses"];
   "core::app::write_large::fn" -> "core::docs::large::editing::fn" [label="uses"];
   "core::app::write_large::fn" -> "core::docs::large::editing::Edit" [label="uses"];
   "core::app::write_large::fn" -> "core::docs::large::owner::Large" [label="uses"];
@@ -7731,6 +7727,7 @@ digraph app {
   "core::copies::Out" -> "core::copies::Cmd" [label="has"];
   "core::docs::backups::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::News" [label="uses"];
+  "core::docs::backups::fn" -> "core::docs::large::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::shared::At" [label="uses"];
@@ -7889,6 +7886,7 @@ digraph app {
   "core::docs::large::News" -> "core::docs::large::Failure" [label="has"];
   "core::docs::large::News" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::large::News" -> "text::windows::Read" [label="has"];
+  "core::docs::large::Out" -> "core::docs::large::draft::Waiting" [label="has"];
   "core::docs::large::Out" -> "core::docs::large::Part" [label="has"];
   "core::docs::large::Out" -> "core::docs::large::Part" [label="uses"];
   "core::docs::large::Out" -> "core::docs::large::LargeCmd" [label="has"];

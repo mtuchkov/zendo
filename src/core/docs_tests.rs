@@ -345,6 +345,42 @@ fn the_group_passes_up_what_the_large_documents_tell() {
     assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
 }
 
+// COMP-3, COMP-9, WRITE-26, A6W-110, TICKET-1: a save of a large document that meets a backup that
+// waits is told by the large documents as their out-message; the group, the nearest common parent
+// of the large documents and of the backups, gives it to the backups, which show its question. The
+// group tells the root nothing of the backup, and no step of the root is needed.
+#[test]
+fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() {
+    use crate::core::docs::large::{self, LargeCmd, Saved, Sized, Waiting};
+    let (mut d, at, path) = (Docs::default(), testing::now(), PathBuf::from("/r/big.md"));
+    let shape = windows::Shape { budget: 1024, margin: 4 };
+    let view = d.update(Msg::Large(large::Msg::View { path: path.clone(), shape, height: 10 }), at);
+    let [Out::Large(large::Out::Do(LargeCmd::Index { doc, ticket, .. }))] = &view[..] else { panic!("one scan: {view:?}") };
+    let mut index = LineIndex::new(64);
+    index.push("line\n".repeat(7).as_bytes());
+    let scanned = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
+    let reads = d.update(Msg::News(News::Large(scanned)), at);
+    // The runtime reads each window from the file that the scan saw.
+    let file = "line\n".repeat(7);
+    for out in reads {
+        if let Out::Large(large::Out::Do(LargeCmd::Read { doc, part, ticket, read, .. })) = out {
+            let bytes = file.as_bytes()[read.bytes.start as usize..(read.bytes.end as usize).min(file.len())].to_vec();
+            d.update(Msg::News(News::Large(large::News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false })), at);
+        }
+    }
+    let write = |d: &mut Docs, step| d.update(Msg::Large(large::Msg::Write { step, height: 10 }), at);
+    write(&mut d, large::Step::Start);
+    write(&mut d, large::Step::Edit(large::Edit::Type('x')));
+    let saving = write(&mut d, large::Step::Save);
+    let [Out::Large(large::Out::Do(LargeCmd::Save { doc, ticket, .. }))] = &saving[..] else { panic!("one save: {saving:?}") };
+    let sized = |len| Some(Sized { len, hash: BaseHash::of("x") });
+    let waiting = Waiting { path: path.clone(), backup: "/r/big.md~~".into(), file: sized(35), kept: sized(40) };
+    let answer = large::News::Saved { doc: *doc, ticket: *ticket, path: path.clone(), answer: Ok(Saved::Waits(waiting)) };
+    let outs = d.update(Msg::News(News::Large(answer)), at);
+    assert!(outs.iter().all(|out| !matches!(out, Out::Large(large::Out::Backup(_)))), "the group keeps the backup: {outs:?}");
+    assert!(d.backup_holds(&path), "the backups wait for the choice of the user: {outs:?}");
+}
+
 // COMP-3, COMP-5, UNDO-4: the group gives each message of the undo history to it, and says in
 // its own out-message when the history file is to be written again.
 #[test]

@@ -2,6 +2,7 @@
 //! that meets the text of zendo keeps both (WRITE-18, WRITE-19), the writes of a file whose backup
 //! waits wait too (WRITE-26), and the choice of the user goes to the editors, the library and the
 //! writes (WRITE-29).
+use super::large::Out as LargeOut;
 use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
@@ -33,6 +34,15 @@ pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At
         out => vec![Out::Writes(out)],
     };
     outs.into_iter().flat_map(|out| said(docs, out)).collect()
+}
+
+/// What the large documents tell: a backup that waits goes to the backups, the group being their
+/// nearest common parent (COMP-3, COMP-9, WRITE-26); the rest goes to the root.
+pub(super) fn large_said(docs: &mut Docs, out: LargeOut, at: core_shared::At) -> Vec<Out> {
+    match out {
+        LargeOut::Backup(waiting) => docs.conflicts_msg(ConflictsMsg::Waits { path: waiting.path.clone(), versions: waiting.versions() }, at),
+        out => vec![Out::Large(out)],
+    }
 }
 
 /// The newest load came: the editors take the changes, or keep both versions (WRITE-12, WRITE-18).
