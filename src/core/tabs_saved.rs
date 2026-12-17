@@ -1,6 +1,7 @@
 //! The tabs of the note pane of one agent session as the state file keeps them (TABS-13;
 //! docs/zendo/panes/tabs.md, ADR 0031): data with no IO. The model of the tabs is
-//! `core::tabs::Tabs`, which reads and gives this form (`shared::saved_tabs`); `setup::state` reads and writes the file.
+//! `core::tabs::Tabs`, which reads and gives this form (`shared::saved_tabs`); `setup::state`
+//! reads and writes the file.
 use super::history::History as HistoryModel;
 use super::{Tabs, whose};
 pub use crate::core::shared::saved_tabs::{History, Saved, Visit};

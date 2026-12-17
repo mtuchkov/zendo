@@ -1019,6 +1019,11 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
             }
         })
         .expect("a look of the core");
+    assert!(
+        look.exist.iter().any(|p| p.ends_with("docs/other.md")),
+        "the look names the new path of the screen: {:?}",
+        look.exist
+    );
     // Each look of the core has a number of its own, and the source looks with it from now on:
     // the next look of the source is new to it, whatever the source told before.
     assert!(

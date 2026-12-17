@@ -229,8 +229,8 @@ async fn a_draft_of_the_chat_is_saved_at_a_wake() {
 #[tokio::test]
 async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
     let (root, mut a) = chat_app("wakes-tree");
-    // Arranged (S13a): the start of the driver does its scan at once, so a tree that shows with no
-    // rows lasts only while a scan runs, which the driver does not hold; this sets that moment.
+    // The start of the driver does its scan at once, so a tree that shows with no rows lasts only
+    // while a scan runs, which the driver does not hold; the loaded state sets that moment.
     let mut state = load_state(&root);
     state.tree = true;
     let saved = core_app::Saved {
