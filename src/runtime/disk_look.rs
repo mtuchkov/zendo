@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use crate::{atomic, repo};
 use crate::docs::structure;
 use crate::docs::tree::worktree;
-use crate::setup::state;
+use crate::text::zendo_dir;
 use std::fs;
 use std::ffi::OsStr;
 use std::fs::DirEntry;
@@ -30,7 +30,7 @@ pub fn look(look: &Look) -> Seen {
         branches: look.branches.iter().map(|path| (path.clone(), git_branch(path))).collect(),
         worktrees: (1..look.sessions).filter(|n| worktree::of(&look.root, *n).is_some()).collect(),
         absent: look.exist.iter().filter(|path| !path.exists()).cloned().collect(),
-        prompt: fs::read_to_string(state::prompt_file(&look.root)).ok(),
+        prompt: fs::read_to_string(zendo_dir::prompt_file(&look.root)).ok(),
         git: git_moved(look.open.as_deref().unwrap_or(&look.root)),
         stamps: look.stamp.iter().map(|path| (path.clone(), file_stamp(path))).collect(),
         number: look.number,

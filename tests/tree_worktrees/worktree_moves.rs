@@ -73,7 +73,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     before(&mut a);
     a.switch_session(1);
     // The state of an earlier run can have the tree open already.
-    if !a.state.tree {
+    if !query::state(&a).tree {
         a.toggle_tree();
     }
     a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
@@ -309,7 +309,7 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
         ".worktrees/1/a.md".to_string(),
         ".worktrees/1/c2.md".to_string(),
     )];
-    assert_eq!(a.state.moves, kept);
+    assert_eq!(query::state(&a).moves, kept);
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

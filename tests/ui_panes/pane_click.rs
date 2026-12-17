@@ -191,7 +191,7 @@ fn behind(a: &App) -> String {
         query::docs(a).library_view().current.cloned(),
         query::docs(a).writer().float().is_some(),
         query::agent(a).view().shown(),
-        a.state.widths,
+        query::state(a).widths,
         query::agent(a).cli().pane()
     )
 }

@@ -6,9 +6,11 @@ use super::{
     executor_run, mpsc, run_on,
 };
 use crate::core::app::new::tests;
+use crate::core::app::query;
 use crate::core::app::{At, Cmd, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
+use crate::core::shared::state;
 use crate::core::{agent, docs, library, music as core_music, terms_io, version, writes};
 use crate::docs::{disk, notes};
 use crate::runtime::budget::Budget;
@@ -16,8 +18,8 @@ use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
 use crate::runtime::sink::Sink;
 use crate::runtime::{budget, test_folder};
+use crate::setup::sync;
 use crate::setup::sync::Syncer;
-use crate::setup::{state, sync};
 use crate::{telemetry, testing};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::{Buffer, Cell};
@@ -544,7 +546,7 @@ pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
 async fn a_blocked_terminal_does_not_stop_the_loop() {
     within_three_runs(|| async {
         let mut app = tests::app();
-        let tree = app.state.tree;
+        let tree = query::state(&app).tree;
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         (0..3).for_each(|_| {
@@ -570,7 +572,8 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
         assert!(gate.open(), "the loop does not wait for the terminal");
         assert!(ended.is_ok(), "{ended:?}");
         assert_eq!(
-            app.state.tree, !tree,
+            query::state(&app).tree,
+            !tree,
             "three toggles of the tree came to the model"
         );
         (took < Duration::from_secs(3))
@@ -855,7 +858,7 @@ pub(super) fn two_notes() -> App {
     let _ = sent_at(&mut app, steps, setup);
     // b was open before: the find panel offers it first.
     tests::root_in(&mut app, Path::new("/loop"), Path::new("/loop/docs/notes"));
-    app.state.recent = vec![state::Opened {
+    tests::state_in(&mut app).recent = vec![state::Opened {
         path: "docs/notes/2026-11-21-b.md".into(),
         at: chrono::Local::now(),
     }];

@@ -213,8 +213,7 @@ async fn side_panels_with_no_width_of_the_user_all_show() {
         a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), edge - 1));
         a.on_mouse(mouse(MouseEventKind::Drag(MouseButton::Left), edge + 11));
         a.on_mouse(mouse(MouseEventKind::Up(MouseButton::Left), edge + 11));
-        let tree = a
-            .state
+        let tree = query::state(&a)
             .widths
             .get("tree")
             .copied()

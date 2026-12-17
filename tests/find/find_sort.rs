@@ -468,7 +468,7 @@ async fn a_recent_note_of_the_notes_repo_comes_first() {
         a.tick();
     }
     until(&mut a, "the note is the most recent file", |a| {
-        a.state
+        query::state(a)
             .recent
             .first()
             .is_some_and(|o| o.path.ends_with("b-zebra.md"))

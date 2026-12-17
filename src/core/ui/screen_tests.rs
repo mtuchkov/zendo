@@ -2,6 +2,7 @@
 //! not move (LAYOUT-5, LAYOUT-6).
 use super::{App, ScreenLayout, layout};
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::state_in;
 use crate::core::app::overlays::Overlay;
 use crate::core::app::{Commands, Msg, find, input, step};
 use crate::core::{editor, tips};
@@ -11,7 +12,7 @@ use crate::testing;
 /// A model of 160 × 40 with the file tree open.
 fn app() -> App {
     let mut app = tests::app();
-    app.state.tree = true;
+    state_in(&mut app).tree = true;
     step::update(
         &mut app,
         Msg::Resize {

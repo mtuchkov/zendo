@@ -21,12 +21,13 @@ use zendo::agent as zendo_agent;
 use zendo::board::ids;
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
 use zendo::core::lsp::{LspCmd, News, Run};
+use zendo::core::shared::state;
 use zendo::core::{agent as core_agent, app, side_chats};
 use zendo::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::lsp::position::Encoding;
 use zendo::runtime::{Driver as App, test_folder};
-use zendo::setup::state;
 use zendo::text::editor::DateFormat;
+use zendo::text::fnv;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b.md) and some **bold** text.\n\nПо-русски: съешь же ещё этих мягких французских булок, да выпей *чаю*.\n\n- one item\n- another item\n\n```rust\nfn main() {}\n```\n";
@@ -234,7 +235,7 @@ fn delta() {
         let at =
             chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 0, 0).unwrap();
         s.file(NOTE).seen = Some(state::Snapshot {
-            hash: state::hash(before),
+            hash: fnv::hash(before),
             text: before.to_string(),
             at,
         });

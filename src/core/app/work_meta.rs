@@ -1,10 +1,11 @@
 //! The title and front matter that the agent adds when a file has none, joined with the app: the
 //! parent of the metadata component (`crate::core::meta`) reads the file, asks the agent and
 //! writes the text (COMP-7).
-use super::{App, Cmd, RECAP_PREFIX, RecapJob, state};
+use super::{App, Cmd, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, chat, events, files, info};
 use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
 use crate::core::{agent, jobs};
+use crate::text::fnv;
 use std::path::Path;
 
 /// What the metadata tell the root: ask the agent, or write the text (COMP-3). True when it took
@@ -88,7 +89,7 @@ fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
         cmds,
         agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
             rel,
-            hash: state::hash(&text),
+            hash: fnv::hash(&text),
             text,
             buf: String::new(),
             auto: true,

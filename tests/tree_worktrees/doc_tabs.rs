@@ -18,12 +18,12 @@ use zendo::core::app::note_tabs::colors;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, info, note_tabs, overlays};
 use zendo::core::editor::read;
+use zendo::core::shared::state::LastDoc;
 use zendo::core::tabs::saved as tabs_saved;
 use zendo::core::tabs::whose::Whose;
 use zendo::core::{app as core_app, editor, library, tree};
 use zendo::runtime::{Driver as App, test_folder};
-use zendo::setup::state;
-use zendo::setup::state::LastDoc;
+use zendo::setup::state::load as load_state;
 
 /// A repository of this test in a folder of its own, without what an earlier run left: `a.md`
 /// links to `b.md` and to `outside`, a file out of the repository.
@@ -110,8 +110,8 @@ fn saved_tabs(a: App, root: &Path) -> Vec<String> {
         .unwrap_or_default()
     };
     let (model, file) = (
-        paths(a.state.session_tabs.get(&0)),
-        paths(state::State::load(root).session_tabs.get(&0)),
+        paths(query::state(&a).session_tabs.get(&0)),
+        paths(load_state(root).session_tabs.get(&0)),
     );
     assert_eq!(
         file,
@@ -1077,7 +1077,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     );
     // FILES-53 (B4A-11): the last document of session 0 is the file of the main checkout, which
     // did not move; that of session 1 follows its file.
-    let last = |a: &App, n: usize| a.state.session_docs.get(&n).map(|d| d.path.clone());
+    let last = |a: &App, n: usize| query::state(a).session_docs.get(&n).map(|d| d.path.clone());
     assert_eq!(
         (last(&a, 0).as_deref(), last(&a, 1).as_deref()),
         (Some("docs/b.md"), Some("docs/z.md"))
@@ -1453,7 +1453,10 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
         "one tab of b.md, the active one"
     );
     assert_eq!(
-        a.state.session_docs.get(&0).map(|d| d.path.as_str()),
+        query::state(&a)
+            .session_docs
+            .get(&0)
+            .map(|d| d.path.as_str()),
         Some("docs/b.md")
     );
     a.open_in_tab(root.join("docs/b.md"), None);
@@ -1479,7 +1482,7 @@ async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
     alt(&mut a, ',');
     a.look();
     a.tick();
-    assert!(!a.state.tree, "the tree is hidden");
+    assert!(!query::state(&a).tree, "the tree is hidden");
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
     let walks = query::docs(&a).tree_view().walks;
     fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();

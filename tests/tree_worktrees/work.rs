@@ -64,7 +64,7 @@ async fn brief_open_does_not_count_but_work_does() {
     a.open_find();
     a.sync_visit();
     assert!(
-        !a.state.files.contains_key(REL),
+        !query::state(&a).files.contains_key(REL),
         "a brief open must not count"
     );
 
@@ -75,7 +75,7 @@ async fn brief_open_does_not_count_but_work_does() {
     interact(&mut a, ENGAGED);
     a.open_find();
     a.sync_visit();
-    let f = &a.state.files[REL];
+    let f = &query::state(&a).files[REL];
     assert_eq!(f.visits, 1);
     assert!(f.seen.as_ref().unwrap().text.contains("- a"));
     // The database is on disk.
@@ -129,14 +129,14 @@ async fn recaps_on_request_and_when_idle() {
     // `r`: recap now.
     a.on_key(event::KeyEvent::from(event::KeyCode::Char('r')));
     until(&mut a, "the recap of the note", |a| {
-        a.state
+        query::state(a)
             .files
             .get(REL)
             .and_then(|f| f.recap.as_ref())
             .is_some()
     })
     .await;
-    let r = a.state.files[REL].recap.clone().unwrap();
+    let r = query::state(&a).files[REL].recap.clone().unwrap();
     assert!(!r.auto);
     assert!(r.text.contains("Decides: Event log"), "{}", r.text);
     assert!(
@@ -165,10 +165,13 @@ async fn recaps_on_request_and_when_idle() {
         Instant::now() - Duration::from_secs(120),
     ))));
     until(&mut a, "the automatic recap", |a| {
-        a.state.files[REL].recap.as_ref().is_some_and(|r| r.auto)
+        query::state(a).files[REL]
+            .recap
+            .as_ref()
+            .is_some_and(|r| r.auto)
     })
     .await;
-    let r = a.state.files[REL].recap.clone().unwrap();
+    let r = query::state(&a).files[REL].recap.clone().unwrap();
     assert!(r.text.contains("Changes against git HEAD"), "{}", r.text);
 
     // Nothing changed: no new automatic recap. A recap starts in the step of a tick, and the
@@ -178,7 +181,7 @@ async fn recaps_on_request_and_when_idle() {
         a.tick();
     }
     assert!(query::agent(&a).jobs().free());
-    assert_eq!(a.state.files[REL].recap.as_ref().unwrap().at, at);
+    assert_eq!(query::state(&a).files[REL].recap.as_ref().unwrap().at, at);
 }
 
 #[tokio::test]
@@ -234,7 +237,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     }
     assert!(query::agent(&a).jobs().free());
     assert!(
-        a.state
+        query::state(&a)
             .files
             .get(REL)
             .and_then(|f| f.recap.as_ref())
@@ -245,7 +248,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     // `r`: recap now.
     a.on_key(event::KeyEvent::from(event::KeyCode::Char('r')));
     until(&mut a, "the recap on request", |a| {
-        a.state
+        query::state(a)
             .files
             .get(REL)
             .and_then(|f| f.recap.as_ref())
@@ -253,7 +256,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     })
     .await;
     assert!(
-        !a.state.files[REL].recap.as_ref().unwrap().auto,
+        !query::state(&a).files[REL].recap.as_ref().unwrap().auto,
         "the recap on request"
     );
 }

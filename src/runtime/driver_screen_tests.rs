@@ -3,9 +3,10 @@ use super::Driver;
 use crate::test_folder;
 use crate::core::app;
 use crate::core::app::fit;
+use crate::core::app::new::tests;
 use crate::core::docs::{PlainMsg, WorkPlain};
 use crate::runtime::clock;
-use crate::setup::state::Recap;
+use crate::core::shared::state::Recap;
 use crate::text::markdown;
 use ratatui::buffer;
 use ratatui::backend::TestBackend;
@@ -37,7 +38,7 @@ fn the_view_calls_no_renderer() {
     };
     // The note has a recap: the model lays its rows, and the head shows them (S81-121).
     let recap = Recap { text: "- **done** a recapped thing".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
-    a.arrange(|app| app.state.files.entry("docs/notes/2026-11-20-a.md".into()).or_default().recap = Some(recap));
+    a.arrange(|app| tests::state_in(app).files.entry("docs/notes/2026-11-20-a.md".into()).or_default().recap = Some(recap));
     for (file, text) in [(note.clone(), "done a recapped thing"), (note.clone(), "paragraph"), (code, "shown")] {
         a.open_file(file);
         assert!(drawn(&a, text).contains(text), "the file shows: {text}");

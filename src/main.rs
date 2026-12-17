@@ -1,7 +1,8 @@
 use anyhow::{Result, bail};
 use zendo::core::app::{App, Config, info, new, query};
 use zendo::setup::config::{UserConfig, layers, self};
-use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state, sync};
+use zendo::text::zendo_dir;
+use zendo::setup::{answers, codex_trust, doctor, exe, fonts, sync};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -223,7 +224,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     });
     // The log of the agent starts new with each start of zendo.
     if !cfg.offline {
-        let _ = fs::remove_file(state::dir(&cfg.root).join("agent.log"));
+        let _ = fs::remove_file(zendo_dir::dir(&cfg.root).join("agent.log"));
     }
     // The notes repo: this folder, its location file, and the sync in the background.
     let syncer = match &cfg.notes_repo {

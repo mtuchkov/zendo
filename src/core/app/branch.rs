@@ -4,8 +4,8 @@
 use super::version::Other;
 use super::{App, Focus, Mode, Pass, Path, PathBuf, SESSIONS};
 use crate::core::app::info;
+use crate::core::shared::state::LastDoc;
 use crate::docs::tree::worktree;
-use crate::setup::state::LastDoc;
 use std::{iter, path};
 
 /// The branch in the top line (FILES-59, FILES-60, FILES-61).

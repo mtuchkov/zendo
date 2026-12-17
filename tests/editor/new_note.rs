@@ -154,7 +154,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
     }
     assert!(
         query::docs(&a).logs().get(&plan).is_some()
-            && a.state.recent.iter().any(|r| r.path == plan),
+            && query::state(&a).recent.iter().any(|r| r.path == plan),
         "the second run knows the note of this morning"
     );
     new_note(&mut a, "Plan", "of the afternoon");
@@ -172,7 +172,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         "the note of this morning keeps its undo history"
     );
     assert!(
-        a.state.recent.iter().any(|r| r.path == plan),
+        query::state(&a).recent.iter().any(|r| r.path == plan),
         "the note of this morning keeps its place in the recent files"
     );
     let _ = fs::remove_dir_all(&root);

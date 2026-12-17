@@ -11,7 +11,7 @@ use crate::core::editor::{self, read};
 use crate::core::shared::FileRequest;
 use crate::core::app::{Task, fit};
 use crate::repo::tests::make_repo;
-use crate::setup::{config, state};
+use crate::setup::config;
 use crate::testing::waits;
 use ratatui::buffer;
 use ratatui::backend::TestBackend;
@@ -21,6 +21,7 @@ use std::{fs, mem, thread};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use crate::setup::state;
 
 // WRITE-17, A3R-82: the driver of the tests reads the config and the keymap file at its start under
 // the folder of the locks of its context, in the folder of the test. While a second zendo holds a
@@ -327,7 +328,7 @@ fn the_requests_of_the_driver_come_as_messages() {
         assert!(d.sent, "{name} came as a message");
     }
     assert_eq!(query::docs(&d).library_view().current, Some(&note), "the note opened");
-    assert_eq!(d.state.session, 1, "the chat shows agent session 1");
+    assert_eq!(query::state(&d).session, 1, "the chat shows agent session 1");
     // The steps whose commands the driver does not do come as messages too: a message has the
     // time that the driver gives it (MSG-3).
     let (old, target) = (root.join("docs/notes/b.md"), root.join("docs/notes/c.md"));
@@ -578,9 +579,9 @@ async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
     rename_folder(&mut d, &root);
     assert!(root.join("docs/g/y.md").is_file(), "the folder has its new name");
     assert_eq!(tabs(&d), ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
-    let recent: Vec<String> = d.state.recent.iter().map(|o| o.path.clone()).collect();
+    let recent: Vec<String> = query::state(&d).recent.iter().map(|o| o.path.clone()).collect();
     assert!(!recent.iter().any(|p| p.starts_with("docs/f/")) && recent.iter().any(|p| p == "docs/g/y.md"), "{recent:?}");
-    let saved = state::State::load(&root);
+    let saved = state::load(&root);
     let saved: Vec<String> = saved.session_tabs.get(&0).map(|t| t.docs.iter().map(|doc| doc.path.clone()).collect()).unwrap_or_default();
     assert_eq!(saved, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"], "the state file has the new paths");
     let _ = fs::remove_dir_all(&root);

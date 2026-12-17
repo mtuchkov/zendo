@@ -130,7 +130,7 @@ pub(super) fn state_of(app: &App) -> Vec<String> {
         .collect();
     state.extend([
         format!("{:?} {:?}", query::focus(app), query::overlays(app)),
-        app.state.text(),
+        query::state(app).text(),
         format!("{:?} quit {}", query::screen(app), query::quit(app)),
     ]);
     state
@@ -1007,7 +1007,7 @@ async fn a_key_is_handled_while_a_command_runs() {
         ..Config::default()
     };
     let mut app = tests::app_of(cfg);
-    app.state.tree = true;
+    tests::state_in(&mut app).tree = true;
     let fill = TreePlain::try_from(tree::Msg::Fill).expect("a request of a test");
     let first = sent(&mut app, [Msg::docs(PlainMsg::Tree(fill))]);
     let _ = sent(&mut app, [music_answered()]);

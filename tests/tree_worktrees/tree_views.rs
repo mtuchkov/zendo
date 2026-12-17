@@ -338,10 +338,10 @@ async fn the_notes_view_lists_the_notes_by_age() {
 async fn o_opens_the_notes_view() {
     let root = repo("tree-o", &files());
     let mut a = app(&root);
-    assert!(!a.state.tree);
+    assert!(!query::state(&a).tree);
     key(&mut a, KeyCode::Char('o'));
     assert!(
-        a.state.tree
+        query::state(&a).tree
             && query::docs(&a).tree_view().view == View::Notes
             && query::focus(&a) == Focus::Tree
     );
@@ -496,10 +496,10 @@ async fn the_hint_dims_the_tree() {
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
     a.tree(core_tree::Msg::ShowView(View::Notes));
-    assert_eq!(a.state.tree_view, View::Notes.name());
+    assert_eq!(query::state(&a).tree_view, View::Notes.name());
     a.tree(core_tree::Msg::ShowView(View::Docs));
 
-    assert_eq!(a.state.tree_view, View::Docs.name());
+    assert_eq!(query::state(&a).tree_view, View::Docs.name());
     a.settle();
     let saved = fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
     assert!(

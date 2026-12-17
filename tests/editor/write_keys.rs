@@ -155,9 +155,9 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         a.editor(editor::Msg::EndSay);
         a.composer(ComposerMsg::TakeText);
         a.focus_on(Focus::Note);
-        let tree = a.state.tree;
+        let tree = query::state(&a).tree;
         alt(&mut a, 'b');
-        assert_ne!(a.state.tree, tree, "alt-b, write {write}");
+        assert_ne!(query::state(&a).tree, tree, "alt-b, write {write}");
         assert_eq!(
             query::docs(&a).writer().mode(),
             if write { Mode::Write } else { mode }

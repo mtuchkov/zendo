@@ -2,13 +2,14 @@
 //! fit of a change.
 use super::{App, Note, read_area, read_key};
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::state_in;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::editor::Msg as EditorMsg;
 use crate::core::shared::FileRequest;
+use crate::core::shared::state::Recap;
 use crate::core::{docs, editor, library, pointer, ui, work};
-use crate::setup::state::Recap;
 use crate::testing;
 use crate::text::decor::Decor;
 use crate::text::markdown;
@@ -42,7 +43,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
         at: chrono::Local::now(),
         auto: true,
     };
-    app.state.show_recap = true;
+    state_in(&mut app).show_recap = true;
     let rel = info::rel(&app, &open.path);
     // The model lays the rows of each recap before a fit takes the head (S81-121).
     let lay = |app: &mut App, text: &str| {
@@ -55,10 +56,10 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
             now,
         ))
     };
-    app.state.file(&rel).recap = Some(recap("- Decides: the hall."));
+    state_in(&mut app).file(&rel).recap = Some(recap("- Decides: the hall."));
     lay(&mut app, "- Decides: the hall.");
     let first = key(&app, &open);
-    app.state.file(&rel).recap = Some(recap("- Decides: the room."));
+    state_in(&mut app).file(&rel).recap = Some(recap("- Decides: the room."));
     lay(&mut app, "- Decides: the room.");
     assert_ne!(key(&app, &open), first, "a recap of the same length");
     assert_eq!(

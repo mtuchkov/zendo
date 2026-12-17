@@ -15,6 +15,7 @@ use zendo::core::{app as core_app, docs, library, tree};
 use zendo::runtime;
 use zendo::runtime::{Driver, clock};
 use zendo::setup::config::UserConfig;
+use zendo::setup::state::load as load_state;
 
 /// The time of the timer `name` of the model; a timer that is not in the list fails the test.
 fn timer(core: &Core, name: &str) -> Option<Instant> {
@@ -230,7 +231,13 @@ async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
     let (root, mut a) = chat_app("wakes-tree");
     // Arranged (S13a): the start of the driver does its scan at once, so a tree that shows with no
     // rows lasts only while a scan runs, which the driver does not hold; this sets that moment.
-    a.arrange(|app| app.state.tree = true);
+    let mut state = load_state(&root);
+    state.tree = true;
+    let saved = core_app::Saved {
+        state: Box::new(state),
+        logs: Box::default(),
+    };
+    a.send_waiting(Msg::StateLoaded(saved));
     assert!(
         timer(&a, "tree").is_some(),
         "the tree shows and has no rows"

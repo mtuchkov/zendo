@@ -172,7 +172,7 @@ fn places() -> Vec<Place> {
             a.focus_on(Focus::Claude);
         }),
         ("the file tree", |a, _| {
-            if !a.state.tree {
+            if !query::state(a).tree {
                 a.toggle_tree();
             }
             a.focus_on(Focus::Tree);
@@ -205,14 +205,14 @@ async fn a_global_action_works_everywhere() {
     for (name, enter) in places() {
         let mut a = app(&root);
         enter(&mut a, &root);
-        if a.state.tree {
+        if query::state(&a).tree {
             a.toggle_tree();
         }
         let width = info::column_width(&a);
         a.on_key(KeyEvent::new(KeyCode::Char('='), KeyModifiers::ALT));
         assert_eq!(info::column_width(&a), width + 4, "alt-= in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
-        assert!(a.state.tree, "alt-b in {name}");
+        assert!(query::state(&a).tree, "alt-b in {name}");
         a.on_key(KeyEvent::new(KeyCode::Char('-'), KeyModifiers::ALT));
         a.stop_all();
     }

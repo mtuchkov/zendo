@@ -44,8 +44,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
         .filter(|_| tree.worktree_view)
     {
         Some(wt) => {
-            let recap = app
-                .state
+            let recap = query::state(app)
                 .files
                 .get(&wt)
                 .and_then(|f| f.recap.as_ref())
@@ -185,7 +184,7 @@ fn empty_text(app: &App, tree: &tree::View) -> String {
         }
         // FILES-31: the agent makes its worktree when it changes code the first time.
         View::Worktree | View::WorktreeChanged if tree.changes_dir.is_none() => {
-            let n = app.state.session;
+            let n = query::state(app).session;
             format!(
                 "Agent session {n} has no worktree yet: .worktrees/{n} comes when its agent changes code."
             )

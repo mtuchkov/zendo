@@ -474,8 +474,6 @@ src/setup/fonts/remote_tests.rs
 src/setup/fonts/test_zip.rs
 src/setup/history.rs
 src/setup/history_tests.rs
-src/setup/state.rs
-src/setup/state_tests.rs
 src/setup/sync/conflict.rs
 src/setup/sync/git.rs
 src/setup/sync/git_tests.rs

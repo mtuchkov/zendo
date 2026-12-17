@@ -140,7 +140,7 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
         .is_some_and(|th| th.busy.is_some());
     if query::agent(app)
         .cli()
-        .running(app.state.session.min(app::SESSIONS - 1))
+        .running(query::state(app).session.min(app::SESSIONS - 1))
     {
         format!(
             "goes to {}, which queues it while it works",
@@ -179,7 +179,10 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
 /// The session that the chat pane shows: the terminal in the chat pane, else the active agent
 /// session (CLAUDE-32, TERM-15).
 fn shown_session(app: &App) -> usize {
-    query::agent(app).cli().pane().unwrap_or(app.state.session)
+    query::agent(app)
+        .cli()
+        .pane()
+        .unwrap_or(query::state(app).session)
 }
 
 /// The buttons of the terminals on the right edge, in the color of the text, and the one in the chat

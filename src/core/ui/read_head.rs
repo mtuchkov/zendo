@@ -23,13 +23,16 @@ pub(super) fn recap_lines(
     t: &Theme,
     recap_rows: impl Fn(&str) -> Vec<Line<'static>>,
 ) -> Vec<Line<'static>> {
-    if !app.state.show_recap {
+    if !query::state(app).show_recap {
         return vec![];
     }
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
     let writing = query::agent(app).jobs().job().is_some_and(|j| j.rel == rel);
-    let recap = app.state.files.get(rel).and_then(|f| f.recap.as_ref());
+    let recap = query::state(app)
+        .files
+        .get(rel)
+        .and_then(|f| f.recap.as_ref());
     let bar = Span::styled("▎ ", Style::new().fg(t.acc));
     match recap {
         Some(r) => {

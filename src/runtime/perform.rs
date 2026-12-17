@@ -20,6 +20,8 @@ use crate::text::decor::Decor;
 use std::{fs, io, process};
 use std::fs::OpenOptions;
 use std::sync::{Arc, Mutex};
+use crate::text::zendo_dir;
+use crate::text::fnv;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -81,7 +83,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::SetConfig { config, layers, setting } => vec![Msg::ConfigSet { failure: set_config(context, &config, &layers, &setting), setting }],
         Cmd::Rekey { ask, layers } => vec![Msg::Rekey(rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context))],
         // The commands that read the disk or git.
-        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::State::load(&root)), logs: Box::new(logs::load(&root)) })],
+        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::load(&root)), logs: Box::new(logs::load(&root)) })],
         Cmd::Read { why, source } => vec![Msg::WasRead { why, text: files::read_text(context, source) }],
         Cmd::Highlight(highlight) => (0..files::highlight(context, *highlight)).map(|_| Msg::Highlighted).collect(),
         Cmd::Tips { ask, layers } => vec![Msg::Tips(tips(ask, &layers, context))],
@@ -252,7 +254,7 @@ fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
     use crate::core::shared::RecapInput;
     let news = match ask {
         core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
-            let read = docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, state::hash);
+            let read = docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, fnv::hash);
             let input = read.map(|docs_disk::RecapInput { rel, text, head, commit }| Box::new(RecapInput { rel, text, head, commit }));
             News::Input { auto, input }
         }
@@ -305,7 +307,7 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
         Own::State => "db.json",
         Own::Logs => logs::FILE,
     };
-    let dir = state::dir(root);
+    let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir)?;
     state::ignore(&dir);
     let tmp = dir.join(format!("{name}.tmp"));
@@ -338,14 +340,14 @@ fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Ms
 /// The error goes to the owner of the command (COMMAND-8, #354).
 fn log_line(root: &Path, line: &str) -> io::Result<()> {
     use std::io::Write;
-    fs::create_dir_all(state::dir(root))?;
+    fs::create_dir_all(zendo_dir::dir(root))?;
     let mut file = OpenOptions::new().create(true).append(true).open(agent_log(root))?;
     writeln!(file, "{line}")
 }
 
 /// The log of the agent of the repository `root` (TRUST-10).
 fn agent_log(root: &Path) -> PathBuf {
-    state::dir(root).join("agent.log")
+    zendo_dir::dir(root).join("agent.log")
 }
 
 /// The lines of the log of the start in the log of `root`: only a failure answers, in the message

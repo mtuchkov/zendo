@@ -339,7 +339,7 @@ async fn the_pointer_moves_into_the_hover_and_selects_its_text() {
 async fn a_pause_asks_nothing_while_another_pane_has_the_focus() {
     let p = hover_mock("focus", HOVER, json!({}));
     let mut a = frozen(&p).await;
-    if a.state.tree {
+    if query::state(&a).tree {
         a.focus_on(Focus::Tree);
     } else {
         a.toggle_tree();

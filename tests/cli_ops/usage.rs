@@ -121,9 +121,13 @@ async fn an_action_counts_under_its_pane_name_and_trigger() {
         "the mouse is another trigger"
     );
     // A global key in a pane counts under `global`.
-    let before = a.state.tree;
+    let before = query::state(&a).tree;
     alt(&mut a, 'b');
-    assert_ne!(a.state.tree, before, "the file tree opens or closes");
+    assert_ne!(
+        query::state(&a).tree,
+        before,
+        "the file tree opens or closes"
+    );
     assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1);
     clean(&[&root, &data]);
 }

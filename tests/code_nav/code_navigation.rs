@@ -798,7 +798,7 @@ async fn a_page_of_a_narrow_panel_is_the_rows_of_its_list() {
 async fn the_list_closes_when_the_user_changes_the_session() {
     let (_p, mut a) = listed("leave-list", 3).await;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
-    assert_eq!(a.state.session, 1);
+    assert_eq!(query::state(&a).session, 1);
     assert!(
         !query::overlays(&a).has(overlays::Overlay::Find),
         "the panel closed"

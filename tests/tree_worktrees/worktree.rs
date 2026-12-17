@@ -435,7 +435,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     })
     .await;
     let recap = |a: &App| {
-        a.state
+        query::state(a)
             .files
             .get(".worktrees/1")
             .and_then(|f| f.recap.as_ref())

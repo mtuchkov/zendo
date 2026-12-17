@@ -1,7 +1,7 @@
 //! The chat input of a session as a draft in the state, and back (CLAUDE-45, ADR 0011).
 use super::{Chip, Composer};
 use crate::agent::Attachment;
-use crate::setup::state::{DraftChip, InputDraft};
+use crate::core::shared::state::{DraftChip, InputDraft};
 use crate::text::editor::Editor;
 use std::collections::BTreeSet;
 use std::path::PathBuf;

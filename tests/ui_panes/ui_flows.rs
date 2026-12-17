@@ -9,9 +9,9 @@ use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
 use zendo::core::editor::read;
 use zendo::core::library::prompt::FilePrompt;
+use zendo::core::shared::state::Recap;
 use zendo::core::{editor, tree};
 use zendo::runtime::Driver;
-use zendo::setup::state::Recap;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 

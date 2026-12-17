@@ -6,7 +6,7 @@ use super::probe::{chat_app, long_app};
 use super::tests::{Op, assert_same, message, op, reference, reference_from};
 use super::{App, Focus, Item, Rect, Theme, thread_after};
 use crate::agent::{ToolInfo, ToolState};
-use crate::core::app::new::tests::agent_in;
+use crate::core::app::new::tests::{agent_in, state_in};
 use crate::core::app::query;
 use crate::core::app::{
     At, Outgoing, Rows, Shown, Thread, ToolUse, ViewMsg, events, fit, info, mouse, selection, step,
@@ -511,7 +511,7 @@ fn the_session_view_that_waits_shows_the_rows_of_its_items() {
     (0..40).for_each(|i| th.push(Item::User(format!("message {i}")), at.instant));
     step::update(&mut app, app::Msg::Tick, at);
     let start = hold::Msg::Start {
-        n: app.state.session,
+        n: query::state(&app).session,
         at: at.instant,
     };
     step::run(&mut app, |a, c| {
@@ -555,7 +555,7 @@ fn the_session_view_that_waits_shows_the_status_of_the_turn() {
     th.busy = Some(at.instant);
     step::update(&mut app, app::Msg::Tick, at);
     let start = hold::Msg::Start {
-        n: app.state.session,
+        n: query::state(&app).session,
         at: at.instant,
     };
     step::run(&mut app, |a, c| {
@@ -623,7 +623,7 @@ fn a_view_away_from_the_end_keeps_its_text_when_an_item_comes_before_the_first()
 fn running_turn_app() -> (App, At, String) {
     let (mut app, at) = chat_app();
     // A chat pane that is wide enough for the whole row of the status.
-    app.state
+    state_in(&mut app)
         .widths
         .insert(mouse::pane_key(Focus::Claude).expect("a key").into(), 90);
     let k = info::key(&app);
@@ -846,7 +846,7 @@ fn the_session_view_that_waits_colors_its_code() {
     );
     step::update(&mut app, app::Msg::Tick, at);
     let start = hold::Msg::Start {
-        n: app.state.session,
+        n: query::state(&app).session,
         at: at.instant,
     };
     step::run(&mut app, |a, c| {

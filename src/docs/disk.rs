@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use crate::atomic;
 use crate::docs::tree::base::Rev;
-use crate::setup::{doctor, state};
+use crate::setup::doctor;
 use std::{fs, io, process};
 use std::process::Stdio;
+use crate::text::fnv;
 
 /// What to look at.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -95,7 +96,7 @@ pub fn load_structure(root: &Path) -> StructureNow {
 /// The files of `known`, relative to `root`, whose text has a different hash now; read under the
 /// locks in `locks` (WRITE-17).
 pub fn changed_files(root: &Path, locks: &Path, known: &[(String, String)]) -> BTreeSet<PathBuf> {
-    let differs = |rel: &str, hash: &str| text_of(locks, &root.join(rel)).is_some_and(|text| state::hash(&text) != hash);
+    let differs = |rel: &str, hash: &str| text_of(locks, &root.join(rel)).is_some_and(|text| fnv::hash(&text) != hash);
     known.iter().filter(|(rel, hash)| differs(rel, hash)).map(|(rel, _)| PathBuf::from(rel)).collect()
 }
 

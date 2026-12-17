@@ -11,9 +11,9 @@ use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, overlays};
 use zendo::core::editor;
 use zendo::core::editor::read;
+use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
 use zendo::runtime::Driver;
-use zendo::setup::state::Recap;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

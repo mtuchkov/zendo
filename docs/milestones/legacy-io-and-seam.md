@@ -33,8 +33,8 @@ In scope:
   - the counters of the view leave the core with their thread-local cells (`text::counts`);
   - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
     `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
-- `App` gets a query for 22 of its 25 public fields and `root`, and they become private;
-  `state`, `keys` and `responsiveness`, typed outside the core, wait for step 12 and later.
+- `App` gets a query for 23 of its 25 public fields and `root`, and they become private;
+  `keys` and `responsiveness` wait.
 - Each function that performs the commands of a component returns the answer typed by its owner
   ([ADR 0043](../architecture/decisions/0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md),
   COMP-6).
@@ -77,11 +77,12 @@ Until the end of the phase:
   `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`).
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
   send requests under `cfg(test)`.
-- Step 8 reads `App` through `core::app::query`; the unit tests still read `state`.
+- Step 8 reads `App` through `core::app::query`.
 - Step 9 makes 20 fields private; tests set the focus with a message, core unit tests with
   `focus_in`; `root_in` gives the loop tests with two notes their config folders.
 - Steps 10 and 11 read `agent` (public for the fuse test) and `docs` through queries; unit
   tests change them with `agent_in` and `docs_in`.
+- Step 12 moves the state data into `core::shared::state`; unit tests change `state` with `state_in`.
 - Steps 19 to 21 type what `perform` calls for each component; for a command of the root, a function
   gives the data of the message, which `perform` builds. Step 22 types the sinks, which wrap at the
   entry of the loop; the guard stays untyped (ADR 0043). Step 23 types the read of the screen; input

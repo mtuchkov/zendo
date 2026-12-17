@@ -12,7 +12,7 @@ use crate::docs::tree::worktree;
 /// The width of a pane: the one you dragged, else a default.
 fn pane_width(app: &App, p: Focus, total: u16) -> u16 {
     let key = mouse::pane_key(p).unwrap_or("note");
-    if let Some(w) = app.state.widths.get(key) {
+    if let Some(w) = query::state(app).widths.get(key) {
         return *w;
     }
     match p {
@@ -44,7 +44,7 @@ fn user_width(app: &App, side: Side) -> Option<u16> {
         Side::Delta => "delta",
         Side::Theme => return None,
     };
-    app.state.widths.get(key).copied()
+    query::state(app).widths.get(key).copied()
 }
 
 /// The widths of the side panels `sides` in a screen `total` wide: the default ones give way
@@ -89,7 +89,7 @@ fn side_width(app: &App, side: Side, total: u16) -> u16 {
 /// and their widths.
 pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
     let shows = |side: Side| match side {
-        Side::Tree => app.state.tree,
+        Side::Tree => query::state(app).tree,
         Side::Chat => query::agent(app).view().shown(),
         Side::Delta => {
             query::docs(app).work_view().open

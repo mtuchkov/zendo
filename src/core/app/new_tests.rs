@@ -4,6 +4,7 @@ use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{fonts as app_fonts, step};
 use crate::core::fonts as core_fonts;
+use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs, link};
 use crate::testing;
 use std::path::Path;
@@ -25,6 +26,12 @@ pub(crate) fn focus_in(app: &mut App, pane: Focus) {
 /// world of a test that no message of the root makes (MODEL-3).
 pub(crate) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
     &mut app.agent
+}
+
+/// A unit test of the core changes the saved state past the root: the world of a test that no
+/// message makes (MODEL-3).
+pub(crate) fn state_in(app: &mut App) -> &mut State {
+    &mut app.state
 }
 
 /// A unit test of the core changes the docs group past the root: it gives the group a message and

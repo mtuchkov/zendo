@@ -13,10 +13,10 @@ use std::{array, fs, iter};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::editor::{Msg as EditorMsg, read};
+use zendo::core::shared::state::Recap;
 use zendo::core::ui::theme;
 use zendo::core::{app as core_app, docs, editor, library, status, ui};
 use zendo::runtime::{Driver, clock, perform};
-use zendo::setup::state::Recap;
 use zendo::text::counts;
 use zendo::text::markdown;
 

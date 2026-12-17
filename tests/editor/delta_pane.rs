@@ -18,12 +18,14 @@ use zendo::core::docs::Cmd::Work as WorkAsk;
 use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::work::{Cmd as WorkCmd, Diffed, News};
 
+use zendo::core::shared::state;
 use zendo::core::{app as core_app, editor, ui};
 use zendo::docs::delta;
 use zendo::docs::tree::base::AtBase;
 use zendo::runtime::{Driver as App, clock};
-use zendo::setup::state;
+use zendo::setup::state::load as load_state;
 use zendo::text::decor::DiffAsk;
+use zendo::text::fnv;
 
 const NOTE: &str = "docs/notes/2026-11-20-delta.md";
 
@@ -69,7 +71,7 @@ fn opened(name: &str, before: &str, now: &str) -> (PathBuf, App) {
         let at =
             chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 30, 0).unwrap();
         s.file(NOTE).seen = Some(state::Snapshot {
-            hash: state::hash(before),
+            hash: fnv::hash(before),
             text: before.to_string(),
             at,
         });
@@ -483,9 +485,9 @@ fn the_text_of_git_head_asks_a_new_diff() {
 fn a_new_visit_with_the_same_label_asks_a_new_diff() {
     let (root, mut a) = opened("delta-visit", &base(40), &changed(40));
     let label = text(&cells(&a), pane(&a))[1].clone();
-    let mut state = state::State::load(&root);
+    let mut state = load_state(&root);
     let seen = state.file(NOTE).seen.as_mut().expect("the saved visit");
-    (seen.text, seen.hash) = (changed(40), state::hash(&changed(40)));
+    (seen.text, seen.hash) = (changed(40), fnv::hash(&changed(40)));
     a.send(Msg::StateLoaded(core_app::Saved {
         state: Box::new(state),
         logs: Box::default(),
@@ -543,12 +545,12 @@ fn a_switch_of_documents_shows_the_diff_of_each() {
         let at =
             chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 30, 0).unwrap();
         s.file(NOTE).seen = Some(state::Snapshot {
-            hash: state::hash(&base(40)),
+            hash: fnv::hash(&base(40)),
             text: base(40),
             at,
         });
         s.file(OTHER).seen = Some(state::Snapshot {
-            hash: state::hash("Another note.\n"),
+            hash: fnv::hash("Another note.\n"),
             text: "Another note.\n".into(),
             at,
         });
@@ -631,7 +633,7 @@ fn notes_open(name: &str, notes: &[(&str, &str)]) -> (PathBuf, App) {
                 .map(|l| format!("{l}\n"))
                 .unwrap_or_default();
             s.file(path).seen = Some(state::Snapshot {
-                hash: state::hash(&seen),
+                hash: fnv::hash(&seen),
                 text: seen,
                 at,
             });

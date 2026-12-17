@@ -1284,9 +1284,9 @@ async fn a_fork_answered_after_a_switch_stays_in_its_session() {
     assert!(tabs(&a, 0).is_empty() && tabs(&a, 2).is_empty());
     assert_eq!(input_of(&a, 0), "/fork go");
     assert!(
-        a.state.fork_numbers.is_empty(),
+        query::state(&a).fork_numbers.is_empty(),
         "{:?}",
-        a.state.fork_numbers
+        query::state(&a).fork_numbers
     );
     remove(&[&root, &dir]);
 }

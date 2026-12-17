@@ -4,7 +4,7 @@
 //! The tabs of the session hold it, and the state file keeps it with them (HIST-6).
 use super::saved::{History as Saved, Visit};
 use crate::core::shared::renamed;
-use crate::setup::state::LastDoc;
+use crate::core::shared::state::LastDoc;
 
 /// The most places of a history (HIST-6).
 pub const MAX_PLACES: usize = 100;

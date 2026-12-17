@@ -157,9 +157,9 @@ pub use undo::external_question;
 
 use crate::agent::{self, Attachment, Event};
 use crate::core::shared::RECAP_PREFIX;
+use crate::core::shared::state::State;
 use crate::core::ui::theme::{self, THEMES, Theme};
 use crate::docs::notes::{self, Note};
-use crate::setup::state::{self, State};
 use crate::text::select::{Region, Selection};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -186,7 +186,7 @@ pub struct App {
     side: SidePanels,
     /// The theme picker and the theme that shows (PANES-15).
     picker: ThemePicker,
-    pub state: State,
+    state: State,
     /// The check for a newer zendo, and the upgrade at the quit.
     update: Update,
     /// The help of the keys: its pane, the keymap file, the problems of the keymap.

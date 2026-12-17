@@ -170,7 +170,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
                 .view(app_selection::pointer_context(app))
                 .selects,
         delta: query::docs(app).work_view().open && query::focus(app) == Focus::Delta && none_open,
-        tree: app.state.tree && query::focus(app) == Focus::Tree && none_open,
+        tree: query::state(app).tree && query::focus(app) == Focus::Tree && none_open,
         claude,
         shell,
         transcript: (claude && !shell && view.transcript().on()).then(block),

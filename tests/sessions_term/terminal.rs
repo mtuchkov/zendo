@@ -413,7 +413,7 @@ async fn alt_bracket_goes_through_the_terminals() {
     );
     alt(&mut a, ']');
     assert_eq!(
-        (query::agent(&a).cli().pane(), a.state.session),
+        (query::agent(&a).cli().pane(), query::state(&a).session),
         (None, 0),
         "then agent session 1"
     );
@@ -427,7 +427,7 @@ async fn alt_bracket_goes_through_the_terminals() {
     assert_eq!(query::agent(&a).cli().pane(), Some(shell(0)), "then F5");
     alt(&mut a, PREV);
     assert_eq!(
-        (query::agent(&a).cli().pane(), a.state.session),
+        (query::agent(&a).cli().pane(), query::state(&a).session),
         (None, SESSIONS - 1),
         "then agent session 5"
     );
@@ -574,7 +574,7 @@ async fn alt_bracket_keeps_the_full_screen() {
         (
             query::agent(&a).cli().view(),
             query::agent(&a).cli().pane(),
-            a.state.session
+            query::state(&a).session
         ),
         (None, None, SESSIONS - 1),
         "agent session 5 runs no Claude Code: its chat"
@@ -584,7 +584,7 @@ async fn alt_bracket_keeps_the_full_screen() {
         (
             query::agent(&a).cli().view(),
             query::agent(&a).cli().pane(),
-            a.state.session
+            query::state(&a).session
         ),
         (None, None, SESSIONS - 2),
         "from the chat: the ring of the chat"

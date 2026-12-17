@@ -19,7 +19,7 @@ use zendo::core::{app, status, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
-use zendo::setup::state;
+use zendo::text::zendo_dir;
 use zendo::{agent, session};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
@@ -238,9 +238,9 @@ fn write(path: &Path, text: &str) -> PathBuf {
 
 /// Write the state of `a` as the runtime writes it: `.zendo/db.json` of the repository.
 fn save(a: &App, root: &Path) {
-    let dir = state::dir(root);
+    let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("db.json"), a.state.text()).unwrap();
+    fs::write(dir.join("db.json"), query::state(a).text()).unwrap();
 }
 
 /// The agent of a turn that runs tells its session `id`: zendo keeps it for the thread `key`.
@@ -274,7 +274,7 @@ async fn threads_are_kept_per_profile() {
     save(&old, &root);
     let mut work = with(Some("work"));
     assert_eq!(
-        work.state.session(&query::cfg(&work).threads_key(), &key),
+        query::state(&work).session(&query::cfg(&work).threads_key(), &key),
         None,
         "the thread without a profile is not the one of work"
     );
@@ -282,14 +282,14 @@ async fn threads_are_kept_per_profile() {
     save(&work, &root);
     let none = with(None);
     assert_eq!(
-        none.state
+        query::state(&none)
             .session(&query::cfg(&none).threads_key(), &key)
             .as_deref(),
         Some("before-profiles")
     );
     let work = with(Some("work"));
     assert_eq!(
-        work.state
+        query::state(&work)
             .session(&query::cfg(&work).threads_key(), &key)
             .as_deref(),
         Some("of-work")

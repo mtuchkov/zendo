@@ -82,11 +82,10 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     a.open_file(root.join("no-such-file.md"));
     a.tick();
     assert!(
-        !a.state.files.contains_key(A),
+        !query::state(&a).files.contains_key(A),
         "no facts under the name that is free"
     );
-    let facts = a
-        .state
+    let facts = query::state(&a)
         .files
         .get(Z)
         .expect("the facts of the visit under the new name");

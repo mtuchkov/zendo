@@ -26,7 +26,7 @@ fn spec_question(rel: &str) -> String {
 
 /// The questions of the user in the chat of the active agent session.
 fn asked(a: &App) -> Vec<String> {
-    asked_in(a, a.state.session)
+    asked_in(a, query::state(a).session)
 }
 
 /// The questions of the user in the chat of agent session `n`.
@@ -159,7 +159,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of each turn", |a| {
         query::agent(a).threads().values().all(|t| t.busy.is_none())
-            && a.state
+            && query::state(a)
                 .session(&query::cfg(a).threads_key(), &session_key(0))
                 .is_some()
     })
@@ -170,7 +170,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     a.switch_session(0);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    assert_eq!(a.state.session, 2, "the lowest free session");
+    assert_eq!(query::state(&a).session, 2, "the lowest free session");
     let q = asked_in(&a, 2);
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
@@ -222,7 +222,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
         query::agent(&a).titles().keeps_name(float),
         "the task in the input names the file: it keeps its name"
     );
-    assert_eq!(a.state.session, 0, "the active session");
+    assert_eq!(query::state(&a).session, 0, "the active session");
     let text = info::composer(&a).input().text();
     assert!(
         text.starts_with(&format!("/new {}", spec_question(NOTE))) && text.ends_with("\ndraft"),
@@ -387,7 +387,11 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    assert_eq!(a.state.session, 1, "the free session with the lowest id");
+    assert_eq!(
+        query::state(&a).session,
+        1,
+        "the free session with the lowest id"
+    );
     until(&mut a, "the end of each turn", |a| {
         query::agent(a).threads().values().all(|t| t.busy.is_none())
     })
@@ -622,7 +626,7 @@ async fn a_late_title_changes_only_the_note() {
     a.open_file(root.join(DESIGN));
     a.focus_on(Focus::Note);
     let before = (
-        a.state.session,
+        query::state(&a).session,
         query::docs(&a).writer().mode(),
         asked(&a).len(),
     );
@@ -634,7 +638,7 @@ async fn a_late_title_changes_only_the_note() {
     );
     assert_eq!(
         (
-            a.state.session,
+            query::state(&a).session,
             query::docs(&a).writer().mode(),
             asked(&a).len()
         ),

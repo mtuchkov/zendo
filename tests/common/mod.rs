@@ -18,13 +18,15 @@ use std::{env, fs};
 use zendo::board::ids;
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, sub, wake};
+use zendo::core::shared::state;
 use zendo::core::{app as core_app, editor, library, transcript, tree, ui};
 use zendo::docs::disk;
 use zendo::docs::tree::View as TreeView;
 use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
-use zendo::setup::state;
+use zendo::setup::state::load as load_state;
+use zendo::text::zendo_dir;
 
 /// The key of the chat thread of agent session `n`, from 0, as the agent, the board and the saved
 /// state name it: `(chat)`, then `(chat 2)` and on.
@@ -82,9 +84,9 @@ pub fn config(root: &Path) -> Config {
 /// The state that an earlier run of zendo left in `root`, changed by `change`: the next start
 /// reads it.
 pub fn saved(root: &Path, change: impl FnOnce(&mut state::State)) {
-    let mut state = state::State::load(root);
+    let mut state = load_state(root);
     change(&mut state);
-    let dir = state::dir(root);
+    let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("db.json"), state.text()).unwrap();
 }
@@ -257,7 +259,7 @@ pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
         'r' => "rename",
         _ => "move",
     };
-    if !app.state.tree {
+    if !query::state(app).tree {
         app.toggle_tree();
         // The text views walk the files on a thread (FILES-79).
         app.settle();
@@ -301,7 +303,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
     let send = key_of(app, Pane::Chat, "send");
     let asked = asked.unwrap_or_else(|| app.now().instant);
     app.input(event::Event::Key(send), asked);
-    let key = session_key(app.state.session);
+    let key = session_key(query::state(app).session);
     assert!(
         query::agent(app)
             .threads()
@@ -314,7 +316,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
 
 /// `ask_slow` from the chat of agent session `n`, and back to the session that showed.
 pub fn ask_slow_in(app: &mut App, n: usize) {
-    let shown = app.state.session;
+    let shown = query::state(app).session;
     app.switch_session(n);
     ask_slow(app);
     app.switch_session(shown);

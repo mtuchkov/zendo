@@ -12,9 +12,9 @@ use zendo::text::counts;
 
 use zendo::core::app as core_app;
 use zendo::core::editor::read;
+use zendo::core::shared::state::Recap;
 use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};
-use zendo::setup::state::Recap;
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) {
@@ -142,7 +142,7 @@ async fn the_top_line_names_the_branch_of_the_document() {
 
 /// The tree open in `view`, with the focus.
 fn tree_in(a: &mut App, view: View) {
-    if !a.state.tree {
+    if !query::state(a).tree {
         a.toggle_tree();
     }
     while query::docs(a).tree_view().view != view {

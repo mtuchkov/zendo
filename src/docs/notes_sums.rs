@@ -5,7 +5,7 @@ use super::Note;
 use crate::text::shared::Shared;
 use chrono::{DateTime, Local, NaiveDate};
 use std::path::{Path, PathBuf};
-use crate::setup::state;
+use crate::text::fnv;
 use std::cell;
 
 /// The hash of the text of a note, or why there is none yet.
@@ -45,7 +45,7 @@ pub fn bytes_read() -> usize {
 /// The hash of the text of a note, as the recap keeps it of the text that it read.
 pub fn hash_text(text: &str) -> String {
     READ.set(READ.get() + text.len());
-    state::hash(text)
+    fnv::hash(text)
 }
 
 impl Note {

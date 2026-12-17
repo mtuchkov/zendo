@@ -37,12 +37,13 @@ use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, RecapJob, Task, chat, cmd, events,
     files_apply, fit, info, library, side_info, tree,
 };
+use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::{agent, app, docs, jobs, recaps, ui, work};
 use crate::docs::delta;
 use crate::docs::tree::worktree;
-use crate::setup::state::{self, Recap, Snapshot};
 use crate::text::decor::DeltaText;
+use crate::text::fnv;
 use chrono::Local;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -338,7 +339,7 @@ fn visit_ended(
     }
     f.worked_at = Some(app.now.local);
     f.seen = Some(Snapshot {
-        hash: state::hash(&text),
+        hash: fnv::hash(&text),
         text,
         at: app.now.local,
     });

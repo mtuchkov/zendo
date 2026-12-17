@@ -17,7 +17,7 @@ use zendo::core::editor::read;
 use zendo::core::{agent, app as core_app, editor, link};
 use zendo::runtime::Driver as App;
 use zendo::session;
-use zendo::setup::state;
+use zendo::setup::state::load as load_state;
 
 const A: &str = "docs/notes/2026-11-12-a.md";
 const B: &str = "docs/notes/2026-11-12-b.md";
@@ -387,7 +387,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     ask(&mut a, "first session").await;
     key(&mut a, KeyCode::F(8));
     assert_eq!(
-        (a.state.session, info::key(&a)),
+        (query::state(&a).session, info::key(&a)),
         (2, "(chat 3)".to_string())
     );
     assert!(
@@ -426,7 +426,8 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
         (0, None),
     ] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
-        assert_eq!((a.state.session, query::agent(&a).cli().pane()), want);
+        let (session, pane) = (query::state(&a).session, query::agent(&a).cli().pane());
+        assert_eq!((session, pane), want);
     }
     a.stop_all();
     assert!(
@@ -436,7 +437,11 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
             .any(|i| matches!(i, Item::User(s) if s == "first session")),
         "the first thread is still there"
     );
-    assert_eq!(app(&root).state.session, 0, "kept for the repository");
+    assert_eq!(
+        query::state(&app(&root)).session,
+        0,
+        "kept for the repository"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -446,7 +451,7 @@ async fn alt_and_an_f_key_choose_a_session_too() {
     let root = repo("chat-alt-f", &files());
     let mut a = app(&root);
     a.on_key(KeyEvent::new(KeyCode::F(10), KeyModifiers::ALT));
-    assert_eq!(a.state.session, 4);
+    assert_eq!(query::state(&a).session, 4);
     let screen = draw(&mut a, 160, 30);
     assert!(
         screen.iter().any(|r| r.trim_end().ends_with("F10")),
@@ -544,7 +549,7 @@ async fn the_first_tab_goes_to_the_sister_pane_of_the_chat() {
 
 /// The session ID that zendo keeps in the repository for the active thread.
 fn kept(a: &App) -> Option<String> {
-    state::State::load(&query::cfg(a).root).session(&query::cfg(a).threads_key(), &info::key(a))
+    load_state(&query::cfg(a).root).session(&query::cfg(a).threads_key(), &info::key(a))
 }
 
 // CLAUDE-40: a session that the chat opens and that gets no question leaves no session ID, so the

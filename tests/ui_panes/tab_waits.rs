@@ -103,7 +103,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(8));
     a.tick();
-    assert_eq!(a.state.session, 2);
+    assert_eq!(query::state(&a).session, 2);
     a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
@@ -115,7 +115,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(6));
     a.tick();
-    assert_eq!(a.state.session, 0);
+    assert_eq!(query::state(&a).session, 0);
     assert_eq!(
         tabs(&a),
         (vec!["docs/a.md".into(), "docs/b.md".into()], 1),
@@ -521,13 +521,13 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
         clock::at(at),
     );
     a.commands_of(Msg::Tick, clock::at(at + Duration::from_millis(400)));
-    assert_eq!(a.state.session, 2);
+    assert_eq!(query::state(&a).session, 2);
     assert!(
         query::docs(&a).follows(),
         "the screen has not followed the session yet"
     );
     assert!(
-        !a.state.session_docs.contains_key(&2),
+        !query::state(&a).session_docs.contains_key(&2),
         "session 2 has no last document yet"
     );
     assert!(

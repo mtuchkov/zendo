@@ -16,6 +16,7 @@ use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
+use zendo::core::shared::state;
 use zendo::core::terms_io::choice;
 use zendo::core::{
     agent as core_agent, app as core_app, background, docs, editor, library, link, status,
@@ -28,7 +29,7 @@ use zendo::runtime::sources::Ptys;
 use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
 use zendo::session::Snap;
 use zendo::setup::config::UserConfig;
-use zendo::setup::state;
+use zendo::setup::state::load as load_state;
 use zendo::text::decor::Decor;
 use zendo::{agent as zendo_agent, runtime, session};
 
@@ -998,11 +999,16 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
         })
     };
     let before = watched(&core).expect("the disk is a subscription");
-    core.state.recent.push(state::Opened {
+    let mut state = load_state(&root);
+    state.recent.push(state::Opened {
         path: "docs/other.md".into(),
         at: chrono::Local::now(),
     });
-    let commands = step::update(&mut core, Msg::Tick, clock::now());
+    let saved = core_app::Saved {
+        state: Box::new(state),
+        logs: Box::default(),
+    };
+    let commands = step::update(&mut core, Msg::StateLoaded(saved), clock::now());
     let look = commands
         .iter()
         .find_map(|c| {

@@ -1,7 +1,7 @@
 //! The queries of the root (CORE-3): free functions that read the model and change nothing, which
 //! the runtime calls in place of a function of the core past `update`, and in place of a read of
-//! a field of `App`. A public field of `App` has the query of its name, but for three whose types
-//! live outside the core: the saved state, the keymap and the timing of the actions. A query that
+//! a field of `App`. A public field of `App` has the query of its name, but for two whose types
+//! live outside the core: the keymap and the timing of the actions. A query that
 //! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
 use super::{App, Background, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Attention, Pointer, conflict, overlays, rekey, status, tips};
@@ -11,6 +11,7 @@ use crate::core::fonts::FontTip;
 use crate::core::music::Music;
 use crate::core::picker::ThemePicker;
 use crate::core::rekey::Rekey;
+use crate::core::shared::state::State;
 use ratatui::layout::Size;
 use std::collections::HashSet;
 use std::path::Path;
@@ -63,6 +64,11 @@ pub fn focus(app: &App) -> Focus {
 /// The docs group (COMP-8).
 pub fn docs(app: &App) -> &Docs {
     &app.docs
+}
+
+/// The saved state: the theme, the widths, the tree, the work on each file.
+pub fn state(app: &App) -> &State {
+    &app.state
 }
 
 /// The agent group (COMP-8).

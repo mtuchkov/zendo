@@ -142,7 +142,7 @@ fn the_screen_without_notes_names_its_keys() {
 #[test]
 fn the_empty_docs_view_names_the_view_key() {
     let (root, mut a) = without_notes("hints-tree");
-    if !a.state.tree {
+    if !query::state(&a).tree {
         a.toggle_tree();
     }
     a.tree(core_tree::Msg::ShowView(View::Docs));

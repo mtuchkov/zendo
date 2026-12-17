@@ -5,6 +5,8 @@ pub mod field;
 pub mod loglet;
 pub mod loglets;
 pub mod shared;
+pub mod fnv;
+pub mod zendo_dir;
 pub mod ot;
 pub mod merge3;
 pub mod code;

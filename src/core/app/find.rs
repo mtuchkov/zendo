@@ -12,7 +12,7 @@ use crate::core::docs::FieldAt;
 use crate::core::terms_io::choice;
 use crate::docs::find_rules::FindRules;
 use crate::lsp::client::Symbol;
-use crate::setup::state;
+use crate::core::shared::state;
 use crate::setup::config::UserConfig;
 use std::iter;
 

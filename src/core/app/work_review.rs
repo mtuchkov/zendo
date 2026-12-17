@@ -1,11 +1,12 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
-use super::{App, Cmd, Mode, RECAP_PREFIX, RecapJob, state};
+use super::{App, Cmd, Mode, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, chat, events, files, info};
 use crate::core::reviews::{Msg as ReviewMsg, Out as ReviewOut, REVIEW_PROMPT};
 pub use crate::core::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
 use crate::core::{agent, app, jobs};
 use crate::keys::Pane;
+use crate::text::fnv;
 use std::path::PathBuf;
 
 /// `ctrl-r`, or the review key of the keymap: the first press waits for the second; the
@@ -127,7 +128,7 @@ fn start_review(app: &mut App, cmds: &mut Commands, rel: String) -> bool {
         cmds,
         agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
             rel,
-            hash: state::hash(&text),
+            hash: fnv::hash(&text),
             text,
             buf: String::new(),
             auto: false,

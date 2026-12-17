@@ -2,10 +2,10 @@
 //! zendo.
 use super::{Library, Out};
 use crate::core::shared::Changed;
+use crate::core::shared::state::DEFAULT_PROMPT;
 use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::tree::worktree;
 use crate::docs::{disk, structure};
-use crate::setup::state::DEFAULT_PROMPT;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::path::{Path, PathBuf};
