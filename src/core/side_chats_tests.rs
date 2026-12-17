@@ -303,7 +303,18 @@ fn a_permission_of_a_fork_becomes_its_edit() {
     assert_eq!(e.tree, PathBuf::from("/r/.worktrees/0-1"));
     assert_eq!(e.paths, vec![PathBuf::from("/r/a.rs")]);
     assert!(!e.blind);
-    assert_eq!(e.choices.len(), 3);
+    assert_eq!((e.request, e.title.as_str()), (4, "Edit a.rs"));
+    let ids: Vec<(&str, &str, bool, bool)> = e
+        .choices
+        .iter()
+        .map(|c| (c.id.as_str(), c.name.as_str(), c.allow, c.always))
+        .collect();
+    let want = [
+        ("always", "always name", true, true),
+        ("once", "once name", true, false),
+        ("no", "no name", false, false),
+    ];
+    assert_eq!(ids, want);
     for (kind, blind) in [
         ("edit", true),
         ("delete", true),

@@ -51,8 +51,9 @@ pub struct ForkEdit {
     pub blind: bool,
 }
 
-/// A permission request of the agent of the fork `id`, as the agent told it, and the root of the
-/// repository.
+/// The payload of `Msg::Permission`: a permission request of the agent of the fork `id`, as the
+/// agent told it, and the root of the repository. It is plain data that the agent group sends and
+/// the side chats turn into a `ForkEdit`.
 #[derive(Clone, Debug)]
 pub struct Permission {
     pub id: usize,
