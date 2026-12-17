@@ -95,8 +95,13 @@ fn bomb(_: Cmd, _: &Context) -> Vec<Msg> {
 /// The command that `mode` runs: in order with `ordered`, else on a thread of its own.
 fn command_of(mode: &str) -> Cmd {
     match mode {
-        "ordered" => Cmd::LoadState { root: PathBuf::new() },
-        _ => Cmd::Tips { ask: tips::Cmd::Load(PathBuf::new()), layers: Default::default() },
+        "ordered" => Cmd::LoadState {
+            root: PathBuf::new(),
+        },
+        _ => Cmd::Tips {
+            ask: tips::Cmd::Load(PathBuf::new()),
+            layers: Default::default(),
+        },
     }
 }
 
