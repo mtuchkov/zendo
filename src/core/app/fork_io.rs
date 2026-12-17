@@ -5,6 +5,7 @@
 use super::{App, Commands, Path, PathBuf, Question};
 use super::pending::{WaitMsg, WaitOut, Waiting};
 use crate::text::session_ids as ids;
+use crate::core::agent::Out as AgentOut;
 use crate::core::side_chats;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, forks, info, side_chat, side_info};
 use crate::core::side_chats::CONFIRM;
@@ -81,7 +82,7 @@ pub(crate) fn confirm_dirty(app: &mut App, cmds: &mut Commands, then: Then) -> b
         return false;
     }
     let press = side_chats::Msg::Press { what: then.what(), at: app.now.instant };
-    if side_chat::sides_msg(app, cmds, press).iter().any(|o| matches!(o, side_chats::Out::Again)) {
+    if side_chat::sides_msg(app, cmds, press).iter().any(|o| matches!(o, AgentOut::SideAgain)) {
         return true;
     }
     let dirs = then.dirs(app);

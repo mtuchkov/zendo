@@ -4,10 +4,10 @@
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
 use crate::text::session_ids as ids;
-use crate::core::agent::Msg as AgentMsg;
+use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
-use crate::core::side_chats::{MOST, Msg as SidesMsg, Out as SidesOut, fork_id};
+use crate::core::side_chats::{MOST, Msg as SidesMsg, fork_id};
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
 use crate::core::{side_chats, transcript};
@@ -64,7 +64,7 @@ fn number_told(app: &mut App, cmds: &mut Commands, parent: usize, n: Option<usiz
     let attach = chat::take_attach(app, cmds);
     let opened = sides_msg(app, cmds, SidesMsg::OpenFork { session: parent, id: ids::fork(parent, n), show: true });
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
-    if !opened.iter().any(|o| matches!(o, SidesOut::Opened { .. })) {
+    if !opened.iter().any(|o| matches!(o, AgentOut::SideOpened { .. })) {
         keep_typed(app, cmds, &q.shown);
         return info::flash(app, "this agent session has 5 forks: close one first");
     }
@@ -112,7 +112,7 @@ pub(crate) fn tell_parent(app: &mut App, cmds: &mut Commands, id: usize, what: &
 /// as lines in the chat before the question (FORK-2).
 pub(crate) fn with_tells(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
     let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else { return text };
-    let tells = sides_msg(app, cmds, SidesMsg::TakeTells(s)).into_iter().find_map(|o| if let SidesOut::Tells(t) = o { Some(t) } else { None }).unwrap_or_default();
+    let tells = sides_msg(app, cmds, SidesMsg::TakeTells(s)).into_iter().find_map(|o| if let AgentOut::SideTells(t) = o { Some(t) } else { None }).unwrap_or_default();
     if tells.is_empty() {
         return text;
     }
@@ -154,37 +154,33 @@ pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
     }
 }
 
-/// What the side chats tell of an answer about the checkouts of the forks: the action that waits
-/// for its ticket goes on (TICKET-1), and the user answers an edit of a fork outside its worktree
-/// (FORK-10, ASK-2). The callers of the side chats read their other outs (`side_chat::sides_msg`).
-pub(crate) fn sides_said(app: &mut App, cmds: &mut Commands, out: SidesOut) {
-    match out {
-        SidesOut::Number { n, ticket } => {
-            if let Some(WaitOut::Answered(Waiting::Number { parent, q, scope })) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
-                number_told(app, cmds, parent, n, q, scope);
-            }
-        }
-        SidesOut::Dirty { dirty, ticket } => {
-            if let Some(WaitOut::Answered(Waiting::Dirty(then))) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
-                io::dirty_told(app, cmds, dirty, then);
-            }
-        }
-        SidesOut::Outside { key, request, title, choices } => {
-            let text = format!("The fork asks for an edit outside its worktree: {title}");
-            let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
-            questions::on_question(app, cmds, key, Box::new(Ask::new(request, vec![q])));
-        }
-        SidesOut::Failed { ticket } => question_failed(app, cmds, ticket),
-        // The callers of the side chats read these (`side_chat::sides_msg`), and the agent group
-        // takes `Ask`, `Allow` and `Late` before the root hears them.
-        SidesOut::Opened { .. } | SidesOut::Full | SidesOut::Closed { .. } | SidesOut::Tells(_) | SidesOut::Pending(_) | SidesOut::Boundary(_) | SidesOut::Refork(_) | SidesOut::Again | SidesOut::Ask(_) | SidesOut::Allow { .. } | SidesOut::Late(_) => {}
+/// The runtime told the number of the next fork: the action that waits for its ticket goes on
+/// (TICKET-1, FORK-7).
+pub(crate) fn number_answered(app: &mut App, cmds: &mut Commands, n: Option<usize>, ticket: u64) {
+    if let Some(WaitOut::Answered(Waiting::Number { parent, q, scope })) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+        number_told(app, cmds, parent, n, q, scope);
     }
+}
+
+/// The runtime told the first checkout with changes that are not committed: the action that waits
+/// for its ticket goes on (TICKET-1, FORK-16).
+pub(crate) fn dirty_answered(app: &mut App, cmds: &mut Commands, dirty: Option<PathBuf>, ticket: u64) {
+    if let Some(WaitOut::Answered(Waiting::Dirty(then))) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+        io::dirty_told(app, cmds, dirty, then);
+    }
+}
+
+/// The edit of a fork goes outside its worktree: the user answers it (FORK-10, ASK-2).
+pub(crate) fn outside_asked(app: &mut App, cmds: &mut Commands, key: String, request: u64, title: String, choices: Vec<(String, String)>) {
+    let text = format!("The fork asks for an edit outside its worktree: {title}");
+    let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
+    questions::on_question(app, cmds, key, Box::new(Ask::new(request, vec![q])));
 }
 
 /// A question about the checkouts failed, and the status bar shows it: its action waits no more,
 /// and the text that the user typed for it goes back into the input of its thread (FAIL-1,
 /// TICKET-1).
-fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
+pub(crate) fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
     use crate::core::app::ComposerMsg::PutBack;
     match app.fork_waits.update(WaitMsg::Answered(ticket)) {
         Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(chat::input_of(app, cmds, parent, PutBack(q.shown))),

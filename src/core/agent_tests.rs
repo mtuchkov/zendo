@@ -10,7 +10,7 @@ use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
 use crate::core::terms_io::{TermCmd, choice};
-use crate::core::{app, hold, images, jobs, link, recaps, terms_io, transcript};
+use crate::core::{app, hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
 use crate::testing;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -495,7 +495,7 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
         })),
         testing::now(),
     );
-    assert!(!out.iter().any(|o| matches!(o, Out::Sides(_))), "{out:?}");
+    assert!(out.iter().all(|o| matches!(o, Out::LinkAsk(_))), "{out:?}");
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Answer { request: 4, option: Some(o) }] if o == "once")
     );
@@ -645,6 +645,72 @@ fn what_the_terminals_say_goes_up_to_the_root() {
     let out = g.update(Msg::TermIo(fork), testing::now());
     assert!(
         matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
+        "{out:?}"
+    );
+}
+
+// COMP-3, COMP-7 (#316): the news of a thread whose late turn the chat ended, and the late event of
+// a side chat that the user closed, are for the group alone: the root is told nothing of them.
+#[test]
+fn the_late_outs_stay_in_the_group() {
+    use crate::core::transcript::Msg as T;
+    let mut g = running();
+    let key = app::session_key(0);
+    g.update(
+        Msg::Transcript(T::Late { key: key.clone() }),
+        testing::now(),
+    );
+    let news = g.update(Msg::Transcript(T::News { key }), testing::now());
+    assert!(news.is_empty(), "{news:?}");
+    let late = Msg::Sides(side_chats::Msg::Late("(side 0-1)".into()));
+    let told = g.update(late, testing::now());
+    assert!(told.is_empty(), "{told:?}");
+}
+
+// COMP-3, COMP-7, ASIDE-12 (#316): the group lifts what the side chats tell and the root hears
+// into outs of its own, and keeps the rest: a tab that opens, a notice that a session takes, and a
+// tab that closes, which the group alone hears.
+#[test]
+fn the_group_lifts_what_the_side_chats_tell() {
+    use crate::core::side_chats::Msg as Sides;
+    let mut g = running();
+    let opened = g.update(Msg::Sides(Sides::Open { session: 0 }), testing::now());
+    let key = match &opened[..] {
+        [Out::SideOpened { key, .. }] => key.clone(),
+        other => panic!("{other:?}"),
+    };
+    let tell = Sides::Tell {
+        session: 0,
+        text: "hello".into(),
+    };
+    assert!(g.update(Msg::Sides(tell), testing::now()).is_empty());
+    let told = g.update(Msg::Sides(Sides::TakeTells(0)), testing::now());
+    assert!(
+        matches!(&told[..], [Out::SideTells(t)] if t == &["hello".to_string()]),
+        "{told:?}"
+    );
+    let closed = g.update(Msg::Sides(Sides::Close(key)), testing::now());
+    assert!(closed.is_empty(), "{closed:?}");
+}
+
+// COMP-3, COMP-7 (#316): what the transcript tells and the root does comes up as outs of the group:
+// the turn that ends tells the root, and the questions of a thread of a side chat go back.
+#[test]
+fn the_group_lifts_what_the_transcript_tells() {
+    use crate::core::transcript::Msg as T;
+    let mut g = running();
+    let key = app::session_key(0);
+    g.update(Msg::Transcript(T::Open(key.clone())), testing::now());
+    let end = T::TurnEnd {
+        key: key.clone(),
+        stop: "end_turn".into(),
+        held: false,
+    };
+    let out = g.update(Msg::Transcript(end), testing::now());
+    assert!(
+        out.iter().any(
+            |o| matches!(o, Out::TurnEnded { key: k, stop, .. } if *k == key && stop == "end_turn")
+        ),
         "{out:?}"
     );
 }
