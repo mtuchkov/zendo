@@ -34,7 +34,7 @@ In scope:
   - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
     `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
 - `App` gets a query for 23 of its 25 public fields and `root`, and they become private;
-  `keys` waits (KEYMAP-5).
+  `responsiveness` becomes private with no query; `keys` waits (KEYMAP-5).
 - Each function that performs the commands of a component returns the answer typed by its owner
   ([ADR 0043](../architecture/decisions/0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md),
   COMP-6).

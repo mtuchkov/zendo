@@ -81,5 +81,5 @@ model_cells = 2
 frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places of the frame to the runtime", issue = 160 }
 test_arrange = { reason = "the fuse of the board after 10 turns", issue = 160 }
 model_changers = { reason = "`BoardLink.turns`, which the fuse test of the board writes", issue = 160 }
-parent_doors = { reason = "2 fields of `App` and 1 function: `agent`, which the view, the runtime and the tests read through its query, open for the fuse test of the board; and `keys`, typed outside the core (KEYMAP-5), whose query would add a pair to `keys::Keymap`; the last door, `Agent::board_mut`, serves the fuse test of the board; phase 3 ends at 3 (`agent`, `Agent::board_mut`, `keys`), which wait for #160 (decision D2 of the plan of #188); by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
+parent_doors = { reason = "the fields `agent` and `keys` of `App` and `Agent::board_mut`: `agent` and `board_mut` serve the fuse test of the board (#160, decision D2 of #188); `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
 model_cells = { reason = "the static `WALKED` of a test, and `Wanted` of the find list", issue = 160 }

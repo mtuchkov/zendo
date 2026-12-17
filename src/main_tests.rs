@@ -55,10 +55,11 @@ fn the_start_has_a_message_for_each_problem() {
     assert!(super::start_notices(0, &[], 0).is_empty());
 }
 
-// WRITE-17, A3R-92: the program reads the keymap at its start under its own folder of locks, the
-// folder of the locks of its writes; no empty folder stands for it.
+// WRITE-17: the folder of the locks that the program gives `settings_of` at its start is the folder
+// of the locks of its writes, and no empty folder stands for it. The read of the keymap under these
+// locks is tested in `setup::config` (`the_settings_of_the_start_hold_the_keymap_read_under_the_locks`).
 #[test]
-fn the_program_reads_the_keymap_under_its_folder_of_locks() {
+fn the_program_takes_the_folder_of_the_locks_of_its_writes_for_its_start() {
     let locks = super::start_locks();
     assert_eq!(locks, atomic::user_locks());
     assert!(!locks.as_os_str().is_empty() && locks.ends_with("locks"), "{locks:?}");
