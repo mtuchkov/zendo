@@ -118,7 +118,7 @@ fn the_events_of_a_job_go_to_the_jobs() {
         "{out:?}"
     );
     assert!(
-        matches!(out.last(), Some(Out::Jobs(jobs::Out::Ended { job, .. })) if job.buf == "recap"),
+        matches!(out.last(), Some(Out::Jobs(jobs::Out::RecapKeep { text, .. })) if text == "recap"),
         "{out:?}"
     );
     assert!(g.threads.get(&key).is_none(), "no thread in the chat");

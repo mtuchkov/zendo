@@ -345,15 +345,12 @@ fn a_job_that_ended_forgets_its_session() {
         ..Default::default()
     };
     g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), testing::now());
-    let out = g.update(
-        Msg::Jobs(jobs::Msg::Ended("(recap) a.md".into())),
-        testing::now(),
-    );
-    let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { .. }));
-    assert!(
-        matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)),
-        "{out:?}"
-    );
+    let end = agent::Event::TurnEnd {
+        key: "(recap) a.md".into(),
+        stop: "end".into(),
+    };
+    let out = g.update(Msg::from(end), testing::now());
+    assert!(matches!(&out[..], [Out::LinkAsk(_)]), "{out:?}");
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
     );

@@ -53,11 +53,12 @@ pub enum Cmd {
 /// What the jobs tell their parent.
 #[derive(Debug)]
 pub enum Out {
-    /// The job of the throwaway session `key` ended with its answer.
-    Ended {
-        key: String,
-        job: Box<RecapJob>,
-    },
+    /// The answer of a job that ended, for the part of the root that asked: the metadata of a
+    /// file, the title of a float, the name of an agent session. The jobs give the answer of a
+    /// review and of a recap to their own children.
+    MetaAnswered(Box<RecapJob>),
+    TitleAnswered(Box<RecapJob>),
+    NameAnswered(Box<RecapJob>),
     /// What the recaps tell (COMP-3): the recap of the file waits, and the agent has to run;
     /// find the files for an automatic recap; ask the agent for the recap of `input`; keep `text`
     /// as the recap of `rel`, of the text `of_text` with the hash `of_hash`; a line for the status
@@ -116,16 +117,11 @@ impl Jobs {
                 .job
                 .iter_mut()
                 .for_each(|j| j.failed = Some(error.clone())),
-            Msg::Ended(key) => {
+            Msg::Ended(_) => {
                 return self
                     .job
                     .take()
-                    .map(|job| Out::Ended {
-                        key,
-                        job: Box::new(job),
-                    })
-                    .into_iter()
-                    .collect();
+                    .map_or_else(Vec::new, |job| self.answered(job, at));
             }
             Msg::Drop => self.job = None,
             Msg::AgentUp(up) => self.agent_up = up,
@@ -147,6 +143,52 @@ impl Jobs {
             }
         }
         Vec::new()
+    }
+
+    /// The answer of the job that ended goes to the child that asked, a review or a recap; the
+    /// answers for the root go up (COMP-3, COMP-7).
+    fn answered(&mut self, job: RecapJob, at: At) -> Vec<Out> {
+        let RecapJob {
+            meta, title, name, ..
+        } = &job;
+        match (meta.is_some(), title.is_some(), name.is_some()) {
+            (true, ..) => vec![Out::MetaAnswered(Box::new(job))],
+            (_, true, _) => vec![Out::TitleAnswered(Box::new(job))],
+            (.., true) => vec![Out::NameAnswered(Box::new(job))],
+            _ => self.answered_here(job, at),
+        }
+    }
+
+    /// The answer of a review or of a recap goes to the child that asked.
+    fn answered_here(&mut self, job: RecapJob, at: At) -> Vec<Out> {
+        let RecapJob {
+            rel,
+            hash,
+            text,
+            buf,
+            auto,
+            failed,
+            review,
+            ..
+        } = job;
+        if review {
+            let done = reviews::Msg::Done { rel, buf, failed };
+            return self
+                .reviews
+                .update(done, at)
+                .into_iter()
+                .map(Out::Reviews)
+                .collect();
+        }
+        let done = recaps::Msg::Done {
+            rel,
+            answer: buf,
+            failed,
+            of_hash: hash,
+            of_text: text,
+            auto,
+        };
+        self.recap_msg(done, at.instant)
     }
 
     fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {

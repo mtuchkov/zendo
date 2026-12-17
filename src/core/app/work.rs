@@ -20,10 +20,11 @@ mod title;
 
 pub(crate) use image_names::name_image;
 pub(crate) use meta::ask_for_meta;
-pub(crate) use meta::meta_said;
+pub(crate) use meta::{meta_done, meta_said};
 pub(crate) use names::{name_at, named, names_said};
 pub(crate) use recap::{
-    job_ended, keep_recap, recap_asked, recap_at, recap_auto, recap_tick, start_recap,
+    keep_recap, name_job_answered, recap_asked, recap_at, recap_auto, recap_tick, start_recap,
+    title_job_answered,
 };
 pub(crate) use review::reviews_said;
 pub use review::{

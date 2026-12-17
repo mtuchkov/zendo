@@ -91,7 +91,7 @@ pub(crate) fn title_answered(
 }
 
 /// The answer for a title: the title goes into the float, or into the file of the closed float.
-pub(crate) fn titled(
+pub(super) fn titled(
     app: &mut App,
     cmds: &mut Commands,
     job: TitleJob,

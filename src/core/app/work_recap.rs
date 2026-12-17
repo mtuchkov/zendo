@@ -1,6 +1,6 @@
 //! Recaps: when they run, and what they keep.
 use super::{
-    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, title,
+    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, names, title,
 };
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
@@ -202,41 +202,18 @@ pub(crate) fn keep_recap(
     info::flash(app, format!("recap ready: {title}"));
 }
 
-/// The job of a throwaway session ended: its answer goes to the part that asked.
-pub(crate) fn job_ended(app: &mut App, cmds: &mut Commands, job: RecapJob) {
-    if job.meta.is_some() {
-        return meta::meta_done(app, cmds, job);
-    }
+/// The title of the float that a job asked for came (FLOAT-19).
+pub(crate) fn title_job_answered(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     if let Some(tj) = job.title {
-        return title::titled(app, cmds, tj, &job.buf, job.failed);
+        title::titled(app, cmds, tj, &job.buf, job.failed);
     }
+}
+
+/// The name of the agent session that a job asked for came (NAMES-1).
+pub(crate) fn name_job_answered(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     if let Some((n, id)) = job.name {
-        return names::named(app, cmds, n, id, &job.buf);
+        names::named(app, cmds, n, id, &job.buf);
     }
-    if job.review {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Done {
-                rel: job.rel,
-                buf: job.buf,
-                failed: job.failed,
-            })),
-        );
-        return;
-    }
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Done {
-            rel: job.rel,
-            answer: job.buf,
-            failed: job.failed,
-            of_hash: job.hash,
-            of_text: job.text,
-            auto: job.auto,
-        })),
-    );
 }
 
 /// The recap prompt: the file, and its changes against git HEAD, or else its last commit (WORK-12).

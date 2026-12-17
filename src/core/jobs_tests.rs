@@ -39,7 +39,8 @@ fn the_agent_has_one_job_in_the_background() {
     j.update(Msg::Failed("late".into()), now);
     let out = j.update(Msg::Ended("(recap) a.md".into()), now);
     assert!(
-        matches!(&out[..], [Out::Ended { key, job }] if key == "(recap) a.md" && job.buf == "recap" && job.failed.as_deref() == Some("late"))
+        matches!(&out[..], [Out::RecapKeep { text, .. }] if text == "recap"),
+        "{out:?}"
     );
     assert!(
         j.free() && j.update(Msg::Ended("k".into()), now).is_empty(),
@@ -151,4 +152,49 @@ fn the_jobs_route_the_reviews_and_the_metadata() {
     assert!(
         matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::Meta(meta::Out::Ask(rel))] if rel == "b.md")
     );
+}
+
+/// A job in the throwaway session `key`, with the answer `answer`, that ended.
+fn ended(j: &mut Jobs, job: RecapJob, key: &str, answer: &str) -> Vec<Out> {
+    let now = testing::now();
+    j.update(Msg::Start(Box::new(job)), now);
+    j.update(Msg::Text(answer.into()), now);
+    j.update(Msg::Ended(key.into()), now)
+}
+
+// COMP-3, COMP-7, WORK-9, WORK-13 (#316): the jobs give the answer of a job that ended to the child
+// that asked, a recap or a review, and tell the root only the answers that are for the root.
+#[test]
+fn a_job_that_ended_answers_the_child_that_asked() {
+    let mut j = Jobs::default();
+    let recap = RecapJob {
+        hash: "h".into(),
+        text: "t".into(),
+        auto: true,
+        ..job("a.md")
+    };
+    let out = ended(&mut j, recap, "k1", " - one\n");
+    assert!(
+        matches!(&out[..], [Out::RecapKeep { rel, text, of_hash, of_text, auto: true }] if rel == "a.md" && text == "- one" && of_hash == "h" && of_text == "t"),
+        "{out:?}"
+    );
+    let review = RecapJob {
+        review: true,
+        ..job("b.md")
+    };
+    let out = ended(&mut j, review, "k2", "SUMMARY: s\nLINE 2: why");
+    assert!(
+        matches!(&out[..], [Out::Reviews(reviews::Out::Flash(text))] if text == "review ready: 1 confusing line"),
+        "{out:?}"
+    );
+    let name = RecapJob {
+        name: Some((2, "id".into())),
+        ..job("")
+    };
+    let out = ended(&mut j, name, "k3", "Nora");
+    assert!(
+        matches!(&out[..], [Out::NameAnswered(job)] if job.name == Some((2, "id".into())) && job.buf == "Nora"),
+        "{out:?}"
+    );
+    assert!(j.free(), "no job is left");
 }

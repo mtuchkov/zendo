@@ -4400,7 +4400,6 @@ digraph app {
   "core::agent::Agent" -> "core::jobs::Jobs" [label="has"];
   "core::agent::Agent" -> "core::jobs::Jobs" [label="uses"];
   "core::agent::Agent" -> "core::jobs::Msg" [label="uses"];
-  "core::agent::Agent" -> "core::jobs::Out" [label="uses"];
   "core::agent::Agent" -> "core::link::cmd::Cmd" [label="uses"];
   "core::agent::Agent" -> "core::link::cmd::Question" [label="uses"];
   "core::agent::Agent" -> "core::link::view::View" [label="uses"];
@@ -7299,7 +7298,6 @@ digraph app {
   "core::app::work::recap::fn" -> "core::app::App" [label="reads"];
   "core::app::work::recap::fn" -> "core::app::App" [label="uses"];
   "core::app::work::recap::fn" -> "core::app::work::fn" [label="uses"];
-  "core::app::work::recap::fn" -> "core::app::work::meta::fn" [label="uses"];
   "core::app::work::recap::fn" -> "core::app::work::names::fn" [label="uses"];
   "core::app::work::recap::fn" -> "core::app::work::title::fn" [label="uses"];
   "core::app::work::recap::fn" -> "core::docs::Docs" [label="reads"];
@@ -8416,6 +8414,7 @@ digraph app {
   "core::jobs::Jobs" -> "core::recaps::Msg" [label="uses"];
   "core::jobs::Jobs" -> "core::reviews::Reviews" [label="has"];
   "core::jobs::Jobs" -> "core::reviews::Reviews" [label="uses"];
+  "core::jobs::Jobs" -> "core::reviews::Msg" [label="uses"];
   "core::jobs::Jobs" -> "core::shared::At" [label="reads"];
   "core::jobs::Jobs" -> "core::shared::At" [label="uses"];
   "core::jobs::Msg" -> "core::app::jobs::RecapJob" [label="has"];

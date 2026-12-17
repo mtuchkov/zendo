@@ -114,7 +114,7 @@ fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
 }
 
 /// The metadata turn ended: the answer goes into the file.
-pub(super) fn meta_done(app: &mut App, cmds: &mut Commands, job: RecapJob) {
+pub(crate) fn meta_done(app: &mut App, cmds: &mut Commands, job: RecapJob) {
     let Some(meta) = job.meta else { return };
     let Some(now) = app
         .docs

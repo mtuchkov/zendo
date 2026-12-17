@@ -84,7 +84,7 @@ digraph app_top {
   "core/agent" -> "core/chat_input" [label="12"];
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="5"];
-  "core/agent" -> "core/jobs" [label="6"];
+  "core/agent" -> "core/jobs" [label="5"];
   "core/agent" -> "core/link" [label="9"];
   "core/agent" -> "core/names" [label="3"];
   "core/agent" -> "core/root" [label="6"];
@@ -121,7 +121,7 @@ digraph app_top {
   "core/help" -> "keys" [label="2"];
   "core/jobs" -> "core/meta" [label="3"];
   "core/jobs" -> "core/recaps" [label="6"];
-  "core/jobs" -> "core/reviews" [label="3"];
+  "core/jobs" -> "core/reviews" [label="4"];
   "core/jobs" -> "core/root" [label="3"];
   "core/jobs" -> "core/shared" [label="2"];
   "core/key_seq" -> "keys" [label="10"];
