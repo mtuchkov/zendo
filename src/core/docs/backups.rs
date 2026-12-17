@@ -2,13 +2,13 @@
 //! that meets the text of zendo keeps both (WRITE-18, WRITE-19), the writes of a file whose backup
 //! waits wait too (WRITE-26), and the choice of the user goes to the editors, the library and the
 //! writes (WRITE-29).
-use super::large::Out as LargeOut;
+use super::large::{Out as LargeOut, Sized, Waiting};
 use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
 use crate::core::library::{Msg as LibraryMsg, Out as LibraryOut};
 use crate::core::writes::{Msg as WritesMsg, News as WritesNews, Out as WritesOut};
-use crate::core::conflicts::{Msg as ConflictsMsg, News as ConflictsNews, Out as ConflictsOut};
+use crate::core::conflicts::{Msg as ConflictsMsg, News as ConflictsNews, Out as ConflictsOut, Version, Versions};
 use std::path::PathBuf;
 use crate::core::{editor, shared as core_shared};
 use crate::text::{merge3, shared as text_shared};
@@ -41,11 +41,18 @@ pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At
 pub(super) fn large_said(docs: &mut Docs, out: LargeOut, at: core_shared::At) -> Vec<Out> {
     match out {
         LargeOut::Backup(waiting) => {
-            let (path, versions) = (waiting.path.clone(), waiting.versions());
+            let (path, versions) = (waiting.path.clone(), versions_of(&waiting));
             docs.conflicts_msg(ConflictsMsg::Waits { path, versions }, at)
         }
         out => vec![Out::Large(out)],
     }
+}
+
+/// The two files of a backup that stops the save of a large document, as the question of the
+/// backup shows them: the bytes and the hash of each, not their text (A6W-110).
+fn versions_of(waiting: &Waiting) -> Versions {
+    let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
+    Versions { file: version(&waiting.file), backup: version(&waiting.kept) }
 }
 
 /// The newest load came: the editors take the changes, or keep both versions (WRITE-12, WRITE-18).

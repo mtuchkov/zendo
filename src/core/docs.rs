@@ -393,6 +393,7 @@ impl Docs {
                 moves::follow(self, old, new, follow == Follow::Now, at);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
+            Msg::Large(large::Msg::Fit { .. }) if self.view_left() => self.update(Msg::Large(large::Msg::Hide), at),
             Msg::Large(msg) => {
                 let outs = self.large.update(msg);
                 outs.into_iter().flat_map(|out| backups::large_said(self, out, at)).collect()
@@ -435,6 +436,7 @@ impl Docs {
 
 mod backups;
 pub mod large;
+mod large_queries;
 mod library_feed;
 mod tree_feed;
 mod loads;

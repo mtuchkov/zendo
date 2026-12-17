@@ -1,14 +1,13 @@
 //! The view of the note: the read cursor, the selection, and the scroll (ADR 0008). The reader does
 //! not see the app: its methods take the rows of the document that the model keeps (DOC-2).
 use super::{Flags, Texts};
+use crate::core::shared::JUMP_LEAD;
 use crate::text::softstop::SoftStop;
 pub use super::reader_place::TextPlace;
 
 /// A position in the rendered rows: (row, col in chars).
 pub type Pos = (usize, usize);
 
-/// The rows of the view above the cursor after a jump to a row.
-pub const JUMP_LEAD: usize = 3;
 
 #[derive(Default)]
 pub struct Reader {

@@ -15,6 +15,10 @@ pub const CHAT_MARK: char = '↩';
 /// and front matter, a name, a title of a float. Its events never reach the chat.
 pub const RECAP_PREFIX: &str = "(recap) ";
 
+/// The rows of the view above the cursor after a jump to a row: the reader of a note and the view of
+/// a large document put the line of a jump so.
+pub const JUMP_LEAD: usize = 3;
+
 /// The question about the changes of the work, when the user asks none.
 pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 
@@ -28,6 +32,7 @@ pub mod codex_home;
 pub mod disk;
 pub mod history;
 pub mod items;
+pub mod large_draw;
 pub mod note;
 pub mod notes_repo;
 pub mod saved_tabs;

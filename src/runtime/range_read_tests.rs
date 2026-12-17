@@ -424,7 +424,7 @@ fn drive(
                 queue.extend(docs.update(large::Msg::News(perform(ask, path::Path::new("/nonexistent-locks")))));
             }
             large::Out::Cancel { doc, part, ticket } => queue.retain(|out| !matches!(out, large::Out::Do(ask) if ask.cancel_key() == (doc, part, ticket))),
-            large::Out::Flash(_) | large::Out::Backup(_) => {}
+            large::Out::Flash(_) | large::Out::Backup(_) | large::Out::Reached(_) | large::Out::Stays => {}
         }
     }
     run

@@ -5,7 +5,8 @@ use crate::core::{agent, app, docs, shared, ui};
 use crate::core::app::{ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info, tree};
 use crate::core::app::read::large;
 use crate::core::chat_input::window;
-use crate::core::editor::{JUMP_LEAD, TextPlace, read};
+use crate::core::editor::{TextPlace, read};
+use crate::core::shared::JUMP_LEAD;
 
 /// Ask for the open `ticket` of `path`, at the width of the read view of the note pane, with the
 /// rows of its screen at the place of the open.

@@ -17,11 +17,11 @@
 //! it changed (`touched`); a touch while a scan runs waits for it (A6W-43). A late read never pushes the window of the view out of the
 //! ring (A6W-3, A6W-21). The text of a read is copied into the ring on the loop: the ring is one
 //! buffer of the model, which a thread of the runtime cannot write (MODEL-2).
-use std::borrow::Cow;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+pub use crate::core::shared::large_draw::Row;
 use crate::core::shared::Ticket;
 use crate::text::windows::{Kind, LineIndex, Read};
 
@@ -31,6 +31,7 @@ mod editing;
 mod owner;
 mod place;
 mod registry;
+mod steps;
 mod view;
 mod write;
 
@@ -195,6 +196,13 @@ pub enum Out {
     /// A save met a backup that waits for the choice of the user: the docs group, the parent of
     /// the large documents and of the backups, gives it to the backups (COMP-3, WRITE-26).
     Backup(Waiting),
+    /// The view went to the line `line` of a place of an open that a later scan counted: the words
+    /// that the file has no such line go (A6W-120).
+    Reached(usize),
+    /// Edits are in no file, or a save did not write, so zendo may not leave with them (WRITE-7,
+    /// WRITE-34). It is told for each such answer or exit, also when no quit is pending; the
+    /// sender decides what it means: a pending quit stays open once, else nothing.
+    Stays,
 }
 
 impl Out {
@@ -203,20 +211,6 @@ impl Out {
     pub fn cancel(doc: u64, part: Part, ticket: Option<Ticket>) -> Option<Out> {
         ticket.map(|ticket| Out::Cancel { doc, part, ticket })
     }
-}
-
-/// A line of the view.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Row<'a> {
-    /// The whole line, without its terminator.
-    Text(Cow<'a, str>),
-    /// The start of a line that is longer than its window.
-    Cut(Cow<'a, str>),
-    /// No window holds the line yet: its read waits or is still to ask.
-    Loading,
-    /// No window holds the line, and the last scan or read failed: `Large::failed` tells why
-    /// (A6W-24).
-    Failed,
 }
 
 #[cfg(test)]

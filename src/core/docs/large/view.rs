@@ -4,7 +4,7 @@
 //! the size of the file; the owner then reads what no window holds, off the loop.
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use crate::core::editor::JUMP_LEAD;
+use crate::core::shared::JUMP_LEAD;
 
 /// A move of the view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
