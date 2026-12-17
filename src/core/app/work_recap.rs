@@ -109,8 +109,8 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     // A title does not wait for the user: the agent starts for it, where no API answers
     // (FLOAT-18, FLOAT-19, NAMES-16).
-    if title::wants_title(app) && app.agent.serves_titles() {
-        chat::ensure_agent(app, cmds);
+    if title::wants_title(app) {
+        chat::ensure_agent_for_titles(app, cmds);
     }
     if !agent_free(app) {
         return;

@@ -5,6 +5,7 @@
 //! up in its `Out`, and hears back in its `News` (ADR 0028, COMP-6). The link does not see the
 //! app.
 mod cmd;
+mod need;
 mod view;
 pub use cmd::{Cmd, Find, News, Question};
 pub use view::View;
@@ -103,9 +104,27 @@ pub enum Msg {
         prompt: String,
         image: Option<PathBuf>,
     },
+    /// Start the agent for a job that needs it, only when `when` holds (FLOAT-18, FLOAT-19,
+    /// NAMES-16).
+    StartFor {
+        when: Need,
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    },
     /// What the runtime tells the link: the light models, the check of the login, an answer
     /// (COMP-6).
     News(News),
+}
+
+/// When a job needs the agent to run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Need {
+    /// No light model answers, or its check is not over.
+    NoApi,
+    /// No light model answers and none is being checked, and the agent is not down.
+    Titles,
 }
 
 /// What the link tells its parent.
@@ -174,6 +193,10 @@ impl AgentLink {
                 root,
                 log,
             } => {
+                // The agent runs already: one process serves all (ZENDO-2).
+                if self.running {
+                    return vec![];
+                }
                 (self.running, self.down, self.asked_at) = (true, None, Some(now));
                 vec![Out::Cmd(Cmd::StartAgent {
                     command,
@@ -203,6 +226,24 @@ impl AgentLink {
                     env,
                 })]
             }
+            Msg::StartFor {
+                when,
+                command,
+                env,
+                root,
+                log,
+            } => match self.needs(when) {
+                true => self.apply(
+                    Msg::Start {
+                        command,
+                        env,
+                        root,
+                        log,
+                    },
+                    now,
+                ),
+                false => vec![],
+            },
             Msg::Throwaway { key, text, attach } => self.throwaway(key, text, attach),
             Msg::AskApi {
                 question,

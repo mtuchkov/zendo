@@ -54,6 +54,39 @@ impl Msg {
         })
     }
 
+    /// Start the agent where no light model answers, or where its check is not over (NAMES-16).
+    pub fn start_agent_without_api(
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    ) -> Msg {
+        Msg::Link(link::Msg::StartFor {
+            when: link::Need::NoApi,
+            command,
+            env,
+            root,
+            log,
+        })
+    }
+
+    /// Start the agent for a title: where no light model answers, none is checked, and the agent is
+    /// not down (FLOAT-18, FLOAT-19, NAMES-16).
+    pub fn start_agent_for_titles(
+        command: String,
+        env: BTreeMap<String, String>,
+        root: PathBuf,
+        log: PathBuf,
+    ) -> Msg {
+        Msg::Link(link::Msg::StartFor {
+            when: link::Need::Titles,
+            command,
+            env,
+            root,
+            log,
+        })
+    }
+
     /// Ask the light model, when there is one, for the name of agent session `n`, whose Claude
     /// session is `id` (NAMES-1, NAMES-15).
     pub fn ask_name(n: usize, id: String, prompt: String) -> Msg {

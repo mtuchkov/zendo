@@ -85,7 +85,7 @@ digraph app_top {
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="5"];
   "core/agent" -> "core/jobs" [label="6"];
-  "core/agent" -> "core/link" [label="10"];
+  "core/agent" -> "core/link" [label="11"];
   "core/agent" -> "core/names" [label="3"];
   "core/agent" -> "core/root" [label="6"];
   "core/agent" -> "core/shared" [label="22"];

@@ -7,13 +7,32 @@ use crate::core::terms_io::choice;
 use crate::keys::{ChatAct, Pane};
 use crate::text::editor::DateKey;
 use crate::text::zendo_dir;
+use std::collections::BTreeMap;
 
-pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
-    if app.agent.link_view().running || app.cfg.offline {
+/// The type of the message that asks the link to start the agent: the link starts it when it does
+/// not run, and, for a job that needs it, when the job does.
+type StartMsg = fn(String, BTreeMap<String, String>, PathBuf, PathBuf) -> agent::Msg;
+
+fn start_with(app: &mut App, cmds: &mut Commands, start: StartMsg) {
+    if app.cfg.offline {
         return;
     }
     let log = zendo_dir::dir(&app.cfg.root).join("agent.log");
-    events::agent_msg(app, cmds, agent::Msg::start_agent(app.cfg.agent.clone(), app.cfg.agent_env.vars.clone(), app.cfg.root.clone(), log));
+    events::agent_msg(app, cmds, start(app.cfg.agent.clone(), app.cfg.agent_env.vars.clone(), app.cfg.root.clone(), log));
+}
+
+pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
+    start_with(app, cmds, agent::Msg::start_agent);
+}
+
+/// The agent starts where no light model answers (NAMES-16).
+pub(crate) fn ensure_agent_without_api(app: &mut App, cmds: &mut Commands) {
+    start_with(app, cmds, agent::Msg::start_agent_without_api);
+}
+
+/// The agent starts for a title (FLOAT-18, FLOAT-19, NAMES-16).
+pub(crate) fn ensure_agent_for_titles(app: &mut App, cmds: &mut Commands) {
+    start_with(app, cmds, agent::Msg::start_agent_for_titles);
 }
 
 pub fn open_panel(app: &mut App, cmds: &mut Commands) {

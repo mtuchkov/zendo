@@ -1296,6 +1296,7 @@ digraph app {
     "core::link::AgentLink" [label="AgentLink"];
     "core::link::ApiState" [label="ApiState"];
     "core::link::Msg" [label="Msg"];
+    "core::link::Need" [label="Need"];
     "core::link::Out" [label="Out"];
   }
   subgraph "cluster_core::link::cmd" {
@@ -4458,6 +4459,7 @@ digraph app {
   "core::agent::Msg" -> "core::link::cmd::News" [label="uses"];
   "core::agent::Msg" -> "core::link::Msg" [label="has"];
   "core::agent::Msg" -> "core::link::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::link::Need" [label="uses"];
   "core::agent::Msg" -> "core::names::Msg" [label="has"];
   "core::agent::Msg" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::Msg" -> "core::shared::agent::Event" [label="has"];
@@ -8578,12 +8580,14 @@ digraph app {
   "core::link::AgentLink" -> "core::link::ApiState" [label="has"];
   "core::link::AgentLink" -> "core::link::ApiState" [label="uses"];
   "core::link::AgentLink" -> "core::link::Msg" [label="uses"];
+  "core::link::AgentLink" -> "core::link::Need" [label="uses"];
   "core::link::AgentLink" -> "core::link::Out" [label="uses"];
   "core::link::AgentLink" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "core::link::AgentLink" -> "core::shared::agent::Cmd" [label="uses"];
   "core::link::ApiState" -> "core::shared::agent::api::Api" [label="has"];
   "core::link::Msg" -> "core::link::cmd::Question" [label="has"];
   "core::link::Msg" -> "core::link::cmd::News" [label="has"];
+  "core::link::Msg" -> "core::link::Need" [label="has"];
   "core::link::Msg" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::link::Msg" -> "core::shared::agent::Cmd" [label="has"];
   "core::link::Msg" -> "core::shared::profile::Kind" [label="has"];

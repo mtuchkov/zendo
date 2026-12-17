@@ -17,8 +17,7 @@ const TITLE_KEY: &str = "title";
 /// the question that it took had no float any more.
 pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) -> bool {
     match out {
-        TitlesOut::Waits if app.agent.link_view().api.is_none() => chat::ensure_agent(app, cmds),
-        TitlesOut::Waits => {}
+        TitlesOut::Waits => chat::ensure_agent_without_api(app, cmds),
         TitlesOut::AskFloat(job) => return ask_for_float(app, cmds, job),
         TitlesOut::Ask { job, path } => return ask_for_file(app, cmds, job, &path),
         TitlesOut::Gone => return true,
