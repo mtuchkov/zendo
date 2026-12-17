@@ -26,6 +26,8 @@ mod lcom;
 mod nodes;
 #[path = "app_graph/report.rs"]
 mod report;
+#[path = "app_graph/report_top.rs"]
+mod report_top;
 #[path = "app_graph/skill_tests.rs"]
 mod skill_tests;
 #[path = "app_graph/tea.rs"]
@@ -372,6 +374,7 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
     if updating() {
         fs::write("tests/app-graph.md", report::markdown(&graph, &keys)).unwrap();
         fs::write("tests/app-graph.dot", report::dot(&graph)).unwrap();
+        fs::write("tests/app-graph-top.dot", report_top::dot_top(&graph)).unwrap();
     }
     // A type has no free code: an edge `has` or `implements` into it is a wrong resolution.
     let into_free = graph.edges.keys().filter(|edge| {
@@ -406,6 +409,11 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         Some(summary.as_str()),
         "the summary of tests/app-graph.md is not the graph of the code: run again with \
          ZENDO_UPDATE_GRAPH=1"
+    );
+    let top_file = fs::read_to_string("tests/app-graph-top.dot").unwrap_or_default();
+    assert!(
+        top_file == report_top::dot_top(&graph),
+        "tests/app-graph-top.dot is not the graph of the code: run again with ZENDO_UPDATE_GRAPH=1"
     );
 }
 
@@ -876,6 +884,38 @@ fn a_new_module_changes_no_line_of_another_cluster() {
         "  }",
     ];
     assert_eq!(added, cluster, "{with}");
+}
+
+// COMP-2 (issue #250): tests/app-graph-top.dot has one node per group (a top module of `src/`, or a
+// component of the core) and one edge per pair of groups, labelled with its number of pairs of
+// nodes; it has no cluster, so that Graphviz renders it.
+#[test]
+fn the_top_graph_has_a_node_per_group_and_a_counted_edge_per_pair() {
+    let a = "pub struct A { c: crate::runtime::C, d: crate::runtime::D, e: crate::text::E }\n";
+    let top = report_top::dot_top(&fixture(&[
+        ("core::app", a),
+        ("runtime", "pub struct C;\npub struct D;\n"),
+        ("text", "pub struct E;\n"),
+    ]));
+    let lines: Vec<&str> = top.lines().collect();
+    assert_eq!(lines.first(), Some(&"digraph app_top {"), "{top}");
+    assert!(!top.contains("subgraph"), "no cluster: {top}");
+    for edge in [
+        "  \"core/root\" -> \"runtime\" [label=\"2\"];",
+        "  \"core/root\" -> \"text\" [label=\"1\"];",
+    ] {
+        assert!(lines.contains(&edge), "{edge} in {top}");
+    }
+    assert_eq!(
+        lines.iter().filter(|l| l.contains("->")).count(),
+        2,
+        "{top}"
+    );
+    let nodes = lines
+        .iter()
+        .filter(|l| l.contains("[label=") && !l.contains("->"))
+        .count();
+    assert_eq!(nodes, 3, "{top}");
 }
 
 // COMP-2: a module and a function with the same name (`pub use ask::{Question, ask};`): a path
