@@ -64,7 +64,22 @@ impl Library {
     /// The answer of the open `ticket`: `path` is the current document, with the note `read` of
     /// its file in the library when it had none. An answer that is not of the open of now changes
     /// nothing.
+    #[cfg(test)]
     pub(super) fn opened(&mut self, ticket: u64, path: PathBuf, read: Option<Note>) -> Option<Out> {
+        self.opened_then(ticket, path, read, true)
+    }
+
+    /// As `opened`; `reload` tells whether a file that the library did not know asks for a load. A
+    /// file that the open could not read does not: the load would read it again and wait for its
+    /// lock a second time (#217). The file is in `extra`, and the loads read it again through the look of
+    /// the disk (`came`), when the file is there and the library has no note of it.
+    fn opened_then(
+        &mut self,
+        ticket: u64,
+        path: PathBuf,
+        read: Option<Note>,
+        reload: bool,
+    ) -> Option<Out> {
         let o = self.opening.as_mut().filter(|o| o.path == path)?;
         if !o.takes(ticket) {
             // The ask of a dropped answer is no ask any more: a way back to its wrap asks again.
@@ -83,7 +98,7 @@ impl Library {
             self.keep_note(note);
         }
         (self.current, self.refused) = (Some(path), None);
-        unknown.then(|| self.reload())
+        (unknown && reload).then(|| self.reload())
     }
 
     /// The answer of the open `ticket` of `path`: when it is of the open of now, its document shows,
@@ -103,7 +118,8 @@ impl Library {
         else {
             return Vec::new();
         };
-        let load = self.opened(ticket, path.clone(), read);
+        let reload = !matches!(answer, super::Answer::Refused(_));
+        let load = self.opened_then(ticket, path.clone(), read, reload);
         let shown = self.opening.is_none() && self.current.as_ref() == Some(&path);
         if !shown {
             return load.into_iter().collect();

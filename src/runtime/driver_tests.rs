@@ -610,6 +610,51 @@ async fn a_rename_of_the_folder_keeps_the_choice() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// FAIL-1, FAIL-4, FAIL-6 (#217, S71-24): an open of a note whose file a second zendo holds waits for the lock
+// once, the wait of one read: the load that follows the open of an unknown file does not read the
+// refused file again. The message names the file once (FAIL-6, S71-24). The pauses are steps of the
+// test, not time.
+#[tokio::test]
+async fn a_busy_open_waits_for_the_lock_once() {
+    let (root, mut d) = on_repo("zendo-driver-busy-open-once", &[("docs/plan.md", "# Plan\n")]);
+    let plan = root.join("docs/plan.md");
+    let held = atomic::lock(&d.context.locks, &plan).unwrap();
+    fs::write(atomic::backup_for(&plan), "# Plan\n").unwrap();
+    waits::on_pause(|| true);
+    let before = atomic::pauses();
+    assert!(atomic::read(&d.context.locks, &plan).is_err(), "the read of the held file is busy");
+    let one_read = atomic::pauses() - before;
+    assert!(one_read > 0, "the read waited");
+    let before = atomic::pauses();
+    d.open_file(plan);
+    let said = query::status(&d).view().said.unwrap_or_default();
+    assert_eq!(atomic::pauses() - before, one_read, "the open waited for the lock once");
+    assert_eq!(said.matches("plan.md").count(), 1, "{said}");
+    drop(held);
+    let _ = fs::remove_dir_all(&root);
+}
+
+// FAIL-1, FAIL-4 (#217, S71-27): a file outside the library that an open refused as busy asks for
+// no load; when the second zendo ends its write, the look of the disk finds the file and the note
+// is read and shows. The pauses are steps of the test, not time.
+#[tokio::test]
+async fn a_file_refused_as_busy_at_its_open_is_read_after_the_write() {
+    let (root, mut d) = on_repo("zendo-driver-busy-open-read", &[("docs/plan.md", "# Plan\n\nsecond\n")]);
+    let plan = root.join("docs/plan.md");
+    let held = atomic::lock(&d.context.locks, &plan).unwrap();
+    let backup = atomic::backup_for(&plan);
+    fs::write(&backup, "# Plan\n\nfirst\n").unwrap();
+    waits::on_pause(|| true);
+    d.open_file(plan.clone());
+    assert!(query::docs(&d).library_view().refused.is_some(), "the open is refused as busy");
+    fs::remove_file(&backup).unwrap();
+    drop(held);
+    d.look();
+    assert_eq!(query::docs(&d).body_of(&plan), Some("# Plan\n\nsecond\n"), "read after the write");
+    assert!(query::docs(&d).library_view().refused.is_none(), "the reason ended");
+    let _ = fs::remove_dir_all(&root);
+}
+
 // ADR 0043, COMP-6: the terminal of a test answers a command of the pointer with the message of
 // the pointer, and the end of the writes of a path is the news of the writes; the loop of the
 // driver wraps each once.
