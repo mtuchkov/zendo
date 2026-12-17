@@ -1,7 +1,7 @@
 //! Full-text search across notes. `#tag` filters by tag.
 
 use crate::text::find_member::NEW_LINE;
-use crate::docs::notes::Note;
+use crate::core::shared::note::Note;
 
 
 #[derive(Clone, Debug)]

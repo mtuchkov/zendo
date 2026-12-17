@@ -4,6 +4,7 @@
 //! command answers with the message of its owner only, and `perform` wraps it once; a command of
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
+use crate::text::note_hash;
 use std::path::{Path, PathBuf};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting};
 use crate::setup::config::{self, UserConfig};
@@ -199,7 +200,7 @@ fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
         Ask::ListFolders { root, parent } => News::Folders { names: disk::folders_in(&root, &parent), parent },
         Ask::LookAtDisk(look) => News::Seen(Box::new(super::disk_look::look(&look))),
         Ask::HashFiles { ticket, root, known } => News::Marked { ticket, marks: disk::changed_files(&root, &context.locks, &known) },
-        Ask::HashNote { body } => News::Hashed { hash: notes::hash_text(&body), body },
+        Ask::HashNote { body } => News::Hashed { hash: note_hash::hash_text(&body), body },
     }
 }
 

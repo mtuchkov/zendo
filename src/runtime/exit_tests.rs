@@ -1,4 +1,5 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
+use crate::core::shared::note::Note;
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
 use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
@@ -11,7 +12,6 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use crate::{keys, runtime};
 use crate::core::{app, conflicts, docs, ending, library, status, writes};
 use crate::core::app::new::tests;
-use crate::docs::notes;
 use crate::keys::KeyConfig;
 use crate::runtime::{clock, perform, test_folder};
 use ratatui::backend::TestBackend;
@@ -59,7 +59,7 @@ fn write_new_msg() -> Msg {
 }
 
 /// The library loads the documents, and the load answers with `notes`; the commands are dropped.
-fn load_notes(app: &mut App, notes: Vec<notes::Note>) {
+fn load_notes(app: &mut App, notes: Vec<Note>) {
     let cmds = sent(app, [reload_msg()]);
     let ticket = cmds.iter().find_map(|cmd| if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd { Some(*ticket) } else { None }).expect("a load");
     drop(sent(app, [Msg::docs(library::News::Loaded { ticket, notes, gone: Vec::new(), busy: Vec::new() })]));
@@ -707,7 +707,7 @@ async fn the_exit_waits_for_a_held_move() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
     let mut app = tests::app();
-    let note = notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
+    let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c), quit_msg()]);
     // The load that the moves ask for reads no notes folder of the app: it does not run here.
@@ -829,7 +829,7 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start(Context::new(root.clone()), results);
     let mut app = tests::app();
-    let note = notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
+    let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c)]);
     cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
@@ -880,7 +880,7 @@ fn moved_and_saved(root: &Path, quit: bool) -> (App, Executor, UnboundedReceiver
     let (results, answers) = unbounded_channel();
     let executor = Executor::start(Context::new(root.to_path_buf()), results);
     let mut app = tests::app();
-    let note = notes::Note::of(&a, "# A\n".to_string(), chrono::Local::now());
+    let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let asked = [move_msg(&a, &b), move_msg(&b, &c), write_msg(c.clone(), "# A\nmore\n")];
     let cmds = sent(&mut app, asked.into_iter().chain(quit.then(quit_msg)));
@@ -975,7 +975,7 @@ fn on_disk_with(perform: super::super::executor::Perform, root: &Path, files: &[
     let (results, answers) = unbounded_channel();
     let executor = Executor::start_with(perform, Context::new(root.to_path_buf()), results);
     let mut app = tests::app();
-    let loaded = notes::Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
+    let loaded = Note::of(&at(note), "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![loaded]);
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
     let saved = save.map(|(path, text)| write_msg(at(path), text));

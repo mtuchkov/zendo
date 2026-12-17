@@ -1,5 +1,5 @@
 //! The files without an app (ADR 0008).
-use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Store, Ticket};
+use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Ticket};
 use crate::core::library::TreeAct;
 use crate::core::shared::{Changed, FileOp};
 use crate::core::{library, shared};
@@ -7,6 +7,7 @@ use crate::docs::disk::{Seen, StructureNow};
 use crate::docs::{disk, notes};
 use crate::keys::{PaneAct, QuestionAct};
 use crate::repo::tests;
+use crate::text::note_hash;
 use crate::{keys, test_folder, testing};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant, SystemTime};
@@ -52,9 +53,7 @@ fn load(f: &mut Library, ask: Out) {
     else {
         panic!("no load asked")
     };
-    let mut notes = Store::new(PathBuf::new(), dir.clone())
-        .load_all(&dir.join(".locks"))
-        .unwrap();
+    let mut notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
     notes.extend(extra.iter().filter_map(|p| notes::load(p).ok()));
     let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
     assert!(f.loaded(ticket, notes, &gone, |_| false));
@@ -645,9 +644,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
     };
     let ask = f.open(root.join("code.rs"), Instant::now());
     let late = answer(&mut f, ask);
-    let notes = Store::new(PathBuf::new(), dir.clone())
-        .load_all(&dir.join(".locks"))
-        .unwrap();
+    let notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
     let _ = f.loaded(early, notes, &[], |_| false);
     if let Some(ask) = late {
         load(&mut f, ask);
@@ -1089,8 +1086,8 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
     let (root, mut f) = repo("hash-of-a-save");
     let path = root.join("docs/a.md");
     let body = Shared::counted("# A\n\nnew\n".to_string(), 3);
-    let hash = notes::hash_text(&body);
-    let read = notes::bytes_read();
+    let hash = note_hash::hash_text(&body);
+    let read = note_hash::bytes_read();
     f.update(
         Msg::HasText {
             path: path.clone(),
@@ -1117,7 +1114,11 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
         f.update(Msg::AskHashes, testing::now()).is_empty(),
         "the hash is asked for once"
     );
-    assert_eq!(notes::bytes_read() - read, 0, "no byte of the note is read");
+    assert_eq!(
+        note_hash::bytes_read() - read,
+        0,
+        "no byte of the note is read"
+    );
     f.update(
         Msg::Hashed {
             body: Shared::from("# A\n\nnew\n"),

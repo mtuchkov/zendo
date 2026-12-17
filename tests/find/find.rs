@@ -10,8 +10,8 @@ use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, fit, overlays};
 
+use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, editor, find, library, ui};
-use zendo::docs::notes;
 use zendo::runtime::{Driver as App, clock, perform, test_folder};
 use zendo::setup::config::NotesRepo;
 
@@ -56,7 +56,7 @@ fn find_app(name: &str) -> (PathBuf, App) {
 }
 
 /// The file of the preview `ticket` came, as the runtime tells it.
-fn preview(ticket: core_app::Ticket, note: Option<Box<notes::Note>>) -> core_app::Msg {
+fn preview(ticket: core_app::Ticket, note: Option<Box<Note>>) -> core_app::Msg {
     core_app::Msg::docs(find::News::Preview {
         ticket,
         note,
@@ -106,7 +106,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
     let (new, path) = asked(a.commands_of(up, at)).expect("the move back asks again");
     let note = |title: &str| {
-        Some(Box::new(notes::Note::of(
+        Some(Box::new(Note::of(
             &path,
             format!("# {title}\n"),
             chrono::Local::now(),

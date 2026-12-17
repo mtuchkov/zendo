@@ -2,9 +2,9 @@
 use super::{Cmd, Commands, LastDoc, Path, PathBuf, follow_session, holds, rename_session_docs};
 use crate::core::app::files;
 use crate::core::app::new::tests;
+use crate::core::shared::note::Note;
 use crate::core::{docs, library};
 use crate::docs::disk;
-use crate::docs::notes::Note;
 
 /// The ticket of the open that `cmds` ask for.
 fn open_in(cmds: &Commands) -> u64 {

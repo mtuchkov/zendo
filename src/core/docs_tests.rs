@@ -3,7 +3,7 @@ use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
 use crate::core::app::Mode;
 use crate::core::library::{Msg as FilesMsg, Out as Effect};
 use crate::core::shared::{BaseHash, Visible};
-use crate::docs::notes::Note;
+use crate::core::shared::note::Note;
 use std::path::{Path, PathBuf};
 use crate::testing;
 use crate::core::{app, conflicts, docs, editor, find, library, logs, shared as core_shared, tree as core_tree, work, writes};

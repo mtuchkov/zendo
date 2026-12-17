@@ -1,4 +1,5 @@
 //! The queues of the writer with a fake disk that holds a write as long as the test says.
+use crate::core::shared::note::Note;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -11,7 +12,6 @@ use crate::core::app::{App, BaseHash, Cmd, Msg, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
 use crate::core::{conflicts, docs, library, writes};
-use crate::docs::notes;
 use crate::runtime::sink::Sink;
 use crate::runtime::{clock, perform};
 use crate::testing::waits;
@@ -450,7 +450,7 @@ fn one_note(old: &Path) -> (App, Vec<Cmd>) {
             }
         })
         .expect("a load");
-    let note = notes::Note::of(old, "# A\n".to_string(), chrono::Local::now());
+    let note = Note::of(old, "# A\n".to_string(), chrono::Local::now());
     let loaded = library::News::Loaded {
         ticket,
         notes: vec![note],

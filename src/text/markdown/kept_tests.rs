@@ -1,5 +1,6 @@
 //! The blocks that the model keeps, and the ones that an edit renders again (DOC-7, DOC-15,
 //! DOC-16).
+use crate::text::note_names;
 use super::{BlockState, Kept, Lines, Mark, Parse, count_words};
 use crate::text::markdown::blocks;
 use crate::text::markdown::plain;
@@ -7,7 +8,6 @@ use crate::text::markdown::themed::render_live;
 use crate::text::markdown::themed::render_text;
 use proptest::prelude::{ProptestConfig, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, proptest};
 use crate::core::ui::theme;
-use crate::docs::notes;
 use crate::text::code;
 use std::{env, mem};
 use proptest::test_runner::RngSeed;
@@ -489,7 +489,7 @@ proptest! {
             let text = lines.join("\n");
             k.update(&src(&text), width, None);
             prop_assert_eq!(kept(&k), whole(&text, width));
-            prop_assert_eq!(k.tags(), &notes::tags_in(&text)[..], "the tags of a scan of the whole text");
+            prop_assert_eq!(k.tags(), &note_names::tags_in(&text)[..], "the tags of a scan of the whole text");
             let live = render_live(&src(&text), width, &theme::THEMES[0], None);
             prop_assert_eq!(k.code_rows(), live.code.clone(), "the marks of code");
             prop_assert_eq!(k.starts(), live.starts, "the start of each row in the source");
@@ -519,7 +519,7 @@ proptest! {
             let text = lines.join("\n");
             w = if resize && w == width { width + 7 } else if resize { width } else { w };
             update(&mut k, &before, &text, (w, limit), known);
-            prop_assert_eq!(k.tags(), &notes::tags_in(&text)[..], "the tags of a scan of the whole text");
+            prop_assert_eq!(k.tags(), &note_names::tags_in(&text)[..], "the tags of a scan of the whole text");
             if let Some(scroll) = scroll {
                 k.extend(0..scroll);
                 prop_assert!(k.stale().is_none_or(|s| s >= scroll), "a scroll renders up to {}: {:?}", scroll, k.stale());

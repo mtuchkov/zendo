@@ -6,6 +6,8 @@ pub mod loglet;
 pub mod loglets;
 pub mod shared;
 pub mod fnv;
+pub mod note_hash;
+pub mod note_names;
 pub mod worktree;
 pub mod git_ref;
 pub mod find_member;

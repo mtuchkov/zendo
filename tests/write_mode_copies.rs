@@ -15,10 +15,10 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit};
 use zendo::core::docs::{EditorPlain, PlainMsg};
 
-use zendo::docs::notes;
 use zendo::runtime::Driver as App;
 use zendo::text::decor::Decor;
 use zendo::text::editor::SPARE_FROM;
+use zendo::text::note_hash;
 use zendo::text::{editor, ot};
 
 /// The system allocator, which counts the bytes that each thread allocates.
@@ -241,8 +241,8 @@ struct Cost {
 fn counters() -> [usize; 5] {
     [
         ALLOCATED.with(Cell::get),
-        notes::bytes_read(),
-        notes::bytes_digested(),
+        note_hash::bytes_read(),
+        note_hash::bytes_digested(),
         ot::bytes_scanned(),
         editor::lines_joined(),
     ]

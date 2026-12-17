@@ -158,9 +158,9 @@ pub use undo::external_question;
 
 use crate::agent::{self, Attachment, Event};
 use crate::core::shared::RECAP_PREFIX;
+use crate::core::shared::note::Note;
 use crate::core::shared::state::State;
 use crate::core::ui::theme::{self, THEMES, Theme};
-use crate::docs::notes::{self, Note};
 use crate::text::select::{Region, Selection};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,

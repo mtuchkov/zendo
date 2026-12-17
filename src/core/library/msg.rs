@@ -1,9 +1,9 @@
 //! The messages of the library of documents (ADR 0008): the actions on files that the tree and the
 //! questions about a file ask for, the open of a document, the looks at the disk; the commands that
 //! the runtime does for it, and its news, the answers of the runtime (COMP-6).
+use crate::core::shared::note::Note;
 use crate::core::shared::{FileOp, FileRequest, Other, Place, Refusal, Ticket, Visible, Wrap};
 use crate::docs::disk::{Look, Seen, StructureNow};
-use crate::docs::notes::Note;
 use crate::keys::QuestionAct;
 use crate::text::markdown;
 use crate::text::shared::Shared;

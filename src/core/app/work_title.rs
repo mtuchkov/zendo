@@ -6,8 +6,8 @@ use crate::core::app::{Commands, chat, events, files, files_apply, info, version
 use crate::core::link::Question;
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::core::{agent, app, docs, editor, jobs, meta};
-use crate::docs::notes;
 use crate::text::fnv;
+use crate::text::note_names;
 use chrono::DateTime;
 use std::path::{Path, PathBuf};
 
@@ -269,7 +269,7 @@ fn name_by_title(app: &mut App, cmds: &mut Commands, path: &Path, title: &str) -
         .get(..10)
         .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
         .unwrap_or_else(|| app.now.today());
-    let slug = Some(notes::slug(title))
+    let slug = Some(note_names::slug(title))
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "note".to_string());
     if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {

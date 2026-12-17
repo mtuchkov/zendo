@@ -1,9 +1,10 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use super::{App, Commands, Focus, Mode, Overlay, Pass, PathBuf, Place, SESSIONS, notes};
+use crate::text::note_names;
+use super::{App, Commands, Focus, Mode, Overlay, Pass, PathBuf, Place, SESSIONS};
 #[cfg(test)]
 use crate::core::shared::Ticket;
 #[cfg(test)]
-use crate::docs::notes::Note;
+use crate::core::shared::note::Note;
 use crate::core::{agent, docs, editor, hold, jobs, library as core_library, picker, recaps, shared, tips as core_tips, titles, ui, writes};
 use crate::core::app::{ViewMsg, attention, board, branch, conflict, cursor_map, events, files_apply, files_open, find, float, info, library as app_library, modes, new, note_tabs, steps, tips as app_tips, tree, undo, version, wake, work, worktree, write_large};
 use crate::core::app::chip_keys::tools;
@@ -93,7 +94,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         None => {
             // Without a title: the first line of the body (FLOAT-17).
             let first = titles::body_of(&text).lines().next().unwrap_or("note").to_string();
-            let title = notes::title_of(&body).unwrap_or(first);
+            let title = note_names::title_of(&body).unwrap_or(first);
             version::new_note_path(app, &title)
         }
     };

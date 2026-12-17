@@ -1,7 +1,7 @@
 //! The find panel without an app (COMP-4).
 use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids, grep};
+use crate::core::shared::note::Note;
 use crate::docs::grep::Ask;
-use crate::docs::notes;
 use crate::lsp::client;
 use crate::lsp::client::Symbol;
 use crate::text::markdown;
@@ -1450,7 +1450,7 @@ fn the_view_gives_what_the_screen_draws() {
     let Some(Out::Do(Cmd::Preview { ticket, .. })) = out.last() else {
         panic!("{out:?}")
     };
-    let note = notes::Note::of(
+    let note = Note::of(
         Path::new("/r/a.md"),
         "# A\n".to_string(),
         chrono::Local::now(),

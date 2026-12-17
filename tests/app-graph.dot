@@ -1625,6 +1625,15 @@ digraph app {
     "core::shared::latest::Ticket" [label="Ticket"];
     "core::shared::latest::Latest" [label="Latest"];
   }
+  subgraph "cluster_core::shared::note" {
+    label="core::shared::note";
+    "core::shared::note::Note" [label="Note"];
+    "core::shared::note::Store" [label="Store"];
+  }
+  subgraph "cluster_core::shared::note::sums" {
+    label="core::shared::note::sums";
+    "core::shared::note::sums::TextHash" [label="TextHash"];
+  }
   subgraph "cluster_core::shared::notes_repo" {
     label="core::shared::notes_repo";
     "core::shared::notes_repo::NotesRepo" [label="NotesRepo"];
@@ -2322,14 +2331,7 @@ digraph app {
   }
   subgraph "cluster_docs::notes" {
     label="docs::notes";
-    "docs::notes::Note" [label="Note"];
-    "docs::notes::Store" [label="Store"];
     "docs::notes::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_docs::notes::sums" {
-    label="docs::notes::sums";
-    "docs::notes::sums::TextHash" [label="TextHash"];
-    "docs::notes::sums::fn" [label="fn", shape=note];
   }
   subgraph "cluster_docs::search" {
     label="docs::search";
@@ -4008,6 +4010,14 @@ digraph app {
     "text::merge3::pairs::Runs" [label="Runs"];
     "text::merge3::pairs::Side" [label="Side"];
   }
+  subgraph "cluster_text::note_hash" {
+    label="text::note_hash";
+    "text::note_hash::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_text::note_names" {
+    label="text::note_names";
+    "text::note_names::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_text::ot" {
     label="text::ot";
     "text::ot::Part" [label="Part"];
@@ -5405,6 +5415,7 @@ digraph app {
   "core::app::files::fn" -> "docs::disk::Look" [label="uses"];
   "core::app::files::fn" -> "docs::disk::Seen" [label="reads"];
   "core::app::files::fn" -> "docs::disk::Seen" [label="uses"];
+  "core::app::files::fn" -> "text::note_names::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::files_apply::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -5830,6 +5841,7 @@ digraph app {
   "core::app::info::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::info::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::app::info::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::app::info::fn" -> "core::shared::note::Note" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Profile" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::fn" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Names" [label="uses"];
@@ -5841,7 +5853,6 @@ digraph app {
   "core::app::info::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::fn" [label="uses"];
-  "core::app::info::fn" -> "docs::notes::Note" [label="uses"];
   "core::app::info::fn" -> "session::Command" [label="uses"];
   "core::app::info::fn" -> "text::code::fn" [label="uses"];
   "core::app::input::fn" -> "core::agent::Agent" [label="reads"];
@@ -7344,8 +7355,8 @@ digraph app {
   "core::app::work::title::fn" -> "core::titles::TitleJob" [label="uses"];
   "core::app::work::title::fn" -> "core::titles::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::titles::Out" [label="uses"];
-  "core::app::work::title::fn" -> "docs::notes::fn" [label="uses"];
   "core::app::work::title::fn" -> "text::fnv::fn" [label="uses"];
+  "core::app::work::title::fn" -> "text::note_names::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::worktree::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::worktree::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -7919,12 +7930,12 @@ digraph app {
   "core::docs::loads::fn" -> "core::library::out::Out" [label="uses"];
   "core::docs::loads::fn" -> "core::library::Library" [label="reads"];
   "core::docs::loads::fn" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::docs::loads::fn" -> "core::shared::note::Note" [label="uses"];
   "core::docs::loads::fn" -> "core::shared::At" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::News" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::Msg" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::msg::Out" [label="uses"];
   "core::docs::loads::fn" -> "core::writes::Writes" [label="reads"];
-  "core::docs::loads::fn" -> "docs::notes::Note" [label="uses"];
   "core::docs::loads::fn" -> "text::shared::Shared" [label="uses"];
   "core::docs::moves::Moves" -> "core::docs::moves::Ask" [label="has"];
   "core::docs::moves::Moves" -> "core::docs::moves::Ask" [label="uses"];
@@ -8007,6 +8018,7 @@ digraph app {
   "core::docs::Docs" -> "core::logs::Out" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::docs::Docs" -> "core::shared::note::Note" [label="uses"];
   "core::docs::Docs" -> "core::shared::At" [label="reads"];
   "core::docs::Docs" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Tabs" [label="uses"];
@@ -8031,7 +8043,6 @@ digraph app {
   "core::docs::Docs" -> "core::writes::Writes" [label="has"];
   "core::docs::Docs" -> "core::writes::Writes" [label="reads"];
   "core::docs::Docs" -> "core::writes::Writes" [label="uses"];
-  "core::docs::Docs" -> "docs::notes::Note" [label="uses"];
   "core::docs::Docs" -> "text::markdown::kept::Kept" [label="uses"];
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
@@ -8274,8 +8285,8 @@ digraph app {
   "core::find::msg::Msg" -> "core::shared::find_rules::FindRules" [label="has"];
   "core::find::msg::Msg" -> "lsp::symbols::Symbol" [label="has"];
   "core::find::msg::News" -> "core::shared::latest::Ticket" [label="has"];
+  "core::find::msg::News" -> "core::shared::note::Note" [label="has"];
   "core::find::msg::News" -> "docs::grep::Out" [label="has"];
-  "core::find::msg::News" -> "docs::notes::Note" [label="has"];
   "core::find::msg::News" -> "text::markdown::kept::Kept" [label="has"];
   "core::find::msg::Out" -> "core::find::cmd::Cmd" [label="has"];
   "core::find::msg::Out" -> "core::shared::latest::Ticket" [label="has"];
@@ -8296,7 +8307,7 @@ digraph app {
   "core::find::view::View" -> "core::find::view::Tab" [label="has"];
   "core::find::view::View" -> "text::field::Field" [label="has"];
   "core::find::view::Row" -> "core::find::view::Match" [label="has"];
-  "core::find::view::Preview" -> "docs::notes::Note" [label="has"];
+  "core::find::view::Preview" -> "core::shared::note::Note" [label="has"];
   "core::find::view::Preview" -> "text::markdown::kept::Kept" [label="has"];
   "core::find::view::Tab" -> "lsp::symbols::Symbol" [label="has"];
   "core::find::FindItem" -> "docs::grep::Snippet" [label="has"];
@@ -8336,6 +8347,8 @@ digraph app {
   "core::find::Find" -> "core::shared::find_rules::FindRules" [label="uses"];
   "core::find::Find" -> "core::shared::latest::Latest" [label="has"];
   "core::find::Find" -> "core::shared::latest::Latest" [label="reads"];
+  "core::find::Find" -> "core::shared::note::Note" [label="has"];
+  "core::find::Find" -> "core::shared::note::Note" [label="uses"];
   "core::find::Find" -> "docs::grep::fn" [label="uses"];
   "core::find::Find" -> "docs::grep::Snippet" [label="uses"];
   "core::find::Find" -> "docs::grep::Hit" [label="has"];
@@ -8343,8 +8356,6 @@ digraph app {
   "core::find::Find" -> "docs::grep::Ask" [label="uses"];
   "core::find::Find" -> "docs::grep::DirAsk" [label="uses"];
   "core::find::Find" -> "docs::grep::Out" [label="uses"];
-  "core::find::Find" -> "docs::notes::Note" [label="has"];
-  "core::find::Find" -> "docs::notes::Note" [label="uses"];
   "core::find::Find" -> "text::code_kinds::CodeKinds" [label="has"];
   "core::find::Find" -> "text::code_kinds::CodeKinds" [label="uses"];
   "core::find::Find" -> "text::field::Field" [label="has"];
@@ -8425,6 +8436,7 @@ digraph app {
   "core::library::msg::Msg" -> "core::shared::file_op::Refusal" [label="has"];
   "core::library::msg::Msg" -> "core::shared::file_op::FileRequest" [label="has"];
   "core::library::msg::Msg" -> "core::shared::latest::Ticket" [label="has"];
+  "core::library::msg::Msg" -> "core::shared::note::Note" [label="has"];
   "core::library::msg::Msg" -> "core::shared::other::Other" [label="has"];
   "core::library::msg::Msg" -> "core::shared::place::Place" [label="has"];
   "core::library::msg::Msg" -> "core::shared::wrap::Wrap" [label="has"];
@@ -8432,7 +8444,6 @@ digraph app {
   "core::library::msg::Msg" -> "docs::disk::Look" [label="has"];
   "core::library::msg::Msg" -> "docs::disk::Seen" [label="has"];
   "core::library::msg::Msg" -> "docs::disk::StructureNow" [label="has"];
-  "core::library::msg::Msg" -> "docs::notes::Note" [label="has"];
   "core::library::msg::Msg" -> "text::shared::Shared" [label="has"];
   "core::library::msg::Cmd" -> "core::library::msg::Asked" [label="uses"];
   "core::library::msg::Cmd" -> "core::shared::latest::Ticket" [label="has"];
@@ -8443,8 +8454,8 @@ digraph app {
   "core::library::msg::Cmd" -> "docs::disk::Look" [label="has"];
   "core::library::msg::Cmd" -> "text::shared::Shared" [label="has"];
   "core::library::msg::News" -> "core::shared::latest::Ticket" [label="has"];
+  "core::library::msg::News" -> "core::shared::note::Note" [label="has"];
   "core::library::msg::News" -> "docs::disk::Seen" [label="has"];
-  "core::library::msg::News" -> "docs::notes::Note" [label="has"];
   "core::library::msg::News" -> "text::markdown::kept::Kept" [label="has"];
   "core::library::msg::News" -> "text::shared::Shared" [label="has"];
   "core::library::opening::Opening" -> "core::shared::wrap::Wrap" [label="has"];
@@ -8464,13 +8475,13 @@ digraph app {
   "core::library::peek::Peek" -> "core::shared::latest::Latest" [label="has"];
   "core::library::peek::Peek" -> "core::shared::latest::Latest" [label="reads"];
   "core::library::peek::Peek" -> "core::shared::latest::Latest" [label="uses"];
+  "core::library::peek::Peek" -> "core::shared::note::Note" [label="has"];
+  "core::library::peek::Peek" -> "core::shared::note::Note" [label="uses"];
   "core::library::peek::Peek" -> "core::shared::other::Other" [label="has"];
   "core::library::peek::Peek" -> "core::shared::other::Other" [label="uses"];
-  "core::library::peek::Peek" -> "docs::notes::Note" [label="has"];
-  "core::library::peek::Peek" -> "docs::notes::Note" [label="uses"];
   "core::library::peek::Msg" -> "core::shared::latest::Ticket" [label="has"];
+  "core::library::peek::Msg" -> "core::shared::note::Note" [label="has"];
   "core::library::peek::Msg" -> "core::shared::other::Other" [label="has"];
-  "core::library::peek::Msg" -> "docs::notes::Note" [label="has"];
   "core::library::prompt::FilePrompt" -> "core::library::prompt::fn" [label="uses"];
   "core::library::prompt::FilePrompt" -> "text::field::Field" [label="has"];
   "core::library::prompt::FilePrompt" -> "text::field::Field" [label="uses"];
@@ -8509,6 +8520,12 @@ digraph app {
   "core::library::Library" -> "core::shared::latest::Ticket" [label="uses"];
   "core::library::Library" -> "core::shared::latest::Latest" [label="has"];
   "core::library::Library" -> "core::shared::latest::Latest" [label="reads"];
+  "core::library::Library" -> "core::shared::note::Note" [label="has"];
+  "core::library::Library" -> "core::shared::note::Note" [label="reads"];
+  "core::library::Library" -> "core::shared::note::Note" [label="uses"];
+  "core::library::Library" -> "core::shared::note::Store" [label="has"];
+  "core::library::Library" -> "core::shared::note::Store" [label="reads"];
+  "core::library::Library" -> "core::shared::note::Store" [label="uses"];
   "core::library::Library" -> "core::shared::other::Other" [label="uses"];
   "core::library::Library" -> "core::shared::place::Place" [label="has"];
   "core::library::Library" -> "core::shared::place::Place" [label="uses"];
@@ -8524,13 +8541,7 @@ digraph app {
   "core::library::Library" -> "docs::disk::Seen" [label="uses"];
   "core::library::Library" -> "docs::disk::StructureNow" [label="reads"];
   "core::library::Library" -> "docs::disk::StructureNow" [label="uses"];
-  "core::library::Library" -> "docs::notes::Note" [label="has"];
-  "core::library::Library" -> "docs::notes::Note" [label="reads"];
-  "core::library::Library" -> "docs::notes::Note" [label="uses"];
-  "core::library::Library" -> "docs::notes::Store" [label="has"];
-  "core::library::Library" -> "docs::notes::Store" [label="reads"];
-  "core::library::Library" -> "docs::notes::Store" [label="uses"];
-  "core::library::Library" -> "docs::notes::fn" [label="uses"];
+  "core::library::Library" -> "text::note_names::fn" [label="uses"];
   "core::library::Library" -> "text::shared::Shared" [label="uses"];
   "core::library::Library" -> "text::worktree::fn" [label="uses"];
   "core::link::cmd::Cmd" -> "agent::api::Api" [label="has"];
@@ -8889,7 +8900,7 @@ digraph app {
   "core::shared::base_hash::BaseHash" -> "core::shared::base_hash::fn" [label="uses"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="has"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="uses"];
-  "core::shared::base_hash::fn" -> "docs::notes::sums::fn" [label="uses"];
+  "core::shared::base_hash::fn" -> "text::note_hash::fn" [label="uses"];
   "core::shared::find_rules::FindConfig" -> "core::shared::find_rules::Order" [label="has"];
   "core::shared::find_rules::FindConfig" -> "core::shared::find_rules::ModeRules" [label="has"];
   "core::shared::find_rules::FindConfig" -> "core::shared::find_rules::Rule" [label="has"];
@@ -8935,6 +8946,14 @@ digraph app {
   "core::shared::items::index::Index" -> "core::shared::items::index::fn" [label="uses"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="has"];
+  "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="reads"];
+  "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="uses"];
+  "core::shared::note::Note" -> "text::note_hash::fn" [label="uses"];
+  "core::shared::note::Note" -> "text::note_names::fn" [label="uses"];
+  "core::shared::note::Note" -> "text::shared::Shared" [label="has"];
+  "core::shared::note::Note" -> "text::shared::Shared" [label="reads"];
+  "core::shared::note::Note" -> "text::shared::Shared" [label="uses"];
   "core::shared::notes_repo::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "core::shared::place::Place" -> "core::shared::place::StepOutput" [label="has"];
   "core::shared::profile::Profile" -> "core::shared::profile::Kind" [label="has"];
@@ -9714,6 +9733,8 @@ digraph app {
   "core::ui::layout::fn" -> "core::music::model::Music" [label="reads"];
   "core::ui::layout::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::ui::layout::fn" -> "core::shared::note::Note" [label="reads"];
+  "core::ui::layout::fn" -> "core::shared::note::Note" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::state::State" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::Focus" [label="uses"];
@@ -9727,13 +9748,11 @@ digraph app {
   "core::ui::layout::fn" -> "core::ui::theme::Ext" [label="reads"];
   "core::ui::layout::fn" -> "core::ui::write::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::version::Update" [label="reads"];
-  "core::ui::layout::fn" -> "docs::notes::Note" [label="reads"];
-  "core::ui::layout::fn" -> "docs::notes::Note" [label="uses"];
-  "core::ui::layout::fn" -> "docs::notes::fn" [label="uses"];
+  "core::ui::layout::fn" -> "text::note_names::fn" [label="uses"];
   "core::ui::layout::fn" -> "text::worktree::fn" [label="uses"];
+  "core::ui::memo::fn" -> "core::shared::note::Note" [label="reads"];
+  "core::ui::memo::fn" -> "core::shared::note::Note" [label="uses"];
   "core::ui::memo::fn" -> "core::ui::memo::Fast" [label="uses"];
-  "core::ui::memo::fn" -> "docs::notes::Note" [label="reads"];
-  "core::ui::memo::fn" -> "docs::notes::Note" [label="uses"];
   "core::ui::memo::fn" -> "text::counts::fn" [label="uses"];
   "core::ui::memo::Memo" -> "core::ui::memo::fn" [label="uses"];
   "core::ui::memo::Fast" -> "core::ui::memo::fn" [label="uses"];
@@ -9841,6 +9860,8 @@ digraph app {
   "core::ui::read::fn" -> "core::app::version::fn" [label="uses"];
   "core::ui::read::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::read::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
+  "core::ui::read::fn" -> "core::shared::note::Note" [label="reads"];
+  "core::ui::read::fn" -> "core::shared::note::Note" [label="uses"];
   "core::ui::read::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::read::fn" -> "core::ui::code_pane::fn" [label="uses"];
   "core::ui::read::fn" -> "core::ui::frame::Frame" [label="reads"];
@@ -9859,10 +9880,8 @@ digraph app {
   "core::ui::read::fn" -> "core::ui::review::fn" [label="uses"];
   "core::ui::read::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::read::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::read::fn" -> "docs::notes::Note" [label="reads"];
-  "core::ui::read::fn" -> "docs::notes::Note" [label="uses"];
-  "core::ui::read::fn" -> "docs::notes::fn" [label="uses"];
   "core::ui::read::fn" -> "text::boxtable::fn" [label="uses"];
+  "core::ui::read::fn" -> "text::note_names::fn" [label="uses"];
   "core::ui::read::fn" -> "text::select::Region" [label="uses"];
   "core::ui::read::fn" -> "text::worktree::fn" [label="uses"];
   "core::ui::read_head::fn" -> "core::agent::Agent" [label="reads"];
@@ -9910,6 +9929,8 @@ digraph app {
   "core::ui::read_plan::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::read_plan::fn" -> "core::editor::geometry::Geometry" [label="uses"];
   "core::ui::read_plan::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
+  "core::ui::read_plan::fn" -> "core::shared::note::Note" [label="reads"];
+  "core::ui::read_plan::fn" -> "core::shared::note::Note" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::code_pane::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::layout::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::memo::fn" [label="uses"];
@@ -9919,8 +9940,6 @@ digraph app {
   "core::ui::read_plan::fn" -> "core::ui::read_window::ReadShown" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::read_window::ReadOf" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::read_window::fn" [label="uses"];
-  "core::ui::read_plan::fn" -> "docs::notes::Note" [label="reads"];
-  "core::ui::read_plan::fn" -> "docs::notes::Note" [label="uses"];
   "core::ui::read_plan::fn" -> "text::decor::Decor" [label="uses"];
   "core::ui::read_plan::fn" -> "text::editor::Editor" [label="uses"];
   "core::ui::read_window::ReadOf" -> "text::decor::Decor" [label="has"];
@@ -9959,10 +9978,10 @@ digraph app {
   "core::ui::review::fn" -> "core::app::App" [label="uses"];
   "core::ui::review::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::review::fn" -> "core::app::work::review::fn" [label="uses"];
+  "core::ui::review::fn" -> "core::shared::note::Note" [label="reads"];
+  "core::ui::review::fn" -> "core::shared::note::Note" [label="uses"];
   "core::ui::review::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::review::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::review::fn" -> "docs::notes::Note" [label="reads"];
-  "core::ui::review::fn" -> "docs::notes::Note" [label="uses"];
   "core::ui::screen::ScreenLayout" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::screen::ScreenLayout" -> "core::shared::Focus" [label="uses"];
   "core::ui::screen::ScreenLayout" -> "core::ui::float::fn" [label="uses"];
@@ -10361,27 +10380,16 @@ digraph app {
   "docs::grep::Out" -> "core::shared::find_rules::FindRules" [label="has"];
   "docs::grep::Out" -> "docs::grep::Hit" [label="has"];
   "docs::grep::Out" -> "text::code_kinds::CodeKinds" [label="has"];
-  "docs::notes::Note" -> "docs::notes::fn" [label="uses"];
-  "docs::notes::Note" -> "docs::notes::sums::TextHash" [label="has"];
-  "docs::notes::Note" -> "docs::notes::sums::TextHash" [label="reads"];
-  "docs::notes::Note" -> "docs::notes::sums::TextHash" [label="uses"];
-  "docs::notes::Note" -> "docs::notes::sums::fn" [label="uses"];
-  "docs::notes::Note" -> "text::shared::Shared" [label="has"];
-  "docs::notes::Note" -> "text::shared::Shared" [label="reads"];
-  "docs::notes::Note" -> "text::shared::Shared" [label="uses"];
-  "docs::notes::Store" -> "docs::notes::Note" [label="uses"];
-  "docs::notes::Store" -> "docs::notes::fn" [label="uses"];
   "docs::notes::fn" -> "atomic::lock::fn" [label="uses"];
-  "docs::notes::fn" -> "docs::notes::Note" [label="uses"];
+  "docs::notes::fn" -> "core::shared::note::Note" [label="uses"];
   "docs::notes::fn" -> "repo::fn" [label="uses"];
-  "docs::notes::sums::fn" -> "text::fnv::fn" [label="uses"];
   "docs::search::Group" -> "docs::search::Snippet" [label="has"];
-  "docs::search::fn" -> "docs::notes::Note" [label="uses"];
+  "docs::search::fn" -> "core::shared::note::Note" [label="uses"];
   "docs::search::fn" -> "docs::search::Snippet" [label="uses"];
   "docs::search::fn" -> "docs::search::Group" [label="uses"];
   "docs::search::fn" -> "docs::search_lines::fn" [label="uses"];
   "docs::search::fn" -> "text::find_member::fn" [label="uses"];
-  "docs::search_lines::fn" -> "docs::notes::Note" [label="uses"];
+  "docs::search_lines::fn" -> "core::shared::note::Note" [label="uses"];
   "docs::search_lines::fn" -> "docs::search::Snippet" [label="uses"];
   "docs::search_lines::fn" -> "docs::search::Group" [label="uses"];
   "docs::search_lines::fn" -> "docs::search::fn" [label="uses"];
@@ -11043,6 +11051,7 @@ digraph app {
   "runtime::find::file::fn" -> "docs::grep::Ask" [label="uses"];
   "runtime::find::file::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::find::file::fn" -> "docs::search_lines::fn" [label="uses"];
+  "runtime::find::file::fn" -> "text::note_names::fn" [label="uses"];
   "runtime::find::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::find::fn" -> "docs::grep::Hit" [label="uses"];
   "runtime::find::fn" -> "docs::grep::Ask" [label="uses"];
@@ -11375,7 +11384,6 @@ digraph app {
   "runtime::perform::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::perform::fn" -> "docs::disk::RecapInput" [label="uses"];
   "runtime::perform::fn" -> "docs::notes::fn" [label="uses"];
-  "runtime::perform::fn" -> "docs::notes::sums::fn" [label="uses"];
   "runtime::perform::fn" -> "docs::tree::fn" [label="uses"];
   "runtime::perform::fn" -> "procs::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::disk_look::fn" [label="uses"];
@@ -11401,6 +11409,7 @@ digraph app {
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::clipboard::fn" [label="uses"];
   "runtime::perform::fn" -> "text::fnv::fn" [label="uses"];
+  "runtime::perform::fn" -> "text::note_hash::fn" [label="uses"];
   "runtime::perform::fn" -> "text::shared::fn" [label="uses"];
   "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
   "runtime::perform_backup::fn" -> "atomic::in_place::Locked" [label="uses"];
@@ -11445,7 +11454,6 @@ digraph app {
   "runtime::perform_files::fn" -> "docs::delta::fn" [label="uses"];
   "runtime::perform_files::fn" -> "docs::disk::fn" [label="uses"];
   "runtime::perform_files::fn" -> "docs::disk::Source" [label="uses"];
-  "runtime::perform_files::fn" -> "docs::notes::Store" [label="uses"];
   "runtime::perform_files::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::perform_files::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_files::fn" -> "runtime::perform::Context" [label="uses"];
@@ -13286,7 +13294,6 @@ digraph app {
   "text::markdown::kept::Block" -> "text::markdown::split::Parse" [label="reads"];
   "text::markdown::kept::Block" -> "text::markdown::split::Parse" [label="uses"];
   "text::markdown::kept::Kept" -> "core::ui::memo::fn" [label="uses"];
-  "text::markdown::kept::Kept" -> "docs::notes::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::code::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::decor::fn" [label="uses"];
   "text::markdown::kept::Kept" -> "text::decor::Run" [label="reads"];
@@ -13347,6 +13354,7 @@ digraph app {
   "text::markdown::kept::Kept" -> "text::markdown::split::Parse" [label="has"];
   "text::markdown::kept::Kept" -> "text::markdown::split::Parse" [label="reads"];
   "text::markdown::kept::Kept" -> "text::markdown::split::Parse" [label="uses"];
+  "text::markdown::kept::Kept" -> "text::note_names::fn" [label="uses"];
   "text::markdown::kept::lines::Lines" -> "text::markdown::Mark" [label="has"];
   "text::markdown::kept::live::Live" -> "text::markdown::Rendered" [label="has"];
   "text::markdown::kept::live::Live" -> "text::markdown::Rendered" [label="reads"];
@@ -13358,8 +13366,8 @@ digraph app {
   "text::markdown::kept::offsets::Offsets" -> "text::markdown::kept::offsets::fn" [label="uses"];
   "text::markdown::kept::sums::Pass" -> "text::markdown::kept::sums::Remade" [label="has"];
   "text::markdown::kept::sums::Pass" -> "text::markdown::kept::sums::Since" [label="has"];
-  "text::markdown::kept::tags::BlockTags" -> "docs::notes::fn" [label="uses"];
   "text::markdown::kept::tags::BlockTags" -> "text::markdown::Mark" [label="uses"];
+  "text::markdown::kept::tags::BlockTags" -> "text::note_names::fn" [label="uses"];
   "text::markdown::kept::view::BlockView" -> "text::ink::Row" [label="has"];
   "text::markdown::kept::view::BlockView" -> "text::ink::Row" [label="uses"];
   "text::markdown::kept::view::BlockView" -> "text::markdown::kept::notes::Annotation" [label="has"];
@@ -13536,6 +13544,7 @@ digraph app {
   "text::merge3::pairs::Side" -> "text::merge3::Hunk" [label="uses"];
   "text::merge3::pairs::Side" -> "text::merge3::pairs::Runs" [label="has"];
   "text::merge3::pairs::Side" -> "text::merge3::pairs::Runs" [label="uses"];
+  "text::note_hash::fn" -> "text::fnv::fn" [label="uses"];
   "text::ot::Part" -> "text::ot::fn" [label="uses"];
   "text::ot::fn" -> "text::ot::Part" [label="uses"];
   "text::ot::fn" -> "text::ot::Op" [label="uses"];

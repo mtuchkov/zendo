@@ -1,6 +1,7 @@
 //! The search in one file of the find panel: the hits of the lines, and the query across lines.
 //! The rules of markdown (the title line, the marks of headings and lists) apply to markdown files
 //! only; a line of code shows as it is.
+use crate::text::note_names;
 use crate::docs::grep::{Ask, Hit, Snippet};
 use grep_regex::RegexMatcher;
 use grep_searcher::{Searcher, sinks::UTF8};
@@ -59,7 +60,7 @@ fn line_matches(ask: &Ask, line: &str) -> (bool, bool) {
         Ask::Text { .. } | Ask::Lines(_) => (true, false),
         Ask::Tag(w) => {
             let w = w.to_lowercase();
-            (notes::tags_in(line).iter().any(|t| t.to_lowercase().starts_with(&w)), false)
+            (note_names::tags_in(line).iter().any(|t| t.to_lowercase().starts_with(&w)), false)
         }
         Ask::Id { word, patterns } => {
             let w = word.to_lowercase();

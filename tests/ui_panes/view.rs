@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, time};
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
+use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, attention, docs, editor, library, ui};
-use zendo::docs::notes;
 use zendo::runtime::{Driver, clock, test_folder};
 use zendo::setup::config::UserConfig;
 use zendo::text::decor::Decor;
@@ -288,7 +288,7 @@ fn visit(
         local: at.local + chrono::Duration::milliseconds(ms as i64),
     };
     let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
-    let note = notes::Note::of(
+    let note = Note::of(
         &root.join("docs/notes/2026-11-20-a.md"),
         "# A\n\nfirst line\n\nsecond line\n\nthird line\n".to_string(),
         at.local,

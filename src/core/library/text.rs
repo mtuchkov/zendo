@@ -2,8 +2,8 @@
 //! job or the screen reads without the disk.
 use super::Library;
 use crate::core::shared as core_shared;
-use crate::docs::notes;
-use crate::docs::notes::Note;
+use crate::core::shared::note::Note;
+use crate::text::note_names;
 use crate::text::shared as text_shared;
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
@@ -136,7 +136,7 @@ impl Library {
         at: chrono::DateTime<chrono::Local>,
     ) -> Option<Note> {
         let (doc, body) = read.filter(|_| self.peek.on() == Some(other))?;
-        let title = notes::title_of(&body).unwrap_or_else(|| doc.clone());
+        let title = note_names::title_of(&body).unwrap_or_else(|| doc.clone());
         let path = self.store.root.join(&doc);
         Some(Note::new(path, title, None, at, body))
     }

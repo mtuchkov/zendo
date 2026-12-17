@@ -26,6 +26,7 @@ pub mod chip_text;
 pub mod codex_home;
 pub mod history;
 pub mod items;
+pub mod note;
 pub mod notes_repo;
 pub mod saved_tabs;
 pub mod state;

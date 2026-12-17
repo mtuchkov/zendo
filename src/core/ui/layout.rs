@@ -6,7 +6,7 @@ use super::{
 use crate::core::app::query;
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
 use crate::core::side::Side;
-use crate::docs::notes;
+use crate::text::note_names;
 use crate::text::worktree;
 
 /// The width of a pane: the one you dragged, else a default.
@@ -204,8 +204,9 @@ fn top_path(app: &App, fr: &Cache) -> String {
         Mode::Write => match query::docs(app).writer().seen(pass).path() {
             Some(p) => info::rel(app, p),
             None => {
-                let title = notes::title_of(&query::docs(app).writer().seen(pass).editor().text())
-                    .unwrap_or_default();
+                let title =
+                    note_names::title_of(&query::docs(app).writer().seen(pass).editor().text())
+                        .unwrap_or_default();
                 let p = version::new_note_path(app, if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", info::rel(app, &p))
             }

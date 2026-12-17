@@ -10,9 +10,10 @@ use crate::core::app::query;
 use crate::core::app::{At, Cmd, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
+use crate::core::shared::note::Note;
 use crate::core::shared::state;
 use crate::core::{agent, docs, library, music as core_music, terms_io, version, writes};
-use crate::docs::{disk, notes};
+use crate::docs::disk;
 use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
@@ -830,8 +831,7 @@ pub(super) fn two_notes() -> App {
         PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),
     );
-    let note =
-        |path: &Path, body: &str| notes::Note::of(path, body.to_string(), chrono::Local::now());
+    let note = |path: &Path, body: &str| Note::of(path, body.to_string(), chrono::Local::now());
     let cmds = sent_at(&mut app, [reload_msg()], setup);
     let ticket = cmds
         .iter()

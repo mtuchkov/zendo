@@ -10,7 +10,7 @@ use super::{
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{info, spec, version};
-use crate::docs::notes;
+use crate::text::note_names;
 use crate::text::select::Region;
 use crate::text::worktree;
 use std::path::Path;
@@ -58,7 +58,7 @@ pub(crate) fn note_head(
                     .unwrap_or_else(|| {
                         memo::stamp((info::identity(app), &note.path, editor.version()))
                     });
-                memo::memo("tags", key, 1, || notes::tags_in(&editor.text()))
+                memo::memo("tags", key, 1, || note_names::tags_in(&editor.text()))
             }
         },
         None => memo::memo("tags", memo::text_stamp(note), 1, || note.tags()),

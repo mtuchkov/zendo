@@ -4,9 +4,9 @@
 //! (S75-9), until no write of its path waits (S75-12).
 use super::Docs;
 use crate::core::shared::Ticket;
+use crate::core::shared::note::Note;
 use crate::core::writes::{Msg as WritesMsg, News, Out as WritesOut};
 use crate::core::{app, conflicts, editor, library, shared};
-use crate::docs::notes;
 use crate::text::shared::Shared;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -99,7 +99,7 @@ impl Loads {
 pub(super) fn seen_failed(
     docs: &mut Docs,
     ticket: Ticket,
-    (notes, gone, busy): (&[notes::Note], &[PathBuf], &[PathBuf]),
+    (notes, gone, busy): (&[Note], &[PathBuf], &[PathBuf]),
 ) {
     if docs.library.waiting_load() != Some(ticket) {
         return;

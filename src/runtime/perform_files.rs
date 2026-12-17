@@ -7,6 +7,7 @@ use super::write_locked::{Over, under_lock};
 use crate::core::app::{BaseHash, FileOp, Refusal};
 use crate::docs::{delta, disk, notes};
 use crate::atomic;
+use crate::core::shared::note::Note;
 use crate::atomic::Locked;
 use crate::core::{app, find, library, shared, work as core_work, writes};
 use crate::core::shared::Visible;
@@ -215,8 +216,7 @@ pub(super) fn work(context: &Context, command: core_work::Cmd) -> core_work::New
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
 /// A file longer than `large` is not read whole, except `open`, the open note of the library (A6W-91).
 pub(super) fn load_notes(locks: &Path, dir: &Path, (extra, open): (&[PathBuf], Option<&Path>), large: u64) -> Result<Loaded, String> {
-    let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
-    let (mut all, mut busy) = store.load_all_busy(locks, large).map_err(|error| format!("{error:#}"))?;
+    let (mut all, mut busy) = notes::load_all_busy(dir, locks, large).map_err(|error| format!("{error:#}"))?;
     let read = |path: &Path| !all.iter().any(|note| note.path == path) && (Some(path) == open || !notes::larger_than(path, large));
     let more: Vec<&Path> = extra.iter().map(PathBuf::as_path).chain(open.filter(|open| !extra.iter().any(|path| path == open))).filter(|path| read(path)).collect();
     for path in more {
@@ -231,7 +231,7 @@ pub(super) fn load_notes(locks: &Path, dir: &Path, (extra, open): (&[PathBuf], O
 }
 
 /// The notes of a load, the files that are gone, and the files whose read was busy.
-pub(super) type Loaded = (Vec<notes::Note>, Vec<PathBuf>, Vec<PathBuf>);
+pub(super) type Loaded = (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>);
 
 /// The steps from the names of the core to the names of the files, each with its number and the
 /// name that the core asked it under: a step is for the commands that named its name before it, so

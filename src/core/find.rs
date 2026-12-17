@@ -6,8 +6,8 @@
 use crate::core::shared::Latest;
 use crate::core::shared::find_rules;
 use crate::core::shared::find_rules::FindRules;
+use crate::core::shared::note::Note;
 use crate::docs::grep::{self, Hit};
-use crate::docs::notes::Note;
 use crate::text::code_kinds::CodeKinds;
 use crate::text::{field, markdown};
 use std::collections::{BTreeSet, HashMap};
