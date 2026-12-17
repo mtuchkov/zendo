@@ -151,6 +151,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
             | docs::Out::Editor(
                 Out::Do(_)
                 | Out::History { .. }
+                | Out::ResumeLog { .. }
                 | Out::SaveText(_)
                 | Out::Save
                 | Out::WriteNew

@@ -113,15 +113,8 @@ pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
     let Some(path) = app.docs.writer().path().cloned() else {
         return;
     };
-    let Some(d) = app.docs.logs().get(&info::rel(app, &path)) else {
-        return;
-    };
-    let (log, text) = (d.log.clone(), d.text.clone());
-    files_apply::docs_msg(
-        app,
-        cmds,
-        docs::Msg::Editor(editor::Msg::Resume { log, text }),
-    );
+    let rel = info::rel(app, &path);
+    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::ResumeLog { rel }));
 }
 
 /// The document is on disk in `path`: its loglet goes to `.zendo/db.log.json` (UNDO-4).

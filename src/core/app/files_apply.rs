@@ -27,7 +27,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Editor(editor::Out::Edited | editor::Out::Unused) => {}
         // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
         // where it asks for it (`files::save`).
-        docs::Out::Editor(editor::Out::History { .. } | editor::Out::SaveText(_)) => {}
+        docs::Out::Editor(editor::Out::History { .. } | editor::Out::ResumeLog { .. } | editor::Out::SaveText(_)) => {}
         // A move by words counts as work where the read keys move (`read::move_word`), and a click
         // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
         // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).

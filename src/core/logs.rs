@@ -25,15 +25,24 @@ impl Debug for Logs {
     }
 }
 
+/// The history of a document with the text at its head: what the history keeps, and what it
+/// gives back when the document goes on (UNDO-4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    pub log: Loglet,
+    pub text: Shared,
+}
+
 /// A message of the undo history of the documents.
 #[derive(Debug)]
 pub enum Msg {
-    /// Keep the history `log` of `rel` with its text, at the time of the update.
+    /// Keep the history of `rel`, at the time of the update.
     Put {
         rel: String,
-        log: Loglet,
-        text: Shared,
+        kept: Kept,
     },
+    /// Give the history of `rel` back, when there is one (UNDO-4).
+    Resume(String),
     /// The history of `rel` goes; the history of `old` is the history of `new` now.
     Remove(String),
     Rename {
@@ -49,6 +58,8 @@ pub enum Msg {
 pub enum Out {
     /// The history changed: the history file has to be written again.
     Changed,
+    /// The history of the document that `Msg::Resume` asked for.
+    Resume(Kept),
 }
 
 impl Logs {
@@ -57,8 +68,21 @@ impl Logs {
     /// first.
     pub fn update(&mut self, msg: Msg, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         let changed = match msg {
-            Msg::Put { rel, log, text } => {
-                self.put(rel, log, text, at);
+            Msg::Resume(rel) => {
+                return self
+                    .docs
+                    .get(&rel)
+                    .map(|doc| {
+                        Out::Resume(Kept {
+                            log: doc.log.clone(),
+                            text: doc.text.clone(),
+                        })
+                    })
+                    .into_iter()
+                    .collect();
+            }
+            Msg::Put { rel, kept } => {
+                self.put(rel, kept.log, kept.text, at);
                 true
             }
             Msg::Loaded(saved) => {
