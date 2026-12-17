@@ -253,7 +253,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     let board = board::default_dir().map(|dir| (dir, board::repo_of(&cfg.root)));
     let stats = UserConfig::load().stats();
     let machine = machine(fonts, board, stats);
-    let (mut app, first) = new::init(cfg, &config::settings_of(&user, &atomic::user_locks()), machine, clock::now(), runtime::app_identity(), connect);
+    let (mut app, first) = new::init(cfg, &config::settings_of(&user, &start_locks()), machine, clock::now(), runtime::app_identity(), connect);
     let telemetry = telemetry::Telemetry::for_process(stats);
     let said = start_notices(query::key_problems(&app), &query::cfg(&app).agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
@@ -261,6 +261,12 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     info::flash_red(&mut app, off);
     info::flash_each(&mut app, said);
     Ok((app, terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, ..Default::default() }))
+}
+
+/// The folder of the locks under which the program reads the keymap file at its start: the folder
+/// of the locks of its writes, so a write of a second zendo is met halfway (WRITE-17, A3R-92).
+fn start_locks() -> PathBuf {
+    atomic::user_locks()
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent

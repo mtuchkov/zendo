@@ -1,7 +1,7 @@
 use super::repo_root;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
-use zendo::repo;
+use zendo::{atomic, repo};
 use zendo::runtime::test_folder;
 
 fn scratch(name: &str) -> PathBuf {
@@ -53,4 +53,13 @@ fn the_start_has_a_message_for_each_problem() {
     assert_eq!(said.len(), 3, "{said:?}");
     assert!(said[0].contains("[keys] 2 problem(s)") && said[1].contains("skipped line 5") && said[2].contains("3 note(s)"), "{said:?}");
     assert!(super::start_notices(0, &[], 0).is_empty());
+}
+
+// WRITE-17, A3R-92: the program reads the keymap at its start under its own folder of locks, the
+// folder of the locks of its writes; no empty folder stands for it.
+#[test]
+fn the_program_reads_the_keymap_under_its_folder_of_locks() {
+    let locks = super::start_locks();
+    assert_eq!(locks, atomic::user_locks());
+    assert!(!locks.as_os_str().is_empty() && locks.ends_with("locks"), "{locks:?}");
 }

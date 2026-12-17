@@ -16,7 +16,8 @@ pub struct Settings {
     pub name_models: BTreeMap<String, String>,
     /// `[hint_models]`: the model of the key hints, for each agent (REKEY-6).
     pub hint_models: BTreeMap<String, String>,
-    /// The keymap file that the config names, as the config spells it (REKEY-6).
+    /// The keymap file that the config names, as the config spells it (REKEY-6). `keymap_file` and
+    /// `keymap` are read together, by `setup::config::settings_of`: the keymap is that file.
     pub keymap_file: Option<String>,
     /// The keymap of the user, with what was wrong in the keymap file and in `[keys]`.
     pub keymap: (Keymap, Vec<String>),
