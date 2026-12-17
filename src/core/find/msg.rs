@@ -6,9 +6,9 @@ use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::note::Note;
-use crate::docs::grep;
 use crate::lsp::client::Symbol;
 use crate::text::field::Typed;
+use crate::text::find_grep;
 use crate::text::markdown;
 use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;
@@ -125,7 +125,7 @@ pub enum Msg {
 #[derive(Debug)]
 pub enum News {
     /// What the worker sent: the files of the walk, or the matches of a query (FIND-36).
-    Found(grep::Out),
+    Found(find_grep::Out),
     /// The titles and the text test of files came.
     Titles(Vec<(PathBuf, String, bool)>),
     /// The file of a preview came, with the blocks of its body.

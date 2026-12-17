@@ -4,7 +4,7 @@ use super::Find;
 use super::msg::Out;
 use super::{Cmd, FindMode, WorkerCmd};
 use crate::core::shared::find_rules::Order;
-use crate::docs::grep::{self, DirAsk};
+use crate::text::find_grep::{self, DirAsk};
 use std::path::{Path, PathBuf};
 
 impl Find {
@@ -117,7 +117,7 @@ impl Find {
     /// (FIND-66, FIND-74).
     pub(super) fn page_came(
         &mut self,
-        (paths, hits, end): (Vec<PathBuf>, Vec<grep::Hit>, bool),
+        (paths, hits, end): (Vec<PathBuf>, Vec<find_grep::Hit>, bool),
         to: usize,
     ) {
         self.dir_paths.extend(paths);

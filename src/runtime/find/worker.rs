@@ -3,7 +3,8 @@
 use super::pages::{Kinds, Ordered, Pager};
 use super::{TextFiles, search};
 use crate::core::shared::find_rules::FindRules;
-use crate::docs::grep::{Ask, DirAsk, Out, shown_of};
+use crate::text::find_grep::{Ask, DirAsk, Out};
+use crate::text::find_member::shown_of;
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

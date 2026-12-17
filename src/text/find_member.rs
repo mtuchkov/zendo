@@ -5,6 +5,7 @@ use crate::core::shared::find_rules::{FindRules, Verdict};
 use crate::text::code_kinds::CodeKinds;
 use std::array;
 use std::path::{Path, PathBuf};
+use std::str::SplitWhitespace;
 
 /// A line break in a query: the find panel shows a new line of the selection as this char (FIND-19).
 pub const NEW_LINE: char = '\u{23CE}';
@@ -99,3 +100,52 @@ impl PathQuery {
         )
     }
 }
+
+/// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).
+pub const DEFAULT_ID: &str = "[A-Z][A-Z0-9]*-[0-9]+";
+
+/// The words of the first line of a query across lines, without the marks of headings, quotes,
+/// lists and numbered lists, as the search of lines reads a line (FIND-20).
+pub fn first_words(q: &str) -> SplitWhitespace<'_> {
+    let numbered = |w: &str| {
+        w.strip_suffix(['.', ')'])
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+    };
+    // The marks stand only at the start of the line, as the search of lines reads them.
+    let mut line = q.split(NEW_LINE).next().unwrap_or("").trim_start();
+    loop {
+        let rest = line
+            .trim_start_matches(['#', '>', '-', '*', '+', '•'])
+            .trim_start();
+        let rest = rest
+            .split_whitespace()
+            .next()
+            .filter(|w| numbered(w))
+            .map_or(rest, |w| rest[w.len()..].trim_start());
+        if rest.len() == line.len() {
+            return line.split_whitespace();
+        }
+        line = rest;
+    }
+}
+
+/// The path of `p` as the rules match it: from the root of the repository, the first root; a file
+/// of another root, the notes repo, as `notes/…` (FIND-56).
+pub fn shown_of(roots: &[PathBuf], p: &Path) -> String {
+    let (first, rest) = roots
+        .split_first()
+        .map_or((None, &[][..]), |(f, r)| (Some(f), r));
+    if let Some(rel) = first.and_then(|r| p.strip_prefix(r).ok()) {
+        return rel.to_string_lossy().into_owned();
+    }
+    rest.iter()
+        .find_map(|r| p.strip_prefix(r).ok())
+        .map_or_else(
+            || p.to_string_lossy().into_owned(),
+            |rel| format!("notes/{}", rel.to_string_lossy()),
+        )
+}
+
+#[cfg(test)]
+#[path = "find_member_tests.rs"]
+mod tests;

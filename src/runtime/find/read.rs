@@ -1,12 +1,12 @@
 //! The threads that read the text of the files for one search (ADR 0017): the query compiles once,
 //! and the threads stay for all the chunks of a page of dir (ADR 0038).
 use super::{file, is_md};
-use crate::docs::grep::{Ask, Hit};
+use crate::text::find_grep::{Ask, Hit};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
 use std::path::PathBuf;
 use std::sync::{Mutex, mpsc};
-use crate::docs::grep;
+use crate::text::find_member;
 use std::thread;
 
 /// The query of a search, compiled once: the matcher of the candidate lines and the marks of a
@@ -28,7 +28,7 @@ impl Compiled {
 /// without white space and marks (FIND-20).
 fn prefilter(ask: &Ask) -> Option<RegexMatcher> {
     let source = match ask {
-        Ask::Lines(q) => regex::escape(grep::first_words(q).max_by_key(|w| w.chars().count()).unwrap_or("")),
+        Ask::Lines(q) => regex::escape(find_member::first_words(q).max_by_key(|w| w.chars().count()).unwrap_or("")),
         _ => ask.source(),
     };
     RegexMatcherBuilder::new().case_insensitive(true).build(&source).ok()

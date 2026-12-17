@@ -3,8 +3,8 @@
 //! panel that code opened is open; its rows are the symbols that the server gave, and for the
 //! symbols of the project its query line takes the query and the button `[deps]`.
 use super::{Find, FindItem, FindMode};
-use crate::docs::grep;
 use crate::lsp::client::Symbol;
+use crate::text::find_grep;
 use std::path::{Path, PathBuf};
 
 /// What code asked, and what the server gave: a child of the find panel, which changes it with its
@@ -163,7 +163,7 @@ impl Find {
     pub(super) fn symbol_items(&self) -> Vec<FindItem> {
         let rows = self.symbols.iter().flat_map(|s| s.rows.iter());
         rows.map(|r| {
-            let snippet = grep::Snippet {
+            let snippet = find_grep::Snippet {
                 line: r.place.line,
                 text: r.place.text.trim().to_string(),
                 hits: Vec::new(),

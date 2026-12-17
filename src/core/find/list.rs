@@ -2,8 +2,9 @@
 //! and All as the merge of the other three (FIND-2, FIND-9, FIND-28 to FIND-31, FIND-42). The
 //! panel makes them from its matches and from the library that the root gives it with
 //! `Msg::List`.
-use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf, grep};
+use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf};
 use crate::core::shared::find_rules::Order;
+use crate::text::find_grep;
 use crate::text::find_member::{self, is_md};
 use chrono::{DateTime, Local};
 use std::array;
@@ -45,7 +46,7 @@ struct Row {
     path: PathBuf,
     key: (u8, usize, Reverse<usize>),
     at: Option<DateTime<Local>>,
-    snippets: Vec<grep::Snippet>,
+    snippets: Vec<find_grep::Snippet>,
     /// The match in the path that the row marks, in dir (FIND-68).
     path_hits: Vec<(usize, usize)>,
 }

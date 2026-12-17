@@ -1,8 +1,8 @@
 //! The commands of the find panel, which the docs group gives to the runtime (COMP-6).
 use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
-use crate::docs::grep;
-use crate::docs::grep::DirAsk;
+use crate::text::find_grep;
+use crate::text::find_grep::DirAsk;
 use std::path::PathBuf;
 
 /// A command of the find panel.
@@ -44,7 +44,7 @@ pub enum WorkerCmd {
     /// stops (FIND-40, FIND-62).
     Search {
         seq: u64,
-        ask: grep::Ask,
+        ask: find_grep::Ask,
         dir: Option<DirAsk>,
     },
     /// The next page of dir of the query `seq`: `want` more files of the mode `view` from the place

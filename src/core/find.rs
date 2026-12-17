@@ -7,8 +7,8 @@ use crate::core::shared::Latest;
 use crate::core::shared::find_rules;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::note::Note;
-use crate::docs::grep::{self, Hit};
 use crate::text::code_kinds::CodeKinds;
+use crate::text::find_grep::{self, Hit};
 use crate::text::{field, markdown};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ pub struct FindItem {
     /// When the user opened it, for a recent file.
     pub at: Option<chrono::DateTime<chrono::Local>>,
     /// The lines with a match in the text: the first one is where `enter` opens the file.
-    pub snippets: Vec<grep::Snippet>,
+    pub snippets: Vec<find_grep::Snippet>,
     /// The byte ranges of the match in the path that the row shows, in dir (FIND-68).
     pub path_hits: Vec<(usize, usize)>,
 }

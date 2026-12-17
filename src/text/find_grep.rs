@@ -1,16 +1,12 @@
 //! The values of the search of the find panel that the core and the worker share (ADR 0017,
 //! ADR 0038): what to look for, the matches, and what the worker sends. The worker, with its walk
 //! and its reads of the files, is a service of the runtime; this module does no IO.
-use crate::text::find_member::PathQuery;
 use crate::core::shared::find_rules::FindRules;
 use crate::text::code_kinds::CodeKinds;
-use std::path::{Path, PathBuf};
+use crate::text::find_member::{PathQuery, first_words};
+use std::path::PathBuf;
 use std::sync::Arc;
-use crate::text::find_member::NEW_LINE;
-use std::str::SplitWhitespace;
 
-/// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).
-pub const DEFAULT_ID: &str = "[A-Z][A-Z0-9]*-[0-9]+";
 /// A line with a match.
 #[derive(Clone, Debug)]
 pub struct Snippet {
@@ -45,7 +41,10 @@ pub enum Ask {
     Lines(String),
     /// A requirement ID of one of the patterns that starts with the word, in every text file
     /// (FIND-32, FIND-34).
-    Id { word: String, patterns: Vec<regex::Regex> },
+    Id {
+        word: String,
+        patterns: Vec<regex::Regex>,
+    },
 }
 
 impl Ask {
@@ -58,14 +57,24 @@ impl Ask {
             Ask::Tag(w) => format!("#{}", regex::escape(w)),
             Ask::Id { word, .. } => regex::escape(word),
             // The words of the first line of the query mark the match, with any white space between.
-            Ask::Lines(q) => first_words(q).map(regex::escape).collect::<Vec<_>>().join(r"\s+"),
+            Ask::Lines(q) => first_words(q)
+                .map(regex::escape)
+                .collect::<Vec<_>>()
+                .join(r"\s+"),
         }
     }
 
     /// The marks of a match in a line, without regard to letter case; None for a bad expression.
     pub fn mark(&self) -> Option<regex::Regex> {
         let source = self.source();
-        (!source.is_empty()).then(|| regex::RegexBuilder::new(&source).case_insensitive(true).build().ok()).flatten()
+        (!source.is_empty())
+            .then(|| {
+                regex::RegexBuilder::new(&source)
+                    .case_insensitive(true)
+                    .build()
+                    .ok()
+            })
+            .flatten()
     }
 
     /// The query of the path of the files: the text of the query, none for an ID or a tag
@@ -85,22 +94,6 @@ impl Ask {
     }
 }
 
-/// The words of the first line of a query across lines, without the marks of headings, quotes,
-/// lists and numbered lists, as the search of lines reads a line (FIND-20).
-pub fn first_words(q: &str) -> SplitWhitespace<'_> {
-    let numbered = |w: &str| w.strip_suffix(['.', ')']).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
-    // The marks stand only at the start of the line, as the search of lines reads them.
-    let mut line = q.split(NEW_LINE).next().unwrap_or("").trim_start();
-    loop {
-        let rest = line.trim_start_matches(['#', '>', '-', '*', '+', '•']).trim_start();
-        let rest = rest.split_whitespace().next().filter(|w| numbered(w)).map_or(rest, |w| rest[w.len()..].trim_start());
-        if rest.len() == line.len() {
-            return line.split_whitespace();
-        }
-        line = rest;
-    }
-}
-
 /// What a search of dir asks besides its query: the mode in view (3: All), and the number of its
 /// files that make the page.
 #[derive(Clone, Debug)]
@@ -117,7 +110,11 @@ pub enum Out {
     Rules { open: u64, rules: Box<FindRules> },
     /// The files of the repository, for the search by path while the panel is open (FIND-39), with
     /// their paths in lower case as the rules match them, made on the worker (FIND-36, FIND-56).
-    Files { open: u64, files: Arc<[PathBuf]>, lower: Vec<String> },
+    Files {
+        open: u64,
+        files: Arc<[PathBuf]>,
+        lower: Vec<String>,
+    },
     /// Which files are code, when the walk read the syntaxes (FIND-50).
     Code { open: u64, code: CodeKinds },
     /// The matches in the text for the query with this number.
@@ -126,19 +123,17 @@ pub enum Out {
     /// the `more` that asked for it, none for the first page of the query (FIND-75). A place is an
     /// index in the order of dir: the page went from the place `from`, which the panel sent, to the
     /// place `to`, after its last file, where the next page starts (FIND-74).
-    Page { seq: u64, fill: Option<u64>, from: usize, to: usize, paths: Vec<PathBuf>, hits: Vec<Hit>, end: bool },
-}
-
-/// The path of `p` as the rules match it: from the root of the repository, the first root; a file
-/// of another root, the notes repo, as `notes/…` (FIND-56).
-pub fn shown_of(roots: &[PathBuf], p: &Path) -> String {
-    let (first, rest) = roots.split_first().map_or((None, &[][..]), |(f, r)| (Some(f), r));
-    if let Some(rel) = first.and_then(|r| p.strip_prefix(r).ok()) {
-        return rel.to_string_lossy().into_owned();
-    }
-    rest.iter().find_map(|r| p.strip_prefix(r).ok()).map_or_else(|| p.to_string_lossy().into_owned(), |rel| format!("notes/{}", rel.to_string_lossy()))
+    Page {
+        seq: u64,
+        fill: Option<u64>,
+        from: usize,
+        to: usize,
+        paths: Vec<PathBuf>,
+        hits: Vec<Hit>,
+        end: bool,
+    },
 }
 
 #[cfg(test)]
-#[path = "grep_tests.rs"]
+#[path = "find_grep_tests.rs"]
 mod tests;

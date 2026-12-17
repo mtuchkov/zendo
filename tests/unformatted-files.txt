@@ -216,8 +216,6 @@ src/core/watch_limit_tests.rs
 src/docs/delta.rs
 src/docs/delta_tests.rs
 src/docs/disk_tests.rs
-src/docs/grep.rs
-src/docs/grep_tests.rs
 src/docs/link_find.rs
 src/docs/search.rs
 src/docs/search_lines_tests.rs

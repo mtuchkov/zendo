@@ -4,7 +4,7 @@
 use super::Find;
 use super::msg::Out;
 use crate::core::shared::find_rules::Order;
-use crate::docs::grep::{self, Ask, Hit};
+use crate::text::find_grep::{self, Ask, Hit};
 use crate::text::find_member;
 use std::cmp::Reverse;
 use std::mem;
@@ -74,7 +74,7 @@ impl Find {
     /// The path of `p` that the rules and the query match: a note of the notes repo as `notes/…`
     /// (FIND-18, FIND-56).
     pub(crate) fn shown(&self, p: &Path) -> String {
-        grep::shown_of(&self.roots.0, p)
+        find_member::shown_of(&self.roots.0, p)
     }
 
     /// The path of `p` from the root of the repository, the first root of the walk.
@@ -177,9 +177,9 @@ impl Find {
 
     /// What the worker sent: the rules, the files and the kinds of this open of the panel, the hits
     /// of the last query; the list follows.
-    pub(super) fn found(&mut self, out: grep::Out, open: bool) -> Vec<Out> {
+    pub(super) fn found(&mut self, out: find_grep::Out, open: bool) -> Vec<Out> {
         match out {
-            grep::Out::Rules { open: n, rules } if open && n == self.opened => {
+            find_grep::Out::Rules { open: n, rules } if open && n == self.opened => {
                 // The order of the settings of this open, unless the user switched it (FIND-60).
                 let order = if self.switched {
                     self.order
@@ -195,7 +195,7 @@ impl Find {
                 }
                 self.kinds_changed();
             }
-            grep::Out::Files {
+            find_grep::Out::Files {
                 open: n,
                 files,
                 lower,
@@ -203,15 +203,15 @@ impl Find {
                 self.files = Some(files.to_vec());
                 self.walked(lower);
             }
-            grep::Out::Code { open: n, code } if open && n == self.opened => {
+            find_grep::Out::Code { open: n, code } if open && n == self.opened => {
                 self.code = code;
                 self.kinds_changed();
             }
-            grep::Out::Hits { seq, hits } if seq == self.seq => {
+            find_grep::Out::Hits { seq, hits } if seq == self.seq => {
                 self.rank_hits(hits);
                 self.running = false;
             }
-            grep::Out::Page {
+            find_grep::Out::Page {
                 seq,
                 fill,
                 from,

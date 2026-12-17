@@ -3,7 +3,8 @@
 use super::read::{self, Compiled};
 use super::{TextFiles, reads};
 use crate::text::find_member::{self, PathQuery};
-use crate::docs::grep::{Ask, Hit, shown_of};
+use crate::text::find_grep::{Ask, Hit};
+use crate::text::find_member::shown_of;
 use crate::core::shared::find_rules::FindRules;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -1,8 +1,8 @@
 //! The search of the find panel, off the UI thread, with the search engine of ripgrep (ADR 0017):
 //! one worker walks the repository when the panel opens and searches the text of the files on the
 //! disk for each query. It keeps no copy of the text (FIND-36 to FIND-40). The values that the core
-//! and the worker share are in `docs::grep`.
-use crate::docs::grep::{Ask, Hit};
+//! and the worker share are in `text::find_grep`.
+use crate::text::find_grep::{Ask, Hit};
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
 use crate::atomic;
