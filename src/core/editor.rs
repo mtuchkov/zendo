@@ -127,6 +127,10 @@ pub enum Msg {
     Resume { log: Loglet, text: text_shared::Shared },
     /// The history goes to the store: the editor gives it (UNDO-4).
     History,
+    /// Write mode begins on the document `rel`, the one that the editor holds: the editor asks for
+    /// its stored history, which comes back as `Resume` (UNDO-4, UNDO-6). The editor does not check
+    /// `rel`: the sender names the document of the editor.
+    ResumeLog { rel: String },
     /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
     SaveText,
     /// The user saves the editor: the parent writes its text (WRITE-2). A step of a test with no
@@ -176,6 +180,8 @@ pub enum Out {
     Unused,
     /// The history of the document and the text that it ends with.
     History { log: Loglet, text: text_shared::Shared },
+    /// The editor asks for the stored history of the document `rel`.
+    ResumeLog { rel: String },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
     SaveText((text_shared::Shared, bool)),
     /// Save the editor (WRITE-2); write a new note.
@@ -279,6 +285,7 @@ fn shared(e: &mut Editor, msg: Msg) -> Result<Vec<Out>, Msg> {
             let (log, text) = e.history();
             vec![Out::History { log, text }]
         }
+        Msg::ResumeLog { rel } => vec![Out::ResumeLog { rel }],
         Msg::SaveText => vec![Out::SaveText(e.saved_text())],
         Msg::Save => vec![Out::Save],
         Msg::WriteNew => vec![Out::WriteNew],

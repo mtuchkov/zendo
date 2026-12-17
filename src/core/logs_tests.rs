@@ -1,5 +1,5 @@
 //! The undo history of the documents alone (COMP-4; docs/zendo/panes/text-input/undo-documents.md).
-use super::{Logs, MAX_DOCS, Msg, Out};
+use super::{Kept, Logs, MAX_DOCS, Msg, Out};
 use crate::text::loglet::Loglet;
 use crate::text::ot::Op;
 
@@ -12,8 +12,10 @@ fn loglet(a: &str, b: &str) -> Loglet {
 fn put(rel: &str) -> Msg {
     Msg::Put {
         rel: rel.into(),
-        log: loglet("a", "ab"),
-        text: "ab".into(),
+        kept: Kept {
+            log: loglet("a", "ab"),
+            text: "ab".into(),
+        },
     }
 }
 
@@ -102,8 +104,10 @@ fn the_oldest_documents_go() {
         let at = start + chrono::Duration::seconds(i as i64);
         let msg = Msg::Put {
             rel: format!("docs/{i}.md"),
-            log: loglet("", "x"),
-            text: "x".into(),
+            kept: Kept {
+                log: loglet("", "x"),
+                text: "x".into(),
+            },
         };
         assert_eq!(logs.update(msg, at), [Out::Changed]);
     }
@@ -119,9 +123,28 @@ fn an_empty_loglet_goes() {
     let mut logs = with("docs/a.md");
     let empty = Msg::Put {
         rel: "docs/a.md".into(),
-        log: Loglet::default(),
-        text: "ab".into(),
+        kept: Kept {
+            log: Loglet::default(),
+            text: "ab".into(),
+        },
     };
     assert_eq!(logs.update(empty, chrono::Local::now()), [Out::Changed]);
     assert!(logs.get("docs/a.md").is_none());
+}
+
+// COMP-4, UNDO-4: the history gives back the loglet and the text of a document that it keeps, and
+// says nothing of a document that it does not keep.
+#[test]
+fn the_history_gives_back_the_loglet_of_a_document() {
+    let mut logs = with("docs/a.md");
+    let now = chrono::Local::now();
+    let kept = Kept {
+        log: loglet("a", "ab"),
+        text: "ab".into(),
+    };
+    assert_eq!(
+        logs.update(Msg::Resume("docs/a.md".into()), now),
+        [Out::Resume(kept)]
+    );
+    assert!(logs.update(Msg::Resume("docs/b.md".into()), now).is_empty());
 }

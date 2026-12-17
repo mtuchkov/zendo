@@ -337,10 +337,26 @@ fn the_group_says_when_the_undo_history_changes() {
     assert!(d.update(gone("docs/a.md"), testing::now()).is_empty(), "no history to go");
     let mut log = Loglet::default();
     log.record(ot::Op::diff("a", "ab"));
-    let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into() }), testing::now());
+    let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), kept: logs::Kept { log, text: "ab".into() } }), testing::now());
     assert!(matches!(&put[..], [Out::Logs]), "{put:?}");
     assert!(d.logs().get("docs/a.md").is_some(), "the history of the document");
     assert!(matches!(&d.update(gone("docs/a.md"), testing::now())[..], [Out::Logs]));
+}
+
+// COMP-3, COMP-7, UNDO-4, UNDO-6: the group gives the stored history to its editor, which holds a
+// file that changed since the save; a document with no history changes nothing.
+#[test]
+fn the_group_resumes_the_stored_history_in_its_editor() {
+    let mut d = Docs::default();
+    let (path, at) = (PathBuf::from("/r/docs/a.md"), testing::now());
+    d.update(Msg::Editor(editor::Msg::StartOn { text: "theirs note mine".into(), path }), at);
+    let mut log = Loglet::default();
+    log.record(ot::Op::diff("note", "note mine"));
+    d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), kept: logs::Kept { log, text: "note mine".into() } }), at);
+    assert!(d.update(Msg::Editor(editor::Msg::ResumeLog { rel: "docs/b.md".into() }), at).is_empty());
+    assert!(!d.writer().editor().external_next(), "no history for this name: the editor stays");
+    d.update(Msg::Editor(editor::Msg::ResumeLog { rel: "docs/a.md".into() }), at);
+    assert!(d.writer().editor().external_next(), "the history is the editor's: the file changed after it");
 }
 
 // COMP-6, COMP-7, WRITE-26: a write that met a backup that waits is news of the writes; the group,
@@ -557,7 +573,7 @@ fn each_child_takes_the_time_that_the_group_got() {
     assert_eq!(d.writer().last_edit(), Some(at.instant), "the touch is of the instant");
     let mut log = Loglet::default();
     log.record(ot::Op::diff("a", "ab"));
-    d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), log, text: "ab".into() }), at);
+    d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), kept: logs::Kept { log, text: "ab".into() } }), at);
     assert_eq!(d.logs().get("docs/a.md").map(|doc| doc.at), Some(at.local), "the save is of the local time");
     let quick = core_shared::At { instant: at.instant + Duration::from_millis(150), ..at };
     assert_eq!(table_presses(&mut d, at, quick), (4, 10), "the read view takes the instant: a quick second press goes on");

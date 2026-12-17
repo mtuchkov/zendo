@@ -342,13 +342,31 @@ impl Docs {
         Some(vec![loads::write(self, path, merged, (Some(disk.into()), false, false))])
     }
 
+    /// What the editor tells: it asks for the stored history of its document, which the store gives
+    /// back to the editor (UNDO-4, UNDO-6); the rest goes on as the editor said it.
+    fn editor_told(&mut self, out: editor::Out, at: core_shared::At) -> Vec<Out> {
+        match out {
+            editor::Out::ResumeLog { rel } => self.update(Msg::Logs(logs::Msg::Resume(rel)), at),
+            out => vec![editor_said(out)],
+        }
+    }
+
+    /// What the store of the histories tells: the history file is to be written again, or the
+    /// history of a document goes on in the editor (UNDO-4).
+    fn logs_said(&mut self, out: logs::Out, at: core_shared::At) -> Vec<Out> {
+        match out {
+            logs::Out::Changed => vec![Out::Logs],
+            logs::Out::Resume(logs::Kept { log, text }) => self.update(Msg::Editor(editor::Msg::Resume { log, text }), at),
+        }
+    }
+
     /// The history of the editor goes to the store of the histories.
     fn keep_log(&mut self, rel: String, at: core_shared::At) -> Vec<Out> {
         let outs = editor::update(&mut self.writer, editor::Msg::History, at);
         let Some((log, text)) = outs.into_iter().find_map(|o| if let editor::Out::History { log, text } = o { Some((log, text)) } else { None }) else {
             return vec![];
         };
-        self.update(Msg::Logs(logs::Msg::Put { rel, log, text }), at)
+        self.update(Msg::Logs(logs::Msg::Put { rel, kept: logs::Kept { log, text } }), at)
     }
 
 
@@ -399,7 +417,7 @@ impl Docs {
             Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
             Msg::Writes(writes::Msg::News(writes::News::Ended { path, done })) => loads::ended(self, path, done),
             Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
-            Msg::Logs(msg) => self.logs.update(msg, at.local).into_iter().map(|logs::Out::Changed| Out::Logs).collect(),
+            Msg::Logs(msg) => self.logs.update(msg, at.local).into_iter().flat_map(|out| self.logs_said(out, at)).collect(),
             Msg::Field { at: FieldAt::Find, msg } => self.find.update(field_of_find(msg)).into_iter().map(find_said).collect(),
             Msg::Field { at: FieldAt::Filter, msg } => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), at),
             Msg::Field { at: FieldAt::Prompt, msg } => library_feed::update(self, field::field_of_library(msg), at),
@@ -407,7 +425,7 @@ impl Docs {
             Msg::Tree(msg) => tree_feed::tree_update(self, msg, at),
             Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),
             Msg::Reader(msg) => read::update(&mut self.writer, msg, at.instant).into_iter().map(editor_said).collect(),
-            Msg::Editor(msg) => editor::update(&mut self.writer, msg, at).into_iter().map(editor_said).collect(),
+            Msg::Editor(msg) => editor::update(&mut self.writer, msg, at).into_iter().flat_map(|out| self.editor_told(out, at)).collect(),
         }
     }
 }

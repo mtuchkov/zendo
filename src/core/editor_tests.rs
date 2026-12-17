@@ -265,3 +265,13 @@ fn a_new_note_goes_to_the_parent() {
     assert_eq!(update(&mut w, Msg::WriteNew, testing::now()), [Out::WriteNew]);
     assert_eq!(w.editor().text(), "a note\n");
 }
+
+// COMP-4, UNDO-4, UNDO-6: the editor alone asks for the stored history of its document, and
+// changes nothing of its own.
+#[test]
+fn the_editor_asks_for_the_history_of_its_document() {
+    let mut w = writer("note");
+    let out = update(&mut w, Msg::ResumeLog { rel: "docs/a.md".into() }, testing::now());
+    assert_eq!(out, [Out::ResumeLog { rel: "docs/a.md".into() }]);
+    assert_eq!(w.editor().text(), "note");
+}
