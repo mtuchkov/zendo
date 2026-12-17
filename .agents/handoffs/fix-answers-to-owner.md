@@ -48,16 +48,15 @@ then a critic with a fresh context. Fix every finding, low ones too. Then push a
 
 ## State of 2026-12-16, night
 
-The stack: #357 (#319, #354) → #358 (#233) → #359 (approvals of #296, #297, #323) → #361 (#302) → `docs/pillars` (ADR 0045, no PR) → #365 (#360) → #367 (#362) → #368 (#356) → `refactor/legacy-io-seam` (#188, one PR, not pushed yet). Beside: #366 (#293) on `format/src-18`; merge it into `main` before #294.
+The stack: #357 (#319, #354) → #358 (#233) → #359 (approvals of #296, #297, #323) → #361 (#302) → `docs/pillars` (ADR 0045, no PR) → #365 (#360) → #367 (#362) → #368 (#356) → `refactor/legacy-io-seam` (#370, #188). Beside: #366 (#293) on `format/src-18`; merge it into `main` before #294.
 
-#188, by steps of its plan (comment on #188; milestone `docs/milestones/legacy-io-and-seam.md`):
-- Step 1 (f79f66e1, 0c2f9bfc, a43973a5): `tea_tests_past_update` = 159 → 158, calls only; `by_design` items for it and for `parent_doors` (no new issues). Accepted.
-- Step 2 (56e36898, 6080094b): 38 → 35. Accepted.
-- Step 3 (0a4e6765, 0bb09595): 35 → 28; the core component `ending`. Accepted.
-- Step 4 (2a7cc167): 28 → 24; rejected for the time of `send_step` (finding 1 of the critic); the fix goes with step 5.
-- Step 5 (in progress): the methods of PR 5, the 7 moved from step 4, `docs_msg` (a `Send` message that the core turns into `docs::Msg`).
-- Then steps 6, 7 (with the pure helpers and the counters of the view, attention_msg, open_file/finish), 19–23, 8–11, 12–18.
-- The PR body of #188 names: the deviation of step 2 (`new_text` to `src/text`), the extension of step 7, `by_design` in place of issues, the decisions D1–D3, and the approval lines of `/data0/tmp/body-188.md`.
+#188 (state of 2026-12-17, morning): the code is complete on `refactor/legacy-io-seam`, pushed as draft PR #370 (base `fix/backup-link-config`, head 69a5a902). Its body holds the records of all steps, the deviations and the perf table; the step notes are in `/data0/tmp/s4-plan-notes.md`.
+- `graph_core_to_io` 371 → 0, `tea_runtime_past_update` 38 → 0, `tea_tests_past_update` 217 → 0, `parent_doors` 26 → 3, `graph_cross_edges` 1230 → 979.
+- Deviation from D2: `parent_doors` ends at 3, not 2: `keys` stays public (its query adds a pair to `keys::Keymap`; `keys` names `KeyCode::`, KEYMAP-5; three offsets each raised another number). Tell the user at the review of #370.
+- Perf (BUDGET-1 tests of #369, ported to this branch in `/data0/tmp/perf-tool-188`; script `/data0/tmp/perf-compare-local.sh`): each step of debed68d within its gate (`/data0/tmp/s4-perf-188.out`).
+- #370 gets no CI while its base is not `main`; run `cargo +1.100.1 clippy --all-targets --target-dir target/ci-clippy -- -D warnings` before each push.
+- Before #370 leaves draft: `.boyscout/pr-370.boyscout` (parts I to III), and the stack below merged.
+- Out of scope, no ticket: the IDs `A3R-*` in 35 files name no requirement of a specification.
 
 Plan lines with no issue (rule: no new tickets):
 - MSG-3 leftovers: `hold::Msg::Tick(Instant)`, `hold::Msg::Start { at }`; `app::chat_view_msg::ViewMsg::{Follow, Key, Fit}` hold `now`; `names::Msg::Check { now }`.
