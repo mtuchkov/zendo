@@ -63,24 +63,22 @@ pub enum Out {
 }
 
 impl Logs {
+    /// The stored history of the document `rel`, if it has one.
+    fn resume(&self, rel: &str) -> Option<Out> {
+        self.docs.get(rel).map(|doc| {
+            Out::Resume(Kept {
+                log: doc.log.clone(),
+                text: doc.text.clone(),
+            })
+        })
+    }
+
     /// The history after the message (MODEL-4). `at`: the time of the save, which the root
     /// brought (MSG-3): the history keeps it as `DocLog::at`, and the document saved first goes
     /// first.
     pub fn update(&mut self, msg: Msg, at: chrono::DateTime<chrono::Local>) -> Vec<Out> {
         let changed = match msg {
-            Msg::Resume(rel) => {
-                return self
-                    .docs
-                    .get(&rel)
-                    .map(|doc| {
-                        Out::Resume(Kept {
-                            log: doc.log.clone(),
-                            text: doc.text.clone(),
-                        })
-                    })
-                    .into_iter()
-                    .collect();
-            }
+            Msg::Resume(rel) => return self.resume(&rel).into_iter().collect(),
             Msg::Put { rel, kept } => {
                 self.put(rel, kept.log, kept.text, at);
                 true
