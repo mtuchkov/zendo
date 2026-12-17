@@ -8,12 +8,11 @@
 use super::{Agent, Msg, Out, view};
 use crate::core::chat_input::Msg as ChatMsg;
 use crate::core::images::{self, IMAGE_PREFIX};
-use crate::core::shared::agent::{Choice, Cmd, DiffView, Event};
+use crate::core::shared::agent::{Choice, Cmd, Event};
 use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
-use crate::core::side_chats::ForkEdit;
 use crate::core::transcript::Msg as TMsg;
 use crate::core::{jobs, link, side_chats, transcript};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// What the group heard from the agent that the root does with the data of the root: the docs,
 /// the profile, the state, the attention and the side chats that the root keeps (COMP-3).
@@ -162,23 +161,18 @@ impl Agent {
         else {
             return self.thread_event(e, at, out);
         };
-        let blind = diffs.is_empty() && matches!(kind.as_str(), "edit" | "delete" | "move");
-        let paths = files_of(&self.root, diffs);
-        let tree = side_chats::fork_tree(&self.root, id);
-        let edit = ForkEdit {
+        let permission = side_chats::Permission {
+            id,
             key,
             request,
             title,
+            kind,
+            diffs,
             choices,
-            tree,
-            paths,
-            blind,
+            root: self.root.clone(),
         };
-        self.route(
-            Msg::Sides(side_chats::Msg::AskEdit(Box::new(edit))),
-            at,
-            out,
-        );
+        let msg = side_chats::Msg::Permission(Box::new(permission));
+        self.route(Msg::Sides(msg), at, out);
     }
 
     /// The agent told its name, and whether it takes images in a prompt and forks sessions.
@@ -296,11 +290,6 @@ fn in_root(root: &Path, p: String) -> String {
         .strip_prefix(root)
         .map(|r| r.display().to_string());
     inside.unwrap_or(p)
-}
-
-/// The files of the diffs of an edit, from the root of the repository.
-fn files_of(root: &Path, diffs: Vec<DiffView>) -> Vec<PathBuf> {
-    diffs.into_iter().map(|d| root.join(d.path)).collect()
 }
 
 /// A shell command of the thread `key` that a policy blocked, as an item of the thread.

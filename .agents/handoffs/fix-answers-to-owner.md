@@ -64,6 +64,18 @@ Plan lines with no issue (rule: no new tickets):
 - ADR 0044: fork 4-7 is closed; its 8 commits on the local branch `docs/panic-stops-zendo` are not pushed. Take them over after #188: merge into the top, check, critic, push, PR.
 - Then: the end of #187; #363 with #301; #191 cut by layer.
 
+## State of 2026-12-17, afternoon
+
+Above #370 the stack holds one draft pull request per leaf ticket, each on the one before: #371 (#280, part; `Refs`), #372 (#217), #373 (#216, part; `Refs`), #374 (#250), #375 (#321), #376 (#305), #377 (#283), #378 (#275, top: `refactor/fork-edit-in-side-chats`). Each had a full check of its exact tree and critics until ACCEPT; the bodies are in `/data0/tmp/pr-*.md`, the running notes in `/data0/tmp/s4-plan-notes.md`, the epic table in `/data0/tmp/s4-table.md`.
+
+Open questions for the user (asked in chat, no answer yet; defaults hold):
+- ADR 0044 (branch `fix/panic-stops-zendo`, 23fb21bf, local only): the honest form raises `graph_cross_edges` 979 → 982 (patch `/data0/tmp/s4-adr44-honest.patch`). Default: it waits.
+- #280: the two other moves raise keys (table in #371). Default: they wait, #280 stays open.
+- #216: no requirement states the cut of the echo of a command that zendo sends. Default: none is added.
+
+Out of scope, no ticket: the IDs `A3R-*` and `A6W-*` name no requirement of a table (#370, #377).
+Next candidates: #268, #270, #278, #287, #290, #310, #312, #314, #316 (reads of the root; measure first, stop on a rise).
+
 ## What to watch
 
 - **Graph numbers.** Splitting a core file raises `graph_*`. A number that drops only because a type name left the source is a fake drop.

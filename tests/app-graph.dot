@@ -1885,6 +1885,7 @@ digraph app {
     "core::side_chats::forks::Cmd" [label="Cmd"];
     "core::side_chats::forks::Told" [label="Told"];
     "core::side_chats::forks::ForkEdit" [label="ForkEdit"];
+    "core::side_chats::forks::Permission" [label="Permission"];
     "core::side_chats::forks::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::side_chats::names" {
@@ -4339,7 +4340,6 @@ digraph app {
   "core::agent::event::To" -> "core::transcript::Msg" [label="has"];
   "core::agent::event::fn" -> "core::agent::Agent" [label="uses"];
   "core::agent::event::fn" -> "core::agent::Out" [label="uses"];
-  "core::agent::event::fn" -> "core::shared::agent::DiffView" [label="uses"];
   "core::agent::event::fn" -> "core::shared::agent::Event" [label="uses"];
   "core::agent::event::fn" -> "core::shared::At" [label="uses"];
   "core::agent::event::fn" -> "core::shared::Item" [label="uses"];
@@ -4403,7 +4403,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::At" [label="uses"];
   "core::agent::Agent" -> "core::shared::ToolUse" [label="uses"];
   "core::agent::Agent" -> "core::shared::Ask" [label="uses"];
-  "core::agent::Agent" -> "core::side_chats::forks::ForkEdit" [label="uses"];
+  "core::agent::Agent" -> "core::side_chats::forks::Permission" [label="uses"];
   "core::agent::Agent" -> "core::side_chats::names::fn" [label="uses"];
   "core::agent::Agent" -> "core::side_chats::fn" [label="uses"];
   "core::agent::Agent" -> "core::side_chats::SideChats" [label="has"];
@@ -9169,8 +9169,13 @@ digraph app {
   "core::side_chats::forks::Cmd" -> "core::side_chats::forks::ForkEdit" [label="has"];
   "core::side_chats::forks::Told" -> "core::side_chats::forks::ForkEdit" [label="has"];
   "core::side_chats::forks::ForkEdit" -> "core::shared::agent::Choice" [label="has"];
+  "core::side_chats::forks::Permission" -> "core::shared::agent::DiffView" [label="has"];
+  "core::side_chats::forks::Permission" -> "core::shared::agent::Choice" [label="has"];
   "core::side_chats::forks::fn" -> "core::side_chats::forks::Told" [label="uses"];
   "core::side_chats::forks::fn" -> "core::side_chats::forks::ForkEdit" [label="uses"];
+  "core::side_chats::forks::fn" -> "core::side_chats::forks::Permission" [label="reads"];
+  "core::side_chats::forks::fn" -> "core::side_chats::forks::Permission" [label="uses"];
+  "core::side_chats::forks::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::side_chats::forks::fn" -> "core::side_chats::fn" [label="uses"];
   "core::side_chats::forks::fn" -> "core::side_chats::Out" [label="uses"];
   "core::side_chats::names::fn" -> "text::session_ids::fn" [label="uses"];
@@ -9190,7 +9195,7 @@ digraph app {
   "core::side_chats::SideChats" -> "text::session_ids::fn" [label="uses"];
   "core::side_chats::Msg" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Msg" -> "core::side_chats::forks::Told" [label="has"];
-  "core::side_chats::Msg" -> "core::side_chats::forks::ForkEdit" [label="has"];
+  "core::side_chats::Msg" -> "core::side_chats::forks::Permission" [label="has"];
   "core::side_chats::Out" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Out" -> "core::side_chats::forks::Cmd" [label="has"];
   "core::status::Status" -> "core::status::fn" [label="uses"];

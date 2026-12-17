@@ -27,7 +27,7 @@ pub const FORK_ASK: u64 = 1 << 61;
 mod forks;
 mod names;
 mod tabs;
-pub use forks::{Cmd, ForkEdit, Told};
+pub use forks::{Cmd, ForkEdit, Permission, Told};
 pub use names::{
     BOUNDARY, fork_boundary, fork_id, fork_key, fork_tree, is_side, is_tab, side_key, strip_fork,
     strip_side,
@@ -170,8 +170,10 @@ pub enum Msg {
     /// Ask the runtime which of the checkouts `dirs` has changes that are not committed (FORK-19,
     /// HISTORY-12); the answer names `ticket`.
     AskDirty { dirs: Vec<PathBuf>, ticket: u64 },
-    /// Ask the runtime whether an edit of a fork stays in its worktree (FORK-10).
-    AskEdit(Box<ForkEdit>),
+    /// A permission request of the agent of the fork `id`, as the agent told it, with the root of
+    /// the repository: the side chats build the edit of the fork and ask the runtime whether it
+    /// stays in its worktree (FORK-10).
+    Permission(Box<Permission>),
     /// The answer of the runtime about the checkouts of the forks (COMP-6).
     Told(Told),
     /// An event of the agent came for the thread `key`: it is late when its side chat is closed.
@@ -278,7 +280,7 @@ impl SideChats {
                 ticket,
             })),
             Msg::AskDirty { dirs, ticket } => Some(Out::Ask(Cmd::Dirty { dirs, ticket })),
-            Msg::AskEdit(edit) => Some(Out::Ask(Cmd::Edit(edit))),
+            Msg::Permission(p) => Some(Out::Ask(Cmd::Edit(forks::edit_of(*p)))),
             Msg::Told(told) => Some(forks::told(told)),
             Msg::Late(key) => {
                 (is_side(&key) && self.session_of(&key).is_none()).then_some(Out::Late(key))

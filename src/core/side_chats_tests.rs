@@ -1,9 +1,10 @@
 use super::{
-    BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, Instant, MOST, Msg, Out, Outgoing, SESSIONS, Side,
-    SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
+    BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, Instant, MOST, Msg, Out, Outgoing, Permission,
+    SESSIONS, Side, SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
 };
 use crate::core::shared::agent;
 use crate::text::session_ids as ids;
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// Open a side chat of session `s`: its key.
@@ -269,6 +270,65 @@ fn fork_edit() -> Box<ForkEdit> {
     })
 }
 
+/// The permission request of the agent of fork `0-1`, as the group tells it: plain data.
+fn permission(diffs: Vec<agent::DiffView>, kind: &str) -> Msg {
+    Msg::Permission(Box::new(Permission {
+        id: ids::fork(0, 1),
+        key: "(fork 0-1)".into(),
+        request: 4,
+        title: "Edit a.rs".into(),
+        kind: kind.into(),
+        diffs,
+        choices: fork_edit().choices,
+        root: "/r".into(),
+    }))
+}
+
+// FORK-10: the side chats build the edit of a fork from the plain data of its permission request:
+// the files of its diffs from the root, and the worktree of the fork; an edit that shows no file
+// may go anywhere.
+#[test]
+fn a_permission_of_a_fork_becomes_its_edit() {
+    let mut s = SideChats::default();
+    let diff = agent::DiffView {
+        path: "a.rs".into(),
+        old: None,
+        new: "x".into(),
+    };
+    let out = s.update(permission(vec![diff], "edit"));
+    let [Out::Ask(Cmd::Edit(e))] = &out[..] else {
+        panic!("{out:?}");
+    };
+    assert_eq!(e.key, "(fork 0-1)");
+    assert_eq!(e.tree, PathBuf::from("/r/.worktrees/0-1"));
+    assert_eq!(e.paths, vec![PathBuf::from("/r/a.rs")]);
+    assert!(!e.blind);
+    assert_eq!((e.request, e.title.as_str()), (4, "Edit a.rs"));
+    let ids: Vec<(&str, &str, bool, bool)> = e
+        .choices
+        .iter()
+        .map(|c| (c.id.as_str(), c.name.as_str(), c.allow, c.always))
+        .collect();
+    let want = [
+        ("always", "always name", true, true),
+        ("once", "once name", true, false),
+        ("no", "no name", false, false),
+    ];
+    assert_eq!(ids, want);
+    for (kind, blind) in [
+        ("edit", true),
+        ("delete", true),
+        ("move", true),
+        ("read", false),
+    ] {
+        let out = s.update(permission(Vec::new(), kind));
+        assert!(
+            matches!(&out[..], [Out::Ask(Cmd::Edit(e))] if e.blind == blind && e.paths.is_empty()),
+            "{kind}: {out:?}"
+        );
+    }
+}
+
 // FORK-10, ASK-1: an edit of a fork inside its worktree goes at once, with the choice that allows
 // it once; the side chats tell their parent the answer for the agent.
 #[test]
@@ -352,7 +412,7 @@ fn the_answers_about_the_checkouts_keep_their_ticket() {
         matches!(&asked[..], [Out::Ask(Cmd::Dirty { dirs, ticket: 8 })] if dirs.len() == 1),
         "{asked:?}"
     );
-    let asked = s.update(Msg::AskEdit(fork_edit()));
+    let asked = s.update(permission(Vec::new(), "edit"));
     assert!(
         matches!(&asked[..], [Out::Ask(Cmd::Edit(e))] if e.request == 4),
         "{asked:?}"
