@@ -211,7 +211,7 @@ fn the_light_model_gets(base: &Path, env: &AgentEnv, want: &str) {
     };
     assert!(api::usable(&api));
     assert_eq!(
-        api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(),
+        api::ask(&api, &api::LightAsk::Keys(1), "q", None).as_deref(),
         Ok("ok")
     );
     let lines = fs::read_to_string(&light).unwrap();

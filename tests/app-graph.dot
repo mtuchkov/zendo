@@ -18,7 +18,7 @@ digraph app {
   }
   subgraph "cluster_agent::api::ask" {
     label="agent::api::ask";
-    "agent::api::ask::Question" [label="Question"];
+    "agent::api::ask::LightAsk" [label="LightAsk"];
     "agent::api::ask::fn" [label="fn", shape=note];
   }
   subgraph "cluster_agent::api::cli" {
@@ -4161,8 +4161,8 @@ digraph app {
   "agent::acp::fn" -> "core::shared::agent::Choice" [label="uses"];
   "agent::acp::fn" -> "core::shared::agent::Event" [label="uses"];
   "agent::acp::fn" -> "core::shared::agent::Command" [label="uses"];
-  "agent::api::ask::Question" -> "agent::api::ask::fn" [label="uses"];
-  "agent::api::ask::fn" -> "agent::api::ask::Question" [label="uses"];
+  "agent::api::ask::LightAsk" -> "agent::api::ask::fn" [label="uses"];
+  "agent::api::ask::fn" -> "agent::api::ask::LightAsk" [label="uses"];
   "agent::api::ask::fn" -> "agent::api::cli::fn" [label="uses"];
   "agent::api::ask::fn" -> "agent::api::Image" [label="uses"];
   "agent::api::ask::fn" -> "agent::api::fn" [label="uses"];
@@ -11363,7 +11363,7 @@ digraph app {
   "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
   "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
-  "runtime::perform::fn" -> "agent::api::ask::Question" [label="uses"];
+  "runtime::perform::fn" -> "agent::api::ask::LightAsk" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
   "runtime::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::agent::Msg" [label="uses"];

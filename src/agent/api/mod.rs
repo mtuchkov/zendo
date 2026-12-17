@@ -8,7 +8,7 @@
 mod ask;
 mod cli;
 
-pub use ask::{Answer, Question, ask};
+pub use ask::{Answer, LightAsk, ask};
 
 use crate::core::shared::agent::api::Api;
 use crate::setup::config::Kind;

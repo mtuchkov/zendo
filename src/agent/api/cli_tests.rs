@@ -1,5 +1,5 @@
 use super::{Api, Image, Value, args, ask, result};
-use crate::agent::api::ask::Question;
+use crate::agent::api::ask::LightAsk;
 use std::path::{Path, PathBuf};
 use crate::runtime::test_folder as runtime_test_folder;
 use std::{env, fs, process};
@@ -89,7 +89,7 @@ fn api(path: &Path) -> Api {
 fn claude_p_answers_with_no_tools_and_no_settings() {
     let path = mock_claude("ask", "{\"loggedIn\": true}", "parser, lexer");
     let img = Image { media: "image/png", data: "AAA=".into() };
-    assert_eq!(ask(&api(&path), Question::Keys(1).system(), "name it", Some(&img)).as_deref(), Ok("parser, lexer"));
+    assert_eq!(ask(&api(&path), LightAsk::Keys(1).system(), "name it", Some(&img)).as_deref(), Ok("parser, lexer"));
     let sent: Value = serde_json::from_str(&fs::read_to_string(path.with_extension("in")).unwrap()).unwrap();
     assert_eq!(sent["type"], "user");
     assert_eq!(sent["message"]["content"][0]["source"]["data"], "AAA=");
@@ -122,15 +122,15 @@ fn the_system_prompt_of_the_question_goes_into_the_arguments() {
 #[test]
 fn each_question_sends_its_own_system_prompt() {
     let path = mock_claude("system", "{\"loggedIn\": true}", "ok");
-    let sent = |question: &Question| {
+    let sent = |question: &LightAsk| {
         assert_eq!(agent_api::ask(&api(&path), question, "q", None).as_deref(), Ok("ok"));
         let args = fs::read_to_string(path.with_extension("args")).unwrap();
         args.lines().skip_while(|a| *a != "--system-prompt").nth(1).unwrap_or_default().to_string()
     };
-    let title = Question::Title { opened: chrono::Local::now(), old: None };
-    assert_eq!(sent(&Question::Lost(1)), Question::Lost(1).system());
-    assert_eq!(sent(&title), Question::Keys(1).system());
-    assert_ne!(Question::Lost(1).system(), Question::Keys(1).system());
+    let title = LightAsk::Title { opened: chrono::Local::now(), old: None };
+    assert_eq!(sent(&LightAsk::Lost(1)), LightAsk::Lost(1).system());
+    assert_eq!(sent(&title), LightAsk::Keys(1).system());
+    assert_ne!(LightAsk::Lost(1).system(), LightAsk::Keys(1).system());
     let _ = fs::remove_dir_all(path.parent().unwrap());
 }
 

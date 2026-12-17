@@ -1,4 +1,4 @@
-use super::{Api, Image, Kind, Question, api_model, ask, content, find, media_type};
+use super::{Api, Image, Kind, LightAsk, api_model, ask, content, find, media_type};
 use std::path::{Path, PathBuf};
 use std::cell::RefCell;
 
@@ -70,17 +70,17 @@ fn the_media_type_comes_from_the_extension() {
 #[test]
 fn a_question_without_the_cli_gives_an_error() {
     let api = Api { path: "/no/such/claude".into(), model: "m".into(), effort: None, env: Default::default() };
-    assert!(ask(&api, &Question::Keys(1), "name it", None).is_err());
+    assert!(ask(&api, &LightAsk::Keys(1), "name it", None).is_err());
 }
 
 // WRITE-20 (A7R-7): the question about lost changes has a system prompt of its own that asks for a
 // short explanation; the other questions keep the one that asks for a few words.
 #[test]
 fn the_explanation_of_lost_changes_has_its_own_system_prompt() {
-    let lost = Question::Lost(1).system();
+    let lost = LightAsk::Lost(1).system();
     assert!(lost.contains("explain") && !lost.contains("few words"), "{lost}");
-    let title = Question::Title { opened: chrono::Local::now(), old: None };
-    for other in [Question::Keys(1), Question::Image("a.png".into()), Question::Name { n: 0, id: "s".into() }, title] {
+    let title = LightAsk::Title { opened: chrono::Local::now(), old: None };
+    for other in [LightAsk::Keys(1), LightAsk::Image("a.png".into()), LightAsk::Name { n: 0, id: "s".into() }, title] {
         assert!(other.system().contains("few words"), "{other:?}");
     }
 }

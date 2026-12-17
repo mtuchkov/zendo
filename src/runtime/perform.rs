@@ -279,9 +279,9 @@ fn link(ask: core_link::Cmd) -> Option<core_link::News> {
         Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(api::usable)),
         Ask::AskApi { api, question, prompt, image } => {
             let asked = match &question {
-                Question::Name { n, id } => api::Question::Name { n: *n, id: id.clone() },
-                Question::Image(path) => api::Question::Image(path.clone()),
-                Question::Title { opened, old } => api::Question::Title { opened: *opened, old: old.clone() },
+                Question::Name { n, id } => api::LightAsk::Name { n: *n, id: id.clone() },
+                Question::Image(path) => api::LightAsk::Image(path.clone()),
+                Question::Title { opened, old } => api::LightAsk::Title { opened: *opened, old: old.clone() },
             };
             News::Answer { result: api::ask(&api, &asked, &prompt, image.as_deref()), question }
         }
@@ -403,7 +403,7 @@ fn syntax(ask: syntax_ask::Cmd, layers: &config::layers::Sources, context: &Cont
 fn rekey<A>(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> core_rekey::Msg<A> {
     let (config, target, keys, word) = match ask {
         core_rekey::Cmd::Write { config, target, keys, word } => (config, target, keys, word),
-        core_rekey::Cmd::Ask { api, generation, prompt } => return core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::Question::Keys(generation), &prompt, None).ok() },
+        core_rekey::Cmd::Ask { api, generation, prompt } => return core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::LightAsk::Keys(generation), &prompt, None).ok() },
     };
     // A write without the layers of the run (`layered`) would go into the wrong file (REPO-1): it fails, and changes no key.
     if !layered { return core_rekey::Msg::Written { word, result: Err("no layers of the run".into()) } }
@@ -415,7 +415,7 @@ fn rekey<A>(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Source
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
 /// changes, or its error: the news of the backups (WRITE-20, COMP-6).
 pub(super) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
-    let answer = api::ask(api, &api::Question::Lost(ticket), prompt, None);
+    let answer = api::ask(api, &api::LightAsk::Lost(ticket), prompt, None);
     conflicts::News::Explained { ticket, answer }
 }
 
