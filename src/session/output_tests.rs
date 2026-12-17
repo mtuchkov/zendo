@@ -177,15 +177,34 @@ fn a_wrapped_command_leaves_no_tail_in_the_result() {
     assert_eq!((o.command.as_str(), o.text.as_str()), (command.as_str(), "a".repeat(60).as_str()));
 }
 
-// TERM-27: the first line of the output is not dropped when it only looks like the end of the command.
+// TERM-27: the first line of the output is not dropped when it only looks like the end of the command:
+// no echo line, and the output `x` of `printf x`.
 #[test]
 fn an_output_equal_to_the_end_of_the_command_stays() {
     let mut r = Recorder::default();
     r.feed(b"$ ");
-    r.run("echo hi");
-    r.feed(b"echo hi\r\nhi\r\n$ ");
+    r.run("printf x");
+    r.feed(b"x\r\n$ ");
     r.free();
-    assert_eq!(r.result().unwrap().text, "hi");
+    assert_eq!(r.result().unwrap().text, "x");
+}
+
+// TERM-27: a command over 3 rows, and a redraw that comes in pieces: between the space and the
+// carriage return, and between the carriage return and the tail.
+#[test]
+fn a_wrapped_command_over_three_rows_and_in_pieces() {
+    let command = format!("echo {}", "b".repeat(90));
+    let echo = format!("{} \r{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ", &command[..40], &command[40..80], &command[80..], "b".repeat(90));
+    let cut = [40, 41, 42, 82, 83].map(|n| n.min(echo.len()));
+    let mut pieces = vec![&echo[..cut[0]]];
+    pieces.extend(cut.windows(2).map(|w| &echo[w[0]..w[1]]));
+    pieces.push(&echo[cut[4]..]);
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run(&command);
+    pieces.iter().for_each(|p| r.feed(p.as_bytes()));
+    r.free();
+    assert_eq!(r.result().unwrap().text, "b".repeat(90));
 }
 
 // TERM-27: fish without marks redraws its line and ends its prompt with a carriage return; the
