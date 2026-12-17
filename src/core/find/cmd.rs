@@ -1,8 +1,8 @@
 //! The commands of the find panel, which the docs group gives to the runtime (COMP-6).
 use crate::core::shared::Ticket;
+use crate::core::shared::agent_env::Sources;
 use crate::docs::grep;
 use crate::docs::grep::DirAsk;
-use crate::setup::config::layers;
 use std::path::PathBuf;
 
 /// A command of the find panel.
@@ -37,7 +37,7 @@ pub enum WorkerCmd {
         notes: Vec<PathBuf>,
         plugins: PathBuf,
         config: PathBuf,
-        layers: layers::Sources,
+        layers: Sources,
         open: u64,
     },
     /// Search for the query with the number `seq`, in dir by pages; the search of an older number

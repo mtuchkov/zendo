@@ -9,49 +9,16 @@ use std::path::{Path, PathBuf};
 use std::fs;
 use std::io::ErrorKind;
 
-/// The name of the repository file at the root of the main checkout (REPO-1).
-pub const FILE: &str = "zendo.toml";
-
 /// The largest repository file that zendo reads: a larger one is no file of settings (FAIL-1).
 pub const LARGEST: u64 = 1 << 20;
 
 /// The setting of the files of the user that drops settings of the repository file (REPO-2).
 pub const IGNORE: &str = "ignore_repo";
 
-/// What the layers of a run read besides the config file (REPO-1).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Sources {
-    /// The profile of the run: its profile file and its overrides file apply (PROFILE-11, REPO-1).
-    pub profile: Option<String>,
-    /// The repository of the run, while its location is trusted (TRUST-1, REPO-6).
-    pub repo: Option<RepoFile>,
-}
+pub use crate::core::shared::agent_env::{RepoFile, Sources};
 
-impl Sources {
-    /// The layers of the profile `name`, without a repository file.
-    pub fn of_profile(name: Option<&str>) -> Self {
-        Self { profile: name.map(str::to_string), repo: None }
-    }
-}
-
-/// The repository file of a trusted location, and whose consent counts (REPO-6, TRUST-9).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RepoFile {
-    /// The root of the main checkout: the file is there, also for a worktree (REPO-1).
-    pub root: PathBuf,
-    /// The home folder, for `~` in the folders of the records.
-    pub home: PathBuf,
-    /// The user whose records count; without a name, no record counts (TRUST-9).
-    pub user: Option<String>,
-    /// The hashes of the content that the user allowed with `y` in this run (REPO-5, REPO-14).
-    pub allowed: Vec<String>,
-}
-
-impl RepoFile {
-    pub fn path(&self) -> PathBuf {
-        self.root.join(FILE)
-    }
-}
+/// The name of the repository file at the root of the main checkout (REPO-1).
+pub const FILE: &str = "zendo.toml";
 
 /// What the run did with the repository file (REPO-5, REPO-6).
 #[derive(Clone, Debug, PartialEq, Eq)]

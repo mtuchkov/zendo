@@ -115,7 +115,7 @@ fn notes_of_run(run: &UserConfig, env: &config::AgentEnv, notes_set: bool, root:
     let off = env.off.get("notes").cloned().filter(|_| !notes_set);
     let repo = run.notes_repo().cloned().filter(|_| !notes_set && off.is_none());
     let dir = match (&repo, &off) {
-        (Some(n), _) => n.location(root),
+        (Some(n), _) => config::notes::location(&n.path, &n.machine, root),
         (None, Some(_)) => config::data_dir().join("notes-off"),
         (None, None) => repo_notes.to_path_buf(),
     };
@@ -228,7 +228,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     }
     // The notes repo: this folder, its location file, and the sync in the background.
     let syncer = match &cfg.notes_repo {
-        Some(n) => match n.prepare(&cfg.root) {
+        Some(n) => match config::notes::prepare(&n.path, &n.machine, &cfg.root) {
             Ok(dir) => Some(Syncer::of_user(n.path.clone(), dir, &n.machine, Duration::from_secs(n.sync_seconds.max(1)))),
             Err(e) => {
                 eprintln!("zendo: cannot use the notes repo {}: {e}", n.path.display());

@@ -1555,6 +1555,13 @@ digraph app {
     "core::shared::Programs" [label="Programs"];
     "core::shared::LogFailure" [label="LogFailure"];
   }
+  subgraph "cluster_core::shared::agent_env" {
+    label="core::shared::agent_env";
+    "core::shared::agent_env::fn" [label="fn", shape=note];
+    "core::shared::agent_env::AgentEnv" [label="AgentEnv"];
+    "core::shared::agent_env::Sources" [label="Sources"];
+    "core::shared::agent_env::RepoFile" [label="RepoFile"];
+  }
   subgraph "cluster_core::shared::base_hash" {
     label="core::shared::base_hash";
     "core::shared::base_hash::BaseHash" [label="BaseHash"];
@@ -1602,6 +1609,11 @@ digraph app {
     label="core::shared::latest";
     "core::shared::latest::Ticket" [label="Ticket"];
     "core::shared::latest::Latest" [label="Latest"];
+  }
+  subgraph "cluster_core::shared::notes_repo" {
+    label="core::shared::notes_repo";
+    "core::shared::notes_repo::NotesRepo" [label="NotesRepo"];
+    "core::shared::notes_repo::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::shared::other" {
     label="core::shared::other";
@@ -3072,7 +3084,6 @@ digraph app {
   subgraph "cluster_setup::config::agent_env" {
     label="setup::config::agent_env";
     "setup::config::agent_env::fn" [label="fn", shape=note];
-    "setup::config::agent_env::AgentEnv" [label="AgentEnv"];
   }
   subgraph "cluster_setup::config::change" {
     label="setup::config::change";
@@ -3137,7 +3148,6 @@ digraph app {
   subgraph "cluster_setup::config::notes" {
     label="setup::config::notes";
     "setup::config::notes::Notes" [label="Notes"];
-    "setup::config::notes::NotesRepo" [label="NotesRepo"];
     "setup::config::notes::fn" [label="fn", shape=note];
   }
   subgraph "cluster_setup::config::parts" {
@@ -3165,8 +3175,6 @@ digraph app {
   subgraph "cluster_setup::config::repo_file" {
     label="setup::config::repo_file";
     "setup::config::repo_file::fn" [label="fn", shape=note];
-    "setup::config::repo_file::Sources" [label="Sources"];
-    "setup::config::repo_file::RepoFile" [label="RepoFile"];
     "setup::config::repo_file::Use" [label="Use"];
     "setup::config::repo_file::Consent" [label="Consent"];
     "setup::config::repo_file::Ignore" [label="Ignore"];
@@ -4455,10 +4463,10 @@ digraph app {
   "core::app::after::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::after::fn" -> "text::ink::Place" [label="uses"];
   "core::app::after::fn" -> "text::ink::Row" [label="uses"];
+  "core::app::app_config::Config" -> "core::shared::agent_env::AgentEnv" [label="has"];
+  "core::app::app_config::Config" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::app::app_config::Config" -> "core::shared::notes_repo::NotesRepo" [label="has"];
   "core::app::app_config::Config" -> "core::shared::Programs" [label="has"];
-  "core::app::app_config::Config" -> "setup::config::agent_env::AgentEnv" [label="has"];
-  "core::app::app_config::Config" -> "setup::config::agent_env::AgentEnv" [label="reads"];
-  "core::app::app_config::Config" -> "setup::config::notes::NotesRepo" [label="has"];
   "core::app::at_keys::fn" -> "agent::Attachment" [label="uses"];
   "core::app::at_keys::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::at_keys::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -4494,12 +4502,12 @@ digraph app {
   "core::app::attention::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::attention::fn" -> "core::music::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::picker::ThemePicker" [label="reads"];
+  "core::app::attention::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::attention::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::attention::fn" -> "core::shared::fn" [label="uses"];
   "core::app::attention::fn" -> "core::shared::At" [label="reads"];
   "core::app::attention::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::attention::fn" -> "core::ui::cli::fn" [label="uses"];
-  "core::app::attention::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::background::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::background::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::background::fn" -> "core::agent_log::Msg" [label="uses"];
@@ -4663,6 +4671,7 @@ digraph app {
   "core::app::chat::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::link::Msg" [label="uses"];
   "core::app::chat::fn" -> "core::picker::Msg" [label="uses"];
+  "core::app::chat::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::chat::fn" -> "core::shared::question::Question" [label="reads"];
   "core::app::chat::fn" -> "core::shared::question::Question" [label="uses"];
   "core::app::chat::fn" -> "core::shared::state::State" [label="reads"];
@@ -4677,7 +4686,6 @@ digraph app {
   "core::app::chat::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::chat::fn" -> "keys::Keymap" [label="reads"];
   "core::app::chat::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::chat::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::chat::fn" -> "text::editor::date::DateKey" [label="uses"];
   "core::app::chat::fn" -> "text::zendo_dir::fn" [label="uses"];
   "core::app::chat_view::follow::Follow" -> "core::app::chat_view::follow::fn" [label="uses"];
@@ -4894,12 +4902,12 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::pointer::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::shared::agent_env::Sources" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "docs::disk::Source" [label="has"];
-  "core::app::cmd::Cmd" -> "setup::config::repo_file::Sources" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::app::task::Task" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::attention::SafeCmd" [label="has"];
@@ -5498,6 +5506,7 @@ digraph app {
   "core::app::find::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::find::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::app::find::fn" -> "core::picker::Msg" [label="uses"];
+  "core::app::find::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::find::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::find::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::find::fn" -> "core::shared::state::Opened" [label="uses"];
@@ -5509,7 +5518,6 @@ digraph app {
   "core::app::find::fn" -> "keys::Keymap" [label="reads"];
   "core::app::find::fn" -> "keys::act::resolve::fn" [label="uses"];
   "core::app::find::fn" -> "lsp::symbols::Symbol" [label="uses"];
-  "core::app::find::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::find::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::find::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::fit::fn" -> "core::agent::Msg" [label="uses"];
@@ -5800,6 +5808,7 @@ digraph app {
   "core::app::info::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::info::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::info::fn" -> "core::picker::ThemePicker" [label="reads"];
+  "core::app::info::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::info::fn" -> "core::shared::profile::Profile" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::fn" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Names" [label="uses"];
@@ -5813,7 +5822,6 @@ digraph app {
   "core::app::info::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::info::fn" -> "docs::notes::Note" [label="uses"];
   "core::app::info::fn" -> "session::Command" [label="uses"];
-  "core::app::info::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::info::fn" -> "text::code::fn" [label="uses"];
   "core::app::input::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::input::fn" -> "core::agent::Msg" [label="uses"];
@@ -6002,11 +6010,11 @@ digraph app {
   "core::app::lsp::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::lsp::fn" -> "core::lsp::Lsp" [label="reads"];
   "core::app::lsp::fn" -> "core::lsp::Lsp" [label="uses"];
+  "core::app::lsp::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::lsp::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::lsp::fn" -> "core::shared::At" [label="reads"];
   "core::app::lsp::fn" -> "lsp::client::Kind" [label="uses"];
   "core::app::lsp::fn" -> "lsp::entry::fn" [label="uses"];
-  "core::app::lsp::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::lsp::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::lsp::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::App" -> "core::agent::Agent" [label="has"];
@@ -6200,9 +6208,9 @@ digraph app {
   "core::app::music::fn" -> "core::attention::Msg" [label="uses"];
   "core::app::music::fn" -> "core::music::Msg" [label="uses"];
   "core::app::music::fn" -> "core::music::Out" [label="uses"];
+  "core::app::music::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::music::fn" -> "keys::Keymap" [label="reads"];
   "core::app::music::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::music::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::new::Saved" -> "core::shared::state::State" [label="has"];
   "core::app::new::Saved" -> "text::loglets::Loglets" [label="has"];
   "core::app::new::fn" -> "agent::api::Api" [label="uses"];
@@ -6256,6 +6264,7 @@ digraph app {
   "core::app::new::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::new::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::new::fn" -> "core::rekey::msg::Msg" [label="uses"];
+  "core::app::new::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::new::fn" -> "core::shared::codex_home::fn" [label="uses"];
   "core::app::new::fn" -> "core::shared::profile::fn" [label="uses"];
   "core::app::new::fn" -> "core::shared::state::State" [label="reads"];
@@ -6269,7 +6278,6 @@ digraph app {
   "core::app::new::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::new::fn" -> "core::version::Update" [label="uses"];
   "core::app::new::fn" -> "responsiveness::Responsiveness" [label="uses"];
-  "core::app::new::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::new::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::new::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::new::fn" -> "text::answers::fn" [label="uses"];
@@ -6497,8 +6505,8 @@ digraph app {
   "core::app::rekey::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::rekey::fn" -> "core::rekey::msg::Cmd" [label="uses"];
   "core::app::rekey::fn" -> "core::rekey::msg::Out" [label="uses"];
+  "core::app::rekey::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::rekey::fn" -> "core::shared::At" [label="reads"];
-  "core::app::rekey::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::say::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::say::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::say::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6809,13 +6817,13 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::syntax_question::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::syntax_question::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::question::Question" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::At" [label="reads"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::Msg" [label="uses"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::Out" [label="uses"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "keys::Keymap" [label="reads"];
-  "core::app::syntax_question::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::syntax_question::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::syntax_question::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::tab::fn" -> "core::agent::Msg" [label="uses"];
@@ -6949,10 +6957,10 @@ digraph app {
   "core::app::tips::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::tips::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::tips::fn" -> "core::app::target::Pointed" [label="uses"];
+  "core::app::tips::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::tips::fn" -> "core::tips::Msg" [label="uses"];
   "core::app::tips::fn" -> "core::tips::Out" [label="uses"];
   "core::app::tips::fn" -> "keys::Keymap" [label="reads"];
-  "core::app::tips::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::chip_keys::tools::fn" -> "core::app::chip_keys::fn" [label="uses"];
@@ -8213,9 +8221,9 @@ digraph app {
   "core::ending::Msg" -> "core::ending::Decided" [label="has"];
   "core::find::cmd::Cmd" -> "core::find::cmd::WorkerCmd" [label="has"];
   "core::find::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
+  "core::find::cmd::WorkerCmd" -> "core::shared::agent_env::Sources" [label="has"];
   "core::find::cmd::WorkerCmd" -> "docs::grep::Ask" [label="has"];
   "core::find::cmd::WorkerCmd" -> "docs::grep::DirAsk" [label="has"];
-  "core::find::cmd::WorkerCmd" -> "setup::config::repo_file::Sources" [label="has"];
   "core::find::list::dir::fn" -> "core::find::list::Of" [label="reads"];
   "core::find::list::dir::fn" -> "core::find::list::Of" [label="uses"];
   "core::find::list::dir::fn" -> "core::find::list::Row" [label="uses"];
@@ -8240,9 +8248,9 @@ digraph app {
   "core::find::list::fn" -> "docs::find_rules::Order" [label="uses"];
   "core::find::msg::Msg" -> "core::find::msg::News" [label="has"];
   "core::find::msg::Msg" -> "core::find::FindItem" [label="has"];
+  "core::find::msg::Msg" -> "core::shared::agent_env::Sources" [label="has"];
   "core::find::msg::Msg" -> "docs::find_rules::FindRules" [label="has"];
   "core::find::msg::Msg" -> "lsp::symbols::Symbol" [label="has"];
-  "core::find::msg::Msg" -> "setup::config::repo_file::Sources" [label="has"];
   "core::find::msg::News" -> "core::shared::latest::Ticket" [label="has"];
   "core::find::msg::News" -> "docs::grep::Out" [label="has"];
   "core::find::msg::News" -> "docs::notes::Note" [label="has"];
@@ -8855,6 +8863,11 @@ digraph app {
   "core::reviews::Reviews" -> "core::reviews::fn" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Msg" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Out" [label="uses"];
+  "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::fn" [label="uses"];
+  "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::Sources" [label="uses"];
+  "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::RepoFile" [label="has"];
+  "core::shared::agent_env::Sources" -> "core::shared::agent_env::RepoFile" [label="has"];
+  "core::shared::agent_env::RepoFile" -> "core::shared::agent_env::fn" [label="uses"];
   "core::shared::base_hash::BaseHash" -> "core::shared::base_hash::fn" [label="uses"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="has"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="uses"];
@@ -9589,6 +9602,7 @@ digraph app {
   "core::ui::layout::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::ui::layout::fn" -> "core::music::model::Music" [label="reads"];
   "core::ui::layout::fn" -> "core::picker::ThemePicker" [label="reads"];
+  "core::ui::layout::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::state::State" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::Focus" [label="uses"];
@@ -9606,7 +9620,6 @@ digraph app {
   "core::ui::layout::fn" -> "docs::notes::Note" [label="uses"];
   "core::ui::layout::fn" -> "docs::notes::fn" [label="uses"];
   "core::ui::layout::fn" -> "docs::tree::worktree::fn" [label="uses"];
-  "core::ui::layout::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "core::ui::memo::fn" -> "core::ui::memo::Fast" [label="uses"];
   "core::ui::memo::fn" -> "docs::notes::Note" [label="reads"];
   "core::ui::memo::fn" -> "docs::notes::Note" [label="uses"];
@@ -10538,7 +10551,7 @@ digraph app {
   "lsp::wire::fn" -> "lsp::wire::Frames" [label="uses"];
   "lsp::wire::Frames" -> "lsp::wire::fn" [label="uses"];
   "main::Run" -> "core::app::app_config::Config" [label="has"];
-  "main::Run" -> "setup::config::agent_env::AgentEnv" [label="has"];
+  "main::Run" -> "core::shared::agent_env::AgentEnv" [label="has"];
   "main::Run" -> "setup::doctor::checks::DoctorFlags" [label="has"];
   "main::Run" -> "setup::doctor::Paths" [label="has"];
   "main::fn" -> "atomic::lock::fn" [label="uses"];
@@ -10554,7 +10567,10 @@ digraph app {
   "main::fn" -> "core::app::new::fn" [label="uses"];
   "main::fn" -> "core::app::new::Machine" [label="uses"];
   "main::fn" -> "core::app::query::fn" [label="uses"];
+  "main::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "main::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
   "main::fn" -> "core::shared::codex_home::fn" [label="uses"];
+  "main::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "main::fn" -> "keys::fn" [label="uses"];
   "main::fn" -> "main::Run" [label="uses"];
   "main::fn" -> "main::args::fn" [label="uses"];
@@ -10574,13 +10590,11 @@ digraph app {
   "main::fn" -> "setup::answers::Answers" [label="uses"];
   "main::fn" -> "setup::answers::fn" [label="uses"];
   "main::fn" -> "setup::config::agent_env::fn" [label="uses"];
-  "main::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
-  "main::fn" -> "setup::config::agent_env::AgentEnv" [label="uses"];
   "main::fn" -> "setup::config::layers::fn" [label="uses"];
   "main::fn" -> "setup::config::fn" [label="uses"];
   "main::fn" -> "setup::config::UserConfig" [label="uses"];
   "main::fn" -> "setup::config::move_old::fn" [label="uses"];
-  "main::fn" -> "setup::config::notes::NotesRepo" [label="uses"];
+  "main::fn" -> "setup::config::notes::fn" [label="uses"];
   "main::fn" -> "setup::config::paths::fn" [label="uses"];
   "main::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "main::fn" -> "setup::config::trust::Owner" [label="uses"];
@@ -10885,6 +10899,7 @@ digraph app {
   "runtime::driver::Driver" -> "core::music::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::pointer::msg::Msg" [label="uses"];
   "runtime::driver::Driver" -> "core::rekey::msg::Cmd" [label="uses"];
+  "runtime::driver::Driver" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "runtime::driver::Driver" -> "core::shared::file_op::FileRequest" [label="uses"];
   "runtime::driver::Driver" -> "core::shared::Focus" [label="uses"];
   "runtime::driver::Driver" -> "core::shared::At" [label="has"];
@@ -10922,7 +10937,6 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::terminal::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::writer::fn" [label="uses"];
-  "runtime::driver::Driver" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "runtime::driver::Driver" -> "setup::config::layers::fn" [label="uses"];
   "runtime::driver::Driver" -> "telemetry::Telemetry" [label="reads"];
   "runtime::driver::Driver" -> "telemetry::Telemetry" [label="uses"];
@@ -11076,7 +11090,7 @@ digraph app {
   "runtime::find::worker::fn" -> "runtime::find::worker::Job" [label="uses"];
   "runtime::find::worker::fn" -> "runtime::find::worker::State" [label="uses"];
   "runtime::find::worker::fn" -> "setup::config::layers::fn" [label="uses"];
-  "runtime::find::worker::Settings" -> "setup::config::repo_file::Sources" [label="has"];
+  "runtime::find::worker::Settings" -> "core::shared::agent_env::Sources" [label="has"];
   "runtime::find::worker::Job" -> "docs::grep::Ask" [label="has"];
   "runtime::find::worker::Job" -> "docs::grep::DirAsk" [label="has"];
   "runtime::find::worker::Job" -> "runtime::find::worker::Settings" [label="has"];
@@ -11326,6 +11340,8 @@ digraph app {
   "runtime::perform::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform::fn" -> "core::rekey::msg::Cmd" [label="uses"];
+  "runtime::perform::fn" -> "core::shared::agent_env::Sources" [label="reads"];
+  "runtime::perform::fn" -> "core::shared::agent_env::Sources" [label="uses"];
   "runtime::perform::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::perform::fn" -> "core::shared::file_op::Refusal" [label="uses"];
   "runtime::perform::fn" -> "core::shared::recap_input::RecapInput" [label="uses"];
@@ -11362,8 +11378,6 @@ digraph app {
   "runtime::perform::fn" -> "setup::config::keys_write::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::layers::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::UserConfig" [label="uses"];
-  "runtime::perform::fn" -> "setup::config::repo_file::Sources" [label="reads"];
-  "runtime::perform::fn" -> "setup::config::repo_file::Sources" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
   "runtime::perform::fn" -> "text::clipboard::fn" [label="uses"];
@@ -12015,30 +12029,27 @@ digraph app {
   "setup::answers::fn" -> "atomic::fn" [label="uses"];
   "setup::codex_trust::fn" -> "session::codex_hooks::fn" [label="uses"];
   "setup::codex_trust::fn" -> "text::answers::fn" [label="uses"];
+  "setup::config::agent_env::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
   "setup::config::agent_env::fn" -> "repo::Limits" [label="uses"];
   "setup::config::agent_env::fn" -> "repo::fn" [label="uses"];
-  "setup::config::agent_env::fn" -> "setup::config::agent_env::AgentEnv" [label="uses"];
   "setup::config::agent_env::fn" -> "setup::config::envrc::fn" [label="uses"];
   "setup::config::agent_env::fn" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::agent_env::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::config::agent_env::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::agent_env::fn" -> "setup::config::trust::fn" [label="uses"];
-  "setup::config::agent_env::AgentEnv" -> "setup::config::agent_env::fn" [label="uses"];
-  "setup::config::agent_env::AgentEnv" -> "setup::config::repo_file::Sources" [label="uses"];
-  "setup::config::agent_env::AgentEnv" -> "setup::config::repo_file::RepoFile" [label="has"];
   "setup::config::change::fn" -> "atomic::lock::fn" [label="uses"];
   "setup::config::change::fn" -> "setup::config::fn" [label="uses"];
   "setup::config::change::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::change::fn" -> "setup::config::repo_file::fn" [label="uses"];
   "setup::config::change::fn" -> "setup::fonts::recipe::Recipes" [label="uses"];
+  "setup::config::consent_ask::fn" -> "core::shared::agent_env::RepoFile" [label="reads"];
+  "setup::config::consent_ask::fn" -> "core::shared::agent_env::RepoFile" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::consent_save::fn" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::consent_save::Answer" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::parts::Origin" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::parts::fn" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::repo_file::fn" [label="uses"];
-  "setup::config::consent_ask::fn" -> "setup::config::repo_file::RepoFile" [label="reads"];
-  "setup::config::consent_ask::fn" -> "setup::config::repo_file::RepoFile" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::consent_ask::fn" -> "setup::config::trust::Owner" [label="reads"];
   "setup::config::consent_ask::fn" -> "setup::config::trust::Owner" [label="uses"];
@@ -12055,12 +12066,12 @@ digraph app {
   "setup::config::consent_save::Answer" -> "setup::config::agent_env::fn" [label="uses"];
   "setup::config::consent_save::Answer" -> "setup::config::trust::fn" [label="uses"];
   "setup::config::cut::fn" -> "setup::config::cut::Line" [label="uses"];
+  "setup::config::file_choice::fn" -> "core::shared::agent_env::Sources" [label="reads"];
+  "setup::config::file_choice::fn" -> "core::shared::agent_env::Sources" [label="uses"];
   "setup::config::file_choice::fn" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::file_choice::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::file_choice::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::file_choice::fn" -> "setup::config::repo_file::fn" [label="uses"];
-  "setup::config::file_choice::fn" -> "setup::config::repo_file::Sources" [label="reads"];
-  "setup::config::file_choice::fn" -> "setup::config::repo_file::Sources" [label="uses"];
   "setup::config::file_choice::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::keys_write::fn" -> "keys::KeySpec" [label="uses"];
   "setup::config::keys_write::fn" -> "keys::pane::Pane" [label="uses"];
@@ -12080,6 +12091,8 @@ digraph app {
   "setup::config::layers::Layered" -> "setup::config::repo_file::fn" [label="uses"];
   "setup::config::layers::Layered" -> "setup::config::repo_file::Use" [label="has"];
   "setup::config::layers::fn" -> "atomic::lock::fn" [label="uses"];
+  "setup::config::layers::fn" -> "core::shared::agent_env::Sources" [label="reads"];
+  "setup::config::layers::fn" -> "core::shared::agent_env::Sources" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::change::fn" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::layers::Off" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::layers::Layered" [label="reads"];
@@ -12091,8 +12104,6 @@ digraph app {
   "setup::config::layers::fn" -> "setup::config::parts::fn" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::repo_file::fn" [label="uses"];
-  "setup::config::layers::fn" -> "setup::config::repo_file::Sources" [label="reads"];
-  "setup::config::layers::fn" -> "setup::config::repo_file::Sources" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::repo_file::Use" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::stack::fn" [label="uses"];
@@ -12101,6 +12112,7 @@ digraph app {
   "setup::config::lsp_choice::fn" -> "lsp::entry::Entry" [label="reads"];
   "setup::config::lsp_choice::fn" -> "lsp::entry::Entry" [label="uses"];
   "setup::config::lsp_choice::fn" -> "lsp::entry::Language" [label="uses"];
+  "setup::config::lsp_write::fn" -> "core::shared::agent_env::Sources" [label="uses"];
   "setup::config::lsp_write::fn" -> "lsp::entry::Entry" [label="reads"];
   "setup::config::lsp_write::fn" -> "lsp::entry::Entry" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::change::fn" [label="uses"];
@@ -12109,7 +12121,6 @@ digraph app {
   "setup::config::lsp_write::fn" -> "setup::config::lsp_choice::fn" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::read::fn" [label="uses"];
-  "setup::config::lsp_write::fn" -> "setup::config::repo_file::Sources" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::merge::fn" -> "setup::config::merge::Lists" [label="reads"];
   "setup::config::merge::fn" -> "setup::config::merge::Lists" [label="uses"];
@@ -12121,6 +12132,7 @@ digraph app {
   "setup::config::fn" -> "setup::config::Source" [label="uses"];
   "setup::config::fn" -> "setup::config::profile::fn" [label="uses"];
   "setup::config::UserConfig" -> "atomic::lock::fn" [label="uses"];
+  "setup::config::UserConfig" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "setup::config::UserConfig" -> "core::shared::profile::Kind" [label="uses"];
   "setup::config::UserConfig" -> "docs::find_rules::FindConfig" [label="has"];
   "setup::config::UserConfig" -> "keys::Keymap" [label="uses"];
@@ -12131,7 +12143,6 @@ digraph app {
   "setup::config::UserConfig" -> "setup::config::models::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::notes::Notes" [label="has"];
   "setup::config::UserConfig" -> "setup::config::notes::Notes" [label="uses"];
-  "setup::config::UserConfig" -> "setup::config::notes::NotesRepo" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::paths::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::read::Problem" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::read::fn" [label="uses"];
@@ -12153,11 +12164,10 @@ digraph app {
   "setup::config::move_old::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::scan::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::settings_read::fn" [label="uses"];
-  "setup::config::notes::Notes" -> "setup::config::notes::NotesRepo" [label="has"];
-  "setup::config::notes::Notes" -> "setup::config::notes::NotesRepo" [label="uses"];
-  "setup::config::notes::NotesRepo" -> "setup::sync::fn" [label="uses"];
-  "setup::config::notes::NotesRepo" -> "setup::sync::Location" [label="uses"];
+  "setup::config::notes::Notes" -> "core::shared::notes_repo::NotesRepo" [label="has"];
+  "setup::config::notes::Notes" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "setup::config::notes::fn" -> "setup::sync::fn" [label="uses"];
+  "setup::config::notes::fn" -> "setup::sync::Location" [label="uses"];
   "setup::config::parts::Parts" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::parts::Parts" -> "setup::config::read::Problem" [label="has"];
   "setup::config::parts::fn" -> "docs::find_rules::fn" [label="uses"];
@@ -12193,20 +12203,18 @@ digraph app {
   "setup::config::read::Reader" -> "setup::config::read::Block" [label="uses"];
   "setup::config::read::Reader" -> "setup::config::read::fn" [label="uses"];
   "setup::config::read::Raw" -> "setup::config::read::Problem" [label="has"];
+  "setup::config::repo_file::fn" -> "core::shared::agent_env::RepoFile" [label="reads"];
+  "setup::config::repo_file::fn" -> "core::shared::agent_env::RepoFile" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::agent_env::fn" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::read::Problem" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::read::Raw" [label="reads"];
   "setup::config::repo_file::fn" -> "setup::config::read::Raw" [label="uses"];
-  "setup::config::repo_file::fn" -> "setup::config::repo_file::RepoFile" [label="reads"];
-  "setup::config::repo_file::fn" -> "setup::config::repo_file::RepoFile" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::repo_file::Use" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::repo_file::Consent" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::repo_file::Ignore" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::repo_file::fn" -> "setup::config::trust::fn" [label="uses"];
-  "setup::config::repo_file::Sources" -> "setup::config::repo_file::RepoFile" [label="has"];
-  "setup::config::repo_file::RepoFile" -> "setup::config::repo_file::fn" [label="uses"];
   "setup::config::scan::Scan" -> "setup::config::scan::Long" [label="has"];
   "setup::config::scan::Scan" -> "setup::config::scan::Long" [label="uses"];
   "setup::config::scan::Scan" -> "setup::config::scan::fn" [label="uses"];
@@ -12241,8 +12249,10 @@ digraph app {
   "setup::config::stack::Stack" -> "setup::config::read::Raw" [label="reads"];
   "setup::config::stack::Stack" -> "setup::config::read::Raw" [label="uses"];
   "setup::config::stack::Stack" -> "setup::config::stack::fn" [label="uses"];
+  "setup::config::trust::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
+  "setup::config::trust::fn" -> "core::shared::agent_env::Sources" [label="uses"];
+  "setup::config::trust::fn" -> "core::shared::agent_env::RepoFile" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::agent_env::fn" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::agent_env::AgentEnv" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::consent_ask::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::envrc::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::layers::fn" [label="uses"];
@@ -12251,8 +12261,6 @@ digraph app {
   "setup::config::trust::fn" -> "setup::config::parts::Origin" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::paths::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::repo_file::fn" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::repo_file::Sources" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::repo_file::RepoFile" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::repo_file::Use" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::trust::Trust" [label="uses"];
@@ -12283,22 +12291,22 @@ digraph app {
   "setup::config::write::Lines" -> "setup::config::read::fn" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "agent::Cmd" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "agent::Event" [label="uses"];
+  "setup::doctor::agent_checks::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::agent_checks::fn" -> "keys::pane::Pane" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "setup::config::agent_env::fn" [label="uses"];
-  "setup::doctor::agent_checks::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::agent_checks::fn" -> "setup::config::Source" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "setup::doctor::checks::fn" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::agent_checks::fn" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::agent_checks::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::checks::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::checks::fn" -> "docs::structure::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "docs::structure::Structure" [label="uses"];
   "setup::doctor::checks::fn" -> "lsp::programs::System" [label="uses"];
   "setup::doctor::checks::fn" -> "music::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "runtime::syntax_load::fn" [label="uses"];
-  "setup::doctor::checks::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::config::Source" [label="uses"];
@@ -12331,11 +12339,11 @@ digraph app {
   "setup::doctor::fix::fn" -> "agent::Cmd" [label="uses"];
   "setup::doctor::fix::fn" -> "agent::Event" [label="uses"];
   "setup::doctor::fix::fn" -> "atomic::fn" [label="uses"];
+  "setup::doctor::fix::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::fix::fn" -> "docs::delta::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::structure::check::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::structure::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::structure::Structure" [label="uses"];
-  "setup::doctor::fix::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::fix::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::doctor::fix::Problem" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::doctor::Paths" [label="reads"];
@@ -12365,9 +12373,9 @@ digraph app {
   "setup::doctor::fonts::Session" -> "setup::fonts::catalog::fn" [label="uses"];
   "setup::doctor::fonts::Session" -> "setup::fonts::recipe::Recipes" [label="uses"];
   "setup::doctor::fonts::Session" -> "setup::fonts::recipe::fn" [label="uses"];
+  "setup::doctor::lsp::Place" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::lsp::Place" -> "lsp::detect::fn" [label="uses"];
   "setup::doctor::lsp::Place" -> "lsp::entry::Language" [label="uses"];
-  "setup::doctor::lsp::Place" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::lsp::Place" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::lsp::Place" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::lsp::Found" -> "lsp::choice::Choice" [label="has"];
@@ -12383,12 +12391,12 @@ digraph app {
   "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Found" [label="uses"];
   "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Asker" [label="uses"];
   "setup::doctor::lsp::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::Paths" -> "core::shared::agent_env::AgentEnv" [label="has"];
   "setup::doctor::Paths" -> "setup::answers::Answers" [label="has"];
-  "setup::doctor::Paths" -> "setup::config::agent_env::AgentEnv" [label="has"];
+  "setup::doctor::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::fn" -> "core::shared::profile::Kind" [label="uses"];
   "setup::doctor::fn" -> "core::shared::profile::fn" [label="uses"];
   "setup::doctor::fn" -> "setup::config::agent_env::fn" [label="uses"];
-  "setup::doctor::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::doctor::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::fn" -> "setup::doctor::Paths" [label="reads"];
@@ -12408,18 +12416,18 @@ digraph app {
   "setup::doctor::notes::fn" -> "setup::sync::fn" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::sync::Location" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::sync::stage::fn" [label="uses"];
+  "setup::doctor::off::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::off::fn" -> "setup::answers::Answers" [label="uses"];
-  "setup::doctor::off::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::off::fn" -> "setup::config::trust::Terminal" [label="uses"];
   "setup::doctor::off::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::off::fn" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::off::fn" -> "setup::doctor::Out" [label="reads"];
   "setup::doctor::off::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::off::fn" -> "text::answers::fn" [label="uses"];
+  "setup::doctor::project::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::project::fn" -> "docs::structure::fn" [label="uses"];
   "setup::doctor::project::fn" -> "lsp::programs::System" [label="uses"];
   "setup::doctor::project::fn" -> "repo::fn" [label="uses"];
-  "setup::doctor::project::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::project::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::lsp::Place" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::lsp::fn" [label="uses"];
@@ -12432,9 +12440,9 @@ digraph app {
   "setup::doctor::release::fn" -> "core::version::fn" [label="uses"];
   "setup::doctor::release::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::release::fn" -> "setup::exe::Build" [label="uses"];
+  "setup::doctor::setup::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::setup::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::config::agent_env::fn" [label="uses"];
-  "setup::doctor::setup::fn" -> "setup::config::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::setup::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::doctor::setup::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::checks::fn" [label="uses"];

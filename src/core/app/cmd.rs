@@ -3,12 +3,12 @@
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
+use crate::core::shared::agent_env::Sources;
 use crate::core::{
     agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
     fonts, link_open, music, pointer, rekey, syntax_ask, tips,
 };
 use crate::docs::disk;
-use crate::setup::config::layers;
 use crate::telemetry;
 use crate::text::decor::Highlight;
 
@@ -53,10 +53,7 @@ pub enum Cmd {
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
-    Tips {
-        ask: tips::Cmd,
-        layers: layers::Sources,
-    },
+    Tips { ask: tips::Cmd, layers: Sources },
     /// A command of the background processes for the runtime (COMP-6): the stop or the kill
     /// signal to a process group (BG-3, BG-9).
     Background(background::Cmd),
@@ -66,14 +63,14 @@ pub enum Cmd {
     /// the root knows (REPO-1).
     Rekey {
         ask: rekey::Cmd,
-        layers: Option<layers::Sources>,
+        layers: Option<Sources>,
     },
     /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
     /// plugin folder (SYNTAX-5).
     Syntax {
         ask: syntax_ask::Cmd,
-        layers: layers::Sources,
+        layers: Sources,
     },
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
@@ -98,7 +95,7 @@ pub enum Cmd {
     /// run when it sets it, else to `config` (PROFILE-23).
     SetConfig {
         config: PathBuf,
-        layers: layers::Sources,
+        layers: Sources,
         setting: Setting,
     },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).

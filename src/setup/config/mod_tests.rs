@@ -172,3 +172,14 @@ fn two_saves_of_the_config_at_one_time_keep_both() {
     assert_eq!(saved, Ok(()));
     assert_eq!(std_fs::read_to_string(&path).unwrap(), "# mine\nsound = false\nmusic = false\n");
 }
+
+// ENV-5, REPO-1: the data that the core holds shares three constants with setup, so that
+// the core names no IO module; the copies agree.
+#[test]
+fn the_constants_of_the_core_data_agree_with_setup() {
+    use crate::core::shared::{agent_env, notes_repo};
+    use crate::setup::sync::DEFAULT_SECONDS;
+    assert_eq!(agent_env::NODE, "NODE_OPTIONS");
+    assert_eq!(agent_env::FILE, super::repo_file::FILE);
+    assert_eq!(notes_repo::default_sync_seconds(), DEFAULT_SECONDS);
+}

@@ -3,11 +3,11 @@
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode};
 use crate::core::shared::Ticket;
+use crate::core::shared::agent_env::Sources;
 use crate::docs::find_rules::FindRules;
 use crate::docs::grep;
 use crate::docs::notes::Note;
 use crate::lsp::client::Symbol;
-use crate::setup::config::layers;
 use crate::text::field::Typed;
 use crate::text::markdown;
 use ratatui::crossterm::event::KeyEvent;
@@ -32,7 +32,7 @@ pub enum Msg {
         patterns: Vec<regex::Regex>,
         roots: (Vec<PathBuf>, Vec<PathBuf>),
         plugins: PathBuf,
-        settings: (PathBuf, layers::Sources),
+        settings: (PathBuf, Sources),
         code: Option<Box<FromCode>>,
     },
     /// The user opens the panel, as `alt-/` opens it: the parent gives it the query and its

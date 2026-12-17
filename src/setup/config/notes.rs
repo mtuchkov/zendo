@@ -5,7 +5,8 @@ use super::UserConfig;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::path::{Path, PathBuf};
 use crate::setup::sync;
-use crate::setup::sync::{DEFAULT_SECONDS, Location};
+use crate::setup::sync::Location;
+pub use crate::core::shared::notes_repo::NotesRepo;
 use std::{env, io};
 
 /// The setting `notes`: a notes repo, or `notes = false`, which a profile file uses to turn off the
@@ -52,35 +53,16 @@ impl UserConfig {
     }
 }
 
-/// Notes in a private git repo, one folder for each machine and repo root.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct NotesRepo {
-    /// The local clone of the notes repo.
-    pub path: PathBuf,
-    /// The name of this machine in the notes repo.
-    pub machine: String,
-    /// Commit and push every this many seconds.
-    #[serde(default = "default_sync_seconds")]
-    pub sync_seconds: u64,
+/// The notes folder of `root` on this machine, in the notes repo at `repo` with the name `machine`.
+pub fn location(repo: &Path, machine: &str, root: &Path) -> PathBuf {
+    let home = env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
+    sync::location_dir(repo, machine, root, home.as_deref())
 }
 
-fn default_sync_seconds() -> u64 {
-    DEFAULT_SECONDS
+/// Make the folder and write its location file: machine, path, git origin.
+pub fn prepare(repo: &Path, machine: &str, root: &Path) -> io::Result<PathBuf> {
+    let dir = location(repo, machine, root);
+    let loc = Location { machine: machine.to_string(), path: root.display().to_string(), origin: sync::origin_of(root) };
+    sync::prepare(&dir, &loc)?;
+    Ok(dir)
 }
-
-impl NotesRepo {
-    /// The notes folder of `root` on this machine.
-    pub fn location(&self, root: &Path) -> PathBuf {
-        let home = env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
-        sync::location_dir(&self.path, &self.machine, root, home.as_deref())
-    }
-
-    /// Make the folder and write its location file: machine, path, git origin.
-    pub fn prepare(&self, root: &Path) -> io::Result<PathBuf> {
-        let dir = self.location(root);
-        let loc = Location { machine: self.machine.clone(), path: root.display().to_string(), origin: sync::origin_of(root) };
-        sync::prepare(&dir, &loc)?;
-        Ok(dir)
-    }
-}
-

@@ -68,7 +68,7 @@ pub(super) async fn move_notes(paths: &Paths, agent_flag: Option<String>, n: &co
         o.ok("move", format!("no notes in {}", paths.repo_notes.display()));
         return true;
     }
-    let to = match n.prepare(&paths.root) {
+    let to = match config::notes::prepare(&n.path, &n.machine, &paths.root) {
         Ok(d) => d,
         Err(e) => {
             o.fail("notes repo", e.to_string());
@@ -97,7 +97,7 @@ pub(super) async fn consolidate(paths: &Paths, agent_flag: Option<String>, n: &c
         o.hint("Consolidation finds the folders of one project by its origin. Run it in a repository with `origin`.");
         return false;
     };
-    let to = match n.prepare(&paths.root) {
+    let to = match config::notes::prepare(&n.path, &n.machine, &paths.root) {
         Ok(d) => d,
         Err(e) => {
             o.fail("notes repo", e.to_string());

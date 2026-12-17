@@ -14,7 +14,7 @@ mod lsp_write;
 pub mod parts;
 mod merge;
 pub mod move_old;
-mod notes;
+pub mod notes;
 mod paths;
 pub mod profile;
 mod read;

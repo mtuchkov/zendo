@@ -70,7 +70,8 @@ pub struct Names {
 impl Names {
     /// `text` with the marks `{agent}` and `{cli}` replaced by the names.
     pub fn fill(&self, text: &str) -> String {
-        text.replace("{agent}", &self.agent).replace("{cli}", &self.cli)
+        text.replace("{agent}", &self.agent)
+            .replace("{cli}", &self.cli)
     }
 }
 
@@ -79,7 +80,10 @@ pub const PROFILES: [&Profile; 2] = [&CLAUDE, &CODEX];
 impl Profile {
     /// The names of this agent in the text of the UI (CODEXCLI-4).
     pub fn names(&self) -> Names {
-        Names { agent: self.name.into(), cli: self.cli_name.into() }
+        Names {
+            agent: self.name.into(),
+            cli: self.cli_name.into(),
+        }
     }
 
     pub fn by_id(id: &str) -> Option<&'static Profile> {

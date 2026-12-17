@@ -21,10 +21,12 @@ pub const DELTA_QUESTION: &str = "What do these changes break or leave open?";
 
 pub mod base_hash;
 pub use base_hash::BaseHash;
+pub mod agent_env;
 pub mod chip_text;
 pub mod codex_home;
 pub mod history;
 pub mod items;
+pub mod notes_repo;
 pub mod saved_tabs;
 pub mod state;
 pub use items::Items;
