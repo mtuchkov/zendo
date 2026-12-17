@@ -4,8 +4,8 @@
 //! from it and decides nothing from it: each decision is a message of the panel (COMP-3).
 use super::{Find, FindMode};
 use crate::core::shared::find_rules;
+use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::note::Note;
-use crate::lsp::client::Symbol;
 use crate::text::field::Field;
 use crate::text::markdown::Kept;
 use std::path::Path;

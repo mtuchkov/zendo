@@ -225,9 +225,6 @@ src/docs/structure/mod_tests.rs
 src/lib.rs
 src/lsp/answers.rs
 src/lsp/answers_tests.rs
-src/lsp/choice.rs
-src/lsp/choice_tests.rs
-src/lsp/client.rs
 src/lsp/conn.rs
 src/lsp/conn_answer.rs
 src/lsp/conn_tests.rs
@@ -235,13 +232,9 @@ src/lsp/detect.rs
 src/lsp/detect_tests.rs
 src/lsp/disk.rs
 src/lsp/disk_tests.rs
-src/lsp/entry.rs
-src/lsp/entry_tests.rs
 src/lsp/messages.rs
 src/lsp/messages_tests.rs
 src/lsp/mod.rs
-src/lsp/position.rs
-src/lsp/position_tests.rs
 src/lsp/programs.rs
 src/lsp/programs_tests.rs
 src/lsp/progress.rs

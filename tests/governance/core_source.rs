@@ -31,24 +31,21 @@ mod writes;
 const CORE: [&str; 1] = ["src/core"];
 
 /// The models outside the core that the core is to use: data and pure functions, as the core. The
-/// values of the language servers and of links, and the choice of a server, are among them; the
-/// runtime does their IO (`runtime::lsp_client`, `runtime::link_resolve`).
-const MODELS: [&str; 10] = [
+/// answers of the language servers as JSON and the links are among them; the values of the servers
+/// are in `core::shared::lsp`, and the runtime does their IO (`runtime::lsp_client`,
+/// `runtime::link_resolve`).
+const MODELS: [&str; 6] = [
     "src/text/windows",
-    "src/lsp/client.rs",
-    "src/lsp/choice.rs",
-    "src/lsp/entry.rs",
     "src/lsp/symbols.rs",
     "src/lsp/answers.rs",
     "src/lsp/progress.rs",
     "src/lsp/tokens.rs",
-    "src/lsp/position.rs",
     "src/docs/link_find.rs",
 ];
 
 /// Marks of IO in a line of code (CORE-1): the file system, a process, a thread, the network,
 /// the environment, the clipboard, and the functions of the services that read or write.
-const IO: [&str; 46] = [
+const IO: [&str; 48] = [
     "std::fs",
     "fs::",
     "File::",
@@ -84,6 +81,8 @@ const IO: [&str; 46] = [
     "State::load",
     "Logs::load",
     "structure::load(",
+    "notes::load_all(",
+    "disk::load_structure(",
     "worktree::of(",
     "tree_git::diff",
     "agent::spawn",
@@ -303,6 +302,28 @@ fn a_core_call_of_structure_load_is_io() {
     for call in [
         "let s = structure::load(root);",
         "let s = docs::structure::load(root);",
+    ] {
+        let file = (
+            PathBuf::from("src/core/a.rs"),
+            format!("fn f() {{ {call} }}\n"),
+        );
+        assert_eq!(
+            lines_with(&with_uses(vec![file]), &IO),
+            [("src/core/a.rs".to_string(), 1)],
+            "{call}"
+        );
+    }
+}
+
+// CORE-1: a core call of `notes::load_all` or `disk::load_structure` reads the disk; each has a
+// mark of its own, since step 15 moved the data of both out of their IO modules.
+#[test]
+fn a_core_call_of_a_loader_of_the_docs_is_io() {
+    for call in [
+        "let n = notes::load_all(dir, locks);",
+        "let n = docs::notes::load_all(dir, locks);",
+        "let s = disk::load_structure(root);",
+        "let s = docs::disk::load_structure(root);",
     ] {
         let file = (
             PathBuf::from("src/core/a.rs"),

@@ -11,7 +11,7 @@ use crate::core::link_open::NoLink;
 use super::{App, Commands, Focus, Instant, KeyCode, KeyEvent, Mode, Overlay, Pass, Place, Pointed, PointerMsg, Region, Target};
 use crate::core::lsp::{Other, Want};
 use crate::keys::{CodeAct, Pane};
-use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
+use crate::core::shared::lsp::client::{Answer, Kind, Place as Found, Symbol};
 
 pub use crate::core::nav::{Focused, Landed, Msg as NavMsg, Nav, Out as NavOut, Spot};
 use crate::keys;

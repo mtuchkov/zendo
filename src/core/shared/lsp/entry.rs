@@ -66,7 +66,9 @@ fn built_in() -> BTreeMap<String, Entry> {
         install: list(&["rustup", "component", "add", "rust-analyzer"]),
         // zendo shows no diagnostics: the check of rust-analyzer after each save, `cargo check`,
         // would only cost the time of the machine (LSP-23).
-        options: serde_json::json!({"checkOnSave": false}).as_object().cloned(),
+        options: serde_json::json!({"checkOnSave": false})
+            .as_object()
+            .cloned(),
         ..Default::default()
     };
     BTreeMap::from([(RUST.to_string(), rust)])
@@ -94,7 +96,9 @@ fn over(base: Entry, user: &Entry) -> Entry {
 fn lay(mut base: Options, user: &Options) -> Options {
     for (key, value) in user {
         let laid = match (base.remove(key), value) {
-            (Some(serde_json::Value::Object(below)), serde_json::Value::Object(above)) => serde_json::Value::Object(lay(below, above)),
+            (Some(serde_json::Value::Object(below)), serde_json::Value::Object(above)) => {
+                serde_json::Value::Object(lay(below, above))
+            }
             _ => value.clone(),
         };
         base.insert(key.clone(), laid);
@@ -107,7 +111,9 @@ fn lay(mut base: Options, user: &Options) -> Options {
 fn json_form(value: &serde_json::Value) -> bool {
     match value {
         serde_json::Value::Null => false,
-        serde_json::Value::Object(table) => !table.contains_key("$__toml_private_datetime") && table.values().all(json_form),
+        serde_json::Value::Object(table) => {
+            !table.contains_key("$__toml_private_datetime") && table.values().all(json_form)
+        }
         serde_json::Value::Array(list) => list.iter().all(json_form),
         _ => true,
     }
@@ -117,9 +123,15 @@ fn json_form(value: &serde_json::Value) -> bool {
 fn fault(name: &str, entry: &Entry) -> Option<String> {
     let lacks = missing(entry);
     if !lacks.is_empty() {
-        return Some(format!("lsp.{name} has no {}: a language needs command, extensions and detect", lacks.join(", ")));
+        return Some(format!(
+            "lsp.{name} has no {}: a language needs command, extensions and detect",
+            lacks.join(", ")
+        ));
     }
-    let bad = entry.options.as_ref().is_some_and(|o| !o.values().all(json_form));
+    let bad = entry
+        .options
+        .as_ref()
+        .is_some_and(|o| !o.values().all(json_form));
     bad.then(|| format!("lsp.{name} has options with a date or a number that is not finite: options is a table of JSON values"))
 }
 
@@ -136,8 +148,15 @@ fn entries(user: &BTreeMap<String, Entry>) -> BTreeMap<String, Entry> {
 
 /// The keys that a language needs and that `entry` lacks or leaves empty.
 fn missing(entry: &Entry) -> Vec<&'static str> {
-    let keys = [("command", &entry.command), ("extensions", &entry.extensions), ("detect", &entry.detect)];
-    keys.into_iter().filter(|(_, v)| v.as_ref().is_none_or(Vec::is_empty)).map(|(k, _)| k).collect()
+    let keys = [
+        ("command", &entry.command),
+        ("extensions", &entry.extensions),
+        ("detect", &entry.detect),
+    ];
+    keys.into_iter()
+        .filter(|(_, v)| v.as_ref().is_none_or(Vec::is_empty))
+        .map(|(k, _)| k)
+        .collect()
 }
 
 /// The languages of the entries `user` of `[lsp]` and of the built-in entries. An entry that lacks
@@ -161,7 +180,9 @@ pub fn languages(user: &BTreeMap<String, Entry>) -> Vec<Language> {
 /// The problem of the entries `user` of `[lsp]`: the first entry that, with the built-in keys,
 /// lacks a key that a language needs, or has options with no form in JSON (LSP-2, LSP-23, CMD-17).
 pub fn problem(user: &BTreeMap<String, Entry>) -> Option<String> {
-    entries(user).into_iter().find_map(|(name, e)| fault(&name, &e))
+    entries(user)
+        .into_iter()
+        .find_map(|(name, e)| fault(&name, &e))
 }
 
 /// The language of the file `path`, by its extension.

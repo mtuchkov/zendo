@@ -1,10 +1,10 @@
 //! The find panel without an app (COMP-4).
 use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids};
+use crate::core::shared::find_grep;
+use crate::core::shared::find_grep::Ask;
+use crate::core::shared::lsp::client;
+use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::note::Note;
-use crate::lsp::client;
-use crate::lsp::client::Symbol;
-use crate::text::find_grep;
-use crate::text::find_grep::Ask;
 use crate::text::markdown;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path;
@@ -286,7 +286,7 @@ fn the_find_panel_takes_answers_only_while_open() {
     assert!(
         f.update(Msg::News(News::Found(find_grep::Out::Files {
             open: 1,
-            files: vec![path::PathBuf::from("/r/a.md")].into(),
+            files: vec![path::PathBuf::from("/r/a.md")],
             lower: vec!["a.md".into()]
         })))
         .is_empty()
@@ -584,7 +584,7 @@ fn an_older_walk_does_not_count() {
     });
     let old = f.update(Msg::News(News::Found(find_grep::Out::Files {
         open: 1,
-        files: vec![path::PathBuf::from("/r/old.md")].into(),
+        files: vec![path::PathBuf::from("/r/old.md")],
         lower: vec!["old.md".into()],
     })));
     assert!(
@@ -593,7 +593,7 @@ fn an_older_walk_does_not_count() {
     );
     f.update(Msg::News(News::Found(find_grep::Out::Files {
         open: 2,
-        files: vec![path::PathBuf::from("/r/new.md")].into(),
+        files: vec![path::PathBuf::from("/r/new.md")],
         lower: vec!["new.md".into()],
     })));
     assert_eq!(f.files(), Some(&[path::PathBuf::from("/r/new.md")][..]));
@@ -736,7 +736,7 @@ fn the_matches_of_rank_are_made_once_for_the_query() {
         .collect();
     f.update(Msg::News(News::Found(find_grep::Out::Files {
         open: f.opened,
-        files: files.into(),
+        files,
         lower,
     })));
     let paths: Vec<(String, [Option<bool>; 3])> = f

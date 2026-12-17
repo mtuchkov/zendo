@@ -3,8 +3,8 @@
 use super::Find;
 use super::msg::Out;
 use super::{Cmd, FindMode, WorkerCmd};
+use crate::core::shared::find_grep::{self, DirAsk};
 use crate::core::shared::find_rules::Order;
-use crate::text::find_grep::{self, DirAsk};
 use std::path::{Path, PathBuf};
 
 impl Find {

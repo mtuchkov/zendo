@@ -1,5 +1,5 @@
 use super::{At, Duration, Instant, Mark, Msg, Occ, Occurrence, Out, PathBuf, REST, Seen};
-use crate::lsp::client::Access;
+use crate::core::shared::lsp::client::Access;
 use std::path::Path;
 
 fn at(line: usize, from: usize) -> At {

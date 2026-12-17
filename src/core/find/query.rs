@@ -3,8 +3,8 @@
 use super::msg::Out;
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode, WorkerCmd};
+use crate::core::shared::find_grep::Ask;
 use crate::core::shared::find_rules;
-use crate::text::find_grep::Ask;
 use crate::text::find_member::{self, NEW_LINE};
 use std::path::PathBuf;
 

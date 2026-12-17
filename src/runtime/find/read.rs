@@ -1,7 +1,7 @@
 //! The threads that read the text of the files for one search (ADR 0017): the query compiles once,
 //! and the threads stay for all the chunks of a page of dir (ADR 0038).
 use super::{file, is_md};
-use crate::text::find_grep::{Ask, Hit};
+use crate::core::shared::find_grep::{Ask, Hit};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
 use std::path::PathBuf;

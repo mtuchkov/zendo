@@ -10,13 +10,13 @@ use crate::core::app::code_nav::{comments, hover, occurrences};
 use crate::core::app::{code_nav, info, new};
 use crate::core::lsp as core_lsp;
 use crate::core::lsp::{Held, Lsp, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
-use crate::lsp as crate_lsp;
-use crate::lsp::client::Kind;
+use crate::core::shared::lsp::client::Kind;
+use crate::core::shared::lsp::languages;
 use crate::setup::config::UserConfig;
 
 /// The servers of the languages of `[lsp]` of the config `user`.
 pub(crate) fn of_config(user: &UserConfig) -> Lsp {
-    Lsp::of(crate_lsp::languages(&user.lsp))
+    Lsp::of(languages(&user.lsp))
 }
 
 /// The checkout of agent session `n`: its worktree, or the main checkout while it has none.

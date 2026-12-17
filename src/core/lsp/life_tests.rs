@@ -8,12 +8,12 @@ use crate::core::lsp::Wanted;
 use crate::core::lsp::msgs::Msg;
 use crate::core::lsp::msgs::News;
 use crate::core::lsp::shows::Shows;
-use crate::lsp::Language;
-use crate::lsp::client::Kind;
+use crate::core::shared::lsp::Language;
+use crate::core::shared::lsp::client::Kind;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use super::{Answer, Key, Lsp, LspCmd, MEASURE_EVERY, Out, Run, Seen, State, client};
-use crate::lsp::client::{End, Event, Progress};
+use crate::core::shared::lsp::client::{End, Event, Progress};
 
 fn running_keys(l: &Lsp) -> Vec<Key> {
     l.running().into_iter().map(|w| w.run.key).collect()

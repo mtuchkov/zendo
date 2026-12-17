@@ -1,9 +1,9 @@
 //! The values of the client of a language server (ADR 0037): the client starts the program of an
 //! entry of `[lsp]` in a checkout, talks JSON-RPC over its standard input and output on a task of
-//! tokio (`session.rs`), and turns the answers into zendo types. The runtime gives it plain
+//! tokio (`lsp::session`), and turns the answers into zendo types. The runtime gives it plain
 //! commands (`Cmd`) and gets plain events (`Event`); no JSON leaves `lsp`. This module holds only
-//! values, which the core uses too: the handle of a server and its start are in
-//! `runtime::lsp_client` (CORE-1).
+//! values, which the core uses too: the handle of a server and its start (`lsp::Start`) are in
+//! `runtime::lsp_client` (CORE-1), and so is the method name of a `Kind` (`lsp::wire::method`).
 //!
 //! Lines count from 0 and columns are chars of the line, as in a text of zendo; the client
 //! converts them to the position encoding of the server with the text that zendo gave (`Open`,
@@ -27,26 +27,8 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub use super::answers::Place;
-pub use super::progress::Progress;
-pub use super::symbols::{Access, CallItem, Occurrence, Symbol};
-pub use super::tokens::Token;
-use crate::lsp::Options;
+pub use super::values::{Access, CallItem, Occurrence, Place, Progress, Symbol, Token};
 use std::ops::Range;
-
-/// What a server needs to start.
-#[derive(Clone, Debug)]
-pub struct Start {
-    /// The name of the entry of `[lsp]`, as `rust`: the language id of the files.
-    pub language: String,
-    /// The program of the server and its arguments.
-    pub command: Vec<String>,
-    /// The checkout: the folder of the program, and the root of the code.
-    pub root: PathBuf,
-    pub limits: Limits,
-    /// The `initializationOptions` of `initialize` (LSP-23).
-    pub options: Option<Options>,
-}
 
 /// The times that the client waits for a server; the core sets them (`core::lsp::LIMITS`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,20 +56,6 @@ pub enum Kind {
     Callees,
 }
 
-impl Kind {
-    pub(super) fn method(self) -> &'static str {
-        match self {
-            Kind::Definition => "textDocument/definition",
-            Kind::TypeDefinition => "textDocument/typeDefinition",
-            Kind::Implementation => "textDocument/implementation",
-            Kind::References => "textDocument/references",
-            Kind::Hover => "textDocument/hover",
-            Kind::Highlights => "textDocument/documentHighlight",
-            Kind::Callers | Kind::Callees => "textDocument/prepareCallHierarchy",
-        }
-    }
-}
-
 /// A command of the runtime to a server. The commands that come before the server is ready wait
 /// for it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,15 +69,29 @@ pub enum Cmd {
     Close { path: PathBuf },
     /// A request at the char `column` of the line `line` of a file; its answer comes with
     /// `ticket`.
-    Ask { ticket: u64, kind: Kind, path: PathBuf, line: usize, column: usize },
+    Ask {
+        ticket: u64,
+        kind: Kind,
+        path: PathBuf,
+        line: usize,
+        column: usize,
+    },
     /// The semantic tokens of a file.
     Tokens { ticket: u64, path: PathBuf },
     /// The calls of the function of a call item that an answer gave: the functions that it calls
     /// where `outgoing`, else those that call it (NAV-33).
-    Calls { ticket: u64, item: CallItem, outgoing: bool },
+    Calls {
+        ticket: u64,
+        item: CallItem,
+        outgoing: bool,
+    },
     /// The symbols of the project whose name matches `query`, with those of the dependencies where
     /// `deps` (NAV-29, NAV-37).
-    Symbols { ticket: u64, query: String, deps: bool },
+    Symbols {
+        ticket: u64,
+        query: String,
+        deps: bool,
+    },
     /// The request of `ticket` is not wanted any more: the server is told, and a late answer is
     /// dropped.
     Cancel { ticket: u64 },
@@ -151,10 +133,17 @@ pub enum End {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     /// The server answered `initialize`, with its position encoding.
-    Ready { encoding: super::position::Encoding },
+    Ready {
+        encoding: super::position::Encoding,
+    },
     /// The progress of the server changed: it reads the code while a work is open (NAV-4).
     Progress(Progress),
-    Answer { ticket: u64, answer: Answer },
+    Answer {
+        ticket: u64,
+        answer: Answer,
+    },
     /// The server ended; the requests that wait get no answer. The last event of a server.
-    Ended { reason: End },
+    Ended {
+        reason: End,
+    },
 }

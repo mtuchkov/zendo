@@ -2,7 +2,7 @@
 //! The rules of markdown (the title line, the marks of headings and lists) apply to markdown files
 //! only; a line of code shows as it is.
 use crate::text::note_names;
-use crate::text::find_grep::{Ask, Hit, Snippet};
+use crate::core::shared::find_grep::{Ask, Hit, Snippet};
 use grep_regex::RegexMatcher;
 use grep_searcher::{Searcher, sinks::UTF8};
 use std::path::Path;

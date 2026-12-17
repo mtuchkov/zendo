@@ -11,7 +11,7 @@ use crate::core::app::code_nav::search;
 use crate::core::docs::FieldAt;
 use crate::core::terms_io::choice;
 use crate::core::shared::find_rules::FindRules;
-use crate::lsp::client::Symbol;
+use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::state;
 use crate::setup::config::UserConfig;
 use std::iter;

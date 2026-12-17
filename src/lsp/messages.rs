@@ -1,10 +1,11 @@
 //! The JSON-RPC messages between zendo and a language server (ADR 0037): the capabilities of the
 //! client, requests, notifications, and the answers to the requests of a server.
 
-use super::position::uri;
+use crate::core::shared::lsp::client::Kind;
+use crate::core::shared::lsp::position::uri;
 use serde_json::{Value, json};
 use std::path::Path;
-use crate::lsp::Options;
+use crate::core::shared::lsp::Options;
 
 /// What a message of the server is.
 #[derive(Debug, PartialEq, Eq)]
@@ -114,3 +115,16 @@ pub fn at(path: &Path, line: usize, character: u32) -> Value {
 #[cfg(test)]
 #[path = "messages_tests.rs"]
 mod tests;
+
+/// The method of the JSON-RPC request that asks for a `Kind`.
+pub(super) fn method(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Definition => "textDocument/definition",
+        Kind::TypeDefinition => "textDocument/typeDefinition",
+        Kind::Implementation => "textDocument/implementation",
+        Kind::References => "textDocument/references",
+        Kind::Hover => "textDocument/hover",
+        Kind::Highlights => "textDocument/documentHighlight",
+        Kind::Callers | Kind::Callees => "textDocument/prepareCallHierarchy",
+    }
+}

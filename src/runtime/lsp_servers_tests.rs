@@ -2,9 +2,10 @@
 use super::{Looked, LspCmd, News, Path, PathBuf, Run, Servers, look, perform};
 use crate::runtime::sink::Sink;
 use crate::core::lsp::Key;
-use crate::lsp::client;
-use crate::{lsp, test_folder};
-use crate::lsp::Language;
+use crate::core::shared::lsp::client;
+use crate::core::shared::lsp;
+use crate::test_folder;
+use crate::core::shared::lsp::Language;
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
 

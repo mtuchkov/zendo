@@ -5,7 +5,6 @@ use crate::core::shared::find_rules::FindRules;
 use crate::text::code_kinds::CodeKinds;
 use crate::text::find_member::{PathQuery, first_words};
 use std::path::PathBuf;
-use std::sync::Arc;
 
 /// A line with a match.
 #[derive(Clone, Debug)]
@@ -112,7 +111,7 @@ pub enum Out {
     /// their paths in lower case as the rules match them, made on the worker (FIND-36, FIND-56).
     Files {
         open: u64,
-        files: Arc<[PathBuf]>,
+        files: Vec<PathBuf>,
         lower: Vec<String>,
     },
     /// Which files are code, when the walk read the syntaxes (FIND-50).

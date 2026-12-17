@@ -8,10 +8,11 @@
 //! group of the server ends with the task, also when the runtime drops the task at the exit of
 //! zendo.
 
-use super::client::{Cmd, End, Event, Start};
+use crate::core::shared::lsp::client::{Cmd, End, Event};
+use super::start::Start;
 use super::conn::Conn;
 use super::messages::{self, Incoming, kind_of};
-use super::position::Encoding;
+use crate::core::shared::lsp::position::Encoding;
 use super::queue::Queue;
 use super::tokens::Legend;
 use super::wire::{Item, pump};

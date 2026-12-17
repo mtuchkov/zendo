@@ -1,7 +1,7 @@
 //! The languages of a checkout (docs/zendo/language-servers.md, LSP-2, LSP-22): a file whose name
 //! a name or a glob of `detect` matches, and that git does not ignore.
 
-use super::entry::Language;
+use crate::core::shared::lsp::entry::Language;
 use std::path::Path;
 use std::mem;
 use std::ffi::OsStr;

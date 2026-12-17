@@ -2,11 +2,11 @@
 //! chars of its line; a server counts it in the units of its position encoding: the bytes of UTF-8
 //! or the units of UTF-16. A file is a path for zendo and a `file://` URI for the server.
 
-use std::path::{Path, PathBuf};
 #[cfg(unix)]
 use std::ffi::OsString;
 #[cfg(unix)]
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 
 /// The position encoding of a server: zendo asks for UTF-8, and a server that does not say uses
 /// UTF-16, the default of the protocol.
@@ -57,7 +57,16 @@ pub fn from_server(line: &str, units: u32, encoding: Encoding) -> usize {
 /// `-`, `.`, `_` or `~` as `%XX`; a path that is no UTF-8 keeps its bytes.
 pub fn uri(path: &Path) -> String {
     let plain = |b: u8| b.is_ascii_alphanumeric() || b"/-._~".contains(&b);
-    let encoded: String = bytes_of(path).iter().map(|&b| if plain(b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let encoded: String = bytes_of(path)
+        .iter()
+        .map(|&b| {
+            if plain(b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
     format!("file://{encoded}")
 }
 
@@ -69,7 +78,10 @@ pub fn path_of(uri: &str) -> Option<PathBuf> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut k = 0;
     while k < bytes.len() {
-        let hex = (bytes[k] == b'%').then(|| rest.get(k + 1..k + 3)).flatten().and_then(|h| u8::from_str_radix(h, 16).ok());
+        let hex = (bytes[k] == b'%')
+            .then(|| rest.get(k + 1..k + 3))
+            .flatten()
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
         out.push(hex.unwrap_or(bytes[k]));
         k += if hex.is_some() { 3 } else { 1 };
     }

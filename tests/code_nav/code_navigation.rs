@@ -19,7 +19,7 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, code_nav, jumps, lsp, note_tabs, overlays, wake};
 use zendo::core::find::FindMode;
 use zendo::core::lsp::{Shows, State};
-use zendo::lsp::client;
+use zendo::core::shared::lsp::client;
 use zendo::runtime::Driver as App;
 
 fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {

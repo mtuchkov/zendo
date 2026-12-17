@@ -8,10 +8,11 @@
 //! `Disk`: a file that it cannot read in time gives no text, and the place keeps the column of the
 //! server.
 
-use super::client::{Cmd, Event, Kind};
-use super::messages::{self, Incoming, kind_of, notification, request};
-use super::position::{Encoding, to_server, uri};
+use crate::core::shared::lsp::client::{Cmd, Event, Kind};
+use super::messages::{self, Incoming, kind_of, method, notification, request};
+use crate::core::shared::lsp::position::{Encoding, to_server, uri};
 use super::progress::Works;
+use super::symbols::call_item_json;
 use super::tokens::Legend;
 use super::wire::{Item, frame};
 use serde_json::{Value, json};
@@ -130,7 +131,7 @@ impl Conn {
                 let params = json!({"textDocument": {"uri": uri(&path)}});
                 self.track(ticket, Want::Tokens(path.clone()), Some(&path), ("textDocument/semanticTokens/full", params))
             }
-            Cmd::Calls { ticket, item, outgoing } => self.calls(ticket, item.value(), outgoing),
+            Cmd::Calls { ticket, item, outgoing } => self.calls(ticket, call_item_json(&item), outgoing),
             Cmd::Symbols { ticket, query, deps } => self.track(ticket, Want::Symbols, None, ("workspace/symbol", super::symbols::symbol_params(&query, deps))),
             Cmd::Cancel { ticket } => self.cancel(ticket),
             Cmd::Stop => Ok(()),
@@ -155,7 +156,7 @@ impl Conn {
             Kind::Callers | Kind::Callees => Want::Prepare { outgoing: kind == Kind::Callees },
             _ => Want::Places,
         };
-        self.track(ticket, want, Some(&path), (kind.method(), params))
+        self.track(ticket, want, Some(&path), (method(kind), params))
     }
 
     /// The calls of the call item `item` for `ticket`: those out of it where `outgoing`.

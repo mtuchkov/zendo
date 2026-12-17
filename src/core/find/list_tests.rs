@@ -5,9 +5,9 @@ use super::{DateTime, Find, Library, Local, Msg, PathBuf, listed};
 use crate::core::find;
 use crate::core::find::WorkerCmd;
 use crate::core::find::msg::News;
+use crate::core::shared::find_grep::{Hit, Out, Snippet};
 use crate::core::shared::find_rules::FindRules;
 use crate::testing;
-use crate::text::find_grep::{Hit, Out, Snippet};
 use crate::text::find_member;
 use std::iter;
 
@@ -103,7 +103,7 @@ impl Panel {
             .collect();
         self.found(Out::Files {
             open: self.open,
-            files: files.into(),
+            files,
             lower,
         });
     }

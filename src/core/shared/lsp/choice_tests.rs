@@ -1,10 +1,14 @@
 use super::{Choice, Language, Listed, Path, PathBuf};
-use crate::lsp::entry::{Entry, languages};
+use crate::core::shared::lsp::entry::{Entry, languages};
 use std::collections::BTreeMap;
 
 fn rust(on: &[&str], off: &[&str]) -> Language {
     let list = |l: &[&str]| (!l.is_empty()).then(|| l.iter().map(|s| s.to_string()).collect());
-    let entry = Entry { on: list(on), off: list(off), ..Default::default() };
+    let entry = Entry {
+        on: list(on),
+        off: list(off),
+        ..Default::default()
+    };
     languages(&BTreeMap::from([("rust".to_string(), entry)])).remove(0)
 }
 
@@ -20,7 +24,10 @@ fn the_choice_is_by_the_path_of_the_main_checkout() {
     assert_eq!(choice(rust(&["~/src/other"], &["/x"])), Choice::NotAsked);
     assert_eq!(choice(rust(&[], &[])), Choice::NotAsked);
     // Design: a path in both lists is off, as the server then does not start.
-    assert_eq!(choice(rust(&["~/src/zendo"], &["~/src/zendo"])), Choice::Off);
+    assert_eq!(
+        choice(rust(&["~/src/zendo"], &["~/src/zendo"])),
+        Choice::Off
+    );
 }
 
 // LSP-8: the choice compares the paths as the caller gives them: a path that the caller resolves
@@ -28,9 +35,21 @@ fn the_choice_is_by_the_path_of_the_main_checkout() {
 #[test]
 fn the_choice_takes_the_paths_as_the_caller_resolves_them() {
     let listed = rust(&["/srv/link"], &[]).listed(Path::new("/home/u"));
-    assert_eq!(listed.clone().choice(Path::new("/srv/repo")), Choice::NotAsked);
-    let real = |p: &Path| if p == Path::new("/srv/link") { PathBuf::from("/srv/repo") } else { p.to_path_buf() };
-    assert_eq!(listed.through(real).choice(Path::new("/srv/repo")), Choice::On);
+    assert_eq!(
+        listed.clone().choice(Path::new("/srv/repo")),
+        Choice::NotAsked
+    );
+    let real = |p: &Path| {
+        if p == Path::new("/srv/link") {
+            PathBuf::from("/srv/repo")
+        } else {
+            p.to_path_buf()
+        }
+    };
+    assert_eq!(
+        listed.through(real).choice(Path::new("/srv/repo")),
+        Choice::On
+    );
 }
 
 // LSP-8: a path of a list that is not a full path names no folder, also not the current one.
@@ -38,5 +57,8 @@ fn the_choice_takes_the_paths_as_the_caller_resolves_them() {
 fn a_relative_path_names_nothing() {
     let listed = rust(&["."], &["", "src/zendo"]).listed(Path::new("/home/u"));
     assert_eq!(listed, Listed::default());
-    assert_eq!(listed.choice(Path::new("/home/u/src/zendo")), Choice::NotAsked);
+    assert_eq!(
+        listed.choice(Path::new("/home/u/src/zendo")),
+        Choice::NotAsked
+    );
 }

@@ -21,10 +21,10 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
 use zendo::core::find::FindMode;
 use zendo::core::lsp::{LspCmd, SETTLE};
+use zendo::core::shared::lsp::client;
 use zendo::core::ui::theme::Theme;
 use zendo::core::{app, lsp as core_lsp, ui};
 use zendo::docs::delta;
-use zendo::lsp::client;
 use zendo::runtime::Driver as App;
 
 /// The selection color of the theme `t`, or its dim form, as the theme mixes it.

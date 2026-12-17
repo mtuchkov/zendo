@@ -2,10 +2,10 @@
 use super::super::tests::{active, at, checkout, event, failed, follow, key, lsp, reading, ready, seen};
 use crate::core::lsp::msgs::Msg;
 use crate::core::lsp::msgs::News;
-use crate::lsp::client::Answer;
-use crate::lsp::client::Kind;
+use crate::core::shared::lsp::client::Answer;
+use crate::core::shared::lsp::client::Kind;
 use super::{Duration, IDLE, Lsp, MEASURE_EVERY, Shows};
-use crate::lsp::client::Event;
+use crate::core::shared::lsp::client::Event;
 
 // NAV-4, VIEW-1: while the server of the active checkout reads the code, the view gives the tab
 // row its name and its progress; a server of another checkout shows nothing.

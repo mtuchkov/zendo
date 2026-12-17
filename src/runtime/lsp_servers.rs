@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 use super::sink::Sink;
 use crate::core::app::Sub;
 use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
-use crate::lsp::{Language, client};
+use crate::core::shared::lsp::{Language, client};
+use crate::lsp::Start;
 use crate::runtime::lsp_client::{self, Server};
 use crate::lsp;
 use crate::setup::config;
@@ -46,7 +47,7 @@ impl Servers {
 
     /// The server of `wanted`, with a task that tells its events until its last one.
     fn start(&self, wanted: &Wanted) -> Server {
-        let start = client::Start {
+        let start = Start {
             language: wanted.run.key.language.clone(),
             command: wanted.command.clone(),
             root: wanted.run.key.checkout.clone(),

@@ -4,11 +4,11 @@
 //! from the library that the root gives it; the root gives back the screen that the panel stood
 //! over (COMP-7).
 use crate::core::shared::Latest;
+use crate::core::shared::find_grep::{self, Hit};
 use crate::core::shared::find_rules;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::note::Note;
 use crate::text::code_kinds::CodeKinds;
-use crate::text::find_grep::{self, Hit};
 use crate::text::{field, markdown};
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};

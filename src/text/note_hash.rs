@@ -1,5 +1,9 @@
 //! The hash and the line count of the text of a note, and the counters that a test reads to see
 //! that a step reads no byte of a note (BUDGET-1).
+//!
+//! The counters are test instrumentation, as `text::counts` is: only tests read them (the test
+//! programs of `tests/` also, so they are not `cfg(test)`), and no code of the product reads or
+//! decides by them. The core writes them on its own thread; they are no state of a model.
 use crate::text::fnv;
 use std::cell;
 

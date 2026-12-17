@@ -5,7 +5,7 @@ use super::{App, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, Uni
 use crate::core::app::code_nav::search;
 use crate::core::app::info;
 use crate::core::app::query;
-use crate::lsp::client::Symbol;
+use crate::core::shared::lsp::client::Symbol;
 
 /// The panel shows its Symbols tab.
 pub(super) fn shows(app: &App) -> bool {

@@ -4,7 +4,7 @@
 //! or the repository file sets that entry, else in the profile file of the run when it sets it,
 //! else in the config (PROFILE-23). Only the lines of the lists change (CMD-19).
 use super::UserConfig;
-use crate::lsp::Entry;
+use crate::core::shared::lsp::Entry;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use toml::de;

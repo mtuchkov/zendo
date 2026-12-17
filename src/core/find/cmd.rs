@@ -1,8 +1,8 @@
 //! The commands of the find panel, which the docs group gives to the runtime (COMP-6).
 use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
-use crate::text::find_grep;
-use crate::text::find_grep::DirAsk;
+use crate::core::shared::find_grep;
+use crate::core::shared::find_grep::DirAsk;
 use std::path::PathBuf;
 
 /// A command of the find panel.

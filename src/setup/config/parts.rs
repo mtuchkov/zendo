@@ -5,7 +5,7 @@ use super::UserConfig;
 use super::read::{Problem, Raw};
 use super::repo_file::IGNORE;
 use std::collections::BTreeMap;
-use crate::lsp;
+use crate::core::shared::lsp;
 use crate::core::shared::find_rules;
 
 /// The file of the settings.

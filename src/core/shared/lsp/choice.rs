@@ -27,15 +27,26 @@ impl Language {
     /// The full paths of the lists; `home` is the home folder. A path that is not a full one names
     /// no folder: it would depend on the folder where zendo starts.
     pub fn listed(&self, home: &Path) -> Listed {
-        let full = |list: &[String]| list.iter().map(|l| expand(l, home)).filter(|p| p.is_absolute()).collect();
-        Listed { on: full(&self.on), off: full(&self.off) }
+        let full = |list: &[String]| {
+            list.iter()
+                .map(|l| expand(l, home))
+                .filter(|p| p.is_absolute())
+                .collect()
+        };
+        Listed {
+            on: full(&self.on),
+            off: full(&self.off),
+        }
     }
 }
 
 impl Listed {
     /// Each path as `real` gives it: the folder that a link names.
     pub fn through(self, real: impl Fn(&Path) -> PathBuf) -> Listed {
-        Listed { on: self.on.iter().map(|p| real(p)).collect(), off: self.off.iter().map(|p| real(p)).collect() }
+        Listed {
+            on: self.on.iter().map(|p| real(p)).collect(),
+            off: self.off.iter().map(|p| real(p)).collect(),
+        }
     }
 
     /// The choice of the repository whose main checkout is `main`, given as the paths of the lists

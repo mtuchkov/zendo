@@ -1,9 +1,10 @@
 //! The handles of the language servers of the runtime (ADR 0037): the start of the task of a
 //! server on tokio, the handle that gives it commands, and the end of every server of the process.
 //! The values that the core and the runtime pass, the commands and the events, are in
-//! `crate::lsp::client`; this module names tokio, so only the runtime names it (CORE-1).
+//! `crate::core::shared::lsp::client`; this module names tokio, so only the runtime names it (CORE-1).
 
-use crate::lsp::client::{Cmd, Event, Start};
+use crate::core::shared::lsp::client::{Cmd, Event};
+use crate::lsp::Start;
 use crate::lsp::session;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 

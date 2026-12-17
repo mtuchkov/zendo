@@ -82,7 +82,7 @@ Until the end of the phase:
   `focus_in`; `root_in` gives the loop tests with two notes their config folders.
 - Steps 10 and 11 read `agent` (public for the fuse test) and `docs` through queries; unit
   tests change them with `agent_in` and `docs_in`.
-- Steps 12 to 15 move data and pure code into `core::shared` and `text`; tests change `state` with `state_in`.
+- Steps 12 to 16 move data and pure code into `core::shared` and `text`; tests change `state` with `state_in`.
 - Steps 19 to 21 type what `perform` calls for each component; for a command of the root, a function
   gives the data of the message, which `perform` builds. Step 22 types the sinks, which wrap at the
   entry of the loop; the guard stays untyped (ADR 0043). Step 23 types the read of the screen; input

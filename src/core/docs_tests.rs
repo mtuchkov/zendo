@@ -12,7 +12,7 @@ use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPla
 use crate::core::editor::{Annotated, Annotation, DocumentChange, read};
 use crate::core::find::FindItem;
 use crate::core::shared::tree as docs_tree;
-use crate::text::find_grep;
+use crate::core::shared::find_grep;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use crate::text::editor::SPARE_FROM;
 use crate::text::field::Typed;
@@ -477,7 +477,7 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     let open = FindMsg::Open { seed: String::new(), patterns: Vec::new(), roots: (vec!["/r".into()], vec![]), plugins: "/r/syntaxes".into(), settings: ("/r/zendo-config.toml".into(), Default::default()), code: None };
     let opened = d.update(Msg::Find(open), testing::now());
     assert!(matches!(&opened[..], [Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Walk { .. }))), Out::Do(super::Cmd::Find(FindCmd::Worker(WorkerCmd::Stop { .. }))), Out::Find(FindOut::List)]), "{opened:?}");
-    let files = find_grep::Out::Files { open: 1, files: vec![PathBuf::from("/r/a.md")].into(), lower: vec!["a.md".into()] };
+    let files = find_grep::Out::Files { open: 1, files: vec![PathBuf::from("/r/a.md")], lower: vec!["a.md".into()] };
     assert!(matches!(&d.update(Msg::News(News::Find(FindNews::Found(files))), news_at(at))[..], [Out::Find(FindOut::List)]));
     assert!(!d.find_view().walking, "the panel took the files of its walk");
     let pasted = d.update(Msg::Field { at: FieldAt::Find, msg: FieldMsg::Paste("alpha".into()) }, testing::now());

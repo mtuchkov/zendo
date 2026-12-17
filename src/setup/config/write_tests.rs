@@ -1,6 +1,6 @@
 use super::{UserConfig, changes, copy, edit_bytes, same};
 use crate::setup::config::read::read_text;
-use crate::lsp;
+use crate::core::shared::lsp;
 
 /// The file `text` after `change` of its settings.
 fn save(text: &str, change: impl FnOnce(&mut UserConfig)) -> String {

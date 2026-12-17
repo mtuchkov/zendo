@@ -1,61 +1,23 @@
 //! The answers of a language server about the symbols of the code (ADR 0037): the occurrences of a
 //! name in its file (`textDocument/documentHighlight`, NAV-28), the calls of a function (the call
 //! hierarchy, NAV-29, NAV-33) and the symbols of the project (`workspace/symbol`, NAV-29, NAV-37).
-//! No JSON leaves this module but inside a `CallItem`, which the caller keeps whole.
+//! No JSON leaves this module but inside a `CallItem`, which the caller keeps whole. The values are
+//! in `core::shared::lsp::values`.
 
-use super::answers::{Lines, Place};
-use super::position::{Encoding, from_server, path_of};
+use super::answers::Lines;
+use crate::core::shared::lsp::position::{Encoding, from_server, path_of};
+use crate::core::shared::lsp::values::{Access, CallItem, Occurrence, Place, Symbol};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
-/// How the name is used at an occurrence: the server may not know, and says text (NAV-28).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Access {
-    Text,
-    Read,
-    Write,
+/// The item of the call hierarchy that the answer gave, kept whole.
+pub(super) fn call_item(item: &Value) -> CallItem {
+    CallItem::new(item.to_string())
 }
 
-/// An occurrence of a name in its file: its line from 0 and its chars `from..to` in the line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Occurrence {
-    pub line: usize,
-    pub from: usize,
-    pub to: usize,
-    pub access: Access,
-}
-
-/// An item of the call hierarchy of a server, kept whole: the next level of the calls asks the
-/// server with it (NAV-33).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CallItem(String);
-
-impl CallItem {
-    pub(super) fn of(item: &Value) -> CallItem {
-        CallItem(item.to_string())
-    }
-
-    /// An item of the function `name` alone, for the tests of the core.
-    #[cfg(test)]
-    pub fn for_test(name: &str) -> CallItem {
-        CallItem::of(&json!({"name": name}))
-    }
-
-    /// The item as the server gave it.
-    pub(super) fn value(&self) -> Value {
-        serde_json::from_str(&self.0).unwrap_or(Value::Null)
-    }
-}
-
-/// A symbol, a caller or a callee (NAV-29): the letter of its kind, its name, its container or its
-/// signature, and its place; a call keeps the item of its function for the next level (NAV-33).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Symbol {
-    pub kind: char,
-    pub name: String,
-    pub container: String,
-    pub place: Place,
-    pub item: Option<CallItem>,
+/// The item as the server gave it.
+pub(super) fn call_item_json(item: &CallItem) -> Value {
+    serde_json::from_str(item.text()).unwrap_or(Value::Null)
 }
 
 /// The letter of a `SymbolKind` of the protocol: an upper case letter for a type or a module, a
@@ -174,7 +136,7 @@ pub(super) fn symbols(raws: Vec<Raw>, encoding: Encoding, lines: &Lines) -> Vec<
             let text = lines(&r.path, r.line);
             let column = text.as_deref().map_or(r.units as usize, |t| from_server(t, r.units, encoding));
             let place = Place { path: r.path, line: r.line, column, text: text.unwrap_or_default() };
-            Symbol { kind: letter(r.kind), name: r.name, container: r.container, place, item: r.item.as_ref().map(CallItem::of) }
+            Symbol { kind: letter(r.kind), name: r.name, container: r.container, place, item: r.item.as_ref().map(call_item) }
         })
         .collect()
 }

@@ -3,8 +3,8 @@
 //! a page reads no path and no rule again (FIND-36, FIND-46, FIND-61, FIND-67).
 use super::Find;
 use super::msg::Out;
+use crate::core::shared::find_grep::{self, Ask, Hit};
 use crate::core::shared::find_rules::Order;
-use crate::text::find_grep::{self, Ask, Hit};
 use crate::text::find_member;
 use std::cmp::Reverse;
 use std::mem;
@@ -200,7 +200,7 @@ impl Find {
                 files,
                 lower,
             } if open && n == self.opened => {
-                self.files = Some(files.to_vec());
+                self.files = Some(files);
                 self.walked(lower);
             }
             find_grep::Out::Code { open: n, code } if open && n == self.opened => {

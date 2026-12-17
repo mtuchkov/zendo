@@ -3,8 +3,8 @@
 //! panel that code opened is open; its rows are the symbols that the server gave, and for the
 //! symbols of the project its query line takes the query and the button `[deps]`.
 use super::{Find, FindItem, FindMode};
-use crate::lsp::client::Symbol;
-use crate::text::find_grep;
+use crate::core::shared::find_grep;
+use crate::core::shared::lsp::client::Symbol;
 use std::path::{Path, PathBuf};
 
 /// What code asked, and what the server gave: a child of the find panel, which changes it with its

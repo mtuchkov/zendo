@@ -3,7 +3,8 @@
 //! doctor reports the choices and the servers (LSP-9, LSP-10), and `--fix` installs a missing
 //! server only where the choice is on (LSP-11). Only the install uses the network (LSP-13).
 use super::{Out, Path, PathBuf, Paths, config};
-use crate::lsp::{Choice, Language, Programs, Server};
+use crate::core::shared::lsp::{Choice, Language, languages};
+use crate::lsp::{Programs, Server};
 use crate::lsp;
 use std::{env, io};
 use std::cell::OnceCell;
@@ -63,7 +64,7 @@ fn found(place: &Place) -> Result<Option<Found>, String> {
         return Err(config::layers::off_messages(&run, &place.config).remove("lsp").unwrap_or_default());
     }
     let Some(main) = config::main_checkout(&place.root) else { return Ok(None) };
-    let all = lsp::languages(&run.cfg.lsp);
+    let all = languages(&run.cfg.lsp);
     let langs = place.detected(&all).into_iter().map(|l| {
         let choice = config::lsp_choice::choice(&l, &main, &place.home);
         (l, choice)

@@ -11,7 +11,6 @@ pub mod note_names;
 pub mod worktree;
 pub mod git_ref;
 pub mod find_member;
-pub mod find_grep;
 pub mod zendo_dir;
 pub mod ot;
 pub mod merge3;

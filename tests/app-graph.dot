@@ -1593,6 +1593,14 @@ digraph app {
     "core::shared::file_op::Refusal" [label="Refusal"];
     "core::shared::file_op::FileRequest" [label="FileRequest"];
   }
+  subgraph "cluster_core::shared::find_grep" {
+    label="core::shared::find_grep";
+    "core::shared::find_grep::Snippet" [label="Snippet"];
+    "core::shared::find_grep::Hit" [label="Hit"];
+    "core::shared::find_grep::Ask" [label="Ask"];
+    "core::shared::find_grep::DirAsk" [label="DirAsk"];
+    "core::shared::find_grep::Out" [label="Out"];
+  }
   subgraph "cluster_core::shared::find_rules" {
     label="core::shared::find_rules";
     "core::shared::find_rules::fn" [label="fn", shape=note];
@@ -1633,6 +1641,42 @@ digraph app {
     label="core::shared::latest";
     "core::shared::latest::Ticket" [label="Ticket"];
     "core::shared::latest::Latest" [label="Latest"];
+  }
+  subgraph "cluster_core::shared::lsp::choice" {
+    label="core::shared::lsp::choice";
+    "core::shared::lsp::choice::Choice" [label="Choice"];
+    "core::shared::lsp::choice::Listed" [label="Listed"];
+    "core::shared::lsp::choice::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::lsp::client" {
+    label="core::shared::lsp::client";
+    "core::shared::lsp::client::Limits" [label="Limits"];
+    "core::shared::lsp::client::Kind" [label="Kind"];
+    "core::shared::lsp::client::Cmd" [label="Cmd"];
+    "core::shared::lsp::client::Answer" [label="Answer"];
+    "core::shared::lsp::client::End" [label="End"];
+    "core::shared::lsp::client::Event" [label="Event"];
+  }
+  subgraph "cluster_core::shared::lsp::entry" {
+    label="core::shared::lsp::entry";
+    "core::shared::lsp::entry::Entry" [label="Entry"];
+    "core::shared::lsp::entry::Language" [label="Language"];
+    "core::shared::lsp::entry::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::lsp::position" {
+    label="core::shared::lsp::position";
+    "core::shared::lsp::position::Encoding" [label="Encoding"];
+    "core::shared::lsp::position::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::lsp::values" {
+    label="core::shared::lsp::values";
+    "core::shared::lsp::values::Place" [label="Place"];
+    "core::shared::lsp::values::Access" [label="Access"];
+    "core::shared::lsp::values::Occurrence" [label="Occurrence"];
+    "core::shared::lsp::values::CallItem" [label="CallItem"];
+    "core::shared::lsp::values::Symbol" [label="Symbol"];
+    "core::shared::lsp::values::Progress" [label="Progress"];
+    "core::shared::lsp::values::Token" [label="Token"];
   }
   subgraph "cluster_core::shared::note" {
     label="core::shared::note";
@@ -2408,24 +2452,7 @@ digraph app {
   }
   subgraph "cluster_lsp::answers" {
     label="lsp::answers";
-    "lsp::answers::Place" [label="Place"];
     "lsp::answers::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_lsp::choice" {
-    label="lsp::choice";
-    "lsp::choice::Choice" [label="Choice"];
-    "lsp::choice::Listed" [label="Listed"];
-    "lsp::choice::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_lsp::client" {
-    label="lsp::client";
-    "lsp::client::Start" [label="Start"];
-    "lsp::client::Limits" [label="Limits"];
-    "lsp::client::Kind" [label="Kind"];
-    "lsp::client::Cmd" [label="Cmd"];
-    "lsp::client::Answer" [label="Answer"];
-    "lsp::client::End" [label="End"];
-    "lsp::client::Event" [label="Event"];
   }
   subgraph "cluster_lsp::conn" {
     label="lsp::conn";
@@ -2446,21 +2473,10 @@ digraph app {
     "lsp::disk::Disk" [label="Disk"];
     "lsp::disk::Free" [label="Free"];
   }
-  subgraph "cluster_lsp::entry" {
-    label="lsp::entry";
-    "lsp::entry::Entry" [label="Entry"];
-    "lsp::entry::Language" [label="Language"];
-    "lsp::entry::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_lsp::messages" {
     label="lsp::messages";
     "lsp::messages::Incoming" [label="Incoming"];
     "lsp::messages::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_lsp::position" {
-    label="lsp::position";
-    "lsp::position::Encoding" [label="Encoding"];
-    "lsp::position::fn" [label="fn", shape=note];
   }
   subgraph "cluster_lsp::programs" {
     label="lsp::programs";
@@ -2471,7 +2487,6 @@ digraph app {
   }
   subgraph "cluster_lsp::progress" {
     label="lsp::progress";
-    "lsp::progress::Progress" [label="Progress"];
     "lsp::progress::Works" [label="Works"];
   }
   subgraph "cluster_lsp::queue" {
@@ -2489,19 +2504,18 @@ digraph app {
     "lsp::session::Groups" [label="Groups"];
     "lsp::session::Running" [label="Running"];
   }
+  subgraph "cluster_lsp::start" {
+    label="lsp::start";
+    "lsp::start::Start" [label="Start"];
+  }
   subgraph "cluster_lsp::symbols" {
     label="lsp::symbols";
-    "lsp::symbols::Access" [label="Access"];
-    "lsp::symbols::Occurrence" [label="Occurrence"];
-    "lsp::symbols::CallItem" [label="CallItem"];
-    "lsp::symbols::Symbol" [label="Symbol"];
     "lsp::symbols::fn" [label="fn", shape=note];
     "lsp::symbols::Raw" [label="Raw"];
   }
   subgraph "cluster_lsp::tokens" {
     label="lsp::tokens";
     "lsp::tokens::Legend" [label="Legend"];
-    "lsp::tokens::Token" [label="Token"];
     "lsp::tokens::fn" [label="fn", shape=note];
   }
   subgraph "cluster_lsp::wire" {
@@ -3782,14 +3796,6 @@ digraph app {
     "text::field::Typed" [label="Typed"];
     "text::field::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_text::find_grep" {
-    label="text::find_grep";
-    "text::find_grep::Snippet" [label="Snippet"];
-    "text::find_grep::Hit" [label="Hit"];
-    "text::find_grep::Ask" [label="Ask"];
-    "text::find_grep::DirAsk" [label="DirAsk"];
-    "text::find_grep::Out" [label="Out"];
-  }
   subgraph "cluster_text::find_member" {
     label="text::find_member";
     "text::find_member::fn" [label="fn", shape=note];
@@ -4980,8 +4986,8 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "core::nav::comments::Out" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::nav::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::nav::Out" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::read_plan::fn" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "lsp::client::Answer" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::code::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::link_ref::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::select::fn" [label="uses"];
@@ -5016,13 +5022,13 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::nav::Msg" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::nav::Out" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::pointer::msg::Msg" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::ui::code_hover::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "lsp::client::Kind" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "lsp::client::Answer" [label="uses"];
   "core::app::code_nav::hover::fn" -> "text::editor::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "text::select::Region" [label="uses"];
   "core::app::code_nav::hover::fn" -> "text::select::fn" [label="uses"];
@@ -5067,17 +5073,17 @@ digraph app {
   "core::app::code_nav::fn" -> "core::nav::Landed" [label="uses"];
   "core::app::code_nav::fn" -> "core::nav::Msg" [label="uses"];
   "core::app::code_nav::fn" -> "core::nav::Out" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::lsp::values::Place" [label="reads"];
+  "core::app::code_nav::fn" -> "core::shared::lsp::values::Place" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::lsp::values::Symbol" [label="reads"];
+  "core::app::code_nav::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::fn" -> "keys::Keymap" [label="reads"];
   "core::app::code_nav::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::code_nav::fn" -> "keys::act::resolve::fn" [label="uses"];
-  "core::app::code_nav::fn" -> "lsp::answers::Place" [label="reads"];
-  "core::app::code_nav::fn" -> "lsp::answers::Place" [label="uses"];
-  "core::app::code_nav::fn" -> "lsp::client::Kind" [label="uses"];
-  "core::app::code_nav::fn" -> "lsp::client::Answer" [label="uses"];
-  "core::app::code_nav::fn" -> "lsp::symbols::Symbol" [label="reads"];
-  "core::app::code_nav::fn" -> "lsp::symbols::Symbol" [label="uses"];
   "core::app::code_nav::fn" -> "text::select::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
@@ -5103,11 +5109,11 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::nav::Nav" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::nav::Msg" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::nav::Out" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::ui::read_plan::fn" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "lsp::client::Kind" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "lsp::client::Answer" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::find::fn" [label="uses"];
@@ -5120,13 +5126,13 @@ digraph app {
   "core::app::code_nav::search::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::lsp::msgs::Other" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::lsp::Want" [label="uses"];
+  "core::app::code_nav::search::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::app::code_nav::search::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "core::app::code_nav::search::fn" -> "core::shared::lsp::values::Place" [label="reads"];
+  "core::app::code_nav::search::fn" -> "core::shared::lsp::values::Place" [label="uses"];
+  "core::app::code_nav::search::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::code_nav::search::fn" -> "lsp::answers::Place" [label="reads"];
-  "core::app::code_nav::search::fn" -> "lsp::answers::Place" [label="uses"];
-  "core::app::code_nav::search::fn" -> "lsp::client::Kind" [label="uses"];
-  "core::app::code_nav::search::fn" -> "lsp::client::Answer" [label="uses"];
-  "core::app::code_nav::search::fn" -> "lsp::symbols::Symbol" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -5541,6 +5547,7 @@ digraph app {
   "core::app::find::fn" -> "core::picker::Msg" [label="uses"];
   "core::app::find::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::find::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
+  "core::app::find::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::find::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::find::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::find::fn" -> "core::shared::state::Opened" [label="uses"];
@@ -5550,7 +5557,6 @@ digraph app {
   "core::app::find::fn" -> "core::ui::find::fn" [label="uses"];
   "core::app::find::fn" -> "keys::Keymap" [label="reads"];
   "core::app::find::fn" -> "keys::act::resolve::fn" [label="uses"];
-  "core::app::find::fn" -> "lsp::symbols::Symbol" [label="uses"];
   "core::app::find::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::find::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::fit::fn" -> "core::agent::Msg" [label="uses"];
@@ -6012,11 +6018,11 @@ digraph app {
   "core::app::link_open::fn" -> "core::link_open::CodeLine" [label="uses"];
   "core::app::link_open::fn" -> "core::link_open::Msg" [label="uses"];
   "core::app::link_open::fn" -> "core::link_open::Out" [label="uses"];
+  "core::app::link_open::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::app::link_open::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::link_open::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::link_open::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::link_open::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::link_open::fn" -> "lsp::client::Kind" [label="uses"];
   "core::app::lsp::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::lsp::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::lsp::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
@@ -6044,10 +6050,10 @@ digraph app {
   "core::app::lsp::fn" -> "core::lsp::Lsp" [label="reads"];
   "core::app::lsp::fn" -> "core::lsp::Lsp" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "core::app::lsp::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::app::lsp::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::lsp::fn" -> "core::shared::At" [label="reads"];
-  "core::app::lsp::fn" -> "lsp::client::Kind" [label="uses"];
-  "core::app::lsp::fn" -> "lsp::entry::fn" [label="uses"];
   "core::app::lsp::fn" -> "setup::config::UserConfig" [label="reads"];
   "core::app::lsp::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::App" -> "core::agent::Agent" [label="has"];
@@ -8256,18 +8262,18 @@ digraph app {
   "core::find::cmd::Cmd" -> "core::find::cmd::WorkerCmd" [label="has"];
   "core::find::cmd::Cmd" -> "core::shared::latest::Ticket" [label="has"];
   "core::find::cmd::WorkerCmd" -> "core::shared::agent_env::Sources" [label="has"];
-  "core::find::cmd::WorkerCmd" -> "text::find_grep::Ask" [label="has"];
-  "core::find::cmd::WorkerCmd" -> "text::find_grep::DirAsk" [label="has"];
+  "core::find::cmd::WorkerCmd" -> "core::shared::find_grep::Ask" [label="has"];
+  "core::find::cmd::WorkerCmd" -> "core::shared::find_grep::DirAsk" [label="has"];
   "core::find::list::dir::fn" -> "core::find::list::Of" [label="reads"];
   "core::find::list::dir::fn" -> "core::find::list::Of" [label="uses"];
   "core::find::list::dir::fn" -> "core::find::list::Row" [label="uses"];
   "core::find::list::dir::fn" -> "core::find::list::fn" [label="uses"];
   "core::find::list::dir::fn" -> "core::find::mode::FindMode" [label="uses"];
   "core::find::list::dir::fn" -> "core::find::Find" [label="reads"];
-  "core::find::list::dir::fn" -> "text::find_grep::Ask" [label="uses"];
+  "core::find::list::dir::fn" -> "core::shared::find_grep::Ask" [label="uses"];
   "core::find::list::Of" -> "core::find::list::Library" [label="has"];
   "core::find::list::Of" -> "core::find::Find" [label="has"];
-  "core::find::list::Row" -> "text::find_grep::Snippet" [label="has"];
+  "core::find::list::Row" -> "core::shared::find_grep::Snippet" [label="has"];
   "core::find::list::fn" -> "core::find::list::dir::fn" [label="uses"];
   "core::find::list::fn" -> "core::find::list::Library" [label="reads"];
   "core::find::list::fn" -> "core::find::list::Library" [label="uses"];
@@ -8286,24 +8292,24 @@ digraph app {
   "core::find::msg::Msg" -> "core::find::FindItem" [label="has"];
   "core::find::msg::Msg" -> "core::shared::agent_env::Sources" [label="has"];
   "core::find::msg::Msg" -> "core::shared::find_rules::FindRules" [label="has"];
-  "core::find::msg::Msg" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::msg::Msg" -> "core::shared::lsp::values::Symbol" [label="has"];
+  "core::find::msg::News" -> "core::shared::find_grep::Out" [label="has"];
   "core::find::msg::News" -> "core::shared::latest::Ticket" [label="has"];
   "core::find::msg::News" -> "core::shared::note::Note" [label="has"];
-  "core::find::msg::News" -> "text::find_grep::Out" [label="has"];
   "core::find::msg::News" -> "text::markdown::kept::Kept" [label="has"];
   "core::find::msg::Out" -> "core::find::cmd::Cmd" [label="has"];
   "core::find::msg::Out" -> "core::shared::latest::Ticket" [label="has"];
-  "core::find::msg::Out" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::msg::Out" -> "core::shared::lsp::values::Symbol" [label="has"];
   "core::find::msg::Out" -> "text::field::Typed" [label="has"];
   "core::find::query::fn" -> "text::find_member::fn" [label="uses"];
   "core::find::rank::Ranked" -> "core::find::rank::PathMatch" [label="has"];
   "core::find::rank::Ranked" -> "core::find::rank::TextMatch" [label="has"];
-  "core::find::rank::Searched" -> "text::find_grep::Ask" [label="has"];
+  "core::find::rank::Searched" -> "core::shared::find_grep::Ask" [label="has"];
   "core::find::symbols::Symbols" -> "core::find::symbols::Msg" [label="uses"];
   "core::find::symbols::Symbols" -> "core::find::symbols::Ask" [label="uses"];
-  "core::find::symbols::Symbols" -> "lsp::symbols::Symbol" [label="has"];
-  "core::find::symbols::Symbols" -> "lsp::symbols::Symbol" [label="uses"];
-  "core::find::symbols::Msg" -> "lsp::symbols::Symbol" [label="has"];
+  "core::find::symbols::Symbols" -> "core::shared::lsp::values::Symbol" [label="has"];
+  "core::find::symbols::Symbols" -> "core::shared::lsp::values::Symbol" [label="uses"];
+  "core::find::symbols::Msg" -> "core::shared::lsp::values::Symbol" [label="has"];
   "core::find::view::View" -> "core::find::mode::FindMode" [label="has"];
   "core::find::view::View" -> "core::find::view::Row" [label="has"];
   "core::find::view::View" -> "core::find::view::Preview" [label="has"];
@@ -8312,8 +8318,8 @@ digraph app {
   "core::find::view::Row" -> "core::find::view::Match" [label="has"];
   "core::find::view::Preview" -> "core::shared::note::Note" [label="has"];
   "core::find::view::Preview" -> "text::markdown::kept::Kept" [label="has"];
-  "core::find::view::Tab" -> "lsp::symbols::Symbol" [label="has"];
-  "core::find::FindItem" -> "text::find_grep::Snippet" [label="has"];
+  "core::find::view::Tab" -> "core::shared::lsp::values::Symbol" [label="has"];
+  "core::find::FindItem" -> "core::shared::find_grep::Snippet" [label="has"];
   "core::find::Find" -> "core::find::cmd::Cmd" [label="uses"];
   "core::find::Find" -> "core::find::cmd::WorkerCmd" [label="uses"];
   "core::find::Find" -> "core::find::list::Library" [label="uses"];
@@ -8342,6 +8348,12 @@ digraph app {
   "core::find::Find" -> "core::find::view::Tab" [label="uses"];
   "core::find::Find" -> "core::find::FindItem" [label="has"];
   "core::find::Find" -> "core::find::FindItem" [label="uses"];
+  "core::find::Find" -> "core::shared::find_grep::Snippet" [label="uses"];
+  "core::find::Find" -> "core::shared::find_grep::Hit" [label="has"];
+  "core::find::Find" -> "core::shared::find_grep::Hit" [label="uses"];
+  "core::find::Find" -> "core::shared::find_grep::Ask" [label="uses"];
+  "core::find::Find" -> "core::shared::find_grep::DirAsk" [label="uses"];
+  "core::find::Find" -> "core::shared::find_grep::Out" [label="uses"];
   "core::find::Find" -> "core::shared::find_rules::Order" [label="has"];
   "core::find::Find" -> "core::shared::find_rules::Order" [label="reads"];
   "core::find::Find" -> "core::shared::find_rules::Order" [label="uses"];
@@ -8357,12 +8369,6 @@ digraph app {
   "core::find::Find" -> "text::field::Field" [label="has"];
   "core::find::Find" -> "text::field::Field" [label="reads"];
   "core::find::Find" -> "text::field::Field" [label="uses"];
-  "core::find::Find" -> "text::find_grep::Snippet" [label="uses"];
-  "core::find::Find" -> "text::find_grep::Hit" [label="has"];
-  "core::find::Find" -> "text::find_grep::Hit" [label="uses"];
-  "core::find::Find" -> "text::find_grep::Ask" [label="uses"];
-  "core::find::Find" -> "text::find_grep::DirAsk" [label="uses"];
-  "core::find::Find" -> "text::find_grep::Out" [label="uses"];
   "core::find::Find" -> "text::find_member::fn" [label="uses"];
   "core::find::Find" -> "text::markdown::kept::Kept" [label="has"];
   "core::find::Find" -> "text::markdown::kept::Kept" [label="uses"];
@@ -8627,33 +8633,36 @@ digraph app {
   "core::logs::Msg" -> "text::shared::Shared" [label="has"];
   "core::lsp::life::fn" -> "core::lsp::life::Why" [label="uses"];
   "core::lsp::msgs::LspCmd" -> "core::lsp::Run" [label="has"];
-  "core::lsp::msgs::LspCmd" -> "lsp::entry::Language" [label="has"];
+  "core::lsp::msgs::LspCmd" -> "core::shared::lsp::client::Cmd" [label="has"];
+  "core::lsp::msgs::LspCmd" -> "core::shared::lsp::entry::Language" [label="has"];
   "core::lsp::msgs::News" -> "core::lsp::msgs::Looked" [label="has"];
   "core::lsp::msgs::News" -> "core::lsp::Run" [label="has"];
-  "core::lsp::msgs::Looked" -> "lsp::choice::Choice" [label="uses"];
-  "core::lsp::msgs::Looked" -> "lsp::choice::Listed" [label="has"];
-  "core::lsp::msgs::Looked" -> "lsp::choice::Listed" [label="uses"];
+  "core::lsp::msgs::News" -> "core::shared::lsp::client::Event" [label="has"];
+  "core::lsp::msgs::Looked" -> "core::shared::lsp::choice::Choice" [label="uses"];
+  "core::lsp::msgs::Looked" -> "core::shared::lsp::choice::Listed" [label="has"];
+  "core::lsp::msgs::Looked" -> "core::shared::lsp::choice::Listed" [label="uses"];
   "core::lsp::msgs::Seen" -> "core::lsp::msgs::Held" [label="has"];
   "core::lsp::msgs::Msg" -> "core::lsp::msgs::News" [label="has"];
   "core::lsp::msgs::Msg" -> "core::lsp::msgs::Seen" [label="has"];
   "core::lsp::msgs::Msg" -> "core::lsp::msgs::Other" [label="has"];
   "core::lsp::msgs::Msg" -> "core::lsp::Want" [label="has"];
-  "core::lsp::msgs::Msg" -> "lsp::client::Kind" [label="has"];
+  "core::lsp::msgs::Msg" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::lsp::msgs::Other" -> "core::shared::lsp::values::CallItem" [label="has"];
   "core::lsp::msgs::Out" -> "core::lsp::msgs::LspCmd" [label="has"];
   "core::lsp::msgs::Out" -> "core::lsp::Want" [label="has"];
-  "core::lsp::msgs::Out" -> "lsp::client::Answer" [label="has"];
+  "core::lsp::msgs::Out" -> "core::shared::lsp::client::Answer" [label="has"];
   "core::lsp::shows::View" -> "core::lsp::shows::Shows" [label="has"];
-  "core::lsp::shows::fn" -> "lsp::entry::Language" [label="reads"];
-  "core::lsp::shows::fn" -> "lsp::entry::Language" [label="uses"];
+  "core::lsp::shows::fn" -> "core::shared::lsp::entry::Language" [label="reads"];
+  "core::lsp::shows::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
   "core::lsp::sync::fn" -> "core::lsp::State" [label="uses"];
   "core::lsp::sync::fn" -> "core::lsp::Want" [label="uses"];
   "core::lsp::sync::fn" -> "core::lsp::Server" [label="uses"];
   "core::lsp::fn" -> "core::lsp::State" [label="uses"];
-  "core::lsp::fn" -> "lsp::client::Limits" [label="uses"];
+  "core::lsp::fn" -> "core::shared::lsp::client::Limits" [label="uses"];
   "core::lsp::Run" -> "core::lsp::Key" [label="has"];
   "core::lsp::Wanted" -> "core::lsp::Run" [label="has"];
-  "core::lsp::Wanted" -> "lsp::client::Limits" [label="has"];
-  "core::lsp::Want" -> "lsp::client::Kind" [label="uses"];
+  "core::lsp::Wanted" -> "core::shared::lsp::client::Limits" [label="has"];
+  "core::lsp::Want" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::lsp::Server" -> "core::lsp::fn" [label="uses"];
   "core::lsp::Server" -> "core::lsp::State" [label="has"];
   "core::lsp::Server" -> "core::lsp::First" [label="has"];
@@ -8687,11 +8696,11 @@ digraph app {
   "core::lsp::Lsp" -> "core::lsp::Count" [label="has"];
   "core::lsp::Lsp" -> "core::shared::latest::Latest" [label="has"];
   "core::lsp::Lsp" -> "core::shared::latest::Latest" [label="uses"];
-  "core::lsp::Lsp" -> "lsp::client::Cmd" [label="uses"];
-  "core::lsp::Lsp" -> "lsp::client::Answer" [label="uses"];
-  "core::lsp::Lsp" -> "lsp::entry::Language" [label="has"];
-  "core::lsp::Lsp" -> "lsp::entry::Language" [label="uses"];
-  "core::lsp::Lsp" -> "lsp::entry::fn" [label="uses"];
+  "core::lsp::Lsp" -> "core::shared::lsp::client::Cmd" [label="uses"];
+  "core::lsp::Lsp" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "core::lsp::Lsp" -> "core::shared::lsp::entry::Language" [label="has"];
+  "core::lsp::Lsp" -> "core::shared::lsp::entry::Language" [label="uses"];
+  "core::lsp::Lsp" -> "core::shared::lsp::entry::fn" [label="uses"];
   "core::meta::fn" -> "core::meta::Out" [label="uses"];
   "core::meta::fn" -> "core::meta::Meta" [label="reads"];
   "core::meta::fn" -> "core::meta::Meta" [label="uses"];
@@ -8756,10 +8765,10 @@ digraph app {
   "core::nav::occ::Occ" -> "core::nav::occ::Rest" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Msg" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Out" [label="uses"];
-  "core::nav::occ::Occ" -> "lsp::symbols::Access" [label="uses"];
-  "core::nav::occ::Occ" -> "lsp::symbols::Occurrence" [label="uses"];
+  "core::nav::occ::Occ" -> "core::shared::lsp::values::Access" [label="uses"];
+  "core::nav::occ::Occ" -> "core::shared::lsp::values::Occurrence" [label="uses"];
   "core::nav::occ::Msg" -> "core::nav::occ::At" [label="has"];
-  "core::nav::occ::Msg" -> "lsp::symbols::Occurrence" [label="has"];
+  "core::nav::occ::Msg" -> "core::shared::lsp::values::Occurrence" [label="has"];
   "core::nav::occ::Out" -> "core::nav::occ::At" [label="has"];
   "core::nav::Nav" -> "core::nav::comments::Comments" [label="has"];
   "core::nav::Nav" -> "core::nav::hover::Spot" [label="uses"];
@@ -8775,23 +8784,23 @@ digraph app {
   "core::nav::Nav" -> "core::nav::Landed" [label="has"];
   "core::nav::Nav" -> "core::nav::Msg" [label="uses"];
   "core::nav::Nav" -> "core::nav::Out" [label="uses"];
-  "core::nav::Nav" -> "lsp::client::Kind" [label="uses"];
+  "core::nav::Nav" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::nav::View" -> "core::nav::hover::Shown" [label="has"];
   "core::nav::View" -> "core::nav::occ::Mark" [label="has"];
   "core::nav::Asked" -> "core::nav::hover::Spot" [label="has"];
-  "core::nav::Asked" -> "lsp::client::Kind" [label="has"];
-  "core::nav::Landed" -> "lsp::symbols::CallItem" [label="has"];
+  "core::nav::Asked" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::nav::Landed" -> "core::shared::lsp::values::CallItem" [label="has"];
   "core::nav::Msg" -> "core::nav::comments::Msg" [label="has"];
   "core::nav::Msg" -> "core::nav::hover::Spot" [label="has"];
   "core::nav::Msg" -> "core::nav::hover::Msg" [label="has"];
   "core::nav::Msg" -> "core::nav::occ::Msg" [label="has"];
   "core::nav::Msg" -> "core::nav::Landed" [label="has"];
-  "core::nav::Msg" -> "lsp::client::Kind" [label="has"];
+  "core::nav::Msg" -> "core::shared::lsp::client::Kind" [label="has"];
   "core::nav::Out" -> "core::nav::comments::Out" [label="has"];
   "core::nav::Out" -> "core::nav::hover::Out" [label="has"];
   "core::nav::Out" -> "core::nav::occ::Out" [label="has"];
   "core::nav::Out" -> "core::nav::Landed" [label="has"];
-  "core::nav::Out" -> "lsp::client::Kind" [label="has"];
+  "core::nav::Out" -> "core::shared::lsp::client::Kind" [label="has"];
   "core::picker::ThemePicker" -> "core::picker::Shown" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Msg" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Out" [label="uses"];
@@ -8906,6 +8915,12 @@ digraph app {
   "core::shared::disk::Seen" -> "core::shared::disk::Stamp" [label="has"];
   "core::shared::disk::StructureNow" -> "core::shared::structure::Structure" [label="has"];
   "core::shared::disk::Source" -> "core::shared::tree::base::Rev" [label="has"];
+  "core::shared::find_grep::Hit" -> "core::shared::find_grep::Snippet" [label="has"];
+  "core::shared::find_grep::Ask" -> "text::find_member::fn" [label="uses"];
+  "core::shared::find_grep::Ask" -> "text::find_member::PathQuery" [label="uses"];
+  "core::shared::find_grep::Out" -> "core::shared::find_grep::Hit" [label="has"];
+  "core::shared::find_grep::Out" -> "core::shared::find_rules::FindRules" [label="has"];
+  "core::shared::find_grep::Out" -> "text::code_kinds::CodeKinds" [label="has"];
   "core::shared::find_rules::FindConfig" -> "core::shared::find_rules::Order" [label="has"];
   "core::shared::find_rules::FindConfig" -> "core::shared::find_rules::ModeRules" [label="has"];
   "core::shared::find_rules::FindConfig" -> "core::shared::find_rules::Rule" [label="has"];
@@ -8951,6 +8966,25 @@ digraph app {
   "core::shared::items::index::Index" -> "core::shared::items::index::fn" [label="uses"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::shared::lsp::choice::Listed" -> "core::shared::lsp::choice::Choice" [label="uses"];
+  "core::shared::lsp::client::Cmd" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::shared::lsp::client::Cmd" -> "core::shared::lsp::values::CallItem" [label="has"];
+  "core::shared::lsp::client::Answer" -> "core::shared::lsp::values::Place" [label="has"];
+  "core::shared::lsp::client::Answer" -> "core::shared::lsp::values::Occurrence" [label="has"];
+  "core::shared::lsp::client::Answer" -> "core::shared::lsp::values::Symbol" [label="has"];
+  "core::shared::lsp::client::Event" -> "core::shared::lsp::client::Answer" [label="has"];
+  "core::shared::lsp::client::Event" -> "core::shared::lsp::client::End" [label="has"];
+  "core::shared::lsp::client::Event" -> "core::shared::lsp::position::Encoding" [label="has"];
+  "core::shared::lsp::client::Event" -> "core::shared::lsp::values::Progress" [label="has"];
+  "core::shared::lsp::entry::Language" -> "core::shared::lsp::choice::Listed" [label="uses"];
+  "core::shared::lsp::entry::Language" -> "core::shared::lsp::choice::fn" [label="uses"];
+  "core::shared::lsp::entry::fn" -> "core::shared::lsp::entry::Entry" [label="reads"];
+  "core::shared::lsp::entry::fn" -> "core::shared::lsp::entry::Entry" [label="uses"];
+  "core::shared::lsp::entry::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
+  "core::shared::lsp::position::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
+  "core::shared::lsp::values::Occurrence" -> "core::shared::lsp::values::Access" [label="has"];
+  "core::shared::lsp::values::Symbol" -> "core::shared::lsp::values::Place" [label="has"];
+  "core::shared::lsp::values::Symbol" -> "core::shared::lsp::values::CallItem" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="reads"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="uses"];
@@ -9658,11 +9692,11 @@ digraph app {
   "core::ui::find_symbols::fn" -> "core::app::App" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::docs::Docs" [label="reads"];
+  "core::ui::find_symbols::fn" -> "core::shared::lsp::values::Symbol" [label="reads"];
+  "core::ui::find_symbols::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::ui::field::fn" [label="uses"];
   "core::ui::find_symbols::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::find_symbols::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::find_symbols::fn" -> "lsp::symbols::Symbol" [label="reads"];
-  "core::ui::find_symbols::fn" -> "lsp::symbols::Symbol" [label="uses"];
   "core::ui::float::fn" -> "core::app::branch::fn" [label="uses"];
   "core::ui::float::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::float::fn" -> "core::app::App" [label="reads"];
@@ -10460,27 +10494,19 @@ digraph app {
   "keys::seq::fn" -> "keys::seq::KeySeq" [label="uses"];
   "keys::seq::KeySeq" -> "keys::key::Key" [label="has"];
   "keys::seq::KeySeq" -> "keys::key::Key" [label="uses"];
-  "lsp::answers::fn" -> "lsp::answers::Place" [label="uses"];
-  "lsp::answers::fn" -> "lsp::position::Encoding" [label="uses"];
-  "lsp::answers::fn" -> "lsp::position::fn" [label="uses"];
-  "lsp::choice::Listed" -> "lsp::choice::Choice" [label="uses"];
-  "lsp::client::Start" -> "lsp::client::Limits" [label="has"];
-  "lsp::client::Cmd" -> "lsp::client::Kind" [label="has"];
-  "lsp::client::Cmd" -> "lsp::symbols::CallItem" [label="has"];
-  "lsp::client::Answer" -> "lsp::answers::Place" [label="has"];
-  "lsp::client::Answer" -> "lsp::symbols::Occurrence" [label="has"];
-  "lsp::client::Answer" -> "lsp::symbols::Symbol" [label="has"];
-  "lsp::client::Event" -> "lsp::client::Answer" [label="has"];
-  "lsp::client::Event" -> "lsp::client::End" [label="has"];
-  "lsp::client::Event" -> "lsp::position::Encoding" [label="has"];
-  "lsp::client::Event" -> "lsp::progress::Progress" [label="has"];
+  "lsp::answers::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
+  "lsp::answers::fn" -> "core::shared::lsp::position::fn" [label="uses"];
+  "lsp::answers::fn" -> "core::shared::lsp::values::Place" [label="uses"];
   "lsp::conn::Pending" -> "lsp::conn::Want" [label="has"];
+  "lsp::conn::Conn" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "lsp::conn::Conn" -> "core::shared::lsp::client::Cmd" [label="uses"];
+  "lsp::conn::Conn" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "lsp::conn::Conn" -> "core::shared::lsp::client::Event" [label="has"];
+  "lsp::conn::Conn" -> "core::shared::lsp::client::Event" [label="uses"];
+  "lsp::conn::Conn" -> "core::shared::lsp::position::Encoding" [label="has"];
+  "lsp::conn::Conn" -> "core::shared::lsp::position::Encoding" [label="uses"];
+  "lsp::conn::Conn" -> "core::shared::lsp::position::fn" [label="uses"];
   "lsp::conn::Conn" -> "lsp::answers::fn" [label="uses"];
-  "lsp::conn::Conn" -> "lsp::client::Kind" [label="uses"];
-  "lsp::conn::Conn" -> "lsp::client::Cmd" [label="uses"];
-  "lsp::conn::Conn" -> "lsp::client::Answer" [label="uses"];
-  "lsp::conn::Conn" -> "lsp::client::Event" [label="has"];
-  "lsp::conn::Conn" -> "lsp::client::Event" [label="uses"];
   "lsp::conn::Conn" -> "lsp::conn::Want" [label="uses"];
   "lsp::conn::Conn" -> "lsp::conn::Pending" [label="has"];
   "lsp::conn::Conn" -> "lsp::conn::Pending" [label="uses"];
@@ -10490,9 +10516,6 @@ digraph app {
   "lsp::conn::Conn" -> "lsp::disk::Disk" [label="uses"];
   "lsp::conn::Conn" -> "lsp::messages::Incoming" [label="uses"];
   "lsp::conn::Conn" -> "lsp::messages::fn" [label="uses"];
-  "lsp::conn::Conn" -> "lsp::position::Encoding" [label="has"];
-  "lsp::conn::Conn" -> "lsp::position::Encoding" [label="uses"];
-  "lsp::conn::Conn" -> "lsp::position::fn" [label="uses"];
   "lsp::conn::Conn" -> "lsp::progress::Works" [label="has"];
   "lsp::conn::Conn" -> "lsp::progress::Works" [label="reads"];
   "lsp::conn::Conn" -> "lsp::progress::Works" [label="uses"];
@@ -10505,42 +10528,35 @@ digraph app {
   "lsp::conn::Conn" -> "lsp::tokens::Legend" [label="uses"];
   "lsp::conn::Conn" -> "lsp::tokens::fn" [label="uses"];
   "lsp::conn::Conn" -> "lsp::wire::fn" [label="uses"];
+  "lsp::detect::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
   "lsp::detect::fn" -> "lsp::detect::Bound" [label="reads"];
   "lsp::detect::fn" -> "lsp::detect::Bound" [label="uses"];
   "lsp::detect::fn" -> "lsp::detect::Name" [label="uses"];
-  "lsp::detect::fn" -> "lsp::entry::Language" [label="uses"];
   "lsp::disk::Disk" -> "lsp::disk::fn" [label="uses"];
   "lsp::disk::Disk" -> "lsp::disk::Free" [label="uses"];
-  "lsp::entry::Language" -> "lsp::choice::Listed" [label="uses"];
-  "lsp::entry::Language" -> "lsp::choice::fn" [label="uses"];
-  "lsp::entry::fn" -> "lsp::entry::Entry" [label="reads"];
-  "lsp::entry::fn" -> "lsp::entry::Entry" [label="uses"];
-  "lsp::entry::fn" -> "lsp::entry::Language" [label="uses"];
+  "lsp::messages::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "lsp::messages::fn" -> "lsp::messages::Incoming" [label="uses"];
-  "lsp::position::fn" -> "lsp::position::Encoding" [label="uses"];
   "lsp::programs::Programs" -> "lsp::programs::Server" [label="uses"];
   "lsp::programs::System" -> "lsp::programs::Server" [label="uses"];
   "lsp::programs::System" -> "lsp::programs::Programs" [label="implements"];
   "lsp::programs::System" -> "lsp::programs::fn" [label="uses"];
   "lsp::programs::fn" -> "lsp::programs::Server" [label="uses"];
-  "lsp::progress::Works" -> "lsp::progress::Progress" [label="uses"];
+  "lsp::progress::Works" -> "core::shared::lsp::values::Progress" [label="uses"];
   "lsp::queue::Entry" -> "lsp::queue::What" [label="has"];
   "lsp::queue::State" -> "lsp::queue::Entry" [label="has"];
   "lsp::queue::Queue" -> "lsp::queue::What" [label="uses"];
   "lsp::queue::Queue" -> "lsp::queue::Entry" [label="uses"];
   "lsp::queue::Queue" -> "lsp::queue::State" [label="has"];
   "lsp::queue::Queue" -> "lsp::queue::State" [label="uses"];
-  "lsp::session::fn" -> "lsp::client::Start" [label="reads"];
-  "lsp::session::fn" -> "lsp::client::Start" [label="uses"];
-  "lsp::session::fn" -> "lsp::client::Limits" [label="reads"];
-  "lsp::session::fn" -> "lsp::client::Cmd" [label="uses"];
-  "lsp::session::fn" -> "lsp::client::End" [label="uses"];
-  "lsp::session::fn" -> "lsp::client::Event" [label="uses"];
+  "lsp::session::fn" -> "core::shared::lsp::client::Limits" [label="reads"];
+  "lsp::session::fn" -> "core::shared::lsp::client::Cmd" [label="uses"];
+  "lsp::session::fn" -> "core::shared::lsp::client::End" [label="uses"];
+  "lsp::session::fn" -> "core::shared::lsp::client::Event" [label="uses"];
+  "lsp::session::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
   "lsp::session::fn" -> "lsp::conn::Conn" [label="reads"];
   "lsp::session::fn" -> "lsp::conn::Conn" [label="uses"];
   "lsp::session::fn" -> "lsp::messages::Incoming" [label="uses"];
   "lsp::session::fn" -> "lsp::messages::fn" [label="uses"];
-  "lsp::session::fn" -> "lsp::position::Encoding" [label="uses"];
   "lsp::session::fn" -> "lsp::queue::Queue" [label="uses"];
   "lsp::session::fn" -> "lsp::session::Exit" [label="uses"];
   "lsp::session::fn" -> "lsp::session::Group" [label="reads"];
@@ -10548,28 +10564,28 @@ digraph app {
   "lsp::session::fn" -> "lsp::session::Groups" [label="uses"];
   "lsp::session::fn" -> "lsp::session::Running" [label="reads"];
   "lsp::session::fn" -> "lsp::session::Running" [label="uses"];
+  "lsp::session::fn" -> "lsp::start::Start" [label="reads"];
+  "lsp::session::fn" -> "lsp::start::Start" [label="uses"];
   "lsp::session::fn" -> "lsp::tokens::Legend" [label="uses"];
   "lsp::session::fn" -> "lsp::wire::fn" [label="uses"];
   "lsp::session::fn" -> "procs::fn" [label="uses"];
   "lsp::session::Group" -> "lsp::session::fn" [label="uses"];
   "lsp::session::Group" -> "procs::fn" [label="uses"];
   "lsp::session::Running" -> "lsp::session::Group" [label="has"];
-  "lsp::symbols::Occurrence" -> "lsp::symbols::Access" [label="has"];
-  "lsp::symbols::Symbol" -> "lsp::answers::Place" [label="has"];
-  "lsp::symbols::Symbol" -> "lsp::symbols::CallItem" [label="has"];
-  "lsp::symbols::fn" -> "lsp::answers::Place" [label="uses"];
-  "lsp::symbols::fn" -> "lsp::position::Encoding" [label="uses"];
-  "lsp::symbols::fn" -> "lsp::position::fn" [label="uses"];
-  "lsp::symbols::fn" -> "lsp::symbols::Access" [label="uses"];
-  "lsp::symbols::fn" -> "lsp::symbols::Occurrence" [label="uses"];
-  "lsp::symbols::fn" -> "lsp::symbols::CallItem" [label="uses"];
-  "lsp::symbols::fn" -> "lsp::symbols::Symbol" [label="uses"];
+  "lsp::start::Start" -> "core::shared::lsp::client::Limits" [label="has"];
+  "lsp::symbols::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
+  "lsp::symbols::fn" -> "core::shared::lsp::position::fn" [label="uses"];
+  "lsp::symbols::fn" -> "core::shared::lsp::values::Place" [label="uses"];
+  "lsp::symbols::fn" -> "core::shared::lsp::values::Access" [label="uses"];
+  "lsp::symbols::fn" -> "core::shared::lsp::values::Occurrence" [label="uses"];
+  "lsp::symbols::fn" -> "core::shared::lsp::values::CallItem" [label="uses"];
+  "lsp::symbols::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "lsp::symbols::fn" -> "lsp::symbols::Raw" [label="uses"];
-  "lsp::tokens::fn" -> "lsp::position::Encoding" [label="uses"];
-  "lsp::tokens::fn" -> "lsp::position::fn" [label="uses"];
+  "lsp::tokens::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
+  "lsp::tokens::fn" -> "core::shared::lsp::position::fn" [label="uses"];
+  "lsp::tokens::fn" -> "core::shared::lsp::values::Token" [label="uses"];
   "lsp::tokens::fn" -> "lsp::tokens::Legend" [label="reads"];
   "lsp::tokens::fn" -> "lsp::tokens::Legend" [label="uses"];
-  "lsp::tokens::fn" -> "lsp::tokens::Token" [label="uses"];
   "lsp::wire::fn" -> "lsp::wire::Frames" [label="uses"];
   "lsp::wire::Frames" -> "lsp::wire::fn" [label="uses"];
   "main::Run" -> "core::app::app_config::Config" [label="has"];
@@ -11041,24 +11057,26 @@ digraph app {
   "runtime::exit::fn" -> "runtime::exit::Left" [label="uses"];
   "runtime::exit::fn" -> "runtime::exit::Exit" [label="uses"];
   "runtime::exit::fn" -> "runtime::writer::fn" [label="uses"];
+  "runtime::find::file::fn" -> "core::shared::find_grep::Snippet" [label="uses"];
+  "runtime::find::file::fn" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::find::file::fn" -> "core::shared::find_grep::Ask" [label="uses"];
   "runtime::find::file::fn" -> "docs::notes::fn" [label="uses"];
   "runtime::find::file::fn" -> "docs::search_lines::fn" [label="uses"];
-  "runtime::find::file::fn" -> "text::find_grep::Snippet" [label="uses"];
-  "runtime::find::file::fn" -> "text::find_grep::Hit" [label="uses"];
-  "runtime::find::file::fn" -> "text::find_grep::Ask" [label="uses"];
   "runtime::find::file::fn" -> "text::note_names::fn" [label="uses"];
   "runtime::find::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::find::fn" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::find::fn" -> "core::shared::find_grep::Ask" [label="uses"];
   "runtime::find::fn" -> "runtime::find::TextFiles" [label="reads"];
   "runtime::find::fn" -> "runtime::find::TextFiles" [label="uses"];
   "runtime::find::fn" -> "runtime::find::read::Compiled" [label="uses"];
   "runtime::find::fn" -> "runtime::find::read::fn" [label="uses"];
   "runtime::find::fn" -> "text::code_kinds::CodeKinds" [label="reads"];
-  "runtime::find::fn" -> "text::find_grep::Hit" [label="uses"];
-  "runtime::find::fn" -> "text::find_grep::Ask" [label="uses"];
   "runtime::find::TextFiles" -> "text::code_kinds::CodeKinds" [label="has"];
   "runtime::find::pages::Kinds" -> "core::shared::find_rules::FindRules" [label="has"];
   "runtime::find::pages::Kinds" -> "runtime::find::TextFiles" [label="has"];
-  "runtime::find::pages::Page" -> "text::find_grep::Hit" [label="has"];
+  "runtime::find::pages::Page" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::find::pages::Pager" -> "core::shared::find_grep::Ask" [label="has"];
+  "runtime::find::pages::Pager" -> "core::shared::find_grep::Ask" [label="uses"];
   "runtime::find::pages::Pager" -> "runtime::find::pages::Ordered" [label="uses"];
   "runtime::find::pages::Pager" -> "runtime::find::pages::Kinds" [label="uses"];
   "runtime::find::pages::Pager" -> "runtime::find::pages::Page" [label="uses"];
@@ -11067,10 +11085,11 @@ digraph app {
   "runtime::find::pages::Pager" -> "runtime::find::read::Compiled" [label="has"];
   "runtime::find::pages::Pager" -> "runtime::find::read::Compiled" [label="uses"];
   "runtime::find::pages::Pager" -> "runtime::find::read::fn" [label="uses"];
-  "runtime::find::pages::Pager" -> "text::find_grep::Ask" [label="has"];
-  "runtime::find::pages::Pager" -> "text::find_grep::Ask" [label="uses"];
   "runtime::find::pages::Pager" -> "text::find_member::PathQuery" [label="has"];
-  "runtime::find::pages::Place" -> "text::find_grep::Hit" [label="has"];
+  "runtime::find::pages::Place" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::find::pages::Look" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::find::pages::Look" -> "core::shared::find_grep::Ask" [label="has"];
+  "runtime::find::pages::Look" -> "core::shared::find_grep::Ask" [label="reads"];
   "runtime::find::pages::Look" -> "docs::tree::fn" [label="uses"];
   "runtime::find::pages::Look" -> "runtime::find::fn" [label="uses"];
   "runtime::find::pages::Look" -> "runtime::find::TextFiles" [label="reads"];
@@ -11082,25 +11101,25 @@ digraph app {
   "runtime::find::pages::Look" -> "runtime::find::pages::Page" [label="uses"];
   "runtime::find::pages::Look" -> "runtime::find::pages::Place" [label="reads"];
   "runtime::find::pages::Look" -> "runtime::find::pages::Place" [label="uses"];
-  "runtime::find::pages::Look" -> "text::find_grep::Hit" [label="uses"];
-  "runtime::find::pages::Look" -> "text::find_grep::Ask" [label="has"];
-  "runtime::find::pages::Look" -> "text::find_grep::Ask" [label="reads"];
   "runtime::find::pages::Look" -> "text::find_member::fn" [label="uses"];
   "runtime::find::pages::Look" -> "text::find_member::PathQuery" [label="has"];
+  "runtime::find::read::Compiled" -> "core::shared::find_grep::Ask" [label="uses"];
   "runtime::find::read::Compiled" -> "runtime::find::read::fn" [label="uses"];
-  "runtime::find::read::Compiled" -> "text::find_grep::Ask" [label="uses"];
+  "runtime::find::read::fn" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::find::read::fn" -> "core::shared::find_grep::Ask" [label="uses"];
   "runtime::find::read::fn" -> "runtime::find::file::fn" [label="uses"];
   "runtime::find::read::fn" -> "runtime::find::fn" [label="uses"];
   "runtime::find::read::fn" -> "runtime::find::read::Compiled" [label="reads"];
   "runtime::find::read::fn" -> "runtime::find::read::Compiled" [label="uses"];
   "runtime::find::read::fn" -> "runtime::find::read::Readers" [label="uses"];
   "runtime::find::read::fn" -> "runtime::find::read::Answer" [label="uses"];
-  "runtime::find::read::fn" -> "text::find_grep::Hit" [label="uses"];
-  "runtime::find::read::fn" -> "text::find_grep::Ask" [label="uses"];
   "runtime::find::read::fn" -> "text::find_member::fn" [label="uses"];
-  "runtime::find::read::Readers" -> "text::find_grep::Hit" [label="has"];
-  "runtime::find::read::Readers" -> "text::find_grep::Hit" [label="uses"];
-  "runtime::find::read::Answer" -> "text::find_grep::Hit" [label="has"];
+  "runtime::find::read::Readers" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::find::read::Readers" -> "core::shared::find_grep::Hit" [label="uses"];
+  "runtime::find::read::Answer" -> "core::shared::find_grep::Hit" [label="has"];
+  "runtime::find::worker::fn" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::find::worker::fn" -> "core::shared::find_grep::DirAsk" [label="uses"];
+  "runtime::find::worker::fn" -> "core::shared::find_grep::Out" [label="uses"];
   "runtime::find::worker::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "runtime::find::worker::fn" -> "runtime::find::fn" [label="uses"];
   "runtime::find::worker::fn" -> "runtime::find::pages::Pager" [label="uses"];
@@ -11109,21 +11128,19 @@ digraph app {
   "runtime::find::worker::fn" -> "runtime::find::worker::Job" [label="uses"];
   "runtime::find::worker::fn" -> "runtime::find::worker::State" [label="uses"];
   "runtime::find::worker::fn" -> "setup::config::layers::fn" [label="uses"];
-  "runtime::find::worker::fn" -> "text::find_grep::Ask" [label="uses"];
-  "runtime::find::worker::fn" -> "text::find_grep::DirAsk" [label="uses"];
-  "runtime::find::worker::fn" -> "text::find_grep::Out" [label="uses"];
   "runtime::find::worker::Settings" -> "core::shared::agent_env::Sources" [label="has"];
+  "runtime::find::worker::Job" -> "core::shared::find_grep::Ask" [label="has"];
+  "runtime::find::worker::Job" -> "core::shared::find_grep::DirAsk" [label="has"];
   "runtime::find::worker::Job" -> "runtime::find::worker::Settings" [label="has"];
-  "runtime::find::worker::Job" -> "text::find_grep::Ask" [label="has"];
-  "runtime::find::worker::Job" -> "text::find_grep::DirAsk" [label="has"];
+  "runtime::find::worker::Worker" -> "core::shared::find_grep::Ask" [label="uses"];
+  "runtime::find::worker::Worker" -> "core::shared::find_grep::DirAsk" [label="uses"];
+  "runtime::find::worker::Worker" -> "core::shared::find_grep::Out" [label="has"];
+  "runtime::find::worker::Worker" -> "core::shared::find_grep::Out" [label="uses"];
   "runtime::find::worker::Worker" -> "runtime::find::worker::fn" [label="uses"];
   "runtime::find::worker::Worker" -> "runtime::find::worker::Settings" [label="uses"];
   "runtime::find::worker::Worker" -> "runtime::find::worker::Job" [label="has"];
   "runtime::find::worker::Worker" -> "runtime::find::worker::Job" [label="uses"];
-  "runtime::find::worker::Worker" -> "text::find_grep::Ask" [label="uses"];
-  "runtime::find::worker::Worker" -> "text::find_grep::DirAsk" [label="uses"];
-  "runtime::find::worker::Worker" -> "text::find_grep::Out" [label="has"];
-  "runtime::find::worker::Worker" -> "text::find_grep::Out" [label="uses"];
+  "runtime::find::worker::State" -> "core::shared::find_grep::Out" [label="uses"];
   "runtime::find::worker::State" -> "core::shared::find_rules::FindRules" [label="has"];
   "runtime::find::worker::State" -> "runtime::find::TextFiles" [label="has"];
   "runtime::find::worker::State" -> "runtime::find::TextFiles" [label="reads"];
@@ -11136,7 +11153,6 @@ digraph app {
   "runtime::find::worker::State" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::find::worker::State" -> "text::code_kinds::CodeKinds" [label="reads"];
   "runtime::find::worker::State" -> "text::code_kinds::CodeKinds" [label="uses"];
-  "runtime::find::worker::State" -> "text::find_grep::Out" [label="uses"];
   "runtime::find::worker::State" -> "text::find_member::fn" [label="uses"];
   "runtime::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Heard" [label="uses"];
@@ -11286,11 +11302,11 @@ digraph app {
   "runtime::link_resolve::fn" -> "text::link_ref::Target" [label="uses"];
   "runtime::link_resolve::fn" -> "text::link_ref::Found" [label="uses"];
   "runtime::link_resolve::fn" -> "text::link_ref::fn" [label="uses"];
-  "runtime::lsp_client::Server" -> "lsp::client::Cmd" [label="has"];
-  "runtime::lsp_client::Server" -> "lsp::client::Cmd" [label="uses"];
-  "runtime::lsp_client::fn" -> "lsp::client::Start" [label="uses"];
-  "runtime::lsp_client::fn" -> "lsp::client::Event" [label="uses"];
+  "runtime::lsp_client::Server" -> "core::shared::lsp::client::Cmd" [label="has"];
+  "runtime::lsp_client::Server" -> "core::shared::lsp::client::Cmd" [label="uses"];
+  "runtime::lsp_client::fn" -> "core::shared::lsp::client::Event" [label="uses"];
   "runtime::lsp_client::fn" -> "lsp::session::fn" [label="uses"];
+  "runtime::lsp_client::fn" -> "lsp::start::Start" [label="uses"];
   "runtime::lsp_client::fn" -> "runtime::lsp_client::Server" [label="uses"];
   "runtime::lsp_servers::Servers" -> "core::app::sub::Sub" [label="uses"];
   "runtime::lsp_servers::Servers" -> "core::lsp::msgs::News" [label="has"];
@@ -11301,8 +11317,8 @@ digraph app {
   "runtime::lsp_servers::Servers" -> "core::lsp::Run" [label="uses"];
   "runtime::lsp_servers::Servers" -> "core::lsp::Wanted" [label="reads"];
   "runtime::lsp_servers::Servers" -> "core::lsp::Wanted" [label="uses"];
-  "runtime::lsp_servers::Servers" -> "lsp::client::Start" [label="uses"];
-  "runtime::lsp_servers::Servers" -> "lsp::client::Cmd" [label="uses"];
+  "runtime::lsp_servers::Servers" -> "core::shared::lsp::client::Cmd" [label="uses"];
+  "runtime::lsp_servers::Servers" -> "lsp::start::Start" [label="uses"];
   "runtime::lsp_servers::Servers" -> "runtime::lsp_client::Server" [label="has"];
   "runtime::lsp_servers::Servers" -> "runtime::lsp_client::Server" [label="uses"];
   "runtime::lsp_servers::Servers" -> "runtime::lsp_client::fn" [label="uses"];
@@ -11312,8 +11328,8 @@ digraph app {
   "runtime::lsp_servers::fn" -> "core::lsp::msgs::LspCmd" [label="uses"];
   "runtime::lsp_servers::fn" -> "core::lsp::msgs::News" [label="uses"];
   "runtime::lsp_servers::fn" -> "core::lsp::msgs::Looked" [label="uses"];
+  "runtime::lsp_servers::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
   "runtime::lsp_servers::fn" -> "lsp::detect::fn" [label="uses"];
-  "runtime::lsp_servers::fn" -> "lsp::entry::Language" [label="uses"];
   "runtime::lsp_servers::fn" -> "setup::config::agent_env::fn" [label="uses"];
   "runtime::lsp_servers::fn" -> "setup::config::lsp_choice::fn" [label="uses"];
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
@@ -12128,14 +12144,14 @@ digraph app {
   "setup::config::layers::fn" -> "setup::config::repo_file::Use" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::layers::fn" -> "setup::config::stack::fn" [label="uses"];
-  "setup::config::lsp_choice::fn" -> "lsp::choice::Choice" [label="uses"];
-  "setup::config::lsp_choice::fn" -> "lsp::choice::fn" [label="uses"];
-  "setup::config::lsp_choice::fn" -> "lsp::entry::Entry" [label="reads"];
-  "setup::config::lsp_choice::fn" -> "lsp::entry::Entry" [label="uses"];
-  "setup::config::lsp_choice::fn" -> "lsp::entry::Language" [label="uses"];
+  "setup::config::lsp_choice::fn" -> "core::shared::lsp::choice::Choice" [label="uses"];
+  "setup::config::lsp_choice::fn" -> "core::shared::lsp::choice::fn" [label="uses"];
+  "setup::config::lsp_choice::fn" -> "core::shared::lsp::entry::Entry" [label="reads"];
+  "setup::config::lsp_choice::fn" -> "core::shared::lsp::entry::Entry" [label="uses"];
+  "setup::config::lsp_choice::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
   "setup::config::lsp_write::fn" -> "core::shared::agent_env::Sources" [label="uses"];
-  "setup::config::lsp_write::fn" -> "lsp::entry::Entry" [label="reads"];
-  "setup::config::lsp_write::fn" -> "lsp::entry::Entry" [label="uses"];
+  "setup::config::lsp_write::fn" -> "core::shared::lsp::entry::Entry" [label="reads"];
+  "setup::config::lsp_write::fn" -> "core::shared::lsp::entry::Entry" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::change::fn" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::file_choice::fn" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::layers::fn" [label="uses"];
@@ -12154,10 +12170,10 @@ digraph app {
   "setup::config::fn" -> "setup::config::profile::fn" [label="uses"];
   "setup::config::UserConfig" -> "atomic::lock::fn" [label="uses"];
   "setup::config::UserConfig" -> "core::shared::find_rules::FindConfig" [label="has"];
+  "setup::config::UserConfig" -> "core::shared::lsp::entry::Entry" [label="has"];
   "setup::config::UserConfig" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "setup::config::UserConfig" -> "core::shared::profile::Kind" [label="uses"];
   "setup::config::UserConfig" -> "keys::Keymap" [label="uses"];
-  "setup::config::UserConfig" -> "lsp::entry::Entry" [label="has"];
   "setup::config::UserConfig" -> "setup::config::change::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::fn" [label="uses"];
@@ -12191,7 +12207,7 @@ digraph app {
   "setup::config::notes::fn" -> "setup::sync::Location" [label="uses"];
   "setup::config::parts::Parts" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::parts::Parts" -> "setup::config::read::Problem" [label="has"];
-  "setup::config::parts::fn" -> "lsp::entry::fn" [label="uses"];
+  "setup::config::parts::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::parts::Origin" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::parts::Parts" [label="uses"];
@@ -12394,16 +12410,16 @@ digraph app {
   "setup::doctor::fonts::Session" -> "setup::fonts::recipe::Recipes" [label="uses"];
   "setup::doctor::fonts::Session" -> "setup::fonts::recipe::fn" [label="uses"];
   "setup::doctor::lsp::Place" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "setup::doctor::lsp::Place" -> "core::shared::lsp::entry::Language" [label="uses"];
   "setup::doctor::lsp::Place" -> "lsp::detect::fn" [label="uses"];
-  "setup::doctor::lsp::Place" -> "lsp::entry::Language" [label="uses"];
   "setup::doctor::lsp::Place" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::lsp::Place" -> "setup::doctor::Paths" [label="uses"];
-  "setup::doctor::lsp::Found" -> "lsp::choice::Choice" [label="has"];
-  "setup::doctor::lsp::Found" -> "lsp::entry::Language" [label="has"];
-  "setup::doctor::lsp::fn" -> "lsp::choice::Choice" [label="uses"];
-  "setup::doctor::lsp::fn" -> "lsp::entry::Language" [label="reads"];
-  "setup::doctor::lsp::fn" -> "lsp::entry::Language" [label="uses"];
-  "setup::doctor::lsp::fn" -> "lsp::entry::fn" [label="uses"];
+  "setup::doctor::lsp::Found" -> "core::shared::lsp::choice::Choice" [label="has"];
+  "setup::doctor::lsp::Found" -> "core::shared::lsp::entry::Language" [label="has"];
+  "setup::doctor::lsp::fn" -> "core::shared::lsp::choice::Choice" [label="uses"];
+  "setup::doctor::lsp::fn" -> "core::shared::lsp::entry::Language" [label="reads"];
+  "setup::doctor::lsp::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
+  "setup::doctor::lsp::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
   "setup::doctor::lsp::fn" -> "lsp::programs::Server" [label="uses"];
   "setup::doctor::lsp::fn" -> "lsp::programs::Programs" [label="uses"];
   "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Place" [label="reads"];
@@ -13149,12 +13165,6 @@ digraph app {
   "text::field::Field" -> "text::field::Typed" [label="uses"];
   "text::field::Field" -> "text::field::fn" [label="uses"];
   "text::field::fn" -> "text::field::Typed" [label="uses"];
-  "text::find_grep::Hit" -> "text::find_grep::Snippet" [label="has"];
-  "text::find_grep::Ask" -> "text::find_member::fn" [label="uses"];
-  "text::find_grep::Ask" -> "text::find_member::PathQuery" [label="uses"];
-  "text::find_grep::Out" -> "core::shared::find_rules::FindRules" [label="has"];
-  "text::find_grep::Out" -> "text::code_kinds::CodeKinds" [label="has"];
-  "text::find_grep::Out" -> "text::find_grep::Hit" [label="has"];
   "text::find_member::fn" -> "core::shared::find_rules::Verdict" [label="uses"];
   "text::find_member::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "text::find_member::fn" -> "text::code_kinds::CodeKinds" [label="uses"];

@@ -2,7 +2,7 @@
 //! LSP-8): the real folders of the paths of the lists, the move of a main checkout between the
 //! lists of an entry, and the lines of the config that set a choice. The choice itself is
 //! `lsp::Listed::choice`, which reads no disk.
-use crate::lsp::{Choice, Entry, Language, expand};
+use crate::core::shared::lsp::{Choice, Entry, Language, expand};
 use std::path::{Path, PathBuf};
 use std::fs;
 

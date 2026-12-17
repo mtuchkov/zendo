@@ -1,23 +1,8 @@
 //! The progress of a language server while it reads the code (ADR 0037, NAV-4): the works that the
 //! server opens with `$/progress` and a `begin`, reports on, and ends.
 
+use crate::core::shared::lsp::values::Progress;
 use serde_json::Value;
-
-/// The state of the works of a server: how many are open, and the title and the percentage of the
-/// work that changed last. While a work is open, the server reads the code.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Progress {
-    pub open: usize,
-    pub title: Option<String>,
-    pub percent: Option<u32>,
-}
-
-impl Progress {
-    /// True while a work is open: the server reads the code (NAV-4).
-    pub fn reading(&self) -> bool {
-        self.open > 0
-    }
-}
 
 /// The works that are open, by their tokens, the one that changed last at the end.
 #[derive(Default)]

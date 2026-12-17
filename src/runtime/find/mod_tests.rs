@@ -1,5 +1,5 @@
 use super::{Ask, CodeKinds, Hit, Path, PathBuf, TextFiles, Worker, pages, read, search, walk};
-use crate::text::find_grep::{DirAsk, Out};
+use crate::core::shared::find_grep::{DirAsk, Out};
 use crate::text::find_member::{DEFAULT_ID, shown_of};
 use crate::core::shared::find_rules::FindRules;
 use crate::runtime::test_folder;
