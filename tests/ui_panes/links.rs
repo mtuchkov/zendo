@@ -68,7 +68,7 @@ fn click(a: &mut App, (x, y): (u16, u16), modifiers: KeyModifiers) {
 }
 
 fn current(a: &App) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.display().to_string())
@@ -85,7 +85,7 @@ fn line(a: &App) -> usize {
     shown
         .rows
         .iter()
-        .rposition(|r| *r <= a.docs.writer().view().row())
+        .rposition(|r| *r <= query::docs(a).writer().view().row())
         .map_or(0, |l| l + 1)
 }
 
@@ -138,7 +138,7 @@ async fn a_plain_click_places_the_cursor() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert_eq!(a.docs.writer().view().col(), "see src".len());
+    assert_eq!(query::docs(&a).writer().view().col(), "see src".len());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -151,22 +151,29 @@ async fn enter_opens_the_link_under_the_cursor() {
     let at = spot(&mut a, "plain words", 1);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "no link: enter writes");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "no link: enter writes"
+    );
     key(&mut a, KeyCode::Esc);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    let e = a.docs.writer().editor();
+    let e = query::docs(&a).writer().editor();
     assert!(
         current(&a).ends_with("src/a.rs"),
         "ctrl-enter in write mode: {} {:?} {:?}",
         current(&a),
         (e.row, e.col),
-        a.docs.writer().mode()
+        query::docs(&a).writer().mode()
     );
-    assert_eq!((a.docs.writer().mode(), line(&a)), (Mode::Read, 30));
+    assert_eq!(
+        (query::docs(&a).writer().mode(), line(&a)),
+        (Mode::Read, 30)
+    );
     a.open_file(root.join("docs/notes/n.md"));
     draw(&mut a, 160, 40);
     let at = spot(&mut a, "src/a.rs:30", 3);
@@ -338,7 +345,12 @@ async fn a_toml_table_is_no_note_link() {
     let at = spot(&mut a, "[[bin]]", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", flash(&a));
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "{}",
+        flash(&a)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 

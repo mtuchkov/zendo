@@ -25,7 +25,7 @@ fn alt(a: &mut App, c: char) {
 
 /// The paths of the list, without the config of the test app, which is in the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    let view = a.docs.find_view();
+    let view = query::docs(a).find_view();
     let paths = view
         .rows
         .iter()
@@ -34,14 +34,14 @@ fn listed(a: &App, root: &Path) -> Vec<String> {
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.docs.find_view().mode != m {
+    while query::docs(a).find_view().mode != m {
         key(a, KeyCode::Tab);
     }
 }
 
 /// Replace the query with `q` and wait for the search.
 fn query(a: &mut App, q: &str) {
-    while !a.docs.find_view().query.is_empty() {
+    while !query::docs(a).find_view().query.is_empty() {
         key(a, KeyCode::Backspace);
     }
     typ(a, q);
@@ -228,8 +228,7 @@ async fn a_rule_matches_a_long_extension_and_a_note() {
     to_mode(&mut a, FindMode::Notes);
     for q in ["zebra", "2026"] {
         query(&mut a, q);
-        let got: Vec<_> = a
-            .docs
+        let got: Vec<_> = query::docs(&a)
             .find_view()
             .rows
             .iter()
@@ -299,7 +298,7 @@ async fn an_included_file_is_not_a_note() {
     a.focus_on(Focus::Note);
     a.open_file(root.join("ideas/i.md"));
     until(&mut a, "ideas/i.md shows", |a| {
-        a.docs
+        query::docs(a)
             .note()
             .is_some_and(|n| n.path == root.join("ideas/i.md"))
     })
@@ -369,7 +368,7 @@ proptest::proptest! {
             let (root, mut a) = with_rules(&format!("find-rules-prop-{n}"), &files, &toml);
             alt(&mut a, '/');
             query(&mut a, q);
-            let sorted = a.docs.find_view().order;
+            let sorted = query::docs(&a).find_view().order;
             let lists = lists(&mut a, &root);
             let _ = fs::remove_dir_all(&root);
             (sorted, lists)

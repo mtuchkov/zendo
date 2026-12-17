@@ -180,7 +180,7 @@ pub(crate) fn selection(app: &App, pass: Pass) -> Option<Selection> {
     query::pointer(app)
         .view(app_selection::pointer_context(app))
         .sel
-        .filter(|_| pass == Pass::Front || app.docs.writer().float().is_none())
+        .filter(|_| pass == Pass::Front || query::docs(app).writer().float().is_none())
 }
 
 /// The float with a new note, over the screen behind it that `draw` drew. The overlays of the

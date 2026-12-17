@@ -224,6 +224,6 @@ fn zendo_works_without_the_fonts() {
         "{s}"
     );
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
     let _ = fs::remove_dir_all(&root);
 }

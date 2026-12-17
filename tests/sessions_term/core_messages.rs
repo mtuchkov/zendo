@@ -154,7 +154,7 @@ async fn the_clipboard_comes_as_a_message() {
     );
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
     assert!(
-        app.docs
+        query::docs(&app)
             .writer()
             .editor()
             .text()
@@ -163,7 +163,7 @@ async fn the_clipboard_comes_as_a_message() {
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
     assert_eq!(
-        app.docs.find_view().query.text(),
+        query::docs(&app).find_view().query.text(),
         "two lines",
         "each new line is a space in a field"
     );
@@ -235,7 +235,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     );
     key(&mut app, KeyCode::Esc);
     assert_eq!(
-        app.docs.writer().mode(),
+        query::docs(&app).writer().mode(),
         Mode::Write,
         "esc waits for the paste"
     );
@@ -248,7 +248,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
         },
         app.now(),
     );
-    assert_eq!(app.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&app).writer().mode(), Mode::Read);
     app.tick();
     assert!(
         fs::read_to_string(root.join(A)).unwrap().contains("PASTED"),
@@ -490,8 +490,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
         }),
         at,
     );
-    let titles: Vec<String> = core
-        .docs
+    let titles: Vec<String> = query::docs(&core)
         .titles()
         .into_iter()
         .map(|(_, title)| title)
@@ -755,7 +754,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         later(at, 61_000),
     );
     assert_eq!(
-        core.docs.tree_view().files.len(),
+        query::docs(&core).tree_view().files.len(),
         2,
         "the answer of the source shows"
     );
@@ -1103,7 +1102,7 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
             core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
         )
     });
-    match core.docs.waiting_load().filter(|_| !asked) {
+    match query::docs(core).waiting_load().filter(|_| !asked) {
         Some(ticket) => step::update(
             core,
             Msg::docs(library::News::Loaded {
@@ -1171,7 +1170,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
         }),
         at,
     );
-    assert_eq!(core.docs.titles().len(), 1, "the note stays");
+    assert_eq!(query::docs(&core).titles().len(), 1, "the note stays");
     assert_eq!(
         flash(&core),
         "the notes stay as they were: cannot read docs/notes: Permission denied"
@@ -1188,7 +1187,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
         at,
     );
     assert_eq!(
-        (core.docs.titles().len(), flash(&core)),
+        (query::docs(&core).titles().len(), flash(&core)),
         (1, String::new()),
         "the same failure shows once"
     );
@@ -1651,7 +1650,7 @@ fn has_note(a: &App, root: &Path, rel: &str) -> bool {
         .view()
         .said
         .is_some_and(|text| text.contains("deleted"));
-    a.docs
+    query::docs(a)
         .titles()
         .iter()
         .any(|(path, _)| *path == root.join(rel))
@@ -1660,7 +1659,7 @@ fn has_note(a: &App, root: &Path, rel: &str) -> bool {
 
 /// The tree shows the file `rel`.
 fn shows(a: &App, rel: &str) -> bool {
-    a.docs
+    query::docs(a)
         .tree_view()
         .rows
         .iter()
@@ -1671,7 +1670,7 @@ fn shows(a: &App, rel: &str) -> bool {
 fn delete_asked(a: &mut App) {
     a.on_key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
     assert!(
-        a.docs.library_view().prompt.is_some(),
+        query::docs(a).library_view().prompt.is_some(),
         "the question of the delete"
     );
 }
@@ -1716,7 +1715,7 @@ fn a_key_gives_a_new_model_and_an_order() {
     let commands = a.commands_of(yes(), clock::now());
     assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
     assert!(
-        a.docs.library_view().prompt.is_none(),
+        query::docs(&a).library_view().prompt.is_none(),
         "the model changed: the question has its answer"
     );
     assert!(

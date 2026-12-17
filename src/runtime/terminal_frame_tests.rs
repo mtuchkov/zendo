@@ -1,5 +1,4 @@
 //! What the end of a draw tells the core.
-use crate::core::app::new::tests::agent_in;
 use super::super::tests::{Flushes, Odd, WITHIN, held};
 use super::{Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown, written};
 use crate::{agent, telemetry};
@@ -7,6 +6,7 @@ use crate::core::app;
 use crate::core::agent as core_agent;
 use crate::core::app::{ViewMsg, count, info, step};
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::agent_in;
 use crate::runtime::{frames, perform, test_folder};
 use ratatui::{backend, buffer};
 use ratatui::buffer::Buffer;

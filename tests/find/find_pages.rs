@@ -16,7 +16,7 @@ fn alt(a: &mut App, c: char) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .find_view()
         .rows
         .iter()
@@ -27,7 +27,7 @@ fn listed(a: &App, root: &Path) -> Vec<String> {
 /// The files of the list with matches in the text that the search told, relative to the
 /// repository: a match that the search did not send shows in no row.
 fn searched(a: &App, root: &Path) -> Vec<String> {
-    let view = a.docs.find_view();
+    let view = query::docs(a).find_view();
     let hits = view.rows.iter().filter(|row| !row.snippets.is_empty());
     let mut hits: Vec<String> = hits
         .map(|row| row.path.strip_prefix(root).unwrap().display().to_string())
@@ -69,7 +69,7 @@ fn more_row(a: &mut App) -> bool {
 
 /// Open the last row of the list, and wait for the search.
 fn open_last(a: &mut App) {
-    for _ in 0..=a.docs.find_view().rows.len() {
+    for _ in 0..=query::docs(a).find_view().rows.len() {
         key(a, KeyCode::Down);
     }
     key(a, KeyCode::Enter);
@@ -92,7 +92,11 @@ async fn dir_comes_in_pages_in_the_order_of_the_paths() {
     assert!(row.contains("Docs 2+"), "{row}");
     open_last(&mut a);
     assert_eq!(listed(&a, &root), vec!["a/b.md", "a-c.md", "d.md"]);
-    assert_eq!(a.docs.find_view().sel, 2, "the first row of the new page");
+    assert_eq!(
+        query::docs(&a).find_view().sel,
+        2,
+        "the first row of the new page"
+    );
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 3 ") && !more_row(&mut a), "{row}");
     assert!(
@@ -147,7 +151,7 @@ async fn a_new_mode_in_dir_fills_its_page() {
     let (root, mut a) = paged("find-pages-mode", &files, 2);
     assert_eq!(searched(&a, &root), vec!["a.md", "b.md"], "a page of Docs");
     key(&mut a, KeyCode::Tab);
-    assert_eq!(a.docs.find_view().mode, FindMode::Code);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::Code);
     a.settle_find();
     assert_eq!(
         listed(&a, &root),
@@ -173,7 +177,7 @@ async fn the_end_removes_the_more_row() {
     assert_eq!(listed(&a, &root), vec!["a.md", "b.md"]);
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 2 ") && !more_row(&mut a), "{row}");
-    assert_eq!(a.docs.find_view().sel, 1, "the last file");
+    assert_eq!(query::docs(&a).find_view().sel, 1, "the last file");
     let _ = fs::remove_dir_all(&root);
 }
 

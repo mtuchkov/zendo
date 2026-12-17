@@ -65,11 +65,11 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     assert_eq!(
         (
             query::overlays(&a).has(overlays::Overlay::Find),
-            a.docs.find_view().query.text()
+            query::docs(&a).find_view().query.text()
         ),
         (true, "• item one⏎• item two")
     );
-    let view = a.docs.find_view();
+    let view = query::docs(&a).find_view();
     let item = view.rows.first().expect("a match");
     assert_eq!(
         (
@@ -81,7 +81,10 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.writer().view().row()),
+        (
+            query::docs(&a).writer().mode(),
+            query::docs(&a).writer().view().row()
+        ),
         (Mode::Read, one),
         "enter opens the file at the match"
     );
@@ -94,10 +97,10 @@ async fn a_wrapped_line_joins_with_a_space() {
     let (root, mut a) = open("find-sel-wrap");
     let first = row(&a, "This is a very long line");
     select_and_find(&mut a, first, first + 1);
-    let q = a.docs.find_view().query.text().to_string();
+    let q = query::docs(&a).find_view().query.text().to_string();
     assert!(!q.contains('⏎') && q.ends_with("long enough."), "{q}");
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .find_view()
             .rows
             .iter()
@@ -114,15 +117,15 @@ async fn alt_slash_in_write_mode_takes_the_selection() {
     let (root, mut a) = open("find-sel-write");
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 80, 40);
-    assert_eq!(a.docs.writer().editor().lines[5], "- item one");
-    let end = a.docs.writer().editor().lines[6].chars().count();
+    assert_eq!(query::docs(&a).writer().editor().lines[5], "- item one");
+    let end = query::docs(&a).writer().editor().lines[6].chars().count();
     a.editor(editor::Msg::Anchor((5, 0)));
     a.editor(editor::Msg::Cursor { row: 6, col: end });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     assert_eq!(
         (
             query::overlays(&a).has(overlays::Overlay::Find),
-            a.docs.find_view().query.text()
+            query::docs(&a).find_view().query.text()
         ),
         (true, "- item one⏎- item two")
     );
@@ -137,7 +140,7 @@ async fn slash_without_a_selection_opens_an_empty_query() {
     assert_eq!(
         (
             query::overlays(&a).has(overlays::Overlay::Find),
-            a.docs.find_view().query.text()
+            query::docs(&a).find_view().query.text()
         ),
         (true, "")
     );
@@ -154,9 +157,12 @@ async fn a_heading_in_the_selection_is_no_tag() {
     a.editor(editor::Msg::Cursor { row: 2, col: 10 });
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     a.settle_find();
-    assert_eq!(a.docs.find_view().query.text(), "# Alpha⏎⏎First line");
     assert_eq!(
-        a.docs
+        query::docs(&a).find_view().query.text(),
+        "# Alpha⏎⏎First line"
+    );
+    assert_eq!(
+        query::docs(&a)
             .find_view()
             .rows
             .iter()

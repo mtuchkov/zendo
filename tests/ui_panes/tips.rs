@@ -173,8 +173,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
     }
     a.focus_on(Focus::Tree);
     a.tree(tree::Msg::ExpandAll);
-    let row = a
-        .docs
+    let row = query::docs(&a)
         .tree_view()
         .rows
         .iter()

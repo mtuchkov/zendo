@@ -9,6 +9,7 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Msg, fit};
 use zendo::core::editor::read;
 use zendo::core::{agent, editor, jobs, reviews};
@@ -69,7 +70,7 @@ async fn the_line_numbers_of_a_code_file_far_down() {
     let code: String = (0..600).map(|i| format!("fn f{i}() {{}}\n")).collect();
     let (root, mut a) = open("marks-gutter", &[("src/x.rs", &code)], "src/x.rs");
     until(&mut a, "the blocks of the document", |a| {
-        a.docs
+        query::docs(a)
             .writer()
             .document()
             .is_some_and(|d| d.kept().block_count() > 1)

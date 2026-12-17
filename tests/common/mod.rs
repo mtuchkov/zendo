@@ -281,7 +281,7 @@ pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
 fn selects(app: &mut App, rel: &Path) -> bool {
     app.focus_on(Focus::Tree);
     app.tree(tree::Msg::Reveal(rel.to_path_buf()));
-    app.docs.tree_view().file.as_deref() == Some(rel)
+    query::docs(app).tree_view().file.as_deref() == Some(rel)
 }
 
 /// A question that the mock agent answers slowly goes at `asked` from the chat of the session that

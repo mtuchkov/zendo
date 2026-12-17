@@ -36,7 +36,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
         height: area.height,
     };
     let w = inner.width as usize;
-    let tree = app.docs.tree_view();
+    let tree = query::docs(app).tree_view();
     let foot = match tree
         .worktree
         .as_ref()
@@ -100,7 +100,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         foot,
         rows,
     } = plan;
-    let tree = app.docs.tree_view();
+    let tree = query::docs(app).tree_view();
     let w = inner.width as usize;
     let dim = Style::new().fg(t.dim);
     if !foot.is_empty() {
@@ -154,7 +154,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         current: tree.current.as_deref(),
         focused: query::focus(app) == Focus::Tree,
         deleted: tree.deleted,
-        marked: app.docs.library_view().marked,
+        marked: query::docs(app).library_view().marked,
         extensions: tree.extensions,
         notes: tree.view == View::Notes,
         change: &change,

@@ -343,7 +343,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/notes/c.md");
     until(&mut a, "the moved document shows", |a| {
-        a.docs.library_view().current == Some(&moved)
+        query::docs(a).library_view().current == Some(&moved)
     })
     .await;
     a.focus_on(Focus::Claude);
@@ -370,7 +370,10 @@ async fn a_new_note_keeps_its_choice_after_its_first_save() {
     select_open_document(&mut a);
     a.save();
     a.tick();
-    assert!(a.docs.writer().path().is_some(), "the note has its file");
+    assert!(
+        query::docs(&a).writer().path().is_some(),
+        "the note has its file"
+    );
     a.focus_on(Focus::Claude);
     assert!(
         tool_line(&mut a).contains("[x] open document"),

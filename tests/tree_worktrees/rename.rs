@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, SafeCmd};
 
 use zendo::core::{app as core_app, docs, writes};
@@ -48,7 +49,7 @@ async fn a_rename_while_the_editor_holds_the_document() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");
@@ -189,7 +190,10 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
     assert_eq!(
-        (a.docs.writer().path(), a.docs.library_view().current),
+        (
+            query::docs(&a).writer().path(),
+            query::docs(&a).library_view().current
+        ),
         (Some(&root.join(A)), Some(&root.join(A))),
         "the editor and the document stay"
     );

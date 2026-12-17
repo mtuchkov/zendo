@@ -11,6 +11,7 @@ use ratatui::style::Modifier;
 use std::path::PathBuf;
 use std::{fs, iter};
 use zendo::agent as zendo_agent;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg, ViewMsg, fit, info};
 use zendo::core::editor::Mode;
 use zendo::core::{agent as core_agent, app as core_app, editor, transcript};
@@ -93,7 +94,7 @@ type Geometry = (Vec<String>, Vec<Option<(usize, usize)>>, (usize, usize));
 
 /// The geometry of the open document in the model.
 fn geometry(a: &App) -> Geometry {
-    let seen = a.docs.writer().seen(editor::Pass::Front);
+    let seen = query::docs(a).writer().seen(editor::Pass::Front);
     let d = if seen.mode() == Mode::Write {
         seen.written_document()
     } else {

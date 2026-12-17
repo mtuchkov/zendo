@@ -7,6 +7,7 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::tree as core_tree;
 use zendo::docs::tree::View;
@@ -34,12 +35,12 @@ fn the_text_view_opens_a_code_file_with_its_colors() {
     ))));
     key(&mut a, KeyCode::Enter);
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .is_some_and(|p| p.ends_with("src/main.rs")),
         "{:?}",
-        a.docs.library_view().current
+        query::docs(&a).library_view().current
     );
     let mut term = Terminal::new(TestBackend::new(140, 30)).unwrap();
     term.draw(|f| a.draw(f)).unwrap();

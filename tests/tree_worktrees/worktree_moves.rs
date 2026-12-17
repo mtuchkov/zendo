@@ -9,6 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use ratatui::style::Modifier;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{FileOp, Focus, Refusal, Target};
 use zendo::core::tree::Change;
 use zendo::core::{app as core_app, tree as core_tree, writes};
@@ -79,7 +80,7 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     tick_until(
         &mut a,
         "the answer of git in the worktree changed view",
-        |a| !a.docs.tree_view().scanning,
+        |a| !query::docs(a).tree_view().scanning,
     );
     a
 }
@@ -115,7 +116,7 @@ fn change(letter: char, to: Option<PathBuf>, from: Option<PathBuf>) -> Change {
 }
 
 fn selected(a: &App) -> PathBuf {
-    let tree = a.docs.tree_view();
+    let tree = query::docs(a).tree_view();
     tree.rows[tree.sel].rel.clone()
 }
 
@@ -134,7 +135,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
         PathBuf::from(".worktrees/1/b.md"),
         PathBuf::from(".worktrees/1/docs/b.md"),
     );
-    let tree = a.docs.tree_view();
+    let tree = query::docs(&a).tree_view();
     assert_eq!(
         tree.changes.get(Path::new(".worktrees/1/a.md")),
         Some(&change('M', None, None))
@@ -163,7 +164,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(new.clone()), "[→]");
     assert_eq!(selected(&a), new, "the new place is selected");
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "and its file opens"
     );
@@ -218,7 +219,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
         PathBuf::from(".worktrees/1/b.md"),
         PathBuf::from(".worktrees/1/e.md"),
     );
-    let tree = a.docs.tree_view();
+    let tree = query::docs(&a).tree_view();
     assert_eq!(
         tree.changes.get(&old),
         Some(&change('R', Some(new.clone()), None)),
@@ -237,7 +238,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     a.tree(core_tree::Msg::Reveal(old.clone()));
     common::key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "enter follows the move"
     );

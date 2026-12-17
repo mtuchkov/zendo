@@ -157,7 +157,7 @@ pub fn ctrl_click(a: &mut App, text: &str, at: usize) {
 
 /// The document of the note pane, from the root of the repository.
 pub fn current(a: &App, root: &Path) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string())
@@ -212,7 +212,8 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
 pub async fn shows(a: &mut App, root: &Path, doc: &str) {
     let path = root.join(doc);
     until(a, &format!("the note pane shows {doc}"), |a| {
-        a.docs.library_view().current == Some(&path) && a.docs.library_view().opening.is_none()
+        query::docs(a).library_view().current == Some(&path)
+            && query::docs(a).library_view().opening.is_none()
     })
     .await;
     draw(a, 120, 30);

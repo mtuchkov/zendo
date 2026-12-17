@@ -102,11 +102,11 @@ fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript)
     // The rows of the transcript that the model holds, and its cursor: the view reads them.
     let transcript = query::agent(app).view().transcript();
     (
-        app.docs.writer().view().scroll(),
-        app.docs.writer().view().row(),
-        app.docs.writer().view().col(),
-        app.docs.tree_view().sel,
-        app.docs.tree_view().scroll,
+        query::docs(app).writer().view().scroll(),
+        query::docs(app).writer().view().row(),
+        query::docs(app).writer().view().col(),
+        query::docs(app).tree_view().sel,
+        query::docs(app).tree_view().scroll,
         query::focus(app),
         (
             query::agent(app)

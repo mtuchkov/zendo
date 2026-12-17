@@ -5,6 +5,7 @@ use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Target};
 use zendo::runtime::Driver as App;
 
@@ -36,7 +37,7 @@ fn long_tree(name: &str) -> (PathBuf, App) {
 }
 
 fn rows(a: &App) -> usize {
-    a.docs.tree_view().rows.len()
+    query::docs(a).tree_view().rows.len()
 }
 
 /// Row `i` of the tree is on the screen.
@@ -76,14 +77,22 @@ fn the_keys_reach_every_row_of_a_long_tree() {
     key(&mut a, KeyCode::Home);
     for i in 0..n {
         draw(&mut a, W, H);
-        assert_eq!(a.docs.tree_view().sel, i, "down selects the next row");
+        assert_eq!(
+            query::docs(&a).tree_view().sel,
+            i,
+            "down selects the next row"
+        );
         assert!(on_screen(&a, i), "row {i} of {n} shows");
         key(&mut a, KeyCode::Down);
     }
     key(&mut a, KeyCode::Home);
     key(&mut a, KeyCode::End);
     draw(&mut a, W, H);
-    assert_eq!(a.docs.tree_view().sel, n - 1, "end selects the last row");
+    assert_eq!(
+        query::docs(&a).tree_view().sel,
+        n - 1,
+        "end selects the last row"
+    );
     assert!(on_screen(&a, n - 1), "the last row shows");
     key(&mut a, KeyCode::Home);
     draw(&mut a, W, H);
@@ -101,7 +110,7 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
     key(&mut a, KeyCode::Home);
     draw(&mut a, W, H);
     let mut seen = vec![false; n];
-    let sel = a.docs.tree_view().sel;
+    let sel = query::docs(&a).tree_view().sel;
     for _ in 0..n {
         (0..n)
             .filter(|i| on_screen(&a, *i))
@@ -115,7 +124,7 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
         "each row shows on the way down"
     );
     assert_eq!(
-        a.docs.tree_view().sel,
+        query::docs(&a).tree_view().sel,
         sel,
         "the selection stays on its row"
     );
@@ -123,7 +132,7 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
     key(&mut a, KeyCode::Down);
     draw(&mut a, W, H);
     assert!(
-        on_screen(&a, a.docs.tree_view().sel),
+        on_screen(&a, query::docs(&a).tree_view().sel),
         "a key shows the selection again"
     );
     for _ in 0..n {
@@ -135,7 +144,7 @@ fn the_wheel_reaches_every_row_of_a_long_tree() {
 
 /// The wheel down until the selection is off the screen.
 fn wheel_away(a: &mut App) {
-    while on_screen(a, a.docs.tree_view().sel) {
+    while on_screen(a, query::docs(a).tree_view().sel) {
         wheel(a, true);
     }
 }
@@ -149,7 +158,7 @@ fn a_key_that_keeps_the_selection_shows_it_again() {
     wheel_away(&mut a);
     key(&mut a, KeyCode::Up);
     draw(&mut a, W, H);
-    assert_eq!(a.docs.tree_view().sel, 0);
+    assert_eq!(query::docs(&a).tree_view().sel, 0);
     assert!(on_screen(&a, 0), "the first row shows again");
     let _ = fs::remove_dir_all(&root);
 }
@@ -162,7 +171,7 @@ fn a_lower_tree_keeps_the_selection_of_the_keys() {
     draw(&mut a, W, H);
     draw(&mut a, W, 16);
     assert!(
-        a.place_of(&Target::TreeRow(a.docs.tree_view().sel))
+        a.place_of(&Target::TreeRow(query::docs(&a).tree_view().sel))
             .is_some(),
         "the selection shows in a lower tree"
     );
@@ -176,13 +185,13 @@ fn a_tree_shown_again_shows_the_open_document() {
     let (root, mut a) = long_tree("tree-scroll-again");
     a.open_file(root.join("docs/f00/a/note-0.md"));
     draw(&mut a, W, H);
-    let sel = a.docs.tree_view().sel;
+    let sel = query::docs(&a).tree_view().sel;
     wheel_away(&mut a);
     a.toggle_tree();
     draw(&mut a, W, H);
     a.toggle_tree();
     draw(&mut a, W, H);
-    assert_eq!(a.docs.tree_view().sel, sel);
+    assert_eq!(query::docs(&a).tree_view().sel, sel);
     assert!(on_screen(&a, sel), "the row of the open document shows");
     let _ = fs::remove_dir_all(&root);
 }
@@ -197,12 +206,15 @@ fn a_filter_key_shows_the_selection() {
     key(&mut a, KeyCode::Char('`'));
     typ(&mut a, "note");
     draw(&mut a, W, H);
-    assert!(on_screen(&a, a.docs.tree_view().sel), "the match shows");
+    assert!(
+        on_screen(&a, query::docs(&a).tree_view().sel),
+        "the match shows"
+    );
     wheel_away(&mut a);
     key(&mut a, KeyCode::Up);
     draw(&mut a, W, H);
     assert!(
-        on_screen(&a, a.docs.tree_view().sel),
+        on_screen(&a, query::docs(&a).tree_view().sel),
         "a key of the filter shows the match again"
     );
     let _ = fs::remove_dir_all(&root);
@@ -214,8 +226,7 @@ fn a_filter_key_shows_the_selection() {
 fn enter_on_a_hidden_selection_shows_it_first() {
     let (root, mut a) = long_tree("tree-scroll-enter");
     key(&mut a, KeyCode::Home);
-    while a
-        .docs
+    while query::docs(&a)
         .tree_view()
         .file
         .is_none_or(|f| f.extension().is_none_or(|x| x != "md"))
@@ -224,17 +235,17 @@ fn enter_on_a_hidden_selection_shows_it_first() {
     }
     draw(&mut a, W, H);
     let (sel, before) = (
-        a.docs.tree_view().sel,
-        a.docs.library_view().current.cloned(),
+        query::docs(&a).tree_view().sel,
+        query::docs(&a).library_view().current.cloned(),
     );
-    let file = a.docs.tree_view().file.expect("a note row");
+    let file = query::docs(&a).tree_view().file.expect("a note row");
     wheel_away(&mut a);
     key(&mut a, KeyCode::Enter);
     draw(&mut a, W, H);
     assert_eq!(
         (
-            a.docs.tree_view().sel,
-            a.docs.library_view().current.cloned()
+            query::docs(&a).tree_view().sel,
+            query::docs(&a).library_view().current.cloned()
         ),
         (sel, before),
         "the first Enter only shows the row"
@@ -243,7 +254,7 @@ fn enter_on_a_hidden_selection_shows_it_first() {
     key(&mut a, KeyCode::Enter);
     a.tick();
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(file)),
         "the second Enter opens it"
     );
@@ -262,19 +273,22 @@ fn the_filter_shows_a_hidden_match_first() {
     a.on_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL));
     draw(&mut a, W, H);
     assert!(
-        on_screen(&a, a.docs.tree_view().sel),
+        on_screen(&a, query::docs(&a).tree_view().sel),
         "an edit of the text shows the first match"
     );
     wheel_away(&mut a);
-    let before = a.docs.library_view().current.cloned();
+    let before = query::docs(&a).library_view().current.cloned();
     key(&mut a, KeyCode::Enter);
     draw(&mut a, W, H);
     assert_eq!(
-        a.docs.library_view().current.cloned(),
+        query::docs(&a).library_view().current.cloned(),
         before,
         "the first Enter only shows the match"
     );
-    assert!(on_screen(&a, a.docs.tree_view().sel), "the match shows");
+    assert!(
+        on_screen(&a, query::docs(&a).tree_view().sel),
+        "the match shows"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -283,8 +297,7 @@ fn the_filter_shows_a_hidden_match_first() {
 fn enter_on_a_selection_still_on_the_screen_opens_it() {
     let (root, mut a) = long_tree("tree-scroll-enter-near");
     key(&mut a, KeyCode::Home);
-    while a
-        .docs
+    while query::docs(&a)
         .tree_view()
         .file
         .is_none_or(|f| f.extension().is_none_or(|x| x != "md"))
@@ -293,8 +306,7 @@ fn enter_on_a_selection_still_on_the_screen_opens_it() {
     }
     (0..3).for_each(|_| key(&mut a, KeyCode::Down));
     draw(&mut a, W, H);
-    while a
-        .docs
+    while query::docs(&a)
         .tree_view()
         .file
         .is_none_or(|f| f.extension().is_none_or(|x| x != "md"))
@@ -302,13 +314,16 @@ fn enter_on_a_selection_still_on_the_screen_opens_it() {
         key(&mut a, KeyCode::Down);
     }
     draw(&mut a, W, H);
-    let file = a.docs.tree_view().file.expect("a note row");
+    let file = query::docs(&a).tree_view().file.expect("a note row");
     wheel(&mut a, true);
-    assert!(on_screen(&a, a.docs.tree_view().sel), "still on the screen");
+    assert!(
+        on_screen(&a, query::docs(&a).tree_view().sel),
+        "still on the screen"
+    );
     key(&mut a, KeyCode::Enter);
     a.tick();
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(file)),
         "Enter opens it at once"
     );
@@ -325,7 +340,10 @@ fn an_open_document_shows_the_selection_while_filtering() {
     wheel_away(&mut a);
     a.open_file(root.join("docs/f49/b/note-1.md"));
     draw(&mut a, W, H);
-    assert!(on_screen(&a, a.docs.tree_view().sel), "the selection shows");
+    assert!(
+        on_screen(&a, query::docs(&a).tree_view().sel),
+        "the selection shows"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -341,6 +359,9 @@ fn the_wheel_scrolls_after_an_open_while_filtering() {
     key(&mut a, KeyCode::Home);
     draw(&mut a, W, H);
     (0..10).for_each(|_| wheel(&mut a, true));
-    assert!(a.docs.tree_view().scroll > 0, "the wheel scrolls the rows");
+    assert!(
+        query::docs(&a).tree_view().scroll > 0,
+        "the wheel scrolls the rows"
+    );
     let _ = fs::remove_dir_all(&root);
 }

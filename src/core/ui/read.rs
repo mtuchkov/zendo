@@ -43,8 +43,7 @@ pub(crate) fn note_head(
     // named by its hash while it is held, else by the app and its version, as the rows of write
     // mode, so a found result reads no line.
     let tags = match held_editor(app, pass, note) {
-        Some(editor) => match app
-            .docs
+        Some(editor) => match query::docs(app)
             .writer()
             .seen(pass)
             .document()
@@ -52,9 +51,13 @@ pub(crate) fn note_head(
         {
             Some(doc) => Rc::new(doc.kept().tags().to_vec()),
             None => {
-                let key = app.docs.writer().seen(pass).held_hash().unwrap_or_else(|| {
-                    memo::stamp((info::identity(app), &note.path, editor.version()))
-                });
+                let key = query::docs(app)
+                    .writer()
+                    .seen(pass)
+                    .held_hash()
+                    .unwrap_or_else(|| {
+                        memo::stamp((info::identity(app), &note.path, editor.version()))
+                    });
                 memo::memo("tags", key, 1, || notes::tags_in(&editor.text()))
             }
         },
@@ -76,7 +79,10 @@ pub(crate) fn note_head(
     let rel = info::rel(app, &note.path);
     let recap_rows = |text: &str| {
         super::ink::lines(
-            app.docs.work().recap_rows(text, width).unwrap_or_default(),
+            query::docs(app)
+                .work()
+                .recap_rows(text, width)
+                .unwrap_or_default(),
             t,
         )
     };
@@ -106,8 +112,8 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         (plan.word_limit, plan.word_count, plan.over_limit);
     let (h, scroll, row) = (
         col.height as usize,
-        app.docs.writer().seen(pass).view().scroll(),
-        app.docs.writer().seen(pass).view().row(),
+        query::docs(app).writer().seen(pass).view().scroll(),
+        query::docs(app).writer().seen(pass).view().row(),
     );
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
@@ -131,7 +137,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         Vec::new()
     };
     // The rows of the screen, from the window (DOC-10).
-    let reader = active.then(|| app.docs.writer().seen(pass).view());
+    let reader = active.then(|| query::docs(app).writer().seen(pass).view());
     let view = screen_rows(
         reader,
         &shown,
@@ -165,7 +171,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
 /// The block cursor on the current char of the window `shown` in the column `col`, when its row is
 /// on the screen; the terminal makes it blink.
 fn place_cursor(f: &mut Frame, app: &App, pass: Pass, shown: &ReadShown, col: Rect) {
-    let view = app.docs.writer().seen(pass).view();
+    let view = query::docs(app).writer().seen(pass).view();
     let (h, scroll, row) = (col.height as usize, view.scroll(), view.row());
     if row >= scroll && row < scroll + h {
         let x: usize = shown
@@ -183,11 +189,10 @@ fn place_cursor(f: &mut Frame, app: &App, pass: Pass, shown: &ReadShown, col: Re
 
 fn table_of(app: &App, pass: Pass) -> Option<InTable> {
     use crate::text::boxtable::{REACH, in_table};
-    let view = app.docs.writer().seen(pass).view();
+    let view = query::docs(app).writer().seen(pass).view();
     let (anchor, cursor) = (view.anchor()?, view.cursor());
     let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
-    let text = app
-        .docs
+    let text = query::docs(app)
         .writer()
         .seen(pass)
         .document()
@@ -217,7 +222,7 @@ pub(crate) fn draw_spec_button(
     rows: &[String],
 ) {
     if spec::is_note(app, &note.path) {
-        let scroll = app.docs.writer().seen(fr.pass).view().scroll();
+        let scroll = query::docs(app).writer().seen(fr.pass).view().scroll();
         spec_button_on(f, fr, t, col, (&date_label(note), rows), scroll);
     }
 }
@@ -225,10 +230,10 @@ pub(crate) fn draw_spec_button(
 /// The read pane without a note: the open document has no version here (FILES-40, FILES-48), or
 /// there are no notes.
 fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
-    let msg = match app.docs.library_view().peek {
+    let msg = match query::docs(app).library_view().peek {
         Some(o) => format!("This document does not exist in {}.", o.name()),
         // A file that zendo could not read says why, as long as it shows (S71-24).
-        None if let Some(why) = app.docs.library_view().refused => why.to_string(),
+        None if let Some(why) = query::docs(app).library_view().refused => why.to_string(),
         None if version::doc_missing(app) => {
             "This document does not exist in this session.".to_string()
         }
@@ -251,12 +256,11 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 /// The row of the read view where the mark of "say it here" is, in this note: through the block of
 /// its line.
 fn say_row_read(app: &App, pass: Pass, note: &Note) -> Option<usize> {
-    let say = app
-        .docs
+    let say = query::docs(app)
         .writer()
         .seen(pass)
         .say()
         .filter(|s| s.path == note.path)?;
-    let d = app.docs.writer().seen(pass).document()?;
+    let d = query::docs(app).writer().seen(pass).document()?;
     Some(say_row(d.kept(), d.head_rows(), (say.line, say.col)))
 }

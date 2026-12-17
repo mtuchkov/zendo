@@ -5,6 +5,7 @@ use super::{
     chip_rects, chip_spans_at, chip_styles,
 };
 use crate::core::app::chip_keys::tools;
+use crate::core::app::query;
 use crate::core::app::{AT_ROWS, AtPick, Slash, info};
 
 /// The input box: the text with its chips, or the hint `hint` while it is empty. The cursor shows
@@ -98,7 +99,7 @@ fn fit_hint(hint: String, room: usize) -> String {
 fn input_lines(app: &App, t: &Theme, shown: &[(usize, usize, usize)]) -> Vec<Line<'static>> {
     let chip = chip_styles(t);
     let hot = info::composer(app).chip_in_focus();
-    let gone = info::composer(app).gone(app.docs.library_view().absent);
+    let gone = info::composer(app).gone(query::docs(app).library_view().absent);
     shown
         .iter()
         .map(|&(line, start, end)| {

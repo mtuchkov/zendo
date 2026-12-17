@@ -29,7 +29,7 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
     let mut a = app(&root);
     let theirs = root.join(format!("docs/notes/{}-plan.md", today()));
     a.editor(editor::Msg::WriteNew);
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     a.focus_on(Focus::Note);
     typ(&mut a, "# Plan");
     key(&mut a, KeyCode::Enter);
@@ -48,7 +48,10 @@ async fn a_new_note_does_not_go_into_a_file_that_is_there() {
         "the new note has the next free name"
     );
     assert_eq!(
-        (a.docs.writer().path(), a.docs.library_view().current),
+        (
+            query::docs(&a).writer().path(),
+            query::docs(&a).library_view().current
+        ),
         (Some(&mine), Some(&mine)),
         "the editor and the open document follow the file"
     );
@@ -80,7 +83,7 @@ async fn a_new_note_in_a_worktree_does_not_go_into_a_note_of_the_worktree() {
     a.switch_session(1);
     a.look();
     assert!(
-        a.docs.worktree_of(1).is_some(),
+        query::docs(&a).worktree_of(1).is_some(),
         "session 1 has its worktree"
     );
     a.editor(editor::Msg::WriteNew);
@@ -132,7 +135,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.tick();
         draw(&mut a, 120, 30);
         assert!(
-            a.docs.logs().get(&plan).is_some(),
+            query::docs(&a).logs().get(&plan).is_some(),
             "the note of this morning has its undo history"
         );
         // The user goes on with another document, and quits.
@@ -150,7 +153,8 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.tick();
     }
     assert!(
-        a.docs.logs().get(&plan).is_some() && a.state.recent.iter().any(|r| r.path == plan),
+        query::docs(&a).logs().get(&plan).is_some()
+            && a.state.recent.iter().any(|r| r.path == plan),
         "the second run knows the note of this morning"
     );
     new_note(&mut a, "Plan", "of the afternoon");
@@ -162,9 +166,9 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         before,
         "the note of this morning is as it was"
     );
-    assert_eq!(a.docs.writer().path(), Some(&root.join(&second)));
+    assert_eq!(query::docs(&a).writer().path(), Some(&root.join(&second)));
     assert!(
-        a.docs.logs().get(&plan).is_some(),
+        query::docs(&a).logs().get(&plan).is_some(),
         "the note of this morning keeps its undo history"
     );
     assert!(
@@ -185,7 +189,7 @@ async fn a_new_note_after_a_delete_takes_the_name_that_is_free() {
         new_note(&mut a, "# Plan", "mine");
         key(&mut a, KeyCode::Esc);
         a.tick();
-        let path = a.docs.library_view().current.cloned().unwrap();
+        let path = query::docs(&a).library_view().current.cloned().unwrap();
         names.push(path.file_name().unwrap().to_string_lossy().into_owned());
         assert!(path.exists(), "round {round}: {path:?}");
         let rel = path.strip_prefix(&root).unwrap().to_path_buf();
@@ -222,10 +226,10 @@ async fn a_file_that_is_not_utf8_says_why_and_takes_no_new_note() {
         "{}",
         flash(&a)
     );
-    assert_eq!(a.docs.library_view().current, Some(&latin));
+    assert_eq!(query::docs(&a).library_view().current, Some(&latin));
     key(&mut a, KeyCode::Char('i'));
     assert_ne!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Write,
         "no new note over the file"
     );
@@ -259,7 +263,7 @@ async fn a_load_during_a_write_of_another_zendo_keeps_the_open_note() {
     let root = repo("new-note-busy-read", &[(A, "# A\n\nfirst\n"), (B, "# B\n")]);
     let a = busy_a(&root, |a| a.reload());
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(A)),
         "the open note stays"
     );
@@ -309,20 +313,20 @@ async fn a_refused_open_ends_when_the_file_reads() {
     a.open_file(latin.clone());
     a.tick();
     assert!(
-        a.docs.library_view().refused.is_none(),
+        query::docs(&a).library_view().refused.is_none(),
         "the open again read the file"
     );
     let other = root.join("docs/notes/other.md");
     fs::write(&other, b"caf\xE9\n").unwrap();
     a.open_file(other.clone());
     a.tick();
-    assert!(a.docs.library_view().refused.is_some());
+    assert!(query::docs(&a).library_view().refused.is_some());
     fs::write(&other, "café\n").unwrap();
     a.reload();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Write,
         "a load with the text of the file ends the reason: {}",
         said(&a)
@@ -347,7 +351,7 @@ async fn an_open_of_a_fixed_file_has_no_old_reason() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", said(&a));
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write, "{}", said(&a));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -383,7 +387,7 @@ async fn an_open_of_a_refused_file_that_went_has_no_old_reason() {
     fs::remove_file(&latin).unwrap();
     a.open_file(latin.clone());
     a.tick();
-    assert!(a.docs.library_view().refused.is_none());
+    assert!(query::docs(&a).library_view().refused.is_none());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -404,7 +408,7 @@ async fn a_busy_note_is_read_again_after_the_write() {
     fs::write(root.join(A), "# A\n\nsecond\n").unwrap();
     a.look();
     assert_eq!(
-        a.docs.body_of(&root.join(A)),
+        query::docs(&a).body_of(&root.join(A)),
         Some("# A\n\nfirst\n"),
         "the busy read keeps the text"
     );
@@ -412,7 +416,7 @@ async fn a_busy_note_is_read_again_after_the_write() {
     drop(held);
     a.look();
     assert_eq!(
-        a.docs.body_of(&root.join(A)),
+        query::docs(&a).body_of(&root.join(A)),
         Some("# A\n\nsecond\n"),
         "read again after the write"
     );
@@ -436,7 +440,7 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
     fs::write(&plan, "# Plan\n\nsecond\n").unwrap();
     a.look();
     assert_eq!(
-        a.docs.body_of(&plan),
+        query::docs(&a).body_of(&plan),
         Some("# Plan\n\nfirst\n"),
         "the busy read keeps the text"
     );
@@ -467,7 +471,7 @@ async fn a_busy_open_file_outside_the_notes_is_read_again_after_the_write() {
     drop(held);
     a.look();
     assert_eq!(
-        a.docs.body_of(&plan),
+        query::docs(&a).body_of(&plan),
         Some("# Plan\n\nsecond\n"),
         "read again after the write"
     );

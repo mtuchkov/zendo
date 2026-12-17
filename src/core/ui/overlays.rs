@@ -223,7 +223,7 @@ fn draw_layer(
         Overlay::KeyFloat => super::rekey::draw_key_float(f, app, fr, &theme, r),
         // The question about the text of the float has the colors of the float.
         Overlay::ExternalQuestion => {
-            let t = if app.docs.writer().seen(pass).float().is_some() {
+            let t = if query::docs(app).writer().seen(pass).float().is_some() {
                 theme.on_float()
             } else {
                 theme

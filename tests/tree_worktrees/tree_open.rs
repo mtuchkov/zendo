@@ -30,13 +30,13 @@ async fn file_from_the_tree_works_like_a_note() {
     draw(&mut a, 120, 30);
     a.tree(tree::Msg::Reveal(PathBuf::from(Path::new(DESIGN))));
     assert_eq!(
-        a.docs.tree_view().file.as_deref(),
+        query::docs(&a).tree_view().file.as_deref(),
         Some(Path::new(DESIGN)),
         "the row of the file"
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(DESIGN)),
         "the file opens"
     );
@@ -57,7 +57,7 @@ fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
     a.reader(read::Msg::Place { row, col: 0 });
     key(a, KeyCode::Char('i'));
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(a).writer().mode(),
         Mode::Write,
         "write mode works on the file"
     );

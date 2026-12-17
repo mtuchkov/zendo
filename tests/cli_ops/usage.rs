@@ -134,7 +134,7 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     // The exit waits for the write only up to its limit; the writer may end it later (TELEM-9).

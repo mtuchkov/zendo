@@ -1,4 +1,5 @@
 //! The editor of the note pane and the float without an app (COMP-4).
+use crate::core::app::query;
 use crate::text::counts;
 use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
 use crate::testing;
@@ -126,15 +127,15 @@ fn an_edit_changes_the_text_and_its_version() {
     let note = docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
     files_apply::docs_msg(&mut app, &mut cmds, note);
     files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Editor(Msg::Mode(Mode::Write)));
-    let before = app.docs.writer().editor().version();
+    let before = query::docs(&app).writer().editor().version();
     step::update(&mut app, app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
-    let (text, version) = (app.docs.writer().editor().text(), app.docs.writer().editor().version());
+    let (text, version) = (query::docs(&app).writer().editor().text(), query::docs(&app).writer().editor().version());
     assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
     for _ in 0..2 {
         term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none()))).unwrap();
     }
-    assert_eq!((app.docs.writer().editor().text(), app.docs.writer().editor().version()), (text, version), "the draws change nothing");
+    assert_eq!((query::docs(&app).writer().editor().text(), query::docs(&app).writer().editor().version()), (text, version), "the draws change nothing");
 }
 
 // DOC-1: a new text in the note pane goes on from the version of the one before, so a version names

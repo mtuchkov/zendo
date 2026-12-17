@@ -4,7 +4,7 @@ use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{fonts as app_fonts, step};
 use crate::core::fonts as core_fonts;
-use crate::core::{agent as core_agent, link};
+use crate::core::{agent as core_agent, docs, link};
 use crate::testing;
 use std::path::Path;
 
@@ -25,6 +25,12 @@ pub(crate) fn focus_in(app: &mut App, pane: Focus) {
 /// world of a test that no message of the root makes (MODEL-3).
 pub(crate) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
     &mut app.agent
+}
+
+/// A unit test of the core changes the docs group past the root: it gives the group a message and
+/// drops its out-messages, the world of a test that no message of the root makes (MODEL-3).
+pub(crate) fn docs_in(app: &mut App) -> &mut docs::Docs {
+    &mut app.docs
 }
 
 /// A unit test gives the config of a model the folders `root` and `notes_dir`, while its documents

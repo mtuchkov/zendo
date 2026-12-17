@@ -8,6 +8,7 @@ use super::{
     write_key,
 };
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::core::app::write_rows::{self, RowSpan};
 use crate::text::decor::Decor;
 use crate::text::{editor, ink};
@@ -81,17 +82,19 @@ pub(super) fn write_shown(
     col: Rect,
     word_limit: usize,
 ) -> Rc<WriteRows> {
-    let (w, editor) = (col.width as usize, app.docs.writer().seen(pass).editor());
+    let (w, editor) = (
+        col.width as usize,
+        query::docs(app).writer().seen(pass).editor(),
+    );
     let (head, title) = write_head(app, pass, t, w);
     let at = super::live_at(app, pass);
-    let model = app
-        .docs
+    let model = query::docs(app)
         .writer()
         .seen(pass)
         .written_document()
         .filter(|d| d.key() == write_key(app, pass, w));
     let (scroll, height) = (
-        app.docs.writer().seen(pass).view().scroll(),
+        query::docs(app).writer().seen(pass).view().scroll(),
         usize::from(col.height),
     );
     let found = model.and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?)));
@@ -175,9 +178,8 @@ pub(super) fn spans_of(
 /// The head of write mode, and the source line of the title, which is in the head: as source
 /// while the cursor is on it. A code file has the head with its name.
 fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>, Option<usize>) {
-    let lines = &app.docs.writer().seen(pass).editor().lines;
-    if let Some(p) = app
-        .docs
+    let lines = &query::docs(app).writer().seen(pass).editor().lines;
+    if let Some(p) = query::docs(app)
         .writer()
         .seen(pass)
         .file()
@@ -194,26 +196,26 @@ fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>
         return (head, None);
     }
     let title = title_line(lines);
-    let on_title = title.is_some_and(|i| i == app.docs.writer().seen(pass).editor().row);
+    let on_title = title.is_some_and(|i| i == query::docs(app).writer().seen(pass).editor().row);
     let title_rows = match title {
         Some(i) if on_title => markdown::raw_rows(&lines[i], w, t),
         // The float with an empty title: `new note` in its place (FLOAT-22).
         Some(i)
-            if app.docs.writer().seen(pass).float().is_some()
+            if query::docs(app).writer().seen(pass).float().is_some()
                 && lines[i].trim_start_matches('#').trim().is_empty() =>
         {
             vec![Line::styled("new note", Style::new().fg(t.dim))]
         }
         Some(i) => title_rows(lines[i].trim_start_matches('#').trim(), w, t),
-        None if app.docs.writer().seen(pass).float().is_some() => {
+        None if query::docs(app).writer().seen(pass).float().is_some() => {
             vec![Line::styled("new note", Style::new().fg(t.dim))]
         }
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
     let note = info::note(app).filter(|n| {
-        app.docs.writer().seen(pass).float().is_none()
-            && app.docs.writer().seen(pass).path() == Some(&n.path)
+        query::docs(app).writer().seen(pass).float().is_none()
+            && query::docs(app).writer().seen(pass).path() == Some(&n.path)
     });
     let mut out = match note {
         Some(n) => note_head(app, pass, n, w, t, title_rows),

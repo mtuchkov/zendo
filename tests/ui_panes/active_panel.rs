@@ -31,15 +31,22 @@ async fn the_mode_belongs_to_its_panel() {
     a.open_file(root.join(A));
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "new ");
-    let text = a.docs.writer().editor().text();
+    let text = query::docs(&a).writer().editor().text();
     a.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::ALT));
     a.focus_on(Focus::Tree);
     draw(&mut a, 160, 30);
-    let row = a.docs.tree_view().sel;
+    let row = query::docs(&a).tree_view().sel;
     key(&mut a, KeyCode::Down);
-    assert_ne!(a.docs.tree_view().sel, row, "the tree handled the key");
+    assert_ne!(
+        query::docs(&a).tree_view().sel,
+        row,
+        "the tree handled the key"
+    );
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.writer().editor().text()),
+        (
+            query::docs(&a).writer().mode(),
+            query::docs(&a).writer().editor().text()
+        ),
         (Mode::Write, text.clone()),
         "the editor did not"
     );
@@ -47,22 +54,29 @@ async fn the_mode_belongs_to_its_panel() {
     assert_eq!(
         (
             query::focus(&a),
-            a.docs.writer().mode(),
-            a.docs.writer().editor().text()
+            query::docs(&a).writer().mode(),
+            query::docs(&a).writer().editor().text()
         ),
         (Focus::Note, Mode::Write, text)
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.docs.writer().mode(), Mode::Read, "done: the editor reads");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Read,
+        "done: the editor reads"
+    );
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Write,
         "the float is an editor in write mode"
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (a.docs.writer().float().is_none(), a.docs.writer().mode()),
+        (
+            query::docs(&a).writer().float().is_none(),
+            query::docs(&a).writer().mode()
+        ),
         (true, Mode::Read),
         "the note pane still reads"
     );
@@ -74,11 +88,11 @@ fn state(a: &Driver) -> String {
     format!(
         "{:?} {:?} {:?} {:?} {:?} {:?}",
         query::focus(a),
-        a.docs.writer().mode(),
-        a.docs.writer().editor().text(),
-        a.docs.writer().view().cursor(),
-        a.docs.tree_view().sel,
-        a.docs.library_view().current
+        query::docs(a).writer().mode(),
+        query::docs(a).writer().editor().text(),
+        query::docs(a).writer().view().cursor(),
+        query::docs(a).tree_view().sel,
+        query::docs(a).library_view().current
     )
 }
 
@@ -101,7 +115,7 @@ async fn a_key_goes_to_the_active_panel_or_to_the_global_keymap() {
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::Char('y'));
     assert!(
-        a.docs.writer().editor().text().contains('y'),
+        query::docs(&a).writer().editor().text().contains('y'),
         "the editor added the letter"
     );
     key(&mut a, KeyCode::Esc);
@@ -127,14 +141,14 @@ async fn a_paste_goes_only_to_the_active_panel() {
     press(&mut a, KeyCode::F(1), KeyModifiers::NONE);
     a.on_paste("PASTED".to_string());
     assert!(
-        !a.docs.writer().editor().text().contains("PASTED")
-            && a.docs.find_view().query.text().is_empty(),
+        !query::docs(&a).writer().editor().text().contains("PASTED")
+            && query::docs(&a).find_view().query.text().is_empty(),
         "nothing took the paste"
     );
     key(&mut a, KeyCode::Esc);
     a.on_paste("QUERY".to_string());
     assert_eq!(
-        a.docs.find_view().query.text(),
+        query::docs(&a).find_view().query.text(),
         "QUERY",
         "the find panel took it"
     );
@@ -221,20 +235,24 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     typ(&mut a, "Xy");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert!(
-        a.docs.writer().editor().text().contains('X')
-            && !a.docs.writer().editor().text().contains("Xy"),
+        query::docs(&a).writer().editor().text().contains('X')
+            && !query::docs(&a).writer().editor().text().contains("Xy"),
         "shift-backspace deletes"
     );
-    let rows = a.docs.writer().editor().text().lines().count();
+    let rows = query::docs(&a).writer().editor().text().lines().count();
     press(&mut a, KeyCode::Enter, KeyModifiers::SHIFT);
     assert_eq!(
-        a.docs.writer().editor().text().lines().count(),
+        query::docs(&a).writer().editor().text().lines().count(),
         rows + 1,
         "shift-enter breaks the line"
     );
-    let row = a.docs.writer().editor().row;
+    let row = query::docs(&a).writer().editor().row;
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
-    assert_eq!(a.docs.writer().editor().row, row - 1, "ctrl-up moves up");
+    assert_eq!(
+        query::docs(&a).writer().editor().row,
+        row - 1,
+        "ctrl-up moves up"
+    );
     key(&mut a, KeyCode::Esc);
     a.open_panel();
     a.focus_on(Focus::Claude);
@@ -272,7 +290,7 @@ async fn the_music_key_works_in_the_float() {
     let root = repo("active-panel-float-music", &[(A, "# A\n\nfirst line\n")]);
     let mut a = app(&root);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
-    assert!(a.docs.writer().float().is_some());
+    assert!(query::docs(&a).writer().float().is_some());
     let before = query::music(&a).state();
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
     let said = query::status(&a)
@@ -413,7 +431,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
     a.open_file(root.join(A));
     key(&mut a, KeyCode::Char('t'));
     draw(&mut a, 140, 30);
-    let before = a.docs.writer().view().cursor();
+    let before = query::docs(&a).writer().view().cursor();
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),
@@ -426,7 +444,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
         });
     }
     assert_eq!(
-        a.docs.writer().view().cursor(),
+        query::docs(&a).writer().view().cursor(),
         before,
         "the read cursor stays"
     );

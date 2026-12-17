@@ -11,6 +11,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::{array, fs};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit};
 use zendo::core::docs::{EditorPlain, PlainMsg};
 
@@ -89,7 +90,11 @@ fn bytes_of_i(n: usize) -> (usize, usize) {
             .any(|row| row.contains(&format!("paragraph {}", n - 1))),
         "the end of the note shows: {screen:#?}"
     );
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "`i` starts write mode");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "`i` starts write mode"
+    );
     let _ = fs::remove_dir_all(&root);
     (len, bytes)
 }
@@ -128,9 +133,18 @@ fn bytes_of_i_after_a_save(n: usize, typed: &[KeyCode]) -> (usize, usize) {
     );
     draw(&mut a, 80, 50);
     let (bytes, ()) = bytes_of(|| key(&mut a, KeyCode::Char('i')));
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "`i` starts write mode");
     assert_eq!(
-        a.docs.writer().editor().lines.last().map(String::as_str),
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "`i` starts write mode"
+    );
+    assert_eq!(
+        query::docs(&a)
+            .writer()
+            .editor()
+            .lines
+            .last()
+            .map(String::as_str),
         Some(format!("paragraph {}x", n - 1).as_str()),
         "write mode goes on from the saved text"
     );

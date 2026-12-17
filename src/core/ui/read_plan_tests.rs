@@ -46,12 +46,13 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
     let rel = info::rel(&app, &open.path);
     // The model lays the rows of each recap before a fit takes the head (S81-121).
     let lay = |app: &mut App, text: &str| {
-        drop(app.docs.update(
+        let now = query::now(app);
+        drop(tests::docs_in(app).update(
             docs::Msg::Work(work::Msg::LayRecap {
                 text: text.into(),
                 width: 60,
             }),
-            query::now(app),
+            now,
         ))
     };
     app.state.file(&rel).recap = Some(recap("- Decides: the hall."));
@@ -160,7 +161,8 @@ fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
         path: PathBuf::from(A),
         text: "# Idea\n\nBBBB #bravo".into(),
     };
-    drop(app.docs.update(docs::Msg::Editor(hold), query::now(&app)));
+    let now = query::now(&app);
+    drop(tests::docs_in(&mut app).update(docs::Msg::Editor(hold), now));
     let head = head_now(&app);
     assert!(
         head.contains("#bravo") && !head.contains("#alpha"),
@@ -176,14 +178,19 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
     let write = |line: &str| {
         let mut app = opened(A, "# Idea\n\nthe body\n", (80, 30));
         key(&mut app, KeyCode::Char('i'));
-        assert_eq!(app.docs.writer().mode(), editor::Mode::Write, "write mode");
+        assert_eq!(
+            query::docs(&app).writer().mode(),
+            editor::Mode::Write,
+            "write mode"
+        );
         screen(&mut app, (80, 30));
         // The head as the fit of the model asks for it, after the edit and before the model.
         let edit = EditorMsg::Line {
             row: 2,
             text: line.to_string(),
         };
-        drop(app.docs.update(docs::Msg::Editor(edit), query::now(&app)));
+        let now = query::now(&app);
+        drop(tests::docs_in(&mut app).update(docs::Msg::Editor(edit), now));
         let head = head_now(&app);
         (app, head)
     };
@@ -191,8 +198,8 @@ fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
     assert!(head.contains("#alpha"), "{head}");
     let (second, head) = write("BBBB #bravo");
     assert_eq!(
-        second.docs.writer().editor().version(),
-        first.docs.writer().editor().version(),
+        query::docs(&second).writer().editor().version(),
+        query::docs(&first).writer().editor().version(),
         "the same version"
     );
     assert!(

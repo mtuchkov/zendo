@@ -372,7 +372,7 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     // The find panel in Notes mode: the key that asks the agent.
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     for _ in 0..4 {
-        if a.docs.find_view().mode != FindMode::Notes {
+        if query::docs(&a).find_view().mode != FindMode::Notes {
             key(&mut a, KeyCode::Tab);
         }
     }

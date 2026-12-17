@@ -3,6 +3,7 @@
 //! (docs/zendo/panes/jumps.md: JUMP-1, JUMP-2; docs/zendo/panes/history.md).
 use super::{App, Cache, Focus, Frame, Mode, Paragraph, Rect, Style, Theme, read_geometry};
 use crate::core::app::jumps;
+use crate::core::app::query;
 use crate::text::select::Region;
 
 /// The forms of the button, widest first: the mark, its width, and the gap before the text.
@@ -27,7 +28,7 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     let (Some(text), Some(pane), Some(line)) = (
         text,
         pane,
-        jumps::landing(app).filter(|_| app.docs.writer().seen(pass).mode() == Mode::Read),
+        jumps::landing(app).filter(|_| query::docs(app).writer().seen(pass).mode() == Mode::Read),
     ) else {
         return;
     };
@@ -38,7 +39,7 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
         return;
     };
     let Some(dy) = row
-        .checked_sub(app.docs.writer().seen(pass).view().scroll())
+        .checked_sub(query::docs(app).writer().seen(pass).view().scroll())
         .filter(|dy| *dy < text.height as usize)
     else {
         return;

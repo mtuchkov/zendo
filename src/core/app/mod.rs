@@ -194,7 +194,7 @@ pub struct App {
 
     focus: Focus,
     /// The docs group: the documents, the editors, the writes, the undo history, the delta (COMP-8).
-    pub docs: docs::Docs,
+    docs: docs::Docs,
     /// The agent group: the link, the threads, the terminals, the chat inputs, the board (COMP-8).
     pub agent: Agent,
     /// The keymap of every pane, and what is wrong in `[keys]` of the config.

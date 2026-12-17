@@ -4,17 +4,18 @@
 use super::{App, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::app::code_nav::search;
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::lsp::client::Symbol;
 
 /// The panel shows its Symbols tab.
 pub(super) fn shows(app: &App) -> bool {
-    app.docs.find_view().symbols
+    query::docs(app).find_view().symbols
 }
 
 /// The query line of the tab: what code asked, as `uses of Store`, or the field of the query of
 /// the symbols of the project with `[deps]` at its end, whose area it returns (NAV-29, NAV-37).
 pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -> Option<Rect> {
-    let find = app.docs.find_view();
+    let find = query::docs(app).find_view();
     let tab = find.tab?;
     if let Some(title) = tab.title {
         let line = Line::from(vec![
@@ -71,7 +72,7 @@ pub(super) fn draw_query_line(f: &mut Frame, app: &App, t: &Theme, boxr: Rect) -
 /// The rows of the tab, each with the index of its symbol: first, while the server is in its first
 /// indexing, a line that says so (NAV-35).
 pub(super) fn lines(app: &App, t: &Theme, w: u16) -> Vec<(Line<'static>, Option<usize>)> {
-    let find = app.docs.find_view();
+    let find = query::docs(app).find_view();
     let reading = search::indexing(app).map(|name| {
         (
             Line::styled(
@@ -133,7 +134,7 @@ fn row_line(app: &App, t: &Theme, row: &Symbol, sel: bool, w: usize) -> Line<'st
 
 /// What the list of the tab says when it has no row.
 pub(super) fn empty(app: &App) -> &'static str {
-    let find = app.docs.find_view();
+    let find = query::docs(app).find_view();
     match find.tab {
         Some(tab) if tab.title.is_none() && find.query.trim().is_empty() => {
             "Type the name of a symbol."

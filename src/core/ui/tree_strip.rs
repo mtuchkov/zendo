@@ -3,6 +3,7 @@
 use super::{
     App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr,
 };
+use crate::core::app::query;
 use crate::docs::tree::View;
 use ratatui::buffer::Buffer;
 
@@ -45,7 +46,7 @@ fn places(views: &[View], area: Rect) -> (Vec<(View, u16)>, Option<u16>) {
 /// The strip, or the hint over the tree while it shows; both take clicks (FILES-73).
 pub(crate) fn draw_strip(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     fr.view_buttons.clear();
-    let tree = app.docs.tree_view();
+    let tree = query::docs(app).tree_view();
     // The first letter stands two rows under the head of the tree, at the first row of files.
     let area = Rect {
         y: area.y + 2,

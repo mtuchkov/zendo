@@ -25,7 +25,7 @@ fn claude(app: &App) -> bool {
 
 /// The status bar, one line: the question of a file takes its place while it is open (PANES-49).
 pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.docs.library_view().prompt.is_some() {
+    if query::docs(app).library_view().prompt.is_some() {
         draw_file_prompt(f, app, t, area);
     } else {
         draw_status(f, app, fr, t, area);
@@ -117,7 +117,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
 
 /// The name of the document that loads for `SHIMMER_AFTER` or longer at `now`, and how long.
 fn loading(app: &App, now: app::At) -> Option<(String, Duration)> {
-    let (path, since) = app.docs.library_view().loading?;
+    let (path, since) = query::docs(app).library_view().loading?;
     let long = now.instant.saturating_duration_since(since);
     (long >= SHIMMER_AFTER).then(|| (info::rel(app, path), long))
 }
@@ -143,7 +143,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
     let pass = fr.pass;
     let claude = claude(app);
     let none_open = query::picker(app).view().list.is_none();
-    let writer = app.docs.writer().seen(pass);
+    let writer = query::docs(app).writer().seen(pass);
     let note = match writer.mode() {
         Mode::Read if writer.view().anchor().is_some() => NoteKeys::Select,
         Mode::Read if write_large::writes(app) => NoteKeys::WriteLarge,
@@ -169,7 +169,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
             && query::pointer(app)
                 .view(app_selection::pointer_context(app))
                 .selects,
-        delta: app.docs.work_view().open && query::focus(app) == Focus::Delta && none_open,
+        delta: query::docs(app).work_view().open && query::focus(app) == Focus::Delta && none_open,
         tree: app.state.tree && query::focus(app) == Focus::Tree && none_open,
         claude,
         shell,
@@ -201,16 +201,16 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         };
     }
     if query::overlays(app).has(overlays::Overlay::Find) {
-        return format!("{} files", app.docs.find_view().rows.len());
+        return format!("{} files", query::docs(app).find_view().rows.len());
     }
-    match app.docs.writer().seen(pass).mode() {
+    match query::docs(app).writer().seen(pass).mode() {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;
             let saved = match (
-                app.docs.writer().seen(pass).editor().dirty,
-                app.docs.writer().seen(pass).saved_at(),
-                app.docs.writer().seen(pass).path(),
+                query::docs(app).writer().seen(pass).editor().dirty,
+                query::docs(app).writer().seen(pass).saved_at(),
+                query::docs(app).writer().seen(pass).path(),
             ) {
                 (true, _, _) => "editing".to_string(),
                 (false, Some(at), _) => format!("saved {}", at.format("%H:%M")),
@@ -234,7 +234,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 /// field for a name or a folder, with the folder that `tab` completes to.
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     use crate::core::library::prompt::FilePrompt;
-    let Some(p) = &app.docs.library_view().prompt else {
+    let Some(p) = &query::docs(app).library_view().prompt else {
         return;
     };
     let name = |rel: &Path| {

@@ -88,18 +88,26 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
         press(&mut a, KeyCode::Char(c), KeyModifiers::NONE);
     }
     a.settle_find();
-    assert_eq!(a.docs.find_view().rows.len(), 2, "a plain char types");
+    assert_eq!(
+        query::docs(&a).find_view().rows.len(),
+        2,
+        "a plain char types"
+    );
     press(&mut a, KeyCode::Down, KeyModifiers::NONE);
-    assert_eq!(a.docs.find_view().sel, 0, "down is not the key any more");
+    assert_eq!(
+        query::docs(&a).find_view().sel,
+        0,
+        "down is not the key any more"
+    );
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_eq!(a.docs.find_view().sel, 1);
+    assert_eq!(query::docs(&a).find_view().sel, 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
     assert!(
         query::overlays(&a).has(overlays::Overlay::Find),
         "enter is not the key any more"
     );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
 }
 
 /// PANES-48: in the question of a file, the key of the keymap completes the folder.
@@ -108,7 +116,7 @@ fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
     file_act(&mut a, "docs/notes/2026-11-18-a.md", 'm');
     let text = |a: &App| {
-        a.docs
+        query::docs(a)
             .library_view()
             .prompt
             .and_then(|p| p.field().map(|f| f.text().to_string()))

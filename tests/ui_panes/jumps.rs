@@ -71,7 +71,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    fit::shown(a, editor::Pass::Front).text[a.docs.writer().view().row()]
+    fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().view().row()]
         .trim()
         .to_string()
 }
@@ -105,7 +105,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
     let mut a = on(&root, "docs/a.md");
     ctrl_click(&mut a, "the assignment", 3);
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .unwrap()
@@ -157,7 +157,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     let mut a = on(&root, "docs/b.md");
     ctrl_click(&mut a, "it", 0);
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .unwrap()
@@ -268,11 +268,14 @@ async fn the_float_has_no_jumps() {
     // `alt-n`: a new note in a float.
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
-    let row = a.docs.writer().editor().row;
+    let row = query::docs(&a).writer().editor().row;
     a.editor(EditorMsg::Cursor { row, col: 6 });
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float stays"
+    );
     assert!(last_jump(&a).is_none());
     assert!(
         query::status(&a)
@@ -309,7 +312,7 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     key(&mut a, KeyCode::Char('i'));
     a.editor(EditorMsg::Cursor { row: 2, col: 6 });
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 

@@ -7,6 +7,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use zendo::core::app::Focus;
+use zendo::core::app::query;
 use zendo::text::counts;
 
 use zendo::core::app as core_app;
@@ -144,7 +145,7 @@ fn tree_in(a: &mut App, view: View) {
     if !a.state.tree {
         a.toggle_tree();
     }
-    while a.docs.tree_view().view != view {
+    while query::docs(a).tree_view().view != view {
         key(a, KeyCode::Char('v'));
     }
     a.focus_on(Focus::Tree);
@@ -182,7 +183,10 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     tree_in(&mut a, View::Worktree);
     a.switch_session(2);
     a.focus_on(Focus::Tree);
-    assert!(a.docs.tree_view().view.is_worktree(), "the view stays");
+    assert!(
+        query::docs(&a).tree_view().view.is_worktree(),
+        "the view stays"
+    );
     assert!(
         !names(&mut a, "main") && !names(&mut a, "agent"),
         "no branch\n{}",
@@ -315,10 +319,10 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
     a.reader(read::Msg::Place { row: 10, col: 0 });
     a.tick();
     key(&mut a, KeyCode::Char('m'));
-    let peeked = a.docs.writer().view().row();
+    let peeked = query::docs(&a).writer().view().row();
     key(&mut a, KeyCode::Down);
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         peeked + 1,
         "the key moved the cursor"
     );
@@ -350,7 +354,11 @@ async fn no_rows_while_the_document_has_no_version() {
     a.focus_on(Focus::Note);
     a.reader(read::Msg::ToTop);
     (0..15).for_each(|_| key(&mut a, KeyCode::Down));
-    assert_eq!(a.docs.writer().view().row(), 0, "no rows to move in");
+    assert_eq!(
+        query::docs(&a).writer().view().row(),
+        0,
+        "no rows to move in"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -371,14 +379,14 @@ async fn a_peek_at_the_same_text_renders_no_block_again() {
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     a.tick();
-    let before = a.docs.writer().renders();
+    let before = query::docs(&a).writer().renders();
     assert!(before > 0, "the document rendered its blocks");
     // The key asks for the version of `main`; its answer has not come yet.
     let m = core_app::Msg::Key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
     let asked = a.commands_of(m, clock::now());
     assert!(!asked.is_empty(), "the peek asks for the other version");
     assert_eq!(
-        a.docs.writer().renders(),
+        query::docs(&a).writer().renders(),
         before,
         "the model keeps its blocks while the peek waits"
     );
@@ -427,7 +435,10 @@ async fn a_peek_with_a_recap_hashes_no_text_on_a_draw() {
     let bytes = counts::bytes_hashed();
     draw(&mut a, 120, 30);
     let bytes = counts::bytes_hashed() - bytes;
-    assert!(a.docs.library_view().peek.is_some(), "the peek goes on");
+    assert!(
+        query::docs(&a).library_view().peek.is_some(),
+        "the peek goes on"
+    );
     assert!(
         bytes < body.len() / 8,
         "a draw hashes no text in the size of the note: {bytes} of {}",

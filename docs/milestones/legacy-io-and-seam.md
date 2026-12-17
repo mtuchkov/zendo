@@ -55,7 +55,7 @@ Each key only goes down; each pull request lowers its numbers in the same commit
 | `graph_core_to_io` | `tests/graph-baseline.toml` | Distinct pairs from `src/core` into the modules that do IO (CORE-1). | 371 | 0 |
 | `tea_runtime_past_update` | `tests/graph-baseline.toml` | Paths of the program files of `src/runtime` into the core past the seam (CORE-3). | 38 | 0 |
 | `tea_tests_past_update` | `tests/graph-baseline.toml` | Calls of free functions of the core past the same seam in the unit tests of `src/runtime` and in the integration tests of `tests/`; a helper of the core that reads no model counts, a type or a constant counts not (CORE-3). | 159 | 0 |
-| `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 1 |
+| `parent_doors` | `tests/core-baseline.toml` | Public fields of the parents and their functions that give a `&mut` (COMP-11). | 26 | 2 |
 
 `tests/governance/app_graph.rs` computes the three keys of the graph, and
 `tests/governance/core_update.rs` computes `parent_doors`; `tests/app-graph.md` lists the items.
@@ -66,8 +66,8 @@ Until the end of the phase:
 
 - The keys above 0 are exceptions with an item in the table `[numbers]` of their baseline (#229).
   A key at 0 keeps its line at 0 until the merge.
-- The item of `parent_doors` ends at 1 (decision D2): its reason names the public fields of `App`
-  and the last door, `Agent::board_mut`, which serves the fuse test of the board.
+- The item of `parent_doors` ends at 2 (decision D2): the field `agent` and `Agent::board_mut`,
+  both for the fuse test of the board, which waits for #160.
 - The test driver keeps its methods, each a send of a message or of a key. Step 4 made
   `composer` return `()`: its outs bypass `update`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
@@ -76,13 +76,12 @@ Until the end of the phase:
 - Step 6 sends keys, or requests of the child that owns the work (`tree::Msg::ShowView`,
   `transcript::Msg::OpenStepFile`, `editor::Msg::WriteNew`).
 - Step 7 moves four tests of a change before its fit into the core; unit tests of the runtime
-  send requests under `cfg(test)`. Moving `session_key` out of the core adds 14 pairs to
-  `graph_cross_edges`.
+  send requests under `cfg(test)`.
 - Step 8 reads `App` through `core::app::query`; the unit tests still read `state`.
 - Step 9 makes 20 fields private; tests set the focus with a message, core unit tests with
   `focus_in`; `root_in` gives the loop tests with two notes their config folders.
-- Step 10 reads `agent`, public for the fuse test, through its query; core unit tests change it
-  with `agent_in`.
+- Steps 10 and 11 read `agent` (public for the fuse test) and `docs` through queries; unit
+  tests change them with `agent_in` and `docs_in`.
 - Steps 19 to 21 type what `perform` calls for each component; for a command of the root, a function
   gives the data of the message, which `perform` builds. Step 22 types the sinks, which wrap at the
   entry of the loop; the guard stays untyped (ADR 0043). Step 23 types the read of the screen; input
@@ -96,10 +95,10 @@ The milestone is accepted when:
 
 - `graph_core_to_io`, `tea_runtime_past_update` and `tea_tests_past_update` are 0, have left
   `tests/graph-baseline.toml`, and their checks are strict;
-- `parent_doors` is 1, for `Agent::board_mut`;
+- `parent_doors` is 2, for the fuse test: `agent` and `Agent::board_mut`;
 - `governance_exceptions` has gone down by the items of the three keys of the graph; the item of
   `tea_tests_past_update` goes with the last step of #188, and the item of `parent_doors` stays
-  for `Agent::board_mut`;
+  for the fuse test;
 - `graph_cross_edges` is not above 1230, its value at the start of the phase;
 - each function that performs the commands of a component returns its typed answer, and the doc
   test with `compile_fail` of ADR 0043 passes;

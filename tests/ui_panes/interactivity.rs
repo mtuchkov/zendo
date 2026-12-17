@@ -163,7 +163,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
     click_the_file(&mut a);
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .map(|p| p.ends_with("docs/a.md")),
@@ -171,7 +171,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
         "the file opened"
     );
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         fit::shown(&a, editor::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -254,7 +254,7 @@ fn click_a_titled_step_at(
     }
     click_the_file(&mut a);
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .map(|p| p.ends_with("docs/a.md")),
@@ -287,7 +287,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
         .last()
         .expect("rows");
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         last,
         "at the row of the last line"
     );
@@ -311,7 +311,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(window_lines(&a), None, "esc closes the window");
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .map(|p| p.ends_with("docs/a.md")),
@@ -463,7 +463,7 @@ async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
 async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         fit::shown(&a, editor::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -629,10 +629,10 @@ fn step_answer(core: &mut core_app::App, why: core_app::Why) -> Vec<core_app::Cm
 
 /// The document on the screen, or the one that opens.
 fn shown_doc(core: &core_app::App) -> Option<PathBuf> {
-    core.docs
+    query::docs(core)
         .library_view()
         .opening
-        .or(core.docs.library_view().current)
+        .or(query::docs(core).library_view().current)
         .cloned()
 }
 
@@ -751,10 +751,10 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             !query::agent(&core).view().shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
-        let (before, mode) = (shown_doc(&core), core.docs.writer().mode());
+        let (before, mode) = (shown_doc(&core), query::docs(&core).writer().mode());
         step_answer(&mut core, why);
         assert_eq!(
-            (shown_doc(&core), core.docs.writer().mode()),
+            (shown_doc(&core), query::docs(&core).writer().mode()),
             (before, mode),
             "{name}: the late answer opens nothing"
         );
@@ -775,11 +775,10 @@ fn click_waits(name: &str) -> (PathBuf, App, Option<PathBuf>) {
 fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBuf>) {
     let (root, mut a) = chat(name);
     before(&mut a);
-    let before = a
-        .docs
+    let before = query::docs(&a)
         .library_view()
         .opening
-        .or(a.docs.library_view().current)
+        .or(query::docs(&a).library_view().current)
         .cloned();
     let place = "docs/a.md".into();
     a.send_waiting(core_app::Msg::agent(agent::Msg::Transcript(
@@ -793,10 +792,10 @@ fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBu
 
 /// The document on the screen of a driver, or the one that opens.
 fn driver_doc(a: &App) -> Option<PathBuf> {
-    a.docs
+    query::docs(a)
         .library_view()
         .opening
-        .or(a.docs.library_view().current)
+        .or(query::docs(a).library_view().current)
         .cloned()
 }
 

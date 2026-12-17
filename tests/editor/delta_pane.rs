@@ -244,7 +244,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     drag_over_rows(&mut a, body);
     draw(&mut a, W, H);
     let (scroll, sel, shown) = (
-        a.docs.work_view().scroll,
+        query::docs(&a).work_view().scroll,
         query::pointer(&a).view(Default::default()).sel,
         text(&cells(&a), body),
     );
@@ -267,7 +267,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     );
     assert_eq!(
         (
-            a.docs.work_view().scroll,
+            query::docs(&a).work_view().scroll,
             query::pointer(&a).view(Default::default()).sel
         ),
         (scroll, sel),
@@ -282,7 +282,7 @@ fn the_scroll_and_the_selection_of_the_delta_stay_across_an_answer() {
     draw(&mut a, W, H);
     assert_eq!(
         (
-            a.docs.work_view().scroll,
+            query::docs(&a).work_view().scroll,
             query::pointer(&a).view(Default::default()).sel
         ),
         (scroll, sel),

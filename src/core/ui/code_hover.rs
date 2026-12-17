@@ -4,6 +4,7 @@
 //! NAV-13, NAV-17). Its text is a region of the mouse: a drag selects in it.
 use super::{App, Block, Cache, Clear, Focus, Frame, Paragraph, Rect, Region, Style, Theme};
 use crate::core::app::code_nav::hover;
+use crate::core::app::query;
 use ratatui::widgets::Padding;
 
 /// The cells of the border and of the padding of the hover, on each axis.
@@ -47,7 +48,7 @@ fn area(app: &App, col: Rect, pane: Rect) -> Option<Rect> {
     let h = hover::shown(app)?;
     let y = h
         .row
-        .checked_sub(app.docs.writer().view().scroll())
+        .checked_sub(query::docs(app).writer().view().scroll())
         .filter(|y| *y < usize::from(col.height))?;
     place(
         col,

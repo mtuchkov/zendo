@@ -37,7 +37,7 @@ fn writing(name: &str) -> (PathBuf, App) {
     draw(&mut a, 120, 30);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     a.editor(editor::Msg::Cursor {
         row: usize::MAX,
         col: usize::MAX,
@@ -149,7 +149,7 @@ fn write_mode_closes_fences_and_counts_on() {
     typ(&mut a, "```sh");
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "ls");
-    let e = a.docs.writer().editor();
+    let e = query::docs(&a).writer().editor();
     let tail: Vec<&str> = e
         .lines
         .iter()
@@ -172,7 +172,7 @@ fn a_backtick_on_lines_makes_a_code_block() {
     // Write mode joins the lines of a paragraph: shift and left select back to the first line.
     (0..11).for_each(|_| press(&mut a, KeyCode::Left, KeyModifiers::SHIFT));
     typ(&mut a, "`");
-    let e = a.docs.writer().editor();
+    let e = query::docs(&a).writer().editor();
     let tail: Vec<&str> = e
         .lines
         .iter()
@@ -197,12 +197,12 @@ async fn the_find_field_is_a_text_box() {
     press(&mut a, KeyCode::Left, KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Backspace, KeyModifiers::NONE);
     typ(&mut a, "/");
-    assert_eq!(a.docs.find_view().query.text(), "docs/zendo");
+    assert_eq!(query::docs(&a).find_view().query.text(), "docs/zendo");
     press(&mut a, KeyCode::Home, KeyModifiers::NONE);
     press(&mut a, KeyCode::End, KeyModifiers::SHIFT);
     ctrl(&mut a, 'x');
     assert_eq!(
-        (a.docs.find_view().query.text(), a.clip()),
+        (query::docs(&a).find_view().query.text(), a.clip()),
         ("", Some("docs/zendo"))
     );
     draw(&mut a, 120, 30);
@@ -224,7 +224,7 @@ fn a_file_name_takes_a_paste_in_one_line() {
     press(&mut a, KeyCode::Left, KeyModifiers::ALT);
     typ(&mut a, "x");
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .prompt
             .and_then(|p| p.field())
@@ -353,14 +353,14 @@ fn a_click_on_a_task_box_in_write_mode() {
     let (x, y) = find_on(&screen, '☐');
     click(&mut a, x, y);
     assert!(
-        a.docs
+        query::docs(&a)
             .writer()
             .editor()
             .lines
             .iter()
             .any(|l| l == "- [x] milk"),
         "{:?}",
-        a.docs.writer().editor().lines
+        query::docs(&a).writer().editor().lines
     );
     // The drawn row shows the new line too, also with the cursor on another line, whose rows come
     // from the model (DOC-1, D21-1): the model takes the lines that changed.
@@ -384,7 +384,9 @@ fn today() -> String {
 fn slashes_open_the_date_selector_in_write_mode() {
     let (root, mut a) = writing("text-date-write");
     typ(&mut a, "due //");
-    let line = |a: &App| a.docs.writer().editor().lines[a.docs.writer().editor().row].clone();
+    let line = |a: &App| {
+        query::docs(a).writer().editor().lines[query::docs(a).writer().editor().row].clone()
+    };
     assert_eq!(line(&a), format!("due {}", today()));
     typ(&mut a, "kj");
     assert_eq!(

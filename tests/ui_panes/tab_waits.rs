@@ -75,7 +75,7 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
 }
 
 fn current(a: &App) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.display().to_string())
@@ -134,14 +134,14 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     typ(&mut a, "zz");
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT)),
         clock::now(),
     );
     assert_eq!(
-        (a.docs.writer().mode(), tabs(&a).1),
+        (query::docs(&a).writer().mode(), tabs(&a).1),
         (Mode::Read, 0),
         "the tab changed in the step of the key"
     );
@@ -171,7 +171,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     a.tick();
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
     assert!(
-        a.docs.writer().editor().text().contains('q'),
+        query::docs(&a).writer().editor().text().contains('q'),
         "the key is in the text of the new tab"
     );
     let b = fs::read_to_string(root.join("docs/b.md")).unwrap();
@@ -245,7 +245,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
         opening: None,
     }));
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Read,
         "the late answer started write mode on {}",
         current(&a)
@@ -293,7 +293,7 @@ async fn the_way_back_survives_a_new_width() {
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        fit::shown(a, editor::Pass::Front).text[a.docs.writer().view().row()]
+        fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().view().row()]
             .trim()
             .to_string()
     };
@@ -359,7 +359,7 @@ async fn enter_on_plain_words_asks_for_nothing() {
             .any(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))),
         "{cmds:?}"
     );
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -389,7 +389,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
         "{cmds:?}"
     );
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Read,
         "a web address starts no write mode"
     );
@@ -523,7 +523,7 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
     a.commands_of(Msg::Tick, clock::at(at + Duration::from_millis(400)));
     assert_eq!(a.state.session, 2);
     assert!(
-        a.docs.follows(),
+        query::docs(&a).follows(),
         "the screen has not followed the session yet"
     );
     assert!(
@@ -531,14 +531,17 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
         "session 2 has no last document yet"
     );
     assert!(
-        a.docs.tabs(2).is_none_or(|t| t.docs().is_empty()),
+        query::docs(&a).tabs(2).is_none_or(|t| t.docs().is_empty()),
         "and no tab"
     );
     // FAIL-1: the look of the key got no answer; the next look of the disk source, which looks
     // each second, ends the wait, and the session gets the document on the screen.
     a.look();
     a.tick();
-    assert!(!a.docs.follows(), "the look of the source ends the wait");
+    assert!(
+        !query::docs(&a).follows(),
+        "the look of the source ends the wait"
+    );
     assert_eq!(tabs(&a).0, ["docs/a.md"]);
     let _ = fs::remove_dir_all(&root);
 }

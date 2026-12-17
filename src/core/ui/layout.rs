@@ -92,8 +92,8 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
         Side::Tree => app.state.tree,
         Side::Chat => query::agent(app).view().shown(),
         Side::Delta => {
-            app.docs.work_view().open
-                && app.docs.library_view().current.is_some()
+            query::docs(app).work_view().open
+                && query::docs(app).library_view().current.is_some()
                 && query::agent(app).view().pinned().is_none()
         }
         Side::Theme => query::picker(app).view().list.is_some(),
@@ -122,7 +122,7 @@ pub fn panes(app: &App, width: u16) -> Vec<Focus> {
 
 pub(crate) fn draw_left(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
-    if app.docs.writer().seen(pass).mode() == Mode::Write {
+    if query::docs(app).writer().seen(pass).mode() == Mode::Write {
         draw_write(f, app, fr, t, area);
     } else {
         draw_read(f, app, fr, t, area);
@@ -200,11 +200,11 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
 /// write mode, of the notes or of the version that a held key shows.
 fn top_path(app: &App, fr: &Cache) -> String {
     let pass = fr.pass;
-    let left = match app.docs.writer().seen(pass).mode() {
-        Mode::Write => match app.docs.writer().seen(pass).path() {
+    let left = match query::docs(app).writer().seen(pass).mode() {
+        Mode::Write => match query::docs(app).writer().seen(pass).path() {
             Some(p) => info::rel(app, p),
             None => {
-                let title = notes::title_of(&app.docs.writer().seen(pass).editor().text())
+                let title = notes::title_of(&query::docs(app).writer().seen(pass).editor().text())
                     .unwrap_or_default();
                 let p = version::new_note_path(app, if title.is_empty() { "note" } else { &title });
                 format!("new note → {}", info::rel(app, &p))
@@ -213,16 +213,18 @@ fn top_path(app: &App, fr: &Cache) -> String {
         _ => match query::agent(app).view().pinned() {
             Some(ALL_KEY) => format!("{} · all notes", info::rel(app, &query::cfg(app).notes_dir)),
             // FILES-45, FILES-47: a held key names the version that it shows.
-            _ if app.docs.library_view().peek.is_some() => {
-                let doc = app
-                    .docs
+            _ if query::docs(app).library_view().peek.is_some() => {
+                let doc = query::docs(app)
                     .library_view()
                     .current
                     .and_then(|p| version::doc_rel(app, p))
                     .unwrap_or_default();
                 format!(
                     "{} · {doc}",
-                    app.docs.library_view().peek.map_or("", |o| o.name())
+                    query::docs(app)
+                        .library_view()
+                        .peek
+                        .map_or("", |o| o.name())
                 )
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.

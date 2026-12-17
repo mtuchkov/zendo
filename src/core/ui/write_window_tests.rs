@@ -5,6 +5,7 @@ use super::super::{Line, Theme};
 use super::{BlockState, Kept};
 use super::{Window, WindowOf, window};
 use crate::core::app::fit as app_fit;
+use crate::core::app::new;
 use crate::core::app::query;
 use crate::core::app::write_rows::{self, RowSpan};
 use crate::core::app::{App, Msg, step};
@@ -640,7 +641,8 @@ fn write_mode_on(body: &str, row: usize) -> App {
 /// The cursor of write mode goes to the line `row` with no message: the fit of the move waits.
 fn cursor_alone(app: &mut App, row: usize) {
     let cursor = EditorMsg::Cursor { row, col: 0 };
-    drop(app.docs.update(docs::Msg::Editor(cursor), query::now(app)));
+    let now = query::now(app);
+    drop(new::tests::docs_in(app).update(docs::Msg::Editor(cursor), now));
 }
 
 // DOC-7, DOC-10, VIEW-7 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no
@@ -703,10 +705,10 @@ fn before_the_fit_the_view_renders_no_block() {
         .editor_area()
         .expect("write mode shows");
     cursor_alone(&mut app, 1_000);
-    let renders = app.docs.writer().renders();
+    let renders = query::docs(&app).writer().renders();
     let plan = ui::write_plan(&app, pass, area);
     assert_eq!(
-        app.docs.writer().renders(),
+        query::docs(&app).writer().renders(),
         renders,
         "the view renders no block"
     );

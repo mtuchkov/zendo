@@ -107,13 +107,12 @@ fn g(a: &mut App, second: char) {
 
 /// The find panel shows its Symbols tab.
 fn symbols_tab(a: &App) -> bool {
-    query::overlays(a).has(Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
+    query::overlays(a).has(Overlay::Find) && query::docs(a).find_view().mode == FindMode::Symbols
 }
 
 /// The rows of the Symbols tab: the name and the place of each.
 fn rows(a: &App) -> Vec<(String, String, usize)> {
-    let tab = a
-        .docs
+    let tab = query::docs(a)
         .find_view()
         .tab
         .map(|t| t.rows.to_vec())
@@ -136,14 +135,14 @@ fn rows(a: &App) -> Vec<(String, String, usize)> {
 
 /// The file of the preview of the find panel, and the line that its rows are rendered around.
 fn find_preview(a: &App) -> Option<(PathBuf, usize)> {
-    let preview = a.docs.find_view().preview?;
+    let preview = query::docs(a).find_view().preview?;
     Some((preview.note.path.clone(), preview.rows?.1))
 }
 
 /// The preview of the find panel shows the place of the selected row: its file around its line.
 async fn previews(a: &mut App) {
     let wanted = |a: &App| {
-        let find = a.docs.find_view();
+        let find = query::docs(a).find_view();
         find.rows
             .get(find.sel)
             .map(|i| (i.path.to_path_buf(), i.snippets[0].line))
@@ -195,7 +194,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     the_uses_of_store_show_with_their_previews(&mut a).await;
     the_first_caller_of_open_opens(&mut a).await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert!(query::overlays(&a).has(Overlay::Find) && a.docs.find_view().tab.is_none());
+    assert!(query::overlays(&a).has(Overlay::Find) && query::docs(&a).find_view().tab.is_none());
     let modes = draw(&mut a, 160, 30)
         .into_iter()
         .find(|r| r.contains("Notes"))
@@ -605,16 +604,16 @@ async fn tab_leaves_the_symbols_tab_and_comes_back() {
     g(&mut a, 'r');
     until(&mut a, "the Symbols tab", symbols_tab).await;
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    assert_eq!(a.docs.find_view().mode, FindMode::All);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::All);
     press(&mut a, KeyCode::BackTab, KeyModifiers::SHIFT);
     assert!(symbols_tab(&a) && rows(&a).len() == 3, "back with its rows");
     key(&mut a, KeyCode::Esc);
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert_eq!(a.docs.find_view().mode, FindMode::Docs);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::Docs);
     for _ in 0..4 {
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
         assert_ne!(
-            a.docs.find_view().mode,
+            query::docs(&a).find_view().mode,
             FindMode::Symbols,
             "the tab went with the panel"
         );
@@ -629,7 +628,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     a.pass(Duration::from_millis(300));
     until(&mut a, "the occurrences", |a| {
         code_nav_occurrences::shows(a)
@@ -824,8 +823,8 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(!flash.contains("reads the code"), "{flash}");
     until(&mut a, "the definition during the check", |a| {
-        a.docs.library_view().current == Some(&query::cfg(a).root.join("src/store.rs"))
-            && a.docs.library_view().opening.is_none()
+        query::docs(a).library_view().current == Some(&query::cfg(a).root.join("src/store.rs"))
+            && query::docs(a).library_view().opening.is_none()
     })
     .await;
     assert!(checking(&a), "the check goes on");

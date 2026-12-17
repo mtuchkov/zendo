@@ -72,7 +72,11 @@ pub fn layout(app: &App, pass: Pass) -> ScreenLayout {
     ScreenLayout {
         area,
         base,
-        float: app.docs.writer().seen(pass).float().map(|float| float.rect),
+        float: query::docs(app)
+            .writer()
+            .seen(pass)
+            .float()
+            .map(|float| float.rect),
         layers,
     }
 }

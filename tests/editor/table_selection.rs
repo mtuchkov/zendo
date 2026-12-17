@@ -135,16 +135,16 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
         a.input_at(held);
         key(&mut a, KeyCode::Char('l'));
     }
-    let one = a
-        .docs
+    let one = query::docs(&a)
         .writer()
         .view()
         .table(&fit::shown(&a, editor::Pass::Front).text)
         .expect("a selection in the table")
         .cols;
-    let row = fit::shown(&a, editor::Pass::Front).text[a.docs.writer().view().row()].clone();
+    let row =
+        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()].clone();
     assert_eq!(
-        row.chars().nth(a.docs.writer().view().col() + 1),
+        row.chars().nth(query::docs(&a).writer().view().col() + 1),
         Some('│'),
         "the cursor stops before the line: {row}"
     );
@@ -152,8 +152,7 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     // quick press.
     a.input_at(held + Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
-    let two = a
-        .docs
+    let two = query::docs(&a)
         .writer()
         .view()
         .table(&fit::shown(&a, editor::Pass::Front).text)

@@ -29,7 +29,8 @@ fn press(a: &mut App, code: KeyCode, modifiers: KeyModifiers) {
 
 /// The find panel shows its Symbols tab (NAV-6).
 fn symbols_tab(a: &App) -> bool {
-    query::overlays(a).has(overlays::Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
+    query::overlays(a).has(overlays::Overlay::Find)
+        && query::docs(a).find_view().mode == FindMode::Symbols
 }
 
 fn active_tab(a: &App) -> Option<String> {
@@ -115,8 +116,8 @@ async fn each_jump_goes_and_comes_back(a: &mut App, root: &Path) {
         let before = jumps::landing(a);
         press(a, code, modifiers);
         until(a, &format!("the jump to {doc}"), |a| {
-            a.docs.library_view().current == Some(&query::cfg(a).root.join(doc))
-                && a.docs.library_view().opening.is_none()
+            query::docs(a).library_view().current == Some(&query::cfg(a).root.join(doc))
+                && query::docs(a).library_view().opening.is_none()
                 && jumps::landing(a) != before
         })
         .await;
@@ -278,7 +279,7 @@ async fn a_ctrl_click_in_write_mode_opens_the_definition() {
         .expect("the row of the name");
     key(&mut a, KeyCode::Char('i'));
     a.tick();
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let rows = draw(&mut a, 120, 30);
     let row = rows
         .iter()
@@ -485,23 +486,32 @@ async fn writing_the_float_or_the_chat_cancels_the_request_that_waits() {
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
     assert_eq!(
-        (a.docs.writer().mode(), current(&a, &p.root)),
+        (query::docs(&a).writer().mode(), current(&a, &p.root)),
         (Mode::Write, "src/main.rs".to_string())
     );
     assert!(
-        a.docs.writer().editor().text().contains("zz"),
+        query::docs(&a).writer().editor().text().contains("zz"),
         "the text that the user typed stays in write mode"
     );
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-float").await;
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
-    assert!(a.docs.writer().float().is_some(), "the float opened");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float opened"
+    );
     typ(&mut a, "a note");
     cancelled(&p, &mut a).await;
-    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float stays"
+    );
     key(&mut a, KeyCode::Esc);
     a.tick();
-    assert!(a.docs.writer().float().is_none(), "esc closed the float");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "esc closed the float"
+    );
     dropped(&p, &mut a).await;
     let (p, mut a) = waiting("leave-chat").await;
     a.open_panel();
@@ -531,7 +541,11 @@ async fn an_edit_cancels_the_request_of_write_mode() {
     .await;
     typ(&mut a, "zz");
     cancelled(&p, &mut a).await;
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "write mode stays");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "write mode stays"
+    );
     dropped(&p, &mut a).await;
 }
 
@@ -548,7 +562,11 @@ async fn esc_in_write_mode_cancels_the_request_that_waits() {
     .await;
     key(&mut a, KeyCode::Esc);
     cancelled(&p, &mut a).await;
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "esc only cancelled");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "esc only cancelled"
+    );
     assert_eq!(current(&a, &p.root), "src/main.rs");
     dropped(&p, &mut a).await;
 }
@@ -583,7 +601,7 @@ async fn listed_with(name: &str, n: u32, keys: &str) -> (Mock, App) {
 }
 
 fn selected(a: &App) -> usize {
-    a.docs.find_view().sel
+    query::docs(a).find_view().sel
 }
 
 /// A turn of the wheel or a click at the cell `(x, y)`.
@@ -785,7 +803,7 @@ async fn the_list_closes_when_the_user_changes_the_session() {
         !query::overlays(&a).has(overlays::Overlay::Find),
         "the panel closed"
     );
-    assert!(a.docs.find_view().tab.is_none());
+    assert!(query::docs(&a).find_view().tab.is_none());
     assert_eq!(
         query::focus(&a),
         Focus::Claude,

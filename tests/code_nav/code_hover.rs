@@ -256,7 +256,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
     );
     key(&mut a, KeyCode::Esc);
     assert!(hover::shown(&a).is_none());
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
 }
 
 // NAV-15: while the server reads the code, a pause of the pointer asks nothing, and nothing shows.
@@ -424,12 +424,12 @@ async fn a_pause_asks_nothing_while_another_version_shows() {
     let mut a = frozen(&p).await;
     key(&mut a, KeyCode::Char('m'));
     until(&mut a, "the peek of the note", |a| {
-        a.docs.library_view().peek.is_some() && a.docs.note().is_some()
+        query::docs(a).library_view().peek.is_some() && query::docs(a).note().is_some()
     })
     .await;
     let (x, y) = cell_of(&mut a, "Other::new", 2);
     assert!(
-        a.docs.library_view().peek.is_some(),
+        query::docs(&a).library_view().peek.is_some(),
         "m shows the version of main"
     );
     point_at(&mut a, (x, y));

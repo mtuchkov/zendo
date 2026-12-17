@@ -5,6 +5,7 @@ use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
 use zendo::core::editor::Mode;
 use zendo::core::tree;
@@ -31,8 +32,7 @@ fn a_new_file_starts_from_the_template_of_its_folder() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a
-        .docs
+    let row = query::docs(&a)
         .tree_view()
         .rows
         .iter()
@@ -95,8 +95,7 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     a.toggle_tree();
     a.focus_on(Focus::Tree);
     draw(&mut a, 120, 30);
-    let row = a
-        .docs
+    let row = query::docs(&a)
         .tree_view()
         .rows
         .iter()
@@ -109,10 +108,13 @@ fn a_new_file_of_the_tree_opens_to_write_itself() {
     a.tick();
     let new = root.join("docs/specs/audit-log.md");
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.writer().path()),
+        (
+            query::docs(&a).writer().mode(),
+            query::docs(&a).writer().path()
+        ),
         (Mode::Write, Some(&new)),
         "write mode on the new file"
     );
-    assert_eq!(a.docs.library_view().current, Some(&new));
+    assert_eq!(query::docs(&a).library_view().current, Some(&new));
     let _ = fs::remove_dir_all(&root);
 }

@@ -124,7 +124,7 @@ fn the_large_documents_ask_with_their_own_out_messages() {
 fn an_answer_goes_through_the_step_to_its_owner() {
     let at = testing::now();
     let mut app = tests::app();
-    let open = app.docs.update(
+    let open = tests::docs_in(&mut app).update(
         docs::Msg::Large(Msg::Open {
             path: "/docs/big.md".into(),
             shape: SHAPE,

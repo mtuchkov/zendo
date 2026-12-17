@@ -10,6 +10,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::find::{FindMode, WorkerCmd as FindCmd};
 use zendo::core::{docs, find};
@@ -21,7 +22,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .find_view()
         .rows
         .iter()
@@ -35,7 +36,7 @@ fn query(a: &mut App, q: &str) {
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.docs.find_view().mode != m {
+    while query::docs(a).find_view().mode != m {
         key(a, KeyCode::Tab);
     }
 }
@@ -62,7 +63,7 @@ async fn hash_finds_a_requirement_id_in_code_and_docs() {
     query(&mut a, "#FIND-9");
     assert_eq!(listed(&a, &root), vec!["src/find.rs"]);
     assert!(
-        a.docs.find_view().rows[0].snippets[0]
+        query::docs(&a).find_view().rows[0].snippets[0]
             .text
             .contains("FIND-9"),
         "the line with the ID"
@@ -177,9 +178,10 @@ async fn typing_does_not_wait_for_the_search() {
             Duration::from_millis(50),
         )
     });
-    assert_eq!(a.docs.find_view().query.text(), "needle");
+    assert_eq!(query::docs(&a).find_view().query.text(), "needle");
     assert!(
-        a.docs.find_view().searching.is_some() && a.docs.find_view().rows.is_empty(),
+        query::docs(&a).find_view().searching.is_some()
+            && query::docs(&a).find_view().rows.is_empty(),
         "the text results are not there yet"
     );
     a.settle_find();
@@ -207,7 +209,10 @@ async fn one_search_fills_every_mode() {
     query(&mut a, "find");
     assert_eq!(counts(&a), [1, 1, 1, 3], "Notes, Docs, Code, All");
     to_mode(&mut a, FindMode::All);
-    assert!(a.docs.find_view().searching.is_none(), "no new search");
+    assert!(
+        query::docs(&a).find_view().searching.is_none(),
+        "no new search"
+    );
     assert_eq!(
         listed(&a, &root),
         vec!["docs/a.md", "docs/notes/2026-11-17-n.md", "src/a.rs"]
@@ -307,7 +312,10 @@ async fn a_question_is_not_searched() {
     let mut a = app(&root);
     alt(&mut a, '/');
     typ(&mut a, "?alpha");
-    assert!(a.docs.find_view().searching.is_none() && a.docs.find_view().rows.is_empty());
+    assert!(
+        query::docs(&a).find_view().searching.is_none()
+            && query::docs(&a).find_view().rows.is_empty()
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -396,7 +404,7 @@ async fn the_regex_button_turns_on_and_off() {
     click_regex(&mut a);
     a.settle_find();
     assert!(
-        !a.docs.find_view().regex && listed(&a, &root).is_empty(),
+        !query::docs(&a).find_view().regex && listed(&a, &root).is_empty(),
         "a click turns it off"
     );
     let _ = fs::remove_dir_all(&root);
@@ -418,7 +426,7 @@ async fn a_regex_matches_path_and_text() {
     query(&mut a, "retry.*[0-9]+ s");
     assert_eq!(listed(&a, &root), vec!["docs/a.md"]);
     assert_eq!(
-        a.docs.find_view().rows[0].snippets[0].hits,
+        query::docs(&a).find_view().rows[0].snippets[0].hits,
         vec![(0, 16)],
         "the match in the line"
     );
@@ -434,7 +442,7 @@ async fn a_bad_regex_keeps_the_last_results() {
     alt(&mut a, 'r');
     query(&mut a, "retr");
     typ(&mut a, "(");
-    assert!(a.docs.find_view().bad_regex);
+    assert!(query::docs(&a).find_view().bad_regex);
     assert_eq!(listed(&a, &root), vec!["docs/a.md"]);
     let screen = draw(&mut a, 140, 40);
     assert!(screen.iter().any(|l| l.contains("[.*]")));
@@ -450,7 +458,7 @@ async fn the_regex_state_stays() {
     alt(&mut a, 'r');
     key(&mut a, KeyCode::Esc);
     alt(&mut a, '/');
-    assert!(a.docs.find_view().regex);
+    assert!(query::docs(&a).find_view().regex);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -470,12 +478,11 @@ async fn the_tree_filter_takes_a_regex() {
     alt(&mut a, 'b');
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('`'));
-    assert!(a.docs.tree_view().filter.is_some());
+    assert!(query::docs(&a).tree_view().filter.is_some());
     typ(&mut a, "-[0-9]");
-    assert!(a.docs.tree_view().rows.is_empty(), "words");
+    assert!(query::docs(&a).tree_view().rows.is_empty(), "words");
     alt(&mut a, 'r');
-    let rows: Vec<String> = a
-        .docs
+    let rows: Vec<String> = query::docs(&a)
         .tree_view()
         .rows
         .iter()
@@ -485,7 +492,10 @@ async fn the_tree_filter_takes_a_regex() {
     let screen = draw(&mut a, 140, 40);
     assert!(screen.iter().any(|l| l.contains("[.*]")), "the button");
     click_regex(&mut a);
-    assert!(a.docs.tree_view().rows.is_empty(), "a click turns it off");
+    assert!(
+        query::docs(&a).tree_view().rows.is_empty(),
+        "a click turns it off"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -504,7 +514,7 @@ fn cpu_wait() -> Duration {
 /// The counts of the modes Notes, Docs, Code and All that their tabs show, without the `+` of a
 /// limit.
 fn counts(a: &App) -> Vec<usize> {
-    let view = a.docs.find_view();
+    let view = query::docs(a).find_view();
     let text = view.modes.iter().filter(|(name, ..)| *name != "Symbols");
     text.map(|(_, tail, _)| tail.trim().trim_end_matches('+').parse().unwrap_or(0))
         .collect()
