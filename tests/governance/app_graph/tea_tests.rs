@@ -852,6 +852,30 @@ fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
     }
 }
 
+// CORE-3 (issue #188, G4 of the review of step 10): the graph names each item of `core::app::query`
+// that closes the door of the seam, so that the failure of the check names it too.
+#[test]
+fn the_graph_names_the_query_that_closes_the_door() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
+                 pub fn a(app: &crate::core::app::App) -> Option<&crate::core::a::A> { todo!() }\n\
+                 pub const N: usize = 1;\n";
+    let runtime =
+        "pub fn run(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
+    let graph = tree(&[("core::app::query", query), ("runtime", runtime)], &[]);
+    assert_eq!(
+        graph.closers,
+        ["core::app::query::a", "core::app::query::N"]
+    );
+    let open = tree(
+        &[(
+            "core::app::query",
+            &query[..query.find("pub fn a").unwrap()],
+        )],
+        &[],
+    );
+    assert!(open.closers.is_empty(), "{:?}", open.closers);
+}
+
 // CORE-3 (issue #188): the door of the queries is a door of the runtime only: a call into
 // `core::app::query` from another top module still counts in `graph_cross_edges`.
 #[test]

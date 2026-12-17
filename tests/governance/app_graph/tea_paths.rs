@@ -126,6 +126,40 @@ fn hides_a_model(graph: &Graph, index: &Index, module: &[String], sig: &syn::Sig
         .any(|n| graph.models.contains(&n) && Some(n) != typed)
 }
 
+/// The items of `core::app::query` that close the door (`query_door`), each by name, and whether
+/// the module has a function at all: a function that is no query of the root, that hides a model
+/// in its value, a constant or a static.
+fn door_closers(
+    graph: &Graph,
+    index: &Index,
+    sources: &[Source],
+    queries: &BTreeSet<(Vec<String>, String)>,
+) -> (bool, Vec<String>) {
+    let (mut any, mut closers) = (false, Vec::new());
+    for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
+        walk(
+            &source.tree.items,
+            &source.module,
+            &mut |item, module| match item {
+                syn::Item::Fn(f) => {
+                    let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
+                    any = true;
+                    let open = query
+                        && reads_the_root(index, module, &f.sig)
+                        && !hides_a_model(graph, index, module, &f.sig);
+                    if !open {
+                        closers.push(format!("{}::{}", module.join("::"), f.sig.ident));
+                    }
+                }
+                syn::Item::Const(c) => closers.push(format!("{}::{}", module.join("::"), c.ident)),
+                syn::Item::Static(c) => closers.push(format!("{}::{}", module.join("::"), c.ident)),
+                _ => {}
+            },
+        );
+    }
+    (any, closers)
+}
+
 /// The free node of `core::app::query` when each of its functions is a query of the root: it
 /// reads `&App`, changes nothing and gives a value (CORE-3). `graph_cross_edges` does not count a
 /// call of the runtime into it, as it does not count a type of the seam: it is the door of the
@@ -137,26 +171,17 @@ fn query_door(
     sources: &[Source],
     queries: &BTreeSet<(Vec<String>, String)>,
 ) -> Option<usize> {
-    let (mut any, mut all) = (false, true);
-    for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
-        walk(
-            &source.tree.items,
-            &source.module,
-            &mut |item, module| match item {
-                syn::Item::Fn(f) => {
-                    let query = queries.contains(&(module.to_vec(), f.sig.ident.to_string()));
-                    any = true;
-                    all &= query
-                        && reads_the_root(index, module, &f.sig)
-                        && !hides_a_model(graph, index, module, &f.sig);
-                }
-                syn::Item::Const(_) | syn::Item::Static(_) => all = false,
-                _ => {}
-            },
-        );
-    }
+    let (any, closers) = door_closers(graph, index, sources, queries);
     let free = |n: &Node| n.kind == Kind::Free && n.module == QUERY_MODULE;
-    (any && all).then(|| graph.nodes.iter().position(free))?
+    (any && closers.is_empty()).then(|| graph.nodes.iter().position(free))?
+}
+
+/// The items of `core::app::query` that close the door of the seam, by name (G4 of #188): the
+/// failure of the graph check names them, as the door closing adds a pair for each call of the
+/// runtime into the queries.
+pub fn closers_of_the_door(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<String> {
+    let queries = queries(graph, index, sources);
+    door_closers(graph, index, sources, &queries).1
 }
 
 /// The paths of one item of the program, without its local names and its inline modules, which

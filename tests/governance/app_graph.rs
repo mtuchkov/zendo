@@ -93,6 +93,8 @@ pub struct Graph {
     pub kept: BTreeSet<String>,
     pub delegations: BTreeSet<Edge>,
     pub seam: BTreeSet<usize>,
+    /// The items of `core::app::query` that close the door of the seam (CORE-3), by name.
+    pub closers: Vec<String>,
 }
 
 /// The graph of `sources`, with `tests`, the unit tests of the core and of the runtime and the
@@ -115,6 +117,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     };
     graph.delegations = delegations::delegations(&graph, &index, sources);
     graph.seam = tea_paths::seam_of(&graph, &index, sources);
+    graph.closers = tea_paths::closers_of_the_door(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
     graph
 }
@@ -388,7 +391,14 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         wrong.is_empty(),
         "has or implements into free code: {wrong:?}"
     );
-    let failures = failure::check(&table, &keys, &graph, &report::listed(&before));
+    let mut failures = failure::check(&table, &keys, &graph, &report::listed(&before));
+    if !failures.is_empty() && !graph.closers.is_empty() {
+        // The door of the queries is closed: each call of the runtime into it counts (CORE-3).
+        let names = graph.closers.join(", ");
+        failures.push(format!(
+            "the door of core::app::query is closed by: {names}"
+        ));
+    }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
     let written = fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     assert_eq!(
