@@ -1,4 +1,5 @@
-//! MSG-3, COMP-4 (#316): the time of a message of a component under the jobs of the agent comes
+//! MSG-3, COMP-4 (#316): the check reads the `Msg` enums only, not the `Out` or `Cmd` enums. The
+//! time of a message of a component under the jobs of the agent comes
 //! as a parameter of its `update`, as the jobs get it from the group; no variant of the `Msg` of
 //! the jobs, the recaps, the reviews or the metadata holds a time.
 

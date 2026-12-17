@@ -7,13 +7,14 @@ use crate::core::meta::{self, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
 use crate::core::shared::{At, RecapInput};
+use std::iter;
 use std::time::Instant;
 
 /// The job of the agent, and the components that wait for it.
 #[derive(Default)]
 pub struct Jobs {
     /// The job of the agent in the background: one at a time.
-    job: Option<RecapJob>,
+    job: Option<(String, RecapJob)>,
     recaps: Recaps,
     reviews: Reviews,
     meta: Metadata,
@@ -24,8 +25,11 @@ pub struct Jobs {
 /// A message of the jobs.
 #[derive(Debug)]
 pub enum Msg {
-    /// The job starts: its prompt went to the agent.
-    Start(Box<RecapJob>),
+    /// The job starts in the throwaway session `key`: its prompt went to the agent.
+    Start {
+        key: String,
+        job: Box<RecapJob>,
+    },
     /// A part of the answer of the job.
     Text(String),
     /// The turn of the job failed with this error.
@@ -53,6 +57,11 @@ pub enum Cmd {
 /// What the jobs tell their parent.
 #[derive(Debug)]
 pub enum Out {
+    /// The turn of the job in the throwaway session `key` ended, and the jobs gave the job back:
+    /// the group tells the agent to forget the session.
+    Ended {
+        key: String,
+    },
     /// The answer of a job that ended, for the part of the root that asked: the metadata of a
     /// file, the title of a float, the name of an agent session. The jobs give the answer of a
     /// review and of a recap to their own children.
@@ -111,18 +120,13 @@ impl Jobs {
     /// The message changes the jobs; `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
-            Msg::Start(job) => self.job = Some(*job),
-            Msg::Text(text) => self.job.iter_mut().for_each(|j| j.buf.push_str(&text)),
+            Msg::Start { key, job } => self.job = Some((key, *job)),
+            Msg::Text(text) => self.job.iter_mut().for_each(|(_, j)| j.buf.push_str(&text)),
             Msg::Failed(error) => self
                 .job
                 .iter_mut()
-                .for_each(|j| j.failed = Some(error.clone())),
-            Msg::Ended(_) => {
-                return self
-                    .job
-                    .take()
-                    .map_or_else(Vec::new, |job| self.answered(job, at));
-            }
+                .for_each(|(_, j)| j.failed = Some(error.clone())),
+            Msg::Ended(key) => return self.ended(key, at),
             Msg::Drop => self.job = None,
             Msg::AgentUp(up) => self.agent_up = up,
             Msg::Recaps(msg) => return self.recap_msg(msg, at.instant),
@@ -143,6 +147,18 @@ impl Jobs {
             }
         }
         Vec::new()
+    }
+
+    /// The turn in the throwaway session `key` ended: the job of that session goes back, with
+    /// its answer to the child that asked; the end of another session, or with no job, is none.
+    fn ended(&mut self, key: String, at: At) -> Vec<Out> {
+        if self.job.as_ref().is_none_or(|(held, _)| *held != key) {
+            return Vec::new();
+        }
+        let answers = self.job.take().map(|(_, job)| self.answered(job, at));
+        iter::once(Out::Ended { key })
+            .chain(answers.into_iter().flatten())
+            .collect()
     }
 
     /// The answer of the job that ended goes to the child that asked, a review or a recap; the
@@ -201,7 +217,7 @@ impl Jobs {
 
     /// The job of the agent in the background.
     pub fn job(&self) -> Option<&RecapJob> {
-        self.job.as_ref()
+        self.job.as_ref().map(|(_, job)| job)
     }
 
     /// The agent has no job in the background, and no input of a recap is read.
@@ -219,11 +235,6 @@ impl Jobs {
     /// while the automatic recaps are off (WORK-10, WORK-18).
     pub fn recap_at(&self, now: Instant) -> Option<Instant> {
         self.recaps.auto_at(now)
-    }
-
-    /// The recaps: the ones that wait, and when an automatic one can start.
-    pub fn recaps(&self) -> &Recaps {
-        &self.recaps
     }
 
     /// The reviews: the ones that wait, and the one on the screen.

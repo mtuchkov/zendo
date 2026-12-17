@@ -138,15 +138,18 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     if app.agent.link_view().api.is_some() {
         return events::ask_light(app, cmds, Question::Name { n, id }, prompt);
     }
+    let key = format!("{RECAP_PREFIX}name {}", n + 1);
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            name: Some((n, id)),
-            ..RecapJob::default()
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                name: Some((n, id)),
+                ..RecapJob::default()
+            }),
+        }),
     );
-    let key = format!("{RECAP_PREFIX}name {}", n + 1);
     events::ask_throwaway(app, cmds, key, prompt);
 }
 

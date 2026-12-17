@@ -146,13 +146,16 @@ pub(crate) fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput,
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel: input.rel,
-            hash: fnv::hash(&input.text),
-            text: input.text,
-            auto,
-            ..RecapJob::default()
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel: input.rel,
+                hash: fnv::hash(&input.text),
+                text: input.text,
+                auto,
+                ..RecapJob::default()
+            }),
+        }),
     );
     events::to_agent(
         app,

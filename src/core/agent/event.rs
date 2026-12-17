@@ -217,11 +217,7 @@ impl Agent {
                 out,
             ),
             Event::Error { text, .. } => self.route(Msg::Jobs(jobs::Msg::Failed(text)), at, out),
-            // The throwaway session of a job that ended goes at the agent; the root routes its answer.
-            Event::TurnEnd { key, .. } => {
-                self.send_agent(Cmd::Forget { key: key.clone() }, at, out);
-                self.route(Msg::Jobs(jobs::Msg::Ended(key)), at, out);
-            }
+            Event::TurnEnd { key, .. } => self.route(Msg::Jobs(jobs::Msg::Ended(key)), at, out),
             _ => {}
         }
     }

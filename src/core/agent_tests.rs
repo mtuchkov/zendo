@@ -344,13 +344,23 @@ fn a_job_that_ended_forgets_its_session() {
         rel: "a.md".into(),
         ..Default::default()
     };
-    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), testing::now());
+    g.update(
+        Msg::Jobs(jobs::Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job),
+        }),
+        testing::now(),
+    );
     let end = agent::Event::TurnEnd {
         key: "(recap) a.md".into(),
         stop: "end".into(),
     };
     let out = g.update(Msg::from(end), testing::now());
-    assert!(matches!(&out[..], [Out::LinkAsk(_)]), "{out:?}");
+    let ended = |o: &Out| matches!(o, Out::Jobs(jobs::Out::Ended { key }) if key == "(recap) a.md");
+    assert!(
+        matches!(&out[..], [Out::LinkAsk(_), last] if ended(last)),
+        "{out:?}"
+    );
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
     );
@@ -723,4 +733,43 @@ fn the_group_tells_whether_the_agent_serves_titles() {
     );
     g.update(Msg::Link(link::Msg::Down("gone".into())), now);
     assert!(!g.serves_titles(), "the agent is down");
+}
+
+// COMP-7, ADR 0008 (#316): the group tells the agent to forget the session of a job only when the
+// jobs gave that job back: the end of a turn with no job held, and the end of an old session while
+// another job runs, forget nothing.
+#[test]
+fn the_group_forgets_the_session_only_of_a_job_that_ended() {
+    let mut g = running();
+    let end = |key: &str| {
+        Msg::from(agent::Event::TurnEnd {
+            key: key.into(),
+            stop: "end".into(),
+        })
+    };
+    let none = g.update(end("(recap) a.md"), testing::now());
+    assert!(none.is_empty(), "no job held: {none:?}");
+    let review = RecapJob {
+        review: true,
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    let start = |key: &str, job| {
+        Msg::Jobs(jobs::Msg::Start {
+            key: key.into(),
+            job: Box::new(job),
+        })
+    };
+    g.update(start("(recap) review a.md", review), testing::now());
+    let job = RecapJob {
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    g.update(start("(recap) a.md", job), testing::now());
+    let old = g.update(end("(recap) review a.md"), testing::now());
+    assert!(old.is_empty(), "an old session: {old:?}");
+    let out = g.update(end("(recap) a.md"), testing::now());
+    assert!(
+        matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
+    );
 }

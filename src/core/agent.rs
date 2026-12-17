@@ -269,7 +269,7 @@ impl Agent {
             Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, at, out),
             Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, at, out),
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
-            Msg::Jobs(msg) => out.extend(self.jobs.update(msg, at).into_iter().map(Out::Jobs)),
+            Msg::Jobs(msg) => self.jobs.update(msg, at).into_iter().for_each(|o| self.job_said(o, at, out)),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
@@ -286,6 +286,15 @@ impl Agent {
     /// theirs goes up as a command of the group (COMP-6).
     fn chat_msg(&mut self, msg: ChatMsg, at: At, out: &mut Vec<Out>) {
         out.extend(self.chat.update(msg, at).into_iter().map(chat_said));
+    }
+
+    /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes
+    /// its answer.
+    fn job_said(&mut self, o: jobs::Out, at: At, out: &mut Vec<Out>) {
+        if let jobs::Out::Ended { key } = &o {
+            self.route(Msg::Link(link::Msg::Send(agent::Cmd::Forget { key: key.clone() })), at, out);
+        }
+        out.push(Out::Jobs(o));
     }
 
     /// What the link tells: a command goes up as a command of the group, the search for the light

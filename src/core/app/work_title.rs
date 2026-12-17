@@ -163,13 +163,16 @@ fn send_title(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
-            rel,
-            hash: fnv::hash(&text),
-            text,
-            title: Some(job),
-            ..RecapJob::default()
-        }))),
+        agent::Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(RecapJob {
+                rel,
+                hash: fnv::hash(&text),
+                text,
+                title: Some(job),
+                ..RecapJob::default()
+            }),
+        }),
     );
     events::ask_throwaway(app, cmds, key, prompt);
     true

@@ -116,6 +116,7 @@ fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
     use crate::core::jobs::Out;
     match out {
         // The group told the agent to forget the throwaway session already.
+        Out::Ended { .. } => {}
         Out::MetaAnswered(job) => work::meta_done(app, cmds, *job),
         Out::TitleAnswered(job) => work::title_job_answered(app, cmds, *job),
         Out::NameAnswered(job) => work::name_job_answered(app, cmds, *job),

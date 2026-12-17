@@ -91,7 +91,13 @@ fn the_events_of_a_job_go_to_the_jobs() {
         rel: "a.md".into(),
         ..Default::default()
     };
-    g.update(Msg::Jobs(jobs::Msg::Start(Box::new(job))), testing::at(now));
+    g.update(
+        Msg::Jobs(jobs::Msg::Start {
+            key: key.clone(),
+            job: Box::new(job),
+        }),
+        testing::at(now),
+    );
     let text = Event::Text {
         key: key.clone(),
         text: "recap".into(),

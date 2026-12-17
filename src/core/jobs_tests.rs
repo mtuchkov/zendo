@@ -32,21 +32,33 @@ fn job(rel: &str) -> RecapJob {
 fn the_agent_has_one_job_in_the_background() {
     let (mut j, now) = (Jobs::default(), testing::now());
     assert!(j.free());
-    j.update(Msg::Start(Box::new(job("a.md"))), now);
+    j.update(
+        Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
     assert!(!j.free());
     j.update(Msg::Text("re".into()), now);
     j.update(Msg::Text("cap".into()), now);
     j.update(Msg::Failed("late".into()), now);
     let out = j.update(Msg::Ended("(recap) a.md".into()), now);
     assert!(
-        matches!(&out[..], [Out::RecapKeep { text, .. }] if text == "recap"),
+        matches!(&out[..], [Out::Ended { key }, Out::RecapKeep { text, .. }] if key == "(recap) a.md" && text == "recap"),
         "{out:?}"
     );
     assert!(
         j.free() && j.update(Msg::Ended("k".into()), now).is_empty(),
         "once"
     );
-    j.update(Msg::Start(Box::new(job("b.md"))), now);
+    j.update(
+        Msg::Start {
+            key: "(recap) b.md".into(),
+            job: Box::new(job("b.md")),
+        },
+        now,
+    );
     j.update(Msg::Drop, now);
     assert!(j.free(), "the agent went down");
 }
@@ -58,7 +70,7 @@ fn the_input_of_a_recap_holds_the_work() {
     let (mut j, now) = (Jobs::default(), testing::now());
     j.update(ask("a.md"), now);
     j.update(Msg::Recaps(recaps::Msg::Next), now);
-    assert!(!j.free() && j.recaps().waits("a.md") && !j.recaps().waits("b.md"));
+    assert!(!j.free() && j.recaps.waits("a.md") && !j.recaps.waits("b.md"));
     j.update(ask("b.md"), now);
     let came = recaps::News::Input {
         auto: false,
@@ -109,9 +121,15 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
         "{read:?}"
     );
     assert!(j.update(came(), now).is_empty(), "the agent is not up");
-    assert!(j.free() && j.recaps().waits("a.md"), "it goes first again");
+    assert!(j.free() && j.recaps.waits("a.md"), "it goes first again");
     j.update(Msg::AgentUp(true), now);
-    j.update(Msg::Start(Box::new(job("b.md"))), now);
+    j.update(
+        Msg::Start {
+            key: "(recap) b.md".into(),
+            job: Box::new(job("b.md")),
+        },
+        now,
+    );
     j.update(next(), now);
     assert!(j.update(came(), now).is_empty(), "the agent has a job");
     j.update(Msg::Drop, now);
@@ -129,7 +147,7 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
         input: Some(Box::new(input("c.md"))),
     });
     assert!(j.update(gone, now).is_empty(), "the agent went down");
-    assert!(j.recaps().waits("c.md"));
+    assert!(j.recaps.waits("c.md"));
 }
 
 // COMP-5, NOTE-22, WORK-9: the jobs give the messages of the reviews and the metadata to them, and
@@ -157,9 +175,21 @@ fn the_jobs_route_the_reviews_and_the_metadata() {
 /// A job in the throwaway session `key`, with the answer `answer`, that ended.
 fn ended(j: &mut Jobs, job: RecapJob, key: &str, answer: &str) -> Vec<Out> {
     let now = testing::now();
-    j.update(Msg::Start(Box::new(job)), now);
+    j.update(
+        Msg::Start {
+            key: key.into(),
+            job: Box::new(job),
+        },
+        now,
+    );
     j.update(Msg::Text(answer.into()), now);
-    j.update(Msg::Ended(key.into()), now)
+    let mut out = j.update(Msg::Ended(key.into()), now);
+    let first = matches!(out.first(), Some(Out::Ended { key: k }) if k == key);
+    assert!(
+        first,
+        "the jobs give the job back with its key first: {out:?}"
+    );
+    out.split_off(1)
 }
 
 // COMP-3, COMP-7, WORK-9, WORK-13 (#316): the jobs give the answer of a job that ended to the child
@@ -207,7 +237,13 @@ fn the_jobs_know_when_the_agent_can_take_a_job() {
     assert!(!j.idle(), "the agent is not up");
     j.update(Msg::AgentUp(true), now);
     assert!(j.idle());
-    j.update(Msg::Start(Box::new(job("a.md"))), now);
+    j.update(
+        Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
     assert!(!j.idle(), "a job runs");
     j.update(Msg::Drop, now);
     assert!(j.idle());
@@ -217,4 +253,43 @@ fn the_jobs_know_when_the_agent_can_take_a_job() {
     j.update(Msg::AgentUp(false), now);
     j.update(Msg::Drop, now);
     assert!(!j.idle(), "the agent went down");
+}
+
+// COMP-4, ADR 0008 (#316): the jobs give back the job only when the turn that ended is of its
+// throwaway session: no job held gives nothing, and the end of an old session while another job
+// of the same file runs gives nothing and keeps the job.
+#[test]
+fn only_the_end_of_the_session_of_the_job_gives_it_back() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    assert!(
+        j.update(Msg::Ended("(recap) a.md".into()), now).is_empty(),
+        "no job held"
+    );
+    let review = RecapJob {
+        review: true,
+        ..job("a.md")
+    };
+    j.update(
+        Msg::Start {
+            key: "(recap) review a.md".into(),
+            job: Box::new(review),
+        },
+        now,
+    );
+    j.update(
+        Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
+    let old = j.update(Msg::Ended("(recap) review a.md".into()), now);
+    assert!(old.is_empty(), "{old:?}");
+    assert!(!j.free(), "the new job of the file goes on");
+    let out = j.update(Msg::Ended("(recap) a.md".into()), now);
+    assert!(
+        matches!(&out[0], Out::Ended { key } if key == "(recap) a.md"),
+        "{out:?}"
+    );
+    assert!(j.free());
 }
