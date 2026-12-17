@@ -40,7 +40,10 @@ pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At
 /// nearest common parent (COMP-3, COMP-9, WRITE-26); the rest goes to the root.
 pub(super) fn large_said(docs: &mut Docs, out: LargeOut, at: core_shared::At) -> Vec<Out> {
     match out {
-        LargeOut::Backup(waiting) => docs.conflicts_msg(ConflictsMsg::Waits { path: waiting.path.clone(), versions: waiting.versions() }, at),
+        LargeOut::Backup(waiting) => {
+            let (path, versions) = (waiting.path.clone(), waiting.versions());
+            docs.conflicts_msg(ConflictsMsg::Waits { path, versions }, at)
+        }
         out => vec![Out::Large(out)],
     }
 }

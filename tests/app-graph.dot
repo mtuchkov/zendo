@@ -7829,6 +7829,7 @@ digraph app {
   "core::docs::large::registry::Msg" -> "core::docs::large::News" [label="has"];
   "core::docs::large::registry::Msg" -> "text::windows::Shape" [label="has"];
   "core::docs::large::registry::Step" -> "core::docs::large::editing::Edit" [label="has"];
+  "core::docs::large::registry::LargeDocs" -> "core::docs::large::draft::Saved" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::owner::Large" [label="has"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::owner::Large" [label="uses"];
   "core::docs::large::registry::LargeDocs" -> "core::docs::large::registry::Msg" [label="uses"];
