@@ -1,7 +1,7 @@
 //! The report of the app graph (issue #223): `tests/app-graph.md` with the summary of the keys,
 //! the graphs of the top modules and of the components of the core, the component tree, the
 //! types with the largest fan-out, the cohesion of the groups and the split structs; and the full
-//! graph `tests/app-graph.dot`, with the modules as clusters.
+//! graph `tests/app-graph.dot`, with the modules as clusters (the top graph is `report_top`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -283,7 +283,7 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
     let top_of = |m: &[String]| Some(top(m).to_string());
     let component_of = |m: &[String]| component(m).map(str::to_string);
     [
-        "# The type graph of the app\n\nWritten by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040); do not change it by hand. The test compares the summary with the code, and `tests/graph-baseline.toml` holds the numbers that only go down. The full graph is `tests/app-graph.dot`.\n\n## Summary\n\n".to_string(),
+        "# The type graph of the app\n\nWritten by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040); do not change it by hand. The test compares the summary with the code, and `tests/graph-baseline.toml` holds the numbers that only go down. The full graph `tests/app-graph.dot` is for reading as text and for diffs; it has 600 clusters and Graphviz does not render it. `tests/app-graph-top.dot` has one node per top module or core component and renders.\n\n## Summary\n\n".to_string(),
         format!("{}\n\n## Top modules of `src/`\n\nAn edge is the number of distinct pairs of nodes, of all kinds.\n\n", summary(keys)),
         mermaid(graph, &top_of),
         "\n## Components of `src/core`\n\n".to_string(),
