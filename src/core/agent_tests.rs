@@ -711,3 +711,16 @@ fn the_group_lifts_what_the_transcript_tells() {
         "{out:?}"
     );
 }
+
+// FLOAT-18, FLOAT-19, NAMES-16 (#316): the group tells the root whether the agent has to start for a
+// title; the root reads no view of the link for it.
+#[test]
+fn the_group_tells_whether_the_agent_serves_titles() {
+    let (mut g, now) = (running(), testing::now());
+    assert!(
+        g.serves_titles(),
+        "no light model answers, and the agent is not down"
+    );
+    g.update(Msg::Link(link::Msg::Down("gone".into())), now);
+    assert!(!g.serves_titles(), "the agent is down");
+}

@@ -55,6 +55,13 @@ impl Agent {
         &self.titles
     }
 
+    /// The agent has to start for a title: no light model answers, and the agent is not down
+    /// (FLOAT-18, FLOAT-19, NAMES-16).
+    pub fn serves_titles(&self) -> bool {
+        let link = self.link.view();
+        link.api.is_none() && !link.api_pending && link.down.is_none()
+    }
+
     /// The job of the agent in the background, and what waits for it.
     pub fn jobs(&self) -> &Jobs {
         &self.jobs

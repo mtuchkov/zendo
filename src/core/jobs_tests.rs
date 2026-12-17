@@ -198,3 +198,23 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     );
     assert!(j.free(), "no job is left");
 }
+
+// WORK-9, ADR 0008, COMP-4 (#316): the jobs alone know when the agent can take a job: it is up, it
+// has no job, and no input of a recap is read.
+#[test]
+fn the_jobs_know_when_the_agent_can_take_a_job() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    assert!(!j.idle(), "the agent is not up");
+    j.update(Msg::AgentUp(true), now);
+    assert!(j.idle());
+    j.update(Msg::Start(Box::new(job("a.md"))), now);
+    assert!(!j.idle(), "a job runs");
+    j.update(Msg::Drop, now);
+    assert!(j.idle());
+    j.update(ask("a.md"), now);
+    j.update(Msg::Recaps(recaps::Msg::Next), now);
+    assert!(!j.idle(), "the input of a recap is read");
+    j.update(Msg::AgentUp(false), now);
+    j.update(Msg::Drop, now);
+    assert!(!j.idle(), "the agent went down");
+}

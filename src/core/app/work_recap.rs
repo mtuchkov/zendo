@@ -57,10 +57,6 @@ pub(crate) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted: Option<
     );
 }
 
-fn agent_idle(app: &App) -> bool {
-    agent_free(app) && app.agent.threads().values().all(|t| t.busy.is_none())
-}
-
 /// The files for an automatic recap, the last one worked on first: worked on in the last
 /// week, each with the hash of the text that its recap is of. Any markdown file counts, also
 /// files opened from the tree (WORK-10).
@@ -104,7 +100,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
         .any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
     let ready = !app.cfg.offline && agent_idle(app) && (worked || work::visit_counts(app));
     ready
-        .then(|| app.agent.jobs().recaps().auto_at(app.now.instant))
+        .then(|| app.agent.jobs().recap_at(app.now.instant))
         .flatten()
 }
 
@@ -113,9 +109,7 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
 pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     // A title does not wait for the user: the agent starts for it, where no API answers
     // (FLOAT-18, FLOAT-19, NAMES-16).
-    let link = app.agent.link_view();
-    let (no_api, up) = (link.api.is_none() && !link.api_pending, link.down.is_none());
-    if title::wants_title(app) && no_api && up {
+    if title::wants_title(app) && app.agent.serves_titles() {
         chat::ensure_agent(app, cmds);
     }
     if !agent_free(app) {
@@ -237,8 +231,11 @@ fn recap_prompt(path: &Path, input: &RecapInput) -> String {
     prompt
 }
 
-/// The agent runs and has no job in the background.
+/// The agent is up and has no job in the background; the jobs know it alone (ADR 0008).
 fn agent_free(app: &App) -> bool {
-    let link = app.agent.link_view();
-    link.running && link.ready && app.agent.jobs().free()
+    app.agent.jobs().idle()
+}
+
+fn agent_idle(app: &App) -> bool {
+    agent_free(app) && app.agent.threads().values().all(|t| t.busy.is_none())
 }

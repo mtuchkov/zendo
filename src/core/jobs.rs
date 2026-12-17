@@ -209,6 +209,18 @@ impl Jobs {
         self.job.is_none() && !self.recaps.reads()
     }
 
+    /// The agent runs, told its name, has no job in the background, and no input of a recap is
+    /// read: the next job can start. The one place that knows that the agent is up (ADR 0008).
+    pub fn idle(&self) -> bool {
+        self.agent_up && self.free()
+    }
+
+    /// The time at which an automatic recap can start, from the settings and the idle user; none
+    /// while the automatic recaps are off (WORK-10, WORK-18).
+    pub fn recap_at(&self, now: Instant) -> Option<Instant> {
+        self.recaps.auto_at(now)
+    }
+
     /// The recaps: the ones that wait, and when an automatic one can start.
     pub fn recaps(&self) -> &Recaps {
         &self.recaps
