@@ -7,10 +7,10 @@
 //! texts. Esc twice drops such edits; the quit leaves without them the second time (A6W-102,
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
-use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, PathBuf, SafeCmd, Task};
+use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, SafeCmd, Task};
 use crate::core::app::read::large as read_large;
-use crate::core::app::{chat, files_apply, info, modes, work};
-use crate::core::docs::large::{self, CONFLICT, Edit, Large, Move, News, Saved, Step};
+use crate::core::app::{chat, files_apply, files_open, info, modes, work};
+use crate::core::docs::large::{self, Edit, Move, News, Step};
 use crate::core::{docs, status};
 use crate::keys;
 use crate::keys::WriteAct;
@@ -26,12 +26,12 @@ fn send(app: &mut App, cmds: &mut Commands, step: Step) {
 
 /// Write mode is on in the large document of the note pane.
 pub(crate) fn writes(app: &App) -> bool {
-    app.docs.large_view().is_some() && app.docs.large().writes()
+    app.docs.large_writes()
 }
 
 /// `i` or enter: write mode on the large document of the note pane, if it shows one; true then.
 pub(crate) fn start(app: &mut App, cmds: &mut Commands) -> bool {
-    if app.docs.large_view().is_none() || app.docs.library_view().peek.is_some() {
+    if !app.docs.large_shows() || app.docs.library_view().peek.is_some() {
         return false;
     }
     send(app, cmds, Step::Start);
@@ -46,7 +46,10 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, act: Option<
     }
     let page = read_large::height(app).saturating_sub(2).max(1) as isize;
     let edit = match act {
-        Some(WriteAct::Done) => return done(app, cmds),
+        Some(WriteAct::Done) => {
+            send(app, cmds, Step::Done);
+            return true;
+        }
         Some(WriteAct::Up) => return moved(app, cmds, -1),
         Some(WriteAct::Down) => return moved(app, cmds, 1),
         Some(WriteAct::PageUp) => return moved(app, cmds, -page),
@@ -127,90 +130,29 @@ fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
     true
 }
 
-/// Edits that cannot be saved over the file on the disk (A6W-102).
-fn stuck(app: &App) -> bool {
-    app.docs
-        .large()
-        .writing()
-        .is_some_and(|writing| writing.conflict() && writing.draft().edits().edited())
-}
-
-/// Esc: the edits go to the save and read mode shows them. Edits that cannot be saved stay, and
-/// esc says so; a second esc drops them.
-fn done(app: &mut App, cmds: &mut Commands) -> bool {
-    if stuck(app)
-        && !app
-            .docs
-            .large()
-            .writing()
-            .is_some_and(|writing| writing.warned())
-    {
-        send(app, cmds, Step::Warn);
-        info::flash(app, format!("{}: {}", shown_name(app), CONFLICT));
-        return true;
-    }
-    send(app, cmds, if stuck(app) { Step::Drop } else { Step::Save });
-    send(app, cmds, Step::Stop);
-    true
-}
-
 /// The quit: the edits of a large document go to the save, and the exit waits for it (WRITE-7).
 /// False when zendo stays open: edits in no file keep it open once, and the status line names
 /// the file and why; the second quit leaves without them (WRITE-34, A6W-180, A6W-191).
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
-    let Some(writing) = app.docs.large().writing() else {
-        return true;
-    };
-    let warned = writing.warned();
-    if let Some(why) = in_no_file(app) {
-        if warned {
-            return true;
-        }
-        // A save that failed gets one more try, which the exit waits for (WRITE-7, A6W-202).
-        if app.docs.large().shown_owner().is_some_and(Large::retries) {
-            send(app, cmds, Step::Save);
-            return true;
-        }
-        send(app, cmds, Step::Warn);
-        info::flash(
-            app,
-            format!(
-                "{}: the edits are in no file: {why}; quit again to leave without them",
-                shown_name(app)
-            ),
-        );
-        return false;
+    !docs_stays(app, cmds, large::Msg::Quit)
+}
+
+/// A message of the large documents; true when they tell that zendo stays open (`Out::Stays`).
+fn docs_stays(app: &mut App, cmds: &mut Commands, msg: large::Msg) -> bool {
+    let mut stays = false;
+    for out in app.docs.update(docs::Msg::Large(msg), app.now) {
+        stays |= matches!(out, docs::Out::Large(large::Out::Stays));
+        files_apply::docs_said(app, cmds, out);
     }
-    send(app, cmds, Step::Save);
-    true
-}
-
-/// Why the edits of the large document of the note pane are in no file, when they are (WRITE-34).
-fn in_no_file(app: &App) -> Option<&'static str> {
-    app.docs.large().shown_owner().and_then(Large::in_no_file)
-}
-
-/// The name of the file of the large document of the note pane.
-fn shown_name(app: &App) -> String {
-    app.docs
-        .large_view()
-        .and_then(|view| view.path().file_name())
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned()
+    stays
 }
 
 /// The time of the autosave of the edits of a large document, `after` the last edit: none while
 /// no change waits for it (WRITE-9).
 pub(crate) fn autosave_at(app: &App, after: Duration) -> Option<Instant> {
-    let waits = app
-        .docs
-        .large()
-        .writing()
-        .is_some_and(|writing| writing.changed_since_save() && !writing.saving());
     app.wakes
         .large_edited
-        .filter(|_| waits)
+        .filter(|_| app.docs.large_autosave_waits())
         .map(|at| at + after)
 }
 
@@ -230,40 +172,20 @@ pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
             .files
             .push(Cmd::Safe(SafeCmd::Cancel(Task::Large(doc, part), ticket))),
         large::Out::Flash(words) => info::flash(app, words),
-        // The docs group gives it to the question of the backups (`docs::backups::large_said`).
-        large::Out::Backup(_) => {}
+        // The place of an open that a scan counted: the words that the file has no such line go.
+        large::Out::Reached(line) => files_open::unsay_no_line(app, line),
+        // The docs group gives it to the question of the backups (`docs::backups::large_said`);
+        // `Stays` is read by the sender of the message (`quit`, `answer`).
+        large::Out::Backup(_) | large::Out::Stays => {}
     }
 }
 
-/// An answer of the runtime for a large document; a save that did not write tells why. A save that
-/// a quit waits for and that did not write keeps zendo open once (WRITE-7).
+/// An answer of the runtime for a large document. A save that a quit waits for and that did not
+/// write keeps zendo open once (WRITE-7).
 pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
-    let told = match &msg {
-        News::Saved { path, answer, .. } => Some((
-            path.clone(),
-            answer
-                .as_ref()
-                .map(|saved| matches!(saved, Saved::Written(_)))
-                .map_err(String::clone),
-            waits(answer),
-        )),
-        _ => None,
-    };
-    let (was, drops) = (in_no_file(app).is_some(), app.docs.large().drops());
-    files_apply::docs_msg(app, cmds, docs::Msg::News(docs::News::Large(msg)));
-    let said = told.and_then(saved_words);
-    // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
-    // scan after a save that fails (A6W-102, A6W-132, A6W-190).
-    let lost = (!was)
-        .then(|| in_no_file(app))
-        .flatten()
-        .map(|why| format!("{}: the edits are in no file: {why}", shown_name(app)));
-    let words = said.or(lost);
-    if let Some(words) = &words {
-        info::flash(app, words.clone());
-    }
+    let stays = docs_stays_news(app, cmds, msg);
     // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
-    if app.quit && (words.is_some() || app.docs.large().drops() > drops) {
+    if app.quit && stays {
         app.quit = false;
         send(app, cmds, Step::Warn);
         app.status.update(
@@ -273,26 +195,17 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
     }
 }
 
-/// The words of a save that did not write; a backup that waits shows its question.
-fn saved_words((path, written, waits): (PathBuf, Result<bool, String>, bool)) -> Option<String> {
-    let name = path
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    Some(match (written, waits) {
-        (Ok(true), _) => return None,
-        (_, true) => {
-            format!("{name}: not saved: {name}~~ waits for the choice of the version that stays")
-        }
-        (Ok(false), false) => format!("{name}: {}", CONFLICT),
-        (Err(error), false) => format!("{name}: not saved: {error}"),
-    })
-}
-
-/// Whether a save met a backup that waits.
-fn waits(answer: &Result<Saved, String>) -> bool {
-    matches!(answer, Ok(Saved::Waits(_)))
+/// The answer goes to the large documents; true when they tell that zendo stays open.
+fn docs_stays_news(app: &mut App, cmds: &mut Commands, msg: News) -> bool {
+    let mut stays = false;
+    for out in app
+        .docs
+        .update(docs::Msg::News(docs::News::Large(msg)), app.now)
+    {
+        stays |= matches!(out, docs::Out::Large(large::Out::Stays));
+        files_apply::docs_said(app, cmds, out);
+    }
+    stays
 }
 
 #[cfg(test)]

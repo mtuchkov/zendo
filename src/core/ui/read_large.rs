@@ -8,7 +8,7 @@ use super::{
     App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint,
 };
 use crate::core::app::query;
-use crate::core::docs::large;
+use crate::core::shared::large_draw::Row;
 use crate::text::select::Region;
 
 /// The text of a row that waits for its read.
@@ -17,10 +17,7 @@ const LOADING: &str = "loading…";
 /// Draws the read view of the large document that the note pane shows, in `col`: false when the
 /// note pane shows no large document.
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
-    let Some(view) = query::docs(app).large_view() else {
-        return false;
-    };
-    let Some((rows, failed)) = query::docs(app).large().rows(usize::from(col.height)) else {
+    let Some(draw) = query::docs(app).large_draw(usize::from(col.height)) else {
         return false;
     };
     fr.regions.push((Region::Note, col));
@@ -28,20 +25,15 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
         usize::from(col.width),
         query::focus(app) == Focus::Note && query::docs(app).writer().mode() != Mode::Write,
     );
-    let failed = failed.unwrap_or_default();
-    let writing = query::docs(app)
-        .large()
-        .writing()
-        .filter(|writing| writing.on() && query::focus(app) == Focus::Note);
+    let (rows, failed) = (&draw.rows, draw.failed);
+    let writing = draw.caret.filter(|_| query::focus(app) == Focus::Note);
     let lines: Vec<Line> = rows
         .iter()
         .enumerate()
         .map(|(i, row)| {
-            let on_row = view.top() + i == view.row();
+            let on_row = draw.cursor == Some(i);
             let line = match (row, writing) {
-                (large::Row::Text(text), Some(writing)) if on_row => {
-                    caret_line(text, writing.col(), width, t)
-                }
+                (Row::Text(text), Some(col)) if on_row => caret_line(text, col, width, t),
                 _ => row_line(row, failed, width, t),
             };
             if (active || writing.is_some()) && on_row {
@@ -56,8 +48,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
 }
 
 /// The line of the screen for `row`, at most `width` columns wide.
-fn row_line(row: &large::Row<'_>, failed: &str, width: usize, t: &Theme) -> Line<'static> {
-    use crate::core::docs::large::Row;
+fn row_line(row: &Row<'_>, failed: &str, width: usize, t: &Theme) -> Line<'static> {
     match row {
         Row::Text(text) => Line::raw(cut(text, width)),
         Row::Cut(text) => Line::from(vec![

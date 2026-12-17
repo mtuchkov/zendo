@@ -11,7 +11,9 @@ use std::path::PathBuf;
 
 use super::editing::Edit;
 use super::view::{Move, View};
+use super::steps::{dropped, saved_words, settled};
 use super::{Large, News, Out, Row, Saved, Writing};
+use crate::core::shared::large_draw::Draw;
 use crate::text::windows::Shape;
 
 /// A message of the large documents (COMP-5): an answer of the runtime, or what a view asks.
@@ -21,11 +23,15 @@ pub enum Msg {
     Open { path: PathBuf, shape: Shape },
     Show { doc: u64, view: Range<usize> },
     Ahead { doc: u64, lines: Range<usize> },
-    /// The watch of the disk tells that the file of `doc` changed.
-    Touched(u64),
-    /// The document `doc`, which the view shows, opens again: it is scanned again, and the place
-    /// of the open waits for that scan (A6W-120).
-    Reopen(u64),
+    /// The watch of the disk tells that the file of the document that the view shows changed
+    /// (A6W-31).
+    Touched,
+    /// The file at `path` opens again: when the view shows it, its document is scanned again, and
+    /// the place of the open waits for that scan (A6W-120).
+    Reopen(PathBuf),
+    /// The exit asks: the edits of the document of the view go to the save, or, when they are in
+    /// no file, the out `Stays` says that zendo stays open once (WRITE-7, WRITE-34).
+    Quit,
     Close(u64),
     /// The note pane shows the large document at `path`, `height` lines high: its owner opens
     /// with the view at the top, unless the view shows that document already.
@@ -53,19 +59,22 @@ pub enum Step {
     Drop,
     /// The user was told that a second esc or quit drops the edits that are not saved.
     Warn,
+    /// Esc: the edits go to the save and write mode ends; edits that cannot be saved stay once,
+    /// with the words that say so, and a second esc drops them (A6W-102).
+    Done,
 }
 
 #[derive(Debug, Default)]
 pub struct LargeDocs {
     /// The number of the next document.
     next: u64,
-    owners: BTreeMap<u64, Large>,
+    pub(super) owners: BTreeMap<u64, Large>,
     /// The read view of the large document that the note pane shows.
-    view: Option<View>,
+    pub(super) view: Option<View>,
     /// The documents that the note pane left while their save ran: each stays, with its draft,
     /// until its saves and the scans after them end (A6W-131); the exit waits for them (WRITE-7).
-    leaving: BTreeSet<u64>,
-    drops: u64,
+    pub(super) leaving: BTreeSet<u64>,
+    pub(super) drops: u64,
 }
 
 impl LargeDocs {
@@ -119,17 +128,28 @@ impl LargeDocs {
             Msg::Open { path, shape } => self.open(path, shape).1,
             Msg::Show { doc, view } => self.show(doc, view),
             Msg::Ahead { doc, lines } => self.ahead(doc, lines),
-            Msg::Touched(doc) => self.touched(doc),
-            Msg::Reopen(doc) => self.reopen(doc),
+            Msg::Touched => self.view.as_ref().map(View::doc).map(|doc| self.touched(doc)).unwrap_or_default(),
+            Msg::Reopen(path) => self.view.as_ref().filter(|view| view.path() == path).map(View::doc).map(|doc| self.reopen(doc)).unwrap_or_default(),
+            Msg::Quit => self.quit(),
             Msg::Close(doc) => self.close(doc),
             Msg::Move { by, height } => self.moved(Some(by), height),
-            Msg::Fit { height } => self.moved(None, height),
+            Msg::Fit { height } => self.fit(height),
         }
     }
 
     /// The read view of the large document that the note pane shows.
     pub fn shown(&self) -> Option<&View> {
         self.view.as_ref()
+    }
+
+    /// What the screen draws of the view in `height` lines: the rows from its top, the line of its
+    /// cursor, the words of the last failure of its owner, and the caret of write mode.
+    pub fn draw(&self, height: usize) -> Option<Draw<'_>> {
+        let view = self.view.as_ref()?;
+        let owner = self.owners.get(&view.doc())?;
+        let rows = owner.rows(view.top()..view.top() + height);
+        let caret = owner.writing().filter(|writing| writing.on()).map(Writing::col);
+        Some(Draw { cursor: view.row().checked_sub(view.top()).filter(|at| *at < rows.len()), rows, failed: owner.failed().unwrap_or_default(), caret })
     }
 
     /// The rows of the `height` lines of the view from its top, with the words of the last
@@ -170,11 +190,37 @@ impl LargeDocs {
         self.show(doc, shown)
     }
 
+    /// The screen has `height` lines: the view keeps its cursor in it and in the document. A line
+    /// past the end that a later scan counted took the view there: the words that the file has no
+    /// such line go (A6W-120).
+    fn fit(&mut self, height: usize) -> Vec<Out> {
+        let missed = self.view.as_ref().and_then(View::missed);
+        let mut outs = self.moved(None, height);
+        let reached = missed.filter(|_| self.view.as_ref().is_some_and(|view| view.missed().is_none()));
+        outs.extend(reached.map(Out::Reached));
+        outs
+    }
+
     /// An answer of the runtime goes to the owner of its document; an answer for a document that
     /// closed is dropped. The answer of a save gets the lines of the view (`Large::saved`). A
     /// document that the note pane left closes once no save of it runs; edits that its saves
     /// could not write go, and the status line says so (A6W-131).
     fn answer(&mut self, msg: News) -> Vec<Out> {
+        let said = saved_words(&msg);
+        let (was, drops) = (self.shown_owner().and_then(Large::in_no_file).is_some(), self.drops);
+        let mut outs = self.answered(msg);
+        // An answer that leaves the edits in no file says so: a scan that makes them a conflict, a
+        // scan after a save that fails (A6W-102, A6W-132, A6W-190).
+        let lost = (!was).then(|| self.shown_owner().and_then(Large::in_no_file)).flatten().map(|why| format!("{}: the edits are in no file: {why}", self.shown_name()));
+        let words = said.or(lost);
+        let stays = words.is_some() || self.drops > drops;
+        outs.extend(words.map(Out::Flash));
+        outs.extend(stays.then_some(Out::Stays));
+        outs
+    }
+
+    /// The outs of the answer `msg`, with the backup that a save met.
+    fn answered(&mut self, msg: News) -> Vec<Out> {
         // A backup that a save met waits for the choice also when the document closed while the
         // save ran: the answer of a cancelled save may still come (COMP-3, WRITE-26).
         let backup = match &msg {
@@ -229,74 +275,6 @@ impl LargeDocs {
     pub fn drops(&self) -> u64 {
         self.drops
     }
-
-    /// A step of write mode on the document of the view: the cursor moves with an edit, and the
-    /// owner reads the lines of the view; a step that does not go says why.
-    fn write(&mut self, step: Step, height: usize) -> Vec<Out> {
-        let Some(view) = self.view.as_mut() else { return Vec::new() };
-        let Some(owner) = self.owners.get_mut(&view.doc()) else { return Vec::new() };
-        let cmds = match step {
-            Step::Start => owner.start_write().err().map(|why| vec![Out::Flash(why.into())]).unwrap_or_default(),
-            Step::Stop | Step::Warn => {
-                owner.writing.iter_mut().for_each(|writing| if step == Step::Stop { writing.on = false } else { writing.warned = true });
-                Vec::new()
-            }
-            Step::Save => return owner.save(),
-            Step::Drop => {
-                owner.drop_edits();
-                Vec::new()
-            }
-            Step::Edit(edit) => match owner.edit(view.row(), edit) {
-                Ok((row, col)) => {
-                    view.moved(Some(Move::Lines(row as isize - view.row() as isize)), height, owner.lines().unwrap_or(0));
-                    owner.writing.iter_mut().for_each(|writing| writing.col = col);
-                    Vec::new()
-                }
-                Err(why) => vec![Out::Flash(why.into())],
-            },
-        };
-        let (doc, shown) = (view.doc(), view.lines());
-        cmds.into_iter().chain(self.show(doc, shown)).collect()
-    }
-
-    /// The note pane shows another document: the owner of the view closes. Its edits that are not
-    /// saved go to the save first, and the exit waits for its answer (WRITE-7); edits that cannot
-    /// be saved over the file on the disk go, and the status line says so (A6W-102).
-    fn hide(&mut self) -> Vec<Out> {
-        let Some(view) = self.view.take() else { return Vec::new() };
-        let doc = view.doc();
-        let mut outs = Vec::new();
-        if let Some(owner) = self.owners.get_mut(&doc) {
-            outs.extend(owner.save());
-            // A save runs: the document stays until it and the scan after it end, and the edits
-            // typed meanwhile are saved after them (A6W-131).
-            if !settled(owner) {
-                self.leaving.insert(doc);
-                return outs;
-            }
-            // Edits that cannot be saved over the file, or that wait for a scan that failed, go.
-            if owner.writing().is_some_and(Writing::lost_on_close) {
-                outs.push(dropped(&mut self.drops, owner));
-            }
-        }
-        outs.extend(self.close(doc));
-        outs
-    }
-}
-
-/// Whether `owner` waits for nothing before it closes: no save of it runs, or its draft waits for
-/// the scan after a save while no scan runs, as that scan failed, also after its tries, and a
-/// document that does not show is not scanned again (A6W-150, A6W-170).
-fn settled(owner: &Large) -> bool {
-    let stuck = owner.writing().is_some_and(Writing::waits_for_scan) && !owner.scanning();
-    !owner.writing().is_some_and(Writing::saving) || stuck
-}
-
-/// The words of edits of `owner` that are dropped: they could not be saved over the file.
-fn dropped(drops: &mut u64, owner: &Large) -> Out {
-    *drops += 1;
-    let name = owner.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    Out::Flash(format!("{name}: the edits that were not saved are dropped: they could not be saved over the file on the disk"))
 }
 
 #[cfg(test)]

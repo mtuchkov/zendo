@@ -17,7 +17,7 @@ graph_cross_edges = 979
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view.
-graph_core_cross_edges = 626
+graph_core_cross_edges = 622
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).

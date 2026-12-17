@@ -107,7 +107,7 @@ digraph app_top {
   "core/docs" -> "core/library" [label="20"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="26"];
+  "core/docs" -> "core/shared" [label="30"];
   "core/docs" -> "core/tabs" [label="8"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
@@ -150,7 +150,7 @@ digraph app_top {
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/conflicts" [label="5"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="168"];
+  "core/root" -> "core/docs" [label="164"];
   "core/root" -> "core/editor" [label="145"];
   "core/root" -> "core/ending" [label="6"];
   "core/root" -> "core/find" [label="3"];
@@ -174,7 +174,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="19"];
   "core/root" -> "core/reviews" [label="4"];
-  "core/root" -> "core/shared" [label="377"];
+  "core/root" -> "core/shared" [label="378"];
   "core/root" -> "core/side" [label="8"];
   "core/root" -> "core/side_chats" [label="21"];
   "core/root" -> "core/status" [label="7"];

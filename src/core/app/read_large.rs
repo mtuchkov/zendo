@@ -54,7 +54,7 @@ pub(crate) fn opened(app: &mut App, cmds: &mut Commands, path: PathBuf, budget: 
 
 /// The read view of a large document takes the keys of the note pane.
 fn shows(app: &App) -> bool {
-    app.docs.large_view().is_some()
+    app.docs.large_shows()
         && app.docs.writer().mode() != Mode::Write
         && app.docs.library_view().peek.is_none()
 }
@@ -154,24 +154,11 @@ pub(crate) fn by_hand(app: &mut App, cmds: &mut Commands) {
 /// After each message: the view of a large document that is no longer the current document
 /// closes with its owner; else it keeps in the screen and in the document.
 pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
-    if app.docs.large().shown().is_none() {
+    if !app.docs.large_open() {
         return;
     }
-    if app.docs.large_view().is_none() {
-        return send(app, cmds, large::Msg::Hide);
-    }
     let height = height(app);
-    let missed = app.docs.large_view().and_then(large::View::missed);
     send(app, cmds, large::Msg::Fit { height });
-    // A line past the end that a later scan counted: the view went there, and the words that the
-    // file has no such line go (A6W-120).
-    if let Some(line) = missed.filter(|_| {
-        app.docs
-            .large_view()
-            .is_some_and(|view| view.missed().is_none())
-    }) {
-        files_open::unsay_no_line(app, line);
-    }
     // The place of the open goes to the view once the scan of the open counted the lines (A6W-92).
     if lines(app).is_some() {
         files_open::place_when_open(app, cmds);
@@ -181,21 +168,15 @@ pub(crate) fn fit(app: &mut App, cmds: &mut Commands) {
 /// The lines of the large document that the note pane shows, once a scan that started after its
 /// last open counted them (A6W-120).
 pub(crate) fn lines(app: &App) -> Option<usize> {
-    let view = app.docs.large_view()?;
-    app.docs.large().get(view.doc())?.counted()
+    app.docs.large_lines()
 }
 
 /// An open of `path` is asked: when the note pane shows it as a large document, its file is
 /// scanned again now, and the place of the open waits for that scan, not for an older one: a line
 /// that the file got since is not said to be past the end (A6W-120).
 pub(crate) fn opens(app: &mut App, cmds: &mut Commands, path: &Path) {
-    if let Some(doc) = app
-        .docs
-        .large_view()
-        .filter(|view| view.path() == path)
-        .map(large::View::doc)
-    {
-        send(app, cmds, large::Msg::Reopen(doc));
+    if app.docs.large_shows() {
+        send(app, cmds, large::Msg::Reopen(path.to_path_buf()));
     }
 }
 
@@ -217,8 +198,8 @@ pub(crate) fn to(app: &mut App, cmds: &mut Commands, top: Option<usize>, row: us
 /// shows is scanned again (A6W-31). The look comes at most about once a second, so the watch
 /// asks at most one scan for each interval (A6W-51).
 pub(crate) fn touched(app: &mut App, cmds: &mut Commands) {
-    if let Some(doc) = app.docs.large_view().map(large::View::doc) {
-        send(app, cmds, large::Msg::Touched(doc));
+    if app.docs.large_shows() {
+        send(app, cmds, large::Msg::Touched);
     }
 }
 
