@@ -27,6 +27,17 @@ struct Visit {
     edited: bool,
 }
 
+impl From<Visit> for Out {
+    /// The visit that ended and counted, for the parent to keep.
+    fn from(visit: Visit) -> Out {
+        Out::Ended {
+            path: visit.path,
+            interactions: visit.interactions,
+            edited: visit.edited,
+        }
+    }
+}
+
 impl Visit {
     /// The visit counts as work: an edit, or enough scrolls and clicks.
     fn counts(&self) -> bool {
@@ -321,7 +332,7 @@ impl Work {
     }
 
     /// The visit counts as work: an edit, or enough scrolls and clicks.
-    pub fn visit_counts(&self) -> bool {
+    fn visit_counts(&self) -> bool {
         self.visit.as_ref().is_some_and(Visit::counts)
     }
 

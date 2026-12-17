@@ -2,7 +2,7 @@
 use super::{
     App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, title,
 };
-use crate::core::app::{Commands, chat, cmd, events, info, work, work as app_work};
+use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
 use crate::text::fnv;
@@ -43,7 +43,7 @@ pub(crate) fn recap_asked(app: &mut App, cmds: &mut Commands) {
 
 /// The recaps ask for the files for an automatic recap.
 pub(crate) fn recap_auto(app: &mut App, cmds: &mut Commands) {
-    app_work::ask_counted_visit(app, cmds);
+    work::ask_counted_visit(app, cmds);
 }
 
 /// The work tells the document of the visit that counts, if any: the recaps ask for the files for

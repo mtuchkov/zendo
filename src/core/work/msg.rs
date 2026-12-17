@@ -159,17 +159,6 @@ fn rev(commit: Base, chosen: Option<String>) -> Option<Rev> {
     }
 }
 
-impl Out {
-    /// The visit that ended and counted.
-    fn ended(visit: super::Visit) -> Out {
-        Out::Ended {
-            path: visit.path,
-            interactions: visit.interactions,
-            edited: visit.edited,
-        }
-    }
-}
-
 impl Work {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
@@ -255,8 +244,8 @@ impl Work {
             Msg::Interact(n) => self.interact(n),
             Msg::Edited => self.mark_edited(),
             Msg::StartVisit(path) => self.start_visit(path),
-            Msg::EndVisit => return self.take_visit().map(Out::ended),
-            Msg::Follow(here) => return self.follow(here).map(Out::ended),
+            Msg::EndVisit => return self.take_visit().map(Out::from),
+            Msg::Follow(here) => return self.follow(here).map(Out::from),
             Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
             Msg::SyncVisit => return Some(Out::SyncVisit),
             Msg::LayRecap { text, width } => self.lay_recap(&text, width),

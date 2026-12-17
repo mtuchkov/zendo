@@ -323,3 +323,23 @@ fn the_changes_of_the_note_reach_the_chat_through_the_docs_group() {
     step::update(&mut app, told("-a\n+b\n"), at);
     assert!(app.agent.view().shown(), "the chat opens with the changes");
 }
+
+// COMP-3, WORK-14: the Back key of the read pane closes the delta pane that is open; with the pane
+// closed it changes nothing and asks the runtime for nothing.
+#[test]
+fn back_with_the_delta_closed_changes_nothing() {
+    use crate::core::app::{Focus, read};
+    use crate::keys::ReadAct;
+    let mut app = tests::app();
+    let mut cmds = Commands::default();
+    let focus = app.focus;
+    read::key_read(&mut app, &mut cmds, Some(ReadAct::Back));
+    assert!(!app.docs.delta_open());
+    assert_eq!(app.focus, focus, "the focus stays");
+    assert!(cmds.into_vec().is_empty(), "no command");
+    let mut cmds = Commands::default();
+    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Work(work::Msg::Toggle));
+    assert_eq!(app.focus, Focus::Delta);
+    read::key_read(&mut app, &mut cmds, Some(ReadAct::Back));
+    assert!(!app.docs.delta_open(), "the pane that is open closes");
+}
