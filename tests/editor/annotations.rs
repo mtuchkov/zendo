@@ -50,13 +50,13 @@ fn ask(a: &mut Driver, reserve: &[(usize, usize)]) {
     a.editor(EditorMsg::AskAnnotations(reserve.to_vec()));
 }
 
-/// The answer of a source of annotations, which the runtime gives to the docs group for the editor
-/// (COMP-6).
 /// The ticket and the version of the last ask of the source of annotations (DOC-24).
 fn asked(a: &Driver, which: &str) -> (Ticket, u64) {
     query::docs(a).writer().annotations_asked().expect(which)
 }
 
+/// The answer of a source of annotations, which the runtime gives to the docs group for the editor
+/// (COMP-6).
 fn annotated(answer: Box<Annotated>) -> Msg {
     Msg::docs(EditorNews::Annotated(answer))
 }
