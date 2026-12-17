@@ -1902,9 +1902,9 @@ fn getters_of(names: &[&str]) -> Vec<(String, String)> {
         .collect()
 }
 
-// VIEW-1, COMP-2: the root reads the facts of the open note (its path, text, title and times) by
-// the questions of the library, and no getter of the library, of the docs group or of `info`
-// hands out the `Note` of a child.
+// COMP-2: the root reads the facts of the open note (its path, text, title and times) by the
+// questions of the library, and no getter of the library, of the docs group or of `info` hands
+// out the `Note` of a child.
 #[test]
 fn no_getter_hands_the_root_a_note() {
     let found: Vec<String> =
@@ -1930,8 +1930,8 @@ fn no_getter_hands_the_root_a_note() {
     assert_eq!(found, Vec::<String>::new(), "getters that hand out a Note");
 }
 
-// VIEW-1, COMP-2: the facts of the document on the screen are plain data of the open note: its path, text,
-// title and number of lines, and none with no note.
+// VIEW-1: the facts of the document on the screen are plain data of the open note: its path,
+// text, title and number of lines, and none with no note.
 #[test]
 fn the_facts_of_the_open_note_are_its_path_text_and_lines() {
     let (root, mut f) = repo("facts");
