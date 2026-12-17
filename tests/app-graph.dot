@@ -1093,8 +1093,8 @@ digraph app {
   }
   subgraph "cluster_core::editor::reader" {
     label="core::editor::reader";
-    "core::editor::reader::fn" [label="fn", shape=note];
     "core::editor::reader::Reader" [label="Reader"];
+    "core::editor::reader::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::editor::reader::select" {
     label="core::editor::reader::select";
@@ -5478,13 +5478,13 @@ digraph app {
   "core::app::files_open::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::files_open::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::files_open::fn" -> "core::editor::read::Msg" [label="uses"];
-  "core::app::files_open::fn" -> "core::editor::reader::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::editor::reader_place::TextPlace" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::place::StepOutput" [label="reads"];
   "core::app::files_open::fn" -> "core::shared::place::StepOutput" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::wrap::Wrap" [label="uses"];
   "core::app::files_open::fn" -> "core::shared::wrap::Visible" [label="uses"];
+  "core::app::files_open::fn" -> "core::shared::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::ui::layout::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::ui::read::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::ui::read_plan::fn" [label="uses"];
@@ -7725,8 +7725,13 @@ digraph app {
   "core::copies::Copies" -> "core::copies::Out" [label="uses"];
   "core::copies::Copies" -> "core::copies::Shown" [label="uses"];
   "core::copies::Out" -> "core::copies::Cmd" [label="has"];
+  "core::docs::backups::fn" -> "core::conflicts::Version" [label="uses"];
+  "core::docs::backups::fn" -> "core::conflicts::Versions" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::Msg" [label="uses"];
   "core::docs::backups::fn" -> "core::conflicts::News" [label="uses"];
+  "core::docs::backups::fn" -> "core::docs::large::draft::Waiting" [label="reads"];
+  "core::docs::backups::fn" -> "core::docs::large::draft::Waiting" [label="uses"];
+  "core::docs::backups::fn" -> "core::docs::large::draft::Sized" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::large::Out" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Docs" [label="uses"];
   "core::docs::backups::fn" -> "core::docs::Out" [label="uses"];
@@ -7766,10 +7771,7 @@ digraph app {
   "core::docs::large::draft::Written" -> "core::docs::large::Scan" [label="reads"];
   "core::docs::large::draft::Written" -> "core::docs::large::Scan" [label="uses"];
   "core::docs::large::draft::Written" -> "text::windows::index::LineIndex" [label="reads"];
-  "core::docs::large::draft::Waiting" -> "core::conflicts::Version" [label="uses"];
-  "core::docs::large::draft::Waiting" -> "core::conflicts::Versions" [label="uses"];
   "core::docs::large::draft::Waiting" -> "core::docs::large::draft::Sized" [label="has"];
-  "core::docs::large::draft::Waiting" -> "core::docs::large::draft::Sized" [label="uses"];
   "core::docs::large::draft::Sized" -> "core::shared::base_hash::BaseHash" [label="has"];
   "core::docs::large::draft::Base" -> "core::docs::large::Stamp" [label="has"];
   "core::docs::large::draft::Base" -> "core::docs::large::Stamp" [label="uses"];
@@ -7848,7 +7850,7 @@ digraph app {
   "core::docs::large::registry::fn" -> "core::docs::large::write::Writing" [label="uses"];
   "core::docs::large::registry::fn" -> "core::docs::large::Out" [label="uses"];
   "core::docs::large::view::View" -> "core::docs::large::view::Move" [label="uses"];
-  "core::docs::large::view::View" -> "core::editor::reader::fn" [label="uses"];
+  "core::docs::large::view::View" -> "core::shared::fn" [label="uses"];
   "core::docs::large::write::Writing" -> "core::docs::large::draft::Written" [label="has"];
   "core::docs::large::write::Writing" -> "core::docs::large::draft::Draft" [label="has"];
   "core::docs::large::write::Writing" -> "core::docs::large::draft::Draft" [label="reads"];
@@ -8161,7 +8163,6 @@ digraph app {
   "core::editor::read::fn" -> "core::editor::writer::Writer" [label="uses"];
   "core::editor::read::fn" -> "core::editor::Out" [label="uses"];
   "core::editor::read::plain::PlainMsg" -> "core::editor::read::Msg" [label="uses"];
-  "core::editor::reader::fn" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::Reader" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::Reader" -> "core::editor::geometry::column::lines::Flags" [label="uses"];
   "core::editor::reader::Reader" -> "core::editor::reader::fn" [label="uses"];
@@ -8169,11 +8170,13 @@ digraph app {
   "core::editor::reader::Reader" -> "core::editor::reader_place::TextPlace" [label="uses"];
   "core::editor::reader::Reader" -> "core::editor::reader_place::fn" [label="uses"];
   "core::editor::reader::Reader" -> "core::editor::reader::select::fn" [label="uses"];
+  "core::editor::reader::Reader" -> "core::shared::fn" [label="uses"];
   "core::editor::reader::Reader" -> "text::boxtable::fn" [label="uses"];
   "core::editor::reader::Reader" -> "text::boxtable::Range" [label="uses"];
   "core::editor::reader::Reader" -> "text::softstop::Dir" [label="uses"];
   "core::editor::reader::Reader" -> "text::softstop::SoftStop" [label="has"];
   "core::editor::reader::Reader" -> "text::softstop::SoftStop" [label="reads"];
+  "core::editor::reader::fn" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::select::fn" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::select::fn" -> "text::boxtable::fn" [label="uses"];
   "core::editor::writer::Draft" -> "core::editor::writer::fn" [label="uses"];

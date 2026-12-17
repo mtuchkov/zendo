@@ -9,7 +9,6 @@ use std::path::PathBuf;
 use super::{Scan, Stamp};
 use crate::core::shared::BaseHash;
 use crate::text::windows::Edits;
-use crate::core::conflicts;
 use std::mem;
 
 /// What the save of a draft did (DOC-31).
@@ -49,16 +48,6 @@ pub struct Waiting {
     pub file: Option<Sized>,
     /// The backup; none when it does not read as a file.
     pub kept: Option<Sized>,
-}
-
-impl Waiting {
-    /// The two files as the question of a backup shows them: the bytes and the hash of each, not
-    /// their text (A6W-110).
-    pub fn versions(&self) -> conflicts::Versions {
-        use crate::core::conflicts::{Version, Versions};
-        let version = |sized: &Option<Sized>| sized.as_ref().map_or(Version::Missing, |sized| Version::Large { len: sized.len, hash: sized.hash.clone() });
-        Versions { file: version(&self.file), backup: version(&self.kept) }
-    }
 }
 
 /// One of the two files of a backup that waits: its bytes, and the hash of its bytes, the hash that
