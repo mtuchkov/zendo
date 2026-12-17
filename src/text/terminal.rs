@@ -1,32 +1,16 @@
-//! The terminals as the core and the service of the terminals see them: the slots (which slot holds
-//! an agent and which a shell, docs/zendo/terminal/terminal.md), and the bytes that a key, the mouse
-//! and a paste send to the program of a terminal (xterm). The core, the service and the tests name
-//! them alike.
+//! The bytes that a key, the mouse and a paste send to the program of a terminal (xterm), and the
+//! slot of a shell. The slots themselves are domain values: `core::shared::session`.
 use crate::core::shared::SESSIONS;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use vt100::{MouseProtocolEncoding as Encoding, MouseProtocolMode as Mode};
 
-/// The terminals: `F5` and four `[>]` (TERM-3).
-pub const TERMINALS: usize = 5;
-
-/// The slot of terminal `i`: 0 is `F5`, 1 to 4 are `[>]`.
+/// The slot of terminal `i`: 0 is `F5`, 1 to 4 are `[>]`. It stays here, and not with the slots in
+/// `core::shared::session`, because the runtime and the tests call it, and a free function of the
+/// core that they call counts against the seam.
 pub fn shell(i: usize) -> usize {
     SESSIONS + i
-}
-
-/// The slots of the terminals: the Claude Code sessions of the five agent sessions, then the
-/// shells of the five terminals (docs/zendo/terminal/terminal.md): slot `n` of a terminal is
-/// `shell(i)`.
-pub const SLOTS: usize = SESSIONS + TERMINALS + FORK_SLOTS;
-
-/// The slots of the terminals of the forks, after the terminals (FORK-20).
-pub const FORK_SLOTS: usize = 25;
-
-/// Slot `n` holds Claude Code or Codex: of an agent session or of a fork; else a shell.
-pub fn agent(n: usize) -> bool {
-    !(SESSIONS..SESSIONS + TERMINALS).contains(&n)
 }
 
 /// The modifier parameter of xterm: 1 + shift + 2 alt + 4 ctrl.

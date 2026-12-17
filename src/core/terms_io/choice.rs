@@ -3,8 +3,9 @@
 //! app (`app::Terms`); where a terminal shows, the parent decides (COMP-7).
 use crate::core::shared::SESSIONS;
 use super::{TermCmd, Terminals as Terms};
-use crate::text::terminal::{TERMINALS, shell};
-use crate::text::terminal;
+use crate::core::shared::session::TERMINALS;
+use crate::text::terminal::shell;
+use crate::core::shared::session::agent as agent_slot;
 
 /// A message of the choice of a terminal.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +59,7 @@ impl Terms {
     pub fn choose(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
             Msg::Next => {
-                let shown = self.view.or(self.pane).filter(|n| !terminal::agent(*n));
+                let shown = self.view.or(self.pane).filter(|n| !agent_slot(*n));
                 let open: Vec<usize> = (0..TERMINALS).filter(|i| *i == 0 || self.running(shell(*i))).map(shell).collect();
                 let next = shown.map_or(shell(0), |n| ring_step(&open, n, true));
                 return vec![Out::Open(next - SESSIONS)];

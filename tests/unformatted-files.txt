@@ -351,7 +351,6 @@ src/session/screen_tests.rs
 src/session/shells.rs
 src/session/stops.rs
 src/session/teller.rs
-src/session/teller_tests.rs
 src/session/transcript.rs
 src/session/watch.rs
 src/session/watch_tests.rs

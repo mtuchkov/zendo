@@ -9,10 +9,10 @@ use super::{
 use crate::core::app;
 use crate::core::app::info;
 use crate::core::app::query;
+use crate::core::shared::session::TERMINALS;
 use crate::keys::Pane;
 use crate::text::select::Region;
 use crate::text::terminal;
-use crate::text::terminal::TERMINALS;
 
 pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;

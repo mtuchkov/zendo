@@ -5,7 +5,8 @@
 use super::TermCmd;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::session::{Command, Fact, Message, News, Snap, State};
-use crate::text::terminal::{FORK_SLOTS, SLOTS, TERMINALS, agent, shell};
+use crate::core::shared::session::{FORK_SLOTS, SLOTS, TERMINALS, agent};
+use crate::text::terminal::shell;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::mem;

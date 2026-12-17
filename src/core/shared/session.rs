@@ -2,6 +2,7 @@
 //! slots of the terminals, the messages of Claude Code, the facts and the screens that the service of
 //! the runtime tells (docs/zendo/sessions.md, ADR 0005). Data only: the process, its pseudo
 //! terminal and its threads are the service `session`.
+use super::SESSIONS;
 use std::time::Duration;
 
 mod facts;
@@ -45,3 +46,19 @@ impl State {
 
 /// The time to quit again after the question (SESSIONS-19).
 pub const QUIT_AGAIN: Duration = Duration::from_secs(5);
+
+/// The terminals: `F5` and four `[>]` (TERM-3).
+pub const TERMINALS: usize = 5;
+
+/// The slots of the terminals: the Claude Code sessions of the five agent sessions, then the
+/// shells of the five terminals (docs/zendo/terminal/terminal.md): slot `n` of a terminal is
+/// `text::terminal::shell(i)`.
+pub const SLOTS: usize = SESSIONS + TERMINALS + FORK_SLOTS;
+
+/// The slots of the terminals of the forks, after the terminals (FORK-20).
+pub const FORK_SLOTS: usize = 25;
+
+/// Slot `n` holds Claude Code or Codex: of an agent session or of a fork; else a shell.
+pub fn agent(n: usize) -> bool {
+    !(SESSIONS..SESSIONS + TERMINALS).contains(&n)
+}

@@ -8,10 +8,10 @@ use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
+use crate::core::shared::session::TERMINALS;
 use crate::core::terms_io::{TermCmd, choice};
 use crate::core::{app, hold, images, jobs, link, recaps, terms_io, transcript};
 use crate::testing;
-use crate::text::terminal::TERMINALS;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 

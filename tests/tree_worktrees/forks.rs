@@ -17,11 +17,11 @@ use zendo::core::app::{CHAT_KEY, Focus, Item, SESSIONS, info};
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::board::SessionInfo;
 use zendo::core::shared::session;
+use zendo::core::shared::session::TERMINALS;
 use zendo::core::{agent as core_agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;
 use zendo::setup::codex_trust;
 use zendo::text::session_ids as ids;
-use zendo::text::terminal::TERMINALS;
 use zendo::{board, mcp, runtime};
 
 /// A board folder of its own for each test.

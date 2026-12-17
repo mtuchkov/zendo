@@ -3,6 +3,7 @@
 use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::{Pane, SessionAct};
 use crate::core::shared::session::{Message, QUIT_AGAIN};
+use crate::core::shared::session::agent as agent_slot;
 use crate::text::terminal;
 use crate::core::shared::session;
 use crate::keys as crate_keys;
@@ -75,7 +76,7 @@ pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Opt
 /// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
 /// says why (COMMAND-2, FAIL-1).
 fn term_failed(app: &mut App, n: usize, error: &str) {
-    let what = if terminal::agent(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
+    let what = if agent_slot(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     info::flash(app, format!("could not start {what}: {error}"));
 }
 
@@ -259,7 +260,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) 
             let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message };
             events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
         }
-        Said::Ended(n) if !terminal::agent(n) => {}
+        Said::Ended(n) if !agent_slot(n) => {}
         Said::Ended(n) => cli_ended(app, cmds, n),
         Said::Finished(n) => attention::turn_ended(app, cmds, n),
         Said::Failed { n, error } => term_failed(app, n, &error),

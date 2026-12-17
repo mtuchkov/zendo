@@ -29,7 +29,7 @@ use tokio::sync::Notify;
 type Told = (teller::Id, Change);
 
 use crate::core::shared::session::{Command, Fact, News, Snap};
-use crate::text::terminal::{SLOTS, agent};
+use crate::core::shared::session::{SLOTS, agent};
 use crate::text::terminal;
 use std::path::Path;
 use std::sync::{Arc, mpsc};

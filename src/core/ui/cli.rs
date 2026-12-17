@@ -9,13 +9,13 @@ use crate::core::app::query;
 use crate::core::app::work::names;
 use crate::core::app::{SESSIONS, attention, hold, side_info};
 use crate::core::shared::session;
+use crate::core::shared::session::TERMINALS;
+use crate::core::shared::session::agent as agent_slot;
 use crate::core::ui::thread;
 use crate::keys;
 use crate::text::decor::Decor;
 use crate::text::select;
 use crate::text::session_ids as ids;
-use crate::text::terminal;
-use crate::text::terminal::TERMINALS;
 use ratatui::buffer::Buffer;
 
 fn color(c: vt100::Color) -> Color {
@@ -227,7 +227,7 @@ fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
 fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At), area: Rect) {
-    let badge = if terminal::agent(n) {
+    let badge = if agent_slot(n) {
         " CLAUDE CODE "
     } else {
         " TERMINAL "

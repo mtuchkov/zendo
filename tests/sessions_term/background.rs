@@ -87,7 +87,8 @@ fn scan_until(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     });
 }
 
-/// Wait until the process group `pgid` is gone, at most `WITHIN`.
+/// Wait until the process group `pgid` is gone, at most `WITHIN`. The check is the rule of
+/// `core::shared::procs::alive` (BG-10), which a test may not call: it is a function of the core.
 fn gone(pgid: u32) {
     wait_until("the quit stopped it", || {
         !procs::list().iter().any(|p| p.pgid == pgid)
