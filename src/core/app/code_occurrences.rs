@@ -140,10 +140,10 @@ pub fn shows(app: &App) -> bool {
 /// text of the row, and whether it is written there.
 pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
     let list = app.nav.view(text(app)).marks;
-    let Some(note) = info::note(app).filter(|_| !list.is_empty()) else {
+    let Some(note) = info::note_facts(app).filter(|_| !list.is_empty()) else {
         return Vec::new();
     };
-    let src = ui::doc_lines(app, pass, note);
+    let src = ui::doc_lines(app, pass, &note);
     let shown = fit::shown(app, pass);
     if src.is_empty() || shown.rows.len() != src.len() {
         return Vec::new();

@@ -58,7 +58,7 @@ pub fn note_text(app: &App, pass: app::Pass) -> Option<String> {
             app.docs.writer().seen(pass).editor().text().trim_end()
         ));
     }
-    info::note(app).map(|n| n.body().to_string())
+    info::note_facts(app).map(|n| n.body.to_string())
 }
 
 // ----- visits ------------------------------------------------------------
@@ -263,18 +263,22 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
         return;
     }
     let mut wanted: Vec<(PathBuf, usize)> = Vec::new();
-    if let Some(note) = info::note(app) {
+    if let Some(note) = info::note_facts(app) {
         for pass in [Pass::Screen, Pass::Front] {
             let lay = ui::layout(app, pass);
             let read = ui::read_area(app, lay.note_area().unwrap_or_else(|| lay.main()))
                 .1
                 .width;
             let written = fit::written_column(app, pass).width;
-            wanted.extend([read, written].map(|width| (note.path.clone(), usize::from(width))));
+            wanted
+                .extend([read, written].map(|width| (note.path.to_path_buf(), usize::from(width))));
         }
     }
     let preview = app.docs.find_view().preview;
-    let rows = preview.and_then(|p| p.rows.map(|(kept, _)| (p.note.path.clone(), kept.width())));
+    let rows = preview.and_then(|p| {
+        p.rows
+            .map(|(kept, _)| (p.note.path.to_path_buf(), kept.width()))
+    });
     wanted.extend(rows);
     let texts: Vec<(String, usize)> = wanted
         .into_iter()

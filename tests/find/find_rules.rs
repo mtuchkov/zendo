@@ -299,7 +299,7 @@ async fn an_included_file_is_not_a_note() {
     a.open_file(root.join("ideas/i.md"));
     until(&mut a, "ideas/i.md shows", |a| {
         query::docs(a)
-            .note()
+            .note_facts()
             .is_some_and(|n| n.path == root.join("ideas/i.md"))
     })
     .await;

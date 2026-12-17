@@ -131,9 +131,9 @@ pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Optio
 /// with its marks, so that a paste into code stays valid, and a line of code from or to the end of
 /// the selection (FILES-123). With `a` at `b`, the line under the cursor.
 pub(crate) fn source_of(app: &App, a: (usize, usize), b: (usize, usize)) -> Option<String> {
-    let (note, d) = (info::note(app)?, app.docs.writer().document()?);
+    let (note, d) = (info::note_facts(app)?, app.docs.writer().document()?);
     let (src, shown, kept) = (
-        ui::doc_lines(app, Pass::Front, note),
+        ui::doc_lines(app, Pass::Front, &note),
         fit::shown(app, Pass::Front),
         d.kept(),
     );

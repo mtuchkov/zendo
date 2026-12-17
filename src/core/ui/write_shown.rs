@@ -189,8 +189,8 @@ fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let head = match info::note(app).filter(|n| n.path == p) {
-            Some(n) => note_head(app, pass, n, w, t, title_rows(&n.title, w, t)),
+        let head = match info::note_facts(app).filter(|n| n.path == p) {
+            Some(n) => note_head(app, pass, &n, w, t, title_rows(n.title, w, t)),
             None => title_rows(&name, w, t),
         };
         return (head, None);
@@ -213,12 +213,12 @@ fn write_head(app: &App, pass: Pass, t: &Theme, w: usize) -> (Vec<Line<'static>>
         None => Vec::new(),
     };
     // The float has its own head: the title, and the time when it opened (FLOAT-7).
-    let note = info::note(app).filter(|n| {
+    let note = info::note_facts(app).filter(|n| {
         query::docs(app).writer().seen(pass).float().is_none()
-            && query::docs(app).writer().seen(pass).path() == Some(&n.path)
+            && query::docs(app).writer().seen(pass).path() == Some(&n.path.to_path_buf())
     });
     let mut out = match note {
-        Some(n) => note_head(app, pass, n, w, t, title_rows),
+        Some(n) => note_head(app, pass, &n, w, t, title_rows),
         None => title_rows,
     };
     out.extend(float_date(app, pass, t));

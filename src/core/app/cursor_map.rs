@@ -113,8 +113,8 @@ where
 /// The source line and char, from 0, of the read cursor of the document that shows, in its text
 /// as read mode shows it; none when no document shows.
 pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
-    let note = info::note(app)?;
-    let src = ui::doc_lines(app, Pass::Front, note);
+    let note = info::note_facts(app)?;
+    let src = ui::doc_lines(app, Pass::Front, &note);
     let shown = fit::shown(app, Pass::Front);
     let cursor = app.docs.writer().view().cursor();
     Some(shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], cursor))
@@ -132,8 +132,8 @@ pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
 /// Write → read: the read cursor on the char of the editor cursor, in the text as it is now.
 pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
     let shown = fit::read_model(app, cmds);
-    let Some(note) = info::note(app) else { return };
-    let src = ui::doc_lines(app, Pass::Front, note);
+    let Some(note) = info::note_facts(app) else { return };
+    let src = ui::doc_lines(app, Pass::Front, &note);
     let (row, col) = source_to_shown_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], (app.docs.writer().editor().row, app.docs.writer().editor().col));
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }

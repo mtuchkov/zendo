@@ -47,6 +47,29 @@ impl Note {
 
     /// The hash of the text, as the recap keeps it of the text that it read; none while the runtime
     /// makes it.
+    /// What the screen reads of the note, as plain data.
+    pub fn facts(&self) -> Facts<'_> {
+        let key = match self.text_hash() {
+            Some(hash) => TextKey::Hash(hash),
+            None => TextKey::Place(
+                &self.path,
+                self.modified,
+                self.shared_body().place(),
+                self.body().len(),
+            ),
+        };
+        Facts {
+            path: &self.path,
+            title: &self.title,
+            body: self.body(),
+            created: self.created,
+            modified: self.modified,
+            hash: self.text_hash(),
+            lines: self.line_count(),
+            key,
+        }
+    }
+
     pub fn text_hash(&self) -> Option<&str> {
         match &self.hash {
             TextHash::Made(hash) => Some(hash),
@@ -85,4 +108,27 @@ impl Note {
             lines: self.lines,
         }
     }
+}
+
+/// What names the text of a note while it lives: its hash; while the runtime makes the hash, the
+/// path and the time of the note with the place of the text and its length (BUDGET-1).
+#[derive(Hash)]
+pub enum TextKey<'a> {
+    Hash(&'a str),
+    Place(&'a Path, DateTime<Local>, usize, usize),
+}
+
+/// The facts of a note that the screen and the root read: plain data, no reference to the note.
+pub struct Facts<'a> {
+    pub path: &'a Path,
+    pub title: &'a str,
+    pub body: &'a str,
+    pub created: Option<NaiveDate>,
+    pub modified: DateTime<Local>,
+    /// The hash of the text, none while the runtime makes it.
+    pub hash: Option<&'a str>,
+    /// The number of lines of the text.
+    pub lines: usize,
+    /// What names the text while it lives.
+    pub key: TextKey<'a>,
 }

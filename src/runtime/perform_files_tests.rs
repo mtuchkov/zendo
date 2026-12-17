@@ -61,7 +61,7 @@ fn a_large_file_opens_from_its_windows() {
     a.open_file(path.clone());
     a.focus_on(Focus::Note);
     assert!(
-        info::note(&a).is_none() && query::docs(&a).body_of(&path).is_none(),
+        info::note_facts(&a).is_none() && query::docs(&a).body_of(&path).is_none(),
         "no note holds the text"
     );
     assert!(screen(&a).contains("log line 000000"), "the head shows");

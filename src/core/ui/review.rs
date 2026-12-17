@@ -1,13 +1,13 @@
 //! The review on screen: its summary in the head of the file, and the confusing lines marked.
-use super::{App, Color, Line, Modifier, Note, Span, Style, Theme, delta, markdown};
+use super::{App, Color, Facts, Line, Modifier, Span, Style, Theme, delta, markdown};
 use crate::core::app::info;
 use crate::core::app::query;
 use crate::core::app::work::review;
 use std::iter;
 
 /// The review block under the recap: the summary, and each confusing line with why.
-pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> Vec<Line<'static>> {
-    let rel = info::rel(app, &note.path);
+pub(crate) fn review_lines(app: &App, note: &Facts, width: usize, t: &Theme) -> Vec<Line<'static>> {
+    let rel = info::rel(app, note.path);
     let dim = Style::new().fg(t.dim);
     let bar = Span::styled("▎ ", Style::new().fg(t.del));
     let reading = query::agent(app)

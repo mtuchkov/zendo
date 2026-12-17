@@ -1,11 +1,12 @@
 //! Small getters of the app state.
 use super::{
-    ALL_KEY, App, Commands, Composer, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Note, Pass,
-    Path, PathBuf, SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
+    ALL_KEY, App, Commands, Composer, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Pass, Path,
+    PathBuf, SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
 use crate::core::base_pick::BasePick;
+use crate::core::shared::note::Facts;
 use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::shared::session;
 use crate::core::side::SidePanels;
@@ -184,8 +185,9 @@ pub fn theme(app: &App) -> &Theme {
     &THEMES[app.picker.view().theme]
 }
 
-pub fn note(app: &App) -> Option<&Note> {
-    app.docs.note()
+/// The facts of the document on the screen.
+pub fn note_facts(app: &App) -> Option<Facts<'_>> {
+    app.docs.note_facts()
 }
 
 pub fn note_index(app: &App) -> Option<usize> {

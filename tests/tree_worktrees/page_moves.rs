@@ -284,7 +284,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         draw(&mut a, 100, 40);
         let before = query::docs(&a).writer().view().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
-        let note = info::note(&a).expect("the note").clone();
+        let note = info::note_facts(&a).expect("the note");
         let area = ui::layout(&a, editor::Pass::Front)
             .note_area()
             .expect("the note pane");
@@ -294,7 +294,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         let rows = stale + 3 * k..stale + 3 * (k + 1);
         a.editor(EditorMsg::Document(Box::new(DocumentChange {
             key,
-            path: note.path.clone(),
+            path: note.path.to_path_buf(),
             src,
             body: None,
             width,
@@ -315,7 +315,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
 /// The rows of read mode of `a` under the same key made current from the rows `rows`, as a page
 /// down makes them.
 fn render_rows(a: &mut Driver, rows: Range<usize>) {
-    let note = info::note(a).expect("the note").clone();
+    let note = info::note_facts(a).expect("the note");
     let area = ui::layout(a, editor::Pass::Front)
         .note_area()
         .expect("the note pane");
@@ -324,7 +324,7 @@ fn render_rows(a: &mut Driver, rows: Range<usize>) {
     let src = markdown::plain(&ui::doc_lines(a, editor::Pass::Front, &note).join("\n"));
     a.editor(EditorMsg::Document(Box::new(DocumentChange {
         key,
-        path: note.path.clone(),
+        path: note.path.to_path_buf(),
         src,
         body: None,
         width,

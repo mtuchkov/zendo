@@ -94,7 +94,7 @@ impl Peek {
     }
 
     /// The other version, when the runtime read it.
-    pub fn note(&self) -> Option<&Note> {
+    pub(super) fn note(&self) -> Option<&Note> {
         self.note.value().as_ref()
     }
 

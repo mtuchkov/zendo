@@ -262,7 +262,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     // Source lines of the selection, 1-based, for Claude to find them in the file.
     // Lines that share a row (a paragraph, or a skipped title and blank line): take the first
     // line with text that is not the title.
-    let src = info::note(app).map(|note| ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
+    let src = info::note_facts(app).map(|note| ui::doc_lines(app, Pass::Front, &note).into_owned()).unwrap_or_default();
     let text_at = |i: usize| src.get(i).is_some_and(|l| !(l.trim().is_empty() || (i == 0 && l.starts_with("# "))));
     let shown = fit::shown(app, Pass::Front);
     let lo = shown.rows.iter().rposition(|r| *r <= a).unwrap_or(0);

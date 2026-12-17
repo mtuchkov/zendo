@@ -169,8 +169,8 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
 /// The source line, the char and the text of the line under the cell `x` of the row `row` of read
 /// mode. None while the rows of the model are of another text.
 fn read_place(app: &App, row: usize, x: usize) -> Option<(usize, usize, String)> {
-    let note = info::note(app)?;
-    let src = ui::doc_lines(app, Pass::Front, note);
+    let note = info::note_facts(app)?;
+    let src = ui::doc_lines(app, Pass::Front, &note);
     let shown = fit::shown(app, Pass::Front);
     if src.is_empty() || shown.rows.len() != src.len() {
         return None;

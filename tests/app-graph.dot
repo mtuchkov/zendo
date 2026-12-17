@@ -1705,6 +1705,8 @@ digraph app {
   subgraph "cluster_core::shared::note::sums" {
     label="core::shared::note::sums";
     "core::shared::note::sums::TextHash" [label="TextHash"];
+    "core::shared::note::sums::TextKey" [label="TextKey"];
+    "core::shared::note::sums::Facts" [label="Facts"];
   }
   subgraph "cluster_core::shared::notes_repo" {
     label="core::shared::notes_repo";
@@ -5833,7 +5835,7 @@ digraph app {
   "core::app::info::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::info::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::app::info::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
-  "core::app::info::fn" -> "core::shared::note::Note" [label="uses"];
+  "core::app::info::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Profile" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::fn" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Names" [label="uses"];
@@ -8010,6 +8012,7 @@ digraph app {
   "core::docs::Docs" -> "core::logs::Out" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::Note" [label="uses"];
   "core::docs::Docs" -> "core::shared::At" [label="reads"];
   "core::docs::Docs" -> "core::shared::At" [label="uses"];
@@ -8519,6 +8522,7 @@ digraph app {
   "core::library::Library" -> "core::shared::latest::Ticket" [label="uses"];
   "core::library::Library" -> "core::shared::latest::Latest" [label="has"];
   "core::library::Library" -> "core::shared::latest::Latest" [label="reads"];
+  "core::library::Library" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::library::Library" -> "core::shared::note::Note" [label="has"];
   "core::library::Library" -> "core::shared::note::Note" [label="reads"];
   "core::library::Library" -> "core::shared::note::Note" [label="uses"];
@@ -9021,9 +9025,12 @@ digraph app {
   "core::shared::lsp::values::Occurrence" -> "core::shared::lsp::values::Access" [label="has"];
   "core::shared::lsp::values::Symbol" -> "core::shared::lsp::values::Place" [label="has"];
   "core::shared::lsp::values::Symbol" -> "core::shared::lsp::values::CallItem" [label="has"];
+  "core::shared::note::sums::Facts" -> "core::shared::note::sums::TextKey" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="reads"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="uses"];
+  "core::shared::note::Note" -> "core::shared::note::sums::TextKey" [label="uses"];
+  "core::shared::note::Note" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::shared::note::Note" -> "text::note_hash::fn" [label="uses"];
   "core::shared::note::Note" -> "text::note_names::fn" [label="uses"];
   "core::shared::note::Note" -> "text::shared::Shared" [label="has"];
@@ -9824,8 +9831,8 @@ digraph app {
   "core::ui::layout::fn" -> "core::music::model::Music" [label="reads"];
   "core::ui::layout::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
-  "core::ui::layout::fn" -> "core::shared::note::Note" [label="reads"];
-  "core::ui::layout::fn" -> "core::shared::note::Note" [label="uses"];
+  "core::ui::layout::fn" -> "core::shared::note::sums::Facts" [label="reads"];
+  "core::ui::layout::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::state::State" [label="reads"];
   "core::ui::layout::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::layout::fn" -> "core::shared::Focus" [label="uses"];
@@ -9841,8 +9848,8 @@ digraph app {
   "core::ui::layout::fn" -> "core::version::Update" [label="reads"];
   "core::ui::layout::fn" -> "text::note_names::fn" [label="uses"];
   "core::ui::layout::fn" -> "text::worktree::fn" [label="uses"];
-  "core::ui::memo::fn" -> "core::shared::note::Note" [label="reads"];
-  "core::ui::memo::fn" -> "core::shared::note::Note" [label="uses"];
+  "core::ui::memo::fn" -> "core::shared::note::sums::Facts" [label="reads"];
+  "core::ui::memo::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::memo::fn" -> "core::ui::memo::Fast" [label="uses"];
   "core::ui::memo::fn" -> "text::counts::fn" [label="uses"];
   "core::ui::memo::Memo" -> "core::ui::memo::fn" [label="uses"];
@@ -9951,8 +9958,8 @@ digraph app {
   "core::ui::read::fn" -> "core::app::version::fn" [label="uses"];
   "core::ui::read::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::read::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
-  "core::ui::read::fn" -> "core::shared::note::Note" [label="reads"];
-  "core::ui::read::fn" -> "core::shared::note::Note" [label="uses"];
+  "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="reads"];
+  "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::read::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::read::fn" -> "core::ui::code_pane::fn" [label="uses"];
   "core::ui::read::fn" -> "core::ui::frame::Frame" [label="reads"];
@@ -10020,8 +10027,8 @@ digraph app {
   "core::ui::read_plan::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::read_plan::fn" -> "core::editor::geometry::Geometry" [label="uses"];
   "core::ui::read_plan::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
-  "core::ui::read_plan::fn" -> "core::shared::note::Note" [label="reads"];
-  "core::ui::read_plan::fn" -> "core::shared::note::Note" [label="uses"];
+  "core::ui::read_plan::fn" -> "core::shared::note::sums::Facts" [label="reads"];
+  "core::ui::read_plan::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::code_pane::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::layout::fn" [label="uses"];
   "core::ui::read_plan::fn" -> "core::ui::memo::fn" [label="uses"];
@@ -10069,8 +10076,8 @@ digraph app {
   "core::ui::review::fn" -> "core::app::App" [label="uses"];
   "core::ui::review::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::review::fn" -> "core::app::work::review::fn" [label="uses"];
-  "core::ui::review::fn" -> "core::shared::note::Note" [label="reads"];
-  "core::ui::review::fn" -> "core::shared::note::Note" [label="uses"];
+  "core::ui::review::fn" -> "core::shared::note::sums::Facts" [label="reads"];
+  "core::ui::review::fn" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::ui::review::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::review::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::screen::ScreenLayout" -> "core::app::overlays::Overlay" [label="uses"];

@@ -1,6 +1,6 @@
 //! The layout: which side panels show, their widths, the top bar.
 use super::{
-    ALL_KEY, App, Cache, Focus, Frame, Line, Mode, Modifier, Note, Paragraph, Rect, Span, Style,
+    ALL_KEY, App, Cache, Facts, Focus, Frame, Line, Mode, Modifier, Paragraph, Rect, Span, Style,
     Theme, UnicodeWidthStr, draw_read, draw_write, pulse_bg, titled,
 };
 use crate::core::app::query;
@@ -229,8 +229,8 @@ fn top_path(app: &App, fr: &Cache) -> String {
                 )
             }
             // FILES-34: the path in the worktree; the head of the note names the worktree.
-            _ => info::note(app)
-                .map(|n| worktree::in_worktree(&info::rel(app, &n.path)))
+            _ => info::note_facts(app)
+                .map(|n| worktree::in_worktree(&info::rel(app, n.path)))
                 .unwrap_or_else(|| info::rel(app, &query::cfg(app).notes_dir)),
         },
     };
@@ -304,7 +304,7 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
     width
 }
 
-pub(crate) fn date_label(n: &Note) -> String {
+pub(crate) fn date_label(n: &Facts) -> String {
     let d = n.created.unwrap_or_else(|| n.modified.date_naive());
     let time = if n.created.is_none_or(|c| c == n.modified.date_naive()) {
         n.modified.format(" · %H:%M").to_string()

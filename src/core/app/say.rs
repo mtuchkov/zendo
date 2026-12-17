@@ -166,7 +166,7 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
 
 /// The mark, the source lines around it, the selected text, and the source: from the read cursor.
 fn say_in_read(app: &App) -> Place {
-    let lines = info::note(app).map(|note| ui::doc_lines(app, Pass::Front, note).into_owned()).unwrap_or_default();
+    let lines = info::note_facts(app).map(|note| ui::doc_lines(app, Pass::Front, &note).into_owned()).unwrap_or_default();
     let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
     let shown = fit::shown(app, Pass::Front);
     let to_src = |p| cursor_map::shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &refs, p);

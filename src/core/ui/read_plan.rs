@@ -1,6 +1,6 @@
 //! The read view as data: its rows from the blocks of the model, and where they are on the screen.
 use super::{
-    App, Note, Pass, ReadOf, ReadShown, Rect, code_column, column, memo, note_head, shows_code,
+    App, Facts, Pass, ReadOf, ReadShown, Rect, code_column, column, memo, note_head, shows_code,
     title_rows, window,
 };
 use crate::core::app::query;
@@ -9,6 +9,7 @@ use crate::core::editor;
 use crate::text::decor::Decor;
 use crate::text::editor::Editor;
 use std::borrow::Cow;
+use std::path::Path;
 use std::rc::Rc;
 
 /// Where the read view of the open document is in `area`, and what it shows: the same for
@@ -30,10 +31,10 @@ pub struct ReadPlan {
 
 /// The line numbers and the text column of the read view in `area`, and whether it shows code.
 pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
-    let note = info::note(app);
-    let code = note.is_some_and(|n| shows_code(&n.path));
+    let note = info::note_facts(app);
+    let code = note.as_ref().is_some_and(|n| shows_code(n.path));
     let (gut, col) = match note {
-        Some(n) if code => code_column(area, info::code_width(app), n.line_count()),
+        Some(n) if code => code_column(area, info::code_width(app), n.lines),
         _ => (Rect::default(), column(area, info::column_width(app))),
     };
     (gut, col, code)
@@ -42,7 +43,7 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
 /// The editor of the note pane when it holds `note` (DOC-1): read mode shows its text. While the
 /// user peeks at another version, the note is that version, and no editor holds it (FILES-45,
 /// FILES-47).
-pub fn held_editor<'a>(app: &'a App, pass: Pass, note: &Note) -> Option<&'a Editor> {
+pub fn held_editor<'a>(app: &'a App, pass: Pass, note: &Facts<'_>) -> Option<&'a Editor> {
     if query::docs(app).library_view().peek.is_some() {
         return None;
     }
@@ -50,16 +51,16 @@ pub fn held_editor<'a>(app: &'a App, pass: Pass, note: &Note) -> Option<&'a Edit
         .writer()
         .seen(pass)
         .held()
-        .filter(|(path, _)| *path == note.path)
+        .filter(|(path, _)| Path::new(path) == note.path)
         .map(|(_, editor)| editor)
 }
 
 /// The lines of `note` that read mode shows: the text that the note pane holds, else the text of
 /// the library. Every map of rows to source lines takes these lines (DOC-1).
-pub fn doc_lines<'a>(app: &'a App, pass: Pass, note: &Note) -> Cow<'a, [String]> {
+pub fn doc_lines<'a>(app: &'a App, pass: Pass, note: &Facts<'_>) -> Cow<'a, [String]> {
     match held_editor(app, pass, note) {
         Some(editor) => Cow::Borrowed(&editor.lines),
-        None => Cow::Owned(note.body().lines().map(str::to_string).collect()),
+        None => Cow::Owned(note.body.lines().map(str::to_string).collect()),
     }
 }
 
@@ -67,15 +68,15 @@ pub fn doc_lines<'a>(app: &'a App, pass: Pass, note: &Note) -> Cow<'a, [String]>
 /// document, the text that read mode shows, its head and the width. The style of the theme is not
 /// in them (DOC-3). The key comes from the text itself, or from the editor that holds it: the cache
 /// of the view is shared by the models of one thread, whose versions can be equal.
-pub fn read_key(app: &App, pass: Pass, note: &Note, width: usize) -> (u64, Vec<String>) {
+pub fn read_key(app: &App, pass: Pass, note: &Facts<'_>, width: usize) -> (u64, Vec<String>) {
     let t = info::theme(app);
-    let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
+    let head = note_head(app, pass, note, width, t, title_rows(note.title, width, t));
     let text: Vec<String> = head
         .iter()
         .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
         .collect();
     (
-        memo::stamp((&text, &note.path, read_body(app, pass, note), width)),
+        memo::stamp((&text, note.path, read_body(app, pass, note), width)),
         text,
     )
 }
@@ -84,10 +85,9 @@ pub fn read_key(app: &App, pass: Pass, note: &Note, width: usize) -> (u64, Vec<S
 /// that holds it. A held text with no hash of its lines, which an edit leaves, is stamped by its
 /// editor: the identity of the app, the editor and its version name one text, with no line read
 /// (BUDGET-1).
-pub fn read_body(app: &App, pass: Pass, note: &Note) -> u64 {
+pub fn read_body(app: &App, pass: Pass, note: &Facts<'_>) -> u64 {
     let seen = query::docs(app).writer().seen(pass);
-    let version =
-        |editor: &Editor| memo::stamp((info::identity(app), &note.path, editor.version()));
+    let version = |editor: &Editor| memo::stamp((info::identity(app), note.path, editor.version()));
     held_editor(app, pass, note).map_or_else(
         || memo::text_stamp(note),
         |editor| seen.held_hash().unwrap_or_else(|| version(editor)),
@@ -97,9 +97,9 @@ pub fn read_body(app: &App, pass: Pass, note: &Note) -> u64 {
 /// The rows of the read view of the open document in `area`: the ones of the model when they are
 /// of this text, head and width (DOC-2); none before the model has them, which no view renders.
 pub fn read_geometry(app: &App, pass: Pass, area: Rect) -> Option<Rc<editor::Geometry>> {
-    let note = info::note(app)?;
+    let note = info::note_facts(app)?;
     let width = usize::from(read_area(app, area).1.width);
-    let (key, _) = read_key(app, pass, note, width);
+    let (key, _) = read_key(app, pass, &note, width);
     query::docs(app)
         .writer()
         .seen(pass)
@@ -114,10 +114,12 @@ pub fn read_plan(app: &App, pass: Pass, area: Rect) -> ReadPlan {
 
 /// The read plan with the highlight of code from the cache of the view `decor` (DOC-3).
 pub(crate) fn read_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -> ReadPlan {
-    let note = info::note(app);
+    let note = info::note_facts(app);
     let (gut, col, code) = read_area(app, area);
-    let word_limit = note.map_or(DEFAULT_WORDS, |n| info::word_limit_for(app, &n.path));
-    let shown = note.map(|n| read_shown(app, pass, n, (col, word_limit), decor));
+    let word_limit = note
+        .as_ref()
+        .map_or(DEFAULT_WORDS, |n| info::word_limit_for(app, n.path));
+    let shown = note.map(|n| read_shown(app, pass, &n, (col, word_limit), decor));
     let (word_count, over_limit) = shown
         .as_ref()
         .map_or((0, None), |shown| (shown.words, shown.over_limit));
@@ -139,7 +141,7 @@ pub(crate) fn read_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) ->
 fn read_shown(
     app: &App,
     pass: Pass,
-    note: &Note,
+    note: &Facts<'_>,
     (col, word_limit): (Rect, usize),
     decor: &Decor,
 ) -> Rc<ReadShown> {
@@ -158,7 +160,7 @@ fn read_shown(
     else {
         return Rc::default();
     };
-    let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
+    let head = note_head(app, pass, note, width, t, title_rows(note.title, width, t));
     Rc::new(window(
         &ReadOf {
             kept: d.kept(),
