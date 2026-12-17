@@ -17,7 +17,7 @@ pub(super) fn call_item(item: &Value) -> CallItem {
 
 /// The item as the server gave it.
 pub(super) fn call_item_json(item: &CallItem) -> Value {
-    serde_json::from_str(item.text()).unwrap_or(Value::Null)
+    serde_json::from_str(item.json_text()).unwrap_or(Value::Null)
 }
 
 /// The letter of a `SymbolKind` of the protocol: an upper case letter for a type or a module, a

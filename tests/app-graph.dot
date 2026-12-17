@@ -2473,6 +2473,12 @@ digraph app {
     "lsp::disk::Disk" [label="Disk"];
     "lsp::disk::Free" [label="Free"];
   }
+  subgraph "cluster_lsp::group" {
+    label="lsp::group";
+    "lsp::group::Group" [label="Group"];
+    "lsp::group::Groups" [label="Groups"];
+    "lsp::group::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_lsp::messages" {
     label="lsp::messages";
     "lsp::messages::Incoming" [label="Incoming"];
@@ -2500,8 +2506,6 @@ digraph app {
     label="lsp::session";
     "lsp::session::fn" [label="fn", shape=note];
     "lsp::session::Exit" [label="Exit"];
-    "lsp::session::Group" [label="Group"];
-    "lsp::session::Groups" [label="Groups"];
     "lsp::session::Running" [label="Running"];
   }
   subgraph "cluster_lsp::start" {
@@ -10534,6 +10538,10 @@ digraph app {
   "lsp::detect::fn" -> "lsp::detect::Name" [label="uses"];
   "lsp::disk::Disk" -> "lsp::disk::fn" [label="uses"];
   "lsp::disk::Disk" -> "lsp::disk::Free" [label="uses"];
+  "lsp::group::Group" -> "lsp::group::fn" [label="uses"];
+  "lsp::group::Group" -> "procs::fn" [label="uses"];
+  "lsp::group::fn" -> "lsp::group::Groups" [label="uses"];
+  "lsp::group::fn" -> "procs::fn" [label="uses"];
   "lsp::messages::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "lsp::messages::fn" -> "lsp::messages::Incoming" [label="uses"];
   "lsp::programs::Programs" -> "lsp::programs::Server" [label="uses"];
@@ -10555,23 +10563,20 @@ digraph app {
   "lsp::session::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
   "lsp::session::fn" -> "lsp::conn::Conn" [label="reads"];
   "lsp::session::fn" -> "lsp::conn::Conn" [label="uses"];
+  "lsp::session::fn" -> "lsp::group::Group" [label="reads"];
+  "lsp::session::fn" -> "lsp::group::Group" [label="uses"];
+  "lsp::session::fn" -> "lsp::group::fn" [label="uses"];
   "lsp::session::fn" -> "lsp::messages::Incoming" [label="uses"];
   "lsp::session::fn" -> "lsp::messages::fn" [label="uses"];
   "lsp::session::fn" -> "lsp::queue::Queue" [label="uses"];
   "lsp::session::fn" -> "lsp::session::Exit" [label="uses"];
-  "lsp::session::fn" -> "lsp::session::Group" [label="reads"];
-  "lsp::session::fn" -> "lsp::session::Group" [label="uses"];
-  "lsp::session::fn" -> "lsp::session::Groups" [label="uses"];
   "lsp::session::fn" -> "lsp::session::Running" [label="reads"];
   "lsp::session::fn" -> "lsp::session::Running" [label="uses"];
   "lsp::session::fn" -> "lsp::start::Start" [label="reads"];
   "lsp::session::fn" -> "lsp::start::Start" [label="uses"];
   "lsp::session::fn" -> "lsp::tokens::Legend" [label="uses"];
   "lsp::session::fn" -> "lsp::wire::fn" [label="uses"];
-  "lsp::session::fn" -> "procs::fn" [label="uses"];
-  "lsp::session::Group" -> "lsp::session::fn" [label="uses"];
-  "lsp::session::Group" -> "procs::fn" [label="uses"];
-  "lsp::session::Running" -> "lsp::session::Group" [label="has"];
+  "lsp::session::Running" -> "lsp::group::Group" [label="has"];
   "lsp::start::Start" -> "core::shared::lsp::client::Limits" [label="has"];
   "lsp::symbols::fn" -> "core::shared::lsp::position::Encoding" [label="uses"];
   "lsp::symbols::fn" -> "core::shared::lsp::position::fn" [label="uses"];

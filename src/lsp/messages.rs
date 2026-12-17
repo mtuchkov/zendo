@@ -1,11 +1,11 @@
 //! The JSON-RPC messages between zendo and a language server (ADR 0037): the capabilities of the
 //! client, requests, notifications, and the answers to the requests of a server.
 
+use crate::core::shared::lsp::Options;
 use crate::core::shared::lsp::client::Kind;
 use crate::core::shared::lsp::position::uri;
 use serde_json::{Value, json};
 use std::path::Path;
-use crate::core::shared::lsp::Options;
 
 /// What a message of the server is.
 #[derive(Debug, PartialEq, Eq)]
@@ -52,9 +52,18 @@ pub fn notification(method: &str, params: Value) -> Value {
 pub fn reply(id: &Value, method: &str, params: &Value, root: &Path) -> Value {
     let result = match method {
         "workspace/workspaceFolders" => folders(root),
-        "window/workDoneProgress/create" | "client/registerCapability" | "client/unregisterCapability" => Value::Null,
-        "workspace/configuration" => Value::Array(vec![Value::Null; params["items"].as_array().map_or(0, Vec::len)]),
-        _ => return json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("zendo does not know {method}")}}),
+        "window/workDoneProgress/create"
+        | "client/registerCapability"
+        | "client/unregisterCapability" => Value::Null,
+        "workspace/configuration" => {
+            Value::Array(vec![
+                Value::Null;
+                params["items"].as_array().map_or(0, Vec::len)
+            ])
+        }
+        _ => {
+            return json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("zendo does not know {method}")}});
+        }
     };
     json!({"jsonrpc": "2.0", "id": id, "result": result})
 }
@@ -103,7 +112,10 @@ fn capabilities(root: &Path, pid: u32) -> Value {
 
 /// The workspace folders of the checkout `root`: the checkout alone.
 fn folders(root: &Path) -> Value {
-    let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     json!([{"uri": uri(root), "name": name}])
 }
 

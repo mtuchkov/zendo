@@ -45,7 +45,7 @@ impl CallItem {
     }
 
     /// The JSON text of the item, as the server gave it.
-    pub fn text(&self) -> &str {
+    pub fn json_text(&self) -> &str {
         &self.0
     }
 

@@ -225,14 +225,12 @@ src/docs/structure/mod_tests.rs
 src/lib.rs
 src/lsp/answers.rs
 src/lsp/answers_tests.rs
-src/lsp/conn.rs
 src/lsp/conn_answer.rs
 src/lsp/conn_tests.rs
 src/lsp/detect.rs
 src/lsp/detect_tests.rs
 src/lsp/disk.rs
 src/lsp/disk_tests.rs
-src/lsp/messages.rs
 src/lsp/messages_tests.rs
 src/lsp/mod.rs
 src/lsp/programs.rs
@@ -241,7 +239,6 @@ src/lsp/progress.rs
 src/lsp/progress_tests.rs
 src/lsp/queue.rs
 src/lsp/queue_tests.rs
-src/lsp/session.rs
 src/lsp/symbols.rs
 src/lsp/symbols_tests.rs
 src/lsp/tokens.rs

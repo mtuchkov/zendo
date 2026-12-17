@@ -30,10 +30,12 @@ mod writes;
 /// The code that becomes the core.
 const CORE: [&str; 1] = ["src/core"];
 
-/// The models outside the core that the core is to use: data and pure functions, as the core. The
-/// answers of the language servers as JSON and the links are among them; the values of the servers
-/// are in `core::shared::lsp`, and the runtime does their IO (`runtime::lsp_client`,
-/// `runtime::link_resolve`).
+/// The models outside the core that stay free of IO, a clock and a handle: data and pure functions,
+/// as the core. The windows of a large document and the links are used by the core; the parsers of
+/// the JSON answers of the language servers (`lsp::symbols`, `answers`, `progress`, `tokens`) are
+/// used by the runtime now, since the values of the servers are in `core::shared::lsp`. They stay
+/// in the list: no other check scans them, and a read of the disk or a clock there would be a
+/// defect of the same kind as one in the core.
 const MODELS: [&str; 6] = [
     "src/text/windows",
     "src/lsp/symbols.rs",
@@ -95,6 +97,11 @@ const IO: [&str; 48] = [
     "println!",
     "try_recv",
 ];
+
+/// Marks of the JSON text of a `CallItem`, which `lsp::symbols` alone makes and reads (MODEL-2): the
+/// core keeps the item whole. `json_text` has no other owner, so its mark is exact. They are not in
+/// `IO`: `lsp::symbols` is a model that the check of the models scans with `IO`.
+const CALL_ITEM_JSON: [&str; 2] = ["CallItem::new(", ".json_text()"];
 
 /// Reads of a clock (CORE-1, MSG-3).
 const CLOCK: [&str; 7] = [
@@ -313,6 +320,34 @@ fn a_core_call_of_structure_load_is_io() {
             "{call}"
         );
     }
+}
+
+// MODEL-2: the JSON text of a `CallItem` is made and read by `lsp::symbols` alone; a file
+// of the core that builds an item or reads its text breaks the mark. `json_text` has no other
+// owner, so its mark is exact.
+#[test]
+fn a_core_use_of_the_json_of_a_call_item_is_found() {
+    for call in [
+        "let i = CallItem::new(text);",
+        "let i = client::CallItem::new(text);",
+        "let t = item.json_text();",
+    ] {
+        let file = (
+            PathBuf::from("src/core/a.rs"),
+            format!("fn f() {{ {call} }}\n"),
+        );
+        assert_eq!(
+            lines_with(&with_uses(vec![file]), &CALL_ITEM_JSON),
+            [("src/core/a.rs".to_string(), 1)],
+            "{call}"
+        );
+    }
+}
+
+// MODEL-2: the code of the core does not make an item of a call and does not read its text.
+#[test]
+fn the_core_keeps_the_item_of_a_call_whole() {
+    none("makes or reads the JSON of a call item", &CALL_ITEM_JSON);
 }
 
 // CORE-1: a core call of `notes::load_all` or `disk::load_structure` reads the disk; each has a
