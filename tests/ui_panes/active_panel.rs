@@ -7,9 +7,9 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
-use zendo::agent as zendo_agent;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
+use zendo::core::shared::agent as zendo_agent;
 use zendo::core::{agent as core_agent, app as core_app, docs, library, music, tips};
 use zendo::runtime::{Driver, clock};
 

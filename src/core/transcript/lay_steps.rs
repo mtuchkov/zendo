@@ -1,7 +1,7 @@
 //! The rows of a run of tool calls in the chat with no theme: its line, the failed steps, and the
 //! open steps with their input and output (docs/zendo/activity.md: ACT-6, ACT-8;
 //! docs/zendo/interactivity.md: INTER-2; MODEL-7).
-use crate::agent::ToolState;
+use crate::core::shared::agent::ToolState;
 use crate::core::shared::ToolUse;
 use crate::text::ink::{Hue, Ink, Row, piece};
 use crate::text::markdown;

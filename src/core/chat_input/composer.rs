@@ -4,9 +4,9 @@
 #[cfg(test)]
 use super::AtKey;
 use super::{AtPick, Chip, Slash};
-use crate::agent::Attachment;
 use crate::core::shared;
 use crate::core::shared::DELTA_QUESTION;
+use crate::core::shared::agent::Attachment;
 use crate::core::shared::history::Sent;
 use crate::core::shared::question::Question;
 use crate::text::editor::Editor;

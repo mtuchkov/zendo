@@ -2,7 +2,7 @@
 //! messages, the thoughts, the tool calls and the end of a turn change the transcript of their
 //! thread. The parent routes the events of the throwaway sessions elsewhere, answers the agent,
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
-use crate::agent::{Attachment, Pick, ToolState};
+use crate::core::shared::agent::{Attachment, Pick, ToolState};
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use crate::session::Message;
 use std::ops::Range;

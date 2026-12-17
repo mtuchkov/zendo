@@ -5,7 +5,7 @@ use super::super::{COUNT_BYTES, Work, around, settles};
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use crate::core::transcript::lay::item_inked;
 use crate::core::transcript::{Msg, Threads, update};
-use crate::agent::ToolState;
+use crate::core::shared::agent::ToolState;
 use crate::testing;
 
 const KEY: &str = "(chat)";

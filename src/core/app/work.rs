@@ -32,11 +32,11 @@ pub use review::{
 };
 pub(crate) use title::{title_answered, title_on_close, titles_said};
 
-use crate::agent::Cmd;
 use crate::core::app::{
     App, Commands, ComposerMsg, DELTA_QUESTION, Focus, Mode, RecapJob, Task, chat, cmd, events,
     files_apply, fit, info, library, side_info, tree,
 };
+use crate::core::shared::agent::Cmd;
 use crate::core::shared::state::{Recap, Snapshot};
 use crate::core::shared::{RECAP_PREFIX, RecapInput};
 use crate::core::{agent, app, docs, jobs, recaps, ui, work};

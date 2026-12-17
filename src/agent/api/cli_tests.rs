@@ -140,9 +140,9 @@ fn each_question_sends_its_own_system_prompt() {
 fn claude_auth_status_tells_the_login() {
     let yes = mock_claude("in", "{\"loggedIn\": true, \"authMethod\": \"claude.ai\"}", "x");
     let no = mock_claude("out", "{\"loggedIn\": false, \"authMethod\": \"none\"}", "x");
-    assert!(api(&yes).usable());
-    assert!(!api(&no).usable());
-    assert!(!api(Path::new("/no/such/claude")).usable());
+    assert!(agent_api::usable(&api(&yes)));
+    assert!(!agent_api::usable(&api(&no)));
+    assert!(!agent_api::usable(&api(Path::new("/no/such/claude"))));
     [yes, no].iter().for_each(|p| drop(fs::remove_dir_all(p.parent().unwrap())));
 }
 

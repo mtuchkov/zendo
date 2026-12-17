@@ -368,7 +368,7 @@ fn a_placed_note_goes_up_through_the_group() {
 // light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
-    use crate::agent::api::Api;
+    use crate::core::shared::agent::api::Api;
     use crate::core::conflicts::{Found, Light, Msg as BackupMsg, News as BackupNews, Version, Versions};
     let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
     let stamp = Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };

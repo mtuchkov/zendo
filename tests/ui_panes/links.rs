@@ -11,10 +11,10 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
-use zendo::agent::Event;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, wake};
+use zendo::core::shared::agent::Event;
 use zendo::core::{app as core_app, editor, transcript};
 
 use zendo::runtime::Driver as App;

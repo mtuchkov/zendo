@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
-use zendo::agent::{self, Cmd, Event};
+use zendo::agent;
+use zendo::core::shared::agent::{Attachment, Cmd, Event};
 use zendo::runtime::test_folder;
 
 fn tmpdir(name: &str) -> PathBuf {
@@ -159,14 +160,8 @@ async fn images_and_files_go_with_the_prompt() {
         ),
         "the mock agent takes images"
     );
-    let attach = vec![
-        agent::Attachment::of(png.clone()),
-        agent::Attachment::of(md.clone()),
-    ];
-    assert!(
-        matches!(attach[0], agent::Attachment::Image(_))
-            && matches!(attach[1], agent::Attachment::File(_))
-    );
+    let attach = vec![Attachment::of(png.clone()), Attachment::of(md.clone())];
+    assert!(matches!(attach[0], Attachment::Image(_)) && matches!(attach[1], Attachment::File(_)));
     h.send(Cmd::Prompt {
         key: "a".into(),
         known: None,

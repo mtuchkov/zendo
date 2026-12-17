@@ -374,9 +374,9 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
 // once.
 #[test]
 fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
-    use crate::agent::Cmd as AgentCmd;
-    use crate::agent::api::Api;
     use crate::core::link::{Cmd as LinkCmd, Find, Msg as LinkMsg, News as LinkNews, Question};
+    use crate::core::shared::agent::Cmd as AgentCmd;
+    use crate::core::shared::agent::api::Api;
     use crate::setup::config::Kind;
     let api = Api {
         path: "claude".into(),
@@ -438,8 +438,8 @@ fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
 // the name `AskApi` that it had before the backups asked it.
 #[test]
 fn a_question_of_a_backup_to_the_light_model_that_panics_answers_its_ticket() {
-    use crate::agent::api::Api;
     use crate::core::conflicts::Cmd as BackupCmd;
+    use crate::core::shared::agent::api::Api;
     let api = Api {
         path: "claude".into(),
         model: "haiku".into(),

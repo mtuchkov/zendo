@@ -35,8 +35,8 @@
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::agent::Event;
 use crate::core::app::Msg;
+use crate::core::shared::agent::Event;
 use crate::core::{agent, background, board_link, copies, library, lsp, music, pointer, status};
 use crate::core::{syntax_ask, terms_io, tree, version, watch_limit, writes};
 

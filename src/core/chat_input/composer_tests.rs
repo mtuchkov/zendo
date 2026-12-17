@@ -1,7 +1,7 @@
 //! The composer without an app (ADR 0008).
 use super::{AtKey, Attachment, Composer, PathBuf};
-use crate::agent::Command;
 use crate::core::app::DELTA_QUESTION;
+use crate::core::shared::agent::Command;
 use crate::core::shared::history::{SavedChip, Sent};
 use crate::docs::disk;
 use crate::keys::{ChatAct, GlobalAct};

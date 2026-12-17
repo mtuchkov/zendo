@@ -4,7 +4,7 @@
 //! the keys of the action, or a click removes it. The component asks the runtime to write the
 //! keys, and the light model for free keys; the parent applies the keymap that the write left and
 //! follows the float in the stack of the overlays (COMP-3).
-use crate::agent::api::Api;
+use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Names;
 use crate::keys::{Key, KeySeq, Keymap, Pane};
 use std::path::{Path, PathBuf};

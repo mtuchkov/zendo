@@ -1,11 +1,11 @@
-use super::{Api, Image, Kind, Question, api_model, ask, content, media_type};
+use super::{Api, Image, Kind, Question, api_model, ask, content, find, media_type};
 use std::path::{Path, PathBuf};
 use std::cell::RefCell;
 
 /// `find` with the programs `progs` on the `PATH`, by name.
 fn find_with(kind: Kind, progs: &[(&str, &str)]) -> Option<Api> {
     let which = |name: &str| progs.iter().find(|(n, _)| *n == name).map(|(_, p)| PathBuf::from(p));
-    Api::find(kind, Some("haiku".into()), &which)
+    find(kind, Some("haiku".into()), &which)
 }
 
 // NAMES-15, NAMES-16, NAMES-21: the light model is the `claude` CLI on the `PATH`, for a Claude
@@ -18,7 +18,7 @@ fn the_light_model_is_claude_on_the_path() {
     assert_eq!(find_with(Kind::Claude, &[]), None, "no claude");
     assert_eq!(find_with(Kind::Codex, &claude), None, "Codex has no light model");
     assert_eq!(find_with(Kind::Other, &claude), None);
-    assert_eq!(Api::find(Kind::Claude, None, &|_| Some("/bin/claude".into())), None, "no model");
+    assert_eq!(find(Kind::Claude, None, &|_| Some("/bin/claude".into())), None, "no model");
 }
 
 // NAMES-22: zendo runs no other program for a credential: `find` looks only for `claude`, even
@@ -30,7 +30,7 @@ fn zendo_reads_no_credential_of_another_program() {
         asked.borrow_mut().push(name.to_string());
         Some(PathBuf::from(format!("/bin/{name}")))
     };
-    let api = Api::find(Kind::Claude, Some("haiku".into()), &which).unwrap();
+    let api = find(Kind::Claude, Some("haiku".into()), &which).unwrap();
     assert_eq!(api.path, PathBuf::from("/bin/claude"));
     assert_eq!(asked.into_inner(), ["claude"]);
 }

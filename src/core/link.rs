@@ -9,9 +9,9 @@ mod view;
 pub use cmd::{Cmd, Find, News, Question};
 pub use view::View;
 
-use crate::agent;
-use crate::agent::Attachment;
-use crate::agent::api::Api;
+use crate::core::shared::agent;
+use crate::core::shared::agent::Attachment;
+use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;

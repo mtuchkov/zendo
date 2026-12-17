@@ -1,7 +1,7 @@
 //! The link without an app and without an agent process (ADR 0008, COMP-4).
 use super::{AgentLink, Api, Cmd, Find, Msg, News, Out, Question};
-use crate::agent;
-use crate::agent::Attachment;
+use crate::core::shared::agent;
+use crate::core::shared::agent::Attachment;
 use crate::core::shared::profile::Kind;
 use chrono::Local;
 use std::path::PathBuf;

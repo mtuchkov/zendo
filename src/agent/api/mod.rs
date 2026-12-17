@@ -10,24 +10,12 @@ mod cli;
 
 pub use ask::{Answer, Question, ask};
 
+use crate::core::shared::agent::api::Api;
 use crate::setup::config::Kind;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::env;
-use std::collections::BTreeMap;
-
-/// The `claude` CLI that answers, and the model and the effort of its questions.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Api {
-    /// The `claude` CLI, with the login of the user, also a subscription (NAMES-21).
-    pub path: PathBuf,
-    pub model: String,
-    /// The effort of the model, as `low`: the key hints ask with low effort (REKEY-6).
-    pub effort: Option<String>,
-    /// The variables of the agents over the environment of zendo (ENV-1).
-    pub env: BTreeMap<String, String>,
-}
 
 /// An image for the question, in base64.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,20 +24,18 @@ pub struct Image {
     pub data: String,
 }
 
-impl Api {
-    /// The light model of an agent of `kind` with the name model `model`: the `claude` CLI on the
-    /// `PATH` for Claude, none for other agents (NAMES-15, NAMES-16). `which` finds a program.
-    pub fn find(kind: Kind, model: Option<String>, which: &dyn Fn(&str) -> Option<PathBuf>) -> Option<Self> {
-        if kind != Kind::Claude {
-            return None;
-        }
-        Some(Self { path: which("claude")?, model: api_model(&model?), effort: None, env: Default::default() })
+/// The light model of an agent of `kind` with the name model `model`: the `claude` CLI on the
+/// `PATH` for Claude, none for other agents (NAMES-15, NAMES-16). `which` finds a program.
+pub fn find(kind: Kind, model: Option<String>, which: &dyn Fn(&str) -> Option<PathBuf>) -> Option<Api> {
+    if kind != Kind::Claude {
+        return None;
     }
+    Some(Api { path: which("claude")?, model: api_model(&model?), effort: None, env: Default::default() })
+}
 
-    /// True when `claude auth status` reports a login (NAMES-21).
-    pub fn usable(&self) -> bool {
-        cli::logged_in(&self.path, &self.env)
-    }
+/// True when `claude auth status` reports a login (NAMES-21).
+pub fn usable(api: &Api) -> bool {
+    cli::logged_in(&api.path, &api.env)
 }
 
 /// The content blocks of a question: the image first, then the prompt.

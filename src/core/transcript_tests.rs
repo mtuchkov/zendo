@@ -1,7 +1,7 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use std::time::Duration;
-use crate::agent;
+use crate::core::shared::agent;
 use crate::core::{app, names, shared};
 use crate::core::shared::items;
 use crate::testing;
@@ -127,7 +127,7 @@ fn the_prompt_resumes_the_session_that_was_kept() {
 // several; the answer goes after the last question; a cancel ends it without picks.
 #[test]
 fn the_question_of_the_agent_takes_the_choices_of_the_user() {
-    use crate::agent::Question;
+    use crate::core::shared::agent::Question;
     let q = |many| Question { field: "f".into(), text: "which".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many, other: None };
     let mut th = Threads::default();
     th.entry("k").push(Item::Question(Box::new(app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());

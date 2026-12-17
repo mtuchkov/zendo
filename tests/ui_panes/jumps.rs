@@ -8,11 +8,11 @@ use ratatui::crossterm::event::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::agent;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs};
+use zendo::core::shared::agent;
 
 use zendo::core::editor;
 use zendo::core::editor::Msg as EditorMsg;

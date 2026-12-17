@@ -14,9 +14,10 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
-use zendo::agent::{self, AgentHandle, Cmd, Event};
+use zendo::agent::{self, AgentHandle};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
+use zendo::core::shared::agent::{Cmd, Event};
 use zendo::runtime::Driver as App;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.

@@ -7,11 +7,11 @@ use ratatui::backend::TestBackend;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
-use zendo::agent;
-use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app as core_app;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, attention, wake};
+use zendo::core::shared::agent;
+use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
 use zendo::runtime::{Driver as App, clock};
 
 /// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the

@@ -13,12 +13,13 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, time};
 use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
+use zendo::core::shared::agent;
 use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, attention, docs, editor, library, ui};
+use zendo::runtime;
 use zendo::runtime::{Driver, clock, test_folder};
 use zendo::setup::config::UserConfig;
 use zendo::text::decor::Decor;
-use zendo::{agent, runtime};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 

@@ -4,12 +4,13 @@
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::agent_in;
 use crate::core::app::{App, At, Focus, Item, Msg, Outgoing, ToolUse, chat, info, query, step};
+use crate::core::shared::agent;
 use crate::core::shared::items;
 use crate::core::transcript::laid;
 use crate::core::{app, editor, transcript, ui};
+use crate::testing;
 use crate::text::counts;
 use crate::text::decor::Decor;
-use crate::{agent, testing};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant};
@@ -319,7 +320,7 @@ fn agent_events(
     term: &mut ratatui::Terminal<TestBackend>,
     at: At,
 ) -> Vec<(&'static str, Work)> {
-    use crate::agent::{Event, ToolInfo, ToolState};
+    use crate::core::shared::agent::{Event, ToolInfo, ToolState};
     let key = info::key(app);
     let tool = |state: ToolState, title: &str| Event::Tool {
         key: key.clone(),

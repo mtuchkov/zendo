@@ -13,8 +13,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use zendo::agent::{Event, ToolState};
 use zendo::core::app::{At, Item, Msg, ViewMsg, info};
+use zendo::core::shared::agent::{Event, ToolState};
 use zendo::core::{agent, transcript};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};
@@ -305,7 +305,7 @@ const STREAM: &str = "streamed text with many words that wrap over the rows of t
 // MSG-8, LAYOUT-3: write mode with keys between the events of the agent.
 #[test]
 fn write_mode_under_a_stream() {
-    use zendo::agent::ToolState::{Done, Running};
+    use zendo::core::shared::agent::ToolState::{Done, Running};
     let mut s = vec![
         Do::Act(Pane::Read, "bottom"),
         Do::Text(STREAM),
@@ -425,7 +425,7 @@ fn the_float_under_a_stream() {
 // MSG-8, LAYOUT-3: the keys of the transcript with a tool that runs.
 #[test]
 fn the_transcript_keys_under_a_stream() {
-    use zendo::agent::ToolState::{Done, Running};
+    use zendo::core::shared::agent::ToolState::{Done, Running};
     let mut s = vec![
         Do::Act(Pane::Global, "next_pane"),
         Do::Text(STREAM),
@@ -493,7 +493,7 @@ const LONG: &str = "a longer text after the tool, with words that wrap over the 
 // is the same in the loop and with the full fit, which counts other items meanwhile.
 #[test]
 fn a_burst_of_items_under_a_stream() {
-    use zendo::agent::ToolState::Done;
+    use zendo::core::shared::agent::ToolState::Done;
     let mut s = vec![Do::Text("\n\nthe answer starts")];
     for k in 0..120 {
         let id: &'static str = Box::leak(format!("burst-{k}").into_boxed_str());

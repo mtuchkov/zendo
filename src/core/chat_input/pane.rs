@@ -3,9 +3,9 @@
 //! It asks the runtime for what an input needs (COMP-6): the input and the chip window do not
 //! know their slot, the pane does.
 use super::{Cmd, Composer, ComposerMsg, ComposerOut, EditMsg, EditOut, News};
-use crate::agent::{Attachment, Command};
 use crate::core::chat_input;
 use crate::core::chat_input::window;
+use crate::core::shared::agent::{Attachment, Command};
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{At, Chip, SESSIONS, Ticket};
 use std::collections::BTreeMap;

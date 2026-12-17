@@ -9,10 +9,10 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
-use zendo::agent;
-use zendo::agent::Attachment;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, info};
+use zendo::core::shared::agent;
+use zendo::core::shared::agent::Attachment;
 use zendo::core::ui::CHIP_DIM;
 use zendo::docs::delta;
 use zendo::runtime::Driver as App;

@@ -1,8 +1,8 @@
 //! The commands of the link for the runtime, and what the runtime tells it back (COMP-6): the
 //! agent group wraps a command in `agent::Cmd::Link`, and the runtime answers with the news of the
 //! link in the message of the group, so it does not know where the link is in the tree.
-use crate::agent;
-use crate::agent::api::Api;
+use crate::core::shared::agent;
+use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;

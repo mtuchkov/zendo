@@ -8,11 +8,11 @@ use super::tests::{
     wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer,
 };
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
-use crate::agent;
 use crate::core::app::new::tests;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
 use crate::core::docs::{PlainMsg, TreePlain};
+use crate::core::shared::agent;
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::{agent as core_agent, docs, library, tree};
 use crate::runtime::frames::Hold;

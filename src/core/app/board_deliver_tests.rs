@@ -1,12 +1,13 @@
 use super::board_send;
+use crate::board;
 use crate::board::ids;
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::side_chat::sides_msg;
 use crate::core::app::{ALL_KEY, chat, events, step};
+use crate::core::shared::agent;
 use crate::core::transcript::session_key;
 use crate::core::{agent as core_agent, link, side_chats, transcript};
-use crate::{agent, board};
 
 /// The prompts and the forks that the commands send to the agent: `F` for a fork, else the text.
 fn to_agent(cmds: &[Cmd]) -> Vec<String> {

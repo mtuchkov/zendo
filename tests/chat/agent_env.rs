@@ -11,16 +11,18 @@ use std::process::Stdio;
 use std::time::Duration;
 use std::{env, fs, process};
 use zendo::agent::api;
-use zendo::agent::api::Api;
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, info};
+use zendo::core::shared::agent::api::Api;
 use zendo::core::{app, status, transcript};
 
+use zendo::agent;
+use zendo::core::shared::agent::Event;
 use zendo::runtime::{Driver as App, clock, test_folder};
+use zendo::session;
 use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
 use zendo::text::zendo_dir;
-use zendo::{agent, session};
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
@@ -207,7 +209,7 @@ fn the_light_model_gets(base: &Path, env: &AgentEnv, want: &str) {
         effort: None,
         env: env.vars.clone(),
     };
-    assert!(api.usable());
+    assert!(api::usable(&api));
     assert_eq!(
         api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(),
         Ok("ok")
@@ -247,7 +249,7 @@ fn save(a: &App, root: &Path) {
 fn session_told(a: &mut App, key: &str, id: &str) {
     a.open_panel();
     ask_slow(a);
-    a.on_agent(agent::Event::Session {
+    a.on_agent(Event::Session {
         key: key.into(),
         id: id.into(),
         resumed: false,

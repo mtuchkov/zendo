@@ -1,10 +1,10 @@
 //! The change of a key in the root: what the root adds to the commands of the component.
 use super::{App, Cmd, KeyEvent, RekeyMsg};
-use crate::agent::api::Api;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{fit, step};
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
+use crate::core::shared::agent::api::Api;
 use crate::keys::Pane;
 use crate::{keys, testing};
 use ratatui::crossterm::event::KeyCode;

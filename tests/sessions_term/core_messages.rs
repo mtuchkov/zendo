@@ -16,6 +16,7 @@ use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
+use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::note::Note;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
@@ -32,7 +33,7 @@ use zendo::session::Snap;
 use zendo::setup::config::UserConfig;
 use zendo::setup::state::load as load_state;
 use zendo::text::decor::Decor;
-use zendo::{agent as zendo_agent, runtime, session};
+use zendo::{runtime, session};
 
 fn screen(app: &mut App, at: core_app::At) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
@@ -504,7 +505,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
 /// writes into a note and leaves write mode, the agent tells its name and says something, and
 /// ticks pass. Each message has its time.
 fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(Msg, core_app::At)> {
-    use zendo::agent::Event;
+    use zendo::core::shared::agent::Event;
     let after = |ms: u64| {
         let mut at = start;
         at.instant += Duration::from_millis(ms);

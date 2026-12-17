@@ -12,10 +12,11 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
 use super::sink::Sink;
-use crate::agent::{AgentHandle, Event};
+use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
+use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent as core_agent, app, docs, find, link, music as core_music, terms_io};
 use crate::session::{Resume, Sessions};

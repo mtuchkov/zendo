@@ -1,6 +1,6 @@
 use super::{Duration, Instant, Item, SCAN_AFTER, Thread, exec_step, ran, scan_wanted};
-use crate::agent::ToolState;
 use crate::core::shared::ToolUse;
+use crate::core::shared::agent::ToolState;
 
 // BG-1, BG-7: the time of a process, as a line says it.
 #[test]

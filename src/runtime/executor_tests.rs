@@ -6,18 +6,19 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Context, Executor};
 use crate::agent::AgentHandle;
-use crate::agent::api::Api;
 use crate::core::app::cmd::own_text::OwnText;
 use crate::core::app::{Cmd, Msg, Own, Task};
+use crate::core::shared::agent;
+use crate::core::shared::agent::api::Api;
 use crate::core::{
     agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
 };
 use crate::keys;
 use crate::runtime::{digest, test_folder};
+use crate::telemetry;
 use crate::testing::waits::{Signal, WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
-use crate::{agent, telemetry};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;

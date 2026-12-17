@@ -12,6 +12,7 @@ use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
+use crate::core::shared::agent::api::Api;
 use crate::core::{agent, agent_log, app, background as core_background, chat_input as core_chat_input, codex_trust as core_codex_trust, conflicts, copies as core_copies, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::core::shared::LogFailure;
@@ -268,15 +269,14 @@ fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
 /// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
 /// (NAMES-21), and the answer to one question.
 fn link(ask: core_link::Cmd) -> Option<core_link::News> {
-    use crate::agent::api::Api;
     use crate::core::link::{Cmd as Ask, Find, News, Question};
     let news = match ask {
         Ask::StartAgent { .. } | Ask::Agent(_) => return None,
         Ask::FindApi(Find { kind, names, hints, env }) => {
-            let find = |model| Api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
+            let find = |model| api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
             News::ApiFound { names: find(names), hints: find(hints) }
         }
-        Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(Api::usable)),
+        Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(api::usable)),
         Ask::AskApi { api, question, prompt, image } => {
             let asked = match &question {
                 Question::Name { n, id } => api::Question::Name { n: *n, id: id.clone() },
@@ -414,7 +414,7 @@ fn rekey<A>(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Source
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
 /// changes, or its error: the news of the backups (WRITE-20, COMP-6).
-pub(super) fn explained(api: &api::Api, ticket: u64, prompt: &str) -> conflicts::News {
+pub(super) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
     let answer = api::ask(api, &api::Question::Lost(ticket), prompt, None);
     conflicts::News::Explained { ticket, answer }
 }

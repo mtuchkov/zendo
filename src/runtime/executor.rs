@@ -14,11 +14,12 @@ use super::writer::{Does, Writer};
 #[cfg(test)]
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
+use crate::core::shared::agent::Event;
 #[cfg(test)]
 use crate::core::shared::disk::{Look, Seen};
 use crate::core::{agent as core_agent, app, docs, library, link, tree, writes};
+use crate::telemetry;
 use crate::text::decor::{Decor, Highlight};
-use crate::{agent, telemetry};
 use std::cell::RefCell;
 use std::{mem, thread};
 #[cfg(test)]
@@ -224,7 +225,7 @@ impl Executor {
                 Release::NotSent { key, why } => {
                     self.tell(core_agent::Msg::QuestionNotSent { key, why })
                 }
-                Release::Stopped(key) => self.tell(agent::Event::TurnEnd {
+                Release::Stopped(key) => self.tell(Event::TurnEnd {
                     key,
                     stop: "cancelled".into(),
                 }),

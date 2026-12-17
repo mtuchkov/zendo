@@ -12,9 +12,9 @@ use ratatui::crossterm::event::{
 use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
-use zendo::agent::Event;
 use zendo::core::app::query;
 use zendo::core::app::{At, Focus, Item, Msg, ViewMsg, info};
+use zendo::core::shared::agent::Event;
 use zendo::core::{agent, transcript};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};

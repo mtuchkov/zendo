@@ -1,6 +1,6 @@
 //! The messages, the commands and the out-messages of the change of a key (COMP-3, COMP-6).
 use super::{FloatButton, KeyTarget};
-use crate::agent::api::Api;
+use crate::core::shared::agent::api::Api;
 use crate::keys::{KeySeq, Keymap};
 use ratatui::crossterm::event::KeyEvent;
 use std::path::PathBuf;

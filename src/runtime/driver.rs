@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 
 use super::clock;
 use super::perform::{Context, perform};
-use crate::agent::Event;
+use crate::core::shared::agent::Event;
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rekey};

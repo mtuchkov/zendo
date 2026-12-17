@@ -1,6 +1,6 @@
 //! The constructors of the commands of the docs group and of the agent group (COMP-5).
-use crate::agent::Cmd as AgentCmd;
 use crate::core::app::Cmd;
+use crate::core::shared::agent::Cmd as AgentCmd;
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, chat_input, docs, editor, find, link, side_chats};
 

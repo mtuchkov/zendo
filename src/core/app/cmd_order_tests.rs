@@ -1,7 +1,7 @@
 use super::{Cmd, SafeCmd};
-use crate::agent::api::Api;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::Latest;
+use crate::core::shared::agent::api::Api;
 use crate::keys;
 use crate::keys::Pane;
 

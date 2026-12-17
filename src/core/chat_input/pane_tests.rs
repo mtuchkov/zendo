@@ -1,8 +1,8 @@
 //! The chat pane alone (COMP-4).
 use super::{ChatPane, Cmd, ComposerMsg, EditMsg, Msg, News, Out};
-use crate::agent as crate_agent;
-use crate::agent::Attachment;
 use crate::core::chat_input::window;
+use crate::core::shared::agent as crate_agent;
+use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
 use crate::core::shared::state::InputDraft;
 use crate::testing;

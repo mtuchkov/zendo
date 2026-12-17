@@ -40,7 +40,8 @@ use setup::{fix_adapter, notes_repo_check};
 pub use upgrade::{help_version, installed_commit, is_zendo_repo, local_clone, update_available, upgrade, version_line};
 use upgrade::AFTER_UPGRADE;
 
-use crate::agent::{self, Cmd, Event};
+use crate::agent;
+use crate::core::shared::agent::{Cmd, Event};
 use crate::setup::config::{self, SYSTEM_CA, Source, UserConfig};
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
