@@ -1,9 +1,5 @@
 use super::{LargeDocs, Msg, News, Out, Shape, Step};
-use crate::core::app::new::tests;
-use crate::core::app::step;
 use crate::core::docs::large::{LargeCmd, Part, Scan};
-use crate::core::{app, docs};
-use crate::testing;
 use crate::text::windows::LineIndex;
 
 const SHAPE: Shape = Shape {
@@ -114,43 +110,5 @@ fn the_large_documents_ask_with_their_own_out_messages() {
     assert!(
         matches!(&start[..], [Out::Flash(words)] if !words.is_empty()),
         "write mode waits for the scan: {start:?}"
-    );
-}
-
-// DOC-28 (A6b read off the loop), A6W-34, COMP-6: an answer of the runtime goes from `step`
-// through the news of the docs group to the owner of its document, which asks for its first
-// reads.
-#[test]
-fn an_answer_goes_through_the_step_to_its_owner() {
-    let at = testing::now();
-    let mut app = tests::app();
-    let open = tests::docs_in(&mut app).update(
-        docs::Msg::Large(Msg::Open {
-            path: "/docs/big.md".into(),
-            shape: SHAPE,
-        }),
-        at,
-    );
-    let scan = open
-        .into_iter()
-        .find_map(|out| {
-            if let docs::Out::Large(Out::Do(ask @ LargeCmd::Index { .. })) = out {
-                Some(ask)
-            } else {
-                None
-            }
-        })
-        .expect("the scan");
-    let answer = app::Msg::docs(indexed(&scan, 7));
-    let cmds = step::update(&mut app, answer, at);
-    assert!(
-        cmds.iter().any(|cmd| matches!(
-            cmd,
-            app::Cmd::Large(LargeCmd::Read {
-                part: Part::Head,
-                ..
-            })
-        )),
-        "{cmds:?}"
     );
 }

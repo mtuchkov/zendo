@@ -667,3 +667,39 @@ fn a_move_while_the_place_of_an_open_waits_drops_the_place() {
         "the place of the other document"
     );
 }
+
+// DOC-28, COMP-6: an answer of the runtime goes from `step` through the news of the docs group to
+// the owner of its document, which asks for its first reads.
+#[test]
+fn an_answer_goes_through_the_step_to_its_owner() {
+    let mut app = tests::app();
+    let shape = windows::Shape {
+        budget: BUDGET,
+        margin: windows::MARGIN,
+    };
+    let open = tests::docs_in(&mut app).update(
+        docs::Msg::Large(large::Msg::Open {
+            path: "/docs/big.md".into(),
+            shape,
+        }),
+        testing::now(),
+    );
+    let scan = open
+        .into_iter()
+        .find_map(|out| match out {
+            docs::Out::Large(large::Out::Do(ask @ large::LargeCmd::Index { .. })) => Some(ask),
+            _ => None,
+        })
+        .expect("the scan");
+    let cmds = step(&mut app, answer(&scan, &text(7)));
+    assert!(
+        asks(&cmds).iter().any(|ask| matches!(
+            ask,
+            large::LargeCmd::Read {
+                part: large::Part::Head,
+                ..
+            }
+        )),
+        "{cmds:?}"
+    );
+}
