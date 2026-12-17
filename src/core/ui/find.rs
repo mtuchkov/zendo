@@ -290,7 +290,14 @@ fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &The
     };
     let (inner, width) = (preview_column(app, area), kept.width());
     let height = usize::from(inner.height);
-    let head = note_head(app, pass, note, width, t, title_rows(&note.title, width, t));
+    let head = note_head(
+        app,
+        pass,
+        &note.facts(),
+        width,
+        t,
+        title_rows(&note.title, width, t),
+    );
     let line = find.preview.and_then(|p| p.line);
     let row = line
         .filter(|l| *l < kept.line_count())

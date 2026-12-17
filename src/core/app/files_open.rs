@@ -120,7 +120,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // document opens (the library keeps it, DOC-12); in a large document, until its scan counted
     // its lines (A6W-92).
     let large = large::lines(app);
-    if (info::note(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() {
+    if (info::note_facts(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() {
         return;
     }
     let place = library::take_place(app, cmds);
@@ -153,7 +153,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
             files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::SetPlace { scroll, row, col }));
             // The key of the rows is a hash, almost never 0: the first rows of a known width put the
             // cursor on its place in the text.
-            let place = text.zip(info::note(app)).map(|(cursor, note)| TextPlace::at(note.path.clone(), 0, cursor));
+            let place = text.zip(info::note_facts(app)).map(|(cursor, note)| TextPlace::at(note.path.to_path_buf(), 0, cursor));
             place.into_iter().for_each(|at| files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Remember(at))));
         }
     }
@@ -175,8 +175,8 @@ fn to_name(app: &mut App, cmds: &mut Commands, line: usize, column: usize) {
         return;
     }
     let shown = fit::shown(app, Pass::Front);
-    let Some(note) = info::note(app) else { return };
-    let src = ui::doc_lines(app, Pass::Front, note);
+    let Some(note) = info::note_facts(app) else { return };
+    let src = ui::doc_lines(app, Pass::Front, &note);
     let (row, col) = cursor_map::source_to_shown_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], (line, column));
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }

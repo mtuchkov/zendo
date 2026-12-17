@@ -2911,17 +2911,17 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
     );
     typ(&mut a, "y");
     let before = counts::lines_hashed();
-    let open = info::note(&a).expect("the note is open");
-    let (key, _) = ui::read_key(&a, editor::Pass::Front, open, 80);
+    let open = info::note_facts(&a).expect("the note is open");
+    let (key, _) = ui::read_key(&a, editor::Pass::Front, &open, 80);
     assert_eq!(
         counts::lines_hashed(),
         before,
         "the key hashes no line of the editor"
     );
     typ(&mut a, "z");
-    let open = info::note(&a).expect("the note is open");
+    let open = info::note_facts(&a).expect("the note is open");
     assert_ne!(
-        ui::read_key(&a, editor::Pass::Front, open, 80).0,
+        ui::read_key(&a, editor::Pass::Front, &open, 80).0,
         key,
         "a new version has a new key"
     );
@@ -2958,7 +2958,7 @@ async fn two_apps_with_one_version_of_other_texts_have_other_read_keys() {
         ui::read_key(
             a,
             editor::Pass::Front,
-            info::note(a).expect("the note is open"),
+            &info::note_facts(a).expect("the note is open"),
             80,
         )
         .0

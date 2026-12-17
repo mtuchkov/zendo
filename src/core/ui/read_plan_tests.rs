@@ -1,6 +1,6 @@
 //! The key of the rows of the read view in the model (DOC-2), and the head of a note before the
 //! fit of a change.
-use super::{App, Note, read_area, read_key};
+use super::{App, read_area, read_key};
 use crate::core::app::new::tests;
 use crate::core::app::new::tests::state_in;
 use crate::core::app::query;
@@ -8,6 +8,7 @@ use crate::core::app::{Cmd, Focus, Msg, fit, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::editor::Msg as EditorMsg;
 use crate::core::shared::FileRequest;
+use crate::core::shared::note::Note;
 use crate::core::shared::state::Recap;
 use crate::core::{docs, editor, library, pointer, ui, work};
 use crate::testing;
@@ -34,7 +35,7 @@ fn note(body: &str) -> Note {
 fn each_change_of_the_text_or_the_head_gives_another_key() {
     let mut app = tests::app();
     let (open, done) = (note("# A\n\n- [ ] tea\n"), note("# A\n\n- [x] tea\n"));
-    let key = |app: &App, n: &Note| read_key(app, editor::Pass::Front, n, 60).0;
+    let key = |app: &App, n: &Note| read_key(app, editor::Pass::Front, &n.facts(), 60).0;
     assert_ne!(key(&app, &open), key(&app, &done), "a checked task");
     let recap = |text: &str| Recap {
         text: text.into(),
@@ -139,7 +140,7 @@ pub(crate) fn screen(app: &mut App, (width, height): (u16, u16)) -> Vec<String> 
 
 /// The head of the read view of the note that shows, as the fit of the model asks for it.
 fn head_now(app: &App) -> String {
-    let note = info::note(app).expect("the note").clone();
+    let note = info::note_facts(app).expect("the note");
     let area = ui::layout(app, editor::Pass::Front)
         .note_area()
         .expect("the note pane");

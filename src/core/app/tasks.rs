@@ -17,8 +17,8 @@ pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usiz
     if !under.is_some_and(|c| c == TASK_OPEN || c == TASK_DONE) {
         return false;
     }
-    let Some(note) = info::note(app) else { return false };
-    let (path, mut lines) = (note.path.clone(), ui::doc_lines(app, Pass::Front, note).into_owned());
+    let Some(note) = info::note_facts(app) else { return false };
+    let (path, mut lines) = (note.path.to_path_buf(), ui::doc_lines(app, Pass::Front, &note).into_owned());
     let shown = fit::shown(app, Pass::Front);
     let hit = (0..lines.len()).find(|i| shown.rows.get(*i) == Some(&at) && task_box(&lines[*i]).is_some());
     let Some(i) = hit else { return false };

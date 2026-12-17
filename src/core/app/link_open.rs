@@ -148,8 +148,8 @@ pub(crate) fn open_link_at_reader(app: &mut App, cmds: &mut Commands, or: NoLink
 /// The place of the read cursor in the source: the document, the text of the line, the line and
 /// the char, from 0. None while the rows of the model are of another text.
 pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
-    let note = info::note(app)?;
-    let src = ui::doc_lines(app, Pass::Front, note);
+    let note = info::note_facts(app)?;
+    let src = ui::doc_lines(app, Pass::Front, &note);
     let shown = fit::shown(app, Pass::Front);
     // The rows of the model must be of this document.
     if src.is_empty() || shown.rows.len() != src.len() {
@@ -163,7 +163,7 @@ pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
         app.docs.writer().view().cursor(),
     );
     Some((
-        note.path.clone(),
+        note.path.to_path_buf(),
         src.get(line).cloned().unwrap_or_default(),
         line,
         col,

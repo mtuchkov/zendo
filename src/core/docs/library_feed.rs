@@ -6,7 +6,7 @@ use super::{Docs, Out};
 use crate::core::conflicts::Msg as ConflictsMsg;
 use crate::core::library::{Msg, News, Out as LibraryOut};
 use crate::core::shared::At;
-use crate::core::shared::note::Note;
+use crate::core::shared::note::{Facts, Note};
 use crate::core::{editor, library, shared};
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
@@ -163,9 +163,10 @@ impl Docs {
         self.library.view()
     }
 
-    /// The document on the screen: the version that a held key shows, else the open one.
-    pub fn note(&self) -> Option<&Note> {
-        self.library.note()
+    /// The facts of the document on the screen: the version that a held key shows, else the open
+    /// one.
+    pub fn note_facts(&self) -> Option<Facts<'_>> {
+        self.library.note_facts()
     }
 
     /// The place of the open document among the documents.

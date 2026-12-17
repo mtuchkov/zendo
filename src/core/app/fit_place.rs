@@ -10,10 +10,10 @@ use std::path::PathBuf;
 /// width or text, put the cursor and the selection back on their places; a message of the reader
 /// that moved the cursor in the update forgets its place, and the place follows the cursor.
 pub(super) fn keep_text_place(app: &mut App, cmds: &mut Commands, pass: Pass, shown: &editor::Geometry) {
-    let Some(note) = info::note(app) else { return };
-    let doc = note.path.clone();
+    let Some(note) = info::note_facts(app) else { return };
+    let doc = note.path.to_path_buf();
     // The lines as they are: no list of them is made for a key (BUDGET-1).
-    let lines = ui::doc_lines(app, pass, note);
+    let lines = ui::doc_lines(app, pass, &note);
     let src: &[String] = &lines;
     let view = app.docs.writer().seen(pass).view();
     // A render of a window that left the rows of the cursor and of the other end as they were

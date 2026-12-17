@@ -424,7 +424,7 @@ async fn a_pause_asks_nothing_while_another_version_shows() {
     let mut a = frozen(&p).await;
     key(&mut a, KeyCode::Char('m'));
     until(&mut a, "the peek of the note", |a| {
-        query::docs(a).library_view().peek.is_some() && query::docs(a).note().is_some()
+        query::docs(a).library_view().peek.is_some() && query::docs(a).note_facts().is_some()
     })
     .await;
     let (x, y) = cell_of(&mut a, "Other::new", 2);

@@ -140,11 +140,11 @@ fn draw_spec_buttons(
     head_rows: &[String],
 ) {
     let pass = fr.pass;
-    if let Some(n) = info::note(app).filter(|n| {
+    if let Some(n) = info::note_facts(app).filter(|n| {
         query::docs(app).writer().seen(pass).float().is_none()
-            && query::docs(app).writer().seen(pass).path() == Some(&n.path)
+            && query::docs(app).writer().seen(pass).path() == Some(&n.path.to_path_buf())
     }) {
-        draw_spec_button(f, app, fr, t, col, n, head_rows);
+        draw_spec_button(f, app, fr, t, col, &n, head_rows);
     }
     if let Some(date) = query::docs(app)
         .writer()

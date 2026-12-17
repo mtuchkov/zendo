@@ -12,7 +12,7 @@ use std::rc::Rc;
 /// document, its head and the width, and only the blocks that changed render again, up to the
 /// screen and the margin (DOC-2, DOC-7, DOC-8, DOC-10). The view draws its window from them.
 pub(super) fn fit_document(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect) -> Option<Rc<editor::Geometry>> {
-    let Some(note) = info::note(app) else {
+    let Some(note) = info::note_facts(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
         if app.docs.writer().seen(pass).document().is_some() && app.docs.library_view().peek.is_none() {
             files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::NoDocument));
@@ -20,7 +20,7 @@ pub(super) fn fit_document(app: &mut App, cmds: &mut Commands, pass: Pass, area:
         return None;
     };
     let read = ui::read_area(app, area).1;
-    let (key, head) = ui::read_key(app, pass, note, usize::from(read.width));
+    let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
     if app.docs.writer().seen(pass).document().is_none_or(|d| d.key() != key) {
         let rows = window_of(app, pass, usize::from(read.height));
         send_read(app, cmds, pass, (key, head), read, rows);
@@ -48,9 +48,9 @@ pub(super) fn fit_read_window(app: &mut App, cmds: &mut Commands, pass: Pass, ar
 /// Read mode: when the rows `check` of the view meet a block that is not current, the model makes
 /// the blocks of the rows `rows` current; its new rows, none when it did not (DOC-25).
 pub(super) fn read_rows_current(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect, check: Range<usize>, rows: Range<usize>) -> Option<Rc<editor::Geometry>> {
-    let note = info::note(app)?;
+    let note = info::note_facts(app)?;
     let read = ui::read_area(app, area).1;
-    let (key, head) = ui::read_key(app, pass, note, usize::from(read.width));
+    let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
     let body = |r: Range<usize>| r.start.saturating_sub(head.len())..r.end.saturating_sub(head.len());
     let current = app.docs.writer().seen(pass).document().filter(|d| d.key() == key).map(|d| d.kept().current_in(body(check)))?;
     if current {
@@ -101,15 +101,15 @@ fn keep_read_places(app: &mut App, cmds: &mut Commands, pass: Pass, (row, cursor
 /// A render of a window under the same key copies no line: the model has the text (D22-3); nor
 /// does a new head or width of the text of before, as the recap shown or a resize (BUDGET-1).
 fn send_read(app: &mut App, cmds: &mut Commands, pass: Pass, (key, head): (u64, Vec<String>), read: Rect, rows: Range<usize>) {
-    let Some(note) = info::note(app) else { return };
-    let stamp = ui::read_body(app, pass, note);
+    let Some(note) = info::note_facts(app) else { return };
+    let stamp = ui::read_body(app, pass, &note);
     let same = app.docs.writer().seen(pass).document().is_some_and(|d| (d.key() == key || d.body() == Some(stamp)) && d.path() == note.path);
     // A text that the note pane holds is read from its editor (DOC-1).
-    let held = ui::held_editor(app, pass, note).is_some();
-    let lines = |app| ui::doc_lines(app, pass, note).iter().map(|line| (line.clone(), markdown::Mark::None)).collect();
+    let held = ui::held_editor(app, pass, &note).is_some();
+    let lines = |app| ui::doc_lines(app, pass, &note).iter().map(|line| (line.clone(), markdown::Mark::None)).collect();
     let src = if same || held { Vec::new() } else { lines(app) };
-    let body = Some(DocumentBody { stamp, held, plain: plain(app, note.body().len()) });
-    let change = DocumentChange { key, path: note.path.clone(), src, body, width: usize::from(read.width), head, limit: Some(rows), live: None };
+    let body = Some(DocumentBody { stamp, held, plain: plain(app, note.body.len()) });
+    let change = DocumentChange { key, path: note.path.to_path_buf(), src, body, width: usize::from(read.width), head, limit: Some(rows), live: None };
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Document(Box::new(change))));
 }
 
@@ -200,7 +200,7 @@ fn send(app: &mut App, cmds: &mut Commands, pass: Pass, (key, col): (u64, Rect),
     let path = app.docs.writer().seen(pass).path().cloned().unwrap_or_default();
     let live = Some(ui::live_at(app, pass));
     // Write mode names no stamp; the size of the note says whether it shows as plain rows.
-    let len = info::note(app).filter(|note| note.path == path).map_or(0, |note| note.body().len());
+    let len = info::note_facts(app).filter(|note| note.path == path).map_or(0, |note| note.body.len());
     let body = Some(DocumentBody { plain: plain(app, len), ..Default::default() });
     let change = DocumentChange { key, path, src: Vec::new(), body, width: usize::from(col.width), head: vec![], limit: Some(rows), live };
     editor_msg(app, cmds, pass, editor::Msg::Written(Box::new(change)));

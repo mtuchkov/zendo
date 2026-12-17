@@ -198,7 +198,7 @@ fn a_large_document_shows_loading_rows_then_its_text() {
         matches!(&scan[..], [large::LargeCmd::Index { known: None, .. }]),
         "one scan: {scan:?}"
     );
-    assert!(info::note(&app).is_none(), "no note holds the text");
+    assert!(info::note_facts(&app).is_none(), "no note holds the text");
     assert!(loading(&mut app) && !shows(&mut app, 0));
     let reads = asks(&step(&mut app, answer(&scan[0], &text)));
     assert!(loading(&mut app), "the reads wait");

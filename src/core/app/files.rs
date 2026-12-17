@@ -52,12 +52,12 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unpin));
     if new {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::StartNew));
-    } else if let Some(n) = info::note(app) {
+    } else if let Some(n) = info::note_facts(app) {
         // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
         // pane holds stays in its editor, with no copy (BUDGET-1).
-        let held = app.docs.writer().float().is_none() && ui::held_editor(app, Pass::Front, n).is_some();
-        let text = || ui::doc_lines(app, Pass::Front, n).join("\n").trim_end_matches('\n').to_string();
-        let start = if held { editor::Msg::StartHeld } else { editor::Msg::StartOn { text: text(), path: n.path.clone() } };
+        let held = app.docs.writer().float().is_none() && ui::held_editor(app, Pass::Front, &n).is_some();
+        let text = || ui::doc_lines(app, Pass::Front, &n).join("\n").trim_end_matches('\n').to_string();
+        let start = if held { editor::Msg::StartHeld } else { editor::Msg::StartOn { text: text(), path: n.path.to_path_buf() } };
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(start));
         undo::resume_log(app, cmds);
         cursor_map::cursor_to_editor(app, cmds);

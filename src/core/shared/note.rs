@@ -6,6 +6,7 @@ use crate::text::shared;
 use chrono::{DateTime, Local, NaiveDate};
 use std::path::{Path, PathBuf};
 use sums::TextHash;
+pub use sums::{Facts, TextKey};
 
 mod sums;
 

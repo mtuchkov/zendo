@@ -221,10 +221,10 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         }
 
         _ if themes.list.is_some() => THEMES[themes.theme].name.to_string(),
-        _ if info::note(app).is_some() && fr.word_limit > 0 => {
+        _ if info::note_facts(app).is_some() && fr.word_limit > 0 => {
             format!("{} / {} words", fr.word_count, fr.word_limit)
         }
-        _ => info::note(app)
+        _ => info::note_facts(app)
             .map(|_| format!("{} words", fr.word_count))
             .unwrap_or_default(),
     }

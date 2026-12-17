@@ -4,7 +4,7 @@
 //! component: a change in the chat, the sessions or the focus goes to its parent as an `Out`, its
 //! commands go up as `Out::Do`, and the runtime answers them with its news (COMP-3, COMP-6). The
 //! file actions are in `ops.rs` and `new.rs`, what it gives the tree in `structure.rs`.
-use crate::core::shared::note::{Note, Store};
+use crate::core::shared::note::{Facts, Note, Store};
 use crate::core::shared::structure::Structure;
 use crate::core::shared::{At, Latest, Place, Ticket};
 use peek::Peek;
@@ -168,12 +168,17 @@ impl Library {
     }
 
     /// The document on the screen: the version that a held key shows, else the open one.
-    pub fn note(&self) -> Option<&Note> {
+    fn note(&self) -> Option<&Note> {
         if self.peek.on().is_some() {
             return self.peek.note();
         }
         let p = self.current.as_ref()?;
         self.notes().iter().find(|n| &n.path == p)
+    }
+
+    /// The facts of the document on the screen (VIEW-1).
+    pub fn note_facts(&self) -> Option<Facts<'_>> {
+        self.note().map(Note::facts)
     }
 
     pub fn note_index(&self) -> Option<usize> {

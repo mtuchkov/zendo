@@ -116,7 +116,7 @@ use crate::core::app::{
     selection as app_selection, wake,
 };
 pub use crate::core::editor::Pass;
-use crate::core::shared::note::Note;
+use crate::core::shared::note::Facts;
 use crate::core::ui::theme::{THEMES, Theme};
 use crate::docs::delta;
 use crate::text::code;

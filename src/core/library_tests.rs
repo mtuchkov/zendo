@@ -1880,3 +1880,71 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
         "a large file asks for a load"
     );
 }
+
+/// The `pub` functions that read the files under `src/core` of `names`, with the text of each.
+fn getters_of(names: &[&str]) -> Vec<(String, String)> {
+    fn walk(p: &path::Path, out: &mut Vec<path::PathBuf>) {
+        if p.is_dir() {
+            for e in fs::read_dir(p).unwrap().flatten() {
+                walk(&e.path(), out);
+            }
+        } else if p.extension().is_some_and(|e| e == "rs") {
+            out.push(p.to_path_buf());
+        }
+    }
+    let base = path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core");
+    let mut files = Vec::new();
+    names.iter().for_each(|n| walk(&base.join(n), &mut files));
+    files
+        .iter()
+        .filter(|f| !f.to_string_lossy().ends_with("_tests.rs"))
+        .map(|f| (f.display().to_string(), fs::read_to_string(f).unwrap()))
+        .collect()
+}
+
+// COMP-2: the root reads the facts of the open note (its path, text, title and times) by the
+// questions of the library, and no getter of the library, of the docs group or of `info` hands
+// out the `Note` of a child.
+#[test]
+fn no_getter_hands_the_root_a_note() {
+    let found: Vec<String> =
+        getters_of(&["library.rs", "library", "docs", "docs.rs", "app/info.rs"])
+            .into_iter()
+            .flat_map(|(file, text)| {
+                text.lines()
+                    .filter(|l| {
+                        let l = l.trim_start();
+                        l.starts_with("pub fn ") || l.starts_with("pub(crate) fn ")
+                    })
+                    .filter(|l| {
+                        l.split("->").nth(1).is_some_and(|r| {
+                            r.contains("&Note")
+                                || r.contains("&'a Note")
+                                || r.contains("&Vec<Note>")
+                        })
+                    })
+                    .map(|l| format!("{file}: {}", l.trim()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+    assert_eq!(found, Vec::<String>::new(), "getters that hand out a Note");
+}
+
+// VIEW-1: the facts of the document on the screen are plain data of the open note: its path,
+// text, title and number of lines, and none with no note.
+#[test]
+fn the_facts_of_the_open_note_are_its_path_text_and_lines() {
+    let (root, mut f) = repo("facts");
+    let first = root.join("docs/a.md");
+    open_now(&mut f, first.clone());
+    let facts = f.note_facts().expect("the facts of the open note");
+    assert_eq!(
+        (facts.path, facts.body, facts.lines),
+        (first.as_path(), "# A\n\nfirst\n", 3),
+        "the facts are those of the open note"
+    );
+    assert_eq!(facts.title, "A");
+    f.current = None;
+    assert!(f.note_facts().is_none(), "no note, no facts");
+    let _ = fs::remove_dir_all(&root);
+}

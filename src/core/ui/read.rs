@@ -3,7 +3,7 @@ use super::read_head::recap_lines;
 use super::read_hints::draw_no_notes;
 use super::read_marks::{InTable, say_arrow, screen_rows, spec_button_on};
 use super::{
-    App, Cache, Focus, Frame, Line, Modifier, Note, Paragraph, Pass, ReadShown, Rect, Span, Style,
+    App, Cache, Facts, Focus, Frame, Line, Modifier, Paragraph, Pass, ReadShown, Rect, Span, Style,
     Theme, UnicodeWidthStr, code, confusing_rows, date_label, draw_gutter, draw_over_limit,
     held_editor, markdown, memo, model_text, read_plan_lit, review_lines, say_row,
 };
@@ -20,14 +20,14 @@ use std::rc::Rc;
 pub(crate) fn note_head(
     app: &App,
     pass: Pass,
-    note: &Note,
+    note: &Facts,
     width: usize,
     t: &Theme,
     title: Vec<Line<'static>>,
 ) -> Vec<Line<'static>> {
     let mut lines = title;
     // FILES-34: a file of a worktree names its worktree at the right end of the title.
-    if let Some((wt, _)) = worktree::split(&info::rel(app, &note.path)) {
+    if let Some((wt, _)) = worktree::split(&info::rel(app, note.path)) {
         let name = format!("worktree {}", &wt[".worktrees/".len()..]);
         if let Some(first) = lines.first_mut() {
             let room = width.saturating_sub(first.width());
@@ -56,12 +56,14 @@ pub(crate) fn note_head(
                     .seen(pass)
                     .held_hash()
                     .unwrap_or_else(|| {
-                        memo::stamp((info::identity(app), &note.path, editor.version()))
+                        memo::stamp((info::identity(app), note.path, editor.version()))
                     });
                 memo::memo("tags", key, 1, || note_names::tags_in(&editor.text()))
             }
         },
-        None => memo::memo("tags", memo::text_stamp(note), 1, || note.tags()),
+        None => memo::memo("tags", memo::text_stamp(note), 1, || {
+            note_names::tags_in(note.body)
+        }),
     };
     for tag in tags.iter() {
         meta.push(Span::styled(" ", Style::new()));
@@ -76,7 +78,7 @@ pub(crate) fn note_head(
     };
     lines.extend(markdown::wrap(meta, width, "", ""));
     lines.push(Line::raw(""));
-    let rel = info::rel(app, &note.path);
+    let rel = info::rel(app, note.path);
     let recap_rows = |text: &str| {
         super::ink::lines(
             query::docs(app)
@@ -86,7 +88,7 @@ pub(crate) fn note_head(
             t,
         )
     };
-    lines.extend(recap_lines(app, (&rel, note.text_hash()), t, recap_rows));
+    lines.extend(recap_lines(app, (&rel, note.hash), t, recap_rows));
     lines.extend(review_lines(app, note, width, t));
     lines
 }
@@ -104,7 +106,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     if super::read_large::draw(f, app, fr, t, col) {
         return;
     }
-    let (Some(shown), Some(note)) = (plan.shown.clone(), info::note(app)) else {
+    let (Some(shown), Some(note)) = (plan.shown.clone(), info::note_facts(app)) else {
         return draw_no_version(f, app, t, col);
     };
     fr.regions.push((Region::Note, col));
@@ -124,7 +126,7 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     let active = info::reads(app, pass) && query::focus(app) == Focus::Note;
     let marks = confusing_rows(
         app,
-        &info::rel(app, &note.path),
+        &info::rel(app, note.path),
         (shown.line0, &shown.line_rows),
         shown.end,
     );
@@ -156,13 +158,13 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
             active.then_some(row),
         );
     }
-    if let Some(row) = say_row_read(app, pass, note) {
+    if let Some(row) = say_row_read(app, pass, &note) {
         say_arrow(f, t, (area, col), (row, scroll));
     }
     let head: Vec<String> = (0..HEAD_ROWS.min(shown.total))
         .map(|i| shown.text_of(i).to_string())
         .collect();
-    draw_spec_button(f, app, fr, t, col, note, &head);
+    draw_spec_button(f, app, fr, t, col, &note, &head);
     if active {
         place_cursor(f, app, pass, &shown, col);
     }
@@ -218,10 +220,10 @@ pub(crate) fn draw_spec_button(
     fr: &mut Cache,
     t: &Theme,
     col: Rect,
-    note: &Note,
+    note: &Facts,
     rows: &[String],
 ) {
-    if spec::is_note(app, &note.path) {
+    if spec::is_note(app, note.path) {
         let scroll = query::docs(app).writer().seen(fr.pass).view().scroll();
         spec_button_on(f, fr, t, col, (&date_label(note), rows), scroll);
     }
@@ -255,7 +257,7 @@ fn draw_no_version(f: &mut Frame, app: &App, t: &Theme, col: Rect) {
 
 /// The row of the read view where the mark of "say it here" is, in this note: through the block of
 /// its line.
-fn say_row_read(app: &App, pass: Pass, note: &Note) -> Option<usize> {
+fn say_row_read(app: &App, pass: Pass, note: &Facts) -> Option<usize> {
     let say = query::docs(app)
         .writer()
         .seen(pass)
