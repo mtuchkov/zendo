@@ -222,6 +222,9 @@ impl Recorder {
 }
 
 /// The first row of `out` holds a space and a bare carriage return, as readline writes at the wrap.
+/// An edge that #216 leaves open: output with no echo line whose first row holds ` \r` and ends
+/// with the end of the command (`x \rdone` of `printf done`) is taken for the tail of a wrapped
+/// echo, and its first line goes.
 fn wrapped_echo(out: &[u8]) -> bool {
     let row = out.split(|b| *b == b'\n').next().unwrap_or_default();
     row.windows(2).enumerate().any(|(i, w)| w == b" \r" && row.get(i + 2).is_some())

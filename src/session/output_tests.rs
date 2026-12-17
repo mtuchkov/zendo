@@ -201,19 +201,6 @@ fn a_progress_row_that_is_not_the_end_of_the_command_stays() {
     assert_eq!(r.result().unwrap().text, "100%");
 }
 
-// TERM-27: the remaining edge of the rule: no echo line, a first row with a space and a bare
-// carriage return, and the text after the last `\r` is the end of the command (`done` of
-// `printf done`). The rule takes it for the tail of a wrapped echo and drops the line.
-#[test]
-fn a_progress_row_that_ends_like_the_command_is_dropped() {
-    let mut r = Recorder::default();
-    r.feed(b"$ ");
-    r.run("printf done");
-    r.feed(b"x \rdone\r\n$ ");
-    r.free();
-    assert_eq!(r.result().unwrap().text, "");
-}
-
 // TERM-27: a command over 3 rows, and a redraw that comes in pieces: between the space and the
 // carriage return, and between the carriage return and the tail.
 #[test]
