@@ -4,7 +4,7 @@
 //! each parse it asks whether a window still wants the run, and stops when none does (TICKET-10).
 use super::{Arc, Ask, Carry, ChunkKinds, Decor, key, start_in, weight};
 use crate::text::highlight;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use crate::core::ui;
 
 /// What a fill of the cache did.
@@ -33,7 +33,7 @@ pub fn fill(decor: &Mutex<Decor>, ask: &Ask) -> Filled {
 
 /// `fill` while `wanted` says, before each parse, that a window wants the run (TICKET-10).
 pub(super) fn fill_while(decor: &Mutex<Decor>, ask: &Ask, wanted: &mut dyn FnMut() -> bool) -> Filled {
-    let lock = || decor.lock().unwrap_or_else(PoisonError::into_inner);
+    let lock = || decor.lock().unwrap();
     // The run is of one load of the syntaxes: the one that `start_in` saw (SYNTAX-5).
     let (generation, first) = highlight::start_in(&ask.lang, ask.every);
     if !lock().adopt(generation) {
@@ -111,7 +111,7 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
         let Some((kinds, next)) = carry.take().and_then(|carry| carry.pieces(ask.lines(p))) else {
             // A state of a load that a reload replaced is no failure of the text: the next fill
             // parses it with the new syntaxes (SYNTAX-5).
-            let mut d = decor.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut d = decor.lock().unwrap();
             if generation == Some(d.generation) && generation == Some(highlight::generation()) {
                 d.ends.put(key, None, 1);
             }
@@ -120,7 +120,7 @@ fn parse_from(decor: &Mutex<Decor>, ask: &Ask, base: Base, (c, carry): (usize, C
         // The text of the state names each of its parts: equal states have equal texts.
         let end = ui::stamp(format!("{next:?}"));
         let kinds: ChunkKinds = Arc::new(kinds.iter().map(|row| row.iter().map(|(kind, text)| (text.chars().count(), *kind)).collect()).collect());
-        let mut d = decor.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut d = decor.lock().unwrap();
         d.ends.put(key, Some(end), 1);
         d.carries.put(key, next.clone(), 1);
         d.kinds.put(key, Arc::clone(&kinds), weight(&kinds));

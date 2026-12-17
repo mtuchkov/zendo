@@ -1,6 +1,6 @@
 //! The cache of the highlight of code (DOC-3, TICKET-9): its keys, its checkpoints, and the kinds
 //! that the view puts on the rows.
-use super::{Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, Running, ask, asks, fill, filled, painted, run};
+use super::{Arc, Ask, CHUNK, Chunks, Decor, Filled, Highlight, Kept, Lit, Mark, ask, asks, fill, filled, painted, run};
 use crate::text::markdown::plain;
 use std::ops::Range;
 use std::sync::Mutex;
@@ -10,7 +10,7 @@ use crate::text::{code, highlight, ink, markdown};
 use proptest::{collection, prelude, sample, strategy};
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
-use std::{cell, env, panic};
+use std::{cell, env};
 use std::path::Path;
 
 /// A rust file of `n` lines, with a comment of many lines.
@@ -151,22 +151,6 @@ fn a_parse_that_no_window_wants_stops() {
     assert_eq!(highlight::parsed(), parsed, "no line parsed");
     assert_eq!(decor.lock().unwrap().parses(), 0);
     assert_eq!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask])).len(), 1, "back to the file: a parse starts");
-}
-
-// DOC-3 (D25-5): the end of a parse by a panic frees its run: the next frame starts it again.
-#[test]
-fn a_panic_in_a_parse_frees_its_run() {
-    let decor = Mutex::new(Decor::default());
-    let k = kept(&rust(3 * CHUNK));
-    let ask = ask_at(&k, 0);
-    let (id, _) = decor.lock().unwrap().begin(&Highlight::Frame(vec![ask.clone()])).pop().expect("a parse");
-    let panicked = panic::catch_unwind(|| {
-        let _running = Running::new(&decor, id);
-        panic!("a defect in the parse");
-    });
-    assert!(panicked.is_err());
-    assert_eq!(decor.lock().unwrap().parses(), 0, "the run is free");
-    assert_eq!(decor.lock().unwrap().begin(&Highlight::Frame(vec![ask])).len(), 1, "the next frame starts it");
 }
 
 /// The lines of rust that an edit puts in: comments and strings that open and close.

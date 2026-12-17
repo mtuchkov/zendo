@@ -52,20 +52,6 @@ fn the_time_comes_from_the_parent() {
     );
 }
 
-// FAIL-1, COMMAND-2, COMMAND-5, COMP-4: a command that ended by a defect of zendo shows its
-// failure, with the kind of the command and the error.
-#[test]
-fn a_command_that_failed_shows_its_failure() {
-    let (mut s, at) = (Status::default(), Instant::now());
-    let failed = Msg::CommandFailed {
-        command: "Tips".into(),
-        error: "a defect in zendo: no file".into(),
-    };
-    s.update(failed, at);
-    let shown = "zendo: Tips failed: a defect in zendo: no file";
-    assert_eq!(s.flash, Some((shown.to_string(), at)));
-}
-
 // FAIL-1, COMP-4: a watch of the folders of the documents that did not start shows its failure,
 // and that the changes still show: the look of each second goes on.
 #[test]

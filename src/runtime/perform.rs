@@ -26,6 +26,12 @@ use std::sync::{Arc, Mutex};
 use crate::text::zendo_dir;
 use crate::text::fnv;
 
+/// The reports of the panics of zendo go to the file of the repository `root` that `state` names
+/// (FAIL-11): a file of zendo itself, no user data.
+pub(super) fn keep_reports(root: &Path) {
+    super::terminal::Restore::reports_in(state::panic_log(root), state::add_report);
+}
+
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
 pub struct Context {
@@ -61,7 +67,7 @@ impl Context {
     /// name that the core asked for, or where the moves that the core has not followed yet took
     /// the file (S76-31).
     pub(super) fn real(&self, path: PathBuf) -> PathBuf {
-        self.placed.lock().unwrap_or_else(|e| e.into_inner()).real(path)
+        self.placed.lock().unwrap().real(path)
     }
 }
 
@@ -100,7 +106,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // take them before.
         Cmd::Music(_) | Cmd::Copies(_) => Vec::new(),
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
-        // failure the guard gives to the core (COMMAND-2).
+        // panic ends zendo (FAIL-9).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         Cmd::ReadClipboard { into } => {
             let (image, text, files) = read_clipboard(into);
@@ -118,11 +124,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
 /// follows now under the name of its file: the name of the core leaves the names that the queue
 /// still uses (NOTE-35). The services take an event of the telemetry before. The loop writes the
 /// bell and an escape sequence to its terminal, and the executor aborts the task of a cancel
-/// (TICKET-8), before `perform`: here each is a defect, whose failure the guard gives to the core
-/// (COMMAND-10).
+/// (TICKET-8), before `perform`: here each is a defect, and its panic ends zendo (FAIL-9).
 fn safe(command: SafeCmd, context: &Context) {
     match command {
-        SafeCmd::NoteFollowed { asked } => context.placed.lock().unwrap_or_else(|e| e.into_inner()).remove(&asked),
+        SafeCmd::NoteFollowed { asked } => context.placed.lock().unwrap().remove(&asked),
         SafeCmd::Record(_) => {}
         SafeCmd::Attention(_) | SafeCmd::Fonts(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         SafeCmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
@@ -138,7 +143,7 @@ fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
     // file under its new name until the core follows it (FILES-13), from the name that
     // the file left (B4B-190).
     if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (op, &real, &result) {
-        context.placed.lock().unwrap_or_else(|e| e.into_inner()).moved(asked.clone(), old.clone(), target.clone());
+        context.placed.lock().unwrap().moved(asked.clone(), old.clone(), target.clone());
     }
     result
 }

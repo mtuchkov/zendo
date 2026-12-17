@@ -16,6 +16,7 @@ mod handoffs;
 mod ink_source;
 mod old_name;
 mod one_arm;
+mod panics;
 mod pre_commit;
 mod release;
 mod short_paths;

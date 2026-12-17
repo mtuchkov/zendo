@@ -20,7 +20,7 @@ use std::sync::mpsc;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
 #[cfg(test)]
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 /// The id of a terminal: a change goes to the terminal of its id, not to a later one in its slot.
 pub type Id = u64;
@@ -138,7 +138,7 @@ impl Teller {
         #[cfg(test)]
         let gate = self.gate();
         #[cfg(test)]
-        let _held = gate.lock().unwrap_or_else(PoisonError::into_inner);
+        let _held = gate.lock().unwrap();
         if self.looked.is_some_and(|at| now.saturating_duration_since(at) < LOOK) {
             return;
         }

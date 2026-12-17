@@ -6,14 +6,11 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Context, Executor};
 use crate::agent::AgentHandle;
-use crate::core::app::cmd::own_text::OwnText;
 use crate::core::app::{Cmd, Msg, Own, Task};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::telemetry as shared_telemetry;
-use crate::core::{
-    agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
-};
+use crate::core::{agent as core_agent, app, docs, find, library, link, music, tips, tree, writes};
 use crate::keys;
 use crate::runtime::{digest, test_folder};
 use crate::telemetry;
@@ -21,7 +18,8 @@ use crate::testing::waits::{Signal, WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::{env, fs, iter, thread};
 use tokio::time;
@@ -449,56 +447,6 @@ async fn the_music_output_comes_to_the_core_by_itself() {
     );
 }
 
-/// As `slow`; a write of the text "boom" panics, as a defect in a command does.
-fn bomb(command: Cmd, cx: &Context) -> Vec<Msg> {
-    assert!(
-        !matches!(&command, Cmd::Write { text: OwnText::Made(text), .. } if text == "boom"),
-        "a defect in a command"
-    );
-    slow(command, cx)
-}
-
-#[tokio::test]
-async fn a_panic_in_an_ordered_command_keeps_the_lane() {
-    // COMMAND-2, FAIL-1, WRITE-1: the write that panicked answers with its failure, and the
-    // lane does the write behind it.
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(bomb, Context::default(), results);
-    executor.run(Cmd::Write {
-        file: Own::State,
-        text: "boom".into(),
-    });
-    executor.run(write("0"));
-    let first = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
-    let second = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
-    executor.finish(LIMIT);
-    assert!(
-        text(first).contains("a defect in a command"),
-        "the failure of the write that panicked"
-    );
-    assert_eq!(text(second), "0", "the write after it");
-}
-
-#[tokio::test]
-async fn a_panic_in_a_plain_command_gives_an_answer() {
-    // COMMAND-2, FAIL-1: a command on a thread of its own that panics sends its failure.
-    fn plain(_: Cmd, _: &Context) -> Vec<Msg> {
-        panic!("a defect in a read");
-    }
-    let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start_with(plain, Context::default(), results);
-    executor.run(Cmd::Tips {
-        ask: tips::Cmd::Load(Default::default()),
-        layers: Default::default(),
-    });
-    let got = time::timeout(WITHIN, answers.recv()).await;
-    executor.finish(LIMIT);
-    assert!(
-        matches!(&got, Ok(Some(Msg::Status(status::Msg::CommandFailed { command, error }))) if command == "Tips" && error.contains("a defect in a read")),
-        "{got:?}"
-    );
-}
-
 // DOC-3, TICKET-10 (D25-5): the highlight goes through the dedupe of the executor: a frame whose
 // window has no checkpoint parses from the top with the text of its ask and colors the window in
 // one answer, and the same frame again, which the cache has, starts no parse and gives no answer.
@@ -508,7 +456,7 @@ async fn the_highlight_of_a_window_starts_a_parse_only_when_the_cache_needs_one(
     let (results, mut answers) = unbounded_channel();
     let context = Context::default();
     let decor = Arc::clone(&context.decor);
-    let mut executor = Executor::start_with(super::perform, context, results);
+    let mut executor = Executor::start(context, results);
     let lines: String = (0..2_000)
         .map(|i| format!("let x{i} = {i}; // n\n"))
         .collect();
@@ -665,7 +613,7 @@ static DISK: Mutex<Held> = Mutex::new(Held {
 static CHANGED: Condvar = Condvar::new();
 
 fn disk() -> MutexGuard<'static, Held> {
-    DISK.lock().unwrap_or_else(PoisonError::into_inner)
+    DISK.lock().unwrap()
 }
 
 /// The commands with `key` wait until the test lets them go.
@@ -693,7 +641,7 @@ fn started(key: &str) {
         .wait_timeout_while(disk(), WITHIN, |disk| {
             !disk.started.iter().any(|started| started == key)
         })
-        .unwrap_or_else(PoisonError::into_inner);
+        .unwrap();
     drop(held);
     assert!(
         !waited.timed_out(),
@@ -1124,10 +1072,7 @@ static PREVIEWS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         Cmd::Docs(docs::Cmd::Find(find::Cmd::Preview { ticket, line, .. })) => {
-            PREVIEWS
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(line);
+            PREVIEWS.lock().unwrap().push(line);
             held_here(&format!("preview-{line}"));
             vec![Msg::docs(find::News::Preview {
                 ticket,
@@ -1136,10 +1081,7 @@ fn slow_preview(command: Cmd, context: &Context) -> Vec<Msg> {
             })]
         }
         Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { dir, .. })) => {
-            PREVIEWS
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(dir.to_string_lossy().len());
+            PREVIEWS.lock().unwrap().push(dir.to_string_lossy().len());
             Vec::new()
         }
         other => slow(other, context),
@@ -1210,10 +1152,7 @@ fn a_cancelled_request_that_waits_does_not_start() {
         executor.idle()
     });
     assert!(
-        !PREVIEWS
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&7003),
+        !PREVIEWS.lock().unwrap().contains(&7003),
         "the load did not start"
     );
     assert_eq!(executor.aborts.len(), 0, "the load left no handle");
@@ -1345,29 +1284,163 @@ async fn a_safe_command_gets_no_answer() {
     assert!(answers.try_recv().is_err(), "no message comes");
 }
 
-// COMMAND-10: `Executor::safely`, which runs the work of a safe command on the thread of the loop
-// before `perform`, runs it under the guard: a panic in it sends the failure of the guard to the
-// core. The abort of a cancel in `Executor::run` calls it, and the take of an event in
-// `Services::take` calls `guard::safe` alike; their work has no place where a test can make it
-// panic.
+/// Whether the test of the stop said that zendo ends by a panic: only that test sets it.
+static ENDS_BY_A_PANIC: AtomicBool = AtomicBool::new(false);
+
+// FAIL-9 (ADR 0044): once zendo ends by a panic, no command is performed: a write that waits in
+// the lane behind a write that runs is not started, and neither is a write that the loop asks
+// for then. The write that ran at the panic ends.
 #[tokio::test]
-async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_the_guard() {
-    use crate::core::app::SafeCmd;
+async fn no_command_starts_once_zendo_ends_by_a_panic() {
+    fn stopped() -> bool {
+        ENDS_BY_A_PANIC.load(Ordering::SeqCst)
+    }
     let (results, mut answers) = unbounded_channel();
-    let mut executor = Executor::start(Context::default(), results);
-    let ticket = app::Latest::<()>::default().start().0;
-    let cancel = SafeCmd::Cancel(Task::Step, ticket);
-    executor.safely(cancel, |_| panic!("a defect in a cancel"));
-    executor.safely(SafeCmd::Cancel(Task::Step, ticket), |_| {});
+    let mut executor = Executor::start_stopping((slow, stopped), Context::default(), results);
+    executor.run(held_write("stop-first"));
+    executor.run(write("waits in the lane"));
+    started("stop-first");
+    ENDS_BY_A_PANIC.store(true, Ordering::SeqCst);
+    executor.run(write("asked after the panic"));
+    let_go("stop-first");
+    let first = time::timeout(WITHIN, answers.recv()).await.ok().flatten();
     executor.finish(LIMIT);
-    let got = answers.try_recv();
+    assert_eq!(text(first), "held:stop-first", "the write that ran ends");
+    let later = answers_now(&mut answers);
     assert!(
-        matches!(&got, Ok(Msg::Status(status::Msg::CommandFailed { command, error })) if command == "Cancel" && error.contains("a defect in a cancel")),
-        "{got:?}"
+        later.is_empty(),
+        "a command started after the panic: {later:?}"
+    );
+}
+
+// FAIL-9 (ADR 0044): once zendo ends by a panic, the executor starts no command that it does on
+// the thread of the loop either: a cancel aborts no task, and the writer of the telemetry gets no
+// event. A command that reaches `perform` on a thread of its own is not performed.
+#[tokio::test]
+async fn no_command_of_the_loop_starts_once_zendo_ends_by_a_panic() {
+    use crate::core::app::SafeCmd;
+    fn stopped() -> bool {
+        true
+    }
+    fn performs(command: Cmd, _: &Context) -> Vec<Msg> {
+        panic!("performed after the stop: {command:?}")
+    }
+    let data = test_folder::own(
+        env::temp_dir().join(format!("zendo-executor-stopped-{}", test_folder::tag())),
+    );
+    let _ = fs::remove_dir_all(&data);
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((performs, stopped), Context::default(), results);
+    let ticket = app::Latest::<()>::default().start().0;
+    let read = step_read(ticket, 1);
+    executor.aborts.keep(&read);
+    let task = executor.aborts.take(&read).expect("the task of the read");
+    executor.services.borrow_mut().telemetry = telemetry::Telemetry::start(&data, 7);
+    let event = shared_telemetry::Event {
+        at: chrono::Utc::now(),
+        pane: keys::Pane::Global,
+        action: "quit",
+        trigger: shared_telemetry::Trigger::Key,
+        wait: None,
+    };
+    executor.run(Cmd::Safe(SafeCmd::Cancel(Task::Step, ticket)));
+    executor.run(Cmd::Safe(SafeCmd::Record(event)));
+    let held = executor.services.borrow().telemetry.waiting().to_vec();
+    executor.finish(LIMIT);
+    let _ = fs::remove_dir_all(&data);
+    assert!(!task.aborted(), "the cancel ran after the stop");
+    assert!(
+        held.is_empty(),
+        "the telemetry took an event after the stop"
+    );
+    let command = Cmd::LoadState { root: "r".into() };
+    let done = super::unless_stopped(stopped, performs, command, &Context::default());
+    assert!(done.is_empty() && answers.try_recv().is_err());
+}
+
+/// The asks of the test of the own thread whether zendo ends by a panic, so far.
+static ASKED_IF_STOPPED: AtomicUsize = AtomicUsize::new(0);
+
+/// A command was performed in the test of the own thread.
+static PERFORMED_ON_A_THREAD: AtomicBool = AtomicBool::new(false);
+
+/// A command was performed in the test of the late command.
+static PERFORMED_LATE: AtomicBool = AtomicBool::new(false);
+
+/// A command that is not in order and that no service takes: it goes to a thread of its own.
+fn plain() -> Cmd {
+    let command = Cmd::Tips {
+        ask: tips::Cmd::Load(Default::default()),
+        layers: Default::default(),
+    };
+    assert!(
+        !command.in_order(),
+        "the command of the test goes to the lane"
+    );
+    command
+}
+
+/// The answers until each sender of them is gone: each thread of a command is at its end then.
+async fn threads_ended(answers: &mut UnboundedReceiver<Msg>) -> bool {
+    let ended = async { while answers.recv().await.is_some() {} };
+    time::timeout(WITHIN, ended).await.is_ok()
+}
+
+// FAIL-9 (ADR 0044): a panic that comes after the loop started a command on a thread of its own,
+// and before that thread performs it: the command is not performed. The stop is false for the
+// loop and true from then on; the thread is at its end when the last sender of the answers went.
+#[tokio::test]
+async fn a_command_on_its_own_thread_is_not_performed_after_the_stop() {
+    fn stopped() -> bool {
+        ASKED_IF_STOPPED.fetch_add(1, Ordering::SeqCst) > 0
+    }
+    fn marks(_: Cmd, _: &Context) -> Vec<Msg> {
+        PERFORMED_ON_A_THREAD.store(true, Ordering::SeqCst);
+        Vec::new()
+    }
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((marks, stopped), Context::default(), results);
+    executor.run(plain());
+    executor.finish(LIMIT);
+    drop(executor);
+    assert!(
+        threads_ended(&mut answers).await,
+        "the thread of the command did not end"
+    );
+    assert_eq!(
+        ASKED_IF_STOPPED.load(Ordering::SeqCst),
+        2,
+        "the loop and the thread ask"
     );
     assert!(
-        answers.try_recv().is_err(),
-        "a work that ends sends nothing"
+        !PERFORMED_ON_A_THREAD.load(Ordering::SeqCst),
+        "performed after the stop"
+    );
+}
+
+// FAIL-9 (ADR 0044): a command that the exit does late, on a thread of its own, is not performed
+// once zendo ends by a panic.
+#[tokio::test]
+async fn a_late_command_is_not_performed_after_the_stop() {
+    fn stopped() -> bool {
+        true
+    }
+    fn marks(_: Cmd, _: &Context) -> Vec<Msg> {
+        PERFORMED_LATE.store(true, Ordering::SeqCst);
+        Vec::new()
+    }
+    let (results, mut answers) = unbounded_channel();
+    let mut executor = Executor::start_stopping((marks, stopped), Context::default(), results);
+    executor.do_late(vec![plain()], Instant::now() + LIMIT);
+    executor.finish(LIMIT);
+    drop(executor);
+    assert!(
+        threads_ended(&mut answers).await,
+        "the thread of the late command did not end"
+    );
+    assert!(
+        !PERFORMED_LATE.load(Ordering::SeqCst),
+        "performed after the stop"
     );
 }
 

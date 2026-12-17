@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use crate::runtime::pointer::Mouse;
 use std::io::Write;
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::{LazyLock, Mutex, MutexGuard};
 
 /// Why the loop draws: messages changed the model, or an animation needs one more frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,7 +102,7 @@ fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor,
         send(app, executor, Msg::Frame);
     }
     let mut hits = Vec::new();
-    let decor = executor.decor().lock().unwrap_or_else(PoisonError::into_inner);
+    let decor = executor.decor().lock().unwrap();
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
     let started = budget::start();
     let frame = canvas.draw(|f| hits = fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
@@ -207,7 +207,7 @@ pub(super) struct Shown {
 /// The last frame that the loop drew.
 pub(super) fn shown() -> MutexGuard<'static, Shown> {
     static SHOWN: LazyLock<Mutex<Shown>> = LazyLock::new(Default::default);
-    SHOWN.lock().unwrap_or_else(PoisonError::into_inner)
+    SHOWN.lock().unwrap()
 }
 
 #[cfg(test)]

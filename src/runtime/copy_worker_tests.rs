@@ -41,6 +41,5 @@ async fn the_copies_reach_the_tool_in_their_order() {
     assert_eq!(got, ["one", "two"]);
 }
 
-// ADR 0043, COMP-6: the copies answer through the sink of the copies; only the failure of the
-// guard goes into the queue of that sink itself (COMMAND-10).
+// ADR 0043, COMP-6: the copies answer through the sink of the copies.
 const _: fn(Sink<copies::Msg>) -> Copying = Copying::new;

@@ -10,7 +10,7 @@ use crate::text::decor::Highlight;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::fs;
+use std::{fs, io};
 
 /// The screen of `a`, 100 by 30, as one string.
 fn screen(a: &Driver) -> String {
@@ -236,3 +236,51 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
 // that filled the cache with something new.
 const _: fn(&super::Context, Source) -> Option<String> = super::read_text;
 const _: fn(&super::Context, Highlight) -> usize = super::highlight;
+
+// FAIL-9 (ADR 0044): while zendo ends by a panic, the delete, the move, the new file and the new
+// folder of the tree change nothing: each answers the error of the stop.
+#[test]
+fn no_file_operation_starts_once_zendo_ends_by_a_panic() {
+    use crate::core::app::{FileOp, Refusal};
+    let dir = test_folder::temp("zendo-file-op-stopped");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (old, locks) = (dir.join("a.md"), dir.join("locks"));
+    fs::write(&old, "kept").unwrap();
+    let ops = [
+        FileOp::Delete { path: old.clone() },
+        FileOp::Move {
+            old: old.clone(),
+            target: dir.join("b.md"),
+            done: None,
+        },
+        FileOp::Make {
+            path: dir.join("c.md"),
+            title: None,
+            template: None,
+        },
+        FileOp::MakeFolder {
+            path: dir.join("d"),
+        },
+    ];
+    for op in &ops {
+        let stopped = Err(io::Error::other("no write starts"));
+        let refused = super::file_op_when(stopped, &locks, op);
+        assert!(
+            matches!(&refused, Err(Refusal::Failed(why)) if why == "no write starts"),
+            "{op:?}: {refused:?}"
+        );
+    }
+    let names: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
+    assert_eq!(names, ["a.md"], "an operation changed the folder");
+    assert_eq!(fs::read_to_string(&old).unwrap(), "kept");
+    assert!(
+        super::file_op_when(Ok(()), &locks, &ops[0]).is_ok(),
+        "with no stop the delete runs"
+    );
+    let _ = fs::remove_dir_all(dir);
+}

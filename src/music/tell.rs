@@ -1,7 +1,7 @@
 //! The tell of the output of the music (LOFI-3, ASYNC-1, S81-49): the runtime hears each change of
 //! whether the output plays. Only the control of the last start tells, and each tell says the
 //! state of its control as it is at the tell, one tell at a time: the last tell is the state.
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 /// Hears that the output plays now, or does not (LOFI-3).
 pub type Tell = Arc<dyn Fn(bool) + Send + Sync>;
@@ -24,7 +24,7 @@ impl Teller {
 
     /// A new start, with its number: the model takes its output as closed until it opens.
     pub(super) fn restart(&self) -> u64 {
-        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut told = self.told.lock().unwrap();
         *told = (told.0 + 1, false);
         told.0
     }
@@ -32,7 +32,7 @@ impl Teller {
     /// The control of the start `start` reports: when it is the last start and `open` says
     /// something new now, the tell says it.
     pub(super) fn report(&self, start: u64, open: impl Fn() -> bool) {
-        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut told = self.told.lock().unwrap();
         let now = open();
         if told.0 == start && told.1 != now {
             told.1 = now;

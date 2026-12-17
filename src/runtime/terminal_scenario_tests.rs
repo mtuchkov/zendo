@@ -28,7 +28,7 @@ use std::collections::BTreeSet;
 use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc as sync_mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, thread};
 use tokio::{task, time};
 
@@ -64,7 +64,7 @@ static DELETED: Mutex<Option<Instant>> = Mutex::new(None);
 static DELETE: Mutex<(bool, Option<Receiver<()>>)> = Mutex::new((false, None));
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+    mutex.lock().unwrap()
 }
 
 /// The number of steps of the loop in the record, while a test records.

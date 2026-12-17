@@ -11,7 +11,7 @@ use crate::core::copies;
 
 /// The copies of a run: the worker, started with the first copy, and the tools that it tries.
 pub(super) struct Copying {
-    /// The sink of the copies, whose queue also takes the failure of the guard (COMMAND-10).
+    /// The sink of the copies.
     sink: Sink<copies::Msg>,
     /// The tools of the clipboard of the system, or the tools of a test.
     pub(super) tools: &'static [(&'static str, &'static [&'static str])],
@@ -19,8 +19,7 @@ pub(super) struct Copying {
 }
 
 impl Copying {
-    /// The copies of a run whose answers go to `sink`, and the failure of a panic into its
-    /// queue.
+    /// The copies of a run whose answers go to `sink`.
     pub(super) fn new(sink: Sink<copies::Msg>) -> Self {
         Self {
             sink,
@@ -45,22 +44,16 @@ pub(super) struct Copier {
 }
 
 impl Copier {
-    /// The worker whose `copy` copies one text and gives its answer, which goes to `sink`; a panic
-    /// in it sends the failure of the guard into the queue of `sink`, and the next copy goes on
-    /// (COMMAND-2).
+    /// The worker whose `copy` copies one text and gives its answer, which goes to `sink`.
     pub(super) fn start(
         sink: Sink<copies::Msg>,
         mut copy: impl FnMut(&str) -> Option<copies::Msg> + Send + 'static,
     ) -> Self {
         let (copies, taken) = mpsc::channel::<String>();
         thread::spawn(move || {
-            // The guard names the command by its kind, with none of its text.
-            let command = Cmd::Copies(copies::Cmd::Copy(String::new()));
             for text in taken {
-                super::guard::caught(sink.queue(), &command, || {
-                    copy(&text).into_iter().for_each(|answer| {
-                        sink.send(answer);
-                    })
+                copy(&text).into_iter().for_each(|answer| {
+                    sink.send(answer);
                 });
             }
         });

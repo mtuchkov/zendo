@@ -99,7 +99,7 @@ impl Syntaxes {
     /// over the syntaxes of zendo change nothing: those of now stay, with their generation and
     /// their pieces.
     pub(crate) fn install(&self, mut engine: Engine, load: u64) {
-        let mut held = self.engine.write().unwrap_or_else(|e| e.into_inner());
+        let mut held = self.engine.write().unwrap();
         if load <= self.installed.load(Ordering::SeqCst) {
             return;
         }
@@ -120,11 +120,11 @@ impl Syntaxes {
 
     /// The syntaxes of now.
     pub(crate) fn engine(&self) -> Arc<Engine> {
-        if let Some(e) = self.engine.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        if let Some(e) = self.engine.read().unwrap().as_ref() {
             return Arc::clone(e);
         }
         // No load yet: the syntaxes of zendo, with no plugin, unless a load comes first.
-        let mut held = self.engine.write().unwrap_or_else(|e| e.into_inner());
+        let mut held = self.engine.write().unwrap();
         Arc::clone(held.get_or_insert_with(|| {
             let mut defaults = build_from(None, &[], Vec::new());
             defaults.generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -135,7 +135,7 @@ impl Syntaxes {
     /// Forget the pieces of the last syntaxes: a reload of the syntaxes calls it (SYNTAX-5).
     fn forget(&self) {
         if let Some(c) = self.cache.get() {
-            c.lock().unwrap_or_else(|e| e.into_inner()).clear();
+            c.lock().unwrap().clear();
         }
     }
 }

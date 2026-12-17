@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::sink::Sink;
-use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
+use crate::core::app::{BoardWatch, Msg, Sub};
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::procs;
 use crate::core::{background, board_link, library, status, syntax_ask, tree};
@@ -61,8 +61,7 @@ type Told = Arc<Mutex<Option<Seen>>>;
 /// as `Told` for the disk.
 pub(super) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 
-/// The sinks of the sources, each typed by the owner of the answers of its source (ADR 0043), and
-/// the queue of the loop for the failure of the guard of a look and of a scan (COMMAND-10).
+/// The sinks of the sources, each typed by the owner of the answers of its source (ADR 0043).
 #[derive(Clone)]
 struct Sinks {
     seen: Sink<library::News>,
@@ -72,7 +71,6 @@ struct Sinks {
     procs: Sink<background::Msg>,
     board: Sink<board_link::Msg>,
     syntaxes: Sink<syntax_ask::Msg>,
-    guard: UnboundedSender<Msg>,
 }
 
 impl Sinks {
@@ -80,7 +78,7 @@ impl Sinks {
     fn new(queue: UnboundedSender<Msg>) -> Self {
         let status = Sink::new(&queue);
         let tree = super::tree_watch::Sinks { tree: Sink::new(&queue), limit: Sink::new(&queue), status: Sink::clone(&status) };
-        Self { seen: Sink::new(&queue), status, tree, procs: Sink::new(&queue), board: Sink::new(&queue), syntaxes: Sink::new(&queue), guard: queue }
+        Self { seen: Sink::new(&queue), status, tree, procs: Sink::new(&queue), board: Sink::new(&queue), syntaxes: Sink::new(&queue) }
     }
 }
 
@@ -127,17 +125,14 @@ impl Sources {
     /// A look at the disk that the core asked for: its fact is in the sequence of the source of
     /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
-        let (told, sink, guard, does) = (Arc::clone(&self.told), self.sinks.seen.clone(), self.sinks.guard.clone(), self.look);
+        let (told, sink, does) = (Arc::clone(&self.told), self.sinks.seen.clone(), self.look);
         #[cfg(test)]
         let held = self.held.clone();
-        // A panic of the look comes to the core as the failure of its command (FAIL-1).
         thread::spawn(move || {
             let tell = || tell_disk(&told, &sink, (&look, does));
             #[cfg(test)]
             let tell = || held.as_deref().map_or_else(tell, |held| held.around(tell));
-            super::guard::caught(&guard, &Cmd::docs(library::Cmd::LookAtDisk(look.clone())), || {
-                tell();
-            });
+            tell();
         });
     }
 
@@ -145,8 +140,8 @@ impl Sources {
     /// the tree, so an older scan never comes after a newer fact (SUB-3, TICKET-1). It runs on a
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
-        let (told, sink, guard) = (Arc::clone(&self.told_tree), self.sinks.tree.tree.clone(), self.sinks.guard.clone());
-        thread::spawn(move || super::guard::caught(&guard, &Cmd::docs(tree::Cmd::ScanTree(scan.clone())), || tell_tree(&told, &sink, scan.clone(), true)));
+        let (told, sink) = (Arc::clone(&self.told_tree), self.sinks.tree.tree.clone());
+        thread::spawn(move || tell_tree(&told, &sink, scan, true));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -173,7 +168,7 @@ impl Sources {
 fn follow<T: Clone + PartialEq + Send + 'static, S: Clone + Send + 'static>(source: &mut Option<Watched<T>>, wanted: Option<T>, sink: &S, run: impl FnOnce(Watched<T>, S) + Send + 'static) {
     match (source.as_ref(), wanted) {
         (Some(watched), Some(now)) => {
-            let mut held = watched.lock().unwrap_or_else(|e| e.into_inner());
+            let mut held = watched.lock().unwrap();
             if held.as_ref() != Some(&now) {
                 *held = Some(now);
             }
@@ -185,7 +180,7 @@ fn follow<T: Clone + PartialEq + Send + 'static, S: Clone + Send + 'static>(sour
             *source = Some(watched);
         }
         (Some(watched), None) => {
-            *watched.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            *watched.lock().unwrap() = None;
             *source = None;
         }
         (None, None) => {}
@@ -194,7 +189,7 @@ fn follow<T: Clone + PartialEq + Send + 'static, S: Clone + Send + 'static>(sour
 
 /// What the source watches now; none ends the source.
 pub(super) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
-    watched.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    watched.lock().unwrap().clone()
 }
 
 /// The disk: a look at each change of the folder of the notes and of the open document (WRITE-16),
@@ -231,7 +226,7 @@ fn watch_disk(look: Watched<Look>, (sink, status): (Sink<library::News>, Sink<st
 ///
 /// A second fact would only wake the loop.
 fn tell_disk(told: &Told, sink: &Sink<library::News>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {
-    let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
+    let mut last = told.lock().unwrap();
     let seen = does(look);
     let tells = last.as_ref().is_none_or(|last| seen != *last && seen.number >= last.number);
     if tells {
@@ -260,7 +255,7 @@ impl HeldLooks {
 
     /// Whether each of the first `n` looks of the core that ended sent its fact, once they ended.
     pub(crate) fn sent(&self, n: usize) -> Vec<bool> {
-        let sent = || self.sent.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let sent = || self.sent.lock().unwrap().clone();
         waits::wait_until("the looks of the core end", || sent().len() >= n);
         sent()
     }
@@ -269,7 +264,7 @@ impl HeldLooks {
     fn around(&self, tell: impl FnOnce() -> bool) -> bool {
         let _ = self.gate.set_within(waits::WITHIN * 2);
         let sent = tell();
-        self.sent.lock().unwrap_or_else(|e| e.into_inner()).push(sent);
+        self.sent.lock().unwrap().push(sent);
         sent
     }
 }
@@ -289,7 +284,7 @@ fn tell_tree(told: &ToldTree, sink: &Sink<tree::News>, scan: Scan, always: bool)
 /// the queue is the order of the scans. The source keeps the answer without what the view makes
 /// of it, and makes that only for a fact that goes.
 pub(super) fn tell_found<T>(told: &ToldTree, sink: &Sink<tree::News>, always: bool, find: impl FnOnce() -> (Scanned, T)) -> T {
-    let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
+    let mut last = told.lock().unwrap();
     let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());

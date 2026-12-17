@@ -65,7 +65,7 @@ pub fn ask(api: &Api, system: &str, prompt: &str, image: Option<&Image>) -> Resu
         thread::sleep(Duration::from_millis(50));
     }
     sent.transpose().map_err(|e| format!("claude: {e}"))?;
-    result(&reader.join().unwrap_or_default())
+    result(&reader.join().expect("the reader of the output panicked"))
 }
 
 #[cfg(test)]

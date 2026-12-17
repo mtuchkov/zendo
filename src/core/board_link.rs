@@ -9,7 +9,7 @@ mod msg;
 use crate::core::shared::SESSIONS;
 use crate::core::shared::board;
 use crate::core::shared::board::{Event, FUSE, How, SessionInfo, State};
-pub use cmd::{Again, BoardAsk, Cmd};
+pub use cmd::{BoardAsk, Cmd};
 pub use msg::{Msg, Out, Session};
 use std::collections::{HashMap, HashSet};
 use std::mem;
@@ -42,10 +42,9 @@ pub struct BoardLink {
     alive: Vec<String>,
     /// The ticket of the last ask (TICKET-1).
     ticket: u64,
-    /// The tickets of the asks whose answer the model waits for, and whether the ask goes again
-    /// one time after a command that failed with no answer. While one waits, the state is not
-    /// the newest, and the model decides no delivery on it.
-    waiting: HashMap<u64, bool>,
+    /// The tickets of the asks whose answer the model waits for. While one waits, the state is
+    /// not the newest, and the model decides no delivery on it.
+    waiting: HashSet<u64>,
     /// The turns in a row that the board started without a question of the user (BOARD-37).
     pub turns: usize,
     pub(in crate::core::board_link) held_shown: bool,
@@ -84,12 +83,12 @@ impl BoardLink {
         }
     }
 
-    /// The command of one ask of the journal, at once, with a ticket of its own; `again`: it goes
-    /// again one time after a command that failed with no answer. None without a board.
-    fn ask(&mut self, ask: BoardAsk, again: bool) -> Option<Out> {
+    /// The command of one ask of the journal, at once, with a ticket of its own. None without a
+    /// board.
+    fn ask(&mut self, ask: BoardAsk) -> Option<Out> {
         let dir = self.dir.clone()?;
         self.ticket += 1;
-        self.waiting.insert(self.ticket, again);
+        self.waiting.insert(self.ticket);
         Some(Out::Command(Cmd {
             dir,
             ticket: self.ticket,
@@ -98,12 +97,12 @@ impl BoardLink {
     }
 
     fn append(&mut self, events: Vec<Event>) -> Option<Out> {
-        self.ask(BoardAsk::Append(events), true)
+        self.ask(BoardAsk::Append(events))
     }
 
     /// The answer of the ask `ticket`: the messages that this zendo won go to their sessions.
     fn done(&mut self, ticket: u64, won: Vec<(usize, Vec<String>)>) -> Vec<Out> {
-        if self.waiting.remove(&ticket).is_none() {
+        if !self.waiting.remove(&ticket) {
             return Vec::new();
         }
         let won = won.into_iter().map(|(session, ids)| {
@@ -120,14 +119,6 @@ impl BoardLink {
             .collect();
         self.turns += won.len();
         won
-    }
-
-    /// The ask `ticket` failed with no answer: what the board takes twice goes again, one time.
-    fn failed(&mut self, ticket: u64, again: Option<Again>) -> Option<Out> {
-        let goes_again = self.waiting.remove(&ticket)?;
-        again
-            .filter(|_| goes_again)
-            .and_then(|again| self.ask(again.ask(), false))
     }
 }
 
@@ -147,12 +138,9 @@ impl BoardLink {
             Msg::Events(lines) => lines.into_iter().for_each(|line| self.state.apply(line)),
             Msg::Restart(lines) => self.state = State::fold(lines),
             Msg::Done { ticket, won } => return self.done(ticket, won),
-            Msg::Failed { ticket, again } => {
-                return self.failed(ticket, again).into_iter().collect();
-            }
             Msg::Tick { .. } if self.dir.is_none() || !self.waiting.is_empty() => {}
             Msg::Tick { .. } if mem::take(&mut self.stirred) => {
-                return self.ask(BoardAsk::Poll, true).into_iter().collect();
+                return self.ask(BoardAsk::Poll).into_iter().collect();
             }
             Msg::Tick { sessions, offline } => return self.tick(sessions, offline),
             Msg::Reply { request, to } => match self.choices.remove(&request) {
@@ -170,13 +158,13 @@ impl BoardLink {
                 let ids = self.state.taken(&self.repo, n);
                 if !ids.is_empty() {
                     return self
-                        .ask(BoardAsk::Land { session: n, ids }, true)
+                        .ask(BoardAsk::Land { session: n, ids })
                         .into_iter()
                         .collect();
                 }
             }
             Msg::UserAsked => (self.turns, self.held_shown) = (0, false),
-            Msg::Quit => return self.ask(BoardAsk::Unbeat, true).into_iter().collect(),
+            Msg::Quit => return self.ask(BoardAsk::Unbeat).into_iter().collect(),
             Msg::Context { n, now } => return vec![Out::Context(self.posts_context(n, now))],
         }
         Vec::new()
@@ -232,7 +220,7 @@ impl BoardLink {
             claims.push((r, ids));
         }
         if !claims.is_empty() {
-            out.extend(self.ask(BoardAsk::Claim(claims), true));
+            out.extend(self.ask(BoardAsk::Claim(claims)));
         }
         out
     }

@@ -9,7 +9,7 @@ use crate::runtime::{Executor, frames, pointer};
 use crate::core::{attention, copies, fonts};
 use crate::text::select;
 use std::io;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 /// The bytes of the loop for the terminal: the writer of the frames takes them between two
 /// frames, so that they never land inside a frame (FRAME-1). None before the loop starts.
@@ -17,12 +17,12 @@ static OUT: Mutex<Option<frames::Bytes>> = Mutex::new(None);
 
 /// From now on, the bytes of the loop go to `out`.
 pub(super) fn send_to(out: frames::Bytes) {
-    *OUT.lock().unwrap_or_else(PoisonError::into_inner) = Some(out);
+    *OUT.lock().unwrap() = Some(out);
 }
 
 /// The commands of one message go to the executor, and the loop goes on (COMMAND-6, ASYNC-1).
 pub(super) fn run(executor: &Executor, commands: Vec<Cmd>) {
-    let out = OUT.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let out = OUT.lock().unwrap().clone();
     match out {
         Some(mut out) => run_to(executor, commands, &mut out, sound::ring),
         None => run_to(executor, commands, &mut io::sink(), sound::ring),
@@ -35,10 +35,9 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
     let mut write = |bytes: &[u8]| drop(out.write_all(bytes).and_then(|()| out.flush()));
     for command in commands {
         match command {
-            // An escape sequence of the font recipe (FONT-35) and the bell, under the guard
-            // (COMMAND-10).
+            // An escape sequence of the font recipe (FONT-35) and the bell.
             Cmd::Safe(safe @ (SafeCmd::Fonts(_) | SafeCmd::Attention(_))) => {
-                executor.safely(safe, |safe| bytes(safe, played).iter().for_each(|bytes| write(bytes)));
+                bytes(safe, played).iter().for_each(|bytes| write(bytes));
             }
             // The clipboard of the terminal takes the text here; the tool of the system runs
             // away from the loop.

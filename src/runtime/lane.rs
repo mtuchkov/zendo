@@ -76,7 +76,7 @@ struct Shared {
 
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+        self.state.lock().unwrap()
     }
 
     /// The next command for the thread of the lane; none ends the thread.
@@ -99,7 +99,7 @@ impl Shared {
                 self.changed.notify_all();
                 return None;
             }
-            state = self.changed.wait(state).unwrap_or_else(|e| e.into_inner());
+            state = self.changed.wait(state).unwrap();
         }
     }
 }
@@ -157,7 +157,7 @@ impl Lane {
         move || shared.lock().closes
     }
 
-    /// The thread of the lane is gone, by its end or by a panic of a command.
+    /// The thread of the lane is gone, by its end; in a test, also by a panic of a command.
     fn gone(&self) -> bool {
         self.worker.as_ref().is_none_or(JoinHandle::is_finished)
     }
@@ -178,11 +178,7 @@ impl Lane {
         shared.changed.notify_all();
         while !state.ended && !self.gone() && Instant::now() < end {
             let wait = end.saturating_duration_since(Instant::now()).min(LOOK);
-            state = shared
-                .changed
-                .wait_timeout(state, wait)
-                .unwrap_or_else(|e| e.into_inner())
-                .0;
+            state = shared.changed.wait_timeout(state, wait).unwrap().0;
         }
         match state.running.flatten() {
             _ if state.ended => {}
@@ -191,7 +187,7 @@ impl Lane {
         }
         drop(state);
         if let Some(worker) = self.worker.take() {
-            let _ = worker.join();
+            worker.join().expect("the thread of the lane panicked");
         }
         None
     }
@@ -219,14 +215,14 @@ impl Lane {
         let (work, theirs) = (Arc::clone(&self.work), Arc::clone(&running));
         thread::spawn(move || {
             for command in rest {
-                *theirs.lock().unwrap_or_else(|e| e.into_inner()) = change_of(&command);
+                *theirs.lock().unwrap() = change_of(&command);
                 work(command);
             }
             let _ = done.send(());
         });
         match ended.recv_timeout(end.saturating_duration_since(Instant::now())) {
             Ok(()) => None,
-            Err(_) => *running.lock().unwrap_or_else(|e| e.into_inner()),
+            Err(_) => *running.lock().unwrap(),
         }
     }
 }

@@ -130,6 +130,8 @@ fn open_lock(locks: &Path, name: &Path) -> io::Result<File> {
 }
 
 fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
+    // FAIL-9: no write starts while zendo ends by a panic, and each write takes this lock.
+    super::stop::alive()?;
     let (name, real) = lock_file(locks, path);
     let file = open_lock(locks, &name)?;
     take(&file, File::try_lock, tries)?;
