@@ -211,7 +211,7 @@ pub struct App {
     /// The messages that show in red: the strict settings with an error (PROFILE-19).
     red: HashSet<String>,
     /// The time of each action of the user; off until the start turns it on (RESP-1).
-    pub responsiveness: Responsiveness,
+    responsiveness: Responsiveness,
     quit: bool,
     /// The exit of the loop: what the steps of the quit decided (WRITE-7).
     ending: Ending,

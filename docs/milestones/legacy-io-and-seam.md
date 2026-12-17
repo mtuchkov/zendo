@@ -34,7 +34,7 @@ In scope:
   - the direct calls of `attention_msg` (`perform_tests.rs`) and of `files::open_file` with
     `step::finish` (`range_read_tests.rs`, `large_save_tests.rs`) become messages.
 - `App` gets a query for 23 of its 25 public fields and `root`, and they become private;
-  `keys` and `responsiveness` wait.
+  `keys` waits (KEYMAP-5).
 - Each function that performs the commands of a component returns the answer typed by its owner
   ([ADR 0043](../architecture/decisions/0043-the-runtime-answers-a-command-through-a-function-typed-by-its-owner.md),
   COMP-6).
@@ -66,8 +66,8 @@ Until the end of the phase:
 
 - The keys above 0 are exceptions with an item in the table `[numbers]` of their baseline (#229).
   A key at 0 keeps its line at 0 until the merge.
-- The item of `parent_doors` ends at 2 (decision D2): the field `agent` and `Agent::board_mut`,
-  both for the fuse test of the board, which waits for #160.
+- The item of `parent_doors` ends at 3 (decision D2): `agent` and `Agent::board_mut`,
+  for the fuse test (#160), and `keys`, which stays outside the core.
 - The test driver keeps its methods, each a send of a message or of a key. Step 4 made
   `composer` return `()`: its outs bypass `update`.
 - Step 5 sends the steps of the docs group in `docs::News::Plain`, a request of a test, not a
@@ -96,7 +96,7 @@ The milestone is accepted when:
 
 - `graph_core_to_io`, `tea_runtime_past_update` and `tea_tests_past_update` are 0, have left
   `tests/graph-baseline.toml`, and their checks are strict;
-- `parent_doors` is 2, for the fuse test: `agent` and `Agent::board_mut`;
+- `parent_doors` is 3: `agent`, `Agent::board_mut`, `keys`;
 - `governance_exceptions` has gone down by the items of the three keys of the graph; the item of
   `tea_tests_past_update` goes with the last step of #188, and the item of `parent_doors` stays
   for the fuse test;
