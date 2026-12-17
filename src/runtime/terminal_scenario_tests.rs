@@ -13,8 +13,8 @@ use crate::core::app::new::tests;
 use crate::core::app::query;
 use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
 use crate::core::docs::{PlainMsg, TreePlain};
+use crate::core::shared::disk::{Look, Seen};
 use crate::core::{agent as core_agent, docs, library, tree};
-use crate::docs::disk;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
 use crate::runtime::sources::HeldLooks;
@@ -239,9 +239,9 @@ fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The look at the disk of a test: the facts never change but for the number of the look, so the
 /// source tells them once for each look.
-fn look(look: &disk::Look) -> disk::Seen {
+fn look(look: &Look) -> Seen {
     lock(&CALLS).push(format!("look {look:?}"));
-    disk::Seen {
+    Seen {
         number: look.number,
         ..Default::default()
     }

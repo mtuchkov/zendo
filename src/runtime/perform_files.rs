@@ -1,4 +1,5 @@
 //! The commands that write, move and delete the documents of the user.
+use crate::core::shared::disk::Source;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
@@ -288,8 +289,8 @@ impl Placed {
 
 /// The text of a read, for the message of the root (`WasRead`); none when there is no such file or
 /// commit.
-pub(super) fn read_text(context: &Context, source: disk::Source) -> Option<String> {
-    use crate::docs::disk::Source;
+pub(super) fn read_text(context: &Context, source: Source) -> Option<String> {
+    use crate::core::shared::disk::Source;
     match source {
         Source::At { root, rel, rev } => super::tree_git_read::at_base(&root, &rel, &rev).text,
         source => disk::read(&context.locks, &source),

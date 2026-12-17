@@ -4,8 +4,8 @@
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::conflicts::{Msg as ConflictsMsg, Side, Versions};
+use crate::core::shared::disk::Stamp;
 use crate::core::{docs, status, ui, writes};
-use crate::docs::disk;
 use std::collections::BTreeMap;
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
@@ -33,11 +33,7 @@ pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
 }
 
 /// The backups that a look found (WRITE-23, WRITE-28).
-pub(crate) fn backups_seen(
-    app: &mut App,
-    cmds: &mut Commands,
-    backups: BTreeMap<PathBuf, disk::Stamp>,
-) {
+pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: BTreeMap<PathBuf, Stamp>) {
     conflicts_msg(app, cmds, ConflictsMsg::Seen(backups));
 }
 

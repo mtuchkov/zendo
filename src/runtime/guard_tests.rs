@@ -3,13 +3,13 @@ use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
 use crate::core::app::{SafeCmd, Task, Visible};
 use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
+use crate::core::shared::disk::Opened;
 use crate::core::shared::tree::base::AtBase;
 use crate::core::terms_io::TermCmd;
 use crate::core::{
     agent, app, attention, conflicts, docs, fonts, jobs, library, pointer, recaps, status, tabs,
     tips, tree, work, writes,
 };
-use crate::docs::disk::Opened;
 use crate::runtime::perform;
 use crate::text::decor::{DeltaText, DiffAsk};
 use crate::text::windows;

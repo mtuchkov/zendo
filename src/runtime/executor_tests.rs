@@ -1,4 +1,5 @@
 //! The executor alone, with commands that the test holds until it lets them go.
+use crate::core::shared::disk::{Look, Seen, Source};
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
@@ -11,7 +12,6 @@ use crate::core::app::{Cmd, Msg, Own, Task};
 use crate::core::{
     agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
 };
-use crate::docs::disk as docs_disk;
 use crate::keys;
 use crate::runtime::{digest, test_folder};
 use crate::testing::waits::{Signal, WITHIN, wait_until};
@@ -144,7 +144,7 @@ async fn a_blocking_call_does_not_hold_the_executor() {
     let file = PathBuf::from("/blocked/a.md");
     executor.run(Cmd::Read {
         why: app::Why::Tab(file.clone()),
-        source: docs_disk::Source::IsFile(file),
+        source: Source::IsFile(file),
     });
     let api = Api {
         path: "claude".into(),
@@ -205,7 +205,7 @@ fn the_exit_waits_for_the_writes() {
 }
 
 /// The next look at the disk among the results, within `WITHIN`: the source looks each second.
-async fn next_look(answers: &mut UnboundedReceiver<Msg>) -> Option<docs_disk::Seen> {
+async fn next_look(answers: &mut UnboundedReceiver<Msg>) -> Option<Seen> {
     let end = time::Instant::now() + WITHIN;
     loop {
         match time::timeout_at(end, answers.recv()).await {
@@ -229,7 +229,7 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs")).unwrap();
     fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let look = docs_disk::Look {
+    let look = Look {
         root: root.clone(),
         notes: root.join("docs"),
         number: 1,
@@ -1245,7 +1245,7 @@ fn step_read(ticket: app::Ticket, line: u32) -> Cmd {
     };
     Cmd::Read {
         why,
-        source: docs_disk::Source::File("/nowhere/docs/a.md".into()),
+        source: Source::File("/nowhere/docs/a.md".into()),
     }
 }
 

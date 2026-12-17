@@ -7,6 +7,7 @@ pub mod rekey;
 pub mod waits;
 
 use waits::WITHIN;
+use zendo::core::shared::disk::Seen;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -21,7 +22,6 @@ use zendo::core::app::{Config, Focus, sub, wake};
 use zendo::core::shared::state;
 use zendo::core::shared::tree::View as TreeView;
 use zendo::core::{app as core_app, editor, library, transcript, tree, ui};
-use zendo::docs::disk;
 use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
@@ -139,12 +139,10 @@ pub fn on_branch(app: &mut App, branch: &str) {
         })
         .expect("the look of the disk");
     let branches = vec![(query::cfg(app).root.clone(), Some(branch.to_string()))];
-    app.send(core_app::Msg::docs(library::News::Seen(Box::new(
-        disk::Seen {
-            branches,
-            ..disk_look::look(&look)
-        },
-    ))));
+    app.send(core_app::Msg::docs(library::News::Seen(Box::new(Seen {
+        branches,
+        ..disk_look::look(&look)
+    }))));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {

@@ -3,9 +3,9 @@
 //! name filter, the row of the open document, and its rows on the screen. The library gives it the
 //! open document, the rows of the Notes view and the moves of zendo; it tells its parent what
 //! occurred, and asks the runtime with its commands, whose answers come back as its news (COMP-6).
+use crate::core::shared::disk::StructureNow;
 use crate::core::shared::tree;
 use crate::core::shared::tree::Tree;
-use crate::docs::disk::StructureNow;
 use std::path::PathBuf;
 
 /// The model of the file tree.

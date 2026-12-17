@@ -13,8 +13,8 @@ use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs};
 use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
+use zendo::core::shared::disk::Source;
 use zendo::core::{app as core_app, docs, editor, writes};
-use zendo::docs::disk;
 use zendo::runtime::Driver as App;
 use zendo::runtime::clock;
 
@@ -572,7 +572,7 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
         matches!(
             asks[..],
             [Cmd::Read {
-                source: disk::Source::IsFile(_),
+                source: Source::IsFile(_),
                 ..
             }]
         ),

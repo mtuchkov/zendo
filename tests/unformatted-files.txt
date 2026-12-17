@@ -215,7 +215,6 @@ src/core/transcript_tools.rs
 src/core/watch_limit_tests.rs
 src/docs/delta.rs
 src/docs/delta_tests.rs
-src/docs/disk.rs
 src/docs/disk_tests.rs
 src/docs/grep.rs
 src/docs/grep_tests.rs

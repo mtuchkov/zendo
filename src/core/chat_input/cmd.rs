@@ -2,7 +2,7 @@
 //! (COMP-6): the files of the `@` suggestions, the file of a chip, and the files that a paste
 //! names.
 use crate::core::shared::Ticket;
-use crate::docs::disk::Opened;
+use crate::core::shared::disk::Opened;
 use std::path::PathBuf;
 
 /// A command of the chat inputs. The agent group lifts it, the root wraps it, and the runtime

@@ -2,9 +2,9 @@
 use super::{Cmd, Commands, LastDoc, Path, PathBuf, follow_session, holds, rename_session_docs};
 use crate::core::app::files;
 use crate::core::app::new::tests;
+use crate::core::shared::disk::Seen;
 use crate::core::shared::note::Note;
 use crate::core::{docs, library};
-use crate::docs::disk;
 
 /// The ticket of the open that `cmds` ask for.
 fn open_in(cmds: &Commands) -> u64 {
@@ -30,7 +30,7 @@ fn a_switch_while_a_file_opens_follows_the_chosen_file() {
         .docs
         .update(docs::Msg::Library(library::Msg::Session(1)), app.now);
     let _ = app.docs.update(
-        docs::Msg::Library(library::Msg::Seen(Box::new(disk::Seen {
+        docs::Msg::Library(library::Msg::Seen(Box::new(Seen {
             worktrees: [1, 2].into(),
             ..Default::default()
         }))),

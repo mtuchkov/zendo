@@ -253,11 +253,10 @@ fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
 /// The answer is the news of the recaps in the message of the jobs (COMP-6).
 fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
     use crate::core::recaps::{Cmd as Ask, News};
-    use crate::core::shared::RecapInput;
     let news = match ask {
         core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
             let read = docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, fnv::hash);
-            let input = read.map(|docs_disk::RecapInput { rel, text, head, commit }| Box::new(RecapInput { rel, text, head, commit }));
+            let input = read.map(Box::new);
             News::Input { auto, input }
         }
     };

@@ -3,7 +3,7 @@ use super::super::Driver;
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, write_large};
-use crate::docs::disk::Source;
+use crate::core::shared::disk::Source;
 use crate::runtime::{clock, machine};
 use crate::test_folder;
 use crate::text::decor::Highlight;

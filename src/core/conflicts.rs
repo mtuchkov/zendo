@@ -7,7 +7,7 @@
 //! runtime come down in its `Msg` (COMP-6), and its view gives what the question shows (VIEW-1).
 use crate::agent::api::Api;
 use crate::core::shared::BaseHash;
-use crate::docs::disk::Stamp;
+use crate::core::shared::disk::Stamp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 

@@ -1,9 +1,9 @@
 //! The scans of the file tree, its views, its rows on the screen and the row of the open document
 //! (FILES-4, FILES-58, FILES-90, ADR 0009).
 use super::{Cmd, FileTree, Note, Open};
+use crate::core::shared::disk::StructureNow;
 use crate::core::shared::tree::Scanned;
 use crate::core::shared::tree::{Kind, Row, View};
-use crate::docs::disk::StructureNow;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

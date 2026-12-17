@@ -5,6 +5,7 @@
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
 //! SUB-10). The runtime keeps the sources (SUB-8). Each source sends the answers of their owner
 //! through a sink of that owner (ADR 0043).
+use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,7 +13,6 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::sink::Sink;
 use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
-use crate::docs::disk::{Look, Seen};
 use crate::core::shared::tree::{Scan, Scanned};
 use crate::procs;
 use crate::core::{background, board_link, library, status, syntax_ask, tree};

@@ -2,6 +2,7 @@
 //! other command does (COMMAND-2, FAIL-1), and the thread that did it goes on: the lane of the
 //! commands in order does the next write. A safe command that panics sends the failure of the
 //! guard too (COMMAND-10).
+use crate::core::shared::disk::{Opened, StructureNow};
 use std::any::Any;
 use std::fmt::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -16,8 +17,6 @@ use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
 use crate::core::shared::tree as docs_tree;
-use crate::docs::disk;
-use crate::docs::disk::StructureNow;
 use crate::core::shared::tree::base::{AtBase, BaseSaid};
 use crate::setup::state;
 use std::{fmt, thread};
@@ -179,7 +178,7 @@ impl Asked {
             }
             Asked::Api(question) => Msg::agent(link::News::Answer { question, result: Err(error) }),
             Asked::Lost(ticket) => Msg::docs(conflicts::News::Explained { ticket, answer: Err(error) }),
-            Asked::Chip(session, ticket, label) => Msg::agent(News::ChipOpened { session, ticket, label, opened: disk::Opened::Failed(error) }),
+            Asked::Chip(session, ticket, label) => Msg::agent(News::ChipOpened { session, ticket, label, opened: Opened::Failed(error) }),
             // The structure file with a reason why it does not read (FAIL-1).
             Asked::Structure => Msg::docs(core_tree::News::Structure(Box::new(StructureNow { structure: Some(Err(error)), ..Default::default() }))),
             other => return (other.empty(error), false),

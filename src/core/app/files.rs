@@ -1,4 +1,5 @@
 //! Files: open, reload, write mode, save, and changes on disk.
+use crate::core::shared::disk::{Look, Seen};
 use crate::text::note_names;
 use super::{App, Commands, Focus, Mode, Overlay, Pass, PathBuf, Place, SESSIONS};
 #[cfg(test)]
@@ -13,7 +14,6 @@ use crate::core::app::read::large;
 use crate::core::app::work::names;
 use crate::core::editor::read;
 use crate::core::shared::AfterWrite;
-use crate::docs::disk;
 use std::mem;
 
 /// Read the documents again: also after the agent may have written a note. The file of the
@@ -186,10 +186,10 @@ pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
 
 /// A look at the disk beside the documents, with the notes folder, the open document and the
 /// number of the last look: the source of the disk looks with it (SUB-3).
-pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> disk::Look {
+pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> Look {
     let files = app.docs.library_view();
     let (notes, open) = (files.notes_dir.to_path_buf(), files.current.cloned());
-    disk::Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: branch::named_paths(app), stamp: colors::rule_files(app), number: app.docs.last_look() }
+    Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: branch::named_paths(app), stamp: colors::rule_files(app), number: app.docs.last_look() }
 }
 
 /// A path came on the screen that the looks do not ask about yet, or whose branch the library
@@ -218,7 +218,7 @@ pub(crate) fn library_news(app: &mut App, cmds: &mut Commands, news: core_librar
 
 /// What the root does with a look before the library takes it: the backups that it found go to
 /// their question (WRITE-23), and the library gets the active agent session (SESSIONS-23).
-fn before_look(app: &mut App, cmds: &mut Commands, seen: &disk::Seen) {
+fn before_look(app: &mut App, cmds: &mut Commands, seen: &Seen) {
     conflict::backups_seen(app, cmds, seen.backups.clone());
     app_library::session(app, cmds, app.state.session);
 }

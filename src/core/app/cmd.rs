@@ -4,11 +4,11 @@ use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::shared::agent_env::Sources;
+use crate::core::shared::disk::Source;
 use crate::core::{
     agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
     fonts, link_open, music, pointer, rekey, syntax_ask, tips,
 };
-use crate::docs::disk;
 use crate::telemetry;
 use crate::text::decor::Highlight;
 
@@ -24,7 +24,7 @@ pub enum Cmd {
     /// the queue of the path of its file (WRITE-23).
     Docs(docs::Cmd),
     /// Read one text for `why`: a file, or a file in a commit of git.
-    Read { why: Why, source: disk::Source },
+    Read { why: Why, source: Source },
     /// A command of the search of a link for the runtime (COMP-6): find the first candidate of a
     /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
     /// system that opens it (LINK-4).

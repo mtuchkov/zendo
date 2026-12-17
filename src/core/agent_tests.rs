@@ -505,7 +505,7 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
 #[test]
 fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     use crate::core::chat_input::{Cmd as ChatCmd, News, window};
-    use crate::docs::disk::Opened;
+    use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), Instant::now());
     let click = || Msg::Window {
         session: 0,

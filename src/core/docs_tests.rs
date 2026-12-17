@@ -1,4 +1,5 @@
 //! The docs group without the root (COMP-4, COMP-7).
+use crate::core::shared::disk::{Seen, Stamp, StructureNow};
 use super::{Docs, FieldAt, FieldMsg, Follow, Msg, News, Out};
 use crate::core::app::Mode;
 use crate::core::library::{Msg as FilesMsg, Out as Effect};
@@ -11,8 +12,7 @@ use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPla
 use crate::core::editor::{Annotated, Annotation, DocumentChange, read};
 use crate::core::find::FindItem;
 use crate::core::shared::tree as docs_tree;
-use crate::docs::{disk, grep};
-use crate::docs::disk::StructureNow;
+use crate::docs::grep;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use crate::text::editor::SPARE_FROM;
 use crate::text::field::Typed;
@@ -123,7 +123,7 @@ fn an_own_write_is_no_busy_read() {
     let path = PathBuf::from("/r/docs/notes/a.md");
     let at = Some(SystemTime::UNIX_EPOCH + Duration::from_secs(10));
     let changed = |d: &mut Docs, backups: &[&PathBuf]| {
-        let seen = disk::Seen { notes: (1, at), backups: backups.iter().map(|p| ((*p).clone(), Default::default())).collect(), ..Default::default() };
+        let seen = Seen { notes: (1, at), backups: backups.iter().map(|p| ((*p).clone(), Default::default())).collect(), ..Default::default() };
         let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), testing::now());
         outs.iter().any(|o| matches!(o, Out::Library(Effect::Seen(c)) if c.notes))
     };
@@ -371,7 +371,7 @@ fn the_backups_ask_and_hear_through_the_group() {
     use crate::agent::api::Api;
     use crate::core::conflicts::{Found, Light, Msg as BackupMsg, News as BackupNews, Version, Versions};
     let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
-    let stamp = disk::Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };
+    let stamp = Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };
     let asked = d.update(Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into())), news_at(at));
     assert!(matches!(&asked[..], [Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p }))] if *p == path), "{asked:?}");
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };

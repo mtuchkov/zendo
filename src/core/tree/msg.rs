@@ -2,8 +2,8 @@
 //! views, its keys, the name filter, and the row of the open document; what it tells its parent,
 //! which saves the view, opens the files and does the file actions (COMP-3, COMP-7).
 use super::{Cmd, News, Note, Open};
+use crate::core::shared::disk::StructureNow;
 use crate::core::shared::tree::View;
-use crate::docs::disk::StructureNow;
 use crate::keys::{ListAct, TreeAct};
 use crate::text::field::Typed;
 use ratatui::crossterm::event::KeyEvent;

@@ -5,8 +5,8 @@ use super::{
     Why, chips,
 };
 use crate::core::app::{ComposerMsg, Task, ViewMsg, events, files, info, overlays};
+use crate::core::shared::disk::Source;
 use crate::core::{agent, app, side, transcript};
-use crate::docs::disk;
 use std::path::PathBuf;
 
 #[path = "steps_model.rs"]
@@ -74,7 +74,7 @@ pub fn open_step_file(
     Cmd::cancel(Task::Step, replaced)
         .into_iter()
         .for_each(|cancel| cmds.push(cancel));
-    let source = disk::Source::File(app.cfg.root.join(&place));
+    let source = Source::File(app.cfg.root.join(&place));
     cmds.push(Cmd::Read {
         why: Why::Step {
             place,

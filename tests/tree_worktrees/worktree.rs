@@ -8,6 +8,7 @@ use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::core::shared::disk::Source;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -364,7 +365,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
         "at the right end of the title: {title}"
     );
     // The delta compares with the HEAD of the worktree, not of the main checkout.
-    let head = disk::Source::Head {
+    let head = Source::Head {
         root: root.clone(),
         rel: ".worktrees/1/a.md".into(),
     };

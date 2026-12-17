@@ -1,10 +1,10 @@
 //! The files without an app (ADR 0008).
 use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Ticket};
 use crate::core::library::TreeAct;
+use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::{Changed, FileOp};
 use crate::core::{library, shared};
-use crate::docs::disk::{Seen, StructureNow};
-use crate::docs::{disk, notes};
+use crate::docs::notes;
 use crate::keys::{PaneAct, QuestionAct};
 use crate::repo::tests;
 use crate::text::note_hash;
@@ -1408,7 +1408,7 @@ fn the_library_asks_with_its_commands() {
     use crate::core::library::{Cmd, Msg};
     let (root, mut f) = repo("commands");
     let open = f.current().cloned();
-    let look = disk::Look {
+    let look = Look {
         root: root.clone(),
         ..Default::default()
     };
@@ -1605,7 +1605,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
     );
     open.see_from(path::Path::new("/r/a.md"), now);
     assert!(matches!(&open, Cmd::OpenDocument { visible, .. } if *visible == now));
-    let look = Cmd::LookAtDisk(disk::Look::default());
+    let look = Cmd::LookAtDisk(Look::default());
     assert!(look.with_root() && !look.in_order() && look.ticket().is_none());
 }
 

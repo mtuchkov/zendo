@@ -2,7 +2,7 @@
 //! changed and whose backup is there, which checkouts are there and on which branch, which named
 //! paths are gone, and the stamps of the files that the colors of the tabs depend on. The core asks
 //! with a `Look` and gets a `Seen`; the runtime looks here, away from the UI loop.
-use crate::docs::disk::{Look, Seen, Stamp};
+use crate::core::shared::disk::{Look, Seen, Stamp};
 use crate::docs::notes::{git_branch, git_moved};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

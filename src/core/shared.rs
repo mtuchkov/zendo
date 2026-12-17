@@ -24,6 +24,7 @@ pub use base_hash::BaseHash;
 pub mod agent_env;
 pub mod chip_text;
 pub mod codex_home;
+pub mod disk;
 pub mod history;
 pub mod items;
 pub mod note;

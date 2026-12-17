@@ -7,8 +7,8 @@ use super::Composer;
 use super::composer::chip_view::{ChipView, context_lines};
 use super::composer::chips;
 use crate::agent::Attachment;
+use crate::core::shared::disk::Opened;
 use crate::core::shared::{CHAT_MARK, Ticket};
-use crate::docs::disk::Opened;
 use std::path::PathBuf;
 use std::time::Instant;
 

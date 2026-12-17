@@ -10,10 +10,10 @@ use crate::core::app::query;
 use crate::core::app::{At, Cmd, info, step};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::shared::FileRequest;
+use crate::core::shared::disk::{Look, Seen};
 use crate::core::shared::note::Note;
 use crate::core::shared::state;
 use crate::core::{agent, docs, library, music as core_music, terms_io, version, writes};
-use crate::docs::disk;
 use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
@@ -805,9 +805,9 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
-    let look = |_: &disk::Look| {
+    let look = |_: &Look| {
         never_answers_in_the_loop();
-        disk::Seen::default()
+        Seen::default()
     };
     let walk = |_: &[PathBuf]| {
         never_answers_in_the_loop();
