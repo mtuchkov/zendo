@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use super::editing::Edit;
 use super::view::{Move, View};
-use super::{Large, News, Out, Row, Writing};
+use super::{Large, News, Out, Row, Saved, Writing};
 use crate::text::windows::Shape;
 
 /// A message of the large documents (COMP-5): an answer of the runtime, or what a view asks.
@@ -175,6 +175,17 @@ impl LargeDocs {
     /// document that the note pane left closes once no save of it runs; edits that its saves
     /// could not write go, and the status line says so (A6W-131).
     fn answer(&mut self, msg: News) -> Vec<Out> {
+        // A backup that a save met waits for the choice also when the document closed while the
+        // save ran: the answer of a cancelled save may still come (COMP-3, WRITE-26).
+        let backup = match &msg {
+            News::Saved { answer: Ok(Saved::Waits(waiting)), .. } => Some(Out::Backup(waiting.clone())),
+            _ => None,
+        };
+        backup.into_iter().chain(self.answer_of(msg)).collect()
+    }
+
+    /// The outs of the owner that takes the answer `msg`, none when its document closed.
+    fn answer_of(&mut self, msg: News) -> Vec<Out> {
         let doc = msg.doc();
         let shown = self.view.as_ref().filter(|view| view.doc() == doc).map_or(0..0, View::lines);
         let Some(owner) = self.owners.get_mut(&doc) else { return Vec::new() };

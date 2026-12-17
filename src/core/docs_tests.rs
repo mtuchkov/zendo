@@ -345,6 +345,68 @@ fn the_group_passes_up_what_the_large_documents_tell() {
     assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
 }
 
+/// A group with a large document that a save runs for: the document, its save and its path.
+fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf) {
+    use crate::core::docs::large::{self, LargeCmd};
+    let (mut d, path) = (Docs::default(), PathBuf::from("/r/big.md"));
+    let shape = windows::Shape { budget: 1024, margin: 4 };
+    let view = d.update(Msg::Large(large::Msg::View { path: path.clone(), shape, height: 10 }), at);
+    let [Out::Large(large::Out::Do(LargeCmd::Index { doc, ticket, .. }))] = &view[..] else { panic!("one scan: {view:?}") };
+    let mut index = LineIndex::new(64);
+    index.push("line\n".repeat(7).as_bytes());
+    let scanned = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
+    let reads = d.update(Msg::News(News::Large(scanned)), at);
+    // The runtime reads each window from the file that the scan saw.
+    let file = "line\n".repeat(7);
+    for out in reads {
+        if let Out::Large(large::Out::Do(LargeCmd::Read { doc, part, ticket, read, .. })) = out {
+            let bytes = file.as_bytes()[read.bytes.start as usize..(read.bytes.end as usize).min(file.len())].to_vec();
+            d.update(Msg::News(News::Large(large::News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false })), at);
+        }
+    }
+    let write = |d: &mut Docs, step| d.update(Msg::Large(large::Msg::Write { step, height: 10 }), at);
+    write(&mut d, large::Step::Start);
+    write(&mut d, large::Step::Edit(large::Edit::Type('x')));
+    let saving = write(&mut d, large::Step::Save);
+    let [Out::Large(large::Out::Do(LargeCmd::Save { doc, ticket, .. }))] = &saving[..] else { panic!("one save: {saving:?}") };
+    (d, *doc, *ticket, path)
+}
+
+/// The answer of the save `ticket` of `doc` that met a backup that waits.
+fn backup_waits_answer(doc: u64, ticket: core_shared::Ticket, path: &Path) -> Msg {
+    use crate::core::docs::large::{self, Saved, Sized, Waiting};
+    let sized = |len| Some(Sized { len, hash: BaseHash::of("x") });
+    let waiting = Waiting { path: path.into(), backup: "/r/big.md~~".into(), file: sized(35), kept: sized(40) };
+    Msg::News(News::Large(large::News::Saved { doc, ticket, path: path.into(), answer: Ok(Saved::Waits(waiting)) }))
+}
+
+// COMP-3, COMP-9, WRITE-26: a save of a large document that meets a backup that waits is told by
+// the large documents as their out-message; the group, the nearest common parent of the large
+// documents and of the backups, gives it to the backups, which show its question. The group tells
+// the root nothing of the backup, and no step of the root is needed.
+#[test]
+fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() {
+    use crate::core::docs::large;
+    let at = testing::now();
+    let (mut d, doc, ticket, path) = saving_large(at);
+    let outs = d.update(backup_waits_answer(doc, ticket, &path), at);
+    assert!(outs.iter().all(|out| !matches!(out, Out::Large(large::Out::Backup(_)))), "the group keeps the backup: {outs:?}");
+    assert!(d.backup_holds(&path), "the backups wait for the choice of the user: {outs:?}");
+}
+
+// COMP-3, COMP-9, WRITE-26: the answer of a save that came after its document closed still gives
+// the backup to the backups: the root shows "waits for the choice" for it, and the question must
+// show too (the same as when the root gave the backup).
+#[test]
+fn a_backup_of_a_save_that_answers_after_its_document_closed_still_goes_to_the_backups() {
+    use crate::core::docs::large;
+    let at = testing::now();
+    let (mut d, doc, ticket, path) = saving_large(at);
+    d.update(Msg::Large(large::Msg::Close(doc)), at);
+    d.update(backup_waits_answer(doc, ticket, &path), at);
+    assert!(d.backup_holds(&path), "the backups wait for the choice of the user");
+}
+
 // COMP-3, COMP-5, UNDO-4: the group gives each message of the undo history to it, and says in
 // its own out-message when the history file is to be written again.
 #[test]
