@@ -589,9 +589,18 @@ fn the_scan_makes_what_the_view_needs() {
             t.worktree = worktree;
         });
         scan_wait(&mut t, &root);
+        let made = t.made_by_the_scan();
         assert!(
-            t.made_by_the_scan(),
-            "{view:?}: the scan made all that the view needs"
+            made.has_files,
+            "{view:?}: the scan listed no file: {made:?}"
+        );
+        assert!(
+            made.made_something,
+            "{view:?}: the scan made nothing: {made:?}"
+        );
+        assert!(
+            made.unchanged_by_make,
+            "{view:?}: the tree made more on its own: {made:?}"
         );
         let scan = Scan {
             root: root.clone(),

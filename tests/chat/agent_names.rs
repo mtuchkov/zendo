@@ -31,10 +31,17 @@ fn sources(p: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The lines of the name constants of the profiles, which hold the names by design.
+/// The lines of the name constants of the profiles, which hold the names by design: the exact
+/// fields `name` and `cli_name` of `CLAUDE` and `CODEX`.
+const NAME_CONSTANTS: [&str; 4] = [
+    "name: \"Claude\",",
+    "cli_name: \"Claude Code\",",
+    "name: \"Codex\",",
+    "cli_name: \"Codex\",",
+];
+
 fn is_name_constant(rel: &str, line: &str) -> bool {
-    let code = line.trim_start();
-    rel.ends_with(PROFILES) && (code.starts_with("name: \"") || code.starts_with("cli_name: \""))
+    rel.ends_with(PROFILES) && NAME_CONSTANTS.contains(&line.trim())
 }
 
 /// Does the line of code `line` of the file `rel` name Claude in a text?
@@ -84,5 +91,6 @@ fn the_profiles_free_only_their_name_constants() {
     assert!(!names_claude(rel, "    name: \"Claude\","));
     assert!(!names_claude(rel, "    cli_name: \"Claude Code\","));
     assert!(names_claude(rel, "    let hint = \"Ask Claude\";"));
+    assert!(names_claude(rel, "    name: \"Ask Claude\","));
     assert!(names_claude("src/core/ui/x.rs", "    name: \"Claude\","));
 }

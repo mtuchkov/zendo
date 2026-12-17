@@ -83,7 +83,7 @@ const IO: [&str; 46] = [
     "repo_of(",
     "State::load",
     "Logs::load",
-    "Structure::load",
+    "structure::load(",
     "worktree::of(",
     "tree_git::diff",
     "agent::spawn",
@@ -294,6 +294,26 @@ fn a_mark_finds_a_path_in_a_group_of_a_use() {
         [("src/core/a.rs".to_string(), 2)],
         "`use std::env;` and `use std::process;`"
     );
+}
+
+// CORE-1: a core call of `structure::load` reads the disk; its mark names the function, not the
+// method that it was before step 14.
+#[test]
+fn a_core_call_of_structure_load_is_io() {
+    for call in [
+        "let s = structure::load(root);",
+        "let s = docs::structure::load(root);",
+    ] {
+        let file = (
+            PathBuf::from("src/core/a.rs"),
+            format!("fn f() {{ {call} }}\n"),
+        );
+        assert_eq!(
+            lines_with(&with_uses(vec![file]), &IO),
+            [("src/core/a.rs".to_string(), 1)],
+            "{call}"
+        );
+    }
 }
 
 // CORE-1: the core does no IO: it uses no file system, no network, no process and no thread.
