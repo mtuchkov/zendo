@@ -295,3 +295,36 @@ fn a_list_of_tables_is_named_by_its_keys() {
     let (_, problems) = read_text("x = [ { a = 1 } ]\n[[x]] junk\n[x.y]\nb = 2\n");
     assert!(problems.iter().any(|p| p.error.contains("set twice")), "{problems:?}");
 }
+
+// CMD-17, PROFILE-1: a config file of an older zendo, with each section that exists, reads into the
+// settings with no problem, and the settings written back read as the same settings.
+#[test]
+fn an_old_config_file_with_each_section_reads_and_writes_back() {
+    let text = "agent = \"codex\"\nsystem_ca = true\nkeymap = \"~/.zendo/keymap.toml\"\nwidth = 90\nsound = false\nmusic = true\nstats = false\nusage = true\ntips = false\nauto_recap = false\n\
+trusted_dirs = [\"/a\", { dir = \"/b\", user = \"u\", since = \"2026-01-01\" }]\n\
+repo_consents = [{ dir = \"/c\", hash = \"h\", user = \"u\", since = \"2026-01-02\", answer = \"y\" }]\n\
+profile_dirs = { \"~/src/work\" = \"work\" }\n\n\
+[profiles.work]\nMAX = 8000\n\n[keys.read]\nadd_to_chat = [\"+\", \"m\"]\n\n[highlight]\nlanguages = [\"rs\"]\ndeclined = [\"zig\"]\n\n\
+[find]\nexclude = { glob = [\"*.lock\"] }\nsort = \"dir\"\n\n[name_models]\nclaude = \"sonnet\"\n\n[hint_models]\ncodex = \"luna\"\n\n\
+[notes]\npath = \"/n\"\nmachine = \"m\"\nsync_seconds = 30\n\n[lsp.rust]\ncommand = [\"rust-analyzer\"]\nextensions = [\"rs\"]\n";
+    let (cfg, problems) = read_text(text);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!((cfg.agent.as_deref(), cfg.system_ca, cfg.width, cfg.sound, cfg.music), (Some("codex"), Some(true), Some(90), Some(false), Some(true)));
+    assert_eq!((cfg.stats, cfg.usage, cfg.tips, cfg.auto_recap), (Some(false), Some(true), Some(false), Some(false)));
+    assert_eq!(cfg.keymap.as_deref(), Some("~/.zendo/keymap.toml"));
+    assert_eq!(cfg.trusted_dirs.iter().map(Trust::dir).collect::<Vec<_>>(), ["/a", "/b"]);
+    assert_eq!(cfg.repo_consents.len(), 1);
+    assert_eq!(cfg.profile_dirs["~/src/work"], "work");
+    assert_eq!(cfg.profiles["work"]["MAX"], "8000");
+    assert_eq!(cfg.keys["read"].len(), 1);
+    assert_eq!(cfg.highlight.as_ref().and_then(|h| h.declined.clone()), Some(vec!["zig".to_string()]));
+    assert!(cfg.find.is_some());
+    assert_eq!(cfg.name_models["claude"], "sonnet");
+    assert_eq!(cfg.hint_models["codex"], "luna");
+    assert_eq!(cfg.notes_repo().map(|n| (n.machine.as_str(), n.sync_seconds)), Some(("m", 30)));
+    assert!(cfg.lsp["rust"].command.is_some());
+    let written = toml::to_string_pretty(&cfg).unwrap();
+    let (again, problems) = read_text(&written);
+    assert!(problems.is_empty(), "{problems:?}\n{written}");
+    assert_eq!(toml::to_string_pretty(&again).unwrap(), written);
+}

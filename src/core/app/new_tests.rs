@@ -1,9 +1,10 @@
 //! The start: the first model from the config.
-use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, UserConfig, init};
+use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{fonts as app_fonts, step};
 use crate::core::fonts as core_fonts;
+use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs, link};
 use crate::testing;
@@ -51,7 +52,7 @@ pub(crate) fn root_in(app: &mut App, root: &Path, notes_dir: &Path) {
 pub(crate) fn app_of(cfg: Config) -> App {
     init(
         cfg,
-        &UserConfig::default(),
+        &Settings::default(),
         Machine::default(),
         testing::now(),
         testing::identity(),
@@ -85,7 +86,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         }
         let (mut app, _) = init(
             cfg,
-            &UserConfig::default(),
+            &Settings::default(),
             Machine::default(),
             testing::now(),
             testing::identity(),
@@ -113,7 +114,7 @@ fn init_takes_the_facts_of_the_machine() {
     let start = |machine| {
         init(
             Config::default(),
-            &UserConfig::default(),
+            &Settings::default(),
             machine,
             testing::now(),
             testing::identity(),
@@ -185,7 +186,7 @@ fn the_keyboard_protocol_comes_as_a_message() {
 #[test]
 fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
     let now = testing::now();
-    let on = |cfg: Config, user: UserConfig| {
+    let on = |cfg: Config, user: Settings| {
         init(
             cfg,
             &user,
@@ -201,22 +202,19 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
         .auto_at(now.instant)
         .is_some()
     };
-    assert!(
-        on(Config::default(), UserConfig::default()),
-        "on by default"
-    );
+    assert!(on(Config::default(), Settings::default()), "on by default");
     assert!(on(
         Config::default(),
-        UserConfig {
+        Settings {
             auto_recap: Some(true),
-            ..UserConfig::default()
+            ..Settings::default()
         }
     ));
     assert!(!on(
         Config::default(),
-        UserConfig {
+        Settings {
             auto_recap: Some(false),
-            ..UserConfig::default()
+            ..Settings::default()
         }
     ));
     let mut cfg = Config::default();
@@ -227,9 +225,9 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
     assert!(
         !on(
             cfg,
-            UserConfig {
+            Settings {
                 auto_recap: Some(true),
-                ..UserConfig::default()
+                ..Settings::default()
             }
         ),
         "an error turns them off"

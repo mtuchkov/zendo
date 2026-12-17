@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Config, new};
+use zendo::core::shared::settings::Settings;
 use zendo::core::{app, attention, music, tips};
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock};
@@ -84,7 +85,7 @@ fn the_settings_go_to_the_config_file_that_config_names() {
 // never writes `~/.zendo/config.toml`.
 #[test]
 fn a_default_app_names_no_config_file() {
-    let user = UserConfig::default();
+    let user = Settings::default();
     let (a, _) = new::init(
         Config::default(),
         &user,

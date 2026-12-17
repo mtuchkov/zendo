@@ -11,10 +11,10 @@ use std::{env, fs};
 use zendo::core::app::query;
 use zendo::core::app::wake::{SETTLE_EVERY, next_wake, timers};
 use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, info, new, step};
+use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs, library, tree};
 use zendo::runtime;
 use zendo::runtime::{Driver, clock};
-use zendo::setup::config::UserConfig;
 use zendo::setup::state::load as load_state;
 
 /// The time of the timer `name` of the model; a timer that is not in the list fails the test.
@@ -312,7 +312,7 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     let at = clock::now();
     let (mut core, _) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),

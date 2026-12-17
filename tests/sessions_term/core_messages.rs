@@ -20,6 +20,7 @@ use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::note::Note;
 use zendo::core::shared::session;
 use zendo::core::shared::session::Snap;
+use zendo::core::shared::settings::Settings;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::terms_io::choice;
@@ -32,7 +33,6 @@ use zendo::runtime::clock;
 use zendo::runtime::pointer::Mouse;
 use zendo::runtime::sources::Ptys;
 use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
-use zendo::setup::config::UserConfig;
 use zendo::setup::state::load as load_state;
 use zendo::text::decor::Decor;
 use zendo::text::terminal as text_terminal;
@@ -313,7 +313,7 @@ fn the_first_frame_does_not_wait() {
     let at = clock::now();
     let (mut core, first) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),
@@ -441,7 +441,7 @@ fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
     let at = clock::now();
     let (core, _) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),
@@ -1072,7 +1072,7 @@ fn core_of_a_repository_with_a_note() -> (core_app::App, PathBuf) {
     };
     let (core, _) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
         runtime::app_identity(),

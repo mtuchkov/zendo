@@ -18,11 +18,11 @@ use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
 use zendo::core::terms_io::choice;
 use zendo::core::tree as core_tree;
 
+use zendo::core::shared::settings::Settings;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app, editor, transcript};
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock};
-use zendo::setup::config::UserConfig;
 
 fn chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);
@@ -553,7 +553,7 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
     let root = repo(name, &[("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")]);
     let (core, _) = new::init(
         common::config(&root),
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
         runtime::app_identity(),

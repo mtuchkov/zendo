@@ -253,7 +253,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     let board = board::default_dir().map(|dir| (dir, board::repo_of(&cfg.root)));
     let stats = UserConfig::load().stats();
     let machine = machine(fonts, board, stats);
-    let (mut app, first) = new::init(cfg, &user, machine, clock::now(), runtime::app_identity(), connect);
+    let (mut app, first) = new::init(cfg, &config::settings_of(&user, &atomic::user_locks()), machine, clock::now(), runtime::app_identity(), connect);
     let telemetry = telemetry::Telemetry::for_process(stats);
     let said = start_notices(query::key_problems(&app), &query::cfg(&app).agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
@@ -292,14 +292,13 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
     println!("Start zendo again to use the new version.");
 }
 
-/// The machine of the program: its fonts, its board, whether it measures, and the folder of the
-/// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
+/// The machine of the program: its fonts, its board, and whether it measures.
 fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> app::Machine {
     let codex = Some(codex_trust::home(&env::vars().collect(), &PathBuf::from(env::var_os("HOME").unwrap_or_default())));
     let data = config::data_dir();
     let (answers, after_upgrade) = (Some(data.join("answers.json")), answers::take_upgrade_mark(&data));
     let ask_again = Answers::of_machine().retries();
-    app::Machine { fonts, board, measured, locks: atomic::user_locks(), dev: exe::dev_build(), release: exe::release_build(), codex, answers, zendo: exe::exe(), after_upgrade, ask_again, ..runtime::machine() }
+    app::Machine { fonts, board, measured, dev: exe::dev_build(), release: exe::release_build(), codex, answers, zendo: exe::exe(), after_upgrade, ask_again, ..runtime::machine() }
 }
 
 #[cfg(test)]

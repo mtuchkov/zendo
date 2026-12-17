@@ -1,7 +1,7 @@
 use super::uncovered_with;
 use crate::core::app;
 use crate::runtime::test_folder;
-use crate::setup::config::{UserConfig, layers};
+use crate::setup::config::{self, UserConfig, layers};
 use crate::text::syntaxes::Syntaxes;
 use std::{env, fs};
 use std::path::Path;
@@ -52,7 +52,7 @@ fn declined_write_keeps_the_rest_of_the_config() {
     fs::write(&config, before).unwrap();
     let file = layers::file_for_in(&locks, &config, &Default::default(), "highlight");
     let declined = app::Setting::Declined(vec!["proto".into(), "tf".into()]);
-    assert_eq!(UserConfig::update(&locks, &file, |u| declined.apply(u)), Ok(()));
+    assert_eq!(UserConfig::update(&locks, &file, |u| config::apply_setting(&declined, u)), Ok(()));
     let after = fs::read_to_string(&config).unwrap();
     assert_eq!(after, before.replace("declined = [\"tf\"]", "declined = [\"proto\", \"tf\"]"), "{after}");
     let _ = fs::remove_dir_all(&dir);

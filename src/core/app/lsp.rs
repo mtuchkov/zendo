@@ -12,10 +12,10 @@ use crate::core::lsp as core_lsp;
 use crate::core::lsp::{Held, Lsp, Msg as LspMsg, News, Other, Out as LspOut, Seen, Shows, Want};
 use crate::core::shared::lsp::client::Kind;
 use crate::core::shared::lsp::languages;
-use crate::setup::config::UserConfig;
+use crate::core::shared::settings::Settings;
 
 /// The servers of the languages of `[lsp]` of the config `user`.
-pub(crate) fn of_config(user: &UserConfig) -> Lsp {
+pub(crate) fn of_config(user: &Settings) -> Lsp {
     Lsp::of(languages(&user.lsp))
 }
 

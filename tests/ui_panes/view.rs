@@ -15,10 +15,10 @@ use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
 use zendo::core::shared::agent;
 use zendo::core::shared::note::Note;
+use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, attention, docs, editor, library, ui};
 use zendo::runtime;
 use zendo::runtime::{Driver, clock, test_folder};
-use zendo::setup::config::UserConfig;
 use zendo::text::decor::Decor;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -253,7 +253,7 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
     };
     let (core, first) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),

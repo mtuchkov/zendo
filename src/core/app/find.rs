@@ -13,7 +13,7 @@ use crate::core::terms_io::choice;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::state;
-use crate::setup::config::UserConfig;
+use crate::core::shared::settings::Settings;
 use std::iter;
 
 /// The most recent files that zendo keeps for a repository.
@@ -51,7 +51,7 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
 
 /// The first open of the find panel has the rules of `[find]` of the start; each walk reads them
 /// again (FIND-52, FIND-57).
-pub(crate) fn start_rules(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
+pub(crate) fn start_rules(app: &mut App, cmds: &mut Commands, user: &Settings) {
     let rules = FindRules::of(&user.find.clone().unwrap_or_default());
     find_msg(app, cmds, FindMsg::Rules(Box::new(rules)));
 }

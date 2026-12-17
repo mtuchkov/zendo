@@ -55,7 +55,6 @@ fn app_on(root: &Path, machine: impl FnOnce(app::Machine) -> app::Machine) -> Ap
     };
     let base = app::Machine {
         codex: Some(root.join("codex-home")),
-        locks: root.join("locks"),
         answers: Some(root.join("answers.json")),
         zendo: Some(env!("CARGO_BIN_EXE_zendo-mock-cli").into()),
         // As the start of zendo: the questions whose yes did not persist (CMD-33).

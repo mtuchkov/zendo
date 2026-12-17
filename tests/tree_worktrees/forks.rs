@@ -1392,7 +1392,6 @@ async fn codex_fork(name: &str) -> (PathBuf, PathBuf, App) {
     let machine = core_app::Machine {
         board: Some((dir.clone(), board::repo_of(&root))),
         codex: Some(home),
-        locks: root.join("locks"),
         ..runtime::machine()
     };
     let mut cfg = core_app::Config {

@@ -82,7 +82,7 @@ Until the end of the phase:
   `focus_in`; `root_in` gives the loop tests with two notes their config folders.
 - Steps 10 and 11 read `agent` (public for the fuse test) and `docs` through queries; unit
   tests change them with `agent_in` and `docs_in`.
-- Steps 12 to 18 move data and pure code into `core::shared` and `text`; tests change `state` with `state_in`.
+- Steps 12 to 18 move data, pure code and settings into `core::shared` and `text`; tests change `state` with `state_in`.
 - Steps 19 to 21 type what `perform` calls for each component; for a command of the root, a function
   gives the data of the message, which `perform` builds. Step 22 types the sinks, which wrap at the
   entry of the loop; the guard stays untyped (ADR 0043). Step 23 types the read of the screen; input
@@ -110,8 +110,8 @@ The milestone is accepted when:
 
 ## Open items
 
-After the merge, a commit on `main` deletes the lines at 0 of `tea_runtime_past_update` and
-`tea_tests_past_update` from `tests/graph-baseline.toml`.
+After the merge, a commit on `main` deletes the lines at 0 of `tea_runtime_past_update`,
+`tea_tests_past_update` and `graph_core_to_io` from `tests/graph-baseline.toml`.
 
 The item of `parent_doors` ends `by_design = "2026-12-16"`, not with an issue: the user forbade
 new issues, and #160 ends its last door. The body of the pull request approves it

@@ -4,17 +4,13 @@
 use super::{App, Cmd, Commands, Instant, KeyCode, KeyEvent, Pass, PathBuf, Setting};
 use crate::core::app::target::Pointed;
 use crate::core::app::{Question, chat, info};
+use crate::core::shared::settings::Settings;
 use crate::core::syntax_ask::{Msg as SyntaxMsg, Out as SyntaxOut};
-use crate::setup::config::UserConfig;
 
 /// The search for the extensions without a syntax, at the start. The question asks the agent for
 /// them: the start looks only with the agent (SYNTAX-1).
-pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
-    let declined = user
-        .highlight
-        .as_ref()
-        .and_then(|h| h.declined.clone())
-        .unwrap_or_default();
+pub(crate) fn at_start(app: &mut App, cmds: &mut Commands, user: &Settings) {
+    let declined = user.declined.clone();
     // The search names the file of a decline by the key of its setting (REPO-3).
     let key = Setting::Declined(Vec::new()).key();
     syntax_msg(

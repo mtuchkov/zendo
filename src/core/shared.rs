@@ -32,6 +32,7 @@ pub mod note;
 pub mod notes_repo;
 pub mod saved_tabs;
 pub mod session;
+pub mod settings;
 pub mod state;
 pub mod structure;
 pub mod telemetry;

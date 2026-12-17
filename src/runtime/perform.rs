@@ -148,7 +148,7 @@ fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
 fn set_config(context: &Context, config: &Path, layers: &config::layers::Sources, setting: &Setting) -> Option<String> {
     let file = config::layers::file_for_in(&context.locks, config, layers, setting.key());
     let written = match setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, config, layers, exts)), other => other.clone() };
-    UserConfig::update(&context.locks, &file, |user| written.apply(user)).err()
+    UserConfig::update(&context.locks, &file, |user| config::apply_setting(&written, user)).err()
 }
 
 /// What a read of the clipboard gives the message of the root (`Clipboard`): the image, the text,

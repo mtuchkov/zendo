@@ -15,7 +15,7 @@ use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, 
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rekey};
 use crate::runtime::syntax_load;
-use crate::setup::config::layers;
+use crate::setup::config::{self, layers};
 use std::{mem, thread};
 use std::sync::PoisonError;
 use std::time::{Duration, Instant};
@@ -86,7 +86,7 @@ impl Driver {
         let user = layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
         syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
-        let (app, first) = new::init(config, &user, app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
+        let (app, first) = new::init(config, &config::settings_of(&user, &context.locks), machine, at, super::app_identity(), false);
         let (sink, inbox) = mpsc::unbounded_channel();
         let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, arranged: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);

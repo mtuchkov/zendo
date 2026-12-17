@@ -4,10 +4,10 @@ use crate::core::app::new::tests;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, events, new, side_chat};
 use crate::core::codex_trust::{Answer, CodexTrust, Msg as TrustMsg, Told};
 use crate::core::shared::session;
+use crate::core::shared::settings::Settings;
 use crate::core::terms_io::TermCmd;
 use crate::core::transcript::session_key;
 use crate::core::{agent, app as core_app, codex_trust, side_chats};
-use crate::setup::config::UserConfig;
 use crate::testing;
 use crate::text::answers;
 
@@ -26,7 +26,7 @@ fn app() -> App {
         },
         ..Config::default()
     };
-    let user = UserConfig::default();
+    let user = Settings::default();
     let mut app = new::init(
         cfg,
         &user,
@@ -179,7 +179,7 @@ fn the_review_runs_codex_also_with_another_agent() {
         },
         ..Config::default()
     };
-    let user = UserConfig::default();
+    let user = Settings::default();
     let mut app = new::init(
         cfg,
         &user,
@@ -226,7 +226,7 @@ fn recipe_checks_at_start(again: &[&str], terminal: &str) -> Vec<String> {
         ask_again: again.iter().map(|m| m.to_string()).collect(),
         ..Default::default()
     };
-    let user = UserConfig::default();
+    let user = Settings::default();
     let first = new::init(
         Config::default(),
         &user,

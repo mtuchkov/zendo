@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use crate::setup::state;
 
-// WRITE-17, A3R-82: the driver of the tests reads the config and the keymap file at its start under
+// WRITE-17, A3R-82, A3R-92: the driver of the tests reads the config and the keymap file at its start under
 // the folder of the locks of its context, in the folder of the test. While a second zendo holds a
 // file there halfway through a write, the start sees that it holds it: the keymap names the write,
 // and the start names the held config; it reads no half of a text.

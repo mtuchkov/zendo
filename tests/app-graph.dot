@@ -1775,6 +1775,11 @@ digraph app {
     label="core::shared::session::output";
     "core::shared::session::output::Output" [label="Output"];
   }
+  subgraph "cluster_core::shared::settings" {
+    label="core::shared::settings";
+    "core::shared::settings::Settings" [label="Settings"];
+    "core::shared::settings::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::shared::state" {
     label="core::shared::state";
     "core::shared::state::State" [label="State"];
@@ -3175,10 +3180,6 @@ digraph app {
     "setup::config::merge::fn" [label="fn", shape=note];
     "setup::config::merge::Lists" [label="Lists"];
     "setup::config::merge::Path" [label="Path"];
-  }
-  subgraph "cluster_setup::config::models" {
-    label="setup::config::models";
-    "setup::config::models::fn" [label="fn", shape=note];
   }
   subgraph "cluster_setup::config::move_old" {
     label="setup::config::move_old";
@@ -4949,8 +4950,6 @@ digraph app {
   "core::app::cmd::fn" -> "core::app::App" [label="reads"];
   "core::app::cmd::fn" -> "core::app::App" [label="uses"];
   "core::app::cmd::fn" -> "core::shared::state::State" [label="reads"];
-  "core::app::cmd::setting::Setting" -> "setup::config::UserConfig" [label="reads"];
-  "core::app::cmd::setting::Setting" -> "setup::config::UserConfig" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::code_nav::comments::ScreenCells" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::cursor_map::fn" [label="uses"];
@@ -5537,6 +5536,8 @@ digraph app {
   "core::app::find::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "core::app::find::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::find::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::find::fn" -> "core::shared::settings::Settings" [label="reads"];
+  "core::app::find::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::find::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::find::fn" -> "core::shared::state::Opened" [label="uses"];
   "core::app::find::fn" -> "core::shared::Focus" [label="uses"];
@@ -5545,8 +5546,6 @@ digraph app {
   "core::app::find::fn" -> "core::ui::find::fn" [label="uses"];
   "core::app::find::fn" -> "keys::Keymap" [label="reads"];
   "core::app::find::fn" -> "keys::act::resolve::fn" [label="uses"];
-  "core::app::find::fn" -> "setup::config::UserConfig" [label="reads"];
-  "core::app::find::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::fit::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::fit::fn" -> "core::app::delta::fn" [label="uses"];
@@ -6040,10 +6039,10 @@ digraph app {
   "core::app::lsp::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::lsp::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
+  "core::app::lsp::fn" -> "core::shared::settings::Settings" [label="reads"];
+  "core::app::lsp::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::lsp::fn" -> "core::shared::At" [label="reads"];
-  "core::app::lsp::fn" -> "setup::config::UserConfig" [label="reads"];
-  "core::app::lsp::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::App" -> "core::agent::Agent" [label="has"];
   "core::app::App" -> "core::agent_log::AgentLog" [label="has"];
   "core::app::App" -> "core::app::app_config::Config" [label="has"];
@@ -6262,7 +6261,6 @@ digraph app {
   "core::app::new::fn" -> "core::app::App" [label="uses"];
   "core::app::new::fn" -> "core::app::new::Saved" [label="uses"];
   "core::app::new::fn" -> "core::app::new::Facts" [label="uses"];
-  "core::app::new::fn" -> "core::app::new::Machine" [label="reads"];
   "core::app::new::fn" -> "core::app::new::Machine" [label="uses"];
   "core::app::new::fn" -> "core::app::note_tabs::fn" [label="uses"];
   "core::app::new::fn" -> "core::app::rekey::fn" [label="uses"];
@@ -6294,6 +6292,9 @@ digraph app {
   "core::app::new::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::new::fn" -> "core::shared::codex_home::fn" [label="uses"];
   "core::app::new::fn" -> "core::shared::profile::fn" [label="uses"];
+  "core::app::new::fn" -> "core::shared::settings::Settings" [label="reads"];
+  "core::app::new::fn" -> "core::shared::settings::Settings" [label="uses"];
+  "core::app::new::fn" -> "core::shared::settings::fn" [label="uses"];
   "core::app::new::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::new::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::new::fn" -> "core::shared::At" [label="reads"];
@@ -6305,8 +6306,6 @@ digraph app {
   "core::app::new::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::new::fn" -> "core::version::Update" [label="uses"];
   "core::app::new::fn" -> "responsiveness::Responsiveness" [label="uses"];
-  "core::app::new::fn" -> "setup::config::UserConfig" [label="reads"];
-  "core::app::new::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::new::fn" -> "text::answers::fn" [label="uses"];
   "core::app::new::Facts" -> "core::codex_trust::CodexTrust" [label="has"];
   "core::app::new::Facts" -> "text::editor::date::DateFormat" [label="has"];
@@ -6846,13 +6845,13 @@ digraph app {
   "core::app::syntax_question::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::syntax_question::fn" -> "core::shared::question::Question" [label="uses"];
+  "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="reads"];
+  "core::app::syntax_question::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::syntax_question::fn" -> "core::shared::At" [label="reads"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::Msg" [label="uses"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::Out" [label="uses"];
   "core::app::syntax_question::fn" -> "core::syntax_ask::SyntaxAsk" [label="reads"];
   "core::app::syntax_question::fn" -> "keys::Keymap" [label="reads"];
-  "core::app::syntax_question::fn" -> "setup::config::UserConfig" [label="reads"];
-  "core::app::syntax_question::fn" -> "setup::config::UserConfig" [label="uses"];
   "core::app::tab::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::tab::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::tab::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -9048,6 +9047,10 @@ digraph app {
   "core::shared::session::facts::News" -> "core::shared::session::facts::Fact" [label="has"];
   "core::shared::session::facts::News" -> "core::shared::session::message::Message" [label="has"];
   "core::shared::session::fn" -> "core::shared::fn" [label="uses"];
+  "core::shared::settings::Settings" -> "core::shared::find_rules::FindConfig" [label="has"];
+  "core::shared::settings::Settings" -> "core::shared::lsp::entry::Entry" [label="has"];
+  "core::shared::settings::Settings" -> "keys::Keymap" [label="has"];
+  "core::shared::settings::fn" -> "core::shared::profile::Kind" [label="uses"];
   "core::shared::state::State" -> "core::shared::history::History" [label="has"];
   "core::shared::state::State" -> "core::shared::saved_tabs::Saved" [label="has"];
   "core::shared::state::State" -> "core::shared::state::InputDraft" [label="has"];
@@ -11020,6 +11023,7 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::terminal::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::writer::fn" [label="uses"];
   "runtime::driver::Driver" -> "setup::config::layers::fn" [label="uses"];
+  "runtime::driver::Driver" -> "setup::config::fn" [label="uses"];
   "runtime::driver::Driver" -> "telemetry::Telemetry" [label="reads"];
   "runtime::driver::Driver" -> "telemetry::Telemetry" [label="uses"];
   "runtime::driver::Driver" -> "text::decor::Decor" [label="uses"];
@@ -11456,6 +11460,7 @@ digraph app {
   "runtime::perform::fn" -> "setup::config::file_choice::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::keys_write::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::layers::fn" [label="uses"];
+  "runtime::perform::fn" -> "setup::config::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::config::UserConfig" [label="uses"];
   "runtime::perform::fn" -> "setup::logs::fn" [label="uses"];
   "runtime::perform::fn" -> "setup::state::fn" [label="uses"];
@@ -12191,8 +12196,10 @@ digraph app {
   "setup::config::merge::fn" -> "setup::config::merge::Lists" [label="reads"];
   "setup::config::merge::fn" -> "setup::config::merge::Lists" [label="uses"];
   "setup::config::merge::fn" -> "setup::config::merge::Path" [label="uses"];
+  "setup::config::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "setup::config::fn" -> "core::shared::profile::Profile" [label="uses"];
   "setup::config::fn" -> "core::shared::profile::fn" [label="uses"];
+  "setup::config::fn" -> "core::shared::settings::Settings" [label="uses"];
   "setup::config::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::config::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::fn" -> "setup::config::Source" [label="uses"];
@@ -12202,11 +12209,11 @@ digraph app {
   "setup::config::UserConfig" -> "core::shared::lsp::entry::Entry" [label="has"];
   "setup::config::UserConfig" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "setup::config::UserConfig" -> "core::shared::profile::Kind" [label="uses"];
+  "setup::config::UserConfig" -> "core::shared::settings::fn" [label="uses"];
   "setup::config::UserConfig" -> "keys::Keymap" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::change::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::fn" [label="uses"];
-  "setup::config::UserConfig" -> "setup::config::models::fn" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::notes::Notes" [label="has"];
   "setup::config::UserConfig" -> "setup::config::notes::Notes" [label="uses"];
   "setup::config::UserConfig" -> "setup::config::paths::fn" [label="uses"];
@@ -12217,7 +12224,6 @@ digraph app {
   "setup::config::UserConfig" -> "setup::config::trust::Trust" [label="has"];
   "setup::config::UserConfig" -> "setup::config::write::fn" [label="uses"];
   "setup::config::UserConfig" -> "text::highlight::Config" [label="has"];
-  "setup::config::models::fn" -> "core::shared::profile::Kind" [label="uses"];
   "setup::config::move_old::fn" -> "atomic::lock::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::change::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::cut::fn" [label="uses"];

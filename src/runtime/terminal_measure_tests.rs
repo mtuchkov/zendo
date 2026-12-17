@@ -26,7 +26,7 @@ use crate::core::pointer;
 use crate::core::shared::FileRequest;
 use crate::runtime::syntax_load;
 use crate::runtime::budget::Budget;
-use crate::setup::config::layers;
+use crate::setup::config::{self, layers};
 use std::{env, fs, io, process, thread};
 use tokio::{task, time};
 
@@ -329,7 +329,7 @@ async fn measure_large_document() {
     let locks = Context::new(root.clone()).locks;
     let user = layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
     syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
-    let (mut app, first) = new::init(config, &user, app::Machine { locks, ..runtime::machine() }, clock::now(), runtime::app_identity(), false);
+    let (mut app, first) = new::init(config, &config::settings_of(&user, &locks), runtime::machine(), clock::now(), runtime::app_identity(), false);
     let sized = step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
     let rss_before = rss_mb();
     let (t0, t0_utc) = (Instant::now(), chrono::Utc::now());
