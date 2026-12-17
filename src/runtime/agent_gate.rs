@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::Notify;
 
 use super::writer::Writer;
-use crate::agent::Cmd as AgentCmd;
 use crate::core::app::Cmd;
+use crate::core::shared::agent::Cmd as AgentCmd;
 use crate::core::{agent as core_agent, link};
 use std::path::{Path, PathBuf};
 use std::thread::Builder;

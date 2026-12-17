@@ -8,12 +8,13 @@
 //! `Disk`: a file that it cannot read in time gives no text, and the place keeps the column of the
 //! server.
 
-use super::client::{Cmd, Event, Kind};
-use super::messages::{self, Incoming, kind_of, notification, request};
-use super::position::{Encoding, to_server, uri};
+use super::messages::{self, Incoming, kind_of, method, notification, request};
 use super::progress::Works;
+use super::symbols::call_item_json;
 use super::tokens::Legend;
 use super::wire::{Item, frame};
+use crate::core::shared::lsp::client::{Cmd, Event, Kind};
+use crate::core::shared::lsp::position::{Encoding, to_server, uri};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -32,9 +33,14 @@ enum Want {
     /// The occurrences of a name in this file (NAV-28).
     Occurrences(PathBuf),
     /// The item of the function at a place: then its calls, out of it where `outgoing` (NAV-29).
-    Prepare { outgoing: bool },
+    Prepare {
+        outgoing: bool,
+    },
     /// The calls of the item `from`, out of it where `outgoing`.
-    Calls { outgoing: bool, from: Value },
+    Calls {
+        outgoing: bool,
+        from: Value,
+    },
     /// The symbols of the project (NAV-29).
     Symbols,
 }
@@ -75,10 +81,34 @@ pub(super) struct Conn {
 }
 
 impl Conn {
-    pub fn new(queue: Queue, events: UnboundedSender<Event>, language: String, root: PathBuf) -> Conn {
+    pub fn new(
+        queue: Queue,
+        events: UnboundedSender<Event>,
+        language: String,
+        root: PathBuf,
+    ) -> Conn {
         let (pending, tickets, docs) = (HashMap::new(), HashMap::new(), HashMap::new());
-        let (encoding, legend, works, bad) = (Encoding::default(), Legend::default(), Works::default(), (0, VecDeque::new()));
-        Conn { queue, disk: Disk::default(), events, language, root, next: 1, pending, tickets, docs, encoding, legend, works, bad }
+        let (encoding, legend, works, bad) = (
+            Encoding::default(),
+            Legend::default(),
+            Works::default(),
+            (0, VecDeque::new()),
+        );
+        Conn {
+            queue,
+            disk: Disk::default(),
+            events,
+            language,
+            root,
+            next: 1,
+            pending,
+            tickets,
+            docs,
+            encoding,
+            legend,
+            works,
+            bad,
+        }
     }
 
     pub fn emit(&self, event: Event) {
@@ -122,23 +152,62 @@ impl Conn {
         match cmd {
             Cmd::Open { path, text } | Cmd::Change { path, text } => self.sync(path, text),
             Cmd::Close { path } => match self.docs.remove(&path) {
-                Some(_) => self.write(&notification("textDocument/didClose", json!({"textDocument": {"uri": uri(&path)}})), Some(&path)),
+                Some(_) => self.write(
+                    &notification(
+                        "textDocument/didClose",
+                        json!({"textDocument": {"uri": uri(&path)}}),
+                    ),
+                    Some(&path),
+                ),
                 None => Ok(()),
             },
-            Cmd::Ask { ticket, kind, path, line, column } => self.ask(ticket, kind, path, (line, column)).await,
+            Cmd::Ask {
+                ticket,
+                kind,
+                path,
+                line,
+                column,
+            } => self.ask(ticket, kind, path, (line, column)).await,
             Cmd::Tokens { ticket, path } => {
                 let params = json!({"textDocument": {"uri": uri(&path)}});
-                self.track(ticket, Want::Tokens(path.clone()), Some(&path), ("textDocument/semanticTokens/full", params))
+                self.track(
+                    ticket,
+                    Want::Tokens(path.clone()),
+                    Some(&path),
+                    ("textDocument/semanticTokens/full", params),
+                )
             }
-            Cmd::Calls { ticket, item, outgoing } => self.calls(ticket, item.value(), outgoing),
-            Cmd::Symbols { ticket, query, deps } => self.track(ticket, Want::Symbols, None, ("workspace/symbol", super::symbols::symbol_params(&query, deps))),
+            Cmd::Calls {
+                ticket,
+                item,
+                outgoing,
+            } => self.calls(ticket, call_item_json(&item), outgoing),
+            Cmd::Symbols {
+                ticket,
+                query,
+                deps,
+            } => self.track(
+                ticket,
+                Want::Symbols,
+                None,
+                (
+                    "workspace/symbol",
+                    super::symbols::symbol_params(&query, deps),
+                ),
+            ),
             Cmd::Cancel { ticket } => self.cancel(ticket),
             Cmd::Stop => Ok(()),
         }
     }
 
     /// A request at the char `column` of the line `line` of `path`, in the units of the server.
-    async fn ask(&mut self, ticket: u64, kind: Kind, path: PathBuf, (line, column): (usize, usize)) -> io::Result<()> {
+    async fn ask(
+        &mut self,
+        ticket: u64,
+        kind: Kind,
+        path: PathBuf,
+        (line, column): (usize, usize),
+    ) -> io::Result<()> {
         let text = match self.docs.get(&path) {
             Some((_, text)) => Some(text.clone()),
             None => self.disk.request(&path).await,
@@ -152,17 +221,31 @@ impl Conn {
         let want = match kind {
             Kind::Hover => Want::Hover,
             Kind::Highlights => Want::Occurrences(path.clone()),
-            Kind::Callers | Kind::Callees => Want::Prepare { outgoing: kind == Kind::Callees },
+            Kind::Callers | Kind::Callees => Want::Prepare {
+                outgoing: kind == Kind::Callees,
+            },
             _ => Want::Places,
         };
-        self.track(ticket, want, Some(&path), (kind.method(), params))
+        self.track(ticket, want, Some(&path), (method(kind), params))
     }
 
     /// The calls of the call item `item` for `ticket`: those out of it where `outgoing`.
     fn calls(&mut self, ticket: u64, item: Value, outgoing: bool) -> io::Result<()> {
-        let method = if outgoing { "callHierarchy/outgoingCalls" } else { "callHierarchy/incomingCalls" };
+        let method = if outgoing {
+            "callHierarchy/outgoingCalls"
+        } else {
+            "callHierarchy/incomingCalls"
+        };
         let params = json!({"item": item});
-        self.track(ticket, Want::Calls { outgoing, from: item }, None, (method, params))
+        self.track(
+            ticket,
+            Want::Calls {
+                outgoing,
+                from: item,
+            },
+            None,
+            (method, params),
+        )
     }
 
     /// The text of a file: `didOpen` for a new file, else `didChange` with the whole text and the
@@ -170,20 +253,37 @@ impl Conn {
     fn sync(&mut self, path: PathBuf, text: String) -> io::Result<()> {
         let version = self.docs.get(&path).map(|(v, _)| v + 1);
         let (method, params) = match version {
-            Some(v) => ("textDocument/didChange", json!({"textDocument": {"uri": uri(&path), "version": v}, "contentChanges": [{"text": text}]})),
-            None => ("textDocument/didOpen", json!({"textDocument": {"uri": uri(&path), "languageId": self.language, "version": 1, "text": text}})),
+            Some(v) => (
+                "textDocument/didChange",
+                json!({"textDocument": {"uri": uri(&path), "version": v}, "contentChanges": [{"text": text}]}),
+            ),
+            None => (
+                "textDocument/didOpen",
+                json!({"textDocument": {"uri": uri(&path), "languageId": self.language, "version": 1, "text": text}}),
+            ),
         };
         self.write(&notification(method, params), Some(&path))?;
-        self.docs.insert(path, (version.unwrap_or(1), Arc::from(text)));
+        self.docs
+            .insert(path, (version.unwrap_or(1), Arc::from(text)));
         Ok(())
     }
 
     /// Sends a request about the file `about` for `ticket`; a request of the same ticket that
     /// waits is cancelled first.
-    fn track(&mut self, ticket: u64, want: Want, about: Option<&Path>, (method, params): (&str, Value)) -> io::Result<()> {
+    fn track(
+        &mut self,
+        ticket: u64,
+        want: Want,
+        about: Option<&Path>,
+        (method, params): (&str, Value),
+    ) -> io::Result<()> {
         self.cancel(ticket)?;
         let id = self.call_about(method, params, about)?;
-        let text = about.and_then(|path| self.docs.get(path).map(|(_, text)| (path.to_path_buf(), text.clone())));
+        let text = about.and_then(|path| {
+            self.docs
+                .get(path)
+                .map(|(_, text)| (path.to_path_buf(), text.clone()))
+        });
         self.pending.insert(id, Pending { ticket, want, text });
         self.tickets.insert(ticket, id);
         Ok(())
@@ -192,7 +292,9 @@ impl Conn {
     /// The request of `ticket` is not wanted: it leaves the queue while it waits there, else the
     /// server gets `$/cancelRequest`; a late answer is dropped.
     fn cancel(&mut self, ticket: u64) -> io::Result<()> {
-        let Some(id) = self.tickets.remove(&ticket) else { return Ok(()) };
+        let Some(id) = self.tickets.remove(&ticket) else {
+            return Ok(());
+        };
         self.pending.remove(&id);
         if self.queue.remove(id) {
             return Ok(());
@@ -211,7 +313,17 @@ impl Conn {
             }
         };
         match kind_of(&m) {
-            Incoming::Request => return self.write(&messages::reply(&m["id"], m["method"].as_str().unwrap_or_default(), &m["params"], &self.root), None),
+            Incoming::Request => {
+                return self.write(
+                    &messages::reply(
+                        &m["id"],
+                        m["method"].as_str().unwrap_or_default(),
+                        &m["params"],
+                        &self.root,
+                    ),
+                    None,
+                );
+            }
             Incoming::Notification if m["method"] == "$/progress" => {
                 if let Some(progress) = self.works.apply(&m["params"]) {
                     self.emit(Event::Progress(progress));
@@ -219,7 +331,9 @@ impl Conn {
             }
             Incoming::Notification => {}
             Incoming::Answer(id) => self.answered(id, &m).await,
-            Incoming::Other => self.broken(format!("a message that is no request, notification or answer: {m}")),
+            Incoming::Other => self.broken(format!(
+                "a message that is no request, notification or answer: {m}"
+            )),
         }
         Ok(())
     }

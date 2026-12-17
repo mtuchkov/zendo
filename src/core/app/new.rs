@@ -1,8 +1,8 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
 use super::{App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
-use crate::agent::api::Api;
-use crate::setup::config::UserConfig;
+use crate::core::shared::agent::api::Api;
+use crate::core::shared::settings::{Settings, model_of};
 use crate::core::{agent, agent_log, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
 use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
@@ -16,8 +16,10 @@ use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
 use crate::responsiveness::Responsiveness;
-use crate::setup::{answers, codex_trust, config};
-use crate::setup::answers::CODEX_TRUST;
+use crate::core::shared::codex_home;
+use crate::text::answers;
+use crate::core::shared::profile::kind_of;
+use crate::text::answers::CODEX_TRUST;
 use crate::text::editor::DateFormat;
 use crate::text::loglets::Loglets;
 use ratatui::layout::Size;
@@ -72,11 +74,6 @@ pub struct Machine {
     /// The actions are measured: `stats` of the config of the user, as the start read it
     /// (TELEM-12, RESP-1).
     pub measured: bool,
-    /// The folder of the lock files of the writes of user data, where the start reads the keymap
-    /// file (WRITE-17, A3R-82, A3R-92): the program gives `atomic::user_locks`, a test the folder of
-    /// its own. Empty, as in `Machine::default()`: the start reads the keymap with no lock, which
-    /// only a test that writes no settings may do (A3R-100).
-    pub locks: PathBuf,
     /// A development build that install-dev.sh made (`ZENDO_DEV_BUILD`): it does not upgrade (CMD-29).
     pub dev: bool,
     /// A release build of the release workflow (`ZENDO_RELEASE`): it suggests no update from the
@@ -93,11 +90,14 @@ pub struct Machine {
     pub after_upgrade: bool,
     /// The questions whose yes did not persist: they come again at this start (CMD-33).
     pub ask_again: Vec<String>,
+    /// The bytes past which an open note shows as plain rows (`Facts::plain_past`); none: the
+    /// budget of the windows of a document. A test lowers it.
+    pub plain_past: Option<u64>,
 }
 
 /// The buttons and floats save their settings in the config file (LOFI-8, ATTN-8, TIPS-7); the
 /// start counts as input for the recaps, and the log gets the records of the trust (TRUST-10).
-fn settings_file(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
+fn settings_file(app: &mut App, cmds: &mut Commands, user: &Settings, at: At) {
     rekey::rekey_msg(app, cmds, core_rekey::Msg::Config(app.cfg.user_config.clone()));
     find::start_rules(app, cmds, user);
     start_recaps(app, cmds, user, at);
@@ -128,27 +128,28 @@ pub(crate) fn agent_log_msg(app: &mut App, cmds: &mut Commands, msg: agent_log::
 /// read it, `machine` what it read from the machine, `at` the time of the start, `identity` the
 /// one that the runtime gives this app (`runtime::app_identity`). The first frame draws from this model and waits for none of them
 /// (CORE-6, CORE-7, ZENDO-2).
-pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
+pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
     let docs = docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
-    let (keys, key_problems) = user.keymap_in(&machine.locks);
-    let kind = config::kind_of(&cfg.agent);
+    let (keys, key_problems) = user.keymap.clone();
+    let kind = kind_of(&cfg.agent);
     let naming_off = light_off(&cfg, "name_models");
-    let name_model = user.name_model(kind).filter(|_| !naming_off);
+    let name_model = model_of(&user.name_models, kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
-    let Machine { version, dates, fonts, board, measured, dev, release, codex, answers, zendo, after_upgrade, ask_again, .. } = machine;
+    let Machine { version, dates, fonts, board, measured, dev, release, codex, answers, zendo, after_upgrade, ask_again, plain_past, .. } = machine;
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
-    let codex_config = codex.map(|home| codex_trust::config_of(&cfg.agent_env.vars, home));
+    let codex_config = codex.map(|home| codex_home::config_of(&cfg.agent_env.vars, home));
     let root = cfg.root.clone();
     let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
+    let find_api = link::Msg::FindApi { kind, hints: model_of(&user.hint_models, kind), env: cfg.agent_env.vars.clone() };
     let mut app = App {
         identity,
         now: at,
         cfg,
         docs,
         keys,
-        key_help: KeyHelp::new(key_problems, user.keymap.clone()),
+        key_help: KeyHelp::new(key_problems, user.keymap_file.clone()),
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
         attention: Attention::new(user.sound, config_file.clone(), terminal::slots()),
         bg: Background::default(),
@@ -159,7 +160,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         syntaxes: Default::default(),
         agent: Agent::of(name_model, naming_off, terminals, root),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates, plain_past: None, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
+        machine: Facts { version, dates, plain_past, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
         screen: Size::new(80, 24),
         sized: false,
         unfit: false,
@@ -173,6 +174,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         red: Default::default(),
         responsiveness: Responsiveness::for_process(measured),
         quit: false,
+        ending: Default::default(),
         font_tip: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),
@@ -190,22 +192,27 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
         fork_waits: Default::default(),
         key_seq: key_seq::KeySeq::default(),
     };
-    settings_file(&mut app, cmds, user, at);
-    cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
-    let env = app.cfg.agent_env.vars.clone();
-    events::agent_msg(&mut app, cmds, agent::Msg::Link(link::Msg::FindApi { kind, hints: user.hint_model(kind), env }));
-    files::reload(&mut app, cmds);
-    if connect {
-        with_agent(&mut app, cmds, user);
-    }
+    first_asks(&mut app, cmds, (user, at), (find_api, connect));
     place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
     let first = step::finish(&mut app, mem::take(cmds));
     (app, first)
 }
 
+/// The first asks of the start, in their order: the settings of the config file, the saved state,
+/// the light model (`find_api`), the documents, and with `connect` the agent.
+fn first_asks(app: &mut App, cmds: &mut Commands, (user, at): (&Settings, At), (find_api, connect): (link::Msg, bool)) {
+    settings_file(app, cmds, user, at);
+    cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
+    events::agent_msg(app, cmds, agent::Msg::Link(find_api));
+    files::reload(app, cmds);
+    if connect {
+        with_agent(app, cmds, user);
+    }
+}
+
 /// The start with the agent: it connects, and the search for the syntaxes that the agent can find
 /// starts (SYNTAX-1).
-fn with_agent(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
+fn with_agent(app: &mut App, cmds: &mut Commands, user: &Settings) {
     chat::ensure_agent(app, cmds);
     syntax_question::at_start(app, cmds, user);
 }
@@ -282,7 +289,7 @@ fn light_off(cfg: &Config, key: &str) -> bool {
 
 /// The recaps wait for an idle user from the start; `auto_recap = false`, or an error of it in a
 /// file of the run, turns the automatic ones off (WORK-18, WORK-19, PROFILE-14).
-fn start_recaps(app: &mut App, cmds: &mut Commands, user: &UserConfig, at: At) {
+fn start_recaps(app: &mut App, cmds: &mut Commands, user: &Settings, at: At) {
     let send = |app: &mut App, cmds: &mut Commands, msg| events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(msg)));
     send(app, cmds, recaps::Msg::Input(at.instant));
     if user.auto_recap == Some(false) || app.cfg.agent_env.off.contains_key("auto_recap") {

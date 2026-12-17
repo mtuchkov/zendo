@@ -3,7 +3,7 @@
 use super::{
     Cache, Frame, Line, Modifier, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr, theme,
 };
-use crate::docs::tree::{Kind, Row};
+use crate::core::shared::tree::{Kind, Row};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

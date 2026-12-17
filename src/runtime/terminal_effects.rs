@@ -46,7 +46,8 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
                 write(select::osc52(&text).as_bytes());
                 executor.run(Cmd::Copies(copies::Cmd::Copy(text)));
             }
-            // The text of a mouse selection is in the cells of the last frame (MOUSE-2).
+            // The text of a mouse selection is in the cells of the last frame (MOUSE-2); the
+            // read gives the message of the pointer, which the loop wraps once (ADR 0043).
             Cmd::Pointer(ask) => {
                 let shown = shown();
                 executor.tell(pointer::screen_text(shown.frame.as_ref(), &shown.mouse, ask));

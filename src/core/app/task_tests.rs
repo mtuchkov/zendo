@@ -1,11 +1,11 @@
 //! The tasks of the requests with a ticket.
+use crate::core::shared::disk::Source;
 use crate::core::app::SafeCmd;
 use super::{Cmd, Task, Ticket, Why};
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::{agent, app, attention, docs, find as core_find, library as core_library, tabs, work as core_work};
 use crate::core::app::{App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work};
 use crate::core::app::new::tests;
-use crate::docs::disk;
 use std::time::Instant;
 
 // TICKET-6, TICKET-8: a cancel names the field and the ticket: the tickets of two fields can be
@@ -17,7 +17,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     assert_eq!(preview.task(), Some((Task::Preview, ticket)));
     assert!(matches!(Cmd::cancel(Task::Preview, Some(ticket)), Some(Cmd::Safe(SafeCmd::Cancel(Task::Preview, t))) if t == ticket));
     // The read of the file of a step click (A5R-2).
-    let step = Cmd::Read { why: Why::Step { place: "a.md".into(), line: None, output: None, ticket }, source: disk::Source::File("a.md".into()) };
+    let step = Cmd::Read { why: Why::Step { place: "a.md".into(), line: None, output: None, ticket }, source: Source::File("a.md".into()) };
     assert_eq!(step.task(), Some((Task::Step, ticket)));
     // The question of the tabs of session 2, which goes through the docs group (TABS-21).
     let tabs = Cmd::docs(docs::Cmd::Tabs { session: 2, ask: tabs::Cmd::Whose { ticket, files: Default::default() } });

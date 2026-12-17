@@ -1,7 +1,7 @@
 //! The update of the file tree: each message changes the tree, and tells the parent what occurred
 //! (COMP-1, COMP-3).
 use super::{Cmd, FileTree, FilterKey, Msg, News, Out, Picked};
-use crate::docs::tree::View;
+use crate::core::shared::tree::View;
 use crate::keys::TreeAct;
 use std::time::Instant;
 
@@ -111,7 +111,7 @@ impl FileTree {
     /// The views, the keys, the filter and the rows of the tree.
     fn tree_keys(&mut self, msg: Msg) -> Vec<Out> {
         let out = match msg {
-            Msg::PickView(view) => Some(Out::View(self.pick_view(view))),
+            Msg::ShowView(view) => return vec![Out::View(self.pick_view(view)), Out::Shown],
             Msg::Activate => Self::picked(self.activate()),
             Msg::Key(act) => self.key_said(act),
             Msg::FilterChanged => {
@@ -192,6 +192,8 @@ impl FileTree {
             Msg::BaseOf(dir) => Some(Out::BaseOf(self.tree.base_of(&dir).map(str::to_string))),
             Msg::Moves => Some(Out::Moves(self.tree.own_moves().to_vec())),
             Msg::Stale => self.tree.stale().then_some(Out::Stale),
+            Msg::Fill => Some(Out::Fill),
+            Msg::Toggle => Some(Out::Toggle),
             // `update`, `tree_update` and `tree_keys` take these.
             Msg::Scan { .. }
             | Msg::ScanIn { .. }
@@ -215,7 +217,7 @@ impl FileTree {
             | Msg::Reveal(_)
             | Msg::Fit { .. } => None,
             Msg::NextView
-            | Msg::PickView(_)
+            | Msg::ShowView(_)
             | Msg::Activate
             | Msg::Key(_)
             | Msg::FilterChanged

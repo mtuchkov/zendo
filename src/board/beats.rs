@@ -1,19 +1,12 @@
 //! The heartbeats of the zendo processes: each writes `zendo-<pid>.json` with its repository, the
 //! time and the state of its sessions, about each second (ADR 0021).
 
-use super::{HEARTBEAT_MS, Journal};
+use super::Journal;
 use crate::atomic;
+use crate::core::shared::board::{HEARTBEAT_MS, SessionInfo};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::{fs, io};
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct SessionInfo {
-    pub id: usize,
-    pub name: String,
-    /// `works`, `waits`, `idle` or `no thread`.
-    pub state: String,
-}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Beat {
@@ -69,3 +62,7 @@ impl Journal {
             .is_some_and(|at| self.now().saturating_sub(at) <= HEARTBEAT_MS)
     }
 }
+
+#[cfg(test)]
+#[path = "beats_tests.rs"]
+mod tests;

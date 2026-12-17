@@ -1,6 +1,7 @@
 //! The review on screen: its summary in the head of the file, and the confusing lines marked.
 use super::{App, Color, Line, Modifier, Note, Span, Style, Theme, delta, markdown};
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::core::app::work::review;
 use std::iter;
 
@@ -9,12 +10,11 @@ pub(crate) fn review_lines(app: &App, note: &Note, width: usize, t: &Theme) -> V
     let rel = info::rel(app, &note.path);
     let dim = Style::new().fg(t.dim);
     let bar = Span::styled("▎ ", Style::new().fg(t.del));
-    let reading = app
-        .agent
+    let reading = query::agent(app)
         .jobs()
         .job()
         .is_some_and(|j| j.review && j.rel == rel)
-        || app.agent.jobs().reviews().waits(&rel);
+        || query::agent(app).jobs().reviews().waits(&rel);
     let Some(r) = review::review_of(app, &rel) else {
         return if reading {
             vec![

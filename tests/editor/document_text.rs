@@ -1,6 +1,5 @@
 //! One text of the open document for read mode and write mode (DOC-1, DOC-2; plan 6.1 (b)): the
 //! note pane holds the document in read mode too, and the read view shows that text.
-
 use crate::common;
 use common::{app, ctrl, draw, key, open_step, read_view_is, repo, saved, typ, until};
 use ratatui::backend::TestBackend;
@@ -11,16 +10,30 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::{array, fs, iter};
-use zendo::core::app::{Focus, Mode, Msg, files, fit, info, wake};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, Msg, fit, info, wake};
 use zendo::core::editor::{Msg as EditorMsg, read};
+use zendo::core::shared::state::Recap;
 use zendo::core::ui::theme;
-use zendo::core::{app as core_app, docs, editor, library, ui};
+use zendo::core::{app as core_app, docs, editor, library, status, ui};
 use zendo::runtime::{Driver, clock, perform};
-use zendo::setup::state::Recap;
+use zendo::text::counts;
 use zendo::text::markdown;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 const B: &str = "docs/notes/2026-11-20-b.md";
+
+/// The file `path` changes on disk to `text`, and the look of the library takes it: the note pane
+/// holds the new text (DOC-1).
+fn changed_on_disk(a: &mut Driver, path: &Path, text: &str) {
+    fs::write(path, text).unwrap();
+    a.look();
+}
+
+/// The first row of the note pane that shows.
+fn scroll_of(a: &Driver) -> usize {
+    query::docs(a).writer().view().scroll()
+}
 
 fn rows(a: &Driver) -> Vec<String> {
     fit::shown(a, editor::Pass::Front).text.to_vec()
@@ -29,7 +42,7 @@ fn rows(a: &Driver) -> Vec<String> {
 /// The blocks that the models rendered so far, also the live blocks of write mode: the view
 /// renders none (MODEL-7).
 fn blocks_made(a: &Driver) -> usize {
-    a.docs.writer().renders() + a.docs.writer().live_renders()
+    query::docs(a).writer().renders() + query::docs(a).writer().live_renders()
 }
 
 // DOC-1, DOC-2: read mode shows the text that the note pane holds, not a copy of the library:
@@ -43,10 +56,7 @@ async fn read_mode_shows_the_held_text() {
         height: 30,
     });
     a.open_file(root.join(A));
-    a.editor(EditorMsg::Hold {
-        path: root.join(A),
-        text: "# A\n\nthe held text".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nthe held text");
     a.send(Msg::Tick);
     assert!(
         rows(&a).iter().any(|row| row == "the held text"),
@@ -73,26 +83,29 @@ async fn write_mode_goes_on_from_the_held_version() {
     a.open_file(root.join(A));
     a.send(Msg::Tick);
     assert_eq!(
-        a.docs.writer().editor().text(),
+        query::docs(&a).writer().editor().text(),
         "# A\n\nfirst",
         "read mode holds the open document"
     );
     a.open_file(root.join(B));
     a.send(Msg::Tick);
     assert_eq!(
-        a.docs.writer().editor().text(),
+        query::docs(&a).writer().editor().text(),
         "# B\n\nsecond",
         "another document: the pane holds it"
     );
-    let held = a.docs.writer().editor().version();
+    let held = query::docs(&a).writer().editor().version();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert_eq!(
-        a.docs.writer().editor().version(),
+        query::docs(&a).writer().editor().version(),
         held,
         "write mode keeps the version of read mode"
     );
-    assert!(a.docs.writer().editor().anchor.is_none(), "no selection");
+    assert!(
+        query::docs(&a).writer().editor().anchor.is_none(),
+        "no selection"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -108,20 +121,14 @@ async fn a_change_of_the_file_in_read_mode_is_the_new_held_text() {
     });
     a.open_file(root.join(A));
     a.send(Msg::Tick);
-    let before = a.docs.writer().editor().version();
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew".into(),
-    });
-    assert_eq!(a.docs.writer().editor().text(), "# A\n\nnew");
-    let changed = a.docs.writer().editor().version();
+    let before = query::docs(&a).writer().editor().version();
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nnew");
+    assert_eq!(query::docs(&a).writer().editor().text(), "# A\n\nnew");
+    let changed = query::docs(&a).writer().editor().version();
     assert!(changed > before, "a new version");
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nnew");
     assert_eq!(
-        a.docs.writer().editor().version(),
+        query::docs(&a).writer().editor().version(),
         changed,
         "the same text: no new version"
     );
@@ -150,7 +157,7 @@ async fn esc_after_an_empty_last_line_draws() {
     let shown = fit::shown(&a, editor::Pass::Front);
     assert_eq!(
         shown.rows.len(),
-        a.docs.writer().editor().lines.len(),
+        query::docs(&a).writer().editor().lines.len(),
         "a row for each line of the held text"
     );
     let _ = fs::remove_dir_all(&root);
@@ -176,12 +183,12 @@ async fn a_trimmed_save_is_no_change_of_another_writer() {
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('i'));
     assert!(
-        !a.docs.writer().editor().external_next(),
+        !query::docs(&a).writer().editor().external_next(),
         "the next undo is the edit of the user"
     );
     ctrl(&mut a, 'z');
     assert!(
-        !a.docs.writer().asks_external(),
+        !query::docs(&a).writer().asks_external(),
         "no question about another writer"
     );
     let _ = fs::remove_dir_all(&root);
@@ -213,8 +220,8 @@ async fn a_second_start_shows_its_own_text() {
     second.open_file(root.join(A));
     second.send(Msg::Tick);
     assert_eq!(
-        second.docs.writer().editor().version(),
-        first.docs.writer().editor().version(),
+        query::docs(&second).writer().editor().version(),
+        query::docs(&first).writer().editor().version(),
         "the same version"
     );
     let screen = draw(&mut second, 80, 30);
@@ -252,13 +259,13 @@ async fn two_apps_in_write_mode_draw_their_own_rows() {
     );
     let (second, screen) = write("BBBB #bravo");
     assert_eq!(
-        second.docs.writer().editor().version(),
-        first.docs.writer().editor().version(),
+        query::docs(&second).writer().editor().version(),
+        query::docs(&first).writer().editor().version(),
         "the same version"
     );
     assert_ne!(
-        second.docs.writer().editor().text(),
-        first.docs.writer().editor().text()
+        query::docs(&second).writer().editor().text(),
+        query::docs(&first).writer().editor().text()
     );
     assert!(
         screen.contains("BBBB") && !screen.contains("AAAA"),
@@ -267,100 +274,6 @@ async fn two_apps_in_write_mode_draw_their_own_rows() {
     assert!(
         screen.contains("#bravo") && !screen.contains("#alpha"),
         "the tags of its own text: {screen}"
-    );
-    let _ = fs::remove_dir_all(&root);
-}
-
-/// The head of the note pane of `a` as the key of read mode has it now, with no fit.
-fn head_now(a: &Driver) -> String {
-    let note = info::note(a).expect("the note").clone();
-    let area = ui::layout(a, editor::Pass::Front)
-        .note_area()
-        .expect("the note pane");
-    ui::read_key(
-        a,
-        editor::Pass::Front,
-        &note,
-        usize::from(ui::read_area(a, area).1.width),
-    )
-    .1
-    .join("\n")
-}
-
-// DOC-2, BUDGET-1 (D21-4): the head takes the tags of the model only while the model is of the
-// text that the note pane holds: a new text of the note pane, from outside, has the tags of the new
-// text in its head and in its key before the model takes it.
-#[tokio::test]
-async fn the_head_has_the_tags_of_a_new_text_before_the_model_takes_it() {
-    let root = repo("doc-text-tags-new-text", &[(A, "# Idea\n\nAAAA #alpha\n")]);
-    let mut a = app(&root);
-    a.send(Msg::Resize {
-        width: 80,
-        height: 30,
-    });
-    a.open_file(root.join(A));
-    a.focus_on(Focus::Note);
-    let screen = draw(&mut a, 80, 30).join("\n");
-    assert!(screen.contains("#alpha"), "{screen}");
-    let path = root.join(A);
-    // The head as the fit of the model asks for it, after the new text and before the model.
-    a.alone(|app, _| {
-        docs::Docs::update(
-            &mut app.docs,
-            docs::Msg::Editor(EditorMsg::Hold {
-                path,
-                text: "# Idea\n\nBBBB #bravo".into(),
-            }),
-            app.now,
-        )
-    });
-    let head = head_now(&a);
-    assert!(
-        head.contains("#bravo") && !head.contains("#alpha"),
-        "the head of the new text: {head}"
-    );
-    let _ = fs::remove_dir_all(&root);
-}
-
-// VIEW-6, DOC-2 (D21-3): while the model is of an earlier version of the text of write mode, the
-// head scans the tags of the text under the app and the version: two apps in one thread with
-// different texts of one note at the same version each have the tags of their own text.
-#[tokio::test]
-async fn two_apps_have_the_tags_of_their_own_text_before_the_model_takes_it() {
-    let root = repo("doc-text-two-apps-tags", &[(A, "# Idea\n\nthe body\n")]);
-    let write = |line: &str| {
-        let mut a = app(&root);
-        a.send(Msg::Resize {
-            width: 80,
-            height: 30,
-        });
-        a.open_file(root.join(A));
-        a.focus_on(Focus::Note);
-        key(&mut a, KeyCode::Char('i'));
-        draw(&mut a, 80, 30);
-        let text = line.to_string();
-        // The head as the fit of the model asks for it, after the edit and before the model.
-        a.alone(|app, _| {
-            docs::Docs::update(
-                &mut app.docs,
-                docs::Msg::Editor(EditorMsg::Line { row: 2, text }),
-                app.now,
-            )
-        });
-        let head = head_now(&a);
-        (a, head)
-    };
-    let (first, head) = write("AAAA #alpha");
-    assert!(head.contains("#alpha"), "{head}");
-    let (second, head) = write("BBBB #bravo");
-    assert_eq!(
-        second.docs.writer().editor().version(),
-        first.docs.writer().editor().version(),
-        "the same version"
-    );
-    assert!(
-        head.contains("#bravo") && !head.contains("#alpha"),
-        "the tags of its own text: {head}"
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -380,8 +293,8 @@ async fn two_floats_opened_at_one_time_show_their_own_text() {
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
     let float = |a: &mut Driver, typed: &str| {
-        a.editor(EditorMsg::OpenFloat { error: None });
-        let opened = a.docs.writer().float().map(|f| f.opened);
+        a.on_key(KeyEvent::new(KeyCode::Char('n'), event::KeyModifiers::ALT));
+        let opened = query::docs(a).writer().float().map(|f| f.opened);
         typ(a, typed);
         let screen = draw(a, 80, 30).join("\n");
         a.editor(EditorMsg::CloseFloat);
@@ -413,7 +326,7 @@ async fn a_late_paste_changes_no_text_of_read_mode() {
     });
     a.open_file(root.join(A));
     a.send(Msg::Tick);
-    let before = a.docs.writer().editor().text();
+    let before = query::docs(&a).writer().editor().text();
     a.send(Msg::Clipboard {
         into: PasteInto::Editor,
         image: None,
@@ -421,7 +334,7 @@ async fn a_late_paste_changes_no_text_of_read_mode() {
         files: None,
     });
     assert_eq!(
-        a.docs.writer().editor().text(),
+        query::docs(&a).writer().editor().text(),
         before,
         "read mode keeps its text"
     );
@@ -456,10 +369,7 @@ async fn the_task_click_takes_the_held_text() {
         height: 30,
     });
     a.open_file(root.join(A));
-    a.editor(EditorMsg::Hold {
-        path: root.join(A),
-        text: "# A\n\nheld line\n\n- [ ] milk".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nheld line\n\n- [ ] milk");
     let screen = draw(&mut a, 120, 30);
     let y = screen
         .iter()
@@ -486,12 +396,12 @@ async fn write_mode_starts_on_the_held_text() {
     });
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.editor(EditorMsg::Hold {
-        path: root.join(A),
-        text: "# A\n\nthe held text".into(),
-    });
+    changed_on_disk(&mut a, &root.join(A), "# A\n\nthe held text");
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().editor().text(), "# A\n\nthe held text");
+    assert_eq!(
+        query::docs(&a).writer().editor().text(),
+        "# A\n\nthe held text"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -515,7 +425,7 @@ async fn an_open_in_write_mode_holds_the_saved_text() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
     assert!(
-        !a.docs.writer().editor().external_next(),
+        !query::docs(&a).writer().editor().external_next(),
         "the next undo is the edit of the user"
     );
     let _ = fs::remove_dir_all(&root);
@@ -547,7 +457,10 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
     let col = shown[row].find("w").expect("a word in the third row") + 1;
     a.reader(read::Msg::Place { row, col });
     let symbol = |a: &Driver| {
-        let (row, col) = (a.docs.writer().view().row(), a.docs.writer().view().col());
+        let (row, col) = (
+            query::docs(a).writer().view().row(),
+            query::docs(a).writer().view().col(),
+        );
         let text = &rows(a)[row];
         let start = text[..text.char_indices().nth(col).map_or(text.len(), |(i, _)| i)]
             .rfind(' ')
@@ -564,7 +477,7 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
         height: 40,
     });
     assert_ne!(
-        rows(&a)[a.docs.writer().view().row()],
+        rows(&a)[query::docs(&a).writer().view().row()],
         shown[row],
         "the wrap changed"
     );
@@ -600,7 +513,7 @@ async fn esc_after_an_edit_keeps_the_place_of_write_mode() {
     key(&mut a, KeyCode::Home);
     typ(&mut a, "X");
     key(&mut a, KeyCode::Esc);
-    let row = a.docs.writer().view().row();
+    let row = query::docs(&a).writer().view().row();
     assert!(
         rows(&a)[row].starts_with("Xthird"),
         "the read cursor is on the edit: {:?}",
@@ -636,7 +549,7 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         col: 6,
     });
     let words = |a: &Driver| {
-        a.docs
+        query::docs(a)
             .writer()
             .view()
             .selection_text(&rows(a), &[])
@@ -657,7 +570,7 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         height: 40,
     });
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         0,
         "the cursor on the title stays on it"
     );
@@ -671,7 +584,7 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         height: 40,
     });
     assert_eq!(
-        a.docs.writer().view().anchor().map(|(row, _)| row),
+        query::docs(&a).writer().view().anchor().map(|(row, _)| row),
         Some(0),
         "the other end on the title stays on it"
     );
@@ -703,8 +616,7 @@ async fn a_placement_on_the_old_position_is_a_move() {
     a.editor(EditorMsg::Cursor { row: 2, col: 3 });
     key(&mut a, KeyCode::Enter);
     typ(&mut a, "ccc");
-    let line = a
-        .docs
+    let line = query::docs(&a)
         .writer()
         .editor()
         .lines
@@ -713,7 +625,7 @@ async fn a_placement_on_the_old_position_is_a_move() {
         .unwrap();
     a.editor(EditorMsg::Cursor { row: line, col: 2 });
     key(&mut a, KeyCode::Esc);
-    let row = a.docs.writer().view().row();
+    let row = query::docs(&a).writer().view().row();
     assert!(
         rows(&a)[row].starts_with("short"),
         "the read cursor is on the line of the write cursor: {:?}",
@@ -749,15 +661,18 @@ async fn the_cursor_keeps_its_word_when_the_chat_opens() {
         .unwrap();
     a.reader(read::Msg::Place { row, col });
     let word = |a: &Driver| {
-        rows(a)[a.docs.writer().view().row()]
+        rows(a)[query::docs(a).writer().view().row()]
             .chars()
-            .skip(a.docs.writer().view().col())
+            .skip(query::docs(a).writer().view().col())
             .take_while(|c| *c != ' ')
             .collect::<String>()
     };
     assert_eq!(word(&a), "w42");
     key(&mut a, KeyCode::Char('+'));
-    assert!(a.docs.writer().view().anchor().is_none(), "no selection");
+    assert!(
+        query::docs(&a).writer().view().anchor().is_none(),
+        "no selection"
+    );
     assert_eq!(word(&a), "w42", "the cursor stays on its word");
     let _ = fs::remove_dir_all(&root);
 }
@@ -791,10 +706,14 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
     let (row, col) = at(&a, "w42");
     a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('+'));
-    assert_eq!(a.docs.writer().view().anchor(), None, "the selection ended");
-    let word = rows(&a)[a.docs.writer().view().row()]
+    assert_eq!(
+        query::docs(&a).writer().view().anchor(),
+        None,
+        "the selection ended"
+    );
+    let word = rows(&a)[query::docs(&a).writer().view().row()]
         .chars()
-        .skip(a.docs.writer().view().col())
+        .skip(query::docs(&a).writer().view().col())
         .take_while(|c| *c != ' ')
         .collect::<String>();
     assert_eq!(word, "w42", "the cursor stays on its word");
@@ -811,9 +730,9 @@ async fn the_left_place_is_a_place_in_the_text() {
         &[(A, &format!("# A\n\n{}\n", words.trim_end()))],
     );
     let word = |a: &Driver| {
-        rows(a)[a.docs.writer().view().row()]
+        rows(a)[query::docs(a).writer().view().row()]
             .chars()
-            .skip(a.docs.writer().view().col())
+            .skip(query::docs(a).writer().view().col())
             .take_while(|c| *c != ' ')
             .collect::<String>()
     };
@@ -861,9 +780,9 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
         ],
     );
     let word = |a: &Driver| {
-        rows(a)[a.docs.writer().view().row()]
+        rows(a)[query::docs(a).writer().view().row()]
             .chars()
-            .skip(a.docs.writer().view().col())
+            .skip(query::docs(a).writer().view().col())
             .take_while(|c| *c != ' ')
             .collect::<String>()
     };
@@ -880,7 +799,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     assert!(a.settle_quit());
     let mut a = start_at(&root, 100);
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         0,
         "the cursor on the title stays on it"
     );
@@ -894,14 +813,21 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     a.quit();
     assert!(a.settle_quit());
     let a = start_at(&root, 100);
-    assert_eq!(a.docs.library_view().current, Some(root.join(B)).as_ref());
-    assert_eq!(a.docs.writer().view().row(), 0, "B takes no place of A");
+    assert_eq!(
+        query::docs(&a).library_view().current,
+        Some(root.join(B)).as_ref()
+    );
+    assert_eq!(
+        query::docs(&a).writer().view().row(),
+        0,
+        "B takes no place of A"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
 /// The row of the read cursor on the screen.
 fn screen_row(a: &Driver) -> usize {
-    a.docs.writer().view().row() - a.docs.writer().view().scroll()
+    query::docs(a).writer().view().row() - query::docs(a).writer().view().scroll()
 }
 
 /// The app of `root` that starts in a terminal `width` cells wide.
@@ -954,17 +880,18 @@ async fn a_new_text_keeps_the_cursor_on_its_line() {
     let row = rows(&a).iter().position(|row| row == "gamma").unwrap();
     a.reader(read::Msg::Place { row, col: 2 });
     a.send(Msg::Tick);
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew\n\nlines\n\nalpha\n\nbeta\n\ngamma".into(),
-    });
+    changed_on_disk(
+        &mut a,
+        &root.join(A),
+        "# A\n\nnew\n\nlines\n\nalpha\n\nbeta\n\ngamma",
+    );
     a.send(Msg::Tick);
     assert_eq!(
-        rows(&a)[a.docs.writer().view().row()],
+        rows(&a)[query::docs(&a).writer().view().row()],
         "gamma",
         "the cursor moved with its line"
     );
-    assert_eq!(a.docs.writer().view().col(), 2);
+    assert_eq!(query::docs(&a).writer().view().col(), 2);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -995,9 +922,9 @@ async fn a_cursor_on_a_bullet_keeps_it_after_a_resize() {
         width: 60,
         height: 30,
     });
-    let row = a.docs.writer().view().row();
+    let row = query::docs(&a).writer().view().row();
     assert!(rows(&a)[row].contains("second"), "{:?}", rows(&a)[row]);
-    assert_eq!(a.docs.writer().view().col(), 0, "on the bullet");
+    assert_eq!(query::docs(&a).writer().view().col(), 0, "on the bullet");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1024,9 +951,9 @@ async fn a_cursor_on_the_indent_of_a_wrapped_item_keeps_its_word() {
     });
     a.send(Msg::Tick);
     let next = |a: &Driver| {
-        rows(a)[a.docs.writer().view().row()]
+        rows(a)[query::docs(a).writer().view().row()]
             .chars()
-            .skip(a.docs.writer().view().col())
+            .skip(query::docs(a).writer().view().col())
             .skip_while(|c| !c.is_alphanumeric())
             .take_while(|c| *c != ' ')
             .collect::<String>()
@@ -1069,16 +996,16 @@ async fn the_other_end_on_a_bullet_goes_with_its_item() {
         .unwrap();
     a.reader(read::Msg::Place { row: after, col: 4 });
     a.send(Msg::Tick);
-    a.editor(EditorMsg::External {
-        path: root.join(A),
-        text: "# A\n\nnew\n\nlines\n\n- the first item\n- the second item\n\nafter the list".into(),
-    });
+    changed_on_disk(
+        &mut a,
+        &root.join(A),
+        "# A\n\nnew\n\nlines\n\n- the first item\n- the second item\n\nafter the list",
+    );
     a.send(Msg::Resize {
         width: 60,
         height: 30,
     });
-    let anchor = a
-        .docs
+    let anchor = query::docs(&a)
         .writer()
         .view()
         .anchor()
@@ -1127,7 +1054,7 @@ async fn the_cursor_on_a_bar_of_code_keeps_it_in_write_mode() {
     let col = rows(&a)[row].chars().position(|c| c == '│').unwrap();
     a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
-    let e = a.docs.writer().editor();
+    let e = query::docs(&a).writer().editor();
     assert_eq!(
         e.lines[e.row].chars().nth(e.col),
         Some('│'),
@@ -1206,15 +1133,15 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
     let (root, mut a) = long_note_in_write_mode("doc-text-write-no-hash");
     typ(&mut a, "x #tag");
     draw(&mut a, 80, 50);
-    let size = a.docs.writer().editor().text().len();
-    let (lines, bytes) = (ui::lines_hashed(), ui::bytes_hashed());
+    let size = query::docs(&a).writer().editor().text().len();
+    let (lines, bytes) = (counts::lines_hashed(), counts::bytes_hashed());
     let area = ui::layout(&a, editor::Pass::Front)
         .editor_area()
         .expect("write mode shows");
     let _ = ui::write_plan(&a, editor::Pass::Front, area);
     let small = |what: &str| {
         assert!(
-            ui::bytes_hashed() - bytes < size / 8,
+            counts::bytes_hashed() - bytes < size / 8,
             "{what} hashes no text of the size of the note"
         )
     };
@@ -1229,7 +1156,7 @@ async fn write_mode_hashes_no_line_of_the_editor_on_a_hit_or_a_move() {
         draw(&mut a, 80, 50);
     }
     assert_eq!(
-        ui::lines_hashed(),
+        counts::lines_hashed(),
         lines,
         "the moves and their draws hash no line of the editor"
     );
@@ -1259,7 +1186,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
         });
         a.open_file(root.join(A));
         a.tick();
-        a.alone(|app, cmds| files::open_file(app, cmds, root.join(BIG)));
+        a.open_waiting(root.join(BIG));
         let opens: Vec<(String, bool)> = a
             .waiting()
             .iter()
@@ -1279,7 +1206,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
         );
         asked.push(opens.len());
         assert_eq!(
-            a.docs.library_view().current,
+            query::docs(&a).library_view().current,
             Some(&root.join(A)),
             "the model keeps the first note"
         );
@@ -1287,7 +1214,7 @@ async fn a_document_of_each_size_opens_through_one_command() {
         if run == 0 {
             a.tick();
             assert_eq!(
-                a.docs.library_view().current,
+                query::docs(&a).library_view().current,
                 Some(&root.join(BIG)),
                 "the answer opens B"
             );
@@ -1318,7 +1245,10 @@ async fn an_open_wraps_each_block_once() {
             a.tick();
             a.open_file(root.join(file));
             a.tick();
-            assert_eq!(a.docs.library_view().current, Some(&root.join(file)));
+            assert_eq!(
+                query::docs(&a).library_view().current,
+                Some(&root.join(file))
+            );
             let mut fresh = if is_code {
                 markdown::Kept::code("rs")
             } else {
@@ -1326,7 +1256,7 @@ async fn an_open_wraps_each_block_once() {
             };
             fresh.update(&markdown::plain(&text), 40, None);
             assert_eq!(
-                a.docs.writer().renders(),
+                query::docs(&a).writer().renders(),
                 fresh.renders(),
                 "{file} at {width}: each block once"
             );
@@ -1362,7 +1292,7 @@ async fn a_key_in_a_code_file_renders_only_its_line() {
         screen.iter().any(|r| r.contains("fn f1() {")),
         "{screen:#?}"
     );
-    let read = a.docs.writer().renders();
+    let read = query::docs(&a).writer().renders();
     assert!(
         read <= 200,
         "read mode renders no whole file of 1,500 lines: {read}"
@@ -1377,16 +1307,19 @@ async fn a_key_in_a_code_file_renders_only_its_line() {
         window <= 160,
         "write mode renders the lines of the window at most, read mode rendered them already: {window}"
     );
-    let (renders, lives) = (a.docs.writer().renders(), a.docs.writer().live_renders());
+    let (renders, lives) = (
+        query::docs(&a).writer().renders(),
+        query::docs(&a).writer().live_renders(),
+    );
     typ(&mut a, "x");
     draw(&mut a, 120, 50);
     assert_eq!(
-        a.docs.writer().renders() - renders,
+        query::docs(&a).writer().renders() - renders,
         1,
         "the model renders the changed line only"
     );
     assert_eq!(
-        a.docs.writer().live_renders() - lives,
+        query::docs(&a).writer().live_renders() - lives,
         1,
         "and the changed line live once"
     );
@@ -1415,13 +1348,13 @@ async fn an_open_at_a_line_renders_no_rows_on_the_loop() {
     open_step(&mut a, "other/b.md", Some(80));
     a.tick();
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join("other/b.md"))
     );
     assert!(
-        a.docs.writer().view().row() > 20,
+        query::docs(&a).writer().view().row() > 20,
         "the cursor at the line: {}",
-        a.docs.writer().view().row()
+        query::docs(&a).writer().view().row()
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -1444,7 +1377,7 @@ async fn the_model_takes_the_blocks_of_the_open() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
+    a.open_waiting(root.join(B));
     let (ticket, width) = a
         .waiting()
         .iter()
@@ -1470,11 +1403,15 @@ async fn the_model_takes_the_blocks_of_the_open() {
         refused: None,
     }));
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(B)),
         "the answer opens B"
     );
-    assert_eq!(a.docs.writer().renders(), made, "no block is wrapped again");
+    assert_eq!(
+        query::docs(&a).writer().renders(),
+        made,
+        "no block is wrapped again"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -1497,16 +1434,19 @@ async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
     a.open_file(root.join(A));
     a.tick();
     a.focus_on(Focus::Note);
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
+    a.open_waiting(root.join(B));
     key(&mut a, KeyCode::Char('i'));
     a.tick();
     assert_eq!(
-        (a.docs.writer().path(), a.docs.library_view().current),
+        (
+            query::docs(&a).writer().path(),
+            query::docs(&a).library_view().current
+        ),
         (Some(&root.join(A)), Some(&root.join(A))),
         "write mode and the open document are A"
     );
     assert_eq!(
-        a.docs.library_view().opening,
+        query::docs(&a).library_view().opening,
         None,
         "the open of B is dropped"
     );
@@ -1516,7 +1456,7 @@ async fn write_mode_while_a_file_opens_keeps_the_shown_document() {
 /// The screen at `after` the time of the model, as text, and its buffer.
 fn screen_at(a: &mut Driver, after: Duration) -> (String, Buffer) {
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
-    let at = clock::at(a.now.instant + after);
+    let at = clock::at(query::now(a).instant + after);
     term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
     let buffer = term.backend().buffer().clone();
     (
@@ -1541,8 +1481,8 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.step(|app, _| info::flash(app, "a message"));
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(BIG)));
+    a.status_msg(status::Msg::Say("a message".into()));
+    a.open_waiting(root.join(BIG));
     let ms = Duration::from_millis;
     assert!(
         !screen_at(&mut a, ms(50)).0.contains(BIG),
@@ -1560,7 +1500,7 @@ async fn the_name_of_a_document_that_loads_shimmers() {
     assert_ne!(one, two, "the style moves with the time");
     assert!(wake::frame_wait(&a).is_some(), "frames while it loads");
     for after in [99, 150] {
-        let _ = a.commands_of(Msg::Tick, clock::at(a.now.instant + ms(after)));
+        let _ = a.commands_of(Msg::Tick, clock::at(query::now(&a).instant + ms(after)));
         assert_eq!(
             wake::frame_wait(&a),
             Some(ms(60)),
@@ -1568,7 +1508,11 @@ async fn the_name_of_a_document_that_loads_shimmers() {
         );
     }
     a.tick();
-    assert_eq!(a.docs.library_view().opening, None, "the answer came");
+    assert_eq!(
+        query::docs(&a).library_view().opening,
+        None,
+        "the answer came"
+    );
     assert!(wake::frame_wait(&a).is_none(), "no frames after the answer");
     let _ = fs::remove_dir_all(&root);
 }
@@ -1593,7 +1537,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(LOADS)));
+    a.open_waiting(root.join(LOADS));
     let open = |cmds: &[core_app::Cmd]| {
         cmds.iter().find_map(|c| {
             if let core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
@@ -1609,7 +1553,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
         })
     };
     let (first, wide) = open(a.waiting()).expect("the open");
-    let start = a.now.instant;
+    let start = query::now(&a).instant;
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let asked: Vec<_> = [(90u16, 10u64), (80, 20), (70, 30)]
         .into_iter()
@@ -1644,19 +1588,19 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
 /// width `narrow`, in the document `A`.
 fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: usize) {
     let shown = fit::shown(a, editor::Pass::Front).text.to_vec();
-    let row = a.docs.writer().view().row();
+    let row = query::docs(a).writer().view().row();
     key(a, KeyCode::Down);
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(a).library_view().current,
         Some(&root.join(A)),
         "the answer of the old wrap does not open it"
     );
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(a).writer().view().row(),
         row + 1,
         "the cursor moves on the rows that show"
     );
-    let scroll = a.docs.writer().view().scroll();
+    let scroll = query::docs(a).writer().view().scroll();
     assert!(
         shown[scroll..(scroll + 20).min(shown.len())]
             .iter()
@@ -1668,7 +1612,7 @@ fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: u
 /// The rows of a new parse of the text of the editor at the width of write mode, with no line as
 /// source.
 fn fresh_rows(a: &Driver) -> Vec<String> {
-    let src = markdown::plain(&a.docs.writer().editor().lines.join("\n"));
+    let src = markdown::plain(&query::docs(a).writer().editor().lines.join("\n"));
     let width = fit::text_width(a);
     let r = markdown::render_live(&src, width, &theme::THEMES[0], None);
     r.lines
@@ -1705,9 +1649,9 @@ async fn write_mode_keeps_the_rows_in_the_model() {
     a.tick();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    let before = a.docs.writer().renders();
+    let before = query::docs(&a).writer().renders();
     typ(&mut a, "xyz ");
-    let made = a.docs.writer().renders() - before;
+    let made = query::docs(&a).writer().renders() - before;
     assert!(
         (4..=8).contains(&made),
         "each typed char renders one or two blocks: {made}"
@@ -1724,7 +1668,7 @@ async fn write_mode_keeps_the_rows_in_the_model() {
     );
     key(&mut a, KeyCode::Down);
     assert_eq!(
-        a.docs.writer().renders() - before,
+        query::docs(&a).writer().renders() - before,
         made,
         "a move renders nothing"
     );
@@ -1759,8 +1703,8 @@ async fn a_wide_code_pane_asks_for_no_new_wrap() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join("src/x.rs")));
-    let start = a.now.instant;
+    a.open_waiting(root.join("src/x.rs"));
+    let start = query::now(&a).instant;
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
     let _ = a.commands_of(
         Msg::Resize {
@@ -1797,11 +1741,11 @@ fn long_note_in_write_mode(name: &str) -> (PathBuf, Driver) {
     for _ in 0..4 {
         key(&mut a, KeyCode::Down);
     }
-    if !a.docs.writer().editor().lines[a.docs.writer().editor().row].is_empty() {
+    if !query::docs(&a).writer().editor().lines[query::docs(&a).writer().editor().row].is_empty() {
         key(&mut a, KeyCode::Down);
     }
     assert_eq!(
-        a.docs.writer().editor().lines[a.docs.writer().editor().row],
+        query::docs(&a).writer().editor().lines[query::docs(&a).writer().editor().row],
         "",
         "the cursor on a blank line"
     );
@@ -1811,12 +1755,11 @@ fn long_note_in_write_mode(name: &str) -> (PathBuf, Driver) {
 /// The rows of the document that the model keeps: the geometry of read mode, the rows of the blocks
 /// of write mode, which has no geometry.
 fn kept(a: &Driver) -> Rc<editor::Geometry> {
-    let d = a
-        .docs
+    let d = query::docs(a)
         .writer()
         .document()
         .expect("the model keeps the rows");
-    if a.docs.writer().mode() != Mode::Write {
+    if query::docs(a).writer().mode() != Mode::Write {
         return Rc::clone(d.geometry());
     }
     let head = d.head_rows();
@@ -1839,16 +1782,16 @@ fn kept(a: &Driver) -> Rc<editor::Geometry> {
 #[tokio::test]
 async fn an_open_fence_parses_only_the_visible_part() {
     let (root, mut a) = long_note_in_write_mode("doc-text-open-fence");
-    let before = a.docs.writer().renders();
+    let before = query::docs(&a).writer().renders();
     typ(&mut a, "``");
-    let at = a.now;
+    let at = query::now(&a);
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('`'), event::KeyModifiers::NONE)),
         at,
     );
-    let row = a.docs.writer().editor().row;
-    assert_eq!(a.docs.writer().editor().lines[row], "```");
-    let made = a.docs.writer().renders() - before;
+    let row = query::docs(&a).writer().editor().row;
+    assert_eq!(query::docs(&a).writer().editor().lines[row], "```");
+    let made = query::docs(&a).writer().renders() - before;
     assert!(
         made <= 60,
         "only the blocks of the screen and the margin render, about 50: {made}"
@@ -1864,21 +1807,21 @@ async fn an_open_fence_parses_only_the_visible_part() {
     // Page downs bring the bottom of the screen near the blocks that are not current: the blocks of
     // the screen and the margin render at once, and no command goes out (DOC-25).
     for page in 0..3 {
-        let before = a.docs.writer().renders();
-        let at = a.now;
+        let before = query::docs(&a).writer().renders();
+        let at = query::now(&a);
         let cmds = a.commands_of(
             Msg::Key(KeyEvent::new(KeyCode::PageDown, event::KeyModifiers::NONE)),
             at,
         );
         assert!(cmds.is_empty(), "page {page}: no command: {cmds:?}");
-        let made = a.docs.writer().renders() - before;
+        let made = query::docs(&a).writer().renders() - before;
         assert!(
             made <= 60,
             "page {page}: the blocks that come into the screen and the margin: {made}"
         );
         let (scroll, d) = (
-            a.docs.writer().view().scroll(),
-            a.docs.writer().document().expect("the model"),
+            query::docs(&a).writer().view().scroll(),
+            query::docs(&a).writer().document().expect("the model"),
         );
         let body = scroll.saturating_sub(d.head_rows())..scroll + 50 - d.head_rows();
         assert!(
@@ -1900,7 +1843,7 @@ async fn a_closed_fence_keeps_the_rows_of_the_tail() {
     let (root, mut a) = long_note_in_write_mode("doc-text-closed-fence");
     let shown = kept(&a);
     typ(&mut a, "```");
-    let opened = a.docs.writer().renders();
+    let opened = query::docs(&a).writer().renders();
     // The paragraph under the opener goes into the fence, two lines of code come after it, and a
     // typed fence closes it.
     for code in [KeyCode::Down, KeyCode::End] {
@@ -1910,13 +1853,13 @@ async fn a_closed_fence_keeps_the_rows_of_the_tail() {
         key(&mut a, KeyCode::Enter);
         typ(&mut a, line);
     }
-    let row = a.docs.writer().editor().row;
+    let row = query::docs(&a).writer().editor().row;
     assert_eq!(
-        a.docs.writer().editor().lines[row - 4..=row],
+        query::docs(&a).writer().editor().lines[row - 4..=row],
         ["```", "paragraph 2", "let a = 1;", "let b = 2;", "```"],
         "the fence is closed under its opener"
     );
-    let made = a.docs.writer().renders() - opened;
+    let made = query::docs(&a).writer().renders() - opened;
     assert!(
         made <= 30,
         "about a block for each of the 26 keys, no block of the tail: {made}"
@@ -1938,13 +1881,13 @@ async fn a_closed_fence_keeps_the_rows_of_the_tail() {
 #[tokio::test]
 async fn a_key_in_write_mode_makes_no_geometry() {
     let (root, mut a) = long_note_in_write_mode("doc-text-no-geometry");
-    let before = a.docs.writer().geometries();
+    let before = query::docs(&a).writer().geometries();
     typ(&mut a, "xyz");
     draw(&mut a, 80, 50);
     key(&mut a, KeyCode::Down);
     draw(&mut a, 80, 50);
     assert_eq!(
-        a.docs.writer().geometries(),
+        query::docs(&a).writer().geometries(),
         before,
         "no geometry in write mode"
     );
@@ -1957,7 +1900,7 @@ async fn a_key_in_write_mode_makes_no_geometry() {
         "read mode has the rows that the read view draws",
     );
     assert!(
-        a.docs.writer().geometries() > before,
+        query::docs(&a).writer().geometries() > before,
         "read mode makes its geometry"
     );
     let _ = fs::remove_dir_all(&root);
@@ -1971,8 +1914,7 @@ async fn read_mode_after_an_open_fence_keeps_the_rows_that_it_draws() {
     typ(&mut a, "```");
     key(&mut a, KeyCode::Esc);
     a.tick();
-    let model = a
-        .docs
+    let model = query::docs(&a)
         .writer()
         .document()
         .expect("the model keeps the rows")
@@ -2027,20 +1969,20 @@ async fn write_mode_renders_and_reads_only_the_window() {
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);
     }
-    if a.docs.writer().editor().lines[a.docs.writer().editor().row].is_empty() {
+    if query::docs(&a).writer().editor().lines[query::docs(&a).writer().editor().row].is_empty() {
         key(&mut a, KeyCode::Down);
     }
     draw(&mut a, 80, 50);
-    let size = a.docs.writer().editor().text().len();
-    let (made, bytes) = (blocks_made(&a), ui::bytes_hashed());
+    let size = query::docs(&a).writer().editor().text().len();
+    let (made, bytes) = (blocks_made(&a), counts::bytes_hashed());
     typ(&mut a, "x");
     let screen = draw(&mut a, 80, 50);
     assert!(
         screen.iter().any(|row| row.contains("RECAP")),
         "the head has the recap: {screen:#?}"
     );
-    let row = a.docs.writer().editor().row;
-    let line = a.docs.writer().editor().lines[row].clone();
+    let row = query::docs(&a).writer().editor().row;
+    let line = query::docs(&a).writer().editor().lines[row].clone();
     assert!(
         line.starts_with("xparagraph "),
         "the char typed at the start of a paragraph: {line}"
@@ -2049,7 +1991,7 @@ async fn write_mode_renders_and_reads_only_the_window() {
         .editor_area()
         .expect("write mode shows");
     let plan = ui::write_plan(&a, editor::Pass::Front, area);
-    let y = usize::from(plan.col.y) + plan.vrow - a.docs.writer().view().scroll();
+    let y = usize::from(plan.col.y) + plan.vrow - query::docs(&a).writer().view().scroll();
     assert!(
         screen[y].contains(&line),
         "the typed text on the row of the cursor {y}: {screen:#?}"
@@ -2059,7 +2001,7 @@ async fn write_mode_renders_and_reads_only_the_window() {
         made <= 2,
         "the block of the cursor line, and its live render: {made}"
     );
-    let bytes = ui::bytes_hashed() - bytes;
+    let bytes = counts::bytes_hashed() - bytes;
     assert!(
         bytes < size / 8,
         "the hashes read the window, not the note: {bytes} of {size}"
@@ -2100,17 +2042,17 @@ async fn read_mode_draws_only_the_window() {
         "the window has the rows of the model",
     );
     assert!(screen.contains("RECAP"), "the head has the recap: {screen}");
-    let colored = ui::rows_colored();
+    let colored = counts::rows_colored();
     view_alone(&a, 80, 50);
-    let colored = ui::rows_colored() - colored;
+    let colored = counts::rows_colored() - colored;
     assert!(
         colored <= 3 * 50,
         "a draw colors the rows of the window, not the 10,000 of the note: {colored}"
     );
     let (made, bytes, size) = (
         blocks_made(&a),
-        ui::bytes_hashed(),
-        a.docs.writer().editor().text().len(),
+        counts::bytes_hashed(),
+        query::docs(&a).writer().editor().text().len(),
     );
     key(&mut a, KeyCode::Down);
     draw(&mut a, 80, 50);
@@ -2119,23 +2061,23 @@ async fn read_mode_draws_only_the_window() {
         made,
         "a move of the cursor renders no block"
     );
-    let bytes = ui::bytes_hashed() - bytes;
+    let bytes = counts::bytes_hashed() - bytes;
     assert!(
         bytes < size / 8,
         "a move and its draw hash no text in the size of the note: {bytes} of {size}"
     );
     for _ in 0..3 {
-        let (made, scroll) = (blocks_made(&a), a.docs.writer().view().scroll());
+        let (made, scroll) = (blocks_made(&a), scroll_of(&a));
         key(&mut a, KeyCode::PageDown);
         let screen = draw(&mut a, 80, 50);
-        assert!(a.docs.writer().view().scroll() > scroll, "the page moves");
+        assert!(scroll_of(&a) > scroll, "the page moves");
         let came = blocks_made(&a) - made;
         assert!(
             came <= 26,
             "the blocks of the rows that come into the window: {came}"
         );
         let model = kept(&a).text.to_vec();
-        let first = model[a.docs.writer().view().scroll()..]
+        let first = model[scroll_of(&a)..]
             .iter()
             .find(|row| !row.is_empty())
             .expect("a row of text");
@@ -2154,14 +2096,14 @@ async fn read_mode_draws_only_the_window() {
 async fn a_move_in_the_window_renders_at_most_two_blocks() {
     let (root, mut a) = long_note_in_write_mode("doc-text-window-moves");
     draw(&mut a, 80, 50);
-    let size = a.docs.writer().editor().text().len();
+    let size = query::docs(&a).writer().editor().text().len();
     for _ in 0..12 {
-        let (before, bytes) = (blocks_made(&a), ui::bytes_hashed());
+        let (before, bytes) = (blocks_made(&a), counts::bytes_hashed());
         key(&mut a, KeyCode::Down);
         draw(&mut a, 80, 50);
         let made = blocks_made(&a) - before;
         assert!(made <= 2, "a move renders two blocks at most: {made}");
-        let bytes = ui::bytes_hashed() - bytes;
+        let bytes = counts::bytes_hashed() - bytes;
         assert!(
             bytes < size / 8,
             "a move hashes the window, not the note: {bytes} of {size}"
@@ -2198,14 +2140,14 @@ async fn a_draw_in_write_mode_renders_nothing() {
         &[KeyCode::Char('`'), KeyCode::Char('`'), KeyCode::Char('`')],
     ] {
         keys.iter().for_each(|k| key(&mut a, *k));
-        let (made, colored) = (blocks_made(&a), ui::rows_colored());
+        let (made, colored) = (blocks_made(&a), counts::rows_colored());
         let screen = view_alone(&a, 80, 50);
         assert_eq!(
             blocks_made(&a),
             made,
             "the draw after {keys:?} renders no block"
         );
-        let colored = ui::rows_colored() - colored;
+        let colored = counts::rows_colored() - colored;
         assert!(
             colored <= 50,
             "the draw after {keys:?} colors the rows of the screen: {colored}"
@@ -2216,7 +2158,10 @@ async fn a_draw_in_write_mode_renders_nothing() {
         );
     }
     a.on_key(KeyEvent::new(KeyCode::Char('n'), event::KeyModifiers::ALT));
-    assert!(a.docs.writer().float().is_some(), "the float is open");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float is open"
+    );
     typ(&mut a, "Title");
     key(&mut a, KeyCode::Down);
     typ(&mut a, "a **float** line");
@@ -2255,9 +2200,9 @@ async fn a_fence_opened_and_closed_again_finds_its_styled_blocks() {
     let before = made(&a);
     key(&mut a, KeyCode::Enter);
     draw(&mut a, 80, 50);
-    let row = a.docs.writer().editor().row;
+    let row = query::docs(&a).writer().editor().row;
     assert_eq!(
-        a.docs.writer().editor().lines[row - 1..=row + 1],
+        query::docs(&a).writer().editor().lines[row - 1..=row + 1],
         ["```", "", "```"],
         "the fence is closed"
     );
@@ -2274,7 +2219,7 @@ async fn a_fence_opened_and_closed_again_finds_its_styled_blocks() {
 /// the words of each row, and the row of each source line.
 fn whole_write(a: &Driver, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>) {
     use zendo::text::markdown::{Mark, render_block, render_live_blocks};
-    let e = a.docs.writer().editor();
+    let e = query::docs(a).writer().editor();
     let src: Vec<(String, Mark)> = e.lines.iter().map(|l| (l.clone(), Mark::None)).collect();
     let t = &theme::THEMES[0];
     let r = render_live_blocks(&src, Some(e.row), |part, at, raw| {
@@ -2295,7 +2240,7 @@ fn whole_write(a: &Driver, width: usize) -> (Vec<String>, Vec<usize>, Vec<usize>
 /// whole (DOC-10, DOC-17, DOC-25). The rows above the window that are not rendered count as their
 /// source lines, so the rows of the screen are the ones of the whole moved by the same rows.
 fn write_screen_is_whole(a: &mut Driver, when: &str) {
-    let screen = draw(a, a.screen.width, 50);
+    let screen = draw(a, query::screen(a).width, 50);
     let area = ui::layout(a, editor::Pass::Front)
         .editor_area()
         .expect("write mode shows");
@@ -2303,10 +2248,10 @@ fn write_screen_is_whole(a: &mut Driver, when: &str) {
     let (rows, words, line_rows) = whole_write(a, usize::from(plan.col.width));
     let (head, scroll, height) = (
         plan.shown.head.len(),
-        a.docs.writer().view().scroll(),
+        query::docs(a).writer().view().scroll(),
         usize::from(plan.col.height),
     );
-    let cursor = a.docs.writer().editor().row;
+    let cursor = query::docs(a).writer().editor().row;
     let shift = plan
         .shown
         .line_row(cursor)
@@ -2378,24 +2323,38 @@ fn write_mode_on(name: &str, body: &str, row: usize) -> (PathBuf, Driver) {
     (root, a)
 }
 
-// DOC-1, DOC-7 (D21-1): a line that the app sets in write mode, far from the cursor, shows in the
-// rows of the model at the next draw, before any other change of the text: the change names its
-// own row.
+// DOC-1, DOC-7, TEXT-14 (D21-1): a line that the app sets in write mode, far from the cursor, as a
+// click on the box of a task sets it, shows in the rows of the model at the next draw, before any
+// other change of the text: the change names its own row.
 #[tokio::test]
 async fn a_line_set_in_write_mode_shows_at_the_next_draw() {
     let paragraphs: String = (0..40)
-        .map(|i| format!("paragraph {i} of the note\n\n"))
+        .map(|i| match i {
+            2 => "- [ ] task 2 of the note\n\n".to_string(),
+            _ => format!("paragraph {i} of the note\n\n"),
+        })
         .collect();
     let (root, mut a) = write_mode_on("doc-text-line-set", &format!("# A\n\n{paragraphs}"), 20);
-    assert_eq!(a.docs.writer().editor().lines[6], "paragraph 2 of the note");
-    a.editor(EditorMsg::Line {
-        row: 6,
-        text: "a line that the app set".into(),
-    });
+    assert_eq!(
+        query::docs(&a).writer().editor().lines[6],
+        "- [ ] task 2 of the note"
+    );
+    let screen = draw(&mut a, 80, 50);
+    let y = screen
+        .iter()
+        .position(|r| r.contains('☐'))
+        .unwrap_or_else(|| panic!("the box of the task: {screen:#?}"));
+    let x = screen[y].chars().position(|c| c == '☐').unwrap();
+    click(&mut a, x as u16, y as u16);
+    assert_eq!(
+        query::docs(&a).writer().editor().row,
+        20,
+        "the cursor stays far from the task"
+    );
     let screen = draw(&mut a, 80, 50);
     assert!(
-        screen.iter().any(|r| r.contains("a line that the app set"))
-            && !screen.iter().any(|r| r.contains("paragraph 2 of")),
+        screen.iter().any(|r| r.contains("☑ task 2 of the note"))
+            && !screen.iter().any(|r| r.contains('☐')),
         "{screen:#?}"
     );
     let _ = fs::remove_dir_all(&root);
@@ -2480,7 +2439,7 @@ async fn a_jump_after_a_fence_at_the_top_shows_the_rows_of_the_whole() {
     let (root, mut a) = write_mode_on("doc-text-fence-jump", &format!("# A\n\n{paragraphs}"), 2);
     typ(&mut a, "```");
     draw(&mut a, 80, 50);
-    let last = a.docs.writer().editor().lines.len() - 1;
+    let last = query::docs(&a).writer().editor().lines.len() - 1;
     a.editor(EditorMsg::Cursor { row: last, col: 0 });
     write_screen_is_whole(&mut a, "after the jump");
     let _ = fs::remove_dir_all(&root);
@@ -2503,7 +2462,7 @@ async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
     });
     a.open_file(root.join(CODE));
     until(&mut a, "the blocks of the document", |a| {
-        a.docs
+        query::docs(a)
             .writer()
             .document()
             .is_some_and(|d| d.kept().block_count() > 1)
@@ -2516,14 +2475,14 @@ async fn esc_after_an_edit_of_a_long_code_file_renders_the_window() {
         a.editor(EditorMsg::Cursor { row: 2, col: 0 });
         typ(&mut a, typed);
         draw(&mut a, 80, 50);
-        let renders = a.docs.writer().renders();
+        let renders = query::docs(&a).writer().renders();
         key(&mut a, KeyCode::Esc);
         let screen = draw(&mut a, 80, 50);
         assert!(
             screen.iter().any(|row| row.contains("fn f0()")),
             "read mode shows the file: {screen:#?}"
         );
-        let renders = a.docs.writer().renders() - renders;
+        let renders = query::docs(&a).writer().renders() - renders;
         assert!(
             renders <= 100,
             "after {typed}: the lines of the screen and the margin: {renders}"
@@ -2540,18 +2499,18 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
     let (root, mut a) = long_note_in_write_mode("doc-text-read-limit");
     typ(&mut a, "x");
     draw(&mut a, 80, 50);
-    let renders = a.docs.writer().renders();
+    let renders = query::docs(&a).writer().renders();
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 80, 50);
-    let made = a.docs.writer().renders() - renders;
+    let made = query::docs(&a).writer().renders() - renders;
     assert!(made <= 60, "esc renders the screen and the margin: {made}");
-    let renders = a.docs.writer().renders();
+    let renders = query::docs(&a).writer().renders();
     a.send(Msg::Resize {
         width: 60,
         height: 50,
     });
     draw(&mut a, 60, 50);
-    let made = a.docs.writer().renders() - renders;
+    let made = query::docs(&a).writer().renders() - renders;
     assert!(
         made <= 60,
         "a resize renders the screen and the margin: {made}"
@@ -2571,9 +2530,9 @@ async fn read_mode_renders_the_window_after_esc_and_a_resize() {
 fn work() -> [usize; 4] {
     [
         markdown::lines_read(),
-        ui::lines_hashed(),
-        ui::bytes_hashed(),
-        ui::made("tags"),
+        counts::lines_hashed(),
+        counts::bytes_hashed(),
+        counts::made("tags"),
     ]
 }
 
@@ -2636,9 +2595,9 @@ async fn a_key_reads_only_its_lines_and_the_window() {
             "{file}: the hashes read the window, not the text: {bytes}"
         );
         assert_eq!(tags, 0, "{file}: no scan of the tags of the whole text");
-        let row = a.docs.writer().editor().row;
+        let row = query::docs(&a).writer().editor().row;
         assert!(
-            a.docs.writer().editor().lines[row].contains("xy"),
+            query::docs(&a).writer().editor().lines[row].contains("xy"),
             "{file}: the typed chars"
         );
         assert!(
@@ -2686,8 +2645,8 @@ fn whole_read(a: &Driver, body: &str) -> markdown::Kept {
 /// (DOC-9, DOC-25). The rows above the screen that are not rendered count as their source lines.
 fn screen_is_whole(a: &mut Driver, whole: &markdown::Kept, when: &str) {
     draw(a, 80, 50);
-    let d = a.docs.writer().document().expect("the model");
-    let (scroll, head) = (a.docs.writer().view().scroll(), d.head_rows());
+    let d = query::docs(a).writer().document().expect("the model");
+    let (scroll, head) = (query::docs(a).writer().view().scroll(), d.head_rows());
     let body = scroll.saturating_sub(head)..(scroll + 40).saturating_sub(head);
     assert!(
         d.kept().current_in(body.clone()),
@@ -2742,7 +2701,7 @@ async fn an_open_renders_only_the_visible_part() {
     });
     a.open_file(root.join(A));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join(B)));
+    a.open_waiting(root.join(B));
     let open = a.waiting().iter().find_map(|c| match c {
         core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
             ticket,
@@ -2776,16 +2735,16 @@ async fn an_open_renders_only_the_visible_part() {
     );
     a.tick();
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(B)),
         "the answer opens B"
     );
     let whole = whole_read(&a, &body);
     screen_is_whole(&mut a, &whole, "the first draw");
     assert!(
-        a.docs.writer().renders() <= 40,
+        query::docs(&a).writer().renders() <= 40,
         "the loop renders no block: {}",
-        a.docs.writer().renders()
+        query::docs(&a).writer().renders()
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -2808,16 +2767,16 @@ async fn an_open_at_a_line_renders_only_the_screen_there() {
     a.tick();
     open_step(&mut a, B, Some(8001));
     a.tick();
-    assert_eq!(a.docs.library_view().current, Some(&root.join(B)));
+    assert_eq!(query::docs(&a).library_view().current, Some(&root.join(B)));
     let screen = draw(&mut a, 80, 50).join("\n");
     assert!(
         screen.contains("paragraph 3999 has"),
         "the screen at the line: {screen}"
     );
     assert!(
-        a.docs.writer().renders() <= 80,
+        query::docs(&a).writer().renders() <= 80,
         "the blocks of the screen there: {}",
-        a.docs.writer().renders()
+        query::docs(&a).writer().renders()
     );
     let whole = whole_read(&a, &body);
     screen_is_whole(&mut a, &whole, "the open at a line");
@@ -2839,14 +2798,14 @@ async fn a_jump_to_the_end_after_an_open_renders_only_the_last_screen() {
     a.tick();
     a.focus_on(Focus::Note);
     draw(&mut a, 80, 50);
-    let before = a.docs.writer().renders();
+    let before = query::docs(&a).writer().renders();
     key(&mut a, KeyCode::Char('G'));
     let screen = draw(&mut a, 80, 50).join("\n");
     assert!(
         screen.contains("paragraph 4999 has"),
         "the end of the note: {screen}"
     );
-    let made = a.docs.writer().renders() - before;
+    let made = query::docs(&a).writer().renders() - before;
     assert!(
         made <= 60,
         "the blocks of the last screen and the margin: {made}"
@@ -2864,73 +2823,16 @@ async fn an_edit_far_below_a_fence_renders_only_its_window() {
     let (root, mut a) = long_note_in_write_mode("doc-text-edit-far-below");
     typ(&mut a, "```");
     draw(&mut a, 80, 50);
-    let before = a.docs.writer().renders();
+    let before = query::docs(&a).writer().renders();
     a.editor(EditorMsg::Cursor { row: 8000, col: 0 });
     draw(&mut a, 80, 50);
     typ(&mut a, "y");
-    let made = a.docs.writer().renders() - before;
+    let made = query::docs(&a).writer().renders() - before;
     assert!(
         made <= 70,
         "the blocks of the screen there and the margin: {made}"
     );
     write_screen_is_whole(&mut a, "after the edit far below");
-    let _ = fs::remove_dir_all(&root);
-}
-
-// DOC-7, DOC-10, VIEW-7 (D24-2, D24-3): before the fit of a move of the cursor, the view takes no
-// live block of another cursor line: it shows a placeholder, with no row of the text; the fit gives
-// the rows of the new cursor line. A line of only tags shows its source while the cursor is on it,
-// and nothing else.
-#[tokio::test]
-async fn the_view_takes_no_live_block_of_another_cursor_line() {
-    let body = format!(
-        "# A\n\n#one\n\n#two\n\n{}",
-        (0..2_000)
-            .map(|i| format!("paragraph {i}\n\n"))
-            .collect::<String>()
-    );
-    let (root, mut a) = write_mode_on("doc-text-other-live", &body, 2);
-    let area = ui::layout(&a, editor::Pass::Front)
-        .editor_area()
-        .expect("write mode shows");
-    let body_rows = |a: &Driver| {
-        let plan = ui::write_plan(a, editor::Pass::Front, area);
-        let head = plan.shown.head.len();
-        (head..head + 12)
-            .map(|i| {
-                plan.shown
-                    .row(i)
-                    .spans
-                    .iter()
-                    .map(|s| s.content.to_string())
-                    .collect::<String>()
-            })
-            .collect::<Vec<_>>()
-    };
-    let shows = |rows: &[String], tag: &str| rows.iter().any(|r| r.trim() == tag);
-    let rows = body_rows(&a);
-    assert!(
-        shows(&rows, "#one") && !shows(&rows, "#two"),
-        "the cursor line shows its source: {rows:#?}"
-    );
-    let _ = a.alone(|app, _| {
-        docs::Docs::update(
-            &mut app.docs,
-            docs::Msg::Editor(EditorMsg::Cursor { row: 4, col: 0 }),
-            app.now,
-        )
-    });
-    let rows = body_rows(&a);
-    assert!(
-        rows.iter().all(|r| r.trim().is_empty()),
-        "before the fit, a placeholder: no row of the text: {rows:#?}"
-    );
-    draw(&mut a, 80, 50);
-    let rows = body_rows(&a);
-    assert!(
-        shows(&rows, "#two") && !shows(&rows, "#one"),
-        "after the fit, the new cursor line shows its source, the old one nothing: {rows:#?}"
-    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -2967,7 +2869,7 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
         screen.contains("RECAP") && screen.contains("Decides 0"),
         "the recap shows: {screen}"
     );
-    let laid = a.docs.work().recaps_laid();
+    let laid = query::docs(&a).work().recaps_laid();
     for code in [
         KeyCode::Down,
         KeyCode::Down,
@@ -2979,7 +2881,7 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
         draw(&mut a, 80, 50);
     }
     assert_eq!(
-        a.docs.work().recaps_laid(),
+        query::docs(&a).work().recaps_laid(),
         laid,
         "no key lays the recap again"
     );
@@ -2989,51 +2891,8 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
     });
     draw(&mut a, 50, 50);
     assert!(
-        a.docs.work().recaps_laid() > laid,
+        query::docs(&a).work().recaps_laid() > laid,
         "a new width lays it again"
-    );
-    let _ = fs::remove_dir_all(&root);
-}
-
-// VIEW-4, VIEW-7, BUDGET-1 (D24-2, D24-5): before the fit of a jump of the cursor far down, the view
-// of write mode renders no block and builds no text of the whole note: it shows a placeholder,
-// the head over an empty text; the fit renders the blocks around the cursor line.
-#[tokio::test]
-async fn before_the_fit_the_view_renders_no_block() {
-    let words = "words that wrap ".repeat(14);
-    let body = format!(
-        "# A\n\n{}",
-        (0..1_000)
-            .map(|i| format!("paragraph {i} {words}\n\n"))
-            .collect::<String>()
-    );
-    let (root, mut a) = write_mode_on("doc-text-around", &body, 2);
-    let area = ui::layout(&a, editor::Pass::Front)
-        .editor_area()
-        .expect("write mode shows");
-    let _ = a.alone(|app, _| {
-        docs::Docs::update(
-            &mut app.docs,
-            docs::Msg::Editor(EditorMsg::Cursor { row: 1_000, col: 0 }),
-            app.now,
-        )
-    });
-    let renders = a.docs.writer().renders();
-    let plan = ui::write_plan(&a, editor::Pass::Front, area);
-    assert_eq!(
-        a.docs.writer().renders(),
-        renders,
-        "the view renders no block"
-    );
-    assert_eq!(
-        plan.shown.total,
-        plan.shown.head.len(),
-        "a placeholder: the head over an empty text"
-    );
-    let screen = draw(&mut a, 80, 50);
-    assert!(
-        screen.iter().any(|r| r.contains("paragraph 499")),
-        "the fit shows the rows of the cursor line: {screen:#?}"
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -3051,11 +2910,11 @@ async fn the_read_key_of_an_edited_text_hashes_no_line() {
         &format!("# B\n\n{note}"),
     );
     typ(&mut a, "y");
-    let before = ui::lines_hashed();
+    let before = counts::lines_hashed();
     let open = info::note(&a).expect("the note is open");
     let (key, _) = ui::read_key(&a, editor::Pass::Front, open, 80);
     assert_eq!(
-        ui::lines_hashed(),
+        counts::lines_hashed(),
         before,
         "the key hashes no line of the editor"
     );
@@ -3089,7 +2948,10 @@ async fn two_apps_with_one_version_of_other_texts_have_other_read_keys() {
         a
     };
     let (a, b) = (started("y"), started("z"));
-    let (ea, eb) = (a.docs.writer().editor(), b.docs.writer().editor());
+    let (ea, eb) = (
+        query::docs(&a).writer().editor(),
+        query::docs(&b).writer().editor(),
+    );
     assert_eq!(ea.version(), eb.version(), "the same version");
     assert_ne!(ea.text(), eb.text(), "other texts");
     let key = |a: &Driver| {

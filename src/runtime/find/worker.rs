@@ -2,8 +2,9 @@
 //! search in the text, off the UI thread (FIND-36, FIND-39, FIND-57).
 use super::pages::{Kinds, Ordered, Pager};
 use super::{TextFiles, search};
-use crate::docs::find_rules::FindRules;
-use crate::docs::grep::{Ask, DirAsk, Out, shown_of};
+use crate::core::shared::find_rules::FindRules;
+use crate::core::shared::find_grep::{Ask, DirAsk, Out};
+use crate::text::find_member::shown_of;
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -147,7 +148,7 @@ impl State {
         let lower = self.files.iter().map(|p| shown(p).to_lowercase()).collect();
         (self.roots, self.notes, self.rules, self.ordered, self.pager) = (roots, notes, rules, None, None);
         // The search by path does not wait for the syntaxes.
-        out.send(Out::Files { open, files: Arc::clone(&self.files), lower })?;
+        out.send(Out::Files { open, files: self.files.to_vec(), lower })?;
         wake.notify_one();
         self.text.code = CodeKinds::known(&syntax_load::load_plugins(&plugins).0);
         out.send(Out::Code { open, code: self.text.code.clone() })

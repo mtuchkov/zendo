@@ -1,8 +1,8 @@
 //! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
 //! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
 use super::{App, BoardWatch, Cmd, Commands, SESSIONS, Sub};
-use crate::board::SessionInfo;
 use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
+use crate::core::shared::board::SessionInfo;
 
 use crate::core::app::side_info::{key_of_id, zendo_ids, zendo_name};
 use crate::core::app::{board_deliver, cli, events};

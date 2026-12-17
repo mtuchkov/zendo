@@ -2,13 +2,14 @@
 //! highlight of code and the rows of a document are heavy, and `update` and the view both need
 //! them for the same model (LAYOUT-2): the second one takes the result of the first. The cache
 //! is no state of the application: the same input gives the same result with it and without it.
-use crate::docs::notes;
+use crate::core::shared::note::Note;
+use crate::text::counts;
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
+use std::mem;
 use std::rc::Rc;
-use std::{cell, mem};
 
 /// The results that one generation holds; an older generation goes when the new one is full.
 const GENERATION: usize = 2048;
@@ -77,14 +78,6 @@ thread_local! {
     static MEMO: RefCell<Memo> = RefCell::new(Memo::default());
     /// The asks of each kind on this thread: a test counts the work of a message.
     static ASKED: RefCell<HashMap<&'static str, usize>> = RefCell::default();
-    /// The results of each kind that the cache made on this thread, not found.
-    static MADE: RefCell<HashMap<&'static str, usize>> = RefCell::default();
-}
-
-/// The results of `kind` that the cache made on this thread, not found: a test counts the renders
-/// of a message.
-pub fn made(kind: &'static str) -> usize {
-    MADE.with_borrow(|made| made.get(kind).copied().unwrap_or(0))
 }
 
 /// The times that the cache was asked for a result of `kind` on this thread, found or made.
@@ -120,41 +113,22 @@ pub(crate) fn memo_weighed<V: 'static>(
     // `make` can ask the cache itself: it runs outside the borrow.
     let (value, weight) = make();
     let value = Rc::new(value);
-    MADE.with_borrow_mut(|made| *made.entry(kind).or_default() += 1);
+    counts::made_one(kind);
     MEMO.with_borrow_mut(|memo| memo.keep(key, (Rc::clone(&value) as Rc<dyn Any>, weight.max(1))));
     value
-}
-
-thread_local! {
-    /// The lines of the editors that a hash read on this thread.
-    static LINES_HASHED: cell::Cell<usize> = const { cell::Cell::new(0) };
-    /// The bytes of text that the hashes of `stamp` read on this thread.
-    static BYTES_HASHED: cell::Cell<usize> = const { cell::Cell::new(0) };
 }
 
 /// The hash of the lines of an editor, as `stamp`: each hash of the lines of an editor goes
 /// through it, so a test sees the lines that the hashes read (BUDGET-1).
 pub(crate) fn stamp_lines(lines: &[String]) -> u64 {
-    LINES_HASHED.set(LINES_HASHED.get() + lines.len());
+    counts::lines_read(lines.len());
     stamp(lines)
-}
-
-/// The lines of the editors that a hash read on this thread: a test sees that a found result and
-/// a move of the cursor cost no work in the size of the note (BUDGET-1).
-pub fn lines_hashed() -> usize {
-    LINES_HASHED.get()
-}
-
-/// The bytes of text that the hashes of the cache read on this thread: a test sees that a found
-/// result hashes no text in the size of the note (BUDGET-1).
-pub fn bytes_hashed() -> usize {
-    BYTES_HASHED.get()
 }
 
 /// The stamp of the text of `note`: its hash; while the runtime makes the hash, the place of the
 /// text with its length, the path and the time of the note, which name one text while it lives
 /// (BUDGET-1).
-pub(crate) fn text_stamp(note: &notes::Note) -> u64 {
+pub(crate) fn text_stamp(note: &Note) -> u64 {
     match note.text_hash() {
         Some(hash) => stamp(hash),
         None => stamp((
@@ -170,7 +144,7 @@ pub(crate) fn text_stamp(note: &notes::Note) -> u64 {
 pub(crate) fn stamp(input: impl Hash) -> u64 {
     let mut hasher = Fast::default();
     input.hash(&mut hasher);
-    BYTES_HASHED.set(BYTES_HASHED.get() + hasher.1);
+    counts::bytes_read(hasher.1);
     hasher.finish()
 }
 
@@ -179,7 +153,7 @@ pub(crate) fn stamp(input: impl Hash) -> u64 {
 /// (D26-16, BUDGET-1).
 pub(crate) fn stamp_text(text: &str) -> u64 {
     let bytes = text.as_bytes();
-    BYTES_HASHED.set(BYTES_HASHED.get() + bytes.len());
+    counts::bytes_read(bytes.len());
     let (steps, rest) = bytes.as_chunks::<32>();
     let mut lanes = [
         MIX,

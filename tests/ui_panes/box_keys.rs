@@ -1,12 +1,11 @@
 //! The keys of the search box, the find panel, the file name filter of the tree, the theme list and
 //! the question of a file come from the keymap; only `esc` stays fixed (docs/zendo/panes/keymap.md,
 //! PANES-48).
-
 use crate::common;
-use common::repo;
+use common::{file_act, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use zendo::core::app::{Mode, modes, overlays};
-use zendo::core::{library, picker};
+use zendo::core::app::query;
+use zendo::core::app::{Mode, overlays};
 use zendo::runtime::Driver as App;
 
 const KEYS: &str = r#"
@@ -31,9 +30,9 @@ fn remapped(name: &str) -> App {
     );
     let a = common::app_with_keys(&root, KEYS);
     assert!(
-        a.key_help.problems().is_empty(),
+        query::key_help(&a).problems().is_empty(),
         "{:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     a
 }
@@ -47,23 +46,35 @@ fn press(a: &mut App, code: KeyCode, m: KeyModifiers) {
 #[test]
 fn the_theme_list_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-theme");
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
-    let first = a.picker.view().theme;
+    // `t`: the theme picker.
+    press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
+
+    let first = query::picker(&a).view().theme;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
-    assert_eq!(a.picker.view().theme, first, "j is not the key any more");
+    assert_eq!(
+        query::picker(&a).view().theme,
+        first,
+        "j is not the key any more"
+    );
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_ne!(a.picker.view().theme, first);
+    assert_ne!(query::picker(&a).view().theme, first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(
-        (a.picker.open(), a.picker.view().theme),
+        (query::picker(&a).open(), query::picker(&a).view().theme),
         (false, first),
         "esc is fixed"
     );
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
+    // `t`: the theme picker.
+    press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
+
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert!(!a.picker.open());
-    assert_ne!(a.picker.view().theme, first, "ctrl-o keeps the theme");
+    assert!(!query::picker(&a).open());
+    assert_ne!(
+        query::picker(&a).view().theme,
+        first,
+        "ctrl-o keeps the theme"
+    );
 }
 
 /// PANES-48: in the find panel, the keys of the keymap move and open; a plain char types. The
@@ -77,32 +88,35 @@ fn the_search_box_takes_its_keys_from_the_keymap() {
         press(&mut a, KeyCode::Char(c), KeyModifiers::NONE);
     }
     a.settle_find();
-    assert_eq!(a.docs.find_view().rows.len(), 2, "a plain char types");
+    assert_eq!(
+        query::docs(&a).find_view().rows.len(),
+        2,
+        "a plain char types"
+    );
     press(&mut a, KeyCode::Down, KeyModifiers::NONE);
-    assert_eq!(a.docs.find_view().sel, 0, "down is not the key any more");
+    assert_eq!(
+        query::docs(&a).find_view().sel,
+        0,
+        "down is not the key any more"
+    );
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_eq!(a.docs.find_view().sel, 1);
+    assert_eq!(query::docs(&a).find_view().sel, 1);
     press(&mut a, KeyCode::Enter, KeyModifiers::NONE);
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "enter is not the key any more"
     );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
 }
 
 /// PANES-48: in the question of a file, the key of the keymap completes the folder.
 #[test]
 fn the_question_of_a_file_takes_its_keys_from_the_keymap() {
     let mut a = remapped("box-question");
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/notes/2026-11-18-a.md".into()),
-        what: 'm',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "docs/notes/2026-11-18-a.md", 'm');
     let text = |a: &App| {
-        a.docs
+        query::docs(a)
             .library_view()
             .prompt
             .and_then(|p| p.field().map(|f| f.text().to_string()))

@@ -1,8 +1,8 @@
 use super::{CHANGES, Instant, Item, Items, told_size};
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 use std::time::Duration;
-use crate::agent as crate_agent;
-use crate::agent::ToolState;
+use crate::core::shared::agent as crate_agent;
+use crate::core::shared::agent::ToolState;
 use crate::core::shared;
 use crate::core::shared::ToolUse;
 use std::env;

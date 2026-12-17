@@ -8,6 +8,7 @@ use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::Path;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Msg};
 use zendo::core::{docs, editor, library};
 use zendo::runtime::{Driver as App, clock, perform};
@@ -36,7 +37,7 @@ async fn a_change_from_outside_reloads_a_saved_document() {
     let shown = draw(&mut a, 120, 30).join("\n");
     assert!(shown.contains("from outside"), "{shown}");
     assert_eq!(
-        a.docs.body_of(&root.join(A)),
+        query::docs(&a).body_of(&root.join(A)),
         Some("# A\n\nfirst\n\nfrom outside\n"),
         "the base of the next write"
     );
@@ -66,7 +67,7 @@ async fn a_change_from_outside_merges_with_no_question() {
     fs::write(root.join(A), "# A\n\nfirst changed\n\nlast\n").unwrap();
     a.look();
     assert_eq!(
-        a.docs.writer().editor().text(),
+        query::docs(&a).writer().editor().text(),
         "# A\n\nfirst changed\n\nlast word"
     );
     let shown = draw(&mut a, 120, 30).join("\n");
@@ -113,10 +114,13 @@ async fn a_load_from_before_a_write_is_old() {
     assert_eq!(read(&root.join(A)), "# A\n\nfirst mine\n");
     old.into_iter().for_each(|msg| a.send(msg));
     assert_eq!(
-        a.docs.body_of(&root.join(A)),
+        query::docs(&a).body_of(&root.join(A)),
         Some("# A\n\nfirst mine\n"),
         "the old load is old"
     );
-    assert_eq!(a.docs.writer().editor().text(), "# A\n\nfirst mine");
+    assert_eq!(
+        query::docs(&a).writer().editor().text(),
+        "# A\n\nfirst mine"
+    );
     let _ = fs::remove_dir_all(&root);
 }

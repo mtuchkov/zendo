@@ -1,10 +1,11 @@
 //! The keys help: f1 or alt-? in every pane and mode, and its hint in the status bar.
-
 use crate::common;
 use common::{app, draw, key, repo, status_bar};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
-use zendo::core::app::{Focus, Mode, ViewMsg, modes, overlays};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, ViewMsg, overlays};
+
 use zendo::core::{agent, editor};
 use zendo::keys::Pane;
 use zendo::runtime::Driver;
@@ -34,7 +35,8 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
                 a.open_panel();
                 a.focus_on(Focus::Claude);
             }
-            3 => a.step(modes::open_notes),
+            // `o`: the Notes view of the tree.
+            3 => key(&mut a, KeyCode::Char('o')),
             4 => a.open_find(),
             _ => {}
         }
@@ -42,22 +44,25 @@ async fn f1_shows_the_keys_of_the_pane_from_everywhere() {
         assert!(b.contains("alt-? keys"), "{pane:?}: {b}");
         key(&mut a, KeyCode::F(1));
         assert_eq!(
-            (a.overlays.top(), a.key_help.view(false).first().copied()),
+            (
+                query::overlays(&a).top(),
+                query::key_help(&a).view(false).first().copied()
+            ),
             (Some(overlays::Overlay::Help), Some(pane)),
             "{pane:?}"
         );
         key(&mut a, KeyCode::Esc);
         assert!(
-            !a.overlays.has(overlays::Overlay::Help),
+            !query::overlays(&a).has(overlays::Overlay::Help),
             "any key closes the help"
         );
-        if a.docs.writer().mode() == Mode::Write {
+        if query::docs(&a).writer().mode() == Mode::Write {
             key(&mut a, KeyCode::Esc);
         }
     }
     a.on_key(KeyEvent::new(KeyCode::Char('?'), KeyModifiers::ALT));
     assert!(
-        a.overlays.has(overlays::Overlay::Help),
+        query::overlays(&a).has(overlays::Overlay::Help),
         "alt-? works where f1 does not reach zendo"
     );
     let _ = fs::remove_dir_all(&root);

@@ -10,9 +10,10 @@ use std::time::{Duration, Instant};
 use std::{fs, process};
 use zendo::core::app;
 use zendo::core::app::code_nav::hover;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
 use zendo::core::lsp::{LspCmd, News, Run, State};
-use zendo::lsp::client::{self, Answer, Event};
+use zendo::core::shared::lsp::client::{self, Answer, Event};
 use zendo::runtime::Driver as App;
 use zendo::text::select::Region;
 
@@ -131,7 +132,7 @@ async fn a_pause_on_a_name_shows_its_hover_and_a_move_hides_it() {
     point_at(&mut a, (x, y));
     // The core keeps the timer of the pause: its wake comes half a second after the move.
     let due = hover_timer(&a).expect("the pause has a wake");
-    assert_eq!(due, a.now.instant + Duration::from_millis(500));
+    assert_eq!(due, query::now(&a).instant + Duration::from_millis(500));
     a.pass(Duration::from_millis(500));
     until(&mut a, "the hover", |a| hover::shown(a).is_some()).await;
     let (signature, documentation) = (
@@ -255,7 +256,7 @@ async fn k_shows_the_hover_of_the_cursor_and_the_wheel_scrolls_it() {
     );
     key(&mut a, KeyCode::Esc);
     assert!(hover::shown(&a).is_none());
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
 }
 
 // NAV-15: while the server reads the code, a pause of the pointer asks nothing, and nothing shows.
@@ -275,7 +276,7 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     a.focus_on(Focus::Note);
     until(&mut a, "the server reads at 42 %", |a| {
         matches!(
-            rust(a, &a.cfg.root),
+            rust(a, &query::cfg(a).root),
             State::Reading {
                 percent: Some(42),
                 ..
@@ -284,7 +285,7 @@ async fn a_pause_while_the_server_reads_the_code_shows_nothing() {
     })
     .await;
     let (x, y) = cell_of(&mut a, "Store::new", 2);
-    let flash = |a: &App| a.status.view().said;
+    let flash = |a: &App| query::status(a).view().said;
     let before = flash(&a);
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(600);
@@ -338,13 +339,17 @@ async fn the_pointer_moves_into_the_hover_and_selects_its_text() {
 async fn a_pause_asks_nothing_while_another_pane_has_the_focus() {
     let p = hover_mock("focus", HOVER, json!({}));
     let mut a = frozen(&p).await;
-    if a.state.tree {
+    if query::state(&a).tree {
         a.focus_on(Focus::Tree);
     } else {
         a.toggle_tree();
     }
     let (x, y) = cell_of(&mut a, "Store::new", 2);
-    assert_eq!(a.focus, Focus::Tree, "the tree shows and has the focus");
+    assert_eq!(
+        query::focus(&a),
+        Focus::Tree,
+        "the tree shows and has the focus"
+    );
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(500);
     assert!(asked(&mut a, pause).is_none());
@@ -419,12 +424,12 @@ async fn a_pause_asks_nothing_while_another_version_shows() {
     let mut a = frozen(&p).await;
     key(&mut a, KeyCode::Char('m'));
     until(&mut a, "the peek of the note", |a| {
-        a.docs.library_view().peek.is_some() && a.docs.note().is_some()
+        query::docs(a).library_view().peek.is_some() && query::docs(a).note().is_some()
     })
     .await;
     let (x, y) = cell_of(&mut a, "Other::new", 2);
     assert!(
-        a.docs.library_view().peek.is_some(),
+        query::docs(&a).library_view().peek.is_some(),
         "m shows the version of main"
     );
     point_at(&mut a, (x, y));

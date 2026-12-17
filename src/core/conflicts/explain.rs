@@ -2,7 +2,7 @@
 //! light model, off the loop, with a ticket; only the answer of the question that still waits
 //! counts (TICKET-1).
 use super::{Cmd, Conflicts, Out, Waiting, name, rows};
-use crate::agent::api::Api;
+use crate::core::shared::agent::api::Api;
 
 /// The most chars of each version, and of the list of the lost changes, that go to the model: the
 /// prompt has a bound.

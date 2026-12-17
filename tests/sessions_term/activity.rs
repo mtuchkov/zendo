@@ -1,16 +1,17 @@
 //! The activity of the agent in the chat (docs/zendo/activity.md): the status line with the step
 //! that runs, the time since the last news, and the failed steps.
-
 use crate::common;
+use crate::common::session_key;
 use common::{app, ask_slow, config, draw, key, repo, typ, until};
 use ratatui::backend::TestBackend;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
-use zendo::agent;
-use zendo::agent::{Event, ToolInfo, ToolState};
 use zendo::core::app as core_app;
-use zendo::core::app::{Focus, attention, session_key, wake};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, attention, wake};
+use zendo::core::shared::agent;
+use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
 use zendo::runtime::{Driver as App, clock};
 
 /// The chat of session 1 with a turn that runs since now. The events of the mock agent reach the
@@ -148,7 +149,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "a question of the agent", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.asking().is_some())
@@ -164,7 +165,7 @@ async fn a_question_waits_and_the_answer_goes_to_the_agent() {
     assert!(screen(&mut a).contains("● No"));
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.busy.is_none())
@@ -190,7 +191,7 @@ async fn an_own_answer_goes_to_the_agent() {
     typ(&mut a, "ask me");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "a question of the agent", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.asking().is_some())
@@ -199,7 +200,7 @@ async fn an_own_answer_goes_to_the_agent() {
     typ(&mut a, "maybe later");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(0))
             .is_some_and(|t| t.busy.is_none())
@@ -230,7 +231,7 @@ async fn a_question_away_rings_and_blinks() {
         request: 1,
         questions: vec![q],
     });
-    assert_eq!(a.attention.bells(), 1, "the bell");
+    assert_eq!(query::attention(&a).bells(), 1, "the bell");
     assert!(attention::blink(&a, 0).is_some(), "the blink of its button");
     let _ = fs::remove_dir_all(&root);
 }
@@ -307,8 +308,7 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
     let (root, mut a) = busy_chat("act-hours");
     let title = "Read src/parser/of/the/project/with/a/long/path/to/its/file.rs";
     a.on_agent(tool("r1", title, "read", ToolState::Running, None, None));
-    let start = a
-        .agent
+    let start = query::agent(&a)
         .threads()
         .get(&session_key(0))
         .and_then(|t| t.busy)
@@ -321,7 +321,7 @@ async fn a_quiet_turn_of_hours_keeps_its_time_whole_by_its_wakes() {
         let Some(wake) = wake::next_wake(&a).filter(|wake| *wake <= end) else {
             break;
         };
-        let at = wake.max(a.now.instant);
+        let at = wake.max(query::now(&a).instant);
         a.send_at(core_app::Msg::Tick, clock::at(at));
     }
     let mut term = ratatui::Terminal::new(TestBackend::new(400, 40)).unwrap();

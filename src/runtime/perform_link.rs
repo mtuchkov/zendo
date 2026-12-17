@@ -1,7 +1,6 @@
 //! The commands of the search of a link (docs/zendo/panes/links.md, ADR 0031): the comments of a
 //! line of code from the cache of the highlight, the search of the target of a link on the disk,
 //! and the web address for the program of the system.
-use crate::core::app::Msg;
 use crate::core::link_open::{Cmd as LinkOpenCmd, LinkAsk, News, Opening};
 use crate::docs::link_find::Bases;
 use std::env;
@@ -9,10 +8,10 @@ use std::path::{Path, PathBuf};
 
 /// A command of the search of a link: the opener of the context gives a web address to the program
 /// of the system (`text::clipboard::open_outside`, or the opener of a test), and its cache of the
-/// view has the highlight of the code that the screen shows (LINK-5). The answer goes to the
-/// search of the link (COMP-6).
-pub(super) fn link_open(ask: LinkOpenCmd, context: &super::perform::Context) -> Vec<Msg> {
-    let answer = match ask {
+/// view has the highlight of the code that the screen shows (LINK-5). The answer is the news of the
+/// search of the link only, which the dispatch of `perform` wraps (ADR 0043, COMP-6).
+pub(super) fn link_open(ask: LinkOpenCmd, context: &super::perform::Context) -> News {
+    match ask {
         LinkOpenCmd::Find { ticket, or, ask } => News::Found {
             ticket,
             or,
@@ -32,8 +31,7 @@ pub(super) fn link_open(ask: LinkOpenCmd, context: &super::perform::Context) -> 
                 .map(|error| error.to_string());
             News::Opened { target, failure }
         }
-    };
-    vec![Msg::LinkOpen(answer)]
+    }
 }
 
 /// The first candidate of the link whose target is there, in the texts in their order (LINK-3).

@@ -4,7 +4,7 @@
 
 use super::{Conn, Pending, Texts, Want};
 use crate::lsp::answers::{files, hover_text, places};
-use crate::lsp::client::{Answer, Event};
+use crate::core::shared::lsp::client::{Answer, Event};
 use crate::lsp::symbols::{self, first_item, occurrences, raws};
 use crate::lsp::tokens::{comment_lines, decode};
 use serde_json::Value;

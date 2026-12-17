@@ -41,3 +41,20 @@ pub enum Refusal {
         why: String,
     },
 }
+
+/// A request of the runtime for a file, which the library passes up to its parent (decision D3 of
+/// #188).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileRequest {
+    /// Open the file `path` of the repository, in the version of the active agent session
+    /// (FILES-42).
+    OpenFile(PathBuf),
+    /// Open the file `path` in its tab, at the line `line` from 1, as a link opens it (TABS-1,
+    /// TABS-2, LINK-2).
+    OpenInTab { path: PathBuf, line: Option<u32> },
+    /// Move the file `old` to `target`, as the title of a closed float does (FLOAT-20): a step of
+    /// a unit test of the runtime, which makes the commands of the move wait. The program and the
+    /// integration tests have no such request: only the core chooses the paths of a move.
+    #[cfg(test)]
+    MoveFile { old: PathBuf, target: PathBuf },
+}

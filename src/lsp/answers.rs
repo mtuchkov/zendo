@@ -2,20 +2,10 @@
 //! the implementations and the uses of a name, and the markdown of a hover. No JSON leaves this
 //! module.
 
-use super::position::{Encoding, from_server, path_of};
+use crate::core::shared::lsp::position::{Encoding, from_server, path_of};
+use crate::core::shared::lsp::values::Place;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-
-/// A place in a file: `line` counts from 0, as the lines of a text of zendo and of the protocol do,
-/// and `column` is a char of the line, as the cursor of zendo is. `text` is the text of the line,
-/// for the Symbols tab of the find panel (NAV-6, NAV-29): empty where zendo has no such line.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub path: PathBuf,
-    pub line: usize,
-    pub column: usize,
-    pub text: String,
-}
 
 /// The text of a line of a file, as zendo has it: the text of the note pane for an open file, else
 /// the file on disk. None: zendo has no such line.

@@ -1,4 +1,6 @@
 //! The editor of the note pane and the float without an app (COMP-4).
+use crate::core::app::query;
+use crate::text::counts;
 use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
 use crate::testing;
 use crate::core::shared as core_shared;
@@ -125,15 +127,15 @@ fn an_edit_changes_the_text_and_its_version() {
     let note = docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
     files_apply::docs_msg(&mut app, &mut cmds, note);
     files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Editor(Msg::Mode(Mode::Write)));
-    let before = app.docs.writer().editor().version();
+    let before = query::docs(&app).writer().editor().version();
     step::update(&mut app, app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
-    let (text, version) = (app.docs.writer().editor().text(), app.docs.writer().editor().version());
+    let (text, version) = (query::docs(&app).writer().editor().text(), query::docs(&app).writer().editor().version());
     assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
     for _ in 0..2 {
         term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none()))).unwrap();
     }
-    assert_eq!((app.docs.writer().editor().text(), app.docs.writer().editor().version()), (text, version), "the draws change nothing");
+    assert_eq!((query::docs(&app).writer().editor().text(), query::docs(&app).writer().editor().version()), (text, version), "the draws change nothing");
 }
 
 // DOC-1: a new text in the note pane goes on from the version of the one before, so a version names
@@ -168,11 +170,11 @@ fn the_end_of_write_mode_holds_the_saved_text() {
     update(&mut w, Msg::Mode(Mode::Write), testing::now());
     update(&mut w, Msg::Cursor { row: 2, col: 4 }, testing::now());
     update(&mut w, Msg::TypeStr("x \n\n".into()), testing::now());
-    let hashed = ui::lines_hashed();
+    let hashed = counts::lines_hashed();
     update(&mut w, Msg::Mode(Mode::Read), testing::now());
     assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
     assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
-    assert_eq!(ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(counts::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.held_hash(), None, "the edited text is keyed by its version");
 }
 
@@ -205,9 +207,9 @@ fn a_hold_of_the_same_text_hashes_nothing() {
     update(&mut w, Msg::Cursor { row: 2, col: 4 }, testing::now());
     update(&mut w, Msg::TypeStr("x".into()), testing::now());
     update(&mut w, Msg::Mode(Mode::Read), testing::now());
-    let (version, hashed) = (w.editor().version(), ui::lines_hashed());
+    let (version, hashed) = (w.editor().version(), counts::lines_hashed());
     update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntextx".into() }, testing::now());
-    assert_eq!(ui::lines_hashed(), hashed, "no line is hashed");
+    assert_eq!(counts::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.editor().version(), version, "the version stays");
     assert_eq!(w.held_hash(), None, "the text is keyed by its version");
 }
@@ -243,4 +245,23 @@ fn write_mode_on_the_held_text_asks_for_room() {
     let mut w = Writer::default();
     update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: large() }, testing::now());
     assert!(room_asked(&update(&mut w, Msg::StartHeld, testing::now())).is_some(), "room for the first save");
+}
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks for a save as the save key does; the
+// editor tells its parent, which writes the text, and its text does not change.
+#[test]
+fn a_save_goes_to_the_parent() {
+    let mut w = writer("a note\n");
+    assert_eq!(update(&mut w, Msg::Save, testing::now()), [Out::Save]);
+    assert_eq!(w.editor().text(), "a note\n");
+}
+
+// CORE-3, COMP-3 (decision D3 of #188): a test asks for a new note in the note pane, as
+// `write` asks for it where no note shows; the editor tells its parent, which starts write mode,
+// and its text does not change.
+#[test]
+fn a_new_note_goes_to_the_parent() {
+    let mut w = writer("a note\n");
+    assert_eq!(update(&mut w, Msg::WriteNew, testing::now()), [Out::WriteNew]);
+    assert_eq!(w.editor().text(), "a note\n");
 }

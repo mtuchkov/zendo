@@ -2,19 +2,20 @@
 //! `next_wake`. Each test here runs the model as the program does, by its timers alone, and
 //! waits for one timed change; a timer that is not in `wake::timers` never fires in the program,
 //! and its test fails.
-
 use crate::common;
 use common::{app, ask_slow, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs};
+use zendo::core::app::query;
 use zendo::core::app::wake::{SETTLE_EVERY, next_wake, timers};
-use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, files, info, new, step};
+use zendo::core::app::{App as Core, At, Cmd, Focus, Msg, Own, info, new, step};
+use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, docs, library, tree};
 use zendo::runtime;
 use zendo::runtime::{Driver, clock};
-use zendo::setup::config::UserConfig;
+use zendo::setup::state::load as load_state;
 
 /// The time of the timer `name` of the model; a timer that is not in the list fails the test.
 fn timer(core: &Core, name: &str) -> Option<Instant> {
@@ -33,7 +34,7 @@ fn later(at: At, millis: u64) -> At {
 /// `name` has another time or is over. The commands of these steps, and the time of the last.
 fn run_out(a: &mut Driver, name: &str) -> (Vec<Cmd>, Instant) {
     let due = timer(a, name).unwrap_or_else(|| panic!("the timer {name} does not run"));
-    let (mut commands, mut last) = (Vec::new(), a.now.instant);
+    let (mut commands, mut last) = (Vec::new(), query::now(a).instant);
     for _ in 0..50 {
         let Some(wake) = next_wake(a).filter(|_| timer(a, name) == Some(due)) else {
             break;
@@ -228,9 +229,15 @@ async fn a_draft_of_the_chat_is_saved_at_a_wake() {
 #[tokio::test]
 async fn a_tree_that_was_never_filled_is_scanned_at_a_wake() {
     let (root, mut a) = chat_app("wakes-tree");
-    // Arranged (S13a): the start of the driver does its scan at once, so a tree that shows with no
-    // rows lasts only while a scan runs, which the driver does not hold; this sets that moment.
-    a.arrange(|app| app.state.tree = true);
+    // The start of the driver does its scan at once, so a tree that shows with no rows lasts only
+    // while a scan runs, which the driver does not hold; the loaded state sets that moment.
+    let mut state = load_state(&root);
+    state.tree = true;
+    let saved = core_app::Saved {
+        state: Box::new(state),
+        logs: Box::default(),
+    };
+    a.send_waiting(Msg::StateLoaded(saved));
     assert!(
         timer(&a, "tree").is_some(),
         "the tree shows and has no rows"
@@ -263,8 +270,9 @@ async fn a_new_width_while_a_document_loads_wakes_for_its_wrap() {
     });
     a.open_file(root.join("docs/a.md"));
     a.tick();
-    a.alone(|app, cmds| files::open_file(app, cmds, root.join("big/loads.md")));
-    let resized = later(clock::at(a.now.instant), 10);
+    a.open_waiting(root.join("big/loads.md"));
+
+    let resized = later(clock::at(query::now(&a).instant), 10);
     let _ = a.commands_of(
         Msg::Resize {
             width: 70,
@@ -304,7 +312,7 @@ fn an_agent_that_does_not_answer_is_late_at_a_wake() {
     let at = clock::now();
     let (mut core, _) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),
@@ -343,8 +351,7 @@ async fn a_turn_with_no_news_wakes_when_it_gets_quiet() {
     let (root, mut a) = chat_app("wakes-quiet");
     a.open_panel();
     ask_slow(&mut a);
-    let asked = a
-        .agent
+    let asked = query::agent(&a)
         .threads()
         .get(&info::key(&a))
         .and_then(|t| t.busy)

@@ -141,6 +141,17 @@ impl Library {
             Msg::WriteWhenOpen if self.opening.is_none() => Some(Out::WriteNow),
             Msg::MayWrite => self.refused().map(|why| Out::Unwritable(why.to_string())),
             Msg::WrapOpen { wrap } => self.wrap_open(wrap, now.instant),
+            Msg::Ask {
+                ticket,
+                path,
+                text,
+                wrap,
+                visible,
+            } => Some(self.ask_open(ticket, path, text, (wrap, visible))),
+            // The parent opens or moves the file that the runtime names (decision D3 of #188).
+            Msg::Request(request) => Some(Out::Request(request)),
+            #[cfg(test)]
+            Msg::File(op) => Some(Out::File(op)),
             msg => self.change(msg, now),
         }
     }
@@ -266,13 +277,6 @@ impl Library {
                 let shows = self.current.as_ref() == Some(&path);
                 self.refused = shows.then_some((path, why));
             }
-            Msg::Ask {
-                ticket,
-                path,
-                text,
-                wrap,
-                visible,
-            } => return Some(self.ask_open(ticket, path, text, (wrap, visible))),
             Msg::WriteWhenOpen => self.write_when_open(),
             Msg::DropOpen => self.drop_open(),
             Msg::Saved { path, body } => self.saved(path, &body, now.local),
@@ -318,7 +322,11 @@ impl Library {
             | Msg::Reload
             | Msg::Open { .. }
             | Msg::MayWrite
-            | Msg::WrapOpen { .. } => {}
+            | Msg::WrapOpen { .. }
+            | Msg::Ask { .. }
+            | Msg::Request(_) => {}
+            #[cfg(test)]
+            Msg::File(_) => {}
         }
         None
     }

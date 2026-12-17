@@ -251,8 +251,8 @@ fn an_older_answer_of_the_marks_does_not_replace_a_newer_one() {
 #[test]
 fn the_delta_reads_main_for_the_main_base() {
     use crate::core::app::Cmd;
+    use crate::core::shared::tree::base::Rev;
     use crate::core::work::{Cmd as WorkCmd, Msg as WorkMsg};
-    use crate::docs::tree::base::Rev;
     let mut app = tests::app();
     let mut cmds = Commands::default();
     let work = |app: &mut App, cmds: &mut Commands, msg| {

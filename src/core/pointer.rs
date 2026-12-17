@@ -63,6 +63,7 @@ impl Pointer {
                 let paste = text.or_else(|| self.last_copy.clone());
                 vec![Out::Paste(paste)]
             }
+            Msg::Focus(pane) => vec![Out::Focus(pane)],
             gesture => self.gesture.update(gesture),
         };
         // The parent hears of the edge first: what the rest tells it can give the pointer a
@@ -114,8 +115,8 @@ impl Gesture {
                     .collect();
             }
             Msg::ScreenText { text, chat } => return self.text(text, chat).into_iter().collect(),
-            // The model of the pointer keeps the copies.
-            Msg::Copied(_) | Msg::PasteText(_) => {}
+            // The model of the pointer keeps the copies, and its parent moves the focus.
+            Msg::Copied(_) | Msg::PasteText(_) | Msg::Focus(_) => {}
         }
         Vec::new()
     }

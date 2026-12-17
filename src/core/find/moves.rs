@@ -4,7 +4,7 @@
 use super::msg::{FromCode, Out};
 use super::symbols::{Msg as SymbolsMsg, Symbols};
 use super::{Cmd, Find, FindMode, WorkerCmd};
-use crate::setup::config::layers::Sources;
+use crate::core::shared::agent_env::Sources;
 use std::path::PathBuf;
 
 /// Where the walk of an open looks: the roots and the notes folders, the folder of the syntax

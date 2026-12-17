@@ -36,6 +36,7 @@ pub mod pointer;
 pub mod range_read;
 pub mod range_scan;
 pub mod services;
+pub mod sink;
 pub mod sources;
 pub mod syntax_load;
 mod syntax_watch;
@@ -45,6 +46,8 @@ pub mod tree_git;
 pub mod tree_git_base;
 pub mod tree_git_read;
 mod tree_git_submodule;
+#[cfg(test)]
+mod tree_tests;
 pub(crate) mod tree_walk;
 pub(crate) mod tree_watch;
 pub(crate) mod tree_watcher;
@@ -74,10 +77,10 @@ pub fn app_identity() -> u64 {
 }
 
 /// The facts of the machine that the core shows: the runtime reads them once, at the start. The
-/// program adds the fonts, the message board, whether the actions are measured and the folder of
-/// the locks of the user (`main`); the test driver sets the folder of the locks of its context
-/// (`Driver::on_machine`), so each start reads the keymap under a lock (WRITE-17, A3R-100,
-/// A3R-110, A3R-120).
+/// program adds the fonts, the message board and whether the actions are measured (`main`). The
+/// keymap file is no fact of the machine: `config::settings_of` reads it under the locks of the
+/// program, and `Driver::on_machine` under those of its context (WRITE-17, A3R-100, A3R-110,
+/// A3R-120).
 pub fn machine() -> app::Machine {
     app::Machine {
         version: doctor::help_version(),

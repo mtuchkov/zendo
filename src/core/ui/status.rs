@@ -5,26 +5,27 @@ use super::{
     UnicodeWidthStr, selection,
 };
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::wake::SHIMMER_AFTER;
 use crate::core::app::{
     SESSIONS, files_apply, info, overlays, selection as app_selection, terminal, write_large,
 };
-use crate::docs::structure;
+use crate::core::shared::structure::Structure;
 use crate::text::editor::Editor;
 use std::path::Path;
 use std::time::Duration;
 
 /// The chat pane has the keys.
 fn claude(app: &App) -> bool {
-    app.agent.view().shown()
-        && app.focus == Focus::Claude
-        && app.picker.view().list.is_none()
-        && !app.overlays.has(overlays::Overlay::Find)
+    query::agent(app).view().shown()
+        && query::focus(app) == Focus::Claude
+        && query::picker(app).view().list.is_none()
+        && !query::overlays(app).has(overlays::Overlay::Find)
 }
 
 /// The status bar, one line: the question of a file takes its place while it is open (PANES-49).
 pub(crate) fn draw_bottom(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
-    if app.docs.library_view().prompt.is_some() {
+    if query::docs(app).library_view().prompt.is_some() {
         draw_file_prompt(f, app, t, area);
     } else {
         draw_status(f, app, fr, t, area);
@@ -44,7 +45,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
         Span::raw("  "),
     ];
     // The message of the status line (VIEW-1).
-    let message = app.status.view().said;
+    let message = query::status(app).view().said;
     // The name of a document that loads for a while shimmers, before a message or a failure
     // (DOC-13, ZENDO-2).
     let loading = loading(app, fr.now());
@@ -74,7 +75,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
         for (rect, target) in super::rekey::hint_targets(app, &k, &acts, x, area.y) {
             fr.key_targets.push((rect, target));
         }
-        let button = app.rekey.view().button.is_some_and(|b| {
+        let button = query::rekey(app).view().button.is_some_and(|b| {
             fr.key_targets
                 .iter()
                 .any(|(r, t)| *t == b && r.x >= x && r.x < x + k.width() as u16)
@@ -91,7 +92,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     let used: usize = spans.iter().map(|s| s.content.width()).sum();
     let mut pad = (area.width as usize).saturating_sub(used + right.width() + 2);
     // A tip after the hints, when no message shows and it has room: it gives way first (TIPS-6).
-    let tip = app.tips.status();
+    let tip = query::tips(app).status();
     if message.is_none() && pad >= tip.width() + 3 {
         spans.push(Span::styled(
             tip,
@@ -101,7 +102,8 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
     }
     spans.push(Span::raw(" ".repeat(pad)));
     // An error that turned a feature off shows in red (PROFILE-19).
-    let red = message.as_ref().is_some_and(|m| app.red.contains(m));
+    let reds = query::red(app);
+    let red = message.as_ref().is_some_and(|m| reds.contains(m));
     let style = Style::new().fg(if red { t.del } else { t.dim });
     match loading {
         Some((name, long)) => {
@@ -115,7 +117,7 @@ fn draw_status(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) 
 
 /// The name of the document that loads for `SHIMMER_AFTER` or longer at `now`, and how long.
 fn loading(app: &App, now: app::At) -> Option<(String, Duration)> {
-    let (path, since) = app.docs.library_view().loading?;
+    let (path, since) = query::docs(app).library_view().loading?;
     let long = now.instant.saturating_duration_since(since);
     (long >= SHIMMER_AFTER).then(|| (info::rel(app, path), long))
 }
@@ -140,8 +142,8 @@ fn shimmer(name: &str, long: Duration, t: &Theme) -> Vec<Span<'static>> {
 fn keys_of(app: &App, fr: &Cache) -> KeysOf {
     let pass = fr.pass;
     let claude = claude(app);
-    let none_open = app.picker.view().list.is_none();
-    let writer = app.docs.writer().seen(pass);
+    let none_open = query::picker(app).view().list.is_none();
+    let writer = query::docs(app).writer().seen(pass);
     let note = match writer.mode() {
         Mode::Read if writer.view().anchor().is_some() => NoteKeys::Select,
         Mode::Read if write_large::writes(app) => NoteKeys::WriteLarge,
@@ -154,22 +156,21 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
         }
     };
     let shell = claude && terminal::pane_terminal(app, pass).is_some_and(|n| n >= SESSIONS);
-    let view = app.agent.view();
+    let view = query::agent(app).view();
     let block = || {
         view.transcript()
-            .block(&view.rows(app.agent.threads()).drawn())
+            .block(&view.rows(query::agent(app).threads()).drawn())
             .is_some()
     };
     KeysOf {
         // A drag selects: the label shows while the selection holds text. A press that did not
         // move, and a press with ctrl that moved one char, is a click (PANES-45, LINK-1, LINK-9).
         drag: selection(app, pass).is_some_and(|s| !s.done)
-            && app
-                .pointer
+            && query::pointer(app)
                 .view(app_selection::pointer_context(app))
                 .selects,
-        delta: app.docs.work_view().open && app.focus == Focus::Delta && none_open,
-        tree: app.state.tree && app.focus == Focus::Tree && none_open,
+        delta: query::docs(app).work_view().open && query::focus(app) == Focus::Delta && none_open,
+        tree: query::state(app).tree && query::focus(app) == Focus::Tree && none_open,
         claude,
         shell,
         transcript: (claude && !shell && view.transcript().on()).then(block),
@@ -181,7 +182,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
 /// The right side without a message: a late agent, the sync, a missing project structure, the
 /// agent, the found files, the words of the writer, the theme, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
-    let (pass, themes) = (fr.pass, app.picker.view());
+    let (pass, themes) = (fr.pass, query::picker(app).view());
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
     if info::agent_late(app) {
         return format!("{} does not answer · zendo doctor", info::agent_label(app));
@@ -190,26 +191,26 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return s;
     }
     if info::structure_missing(app) && !claude {
-        return format!("no {} · run zendo init", structure::FILE);
+        return format!("no {} · run zendo init", Structure::FILE);
     }
     if claude {
-        return if app.agent.link_view().ready {
+        return if query::agent(app).link_view().ready {
             info::agent_short(app)
         } else {
             String::new()
         };
     }
-    if app.overlays.has(overlays::Overlay::Find) {
-        return format!("{} files", app.docs.find_view().rows.len());
+    if query::overlays(app).has(overlays::Overlay::Find) {
+        return format!("{} files", query::docs(app).find_view().rows.len());
     }
-    match app.docs.writer().seen(pass).mode() {
+    match query::docs(app).writer().seen(pass).mode() {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;
             let saved = match (
-                app.docs.writer().seen(pass).editor().dirty,
-                app.docs.writer().seen(pass).saved_at(),
-                app.docs.writer().seen(pass).path(),
+                query::docs(app).writer().seen(pass).editor().dirty,
+                query::docs(app).writer().seen(pass).saved_at(),
+                query::docs(app).writer().seen(pass).path(),
             ) {
                 (true, _, _) => "editing".to_string(),
                 (false, Some(at), _) => format!("saved {}", at.format("%H:%M")),
@@ -233,7 +234,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
 /// field for a name or a folder, with the folder that `tab` completes to.
 fn draw_file_prompt(f: &mut Frame, app: &App, t: &Theme, area: Rect) {
     use crate::core::library::prompt::FilePrompt;
-    let Some(p) = &app.docs.library_view().prompt else {
+    let Some(p) = &query::docs(app).library_view().prompt else {
         return;
     };
     let name = |rel: &Path| {

@@ -6,6 +6,7 @@
 use crate::core::shared::Latest;
 use crate::keys::{ListAct, QuestionAct};
 use crate::text::field::Typed;
+use crate::text::git_ref;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -258,7 +259,7 @@ impl BasePick {
                 }]
             }
             Err(e) => {
-                let text = format!("{} did not come from origin: {e}", Found::short(&name));
+                let text = format!("{} did not come from origin: {e}", git_ref::short(&name));
                 match self.window.as_mut().filter(|_| waits) {
                     Some(w) => w.stage = Stage::Failed(text),
                     None => return vec![Out::Flash(text)],

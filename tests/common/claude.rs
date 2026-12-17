@@ -4,7 +4,8 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use zendo::agent::api::{Api, api_model};
+use zendo::agent::api::api_model;
+use zendo::core::shared::agent::api::Api;
 
 /// The mock `claude` at `path`.
 pub struct MockClaude {

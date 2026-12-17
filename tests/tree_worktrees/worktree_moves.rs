@@ -9,10 +9,11 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use ratatui::style::Modifier;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
-use zendo::core::app::{FileOp, Focus, Refusal, Target, tree as app_tree};
+use zendo::core::app::query;
+use zendo::core::app::{FileOp, Focus, Refusal, Target};
+use zendo::core::shared::tree::View;
 use zendo::core::tree::Change;
 use zendo::core::{app as core_app, tree as core_tree, writes};
-use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, test_folder};
 
 /// Run git in `dir`, as a test user.
@@ -72,14 +73,14 @@ fn changed_view_with(root: &Path, before: impl FnOnce(&mut App)) -> App {
     before(&mut a);
     a.switch_session(1);
     // The state of an earlier run can have the tree open already.
-    if !a.state.tree {
+    if !query::state(&a).tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
     tick_until(
         &mut a,
         "the answer of git in the worktree changed view",
-        |a| !a.docs.tree_view().scanning,
+        |a| !query::docs(a).tree_view().scanning,
     );
     a
 }
@@ -115,7 +116,7 @@ fn change(letter: char, to: Option<PathBuf>, from: Option<PathBuf>) -> Change {
 }
 
 fn selected(a: &App) -> PathBuf {
-    let tree = a.docs.tree_view();
+    let tree = query::docs(a).tree_view();
     tree.rows[tree.sel].rel.clone()
 }
 
@@ -134,7 +135,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
         PathBuf::from(".worktrees/1/b.md"),
         PathBuf::from(".worktrees/1/docs/b.md"),
     );
-    let tree = a.docs.tree_view();
+    let tree = query::docs(&a).tree_view();
     assert_eq!(
         tree.changes.get(Path::new(".worktrees/1/a.md")),
         Some(&change('M', None, None))
@@ -163,7 +164,7 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(new.clone()), "[→]");
     assert_eq!(selected(&a), new, "the new place is selected");
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "and its file opens"
     );
@@ -179,7 +180,8 @@ async fn a_move_leads_to_its_new_place_and_back() {
     click(&mut a, &Target::TreeMove(old.clone()), "[←]");
     assert_eq!(selected(&a), old, "the way back selects the old place");
     // The other views show no letters.
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Worktree));
+    a.tree(core_tree::Msg::ShowView(View::Worktree));
+
     a.settle();
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(
@@ -217,7 +219,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
         PathBuf::from(".worktrees/1/b.md"),
         PathBuf::from(".worktrees/1/e.md"),
     );
-    let tree = a.docs.tree_view();
+    let tree = query::docs(&a).tree_view();
     assert_eq!(
         tree.changes.get(&old),
         Some(&change('R', Some(new.clone()), None)),
@@ -236,7 +238,7 @@ async fn a_move_of_zendo_pairs_its_places_and_enter_follows_it() {
     a.tree(core_tree::Msg::Reveal(old.clone()));
     common::key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(&new).as_path()),
         "enter follows the move"
     );
@@ -307,7 +309,7 @@ async fn a_placed_note_and_a_refused_move_are_no_moves() {
         ".worktrees/1/a.md".to_string(),
         ".worktrees/1/c2.md".to_string(),
     )];
-    assert_eq!(a.state.moves, kept);
+    assert_eq!(query::state(&a).moves, kept);
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }

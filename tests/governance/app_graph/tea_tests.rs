@@ -26,10 +26,11 @@ fn part(name: &str) -> String {
 const OWN_TEST: &str = "use super::*;\n#[test]\nfn t() { let _ = Msg::Go; }\n";
 
 /// The source of the module `module`, in the file of its path; a module `x::tests` is the file
-/// `x_tests.rs`.
+/// `x_tests.rs`, and a module `tests::x` the integration test `tests/x.rs`.
 fn source(module: &str, text: &str) -> Source {
     let parts: Vec<String> = module.split("::").map(str::to_string).collect();
     let file = match parts.split_last() {
+        _ if parts[0] == "tests" => format!("{}.rs", parts.join("/")),
         Some((last, rest)) if last == "tests" => format!("src/{}_tests.rs", rest.join("/")),
         _ => format!("src/{}.rs", parts.join("/")),
     };
@@ -90,12 +91,13 @@ fn items_of(graph: &Graph, key: &str) -> Vec<Item> {
 }
 
 /// The TEA keys.
-const TEA: [&str; 5] = [
+const TEA: [&str; 6] = [
     "tea_components_without_shape",
     "tea_edges_past_the_parent",
     "tea_flat_messages",
     "tea_components_without_alone_test",
     "tea_runtime_past_update",
+    "tea_tests_past_update",
 ];
 
 // COMP-1, COMP-2, COMP-4, COMP-5: a root with two components, each with its own shape and unit
@@ -174,6 +176,55 @@ fn past_update() -> Graph {
             ("runtime", runtime),
         ],
         &[],
+    )
+}
+
+/// A unit test of the runtime in a module that is not named `tests`, and an integration test.
+/// They call `init`, a query, a function that changes the model and a helper that reads no model,
+/// and name a command, a message and what they carry, a type and a constant. They do it through a
+/// path, a `use` of the crate (`zendo` in the integration test) with a rename and nested groups, a
+/// module that a `use` names, a glob (`slide`, which only the glob names), a macro, a `use` in a
+/// function, and an inline module with a function of its own of the same name. `crate` in an
+/// integration test is the test program (CORE-3).
+fn tests_past_update() -> Graph {
+    let app = format!(
+        "{APP}pub fn poke(app: &mut App) {{}}\n\
+         pub fn count(app: &App) -> usize {{ 0 }}\npub enum Cmd {{ Go(Load) }}\npub struct Load;\n\
+         pub fn ask() -> String {{ String::new() }}\npub fn mark() -> u8 {{ 0 }}\n\
+         pub const KEY: u8 = 0;\npub struct Seen;\n"
+    );
+    let init = "pub fn init() -> super::App { todo!() }\n";
+    let tree_of_root = "pub fn update(t: &mut super::App, m: u8) {}\npub fn shift(t: &mut super::App) {}\n\
+         pub fn slide(t: &mut super::App) {}\n";
+    let runtime = "pub fn run(m: crate::core::app::Msg) {}\n";
+    let unit = "use super::*;\nuse crate::core::app::poke;\n#[test]\nfn t() {\n\
+                let mut app = crate::core::app::new::init();\n\
+                poke(&mut app);\n\
+                let _ = (crate::core::app::count(&app), crate::core::app::Cmd::Go(crate::core::app::Load), \
+                crate::core::app::Seen, crate::core::app::KEY);\n\
+                run(crate::core::app::Msg::A(crate::core::a::Msg::Go));\n}\n";
+    let integration = "use zendo::core::app::{poke, App, ask};\n\
+                       use zendo::core::{a, app::{tree::{shift as nudge}}};\n\
+                       use zendo::core::app::tree::*;\n\
+                       mod inner { fn ask() {} fn t() { ask(); zendo::core::app::tree::update(&mut todo!(), 2); } }\n\
+                       fn before() { mark(); }\n\
+                       fn helper(app: &mut App) { poke(app); }\n\
+                       #[test]\nfn t() {\n\
+                       let mut app = zendo::core::app::new::init();\n\
+                       let _ = (a::A, zendo::core::app::count(&app), crate::core::app::mark(), zendo::core::app::KEY, zendo::core::b::B);\n\
+                       update(&mut app, 1);\n\
+                       slide(&mut app);\n\
+                       nudge(&mut app);\n\
+                       assert_eq!(ask(), String::new());\n}\n\
+                       fn later() { use zendo::core::app::mark; mark(); }\n";
+    tree(
+        &[
+            ("core::app", &app),
+            ("core::app::new", init),
+            ("core::app::tree", tree_of_root),
+            ("runtime", runtime),
+        ],
+        &[("runtime::scenario", unit), ("tests::chat", integration)],
     )
 }
 
@@ -435,6 +486,53 @@ fn a_runtime_path_past_update_counts() {
     );
 }
 
+// CORE-3 (plan of #188, D1 and section 5): the unit tests of the runtime and the integration
+// tests count each call of a free function of the core past `update`, also of a helper that reads
+// no model, by its name in a macro too, each distinct function of a file once at its first line.
+// `init`, a query, a type and a constant count not. A `use` holds in its module or its function
+// only, and a path of `crate` in an integration test names the test program, not zendo.
+#[test]
+fn a_test_call_past_update_counts() {
+    let graph = tests_past_update();
+    assert_eq!(
+        items(&graph, "tea_tests_past_update"),
+        [
+            "src/runtime/scenario.rs:6  runtime::scenario → core::app::poke (call)",
+            "tests/chat.rs:14  tests::chat → core::app::ask (call)",
+            "tests/chat.rs:16  tests::chat → core::app::mark (call)",
+            "tests/chat.rs:6  tests::chat → core::app::poke (call)",
+            "tests/chat.rs:13  tests::chat → core::app::tree::shift (call)",
+            "tests/chat.rs:12  tests::chat → core::app::tree::slide (call)",
+            "tests/chat.rs:4  tests::chat → core::app::tree::update (call)",
+        ]
+    );
+    assert_eq!(
+        items(&graph, "tea_runtime_past_update"),
+        Vec::<String>::new(),
+        "the tests are no program of the runtime"
+    );
+}
+
+// CORE-3 (plan of #188, D1): the key reads the unit tests of the runtime also where a `#[path]`
+// gives their module another name than `tests`, and each integration test with the module of its
+// file, where `mod.rs` is its folder.
+#[test]
+fn the_key_reads_each_unit_test_of_the_runtime_and_each_integration_test() {
+    let tests = super::tests();
+    let module = |file: &str| {
+        let found = tests.iter().find(|t| t.file == file);
+        found.map(|t| t.module.join("::"))
+    };
+    assert_eq!(
+        module("src/runtime/terminal_scenario_tests.rs").as_deref(),
+        Some("runtime::terminal::scenario")
+    );
+    assert_eq!(
+        module("tests/common/mod.rs").as_deref(),
+        Some("tests::common")
+    );
+}
+
 // The check of the baseline fails on a line that names no key and on a kept name that is no flat
 // variant; the check of the exceptions fails on a kept name with no reason or no end (#229).
 #[test]
@@ -474,7 +572,9 @@ fn the_check_of_the_baseline_fails_on_unknown_and_wrong_names() {
     );
 }
 
-// A key at 0 has no line in the baseline: it is strict, and a line at 0 fails.
+// A key with no line in the baseline is strict at 0. A line at 0 is strict too: a key leaves a
+// baseline only at 0 at the base (.githooks/baseline-check.sh, #227), so the pull request that
+// drives a key to 0 keeps its line at 0, and a later one deletes it.
 #[test]
 fn a_key_at_0_is_strict() {
     let item = Item {
@@ -492,8 +592,16 @@ fn a_key_at_0_is_strict() {
     assert!(strict.is_some_and(|text| {
         text.starts_with("`tea_flat_messages` is strict at 0, and the code has 1.")
     }));
-    let zero = failure::failure("tea_flat_messages", Some(0), &[], &none).unwrap();
-    assert!(zero.contains("delete its line"), "{zero}");
+    assert_eq!(
+        failure::failure("tea_flat_messages", Some(0), &[], &none),
+        None,
+        "a line at 0 holds the key at 0"
+    );
+    let zero = failure::failure("tea_flat_messages", Some(0), slice::from_ref(&item), &none);
+    assert!(
+        zero.is_some_and(|text| text.contains("is 0 in")),
+        "a line at 0 is strict"
+    );
     let lower = failure::failure(
         "tea_flat_messages",
         Some(1),
@@ -503,7 +611,7 @@ fn a_key_at_0_is_strict() {
     .unwrap();
     assert!(
         lower.contains("Removed:\n  core::app::Msg::Key (flat)")
-            && lower.contains("delete the line of `tea_flat_messages`"),
+            && lower.contains("lower `tea_flat_messages` to 0"),
         "{lower}"
     );
 }
@@ -523,7 +631,7 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
         let found = failure::SENTENCES.iter().find(|(i, _)| *i == id).unwrap();
         format!("{id}: {}", found.1)
     };
-    let cases: [(&str, Graph, &[&str], &str, &str); 5] = [
+    let cases: [(&str, Graph, &[&str], &str, &str); 6] = [
         (
             "tea_components_without_shape",
             without_update(),
@@ -558,6 +666,13 @@ fn the_failure_text_names_the_requirement_the_place_and_the_fix() {
             &["CORE-3"],
             "src/runtime.rs:6  runtime → core::a::A (path)",
             "give the core a message and let `update` do the work, or read the model through a query that changes nothing (CORE-3)",
+        ),
+        (
+            "tea_tests_past_update",
+            tests_past_update(),
+            &["CORE-3"],
+            "src/runtime/scenario.rs:6  runtime::scenario → core::app::poke (call)",
+            "send the message or press the key of the user, and read the model through a query that changes nothing (CORE-3)",
         ),
     ];
     for (key, graph, ids, line, fix) in cases {
@@ -670,6 +785,142 @@ fn a_runtime_that_names_the_messages_and_the_commands_is_no_cross_edge() {
         pairs_of(&graph, "graph_cross_edges"),
         ["runtime::fn → core::app::Seen (uses)"]
     );
+}
+
+// CORE-3 (issue #188): a call of the runtime into `core::app::query`, whose every function reads
+// `&App`, changes nothing and gives a value, goes through the door of the seam and adds no pair to
+// `graph_cross_edges`. A call into another function of the core still counts, and so does a call
+// into the module of the queries once a function of it changes the model, reads another model, or
+// gives a model that the graph cannot type (`Option<&A>`, a tuple, a slice).
+#[test]
+fn a_call_of_a_query_of_the_root_is_no_cross_edge() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
+    let other = "pub fn count(app: &crate::core::app::App) -> usize { 0 }\n";
+    let runtime = "pub fn run(app: &crate::core::app::App) {\n\
+                   let _ = (crate::core::app::query::quit(app), crate::core::app::other::count(app)); }\n";
+    let with = |query: &str| {
+        let changed = [
+            ("core::app::query", query),
+            ("core::app::other", other),
+            ("runtime", runtime),
+        ];
+        let mut pairs = pairs_of(&tree(&changed, &[]), "graph_cross_edges");
+        pairs.sort();
+        pairs
+    };
+    let other_pair = "runtime::fn → core::app::other::fn (uses)";
+    let query_pair = "runtime::fn → core::app::query::fn (uses)";
+    assert_eq!(with(query), [other_pair], "a query is the door");
+    let poke = format!("{query}pub fn poke(app: &mut crate::core::app::App) {{}}\n");
+    assert_eq!(
+        with(&poke),
+        [other_pair, query_pair],
+        "a change is no query"
+    );
+    let child = format!("{query}pub fn a(a: &crate::core::a::A) -> usize {{ 0 }}\n");
+    assert_eq!(
+        with(&child),
+        [other_pair, query_pair],
+        "a read of a child is no query of the root"
+    );
+    let unit = format!("{query}pub fn look(app: &crate::core::app::App) {{}}\n");
+    assert_eq!(
+        with(&unit),
+        [other_pair, query_pair],
+        "a function with no value is no query"
+    );
+    for item in ["pub const N: usize = 1;", "pub static N: usize = 1;"] {
+        assert_eq!(
+            with(&format!("{query}{item}\n")),
+            [other_pair, query_pair],
+            "a constant or a static closes the door: {item}"
+        );
+    }
+    // A model that the graph cannot type in the value of a query would hide each read through it.
+    for value in [
+        "Option<&crate::core::a::A>",
+        "(&crate::core::a::A, usize)",
+        "&[crate::core::a::A]",
+    ] {
+        let hidden =
+            format!("{query}pub fn a(app: &crate::core::app::App) -> {value} {{ todo!() }}\n");
+        assert_eq!(
+            with(&hidden),
+            [other_pair, query_pair],
+            "a query that gives {value} closes the door"
+        );
+    }
+}
+
+// CORE-3 (issue #188, G4 of the review of step 10): the graph names each item of `core::app::query`
+// that closes the door of the seam, so that the failure of the check names it too.
+#[test]
+fn the_graph_names_the_query_that_closes_the_door() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
+                 pub fn a(app: &crate::core::app::App) -> Option<&crate::core::a::A> { todo!() }\n\
+                 pub const N: usize = 1;\n";
+    let runtime =
+        "pub fn run(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
+    let graph = tree(&[("core::app::query", query), ("runtime", runtime)], &[]);
+    assert_eq!(
+        graph.closers,
+        ["core::app::query::a", "core::app::query::N"]
+    );
+    let open = tree(
+        &[(
+            "core::app::query",
+            &query[..query.find("pub fn a").unwrap()],
+        )],
+        &[],
+    );
+    assert!(open.closers.is_empty(), "{:?}", open.closers);
+}
+
+// CORE-3 (issue #188): the door of the queries is a door of the runtime only: a call into
+// `core::app::query` from another top module still counts in `graph_cross_edges`.
+#[test]
+fn a_call_of_a_query_from_another_top_module_counts() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n";
+    let docs =
+        "pub fn d(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
+    let graph = tree(&[("core::app::query", query), ("docs", docs)], &[]);
+    let pairs = pairs_of(&graph, "graph_cross_edges");
+    assert!(
+        pairs.contains(&"docs::fn → core::app::query::fn (uses)".to_string()),
+        "{pairs:?}"
+    );
+}
+
+// COMP-2, CORE-3 (issue #188): a method call or a field read on the value of a query of the root
+// reads the type of that value, as the same read through the field of `App` does: it counts in
+// `graph_cross_edges` and `graph_foreign_reads`, also through a name that a `use` gives the query,
+// and a model that a query gives does not become a type of the seam. A query of a plain value adds
+// no read.
+#[test]
+fn a_read_through_a_query_of_the_root_counts() {
+    let query = "pub fn quit(app: &crate::core::app::App) -> bool { todo!() }\n\
+                 pub fn a(app: &crate::core::app::App) -> &crate::core::a::A { todo!() }\n";
+    let read = "runtime::fn → core::a::A (reads)";
+    let pairs = |runtime: &str| {
+        let graph = tree(&[("core::app::query", query), ("runtime", runtime)], &[]);
+        let foreign = pairs_of(&graph, "graph_foreign_reads");
+        (pairs_of(&graph, "graph_cross_edges"), foreign)
+    };
+    let plain =
+        "pub fn run(app: &crate::core::app::App) -> bool { crate::core::app::query::quit(app) }\n";
+    assert_eq!(pairs(plain), (vec![], vec![]), "a plain value is no read");
+    let call = "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).count() }\n";
+    let field =
+        "pub fn run(app: &crate::core::app::App) -> usize { crate::core::app::query::a(app).n }\n";
+    let bound = "pub fn run(app: &crate::core::app::App) -> usize {\n\
+                 let a = crate::core::app::query::a(app); a.count() }\n";
+    let renamed = "use crate::core::app::query::a as b;\n\
+                   pub fn run(app: &crate::core::app::App) -> usize { b(app).count() }\n";
+    for runtime in [call, field, bound, renamed] {
+        let (cross, foreign) = pairs(runtime);
+        assert_eq!(cross, [read], "{runtime}");
+        assert_eq!(foreign, [read], "{runtime}");
+    }
 }
 
 // COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a

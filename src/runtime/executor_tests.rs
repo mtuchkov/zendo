@@ -1,23 +1,25 @@
 //! The executor alone, with commands that the test holds until it lets them go.
+use crate::core::shared::disk::{Look, Seen, Source};
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use super::{Context, Executor};
 use crate::agent::AgentHandle;
-use crate::agent::api::Api;
 use crate::core::app::cmd::own_text::OwnText;
 use crate::core::app::{Cmd, Msg, Own, Task};
+use crate::core::shared::agent;
+use crate::core::shared::agent::api::Api;
+use crate::core::shared::telemetry as shared_telemetry;
 use crate::core::{
     agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
 };
-use crate::docs::disk as docs_disk;
 use crate::keys;
 use crate::runtime::{digest, test_folder};
+use crate::telemetry;
 use crate::testing::waits::{Signal, WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
 use crate::text::markdown;
-use crate::{agent, telemetry};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -144,7 +146,7 @@ async fn a_blocking_call_does_not_hold_the_executor() {
     let file = PathBuf::from("/blocked/a.md");
     executor.run(Cmd::Read {
         why: app::Why::Tab(file.clone()),
-        source: docs_disk::Source::IsFile(file),
+        source: Source::IsFile(file),
     });
     let api = Api {
         path: "claude".into(),
@@ -205,7 +207,7 @@ fn the_exit_waits_for_the_writes() {
 }
 
 /// The next look at the disk among the results, within `WITHIN`: the source looks each second.
-async fn next_look(answers: &mut UnboundedReceiver<Msg>) -> Option<docs_disk::Seen> {
+async fn next_look(answers: &mut UnboundedReceiver<Msg>) -> Option<Seen> {
     let end = time::Instant::now() + WITHIN;
     loop {
         match time::timeout_at(end, answers.recv()).await {
@@ -229,7 +231,7 @@ async fn a_look_of_the_core_and_the_source_of_the_disk_tell_one_sequence() {
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("docs")).unwrap();
     fs::write(root.join("docs/a.md"), "# A\n").unwrap();
-    let look = docs_disk::Look {
+    let look = Look {
         root: root.clone(),
         notes: root.join("docs"),
         number: 1,
@@ -404,7 +406,7 @@ fn an_executor_that_is_dropped_does_its_writes() {
 async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     // SUB-3, TICKET-1: the executor gives a scan of the tree that the core asked for to the
     // sources, which keep one sequence of the facts of the tree; no thread of a command does it.
-    use crate::docs::tree::{Scan, Want};
+    use crate::core::shared::tree::{Scan, Want};
     let root = test_folder::own(
         env::temp_dir().join(format!("zendo-executor-scan-{}", test_folder::tag())),
     );
@@ -1245,7 +1247,7 @@ fn step_read(ticket: app::Ticket, line: u32) -> Cmd {
     };
     Cmd::Read {
         why,
-        source: docs_disk::Source::File("/nowhere/docs/a.md".into()),
+        source: Source::File("/nowhere/docs/a.md".into()),
     }
 }
 
@@ -1318,11 +1320,11 @@ async fn a_safe_command_gets_no_answer() {
         .unwrap()
         .insert(asked.clone(), file.clone());
     executor.services.borrow_mut().telemetry = telemetry::Telemetry::start(&data, 7);
-    let event = telemetry::Event {
+    let event = shared_telemetry::Event {
         at: chrono::Utc::now(),
         pane: keys::Pane::Global,
         action: "quit",
-        trigger: telemetry::Trigger::Key,
+        trigger: shared_telemetry::Trigger::Key,
         wait: None,
     };
     executor.run(Cmd::Safe(SafeCmd::Cancel(Task::Step, ticket)));
@@ -1368,3 +1370,8 @@ async fn a_panic_in_the_work_that_the_executor_does_safely_sends_the_failure_of_
         "a work that ends sends nothing"
     );
 }
+
+// ADR 0043, COMP-6: a message that the loop makes itself is the answer of one owner, whose type
+// names the wrap: the agent group for a question that did not go. A message of the root is no
+// answer of an owner (the `compile_fail` test of `runtime::sink`).
+const _: fn(&Executor, core_agent::Msg) = Executor::tell;

@@ -2,8 +2,8 @@
 //! disk; the thread and the session of the file follow through an `Out`.
 use super::{FilePrompt, Library, Out};
 use crate::core::shared::{FileOp, rank};
-use crate::docs::notes;
 use crate::keys::QuestionAct;
+use crate::text::note_names;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::HashMap;
 use std::iter;
@@ -199,7 +199,7 @@ impl Library {
         date: chrono::NaiveDate,
         known: impl Fn(&Path) -> bool,
     ) -> PathBuf {
-        let slug = Some(notes::slug(title))
+        let slug = Some(note_names::slug(title))
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "note".to_string());
         let base = format!("{}-{slug}", date.format("%Y-%m-%d"));

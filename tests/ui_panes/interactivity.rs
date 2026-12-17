@@ -1,7 +1,7 @@
 //! What the user can do on the steps of a turn (docs/zendo/interactivity.md): open a step, open
 //! its file, add its result to the question; and the output of a command (docs/zendo/activity.md).
-
 use crate::common;
+use crate::common::session_key;
 use common::{app, ask_slow, draw, key, repo};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -9,18 +9,20 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
-use zendo::agent::{Event, ToolInfo, ToolState};
-use zendo::core::app::{
-    Focus, Task, ToolUse, ViewMsg, chat as app_chat, files, fit, float as app_float, info, input,
-    modes, new, overlays, session_key, step, steps, tree as app_tree, work,
-};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, fit, info, new, overlays, step};
+use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
+use zendo::core::pointer as core_pointer;
+use zendo::core::shared::FileRequest;
+use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
 use zendo::core::terms_io::choice;
-use zendo::core::{agent, app as core_app, editor, picker, transcript};
-use zendo::docs::tree as docs_tree;
-use zendo::keys::Pane;
+use zendo::core::tree as core_tree;
+
+use zendo::core::shared::settings::Settings;
+use zendo::core::shared::tree as docs_tree;
+use zendo::core::{agent, app as core_app, editor, transcript};
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock};
-use zendo::setup::config::UserConfig;
 
 fn chat(name: &str) -> (PathBuf, App) {
     let root = repo(name, &[("docs/a.md", "# A\n\none\n\ntwo\n\nthree\n")]);
@@ -49,10 +51,9 @@ fn screen(a: &mut App) -> String {
 /// Put the transcript cursor on the row that holds `text`.
 fn cursor_on(a: &mut App, text: &str) -> usize {
     screen(a);
-    let row = a
-        .agent
+    let row = query::agent(a)
         .view()
-        .rows(a.agent.threads())
+        .rows(query::agent(a).threads())
         .texts()
         .iter()
         .position(|r| r.contains(text))
@@ -162,7 +163,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
     a.on_agent(tool("r1", "Read docs/a.md", "read", ToolState::Done, info));
     click_the_file(&mut a);
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .map(|p| p.ends_with("docs/a.md")),
@@ -170,7 +171,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
         "the file opened"
     );
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         fit::shown(&a, editor::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -253,7 +254,7 @@ fn click_a_titled_step_at(
     }
     click_the_file(&mut a);
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .map(|p| p.ends_with("docs/a.md")),
@@ -286,11 +287,11 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
         .last()
         .expect("rows");
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         last,
         "at the row of the last line"
     );
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(
         window_lines(&a),
@@ -310,7 +311,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
     key(&mut a, KeyCode::Esc);
     assert_eq!(window_lines(&a), None, "esc closes the window");
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .map(|p| p.ends_with("docs/a.md")),
@@ -462,7 +463,7 @@ async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
 async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         fit::shown(&a, editor::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -475,7 +476,7 @@ async fn a_step_at_a_line_of_its_file_opens_no_window() {
 #[tokio::test]
 async fn a_step_past_the_end_without_output_opens_no_window() {
     let (root, a) = click_a_step_at("inter-past-end-empty", 40, &[]);
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(flash, "the file has no line 40 anymore: ¯\\_(ツ)_/¯");
     assert_eq!(window_lines(&a), None);
     let _ = fs::remove_dir_all(&root);
@@ -552,7 +553,7 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
     let root = repo(name, &[("docs/a.md", "# A\n"), ("docs/b.md", "# B\n")]);
     let (core, _) = new::init(
         common::config(&root),
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
         runtime::app_identity(),
@@ -563,10 +564,24 @@ fn step_core(name: &str) -> (PathBuf, core_app::App) {
 
 /// A click on the file `place` of a step: the commands of the click.
 fn click_step_file(core: &mut core_app::App, place: &str) -> Vec<core_app::Cmd> {
-    step::run(core, |app, cmds| {
-        steps::open_step_file(app, cmds, place.into(), Some(1), None)
-    })
-    .1
+    let click = transcript::Msg::OpenStepFile {
+        place: place.into(),
+        line: Some(1),
+    };
+    agent_step(core, agent::Msg::Transcript(click))
+}
+
+/// A message of the agent group to the core, at the time of the model: the commands of its step.
+fn agent_step(core: &mut core_app::App, msg: agent::Msg) -> Vec<core_app::Cmd> {
+    let at = query::now(core);
+    step::update(core, core_app::Msg::agent(msg), at)
+}
+
+/// A message of a child of the docs group to the core, at the time of the model: the commands of
+/// its step.
+fn docs_step(core: &mut core_app::App, msg: PlainMsg) -> Vec<core_app::Cmd> {
+    let at = query::now(core);
+    step::update(core, core_app::Msg::docs(msg), at)
 }
 
 /// The read of the file of a step among `cmds`, with the field and the ticket of its task.
@@ -614,10 +629,10 @@ fn step_answer(core: &mut core_app::App, why: core_app::Why) -> Vec<core_app::Cm
 
 /// The document on the screen, or the one that opens.
 fn shown_doc(core: &core_app::App) -> Option<PathBuf> {
-    core.docs
+    query::docs(core)
         .library_view()
         .opening
-        .or(core.docs.library_view().current)
+        .or(query::docs(core).library_view().current)
         .cloned()
 }
 
@@ -658,10 +673,8 @@ fn the_latest_click_on_the_file_of_a_step_wins() {
 fn an_open_of_another_file_drops_the_click_on_the_file_of_a_step() {
     let (root, mut core) = step_core("inter-click-then-open");
     let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
-    let open = step::run(&mut core, |app, cmds| {
-        files::open_file(app, cmds, root.join("docs/b.md"))
-    })
-    .1;
+    let request = FileRequest::OpenFile(root.join("docs/b.md"));
+    let open = docs_step(&mut core, PlainMsg::Library(LibraryPlain::Request(request)));
     assert_eq!(
         cancels_of(&open),
         [task],
@@ -691,22 +704,32 @@ fn core_key(core: &mut core_app::App, code: KeyCode) -> Vec<core_app::Cmd> {
 // its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
-    let switch: Leave =
-        |core| step::run(core, |app, cmds| app_chat::switch_session(app, cmds, 1)).1;
-    let close: Leave = |core| step::run(core, app_chat::toggle_chat).1;
+    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(choice::Msg::Session(1)));
+    // `c` in the note pane closes the chat.
+    let close: Leave = |core| {
+        let at = query::now(core);
+        let note = core_app::Msg::Mouse(core_pointer::Msg::Focus(Focus::Note));
+        drop(step::update(core, note, at));
+        core_key(core, KeyCode::Char('c'))
+    };
     let esc_in_chat: Leave = |core| core_key(core, KeyCode::Esc);
     // A typed question keeps the chat at `esc`, and the keys go to the note pane.
     let esc_in_note: Leave = |core| {
         core_key(core, KeyCode::Char('x'));
         core_key(core, KeyCode::Esc);
         assert!(
-            core.agent.view().shown() && core.focus == Focus::Note,
+            query::agent(core).view().shown() && query::focus(core) == Focus::Note,
             "the chat shows, the note pane has the keys"
         );
         core_key(core, KeyCode::Esc)
     };
-    let write: Leave = |core| step::run(core, |app, cmds| files::start_write(app, cmds, true)).1;
-    let float: Leave = |core| step::run(core, app_float::open_float).1;
+    let write: Leave = |core| docs_step(core, PlainMsg::Editor(EditorPlain::WriteNew));
+    // `alt-n` opens a float for a new note.
+    let float: Leave = |core| {
+        let key = KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT);
+        let at = query::now(core);
+        step::update(core, core_app::Msg::Key(key), at)
+    };
     for (name, leave) in [
         ("switch", switch),
         ("close", close),
@@ -716,7 +739,7 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
         ("float", float),
     ] {
         let (root, mut core) = step_core(&format!("inter-click-then-{name}"));
-        step::run(&mut core, app_chat::open_panel);
+        agent_step(&mut core, agent::Msg::View(ViewMsg::Open));
         let (why, task) = step_read_of(&click_step_file(&mut core, "docs/a.md"));
         let left = leave(&mut core);
         assert_eq!(
@@ -725,13 +748,13 @@ fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of
             "{name}: the read of the click is cancelled: {left:?}"
         );
         assert!(
-            !core.agent.view().shown() || ["switch", "write", "float"].contains(&name),
+            !query::agent(&core).view().shown() || ["switch", "write", "float"].contains(&name),
             "{name}: the chat is closed"
         );
-        let (before, mode) = (shown_doc(&core), core.docs.writer().mode());
+        let (before, mode) = (shown_doc(&core), query::docs(&core).writer().mode());
         step_answer(&mut core, why);
         assert_eq!(
-            (shown_doc(&core), core.docs.writer().mode()),
+            (shown_doc(&core), query::docs(&core).writer().mode()),
             (before, mode),
             "{name}: the late answer opens nothing"
         );
@@ -752,22 +775,27 @@ fn click_waits(name: &str) -> (PathBuf, App, Option<PathBuf>) {
 fn click_waits_after(name: &str, before: Change) -> (PathBuf, App, Option<PathBuf>) {
     let (root, mut a) = chat(name);
     before(&mut a);
-    let before = a
-        .docs
+    let before = query::docs(&a)
         .library_view()
         .opening
-        .or(a.docs.library_view().current)
+        .or(query::docs(&a).library_view().current)
         .cloned();
-    a.alone(|app, cmds| steps::open_step_file(app, cmds, "docs/a.md".into(), Some(1), None));
+    let place = "docs/a.md".into();
+    a.send_waiting(core_app::Msg::agent(agent::Msg::Transcript(
+        transcript::Msg::OpenStepFile {
+            place,
+            line: Some(1),
+        },
+    )));
     (root, a, before)
 }
 
 /// The document on the screen of a driver, or the one that opens.
 fn driver_doc(a: &App) -> Option<PathBuf> {
-    a.docs
+    query::docs(a)
         .library_view()
         .opening
-        .or(a.docs.library_view().current)
+        .or(query::docs(a).library_view().current)
         .cloned()
 }
 
@@ -775,9 +803,16 @@ fn driver_doc(a: &App) -> Option<PathBuf> {
 // the answer of the read comes after it: the file does not open, and the picker stays open.
 #[tokio::test]
 async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
-    let (root, mut a, before) = click_waits("inter-click-then-picker");
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open));
-    assert!(a.picker.open(), "the picker stays open");
+    // The focus is on the note before the click, so only the picker changes the view after it.
+    let (root, mut a, before) =
+        click_waits_after("inter-click-then-picker", |a| a.focus_on(Focus::Note));
+    assert_eq!(
+        query::focus(&a),
+        Focus::Note,
+        "the click keeps the focus on the note"
+    );
+    key(&mut a, KeyCode::Char('t'));
+    assert!(query::picker(&a).open(), "the picker stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open");
     let _ = fs::remove_dir_all(&root);
 }
@@ -788,7 +823,10 @@ async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
 async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
     let (root, mut a, before) = click_waits("inter-click-then-find");
     a.open_find();
-    assert!(a.overlays.has(overlays::Overlay::Find), "find stays open");
+    assert!(
+        query::overlays(&a).has(overlays::Overlay::Find),
+        "find stays open"
+    );
     assert_eq!(
         driver_doc(&a),
         before,
@@ -799,7 +837,7 @@ async fn find_after_a_click_on_the_file_of_a_step_keeps_the_screen_under_it() {
 
 /// The tree opens, and the focus goes back to the chat.
 fn open_tree_in_chat(a: &mut App) {
-    a.step(modes::toggle_tree);
+    a.toggle_tree();
     a.focus_on(Focus::Claude);
 }
 
@@ -809,30 +847,38 @@ fn open_tree_in_chat(a: &mut App) {
 #[tokio::test]
 async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_screen() {
     let changes: [(&str, Change, Change); 11] = [
-        (
-            "help",
-            |_| {},
-            |a| a.step(|app, _| input::open_help(app, Pane::Read)),
-        ),
+        ("help", |_| {}, |a| key(a, KeyCode::F(1))),
         ("find", |_| {}, |a| a.open_find()),
+        // The focus is on the note before the click, whose `t` opens the theme picker after it.
         (
             "picker",
-            |_| {},
-            |a| a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Open)),
+            |a| a.focus_on(Focus::Note),
+            |a| key(a, KeyCode::Char('t')),
         ),
-        ("notes", |_| {}, |a| a.step(modes::open_notes)),
-        ("tree", |_| {}, |a| a.step(modes::toggle_tree)),
-        ("delta", |_| {}, |a| a.step(work::toggle_delta)),
-        ("float", |_| {}, |a| a.step(app_float::open_float)),
+        // The focus is on the note before the click, whose `o` opens the Notes view of the tree.
+        (
+            "notes",
+            |a| a.focus_on(Focus::Note),
+            |a| key(a, KeyCode::Char('o')),
+        ),
+        ("tree", |_| {}, |a| a.toggle_tree()),
+        (
+            "delta",
+            |_| {},
+            |a| a.docs_msg(PlainMsg::Work(WorkPlain::Toggle)),
+        ),
+        (
+            "float",
+            |_| {},
+            |a| a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT)),
+        ),
         ("focus", |_| {}, |a| a.focus_on(Focus::Note)),
         // The tree is open at the click, and the focus stays in the chat (A5R-50).
         ("tree view", open_tree_in_chat, |a| {
-            a.step(|app, cmds| app_tree::show_tree_view(app, cmds, docs_tree::View::Text))
+            a.tree(core_tree::Msg::ShowView(docs_tree::View::Text))
         }),
         // Only the tree flag of the side panels changes: the focus stays in the chat (A5R-60).
-        ("tree close", open_tree_in_chat, |a| {
-            a.step(modes::toggle_tree)
-        }),
+        ("tree close", open_tree_in_chat, |a| a.toggle_tree()),
         (
             "session view",
             |_| {},

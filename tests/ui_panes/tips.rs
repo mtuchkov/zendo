@@ -1,6 +1,5 @@
 //! The tips (docs/zendo/tips.md): the tip menu at start, after the music question at the first
 //! start, its option, and a tip in the status bar.
-
 use crate::common;
 use common::rekey::{find, frame, screen};
 use common::{draw, key, repo};
@@ -10,9 +9,11 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use zendo::core::app::{Focus, info};
+use zendo::core::app::Focus;
+use zendo::core::app::query;
 use zendo::core::music::Output;
-use zendo::core::{app, music, tips, tree};
+use zendo::core::{app, music, status, tips, tree};
+
 use zendo::runtime::Driver as App;
 use zendo::setup::config::UserConfig;
 
@@ -65,16 +66,16 @@ fn the_tip_menu_follows_the_music_question() {
     let (root, cfg) = repo_with("tips-first", "");
     let mut a = start(&root, &cfg);
     assert!(
-        a.overlays.has(app::overlays::Overlay::MusicQuestion) && !a.tips.open(),
+        query::overlays(&a).has(app::overlays::Overlay::MusicQuestion) && !query::tips(&a).open(),
         "the music question first"
     );
     press(&mut a, KeyCode::Char('y'));
     a.tick();
-    assert!(a.tips.open(), "the tip menu after the answer");
+    assert!(query::tips(&a).open(), "the tip menu after the answer");
     assert!(screen(&frame(&mut a)).contains(TIP));
     press(&mut a, KeyCode::Esc);
     press(&mut a, KeyCode::Char('q'));
-    assert!(a.tips.open(), "only [OK] closes it");
+    assert!(query::tips(&a).open(), "only [OK] closes it");
     let db = fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
     press(&mut a, KeyCode::Char(' '));
     let buf = frame(&mut a);
@@ -84,14 +85,14 @@ fn the_tip_menu_follows_the_music_question() {
         screen(&buf)
     );
     click(&mut a, find(&buf, "[ OK ]", None).expect("[ OK ]"));
-    assert!(!a.tips.open());
+    assert!(!query::tips(&a).open());
     assert_eq!(UserConfig::load_from(&cfg).tips, Some(false));
     assert_eq!(
         fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default(),
         db
     );
     let mut b = start(&root, &cfg);
-    assert!(!b.tips.open(), "no tip menu at the next start");
+    assert!(!query::tips(&b).open(), "no tip menu at the next start");
     assert!(
         draw(&mut b, 260, 30).last().unwrap().contains(TIP),
         "the status bar still shows the tip"
@@ -103,9 +104,9 @@ fn the_tip_menu_follows_the_music_question() {
 fn the_tip_menu_comes_at_each_start() {
     let (root, cfg) = repo_with("tips-each", "music = false\n");
     let mut a = start(&root, &cfg);
-    assert!(a.tips.open());
+    assert!(query::tips(&a).open());
     press(&mut a, KeyCode::Enter);
-    assert!(!a.tips.open());
+    assert!(!query::tips(&a).open());
     assert_eq!(UserConfig::load_from(&cfg).tips, None);
 }
 
@@ -123,7 +124,7 @@ fn the_status_bar_shows_a_tip_only_with_room_and_no_message() {
         !small.iter().any(|r| r.contains(TIP)),
         "no room: the tip gives way (TIPS-9)"
     );
-    a.step(|app, _| info::flash(app, "saved"));
+    a.status_msg(status::Msg::Say("saved".into()));
     assert!(!last(&mut a, 260).contains(TIP), "a message comes first");
 }
 
@@ -148,11 +149,11 @@ fn the_status_bar_is_one_line_in_every_pane() {
         a.focus_on(focus);
         a.pass(Duration::from_secs(3600));
         assert!(
-            a.status.view().said.is_none(),
+            query::status(&a).view().said.is_none(),
             "the flash is over, and no other waits"
         );
         if flash {
-            a.step(|app, _| info::flash(app, msg));
+            a.status_msg(status::Msg::Say(msg.into()));
         }
         let rows = draw(&mut a, 100, 30);
         assert_eq!(
@@ -172,8 +173,7 @@ fn the_status_bar_is_one_line_in_every_pane() {
     }
     a.focus_on(Focus::Tree);
     a.tree(tree::Msg::ExpandAll);
-    let row = a
-        .docs
+    let row = query::docs(&a)
         .tree_view()
         .rows
         .iter()

@@ -3,7 +3,7 @@
 //! popup before one in a worktree view (FILES-37, FILES-69).
 use super::{Library, Out, TreeAct};
 use crate::core::shared::Ticket;
-use crate::docs::structure::Structure;
+use crate::core::shared::structure::Structure;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

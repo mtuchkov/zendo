@@ -11,11 +11,14 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::{array, fs};
-use zendo::core::app::{Focus, Mode, Msg, files, fit, step};
-use zendo::docs::notes;
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, Msg, fit};
+use zendo::core::docs::{EditorPlain, PlainMsg};
+
 use zendo::runtime::Driver as App;
 use zendo::text::decor::Decor;
 use zendo::text::editor::SPARE_FROM;
+use zendo::text::note_hash;
 use zendo::text::{editor, ot};
 
 /// The system allocator, which counts the bytes that each thread allocates.
@@ -87,7 +90,11 @@ fn bytes_of_i(n: usize) -> (usize, usize) {
             .any(|row| row.contains(&format!("paragraph {}", n - 1))),
         "the end of the note shows: {screen:#?}"
     );
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "`i` starts write mode");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "`i` starts write mode"
+    );
     let _ = fs::remove_dir_all(&root);
     (len, bytes)
 }
@@ -126,9 +133,18 @@ fn bytes_of_i_after_a_save(n: usize, typed: &[KeyCode]) -> (usize, usize) {
     );
     draw(&mut a, 80, 50);
     let (bytes, ()) = bytes_of(|| key(&mut a, KeyCode::Char('i')));
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "`i` starts write mode");
     assert_eq!(
-        a.docs.writer().editor().lines.last().map(String::as_str),
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "`i` starts write mode"
+    );
+    assert_eq!(
+        query::docs(&a)
+            .writer()
+            .editor()
+            .lines
+            .last()
+            .map(String::as_str),
         Some(format!("paragraph {}x", n - 1).as_str()),
         "write mode goes on from the saved text"
     );
@@ -225,8 +241,8 @@ struct Cost {
 fn counters() -> [usize; 5] {
     [
         ALLOCATED.with(Cell::get),
-        notes::bytes_read(),
-        notes::bytes_digested(),
+        note_hash::bytes_read(),
+        note_hash::bytes_digested(),
         ot::bytes_scanned(),
         editor::lines_joined(),
     ]
@@ -251,19 +267,20 @@ fn cost_of<R>(run: impl FnOnce() -> R) -> (Cost, R) {
 }
 
 /// The bytes of the note, and what the core costs for a save and for Esc after a typed key at its
-/// end: the steps of the core alone, with no write of the runtime.
+/// end: the steps of their messages, whose commands wait, with no write of the runtime.
 fn cost_of_a_save(n: usize) -> (usize, Cost, Cost) {
     let (mut a, root, len) = at_the_end(n, "save");
     key(&mut a, KeyCode::Char('i'));
     key(&mut a, KeyCode::End);
     key(&mut a, KeyCode::Char('x'));
-    let (save, ()) = cost_of(|| a.alone(files::save));
+    let save_msg = Msg::docs(PlainMsg::Editor(EditorPlain::Save));
+    let (save, ()) = cost_of(|| a.send_waiting(save_msg));
     a.settle();
     key(&mut a, KeyCode::Char('y'));
     let at = a.now();
     let esc = Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    let (esc, cmds) = cost_of(|| a.alone(|app, _| step::update(app, esc, at)));
-    a.perform_now(cmds);
+    let (esc, ()) = cost_of(|| a.send_waiting_at(esc, at));
+    a.settle();
     assert!(
         fs::read_to_string(root.join(A))
             .unwrap()

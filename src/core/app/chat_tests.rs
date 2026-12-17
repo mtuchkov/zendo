@@ -1,5 +1,4 @@
 use super::{input, take_attach, take_message, take_text};
-use crate::agent::Attachment;
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
@@ -8,6 +7,7 @@ use crate::core::app::{
 };
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::chat_input::window;
+use crate::core::shared::agent::Attachment;
 use crate::core::{agent, agent as core_agent, images, transcript};
 use std::path::PathBuf;
 

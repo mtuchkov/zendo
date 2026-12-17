@@ -2,6 +2,7 @@
 //! in an order that the start does not choose (CORE-7).
 
 use crate::common;
+use zendo::core::app::query;
 
 use common::{app, draw, repo};
 use std::fs;
@@ -32,7 +33,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     fs::write(root.join(A), "# A\n\nnewest\n").unwrap();
     let mut a = app(&root);
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(A)),
         "the newest note at the first start"
     );
@@ -43,7 +44,10 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     a.quit();
     assert!(a.settle_quit());
     assert!(
-        a.state.session_docs.values().any(|doc| doc.path == B),
+        query::state(&a)
+            .session_docs
+            .values()
+            .any(|doc| doc.path == B),
         "the session keeps its last document"
     );
     drop(a);
@@ -51,7 +55,7 @@ async fn the_start_does_not_open_a_last_document_that_is_gone() {
     let mut a = app(&root);
     let screen = draw(&mut a, 120, 30).join("\n");
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(A)),
         "the last document is gone: the newest note\n{screen}"
     );
@@ -83,7 +87,7 @@ async fn the_start_in_a_worktree_session_does_not_open_a_last_document_that_is_g
     }
     let screen = draw(&mut a, 120, 30).join("\n");
     assert_ne!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(format!(".worktrees/1/{B}"))),
         "a document that the worktree does not have is open"
     );

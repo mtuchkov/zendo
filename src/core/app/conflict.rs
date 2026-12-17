@@ -4,8 +4,8 @@
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::conflicts::{Msg as ConflictsMsg, Side, Versions};
+use crate::core::shared::disk::Stamp;
 use crate::core::{docs, status, ui, writes};
-use crate::docs::disk;
 use std::collections::BTreeMap;
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
@@ -33,11 +33,7 @@ pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
 }
 
 /// The backups that a look found (WRITE-23, WRITE-28).
-pub(crate) fn backups_seen(
-    app: &mut App,
-    cmds: &mut Commands,
-    backups: BTreeMap<PathBuf, disk::Stamp>,
-) {
+pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: BTreeMap<PathBuf, Stamp>) {
     conflicts_msg(app, cmds, ConflictsMsg::Seen(backups));
 }
 
@@ -85,8 +81,8 @@ fn page_conflict(app: &mut App, cmds: &mut Commands, up: bool) {
 
 /// The words for the terminal after the exit: the files that another program deleted after their
 /// write failed, which the one more try wrote again (S76-17, S76-22, S76-24). The screen is gone
-/// when the exit ends.
-pub fn exit_words(app: &App) -> Option<String> {
+/// when the exit ends. The runtime and the tests read it through `query::exit_words` (CORE-3).
+pub(crate) fn exit_words(app: &App) -> Option<String> {
     let again = app.docs.writes().view().again;
     let names: Vec<String> = again
         .iter()

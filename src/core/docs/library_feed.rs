@@ -5,8 +5,8 @@
 use super::{Docs, Out};
 use crate::core::library::{Msg, News, Out as LibraryOut};
 use crate::core::shared::At;
+use crate::core::shared::note::Note;
 use crate::core::{editor, library, shared};
-use crate::docs::notes::Note;
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};

@@ -3,7 +3,7 @@
 //! children: the hover (NAV-11), the occurrences (NAV-28) and the comments of documentation
 //! (FILES-120). The root asks the server and opens the places (`app/code_nav.rs`); more places show
 //! in the Symbols tab of the find panel (NAV-6, `app/code_search.rs`).
-use crate::lsp::client::{CallItem, Kind};
+use crate::core::shared::lsp::client::{CallItem, Kind};
 use std::path::{Path, PathBuf};
 
 pub mod comments;

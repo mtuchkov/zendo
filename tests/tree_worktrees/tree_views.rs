@@ -1,5 +1,4 @@
 //! The view strip of the file tree and the Notes view (docs/zendo/files/files-view-column.md).
-
 use crate::common;
 use common::{app, key, repo};
 use ratatui::Terminal;
@@ -12,9 +11,10 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use zendo::core::app::{Focus, Mode, info, tree as app_tree, wake};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, info, wake};
+use zendo::core::shared::tree::View;
 use zendo::core::tree as core_tree;
-use zendo::docs::tree::View;
 use zendo::runtime::Driver as App;
 
 const STRUCTURE: &str = "[project]\nname = \"x\"\n[[entry]]\npath = \"docs/design\"\nmain = true\n";
@@ -113,7 +113,7 @@ async fn the_views_stand_in_a_strip() {
     );
     let (_, x, y) = s[2];
     click(&mut a, x, y);
-    assert_eq!(a.docs.tree_view().view, View::Text);
+    assert_eq!(query::docs(&a).tree_view().view, View::Text);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -166,17 +166,22 @@ async fn a_click_on_a_letter_keeps_the_view() {
     let (root, mut a) = tree_app("tree-strip-keep");
     let (_, x, y) = strip(&mut a)[1];
     click(&mut a, x, y);
-    assert_eq!(a.docs.tree_view().view, View::Docs);
+    assert_eq!(query::docs(&a).tree_view().view, View::Docs);
     a.scan_tree();
-    a.step(app_tree::apply_tree_view);
+    // The structure comes again, as while zendo runs: the tree takes the view of the state.
+    a.load_structure();
     assert_eq!(
-        a.docs.tree_view().view,
+        query::docs(&a).tree_view().view,
         View::Docs,
         "the view stays while zendo runs"
     );
     let mut b = app(&root);
     b.toggle_tree();
-    assert_eq!(b.docs.tree_view().view, View::Structure, "a new start");
+    assert_eq!(
+        query::docs(&b).tree_view().view,
+        View::Structure,
+        "a new start"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -210,7 +215,11 @@ async fn v_shows_the_hint_for_2_5_seconds() {
         .map(|(r, _)| *r)
         .unwrap();
     click(&mut a, r.x + 3, r.y);
-    assert_eq!(a.docs.tree_view().view, View::Text, "a click on a name");
+    assert_eq!(
+        query::docs(&a).tree_view().view,
+        View::Text,
+        "a click on a name"
+    );
     assert!(
         rows(&screen(&mut a)).join("\n").contains("S structure"),
         "a click does not close the hint"
@@ -238,7 +247,7 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     rest.instant += Duration::from_millis(300);
     a.send_at(Msg::Tick, rest);
     assert!(
-        a.docs
+        query::docs(&a)
             .tree_view()
             .hint_until
             .is_some_and(|t| rest.instant < t),
@@ -255,7 +264,7 @@ async fn the_end_of_the_view_hint_is_a_wake() {
     after.instant = wake.unwrap();
     a.send_at(Msg::Tick, after);
     assert!(
-        a.docs
+        query::docs(&a)
             .tree_view()
             .hint_until
             .is_none_or(|t| after.instant >= t)
@@ -284,7 +293,11 @@ async fn the_notes_view_lists_the_notes_by_age() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(
-        (a.docs.tree_view().view, a.focus, a.docs.writer().mode()),
+        (
+            query::docs(&a).tree_view().view,
+            query::focus(&a),
+            query::docs(&a).writer().mode()
+        ),
         (View::Notes, Focus::Tree, Mode::Read)
     );
     let b = screen(&mut a);
@@ -314,7 +327,7 @@ async fn the_notes_view_lists_the_notes_by_age() {
     assert!(today < t && t < older && older < o, "{text}");
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.library_view().current.cloned(),
+        query::docs(&a).library_view().current.cloned(),
         Some(root.join("docs/notes/2026-11-18-today.md"))
     );
     let _ = fs::remove_dir_all(&root);
@@ -325,9 +338,13 @@ async fn the_notes_view_lists_the_notes_by_age() {
 async fn o_opens_the_notes_view() {
     let root = repo("tree-o", &files());
     let mut a = app(&root);
-    assert!(!a.state.tree);
+    assert!(!query::state(&a).tree);
     key(&mut a, KeyCode::Char('o'));
-    assert!(a.state.tree && a.docs.tree_view().view == View::Notes && a.focus == Focus::Tree);
+    assert!(
+        query::state(&a).tree
+            && query::docs(&a).tree_view().view == View::Notes
+            && query::focus(&a) == Focus::Tree
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -340,7 +357,10 @@ async fn the_notes_view_has_no_fold_buttons() {
     assert!(a.screen().tree_fold().is_empty());
     key(&mut a, KeyCode::Char('*'));
     key(&mut a, KeyCode::Char('n'));
-    assert!(a.docs.writer().float().is_some(), "n writes a new note");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "n writes a new note"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -475,10 +495,11 @@ async fn the_hint_dims_the_tree() {
 #[tokio::test]
 async fn a_picked_view_is_kept_in_the_state() {
     let (root, mut a) = tree_app("tree-view-kept");
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Notes));
-    assert_eq!(a.state.tree_view, View::Notes.name());
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Docs));
-    assert_eq!(a.state.tree_view, View::Docs.name());
+    a.tree(core_tree::Msg::ShowView(View::Notes));
+    assert_eq!(query::state(&a).tree_view, View::Notes.name());
+    a.tree(core_tree::Msg::ShowView(View::Docs));
+
+    assert_eq!(query::state(&a).tree_view, View::Docs.name());
     a.settle();
     let saved = fs::read_to_string(root.join(".zendo/db.json")).unwrap_or_default();
     assert!(

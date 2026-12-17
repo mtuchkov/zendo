@@ -1,18 +1,21 @@
 //! Jumps inside a document (docs/zendo/panes/jumps.md): a link to a place of the open document
 //! moves the cursor there, and a back button at that line, or `alt-left`, leads back.
 use crate::common;
+use crate::common::session_key;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::agent;
 use zendo::core::agent::Msg as AgentMsg;
 use zendo::core::app::jumps::landing as last_jump;
-use zendo::core::app::{Focus, Mode, ViewMsg, fit, float, note_tabs};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs};
+use zendo::core::shared::agent;
+
+use zendo::core::editor;
 use zendo::core::editor::Msg as EditorMsg;
-use zendo::core::{app as core_app, editor};
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -68,7 +71,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    fit::shown(a, editor::Pass::Front).text[a.docs.writer().view().row()]
+    fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().view().row()]
         .trim()
         .to_string()
 }
@@ -102,7 +105,7 @@ async fn a_link_inside_the_document_jumps_and_the_button_leads_back() {
     let mut a = on(&root, "docs/a.md");
     ctrl_click(&mut a, "the assignment", 3);
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .unwrap()
@@ -154,7 +157,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     let mut a = on(&root, "docs/b.md");
     ctrl_click(&mut a, "it", 0);
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .unwrap()
@@ -168,7 +171,7 @@ async fn a_heading_of_another_document_opens_at_the_heading() {
     );
     ctrl_click(&mut a, "nothing", 2);
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|f| f.contains("#nothing is not found"))
@@ -262,16 +265,20 @@ async fn a_jump_past_the_end_has_its_button_at_the_last_line() {
 async fn the_float_has_no_jumps() {
     let root = scratch("float");
     let mut a = on(&root, "docs/a.md");
-    a.step(float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     write_lines(&mut a, &["# F", "", "## Part", "", "see [part](#part)"]);
-    let row = a.docs.writer().editor().row;
+    let row = query::docs(&a).writer().editor().row;
     a.editor(EditorMsg::Cursor { row, col: 6 });
     a.save();
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float stays"
+    );
     assert!(last_jump(&a).is_none());
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|f| f.contains("not from the float")),
@@ -305,7 +312,7 @@ async fn a_link_to_the_open_document_keeps_write_mode() {
     key(&mut a, KeyCode::Char('i'));
     a.editor(EditorMsg::Cursor { row: 2, col: 6 });
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -316,13 +323,16 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     let mut a = on(&root, "docs/a.md");
     a.open_panel();
     a.on_agent(agent::Event::Text {
-        key: core_app::session_key(0),
+        key: session_key(0),
         text: "see docs/a.md please".into(),
     });
     a.tick();
     draw(&mut a, 120, 30);
     a.focus_on(Focus::Claude);
-    let rows = a.agent.view().rows(a.agent.threads()).texts();
+    let rows = query::agent(&a)
+        .view()
+        .rows(query::agent(&a).threads())
+        .texts();
     let row = rows
         .iter()
         .position(|r| r.contains("docs/a.md please"))
@@ -331,6 +341,6 @@ async fn a_link_to_the_open_document_from_the_transcript_focuses_the_note() {
     a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
     a.agent_msg(AgentMsg::View(ViewMsg::Place { row, col }));
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     let _ = fs::remove_dir_all(&root);
 }

@@ -47,6 +47,7 @@ impl Msg {
             Msg::Rekey(_) => "Rekey",
             Msg::Docs(_) => "Docs",
             Msg::Lsp(_) => "Lsp",
+            Msg::Ending(_) => "Ending",
             // The messages that `kind` names itself.
             Msg::Key(_)
             | Msg::Paste(_)

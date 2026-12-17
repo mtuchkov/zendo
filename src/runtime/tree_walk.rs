@@ -11,7 +11,8 @@
 //!
 //! The walks read the disk, so they are of the runtime, beside the watch of the tree that keeps
 //! them (`tree_watch.rs`) and the scans with git (`tree_git.rs`) (CORE-1).
-use crate::docs::tree::{Scan, Want, is_text};
+use crate::core::shared::tree::{Scan, Want};
+use crate::docs::tree::is_text;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;

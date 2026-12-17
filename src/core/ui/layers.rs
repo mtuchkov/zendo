@@ -4,6 +4,7 @@
 use super::{App, Body, Focus, Pass, Rect, Rows};
 use crate::core::app;
 use crate::core::app::overlays::Overlay;
+use crate::core::app::query;
 use crate::core::app::{info, syntax_question as app_syntax_question};
 
 /// One overlay and its area on the screen.
@@ -15,7 +16,7 @@ pub struct Layer {
 
 /// The layers of the open overlays, from the bottom of the stack to the top.
 pub(super) fn layers(app: &App, pass: Pass, screen: Rect, rows: Option<&Rows>) -> Vec<Layer> {
-    app.overlays
+    query::overlays(app)
         .bottom_up()
         .map(|overlay| Layer {
             overlay,
@@ -30,14 +31,13 @@ fn area_of(app: &App, pass: Pass, overlay: Overlay, screen: Rect, rows: Option<&
         // The find panel stands in the main area, between the top line and the rule.
         Overlay::Find => super::find::find_rect(rows.map_or(screen, |rows| rows.main)),
         // The float stands over the note pane of the screen behind it (FLOAT-8).
-        Overlay::Float => app
-            .docs
+        Overlay::Float => query::docs(app)
             .writer()
             .seen(pass)
             .float()
             .map_or(screen, |float| float.rect),
         // The help over the float takes the screen; the other one leaves the status bar free.
-        Overlay::Help if app.overlays.over(Overlay::Help, Overlay::Float) => {
+        Overlay::Help if query::overlays(app).over(Overlay::Help, Overlay::Float) => {
             super::overlay_keys::help_rect(app, &t, screen)
         }
         Overlay::Help => super::overlay_keys::help_rect(

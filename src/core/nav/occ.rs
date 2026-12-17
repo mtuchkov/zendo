@@ -3,7 +3,7 @@
 //! occurrences that show. The root reads the cursor and asks the server
 //! (`code_occurrences.rs`); the view gives the marks of the occurrences, which the screen gives
 //! their backgrounds.
-use crate::lsp::client::{Access, Occurrence};
+use crate::core::shared::lsp::client::{Access, Occurrence};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::mem;

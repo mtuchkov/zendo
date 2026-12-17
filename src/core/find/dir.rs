@@ -1,13 +1,12 @@
 //! The order dir of the find panel: one row for each file, in the order of the paths, with the
 //! match in its path and up to two lines of the matches in its text (FIND-62, FIND-68, FIND-69).
-use super::{
-    FindMode, Of, PathBuf, Reverse, Row, Rows, Wanted, find_member, find_rows, grep, in_modes,
-};
+use super::{FindMode, Of, PathBuf, Reverse, Row, Rows, Wanted, find_member, find_rows, in_modes};
+use crate::core::shared::find_grep;
 use std::collections::BTreeMap;
 
 /// The files of dir before their rows, in the order of the paths that the query matches, then of
 /// the whole paths: whether the path matches, and the matches in the text.
-type Found<'a> = BTreeMap<(PathBuf, &'a PathBuf), (bool, Option<&'a grep::Hit>)>;
+type Found<'a> = BTreeMap<(PathBuf, &'a PathBuf), (bool, Option<&'a find_grep::Hit>)>;
 
 /// The rows of dir: the files of the pages that came, in the order of the paths component by
 /// component, a note of the notes repo as `notes/…` and beside a file of the same path; the worker
@@ -92,11 +91,11 @@ fn marks(re: &regex::Regex, path: &str) -> Vec<(usize, usize)> {
 
 /// What marks the match in a path for the ask: the expression of `[.*]`, else each word, without
 /// regard to letter case; nothing for an ID or a tag (FIND-9, FIND-45, FIND-68).
-fn path_mark(ask: &grep::Ask) -> Option<regex::Regex> {
+fn path_mark(ask: &find_grep::Ask) -> Option<regex::Regex> {
     let (q, regex) = match ask {
-        grep::Ask::Text { query, regex } => (query.as_str(), *regex),
-        grep::Ask::Lines(q) => (q.as_str(), false),
-        grep::Ask::Id { .. } | grep::Ask::Tag(_) => return None,
+        find_grep::Ask::Text { query, regex } => (query.as_str(), *regex),
+        find_grep::Ask::Lines(q) => (q.as_str(), false),
+        find_grep::Ask::Id { .. } | find_grep::Ask::Tag(_) => return None,
     };
     let pattern = if regex {
         q.to_string()

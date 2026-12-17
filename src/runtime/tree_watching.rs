@@ -9,7 +9,6 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use super::tree_watcher::{Backend, Heard, Refused, Started};
-use crate::core::app::Msg;
 use crate::core::{status, watch_limit};
 use std::{mem, thread};
 
@@ -17,6 +16,14 @@ use std::{mem, thread};
 const QUIET: Duration = Duration::from_millis(100);
 /// ...but at most this long after the change (FILES-101).
 const CAP: Duration = Duration::from_secs(1);
+
+/// What the watch tells the core, each to its owner (ADR 0043): the stop at the limit of the
+/// watches (FILES-104), or a failure (FAIL-1).
+#[derive(Debug)]
+pub(super) enum Told {
+    Limit(watch_limit::Msg),
+    Failed(status::Msg),
+}
 
 /// What a wait of the watch heard.
 pub(super) enum Woke {
@@ -69,7 +76,7 @@ impl Watching {
     /// again (FILES-117), after the watches of the folders that went end, so that a watch that
     /// holds the inode of a folder moved to another path ends first. A folder that kept its watch
     /// keeps one watch: inotify adds the mask to the watch of the inode, which the limit counted.
-    pub fn follow(&mut self, folders: &BTreeSet<PathBuf>, whole: bool) -> (Option<Msg>, Vec<PathBuf>) {
+    pub fn follow(&mut self, folders: &BTreeSet<PathBuf>, whole: bool) -> (Option<Told>, Vec<PathBuf>) {
         if self.limited.is_some() && !self.may_start_again(|| folders.len()) {
             return (None, Vec::new());
         }
@@ -112,15 +119,15 @@ impl Watching {
     }
 
     /// The limit stopped the watch: no watch until the limit grows; the walk goes on.
-    fn stop(&mut self, folders: usize) -> Option<Msg> {
+    fn stop(&mut self, folders: usize) -> Option<Told> {
         (self.on, self.watched) = (None, BTreeSet::new());
         let limit = (self.backend.limit)();
         self.limited = Some(limit);
-        Some(Msg::WatchLimit(watch_limit::Msg::Heard { folders, limit }))
+        Some(Told::Limit(watch_limit::Msg::Heard { folders, limit }))
     }
 
-    fn fail(&mut self, why: String) -> Option<Msg> {
-        (!mem::replace(&mut self.told, true)).then_some(Msg::Status(status::Msg::TreeWatchFailed(why)))
+    fn fail(&mut self, why: String) -> Option<Told> {
+        (!mem::replace(&mut self.told, true)).then_some(Told::Failed(status::Msg::TreeWatchFailed(why)))
     }
 
     /// Waits until a change, at most `most`; the changes of a burst come as one.

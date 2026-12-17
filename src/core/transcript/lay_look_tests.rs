@@ -2,7 +2,7 @@
 //! of the transcript, with no theme (MODEL-7). A step that must change no screen keeps this text;
 //! the property tests of the layout compare it with itself and do not see a wrong hue.
 use super::{Blocks, Hue, Ink, Item, Row, after, agent_laid, item_inked, markdown};
-use crate::agent::{Question, ToolInfo, ToolState};
+use crate::core::shared::agent::{Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
 use crate::core::transcript::Thread;
 use crate::text::highlight::Kind;
@@ -226,7 +226,7 @@ fn the_look_of_the_items_is_written_out() {
 
 /// The rows after the items of a turn of each kind, at the width 40.
 fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
-    use crate::session::State;
+    use crate::core::shared::session::State;
     let now = Instant::now();
     let turn = |items: Vec<Item>, news| {
         let mut th = Thread { busy: Some(now), news, ..Thread::default() };

@@ -30,15 +30,20 @@ mod report;
 mod skill_tests;
 #[path = "app_graph/tea.rs"]
 mod tea;
+#[path = "app_graph/tea_alone.rs"]
+mod tea_alone;
 #[path = "app_graph/tea_flat.rs"]
 mod tea_flat;
 #[path = "app_graph/tea_paths.rs"]
 mod tea_paths;
+#[path = "app_graph/tea_test_paths.rs"]
+mod tea_test_paths;
 #[path = "app_graph/tea_tests.rs"]
 mod tea_tests;
 
 use edges::{Edge, EdgeKind};
 use nodes::{Index, Node, Source};
+use tea_test_paths::{files_in, integration};
 
 /// The baseline of the keys.
 const BASELINE: &str = "tests/graph-baseline.toml";
@@ -88,9 +93,12 @@ pub struct Graph {
     pub kept: BTreeSet<String>,
     pub delegations: BTreeSet<Edge>,
     pub seam: BTreeSet<usize>,
+    /// The items of `core::app::query` that close the door of the seam (CORE-3), by name.
+    pub closers: Vec<String>,
 }
 
-/// The graph of `sources`, with `tests`, the unit tests of the core, for the TEA keys.
+/// The graph of `sources`, with `tests`, the unit tests of the core and of the runtime and the
+/// integration tests, for the TEA keys.
 pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     let index = Index::of(sources);
     let models = models(&index, sources);
@@ -109,6 +117,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     };
     graph.delegations = delegations::delegations(&graph, &index, sources);
     graph.seam = tea_paths::seam_of(&graph, &index, sources);
+    graph.closers = tea_paths::closers_of_the_door(&graph, &index, sources);
     graph.tea = tea::keys(&graph, &index, sources, tests);
     graph
 }
@@ -296,21 +305,17 @@ fn sources() -> Vec<Source> {
     ungated(files().iter().map(|f| source(f)).collect())
 }
 
-/// The unit tests of the core: the files `*_tests.rs` of `src/core`, sorted.
+/// The tests of the TEA keys: the files `*_tests.rs` of `src/core` and of `src/runtime`, and the
+/// integration tests, the files `*.rs` of `tests/`, sorted.
 fn tests() -> Vec<Source> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        for path in fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
-            if path.is_dir() {
-                walk(&path, out);
-            } else if path.to_string_lossy().ends_with("_tests.rs") {
-                out.push(path);
-            }
-        }
-    }
-    let mut files = Vec::new();
-    walk(Path::new("src/core"), &mut files);
-    files.sort();
-    files.iter().map(|f| source(f)).collect()
+    let unit = |path: &Path| path.to_string_lossy().ends_with("_tests.rs");
+    let rust = |path: &Path| path.extension().is_some_and(|x| x == "rs");
+    let units = ["src/core", "src/runtime"].map(|dir| files_in(Path::new(dir), &unit));
+    let units = units.iter().flatten().map(|f| source(f));
+    let programs = files_in(Path::new("tests"), &rust);
+    units
+        .chain(programs.iter().map(|f| integration(f)))
+        .collect()
 }
 
 /// `sources` without the modules that only the unit tests declare (`#[cfg(test)] mod x;`) and
@@ -386,7 +391,14 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         wrong.is_empty(),
         "has or implements into free code: {wrong:?}"
     );
-    let failures = failure::check(&table, &keys, &graph, &report::listed(&before));
+    let mut failures = failure::check(&table, &keys, &graph, &report::listed(&before));
+    if !failures.is_empty() && !graph.closers.is_empty() {
+        // The door of the queries is closed: each call of the runtime into it counts (CORE-3).
+        let names = graph.closers.join(", ");
+        failures.push(format!(
+            "the door of core::app::query is closed by: {names}"
+        ));
+    }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
     let written = fs::read_to_string("tests/app-graph.md").unwrap_or_default();
     assert_eq!(

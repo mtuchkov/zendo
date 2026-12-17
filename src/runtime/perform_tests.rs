@@ -1,25 +1,30 @@
 //! The commands on real files, each test in a folder of its own.
 use crate::core::app::SafeCmd;
+use crate::core::app::query;
 use std::path::{Path, PathBuf};
 
 use super::{Context, keys_now, perform};
 use crate::core::app::new::tests;
 use crate::core::app::{
-    BaseHash, Cmd, Commands, FileOp, Msg, Refusal, Visible, attention as app_attention, step,
+    BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
 };
 use crate::core::rekey::KeyTarget;
 use crate::core::{
-    app, attention as core_attention, conflicts, docs, library, rekey, shared, tips, work, writes,
+    agent, agent_log, app, attention as core_attention, background, conflicts, copies, docs, fonts,
+    library, link_open, rekey, shared, syntax_ask, tips, work, writes,
 };
+use crate::runtime::perform_backup::reconcile;
+use crate::runtime::perform_fonts;
+use crate::runtime::perform_link::link_open;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;
 use crate::text::loglet::Loglet;
-use crate::text::ot;
+use crate::text::{clipboard, ot};
 use crate::{atomic, testing};
 use std::collections::BTreeMap;
 use std::fs::Permissions;
 use std::sync::mpsc;
-use std::{fs, process, thread};
+use std::{fs, io, process, thread};
 
 /// A clean folder for the files of the test `name`, in the folder of the test.
 fn folder(name: &str) -> PathBuf {
@@ -43,6 +48,19 @@ fn one(dir: &Path, command: Cmd) -> Msg {
     messages.remove(0)
 }
 
+/// The answers of the writes to `write`, as the function of the writes gives them: with no wrap
+/// into the docs group (ADR 0043, COMP-6).
+fn writes_to(write: writes::Cmd, context: &Context) -> Vec<writes::News> {
+    super::files::write_note(context, write)
+}
+
+/// The one answer of the writes to `write` in the folder `dir`.
+fn written(dir: &Path, write: writes::Cmd) -> writes::News {
+    let mut answers = writes_to(write, &context(dir));
+    assert_eq!(answers.len(), 1, "one answer for one command (COMMAND-2)");
+    answers.remove(0)
+}
+
 fn done(dir: &Path, op: FileOp) -> Result<Option<String>, Refusal> {
     match one(dir, Cmd::File(op)) {
         Msg::FileDone { result, .. } => result,
@@ -58,25 +76,25 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     let context = context(&dir);
     let write = |body: &str, base: Option<&str>, new| {
-        perform(
-            Cmd::docs(writes::Cmd::Write {
+        writes_to(
+            writes::Cmd::Write {
                 path: asked.clone(),
                 body: body.into(),
                 base: base.map(BaseHash::of),
                 queued: false,
                 new,
-            }),
+            },
             &context,
         )
     };
     assert!(
-        matches!(&write("mine\n", None, true)[..], [Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *path == asked),
+        matches!(&write("mine\n", None, true)[..], [writes::News::Written { path, result: Ok(_) }] if *path == asked),
         "no file is there: the name of the core"
     );
     fs::write(&asked, "theirs\n").unwrap();
     let answers = write("mine\n", None, true);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        matches!(&answers[..], [writes::News::Placed { asked: a, at }, writes::News::Written { path, result: Ok(_) }] if *a == asked && *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(
@@ -89,7 +107,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     // A write that waited in the queue with the first name goes to the file of the note.
     let answers = write("mine two\n", Some("mine\n"), false);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *path == free),
+        matches!(&answers[..], [writes::News::Written { path, result: Ok(_) }] if *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&asked).unwrap(), "theirs\n");
@@ -105,7 +123,7 @@ fn a_new_note_gets_a_free_name_when_a_file_is_there() {
     );
     let answers = write("theirs two\n", Some("theirs\n"), false);
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *path == asked),
+        matches!(&answers[..], [writes::News::Written { path, result: Ok(_) }] if *path == asked),
         "{answers:?}"
     );
     assert_eq!(fs::read_to_string(&free).unwrap(), "mine two\n");
@@ -120,30 +138,30 @@ fn a_write_over_a_changed_file_does_not_happen() {
     let dir = folder("write-base");
     let path = dir.join("a.md");
     let write = |body: &str, base: Option<&str>| {
-        one(
+        written(
             &dir,
-            Cmd::docs(writes::Cmd::Write {
+            writes::Cmd::Write {
                 path: path.clone(),
                 body: body.into(),
                 base: base.map(BaseHash::of),
                 queued: false,
                 new: false,
-            }),
+            },
         )
     };
     assert!(
-        matches!(write("one\n", None), Msg::Docs(docs::News::Writes(writes::News::Written { result: Ok(text), .. })) if text == "one\n"),
+        matches!(write("one\n", None), writes::News::Written { result: Ok(text), .. } if text == "one\n"),
         "a new file"
     );
     assert!(
-        matches!(write("two\n", Some("one\n")), Msg::Docs(docs::News::Writes(writes::News::Written { result: Ok(text), .. })) if text == "two\n")
+        matches!(write("two\n", Some("one\n")), writes::News::Written { result: Ok(text), .. } if text == "two\n")
     );
     fs::write(&path, "outside\n").unwrap();
     assert!(
-        matches!(write("three\n", Some("two\n")), Msg::Docs(docs::News::Writes(writes::News::Outside { disk, .. })) if disk == "outside\n")
+        matches!(write("three\n", Some("two\n")), writes::News::Outside { disk, .. } if disk == "outside\n")
     );
     assert!(
-        matches!(write("mine\n", None), Msg::Docs(docs::News::Writes(writes::News::Outside { disk, .. })) if disk == "outside\n"),
+        matches!(write("mine\n", None), writes::News::Outside { disk, .. } if disk == "outside\n"),
         "a file that the core does not know"
     );
     assert_eq!(
@@ -155,10 +173,7 @@ fn a_write_over_a_changed_file_does_not_happen() {
     assert!(
         matches!(
             write("back\n", Some("outside")),
-            Msg::Docs(docs::News::Writes(writes::News::Written {
-                result: Ok(_),
-                ..
-            }))
+            writes::News::Written { result: Ok(_), .. }
         ),
         "a file that is gone takes the write"
     );
@@ -176,19 +191,19 @@ fn a_failed_write_of_a_document_keeps_the_file() {
     let path = dir.join("a.md");
     fs::write(&path, "one\n").unwrap();
     fs::set_permissions(&dir, Permissions::from_mode(0o555)).unwrap();
-    let answer = one(
+    let answer = written(
         &dir,
-        Cmd::docs(writes::Cmd::Write {
+        writes::Cmd::Write {
             path: path.clone(),
             body: "two\n".into(),
             base: Some(BaseHash::of("one\n")),
             queued: false,
             new: false,
-        }),
+        },
     );
     fs::set_permissions(&dir, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Writes(writes::News::Written { result: Err(error), .. })) if error.starts_with("a.md: ")),
+        matches!(&answer, writes::News::Written { result: Err(error), .. } if error.starts_with("a.md: ")),
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "one\n");
@@ -503,16 +518,16 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
 }
 
 /// A write of `body` over `path` with the base of the text `base`.
-fn write_over(path: &Path, body: &str, base: Option<&str>) -> Msg {
-    one(
+fn write_over(path: &Path, body: &str, base: Option<&str>) -> writes::News {
+    written(
         path.parent().unwrap(),
-        Cmd::docs(writes::Cmd::Write {
+        writes::Cmd::Write {
             path: path.to_path_buf(),
             body: body.into(),
             base: base.map(BaseHash::of),
             queued: false,
             new: false,
-        }),
+        },
     )
 }
 
@@ -525,7 +540,7 @@ fn file_that_is_not_utf8_is_not_written_over() {
     fs::write(&path, b"caf\xE9 latin1\n").unwrap();
     let first = write_over(&path, "typed\n", None);
     assert!(
-        matches!(&first, Msg::Docs(docs::News::Writes(writes::News::Written { result: Err(error), .. })) if error.contains("UTF-8")),
+        matches!(&first, writes::News::Written { result: Err(error), .. } if error.contains("UTF-8")),
         "{first:?}"
     );
     let second = write_over(
@@ -534,13 +549,7 @@ fn file_that_is_not_utf8_is_not_written_over() {
         Some("caf\u{FFFD} latin1\n"),
     );
     assert!(
-        matches!(
-            &second,
-            Msg::Docs(docs::News::Writes(writes::News::Written {
-                result: Err(_),
-                ..
-            }))
-        ),
+        matches!(&second, writes::News::Written { result: Err(_), .. }),
         "{second:?}"
     );
     assert_eq!(fs::read(&path).unwrap(), b"caf\xE9 latin1\n");
@@ -560,19 +569,19 @@ fn write_after_a_failed_restore_is_refused() {
     assert!(
         matches!(
             &answer,
-            Msg::Docs(docs::News::Writes(writes::News::Waits { path: p })) if *p == path
+            writes::News::Waits { path: p } if *p == path
         ),
         "{answer:?}"
     );
-    let look = Cmd::docs(conflicts::Cmd::Look { path: path.clone() });
-    let looked = one(&dir, look);
+    let look = conflicts::Cmd::Look { path: path.clone() };
+    let looked = reconcile(&context(&dir), look);
     assert!(
         matches!(
             &looked,
-            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
+            conflicts::News::Found {
                 found: conflicts::Found::Both(_),
                 ..
-            }))
+            }
         ),
         "{looked:?}"
     );
@@ -588,7 +597,7 @@ fn change_of_the_new_lines_at_the_end_is_a_change() {
     fs::write(&path, "a").unwrap();
     let answer = write_over(&path, "a b\n", Some("a\n\n\n"));
     assert!(
-        matches!(&answer, Msg::Docs(docs::News::Writes(writes::News::Outside { disk, .. })) if disk == "a"),
+        matches!(&answer, writes::News::Outside { disk, .. } if disk == "a"),
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "a");
@@ -602,13 +611,7 @@ fn file_that_holds_the_body_takes_the_write() {
     fs::write(&path, "same\n").unwrap();
     let answer = write_over(&path, "same\n", Some("other\n"));
     assert!(
-        matches!(
-            &answer,
-            Msg::Docs(docs::News::Writes(writes::News::Written {
-                result: Ok(_),
-                ..
-            }))
-        ),
+        matches!(&answer, writes::News::Written { result: Ok(_), .. }),
         "{answer:?}"
     );
 }
@@ -619,6 +622,7 @@ fn open(dir: &Path, path: &Path) -> Msg {
         line: 0,
         lead: 0,
         height: 10,
+        margin: 2,
     };
     one(
         dir,
@@ -694,18 +698,18 @@ fn a_new_note_over_a_file_that_is_not_utf8_goes_beside_it() {
     let dir = folder("new-over-latin1");
     let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
     fs::write(&asked, b"caf\xE9\n").unwrap();
-    let answers = perform(
-        Cmd::docs(writes::Cmd::Write {
+    let answers = writes_to(
+        writes::Cmd::Write {
             path: asked.clone(),
             body: "mine\n".into(),
             base: None,
             queued: false,
             new: true,
-        }),
+        },
         &context(&dir),
     );
     assert!(
-        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { at, .. })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *at == free && *path == free),
+        matches!(&answers[..], [writes::News::Placed { at, .. }, writes::News::Written { path, result: Ok(_) }] if *at == free && *path == free),
         "{answers:?}"
     );
     assert_eq!(fs::read(&asked).unwrap(), b"caf\xE9\n");
@@ -818,24 +822,18 @@ fn a_save_of_another_file_does_not_follow_an_older_move() {
     };
     drop(moved(&note, &title, None));
     drop(moved(&c, &note, Some("renamed")));
-    let saved = perform(
-        Cmd::docs(writes::Cmd::Write {
+    let saved = writes_to(
+        writes::Cmd::Write {
             path: c.clone(),
             body: "# C mine\n".into(),
             base: Some(BaseHash::of("# C\n")),
             queued: false,
             new: false,
-        }),
+        },
         &context,
     );
     assert!(
-        matches!(
-            &saved[..],
-            [Msg::Docs(docs::News::Writes(writes::News::Written {
-                result: Ok(_),
-                ..
-            }))]
-        ),
+        matches!(&saved[..], [writes::News::Written { result: Ok(_), .. }]),
         "{saved:?}"
     );
     assert_eq!(
@@ -986,17 +984,15 @@ fn the_reads_of_the_settings_take_the_locks_of_the_runtime() {
         Some(b"tip"),
         theirs.as_bytes(),
         || {
-            perform(
-                Cmd::Tips {
-                    ask: tips::Cmd::Load(config.clone()),
-                    layers: Default::default(),
-                },
+            super::tips(
+                tips::Cmd::Load(config.clone()),
+                &Default::default(),
                 &context,
             )
         },
     );
     assert!(
-        matches!(&tips[..], [Msg::Tips(tips::Msg::Loaded(false))]),
+        matches!(tips, tips::Msg::Loaded(false)),
         "the whole config: {tips:?}"
     );
 }
@@ -1052,8 +1048,8 @@ fn the_head_of_the_delta_is_read_as_a_base() {
             root: dir.clone(),
             rev: None,
         };
-        match one(&dir, Cmd::docs(ask)) {
-            Msg::Docs(docs::News::Work(work::News::Read { read, .. })) => *read,
+        match super::files::work(&context(&dir), ask) {
+            work::News::Read { read, .. } => *read,
             other => panic!("not the text of a base: {other:?}"),
         }
     };
@@ -1173,11 +1169,11 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     let context = context(&dir);
     // The user turns the sound on in the app: off, then on, as the button does.
     let mut app = tests::app();
-    let mut cmds = Commands::default();
-    for _ in 0..2 {
-        app_attention::attention_msg(&mut app, &mut cmds, core_attention::Msg::ToggleSound);
-    }
-    let setting = cmds.root.iter().rev().find_map(|c| {
+    let toggle = || Msg::Attention(core_attention::Msg::ToggleSound);
+    let cmds: Vec<Cmd> = (0..2)
+        .flat_map(|_| step::update(&mut app, toggle(), testing::now()))
+        .collect();
+    let setting = cmds.iter().rev().find_map(|c| {
         if let Cmd::SetConfig { setting, .. } = c {
             Some(setting.clone())
         } else {
@@ -1185,7 +1181,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
         }
     });
     assert_eq!(
-        (app.attention.sound(), setting.clone()),
+        (query::attention(&app).sound(), setting.clone()),
         (true, Some(Setting::Sound(true)))
     );
     let held = atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
@@ -1218,8 +1214,11 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     for msg in set {
         step::update(&mut app, msg, testing::now());
     }
-    let shown = app.status.view().said.unwrap_or_default();
-    assert!(app.attention.sound(), "the sound stays on for the run");
+    let shown = query::status(&app).view().said.unwrap_or_default();
+    assert!(
+        query::attention(&app).sound(),
+        "the sound stays on for the run"
+    );
     assert!(
         shown.starts_with("sound on; not saved: ") && shown.contains("config.overrides.toml"),
         "{shown}"
@@ -1276,18 +1275,9 @@ fn a_change_of_a_team_key_goes_into_the_overrides() {
         keys: vec![key],
         word: "ask".into(),
     };
-    let got = perform(
-        Cmd::Rekey {
-            ask,
-            layers: Some(layers),
-        },
-        &context(&dir),
-    );
+    let got: rekey::Msg<()> = super::rekey(ask, true, &layers, &context(&dir));
     assert!(
-        matches!(
-            &got[..],
-            [Msg::Rekey(rekey::Msg::Written { result: Ok(_), .. })]
-        ),
+        matches!(got, rekey::Msg::Written { result: Ok(_), .. }),
         "{got:?}"
     );
     let over = fs::read_to_string(overrides_file(&config)).unwrap();
@@ -1332,18 +1322,9 @@ fn a_change_of_a_key_under_a_team_keymap_goes_into_the_overrides() {
         keys: vec![key],
         word: "ask".into(),
     };
-    let got = perform(
-        Cmd::Rekey {
-            ask,
-            layers: Some(layers),
-        },
-        &context(&dir),
-    );
+    let got: rekey::Msg<()> = super::rekey(ask, true, &layers, &context(&dir));
     assert!(
-        matches!(
-            &got[..],
-            [Msg::Rekey(rekey::Msg::Written { result: Ok(_), .. })]
-        ),
+        matches!(got, rekey::Msg::Written { result: Ok(_), .. }),
         "{got:?}"
     );
     let over = fs::read_to_string(overrides_file(&config)).unwrap_or_default();
@@ -1474,9 +1455,10 @@ fn a_decline_keeps_the_declined_extensions_of_the_run() {
     );
 }
 
-// SYNTAX-4, REPO-3: the search for the extensions without a syntax names the file that a decline
-// in zendo goes to, for the instructions of the agent: the overrides file while the repository
-// file sets `[highlight]`, else the config.
+// SYNTAX-4, REPO-3, ADR 0043: the search for the extensions without a syntax names the file that a
+// decline in zendo goes to, for the instructions of the agent: the overrides file while the
+// repository file sets `[highlight]`, else the config. The function of the question answers with
+// no wrap, and the arm of `perform` gives it the layers of the command and wraps it once.
 #[test]
 fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
     use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg};
@@ -1492,16 +1474,21 @@ fn the_search_of_the_syntaxes_names_the_file_of_a_decline() {
         ("width = 90\n", config.clone()),
     ] {
         let layers = team(&dir, team_text, None);
-        let ask = SyntaxCmd::FindUncovered {
+        let ask = || SyntaxCmd::FindUncovered {
             root: dir.join("no-repository"),
             declined: Vec::new(),
             key: "highlight",
             config: config.clone(),
         };
-        let got = one(&dir, Cmd::Syntax { ask, layers });
+        let got = super::syntax(ask(), &layers, &context(&dir));
         assert!(
-            matches!(&got, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file),
+            matches!(&got, SyntaxMsg::Found { file: f, .. } if *f == file),
             "{got:?}"
+        );
+        let wrapped = one(&dir, Cmd::Syntax { ask: ask(), layers });
+        assert!(
+            matches!(&wrapped, Msg::Syntax(SyntaxMsg::Found { file: f, .. }) if *f == file),
+            "{wrapped:?}"
         );
     }
 }
@@ -1542,11 +1529,20 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
         matches!(&answers[..], [Msg::AgentLog(agent_log::Msg::Failed(failure))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
+    // ADR 0043: the function of the log answers with the message of the log, with no wrap.
+    let failed = super::logged(&broken, agent_log::Cmd::Append(vec!["zendo: three".into()]));
+    assert!(
+        matches!(&failed, Some(agent_log::Msg::Failed(failure)) if failure.file == log),
+        "{failed:?}"
+    );
     let fine = folder("log-fine");
     fs::create_dir(fine.join(".zendo")).unwrap();
-    let answers = perform(append(&lines), &Context::new(fine.clone()));
+    let answers = super::logged(
+        &fine,
+        agent_log::Cmd::Append(lines.map(String::from).to_vec()),
+    );
     assert!(
-        answers.is_empty(),
+        answers.is_none(),
         "a line that zendo appends gives no message: {answers:?}"
     );
     let written = fs::read_to_string(fine.join(".zendo").join("agent.log")).unwrap();
@@ -1567,10 +1563,12 @@ fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
         force: false,
         label: "npm run dev".into(),
     };
-    let answers = perform(Cmd::Background(stop), &Context::new(dir.clone()));
+    // ADR 0043: the function of the background processes answers with their messages, with no
+    // wrap.
+    let answers = super::background(&dir, stop);
     let log = dir.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, .. }), Msg::Background(BgMsg::LogFailed(failure))] if failure.file == log && !failure.error.is_empty()),
+        matches!(&answers[..], [BgMsg::Refused { pgid: 1, .. }, BgMsg::LogFailed(failure)] if failure.file == log && !failure.error.is_empty()),
         "{answers:?}"
     );
     fs::remove_dir_all(dir).unwrap();
@@ -1580,15 +1578,14 @@ fn a_stop_whose_line_of_the_log_fails_tells_the_background_processes() {
 // zendo tried. The tools are a parameter: the test changes no variable of the process.
 #[test]
 fn a_copy_that_no_tool_takes_names_the_tools() {
-    use crate::core::copies;
     let tools: [(&str, &[&str]); 2] = [
         ("zendo-no-such-copy-tool", &[]),
         ("zendo-no-such-copy-tool-2", &["--in"]),
     ];
-    let answers = super::copied("hello", &tools);
+    let answer = super::copied("hello", &tools);
     assert!(
-        matches!(&answers[..], [Msg::Copies(copies::Msg::Failed { tools })] if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
-        "one failure that names the tools: {answers:?}"
+        matches!(&answer, Some(copies::Msg::Failed { tools }) if *tools == ["zendo-no-such-copy-tool", "zendo-no-such-copy-tool-2"]),
+        "one failure of the copies, with no wrap, that names the tools: {answer:?}"
     );
 }
 
@@ -1600,6 +1597,149 @@ fn a_copy_that_a_tool_takes_tells_nothing() {
     let exe = env::current_exe().expect("the program of the test");
     let tool = exe.to_str().expect("a path of text");
     let tools: [(&str, &[&str]); 2] = [("zendo-no-such-copy-tool", &[]), (tool, &["--list"])];
-    let answers = super::copied("hello", &tools);
-    assert!(answers.is_empty(), "{answers:?}");
+    let answer = super::copied("hello", &tools);
+    assert!(answer.is_none(), "{answer:?}");
 }
+
+// LINK-4, COMP-6, ADR 0043: the open of a web address answers with the news of the search of the
+// link, with no wrap of the root; the opener of the test takes the address.
+#[test]
+fn an_open_of_a_link_answers_the_search_of_the_link() {
+    use crate::core::link_open::{Cmd as LinkOpenCmd, News};
+    let context = Context {
+        opener: |_| Ok(()),
+        ..Context::default()
+    };
+    let news = link_open(LinkOpenCmd::Open("https://example.com".into()), &context);
+    assert!(
+        matches!(&news, News::Opened { target, failure: None } if target == "https://example.com"),
+        "{news:?}"
+    );
+}
+
+// CLAUDE-16, COMP-6, ADR 0043: the files of a paste answer with the news of the chat inputs, and
+// the agent group wraps them once into its own message; `perform` wraps the message of the group
+// into the message of the root.
+#[test]
+fn a_command_of_the_agent_group_answers_its_child() {
+    use crate::core::agent;
+    use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
+    let ask = || ChatCmd::DroppedFiles {
+        text: "no file".into(),
+    };
+    let dropped =
+        |news: &News| matches!(news, News::Dropped { text, files: None } if text == "no file");
+    let news = super::chat_input(ask(), &Context::default());
+    assert!(dropped(&news), "{news:?}");
+    let group = super::agent_group(agent::Cmd::ChatInput(ask()), &Context::default());
+    assert!(
+        matches!(&group[..], [agent::Msg::Chat(ChatMsg::News(news))] if dropped(news)),
+        "{group:?}"
+    );
+    let root = perform(Cmd::agent(ask()), &Context::default());
+    assert!(
+        matches!(&root[..], [Msg::Agent(agent::Msg::Chat(ChatMsg::News(news)))] if dropped(news)),
+        "{root:?}"
+    );
+}
+
+// WORK-12, COMP-6, ADR 0043: the input of a recap answers with the message of the jobs; with no
+// file that needs a recap there is no input.
+#[test]
+fn the_input_of_a_recap_answers_the_jobs() {
+    use crate::core::jobs::{Cmd as JobsCmd, Msg as JobsMsg};
+    use crate::core::recaps::{Cmd as RecapsCmd, News};
+    let dir = folder("recap-input");
+    let ask = JobsCmd::Recaps(RecapsCmd::Input {
+        candidates: Vec::new(),
+        auto: true,
+    });
+    let answer = super::jobs(ask, &context(&dir));
+    assert!(
+        matches!(
+            &answer,
+            JobsMsg::Read(News::Input {
+                auto: true,
+                input: None
+            })
+        ),
+        "{answer:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+// NOTE-35, COMP-6, ADR 0043: a new note over a file that is there answers through the dispatch of
+// `perform` with the place of the note before its write, each in the news of the docs group: the
+// core follows the file before it hears of the write.
+#[test]
+fn a_new_note_over_a_file_answers_its_place_before_its_write() {
+    let dir = folder("dispatch-placed");
+    let (asked, free) = (dir.join("a.md"), dir.join("a-2.md"));
+    fs::write(&asked, "theirs\n").unwrap();
+    let write = writes::Cmd::Write {
+        path: asked.clone(),
+        body: "mine\n".into(),
+        base: None,
+        queued: false,
+        new: true,
+    };
+    let answers = perform(Cmd::docs(write), &context(&dir));
+    assert!(
+        matches!(&answers[..], [Msg::Docs(docs::News::Writes(writes::News::Placed { asked: a, at })), Msg::Docs(docs::News::Writes(writes::News::Written { path, result: Ok(_) }))] if *a == asked && *at == free && *path == free),
+        "{answers:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+// ADR 0043, COMP-6: the type of each function that performs the commands of an owner holds only the
+// answers of that owner; a function that answers with a message of the root again does not build.
+const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
+const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
+const _: fn(&Context, work::Cmd) -> work::News = super::files::work;
+const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
+const _: fn(&Path, background::Cmd) -> Vec<background::Msg> = super::background;
+const _: fn(&Path, agent_log::Cmd) -> Option<agent_log::Msg> = super::logged;
+const _: fn(link_open::Cmd, &Context) -> link_open::News = link_open;
+
+// FONT-34, ADR 0043, COMP-6: a look at the fonts answers the font list with no wrap, and the
+// dispatch of `perform` wraps the answer once into the message of the root. The look runs where
+// FONT-34 lists nothing: no font in the folders and no recipe of the terminal.
+#[test]
+fn a_look_at_the_fonts_answers_the_font_list() {
+    let dir = folder("fonts-look");
+    let look = || fonts::Cmd::Look {
+        dirs: vec![dir.join("no-fonts")],
+        recipes: dir.join("no-recipes.toml"),
+        terminal: "none".into(),
+    };
+    let seen = perform_fonts::fonts(look(), &context(&dir).locks);
+    assert!(
+        matches!(&seen, fonts::Msg::Seen { installed, missing: true, works: false, current: None } if installed.is_empty()),
+        "no font and no recipe: {seen:?}"
+    );
+    let answers = perform(Cmd::Fonts(look()), &context(&dir));
+    assert!(
+        matches!(&answers[..], [Msg::Fonts(fonts::Msg::Seen { .. })]),
+        "{answers:?}"
+    );
+    fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+// ADR 0043, COMP-6: a command of the settings answers with the message of its owner only: the
+// tips, the question about the syntaxes, the change of a key and the font list.
+const _: fn(tips::Cmd, &layers::Sources, &Context) -> tips::Msg = super::tips;
+const _: fn(syntax_ask::Cmd, &layers::Sources, &Context) -> syntax_ask::Msg = super::syntax;
+const _: fn(rekey::Cmd, bool, &layers::Sources, &Context) -> rekey::Msg<()> = super::rekey;
+const _: fn(fonts::Cmd, &Path) -> fonts::Msg = perform_fonts::fonts;
+
+// ADR 0043, COMP-6: a command of the root answers with the data of a message of the root, and only
+// the arm of `perform` builds that message: no function of a command of the root can build the
+// message of a child.
+const _: fn(&Path, Own, &str) -> io::Result<()> = super::write_own;
+const _: fn(&Context, &FileOp) -> Result<Option<String>, Refusal> = super::file;
+const _: fn(&Context, &Path, &layers::Sources, &Setting) -> Option<String> = super::set_config;
+const _: fn(PasteInto) -> super::Pasted = super::read_clipboard;
+
+// ADR 0043, COMP-6: a copy that no tool takes answers the copies only, through the sink of the
+// worker of the copies.
+const _: fn(&str, &[clipboard::Tool]) -> Option<copies::Msg> = super::copied;

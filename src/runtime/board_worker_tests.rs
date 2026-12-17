@@ -4,9 +4,11 @@ use std::sync::mpsc;
 
 use super::{Cursor, JournalWorker, Msg};
 use crate::board;
-use crate::board::{Event, Journal, Kind, Line};
+use crate::board::Journal;
 use crate::core::board_link::{Again, BoardAsk, Cmd as Ask, Msg as Link};
+use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
 use crate::core::{agent, status};
+use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
 use crate::testing::waits::WITHIN;
 use std::time::Instant;
@@ -32,11 +34,15 @@ fn journal(name: &str) -> PathBuf {
     dir
 }
 
-/// A worker that does each ask with `does`, and the messages that it sends.
+/// A worker that does each ask with `does`, and the messages that it sends: the messages of the
+/// board link in the message of the root, as their sink wraps them, and the failure of the guard.
 fn worker(does: super::super::perform_board::Does) -> (JournalWorker, mpsc::Receiver<Msg>) {
     let (sink, messages) = mpsc::channel();
+    let guard = sink.clone();
+    let tell = move |link: Link| drop(sink.send(Msg::agent(link)));
+    let fail = move |failure| drop(guard.send(failure));
     (
-        JournalWorker::start_with(move |msg| drop(sink.send(msg)), Cursor::with(does)),
+        JournalWorker::start_with(tell, fail, Cursor::with(does)),
         messages,
     )
 }
@@ -87,7 +93,7 @@ fn ask(dir: &Path, ticket: u64, ask: BoardAsk) -> Ask {
 
 /// A question of session 1 to session 2, with the id `id`.
 fn question(id: &str) -> Event {
-    Event::Msg(board::Msg {
+    Event::Msg(shared_board::Msg {
         id: id.into(),
         repo: "r".into(),
         from: 1,
@@ -297,3 +303,7 @@ fn the_exit_does_the_asks_that_wait() {
     );
     assert!(journal.beats().is_empty(), "no heartbeat stays behind");
 }
+
+// ADR 0043, COMP-6: the worker of the program tells the messages of the board link through their
+// sink, and only the failure of the guard into the queue of that sink itself (COMMAND-10).
+const _: fn(Sink<Link>) -> JournalWorker = JournalWorker::start;

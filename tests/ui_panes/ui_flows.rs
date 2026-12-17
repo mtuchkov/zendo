@@ -1,17 +1,17 @@
 //! Flows of the file tree, the chat and the note pane, through keys and a test terminal.
-
 use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
-use zendo::agent::Event;
+use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
 use zendo::core::editor::read;
 use zendo::core::library::prompt::FilePrompt;
+use zendo::core::shared::agent::Event;
+use zendo::core::shared::state::Recap;
 use zendo::core::{editor, tree};
 use zendo::runtime::Driver;
-use zendo::setup::state::Recap;
 
 const NOTE: &str = "docs/notes/2026-11-12-idea.md";
 
@@ -34,8 +34,7 @@ fn in_tree(root: &Path, rel: &str) -> Driver {
     draw(&mut a, 140, 30);
     a.focus_on(Focus::Tree);
     a.tree(tree::Msg::ExpandAll);
-    let at = a
-        .docs
+    let at = query::docs(&a)
         .tree_view()
         .rows
         .iter()
@@ -52,7 +51,7 @@ fn m_moves_a_file_to_a_folder() {
     let mut a = in_tree(&root, "zendo/notes.md");
     key(&mut a, KeyCode::Char('m'));
     assert!(matches!(
-        a.docs.library_view().prompt,
+        query::docs(&a).library_view().prompt,
         Some(FilePrompt::Move(..))
     ));
     let screen = draw(&mut a, 140, 30);
@@ -75,7 +74,7 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
     let mut a = in_tree(&root, "zendo/notes.md");
     key(&mut a, KeyCode::F(4));
     assert_eq!(
-        a.docs.library_view().prompt.cloned(),
+        query::docs(&a).library_view().prompt.cloned(),
         Some(FilePrompt::NewFolder("docs/zendo/".into()))
     );
     key(&mut a, KeyCode::Esc);
@@ -84,7 +83,7 @@ fn f4_starts_in_the_folder_of_the_selection_and_tab_completes() {
     typ(&mut a, "docs/zen");
     key(&mut a, KeyCode::Tab);
     assert_eq!(
-        a.docs.library_view().prompt.cloned(),
+        query::docs(&a).library_view().prompt.cloned(),
         Some(FilePrompt::NewFile("docs/zendo/".into()))
     );
     let _ = fs::remove_dir_all(&root);
@@ -98,10 +97,15 @@ fn esc_in_the_filter_keeps_the_match_selected() {
     key(&mut a, KeyCode::Char('/'));
     typ(&mut a, "notes");
     key(&mut a, KeyCode::Down);
-    let picked = a.docs.tree_view().rows[a.docs.tree_view().sel].rel.clone();
+    let picked = query::docs(&a).tree_view().rows[query::docs(&a).tree_view().sel]
+        .rel
+        .clone();
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.tree_view().filter.is_none());
-    assert_eq!(a.docs.tree_view().rows[a.docs.tree_view().sel].rel, picked);
+    assert!(query::docs(&a).tree_view().filter.is_none());
+    assert_eq!(
+        query::docs(&a).tree_view().rows[query::docs(&a).tree_view().sel].rel,
+        picked
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -111,7 +115,7 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
     let root = repo("flow-attach", &files());
     let mut a = in_tree(&root, "zendo/zendo.md");
     key(&mut a, KeyCode::Char('a'));
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     assert!(
         info::composer(&a)
             .chips()
@@ -246,16 +250,16 @@ async fn say_marks_the_place_until_the_answer_ends() {
         row.find('→').unwrap() < row.find("The first").unwrap(),
         "the arrow is left of the line: {row}"
     );
-    let key_of = a.docs.writer().say().unwrap().key.clone();
+    let key_of = query::docs(&a).writer().say().unwrap().key.clone();
     a.on_agent(Event::TurnEnd {
         key: key_of,
         stop: "end_turn".into(),
     });
-    assert!(a.docs.writer().say().is_none());
+    assert!(query::docs(&a).writer().say().is_none());
     ctrl(&mut a, 'h');
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().say().is_none(), "esc in the note");
+    assert!(query::docs(&a).writer().say().is_none(), "esc in the note");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -274,10 +278,10 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     let col = "The second ".len();
     a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
-    let line = &a.docs.writer().editor().lines[a.docs.writer().editor().row];
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
+    let line = &query::docs(&a).writer().editor().lines[query::docs(&a).writer().editor().row];
     assert_eq!(
-        &line[a.docs.writer().editor().col..a.docs.writer().editor().col + 4],
+        &line[query::docs(&a).writer().editor().col..query::docs(&a).writer().editor().col + 4],
         "bold",
         "{line}"
     );
@@ -293,14 +297,14 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
         "the table keeps its borders"
     );
     let (row, col) = (
-        a.docs
+        query::docs(&a)
             .writer()
             .editor()
             .lines
             .iter()
             .position(|l| l.starts_with("| one"))
             .unwrap(),
-        a.docs.writer().editor().col,
+        query::docs(&a).writer().editor().col,
     );
     a.editor(editor::Msg::Cursor { row, col });
     let screen = draw(&mut a, 120, 30);
@@ -309,8 +313,7 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
             && screen.iter().any(|r| r.contains("│ A   │ B   │")),
         "only the row of the cursor is source"
     );
-    let row = a
-        .docs
+    let row = query::docs(&a)
         .writer()
         .editor()
         .lines
@@ -324,8 +327,8 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(
-        &fit::shown(&a, editor::Pass::Front).text[a.docs.writer().view().row()]
-            [a.docs.writer().view().col()..a.docs.writer().view().col() + 4],
+        &fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()]
+            [query::docs(&a).writer().view().col()..query::docs(&a).writer().view().col() + 4],
         "bold"
     );
     let _ = fs::remove_dir_all(&root);
@@ -346,7 +349,7 @@ fn typing_past_the_column_breaks_the_line() {
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 120, 30);
     a.editor(editor::Msg::Cursor {
-        row: a.docs.writer().editor().row,
+        row: query::docs(&a).writer().editor().row,
         col: usize::MAX,
     });
     typ(
@@ -528,7 +531,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     assert_eq!(
-        a.docs.writer().view().col(),
+        query::docs(&a).writer().view().col(),
         "The first ".len(),
         "two words to the right"
     );
@@ -559,8 +562,8 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
     draw(&mut a, 140, 30);
     ctrl_shift(&mut a, 'c');
     let screen = draw(&mut a, 140, 30);
-    assert!(a.agent.view().shown(), "the chat is open");
-    assert_eq!(a.focus, Focus::Claude);
+    assert!(query::agent(&a).view().shown(), "the chat is open");
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert!(
         screen.iter().any(|r| r.contains("The first paragraph")),
         "the text stays: {screen:#?}"
@@ -570,15 +573,19 @@ async fn ctrl_shift_c_opens_the_chat_in_write_mode() {
         "the chat pane: {screen:#?}"
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, Focus::Note, "esc goes back to the text");
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "still writing");
+    assert_eq!(query::focus(&a), Focus::Note, "esc goes back to the text");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "still writing"
+    );
     assert!(
-        !a.agent.view().shown(),
+        !query::agent(&a).view().shown(),
         "esc with an empty input closes the chat"
     );
     ctrl(&mut a, 'g');
     assert!(
-        a.agent.view().shown() && a.focus == Focus::Claude,
+        query::agent(&a).view().shown() && query::focus(&a) == Focus::Claude,
         "ctrl-g opens it in any terminal"
     );
     let _ = fs::remove_dir_all(&root);

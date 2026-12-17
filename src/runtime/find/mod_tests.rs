@@ -1,6 +1,7 @@
 use super::{Ask, CodeKinds, Hit, Path, PathBuf, TextFiles, Worker, pages, read, search, walk};
-use crate::docs::grep::{DEFAULT_ID, DirAsk, Out, shown_of};
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_grep::{DirAsk, Out};
+use crate::text::find_member::{DEFAULT_ID, shown_of};
+use crate::core::shared::find_rules::FindRules;
 use crate::runtime::test_folder;
 use crate::testing::waits;
 use std::{env, fs, iter, panic, slice, thread};

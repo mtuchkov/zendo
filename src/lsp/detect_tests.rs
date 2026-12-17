@@ -1,5 +1,5 @@
 use super::{Bound, Language, Path, detected, detected_within};
-use crate::lsp::entry::languages;
+use crate::core::shared::lsp::entry::languages;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use crate::test_folder;

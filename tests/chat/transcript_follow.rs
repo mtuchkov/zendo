@@ -1,10 +1,10 @@
 //! The view of the chat transcript follows new output by a scroll to the end, not by a jump
 //! (docs/zendo/panes/transcript-follow.md).
-
 use crate::common;
 use common::{app, draw, follow_out, repo};
 use std::fs;
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 use zendo::core::app::wake::{next_wake, timers};
 use zendo::core::app::{Focus, Item, Msg, ViewMsg, info};
 use zendo::core::{agent, transcript};
@@ -79,7 +79,7 @@ fn a_long_answer_scrolls_to_the_end_at_its_wakes() {
             wake <= due,
             "the wake comes with the next row at the latest"
         );
-        let now = a.now.instant;
+        let now = query::now(&a).instant;
         a.send_at(
             Msg::Tick,
             clock::at(due.max(now + Duration::from_millis(20))),

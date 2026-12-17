@@ -72,7 +72,10 @@ impl Docs {
             | TreeOut::BaseOf(_)
             | TreeOut::Moves(_)
             | TreeOut::Stale
-            | TreeOut::Structured) => vec![Out::Tree(out)],
+            | TreeOut::Structured
+            | TreeOut::Fill
+            | TreeOut::Toggle
+            | TreeOut::Shown) => vec![Out::Tree(out)],
         }
     }
 

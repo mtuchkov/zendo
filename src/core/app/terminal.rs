@@ -3,11 +3,14 @@
 //! terminal.
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
+use crate::core::shared::session::TERMINALS;
+use crate::core::shared::session::output;
 use crate::core::terms_io::choice;
 use crate::core::ui::cli;
 use crate::core::{agent, docs, editor, picker, terms_io};
 use crate::keys::{ChatAct, GlobalAct, SessionAct};
-use crate::session::{TERMINALS, keys, output, shell};
+use crate::text::terminal;
+use crate::text::terminal::shell;
 
 /// The slots of the sessions and the terminals, without the forks after them.
 pub(crate) fn slots() -> usize {
@@ -143,7 +146,7 @@ pub(crate) fn key_pane_terminal(app: &mut App, cmds: &mut Commands, n: usize, k:
                 cmds,
                 agent::Msg::TermIo(terms_io::Msg::Write {
                     n,
-                    bytes: keys::encode(&k, app_cursor),
+                    bytes: terminal::key_bytes(&k, app_cursor),
                 }),
             );
         }

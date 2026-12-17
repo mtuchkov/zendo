@@ -1,6 +1,7 @@
 //! The save of a large document on real files, each test in a folder of its own, with its lock
 //! files in a folder of their own beside it.
 use crate::core::app::SafeCmd;
+use crate::core::app::query;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -9,9 +10,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use super::{BaseHash, Draft, Path, Saved, Step, io, save, save_with};
 use crate::atomic::{backup_of, disk};
 use crate::core::app::new::tests;
-use crate::core::app::{App, Cmd, Commands, Focus, Msg, files, step};
+use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
 use crate::core::docs::large::Scan;
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::shared::FileRequest;
 use crate::core::{conflicts, docs, library};
 use crate::runtime::perform::{Context, perform};
 use crate::runtime::range_scan::scan;
@@ -248,13 +251,11 @@ fn a_backup_that_waits_stops_the_save_without_its_text() {
         file: Some(file.hash),
         backup: Some(kept.hash),
     };
-    match &perform(Cmd::docs(choose), &context)[..] {
-        [
-            Msg::Docs(docs::News::Conflicts(conflicts::News::Found {
-                found: Found::Chosen(Side::Backup),
-                ..
-            })),
-        ] => {}
+    match super::super::perform_backup::reconcile(&context, choose) {
+        conflicts::News::Found {
+            found: Found::Chosen(Side::Backup),
+            ..
+        } => {}
         other => panic!("the choice is not on the disk: {other:?}"),
     }
     assert_eq!(fs::read_to_string(&path).unwrap(), "theirs\n");
@@ -345,13 +346,17 @@ fn a_large_document_saves_its_edits_from_the_file() {
         },
         testing::now(),
     );
-    let mut cmds = Commands::default();
-    files::open_file(&mut app, &mut cmds, path.clone());
-    let cmds = step::finish(&mut app, cmds);
+    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path.clone())));
+    let cmds = step::update(&mut app, Msg::docs(open), testing::now());
     drive(&mut app, &context, cmds);
-    app.focus = Focus::Note;
+    let cmds = step::update(
+        &mut app,
+        Msg::Mouse(PointerMsg::Focus(Focus::Note)),
+        testing::now(),
+    );
+    drive(&mut app, &context, cmds);
     (0..900).for_each(|_| press(&mut app, &context, KeyCode::PageDown, KeyModifiers::NONE));
-    let row = app.docs.large_view().unwrap().row();
+    let row = query::docs(&app).large_view().unwrap().row();
     assert!(
         (20_000..30_000).contains(&row),
         "the middle of the file: {row}"
@@ -371,7 +376,10 @@ fn a_large_document_saves_its_edits_from_the_file() {
         expected.as_bytes(),
         "the edited line, each other byte as it was"
     );
-    assert!(!app.docs.large().saving() && !app.docs.large().writing().unwrap().unsaved());
+    assert!(
+        !query::docs(&app).large().saving()
+            && !query::docs(&app).large().writing().unwrap().unsaved()
+    );
     press(&mut app, &context, KeyCode::Char('i'), KeyModifiers::NONE);
     press(
         &mut app,

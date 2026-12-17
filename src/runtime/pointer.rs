@@ -84,8 +84,9 @@ impl Mouse {
     }
 }
 
-/// The answer of a command of the pointer, as a message of the pointer (MOUSE-2, COMP-6).
-pub fn screen_text(frame: Option<&Buffer>, mouse: &Mouse, ask: pointer::Cmd) -> Msg {
+/// The answer of a command of the pointer, as a message of the pointer, which the loop wraps
+/// once (MOUSE-2, COMP-6, ADR 0043).
+pub fn screen_text(frame: Option<&Buffer>, mouse: &Mouse, ask: pointer::Cmd) -> pointer::Msg {
     let pointer::Cmd::ReadScreen(selection) = ask;
     read_screen(frame, mouse, &selection)
 }
@@ -93,7 +94,7 @@ pub fn screen_text(frame: Option<&Buffer>, mouse: &Mouse, ask: pointer::Cmd) -> 
 /// The text of a mouse selection in the cells of `frame`, with where the selection asked it to
 /// go. The selection is in the coordinates of its region, and `mouse` knows where the frame shows
 /// the region.
-fn read_screen(frame: Option<&Buffer>, mouse: &Mouse, selection: &Selection) -> Msg {
+fn read_screen(frame: Option<&Buffer>, mouse: &Mouse, selection: &Selection) -> pointer::Msg {
     let origin = mouse
         .place_of(&Target::Region(selection.region))
         .map(|area| Position::new(area.x, area.y));
@@ -104,10 +105,10 @@ fn read_screen(frame: Option<&Buffer>, mouse: &Mouse, selection: &Selection) -> 
         .filter(|(frame, shown)| frame.area.union(shown.rect) == frame.area)
         .map(|(frame, shown)| shown.text(frame))
         .unwrap_or_default();
-    Msg::Mouse(pointer::Msg::ScreenText {
+    pointer::Msg::ScreenText {
         text,
         chat: selection.chat,
-    })
+    }
 }
 
 #[cfg(test)]

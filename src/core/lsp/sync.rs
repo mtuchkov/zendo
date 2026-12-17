@@ -2,7 +2,7 @@
 //! its language that the note pane holds (LSP-17), and the answer of a request goes to the parent
 //! only when it is the latest one of its kind (TICKET-2).
 use super::{Answer, Held, Instant, Key, Lsp, LspCmd, Other, Out, Path, PathBuf, Run, Server, State, Want, client};
-use crate::lsp;
+use crate::core::shared::lsp;
 
 /// The ticket of the client for the request `number` of the kind `want`: the kinds have their own
 /// tickets, and the client of a server has one set.

@@ -2,7 +2,7 @@
 //! (FORK-7, FORK-10, FORK-19, HISTORY-12): the runtime looks, the core decides.
 use std::path::{Component, Path, PathBuf};
 
-use crate::board::ids;
+use crate::text::session_ids as ids;
 use crate::core::app::Msg;
 use crate::core::side_chats::{Cmd as Ask, Told};
 use crate::core::codex_trust as core_codex_trust;
@@ -11,10 +11,36 @@ use crate::setup::fonts::recipe;
 use std::{fs, process};
 use std::process::Stdio;
 
-/// The answer to `ask` in the repository `root`, for the side chats in the message of the agent
-/// group, which the root and the group give down to them (COMP-6).
-pub fn perform(ask: Ask, root: &Path) -> Vec<Msg> {
-    let told = match ask {
+/// The answer to `ask` in the repository `root`: the answer of the side chats only, which the
+/// dispatch of `perform` gives to the agent group (ADR 0043, COMP-6). The type is the check: a
+/// function of the side chats cannot answer with a message of the agent group; this does not
+/// compile:
+///
+/// ```compile_fail,E0308
+/// use zendo::core::{agent, side_chats};
+///
+/// fn perform(ticket: u64) -> side_chats::Told {
+///     agent::Msg::from(side_chats::Told::Failed { ticket })
+/// }
+/// ```
+///
+/// The same message is an answer of the agent group, and the answer of the side chats is the
+/// answer of the side chats:
+///
+/// ```
+/// use zendo::core::{agent, side_chats};
+///
+/// fn agent_group(ticket: u64) -> agent::Msg {
+///     agent::Msg::from(side_chats::Told::Failed { ticket })
+/// }
+///
+/// fn perform(ticket: u64) -> side_chats::Told {
+///     side_chats::Told::Failed { ticket }
+/// }
+/// # let _ = (agent_group(1), perform(1));
+/// ```
+pub fn perform(ask: Ask, root: &Path) -> Told {
+    match ask {
         Ask::Number { parent, start, ticket } => {
             let free = |n: &usize| !root.join(".worktrees").join(ids::show(ids::fork(parent, *n))).exists();
             Told::Number { n: (start..ids::FORKS).find(free), ticket }
@@ -24,20 +50,21 @@ pub fn perform(ask: Ask, root: &Path) -> Vec<Msg> {
             let outside = edit.blind || resolved(&edit.tree).is_none_or(|tree| edit.paths.iter().any(|p| resolved(p).is_none_or(|p| !p.starts_with(&tree))));
             Told::Edit { edit, outside }
         }
-    };
-    vec![told_msg(told)]
+    }
 }
 
-/// The answer `told` for the side chats, which the root and the agent group give down to them
-/// (COMP-6).
+/// The answer `told` for the side chats in the message of the root, which the root and the agent
+/// group give down to them: the guard answers the question of a command that failed with it
+/// (COMP-6, COMMAND-10).
 pub(super) fn told_msg(told: Told) -> Msg {
     Msg::agent(told)
 }
 
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,
-/// CMD-32). A trust or a working recipe that a check finds is the memory of a yes: a no from before
-/// goes.
-pub fn codex(ask: core_codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
+/// CMD-32), in the answer of the questions only (ADR 0043, COMP-6); an answer of the user tells
+/// nothing back. A trust or a working recipe that a check finds is the memory of a yes: a no from
+/// before goes.
+pub fn codex(ask: core_codex_trust::Cmd, locks: &Path) -> Option<core_codex_trust::Told> {
     use crate::core::codex_trust::{Cmd as Ask, Question, Told};
     use crate::setup::answers::{Answers, CODEX_TRUST, FONT_RECIPE, fingerprint};
     let answers = |path: Option<PathBuf>| path.map_or_else(Answers::none, |p| Answers::at(p, locks.to_path_buf()));
@@ -68,7 +95,7 @@ pub fn codex(ask: core_codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
                 let _ = kept.remember(question, &state, false);
             }
             let _ = kept.drop_retry(&mark);
-            return Vec::new();
+            return None;
         }
         Ask::Recipe { answers: path, recipes, terminal } => {
             let (state, kept) = (fingerprint(&[&terminal]), answers(path));
@@ -80,7 +107,7 @@ pub fn codex(ask: core_codex_trust::Cmd, locks: &Path) -> Vec<Msg> {
             Told::Recipe { works, said_no: kept.said_no(FONT_RECIPE, &state), state, terminal }
         }
     };
-    vec![Msg::Codex(core_codex_trust::Msg::Told(told))]
+    Some(told)
 }
 
 /// The checkout at `dir` has changes of its files that are not committed; false when `dir` is no

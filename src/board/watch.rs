@@ -1,9 +1,11 @@
 //! `zendo board watch --session N`: the messages and posts of a session, one JSON line each, for
 //! the Monitor tool of Claude Code (BOARD-20 to BOARD-24, BOARD-27).
 
-use super::{How, Journal, Kind, Msg, State, post_json};
+use super::{Journal, post_json};
+use crate::core::shared::board::{How, Kind, Msg, State};
 #[cfg(test)]
 use crate::testing::waits;
+use crate::text::session_ids as ids;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::io::Write;
@@ -26,7 +28,7 @@ pub fn parse(args: &[String]) -> Option<(usize, Option<String>, Option<Duration>
     let (mut session, mut for_id, mut timeout) = (None, None, None);
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--session" => session = super::ids::parse(it.next()?),
+            "--session" => session = ids::parse(it.next()?),
             "--for" => for_id = Some(it.next()?.clone()),
             "--timeout" => timeout = Some(Duration::from_secs(it.next()?.parse().ok()?)),
             _ => return None,

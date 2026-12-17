@@ -1,10 +1,10 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
-use super::{App, CONTINUE, Cmd, Commands, Event, Item, SESSIONS, SafeCmd, agent};
+use super::{App, CONTINUE, Cmd, Commands, Event, Item, SESSIONS, SafeCmd, ViewOut, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::transcript::{Msg as TMsg, Out as TOut};
 use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, link, side_chats};
-use crate::core::app::{ComposerMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, work};
+use crate::core::app::{ComposerMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, steps, work};
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
 pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
@@ -66,8 +66,9 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::Board(out) => super::board::board_said(app, cmds, out),
             AgentOut::Names(out) => asked |= work::names_said(app, cmds, out),
             AgentOut::Titles(out) => asked |= work::titles_said(app, cmds, out),
-            // The only out of the view is a key that the transcript did not use: the caller of
-            // the key reads it (`key_transcript`).
+            // The open of the chat panel opens it; the other out of the view is a key that the
+            // transcript did not use: the caller of the key reads it (`key_transcript`).
+            AgentOut::View(ViewOut::Open) => chat::open_panel(app, cmds),
             AgentOut::View(_) => {}
             AgentOut::OpenTerminal(i) => super::terminal::open_terminal(app, cmds, i),
             // After the open: the command goes into the terminal that runs now.
@@ -133,6 +134,7 @@ fn from_transcript(app: &mut App, cmds: &mut Commands, out: TOut) {
         }
         TOut::CliAnswered(key) => agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::TurnEnded(side_info::id_of_key(&key).unwrap_or(SESSIONS)))),
         TOut::Reload => files::reload(app, cmds),
+        TOut::OpenStepFile { place, line } => steps::open_step_file(app, cmds, place, line, None),
         TOut::Ended { key, stop, follows, next } => {
             attention::chat_turn_ended(app, cmds, &key, &stop, follows);
             if let Some(n) = side_info::id_of_key(&key) {

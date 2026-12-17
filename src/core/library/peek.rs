@@ -2,8 +2,8 @@
 //! (docs/zendo/files/files-worktree-note.md, FILES-45 to FILES-48): the held key as a model with
 //! its messages. A terminal tells no release of a key, so the key counts as up when its
 //! auto-repeat stops (FILES-46).
+use crate::core::shared::note::Note;
 use crate::core::shared::{Latest, Other, Ticket};
-use crate::docs::notes::Note;
 use std::time::{Duration, Instant};
 
 /// A held key is up when no auto-repeat came for this long: before the first repeat, and after it

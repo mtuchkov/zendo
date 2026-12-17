@@ -3,13 +3,13 @@ use super::{Cmd, Context, FileOp, Msg, Own, Refusal, caught, guarded, name_of};
 use crate::core::app::{SafeCmd, Task, Visible};
 use crate::core::chat_input::{Cmd as ChatCmd, Msg as ChatMsg, News};
 use crate::core::docs::large as docs_large;
+use crate::core::shared::disk::Opened;
+use crate::core::shared::tree::base::AtBase;
 use crate::core::terms_io::TermCmd;
 use crate::core::{
     agent, app, attention, conflicts, docs, fonts, jobs, library, pointer, recaps, status, tabs,
     tips, tree, work, writes,
 };
-use crate::docs::disk::Opened;
-use crate::docs::tree::base::AtBase;
 use crate::runtime::perform;
 use crate::text::decor::{DeltaText, DiffAsk};
 use crate::text::windows;
@@ -78,6 +78,7 @@ fn a_read_that_panics_ends_the_wait_and_tells_the_failure() {
             line: 0,
             lead: 0,
             height: 10,
+            margin: 2,
         },
     }));
     assert!(
@@ -266,7 +267,7 @@ fn a_set_of_a_font_that_panics_gives_its_answer() {
 // waits for.
 #[test]
 fn a_look_and_a_scan_that_panic_send_their_failure() {
-    use crate::docs::tree::{Scan, Want};
+    use crate::core::shared::tree::{Scan, Want};
     let (sink, mut answers) = mpsc::unbounded_channel();
     caught(
         &sink,
@@ -373,9 +374,9 @@ fn a_command_of_a_backup_that_panics_answers_its_failure() {
 // once.
 #[test]
 fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
-    use crate::agent::Cmd as AgentCmd;
-    use crate::agent::api::Api;
     use crate::core::link::{Cmd as LinkCmd, Find, Msg as LinkMsg, News as LinkNews, Question};
+    use crate::core::shared::agent::Cmd as AgentCmd;
+    use crate::core::shared::agent::api::Api;
     use crate::setup::config::Kind;
     let api = Api {
         path: "claude".into(),
@@ -437,8 +438,8 @@ fn the_commands_of_the_link_keep_their_names_and_answer_when_they_panic() {
 // the name `AskApi` that it had before the backups asked it.
 #[test]
 fn a_question_of_a_backup_to_the_light_model_that_panics_answers_its_ticket() {
-    use crate::agent::api::Api;
     use crate::core::conflicts::Cmd as BackupCmd;
+    use crate::core::shared::agent::api::Api;
     let api = Api {
         path: "claude".into(),
         model: "haiku".into(),

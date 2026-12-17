@@ -1,5 +1,5 @@
 use super::{CallItem, Focused, Kind, Landed, Msg, Nav, Out, PathBuf, Spot, hover, occ};
-use crate::lsp::client::{Access, Occurrence};
+use crate::core::shared::lsp::client::{Access, Occurrence};
 use crate::text::ink;
 use std::path::Path;
 use std::time::Instant;

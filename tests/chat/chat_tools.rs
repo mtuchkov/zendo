@@ -1,7 +1,7 @@
 //! The chat tools under the chat input (docs/zendo/chat-tools.md).
 
 use crate::common;
-use common::{app, key, repo, select_open_document, typ, until};
+use common::{app, file_act, key, repo, select_open_document, typ, until};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -10,8 +10,10 @@ use ratatui::crossterm::event::{
 };
 use std::fs;
 use std::path::Path;
-use zendo::core::app::{CHAT_KEY, Focus, Item, files as app_files, info};
-use zendo::core::library;
+use zendo::core::app::query;
+use zendo::core::app::{CHAT_KEY, Focus, Item, info};
+use zendo::core::editor;
+
 use zendo::runtime::Driver as App;
 
 const A: &str = "docs/notes/a.md";
@@ -74,13 +76,13 @@ async fn ask(a: &mut App, q: &str) -> String {
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
     })
     .await;
-    let items = &a.agent.threads()[CHAT_KEY].items;
+    let items = &query::agent(a).threads()[CHAT_KEY].items;
     let from = items
         .iter()
         .rposition(|i| matches!(i, Item::User(_)))
@@ -205,7 +207,7 @@ async fn the_keys_move_between_the_input_and_the_tools() {
     typ(&mut a, "Z");
     assert_eq!(input(&a), "helXYZlo", "esc goes back to the input");
     assert_eq!(
-        a.agent.threads()[CHAT_KEY]
+        query::agent(&a).threads()[CHAT_KEY]
             .items
             .iter()
             .filter(|i| matches!(i, Item::User(_)))
@@ -276,12 +278,12 @@ async fn the_tools_of_one_session_do_not_leak_to_another() {
     key(&mut a, KeyCode::Enter);
     let k = info::key(&a);
     until(&mut a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(&k).is_some_and(|t| {
+        query::agent(a).threads().get(&k).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
-    let answer: String = a.agent.threads()[&k]
+    let answer: String = query::agent(&a).threads()[&k]
         .items
         .iter()
         .filter_map(|i| {
@@ -333,12 +335,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
         tool_line(&mut a).contains("[x] open document"),
         "back from the float: the choice is there"
     );
-    a.files(library::Msg::FileAct {
-        rel: Some(A.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, A, 'r');
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -346,7 +343,7 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     key(&mut a, KeyCode::Enter);
     let moved = root.join("docs/notes/c.md");
     until(&mut a, "the moved document shows", |a| {
-        a.docs.library_view().current == Some(&moved)
+        query::docs(a).library_view().current == Some(&moved)
     })
     .await;
     a.focus_on(Focus::Claude);
@@ -362,51 +359,21 @@ async fn the_choice_stays_with_the_document_of_the_note_pane() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// TOOLS-5: a rename of the folder of the selected document keeps the choice.
-#[tokio::test]
-async fn a_rename_of_the_folder_keeps_the_choice() {
-    let root = repo("tools-folder", &[("docs/f/x.md", "# X\n\ntext\n")]);
-    let mut a = app(&root);
-    a.open_file(root.join("docs/f/x.md"));
-    a.open_panel();
-    a.focus_on(Focus::Claude);
-    select_open_document(&mut a);
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/f".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
-    for _ in 0..20 {
-        key(&mut a, KeyCode::Backspace);
-    }
-    typ(&mut a, "g");
-    key(&mut a, KeyCode::Enter);
-    let moved = root.join("docs/g/x.md");
-    until(&mut a, "the moved document shows", |a| {
-        a.docs.library_view().current == Some(&moved)
-    })
-    .await;
-    a.focus_on(Focus::Claude);
-    assert!(
-        tool_line(&mut a).contains("[x] open document"),
-        "the folder rename keeps the choice"
-    );
-    let _ = fs::remove_dir_all(&root);
-}
-
 // TOOLS-5: a new note of the note pane keeps its choice when its first save gives it a file.
 #[tokio::test]
 async fn a_new_note_keeps_its_choice_after_its_first_save() {
     let root = repo("tools-new-note", &files());
     let mut a = chat(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     typ(&mut a, "A new idea");
     select_open_document(&mut a);
     a.save();
     a.tick();
-    assert!(a.docs.writer().path().is_some(), "the note has its file");
+    assert!(
+        query::docs(&a).writer().path().is_some(),
+        "the note has its file"
+    );
     a.focus_on(Focus::Claude);
     assert!(
         tool_line(&mut a).contains("[x] open document"),

@@ -3,6 +3,7 @@
 //! `ZENDO_UPDATE_SNAPSHOTS=1 cargo nextest run --test evidence snapshots::` writes their snapshots.
 
 use crate::common;
+use crate::common::fork_key;
 use crate::evidence;
 
 use common::waits::WITHIN;
@@ -16,16 +17,17 @@ use ratatui::crossterm::event::{
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
-use zendo::agent as zendo_agent;
-use zendo::board::ids;
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
 use zendo::core::lsp::{LspCmd, News, Run};
+use zendo::core::shared::agent as zendo_agent;
+use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
+use zendo::core::shared::lsp::position::Encoding;
+use zendo::core::shared::state;
 use zendo::core::{agent as core_agent, app, side_chats};
-use zendo::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
-use zendo::lsp::position::Encoding;
 use zendo::runtime::{Driver as App, test_folder};
-use zendo::setup::state;
 use zendo::text::editor::DateFormat;
+use zendo::text::fnv;
+use zendo::text::session_ids as ids;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b.md) and some **bold** text.\n\nПо-русски: съешь же ещё этих мягких французских булок, да выпей *чаю*.\n\n- one item\n- another item\n\n```rust\nfn main() {}\n```\n";
@@ -201,7 +203,7 @@ async fn fork_blink() {
     a.switch_session(1);
     let at = a.now();
     let ended = zendo_agent::Event::TurnEnd {
-        key: side_chats::fork_key(fork),
+        key: fork_key(fork),
         stop: "end_turn".into(),
     };
     a.send_at(Msg::agent(ended), at);
@@ -233,7 +235,7 @@ fn delta() {
         let at =
             chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2026, 11, 20, 10, 0, 0).unwrap();
         s.file(NOTE).seen = Some(state::Snapshot {
-            hash: state::hash(before),
+            hash: fnv::hash(before),
             text: before.to_string(),
             at,
         });

@@ -2,8 +2,8 @@
 use super::{
     Again, BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session,
 };
-use crate::board;
-use crate::board::FUSE;
+use crate::core::shared::board;
+use crate::core::shared::board::FUSE;
 
 /// The commands among the outs of a step of the board.
 fn commands(out: &[Out]) -> Vec<&Cmd> {
@@ -462,4 +462,33 @@ fn the_choice_goes_again_one_time_after_a_failure() {
         ),
         "the board asks on"
     );
+}
+
+// BOARD-17, CORE-3: the posts that the next question of a session carries read with no change:
+// the read gives the text that the question takes, and only the question marks them as seen.
+#[test]
+fn the_read_of_the_posts_marks_none_and_the_question_marks_them() {
+    let mut b = BoardLink::open("/board", "r".into());
+    let post = board::Post {
+        id: "p".into(),
+        repo: "/other".into(),
+        session: 3,
+        resource: "port:5220".into(),
+        text: "dev server".into(),
+        pid: None,
+        start: None,
+    };
+    b.update(Msg::Events(vec![board::Line {
+        at: 1,
+        ev: Event::Post(post),
+    }]));
+    let read = b.unseen_posts(1, 2);
+    assert!(read.contains("port:5220"), "{read}");
+    assert_eq!(b.unseen_posts(1, 2), read, "a read marks nothing");
+    let asked = b.update(Msg::Context { n: 1, now: 2 });
+    assert!(
+        matches!(&asked[..], [Out::Context(text)] if *text == read),
+        "{asked:?}"
+    );
+    assert_eq!(b.unseen_posts(1, 2), "", "the question marked them");
 }

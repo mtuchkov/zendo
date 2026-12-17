@@ -3,6 +3,7 @@ use super::{
     App, Cache, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect, Region, Style,
     Theme, UnicodeWidthStr,
 };
+use crate::core::app::query;
 use crate::core::app::work;
 use crate::keys::Pane;
 use std::path::Path;
@@ -45,12 +46,11 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
         Constraint::Min(1),
     ])
     .areas(inner);
-    let path = app
-        .docs
+    let path = query::docs(app)
         .library_view()
         .current
         .map_or(Path::new(""), |p| p.as_path());
-    let diffed = app.docs.work().diffed(path);
+    let diffed = query::docs(app).work().diffed(path);
     DeltaPlan {
         inner,
         head,
@@ -95,8 +95,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     };
     // `update` kept the scroll in the rows (LAYOUT-3); only the rows that show get the colors of
     // the theme.
-    let start = app
-        .docs
+    let start = query::docs(app)
         .work_view()
         .scroll
         .min(rows.len().saturating_sub(body.height as usize));
@@ -112,9 +111,8 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 /// The head of the delta: the name of the file, and the key that asks about the delta, lit while
 /// the delta has the focus.
 fn draw_delta_head(f: &mut Frame, app: &App, t: &Theme, head: Rect) {
-    let focused = app.focus == Focus::Delta;
-    let name = app
-        .docs
+    let focused = query::focus(app) == Focus::Delta;
+    let name = query::docs(app)
         .library_view()
         .current
         .and_then(|p| p.file_name())
@@ -155,7 +153,7 @@ fn draw_delta_base(
     let base_btn = format!(
         "{} vs {}",
         app.keys.first(Pane::Delta, "base"),
-        app.docs.work_view().base.next().name()
+        query::docs(app).work_view().base.next().name()
     );
     let room = w.saturating_sub(base_btn.width() + 1);
     if sub_text.width() > room {

@@ -2,10 +2,13 @@
 use super::{Cmd, Duration, Event, Instant, Out, Path, Paths, UserConfig, agent, agent_vars, config};
 use crate::atomic;
 use crate::docs::{delta, structure};
-use crate::docs::structure::{FIX_PROMPT, FORMAT, Issue, Structure};
+use crate::core::shared::structure::Structure;
+use crate::docs::structure::{FIX_PROMPT, FORMAT, Issue};
 use std::fs;
 use std::collections::BTreeSet;
 use tokio::time;
+
+const FILE: &str = Structure::FILE;
 
 pub enum Problem {
     /// No structure file, but project-structure.md is there.
@@ -20,7 +23,7 @@ pub(super) fn counts(st: &Structure) -> String {
 }
 
 pub fn structure_problem(root: &Path) -> Option<Problem> {
-    let path = root.join(structure::FILE);
+    let path = root.join(Structure::FILE);
     let Ok(text) = fs::read_to_string(&path) else {
         return root.join("project-structure.md").exists().then_some(Problem::Missing);
     };
@@ -52,21 +55,21 @@ pub(super) fn same_file(a: &Path, b: &Path) -> bool {
 /// Fix the structure file: by zendo when no judgement is needed, else by Claude when `claude` is
 /// set (STRUCT-2). Claude may edit only the structure file; zendo refuses everything else.
 pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, problem: Problem, claude: bool, o: &mut Out) -> bool {
-    let target = paths.root.join(structure::FILE);
+    let target = paths.root.join(Structure::FILE);
     let before = fs::read_to_string(&target).ok();
     let quick = before.as_deref().and_then(structure::quick_fix);
     // Nothing that zendo can repair by itself, and no agent: no copy and no change.
     if quick.is_none() && !claude {
         return false;
     }
-    o.head(&format!("fix {}", structure::FILE));
+    o.head(&format!("fix {}", FILE));
 
     // A copy first, outside the repo.
     if let Some(text) = &before {
         let dir = config::data_dir().join("backups");
         let _ = fs::create_dir_all(&dir);
         let name = paths.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "repo".into());
-        let copy = dir.join(format!("{name}-{}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S"), structure::FILE));
+        let copy = dir.join(format!("{name}-{}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S"), FILE));
         if atomic::write(&copy, text).is_ok() {
             o.ok("copy", copy.display().to_string());
         }
@@ -104,7 +107,7 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
         .replace("{{FORMAT}}", FORMAT);
 
     let only = |p: &Path| same_file(p, &target);
-    let rule = format!("only {} may change", structure::FILE);
+    let rule = format!("only {} may change", FILE);
     let Some(answer) = claude_task(paths, agent_flag, "doctor-fix", prompt, &only, (&rule, "is fixing the file…"), o).await else {
         return false;
     };
@@ -195,14 +198,14 @@ pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: 
 
 /// Show what changed, what Claude said, and check the file again.
 pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&str>, o: &mut Out) -> bool {
-    let after = fs::read_to_string(paths.root.join(structure::FILE)).ok();
+    let after = fs::read_to_string(paths.root.join(Structure::FILE)).ok();
     if let Some(a) = answer.filter(|a| !a.is_empty()) {
         o.line("›", "36", "claude", a.lines().next().unwrap_or(""));
         o.more(a.lines().skip(1).take(6).collect::<Vec<_>>().join("\n"));
     }
     match (&after, before) {
         (Some(a), Some(b)) if a != b => {
-            let d = delta::unified(b, a, structure::FILE);
+            let d = delta::unified(b, a, FILE);
             let lines: Vec<&str> = d.lines().skip(2).collect();
             o.ok("changed", format!("{} lines in the diff", lines.len()));
             o.more(lines.iter().take(30).copied().collect::<Vec<_>>().join("\n"));
@@ -210,7 +213,7 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
                 o.more(format!("… and {} more lines", lines.len() - 30));
             }
         }
-        (Some(a), None) => o.ok("created", format!("{} · {} lines", structure::FILE, a.lines().count())),
+        (Some(a), None) => o.ok("created", format!("{} · {} lines", FILE, a.lines().count())),
         (None, _) => {
             o.fail("structure", "the file is not there");
             return false;
@@ -219,7 +222,7 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
     }
     match structure_problem(&paths.root) {
         None => {
-            if let Some(Ok(st)) = Structure::load(&paths.root) {
+            if let Some(Ok(st)) = structure::load(&paths.root) {
                 o.ok("structure", format!("zendo understands it now · {}", counts(&st)));
             }
             true

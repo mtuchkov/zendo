@@ -1,8 +1,8 @@
 use super::{Arc, Cli, CommandBuilder, Hooks, Inbox, Instant, Path, Tell, agent_env_for_shell, for_terminal};
 use std::time::Duration;
-use crate::{session, testing};
+use crate::testing;
 use crate::runtime::{budget as runtime_budget, test_folder};
-use crate::session::Message;
+use crate::core::shared::session::{Message, State};
 use crate::testing::waits;
 use rustix::process;
 use rustix::process::{Pid, Signal};
@@ -268,7 +268,7 @@ fn a_session_tells_its_hooks_and_its_end() {
     open_gate(&turn);
     let told = RefCell::new(Vec::new());
     let has = |got: &[(u64, Change)], f: &dyn Fn(&Change) -> bool| got.iter().any(|(_, c)| f(c));
-    let idle = |c: &Change| matches!(c, Change::Seen(seen) if seen.state == session::State::Idle);
+    let idle = |c: &Change| matches!(c, Change::Seen(seen) if seen.state == State::Idle);
     let message = |c: &Change| matches!(c, Change::Messages(m) if *m == [Message::Prompt("hello".into())]);
     waits::wait_until("the state idle, the end of the turn and the message", || {
         told.borrow_mut().extend(changes.try_iter());

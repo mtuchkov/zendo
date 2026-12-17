@@ -1,6 +1,7 @@
 //! The look of the terminal cursor: its shape, and its color in the float (FLOAT-16). The runtime
 //! writes it to the terminal when it changes.
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::{App, info, input};
 use crate::core::ui::theme::CARET;
 use ratatui::style::Color;
@@ -16,7 +17,7 @@ pub struct Caret {
 pub fn caret(app: &App) -> Caret {
     use crate::keys::Pane;
     let read = input::key_pane(app) == Pane::Read && info::reads(app, app::Pass::Front);
-    look(read, app.docs.writer().float().is_some())
+    look(read, query::docs(app).writer().float().is_some())
 }
 
 /// A blinking block on the char in read mode and in the float; a blinking bar where you type. In

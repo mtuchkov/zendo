@@ -46,17 +46,23 @@ then a critic with a fresh context. Fix every finding, low ones too. Then push a
 - `AGENTS.md`, Code review: after five critic rounds a wrap-up critic only (c19e5466); template `/data0/tmp/s4-wrapup-template.md`.
 - ADR 0044 (a panic stops zendo) is approved by the user; fork 4-7 implements it on `docs/panic-stops-zendo`, stacked on this branch. Do not touch `guard.rs`, `terminal_panic.rs`, `Executor::safely` or COMMAND-10 here.
 
-## Next (state of 2026-12-16)
+## State of 2026-12-16, night
 
-The stack above #353: #357 (#319, #354) → #358 (#233) → #359 (approvals of #296, #297, #323) → #361 (#302) → `docs/pillars` (ADR 0045, approved by the user on 2026-12-16; no PR) → `refactor/chat-input-time` (#360, not pushed yet: critic round 2 running). Not stacked yet: `fix/baseline-date-window-b` (#293, on `format/src-18`).
+The stack: #357 (#319, #354) → #358 (#233) → #359 (approvals of #296, #297, #323) → #361 (#302) → `docs/pillars` (ADR 0045, no PR) → #365 (#360) → #367 (#362) → #368 (#356) → `refactor/legacy-io-seam` (#370, #188). Beside: #366 (#293) on `format/src-18`; merge it into `main` before #294.
 
-1. #360: finish the critic, push, draft PR with base `docs/pillars`.
-2. Waits for the user: #293 (the `AGENTS.md` sentence for option B), #359 (the reading of the 18 siblings of #323), #188 (the plan `/data0/tmp/plan-188.md` with D1–D3).
-3. #362 (its own PR above #360), then #356 (its own PR), each closing one ticket.
-4. #188, after the user approves its plan: one PR per leaf sub-issue.
-5. Then, in the order of the plan update on #177 (comment 7763856252): the end of #187; #363 with #301 (pillars before the workspace); #191 cut by layer. #364 is closed (the library split is part of #363).
-6. Also open: #228, #250 (brief `/data0/tmp/s4-impl-250.md`), #251, #254, #259, #268, #270, #275, #278, #280, #283, #287, #290, #295, #305, #307, #310, #312, #314, #316, #320, #321, the rest of #210, #214, #215, #216, #217, #355 (later, by the user).
-7. After each merge of the stack into `main` by the user: close by hand the issues that their PR names with `Refs`/`Part of` only.
+#188 (state of 2026-12-17, morning): the code is complete on `refactor/legacy-io-seam`, pushed as draft PR #370 (base `fix/backup-link-config`, head 69a5a902). Its body holds the records of all steps, the deviations and the perf table; the step notes are in `/data0/tmp/s4-plan-notes.md`.
+- `graph_core_to_io` 371 → 0, `tea_runtime_past_update` 38 → 0, `tea_tests_past_update` 217 → 0, `parent_doors` 26 → 3, `graph_cross_edges` 1230 → 979.
+- Deviation from D2: `parent_doors` ends at 3, not 2: `keys` stays public (its query adds a pair to `keys::Keymap`; `keys` names `KeyCode::`, KEYMAP-5; three offsets each raised another number). Tell the user at the review of #370.
+- Perf (BUDGET-1 tests of #369, ported to this branch in `/data0/tmp/perf-tool-188`; script `/data0/tmp/perf-compare-local.sh`): each step of debed68d within its gate (`/data0/tmp/s4-perf-188.out`).
+- #370 gets no CI while its base is not `main`; run `cargo +1.100.1 clippy --all-targets --target-dir target/ci-clippy -- -D warnings` before each push.
+- Before #370 leaves draft: `.boyscout/pr-370.boyscout` (parts I to III), and the stack below merged.
+- Out of scope, no ticket: the IDs `A3R-*` in 35 files name no requirement of a specification.
+
+Plan lines with no issue (rule: no new tickets):
+- MSG-3 leftovers: `hold::Msg::Tick(Instant)`, `hold::Msg::Start { at }`; `app::chat_view_msg::ViewMsg::{Follow, Key, Fit}` hold `now`; `names::Msg::Check { now }`.
+- A save of a file with a 254- or 255-byte name fails with a bare "File name too long", with no file name (FAIL-6).
+- ADR 0044: fork 4-7 is closed; its 8 commits on the local branch `docs/panic-stops-zendo` are not pushed. Take them over after #188: merge into the top, check, critic, push, PR.
+- Then: the end of #187; #363 with #301; #191 cut by layer.
 
 ## What to watch
 

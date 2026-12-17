@@ -1,7 +1,7 @@
 //! The new note in a float (docs/zendo/float.md): alt-n from every pane, only the float on the
 //! screen, esc saves and gives the screen back.
-
 use crate::common;
+use crate::common::file_act;
 use common::claude::{MockClaude, mock_claude};
 use common::{app, config, ctrl, draw, key, on_branch, open_step, repo, saved, typ, until};
 use ratatui::backend::TestBackend;
@@ -11,12 +11,11 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::core::app::{
-    At, Focus, Mode, NEW_KEY, chat, files as app_files, fit, info, input, overlays,
-};
+use zendo::core::app::query;
+use zendo::core::app::{At, Focus, Mode, NEW_KEY, fit, info, input, overlays};
 use zendo::core::editor::read;
-use zendo::core::{agent, app as core_app, editor, library, link, music};
-use zendo::docs::tree;
+use zendo::core::shared::tree;
+use zendo::core::{agent, app as core_app, editor, link, music};
 use zendo::keys::Pane;
 use zendo::runtime::Driver as App;
 use zendo::setup::config::AgentEnv;
@@ -41,10 +40,10 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn in_float(a: &App) -> bool {
-    a.docs.writer().float().is_some()
-        && a.docs.writer().mode() == Mode::Write
-        && a.docs.writer().editor().text() == "# \n\n"
-        && a.docs.writer().path().is_none()
+    query::docs(a).writer().float().is_some()
+        && query::docs(a).writer().mode() == Mode::Write
+        && query::docs(a).writer().editor().text() == "# \n\n"
+        && query::docs(a).writer().path().is_none()
 }
 
 /// The notes folder after the test: the files in it.
@@ -81,7 +80,10 @@ async fn alt_n_opens_a_float_from_every_pane() {
         alt(&mut a, 'n');
         assert!(in_float(&a), "{name}: a float with an empty note");
         assert_eq!(
-            (a.docs.writer().editor().row, a.docs.writer().editor().col),
+            (
+                query::docs(&a).writer().editor().row,
+                query::docs(&a).writer().editor().col
+            ),
             (2, 0),
             "{name}: the cursor on the first line of the body"
         );
@@ -172,7 +174,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     a.reader(read::Msg::Place { row: 10, col: 0 });
     a.reader(read::Msg::Select);
     a.reader(read::Msg::Place { row: 12, col: 0 });
-    let scroll = a.docs.writer().view().scroll();
+    let scroll = query::docs(&a).writer().view().scroll();
     alt(&mut a, 'n');
     typ(&mut a, "A line of text.");
     title(&mut a, "Tea");
@@ -183,7 +185,10 @@ async fn esc_saves_the_float_and_restores_the_screen() {
         "the date under the title:\n{screen}"
     );
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().float().is_none(), "esc closes the float");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "esc closes the float"
+    );
     let saved: Vec<String> = notes(&root)
         .into_iter()
         .filter(|n| n.ends_with("-tea.md"))
@@ -195,22 +200,25 @@ async fn esc_saves_the_float_and_restores_the_screen() {
         "{text}"
     );
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(DESIGN).as_path()),
         "the same file"
     );
     assert_eq!(
         (
-            a.docs.writer().mode(),
-            a.focus,
-            a.docs.writer().view().row(),
-            a.docs.writer().view().anchor(),
-            a.docs.writer().view().scroll()
+            query::docs(&a).writer().mode(),
+            query::focus(&a),
+            query::docs(&a).writer().view().row(),
+            query::docs(&a).writer().view().anchor(),
+            query::docs(&a).writer().view().scroll()
         ),
         (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll)
     );
     assert!(
-        a.docs.titles().iter().any(|(_, title)| title == "Tea"),
+        query::docs(&a)
+            .titles()
+            .iter()
+            .any(|(_, title)| title == "Tea"),
         "the new note is in the notes list"
     );
     let _ = fs::remove_dir_all(&root);
@@ -236,7 +244,10 @@ async fn the_float_saves_the_open_file_first() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (a.docs.writer().mode(), a.docs.writer().file()),
+        (
+            query::docs(&a).writer().mode(),
+            query::docs(&a).writer().file()
+        ),
         (Mode::Write, Some(root.join(NOTE).as_path())),
         "write mode again"
     );
@@ -255,18 +266,18 @@ async fn n_opens_the_float() {
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('o'));
     assert_eq!(
-        (a.docs.tree_view().view, a.focus),
+        (query::docs(&a).tree_view().view, query::focus(&a)),
         (tree::View::Notes, Focus::Tree)
     );
     key(&mut a, KeyCode::Char('n'));
     assert!(in_float(&a), "n in the Notes view");
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, Focus::Tree, "back in the Notes view");
+    assert_eq!(query::focus(&a), Focus::Tree, "back in the Notes view");
     key(&mut a, KeyCode::Enter);
     assert!(
-        a.docs.writer().float().is_none()
-            && a.docs.writer().mode() == Mode::Read
-            && a.docs.library_view().current.is_some(),
+        query::docs(&a).writer().float().is_none()
+            && query::docs(&a).writer().mode() == Mode::Read
+            && query::docs(&a).library_view().current.is_some(),
         "a note that is there opens in the note pane"
     );
     let _ = fs::remove_dir_all(&root);
@@ -287,7 +298,7 @@ async fn the_top_line_shows_the_path_after_the_first_save() {
         "{screen}"
     );
     assert!(
-        a.docs.writer().float().is_some(),
+        query::docs(&a).writer().float().is_some(),
         "the float stays open after a save"
     );
     let _ = fs::remove_dir_all(&root);
@@ -308,14 +319,13 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     );
     typ(&mut a, "Green builds");
     a.save();
-    let saved = a
-        .docs
+    let saved = query::docs(&a)
         .writer()
         .path()
         .cloned()
         .expect("the float has a file");
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(DESIGN).as_path()),
         "the document behind stays open"
     );
@@ -326,7 +336,7 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(DESIGN).as_path())
     );
     let _ = fs::remove_dir_all(&root);
@@ -338,20 +348,24 @@ async fn a_save_of_the_float_leaves_the_open_document_behind() {
 async fn the_float_leaves_the_focus_of_the_screen_behind() {
     let root = repo("float-behind-focus", &files());
     let mut a = app(&root);
-    a.step(chat::toggle_chat);
+    a.open_panel();
     a.focus_on(Focus::Claude);
     alt(&mut a, 'n');
     typ(&mut a, "Typed");
     a.on_paste("pasted".to_string());
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Claude,
         "the focus of the screen behind stays"
     );
     assert!(
-        a.docs.writer().editor().text().contains("Typedpasted"),
+        query::docs(&a)
+            .writer()
+            .editor()
+            .text()
+            .contains("Typedpasted"),
         "{:?}",
-        a.docs.writer().editor().text()
+        query::docs(&a).writer().editor().text()
     );
     assert_eq!(
         input::key_pane(&a),
@@ -360,7 +374,7 @@ async fn the_float_leaves_the_focus_of_the_screen_behind() {
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        (a.docs.writer().float().is_none(), a.focus),
+        (query::docs(&a).writer().float().is_none(), query::focus(&a)),
         (true, Focus::Claude)
     );
     let _ = fs::remove_dir_all(&root);
@@ -383,8 +397,7 @@ async fn a_long_path_loses_its_head_to_fit_the_buttons() {
         .iter()
         .find(|l| l.contains("[ esc close ]"))
         .unwrap_or_else(|| panic!("{}", screen.join("\n")));
-    let name = a
-        .docs
+    let name = query::docs(&a)
         .writer()
         .path()
         .unwrap()
@@ -478,26 +491,27 @@ async fn pane_keys_do_nothing_in_the_float() {
     alt(&mut a, ']');
     alt(&mut a, 'n');
     assert!(
-        a.docs.writer().float().is_some() && a.docs.writer().mode() == Mode::Write,
+        query::docs(&a).writer().float().is_some()
+            && query::docs(&a).writer().mode() == Mode::Write,
         "still in the float"
     );
     assert_eq!(
         (
-            a.agent.view().shown(),
-            a.state.tree,
-            a.docs.work_view().open,
-            a.agent.cli().pane()
+            query::agent(&a).view().shown(),
+            query::state(&a).tree,
+            query::docs(&a).work_view().open,
+            query::agent(&a).cli().pane()
         ),
         (false, false, false, None),
         "no pane opened"
     );
     assert_eq!(
-        a.docs.writer().editor().text(),
+        query::docs(&a).writer().editor().text(),
         "# \n\nTea",
         "the same note"
     );
     key(&mut a, KeyCode::Tab);
-    assert_eq!(a.focus, Focus::Note, "tab does not move the focus");
+    assert_eq!(query::focus(&a), Focus::Note, "tab does not move the focus");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -510,7 +524,7 @@ async fn an_empty_float_makes_no_file() {
     let before = notes(&root);
     alt(&mut a, 'n');
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().float().is_none());
+    assert!(query::docs(&a).writer().float().is_none());
     assert_eq!(notes(&root), before);
     let _ = fs::remove_dir_all(&root);
 }
@@ -528,7 +542,7 @@ async fn the_float_has_the_float_color_of_the_theme() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let t = *info::theme(&a);
-    let r = a.docs.writer().float().unwrap().rect;
+    let r = query::docs(&a).writer().float().unwrap().rect;
     let border = (r.left()..r.right())
         .flat_map(|x| [(x, r.top()), (x, r.bottom() - 1)])
         .chain((r.top()..r.bottom()).flat_map(|y| [(r.left(), y), (r.right() - 1, y)]));
@@ -577,7 +591,7 @@ async fn the_rows_of_the_float_have_its_ink() {
     term.draw(|f| a.draw(f)).unwrap();
     let buf = term.backend().buffer().clone();
     let ink = info::theme(&a).on_float();
-    let r = a.docs.writer().float().unwrap().rect;
+    let r = query::docs(&a).writer().float().unwrap().rect;
     let cells = |y: u16| (r.left()..r.right()).map(move |x| (x, y));
     let leaf = (r.top() + 2..r.bottom())
         .flat_map(cells)
@@ -632,7 +646,7 @@ async fn the_float_shows_new_note_until_the_title() {
 
 /// Type a title into the title line of the float, from the body.
 fn title(a: &mut App, text: &str) {
-    while a.docs.writer().editor().row > 0 {
+    while query::docs(a).writer().editor().row > 0 {
         key(a, KeyCode::Up);
     }
     key(a, KeyCode::End);
@@ -667,16 +681,19 @@ async fn the_name_model_titles_the_note_after_three_lines() {
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
     until(&mut a, "the title in the first line", |a| {
-        a.docs.writer().editor().lines[0].len() > 2
+        query::docs(a).writer().editor().lines[0].len() > 2
     })
     .await;
     assert_eq!(
-        a.docs.writer().editor().lines[..2],
+        query::docs(&a).writer().editor().lines[..2],
         ["# Mock title of 3 lines".to_string(), String::new()],
         "the title and an empty line"
     );
     assert_eq!(
-        (a.docs.writer().editor().row, a.docs.writer().editor().col),
+        (
+            query::docs(&a).writer().editor().row,
+            query::docs(&a).writer().editor().col
+        ),
         (4, 5),
         "the cursor on the same char"
     );
@@ -685,7 +702,7 @@ async fn the_name_model_titles_the_note_after_three_lines() {
     let date = chrono::Local::now().format("%Y-%m-%d").to_string();
     let named = root.join(format!("docs/notes/{date}-mock-title-of-3-lines.md"));
     assert_eq!(
-        a.docs.writer().path(),
+        query::docs(&a).writer().path(),
         Some(&named),
         "the file has the name of the title: {:?}",
         notes(&root)
@@ -727,7 +744,7 @@ async fn closing_the_float_titles_or_updates_the_note() {
     lines(&mut a, &["Cups.", "Pots.", "Leaves."]);
     a.save();
     until(&mut a, "the title in the first line", |a| {
-        a.docs.writer().editor().lines[0].len() > 2
+        query::docs(a).writer().editor().lines[0].len() > 2
     })
     .await;
     key(&mut a, KeyCode::Enter);
@@ -762,7 +779,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     a.agent_msg(agent::Msg::Link(link::Msg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(
-        a.agent.link_view().running,
+        query::agent(&a).link_view().running,
         "the agent starts for the title"
     );
     a.stop_all();
@@ -789,10 +806,10 @@ async fn the_api_titles_the_note_after_three_lines() {
     lines(&mut a, &["Green tea.", "Black tea.", "White"]);
     a.save();
     until(&mut a, "the title in the first line", |a| {
-        a.docs.writer().editor().lines[0].len() > 2
+        query::docs(a).writer().editor().lines[0].len() > 2
     })
     .await;
-    assert_eq!(a.docs.writer().editor().lines[0], "# Kinds of tea");
+    assert_eq!(query::docs(&a).writer().editor().lines[0], "# Kinds of tea");
     let asked = cli.asked();
     assert_eq!(asked.len(), 1, "{asked:#?}");
     let prompt = asked[0].prompt();
@@ -801,7 +818,7 @@ async fn the_api_titles_the_note_after_three_lines() {
         "{prompt}"
     );
     assert!(
-        !a.agent.link_view().running,
+        !query::agent(&a).link_view().running,
         "the agent does not start for a title"
     );
     let _ = fs::remove_dir_all(&root);
@@ -832,7 +849,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     );
     assert_eq!(cli.asked().len(), 1);
     assert!(
-        !a.agent.link_view().running,
+        !query::agent(&a).link_view().running,
         "the agent does not start for a title"
     );
     let _ = fs::remove_dir_all(&root);
@@ -854,9 +871,10 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
     alt(&mut a, 'n');
     key(&mut a, KeyCode::F(1));
     assert!(
-        a.docs.writer().float().is_some() && a.overlays.has(overlays::Overlay::Help),
+        query::docs(&a).writer().float().is_some()
+            && query::overlays(&a).has(overlays::Overlay::Help),
         "the help over the float: {:?}",
-        a.docs.writer().mode()
+        query::docs(&a).writer().mode()
     );
     draw(&mut a, 120, 40);
     let key_at = a
@@ -884,7 +902,7 @@ async fn a_click_on_a_key_of_the_help_in_the_float_makes_a_button() {
         });
     }
     assert!(
-        a.rekey.button().is_some(),
+        query::rekey(&a).button().is_some(),
         "the first click on a key of the help makes a button"
     );
     let _ = fs::remove_dir_all(&root);
@@ -928,7 +946,7 @@ async fn the_key_float_shows_over_the_float() {
         draw(&mut a, 120, 40);
     }
     assert!(
-        a.rekey.float().is_some(),
+        query::rekey(&a).float().is_some(),
         "two clicks on the key open the key float"
     );
     let screen = draw(&mut a, 120, 40).join("\n");
@@ -991,25 +1009,41 @@ async fn a_question_over_the_float_takes_an_answer_outside_it() {
     // The first start with no music setting: the question opens once the output plays (LOFI-12).
     a.music_msg(music::Msg::Start(music::Output::Test));
     assert!(
-        a.overlays.has(overlays::Overlay::MusicQuestion),
+        query::overlays(&a).has(overlays::Overlay::MusicQuestion),
         "the question of the first start"
     );
     let at = click_on(&mut a, &Target::MusicAnswer(true));
     assert!(
-        !a.overlays.has(overlays::Overlay::MusicQuestion) && a.docs.writer().float().is_some(),
+        !query::overlays(&a).has(overlays::Overlay::MusicQuestion)
+            && query::docs(&a).writer().float().is_some(),
         "the music answer at {at:?}: asking {}, float {}",
-        a.overlays.has(overlays::Overlay::MusicQuestion),
-        a.docs.writer().float().is_some()
+        query::overlays(&a).has(overlays::Overlay::MusicQuestion),
+        query::docs(&a).writer().float().is_some()
     );
     let _ = fs::remove_dir_all(&root);
     let (root, mut a) = float_right_of_a_wide_tree("float-external-wide");
-    a.editor(editor::Msg::AsksExternal(true));
+    // Another program changes the saved note of the float, and its undo asks first (UNDO-12).
+    typ(&mut a, "mine");
+    a.save();
+    let path = query::docs(&a)
+        .writer()
+        .path()
+        .cloned()
+        .expect("the float has a file");
+    let disk = fs::read_to_string(&path).unwrap();
+    fs::write(&path, format!("theirs\n\n{disk}")).unwrap();
+    a.reload();
+    ctrl(&mut a, 'z');
+    assert!(
+        query::docs(&a).writer().asks_external(),
+        "the undo asks first"
+    );
     let at = click_on(&mut a, &Target::ExternalAnswer(true));
     assert!(
-        !a.docs.writer().asks_external() && a.docs.writer().float().is_some(),
+        !query::docs(&a).writer().asks_external() && query::docs(&a).writer().float().is_some(),
         "the external answer at {at:?}: asking {}, float {}",
-        a.docs.writer().asks_external(),
-        a.docs.writer().float().is_some()
+        query::docs(&a).writer().asks_external(),
+        query::docs(&a).writer().float().is_some()
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -1026,24 +1060,19 @@ async fn a_paste_goes_into_the_float_on_top() {
     alt(&mut a, 'n');
     a.on_paste("PASTED".to_string());
     assert!(
-        a.docs.writer().editor().text().contains("PASTED")
-            && a.docs.find_view().query.text().is_empty(),
+        query::docs(&a).writer().editor().text().contains("PASTED")
+            && query::docs(&a).find_view().query.text().is_empty(),
         "over the find panel"
     );
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Esc);
-    a.files(library::Msg::FileAct {
-        rel: Some(NOTE.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, NOTE, 'r');
     alt(&mut a, 'n');
     a.on_paste("AGAIN".to_string());
     assert!(
-        a.docs.writer().editor().text().contains("AGAIN"),
+        query::docs(&a).writer().editor().text().contains("AGAIN"),
         "over a file question: {:?}",
-        a.docs.writer().editor().text()
+        query::docs(&a).writer().editor().text()
     );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
@@ -1070,7 +1099,7 @@ async fn say_in_the_float_leaves_the_focus_behind() {
         info::composer(&a).input().text()
     );
     key(&mut a, KeyCode::Esc);
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -1082,14 +1111,15 @@ async fn a_change_from_outside_reaches_the_note_pane_behind_the_float() {
     let root = repo("float-outside-behind", &files());
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
-    a.step(|app, cmds| app_files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
+
     alt(&mut a, 'n');
     let disk = fs::read_to_string(root.join(NOTE)).unwrap();
     fs::write(root.join(NOTE), format!("theirs\n\n{disk}")).unwrap();
     a.reload();
     a.settle();
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().float().is_none());
+    assert!(query::docs(&a).writer().float().is_none());
     a.save();
     a.settle();
     let saved = fs::read_to_string(root.join(NOTE)).unwrap();
@@ -1124,7 +1154,7 @@ async fn place_applies_at_close(off: Option<String>) {
     }
     draw(&mut a, 140, 40);
     assert!(
-        a.docs.writer().view().scroll() > 0,
+        query::docs(&a).writer().view().scroll() > 0,
         "the note pane scrolled first"
     );
     alt(&mut a, 'n');
@@ -1132,14 +1162,14 @@ async fn place_applies_at_close(off: Option<String>) {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 140, 40);
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(NOTE).as_path())
     );
     let line_1 = fit::shown(&a, editor::Pass::Front).rows[0];
     assert_eq!(
         (
-            a.docs.writer().view().scroll(),
-            a.docs.writer().view().cursor().0
+            query::docs(&a).writer().view().scroll(),
+            query::docs(&a).writer().view().cursor().0
         ),
         (0, line_1),
         "the place of the step applied: the row of its line 1"
@@ -1163,7 +1193,10 @@ async fn the_float_shows_the_error_of_the_notes() {
     .unwrap();
     draw(&mut a, 160, 40);
     alt(&mut a, 'n');
-    assert!(a.docs.writer().float().is_some(), "the float opens");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float opens"
+    );
     let screen = draw(&mut a, 160, 40).join("\n");
     assert!(
         screen.contains("missing field `machine`") && screen.contains("are off"),
@@ -1172,14 +1205,19 @@ async fn the_float_shows_the_error_of_the_notes() {
     key(&mut a, KeyCode::Char('x'));
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().float().is_none(), "esc closes the float");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "esc closes the float"
+    );
     assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
 
 // PROFILE-16: with the notes off, a paste goes into no float, and a save (the autosave, `[ → spec ]`)
-// writes no note (the review of the merge of main, R-1).
+// writes no note (the review of the merge of main, R-1). A text that comes into the float all the
+// same writes no note either: the unit test `the_float_with_the_notes_off_writes_no_text` of the
+// core puts it there, as a test of the user cannot.
 #[tokio::test]
 async fn the_float_with_the_notes_off_saves_no_paste() {
     let root = repo("float-notes-off-paste", &files());
@@ -1192,11 +1230,9 @@ async fn the_float_with_the_notes_off_saves_no_paste() {
     alt(&mut a, 'n');
     a.on_paste("Pasted text.".into());
     assert!(
-        !a.docs.writer().editor().text().contains("Pasted"),
+        !query::docs(&a).writer().editor().text().contains("Pasted"),
         "the paste goes nowhere"
     );
-    // Text that came into the float all the same: the save writes no note.
-    a.editor(editor::Msg::TypeStr("Typed text.".into()));
     a.save();
     assert_eq!(notes(&root), ["2026-11-12-idea.md"], "no note");
     a.stop_all();
@@ -1252,12 +1288,12 @@ async fn a_broken_strict_setting_names_no_note() {
         idle(&mut a);
         // A question would wait for its answer, which the test does not take.
         assert!(
-            a.agent.link_view().asks.is_empty(),
+            query::agent(&a).link_view().asks.is_empty(),
             "{off}: no question to the light model"
         );
         assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
         assert!(
-            !a.agent.link_view().running,
+            !query::agent(&a).link_view().running,
             "{off}: no agent starts for a title"
         );
         assert!(note_with(&root, "leaked").is_none(), "{off}");
@@ -1273,11 +1309,11 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    assert!(!a.agent.cli().running(0), "no Claude Code session");
+    assert!(!query::agent(&a).cli().running(0), "no Claude Code session");
     assert!(
-        a.red.iter().any(|m| m.contains("env: broken")),
+        query::red(&a).iter().any(|m| m.contains("env: broken")),
         "{:?}",
-        a.red
+        query::red(&a)
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -1293,13 +1329,13 @@ async fn a_second_float_shows_its_own_text() {
     alt(&mut a, 'n');
     typ(&mut a, "first float");
     assert!(draw(&mut a, 120, 40).join("\n").contains("first float"));
-    let version = a.docs.writer().editor().version();
+    let version = query::docs(&a).writer().editor().version();
     key(&mut a, KeyCode::Esc);
     alt(&mut a, 'n');
     typ(&mut a, "second text");
     let screen = draw(&mut a, 120, 40).join("\n");
     assert_eq!(
-        a.docs.writer().editor().version(),
+        query::docs(&a).writer().editor().version(),
         version,
         "the same version as the first float"
     );
@@ -1339,7 +1375,7 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
         modifiers: KeyModifiers::NONE,
     };
     // The frame before the selection, at the time of the frame after it.
-    let at = a.now;
+    let at = query::now(&a);
     let frame = |app: &core_app::App| frame_at(app, at);
     let plain = frame(&a);
     a.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), x));
@@ -1347,12 +1383,12 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     draw(&mut a, 160, 40);
     let model: &core_app::App = &a;
     assert!(
-        model.pointer.view(Default::default()).sel.is_some()
-            && model.docs.writer().float().is_some(),
+        query::pointer(model).view(Default::default()).sel.is_some()
+            && query::docs(model).writer().float().is_some(),
         "a selection in the float"
     );
     let before = model_stamp(model);
-    let buf = frame_at(model, model.now);
+    let buf = frame_at(model, query::now(model));
     assert_eq!(model_stamp(model), before);
     let rows: Vec<String> = (0..40)
         .map(|y| (0..160).map(|x| buf[(x, y)].symbol().to_string()).collect())
@@ -1367,7 +1403,10 @@ async fn a_draw_with_a_float_open_leaves_the_model_equal() {
     );
     // The selection of the mouse is in the float: it shows there, and no cell of the screen
     // behind, the status row with its hints too, differs from the frame before the selection.
-    let (float, selected) = (model.docs.writer().float().unwrap().rect, frame(model));
+    let (float, selected) = (
+        query::docs(model).writer().float().unwrap().rect,
+        frame(model),
+    );
     let differs = |inside: bool| {
         selected
             .area
@@ -1398,8 +1437,8 @@ fn frame_at(app: &core_app::App, at: At) -> Buffer {
 /// screen behind, the selection of the mouse and the focus.
 fn model_stamp(app: &core_app::App) -> String {
     let (w, pane) = (
-        app.docs.writer(),
-        app.docs.writer().seen(editor::Pass::Screen),
+        query::docs(app).writer(),
+        query::docs(app).writer().seen(editor::Pass::Screen),
     );
     let float = w.float().map(|f| (f.rect, f.opened, f.error.clone()));
     let front = (
@@ -1427,9 +1466,9 @@ fn model_stamp(app: &core_app::App) -> String {
             w.float_number(),
             front,
             behind,
-            app.pointer.view(Default::default()).sel,
-            app.pointer.view(Default::default()).rows,
-            app.focus
+            query::pointer(app).view(Default::default()).sel,
+            query::pointer(app).view(Default::default()).rows,
+            query::focus(app)
         )
     )
 }
@@ -1454,7 +1493,7 @@ async fn the_fit_corrects_the_note_pane_behind_a_float() {
     typ(&mut a, "a float");
     draw(&mut a, 160, 40);
     let pane = |app: &App| {
-        let view = app.docs.writer().seen(Pass::Screen).view();
+        let view = query::docs(app).writer().seen(Pass::Screen).view();
         (view.scroll(), view.cursor())
     };
     assert_eq!(
@@ -1466,7 +1505,8 @@ async fn the_fit_corrects_the_note_pane_behind_a_float() {
     draw(&mut plain, 100, 12);
     draw(&mut a, 100, 12);
     assert!(
-        a.docs.writer().float().is_some() && a.docs.writer().view().scroll() != pane(&a).0,
+        query::docs(&a).writer().float().is_some()
+            && query::docs(&a).writer().view().scroll() != pane(&a).0,
         "the float has a scroll of its own"
     );
     assert_ne!(pane(&plain), before, "the new size moves the note pane");

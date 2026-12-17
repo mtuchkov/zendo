@@ -2,7 +2,7 @@
 //! COMP-5, COMP-6).
 use super::{App, Cmd, Commands, PointerMsg, PointerOut, ViewMsg};
 use crate::core::agent;
-use crate::core::app::{cmd, events, link_open, mouse, selection, wake};
+use crate::core::app::{cmd, events, input, link_open, mouse, selection, wake};
 
 /// A message of the pointer: the root does what it tells, and gives back the answers that the
 /// caller asked for (`Lines`, `Paste`, `Dragging`).
@@ -25,6 +25,7 @@ pub(crate) fn pointer_msg(app: &mut App, cmds: &mut Commands, msg: PointerMsg) -
             PointerOut::EdgeScroll(by) => view_msg(app, cmds, ViewMsg::EdgeScroll(by)),
             PointerOut::Edge(edge) => wake::edge_drag(app, edge),
             PointerOut::Text { text, chat } => selection::selected(app, cmds, text, chat, false),
+            PointerOut::Focus(pane) => input::focus_on(app, cmds, pane),
             answer @ (PointerOut::Lines(_) | PointerOut::Paste(_) | PointerOut::Dragging) => {
                 answers.push(answer)
             }

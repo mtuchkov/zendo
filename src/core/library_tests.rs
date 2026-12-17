@@ -1,12 +1,13 @@
 //! The files without an app (ADR 0008).
-use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Store, Ticket};
+use super::{FilePrompt, Library, Note, Out, Path, PathBuf, Ticket};
 use crate::core::library::TreeAct;
+use crate::core::shared::disk::{Look, Seen, StructureNow};
 use crate::core::shared::{Changed, FileOp};
 use crate::core::{library, shared};
-use crate::docs::disk::{Seen, StructureNow};
-use crate::docs::{disk, notes};
+use crate::docs::notes;
 use crate::keys::{PaneAct, QuestionAct};
 use crate::repo::tests;
+use crate::text::note_hash;
 use crate::{keys, test_folder, testing};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::{Duration, Instant, SystemTime};
@@ -52,9 +53,7 @@ fn load(f: &mut Library, ask: Out) {
     else {
         panic!("no load asked")
     };
-    let mut notes = Store::new(PathBuf::new(), dir.clone())
-        .load_all(&dir.join(".locks"))
-        .unwrap();
+    let mut notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
     notes.extend(extra.iter().filter_map(|p| notes::load(p).ok()));
     let gone: Vec<PathBuf> = extra.into_iter().filter(|p| !p.exists()).collect();
     assert!(f.loaded(ticket, notes, &gone, |_| false));
@@ -645,9 +644,7 @@ fn a_load_of_before_the_open_keeps_the_opened_file() {
     };
     let ask = f.open(root.join("code.rs"), Instant::now());
     let late = answer(&mut f, ask);
-    let notes = Store::new(PathBuf::new(), dir.clone())
-        .load_all(&dir.join(".locks"))
-        .unwrap();
+    let notes = notes::load_all(&dir, &dir.join(".locks")).unwrap();
     let _ = f.loaded(early, notes, &[], |_| false);
     if let Some(ask) = late {
         load(&mut f, ask);
@@ -1089,8 +1086,8 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
     let (root, mut f) = repo("hash-of-a-save");
     let path = root.join("docs/a.md");
     let body = Shared::counted("# A\n\nnew\n".to_string(), 3);
-    let hash = notes::hash_text(&body);
-    let read = notes::bytes_read();
+    let hash = note_hash::hash_text(&body);
+    let read = note_hash::bytes_read();
     f.update(
         Msg::HasText {
             path: path.clone(),
@@ -1117,7 +1114,11 @@ fn the_hash_of_a_saved_text_comes_from_the_runtime() {
         f.update(Msg::AskHashes, testing::now()).is_empty(),
         "the hash is asked for once"
     );
-    assert_eq!(notes::bytes_read() - read, 0, "no byte of the note is read");
+    assert_eq!(
+        note_hash::bytes_read() - read,
+        0,
+        "no byte of the note is read"
+    );
     f.update(
         Msg::Hashed {
             body: Shared::from("# A\n\nnew\n"),
@@ -1407,7 +1408,7 @@ fn the_library_asks_with_its_commands() {
     use crate::core::library::{Cmd, Msg};
     let (root, mut f) = repo("commands");
     let open = f.current().cloned();
-    let look = disk::Look {
+    let look = Look {
         root: root.clone(),
         ..Default::default()
     };
@@ -1511,6 +1512,7 @@ fn a_large_file_that_opens_tells_its_budget() {
             line: 3,
             lead: 1,
             height: 20,
+            margin: 5,
         },
     );
     let ask = f.update(
@@ -1594,6 +1596,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
         line: 9,
         lead: 2,
         height: 30,
+        margin: 7,
     };
     open.see_from(path::Path::new("/r/b.md"), now);
     assert!(
@@ -1602,7 +1605,7 @@ fn a_command_of_the_library_tells_its_ticket_and_its_lane() {
     );
     open.see_from(path::Path::new("/r/a.md"), now);
     assert!(matches!(&open, Cmd::OpenDocument { visible, .. } if *visible == now));
-    let look = Cmd::LookAtDisk(disk::Look::default());
+    let look = Cmd::LookAtDisk(Look::default());
     assert!(look.with_root() && !look.in_order() && look.ticket().is_none());
 }
 
@@ -1786,4 +1789,34 @@ fn the_place_waits_while_a_document_opens() {
         [Out::Place(Place::Line(5))]
     );
     let _ = fs::remove_dir_all(&root);
+}
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks to open a file, to open it in its tab and
+// to move it; the library tells its parent, which does each, and opens nothing itself.
+#[test]
+fn the_requests_of_the_runtime_go_to_the_parent() {
+    use shared::FileRequest as Request;
+    let mut f = Library::blank(
+        PathBuf::from("/repo"),
+        PathBuf::from("/repo/docs"),
+        testing::now(),
+    );
+    let (a, b) = (PathBuf::from("/repo/a.md"), PathBuf::from("/repo/b.md"));
+    let requests = [
+        Request::OpenFile(a.clone()),
+        Request::OpenInTab {
+            path: a.clone(),
+            line: Some(3),
+        },
+        Request::MoveFile { old: a, target: b },
+    ];
+    for request in requests {
+        let told = f.update(library::Msg::Request(request.clone()), testing::now());
+        assert_eq!(told, [Out::Request(request)]);
+    }
+    let view = f.view();
+    assert!(
+        view.current.is_none() && view.opening.is_none(),
+        "the library opens nothing itself"
+    );
 }

@@ -13,8 +13,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
-use zendo::agent::{Event, ToolState};
-use zendo::core::app::{At, Item, Msg, ViewMsg, files, fit, info};
+use zendo::core::app::{At, Item, Msg, ViewMsg, info};
+use zendo::core::shared::agent::{Event, ToolState};
 use zendo::core::{agent, transcript};
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, clock};
@@ -37,9 +37,10 @@ fn loop_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
     rows(term.backend().buffer(), w, h)
 }
 
-/// A frame of the model with the full fit that `update` runs after an input (LAYOUT-3).
+/// A frame of the model with the full fit that `update` runs after an input (LAYOUT-3): a message
+/// that changes nothing, whose step ends with the fit, and the draw of the view alone.
 fn fitted_draw(a: &mut App, at: At, w: u16, h: u16) -> Vec<String> {
-    a.step(fit::fit);
+    a.send_at(Msg::Highlighted, at);
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| drop(a.draw_alone(f, at))).unwrap();
     rows(term.backend().buffer(), w, h)
@@ -181,7 +182,7 @@ fn a_step_alone_gets_the_full_fit_before_the_draw() {
         fitted_draw(&mut b, start, w, h),
     );
     for (root, app) in [(&root_a, &mut a), (&root_b, &mut b)] {
-        app.alone(|app, cmds| files::open_file(app, cmds, root.join("docs/b.md")));
+        app.open_waiting(root.join("docs/b.md"));
     }
     let at = after(start, 100);
     let (sa, sb) = (loop_draw(&mut a, at, w, h), fitted_draw(&mut b, at, w, h));
@@ -304,7 +305,7 @@ const STREAM: &str = "streamed text with many words that wrap over the rows of t
 // MSG-8, LAYOUT-3: write mode with keys between the events of the agent.
 #[test]
 fn write_mode_under_a_stream() {
-    use zendo::agent::ToolState::{Done, Running};
+    use zendo::core::shared::agent::ToolState::{Done, Running};
     let mut s = vec![
         Do::Act(Pane::Read, "bottom"),
         Do::Text(STREAM),
@@ -424,7 +425,7 @@ fn the_float_under_a_stream() {
 // MSG-8, LAYOUT-3: the keys of the transcript with a tool that runs.
 #[test]
 fn the_transcript_keys_under_a_stream() {
-    use zendo::agent::ToolState::{Done, Running};
+    use zendo::core::shared::agent::ToolState::{Done, Running};
     let mut s = vec![
         Do::Act(Pane::Global, "next_pane"),
         Do::Text(STREAM),
@@ -492,7 +493,7 @@ const LONG: &str = "a longer text after the tool, with words that wrap over the 
 // is the same in the loop and with the full fit, which counts other items meanwhile.
 #[test]
 fn a_burst_of_items_under_a_stream() {
-    use zendo::agent::ToolState::Done;
+    use zendo::core::shared::agent::ToolState::Done;
     let mut s = vec![Do::Text("\n\nthe answer starts")];
     for k in 0..120 {
         let id: &'static str = Box::leak(format!("burst-{k}").into_boxed_str());

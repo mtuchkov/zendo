@@ -1,4 +1,6 @@
-use super::{CLAUDE, CODEX, Kind, UserConfig};
+use super::{CLAUDE, CODEX, Kind, UserConfig, apply_setting, settings_of};
+use crate::core::app::Setting;
+use crate::keys::Pane;
 use crate::setup::config::paths::json_config_to_toml;
 use crate::atomic;
 use crate::runtime::test_folder;
@@ -7,16 +9,6 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
-
-// CODEXCLI-1, CODEXCLI-2: the profile builds the command line of the hand-off; only Claude Code
-// gets the options of Claude Code.
-#[test]
-fn the_profile_builds_the_command_line_of_the_handoff() {
-    let codex = CODEX.handoff_command().expect("Codex has a hand-off");
-    assert_eq!((codex.program.as_str(), codex.args, codex.claude), ("codex", vec!["resume".to_string()], false));
-    let claude = CLAUDE.handoff_command().expect("Claude has a hand-off");
-    assert_eq!((claude.program.as_str(), claude.args, claude.claude), ("claude", vec!["--resume".to_string()], true));
-}
 
 // CODEXCLI-4: each profile names its agent and its command-line tool, and the names fill the
 // marks `{agent}` and `{cli}` of a text of the UI.
@@ -181,4 +173,38 @@ fn two_saves_of_the_config_at_one_time_keep_both() {
     });
     assert_eq!(saved, Ok(()));
     assert_eq!(std_fs::read_to_string(&path).unwrap(), "# mine\nsound = false\nmusic = false\n");
+}
+
+// SYNTAX-4, CMD-19: a setting of a button changes only its own key, and a decline twice lands once.
+#[test]
+fn a_setting_of_a_button_changes_only_its_key() {
+    let mut user = UserConfig { music: Some(false), ..Default::default() };
+    let declined = Setting::Declined(vec!["proto".into(), "tf".into()]);
+    apply_setting(&declined, &mut user);
+    apply_setting(&declined, &mut user);
+    assert_eq!(user.highlight.as_ref().and_then(|h| h.declined.clone()), Some(vec!["proto".to_string(), "tf".to_string()]), "each once");
+    assert_eq!((user.music, declined.key()), (Some(false), "highlight"), "only the highlight setting changes");
+    apply_setting(&Setting::TipsOff, &mut user);
+    assert_eq!(user.tips, Some(false));
+}
+
+// WRITE-17, A3R-92: the start reads the keymap file that the config names under the folder of locks
+// that it gets, and gives the keymap to the core with what was wrong in it.
+#[test]
+fn the_settings_of_the_start_hold_the_keymap_read_under_the_locks() {
+    let dir = test_folder::temp("zendo-settings-keymap");
+    let _ = std_fs::remove_dir_all(&dir);
+    std_fs::create_dir_all(&dir).unwrap();
+    let (keymap, locks) = (dir.join("keys.toml"), dir.join("locks"));
+    std_fs::write(&keymap, "[read]\nask = [\"alt-x\"]\n").unwrap();
+    let user = UserConfig { keymap: Some(keymap.display().to_string()), ..Default::default() };
+    let settings = settings_of(&user, &locks);
+    assert!(settings.keymap.1.is_empty(), "{:?}", settings.keymap.1);
+    assert_eq!(settings.keymap.0.key(Pane::Read, "ask").as_deref(), Some("alt-x"));
+    assert_eq!(settings.keymap_file.as_deref(), user.keymap.as_deref());
+    let waited = atomic::meet_halfway(&locks, &keymap, Some(b"[read]\nas"), b"[read]\nask = [\"alt-y\"]\n", || settings_of(&user, &locks));
+    assert_eq!(waited.keymap.0.key(Pane::Read, "ask").as_deref(), Some("alt-y"), "the start waits for a write halfway");
+    std_fs::remove_file(&keymap).unwrap();
+    assert!(!settings_of(&user, &locks).keymap.1.is_empty(), "a keymap file that is gone is a problem");
+    let _ = std_fs::remove_dir_all(&dir);
 }

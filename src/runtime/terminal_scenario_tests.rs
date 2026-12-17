@@ -4,17 +4,17 @@
 //! with the other tests of the loop.
 use super::tests::{
     ENDS_WITHIN, Flushes, Odd, Takes, WITHIN, begin_never, forget_the_waits, frame_after, key_of,
-    plays_nothing, quit_key, two_notes, wait_until, wait_until_telling, waited_at_step,
-    waits_settled, waits_so_far, waits_with_no_timer,
+    music_answered, plays_nothing, quit_key, reload_msg, sent, two_notes, wait_until,
+    wait_until_telling, waited_at_step, waits_settled, waits_so_far, waits_with_no_timer,
 };
 use super::{App, Begin, Duration, Event, Executor, Input, Instant, Msg, Start, mpsc, run_on};
-use crate::agent;
 use crate::core::app::new::tests;
-use crate::core::app::{
-    Cmd, FileOp, Focus, chat as app_chat, files, fit, info, music as app_music, step,
-};
-use crate::core::{docs, library, music as core_music};
-use crate::docs::disk;
+use crate::core::app::query;
+use crate::core::app::{Cmd, Config, FileOp, Focus, PointerMsg, ViewMsg, fit, info};
+use crate::core::docs::{PlainMsg, TreePlain};
+use crate::core::shared::agent;
+use crate::core::shared::disk::{Look, Seen};
+use crate::core::{agent as core_agent, docs, library, tree};
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
 use crate::runtime::sources::HeldLooks;
@@ -113,10 +113,13 @@ pub(super) fn asked(commands: &[Cmd]) {
 /// size and its time, with no cache, and the parts of the model that a screen may not show: the
 /// focus, the overlays, the saved state, the size and the quit.
 pub(super) fn state_of(app: &App) -> Vec<String> {
-    let (width, height) = (app.screen.width.max(1), app.screen.height.max(1));
+    let (width, height) = (
+        query::screen(app).width.max(1),
+        query::screen(app).height.max(1),
+    );
     let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).expect("a terminal");
     terminal
-        .draw(|f| drop(fit::draw(app, f, app.now, Decor::none())))
+        .draw(|f| drop(fit::draw(app, f, query::now(app), Decor::none())))
         .expect("a draw");
     let mut state: Vec<String> = terminal
         .backend()
@@ -126,9 +129,9 @@ pub(super) fn state_of(app: &App) -> Vec<String> {
         .map(|row| row.iter().map(|cell| cell.symbol()).collect())
         .collect();
     state.extend([
-        format!("{:?} {:?}", app.focus, app.overlays),
-        app.state.text(),
-        format!("{:?} quit {}", app.screen, app.quit),
+        format!("{:?} {:?}", query::focus(app), query::overlays(app)),
+        query::state(app).text(),
+        format!("{:?} quit {}", query::screen(app), query::quit(app)),
     ]);
     state
 }
@@ -236,9 +239,9 @@ fn answers(command: Cmd, _: &Context) -> Vec<Msg> {
 
 /// The look at the disk of a test: the facts never change but for the number of the look, so the
 /// source tells them once for each look.
-fn look(look: &disk::Look) -> disk::Seen {
+fn look(look: &Look) -> Seen {
     lock(&CALLS).push(format!("look {look:?}"));
-    disk::Seen {
+    Seen {
         number: look.number,
         ..Default::default()
     }
@@ -272,7 +275,7 @@ fn input(event: Event) -> Input {
 
 /// The start of a model that loads its notes.
 fn loading(mut app: App) -> (App, Start) {
-    let ((), first) = step::run(&mut app, files::reload);
+    let first = sent(&mut app, [reload_msg()]);
     (
         app,
         Start {
@@ -295,9 +298,7 @@ async fn each_event_becomes_one_message() {
     forget_the_waits();
     // The question of the music at the first start was answered: the inputs go to the panes.
     let mut app = tests::app();
-    let ((), _) = step::run(&mut app, |app, cmds| {
-        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
-    });
+    let _ = sent(&mut app, [music_answered()]);
     let (mut app, mut start) = loading(app);
     let began = Instant::now();
     let (did, ()) = recorded(
@@ -729,11 +730,9 @@ async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
 /// was answered.
 fn chat() -> App {
     let mut app = tests::app();
-    let ((), _) = step::run(&mut app, app_chat::toggle_chat);
-    let ((), _) = step::run(&mut app, |app, cmds| {
-        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
-    });
-    app.focus = Focus::Claude;
+    let open = Msg::agent(core_agent::Msg::View(ViewMsg::Open));
+    let _ = sent(&mut app, [open, music_answered()]);
+    let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Claude))]);
     app
 }
 
@@ -959,7 +958,11 @@ fn begin_slow_delete(
     results: mpsc::UnboundedSender<Msg>,
 ) -> Executor {
     super::start::begin_with(app, start, results, |app, results| {
-        Executor::start_with(slow_delete, Context::new(app.cfg.root.clone()), results)
+        Executor::start_with(
+            slow_delete,
+            Context::new(query::root(app).to_path_buf()),
+            results,
+        )
     })
 }
 
@@ -998,13 +1001,17 @@ async fn a_key_is_handled_while_a_command_runs() {
     *lock(&DELETED) = None;
     let (lets_go, ends) = sync_mpsc::channel::<()>();
     *lock(&DELETE) = (false, Some(ends));
-    let mut app = tests::app();
-    (app.cfg.root, app.cfg.notes_dir, app.state.tree) = (root.clone(), root.join("docs"), true);
-    let ((), first) = step::run(&mut app, info::scan_tree);
-    let ((), _) = step::run(&mut app, |app, cmds| {
-        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
-    });
-    app.focus = Focus::Tree;
+    let cfg = Config {
+        root: root.clone(),
+        notes_dir: root.join("docs"),
+        ..Config::default()
+    };
+    let mut app = tests::app_of(cfg);
+    tests::state_in(&mut app).tree = true;
+    let fill = TreePlain::try_from(tree::Msg::Fill).expect("a request of a test");
+    let first = sent(&mut app, [Msg::docs(PlainMsg::Tree(fill))]);
+    let _ = sent(&mut app, [music_answered()]);
+    let _ = sent(&mut app, [Msg::Mouse(PointerMsg::Focus(Focus::Tree))]);
     let mut start = Start {
         first,
         ..Start::default()

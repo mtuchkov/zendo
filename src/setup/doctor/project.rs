@@ -2,9 +2,11 @@
 //! the zendo section in the instructions for agents, of the project and of the user, and the zendo
 //! lines in `.gitignore`. Each zendo part sits between its marks, so that doctor can replace it safely.
 use super::{BTreeMap, IsTerminal, Out, Path, PathBuf, Paths, UserConfig, agent_var, config, lsp};
-use crate::docs::structure::FILE;
+use crate::core::shared::structure::Structure;
 use crate::{atomic, lsp as crate_lsp, repo};
 use std::{env, fs, io};
+
+const FILE: &str = Structure::FILE;
 
 /// The project structure of zendo, as a template for other repositories.
 pub const TEMPLATE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/project-structure.template.toml"));

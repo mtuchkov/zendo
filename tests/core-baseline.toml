@@ -30,9 +30,8 @@ component_neighbors = 0
 # Lines of tests that write into the model with `Driver::arrange`: the world of a test that no
 # message makes yet, such as a mock program or a saved session (MODEL-3). Stage 5, S12 step 3; a
 # write goes when a message or the config of the test gives it. Left, each named at its line: the
-# fuse of the board after 10 turns in a row (`tests/chat/board.rs`), and a tree that shows with no
-# rows while its scan runs (`tests/ui_panes/wakes.rs`).
-test_arrange = 2
+# fuse of the board after 10 turns in a row (`tests/chat/board.rs`).
+test_arrange = 1
 
 # Functions with any `pub` that get a `&mut` to the model of a component, other than its
 # `update`, and fields of a model that are not private (MODEL-3). The models of the root
@@ -49,10 +48,13 @@ model_changers = 1
 # The fields of the parents of the core (the root `App`, agent, docs, jobs, the chat pane) that are
 # not private, and their functions that are not private and give a `&mut` or take `&mut self`,
 # other than `update` (S13B-1): ways into a child past its messages (COMP-11). S13b counted `App`
-# too: 47 then. Left: 25 fields of `App`, which the view, the runtime and the tests read (`App` has
-# no method, COMP-1: a private field needs a free function for each reader; a question of the
-# user), and `Agent::board_mut`, with which the fuse test of the board writes its turns.
-parent_doors = 26
+# too: 47 then. The view, the runtime and the tests read the other fields of `App` through the
+# queries of `core::app::query` (CORE-3, steps 9 to 12 of #188). Left: `agent`, which they read
+# through its query too, and through which the fuse test of the board reaches `Agent::board_mut`,
+# its turns (decision D2); `keys`, whose type lives outside the core (it names `KeyCode::`,
+# KEYMAP-5) and whose query would add a pair to `keys::Keymap`; and `Agent::board_mut`. Phase 3
+# ends at 3: `agent` and `Agent::board_mut` (the fuse test, #160), and `keys`.
+parent_doors = 3
 
 # Fields of a struct or of a variant of an enum, type aliases and statics (of a thread with any
 # `pub`, or of the process) of the core, outside the view (`src/core/ui`), that hold a `Cell`, a
@@ -67,7 +69,7 @@ parent_doors = 26
 # (`shared/items_index.rs`). No model: `Wanted` (`find/list.rs`), the paths that one build of the
 # find list asks the runtime for. Left by design: neither is a model that `update` changes.
 # Since B4D-4 the fields of the types from outside the core that the model holds count too:
-# `Note.hash` (`src/docs/notes.rs`), a `OnceLock` that a draw filled, is made with the note now.
+# `Note.hash` (`src/core/shared/note.rs`), a `OnceLock` that a draw filled, is made with the note now.
 model_cells = 2
 
 # The queues of the model that wait longer than a step, as `<file>:<field or function>`
@@ -77,7 +79,7 @@ model_cells = 2
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
 frame_reads = { reason = "the wrapper of the view, `fit::draw`, gives the places of the frame to the runtime", issue = 160 }
-test_arrange = { reason = "the fuse of the board after 10 turns, and a tree with no rows while its scan runs", issue = 160 }
+test_arrange = { reason = "the fuse of the board after 10 turns", issue = 160 }
 model_changers = { reason = "`BoardLink.turns`, which the fuse test of the board writes", issue = 160 }
-parent_doors = { reason = "25 fields of `App` that the view, the runtime and the tests read, and `Agent::board_mut`", issue = 188 }
+parent_doors = { reason = "the fields `agent` and `keys` of `App` and `Agent::board_mut`: `agent` and `board_mut` serve the fuse test of the board (#160, decision D2 of #188); `keys` is typed outside the core (KEYMAP-5), and its query would add a pair to `keys::Keymap`; by_design stands in for an issue, because the user forbade new issues", by_design = "2026-12-16" }
 model_cells = { reason = "the static `WALKED` of a test, and `Wanted` of the find list", issue = 160 }

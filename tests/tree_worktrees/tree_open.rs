@@ -6,6 +6,7 @@ use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, Mode, fit};
 use zendo::core::editor::read;
 use zendo::core::{editor, tree};
@@ -29,13 +30,13 @@ async fn file_from_the_tree_works_like_a_note() {
     draw(&mut a, 120, 30);
     a.tree(tree::Msg::Reveal(PathBuf::from(Path::new(DESIGN))));
     assert_eq!(
-        a.docs.tree_view().file.as_deref(),
+        query::docs(&a).tree_view().file.as_deref(),
         Some(Path::new(DESIGN)),
         "the row of the file"
     );
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(DESIGN)),
         "the file opens"
     );
@@ -56,7 +57,7 @@ fn the_user_writes_in_the_file(a: &mut App, root: &Path) {
     a.reader(read::Msg::Place { row, col: 0 });
     key(a, KeyCode::Char('i'));
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(a).writer().mode(),
         Mode::Write,
         "write mode works on the file"
     );
@@ -80,12 +81,12 @@ async fn claude_answers_about_the_file(a: &mut App) {
     typ(a, "what is in it");
     key(a, KeyCode::Enter);
     until(a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(CHAT_KEY).is_some_and(|t| {
+        query::agent(a).threads().get(CHAT_KEY).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
     .await;
-    let items = &a.agent.threads()[CHAT_KEY].items;
+    let items = &query::agent(a).threads()[CHAT_KEY].items;
     assert!(
         items
             .iter()

@@ -2,11 +2,11 @@
 //! that it has (DOC-2, DOC-10, DOC-17, BUDGET-1).
 use super::{Kept, Line, ReadOf, ReadShown, Style, plain_of, say_row, window};
 use crate::core::app::cursor_map::source_to_shown_in;
-use crate::core::ui;
 use crate::core::ui::code_pane;
 use crate::core::ui::ink::tests::styled_chars as cells;
 use crate::core::ui::review::confusing_in;
 use crate::core::ui::theme::THEMES;
+use crate::text::counts;
 use crate::text::decor::Decor;
 use crate::text::markdown::Mark;
 use crate::text::{code, decor, markdown};
@@ -379,7 +379,7 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
     let mut kept = Kept::new(true);
     kept.update(&src, 40, None);
     let head = head_of(3);
-    let (renders, colored) = (kept.renders(), ui::rows_colored());
+    let (renders, colored) = (kept.renders(), counts::rows_colored());
     let of = ReadOf {
         kept: &kept,
         head: &head,
@@ -389,7 +389,7 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
         decor: Decor::none(),
     };
     let w = window(&of, &THEMES[0]);
-    let n = ui::rows_colored() - colored;
+    let n = counts::rows_colored() - colored;
     assert!(
         n <= 60,
         "the rows of three screens are colored, not the 10,000 of the note: {n}"
@@ -401,7 +401,7 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
         w.first + w.lines.len()
     );
     assert_eq!(w.total, 3 + 10_000);
-    let colored = ui::rows_colored();
+    let colored = counts::rows_colored();
     let w = window(
         &ReadOf {
             scroll: 1_010,
@@ -409,7 +409,7 @@ fn the_read_window_colors_only_the_rows_of_the_window() {
         },
         &THEMES[0],
     );
-    let n = ui::rows_colored() - colored;
+    let n = counts::rows_colored() - colored;
     assert!(n <= 60, "a scroll colors the rows of the window: {n}");
     assert!(
         w.first <= 990 && w.first + w.lines.len() >= 1050 && w.lines.len() <= 60,

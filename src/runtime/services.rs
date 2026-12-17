@@ -1,6 +1,8 @@
 //! The services of the runtime: workers that live as long as the program, take commands and
 //! send messages when they have something: the find worker (ADR 0017), the process of the
-//! agent (ADR 0010) and the journal worker of the board (ADR 0021).
+//! agent (ADR 0010) and the journal worker of the board (ADR 0021). Each service sends the
+//! answers of its owner through a sink of that owner, which wraps them once into the message of
+//! the root (COMP-6, ADR 0043).
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -9,19 +11,25 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
-use crate::agent::{AgentHandle, Event};
+use super::sink::Sink;
+use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
+use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent as core_agent, app, docs, find, link, music as core_music, terms_io};
+#[cfg(test)]
+use crate::session::Gate;
 use crate::session::{Resume, Sessions};
-use crate::{agent as crate_agent, music as crate_music, session, telemetry};
+use crate::text::terminal::shell as shell_slot;
+use crate::{agent as crate_agent, music as crate_music, telemetry};
 use std::{fs, io};
 
 pub struct Services {
-    /// Where the messages of the services go: the loop reads the other end.
-    sink: UnboundedSender<Msg>,
+    /// The queue of the loop: a service sends into it through the sink of the owner of its
+    /// answers, and the guard the failure of a panic (COMMAND-10).
+    queue: UnboundedSender<Msg>,
     /// The find worker has messages: the loop wakes and takes them.
     wake: Arc<Notify>,
     /// The worker of the find panel, started with its first command, and its walk of the files.
@@ -48,18 +56,18 @@ pub struct Services {
 
 impl Services {
     /// The services of a run whose reads of the settings take the locks of `locks`.
-    pub fn new(sink: UnboundedSender<Msg>, locks: PathBuf) -> Self {
+    pub fn new(queue: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The speaker tells the core each change of its output by itself (LOFI-3, ASYNC-1).
-        let told = sink.clone();
+        let told = Sink::new(&queue);
         let speaker = crate_music::Speaker::telling(Arc::new(move |open| {
-            drop(told.send(Msg::Music(core_music::Msg::Output(open))))
+            told.send(core_music::Msg::Output(open));
         }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).
         let terms = Sessions::default();
-        let servers = super::lsp_servers::Servers::new(sink.clone());
-        let copying = super::copy_worker::Copying::new(sink.clone());
+        let servers = super::lsp_servers::Servers::new(Sink::new(&queue));
+        let copying = super::copy_worker::Copying::new(Sink::new(&queue));
         Self {
-            sink,
+            queue,
             wake: terms.changed.clone(),
             finder: None,
             walk: super::find::walk,
@@ -77,10 +85,10 @@ impl Services {
     /// An agent process that runs: its commands go to it, and its events come as messages.
     pub fn adopt_agent(&mut self, handle: AgentHandle, mut events: UnboundedReceiver<Event>) {
         self.agent = Some(handle);
-        let sink = self.sink.clone();
+        let sink: Sink<Event> = Sink::new(&self.queue);
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
-                if sink.send(Msg::agent(event)).is_err() {
+                if !sink.send(event) {
                     break;
                 }
             }
@@ -117,13 +125,15 @@ impl Services {
         None
     }
 
-    /// A command for the terminals. A program that does not start says so with a message.
+    /// A command for the terminals. A program that does not start says so with the news of the
+    /// terminals.
     fn term(&mut self, command: TermCmd) {
-        let failed = |sink: &UnboundedSender<Msg>, n: usize, error: io::Error| {
-            drop(sink.send(Msg::agent(terms_io::News::Failed {
+        let told: Sink<terms_io::News> = Sink::new(&self.queue);
+        let failed = |n: usize, error: io::Error| {
+            told.send(terms_io::News::Failed {
                 n,
                 error: error.to_string(),
-            })))
+            });
         };
         match command {
             TermCmd::Open {
@@ -144,7 +154,7 @@ impl Services {
                     .terms
                     .open((n, zid), (&command, &env), resume, &root, size)
                 {
-                    failed(&self.sink, n, error);
+                    failed(n, error);
                 }
             }
             TermCmd::OpenShell {
@@ -159,7 +169,7 @@ impl Services {
                     self.terms
                         .open_shell(i, &root, (shell, &env), home.as_deref(), size)
                 {
-                    failed(&self.sink, session::shell(i), error);
+                    failed(shell_slot(i), error);
                 }
             }
             TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
@@ -173,8 +183,7 @@ impl Services {
             TermCmd::Scroll { n, up } => self.terms.scroll(n, up),
             TermCmd::Size { n, size } => self.terms.size(n, size),
             TermCmd::Tell { ticket } => {
-                let told = self.tell_terms(ticket);
-                let _ = self.sink.send(told);
+                told.send(self.tell_terms(ticket));
             }
             TermCmd::StopAll => self.terms.stop_all(),
         }
@@ -220,32 +229,33 @@ impl Services {
         self.terms.notify.clone()
     }
 
-    /// The screens of the terminals that changed, as a message; none: no screen changed.
-    pub fn screens(&mut self) -> Option<Msg> {
+    /// The screens of the terminals that changed, as the news of the terminals; none: no screen
+    /// changed.
+    pub fn screens(&mut self) -> Option<terms_io::News> {
         Some(self.terms.screens())
             .filter(|snaps| !snaps.is_empty())
-            .map(|snaps| Msg::agent(terms_io::News::Screens(snaps)))
+            .map(terms_io::News::Screens)
     }
 
     /// The facts of the terminals as they are now, as the answer to `TermCmd::Tell` with its
     /// `ticket`.
-    pub fn tell_terms(&mut self, ticket: u64) -> Msg {
+    pub fn tell_terms(&mut self, ticket: u64) -> terms_io::News {
         let news = Box::new(self.terms.tell());
-        Msg::agent(terms_io::News::Told { ticket, news })
+        terms_io::News::Told { ticket, news }
     }
 
     /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.
     #[cfg(test)]
-    pub(crate) fn looks_gate(&self, n: usize) -> Option<session::Gate> {
+    pub(crate) fn looks_gate(&self, n: usize) -> Option<Gate> {
         self.terms.looks_gate(n)
     }
 
-    /// What is new in the terminals since the last call, as a message: the terminals tell it with
-    /// the wake of the services, and the driver of the tests asks for it.
-    pub fn term_news(&mut self) -> Option<Msg> {
+    /// What is new in the terminals since the last call, as the news of the terminals: the
+    /// terminals tell it with the wake of the services, and the driver of the tests asks for it.
+    pub fn term_news(&mut self) -> Option<terms_io::News> {
         self.terms
             .news()
-            .map(|news| Msg::agent(terms_io::News::Terms(Box::new(news))))
+            .map(|news| terms_io::News::Terms(Box::new(news)))
     }
 
     /// Wakes the loop when a service has messages.
@@ -264,7 +274,7 @@ impl Services {
             // take of it runs under the guard (COMMAND-10).
             Cmd::Safe(record @ SafeCmd::Record(_)) => {
                 let telemetry = &mut self.telemetry;
-                super::guard::safe(&self.sink, record, |record| {
+                super::guard::safe(&self.queue, record, |record| {
                     if let SafeCmd::Record(event) = record {
                         telemetry.record(event);
                     }
@@ -282,10 +292,10 @@ impl Services {
                 return None;
             }
             Cmd::Agent(core_agent::Cmd::Board(ask)) => {
-                let sink = self.sink.clone();
+                let queue = &self.queue;
                 self.journal
                     .get_or_insert_with(|| {
-                        super::board_worker::JournalWorker::start(move |msg| drop(sink.send(msg)))
+                        super::board_worker::JournalWorker::start(Sink::new(queue))
                     })
                     .ask(ask);
                 return None;
@@ -333,29 +343,16 @@ impl Services {
         self.servers.sync(wanted);
     }
 
-    /// The messages that the services have now, without a wait.
-    pub fn poll(&mut self) -> Vec<Msg> {
-        // What the worker sent is the news of the find panel in the docs group (COMP-6).
-        let found = self
-            .finder
-            .iter()
-            .flat_map(Worker::poll)
-            .map(|out| Msg::docs(find::News::Found(out)));
-        found
-            .chain(
-                self.terms
-                    .news()
-                    .map(|news| Msg::agent(terms_io::News::Terms(Box::new(news)))),
-            )
-            .collect()
+    /// What the services have now, without a wait: the news of the find panel, which its worker
+    /// sent, and the news of the terminals (COMP-6).
+    pub fn poll(&mut self) -> (Vec<find::News>, Option<terms_io::News>) {
+        let found = self.finder.iter().flat_map(Worker::poll);
+        (found.map(find::News::Found).collect(), self.term_news())
     }
 
-    /// The next message of a service, after a wait of at most `timeout`: for a test.
-    pub fn wait(&mut self, timeout: Duration) -> Option<Msg> {
-        self.finder
-            .as_ref()?
-            .wait(timeout)
-            .map(|out| Msg::docs(find::News::Found(out)))
+    /// The next news of the find panel, after a wait of at most `timeout`: for a test.
+    pub fn wait(&mut self, timeout: Duration) -> Option<find::News> {
+        self.finder.as_ref()?.wait(timeout).map(find::News::Found)
     }
 }
 

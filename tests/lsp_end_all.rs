@@ -9,7 +9,8 @@ use std::fs;
 use std::path::Path;
 use tokio::time;
 use zendo::core::lsp::LIMITS;
-use zendo::lsp::client::{self, Start};
+use zendo::core::shared::lsp::client;
+use zendo::lsp::Start;
 use zendo::procs;
 use zendo::runtime::{lsp_client, test_folder};
 

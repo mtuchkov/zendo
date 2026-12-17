@@ -27,6 +27,14 @@ pub const INSTALL_LINE: &str =
 /// holds no line to copy (CMD-35).
 pub const RELEASE_BUILD: &str = "release build: zendo upgrade shows the install.sh line";
 
+/// What the version shows (VIEW-1): the newer commit that the check found, and whether zendo
+/// upgrades at the quit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct View {
+    pub latest: Option<String>,
+    pub upgrades: bool,
+}
+
 /// A message of the version.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
@@ -83,17 +91,17 @@ impl Update {
         newer
     }
 
-    pub fn latest(&self) -> Option<&String> {
-        self.latest.as_ref()
-    }
-
     /// Upgrade after the quit.
     fn upgrade(&mut self) {
         self.now = true;
     }
 
-    pub fn upgrade_now(&self) -> bool {
-        self.now
+    /// What the version shows (VIEW-1).
+    pub fn view(&self) -> View {
+        View {
+            latest: self.latest.clone(),
+            upgrades: self.now,
+        }
     }
 }
 

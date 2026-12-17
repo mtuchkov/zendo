@@ -4,12 +4,12 @@
 //! and what a question takes out of the input. The parent reads the files, the clipboard and the
 //! history (COMP-7).
 use super::{AtKey, Composer};
-use crate::agent;
-use crate::agent::Attachment;
 use crate::core::shared::Chip;
+use crate::core::shared::agent;
+use crate::core::shared::agent::Attachment;
 use crate::core::shared::question::Question;
+use crate::core::shared::state::InputDraft;
 use crate::keys::ChatAct;
-use crate::setup::state::InputDraft;
 use crate::text::edit;
 use crate::text::editor::DateKey;
 use ratatui::crossterm::event::KeyEvent;

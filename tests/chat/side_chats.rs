@@ -1,7 +1,7 @@
 //! Side chats at the agent level: a copy of a session over ACP (`session/fork`), its read-only mode,
 //! and the *no* to each of its permission requests, against the mock agent.
-
 use crate::common;
+use crate::common::session_key;
 
 use common::waits::WITHIN;
 use common::{config, ctrl, draw, key, repo, select_open_document, typ};
@@ -14,9 +14,10 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
-use zendo::agent::{self, AgentHandle, Cmd, Event};
-use zendo::core::app::session_key;
+use zendo::agent::{self, AgentHandle};
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, Target, info};
+use zendo::core::shared::agent::{Cmd, Event};
 use zendo::runtime::Driver as App;
 
 /// A folder of its own for each test, with `.zendo` for the records of the mock agent.
@@ -317,7 +318,7 @@ fn side_app(name: &str, env: &[(&str, &str)]) -> (PathBuf, App) {
 
 /// The status line that shows.
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// Type `q` into the chat input and send it.
@@ -329,7 +330,7 @@ fn send(a: &mut App, q: &str) {
 
 /// The thread `key` answered.
 fn answered(a: &App, key: &str) -> bool {
-    a.agent
+    query::agent(a)
         .threads()
         .get(key)
         .is_some_and(|t| t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_))))
@@ -370,9 +371,13 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
     a.open_panel();
     ask_thread(&mut a, "first").await;
     ask_thread(&mut a, "second").await;
-    let before = a.agent.threads().get(CHAT_KEY).unwrap().items.len();
-    let parent = a
-        .agent
+    let before = query::agent(&a)
+        .threads()
+        .get(CHAT_KEY)
+        .unwrap()
+        .items
+        .len();
+    let parent = query::agent(&a)
         .threads()
         .get(CHAT_KEY)
         .unwrap()
@@ -413,7 +418,12 @@ async fn a_side_chat_copies_the_thread_and_leaves_it() {
         "the thread got only its own questions"
     );
     assert_eq!(
-        a.agent.threads().get(CHAT_KEY).unwrap().items.len(),
+        query::agent(&a)
+            .threads()
+            .get(CHAT_KEY)
+            .unwrap()
+            .items
+            .len(),
         before,
         "the chat of the thread does not change"
     );
@@ -433,7 +443,7 @@ async fn a_side_chat_answers_no_to_each_permission() {
     send(&mut a, "/side add a line");
     let side = info::key(&a);
     common::until(&mut a, "the blocked step and the end of the turn", |a| {
-        a.agent.threads().get(&side).is_some_and(|t| {
+        query::agent(a).threads().get(&side).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Blocked(_)))
         })
     })
@@ -496,7 +506,7 @@ async fn closing_a_side_chat_ends_its_session() {
     .await;
     alt(&mut a, 'k');
     assert_eq!(info::key(&a), CHAT_KEY);
-    assert!(a.agent.sides().of(0).is_empty());
+    assert!(query::agent(&a).sides().of(0).is_empty());
     common::until(&mut a, "the closed fork in the record of the mock", |_| {
         record(&root, "mock-forks.json")
             .first()
@@ -563,14 +573,14 @@ async fn an_agent_without_a_copy_gets_no_side_chat() {
     ask_thread(&mut a, "first").await;
     send(&mut a, "/btw why?");
     common::until(&mut a, "the error of no side chats", |a| {
-        a.agent.threads().get(CHAT_KEY).is_some_and(|t| {
+        query::agent(a).threads().get(CHAT_KEY).is_some_and(|t| {
             t.items
                 .iter()
                 .any(|i| matches!(i, Item::Error(e) if e.contains("no side chats")))
         })
     })
     .await;
-    assert!(a.agent.sides().of(0).is_empty());
+    assert!(query::agent(&a).sides().of(0).is_empty());
     assert_eq!(info::key(&a), CHAT_KEY);
     let _ = fs::remove_dir_all(&root);
 }
@@ -584,7 +594,7 @@ async fn a_question_in_a_side_chat_marks_its_tab_and_session() {
     send(&mut a, "/side ask me");
     let side = info::key(&a);
     common::until(&mut a, "a question of the side chat", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&side)
             .is_some_and(|t| t.asking().is_some())
@@ -616,8 +626,7 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
         answered(a, &side)
     })
     .await;
-    let old = a
-        .agent
+    let old = query::agent(&a)
         .threads()
         .get(&side)
         .unwrap()
@@ -629,14 +638,18 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     // takes the new fork of the side chat away.
     a.stop_agent();
     common::until(&mut a, "the exit of the agent", |a| {
-        a.agent.link_view().down.is_some()
+        query::agent(a).link_view().down.is_some()
     })
     .await;
-    assert_eq!(a.agent.sides().of(0).len(), 1, "the side chat stays");
+    assert_eq!(
+        query::agent(&a).sides().of(0).len(),
+        1,
+        "the side chat stays"
+    );
     assert_eq!(info::key(&a), side);
     send(&mut a, "and now");
     let asked = |a: &App| {
-        a.agent.threads().get(&side).is_some_and(|t| {
+        query::agent(a).threads().get(&side).is_some_and(|t| {
             t.items
                 .iter()
                 .any(|i| matches!(i, Item::User(q) if q == "and now"))
@@ -648,7 +661,7 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
         |a| {
             asked(a)
                 && answered(a, &side)
-                && a.agent.threads().get(&side).is_some_and(|t| {
+                && query::agent(a).threads().get(&side).is_some_and(|t| {
                     t.session.as_ref().is_some_and(|s| *s != old)
                         && matches!(t.items.iter().last(), Some(Item::Agent(_)))
                 })
@@ -656,9 +669,9 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     )
     .await;
     assert!(
-        a.agent.link_view().running,
+        query::agent(&a).link_view().running,
         "the new agent runs: {:?}",
-        a.agent.link_view().down
+        query::agent(&a).link_view().down
     );
     assert!(
         info::composer(&a).input().is_empty(),
@@ -694,9 +707,9 @@ async fn a_new_thread_closes_its_side_chats() {
     a.open_panel();
     alt(&mut a, 'j');
     alt(&mut a, 'h');
-    assert_eq!(a.agent.sides().of(0).len(), 1);
+    assert_eq!(query::agent(&a).sides().of(0).len(), 1);
     ctrl(&mut a, 'n');
-    assert!(a.agent.sides().of(0).is_empty());
+    assert!(query::agent(&a).sides().of(0).is_empty());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -709,7 +722,7 @@ async fn a_failed_fork_keeps_the_question() {
     send(&mut a, "/side why");
     let side = info::key(&a);
     common::until(&mut a, "the error and the end of the turn", |a| {
-        a.agent.threads().get(&side).is_some_and(|t| {
+        query::agent(a).threads().get(&side).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Error(_)))
         })
     })
@@ -742,14 +755,14 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     ctrl(&mut a, 'n');
     assert!(flash(&a).contains("no new thread"), "{}", flash(&a));
     (0..4).for_each(|_| alt(&mut a, 'j'));
-    assert_eq!(a.agent.sides().of(0).len(), 5);
+    assert_eq!(query::agent(&a).sides().of(0).len(), 5);
     alt(&mut a, 'h');
     while info::key(&a) != CHAT_KEY {
         alt(&mut a, 'h');
     }
     a.composer(ComposerMsg::Clear);
     send(&mut a, "/side one more");
-    assert_eq!(a.agent.sides().of(0).len(), 5);
+    assert_eq!(query::agent(&a).sides().of(0).len(), 5);
     assert_eq!(
         info::composer(&a).input().text(),
         "/side one more",

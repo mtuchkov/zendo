@@ -1,8 +1,8 @@
 //! What a terminal tells the loop by itself (ASYNC-1, ASYNC-7): the thread of the looks of the
 //! terminal looks at its facts on its own wakes, and sends a change only. Times come in as
 //! values, so the rules here are pure.
-use super::output::Output;
-use super::{Message, State};
+use crate::core::shared::session::output::Output;
+use crate::core::shared::session::{Message, State};
 use std::time::{Duration, Instant};
 
 /// A session that reported *works* and printed nothing for this long is idle (SESSIONS-17).

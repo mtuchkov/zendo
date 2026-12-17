@@ -4,15 +4,18 @@ use super::{
     App, Block, Cache, Color, Constraint, Focus, Frame, Layout, Line, Modifier, Paragraph, Rect,
     Region, Span, Style, Theme, theme,
 };
-use crate::board::ids;
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::work::names;
 use crate::core::app::{SESSIONS, attention, hold, side_info};
+use crate::core::shared::session;
+use crate::core::shared::session::TERMINALS;
+use crate::core::shared::session::agent as agent_slot;
 use crate::core::ui::thread;
-use crate::session::TERMINALS;
+use crate::keys;
 use crate::text::decor::Decor;
 use crate::text::select;
-use crate::{keys, session};
+use crate::text::session_ids as ids;
 use ratatui::buffer::Buffer;
 
 fn color(c: vt100::Color) -> Color {
@@ -62,8 +65,7 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     fr.regions.push((Region::Panel, screen));
     f.render_widget(Block::new().style(Style::reset()), screen);
-    if let Some(Some(pos)) = app
-        .agent
+    if let Some(Some(pos)) = query::agent(app)
         .cli()
         .with_screen(n, |s| paint(s, f.buffer_mut(), screen))
     {
@@ -144,12 +146,11 @@ pub(crate) fn draw_pane_terminal(
     ];
     f.render_widget(Paragraph::new(Line::from(line)), head);
     f.render_widget(Block::new().style(Style::reset()), body);
-    let pos = app
-        .agent
+    let pos = query::agent(app)
         .cli()
         .with_screen(n, |s| paint(s, f.buffer_mut(), body))
         .flatten();
-    if let Some(pos) = pos.filter(|_| app.focus == Focus::Claude) {
+    if let Some(pos) = pos.filter(|_| query::focus(app) == Focus::Claude) {
         f.set_cursor_position(pos);
     }
     fr.regions.push((select::Region::Panel, body));
@@ -166,7 +167,7 @@ pub(crate) fn name(app: &App, n: usize) -> String {
     });
     // The terminal of a fork is named by the id of the fork (FORK-20).
     if n >= SESSIONS + TERMINALS {
-        return format!("fork {}", ids::show(app.agent.cli().zendo_id(n)));
+        return format!("fork {}", ids::show(query::agent(app).cli().zendo_id(n)));
     }
     match n.checked_sub(SESSIONS) {
         None if f_keys => app
@@ -197,7 +198,7 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
     // A question of the agent of one of its side chats or forks also waits for the user (ASIDE-20).
-    let mut mark = if app.agent.cli().state(n) == Some(session::State::Waits)
+    let mut mark = if query::agent(app).cli().state(n) == Some(session::State::Waits)
         || super::side_tabs::asks(app, n)
     {
         "!"
@@ -206,7 +207,7 @@ pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     }
     .to_string();
     let key_n = app::session_key(n);
-    let bg = app.bg.of(&key_n).count();
+    let bg = query::bg(app).of(&key_n).count();
     if bg > 0 && key_n != side_info::thread_key(app) {
         mark.push_str(&format!(" ⏵{bg}"));
     }
@@ -221,12 +222,12 @@ pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
 /// `[>]` terminals that run.
 fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
     let all = SESSIONS + TERMINALS;
-    (0..all).filter(|n| *n <= SESSIONS || app.agent.cli().running(*n))
+    (0..all).filter(|n| *n <= SESSIONS || query::agent(app).cli().running(*n))
 }
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
 fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At), area: Rect) {
-    let badge = if session::agent(n) {
+    let badge = if agent_slot(n) {
         " CLAUDE CODE "
     } else {
         " TERMINAL "
@@ -241,7 +242,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At),
     ];
     for m in shown(app) {
         let key = titled(app, m);
-        let (text, style) = match app.agent.cli().state(m) {
+        let (text, style) = match query::agent(app).cli().state(m) {
             Some(s) if m == n => (
                 format!(" {key} {} ", s.word()),
                 Style::new()
@@ -275,7 +276,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At),
         Style::new().fg(t.dim),
     ));
     // A message of zendo, such as a turn that did not stop (HANDOFF-6).
-    if let Some(msg) = app.status.view().said {
+    if let Some(msg) = query::status(app).view().said {
         spans.push(Span::styled(format!("   {msg}"), Style::new().fg(t.acc)));
     }
     f.render_widget(
@@ -299,7 +300,7 @@ fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static
 /// user (SESSIONS-14). A session that works or is idle, and a terminal, have only the name.
 pub(crate) fn button_label(app: &App, n: usize) -> String {
     let key = name(app, n);
-    match app.agent.cli().state(n) {
+    match query::agent(app).cli().state(n) {
         Some(session::State::Waits) if n < SESSIONS => format!("{key}!"),
         _ => key,
     }

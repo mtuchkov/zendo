@@ -1,12 +1,14 @@
 //! The commands that write, move and delete the documents of the user.
+use crate::core::shared::disk::Source;
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use super::perform::Context;
 use super::write_locked::{Over, under_lock};
-use crate::core::app::{BaseHash, FileOp, Msg, Refusal, fit};
+use crate::core::app::{BaseHash, FileOp, Refusal};
 use crate::docs::{delta, disk, notes};
 use crate::atomic;
+use crate::core::shared::note::Note;
 use crate::atomic::Locked;
 use crate::core::{app, find, library, shared, work as core_work, writes};
 use crate::core::shared::Visible;
@@ -24,7 +26,7 @@ use std::string::FromUtf8Error;
 /// nothing is written, and the core gets the file (WRITE-10). A new note, for which the core
 /// knows no file, does not take a file that is there: it gets the next free name beside it, and
 /// the core hears of it (NOTE-35).
-pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
+pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<writes::News> {
     let writes::Cmd::Write { path, body, base, new, .. } = write;
     let path = context.real(path);
     let written = |path: PathBuf, done: io::Result<Option<String>>| {
@@ -34,17 +36,17 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
             Err(error) => Err(error.to_string()),
         };
         let result = result.map_err(|error| format!("{}: {error}", name(&path)));
-        Msg::docs(writes::News::Written { path, result })
+        writes::News::Written { path, result }
     };
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {
             let free = free_beside(&path);
             context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
             let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
-            vec![Msg::docs(writes::News::Placed { asked: path, at: free.clone() }), written(free.clone(), done)]
+            vec![writes::News::Placed { asked: path, at: free.clone() }, written(free.clone(), done)]
         }
-        Ok(Some(Over::Disk(disk))) => vec![Msg::docs(writes::News::Outside { path, disk })],
-        Ok(Some(Over::Waits(told))) => vec![*told],
+        Ok(Some(Over::Disk(disk))) => vec![writes::News::Outside { path, disk }],
+        Ok(Some(Over::Waits(told))) => vec![told],
         done => vec![written(path, done.map(|over| over.map(|_| String::new())))],
     }
 }
@@ -52,11 +54,11 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<Msg> {
 /// Writes `body` over the file `path` if the file fits the base; else gives what the file holds.
 /// The base is the hash of the bytes of the file (WRITE-13). A file that is not UTF-8 is not
 /// written over: its text in zendo would not hold its bytes (FAIL-5); a new note goes beside it.
-fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> io::Result<Option<Over<String, Box<Msg>>>> {
+fn over(locks: &Path, path: &Path, body: &str, base: Option<BaseHash>, new: bool) -> io::Result<Option<Over<String, writes::News>>> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let waits = |locked: &Locked| Ok(super::perform_backup::waits(path, locked).map(Box::new));
+    let waits = |locked: &Locked| Ok(super::perform_backup::waits(path, locked));
     under_lock(locks, path, &atomic::disk, waits, |old| {
         // The file holds what the core knows, or what the core writes: the write goes on.
         let Some(bytes) = old.filter(|bytes| !base.as_ref().is_some_and(|base| base.is_of(bytes)) && *bytes != body.as_bytes()) else { return Ok(Ok(Cow::Borrowed(body.as_bytes()))) };
@@ -103,7 +105,7 @@ pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refus
         FileOp::Move { old, target, .. } => folder_of(target).and_then(|()| fs::rename(old, target)).map(|()| None).map_err(failed),
         FileOp::Make { path, title, template } => {
             let template = template.as_ref().and_then(|file| fs::read_to_string(file).ok());
-            let body = title.as_ref().map(|title| library::new_text(title, template.as_deref())).unwrap_or_default();
+            let body = title.as_ref().map(|title| markdown::new_text(title, template.as_deref())).unwrap_or_default();
             folder_of(path).and_then(|()| atomic::in_place(locks, path, &body)).map(|()| Some(body)).map_err(failed)
         }
         FileOp::MakeFolder { path } => fs::create_dir_all(path).map(|()| None).map_err(failed),
@@ -126,13 +128,8 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
     let refused = loaded.as_ref().and_then(|l| l.as_ref().err()).filter(|_| path.exists()).map(unreadable);
     let read = loaded.and_then(Result::ok);
     let body = text.as_deref().or(read.as_ref().map(|n| n.body()));
-    let kept = body.map(|body| {
-        let mut kept = (if wrap.code() { markdown::Kept::code(&code::lang_of(&path)) } else { markdown::Kept::new(true) }).named(&path);
-        let (height, lead) = (visible.height, visible.lead.min(visible.height));
-        let below = height + fit::margin(height) - lead;
-        kept.open(&markdown::plain(body), wrap.width(body), visible.line, (height + lead, below));
-        Box::new(kept)
-    });
+    let around = (visible.height, visible.lead, visible.margin);
+    let kept = body.map(|body| Box::new(markdown::Kept::opened(&path, body, (wrap.code(), wrap.width(body)), visible.line, around)));
     library::News::Opened { ticket, path, read: read.map(Box::new), kept, refused }
 }
 
@@ -174,14 +171,15 @@ pub(super) fn find_preview(context: &Context, ticket: app::Ticket, path: &Path, 
 /// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,
 /// ASYNC-4): the parse of a run, or the asks of a frame, whose parses start and run here, one after
 /// the other, as the executor starts them (the driver of the tests). A message asks for a draw when
-/// the cache got something new.
-pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> Vec<Msg> {
+/// the cache got something new: the answer is the number of runs that filled it with something
+/// new, one message of the root (`Highlighted`) each, which `perform` builds.
+pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize {
     use crate::text::decor::{Filled, Highlight, run};
     let runs = match highlight {
         Highlight::Run(id, ask) => vec![(id, ask)],
         asks => context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(&asks),
     };
-    runs.into_iter().filter_map(|(id, ask)| (run(&context.decor, id, ask) == Filled::New).then_some(Msg::Highlighted)).collect()
+    runs.into_iter().map(|(id, ask)| run(&context.decor, id, ask)).filter(|filled| *filled == Filled::New).count()
 }
 
 /// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the
@@ -203,16 +201,15 @@ fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
 
 /// A command of the work, done: the diff of the delta pane, the text of the changes of the note
 /// for the chat (WORK-8), or the text of a base of the delta with what the base was (WORK-15,
-/// WORK-17). The answer goes to the work through the docs group (COMP-6).
-pub(super) fn work(context: &Context, command: core_work::Cmd) -> Msg {
+/// WORK-17). The answer is the news of the work, which `perform` gives to the docs group (COMP-6).
+pub(super) fn work(context: &Context, command: core_work::Cmd) -> core_work::News {
     use crate::core::work::{Cmd, News};
-    let news = match command {
+    match command {
         Cmd::Diff(ask) => diff(context, *ask),
         Cmd::DeltaText(ask) => News::Told { diff: delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label },
         Cmd::Read { rel, ticket, root, rev: Some(rev) } => News::Read { read: Box::new(super::tree_git_read::at_base(&root, &rel, &rev)), rel, ticket },
         Cmd::Read { rel, ticket, root, rev: None } => News::Read { read: Box::new(super::tree_git_read::at_head(&root, &rel)), rel, ticket },
-    };
-    Msg::docs(news)
+    }
 }
 
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
@@ -220,8 +217,7 @@ pub(super) fn work(context: &Context, command: core_work::Cmd) -> Msg {
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
 /// A file longer than `large` is not read whole, except `open`, the open note of the library (A6W-91).
 pub(super) fn load_notes(locks: &Path, dir: &Path, (extra, open): (&[PathBuf], Option<&Path>), large: u64) -> Result<Loaded, String> {
-    let store = notes::Store::new(PathBuf::new(), dir.to_path_buf());
-    let (mut all, mut busy) = store.load_all_busy(locks, large).map_err(|error| format!("{error:#}"))?;
+    let (mut all, mut busy) = notes::load_all_busy(dir, locks, large).map_err(|error| format!("{error:#}"))?;
     let read = |path: &Path| !all.iter().any(|note| note.path == path) && (Some(path) == open || !notes::larger_than(path, large));
     let more: Vec<&Path> = extra.iter().map(PathBuf::as_path).chain(open.filter(|open| !extra.iter().any(|path| path == open))).filter(|path| read(path)).collect();
     for path in more {
@@ -236,7 +232,7 @@ pub(super) fn load_notes(locks: &Path, dir: &Path, (extra, open): (&[PathBuf], O
 }
 
 /// The notes of a load, the files that are gone, and the files whose read was busy.
-pub(super) type Loaded = (Vec<notes::Note>, Vec<PathBuf>, Vec<PathBuf>);
+pub(super) type Loaded = (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>);
 
 /// The steps from the names of the core to the names of the files, each with its number and the
 /// name that the core asked it under: a step is for the commands that named its name before it, so
@@ -291,12 +287,13 @@ impl Placed {
     }
 }
 
-/// The text of a read.
-pub(super) fn was_read(context: &Context, why: app::Why, source: disk::Source) -> Msg {
-    use crate::docs::disk::Source;
-    match (why, source) {
-        (why, Source::At { root, rel, rev }) => Msg::WasRead { why, text: super::tree_git_read::at_base(&root, &rel, &rev).text },
-        (why, source) => Msg::WasRead { why, text: disk::read(&context.locks, &source) },
+/// The text of a read, for the message of the root (`WasRead`); none when there is no such file or
+/// commit.
+pub(super) fn read_text(context: &Context, source: Source) -> Option<String> {
+    use crate::core::shared::disk::Source;
+    match source {
+        Source::At { root, rel, rev } => super::tree_git_read::at_base(&root, &rel, &rev).text,
+        source => disk::read(&context.locks, &source),
     }
 }
 

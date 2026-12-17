@@ -2,7 +2,7 @@
 //! the submodule that the base records: its gitlink (FILES-111 to FILES-115). Git runs away from
 //! the UI loop: only the scan of the changes and the read of a base call it.
 use super::tree_git::changes_at;
-use crate::docs::tree::worktree::Change;
+use crate::core::shared::tree::worktree::Change;
 use crate::setup::sync::git;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

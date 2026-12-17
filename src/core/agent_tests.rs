@@ -1,16 +1,17 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
 use super::{Agent, Cmd, Msg, Out};
-use crate::agent::Attachment;
-use crate::agent::api::Api;
 use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
 use crate::core::shared::RecapInput;
+use crate::core::shared::agent;
+use crate::core::shared::agent::Attachment;
+use crate::core::shared::agent::api::Api;
+use crate::core::shared::profile::Kind;
+use crate::core::shared::session::TERMINALS;
 use crate::core::terms_io::{TermCmd, choice};
 use crate::core::{app, hold, images, jobs, link, recaps, terms_io, transcript};
-use crate::session::TERMINALS;
-use crate::setup::config::Kind;
-use crate::{agent, testing};
+use crate::testing;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -505,7 +506,7 @@ fn an_edit_inside_a_fork_goes_to_the_agent_in_the_group() {
 #[test]
 fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     use crate::core::chat_input::{Cmd as ChatCmd, News, window};
-    use crate::docs::disk::Opened;
+    use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), Instant::now());
     let click = || Msg::Window {
         session: 0,
@@ -615,8 +616,8 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
 // slot of the terminal of a fork.
 #[test]
 fn what_the_terminals_say_goes_up_to_the_root() {
+    use crate::core::shared::session::{Message, News};
     use crate::core::terms_io::Said;
-    use crate::session::{Message, News};
     let mut g = Agent::default();
     let news = News {
         ended: vec![2],

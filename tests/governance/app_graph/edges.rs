@@ -148,7 +148,40 @@ struct Builder<'i> {
     index: &'i Index,
     models: &'i BTreeSet<usize>,
     fields: BTreeMap<usize, BTreeMap<String, usize>>,
+    queries: Queries,
     found: Found,
+}
+
+/// The module of the queries of the root (CORE-3).
+const QUERY_MODULE: [&str; 3] = ["core", "app", "query"];
+
+/// The queries of the root: the free node of `core::app::query`, and the node of the type that
+/// each of its functions gives, by the name of the function.
+#[derive(Default)]
+struct Queries {
+    free: Option<usize>,
+    gives: BTreeMap<String, usize>,
+}
+
+impl Queries {
+    fn of(index: &Index, sources: &[Source]) -> Self {
+        let mut gives = BTreeMap::new();
+        for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
+            walk(&source.tree.items, &source.module, &mut |item, module| {
+                let syn::Item::Fn(f) = item else { return };
+                let syn::ReturnType::Type(_, ty) = &f.sig.output else {
+                    return;
+                };
+                let given = inner_path(ty).and_then(|path| index.resolve(module, &path, None));
+                gives.extend(given.map(|n| (f.sig.ident.to_string(), n)));
+            });
+        }
+        let module: Vec<String> = QUERY_MODULE.iter().map(ToString::to_string).collect();
+        Queries {
+            free: index.free(&module),
+            gives,
+        }
+    }
 }
 
 impl Builder<'_> {
@@ -392,6 +425,9 @@ impl Builder<'_> {
             .iter()
             .filter(|(_, n)| self.foreign(&body.module, **n));
         let mut reads = Reads {
+            index: self.index,
+            module: &body.module,
+            queries: &self.queries,
             fields: &self.fields,
             models: self.models,
             foreign: foreign.map(|(name, _)| name.clone()).collect(),
@@ -444,14 +480,19 @@ impl<'ast> Visit<'ast> for Locals {
 }
 
 /// The field chains of a function: `self.x.y` reads the type of `x`, `app.x.y` reads `App` and
-/// the type of `x`; `y` is a field or a method.
+/// the type of `x`, and `query::x(app).y` the type that the query of the root gives; `y` is a
+/// field or a method.
 struct Reads<'f> {
+    index: &'f Index,
+    module: &'f [String],
+    queries: &'f Queries,
     fields: &'f BTreeMap<usize, BTreeMap<String, usize>>,
     models: &'f BTreeSet<usize>,
     /// The parameters whose type is a model of another component of the core.
     foreign: BTreeSet<String>,
     params: BTreeMap<String, usize>,
-    /// The names that a `let` binds to a field of a chain: `let d = &app.docs;`.
+    /// The names that a `let` binds to a field of a chain or to the value of a query of the root:
+    /// `let d = &app.docs;`, `let d = query::docs(app);`.
     bound: BTreeMap<String, usize>,
     this: Option<usize>,
     found: Vec<(usize, String, usize)>,
@@ -465,6 +506,26 @@ fn member(member: &syn::Member) -> String {
 }
 
 impl Reads<'_> {
+    /// The node of the value that a call of a query of the root gives (`query::bg(app)`): a read
+    /// on it reads that type, as the read through the field of `App` does (COMP-2).
+    fn given(&self, call: &syn::ExprCall) -> Option<usize> {
+        let syn::Expr::Path(p) = &*call.func else {
+            return None;
+        };
+        let path: Vec<String> = p
+            .path
+            .segments
+            .iter()
+            .map(|s| s.ident.to_string())
+            .collect();
+        // A `use … as b` renames the query: its name is the last name of the path it brings.
+        let path = self.index.expand(self.module, &path);
+        let to = self.index.resolve(self.module, &path, self.this)?;
+        (Some(to) == self.queries.free)
+            .then(|| self.queries.gives.get(path.last()?).copied())
+            .flatten()
+    }
+
     /// The node of the value of a chain: `self`, a parameter, or a field of a chain.
     fn chain(&self, expr: &syn::Expr) -> Option<usize> {
         match expr {
@@ -482,6 +543,7 @@ impl Reads<'_> {
                 .get(&self.chain(&f.base)?)?
                 .get(&member(&f.member))
                 .copied(),
+            syn::Expr::Call(c) => self.given(c),
             syn::Expr::Paren(p) => self.chain(&p.expr),
             syn::Expr::Reference(r) => self.chain(&r.expr),
             syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => self.chain(&u.expr),
@@ -509,7 +571,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         visit::visit_local(self, local);
         let Some(init) = &local.init else { return };
         if let syn::Pat::Ident(name) = &local.pat
-            && let syn::Expr::Field(_) = bare(&init.expr)
+            && let syn::Expr::Field(_) | syn::Expr::Call(_) = bare(&init.expr)
             && let Some(to) = self.chain(&init.expr)
         {
             self.bound.insert(name.ident.to_string(), to);
@@ -527,9 +589,9 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         visit::visit_expr_field(self, field);
     }
 
-    // A method call reads when its receiver is a field of a chain (`app.x.m()`), also through
-    // a name that a `let` binds to one, or a parameter whose type is a model of another component
-    // (COMP-2); a call on `self` or on another parameter is the use of a type that the signature
+    // A method call reads when its receiver is a field of a chain (`app.x.m()`) or the value of a
+    // query of the root (`query::x(app).m()`), also through a name that a `let` binds to one, or
+    // a parameter whose type is a model of another component (COMP-2); a call on `self` or on another parameter is the use of a type that the signature
     // names. A call of `update` on a model gives it a message, as the parent does in TEA (COMP-7):
     // no read. A call of a view is a read, which the delegations of a parent excuse.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
@@ -538,7 +600,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
             _ => None,
         };
         let named = |names: &dyn Fn(&String) -> bool| name.as_ref().is_some_and(names);
-        let field = matches!(&*call.receiver, syn::Expr::Field(_));
+        let field = matches!(&*call.receiver, syn::Expr::Field(_) | syn::Expr::Call(_));
         let of_a_field = field || named(&|n| self.bound.contains_key(n));
         let of_a_param = named(&|n| self.foreign.contains(n)) && call.method != "update";
         let delegates = |to: &usize| call.method == "update" && self.models.contains(to);
@@ -560,6 +622,7 @@ pub fn edges(index: &Index, models: &BTreeSet<usize>, sources: &[Source]) -> Fou
         index,
         models,
         fields: BTreeMap::new(),
+        queries: Queries::of(index, sources),
         found: Found::default(),
     };
     let mut bodies = Vec::new();

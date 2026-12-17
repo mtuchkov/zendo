@@ -1,7 +1,7 @@
 //! What the root and the screen read of the link, as plain data that borrows the link (VIEW-1):
 //! only a message changes the link (COMP-11).
 use super::{AgentLink, ApiState, Question};
-use crate::agent::api::Api;
+use crate::core::shared::agent::api::Api;
 use std::time::Instant;
 
 /// The link as the root and the screen read it.

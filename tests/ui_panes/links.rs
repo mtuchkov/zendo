@@ -2,6 +2,7 @@
 //! `enter` opens the link under the cursor in a tab, at its line; a web address goes to the program
 //! of the system.
 use crate::common;
+use crate::common::session_key;
 use common::{app, draw, follow_out, key, repo, status_bar};
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -10,10 +11,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
-use zendo::agent::Event;
 use zendo::core::agent::Msg as AgentMsg;
-use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, session_key, steps, wake};
-use zendo::core::editor;
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, ViewMsg, fit, note_tabs, wake};
+use zendo::core::shared::agent::Event;
+use zendo::core::{app as core_app, editor, transcript};
+
 use zendo::runtime::Driver as App;
 
 /// A repository of this test in a folder of its own, without what an earlier run left.
@@ -65,7 +68,7 @@ fn click(a: &mut App, (x, y): (u16, u16), modifiers: KeyModifiers) {
 }
 
 fn current(a: &App) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.display().to_string())
@@ -73,7 +76,7 @@ fn current(a: &App) -> String {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// The source line of the read cursor, from 1.
@@ -82,7 +85,7 @@ fn line(a: &App) -> usize {
     shown
         .rows
         .iter()
-        .rposition(|r| *r <= a.docs.writer().view().row())
+        .rposition(|r| *r <= query::docs(a).writer().view().row())
         .map_or(0, |l| l + 1)
 }
 
@@ -135,7 +138,7 @@ async fn a_plain_click_places_the_cursor() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert_eq!(a.docs.writer().view().col(), "see src".len());
+    assert_eq!(query::docs(&a).writer().view().col(), "see src".len());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -148,22 +151,29 @@ async fn enter_opens_the_link_under_the_cursor() {
     let at = spot(&mut a, "plain words", 1);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "no link: enter writes");
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "no link: enter writes"
+    );
     key(&mut a, KeyCode::Esc);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     a.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL));
-    let e = a.docs.writer().editor();
+    let e = query::docs(&a).writer().editor();
     assert!(
         current(&a).ends_with("src/a.rs"),
         "ctrl-enter in write mode: {} {:?} {:?}",
         current(&a),
         (e.row, e.col),
-        a.docs.writer().mode()
+        query::docs(&a).writer().mode()
     );
-    assert_eq!((a.docs.writer().mode(), line(&a)), (Mode::Read, 30));
+    assert_eq!(
+        (query::docs(&a).writer().mode(), line(&a)),
+        (Mode::Read, 30)
+    );
     a.open_file(root.join("docs/notes/n.md"));
     draw(&mut a, 160, 40);
     let at = spot(&mut a, "src/a.rs:30", 3);
@@ -181,15 +191,12 @@ async fn a_link_after_a_click_on_the_file_of_a_step_wins() {
     let mut a = on_note(&root);
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
-    a.alone(|app, cmds| {
-        steps::open_step_file(
-            app,
-            cmds,
-            "docs/notes/2026-12-01-other.md".into(),
-            Some(1),
-            None,
-        )
-    });
+    a.send_waiting(core_app::Msg::agent(AgentMsg::Transcript(
+        transcript::Msg::OpenStepFile {
+            place: "docs/notes/2026-12-01-other.md".into(),
+            line: Some(1),
+        },
+    )));
     key(&mut a, KeyCode::Enter);
     assert!(
         current(&a).ends_with("src/a.rs"),
@@ -286,7 +293,10 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.tick();
     draw(&mut a, 160, 40);
     a.focus_on(Focus::Claude);
-    let rows = a.agent.view().rows(a.agent.threads()).texts();
+    let rows = query::agent(&a)
+        .view()
+        .rows(query::agent(&a).threads())
+        .texts();
     let row = |t: &str| rows.iter().position(|r| r.contains(t)).expect("the row");
     let (plain, link) = (row("first words"), row("src/a.rs:30"));
     let col = rows[link].find("src/a.rs").unwrap() + 2;
@@ -299,7 +309,10 @@ async fn enter_in_the_transcript_opens_the_link() {
     a.agent_msg(AgentMsg::View(ViewMsg::Focus(true)));
     a.agent_msg(AgentMsg::View(ViewMsg::Place { row: plain, col: 1 }));
     key(&mut a, KeyCode::Enter);
-    assert!(!a.agent.view().transcript().on(), "back to the input");
+    assert!(
+        !query::agent(&a).view().transcript().on(),
+        "back to the input"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -332,7 +345,12 @@ async fn a_toml_table_is_no_note_link() {
     let at = spot(&mut a, "[[bin]]", 3);
     click(&mut a, at, KeyModifiers::NONE);
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Write, "{}", flash(&a));
+    assert_eq!(
+        query::docs(&a).writer().mode(),
+        Mode::Write,
+        "{}",
+        flash(&a)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -513,7 +531,7 @@ async fn a_ctrl_click_that_moves_one_char_opens_the_link() {
     });
     assert!(current(&a).ends_with("src/a.rs"), "{}", current(&a));
     assert!(
-        a.pointer.view(Default::default()).sel.is_none(),
+        query::pointer(&a).view(Default::default()).sel.is_none(),
         "no selection is left"
     );
     let _ = fs::remove_dir_all(&root);
@@ -845,8 +863,8 @@ async fn a_ctrl_release_after_the_wheel_in_a_drag_copies_and_opens_nothing() {
         bar.contains("MOUSE SELECTION"),
         "a drag that the wheel scrolled selects: {bar}"
     );
-    let t = a.agent.view().transcript();
-    let shows = t.text(&a.agent.view().rows(a.agent.threads()));
+    let t = query::agent(&a).view().transcript();
+    let shows = t.text(&query::agent(&a).view().rows(query::agent(&a).threads()));
     assert!(
         shows.contains("link 54"),
         "the rows that the wheel showed are selected: {shows:?}"
@@ -909,7 +927,7 @@ async fn the_wheel_ends_a_ctrl_click_and_the_release_opens_nothing() {
         flash(&a)
     );
     assert_eq!(
-        (a.clip(), a.agent.view().transcript().selection()),
+        (a.clip(), query::agent(&a).view().transcript().selection()),
         (None, None),
         "nothing is copied or stays selected"
     );

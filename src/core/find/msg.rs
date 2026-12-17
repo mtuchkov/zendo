@@ -3,11 +3,11 @@
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode};
 use crate::core::shared::Ticket;
-use crate::docs::find_rules::FindRules;
-use crate::docs::grep;
-use crate::docs::notes::Note;
-use crate::lsp::client::Symbol;
-use crate::setup::config::layers;
+use crate::core::shared::agent_env::Sources;
+use crate::core::shared::find_grep;
+use crate::core::shared::find_rules::FindRules;
+use crate::core::shared::lsp::client::Symbol;
+use crate::core::shared::note::Note;
 use crate::text::field::Typed;
 use crate::text::markdown;
 use ratatui::crossterm::event::KeyEvent;
@@ -32,9 +32,12 @@ pub enum Msg {
         patterns: Vec<regex::Regex>,
         roots: (Vec<PathBuf>, Vec<PathBuf>),
         plugins: PathBuf,
-        settings: (PathBuf, layers::Sources),
+        settings: (PathBuf, Sources),
         code: Option<Box<FromCode>>,
     },
+    /// The user opens the panel, as `alt-/` opens it: the parent gives it the query and its
+    /// folders with `Open` (FIND-1). A step of a test with no key (decision D3 of #188).
+    Show,
     /// `esc`: the panel closes.
     Close,
     /// The next or the previous mode; the query stays (FIND-21, FIND-24).
@@ -122,7 +125,7 @@ pub enum Msg {
 #[derive(Debug)]
 pub enum News {
     /// What the worker sent: the files of the walk, or the matches of a query (FIND-36).
-    Found(grep::Out),
+    Found(find_grep::Out),
     /// The titles and the text test of files came.
     Titles(Vec<(PathBuf, String, bool)>),
     /// The file of a preview came, with the blocks of its body.
@@ -167,6 +170,8 @@ pub enum Out {
     Took,
     /// Code opened the panel in another agent session than the active one (NAV-7).
     Left,
+    /// Open the panel, as `alt-/` opens it (FIND-1).
+    Show,
 }
 
 impl Find {
@@ -191,6 +196,7 @@ impl Find {
                 open,
                 places,
             }),
+            Msg::Show => vec![Out::Show],
             Msg::Close => self.close(),
             Msg::Mode { back } => self.next_mode(back),
             Msg::Move { down } => self.step(if down { 1 } else { -1 }),

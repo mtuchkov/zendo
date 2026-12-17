@@ -1,5 +1,4 @@
 //! The settings of the config that a button of zendo changes (CMD-19).
-use crate::setup::config::UserConfig;
 
 /// One setting of the config that a button of zendo changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,15 +12,6 @@ pub enum Setting {
 }
 
 impl Setting {
-    pub fn apply(&self, user: &mut UserConfig) {
-        match self {
-            Setting::Sound(on) => user.sound = Some(*on),
-            Setting::Music { on, .. } => user.music = Some(*on),
-            Setting::TipsOff => user.tips = Some(false),
-            Setting::Declined(exts) => user.highlight.get_or_insert_default().decline(exts),
-        }
-    }
-
     /// The key of the setting in the config file.
     pub fn key(&self) -> &'static str {
         match self {

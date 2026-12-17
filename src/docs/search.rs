@@ -1,9 +1,8 @@
 //! Full-text search across notes. `#tag` filters by tag.
 
-use crate::docs::notes::Note;
+use crate::text::find_member::NEW_LINE;
+use crate::core::shared::note::Note;
 
-/// A line break in a query: the find panel shows a new line of the selection as this char (FIND-19).
-pub const NEW_LINE: char = '\u{23CE}';
 
 #[derive(Clone, Debug)]
 pub struct Snippet {

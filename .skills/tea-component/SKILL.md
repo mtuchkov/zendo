@@ -114,15 +114,28 @@ Keys:
   message of the measure, so `agent::Cmd::Board(board_link::Cmd)` counts today.
 - `tea_runtime_past_update` (CORE-3) counts a path of `src/runtime` into the core past the
   messages, the commands, the subscriptions with what they carry, the seam and the queries.
+- `tea_tests_past_update` (CORE-3) counts the calls of free functions of the core past that seam
+  in the unit tests of `src/runtime` and in the integration tests of `tests/`: a test of the
+  component sends its message or presses the key of the user, and reads the model through a query.
 - `graph_cross_edges` (COMP-2, CORE-1) counts an edge of `src/runtime` into the core past that
   seam; the command and the answer of the component add none.
 
 A command that a service of the runtime takes (`Music`, `Term`, `Find`, the send of `Lsp`) goes
 through `Services::take` in `src/runtime/services.rs`, which gives it to the one function of its
 owner; `perform.rs` keeps an arm with no answer for it. A helper of the test driver for the
-component (a line of `settled!` in `src/runtime/driver_steps.rs`, such as `music_msg`) calls no
-function of the core: it sends `Msg::<Name>(…)` with `send`, and the line of
-`tea_runtime_past_update` goes.
+component (such as `music_msg` in `src/runtime/driver_msgs.rs`) calls no function of the core: it
+sends `Msg::<Name>(…)` with `send`, and the line of `tea_runtime_past_update` goes. A request of
+the driver with no key (open a file, end a visit) is a message of the child that owns the work,
+which passes it up to the root; a message of a child of the docs group goes in plain data
+(`docs::News::Plain`), since the root `Msg` is `Send`. It is the one news that is a request of a
+test, not a fact of the runtime: its `PlainMsg` narrows the message of each child to the requests
+that a test sends (`EditorPlain`, `LibraryPlain` and the others, with `TryFrom`), never a message of
+the group itself, as a write or the follow of a move, nor a text or a line that a child saves, nor
+the path of a file that a delete, a rename or a move changes, nor a news of the runtime: a test
+types a text with the keys and selects the row of a file action in the tree. Three messages that
+the core composes keep a plain form, as they write nothing: the render of the rows of the read view
+(`Document`), the ask of annotations (`AskAnnotations`) and the keep of a document as it is after
+its move to spec (`KeepAsIs`). A new request of a test goes into the plain form of its child.
 
 A variant that moves or gets a new name changes these places with it:
 

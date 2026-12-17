@@ -11,58 +11,8 @@ use std::io::ErrorKind;
 
 /// The option of Node.js that makes it use the CA certificates of the system.
 pub const SYSTEM_CA: &str = "--use-system-ca";
-const NODE: &str = "NODE_OPTIONS";
-
-/// The variables over the environment of zendo, the profile that gave some of them, and what zendo
-/// shows once at the start (ENV-7).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AgentEnv {
-    pub vars: BTreeMap<String, String>,
-    pub profile: Option<String>,
-    pub problems: Vec<String>,
-    /// The `NODE_OPTIONS` of `.envrc` and of the profile, when zendo put the system CA into `vars`
-    /// (ENV-5).
-    pub node_before_ca: Option<Option<String>>,
-    /// The folder is not trusted, so zendo read no `.envrc` and starts no agent in it (TRUST-1):
-    /// what zendo says about it (TRUST-6).
-    pub untrusted: Option<String>,
-    /// The records of the trust that zendo found for the folders of the run: which folder, by
-    /// which user, since when (TRUST-10).
-    pub trusted: Vec<String>,
-    /// The strict settings of the run with an error, and what zendo says about each: no feature
-    /// that needs them runs (PROFILE-14, PROFILE-19).
-    pub off: BTreeMap<String, String>,
-    /// The repository file of a trusted location: its settings are a layer of the run with the
-    /// consent of the user (REPO-1, REPO-6).
-    pub repo: Option<super::repo_file::RepoFile>,
-}
-
-impl AgentEnv {
-    /// The files of this run over the config: the profile file, the repository file and the
-    /// overrides files (REPO-1).
-    pub fn sources(&self) -> super::repo_file::Sources {
-        super::repo_file::Sources { profile: self.profile.clone(), repo: self.repo.clone() }
-    }
-
-    /// The strict setting whose error keeps every agent of this run from starting, and what zendo
-    /// says about it: `agent`, `env`, or `[profile_dirs]` when no `--profile` names the profile
-    /// (PROFILE-14).
-    pub fn agents_error(&self) -> Option<(&str, &String)> {
-        ["agent", "env"].into_iter().chain(self.profile.is_none().then_some("profile_dirs")).find_map(|k| self.off.get(k).map(|m| (k, m)))
-    }
-
-    /// The variables for the shell of a terminal: without the system CA that zendo adds for the
-    /// agents, because an old Node.js of the user does not start with it (ENV-5).
-    pub fn shell_vars(&self) -> BTreeMap<String, String> {
-        let mut vars = self.vars.clone();
-        match &self.node_before_ca {
-            Some(Some(old)) => drop(vars.insert(NODE.into(), old.clone())),
-            Some(None) => drop(vars.remove(NODE)),
-            None => {}
-        }
-        vars
-    }
-}
+pub use crate::core::shared::agent_env::AgentEnv;
+const NODE: &str = AgentEnv::NODE;
 
 /// The agent environment with the profile of the folder `at`, and the `.envrc` of the folder
 /// `envrc_of`. `env` gives a variable of the environment of zendo. The product builds it through

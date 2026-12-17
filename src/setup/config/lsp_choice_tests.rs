@@ -1,5 +1,5 @@
 use super::{Choice, Entry, Language, Path, choice, config_lines, set_choice};
-use crate::lsp::entry::languages;
+use crate::core::shared::lsp::entry::languages;
 use std::collections::BTreeMap;
 use crate::test_folder;
 use std::fs as std_fs;

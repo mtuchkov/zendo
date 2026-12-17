@@ -6,6 +6,7 @@ use super::{
     occurrences_on, paint, say_arrow, spec_button_on, stamp, tint, title_rows,
 };
 use crate::core::app::code_nav::occurrences;
+use crate::core::app::query;
 use crate::core::app::write_rows::RowSpan;
 use crate::core::app::{DEFAULT_WORDS, info, spec};
 use crate::text::decor::Decor;
@@ -37,7 +38,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     (fr.word_limit, fr.word_count, fr.over_limit) =
         (plan.word_limit, plan.word_count, plan.over_limit);
     let h = col.height as usize;
-    let scroll = app.docs.writer().seen(pass).view().scroll();
+    let scroll = query::docs(app).writer().seen(pass).view().scroll();
     // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
         let y0 = col.y as i64 + row as i64 - scroll as i64;
@@ -76,8 +77,8 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
         say_arrow(f, t, (area, col), (row, scroll));
     }
     // The float has the keys, also while the focus of the screen behind is on the chat.
-    if app.docs.writer().seen(pass).float().is_some()
-        || !(app.agent.view().shown() && app.focus == Focus::Claude)
+    if query::docs(app).writer().seen(pass).float().is_some()
+        || !(query::agent(app).view().shown() && query::focus(app) == Focus::Claude)
     {
         f.set_cursor_position((
             col.x + vx.min(wide.width as usize) as u16,
@@ -98,8 +99,7 @@ fn screen_rows(
 ) -> Vec<Line<'static>> {
     let (shown, cur, vrow, w) = (&plan.shown, plan.cur, plan.vrow, plan.col.width as usize);
     let lit = selected_rows(app, pass, &shown.spans, cur);
-    let rel = app
-        .docs
+    let rel = query::docs(app)
         .writer()
         .seen(pass)
         .file()
@@ -141,18 +141,17 @@ fn draw_spec_buttons(
 ) {
     let pass = fr.pass;
     if let Some(n) = info::note(app).filter(|n| {
-        app.docs.writer().seen(pass).float().is_none()
-            && app.docs.writer().seen(pass).path() == Some(&n.path)
+        query::docs(app).writer().seen(pass).float().is_none()
+            && query::docs(app).writer().seen(pass).path() == Some(&n.path)
     }) {
         draw_spec_button(f, app, fr, t, col, n, head_rows);
     }
-    if let Some(date) = app
-        .docs
+    if let Some(date) = query::docs(app)
         .writer()
         .seen(pass)
         .float()
         .filter(|_| {
-            app.docs
+            query::docs(app)
                 .writer()
                 .seen(pass)
                 .path()
@@ -160,7 +159,7 @@ fn draw_spec_buttons(
         })
         .map(|fl| float_date_label(fl.opened))
     {
-        let scroll = app.docs.writer().seen(pass).view().scroll();
+        let scroll = query::docs(app).writer().seen(pass).view().scroll();
         spec_button_on(f, fr, t, col, (&date, head_rows), scroll);
     }
 }
@@ -173,13 +172,12 @@ fn say_row_write(
     shown: &WriteRows,
     (vrow, title): (usize, Option<usize>),
 ) -> Option<usize> {
-    let say = app
-        .docs
+    let say = query::docs(app)
         .writer()
         .seen(pass)
         .say()
-        .filter(|s| app.docs.writer().seen(pass).path() == Some(&s.path))?;
-    if say.line == app.docs.writer().seen(pass).editor().row {
+        .filter(|s| query::docs(app).writer().seen(pass).path() == Some(&s.path))?;
+    if say.line == query::docs(app).writer().seen(pass).editor().row {
         Some(vrow)
     } else if title == Some(say.line) {
         Some(0)
@@ -206,8 +204,7 @@ pub struct WritePlan {
 
 /// The gutter and the column of write mode in `area`, and whether the text is code: with no rows.
 pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
-    if app
-        .docs
+    if query::docs(app)
         .writer()
         .seen(pass)
         .file()
@@ -216,7 +213,7 @@ pub fn write_columns(app: &App, pass: Pass, area: Rect) -> (Rect, Rect, bool) {
         let (gut, col) = code_column(
             area,
             info::code_width(app),
-            app.docs.writer().seen(pass).editor().lines.len(),
+            query::docs(app).writer().seen(pass).editor().lines.len(),
         );
         return (gut, col, true);
     }
@@ -234,15 +231,14 @@ pub fn write_plan(app: &App, pass: Pass, area: Rect) -> WritePlan {
 /// The write plan with the highlight of code from the cache of the view `decor` (DOC-3).
 pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -> WritePlan {
     // The float has a background of its own, and its ink (FLOAT-16).
-    let t = if app.docs.writer().seen(pass).float().is_some() {
+    let t = if query::docs(app).writer().seen(pass).float().is_some() {
         info::theme(app).on_float()
     } else {
         *info::theme(app)
     };
-    let editor = app.docs.writer().seen(pass).editor();
+    let editor = query::docs(app).writer().seen(pass).editor();
     let (gut, col, code) = write_columns(app, pass, area);
-    let word_limit = app
-        .docs
+    let word_limit = query::docs(app)
         .writer()
         .seen(pass)
         .path()
@@ -269,8 +265,7 @@ pub(crate) fn write_plan_lit(app: &App, pass: Pass, area: Rect, decor: &Decor) -
 /// The key of the rows of the model in write mode of the note pane at the width `width`: the
 /// path and the version of the editor (DOC-2).
 pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
-    let path = app
-        .docs
+    let path = query::docs(app)
         .writer()
         .seen(pass)
         .path()
@@ -278,7 +273,7 @@ pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
         .unwrap_or_default();
     stamp((
         &path,
-        app.docs.writer().seen(pass).editor().version(),
+        query::docs(app).writer().seen(pass).editor().version(),
         width,
     ))
 }
@@ -286,9 +281,8 @@ pub(crate) fn write_key(app: &App, pass: Pass, width: usize) -> u64 {
 /// The cursor line of write mode of the pass, and whether it shows as source: not on the title,
 /// which the head shows; a code file has no title. The model renders its block live (DOC-7).
 pub(crate) fn live_at(app: &App, pass: Pass) -> (usize, bool) {
-    let editor = app.docs.writer().seen(pass).editor();
-    let code = app
-        .docs
+    let editor = query::docs(app).writer().seen(pass).editor();
+    let code = query::docs(app)
         .writer()
         .seen(pass)
         .file()
@@ -308,7 +302,7 @@ fn selected_rows(
     spans: &[RowSpan],
     cur: usize,
 ) -> Vec<(usize, usize, usize)> {
-    let Some((a, b)) = app.docs.writer().seen(pass).editor().selection() else {
+    let Some((a, b)) = query::docs(app).writer().seen(pass).editor().selection() else {
         return Vec::new();
     };
     spans

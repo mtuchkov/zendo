@@ -1,16 +1,16 @@
 //! Find modes (docs/zendo/find-modes.md): Notes, Docs, Code and All; `tab` and `shift-tab`; the mode
 //! row; the global `/`.
-
 use crate::common;
-use common::{app, draw, key, repo, typ};
+use common::{app, draw, file_act, key, repo, typ};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
+use zendo::core::agent;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, info, overlays};
 use zendo::core::find::FindMode;
-use zendo::core::{agent, library};
 use zendo::runtime::Driver as App;
 
 const FILES: [(&str, &str); 4] = [
@@ -28,7 +28,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .find_view()
         .rows
         .iter()
@@ -48,7 +48,7 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     let root = repo("find-modes-tab", &FILES);
     let mut a = app(&root);
     alt(&mut a, '/');
-    assert_eq!(a.docs.find_view().mode, FindMode::Docs, "FIND-27");
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::Docs, "FIND-27");
     query(&mut a, "find");
     assert_eq!(
         listed(&a, &root),
@@ -57,13 +57,13 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     );
     key(&mut a, KeyCode::Tab);
     assert_eq!(
-        (a.docs.find_view().mode, listed(&a, &root)),
+        (query::docs(&a).find_view().mode, listed(&a, &root)),
         (FindMode::Code, vec!["src/find.rs".to_string()]),
         "Code: by path and by text"
     );
     key(&mut a, KeyCode::Tab);
     let all = listed(&a, &root);
-    assert_eq!(a.docs.find_view().mode, FindMode::All);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::All);
     assert_eq!(all.len(), 4, "{all:?}");
     assert_eq!(
         all[3], "docs/other.md",
@@ -71,13 +71,17 @@ async fn tab_switches_the_mode_and_keeps_the_query() {
     );
     key(&mut a, KeyCode::Tab);
     assert_eq!(
-        (a.docs.find_view().mode, listed(&a, &root)),
+        (query::docs(&a).find_view().mode, listed(&a, &root)),
         (
             FindMode::Notes,
             vec!["docs/notes/2026-11-17-find-idea.md".to_string()]
         )
     );
-    assert_eq!(a.docs.find_view().query.text(), "find", "the query stays");
+    assert_eq!(
+        query::docs(&a).find_view().query.text(),
+        "find",
+        "the query stays"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -94,7 +98,7 @@ async fn shift_tab_goes_to_the_previous_mode() {
         FindMode::Docs,
     ] {
         a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
-        assert_eq!(a.docs.find_view().mode, want);
+        assert_eq!(query::docs(&a).find_view().mode, want);
     }
     let _ = fs::remove_dir_all(&root);
 }
@@ -157,13 +161,13 @@ async fn notes_mode_keeps_questions() {
     typ(&mut a, "?what is find");
     key(&mut a, KeyCode::Enter);
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "Docs mode does not ask"
     );
     a.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Read,
         "Notes mode asks the agent"
     );
@@ -193,13 +197,11 @@ async fn slash_opens_find_where_no_text_is_typed() {
         }),
         ("rename field", false, |a| {
             alt(a, 'b');
-            a.files(library::Msg::FileAct {
-                rel: Some("docs/find.md".into()),
-                what: 'r',
-                works: false,
-                at: String::new(),
-            });
-            assert!(a.docs.library_view().prompt.is_some(), "the rename field");
+            file_act(a, "docs/find.md", 'r');
+            assert!(
+                query::docs(a).library_view().prompt.is_some(),
+                "the rename field"
+            );
         }),
     ];
     for (name, opens, setup) in setups {
@@ -209,7 +211,11 @@ async fn slash_opens_find_where_no_text_is_typed() {
         setup(&mut a);
         draw(&mut a, 140, 40);
         key(&mut a, KeyCode::Char('/'));
-        assert_eq!(a.overlays.has(overlays::Overlay::Find), opens, "{name}");
+        assert_eq!(
+            query::overlays(&a).has(overlays::Overlay::Find),
+            opens,
+            "{name}"
+        );
         a.stop_all();
     }
     let _ = fs::remove_dir_all(&root);
@@ -224,7 +230,7 @@ async fn find_opens_in_docs_mode() {
     key(&mut a, KeyCode::Tab);
     key(&mut a, KeyCode::Esc);
     key(&mut a, KeyCode::Char('/'));
-    assert_eq!(a.docs.find_view().mode, FindMode::Docs);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::Docs);
     let _ = fs::remove_dir_all(&root);
 }
 

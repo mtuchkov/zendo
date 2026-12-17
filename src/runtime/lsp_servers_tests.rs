@@ -1,7 +1,11 @@
 //! The look for the languages of a checkout (LSP-2, LSP-3, LSP-8).
-use super::{Looked, Path, PathBuf, look};
-use crate::{lsp, test_folder};
-use crate::lsp::Language;
+use super::{Looked, LspCmd, News, Path, PathBuf, Run, Servers, look, perform};
+use crate::runtime::sink::Sink;
+use crate::core::lsp::Key;
+use crate::core::shared::lsp::client;
+use crate::core::shared::lsp;
+use crate::test_folder;
+use crate::core::shared::lsp::Language;
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
 
@@ -61,3 +65,24 @@ fn the_room_of_the_cgroup_counts() {
     assert_eq!(super::inactive_file("anon 5\ninactive_file 536870912\nactive_file 7\n"), Some(1 << 29));
     assert_eq!(super::inactive_file("anon 5\n"), None);
 }
+
+// LSP-2, LSP-15, COMP-6, ADR 0043: the look and the free memory answer with the news of the
+// servers, with no wrap of the root; a command for a server has no answer here.
+#[test]
+fn a_command_of_the_servers_answers_their_news() {
+    let dir = test_folder::temp("zendo-lsp-perform");
+    let _ = std_fs::remove_dir_all(&dir);
+    std_fs::create_dir_all(&dir).unwrap();
+    let found = perform(LspCmd::Look { checkout: dir.clone(), langs: Vec::new() });
+    assert_eq!(found, Some(News::Found { checkout: dir.clone(), looked: Looked::default() }), "no repository");
+    assert!(matches!(perform(LspCmd::Memory), Some(News::Memory(_))));
+    let run = Run { key: Key { checkout: dir.clone(), language: "rust".into() }, start: 1 };
+    assert_eq!(perform(LspCmd::Send(run, client::Cmd::Stop)), None, "the service sends it to the server");
+    let _ = std_fs::remove_dir_all(&dir);
+}
+
+// ADR 0043, COMP-6: a command of the servers answers with the news of the servers only.
+const _: fn(LspCmd) -> Option<News> = perform;
+
+// ADR 0043, COMP-6: the events of the servers go through the sink of the news of the servers.
+const _: fn(Sink<News>) -> Servers = Servers::new;

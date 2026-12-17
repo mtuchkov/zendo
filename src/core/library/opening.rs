@@ -2,8 +2,8 @@
 //! current document stays until its answer comes.
 use super::msg::Cmd;
 use super::{Library, Out};
+use crate::core::shared::note::Note;
 use crate::core::shared::{Visible, Wrap};
-use crate::docs::notes::Note;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

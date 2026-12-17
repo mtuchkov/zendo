@@ -3,8 +3,8 @@
 //! `Msg::agent(chat_input::News::..)` (issue #187). Each `impl` is written by hand: the graph of
 //! the app sees an `impl` as an item, not one that a macro writes.
 use super::{Cmd, Msg};
-use crate::agent;
 use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::shared::agent;
 use crate::core::terms_io::TermCmd;
 use crate::core::{board_link, chat_input, jobs, link, side_chats, terms_io};
 

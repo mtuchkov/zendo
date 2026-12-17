@@ -4,8 +4,8 @@
 //! stays. The parent asks the agent for the forks, and keeps the threads and the chat inputs: a tab
 //! names the slot of its own chat input (ASIDE-12). The side chats ask the runtime about the
 //! checkouts of the forks, and decide what the answer about an edit of a fork does (`forks`).
-use crate::board::ids;
 use crate::core::shared::{Outgoing, SESSIONS};
+use crate::text::session_ids as ids;
 use std::mem;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};

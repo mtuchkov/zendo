@@ -381,3 +381,13 @@ fn the_text_of_a_selection_comes_from_the_screen() {
         "no selection for the chat"
     );
 }
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime moves the focus to a pane as a click moves it;
+// the pointer tells its parent, and its gesture does not change.
+#[test]
+fn a_focus_goes_to_the_parent() {
+    let mut p = Pointer::default();
+    let before = p.view(NO_TEXT);
+    assert_eq!(p.update(Msg::Focus(Focus::Tree)), [Out::Focus(Focus::Tree)]);
+    assert_eq!(p.view(NO_TEXT), before, "the gesture is as it was");
+}

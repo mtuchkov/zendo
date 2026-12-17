@@ -1,6 +1,6 @@
 use super::{Out, write_quick_fix};
 use crate::atomic;
-use crate::docs::structure;
+use crate::core::shared::structure::Structure;
 use crate::runtime::test_folder;
 use std::{env, fs};
 
@@ -12,7 +12,7 @@ fn the_quick_fix_refuses_a_structure_file_that_changed_after_the_read() {
     let dir = test_folder::own(env::temp_dir().join(format!("zendo-doctor-fix-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let (target, locks) = (dir.join(structure::FILE), dir.join("locks"));
+    let (target, locks) = (dir.join(Structure::FILE), dir.join("locks"));
     fs::write(&target, "[meta]\nread = 1\n").unwrap();
     let mut o = Out::new();
     let fixed = ("[meta]\nfixed = 1\n".to_string(), vec!["a fix".to_string()]);
@@ -28,7 +28,7 @@ fn the_quick_fix_writes_the_text_that_it_read() {
     let dir = test_folder::own(env::temp_dir().join(format!("zendo-doctor-fix-same-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let (target, locks) = (dir.join(structure::FILE), dir.join("locks"));
+    let (target, locks) = (dir.join(Structure::FILE), dir.join("locks"));
     fs::write(&target, "[meta]\nread = 1\n").unwrap();
     let mut o = Out::new();
     write_quick_fix(&locks, &target, Some("[meta]\nread = 1\n"), ("[meta]\nfixed = 1\n".to_string(), vec!["a fix".to_string()]), &mut o);

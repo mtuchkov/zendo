@@ -1,7 +1,7 @@
 //! The lofi music in the app (docs/zendo/lofi.md): the music button, the key, the question at the
 //! first start, the pause without focus, and the chime of a turn. A test output plays nothing.
-
 use crate::common;
+use crate::common::session_key;
 use common::{on_branch, repo};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -11,10 +11,11 @@ use ratatui::crossterm::event::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
-use zendo::agent::Event;
-use zendo::core::app::{info, session_key};
+use zendo::core::app::info;
+use zendo::core::app::query;
 use zendo::core::music::Output;
 use zendo::core::music::State;
+use zendo::core::shared::agent::Event;
 use zendo::core::{app, music};
 use zendo::runtime::Driver as App;
 use zendo::setup::config::UserConfig;
@@ -105,7 +106,7 @@ fn lofi_toggles() {
     let mut seen = vec![];
     for _ in 0..3 {
         click(&mut a, at);
-        seen.push((a.music.state(), frame(&mut a)[at].fg));
+        seen.push((query::music(&a).state(), frame(&mut a)[at].fg));
     }
     assert_eq!(
         seen,
@@ -124,9 +125,9 @@ fn lofi_toggles() {
 fn alt_m_stops_and_starts_the_music() {
     let (root, mut a) = app_with("lofi-key", Some(true), Output::Test);
     a.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::ALT));
-    assert_eq!(a.music.state(), State::Stopped);
+    assert_eq!(query::music(&a).state(), State::Stopped);
     a.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::ALT));
-    assert_eq!(a.music.state(), State::Plays);
+    assert_eq!(query::music(&a).state(), State::Plays);
     assert!(saved(&root).contains("music = true"));
     let _ = fs::remove_dir_all(&root);
 }
@@ -139,7 +140,7 @@ fn lofi_without_audio() {
     let at = find(&buf, "[music]").expect("the music button");
     assert_eq!(buf[at].fg, info::theme(&a).dim);
     click(&mut a, at);
-    assert_eq!(a.music.state(), State::Unavailable);
+    assert_eq!(query::music(&a).state(), State::Unavailable);
     let text = screen(&frame(&mut a));
     assert!(text.contains("no audio output"), "{text}");
     let _ = fs::remove_dir_all(&root);
@@ -150,14 +151,20 @@ fn lofi_without_audio() {
 #[test]
 fn lofi_asks_at_the_first_start() {
     let (root, mut a) = app_with("lofi-ask", None, Output::Test);
-    assert!(a.music.sounds(), "the music plays while the float asks");
+    assert!(
+        query::music(&a).sounds(),
+        "the music plays while the float asks"
+    );
     let text = screen(&frame(&mut a));
     assert!(
         text.contains("lofi music") && text.contains("turn off"),
         "{text}"
     );
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
-    assert!(!a.music.sounds() && !a.overlays.has(app::overlays::Overlay::MusicQuestion));
+    assert!(
+        !query::music(&a).sounds()
+            && !query::overlays(&a).has(app::overlays::Overlay::MusicQuestion)
+    );
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
     // The next start reads the config again.
     let mut a = App::new(app::Config {
@@ -167,7 +174,7 @@ fn lofi_asks_at_the_first_start() {
     .unwrap();
     a.music_msg(music::Msg::Start(Output::Test));
     assert!(
-        !a.overlays.has(app::overlays::Overlay::MusicQuestion)
+        !query::overlays(&a).has(app::overlays::Overlay::MusicQuestion)
             && !screen(&frame(&mut a)).contains("lofi music"),
         "the next start does not ask"
     );
@@ -181,7 +188,10 @@ fn a_click_keeps_the_music_on() {
     let buf = frame(&mut a);
     let keep = find(&buf, "keep on").expect("the answer to keep it on");
     click(&mut a, keep);
-    assert!(a.music.sounds() && !a.overlays.has(app::overlays::Overlay::MusicQuestion));
+    assert!(
+        query::music(&a).sounds()
+            && !query::overlays(&a).has(app::overlays::Overlay::MusicQuestion)
+    );
     assert!(saved(&root).contains("music = true"), "{}", saved(&root));
     let _ = fs::remove_dir_all(&root);
 }
@@ -191,14 +201,14 @@ fn a_click_keeps_the_music_on() {
 fn lofi_pauses_without_focus() {
     let (root, mut a) = app_with("lofi-focus", Some(true), Output::Test);
     a.on_focus(false);
-    assert!(!a.music.sounds());
+    assert!(!query::music(&a).sounds());
     assert_eq!(
-        a.music.state(),
+        query::music(&a).state(),
         State::Plays,
         "the button stays blue: the music is on"
     );
     a.on_focus(true);
-    assert!(a.music.sounds());
+    assert!(query::music(&a).sounds());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -211,13 +221,19 @@ fn lofi_chime_in_place_of_the_bell() {
         key: session_key(3),
         stop: "end_turn".into(),
     });
-    assert_eq!((a.attention.bells(), a.music.chimes()), (0, 1));
+    assert_eq!(
+        (query::attention(&a).bells(), query::music(&a).chimes()),
+        (0, 1)
+    );
     a.music_msg(music::Msg::Toggle);
     a.on_agent(Event::TurnEnd {
         key: session_key(2),
         stop: "end_turn".into(),
     });
-    assert_eq!((a.attention.bells(), a.music.chimes()), (1, 1));
+    assert_eq!(
+        (query::attention(&a).bells(), query::music(&a).chimes()),
+        (1, 1)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -228,12 +244,15 @@ fn a_dead_output_rings_the_bell_again() {
     let (root, mut a) = app_with("lofi-dead", Some(true), Output::Test);
     // The player tells that its output died: the root gives it to the music (COMP-5).
     a.send(app::Msg::Music(music::Msg::Output(false)));
-    assert_eq!(a.music.state(), State::Unavailable);
+    assert_eq!(query::music(&a).state(), State::Unavailable);
     a.on_agent(Event::TurnEnd {
         key: session_key(3),
         stop: "end_turn".into(),
     });
-    assert_eq!((a.attention.bells(), a.music.chimes()), (1, 0));
+    assert_eq!(
+        (query::attention(&a).bells(), query::music(&a).chimes()),
+        (1, 0)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -252,7 +271,7 @@ fn a_line_with_an_error_stays_when_the_music_is_saved() {
     .unwrap();
     a.music_msg(music::Msg::Start(Output::Test));
     assert!(
-        a.overlays.has(app::overlays::Overlay::MusicQuestion),
+        query::overlays(&a).has(app::overlays::Overlay::MusicQuestion),
         "no setting `music`: the first start"
     );
     a.music_msg(music::Msg::Answer(false));

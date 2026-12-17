@@ -1,8 +1,9 @@
 //! A query with `⏎`: the text across lines (FIND-20). Each `⏎` matches a line break; a space
 //! matches a space or a line break, because read mode joins the lines of a paragraph. Letter case,
 //! indentation, list and heading marks and blank lines do not count.
-use crate::docs::notes::Note;
-use crate::docs::search::{Group, NEW_LINE, Snippet, find_all};
+use crate::core::shared::note::Note;
+use crate::docs::search::{Group, Snippet, find_all};
+use crate::text::find_member::NEW_LINE;
 use std::iter;
 
 /// The notes whose text has the query across lines, with the first lines of the matches.

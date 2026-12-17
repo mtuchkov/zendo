@@ -1,0 +1,162 @@
+//! The queries of the root (CORE-3): free functions that read the model and change nothing, which
+//! the runtime calls in place of a function of the core past `update`, and in place of a read of
+//! a field of `App`. A public field of `App` has the query of its name, but for two whose types
+//! live outside the core: the keymap and the timing of the actions. A query that
+//! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
+use super::{App, Background, Config, Facts, Focus, KeyHelp, TabRun, Update};
+use super::{At, Attention, Pointer, conflict, overlays, rekey, status, tips};
+use crate::core::agent::Agent;
+use crate::core::docs::Docs;
+use crate::core::fonts::FontTip;
+use crate::core::music::Music;
+use crate::core::picker::ThemePicker;
+use crate::core::rekey::Rekey;
+use crate::core::shared::state::State;
+use ratatui::layout::Size;
+use std::collections::HashSet;
+use std::path::Path;
+
+/// The steps of the quit ended zendo: the loop ends (WRITE-7).
+pub fn quits(app: &App) -> bool {
+    app.ending.view().ends
+}
+
+/// The root of the repository, from the config.
+pub fn root(app: &App) -> &Path {
+    &app.cfg.root
+}
+
+/// The config of the run.
+pub fn cfg(app: &App) -> &Config {
+    &app.cfg
+}
+
+/// What the start found out about the machine.
+pub fn machine(app: &App) -> &Facts {
+    &app.machine
+}
+
+/// The size of the terminal, as its last message told (LAYOUT-4).
+pub fn screen(app: &App) -> Size {
+    app.screen
+}
+
+/// The theme picker and the theme that shows (PANES-15).
+pub fn picker(app: &App) -> &ThemePicker {
+    &app.picker
+}
+
+/// The check for a newer zendo, and the upgrade at the quit.
+pub fn update(app: &App) -> &Update {
+    &app.update
+}
+
+/// The help of the keys: its pane, the keymap file, the problems of the keymap.
+pub fn key_help(app: &App) -> &KeyHelp {
+    &app.key_help
+}
+
+/// The pane that has the keys.
+pub fn focus(app: &App) -> Focus {
+    app.focus
+}
+
+/// The docs group (COMP-8).
+pub fn docs(app: &App) -> &Docs {
+    &app.docs
+}
+
+/// The saved state: the theme, the widths, the tree, the work on each file.
+pub fn state(app: &App) -> &State {
+    &app.state
+}
+
+/// The agent group (COMP-8).
+pub fn agent(app: &App) -> &Agent {
+    &app.agent
+}
+
+/// The run of `tab`s (CLAUDE-36).
+pub fn tab_run(app: &App) -> &TabRun {
+    &app.tab_run
+}
+
+/// The message of the status bar, and the ones that wait for it (ENV-7).
+pub fn status(app: &App) -> &status::Status {
+    &app.status
+}
+
+/// The messages that show in red (PROFILE-19).
+pub fn red(app: &App) -> &HashSet<String> {
+    &app.red
+}
+
+/// The user asked to quit.
+pub fn quit(app: &App) -> bool {
+    app.quit
+}
+
+/// The bell and the blinking buttons when a turn ends (ATTN-1).
+pub fn attention(app: &App) -> &Attention {
+    &app.attention
+}
+
+/// The background processes (BG-1).
+pub fn bg(app: &App) -> &Background {
+    &app.bg
+}
+
+/// The lofi music (LOFI-8).
+pub fn music(app: &App) -> &Music {
+    &app.music
+}
+
+/// The font list of the theme picker (FONT-34).
+pub fn font_tip(app: &App) -> &FontTip {
+    &app.font_tip
+}
+
+/// The key button and the key float (REKEY-1).
+pub fn rekey(app: &App) -> &Rekey<rekey::Active> {
+    &app.rekey
+}
+
+/// The tip menu at start and the tip of the status bar (TIPS-1).
+pub fn tips(app: &App) -> &tips::Tips {
+    &app.tips
+}
+
+/// The open overlays in the order of opening (OVERLAY-1).
+pub fn overlays(app: &App) -> &overlays::Overlays {
+    &app.overlays
+}
+
+/// The mouse: its selection, the pane edge in a drag, and the text that it copies.
+pub fn pointer(app: &App) -> &Pointer {
+    &app.pointer
+}
+
+/// The time of the message that `update` handled last (MSG-3).
+pub fn now(app: &App) -> At {
+    app.now
+}
+
+/// The words for the terminal after the exit: the files that the one more try wrote again, and
+/// the moves that the disk refused during the quit (S76-17, FAIL-6).
+pub fn exit_words(app: &App) -> Option<String> {
+    conflict::exit_words(app)
+}
+
+/// The number of the problems of the keymap: the start names them once (ENV-7).
+pub fn key_problems(app: &App) -> usize {
+    app.key_help.problems().len()
+}
+
+/// The user asked for the upgrade at the quit: zendo upgrades and starts again.
+pub fn upgrades(app: &App) -> bool {
+    app.update.view().upgrades
+}
+
+#[cfg(test)]
+#[path = "query_tests.rs"]
+mod tests;

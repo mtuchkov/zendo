@@ -1,10 +1,10 @@
 //! The tabs of each agent session, alone (COMP-4).
 use super::{Msg, News, Out, SessionMsg, Sessions};
+use crate::core::shared::state::LastDoc;
 use crate::core::tabs::saved::Saved;
 use crate::core::tabs::whose;
 use crate::core::tabs::whose::{Facts, Files, Whose};
 use crate::core::{shared, tabs};
-use crate::setup::state::LastDoc;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

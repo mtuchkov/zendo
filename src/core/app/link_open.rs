@@ -11,9 +11,9 @@ use crate::core::app::{
 };
 use crate::core::editor::read;
 use crate::core::link_open::{CodeLine, Here, Msg as LinkOpenMsg, NoLink, Out as LinkOpenOut};
+use crate::core::shared::lsp::client;
 use crate::core::{agent, docs, ui};
 use crate::keys::{Pane, TranscriptAct};
-use crate::lsp::client;
 
 /// The agent session and the document on the screen now.
 pub(super) fn here(app: &App) -> Here {

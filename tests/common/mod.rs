@@ -7,6 +7,7 @@ pub mod rekey;
 pub mod waits;
 
 use waits::WITHIN;
+use zendo::core::shared::disk::Seen;
 
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -15,13 +16,33 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs};
-use zendo::core::app::{Config, Focus, steps, sub, wake};
-use zendo::core::{app as core_app, editor, library, ui};
-use zendo::docs::disk;
+use zendo::core::app::query;
+use zendo::core::app::{Config, Focus, sub, wake};
+use zendo::core::shared::state;
+use zendo::core::shared::tree::View as TreeView;
+use zendo::core::{app as core_app, editor, library, transcript, tree, ui};
 use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
-use zendo::setup::state;
+use zendo::setup::state::load as load_state;
+use zendo::text::session_ids as ids;
+use zendo::text::zendo_dir;
+
+/// The key of the chat thread of agent session `n`, from 0, as the agent, the board and the saved
+/// state name it: `(chat)`, then `(chat 2)` and on.
+pub fn session_key(n: usize) -> String {
+    if n == 0 {
+        core_app::CHAT_KEY.into()
+    } else {
+        format!("(chat {})", n + 1)
+    }
+}
+
+/// The key of the thread of the fork with the zendo session id `id` (FORK-1), as the agent names
+/// it: `(fork 0-1)`.
+pub fn fork_key(id: usize) -> String {
+    format!("(fork {})", ids::show(id))
+}
 
 /// Make `dir` a git repository as git sees one, with no program: a `.git` folder with `HEAD`,
 /// `objects` and `refs` (ZENDO-8).
@@ -63,9 +84,9 @@ pub fn config(root: &Path) -> Config {
 /// The state that an earlier run of zendo left in `root`, changed by `change`: the next start
 /// reads it.
 pub fn saved(root: &Path, change: impl FnOnce(&mut state::State)) {
-    let mut state = state::State::load(root);
+    let mut state = load_state(root);
     change(&mut state);
-    let dir = state::dir(root);
+    let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("db.json"), state.text()).unwrap();
 }
@@ -117,13 +138,11 @@ pub fn on_branch(app: &mut App, branch: &str) {
             }
         })
         .expect("the look of the disk");
-    let branches = vec![(app.cfg.root.clone(), Some(branch.to_string()))];
-    app.send(core_app::Msg::docs(library::News::Seen(Box::new(
-        disk::Seen {
-            branches,
-            ..disk_look::look(&look)
-        },
-    ))));
+    let branches = vec![(query::cfg(app).root.clone(), Some(branch.to_string()))];
+    app.send(core_app::Msg::docs(library::News::Seen(Box::new(Seen {
+        branches,
+        ..disk_look::look(&look)
+    }))));
 }
 
 pub fn draw(app: &mut App, w: u16, h: u16) -> Vec<String> {
@@ -205,6 +224,66 @@ pub fn typ(app: &mut App, text: &str) {
     }
 }
 
+/// The first key of the keymap of the test for `action` in `pane`, with its modifiers.
+pub fn key_of(app: &App, pane: Pane, action: &str) -> KeyEvent {
+    let key = app
+        .keys
+        .keys_of(pane, action)
+        .first()
+        .copied()
+        .unwrap_or_else(|| panic!("a key for `{action}`"))
+        .first;
+    let modifiers = [
+        (key.ctrl, KeyModifiers::CONTROL),
+        (key.alt, KeyModifiers::ALT),
+        (key.shift, KeyModifiers::SHIFT),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .fold(KeyModifiers::NONE, |all, (_, m)| all | m);
+    KeyEvent::new(key.code, modifiers)
+}
+
+/// The file action `what` (`d` delete, `r` rename, `m` move) on the file `rel` of the tree, as the
+/// user does it: the tree shows and has the focus, it selects `rel`, and the key of the action in
+/// the keymap of the test goes (FILES-13). Where the view of the tree does not hold
+/// `rel`, the tree shows the view that does: a worktree view for a file of `.worktrees`, else the
+/// text view, after a scan for a file that is new. A test gives the file action no path of its own
+/// (CORE-3).
+pub fn file_act(app: &mut App, rel: impl Into<PathBuf>, what: char) {
+    let rel = rel.into();
+    let action = match what {
+        'd' => "delete",
+        'r' => "rename",
+        _ => "move",
+    };
+    if !query::state(app).tree {
+        app.toggle_tree();
+        // The text views walk the files on a thread (FILES-79).
+        app.settle();
+    }
+    if !selects(app, &rel) {
+        let view = if rel.starts_with(".worktrees") {
+            TreeView::Worktree
+        } else {
+            TreeView::Text
+        };
+        app.tree(tree::Msg::ShowView(view));
+        app.tree(tree::Msg::ScanAgain);
+        app.settle();
+        assert!(selects(app, &rel), "the tree selects {}", rel.display());
+    }
+    let key = key_of(app, Pane::Tree, action);
+    app.on_key(key);
+}
+
+/// Whether the tree, with the focus, selects the file `rel` that it reveals.
+fn selects(app: &mut App, rel: &Path) -> bool {
+    app.focus_on(Focus::Tree);
+    app.tree(tree::Msg::Reveal(rel.to_path_buf()));
+    query::docs(app).tree_view().file.as_deref() == Some(rel)
+}
+
 /// A question that the mock agent answers slowly goes at `asked` from the chat of the session that
 /// shows, and the focus goes back: its turn runs, since the events of the agent reach the app only
 /// when the test takes them (`until`, `tick`).
@@ -215,33 +294,16 @@ pub fn ask_slow_at(app: &mut App, asked: Instant) {
 /// `ask_slow_at` at the time `asked`; with none, at the time of the clock of the driver when the
 /// question goes (S81-84).
 fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
-    let focus = app.focus;
+    let focus = query::focus(app);
     app.focus_on(Focus::Claude);
     typ(app, "a slow question");
     // The send key of the keymap of the test.
-    let send = app
-        .keys
-        .keys_of(Pane::Chat, "send")
-        .first()
-        .copied()
-        .expect("a send key")
-        .first;
-    let modifiers = [
-        (send.ctrl, KeyModifiers::CONTROL),
-        (send.alt, KeyModifiers::ALT),
-        (send.shift, KeyModifiers::SHIFT),
-    ]
-    .into_iter()
-    .filter(|(on, _)| *on)
-    .fold(KeyModifiers::NONE, |all, (_, m)| all | m);
+    let send = key_of(app, Pane::Chat, "send");
     let asked = asked.unwrap_or_else(|| app.now().instant);
-    app.input(
-        event::Event::Key(KeyEvent::new(send.code, modifiers)),
-        asked,
-    );
-    let key = core_app::session_key(app.state.session);
+    app.input(event::Event::Key(send), asked);
+    let key = session_key(query::state(app).session);
     assert!(
-        app.agent
+        query::agent(app)
             .threads()
             .get(&key)
             .is_some_and(|t| t.busy == Some(asked)),
@@ -252,7 +314,7 @@ fn ask_slow_when(app: &mut App, asked: Option<Instant>) {
 
 /// `ask_slow` from the chat of agent session `n`, and back to the session that showed.
 pub fn ask_slow_in(app: &mut App, n: usize) {
-    let shown = app.state.session;
+    let shown = query::state(app).session;
     app.switch_session(n);
     ask_slow(app);
     app.switch_session(shown);
@@ -322,8 +384,18 @@ pub fn after_a_pause(a: &mut App, pause: Duration) {
 /// answer, with the ticket of the click (S81-74).
 #[allow(dead_code)]
 pub fn open_step(a: &mut App, place: &str, line: Option<u32>) {
-    a.alone(|app, cmds| steps::open_step_file(app, cmds, place.into(), line, None));
-    a.settle();
+    let place = place.into();
+    a.transcript(transcript::Msg::OpenStepFile { place, line });
+}
+
+/// The agent process starts, as the chat starts it when the user opens it: the open of the chat
+/// starts it through `chat::ensure_agent`, with its checks, and the focus goes back to the pane
+/// that had it (CLAUDE-1).
+#[allow(dead_code)]
+pub fn start_agent(a: &mut App) {
+    let focus = query::focus(a);
+    a.open_panel();
+    a.focus_on(focus);
 }
 
 /// The model runs by its timers, as the program does with no input, until the chat transcript ends
@@ -336,7 +408,7 @@ pub fn follow_out(a: &mut App) {
             .find(|(name, _)| *name == "follow")
             .and_then(|(_, at)| at);
         let Some(at) = at else { return };
-        let now = a.now.instant;
+        let now = query::now(a).instant;
         a.send_at(
             core_app::Msg::Tick,
             clock::at(at.max(now + Duration::from_millis(20))),

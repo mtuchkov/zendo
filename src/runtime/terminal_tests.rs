@@ -6,16 +6,22 @@ use super::{
     executor_run, mpsc, run_on,
 };
 use crate::core::app::new::tests;
-use crate::core::app::{Cmd, events, files, info, music as app_music, step};
-use crate::core::{agent, docs, library, music as core_music, terms_io, writes};
-use crate::docs::{disk, notes};
+use crate::core::app::query;
+use crate::core::app::{At, Cmd, info, step};
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::shared::FileRequest;
+use crate::core::shared::disk::{Look, Seen};
+use crate::core::shared::note::Note;
+use crate::core::shared::state;
+use crate::core::{agent, docs, library, music as core_music, terms_io, version, writes};
 use crate::runtime::budget::Budget;
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
+use crate::runtime::sink::Sink;
 use crate::runtime::{budget, test_folder};
+use crate::setup::sync;
 use crate::setup::sync::Syncer;
-use crate::setup::{state, sync};
-use crate::telemetry;
+use crate::{telemetry, testing};
 use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::{Buffer, Cell};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -26,6 +32,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, process, thread};
+use tokio::sync::oneshot;
 use tokio::{task, time};
 
 /// A service or a disk of a test that never answers in the time of a test: it answers only after
@@ -57,12 +64,38 @@ pub(super) fn begin_never(
     executor
 }
 
+/// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
+/// tests drive the core with messages (CORE-3).
+pub(super) fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
+    sent_at(app, msgs, testing::now())
+}
+
+/// `sent` at the time `at`.
+fn sent_at(app: &mut App, msgs: impl IntoIterator<Item = Msg>, at: At) -> Vec<Cmd> {
+    msgs.into_iter()
+        .flat_map(|msg| step::update(app, msg, at))
+        .collect()
+}
+
+/// The documents are read again.
+pub(super) fn reload_msg() -> Msg {
+    Msg::docs(PlainMsg::Library(LibraryPlain::Reload))
+}
+
+/// The question of the music at the first start was answered.
+pub(super) fn music_answered() -> Msg {
+    Msg::Music(core_music::Msg::Answer(false))
+}
+
 /// An app with a write of a document that runs at the start, and the start that holds it.
 fn writing() -> (App, Start) {
     let mut app = tests::app();
-    let ((), cmds) = step::run(&mut app, |app, cmds| {
-        files::write_doc(app, cmds, PathBuf::from("/loop/a.md"), "a\n".into())
-    });
+    let write = PlainMsg::Write {
+        path: PathBuf::from("/loop/a.md"),
+        body: "a\n".into(),
+        new: false,
+    };
+    let cmds = sent(&mut app, [Msg::docs(write)]);
     (
         app,
         Start {
@@ -127,16 +160,11 @@ async fn a_quit_of_the_loop_ends_within_one_limit() {
     within_three_runs(|| async {
         let (mut app, mut start) = writing();
         // A shell in the model, with no program: its command to start is not done.
-        let ((), _start_the_shell) = step::run(&mut app, |app, cmds| {
-            drop(events::agent_update(
-                app,
-                cmds,
-                agent::Msg::TermIo(terms_io::Msg::OpenShell {
-                    i: 0,
-                    root: PathBuf::from("/loop"),
-                }),
-            ))
+        let shell = agent::Msg::TermIo(terms_io::Msg::OpenShell {
+            i: 0,
+            root: PathBuf::from("/loop"),
         });
+        let _start_the_shell = sent(&mut app, [Msg::agent(shell)]);
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         keys_tx.send(quit_key()).unwrap();
         let (ended, took) = timed(
@@ -519,7 +547,7 @@ pub(super) fn key_of(code: KeyCode, modifiers: KeyModifiers) -> Input {
 async fn a_blocked_terminal_does_not_stop_the_loop() {
     within_three_runs(|| async {
         let mut app = tests::app();
-        let tree = app.state.tree;
+        let tree = query::state(&app).tree;
         let mut start = Start::default();
         let (keys_tx, mut keys) = mpsc::unbounded_channel();
         (0..3).for_each(|_| {
@@ -545,7 +573,8 @@ async fn a_blocked_terminal_does_not_stop_the_loop() {
         assert!(gate.open(), "the loop does not wait for the terminal");
         assert!(ended.is_ok(), "{ended:?}");
         assert_eq!(
-            app.state.tree, !tree,
+            query::state(&app).tree,
+            !tree,
             "three toggles of the tree came to the model"
         );
         (took < Duration::from_secs(3))
@@ -776,9 +805,9 @@ fn slow(_: Cmd, _: &Context) -> Vec<Msg> {
 fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
     let executor = Executor::start_with(slow, Context::default(), results);
     // The look at the disk and the walk of the find panel never answer either (S81-31).
-    let look = |_: &disk::Look| {
+    let look = |_: &Look| {
         never_answers_in_the_loop();
-        disk::Seen::default()
+        Seen::default()
     };
     let walk = |_: &[PathBuf]| {
         never_answers_in_the_loop();
@@ -794,13 +823,16 @@ fn begin_slow(_: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -
 /// An app with the notes a and b in its library, and a open.
 pub(super) fn two_notes() -> App {
     let mut app = tests::app();
+    // The steps of the setup are a minute before the loop starts: its first step settles the
+    // model, as after a start with no steps before it (SUB-3).
+    let before = Instant::now().checked_sub(Duration::from_secs(60));
+    let setup = testing::at(before.unwrap_or_else(Instant::now));
     let (a, b) = (
         PathBuf::from("/loop/docs/notes/2026-11-20-a.md"),
         PathBuf::from("/loop/docs/notes/2026-11-21-b.md"),
     );
-    let note =
-        |path: &Path, body: &str| notes::Note::of(path, body.to_string(), chrono::Local::now());
-    let ((), cmds) = step::run(&mut app, files::reload);
+    let note = |path: &Path, body: &str| Note::of(path, body.to_string(), chrono::Local::now());
+    let cmds = sent_at(&mut app, [reload_msg()], setup);
     let ticket = cmds
         .iter()
         .find_map(|cmd| {
@@ -811,28 +843,22 @@ pub(super) fn two_notes() -> App {
             }
         })
         .expect("a load");
-    let ((), _) = step::run(&mut app, |app, cmds| {
-        files::notes_loaded(
-            app,
-            cmds,
-            ticket,
-            vec![
-                note(&b, "# B\n\nbeta\n"),
-                note(&a, "# A\n\none\ntwo\nthree\n"),
-            ],
-            &[],
-            Vec::new(),
-        )
-    });
-    let ((), _) = step::run(&mut app, |app, cmds| files::open_file(app, cmds, a));
+    let loaded = library::News::Loaded {
+        ticket,
+        notes: vec![
+            note(&b, "# B\n\nbeta\n"),
+            note(&a, "# A\n\none\ntwo\nthree\n"),
+        ],
+        gone: Vec::new(),
+        busy: Vec::new(),
+    };
+    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(a)));
     // The question of the music at the first start was answered.
-    let ((), _) = step::run(&mut app, |app, cmds| {
-        app_music::music_msg(app, cmds, core_music::Msg::Answer(false))
-    });
+    let steps = [Msg::docs(loaded), Msg::docs(open), music_answered()];
+    let _ = sent_at(&mut app, steps, setup);
     // b was open before: the find panel offers it first.
-    app.cfg.root = PathBuf::from("/loop");
-    app.cfg.notes_dir = PathBuf::from("/loop/docs/notes");
-    app.state.recent = vec![state::Opened {
+    tests::root_in(&mut app, Path::new("/loop"), Path::new("/loop/docs/notes"));
+    tests::state_in(&mut app).recent = vec![state::Opened {
         path: "docs/notes/2026-11-21-b.md".into(),
         at: chrono::Local::now(),
     }];
@@ -1161,3 +1187,8 @@ fn the_way_back_takes_the_terminal_of_the_writer() {
     .join()
     .unwrap();
 }
+
+// ADR 0043, COMP-6: the sync of the notes tells the library, and the check for a newer zendo the
+// check of the version, each through the sink of its owner.
+const _: fn(&Start, Sink<library::News>) = super::start::tell_the_sync;
+const _: fn(oneshot::Receiver<Option<String>>, Sink<version::Msg>) = super::start::tell_the_update;

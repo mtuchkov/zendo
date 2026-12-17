@@ -3,7 +3,8 @@
 //! tokens `comment` with the modifier `documentation`, so zendo keeps no table of comment forms
 //! (FILES-119, FILES-120).
 
-use super::position::{Encoding, from_server};
+use crate::core::shared::lsp::position::{Encoding, from_server};
+use crate::core::shared::lsp::values::Token;
 use serde_json::Value;
 use std::ops::Range;
 
@@ -21,17 +22,6 @@ impl Legend {
         let names = |key: &str| legend[key].as_array().map(|l| l.iter().map(|n| n.as_str().unwrap_or_default().to_string()).collect()).unwrap_or_default();
         Legend { types: names("tokenTypes"), modifiers: names("tokenModifiers") }
     }
-}
-
-/// A token: its line from 0, its start and its length in chars of the line, its type and its
-/// modifiers.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Token {
-    pub line: usize,
-    pub start: usize,
-    pub length: usize,
-    pub kind: String,
-    pub modifiers: Vec<String>,
 }
 
 /// The tokens of the data of a server, five numbers for each: the lines and the starts relative

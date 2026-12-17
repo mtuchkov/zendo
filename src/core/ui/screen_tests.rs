@@ -2,6 +2,7 @@
 //! not move (LAYOUT-5, LAYOUT-6).
 use super::{App, ScreenLayout, layout};
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::state_in;
 use crate::core::app::overlays::Overlay;
 use crate::core::app::{Commands, Msg, find, input, step};
 use crate::core::{editor, tips};
@@ -11,7 +12,7 @@ use crate::testing;
 /// A model of 160 × 40 with the file tree open.
 fn app() -> App {
     let mut app = tests::app();
-    app.state.tree = true;
+    state_in(&mut app).tree = true;
     step::update(
         &mut app,
         Msg::Resize {
@@ -36,8 +37,12 @@ fn the_layout_gives_a_layer_for_each_overlay_in_the_order_of_the_stack() {
         layout(&app, editor::Pass::Front).layers.is_empty(),
         "no overlay, no layer"
     );
-    app.tips.update(tips::Msg::Loaded(true));
-    app.tips.update(tips::Msg::MusicWaits(false));
+    step::update(&mut app, Msg::Tips(tips::Msg::Loaded(true)), testing::now());
+    step::update(
+        &mut app,
+        Msg::Tips(tips::Msg::MusicWaits(false)),
+        testing::now(),
+    );
     step::update(&mut app, Msg::Tick, testing::now());
     input::open_help(&mut app, Pane::Read);
     let lay = layout(&app, editor::Pass::Front);

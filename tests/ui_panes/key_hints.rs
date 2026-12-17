@@ -1,6 +1,5 @@
 //! The suggestions of the light model in the key float (docs/zendo/panes/key-hints.md, ADR 0013):
 //! `haiku` with low effort through a mock `claude -p`, without a wait for the user.
-
 use crate::common;
 use common::claude::{mock_claude, mock_claude_thinking};
 use common::rekey::{App, app_with, open_float, press, take_until};
@@ -8,6 +7,7 @@ use common::waits::WITHIN;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Instant;
+use zendo::core::app::query;
 use zendo::core::app::{Cmd, Msg};
 use zendo::core::{link, rekey};
 use zendo::keys::{KeySeq, Pane};
@@ -29,12 +29,15 @@ fn a_clash_asks_the_model_with_low_effort_and_the_keymap() {
     }));
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    assert!(!a.rekey.float().unwrap().from_model(), "the rules first");
+    assert!(
+        !query::rekey(&a).float().unwrap().from_model(),
+        "the rules first"
+    );
     take_until(&mut a, "the model answers", |a| {
-        a.rekey.float().is_some_and(|f| f.from_model())
+        query::rekey(a).float().is_some_and(|f| f.from_model())
     });
     assert_eq!(
-        a.rekey.float().unwrap().suggestions(),
+        query::rekey(&a).float().unwrap().suggestions(),
         &[key("alt-y"), key("alt-u")]
     );
     let asked = cli.asked();
@@ -70,7 +73,7 @@ fn the_user_presses_keys_while_the_model_thinks() {
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('t'), KeyModifiers::ALT);
     assert!(start.elapsed() < WITHIN, "{:?}", start.elapsed());
-    assert!(a.rekey.float().is_none());
+    assert!(query::rekey(&a).float().is_none());
     assert_eq!(a.keys.first(Pane::Global, "toggle_tree"), "alt-t");
     // The mock answers and ends when its folder is gone.
     let _ = fs::remove_dir_all(&root);
@@ -122,17 +125,17 @@ fn a_late_answer_does_not_change_the_float() {
     // While the float is open, the answer of its question shows.
     answer(&mut a, g, Ok("alt-u"));
     assert!(
-        a.rekey.float().unwrap().from_model(),
+        query::rekey(&a).float().unwrap().from_model(),
         "the answer of the open float shows"
     );
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     open_float(&mut a);
     answer(&mut a, g, Ok("alt-y"));
     assert!(
-        !a.rekey.float().unwrap().from_model(),
+        !query::rekey(&a).float().unwrap().from_model(),
         "the old answer went"
     );
-    assert!(a.rekey.float().unwrap().suggestions().is_empty());
+    assert!(query::rekey(&a).float().unwrap().suggestions().is_empty());
 }
 
 /// REKEY-7: a key of the model that clashes is not shown.
@@ -147,9 +150,12 @@ fn a_suggestion_that_clashes_is_not_shown() {
     open_float(&mut a);
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
     take_until(&mut a, "the model answers", |a| {
-        a.rekey.float().is_some_and(|f| f.from_model())
+        query::rekey(a).float().is_some_and(|f| f.from_model())
     });
-    assert_eq!(a.rekey.float().unwrap().suggestions(), &[key("alt-y")]);
+    assert_eq!(
+        query::rekey(&a).float().unwrap().suggestions(),
+        &[key("alt-y")]
+    );
 }
 
 /// REKEY-13: without the model, or when it fails, the keys of the rules stay and no error shows.
@@ -163,18 +169,25 @@ fn without_the_model_the_rules_stay() {
     }));
     open_float(&mut a);
     let g = tab_asks(&mut a);
-    let rules = a.rekey.float().unwrap().suggestions().to_vec();
+    let rules = query::rekey(&a).float().unwrap().suggestions().to_vec();
     assert!(!rules.is_empty());
     answer(&mut a, g, Err("down"));
-    assert_eq!(a.rekey.float().unwrap().suggestions(), rules.as_slice());
-    assert!(a.status.view().said.is_none(), "{:?}", a.status.view().said);
+    assert_eq!(
+        query::rekey(&a).float().unwrap().suggestions(),
+        rules.as_slice()
+    );
+    assert!(
+        query::status(&a).view().said.is_none(),
+        "{:?}",
+        query::status(&a).view().said
+    );
     a.send(Msg::agent(link::News::ApiFound {
         names: None,
         hints: None,
     }));
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert!(
-        !a.rekey.float().unwrap().suggestions().is_empty(),
+        !query::rekey(&a).float().unwrap().suggestions().is_empty(),
         "the rules without an API"
     );
 }

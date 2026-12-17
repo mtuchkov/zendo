@@ -1,6 +1,5 @@
 //! The geometry of the screen is a pure function of the model: `update` and the view take it
 //! from the same function (chapter 6 of the zendo book).
-
 use crate::common;
 
 use common::{app, app_with_keys, draw, key, open_step, read_view_is, repo, saved, typ};
@@ -8,13 +7,13 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use std::fs;
 use std::rc::Rc;
-use zendo::core::app::{App, Focus, Msg, fit, input, modes, overlays};
+use zendo::core::app::query;
+use zendo::core::app::{App, Focus, Msg, fit, overlays};
+use zendo::core::editor;
 use zendo::core::editor::read;
+use zendo::core::shared::state::Recap;
 use zendo::core::ui::{Base, Body, layout, read_plan};
-use zendo::core::{docs, editor, picker};
-use zendo::keys::Pane;
 use zendo::runtime::Driver;
-use zendo::setup::state::Recap;
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
@@ -70,7 +69,7 @@ async fn update_and_view_have_the_same_sizes() {
             shown.last().is_some_and(|(_, rect)| rect.right() <= width),
             "{shown:?}"
         );
-        a.step(|app, _| input::open_help(app, Pane::Read));
+        key(&mut a, KeyCode::F(1));
         a.send(Msg::Tick);
         assert_eq!(
             shown,
@@ -107,8 +106,8 @@ async fn the_cursor_is_visible_after_update() {
     for step in 0..60 {
         key(&mut a, KeyCode::Down);
         let (row, scroll, h) = (
-            a.docs.writer().view().row(),
-            a.docs.writer().view().scroll(),
+            query::docs(&a).writer().view().row(),
+            query::docs(&a).writer().view().scroll(),
             height(&a),
         );
         assert!(
@@ -117,10 +116,11 @@ async fn the_cursor_is_visible_after_update() {
         );
     }
     assert!(
-        a.docs.writer().view().scroll() > 0 && a.docs.writer().view().row() > first,
+        query::docs(&a).writer().view().scroll() > 0
+            && query::docs(&a).writer().view().row() > first,
         "the view followed the cursor: row {}, scroll {}",
-        a.docs.writer().view().row(),
-        a.docs.writer().view().scroll()
+        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().view().scroll()
     );
     // A smaller terminal: the same holds after the message of the new size.
     a.send(Msg::Resize {
@@ -128,8 +128,8 @@ async fn the_cursor_is_visible_after_update() {
         height: 10,
     });
     let (row, scroll, h) = (
-        a.docs.writer().view().row(),
-        a.docs.writer().view().scroll(),
+        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().view().scroll(),
         height(&a),
     );
     assert!(
@@ -159,8 +159,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
         a.quit();
         assert!(a.settle_quit());
         (
-            a.docs.writer().view().scroll(),
-            a.docs.writer().view().row(),
+            query::docs(&a).writer().view().scroll(),
+            query::docs(&a).writer().view().row(),
         )
     };
     assert!(left.1 >= 50, "{left:?}");
@@ -169,8 +169,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
     a.tick();
     assert_eq!(
         (
-            a.docs.writer().view().scroll(),
-            a.docs.writer().view().row()
+            query::docs(&a).writer().view().scroll(),
+            query::docs(&a).writer().view().row()
         ),
         left,
         "the place of the last run, with no size yet"
@@ -181,8 +181,8 @@ async fn no_scroll_is_corrected_before_the_size_is_known() {
     });
     assert_eq!(
         (
-            a.docs.writer().view().scroll(),
-            a.docs.writer().view().row()
+            query::docs(&a).writer().view().scroll(),
+            query::docs(&a).writer().view().row()
         ),
         left,
         "the same terminal: the same place"
@@ -230,11 +230,14 @@ async fn the_core_handles_a_click_without_a_frame() {
     };
     a.send(Msg::Pointer(click));
     assert_eq!(
-        (a.docs.writer().view().row(), a.docs.writer().view().col()),
+        (
+            query::docs(&a).writer().view().row(),
+            query::docs(&a).writer().view().col()
+        ),
         (row, 5),
         "the cursor is on the cell of the click"
     );
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -254,16 +257,16 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     a.focus_on(Focus::Note);
     (0..70).for_each(|_| key(&mut a, KeyCode::Down));
     reader_shows(&a, "before the help");
-    let at = a.docs.writer().view().row();
+    let at = query::docs(&a).writer().view().row();
     // The help over the panes.
     key(&mut a, KeyCode::F(1));
-    assert!(a.overlays.has(overlays::Overlay::Help));
+    assert!(query::overlays(&a).has(overlays::Overlay::Help));
     a.send(Msg::Resize {
         width: 100,
         height: 12,
     });
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         at,
         "the resize moves no cursor"
     );
@@ -275,7 +278,10 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
         height: 40,
     });
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
-    assert!(a.docs.writer().float().is_some(), "the float is open");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float is open"
+    );
     for n in 0..40 {
         typ(&mut a, &format!("row {n}"));
         key(&mut a, KeyCode::Enter);
@@ -288,7 +294,7 @@ async fn a_resize_under_an_overlay_keeps_each_cursor_visible() {
     editor_shows(&a, "in the float, after the resize");
     key(&mut a, KeyCode::Esc);
     assert!(
-        a.docs.writer().float().is_none() && a.docs.writer().view().row() == at,
+        query::docs(&a).writer().float().is_none() && query::docs(&a).writer().view().row() == at,
         "the reader behind the float kept its cursor"
     );
     reader_shows(&a, "behind the float, after the resize");
@@ -301,8 +307,8 @@ fn reader_shows(a: &App, when: &str) {
         .note_area()
         .expect("the note pane shows");
     let (row, scroll, h) = (
-        a.docs.writer().view().row(),
-        a.docs.writer().view().scroll(),
+        query::docs(a).writer().view().row(),
+        query::docs(a).writer().view().scroll(),
         usize::from(read_plan(a, editor::Pass::Front, area).col.height),
     );
     assert!(
@@ -320,7 +326,7 @@ fn editor_shows(a: &App, when: &str) {
     let plan = write_plan(a, editor::Pass::Front, area);
     let (row, scroll, h) = (
         plan.vrow,
-        a.docs.writer().view().scroll(),
+        query::docs(a).writer().view().scroll(),
         usize::from(plan.col.height),
     );
     assert!(
@@ -357,7 +363,12 @@ async fn update_moves_the_cursor_by_screen_rows() {
     );
     a.reader(read::Msg::Place { row: first, col: 0 });
     a.focus_on(Focus::Note);
-    let work = |a: &Driver| (a.docs.writer().renders(), a.docs.writer().geometries());
+    let work = |a: &Driver| {
+        (
+            query::docs(a).writer().renders(),
+            query::docs(a).writer().geometries(),
+        )
+    };
     let before = work(&a);
     key(&mut a, KeyCode::Char('j'));
     assert_eq!(
@@ -366,7 +377,7 @@ async fn update_moves_the_cursor_by_screen_rows() {
         "`update` takes the rows from the model: no render, no geometry"
     );
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         first + 1,
         "the second row of the paragraph"
     );
@@ -405,7 +416,7 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
         .position(|text| text.starts_with("the target"))
         .expect("the row of the match");
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         row,
         "the cursor is on the match"
     );
@@ -413,7 +424,7 @@ async fn a_match_opens_at_its_row_in_a_narrow_pane() {
 }
 
 // DOC-2, DOC-3: the rows of the model follow each part of their key: the head (the recap hides),
-// the text (a write), and the width (a resize); after each, they are the rows that the view draws.
+// the text (a change on disk), and the width (a resize); after each, they are the rows that the view draws.
 // A theme changes no row: the model keeps its rows.
 #[tokio::test]
 async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
@@ -451,26 +462,29 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
         model(&a).text.iter().any(|row| row.contains("RECAP")),
         "the head has the recap"
     );
+    // `t` opens the theme picker beside the note, and `j` shows the next theme in it.
+    key(&mut a, KeyCode::Char('t'));
     let start = model(&a);
-    let theme = a.picker.view().theme;
-    a.step(|app, cmds| modes::picker_msg(app, cmds, picker::Msg::Show(theme + 1)));
+    let theme = query::picker(&a).view().theme;
+    key(&mut a, KeyCode::Char('j'));
     a.send(Msg::Tick);
-    assert_ne!(a.picker.view().theme, theme, "another theme shows");
+    assert_ne!(query::picker(&a).view().theme, theme, "another theme shows");
     assert!(
         Rc::ptr_eq(&start, &model(&a)),
         "another theme keeps the rows of the model"
     );
+    // `enter` keeps the theme, and the picker closes.
+    key(&mut a, KeyCode::Enter);
+
     key(&mut a, KeyCode::F(9));
     assert!(
         !model(&a).text.iter().any(|row| row.contains("RECAP")),
         "the head has no recap"
     );
     same_as_view(&a, "after the recap hides");
-    a.docs_msg(docs::Msg::Write {
-        path: root.join(rel),
-        body: format!("{body}\nnew line\n").into(),
-        new: false,
-    });
+    // The text of the document changes on disk, and the next look of the library takes it.
+    fs::write(root.join(rel), format!("{body}\nnew line\n")).unwrap();
+    a.look();
     a.send(Msg::Tick);
     assert!(
         model(&a).text.iter().any(|row| row == "new line"),
@@ -502,7 +516,12 @@ async fn the_rows_of_a_code_file_are_in_the_model() {
     });
     a.open_file(root.join("src/main.rs"));
     a.focus_on(Focus::Note);
-    let work = |a: &Driver| (a.docs.writer().renders(), a.docs.writer().geometries());
+    let work = |a: &Driver| {
+        (
+            query::docs(a).writer().renders(),
+            query::docs(a).writer().geometries(),
+        )
+    };
     let before = work(&a);
     (0..5).for_each(|_| key(&mut a, KeyCode::Char('j')));
     assert_eq!(
@@ -541,11 +560,11 @@ async fn the_file_of_a_step_opens_at_the_row_of_its_line() {
         .position(|text| text.starts_with("the line of the step"))
         .expect("the row of line 15");
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         row,
         "the cursor is on line 15"
     );
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         !flash.contains("has no line"),
         "a line of the file says nothing: {flash}"
@@ -570,11 +589,11 @@ async fn a_step_past_the_end_opens_at_the_last_row() {
         .last()
         .expect("rows");
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         last,
         "the row of the last line"
     );
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert_eq!(
         flash, "the file has no line 6 anymore: ¯\\_(ツ)_/¯",
         "the status bar says why"

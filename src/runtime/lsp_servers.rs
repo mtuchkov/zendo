@@ -2,15 +2,16 @@
 //! each `Sub::Lsp` of the core, gives it the commands of the core, and tells its events as
 //! messages (SUB-2, SUB-3). A new start of a server is a new subscription; a subscription that is
 //! gone drops the handle of its server, which stops it. The look for the languages of a checkout
-//! is a command that runs away from the loop (`look`).
+//! is a command that runs away from the loop (`look`). The events of the servers go through the
+//! sink of the servers, which wraps them into the message of the root (ADR 0043).
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tokio::sync::mpsc::UnboundedSender;
-
-use crate::core::app::{Msg, Sub};
+use super::sink::Sink;
+use crate::core::app::Sub;
 use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
-use crate::lsp::{Language, client};
+use crate::core::shared::lsp::{Language, client};
+use crate::lsp::Start;
 use crate::runtime::lsp_client::{self, Server};
 use crate::lsp;
 use crate::setup::config;
@@ -19,12 +20,12 @@ use std::{env, fs};
 use tokio::runtime::Handle;
 
 pub struct Servers {
-    sink: UnboundedSender<Msg>,
+    sink: Sink<News>,
     on: BTreeMap<Run, Server>,
 }
 
 impl Servers {
-    pub fn new(sink: UnboundedSender<Msg>) -> Self {
+    pub fn new(sink: Sink<News>) -> Self {
         Servers { sink, on: BTreeMap::new() }
     }
 
@@ -46,7 +47,7 @@ impl Servers {
 
     /// The server of `wanted`, with a task that tells its events until its last one.
     fn start(&self, wanted: &Wanted) -> Server {
-        let start = client::Start {
+        let start = Start {
             language: wanted.run.key.language.clone(),
             command: wanted.command.clone(),
             root: wanted.run.key.checkout.clone(),
@@ -57,7 +58,7 @@ impl Servers {
         let (sink, run) = (self.sink.clone(), wanted.run.clone());
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
-                let _ = sink.send(Msg::Lsp(News::Event(run.clone(), event)));
+                sink.send(News::Event(run.clone(), event));
             }
         });
         server
@@ -80,15 +81,16 @@ impl Servers {
 }
 
 /// A command of the core for the servers that runs away from the loop: the look for the languages
-/// of a checkout. A command for a server goes to `Servers::send`.
-pub fn perform(command: LspCmd) -> Vec<Msg> {
+/// of a checkout, and the free memory. The answer is the news of the servers only, which the
+/// dispatch of `perform` wraps (ADR 0043, COMP-6). A command for a server goes to `Servers::send`.
+pub fn perform(command: LspCmd) -> Option<News> {
     match command {
         LspCmd::Look { checkout, langs } => {
             let looked = look(&checkout, &langs);
-            vec![Msg::Lsp(News::Found { checkout, looked })]
+            Some(News::Found { checkout, looked })
         }
-        LspCmd::Send(..) => Vec::new(),
-        LspCmd::Memory => vec![Msg::Lsp(News::Memory(free_memory()))],
+        LspCmd::Send(..) => None,
+        LspCmd::Memory => Some(News::Memory(free_memory())),
     }
 }
 

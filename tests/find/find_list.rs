@@ -2,7 +2,6 @@
 //! click on a row opens it and the wheel moves the selection; `PageUp` and `PageDown` page the
 //! list by the rows that the screen shows, and a page step skips no row that was visible. The
 //! Symbols tab has its tests in `tests/code_nav/code_navigation.rs`.
-
 use crate::common;
 use common::{app, draw, key, repo, typ};
 use ratatui::crossterm::event::{
@@ -11,6 +10,7 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::overlays::Overlay;
+use zendo::core::app::query;
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
@@ -60,12 +60,12 @@ fn cell_of(a: &mut App, text: &str) -> (usize, usize) {
 }
 
 fn selected(a: &App) -> usize {
-    a.docs.find_view().sel
+    query::docs(a).find_view().sel
 }
 
 /// The path of the item `i` of the list, from the repository.
 fn item(a: &App, root: &Path, i: usize) -> String {
-    a.docs.find_view().rows[i]
+    query::docs(a).find_view().rows[i]
         .path
         .strip_prefix(root)
         .unwrap()
@@ -108,9 +108,9 @@ async fn the_mouse_works_in_every_mode() {
     .enumerate()
     {
         panel(&mut a, "find", tabs);
-        assert_eq!(a.docs.find_view().mode, mode);
+        assert_eq!(query::docs(&a).find_view().mode, mode);
         assert!(
-            a.docs.find_view().rows.len() >= 2,
+            query::docs(&a).find_view().rows.len() >= 2,
             "{mode:?}: two rows at least"
         );
         let (first, second) = (item(&a, &root, 0), item(&a, &root, 1));
@@ -124,11 +124,11 @@ async fn the_mouse_works_in_every_mode() {
         mouse(&mut a, MouseEventKind::Down(MouseButton::Left), row);
         mouse(&mut a, MouseEventKind::Up(MouseButton::Left), row);
         assert!(
-            !a.overlays.has(Overlay::Find),
+            !query::overlays(&a).has(Overlay::Find),
             "{mode:?}: the click opened the row"
         );
         assert_eq!(
-            a.docs.library_view().current,
+            query::docs(&a).library_view().current,
             Some(&root.join(&second)),
             "{mode:?}"
         );
@@ -152,7 +152,7 @@ fn teas() -> Vec<(String, String)> {
 /// The rows of the whole list, in its order, by what each shows: the path of a result, then the
 /// lines of its snippet.
 fn whole_list(a: &App, root: &Path) -> Vec<String> {
-    let items = a.docs.find_view().rows;
+    let items = query::docs(a).find_view().rows;
     (0..items.len())
         .flat_map(|i| {
             [
@@ -234,7 +234,7 @@ async fn a_page_of_one_row_results_is_the_rows_of_the_list() {
     let root = repo("find-list-rows", &files);
     let mut a = app(&root);
     panel(&mut a, "src", 1);
-    assert_eq!(a.docs.find_view().mode, FindMode::Code);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::Code);
     let shown = list_rows(&mut a)
         .iter()
         .filter(|r| r.contains("src/f"))
@@ -262,7 +262,7 @@ fn with_more(name: &str, files: &[(&str, &str)], settings: &str) -> (PathBuf, Ap
     let mut a = app(&root);
     panel(&mut a, "zebra", 0);
     assert!(
-        a.docs.find_view().more.is_some(),
+        query::docs(&a).find_view().more.is_some(),
         "the row that searches more"
     );
     (root, a)
@@ -286,10 +286,10 @@ async fn a_click_on_the_more_row_in_dir_adds_the_next_page() {
         ("c.md", "# C\n\nzebra\n"),
     ];
     let (root, mut a) = with_more("find-list-more-dir", &files, "sort = \"dir\"\npage = 2\n");
-    assert_eq!(a.docs.find_view().rows.len(), 2);
+    assert_eq!(query::docs(&a).find_view().rows.len(), 2);
     click_more(&mut a);
-    assert_eq!(a.docs.find_view().rows.len(), 3, "the next page");
-    assert!(a.overlays.has(Overlay::Find), "no file opens");
+    assert_eq!(query::docs(&a).find_view().rows.len(), 3, "the next page");
+    assert!(query::overlays(&a).has(Overlay::Find), "no file opens");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -304,7 +304,7 @@ async fn a_click_on_the_more_row_in_rank_switches_to_dir() {
     ];
     let (root, mut a) = with_more("find-list-more-rank", &files, "rank_by_path = 2\n");
     click_more(&mut a);
-    assert_eq!(a.docs.find_view().order, "dir");
-    assert!(a.overlays.has(Overlay::Find), "no file opens");
+    assert_eq!(query::docs(&a).find_view().order, "dir");
+    assert!(query::overlays(&a).has(Overlay::Find), "no file opens");
     let _ = fs::remove_dir_all(&root);
 }

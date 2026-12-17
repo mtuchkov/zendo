@@ -7,6 +7,7 @@
 use super::{
     App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint,
 };
+use crate::core::app::query;
 use crate::core::docs::large;
 use crate::text::select::Region;
 
@@ -16,23 +17,22 @@ const LOADING: &str = "loading…";
 /// Draws the read view of the large document that the note pane shows, in `col`: false when the
 /// note pane shows no large document.
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
-    let Some(view) = app.docs.large_view() else {
+    let Some(view) = query::docs(app).large_view() else {
         return false;
     };
-    let Some((rows, failed)) = app.docs.large().rows(usize::from(col.height)) else {
+    let Some((rows, failed)) = query::docs(app).large().rows(usize::from(col.height)) else {
         return false;
     };
     fr.regions.push((Region::Note, col));
     let (width, active) = (
         usize::from(col.width),
-        app.focus == Focus::Note && app.docs.writer().mode() != Mode::Write,
+        query::focus(app) == Focus::Note && query::docs(app).writer().mode() != Mode::Write,
     );
     let failed = failed.unwrap_or_default();
-    let writing = app
-        .docs
+    let writing = query::docs(app)
         .large()
         .writing()
-        .filter(|writing| writing.on() && app.focus == Focus::Note);
+        .filter(|writing| writing.on() && query::focus(app) == Focus::Note);
     let lines: Vec<Line> = rows
         .iter()
         .enumerate()

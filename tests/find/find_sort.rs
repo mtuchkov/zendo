@@ -1,6 +1,5 @@
 //! Find: sort (docs/zendo/find-sort.md) and pages (docs/zendo/find-pages.md): the order of the list
 //! and its limits. The search in the text runs on a worker: `settle_find` waits for it.
-
 use crate::common;
 use common::{app, draw, key, repo, typ, until};
 use ratatui::crossterm::event::{
@@ -10,6 +9,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 use zendo::core::app as core_app;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, overlays};
 use zendo::core::find::FindMode;
 use zendo::runtime::{Driver as App, test_folder};
@@ -28,7 +28,7 @@ fn open(a: &mut App, root: &Path, rel: &str) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .find_view()
         .rows
         .iter()
@@ -160,7 +160,7 @@ fn click_order(a: &mut App) {
 }
 
 fn to_mode(a: &mut App, m: FindMode) {
-    while a.docs.find_view().mode != m {
+    while query::docs(a).find_view().mode != m {
         key(a, KeyCode::Tab);
     }
 }
@@ -193,10 +193,10 @@ async fn the_order_button_switches_and_selects_the_first_row() {
         "the order of the paths"
     );
     key(&mut a, KeyCode::Down);
-    assert_eq!(a.docs.find_view().sel, 1);
+    assert_eq!(query::docs(&a).find_view().sel, 1);
     click_order(&mut a);
     assert!(
-        a.docs.find_view().searching.is_some(),
+        query::docs(&a).find_view().searching.is_some(),
         "the search runs again"
     );
     a.settle_find();
@@ -206,7 +206,7 @@ async fn the_order_button_switches_and_selects_the_first_row() {
         vec!["b.md", "a/c.md"],
         "the most hits first"
     );
-    assert_eq!(a.docs.find_view().sel, 0, "the first row");
+    assert_eq!(query::docs(&a).find_view().sel, 0, "the first row");
     typ(&mut a, " ");
     a.settle_find();
     assert_eq!(button(&mut a), "rank", "the query keeps the order");
@@ -248,7 +248,7 @@ fn limited(name: &str) -> (PathBuf, App) {
 
 /// Select the last row of the list.
 fn to_last(a: &mut App) {
-    for _ in 0..a.docs.find_view().rows.len() {
+    for _ in 0..query::docs(a).find_view().rows.len() {
         key(a, KeyCode::Down);
     }
 }
@@ -273,7 +273,7 @@ async fn rank_cuts_after_the_sort() {
     key(&mut a, KeyCode::Enter);
     a.settle_find();
     assert_eq!(button(&mut a), "dir");
-    assert_eq!(a.docs.find_view().sel, 0, "the first row");
+    assert_eq!(query::docs(&a).find_view().sel, 0, "the first row");
     assert_eq!(
         listed(&a, &root),
         vec!["x.md", "y.md", "zebra-a.md", "zebra-b.md", "zebra-z.md"],
@@ -302,7 +302,7 @@ async fn a_cut_by_path_alone_shows_more() {
     );
     let row = mode_row(&mut a);
     assert!(row.contains("Docs 4+") && row.contains("All 4+"), "{row}");
-    assert!(a.docs.find_view().more.is_some());
+    assert!(query::docs(&a).find_view().more.is_some());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -325,7 +325,7 @@ async fn a_file_of_no_known_text_past_the_limit_is_no_cut() {
     assert_eq!(listed(&a, &root), vec!["src/a.rs"]);
     let row = mode_row(&mut a);
     assert!(
-        row.contains("Code 1 ") && a.docs.find_view().more.is_none(),
+        row.contains("Code 1 ") && query::docs(&a).find_view().more.is_none(),
         "{row}"
     );
     let _ = fs::remove_dir_all(&root);
@@ -434,8 +434,7 @@ async fn dir_keeps_a_note_and_a_file_of_the_same_path() {
     to_mode(&mut a, FindMode::All);
     typ(&mut a, "zebra");
     a.settle_find();
-    let got: Vec<PathBuf> = a
-        .docs
+    let got: Vec<PathBuf> = query::docs(&a)
         .find_view()
         .rows
         .iter()
@@ -469,7 +468,7 @@ async fn a_recent_note_of_the_notes_repo_comes_first() {
         a.tick();
     }
     until(&mut a, "the note is the most recent file", |a| {
-        a.state
+        query::state(a)
             .recent
             .first()
             .is_some_and(|o| o.path.ends_with("b-zebra.md"))
@@ -479,8 +478,7 @@ async fn a_recent_note_of_the_notes_repo_comes_first() {
     to_mode(&mut a, FindMode::Notes);
     typ(&mut a, "zebra");
     a.settle_find();
-    let got: Vec<PathBuf> = a
-        .docs
+    let got: Vec<PathBuf> = query::docs(&a)
         .find_view()
         .rows
         .iter()
@@ -503,18 +501,26 @@ async fn a_more_row_opens_no_file() {
     to_last(&mut a);
     draw(&mut a, 140, 40);
     assert!(
-        a.docs.find_view().preview.and_then(|p| p.rows).is_none()
-            && a.docs.find_view().preview.map(|p| p.note).is_none(),
+        query::docs(&a)
+            .find_view()
+            .preview
+            .and_then(|p| p.rows)
+            .is_none()
+            && query::docs(&a)
+                .find_view()
+                .preview
+                .map(|p| p.note)
+                .is_none(),
         "no preview"
     );
     key(&mut a, KeyCode::Enter);
     a.settle_find();
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "the panel stays open"
     );
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join("zebra-z.md")),
         "no file opens"
     );
@@ -541,7 +547,7 @@ async fn the_tree_filter_has_no_order_button() {
     );
     assert!(a.screen().find_order().is_none(), "no button to click");
     let rows = |a: &App| {
-        a.docs
+        query::docs(a)
             .tree_view()
             .rows
             .iter()
@@ -550,7 +556,10 @@ async fn the_tree_filter_has_no_order_button() {
     };
     let before = rows(&a);
     alt(&mut a, 's');
-    assert!(a.docs.tree_view().filter.is_some(), "the filter stays");
+    assert!(
+        query::docs(&a).tree_view().filter.is_some(),
+        "the filter stays"
+    );
     assert_eq!(rows(&a), before, "list.sort does nothing");
     let _ = fs::remove_dir_all(&root);
 }
@@ -587,7 +596,7 @@ async fn all_shows_the_first_row_of_a_file() {
         "one row, by path first"
     );
     assert!(
-        a.docs.find_view().rows[0].snippets.is_empty(),
+        query::docs(&a).find_view().rows[0].snippets.is_empty(),
         "the row by path shows no text"
     );
     let _ = fs::remove_dir_all(&root);
@@ -611,7 +620,7 @@ async fn a_dir_row_marks_the_path_and_shows_the_text() {
         vec!["a/b.md", "a-c.md", "zebra.md"],
         "the order of the paths, folder by folder"
     );
-    let items = a.docs.find_view().rows;
+    let items = query::docs(&a).find_view().rows;
     assert!(
         items[0].path_hits.is_empty() && items[0].snippets.len() == 1,
         "a match in the text only"

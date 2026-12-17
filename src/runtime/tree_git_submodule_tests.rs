@@ -1,6 +1,6 @@
 //! The submodules of a checkout in its changes and in its diff (FILES-115, FILES-116).
 use super::{Change, GITLINK, Path, PathBuf, changes_at, holder};
-use crate::docs::tree::ChangeKind;
+use crate::core::shared::tree::ChangeKind;
 use super::super::tree_git::{changes, diff};
 use crate::runtime::test_folder;
 use std::{env, fs, process};

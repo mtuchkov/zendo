@@ -1,22 +1,30 @@
 //! The commands of the core, done: each function here does the IO of one command and gives its
 //! result as messages (COMMAND-2), or only its failure where a success tells the core nothing
-//! (COMMAND-8). A call can block; the caller chooses its thread (ASYNC-3).
+//! (COMMAND-8). A call can block; the caller chooses its thread (ASYNC-3). The function of a
+//! command answers with the message of its owner only, and `perform` wraps it once; a command of
+//! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
+//! ADR 0043).
+use crate::text::note_hash;
 use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, SafeCmd, Setting};
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::{logs, state};
 use super::perform_files as files;
 use crate::procs;
 use crate::agent::api;
-use crate::core::{agent, agent_log, app, background as core_background, chat_input as core_chat_input, conflicts, copies as core_copies, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
+use crate::core::shared::agent::api::Api;
+use crate::core::{agent, agent_log, app, background as core_background, chat_input as core_chat_input, codex_trust as core_codex_trust, conflicts, copies as core_copies, docs, editor as core_editor, find as core_find, jobs as core_jobs, library as core_library, link as core_link, rekey as core_rekey, syntax_ask, tabs, tips as core_tips, tree as core_tree};
 use crate::core::rekey::KeysNow;
 use crate::core::shared::LogFailure;
-use crate::docs::{disk as docs_disk, notes, tree as docs_tree};
+use crate::docs::tree as docs_tree;
+use crate::docs::{disk as docs_disk, notes};
 use crate::text::{clipboard, select, shared, windows};
 use crate::text::decor::Decor;
 use std::{fs, io, process};
 use std::fs::OpenOptions;
 use std::sync::{Arc, Mutex};
+use crate::text::zendo_dir;
+use crate::text::fnv;
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -69,24 +77,24 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         // The commands that change a file: of zendo itself, a document, the config.
         Cmd::Write { file, text } => vec![Msg::Wrote { file, failure: write_own(&context.root, file, &text.made()).err().map(|error| error.to_string()) }],
-        Cmd::Docs(command) => docs_group(command, context),
+        Cmd::Docs(command) => docs_group(command, context).into_iter().map(Msg::docs).collect(),
         Cmd::Safe(command) => {
             safe(command, context);
             Vec::new()
         }
-        Cmd::File(op) => file(context, op),
-        Cmd::SetConfig { config, layers, setting } => vec![set_config(context, &config, &layers, setting)],
-        Cmd::Rekey { ask, layers } => rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context),
+        Cmd::File(op) => vec![Msg::FileDone { result: file(context, &op), op }],
+        Cmd::SetConfig { config, layers, setting } => vec![Msg::ConfigSet { failure: set_config(context, &config, &layers, &setting), setting }],
+        Cmd::Rekey { ask, layers } => vec![Msg::Rekey(rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context))],
         // The commands that read the disk or git.
-        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::State::load(&root)), logs: Box::new(logs::load(&root)) })],
-        Cmd::Read { why, source } => vec![files::was_read(context, why, source)],
-        Cmd::Highlight(highlight) => files::highlight(context, *highlight),
-        Cmd::Tips { ask, layers } => tips(ask, &layers, context),
-        Cmd::Syntax { ask, layers } => vec![syntax(ask, &layers, context)],
-        Cmd::Base(cmd) => vec![super::tree_git_base::perform(cmd)],
-        Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks),
-        Cmd::LinkOpen(ask) => super::perform_link::link_open(ask, context),
-        Cmd::Large(command) => vec![super::range_read::told(super::range_read::perform(command, &context.locks))],
+        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::load(&root)), logs: Box::new(logs::load(&root)) })],
+        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: files::read_text(context, source) }],
+        Cmd::Highlight(highlight) => (0..files::highlight(context, *highlight)).map(|_| Msg::Highlighted).collect(),
+        Cmd::Tips { ask, layers } => vec![Msg::Tips(tips(ask, &layers, context))],
+        Cmd::Syntax { ask, layers } => vec![Msg::Syntax(syntax(ask, &layers, context))],
+        Cmd::Base(cmd) => vec![Msg::Base(super::tree_git_base::perform(cmd))],
+        Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told).map(Msg::Codex).into_iter().collect(),
+        Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
+        Cmd::Large(command) => vec![Msg::docs(super::range_read::perform(command, &context.locks))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
@@ -94,12 +102,15 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // failure the guard gives to the core (COMMAND-2).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
-        Cmd::ReadClipboard { into } => vec![read_clipboard(into)],
-        Cmd::Background(ask) => background(&context.root, ask),
-        Cmd::AgentLog(ask) => logged(&context.root, ask),
-        Cmd::Agent(ask) => agent_group(ask, context),
-        Cmd::Fonts(ask) => super::perform_fonts::fonts(ask, &context.locks),
-        Cmd::Lsp(command) => super::lsp_servers::perform(command),
+        Cmd::ReadClipboard { into } => {
+            let (image, text, files) = read_clipboard(into);
+            vec![Msg::Clipboard { into, image, text, files }]
+        }
+        Cmd::Background(ask) => background(&context.root, ask).into_iter().map(Msg::Background).collect(),
+        Cmd::AgentLog(ask) => logged(&context.root, ask).map(Msg::AgentLog).into_iter().collect(),
+        Cmd::Agent(ask) => agent_group(ask, context).into_iter().map(Msg::agent).collect(),
+        Cmd::Fonts(ask) => vec![Msg::Fonts(super::perform_fonts::fonts(ask, &context.locks))],
+        Cmd::Lsp(command) => super::lsp_servers::perform(command).map(Msg::Lsp).into_iter().collect(),
     }
 }
 
@@ -118,52 +129,56 @@ fn safe(command: SafeCmd, context: &Context) {
     }
 }
 
-/// A change of a file of the user: a move, a copy, a delete, after a backup that waits.
-fn file(context: &Context, op: FileOp) -> Vec<Msg> {
+/// A change of a file of the user: a move, a copy, a delete, after a backup that waits. The
+/// answer is the result of the message of the root (`FileDone`).
+fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
     let real = files::in_place(context, op.clone());
-    if let Some(refused) = super::perform_backup::file_op_waits(&op, &real) {
-        return vec![refused];
-    }
-    let result = files::file_op(&context.locks, &real);
+    let result = super::perform_backup::file_op_waits(&real).map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the
     // file under its new name until the core follows it (FILES-13), from the name that
     // the file left (B4B-190).
-    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (&op, &real, &result) {
+    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (op, &real, &result) {
         context.placed.lock().unwrap_or_else(|e| e.into_inner()).moved(asked.clone(), old.clone(), target.clone());
     }
-    vec![Msg::FileDone { op, result }]
+    result
 }
 
 /// A setting that a button changed, into the file of the config over the `layers` of the run.
-fn set_config(context: &Context, config: &Path, layers: &config::layers::Sources, setting: Setting) -> Msg {
+/// The answer is the failure of the message of the root (`ConfigSet`).
+fn set_config(context: &Context, config: &Path, layers: &config::layers::Sources, setting: &Setting) -> Option<String> {
     let file = config::layers::file_for_in(&context.locks, config, layers, setting.key());
-    let written = match &setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, config, layers, exts)), other => other.clone() };
-    let failure = UserConfig::update(&context.locks, &file, |user| written.apply(user)).err();
-    Msg::ConfigSet { setting, failure }
+    let written = match setting { Setting::Declined(exts) => Setting::Declined(config::layers::declined_over_run(&context.locks, config, layers, exts)), other => other.clone() };
+    UserConfig::update(&context.locks, &file, |user| config::apply_setting(&written, user)).err()
 }
+
+/// What a read of the clipboard gives the message of the root (`Clipboard`): the image, the text,
+/// and the files that the text names.
+type Pasted = (Option<PathBuf>, Option<String>, Option<Vec<PathBuf>>);
 
 /// The clipboard of the system for a paste into `into`: an image for the chat first, else the
 /// text, and the files that the text of a paste into the chat names.
-fn read_clipboard(into: PasteInto) -> Msg {
+fn read_clipboard(into: PasteInto) -> Pasted {
     let image = (into == PasteInto::Chat).then(select::paste_image).flatten();
     let text = image.is_none().then(select::paste).flatten();
     let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
-    Msg::Clipboard { into, image, text, files }
+    (image, text, files)
 }
 
-/// A command of a child of the docs group, for the one function of its owner (COMP-6): a command
-/// of a backup that waits, the question of the tabs of a session whose files they show, a write, a
-/// command of the work, of the editor, of the find panel or of the file tree.
-fn docs_group(command: docs::Cmd, context: &Context) -> Vec<Msg> {
+/// A command of a child of the docs group, for the one function of its owner, whose type holds
+/// only the answers of that child (COMP-6, ADR 0043): a command of a backup that waits, the
+/// question of the tabs of a session whose files they show, a write, a command of the work, of the
+/// editor, of the find panel, of the file tree or of the library. Each answer is wrapped once,
+/// with `From`, into the news of the group.
+fn docs_group(command: docs::Cmd, context: &Context) -> Vec<docs::News> {
     match command {
-        docs::Cmd::Conflicts(r) => super::perform_backup::reconcile(context, r),
-        docs::Cmd::Tabs { session, ask: tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore)],
-        docs::Cmd::Writes(write) => files::write_note(context, write),
-        docs::Cmd::Work(ask) => vec![files::work(context, ask)],
-        docs::Cmd::Editor(ask) => editor(ask),
-        docs::Cmd::Find(ask) => find(ask, context),
-        docs::Cmd::Tree(ask) => vec![Msg::docs(tree(ask))],
-        docs::Cmd::Library(ask) => vec![Msg::docs(library(ask, context))],
+        docs::Cmd::Conflicts(r) => vec![super::perform_backup::reconcile(context, r).into()],
+        docs::Cmd::Tabs { session, ask: tabs::Cmd::Whose { ticket, files } } => vec![super::tab_whose::perform(session, ticket, files, context.global_ignore).into()],
+        docs::Cmd::Writes(write) => files::write_note(context, write).into_iter().map(docs::News::from).collect(),
+        docs::Cmd::Work(ask) => vec![files::work(context, ask).into()],
+        docs::Cmd::Editor(ask) => vec![editor(ask).into()],
+        docs::Cmd::Find(ask) => find(ask, context).map(docs::News::from).into_iter().collect(),
+        docs::Cmd::Tree(ask) => vec![tree(ask).into()],
+        docs::Cmd::Library(ask) => vec![library(ask, context).into()],
     }
 }
 
@@ -186,7 +201,7 @@ fn library(ask: core_library::Cmd, context: &Context) -> core_library::News {
         Ask::ListFolders { root, parent } => News::Folders { names: disk::folders_in(&root, &parent), parent },
         Ask::LookAtDisk(look) => News::Seen(Box::new(super::disk_look::look(&look))),
         Ask::HashFiles { ticket, root, known } => News::Marked { ticket, marks: disk::changed_files(&root, &context.locks, &known) },
-        Ask::HashNote { body } => News::Hashed { hash: notes::hash_text(&body), body },
+        Ask::HashNote { body } => News::Hashed { hash: note_hash::hash_text(&body), body },
     }
 }
 
@@ -200,94 +215,91 @@ fn tree(ask: core_tree::Cmd) -> core_tree::News {
     }
 }
 
-/// A command of the find panel: the titles of files and the file of its preview come back in the
-/// news of the docs group (COMP-6); the service of the worker took each command of the worker
-/// before (`Services::take`, ADR 0017).
-fn find(ask: core_find::Cmd, context: &Context) -> Vec<Msg> {
-    let news = match ask {
-        core_find::Cmd::Worker(_) => return Vec::new(),
-        core_find::Cmd::Titles { paths } => core_find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect()),
-        core_find::Cmd::Preview { ticket, path, line, width, height } => files::find_preview(context, ticket, &path, line, (width, height)),
-    };
-    vec![Msg::docs(news)]
+/// A command of the find panel: the titles of files and the file of its preview, in the news of the
+/// find panel (COMP-6); the service of the worker took each command of the worker before
+/// (`Services::take`, ADR 0017).
+fn find(ask: core_find::Cmd, context: &Context) -> Option<core_find::News> {
+    match ask {
+        core_find::Cmd::Worker(_) => None,
+        core_find::Cmd::Titles { paths } => Some(core_find::News::Titles(paths.into_iter().map(|path| file_meta(&context.locks, path)).collect())),
+        core_find::Cmd::Preview { ticket, path, line, width, height } => Some(files::find_preview(context, ticket, &path, line, (width, height))),
+    }
 }
 
-/// A command of the editor: the room for the text of a save, made off the loop, comes back in the
-/// news of the docs group (BUDGET-1).
-fn editor(ask: core_editor::Cmd) -> Vec<Msg> {
+/// A command of the editor: the room for the text of a save, made off the loop, in the news of the
+/// editor (BUDGET-1).
+fn editor(ask: core_editor::Cmd) -> core_editor::News {
     let core_editor::Cmd::Spare { bytes } = ask;
-    vec![Msg::docs(core_editor::News::Spare(shared::spare(bytes)))]
+    core_editor::News::Spare(shared::spare(bytes))
 }
 
-/// A command of a child of the agent group, for the one function of its owner, which answers with
-/// the message of that child in the message of the group (COMP-6).
-fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<Msg> {
+/// A command of a child of the agent group, for the one function of its owner, whose type holds
+/// only the answers of that child (COMP-6, ADR 0043): a question about the forks, a command of the
+/// chat inputs, of the link or of the jobs. Each answer is wrapped once, with `From`, into the
+/// message of the group.
+fn agent_group(ask: agent::Cmd, context: &Context) -> Vec<agent::Msg> {
     match ask {
         // The journal worker of the services takes each command of the board (ADR 0021).
         agent::Cmd::Board(_) => Vec::new(),
         // The services take each command of the terminals.
         agent::Cmd::Term(_) => Vec::new(),
-        agent::Cmd::Forks(ask) => super::perform_forks::perform(ask, &context.root),
-        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context)],
-        agent::Cmd::Link(ask) => link(ask).into_iter().collect(),
-        agent::Cmd::Jobs(ask) => vec![jobs(ask, context)],
+        agent::Cmd::Forks(ask) => vec![super::perform_forks::perform(ask, &context.root).into()],
+        agent::Cmd::ChatInput(ask) => vec![chat_input(ask, context).into()],
+        agent::Cmd::Link(ask) => link(ask).map(agent::Msg::from).into_iter().collect(),
+        agent::Cmd::Jobs(ask) => vec![jobs(ask, context).into()],
     }
 }
 
 /// A command of the jobs: the input of a recap, read from the root of the repository (WORK-12).
-/// The answer is the news of the recaps in the message of the group (COMP-6).
-fn jobs(ask: core_jobs::Cmd, context: &Context) -> Msg {
+/// The answer is the news of the recaps in the message of the jobs (COMP-6).
+fn jobs(ask: core_jobs::Cmd, context: &Context) -> core_jobs::Msg {
     use crate::core::recaps::{Cmd as Ask, News};
-    use crate::core::shared::RecapInput;
     let news = match ask {
         core_jobs::Cmd::Recaps(Ask::Input { candidates, auto }) => {
-            let read = docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, state::hash);
-            let input = read.map(|docs_disk::RecapInput { rel, text, head, commit }| Box::new(RecapInput { rel, text, head, commit }));
+            let read = docs_disk::recap_input(&context.root, &context.locks, &candidates, auto, fnv::hash);
+            let input = read.map(Box::new);
             News::Input { auto, input }
         }
     };
-    Msg::agent(core_jobs::Msg::Read(news))
+    core_jobs::Msg::Read(news)
 }
 
 /// A command of the link: the services took the start of the agent and the commands for it; the
-/// light model answers in the news of the link, in the message of the group (COMP-6): the light
-/// models on the machine with the variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of
-/// the `claude` login (NAMES-21), and the answer to one question.
-fn link(ask: core_link::Cmd) -> Option<Msg> {
-    use crate::agent::api::Api;
+/// light model answers in the news of the link (COMP-6): the light models on the machine with the
+/// variables of the agents (NAMES-15, REKEY-6, ENV-1), the check of the `claude` login
+/// (NAMES-21), and the answer to one question.
+fn link(ask: core_link::Cmd) -> Option<core_link::News> {
     use crate::core::link::{Cmd as Ask, Find, News, Question};
     let news = match ask {
         Ask::StartAgent { .. } | Ask::Agent(_) => return None,
         Ask::FindApi(Find { kind, names, hints, env }) => {
-            let find = |model| Api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
+            let find = |model| api::find(kind, model, &api::on_path).map(|api| Api { env: env.clone(), ..api });
             News::ApiFound { names: find(names), hints: find(hints) }
         }
-        Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(Api::usable)),
+        Ask::CheckApi(api) => News::ApiChecked(Some(api).filter(api::usable)),
         Ask::AskApi { api, question, prompt, image } => {
             let asked = match &question {
-                Question::Name { n, id } => api::Question::Name { n: *n, id: id.clone() },
-                Question::Image(path) => api::Question::Image(path.clone()),
-                Question::Title { opened, old } => api::Question::Title { opened: *opened, old: old.clone() },
+                Question::Name { n, id } => api::LightAsk::Name { n: *n, id: id.clone() },
+                Question::Image(path) => api::LightAsk::Image(path.clone()),
+                Question::Title { opened, old } => api::LightAsk::Title { opened: *opened, old: old.clone() },
             };
             News::Answer { result: api::ask(&api, &asked, &prompt, image.as_deref()), question }
         }
     };
-    Some(Msg::agent(news))
+    Some(news)
 }
 
 /// A command of the chat inputs: the files of the repository for the `@` suggestions, the file
 /// of a chip for its window or the program of the system (CLAUDE-49, CLAUDE-52), and the files
-/// that a paste names (CLAUDE-16). The answer is the news of the chat inputs in the message of
-/// the group (COMP-6).
-fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> Msg {
+/// that a paste names (CLAUDE-16). The answer is the news of the chat inputs (COMP-6).
+fn chat_input(ask: core_chat_input::Cmd, context: &Context) -> core_chat_input::News {
     use crate::core::chat_input::{Cmd as Ask, News};
     use crate::docs::disk;
-    let news = match ask {
+    match ask {
         Ask::ListFiles { session } => News::FilesListed { session, files: disk::repo_files(&context.root) },
         Ask::OpenChip { session, ticket, label, path, image } => News::ChipOpened { session, ticket, label, opened: disk::open_chip(&path, image, context.opener) },
         Ask::DroppedFiles { text } => News::Dropped { files: select::dropped_files(&text), text },
-    };
-    Msg::agent(news)
+    }
 }
 
 /// A file of zendo in `.zendo`: to a file beside it first, so that a stop leaves the old one whole.
@@ -296,7 +308,7 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
         Own::State => "db.json",
         Own::Logs => logs::FILE,
     };
-    let dir = state::dir(root);
+    let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir)?;
     state::ignore(&dir);
     let tmp = dir.join(format!("{name}.tmp"));
@@ -314,49 +326,47 @@ fn keys_now(locks: &Path, config: &Path, layers: &config::layers::Sources, path:
 
 /// A command of the background processes. A stop sends the signal to the group `pgid` and writes
 /// it into `.zendo/agent.log`; a group that `procs::may_stop` refuses gets no signal, and the
-/// background processes hear it (BG-3, BG-9).
-fn background(root: &Path, ask: core_background::Cmd) -> Vec<Msg> {
+/// background processes hear it (BG-3, BG-9): the answer is their messages only (ADR 0043).
+fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Msg> {
     let core_background::Cmd::Stop { pgid, force, label } = ask;
     let sent = procs::stop(pgid, force);
     let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
     let logged = log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
     let refused = (!sent).then_some(core_background::Msg::Refused { pgid, label });
     let failed = logged.err().map(|error| core_background::Msg::LogFailed(log_failure(root, &error)));
-    refused.into_iter().chain(failed).map(Msg::Background).collect()
+    refused.into_iter().chain(failed).collect()
 }
 
 /// Add `line` to `.zendo/agent.log` of `root`: the log of the agent is a file of zendo itself.
 /// The error goes to the owner of the command (COMMAND-8, #354).
 fn log_line(root: &Path, line: &str) -> io::Result<()> {
     use std::io::Write;
-    fs::create_dir_all(state::dir(root))?;
+    fs::create_dir_all(zendo_dir::dir(root))?;
     let mut file = OpenOptions::new().create(true).append(true).open(agent_log(root))?;
     writeln!(file, "{line}")
 }
 
 /// The log of the agent of the repository `root` (TRUST-10).
 fn agent_log(root: &Path) -> PathBuf {
-    state::dir(root).join("agent.log")
+    zendo_dir::dir(root).join("agent.log")
 }
 
-/// The lines of the log of the start in the log of `root`: only a failure answers (COMMAND-8).
-fn logged(root: &Path, ask: agent_log::Cmd) -> Vec<Msg> {
+/// The lines of the log of the start in the log of `root`: only a failure answers, in the message
+/// of the log (COMMAND-8, ADR 0043).
+fn logged(root: &Path, ask: agent_log::Cmd) -> Option<agent_log::Msg> {
     let agent_log::Cmd::Append(lines) = ask;
     let failed = lines.iter().try_for_each(|line| log_line(root, line)).err();
-    failed.map(|error| Msg::AgentLog(agent_log::Msg::Failed(log_failure(root, &error)))).into_iter().collect()
+    failed.map(|error| agent_log::Msg::Failed(log_failure(root, &error)))
 }
 
 /// The tools of the clipboard of the system that a copy tries (PANES-13).
 pub(super) const SYSTEM_TOOLS: &[clipboard::Tool] = &clipboard::COPY_TOOLS;
 
 /// The copy of `text` with the first of the clipboard `tools` that takes it. A success gives no
-/// message; when no tool takes it, the failure names the tools: the copy went only to the
-/// clipboard of the terminal (COMMAND-8, FAIL-6).
-pub(super) fn copied(text: &str, tools: &[(&str, &[&str])]) -> Vec<Msg> {
-    if clipboard::copy_outside(text, tools) {
-        return Vec::new();
-    }
-    vec![Msg::Copies(core_copies::Msg::Failed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })]
+/// answer; when no tool takes it, the failure of the copies names the tools: the copy went only
+/// to the clipboard of the terminal (COMMAND-8, FAIL-6, ADR 0043).
+pub(super) fn copied(text: &str, tools: &[(&str, &[&str])]) -> Option<core_copies::Msg> {
+    (!clipboard::copy_outside(text, tools)).then(|| core_copies::Msg::Failed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })
 }
 
 /// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8).
@@ -364,48 +374,49 @@ fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
     LogFailure { file: agent_log(root), error: error.to_string() }
 }
 
-/// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7).
-fn tips(ask: core_tips::Cmd, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+/// A command of the tips: whether the config file over its `layers` wants the tips (TIPS-7), in
+/// the message of the tips (COMP-6).
+fn tips(ask: core_tips::Cmd, layers: &config::layers::Sources, context: &Context) -> core_tips::Msg {
     let core_tips::Cmd::Load(config) = ask;
     let wanted = config::layers::load_in(&context.locks, &config, layers).cfg.tips != Some(false);
-    vec![Msg::Tips(core_tips::Msg::Loaded(wanted))]
+    core_tips::Msg::Loaded(wanted)
 }
 
 /// A command of the question about the syntaxes: the search for the extensions of the repository
 /// that no syntax covers, with the file of the settings over the `layers` of the run that a decline
 /// goes to (SYNTAX-1, REPO-3), or the load of the syntaxes of the plugin folder, built again
-/// (SYNTAX-5).
-fn syntax(ask: syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> Msg {
+/// (SYNTAX-5). The answer is the message of the question (COMP-6).
+fn syntax(ask: syntax_ask::Cmd, layers: &config::layers::Sources, context: &Context) -> syntax_ask::Msg {
     use crate::core::syntax_ask::{Cmd as Ask, Msg as Told};
-    Msg::Syntax(match ask {
+    match ask {
         Ask::FindUncovered { root, declined, key, config } => Told::Found { exts: super::uncovered::uncovered(&root, &declined), file: config::layers::file_for_in(&context.locks, &config, layers, key) },
         Ask::Load { dir } => {
             super::syntax_load::load(&dir);
             Told::Loaded
         }
-    })
+    }
 }
 
 /// A command of the change of a key: write the keys of one action over the `layers` of the run and read the keymap again (REKEY-2,
 /// REKEY-16), a failed write changing no key (REKEY-27); or ask the light model for free keys, whose error gives none (REKEY-13).
-fn rekey(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> Vec<Msg> {
+/// The answer is the message of the change of a key, whatever panel it names (COMP-6).
+fn rekey<A>(ask: core_rekey::Cmd, layered: bool, layers: &config::layers::Sources, context: &Context) -> core_rekey::Msg<A> {
     let (config, target, keys, word) = match ask {
         core_rekey::Cmd::Write { config, target, keys, word } => (config, target, keys, word),
-        core_rekey::Cmd::Ask { api, generation, prompt } => return vec![Msg::Rekey(core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::Question::Keys(generation), &prompt, None).ok() })],
+        core_rekey::Cmd::Ask { api, generation, prompt } => return core_rekey::Msg::Answer { generation, text: api::ask(&api, &api::LightAsk::Keys(generation), &prompt, None).ok() },
     };
     // A write without the layers of the run (`layered`) would go into the wrong file (REPO-1): it fails, and changes no key.
-    if !layered { return vec![Msg::Rekey(core_rekey::Msg::Written { word, result: Err("no layers of the run".into()) })] }
+    if !layered { return core_rekey::Msg::Written { word, result: Err("no layers of the run".into()) } }
     let (over, file) = (config::layers::keys_override(&context.locks, &config, layers, (target.pane.name(), target.action)), layers.profile.as_deref().map(|n| config::layers::profile_file(&config, n)));
     let result = config::write_keys(&context.locks, &config, (over.as_deref(), file.as_deref()), target.pane, target.action, &keys).map(|path| Box::new(keys_now(&context.locks, &config, layers, path)));
-    vec![Msg::Rekey(core_rekey::Msg::Written { word, result })]
+    core_rekey::Msg::Written { word, result }
 }
 
 /// The answer of the light model `api` to the question of a backup with `ticket` about its lost
-/// changes, or its error, which the root gives to the backups through the docs group (WRITE-20,
-/// COMP-6).
-pub(super) fn explained(api: &api::Api, ticket: u64, prompt: &str) -> Msg {
-    let answer = api::ask(api, &api::Question::Lost(ticket), prompt, None);
-    Msg::docs(conflicts::News::Explained { ticket, answer })
+/// changes, or its error: the news of the backups (WRITE-20, COMP-6).
+pub(super) fn explained(api: &Api, ticket: u64, prompt: &str) -> conflicts::News {
+    let answer = api::ask(api, &api::LightAsk::Lost(ticket), prompt, None);
+    conflicts::News::Explained { ticket, answer }
 }
 
 /// The most chars of the changes of a worktree that go into its recap.

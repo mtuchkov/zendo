@@ -1,6 +1,5 @@
 //! A click in a pane moves the focus and the keys there, as `tab` does (PANES-46); a click off a
 //! panel that stands over the screen closes it, as `esc` does (PANES-47).
-
 use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{
@@ -10,6 +9,7 @@ use ratatui::layout::Rect;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::agent;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, ViewMsg, input, overlays};
 use zendo::keys::Pane;
 use zendo::runtime::Driver as App;
@@ -71,7 +71,7 @@ fn a_click_in_the_transcript_gives_it_the_keys() {
     let (root, mut a) = three_panes("pane-click-transcript");
     let body = region(&a, Region::Panel);
     click(&mut a, body.x + 2, body.y + 1);
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert_eq!(input::key_pane(&a), Pane::Transcript);
     let _ = fs::remove_dir_all(&root);
 }
@@ -86,7 +86,7 @@ fn a_click_in_the_chat_input_takes_the_keys_from_the_transcript() {
     let chat = pane(&a, Focus::Claude);
     // The input box is under the transcript, above the bottom of the pane.
     click(&mut a, body.x + 4, chat.bottom() - 2);
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert_eq!(input::key_pane(&a), Pane::Chat);
     let _ = fs::remove_dir_all(&root);
 }
@@ -97,7 +97,7 @@ fn a_click_in_the_tree_below_its_rows_gives_it_the_keys() {
     let (root, mut a) = three_panes("pane-click-tree");
     let tree = pane(&a, Focus::Tree);
     click(&mut a, tree.x + 2, tree.bottom() - 1);
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     assert_eq!(input::key_pane(&a), Pane::Tree);
     let _ = fs::remove_dir_all(&root);
 }
@@ -110,12 +110,12 @@ fn a_click_in_the_note_takes_the_keys_from_the_chat() {
     click(&mut a, body.x + 2, body.y + 1);
     let note = region(&a, Region::Note);
     click(&mut a, note.x + 1, note.y);
-    assert_eq!(a.focus, Focus::Note);
+    assert_eq!(query::focus(&a), Focus::Note);
     assert_eq!(input::key_pane(&a), Pane::Read);
     // `tab` from the note comes into the chat at the input, as after a key.
     key(&mut a, KeyCode::Tab);
     draw(&mut a, 160, 30);
-    assert_eq!(a.focus, Focus::Claude);
+    assert_eq!(query::focus(&a), Focus::Claude);
     assert_eq!(input::key_pane(&a), Pane::Chat);
     let _ = fs::remove_dir_all(&root);
 }
@@ -126,19 +126,23 @@ async fn a_click_off_the_float_closes_it() {
     let (root, mut a) = three_panes("pane-click-float");
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 160, 30);
-    let r = a.docs.writer().float().expect("the float is open").rect;
+    let r = query::docs(&a)
+        .writer()
+        .float()
+        .expect("the float is open")
+        .rect;
     click(&mut a, r.x + 5, r.y + 3);
     assert!(
-        a.docs.writer().float().is_some(),
+        query::docs(&a).writer().float().is_some(),
         "a click in the float keeps it"
     );
     click(&mut a, r.x - 1, r.y + 3);
     assert!(
-        a.docs.writer().float().is_none(),
+        query::docs(&a).writer().float().is_none(),
         "a click off the float closes it"
     );
     assert_eq!(
-        (a.docs.writer().mode(), a.focus),
+        (query::docs(&a).writer().mode(), query::focus(&a)),
         (Mode::Read, Focus::Note),
         "the screen as it was before the float"
     );
@@ -149,11 +153,12 @@ async fn a_click_off_the_float_closes_it() {
 #[test]
 fn a_click_off_the_help_closes_it() {
     let (root, mut a) = three_panes("pane-click-help");
-    a.step(|app, _| input::open_help(app, Pane::Read));
+    key(&mut a, KeyCode::F(1));
+
     draw(&mut a, 160, 30);
     // The status bar is under the help.
     click(&mut a, 0, 29);
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -165,11 +170,14 @@ fn a_click_off_the_find_panel_closes_it() {
     draw(&mut a, 160, 30);
     click(&mut a, 40, 10);
     assert!(
-        a.overlays.has(overlays::Overlay::Find),
+        query::overlays(&a).has(overlays::Overlay::Find),
         "a click in the panel keeps it"
     );
     click(&mut a, 0, 10);
-    assert_eq!((a.docs.writer().mode(), a.focus), (Mode::Read, Focus::Note));
+    assert_eq!(
+        (query::docs(&a).writer().mode(), query::focus(&a)),
+        (Mode::Read, Focus::Note)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -177,14 +185,14 @@ fn a_click_off_the_find_panel_closes_it() {
 fn behind(a: &App) -> String {
     format!(
         "focus {:?} mode {:?} sel {} current {:?} float {} session {:?} widths {:?} pane {:?}",
-        a.focus,
-        a.docs.writer().mode(),
-        a.docs.tree_view().sel,
-        a.docs.library_view().current.cloned(),
-        a.docs.writer().float().is_some(),
-        a.agent.view().shown(),
-        a.state.widths,
-        a.agent.cli().pane()
+        query::focus(a),
+        query::docs(a).writer().mode(),
+        query::docs(a).tree_view().sel,
+        query::docs(a).library_view().current.cloned(),
+        query::docs(a).writer().float().is_some(),
+        query::agent(a).view().shown(),
+        query::state(a).widths,
+        query::agent(a).cli().pane()
     )
 }
 
@@ -223,7 +231,11 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-float", 100);
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     draw(&mut a, 100, 30);
-    let area = a.docs.writer().float().expect("the float is open").rect;
+    let area = query::docs(&a)
+        .writer()
+        .float()
+        .expect("the float is open")
+        .rect;
     let before = behind(&a);
     for (x, y) in cells(Rect {
         y: area.y + 4,
@@ -243,7 +255,8 @@ async fn a_click_in_the_float_does_not_reach_the_screen_behind() {
 #[tokio::test]
 async fn a_click_in_the_help_does_not_reach_the_screen_behind() {
     let (root, mut a) = covered_screen("click-help", 120);
-    a.step(|app, _| input::open_help(app, Pane::Read));
+    key(&mut a, KeyCode::F(1));
+
     draw(&mut a, 120, 30);
     let before = behind(&a);
     for (x, y) in cells(Rect::new(0, 1, 120, 26)) {

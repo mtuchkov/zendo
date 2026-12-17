@@ -1,6 +1,7 @@
 use super::super::tests::{beat, fresh, other, stopped};
 use super::super::tools::{Ctx, call};
 use super::{Duration, How, Value, Watch, parse};
+use crate::core::shared::board::Event;
 use crate::testing::waits::{Stepped, WITHIN, stepped};
 use serde_json::json;
 use std::{fs, process};
@@ -163,7 +164,7 @@ fn a_watch_names_a_closed_channel() {
     c3.journal.claim(&q, 2, How::Delivered);
     let h = run(watch(&other(&c3, 2), None));
     c3.journal
-        .append(&[super::super::Event::ThreadEnd {
+        .append(&[Event::ThreadEnd {
             repo: "/r".into(),
             session: 3,
         }])

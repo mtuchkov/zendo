@@ -1,11 +1,11 @@
 //! Recaps: when they run, and what they keep.
 use super::{
-    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, state,
-    title,
+    App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, title,
 };
 use crate::core::app::{Commands, chat, cmd, events, info, work};
 use crate::core::recaps::Msg as RecapsMsg;
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
+use crate::text::fnv;
 use std::path::Path;
 
 const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow morning.\n\
@@ -153,7 +153,7 @@ pub(crate) fn start_recap(app: &mut App, cmds: &mut Commands, input: RecapInput,
         cmds,
         agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
             rel: input.rel,
-            hash: state::hash(&input.text),
+            hash: fnv::hash(&input.text),
             text: input.text,
             auto,
             ..RecapJob::default()

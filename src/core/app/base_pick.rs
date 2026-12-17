@@ -6,8 +6,9 @@ use super::{
 };
 use crate::core::app::{info, input, library, rekey as app_rekey, work};
 use crate::core::base_pick::{Label, Msg, Out};
-use crate::core::{base_pick, rekey as core_rekey};
+use crate::core::rekey as core_rekey;
 use crate::keys::{FieldAct, ListAct, QuestionAct};
+use crate::text::git_ref;
 
 /// The name of the worktree changed view in the head of the tree, while the view shows.
 fn label(app: &App) -> Option<Label> {
@@ -90,10 +91,7 @@ pub(crate) fn base_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
                 });
             }
             Out::SetBase { dir, name } => {
-                info::flash(
-                    app,
-                    format!("worktree Δ vs {}", base_pick::Found::short(&name)),
-                );
+                info::flash(app, format!("worktree Δ vs {}", git_ref::short(&name)));
                 set_base(app, cmds, dir, name);
             }
             Out::Flash(text) => info::flash(app, text),

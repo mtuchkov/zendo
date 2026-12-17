@@ -1,8 +1,9 @@
 //! The journal file of the board: each writer appends its lines in one write under the lock of
 //! `journal.lock`, and a large journal is compacted under the same lock (ADR 0021).
 
-use super::{Event, Line, State, now_ms};
+use super::now_ms;
 use crate::atomic;
+use crate::core::shared::board::{Event, Line, State, compact};
 #[cfg(test)]
 use std::cell::RefCell;
 use std::convert::Infallible;
@@ -179,7 +180,7 @@ impl Journal {
     fn compact_locked(&self, now: u64) -> io::Result<()> {
         let mut text = String::new();
         File::open(self.path())?.read_to_string(&mut text)?;
-        let kept = super::compact::keep(parse(&text).0, now);
+        let kept = compact::keep(parse(&text).0, now);
         atomic::write_with(&self.path(), |f| {
             kept.iter()
                 .try_for_each(|l| writeln!(f, "{}", serde_json::to_string(l).unwrap_or_default()))

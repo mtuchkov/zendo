@@ -5,9 +5,9 @@
 //! a choice goes to the disk only while both files hold what the question showed (WRITE-29).
 //! A component of the docs group (COMP-1): its commands go up in its `Out`, the answers of the
 //! runtime come down in its `Msg` (COMP-6), and its view gives what the question shows (VIEW-1).
-use crate::agent::api::Api;
 use crate::core::shared::BaseHash;
-use crate::docs::disk::Stamp;
+use crate::core::shared::agent::api::Api;
+use crate::core::shared::disk::Stamp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 

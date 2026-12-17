@@ -2,11 +2,11 @@
 //! (MODEL-7). The layout of a row reads no theme; a new theme styles the same rows again.
 use super::theme::{Theme, mix};
 use crate::docs::delta;
+use crate::text::counts;
 use crate::text::ink::{Hue, Ink, Row};
 use crate::text::markdown::TABLE_STRIPE;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use std::cell;
 
 impl Hue {
     /// The color of the slot in the theme `t`; none for no color.
@@ -58,21 +58,10 @@ impl Ink {
     }
 }
 
-thread_local! {
-    /// The rows that the view colored on this thread.
-    static COLORED: cell::Cell<usize> = const { cell::Cell::new(0) };
-}
-
-/// The rows that the view colored so far on this thread: a test sees that a draw colors the rows
-/// of its window, not of the whole text (DOC-10, BUDGET-1).
-pub fn rows_colored() -> usize {
-    COLORED.get()
-}
-
 impl Row {
     /// The row in the colors of the theme `t`: a span for each piece, a kind of code over its ink.
     pub fn line(&self, t: &Theme) -> Line<'static> {
-        COLORED.set(COLORED.get() + 1);
+        counts::row_colored();
         let spans: Vec<Span<'static>> = self
             .pieces()
             .into_iter()

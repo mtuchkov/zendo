@@ -8,8 +8,8 @@ use std::time::Duration;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
-use crate::core::app::{App, Msg, cli, info, input, step};
-use crate::core::{app, docs};
+use crate::core::app::{App, Msg, cli, query, step};
+use crate::core::{app, docs, ending, status};
 use crate::runtime::{clock, writer};
 use std::{iter, time as std_time};
 use std::path::PathBuf;
@@ -53,7 +53,7 @@ pub async fn exit(app: &mut App, executor: &mut Executor, results: &mut Unbounde
 /// deadline of the first call of a quit holds across the calls of the loop while the quit stays
 /// asked; a call with no quit clears it, so the next quit has a limit of its own (S76-2).
 pub async fn leaving(app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, (deadline, limit): (&mut Option<std_time::Instant>, Duration), steps: (impl FnMut(&mut App, &Executor, Msg), impl FnMut(&mut App, &Executor) -> bool), draw: impl FnMut(&mut App, &Executor)) -> Option<Exit> {
-    if !app.quit {
+    if !query::quit(app) {
         *deadline = None;
         return None;
     }
@@ -71,7 +71,7 @@ pub async fn leave(app: &mut App, results: &mut UnboundedReceiver<Msg>, limit: D
             Ok(Some(msg)) => step(app, msg),
             _ => break,
         }
-        if !app.quit {
+        if !query::quit(app) {
             draw(app);
             return Left::Stays;
         }
@@ -101,8 +101,10 @@ fn ended(app: &mut App, executor: &mut Executor, change: Option<&'static str>, d
 /// still runs.
 fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: impl FnMut(&mut App, &Executor)) -> Option<String> {
     let why = why?;
-    // The commands of this step have no executor to go to: it ends.
-    let ((), _late) = step::run(app, |app, _| info::flash(app, why.clone()));
+    // The words go to the status bar as a message, in a full step of the core: with a quit asked
+    // earlier the step asks for what follows the state too, and these commands have no executor
+    // to go to: it ends.
+    let _late = step::update(app, Msg::Status(status::Msg::Say(why.clone())), clock::now());
     // The telemetry ended in `finish`: this draw has no measurement by design. On the quit the
     // writer of the frames ended before, so the draw stops before its view (S81-19).
     draw(app, executor);
@@ -116,9 +118,9 @@ fn told(app: &mut App, executor: &mut Executor, why: Option<String>, mut draw: i
 fn given_up(app: &App, change: Option<&'static str>, moves: Vec<String>, unsent: &[PathBuf]) -> Option<String> {
     // A write that waits for the answer of a move, or that the end of a way out did not send,
     // never went to the runtime: no backup holds its text, which is not saved (B4B-91, B4B-120).
-    let held = app.docs.writes_held_by_moves();
+    let held = query::docs(app).writes_held_by_moves();
     let not_sent = |p: &PathBuf| held.iter().any(|(path, _)| path == p) || unsent.contains(p);
-    let mut names: Vec<String> = app.docs.writes().view().running.iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
+    let mut names: Vec<String> = query::docs(app).writes().view().running.iter().filter(|p| !not_sent(p)).map(|p| p.display().to_string()).collect();
     names.sort();
     // Each text is named once: the saves of the names of a note wait under one name (B4B-191).
     let once: Vec<_> = held.iter().enumerate().filter(|(at, (path, _))| !held[..*at].iter().any(|(earlier, _)| earlier == path)).map(|(_, write)| write).collect();
@@ -149,7 +151,7 @@ fn ended_before(names: Vec<String>, change: Option<&'static str>, moves: Vec<Str
 /// The moves that the exit gives up, with their two names: when the commands in order all ended,
 /// only a held move (S76-38).
 fn moves_of(app: &App, change: Option<&'static str>) -> Vec<String> {
-    app.docs.moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display())).collect()
+    query::docs(app).moves_waiting(change.is_some()).into_iter().map(|(old, new)| format!("the move of {} to {}", old.display(), new.display())).collect()
 }
 
 /// What a way out gave up, and the texts whose write failed or that a backup stopped, which are
@@ -160,9 +162,9 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, un
         names.sort();
         (!names.is_empty()).then(|| names.join(", "))
     };
-    let failed = names(app.docs.writes().view().failed);
+    let failed = names(query::docs(app).writes().view().failed);
     // Each text that a backup stopped waits for the choice of a version (WRITE-26, B4B-81).
-    let stopped = names(app.docs.texts_in_no_file());
+    let stopped = names(query::docs(app).texts_in_no_file());
     let not_saved: Vec<String> = [failed.map(|f| format!("the write of {f} failed: its text is not saved")), stopped.map(|s| format!("the text of {s} waits for the choice of a version: it is not saved"))].into_iter().flatten().collect();
     let not_saved = (!not_saved.is_empty()).then(|| not_saved.join("; "));
     match (given_up(app, change, moves, unsent), not_saved) {
@@ -180,10 +182,11 @@ fn way_out_words(app: &App, change: Option<&'static str>, moves: Vec<String>, un
 /// panic can have left half changed: the executor does the writes that were asked before it.
 pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executor, results: &mut UnboundedReceiver<Msg>, given_up: &mut Option<String>) -> Result<T, E> {
     if result.is_err() {
-        if !app.quit {
-            let ((), saves) = step::run(app, input::quit);
-            saves.into_iter().for_each(|command| executor.run(command));
-        }
+        // The core quits unless the quit asked for its writes already (B4B-21). The message is a
+        // full step of the core: also with a quit asked earlier, its commands are those of a step,
+        // the asks that follow the state, which go to the executor before it ends.
+        let saves = step::update(app, Msg::Ending(ending::Msg::WayOut), clock::now());
+        saves.into_iter().for_each(|command| executor.run(command));
         let end = std_time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);
         // The moves that wait now: the answer of a move can release a held move, whose command no

@@ -10,10 +10,10 @@ use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, file
 use crate::core::app::code_nav::search;
 use crate::core::docs::FieldAt;
 use crate::core::terms_io::choice;
-use crate::docs::find_rules::FindRules;
-use crate::lsp::client::Symbol;
-use crate::setup::state;
-use crate::setup::config::UserConfig;
+use crate::core::shared::find_rules::FindRules;
+use crate::core::shared::lsp::client::Symbol;
+use crate::core::shared::state;
+use crate::core::shared::settings::Settings;
 use std::iter;
 
 /// The most recent files that zendo keeps for a repository.
@@ -51,7 +51,7 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
 
 /// The first open of the find panel has the rules of `[find]` of the start; each walk reads them
 /// again (FIND-52, FIND-57).
-pub(crate) fn start_rules(app: &mut App, cmds: &mut Commands, user: &UserConfig) {
+pub(crate) fn start_rules(app: &mut App, cmds: &mut Commands, user: &Settings) {
     let rules = FindRules::of(&user.find.clone().unwrap_or_default());
     find_msg(app, cmds, FindMsg::Rules(Box::new(rules)));
 }
@@ -218,6 +218,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
         FindOut::Ask(q) => ask_all(app, cmds, q),
         FindOut::Open { path, line } => open_found(app, cmds, path, line),
         FindOut::OpenSymbol(row) => search::open_symbol(app, cmds, row),
+        FindOut::Show => open_find(app, cmds),
         // The sender of a key of the query line reads it (`line_took`).
         FindOut::Took => {}
         FindOut::Left => {

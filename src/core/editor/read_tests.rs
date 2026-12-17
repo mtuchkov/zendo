@@ -5,6 +5,7 @@ use crate::core::editor::{DocumentChange, TextPlace};
 use crate::text::{ink, markdown};
 use crate::text::ink::Ink;
 use crate::testing;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// A writer whose model has the rows of `lines` (DOC-2).
@@ -111,4 +112,17 @@ fn the_read_view_takes_the_time_of_its_update() {
     start(&mut w);
     press(&mut w, t0);
     assert_eq!(press(&mut w, t0 + Duration::from_millis(900)), (4, 8), "a slow press stops again");
+}
+
+// CORE-3 (#188): a message of the read view that a test sends crosses the threads of the runtime
+// in plain data, since the root `Msg` is `Send`, and comes back as the message that it names; a
+// fit, a correction of the view that comes from the core alone, has no plain form.
+#[test]
+fn a_plain_message_of_the_read_view_names_its_message() {
+    fn sent<T: Send>(_: &T) {}
+    let plain = super::PlainMsg::try_from(Msg::SetPlace { scroll: 2, row: 5, col: 1 }).expect("a test sends it");
+    sent(&plain);
+    assert!(matches!(Msg::from(plain), Msg::SetPlace { scroll: 2, row: 5, col: 1 }));
+    let fit = Msg::Fit { rows: Rc::new(editor::Geometry::default()), height: 9 };
+    assert!(matches!(super::PlainMsg::try_from(fit), Err(Msg::Fit { height: 9, .. })), "a fit stays in the core");
 }

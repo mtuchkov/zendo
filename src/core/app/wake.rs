@@ -7,9 +7,10 @@ use crate::core::app::{
     HOLD_AGAIN, cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree,
     version, work, worktree, write_large,
 };
+use crate::core::shared::session;
+use crate::core::shared::session::SLOTS;
 use crate::core::transcript::lay::after as lay_after;
 use crate::core::{agent, status};
-use crate::session;
 
 /// While messages come, the steps that follow the state run at most this often; a timer runs
 /// them after the last message of a burst.
@@ -233,8 +234,7 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));
     }
-    let works =
-        (0..session::SLOTS).any(|n| app.agent.cli().state(n) == Some(session::State::Works));
+    let works = (0..SLOTS).any(|n| app.agent.cli().state(n) == Some(session::State::Works));
     let link = app.agent.link_view();
     let waits = link.running && !link.ready;
     let moves = works

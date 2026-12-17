@@ -1,7 +1,7 @@
 //! What the terminals give to read: which terminal shows, the pressed button, the quit, the
 //! variables of the agents.
 use super::Terminals;
-use crate::session::Command;
+use crate::core::shared::session::Command;
 use std::time::Instant;
 use crate::core::shared;
 use std::collections::BTreeMap;

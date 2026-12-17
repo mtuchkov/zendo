@@ -6,9 +6,9 @@
 //! keeps the place, reads and appends, and sends the lines in their order (ADR 0028).
 mod cmd;
 mod msg;
-use crate::board;
-use crate::board::{Event, FUSE, How, SessionInfo, State};
 use crate::core::shared::SESSIONS;
+use crate::core::shared::board;
+use crate::core::shared::board::{Event, FUSE, How, SessionInfo, State};
 pub use cmd::{Again, BoardAsk, Cmd};
 pub use msg::{Msg, Out, Session};
 use std::collections::{HashMap, HashSet};

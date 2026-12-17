@@ -1,6 +1,6 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{App, Cmd, Commands, Focus, KeyEvent, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region, Selection, ViewMsg, chips};
-use crate::docs::search::NEW_LINE;
+use crate::text::find_member::NEW_LINE;
 use crate::keys;
 use crate::core::{agent, copies, docs, editor, ui};
 use crate::core::app::{ComposerMsg, chat, code_nav, count, docs_calls, events, files_apply, fit, info, pointer, side_info, work};
@@ -81,7 +81,7 @@ pub(crate) fn end_selection(app: &mut App, cmds: &mut Commands, mods: KeyModifie
 pub(crate) fn released(app: &mut App, cmds: &mut Commands, sel: Selection, rows: bool) {
     let (region, to_chat) = (sel.region, sel.chat);
     count::count_selection(app, cmds, region, to_chat);
-    let chat = Some(sel).filter(|_| to_chat);
+    let chat = to_chat.then_some(sel);
     // A selection in the transcript is of its rows, which the model has (PANES-50); the
     // text of each other selection is what the last frame shows in its cells.
     if rows {

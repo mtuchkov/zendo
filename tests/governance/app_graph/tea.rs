@@ -347,6 +347,7 @@ pub fn keys(
     let places = places
         .filter_map(|(c, shape)| Some((c, shape.at?.1)))
         .collect();
+    let seam = super::tea_paths::Seam::of(graph, index, sources);
     vec![
         (
             "tea_components_without_shape",
@@ -362,11 +363,15 @@ pub fn keys(
         ),
         (
             "tea_components_without_alone_test",
-            super::tea_paths::without_alone_test(graph, index, &parents, tests, &places),
+            super::tea_alone::without_alone_test(graph, index, &parents, tests, &places),
         ),
         (
             "tea_runtime_past_update",
-            super::tea_paths::runtime_past_update(graph, index, sources),
+            super::tea_paths::runtime_past_update(graph, index, &seam, sources),
+        ),
+        (
+            "tea_tests_past_update",
+            super::tea_test_paths::tests_past_update(graph, index, &seam, tests),
         ),
     ]
 }

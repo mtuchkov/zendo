@@ -1,13 +1,15 @@
 use anyhow::{Result, bail};
-use zendo::core::app::{App, Config, conflict, info, new};
+use zendo::core::app::{App, Config, info, new, query};
 use zendo::setup::config::{UserConfig, layers, self};
-use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state, sync};
+use zendo::text::zendo_dir;
+use zendo::setup::{answers, codex_trust, doctor, exe, fonts, sync};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use std::{env, fs, io, process};
 use zendo::{atomic, board, mcp, repo, runtime, tea_demo, telemetry};
-use zendo::board::{Journal, ids, watch};
+use zendo::board::{Journal, watch};
+use zendo::text::session_ids as ids;
 use zendo::core::app;
 use zendo::keys::DEFAULT_KEYMAP;
 use zendo::runtime::{clock, exit, lsp_client, syntax_load, terminal};
@@ -114,7 +116,7 @@ fn notes_of_run(run: &UserConfig, env: &config::AgentEnv, notes_set: bool, root:
     let off = env.off.get("notes").cloned().filter(|_| !notes_set);
     let repo = run.notes_repo().cloned().filter(|_| !notes_set && off.is_none());
     let dir = match (&repo, &off) {
-        (Some(n), _) => n.location(root),
+        (Some(n), _) => config::notes::location(&n.path, &n.machine, root),
         (None, Some(_)) => config::data_dir().join("notes-off"),
         (None, None) => repo_notes.to_path_buf(),
     };
@@ -202,11 +204,11 @@ async fn main() -> Result<()> {
         && let Some(label) = s.finish().label() {
             eprintln!("zendo: {label}");
         }
-    if let Some(words) = conflict::exit_words(&app) {
+    if let Some(words) = query::exit_words(&app) {
         eprintln!("zendo: {words}");
     }
     result?;
-    if app.update.upgrade_now() {
+    if query::upgrades(&app) {
         upgrade_and_restart(exe).await;
     }
     Ok(())
@@ -223,11 +225,11 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     });
     // The log of the agent starts new with each start of zendo.
     if !cfg.offline {
-        let _ = fs::remove_file(state::dir(&cfg.root).join("agent.log"));
+        let _ = fs::remove_file(zendo_dir::dir(&cfg.root).join("agent.log"));
     }
     // The notes repo: this folder, its location file, and the sync in the background.
     let syncer = match &cfg.notes_repo {
-        Some(n) => match n.prepare(&cfg.root) {
+        Some(n) => match config::notes::prepare(&n.path, &n.machine, &cfg.root) {
             Ok(dir) => Some(Syncer::of_user(n.path.clone(), dir, &n.machine, Duration::from_secs(n.sync_seconds.max(1)))),
             Err(e) => {
                 eprintln!("zendo: cannot use the notes repo {}: {e}", n.path.display());
@@ -251,14 +253,20 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     let board = board::default_dir().map(|dir| (dir, board::repo_of(&cfg.root)));
     let stats = UserConfig::load().stats();
     let machine = machine(fonts, board, stats);
-    let (mut app, first) = new::init(cfg, &user, machine, clock::now(), runtime::app_identity(), connect);
+    let (mut app, first) = new::init(cfg, &config::settings_of(&user, &start_locks()), machine, clock::now(), runtime::app_identity(), connect);
     let telemetry = telemetry::Telemetry::for_process(stats);
-    let said = start_notices(app.key_help.problems().len(), &app.cfg.agent_env.problems, old_notes);
+    let said = start_notices(query::key_problems(&app), &query::cfg(&app).agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
-    let off: Vec<String> = app.cfg.agent_env.off.values().cloned().chain(config::held_notices()).collect();
+    let off: Vec<String> = query::cfg(&app).agent_env.off.values().cloned().chain(config::held_notices()).collect();
     info::flash_red(&mut app, off);
     info::flash_each(&mut app, said);
     Ok((app, terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, ..Default::default() }))
+}
+
+/// The folder of the locks under which the program reads the keymap file at its start: the folder
+/// of the locks of its writes, so a write of a second zendo is met halfway (WRITE-17, A3R-92).
+fn start_locks() -> PathBuf {
+    atomic::user_locks()
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent
@@ -290,14 +298,13 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
     println!("Start zendo again to use the new version.");
 }
 
-/// The machine of the program: its fonts, its board, whether it measures, and the folder of the
-/// locks of its writes, where its start reads the keymap (WRITE-17, A3R-92).
+/// The machine of the program: its fonts, its board, and whether it measures.
 fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> app::Machine {
     let codex = Some(codex_trust::home(&env::vars().collect(), &PathBuf::from(env::var_os("HOME").unwrap_or_default())));
     let data = config::data_dir();
     let (answers, after_upgrade) = (Some(data.join("answers.json")), answers::take_upgrade_mark(&data));
     let ask_again = Answers::of_machine().retries();
-    app::Machine { fonts, board, measured, locks: atomic::user_locks(), dev: exe::dev_build(), release: exe::release_build(), codex, answers, zendo: exe::exe(), after_upgrade, ask_again, ..runtime::machine() }
+    app::Machine { fonts, board, measured, dev: exe::dev_build(), release: exe::release_build(), codex, answers, zendo: exe::exe(), after_upgrade, ask_again, ..runtime::machine() }
 }
 
 #[cfg(test)]

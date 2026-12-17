@@ -1,7 +1,7 @@
 //! The transcript without an app (COMP-4).
 use super::{At, Choice, Instant, Item, Msg, Out, Outgoing, Threads, ToolState, ToolUse, update};
 use std::time::Duration;
-use crate::agent;
+use crate::core::shared::agent;
 use crate::core::{app, names, shared};
 use crate::core::shared::items;
 use crate::testing;
@@ -76,7 +76,7 @@ fn a_question_waits_or_goes_to_the_agent() {
 // shows once; its tool calls between two texts are one item; its answer ends the turn.
 #[test]
 fn the_messages_of_claude_code_go_into_the_thread() {
-    use crate::session::Message;
+    use crate::core::shared::session::Message;
     let (mut th, at) = (Threads::default(), testing::now());
     let cli = |m: Message| Msg::Cli { key: "k".into(), message: m };
     update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), info: Some("sent to the tool; it queues the message while it works".into()) }, at);
@@ -127,7 +127,7 @@ fn the_prompt_resumes_the_session_that_was_kept() {
 // several; the answer goes after the last question; a cancel ends it without picks.
 #[test]
 fn the_question_of_the_agent_takes_the_choices_of_the_user() {
-    use crate::agent::Question;
+    use crate::core::shared::agent::Question;
     let q = |many| Question { field: "f".into(), text: "which".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many, other: None };
     let mut th = Threads::default();
     th.entry("k").push(Item::Question(Box::new(app::Ask::new(7, vec![q(true), q(false)]))), Instant::now());
@@ -343,7 +343,7 @@ fn the_transcript_takes_the_time_of_the_update() {
 // call of Claude Code starts its run at that time, and a held question starts its turn at it.
 #[test]
 fn the_items_and_a_held_turn_take_the_time_of_the_update() {
-    use crate::session::Message;
+    use crate::core::shared::session::Message;
     let (mut th, t0) = (Threads::default(), testing::now().instant);
     let at = |secs| testing::at(t0 + Duration::from_secs(secs));
     let k = || "k".to_string();
@@ -370,4 +370,15 @@ fn the_items_and_a_held_turn_take_the_time_of_the_update() {
     update(&mut th, Msg::Hold { key: "h".into(), out: outgoing("fork") }, at(80));
     let held = th.get("h").unwrap();
     assert_eq!((held.busy, held.news), (Some(t0 + Duration::from_secs(80)), Some(t0 + Duration::from_secs(80))), "the held turn starts at 80 s");
+}
+
+// CORE-3, COMP-3, INTER-9 (decision D3 of #188): a test asks for the file of a step at its line,
+// as a click on it does; the transcript tells its parent, which reads the file, and keeps no
+// thread for it.
+#[test]
+fn the_file_of_a_step_goes_to_the_parent() {
+    let mut th = Threads::default();
+    let out = update(&mut th, Msg::OpenStepFile { place: "docs/a.md".into(), line: Some(3) }, testing::now());
+    assert!(matches!(&out[..], [Out::OpenStepFile { place, line: Some(3) }] if place == "docs/a.md"), "{out:?}");
+    assert!(th.values().next().is_none(), "no thread");
 }

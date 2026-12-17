@@ -1,12 +1,14 @@
 use super::{
-    BTreeSet, Backend, Duration, FULL, Gate, HOLDS, Instant, Known, Msg, Path, PathBuf, Scan,
-    ToldTree, Want, full, hold, interval, watch_tree,
+    BTreeSet, Backend, Duration, FULL, Gate, HOLDS, Instant, Known, Path, PathBuf, Scan, Sinks,
+    ToldTree, Want, Watched, full, hold, interval, watch_tree,
 };
+use crate::core::app::Msg;
 use crate::core::watch_limit::Msg as LimitMsg;
 use crate::core::{docs, tree};
+use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
-use crate::runtime::tree_watching::{Watching, Woke};
+use crate::runtime::tree_watching::{Told, Watching, Woke};
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::within_three_runs_now;
 use std::fs::Permissions;
@@ -77,8 +79,18 @@ fn source(root: &Path, every: Duration, backend: Backend) -> UnboundedReceiver<M
     };
     let (sink, inbox) = tokio_sync_mpsc::unbounded_channel();
     let watched = Arc::new(Mutex::new(Some(scan)));
-    thread::spawn(move || watch_tree(every, watched, sink, &ToldTree::default(), backend));
+    let sinks = sinks(&sink);
+    thread::spawn(move || watch_tree(every, watched, sinks, &ToldTree::default(), backend));
     inbox
+}
+
+/// The sinks of a source of the tree into the queue `queue`, as the sources make them.
+fn sinks(queue: &UnboundedSender<Msg>) -> Sinks {
+    Sinks {
+        tree: Sink::new(queue),
+        limit: Sink::new(queue),
+        status: Sink::new(queue),
+    }
 }
 
 /// The messages of the source until `done` says so, at most `most`: a poll that names no failure,
@@ -370,20 +382,15 @@ fn a_folder_made_again_keeps_its_watch() {
 fn known(
     root: &Path,
     notes: Option<PathBuf>,
-) -> (
-    Known,
-    ToldTree,
-    UnboundedReceiver<Msg>,
-    UnboundedSender<Msg>,
-) {
+) -> (Known, ToldTree, UnboundedReceiver<Msg>, Sink<tree::News>) {
     let scan = Scan {
         root: root.to_path_buf(),
         want: Want::Text { worktree: None },
         notes,
         named: Vec::new(),
     };
-    let (sink, inbox) = tokio_sync_mpsc::unbounded_channel();
-    let told = ToldTree::default();
+    let (queue, inbox) = tokio_sync_mpsc::unbounded_channel();
+    let (told, sink) = (ToldTree::default(), Sink::new(&queue));
     (full(&told, &sink, scan, 1), told, inbox, sink)
 }
 
@@ -769,3 +776,9 @@ fn a_hold_that_goes_lets_the_scans_of_its_root_go() {
         "no hold of the root is left"
     );
 }
+
+// ADR 0043, COMP-6: the source of the tree tells the facts of the tree, the stop of the watch at
+// its limit and its failure, each through the sink of its owner.
+const _: fn(Duration, Watched<Scan>, Sinks, &ToldTree, Backend) = watch_tree;
+type Followed = (Option<Told>, Vec<PathBuf>);
+const _: fn(&mut Watching, &BTreeSet<PathBuf>, bool) -> Followed = Watching::follow;

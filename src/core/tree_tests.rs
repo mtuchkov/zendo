@@ -1,7 +1,9 @@
 //! The file tree alone, with no other component (COMP-4).
 use super::{Cmd, FileTree, FilterKey, Msg, News, Note, Open, Out, PathBuf, Picked};
-use crate::docs::tree::View;
-use crate::docs::{disk, structure, tree};
+use crate::core::shared::structure::Structure;
+use crate::core::shared::tree::View;
+use crate::core::shared::tree::{self, Made, Scanned, Want};
+use crate::docs::disk;
 use crate::keys::{ListAct, PaneAct, TreeAct};
 use crate::repo::tests;
 use crate::text::field::Typed;
@@ -11,6 +13,64 @@ use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
 use std::path::Path;
 use std::time::{Duration, Instant};
 use std::{env, fs};
+
+/// The files and the folders under `dir`, relative to `root`, without the hidden ones, as the walk
+/// of the runtime lists them for a repository with no ignore file. `runtime::tree_tests` scans the
+/// same fixtures with the walk of the runtime and checks the same lists, so the two stay equal.
+fn walked(root: &Path, dir: &Path, found: &mut (Vec<PathBuf>, Vec<PathBuf>)) {
+    let mut entries: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        let rel = path.strip_prefix(root).unwrap().to_path_buf();
+        if rel
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+        {
+            continue;
+        }
+        if path.is_dir() {
+            found.1.push(rel);
+            walked(root, &path, found);
+        } else {
+            found.0.push(rel);
+        }
+    }
+}
+
+/// Scan the tree and give it the answer at once, from the folder, with no runtime (FILES-79).
+fn scan_wait(f: &mut FileTree, root: &Path) {
+    let Some(scan) = f.tree.scan(root) else {
+        return;
+    };
+    let mut found = (Vec::new(), Vec::new());
+    walked(root, root, &mut found);
+    let (files, dirs) = found;
+    let text = matches!(scan.want, Want::Text { .. });
+    let files: Vec<PathBuf> = files
+        .into_iter()
+        .filter(|f| text || f.extension().is_some_and(|x| x == "md"))
+        .collect();
+    let made = if text {
+        Made::text(&files, &dirs)
+    } else {
+        Made::default()
+    };
+    let answer = Scanned {
+        scan,
+        files,
+        dirs,
+        notes_files: Vec::new(),
+        named_files: Vec::new(),
+        changes: None,
+        made,
+        against: None,
+    };
+    f.tree.scanned(answer, Instant::now());
+}
 
 /// A message of the tree, at the time of now.
 fn up(f: &mut FileTree, msg: Msg) -> Vec<Out> {
@@ -23,7 +83,7 @@ fn up(f: &mut FileTree, msg: Msg) -> Vec<Out> {
 fn the_tree_changes_by_its_messages() {
     let mut f = FileTree::default();
     assert!(
-        matches!(&up(&mut f, Msg::PickView(View::Notes))[..], [Out::View(name)] if *name == View::Notes.name())
+        matches!(&up(&mut f, Msg::ShowView(View::Notes))[..], [Out::View(name), Out::Shown] if *name == View::Notes.name())
     );
     assert!(
         matches!(&up(&mut f, Msg::NextView)[..], [Out::View(name)] if *name != View::Notes.name())
@@ -63,7 +123,7 @@ fn a_new_base_asks_for_its_scan_at_once() {
             main: false,
         },
     );
-    up(&mut f, Msg::PickView(View::WorktreeChanged));
+    up(&mut f, Msg::ShowView(View::WorktreeChanged));
     let out = up(
         &mut f,
         Msg::SetBase {
@@ -96,7 +156,7 @@ fn repo(name: &str) -> (PathBuf, FileTree) {
     fs::write(root.join("docs/b.md"), "# B\n").unwrap();
     let mut f = FileTree::default();
     f.set_view(View::Text);
-    f.scan_wait(&root, None, None);
+    scan_wait(&mut f, &root);
     (root, f)
 }
 
@@ -123,7 +183,7 @@ fn a_key_on_the_selected_file_tells_the_file() {
         up(&mut f, Msg::Key(TreeAct::NewNote)).is_empty(),
         "no note outside the Notes view"
     );
-    up(&mut f, Msg::PickView(View::Notes));
+    up(&mut f, Msg::ShowView(View::Notes));
     assert!(matches!(
         &up(&mut f, Msg::Key(TreeAct::NewNote))[..],
         [Out::NewNote]
@@ -175,7 +235,7 @@ fn the_recap_asks_for_the_worktree_of_the_view_with_its_base() {
         },
     );
     assert!(up(&mut f, Msg::Recap).is_empty(), "no worktree view");
-    up(&mut f, Msg::PickView(View::WorktreeChanged));
+    up(&mut f, Msg::ShowView(View::WorktreeChanged));
     assert!(
         matches!(&up(&mut f, Msg::Recap)[..], [Out::Recap { wt: at, base: None, name }] if *at == wt && name == "main")
     );
@@ -345,7 +405,7 @@ fn the_tree_scans_and_fits_alone() {
         matches!(&up(&mut f, Msg::Stale)[..], [Out::Stale]),
         "the next tick fills it again"
     );
-    f.scan_wait(&root, None, None);
+    scan_wait(&mut f, &root);
     assert!(up(&mut f, Msg::Stale).is_empty() && !f.view().rows.is_empty());
     up(&mut f, Msg::Reveal("docs/b.md".into()));
     assert_eq!(f.view().file.as_deref(), Some(Path::new("docs/b.md")));
@@ -393,7 +453,7 @@ fn the_tree_follows_the_open_document() {
         0,
         "a tree that was never filled does nothing"
     );
-    f.scan_wait(&root, None, None);
+    scan_wait(&mut f, &root);
     up_open(&mut f, Msg::FollowCurrent, open(&root, "docs/b.md"));
     assert_eq!(f.tree_file().as_deref(), Some(Path::new("docs/b.md")));
     f.collapse_all();
@@ -441,7 +501,7 @@ fn up_open(f: &mut FileTree, msg: Msg, open: Open) -> Vec<Out> {
 #[test]
 fn the_first_view_is_the_structure_when_there_are_main_materials() {
     let (root, mut f) = repo("first-view");
-    let file = root.join(structure::FILE);
+    let file = root.join(Structure::FILE);
     let load = |f: &mut FileTree, saved: &str| {
         let news = News::Structure(Box::new(disk::load_structure(&root)));
         let said = up(f, Msg::News(news));
@@ -540,7 +600,7 @@ fn the_tree_takes_what_the_library_gives() {
             today,
         },
     );
-    up(&mut f, Msg::PickView(View::Notes));
+    up(&mut f, Msg::ShowView(View::Notes));
     let rows: Vec<(String, bool)> = f
         .view()
         .rows
@@ -591,4 +651,27 @@ fn the_view_gives_the_folder_of_the_selection() {
     assert_eq!(f.view().folder, "docs/", "a folder is its own folder");
     assert_eq!(FileTree::default().view().folder, "", "no row: the root");
     let _ = fs::remove_dir_all(&root);
+}
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime asks to fill the tree and to open or close
+// its pane; the tree tells its parent, which does each, and asks for no scan itself.
+#[test]
+fn the_fill_and_the_toggle_go_to_the_parent() {
+    let mut f = FileTree::default();
+    assert!(matches!(&up(&mut f, Msg::Fill)[..], [Out::Fill]));
+    assert!(matches!(&up(&mut f, Msg::Toggle)[..], [Out::Toggle]));
+}
+
+// CORE-3, COMP-3, FILES-73 (decision D3 of #188): a test asks for a view of the tree as a click on
+// its letter does; the tree picks it, and tells its parent, which keeps the view and fills the
+// tree, and asks for no scan itself.
+#[test]
+fn a_shown_view_is_picked_and_goes_to_the_parent() {
+    let mut f = FileTree::default();
+    let out = up(&mut f, Msg::ShowView(View::Notes));
+    assert!(
+        matches!(&out[..], [Out::View(name), Out::Shown] if *name == View::Notes.name()),
+        "{out:?}"
+    );
+    assert_eq!(f.view().view, View::Notes, "the tree shows the view");
 }

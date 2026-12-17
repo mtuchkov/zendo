@@ -7,7 +7,8 @@ use crate::core::app::{
     background, board, branch, files, lsp as app_lsp, syntax_question, tree as app_tree,
 };
 use crate::core::lsp as core_lsp;
-use crate::docs::{disk, tree as docs_tree};
+use crate::core::shared::disk::Look;
+use crate::core::shared::tree as docs_tree;
 use std::iter;
 
 /// One source of events. Its kind is its identity (SUB-4); what it holds tells the source what
@@ -16,7 +17,7 @@ use std::iter;
 pub enum Sub {
     /// The facts of the disk beside the documents: the source looks once a second, and tells
     /// when what it sees is different.
-    Disk(disk::Look),
+    Disk(Look),
     /// The scans of the process tree, once a second, with the groups whose end the model waits
     /// for (ADR 0023).
     Procs(Vec<u32>),

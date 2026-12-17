@@ -2,15 +2,17 @@
 //! and `up` and `down` in the chat input (docs/zendo/chat-history.md).
 
 use crate::common;
+use crate::common::session_key;
 use common::{app, ctrl, key, repo, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::Path;
-use zendo::core::app::{ComposerMsg, Focus, Item, info, session_key};
+use zendo::core::app::query;
+use zendo::core::app::{ComposerMsg, Focus, Item, info};
+use zendo::core::shared::session;
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;
-use zendo::session;
 
 const A: &str = "docs/notes/2026-11-18-a.md";
 
@@ -20,7 +22,7 @@ async fn send(a: &mut App, q: &str) {
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, "the end of each turn", |a| {
-        a.agent.threads().values().all(|t| t.busy.is_none())
+        query::agent(a).threads().values().all(|t| t.busy.is_none())
     })
     .await;
 }
@@ -183,7 +185,7 @@ fn prompts(root: &Path) -> Vec<(String, String)> {
 
 /// The session ID of the thread of the active agent session.
 fn session_id(a: &App) -> Option<String> {
-    a.agent
+    query::agent(a)
         .threads()
         .get(&info::key(a))
         .and_then(|t| t.session.clone())
@@ -235,16 +237,19 @@ async fn new_waits_for_the_turn_end() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let kept = a.agent.threads().get(&info::key(&a)).is_some_and(|t| {
-        t.busy.is_some()
-            && t.queue.len() == 1
-            && t.items
-                .iter()
-                .any(|i| matches!(i, Item::User(q) if q == "first question"))
-    });
+    let kept = query::agent(&a)
+        .threads()
+        .get(&info::key(&a))
+        .is_some_and(|t| {
+            t.busy.is_some()
+                && t.queue.len() == 1
+                && t.items
+                    .iter()
+                    .any(|i| matches!(i, Item::User(q) if q == "first question"))
+        });
     assert!(kept, "the turn keeps its thread, and `/new` waits");
     until(&mut a, "the end of each turn and queue", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .values()
             .all(|t| t.busy.is_none() && t.queue.is_empty())
@@ -266,7 +271,7 @@ fn answering(a: &mut App) {
     typ(a, "first question");
     key(a, KeyCode::Enter);
     assert!(
-        a.agent
+        query::agent(a)
             .threads()
             .get(&info::key(a))
             .is_some_and(|t| t.busy.is_some()),
@@ -287,7 +292,7 @@ async fn a_question_behind_a_queued_new_is_the_first_of_the_new_thread() {
     typ(&mut a, "what next?");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of each turn and queue", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .values()
             .all(|t| t.busy.is_none() && t.queue.is_empty())
@@ -316,8 +321,7 @@ async fn a_queued_new_goes_back_into_the_input_as_new() {
     answering(&mut a);
     typ(&mut a, "/new after the turn");
     key(&mut a, KeyCode::Enter);
-    let queued: Vec<String> = a
-        .agent
+    let queued: Vec<String> = query::agent(&a)
         .threads()
         .get(&info::key(&a))
         .map_or(Vec::new(), |t| {
@@ -360,7 +364,10 @@ async fn new_does_not_go_to_claude_code() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
     a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
@@ -371,11 +378,14 @@ async fn new_does_not_go_to_claude_code() {
         "the command stays in the chat input"
     );
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
-    let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| {
-        t.items
-            .iter()
-            .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
-    });
+    let said = query::agent(&a)
+        .threads()
+        .get(&session_key(0))
+        .is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
+        });
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);

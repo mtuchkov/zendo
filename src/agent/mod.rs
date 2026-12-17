@@ -11,7 +11,6 @@ mod sessions;
 mod settings;
 mod questions;
 mod tool_events;
-pub use questions::{Pick, Question};
 
 use acp::{Shared, kind_name, run};
 use sessions::{close_session, model_session, open_session};
@@ -26,46 +25,14 @@ use agent_client_protocol::v1::schema::{
 use agent_client_protocol::{AcpAgent, Agent, Client};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use crate::core::shared::agent::{Attachment, Choice, Cmd, Command, DiffView, Event, ToolInfo, ToolState, image_mime};
 use crate::text::select;
 use std::fs;
-
-/// A file or an image that goes with a prompt.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Attachment {
-    File(PathBuf),
-    Image(PathBuf),
-}
-
-impl Attachment {
-    pub fn path(&self) -> &Path {
-        match self {
-            Attachment::File(p) | Attachment::Image(p) => p,
-        }
-    }
-
-    /// An image by its file name; anything else is a file.
-    pub fn of(path: PathBuf) -> Attachment {
-        match image_mime(&path) {
-            Some(_) => Attachment::Image(path),
-            None => Attachment::File(path),
-        }
-    }
-}
-
-pub fn image_mime(p: &Path) -> Option<&'static str> {
-    match p.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-        "png" => Some("image/png"),
-        "jpg" | "jpeg" => Some("image/jpeg"),
-        "gif" => Some("image/gif"),
-        "webp" => Some("image/webp"),
-        _ => None,
-    }
-}
 
 /// The content blocks of a prompt: the text, then each attachment. An image goes as an image when
 /// the agent takes images, else as a link to its file, like any other file.
@@ -83,125 +50,6 @@ fn blocks(text: String, attach: &[Attachment], can_image: bool) -> Vec<ContentBl
         out.push(ContentBlock::ResourceLink(ResourceLink::new(name, format!("file://{}", p.display()))));
     }
     out
-}
-
-#[derive(Debug)]
-pub enum Cmd {
-    /// Send a prompt in the thread of `key` (a note path).
-    /// `known` is a session id saved from an earlier run.
-    /// `attach`: files and images that go with the prompt. `reads`: the notes that the question
-    /// reads, attached or named in its text: it goes when their writes end (COMMAND-7, S72-9).
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<PathBuf> },
-    /// Open the session of `key` before the first prompt: an earlier session replays its
-    /// messages, and the agent sends its commands.
-    Open { key: String, known: Option<String> },
-    /// Answer a permission request. `None` cancels it.
-    Answer { request: u64, option: Option<String> },
-    /// Answer a question of the agent with the picks of the user. `None` cancels it (ACT-4).
-    Reply { request: u64, picks: Option<Vec<Pick>> },
-    Cancel { key: String },
-    /// Forget the thread of `key`; the next prompt starts a new session.
-    Forget { key: String },
-    /// Fork the session `from` into a new thread `key`, with the MCP servers of the thread
-    /// `servers_of`; a `read_only` fork answers no to each permission (ADR 0032, ASIDE-1, ASIDE-2).
-    Fork { key: String, from: String, servers_of: String, read_only: bool },
-    /// Start a new session for `key` with the model of the agent that `model` names, if the agent
-    /// has one; else with its default model (NAMES-12, NAMES-13).
-    Model { key: String, model: String },
-}
-
-#[derive(Clone, Debug)]
-pub struct DiffView {
-    pub path: PathBuf,
-    pub old: Option<String>,
-    pub new: String,
-}
-
-#[derive(Clone, Debug)]
-pub struct Choice {
-    pub id: String,
-    pub name: String,
-    pub allow: bool,
-    pub always: bool,
-}
-
-/// The state of a tool call (ACT-1, ACT-8).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ToolState {
-    #[default]
-    Pending,
-    Running,
-    Done,
-    Failed,
-}
-
-impl ToolState {
-    /// The call ended, well or not.
-    pub fn ended(self) -> bool {
-        matches!(self, ToolState::Done | ToolState::Failed)
-    }
-}
-
-/// What a tool call tells besides its state: its first file and line, the first line of its
-/// error, its input, its output, and the exit code of a command (ACT-6, ACT-8, INTER-2).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ToolInfo {
-    pub place: Option<String>,
-    pub line: Option<u32>,
-    pub error: Option<String>,
-    pub input: Option<String>,
-    /// The lines of the output or of the diff; an update without output leaves it empty.
-    pub output: Vec<String>,
-    pub exit: Option<i32>,
-}
-
-impl ToolInfo {
-    /// Take what an update tells; what it leaves out stays.
-    pub fn merge(&mut self, new: ToolInfo) {
-        self.place = new.place.or(self.place.take());
-        self.line = new.line.or(self.line);
-        self.error = new.error.or(self.error.take());
-        self.input = new.input.or(self.input.take());
-        self.exit = new.exit.or(self.exit);
-        if !new.output.is_empty() {
-            self.output = new.output;
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub enum Event {
-    Ready { agent: String, can_load: bool, can_image: bool, can_fork: bool },
-    Session { key: String, id: String, resumed: bool },
-    UserText { key: String, text: String },
-    /// History replayed while an earlier thread loads.
-    Replay { key: String, user: bool, text: String },
-    Text { key: String, text: String },
-    Thought { key: String },
-    /// A tool call or its update. An update leaves out what did not change.
-    Tool { key: String, id: String, title: String, kind: String, state: ToolState, info: ToolInfo },
-    Permission { key: String, request: u64, title: String, kind: String, diffs: Vec<DiffView>, choices: Vec<Choice> },
-    /// The agent asks the user questions with choices; `Cmd::Reply` answers them (ACT-4).
-    Question { key: String, request: u64, questions: Vec<Question> },
-    /// A shell command was blocked by policy.
-    Blocked { key: String, title: String },
-    TurnEnd { key: String, stop: String },
-    Error { key: Option<String>, text: String },
-    /// The agent cannot make the fork of `key` at all: it does not fork, or it has no read-only mode
-    /// for a read-only fork (ASIDE-6).
-    Refused { key: String, text: String },
-    Exited { text: String },
-    /// The slash commands of the agent: name, description, and the hint of its input.
-    Commands { list: Vec<Command> },
-}
-
-/// A slash command of the agent.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Command {
-    pub name: String,
-    pub description: String,
-    /// What to type after the name, when the command takes input.
-    pub hint: Option<String>,
 }
 
 pub struct AgentHandle {

@@ -1,33 +1,37 @@
 //! Note to spec (docs/zendo/note-to-spec.md): `[ → spec ]` and `s` give the agent the task to turn
 //! a note into specifications.
-
 use crate::common;
+use crate::common::file_act;
+use crate::common::session_key;
 use common::{app, ctrl, draw, key, repo, select_open_document, typ, until};
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
-use zendo::core::app::{
-    Chip, ComposerMsg, ComposerOut, Focus, Item, Mode, files, info, session_key, spec_question,
-    version,
-};
+use zendo::core::app::query;
+use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
+use zendo::core::shared::session;
 use zendo::core::terms_io::choice;
-use zendo::core::{agent, app as core_app, editor, library, titles, transcript};
+use zendo::core::{agent, app as core_app, editor, titles, transcript};
 use zendo::runtime::Driver as App;
-use zendo::session;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";
 const DESIGN: &str = "docs/design.md";
 const BUTTON: &str = "[ → spec ]";
 
+/// The question in the chat for the note `rel`, as the user sees it in the chat input.
+fn spec_question(rel: &str) -> String {
+    format!("Turn {rel} into specifications: update the ones that cover it, or write new ones.")
+}
+
 /// The questions of the user in the chat of the active agent session.
 fn asked(a: &App) -> Vec<String> {
-    asked_in(a, a.state.session)
+    asked_in(a, query::state(a).session)
 }
 
 /// The questions of the user in the chat of agent session `n`.
 fn asked_in(a: &App, n: usize) -> Vec<String> {
-    a.agent
+    query::agent(a)
         .threads()
         .get(&session_key(n))
         .map_or(Vec::new(), |t| {
@@ -154,9 +158,9 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     typ(&mut a, "first question");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of each turn", |a| {
-        a.agent.threads().values().all(|t| t.busy.is_none())
-            && a.state
-                .session(&a.cfg.threads_key(), &session_key(0))
+        query::agent(a).threads().values().all(|t| t.busy.is_none())
+            && query::state(a)
+                .session(&query::cfg(a).threads_key(), &session_key(0))
                 .is_some()
     })
     .await;
@@ -166,17 +170,17 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     a.switch_session(0);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    assert_eq!(a.state.session, 2, "the lowest free session");
+    assert_eq!(query::state(&a).session, 2, "the lowest free session");
     let q = asked_in(&a, 2);
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
     assert_eq!(
-        a.agent.chat().composer(1).input().text(),
+        query::agent(&a).chat().composer(1).input().text(),
         "draft",
         "the draft of session 1 stays"
     );
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(NOTE)),
         "the note stays open"
     );
@@ -215,10 +219,10 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     }));
     s_on_note(&mut a);
     assert!(
-        a.agent.titles().keeps_name(float),
+        query::agent(&a).titles().keeps_name(float),
         "the task in the input names the file: it keeps its name"
     );
-    assert_eq!(a.state.session, 0, "the active session");
+    assert_eq!(query::state(&a).session, 0, "the active session");
     let text = info::composer(&a).input().text();
     assert!(
         text.starts_with(&format!("/new {}", spec_question(NOTE))) && text.ends_with("\ndraft"),
@@ -238,7 +242,11 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
         !info::composer(&a).has_context(),
         "no context apart from the task"
     );
-    assert_eq!(a.focus, Focus::Claude, "the chat input has the focus");
+    assert_eq!(
+        query::focus(&a),
+        Focus::Claude,
+        "the chat input has the focus"
+    );
     assert!(
         asked(&a).is_empty(),
         "nothing goes to the agent: {:?}",
@@ -258,9 +266,8 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 
 /// The user takes `/new` away to ask in this thread: `s` still adds no second task.
 fn s_adds_no_second_task_without_new(a: &mut App) {
-    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else {
-        panic!("the text of the input")
-    };
+    let text = info::composer(a).input().text().to_string();
+    a.composer(ComposerMsg::TakeText);
     a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
     let without_new = info::composer(a).input().text();
     assert!(
@@ -284,13 +291,10 @@ fn the_next_question_goes_without_the_task(a: &mut App) {
     );
     a.focus_on(Focus::Claude);
     typ(a, "another question");
-    let [ComposerOut::Question(q)] = &a.composer(ComposerMsg::TakeQuestion(Default::default()))[..]
-    else {
-        panic!("the question")
-    };
-    let q = q.clone();
+    let q = info::composer(a).input().text().to_string();
+    a.composer(ComposerMsg::TakeQuestion(Default::default()));
     assert!(
-        q.text == "another question" && !info::composer(a).has_context(),
+        q == "another question" && !info::composer(a).has_context(),
         "the next question goes alone: {q:?}"
     );
 }
@@ -325,7 +329,10 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| a.agent.cli().running(0)).await;
+    until(&mut a, "Claude Code runs", |a| {
+        query::agent(a).cli().running(0)
+    })
+    .await;
     a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
@@ -337,7 +344,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     }));
     s_on_note(&mut a);
     assert!(
-        !a.agent.titles().keeps_name(float),
+        !query::agent(&a).titles().keeps_name(float),
         "no task names the file: a title can still rename it"
     );
     assert_eq!(
@@ -347,11 +354,14 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     );
     assert!(info::composer(&a).is_blank());
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
-    let said = a.agent.threads().get(&session_key(0)).is_some_and(|t| {
-        t.items
-            .iter()
-            .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
-    });
+    let said = query::agent(&a)
+        .threads()
+        .get(&session_key(0))
+        .is_some_and(|t| {
+            t.items
+                .iter()
+                .any(|i| matches!(i, Item::Info(s) if s.contains("open in zendo-mock-cli")))
+        });
     assert!(said, "zendo says why");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
@@ -377,9 +387,13 @@ async fn task_in_a_session_with_a_worktree(name: &str) -> (PathBuf, App) {
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    assert_eq!(a.state.session, 1, "the free session with the lowest id");
+    assert_eq!(
+        query::state(&a).session,
+        1,
+        "the free session with the lowest id"
+    );
     until(&mut a, "the end of each turn", |a| {
-        a.agent.threads().values().all(|t| t.busy.is_none())
+        query::agent(a).threads().values().all(|t| t.busy.is_none())
     })
     .await;
     (root, a)
@@ -395,9 +409,12 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     typ(&mut a, "Another note.");
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().float().is_none(), "the float is closed");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "the float is closed"
+    );
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&note),
         "the screen behind the float shows the note again"
     );
@@ -406,13 +423,16 @@ async fn the_note_of_the_user_stays_after_a_float_and_a_rename() {
         note,
         "a question still names the note of the user"
     );
+    // The user renames the note in the file tree: its question, the new name, `enter`.
     let moved = root.join("docs/notes/2026-11-17-green-tea.md");
-    fs::rename(&note, &moved).unwrap();
-    a.files(library::Msg::Moved {
-        old: note.clone(),
-        new: moved.clone(),
-    });
-    assert_eq!(a.docs.library_view().current, Some(&moved));
+    file_act(&mut a, note.strip_prefix(&root).unwrap().to_path_buf(), 'r');
+    for _ in 0..60 {
+        key(&mut a, KeyCode::Backspace);
+    }
+    typ(&mut a, "2026-11-17-green-tea.md");
+    key(&mut a, KeyCode::Enter);
+    a.tick();
+    assert_eq!(query::docs(&a).library_view().current, Some(&moved));
     assert_eq!(
         version::session_path(&a, &moved),
         moved,
@@ -445,7 +465,7 @@ async fn the_task_names_the_note_where_it_is() {
         "no version of the other checkout:\n{prompt}"
     );
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(NOTE)),
         "the note pane shows the note of the user"
     );
@@ -454,7 +474,7 @@ async fn the_task_names_the_note_where_it_is() {
     typ(&mut a, "and now?");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "two questions and the end of the turns", |a| {
-        asked(a).len() == 2 && a.agent.threads().values().all(|t| t.busy.is_none())
+        asked(a).len() == 2 && query::agent(a).threads().values().all(|t| t.busy.is_none())
     })
     .await;
     assert!(
@@ -465,7 +485,7 @@ async fn the_task_names_the_note_where_it_is() {
     a.open_file(root.join(DESIGN));
     a.open_file(root.join(NOTE));
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(&old)),
         "the version of the session"
     );
@@ -483,8 +503,7 @@ fn float_with_a_line(a: &mut App, root: &Path) {
 /// Save the note of the float and click `[ → spec ]`. The file of the note.
 fn click_spec_in_the_float(a: &mut App) -> PathBuf {
     a.save();
-    let note = a
-        .docs
+    let note = query::docs(a)
         .writer()
         .path()
         .cloned()
@@ -519,9 +538,12 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
         screen.join("\n")
     );
     let note = click_spec_in_the_float(&mut a);
-    assert!(a.docs.writer().float().is_none(), "the float is closed");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "the float is closed"
+    );
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&note),
         "the note pane shows the note"
     );
@@ -543,7 +565,7 @@ async fn the_float_sends_the_note_to_spec_at_the_click() {
         .collect();
     assert_eq!(notes, slice::from_ref(&note), "the file keeps its name");
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&note),
         "the note pane shows the note"
     );
@@ -571,10 +593,17 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     a.agent_msg(agent::Msg::Terms(choice::Msg::View(Some(0))));
     a.agent_msg(agent::Msg::Terms(choice::Msg::Pane(Some(0))));
     click(&mut a, x + 3, y);
-    assert!(a.docs.writer().float().is_none(), "the float is closed");
-    assert_eq!(a.agent.cli().view(), None, "the full screen is closed");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "the float is closed"
+    );
     assert_eq!(
-        a.agent.cli().pane(),
+        query::agent(&a).cli().view(),
+        None,
+        "the full screen is closed"
+    );
+    assert_eq!(
+        query::agent(&a).cli().pane(),
         None,
         "the chat shows, not the terminal in its place"
     );
@@ -596,19 +625,27 @@ async fn a_late_title_changes_only_the_note() {
     let note = click_spec_in_the_float(&mut a);
     a.open_file(root.join(DESIGN));
     a.focus_on(Focus::Note);
-    let before = (a.state.session, a.docs.writer().mode(), asked(&a).len());
+    let before = (
+        query::state(&a).session,
+        query::docs(&a).writer().mode(),
+        asked(&a).len(),
+    );
     until(&mut a, "the title of the note", |_| titled(&note)).await;
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&root.join(DESIGN)),
         "the open document stays"
     );
     assert_eq!(
-        (a.state.session, a.docs.writer().mode(), asked(&a).len()),
+        (
+            query::state(&a).session,
+            query::docs(&a).writer().mode(),
+            asked(&a).len()
+        ),
         before,
         "the session, the mode and the chat stay"
     );
-    assert_eq!(a.focus, Focus::Note, "the focus stays");
+    assert_eq!(query::focus(&a), Focus::Note, "the focus stays");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -625,14 +662,15 @@ async fn a_late_title_goes_into_the_open_editor() {
     float_with_a_line(&mut a, &root);
     let note = click_spec_in_the_float(&mut a);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
+
     for _ in 0..5 {
         key(&mut a, KeyCode::Down);
     }
     key(&mut a, KeyCode::End);
     typ(&mut a, " More.");
     until(&mut a, "the title of the note", |_| titled(&note)).await;
-    let text = a.docs.writer().editor().text();
+    let text = query::docs(&a).writer().editor().text();
     assert!(
         text.starts_with("# Mock title of 1 lines")
             && text.trim_end().ends_with("Only one line. More."),
@@ -653,14 +691,16 @@ async fn a_note_that_goes_to_spec_after_esc_keeps_its_name() {
     let mut a = app(&root);
     float_with_a_line(&mut a, &root);
     a.save();
-    let note = a
-        .docs
+    let note = query::docs(&a)
         .writer()
         .path()
         .cloned()
         .expect("the file of the note");
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.writer().float().is_none(), "the float is closed");
+    assert!(
+        query::docs(&a).writer().float().is_none(),
+        "the float is closed"
+    );
     a.open_file(note.clone());
     s_on_note(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
@@ -691,14 +731,19 @@ async fn a_late_title_does_not_replace_the_title_of_a_note_that_went_to_spec() {
         key(&mut a, KeyCode::Enter);
     }
     until(&mut a, "the title of 3 lines", |a| {
-        a.docs.writer().editor().lines[0] == "# Mock title of 3 lines"
+        query::docs(a).writer().editor().lines[0] == "# Mock title of 3 lines"
     })
     .await;
     typ(&mut a, "Four.");
     let note = click_spec_in_the_float(&mut a);
     assert_eq!(asked(&a).len(), 1, "the task went");
     // The question for a title at the close runs, and then its answer is in.
-    let titling = |a: &App| a.agent.jobs().job().is_some_and(|j| j.title.is_some());
+    let titling = |a: &App| {
+        query::agent(a)
+            .jobs()
+            .job()
+            .is_some_and(|j| j.title.is_some())
+    };
     until(&mut a, "the title runs", titling).await;
     until(&mut a, "the end of the title", |a| !titling(a)).await;
     let text = fs::read_to_string(&note).unwrap();
@@ -762,9 +807,8 @@ async fn a_task_without_its_instructions_is_put_again() {
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
     let label = info::composer(&a).chips()[0].label.clone();
-    let [ComposerOut::Text(text)] = &a.composer(ComposerMsg::TakeText)[..] else {
-        panic!("the text of the input")
-    };
+    let text = info::composer(&a).input().text().to_string();
+    a.composer(ComposerMsg::TakeText);
     let bare = text.replace(&label, "");
     a.composer(ComposerMsg::TypeStr(bare));
     s_on_note(&mut a);

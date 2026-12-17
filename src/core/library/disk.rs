@@ -2,10 +2,10 @@
 //! zendo.
 use super::{Library, Out};
 use crate::core::shared::Changed;
-use crate::docs::disk::{Seen, StructureNow};
-use crate::docs::tree::worktree;
-use crate::docs::{disk, structure};
-use crate::setup::state::DEFAULT_PROMPT;
+use crate::core::shared::disk::{Look, Seen, Stamp, StructureNow};
+use crate::core::shared::state::DEFAULT_PROMPT;
+use crate::core::shared::structure::Structure;
+use crate::text::worktree;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ impl Library {
                 if now.issues > 0 {
                     said = Out::flash(format!(
                         "{}: {} thing(s) zendo does not understand · zendo doctor --fix",
-                        structure::FILE,
+                        Structure::FILE,
                         now.issues
                     ));
                 }
@@ -31,7 +31,7 @@ impl Library {
                 self.structure_error = Some(e.lines().next().unwrap_or("").to_string());
                 said = Out::flash(format!(
                     "{} does not parse · zendo doctor --fix",
-                    structure::FILE
+                    Structure::FILE
                 ));
             }
             None => {
@@ -171,10 +171,10 @@ impl Library {
 
     /// The look `look` at the disk goes with the notes folder, the open document and the number of
     /// the next look.
-    pub(super) fn look(&mut self, look: disk::Look) -> Out {
+    pub(super) fn look(&mut self, look: Look) -> Out {
         let number = self.next_look();
         let (notes, open) = (self.store.dir.clone(), self.current.clone());
-        let look = disk::Look {
+        let look = Look {
             notes,
             open,
             number,
@@ -232,7 +232,7 @@ impl Watch {
     fn seen(
         &mut self,
         notes: (usize, Option<SystemTime>),
-        backups: &BTreeMap<PathBuf, disk::Stamp>,
+        backups: &BTreeMap<PathBuf, Stamp>,
     ) -> bool {
         let first = self.notes.1.is_none() && self.notes.0 == 0;
         let ended = self.busy.iter().any(|file| !backups.contains_key(file));

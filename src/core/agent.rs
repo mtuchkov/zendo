@@ -12,8 +12,8 @@ pub use cmd::Cmd;
 pub use event::Heard;
 
 use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads, ViewMsg, ViewOut};
-use crate::agent;
-use crate::agent::api::Api;
+use crate::core::shared::agent;
+use crate::core::shared::agent::api::Api;
 use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
 use crate::core::images::ImageNames;
 use crate::core::link::AgentLink;
@@ -312,7 +312,7 @@ impl Agent {
     /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
     /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
     fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
-        use crate::agent::{Attachment, Cmd};
+        use crate::core::shared::agent::{Attachment, Cmd};
         use crate::core::images::{IMAGE_PROMPT, Out as Images};
         let send = |cmd| Msg::Link(link::Msg::Send(cmd));
         match o {

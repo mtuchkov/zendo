@@ -4,10 +4,11 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
-use crate::board::{How, Journal, Place};
+use crate::board::{Journal, Place};
 use crate::core::app;
 use crate::core::app::{BoardAsk, Msg};
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
+use crate::core::shared::board::How;
 use std::process;
 
 /// The claims of one ask that this zendo won, for each session.
@@ -15,6 +16,10 @@ pub(super) type Won = Vec<(usize, Vec<String>)>;
 
 /// Does one ask on the journal in a folder: `ask`, or a fake of a test.
 pub(super) type Does = Box<dyn FnMut(&Path, BoardAsk) -> Won + Send>;
+
+/// The answers of one batch: the messages of the board link, and the failure of the guard when
+/// the batch panicked, which goes after them (COMMAND-10).
+pub(super) type Batch = (Vec<Link>, Option<Msg>);
 
 /// The place in the journal after the lines that the board got, and its folder.
 type At = (PathBuf, Place);
@@ -36,49 +41,42 @@ impl Cursor {
         Self { at: None, does }
     }
 
-    /// The asks of one batch in their order, then one read of the journal: the messages for the
-    /// board link, the new lines first, then the answer of each ask. A batch that panics answers
-    /// each of its asks that it failed, with what the board takes twice (`BoardAsk::again`), and
-    /// the failure of the command once; the place stays where it was (COMMAND-2, FAIL-1).
-    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
+    /// The asks of one batch in their order, then one read of the journal: the messages of the
+    /// board link, the new lines first, then the answer of each ask, which the sink of the board
+    /// wraps (ADR 0043, COMP-6). A batch that panics answers each of its asks that
+    /// it failed, with what the board takes twice (`BoardAsk::again`), and the failure of the
+    /// command once, which the guard gives (COMMAND-10); the place stays where it was (COMMAND-2,
+    /// FAIL-1).
+    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Batch {
         let Some(first) = asks.first() else {
-            return Vec::new();
+            return (Vec::new(), None);
         };
         let named = app::Cmd::agent(first.clone());
-        let failed: Vec<Msg> = asks
+        let failed: Vec<Link> = asks
             .iter()
-            .map(|a| {
-                link(Link::Failed {
-                    ticket: a.ticket,
-                    again: a.ask.again(),
-                })
+            .map(|a| Link::Failed {
+                ticket: a.ticket,
+                again: a.ask.again(),
             })
             .collect();
         match catch_unwind(AssertUnwindSafe(|| self.run(asks))) {
-            Ok(messages) => messages,
-            Err(panic) => failed
-                .into_iter()
-                .chain([super::guard::failure(&named, panic.as_ref())])
-                .collect(),
+            Ok(links) => (links, None),
+            Err(panic) => (failed, Some(super::guard::failure(&named, panic.as_ref()))),
         }
     }
 
-    fn run(&mut self, asks: Vec<Ask>) -> Vec<Msg> {
+    /// The asks of one batch, then one read of the journal: the messages of the board link only
+    /// (ADR 0043, COMP-6).
+    fn run(&mut self, asks: Vec<Ask>) -> Vec<Link> {
         let dir = asks.last().map(|a| a.dir.clone()).unwrap_or_default();
-        let done: Vec<Msg> = asks
+        let done: Vec<Link> = asks
             .into_iter()
-            .map(|a| {
-                link(Link::Done {
-                    ticket: a.ticket,
-                    won: (self.does)(&a.dir, a.ask),
-                })
+            .map(|a| Link::Done {
+                ticket: a.ticket,
+                won: (self.does)(&a.dir, a.ask),
             })
             .collect();
-        read(&mut self.at, dir)
-            .map(link)
-            .into_iter()
-            .chain(done)
-            .collect()
+        read(&mut self.at, dir).into_iter().chain(done).collect()
     }
 }
 
@@ -133,11 +131,6 @@ pub(super) fn ask(dir: &Path, ask: BoardAsk) -> Won {
             Vec::new()
         }
     }
-}
-
-/// The message of the board link, which the root and the agent group pass down to it (COMP-6).
-fn link(msg: Link) -> Msg {
-    Msg::agent(msg)
 }
 
 #[cfg(test)]

@@ -1,10 +1,13 @@
 //! What the end of a draw tells the core.
 use super::super::tests::{Flushes, Odd, WITHIN, held};
 use super::{Duration, Executor, Msg, Redraw, Screen, Terminal, TestBackend, Writes, clock, draw, frame, shown, written};
-use crate::{agent, telemetry};
+use crate::core::shared::agent;
+use crate::telemetry;
 use crate::core::app;
-use crate::core::app::{chat, count, info, step};
+use crate::core::agent as core_agent;
+use crate::core::app::{ViewMsg, count, info, step};
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::agent_in;
 use crate::runtime::{frames, perform, test_folder};
 use ratatui::{backend, buffer};
 use ratatui::buffer::Buffer;
@@ -53,9 +56,9 @@ async fn the_frame_after_messages_lays_its_rows_first() {
     let mut app = tests::app();
     let at = clock::now();
     step::update(&mut app, Msg::Resize { width: 120, height: 40 }, at);
-    step::run(&mut app, chat::toggle_chat);
+    step::update(&mut app, Msg::agent(core_agent::Msg::View(ViewMsg::Open)), at);
     let key = info::key(&app);
-    app.agent.threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
+    agent_in(&mut app).threads_mut().entry_in_test(&key).push(app::Item::Agent("An answer.".into()), at.instant);
     step::update(&mut app, Msg::Tick, at);
     step::update(&mut app, Msg::agent(agent::Event::Error { key: Some(key), text: "Oops".into() }), at);
     let (results, _answers) = mpsc::unbounded_channel();

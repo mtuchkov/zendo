@@ -1,12 +1,12 @@
 //! The font list of the theme picker (docs/zendo/fonts-tip.md): the list, the font that it sets by
 //! the recipe of the terminal, and the tip without a recipe.
-
 use crate::common;
 use common::{draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Item, Mode};
 use zendo::runtime;
 use zendo::runtime::Driver as App;
@@ -76,12 +76,12 @@ const LINE: &str = "file = \"$ROOT/term.conf\"\nprefix = \"font\"\nline = \"font
 
 fn picker(a: &mut App) -> String {
     key(a, KeyCode::Char('t'));
-    assert!(a.picker.open());
+    assert!(query::picker(a).open());
     draw(a, 160, 40).join("\n")
 }
 
 fn users(a: &App) -> usize {
-    a.agent.threads().get(CHAT_KEY).map_or(0, |t| {
+    query::agent(a).threads().get(CHAT_KEY).map_or(0, |t| {
         t.items
             .iter()
             .filter(|i| matches!(i, Item::User(_)))
@@ -136,7 +136,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
         fs::read_to_string(root.join("term.conf")).unwrap(),
         "theme = dark\nfont = Iosevka Term\n"
     );
-    assert!(a.picker.open(), "the picker stays open");
+    assert!(query::picker(&a).open(), "the picker stays open");
     assert!(
         draw(&mut a, 160, 40)
             .join("\n")
@@ -200,7 +200,7 @@ fn a_failed_recipe_names_doctor_in_the_flash_line() {
     picker(&mut a);
     key(&mut a, KeyCode::Char('f'));
     key(&mut a, KeyCode::Enter);
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         flash.contains("term.conf") && flash.contains("zendo doctor --fix --agent"),
         "{flash}"
@@ -224,6 +224,6 @@ fn zendo_works_without_the_fonts() {
         "{s}"
     );
     key(&mut a, KeyCode::Enter);
-    assert_eq!(a.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Read);
     let _ = fs::remove_dir_all(&root);
 }

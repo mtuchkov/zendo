@@ -7,17 +7,18 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 <!-- summary -->
 | Key | Count |
 | --- | ---: |
-| `graph_cross_edges` | 1230 |
+| `graph_cross_edges` | 979 |
 | `graph_core_cross_edges` | 630 |
-| `graph_split_structs` | 64 |
-| `graph_foreign_reads` | 416 |
-| `graph_core_to_io` | 371 |
-| `tea_components_without_shape` | 23 |
+| `graph_split_structs` | 61 |
+| `graph_foreign_reads` | 339 |
+| `graph_core_to_io` | 0 |
+| `tea_components_without_shape` | 22 |
 | `tea_edges_past_the_parent` | 183 |
 | `tea_flat_messages` | 27 |
 | `tea_components_without_alone_test` | 5 |
-| `tea_runtime_past_update` | 38 |
-| `governance_exceptions` | 101 |
+| `tea_runtime_past_update` | 0 |
+| `tea_tests_past_update` | 0 |
+| `governance_exceptions` | 99 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -26,78 +27,73 @@ An edge is the number of distinct pairs of nodes, of all kinds.
 
 ```mermaid
 graph LR
+    agent[agent] -->|27| core[core]
     agent[agent] -->|2| mcp[mcp]
-    agent[agent] -->|1| setup[setup]
     agent[agent] -->|1| text[text]
     atomic[atomic] -->|1| setup[setup]
     bin[bin] -->|4| runtime[runtime]
     board[board] -->|1| atomic[atomic]
-    board[board] -->|3| core[core]
+    board[board] -->|22| core[core]
     board[board] -->|1| procs[procs]
-    core[core] -->|55| agent[agent]
-    core[core] -->|22| board[board]
-    core[core] -->|104| docs[docs]
-    core[core] -->|133| keys[keys]
-    core[core] -->|44| lsp[lsp]
-    core[core] -->|3| procs[procs]
+    board[board] -->|3| text[text]
+    core[core] -->|135| keys[keys]
     core[core] -->|5| responsiveness[responsiveness]
-    core[core] -->|43| session[session]
-    core[core] -->|98| setup[setup]
-    core[core] -->|2| telemetry[telemetry]
-    core[core] -->|264| text[text]
+    core[core] -->|318| text[text]
     docs[docs] -->|3| atomic[atomic]
-    docs[docs] -->|1| core[core]
+    docs[docs] -->|13| core[core]
     docs[docs] -->|2| repo[repo]
-    docs[docs] -->|4| setup[setup]
+    docs[docs] -->|2| setup[setup]
     docs[docs] -->|9| text[text]
+    lsp[lsp] -->|28| core[core]
     lsp[lsp] -->|2| procs[procs]
     main[main] -->|1| atomic[atomic]
-    main[main] -->|5| board[board]
-    main[main] -->|7| core[core]
+    main[main] -->|4| board[board]
+    main[main] -->|11| core[core]
     main[main] -->|1| keys[keys]
     main[main] -->|1| mcp[mcp]
     main[main] -->|2| repo[repo]
     main[main] -->|10| runtime[runtime]
-    main[main] -->|33| setup[setup]
+    main[main] -->|29| setup[setup]
     main[main] -->|1| tea_demo[tea_demo]
     main[main] -->|1| telemetry[telemetry]
-    mcp[mcp] -->|6| board[board]
+    main[main] -->|2| text[text]
+    mcp[mcp] -->|5| board[board]
     mcp[mcp] -->|3| core[core]
     mcp[mcp] -->|1| setup[setup]
+    mcp[mcp] -->|1| text[text]
+    procs[procs] -->|3| core[core]
+    responsiveness[responsiveness] -->|4| core[core]
     responsiveness[responsiveness] -->|3| keys[keys]
-    responsiveness[responsiveness] -->|4| telemetry[telemetry]
-    runtime[runtime] -->|10| agent[agent]
+    runtime[runtime] -->|4| agent[agent]
     runtime[runtime] -->|17| atomic[atomic]
-    runtime[runtime] -->|6| board[board]
-    runtime[runtime] -->|390| core[core]
-    runtime[runtime] -->|93| docs[docs]
-    runtime[runtime] -->|8| lsp[lsp]
+    runtime[runtime] -->|4| board[board]
+    runtime[runtime] -->|479| core[core]
+    runtime[runtime] -->|21| docs[docs]
+    runtime[runtime] -->|4| lsp[lsp]
     runtime[runtime] -->|2| music[music]
     runtime[runtime] -->|2| procs[procs]
     runtime[runtime] -->|3| repo[repo]
-    runtime[runtime] -->|3| session[session]
-    runtime[runtime] -->|32| setup[setup]
+    runtime[runtime] -->|2| session[session]
+    runtime[runtime] -->|27| setup[setup]
     runtime[runtime] -->|4| telemetry[telemetry]
-    runtime[runtime] -->|35| text[text]
-    session[session] -->|2| core[core]
+    runtime[runtime] -->|51| text[text]
+    session[session] -->|21| core[core]
     session[session] -->|1| mcp[mcp]
     session[session] -->|1| setup[setup]
-    session[session] -->|1| text[text]
-    setup[setup] -->|4| agent[agent]
+    session[session] -->|4| text[text]
     setup[setup] -->|20| atomic[atomic]
-    setup[setup] -->|2| core[core]
-    setup[setup] -->|10| docs[docs]
+    setup[setup] -->|52| core[core]
+    setup[setup] -->|5| docs[docs]
     setup[setup] -->|6| keys[keys]
-    setup[setup] -->|18| lsp[lsp]
+    setup[setup] -->|5| lsp[lsp]
     setup[setup] -->|1| music[music]
     setup[setup] -->|6| repo[repo]
     setup[setup] -->|1| runtime[runtime]
-    setup[setup] -->|2| session[session]
-    setup[setup] -->|2| text[text]
-    telemetry[telemetry] -->|1| keys[keys]
+    setup[setup] -->|9| text[text]
+    telemetry[telemetry] -->|3| core[core]
     telemetry[telemetry] -->|1| setup[setup]
-    text[text] -->|17| core[core]
-    text[text] -->|3| docs[docs]
+    text[text] -->|21| core[core]
+    text[text] -->|1| docs[docs]
     text[text] -->|1| setup[setup]
 ```
 
@@ -113,57 +109,61 @@ graph LR
     agent[agent] -->|9| link[link]
     agent[agent] -->|3| names[names]
     agent[agent] -->|6| root[root]
-    agent[agent] -->|10| shared[shared]
+    agent[agent] -->|18| shared[shared]
     agent[agent] -->|10| side_chats[side_chats]
     agent[agent] -->|9| terms_io[terms_io]
     agent[agent] -->|3| titles[titles]
     agent[agent] -->|14| transcript[transcript]
     agent_log[agent_log] -->|1| shared[shared]
-    background[background] -->|2| shared[shared]
+    background[background] -->|6| shared[shared]
     base_pick[base_pick] -->|3| shared[shared]
-    board_link[board_link] -->|1| shared[shared]
-    chat_input[chat_input] -->|23| shared[shared]
-    conflicts[conflicts] -->|4| shared[shared]
+    board_link[board_link] -->|12| shared[shared]
+    chat_input[chat_input] -->|44| shared[shared]
+    conflicts[conflicts] -->|8| shared[shared]
     docs[docs] -->|12| conflicts[conflicts]
-    docs[docs] -->|14| editor[editor]
-    docs[docs] -->|9| find[find]
-    docs[docs] -->|19| library[library]
+    docs[docs] -->|18| editor[editor]
+    docs[docs] -->|10| find[find]
+    docs[docs] -->|20| library[library]
     docs[docs] -->|4| logs[logs]
     docs[docs] -->|5| root[root]
-    docs[docs] -->|21| shared[shared]
+    docs[docs] -->|24| shared[shared]
     docs[docs] -->|8| tabs[tabs]
-    docs[docs] -->|11| tree[tree]
-    docs[docs] -->|7| work[work]
+    docs[docs] -->|12| tree[tree]
+    docs[docs] -->|8| work[work]
     docs[docs] -->|18| writes[writes]
     editor[editor] -->|2| root[root]
     editor[editor] -->|6| shared[shared]
-    find[find] -->|4| shared[shared]
+    find[find] -->|30| shared[shared]
     jobs[jobs] -->|3| meta[meta]
     jobs[jobs] -->|6| recaps[recaps]
     jobs[jobs] -->|3| reviews[reviews]
     jobs[jobs] -->|3| root[root]
     jobs[jobs] -->|1| shared[shared]
-    library[library] -->|35| shared[shared]
+    library[library] -->|54| shared[shared]
+    link[link] -->|12| shared[shared]
     link_open[link_open] -->|5| shared[shared]
-    lsp[lsp] -->|1| shared[shared]
+    lsp[lsp] -->|17| shared[shared]
     names[names] -->|2| shared[shared]
-    pointer[pointer] -->|1| shared[shared]
+    nav[nav] -->|8| shared[shared]
+    pointer[pointer] -->|2| shared[shared]
     recaps[recaps] -->|3| shared[shared]
-    root[root] -->|126| agent[agent]
+    rekey[rekey] -->|4| shared[shared]
+    root[root] -->|127| agent[agent]
     root[root] -->|6| agent_log[agent_log]
-    root[root] -->|13| attention[attention]
-    root[root] -->|15| background[background]
-    root[root] -->|11| base_pick[base_pick]
+    root[root] -->|14| attention[attention]
+    root[root] -->|16| background[background]
+    root[root] -->|10| base_pick[base_pick]
     root[root] -->|9| board_link[board_link]
     root[root] -->|33| chat_input[chat_input]
     root[root] -->|12| codex_trust[codex_trust]
     root[root] -->|6| conflicts[conflicts]
     root[root] -->|5| copies[copies]
-    root[root] -->|168| docs[docs]
+    root[root] -->|169| docs[docs]
     root[root] -->|146| editor[editor]
+    root[root] -->|6| ending[ending]
     root[root] -->|3| find[find]
-    root[root] -->|11| fonts[fonts]
-    root[root] -->|5| help[help]
+    root[root] -->|12| fonts[fonts]
+    root[root] -->|6| help[help]
     root[root] -->|7| hold[hold]
     root[root] -->|1| images[images]
     root[root] -->|13| jobs[jobs]
@@ -174,35 +174,36 @@ graph LR
     root[root] -->|2| logs[logs]
     root[root] -->|26| lsp[lsp]
     root[root] -->|7| meta[meta]
-    root[root] -->|10| music[music]
+    root[root] -->|11| music[music]
     root[root] -->|3| names[names]
     root[root] -->|27| nav[nav]
-    root[root] -->|24| picker[picker]
-    root[root] -->|16| pointer[pointer]
+    root[root] -->|25| picker[picker]
+    root[root] -->|17| pointer[pointer]
     root[root] -->|6| recaps[recaps]
-    root[root] -->|18| rekey[rekey]
+    root[root] -->|19| rekey[rekey]
     root[root] -->|4| reviews[reviews]
-    root[root] -->|223| shared[shared]
+    root[root] -->|378| shared[shared]
     root[root] -->|8| side[side]
     root[root] -->|21| side_chats[side_chats]
-    root[root] -->|9| status[status]
+    root[root] -->|7| status[status]
     root[root] -->|7| syntax_ask[syntax_ask]
     root[root] -->|12| tabs[tabs]
     root[root] -->|20| terms_io[terms_io]
-    root[root] -->|10| tips[tips]
+    root[root] -->|11| tips[tips]
     root[root] -->|8| titles[titles]
     root[root] -->|56| transcript[transcript]
     root[root] -->|3| tree[tree]
-    root[root] -->|8| version[version]
+    root[root] -->|9| version[version]
     root[root] -->|10| watch_limit[watch_limit]
     root[root] -->|3| work[work]
     root[root] -->|6| writes[writes]
-    side_chats[side_chats] -->|4| shared[shared]
-    tabs[tabs] -->|8| shared[shared]
-    terms_io[terms_io] -->|3| shared[shared]
+    side_chats[side_chats] -->|5| shared[shared]
+    tabs[tabs] -->|16| shared[shared]
+    terms_io[terms_io] -->|18| shared[shared]
     transcript[transcript] -->|1| root[root]
-    transcript[transcript] -->|34| shared[shared]
-    work[work] -->|5| shared[shared]
+    transcript[transcript] -->|45| shared[shared]
+    tree[tree] -->|15| shared[shared]
+    work[work] -->|11| shared[shared]
     writes[writes] -->|6| shared[shared]
 ```
 
@@ -232,9 +233,9 @@ Read it before you add or move a component: each component of `src/core` under i
   - **base_pick**: model `BasePick`; messages `Msg`; out-messages `Out`; parent `root`
   - **codex_trust**: model `CodexTrust`; messages `Msg`; out-messages `Out`; parent `root`
   - **copies**: model `Copies`; messages `Msg`; out-messages `Out`; parent `root`
-  - **docs**: model `Docs`, `LargeDocs`; messages `FieldMsg`, `Msg`; out-messages `Out`; parent `root`
+  - **docs**: model `Docs`, `LargeDocs`; messages `FieldMsg`, `Msg`, `PlainMsg`; out-messages `Out`; parent `root`
     - **conflicts**: model `Conflicts`; messages `Msg`; out-messages `Out`; parent `docs`
-    - **editor**: model `Document`, `Writer`; messages `Msg`; out-messages `Out`; parent `docs`
+    - **editor**: model `Document`, `Writer`; messages `Msg`, `PlainMsg`; out-messages `Out`; parent `docs`
     - **find**: model `Find`, `Symbols`; messages `Msg`; out-messages `Out`; parent `docs`
     - **library**: model `Library`, `Peek`; messages `Msg`; out-messages `Out`; parent `docs`
     - **logs**: model `Logs`; messages `Msg`; out-messages `Out`; parent `docs`
@@ -242,6 +243,7 @@ Read it before you add or move a component: each component of `src/core` under i
     - **tree**: model `FileTree`; messages `Msg`; out-messages `Out`; parent `docs`
     - **work**: model `Work`; messages `Msg`; out-messages `Out`; parent `docs`
     - **writes**: model `Writes`; messages `Msg`; out-messages `Out`; parent `docs`
+  - **ending**: model `Ending`; messages `Msg`; out-messages `Out`; parent `root`
   - **fonts**: model `FontTip`; messages `Msg`; out-messages `Out`; parent `root`
   - **help**: model `KeyHelp`; messages `Msg`; out-messages none; parent `root`
   - **key_seq**: model `KeySeq`; messages `Msg`; out-messages none; parent `root`
@@ -265,24 +267,24 @@ The 20 types with the largest fan-out.
 
 | Type | Fan-out | Fan-in | Instability |
 | --- | ---: | ---: | ---: |
-| `runtime::driver::Driver` | 66 | 0 | 1.00 |
-| `core::docs::Docs` | 63 | 91 | 0.41 |
-| `core::agent::Agent` | 56 | 64 | 0.47 |
+| `runtime::driver::Driver` | 76 | 0 | 1.00 |
+| `core::docs::Docs` | 63 | 92 | 0.41 |
+| `core::agent::Agent` | 56 | 65 | 0.46 |
 | `runtime::guard::Asked` | 54 | 1 | 0.98 |
-| `core::library::Library` | 38 | 2 | 0.95 |
-| `core::app::App` | 37 | 156 | 0.19 |
-| `text::markdown::kept::Kept` | 36 | 16 | 0.69 |
+| `core::app::App` | 38 | 157 | 0.19 |
+| `text::markdown::kept::Kept` | 38 | 16 | 0.70 |
+| `core::library::Library` | 37 | 2 | 0.95 |
 | `core::chat_input::composer::Composer` | 35 | 5 | 0.88 |
-| `core::find::Find` | 35 | 4 | 0.90 |
-| `runtime::executor::Executor` | 31 | 6 | 0.84 |
+| `core::find::Find` | 33 | 4 | 0.89 |
+| `runtime::executor::Executor` | 33 | 6 | 0.85 |
 | `runtime::services::Services` | 31 | 2 | 0.94 |
 | `core::app::cmd::Cmd` | 29 | 64 | 0.31 |
-| `core::app::msg::Msg` | 27 | 45 | 0.38 |
+| `core::app::msg::Msg` | 28 | 27 | 0.51 |
 | `core::lsp::Lsp` | 27 | 4 | 0.87 |
 | `core::docs::large::owner::Large` | 26 | 3 | 0.90 |
-| `docs::tree::Tree` | 23 | 1 | 0.96 |
+| `core::shared::tree::Tree` | 23 | 1 | 0.96 |
 | `text::editor::Editor` | 22 | 13 | 0.63 |
-| `core::agent::Msg` | 21 | 55 | 0.28 |
+| `core::agent::Msg` | 21 | 56 | 0.27 |
 | `core::app::chat_view::ChatView` | 21 | 2 | 0.91 |
 | `core::app::shown::Shown` | 20 | 7 | 0.74 |
 
@@ -290,24 +292,24 @@ The 20 types with the largest fan-out.
 
 | Group | Cohesion | Inner | All | Leaving edges by target |
 | --- | ---: | ---: | ---: | --- |
-| `mcp` | 0.00 | 0 | 10 | board: Ctx, Journal, board::fn, board::ids::fn, board::schema::fn, board::tools::fn; core/shared: core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: core::transcript::thread::fn; setup: setup::exe::fn |
-| `main` | 0.05 | 3 | 65 | atomic: atomic::lock::fn; board: Journal, Watch, board::fn, board::ids::fn, board::watch::fn; core/root: App, Config, Config.agent_env, Config.notes_repo, Config.offline, Config.root, Config.user_config, Machine, core::app::conflict::fn, core::app::info::fn, core::app::new::fn; keys: keys::fn; mcp: mcp::fn; repo: Limits, repo::fn; runtime: Restore, Start, runtime::clock::fn, runtime::exit::fn, runtime::fn, runtime::lsp_client::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::terminal::modes::fn, runtime::terminal::start::fn; setup: AgentEnv, AgentEnv.off, AgentEnv.sources, Answers, Command, DoctorFlags, NotesRepo, Owner, Paths, Syncer, Terminal, UserConfig, setup::answers::fn, setup::codex_trust::fn, setup::config::agent_env::fn, setup::config::fn, setup::config::layers::fn, setup::config::move_old::fn, setup::config::paths::fn, setup::config::settings_read::fn, setup::config::trust::fn, setup::doctor::checks::fn, setup::doctor::fonts::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::upgrade::fn, setup::exe::fn, setup::fonts::fn, setup::fonts::recipe::fn, setup::state::fn, setup::sync::fn; tea_demo: tea_demo::runtime::fn; telemetry: Telemetry |
-| `runtime` | 0.35 | 325 | 930 | agent: AgentHandle, Api, Cmd, Event, Question, agent::api::fn, agent::fn; atomic: Locked, Step, atomic::in_place::fn, atomic::lock::fn; board: Beat, How, Journal, board::fn, board::ids::fn; core/agent: Cmd, Msg; core/agent_log: Cmd, Msg; core/attention: Msg, SafeCmd; core/background: Background.list, Cmd, Msg; core/base_pick: Answer, Cmd, Found, Msg; core/board_link: BoardAsk, BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Cmd, Msg; core/chat_input: Cmd, Msg, News, Out; core/codex_trust: Cmd, Msg, Question; core/conflicts: Cmd, Found, News, Side, Version, Versions; core/copies: Cmd, Msg; core/docs: Base, Check, Check.block, Check.first, Check.stamp, Check.sums, Cmd, Docs.moves_waiting, Docs.texts_in_no_file, Docs.writes, Docs.writes_held_by_moves, Draft, Failure, LargeCmd, Msg, News, Saved, Scan, Scan.index, Scan.stamp, Scan.sums, Sized, Stamp, Stamp.file, Stamp.len, Waiting, Written; core/editor: Cmd, Msg, News; core/find: Cmd, News, WorkerCmd; core/fonts: Cmd, Font, Msg, SafeCmd; core/jobs: Cmd, Msg; core/library: Cmd, Msg, News, core::library::new::fn; core/link: Cmd, Find, News, Question; core/link_open: Cmd, LinkAsk, LinkAsk.dirs, LinkAsk.doc, LinkAsk.found, LinkAsk.notes, News, Opening; core/lsp: Key.checkout, Key.language, Looked, LspCmd, News, Run, Run.clone, Run.key, Wanted, Wanted.command, Wanted.limits, Wanted.options, Wanted.run; core/music: Cmd, Msg, Output; core/pointer: Cmd, Msg; core/recaps: Cmd, News; core/rekey: Cmd, FloatButton, KeyTarget, KeysNow, Msg; core/root: App, App.bg, App.cfg, App.docs, App.quit, App.screen, Caret, Caret.block, Caret.color, Cmd, Commands, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, Own, PasteInto, Pointed, SafeCmd, Saved, Setting, Sub, Target, Task, Under, Why, core::app::chat::fn, core::app::cli::fn, core::app::count::fn, core::app::files_apply::fn, core::app::find::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::lsp::fn, core::app::new::fn, core::app::step::fn, core::app::sub::fn, core::app::version::fn, core::app::wake::fn, core::ui::caret::fn; core/shared: At, At.instant, BaseHash, FileOp, Focus, LogFailure, RecapInput, Refusal, Ticket, Visible, Wrap; core/side_chats: Cmd, ForkEdit, Told; core/status: Msg; core/syntax_ask: Cmd, Msg; core/tabs: Cmd, Facts, Files, Files.checkout, Files.tabs, Nested, News; core/terms_io: Msg, News, TermCmd; core/tips: Cmd, Msg; core/transcript: Msg; core/tree: Cmd, Msg, News; core/version: Msg; core/watch_limit: Msg; core/work: Cmd, Diffed, News; core/writes: Cmd, News; docs: Ask, Ask.text, AtBase, BaseSaid, Bases, Bases.dirs, Bases.doc, Bases.home, Bases.notes, Change, ChangeKind, DirAsk, FindRules, Hit, Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Made, Opened, Out, PathQuery, RecapInput, Rev, Scan, Scan.clone, Scan.root, Scan.want, Scanned, Seen, Snippet, Source, Stamp, Store, StructureNow, View, Want, docs::delta::fn, docs::disk::fn, docs::find_member::fn, docs::grep::fn, docs::link_find::fn, docs::notes::fn, docs::notes::sums::fn, docs::search_lines::fn, docs::structure::fn, docs::tree::scan::fn, docs::tree::worktree::fn; lsp: Cmd, Event, Language, Start, lsp::detect::fn, lsp::session::fn; music: Speaker; procs: procs::fn; repo: repo::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write, session::shells::fn; setup: AgentEnv.sources, Answers, Recipes, Sources, Sources.profile, State, Syncer, System, UserConfig, setup::answers::fn, setup::codex_trust::fn, setup::config::agent_env::fn, setup::config::file_choice::fn, setup::config::keys_write::fn, setup::config::layers::fn, setup::config::lsp_choice::fn, setup::config::paths::fn, setup::doctor::upgrade::fn, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn, setup::logs::fn, setup::state::fn, setup::sync::git::fn; telemetry: Telemetry, Telemetry.finish, Telemetry.finish_until, Telemetry.record, Telemetry.tick; text: CodeKinds, CodeKinds.clone, CodeKinds.is_code, Config, DateFormat, Decor, Diff, DiffAsk, DiffAsk.key, DiffAsk.label, DiffAsk.new, DiffAsk.old, DiffAsk.path, DiffAsk.width, Engine, Filled, Found, Highlight, Kept, LineIndex, LineIndex.block, LineIndex.bytes, LineIndex.push, LineIndex.shrink_to_fit, Region, Selection, Selection.chat, Selection.region, Syntaxes, Syntaxes.install, Target, text::clipboard::fn, text::code::fn, text::decor::run::fn, text::highlight::fn, text::link_ref::fn, text::markdown::fn, text::shared::fn, text::syntaxes::fn, text::windows::fn |
-| `responsiveness` | 0.53 | 8 | 15 | keys: Pane, keys::actions::fn; telemetry: Event, Trigger |
+| `mcp` | 0.00 | 0 | 10 | board: Ctx, Journal, board::fn, board::schema::fn, board::tools::fn; core/shared: core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: core::transcript::thread::fn; setup: setup::exe::fn; text: text::session_ids::fn |
+| `main` | 0.05 | 3 | 66 | atomic: atomic::lock::fn; board: Journal, Watch, board::fn, board::watch::fn; core/root: App, Config, Config.agent_env, Config.notes_repo, Config.offline, Config.root, Config.user_config, Machine, core::app::info::fn, core::app::new::fn, core::app::query::fn; core/shared: AgentEnv, AgentEnv.off, AgentEnv.problems, AgentEnv.sources, NotesRepo, core::shared::codex_home::fn; keys: keys::fn; mcp: mcp::fn; repo: Limits, repo::fn; runtime: Restore, Start, runtime::clock::fn, runtime::exit::fn, runtime::fn, runtime::lsp_client::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::terminal::modes::fn, runtime::terminal::start::fn; setup: Answers, Command, DoctorFlags, Owner, Paths, Syncer, Terminal, UserConfig, setup::answers::fn, setup::config::agent_env::fn, setup::config::fn, setup::config::layers::fn, setup::config::move_old::fn, setup::config::notes::fn, setup::config::paths::fn, setup::config::settings_read::fn, setup::config::trust::fn, setup::doctor::checks::fn, setup::doctor::fonts::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::upgrade::fn, setup::exe::fn, setup::fonts::fn, setup::fonts::recipe::fn, setup::sync::fn; tea_demo: tea_demo::runtime::fn; telemetry: Telemetry; text: text::session_ids::fn, text::zendo_dir::fn |
+| `docs` | 0.36 | 16 | 45 | atomic: atomic::in_place::fn, atomic::lock::fn; core/shared: Note, Opened, RecapInput, Scan, Scan.named, Scan.notes, Scan.root, Source, Structure, Structure.entries, StructureNow, core::shared::structure::fn; repo: repo::fn; setup: Problem, setup::doctor::fix::fn; text: Hue, Ink, Row, text::find_member::fn, text::fnv::fn, text::ink::fn, text::markdown::wrap::fn, text::worktree::fn |
+| `runtime` | 0.36 | 349 | 969 | agent: AgentHandle, LightAsk, agent::api::fn, agent::fn; atomic: Locked, Step, atomic::in_place::fn, atomic::lock::fn; board: Beat, Journal, board::fn; core/agent: Cmd, Msg; core/agent_log: Cmd, Msg; core/attention: Msg, SafeCmd; core/background: Background.list, Cmd, Msg; core/base_pick: Answer, Cmd, Found, Msg; core/board_link: BoardAsk, BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Cmd, Msg; core/chat_input: Cmd, Msg, News; core/codex_trust: Cmd, Msg, Question, Told; core/conflicts: Cmd, Found, News, Side, Version, Versions; core/copies: Cmd, Msg; core/docs: Base, Check, Check.block, Check.first, Check.stamp, Check.sums, Cmd, Docs.moves_waiting, Docs.texts_in_no_file, Docs.writes, Docs.writes_held_by_moves, Draft, EditorPlain, Failure, FindPlain, LargeCmd, LibraryPlain, News, PlainMsg, Saved, Scan, Scan.index, Scan.stamp, Scan.sums, Sized, Stamp, Stamp.file, Stamp.len, TreePlain, Waiting, WorkPlain, Written; core/editor: Cmd, Msg, News, PlainMsg; core/ending: Msg; core/find: Cmd, News, WorkerCmd; core/fonts: Cmd, Font, Msg, SafeCmd; core/jobs: Cmd, Msg; core/library: Cmd, Msg, News; core/link: Cmd, Find, News, Question; core/link_open: Cmd, LinkAsk, LinkAsk.dirs, LinkAsk.doc, LinkAsk.found, LinkAsk.notes, News, Opening; core/lsp: Key.checkout, Key.language, Looked, LspCmd, News, Run, Run.clone, Run.key, Wanted, Wanted.command, Wanted.limits, Wanted.options, Wanted.run; core/music: Cmd, Msg, Output; core/pointer: Cmd, Msg; core/recaps: Cmd, News; core/rekey: Cmd, FloatButton, KeyTarget, KeysNow, Msg; core/root: App, Caret, Caret.block, Caret.color, Cmd, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, Own, PasteInto, Pointed, SafeCmd, Saved, Setting, Sub, Target, Task, Under, Why, core::app::cli::fn, core::app::count::fn, core::app::find::fn, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::query::fn, core::app::side_info::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn, core::ui::caret::fn; core/shared: AgentEnv.sources, Api, Ask, Ask.text, At, At.instant, AtBase, BaseHash, BaseSaid, Change, ChangeKind, Cmd, DirAsk, Event, FileOp, FileRequest, FindRules, Focus, Hit, How, Language, LogFailure, Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Made, Opened, Out, Refusal, Rev, Scan, Scan.clone, Scan.root, Scan.want, Scanned, Seen, Snippet, Source, Sources, Sources.profile, Stamp, State, StructureNow, Ticket, View, Visible, Want, Wrap; core/side_chats: Cmd, ForkEdit, Told; core/status: Msg; core/syntax_ask: Cmd, Msg; core/tabs: Cmd, Facts, Files, Files.checkout, Files.tabs, Nested, News; core/terms_io: Msg, News, TermCmd; core/tips: Cmd, Msg; core/transcript: Msg; core/tree: Cmd, Msg, News; core/version: Msg; core/watch_limit: Msg; core/work: Cmd, Diffed, News; core/writes: Cmd, News; docs: Bases, Bases.dirs, Bases.doc, Bases.home, Bases.notes, docs::delta::fn, docs::disk::fn, docs::link_find::fn, docs::notes::fn, docs::search_lines::fn, docs::structure::fn, docs::tree::fn, docs::tree::worktree::fn; lsp: Start, lsp::detect::fn, lsp::session::fn; music: Speaker; procs: procs::fn; repo: repo::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write; setup: Answers, Recipes, Syncer, System, UserConfig, setup::codex_trust::fn, setup::config::agent_env::fn, setup::config::file_choice::fn, setup::config::fn, setup::config::keys_write::fn, setup::config::layers::fn, setup::config::lsp_choice::fn, setup::config::paths::fn, setup::doctor::upgrade::fn, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn, setup::logs::fn, setup::state::fn, setup::sync::git::fn; telemetry: Telemetry, Telemetry.finish, Telemetry.finish_until, Telemetry.record, Telemetry.tick; text: CodeKinds, CodeKinds.clone, CodeKinds.is_code, Config, DateFormat, Decor, Diff, DiffAsk, DiffAsk.key, DiffAsk.label, DiffAsk.new, DiffAsk.old, DiffAsk.path, DiffAsk.width, Engine, Filled, Found, Highlight, Kept, LineIndex, LineIndex.block, LineIndex.bytes, LineIndex.push, LineIndex.shrink_to_fit, PathQuery, Region, Selection, Selection.chat, Selection.region, Syntaxes, Syntaxes.install, Target, text::answers::fn, text::clipboard::fn, text::code::fn, text::decor::run::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::highlight::fn, text::link_ref::fn, text::markdown::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::session_ids::fn, text::shared::fn, text::syntaxes::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
+| `board` | 0.40 | 18 | 45 | atomic: atomic::fn; core/shared: Event, How, Kind, Line, Msg, Msg.kind, Post, PostState, PostState.end, SessionInfo, State, Status, core::shared::board::compact::fn, core::shared::board::fn, core::shared::fn; procs: procs::fn; text: text::session_ids::fn |
+| `procs` | 0.40 | 2 | 5 | core/shared: Proc |
+| `responsiveness` | 0.53 | 8 | 15 | core/shared: Event, Trigger; keys: Pane, keys::actions::fn |
+| `agent` | 0.56 | 38 | 68 | core/shared: Api, Api.effort, Api.env, Api.model, Api.path, Attachment, Choice, Cmd, Command, DiffView, Event, Kind, Pick, Question, ToolInfo, ToolState, core::shared::agent::attach::fn; mcp: mcp::fn; text: text::clipboard::fn |
+| `telemetry` | 0.60 | 6 | 10 | core/shared: Event, Event.wait, Trigger; setup: setup::config::paths::fn |
+| `lsp` | 0.62 | 48 | 78 | core/shared: Access, Answer, CallItem, Cmd, Encoding, End, Event, Kind, Language, Limits, Limits.initialize, Limits.stop, Occurrence, Place, Progress, Symbol, Token, core::shared::lsp::position::fn; procs: procs::fn |
 | `bin` | 0.67 | 8 | 12 | runtime: Restore, Writer, runtime::terminal::modes::fn, runtime::tty::fn |
-| `telemetry` | 0.80 | 8 | 10 | keys: Pane; setup: setup::config::paths::fn |
-| `docs` | 0.85 | 105 | 124 | atomic: atomic::in_place::fn, atomic::lock::fn; core/base_pick: Found; repo: repo::fn; setup: Problem, setup::doctor::fix::fn, setup::state::fn; text: CodeKinds, Field, Hue, Ink, Row, Shared, Shared.clone, Shared.contains, Shared.split_whitespace, text::ink::fn, text::markdown::wrap::fn |
-| `core` | 0.85 | 4333 | 5106 | agent: Api, Attachment, Choice, Cmd, Command, DiffView, Event, Pick, Question, ToolInfo, ToolInfo.error, ToolInfo.exit, ToolInfo.input, ToolInfo.output, ToolInfo.place, ToolState, ToolState.ended; board: End, Event, How, Line, Msg, Msg.from, SessionInfo, State, State.apply, State.choice, State.history, State.live_posts, State.msg, State.msgs, State.pending, State.taken, State.taken_as, board::deliver::fn, board::fn, board::ids::fn; docs: Ask, AtBase, BaseSaid, ChangeKind, DirAsk, FindRules, FindRules.order, FindRules.page, Hit, Kind, Look, Note, Note.created, Note.modified, Note.path, Note.title, Opened, Order, Order.name, Order.other, Out, Rev, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section, Scan, Scanned, Seen, Seen.absent, Seen.backups, Seen.branches, Seen.git, Seen.notes, Seen.number, Seen.open, Seen.prompt, Seen.repo, Seen.stamps, Seen.structure, Seen.worktrees, Snippet, Source, Stamp, Store, Store.dir, Store.rel, Store.root, Structure, StructureNow, StructureNow.issues, StructureNow.seen, StructureNow.structure, Tree, Tree.base_name, Tree.base_names, Tree.base_of, Tree.can_show, Tree.change, Tree.changes, Tree.changes_dir, Tree.collapse_all, Tree.deleted, Tree.error, Tree.expand_all, Tree.files, Tree.filter_label, Tree.find, Tree.find_regex, Tree.hint_until, Tree.main_checkout, Tree.moved_here, Tree.next_view, Tree.notes, Tree.notes_view, Tree.own_moves, Tree.project_head, Tree.reveal, Tree.root, Tree.rows, Tree.said_of_selected, Tree.scan, Tree.scan_in, Tree.scanned, Tree.scanning, Tree.scroll, Tree.sel, Tree.set_base, Tree.set_own_moves, Tree.settle, Tree.shown_base, Tree.stale, Tree.structure, Tree.toggle, Tree.view, Tree.views, Tree.walking, Tree.watched, Tree.worktree, View, View.is_worktree, View.name, docs::find_member::fn, docs::grep::fn, docs::notes::fn, docs::notes::sums::fn, docs::search::fn, docs::structure::fn, docs::tree::worktree::fn; keys: Clash, Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; lsp: Access, Answer, CallItem, Choice, Cmd, Kind, Language, Language.command, Limits, Listed, Occurrence, Place, Place.column, Place.line, Place.path, Place.text, Symbol, Symbol.container, Symbol.item, Symbol.name, Symbol.place, lsp::entry::fn; procs: Proc, procs::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; session: Command, Fact, Message, News, News.ended, News.facts, News.finished, News.messages, Output, Output.done, Output.dropped, Output.exit, Snap, State, session::codex_hooks::fn, session::fn, session::keys::fn, session::messages::fn, session::mouse::fn, session::shells::fn; setup: AgentEnv, AgentEnv.agents_error, AgentEnv.off, AgentEnv.profile, AgentEnv.shell_vars, AgentEnv.sources, AgentEnv.trusted, AgentEnv.untrusted, AgentEnv.vars, DraftChip, History.list, History.merge, History.push, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, Kind, LastDoc, LastDoc.path, Names, NotesRepo, Opened, Profile, Recap, SavedChip, Sent, Sent.chips, Sent.text, Snapshot, Sources, State, State.code_column, State.column, State.drafts, State.file, State.files, State.forget_note, State.fork_numbers, State.history, State.move_note, State.moves, State.names, State.recent, State.session, State.session_docs, State.session_tabs, State.set_session, State.show_recap, State.take_session, State.text, State.theme, State.threads, State.tree, State.tree_all, State.tree_view, State.widths, UserConfig, UserConfig.auto_recap, UserConfig.find, UserConfig.highlight, UserConfig.keymap, UserConfig.lsp, UserConfig.music, UserConfig.sound, UserConfig.tips, UserConfig.width, setup::answers::fn, setup::codex_trust::fn, setup::config::profile::fn, setup::state::fn; telemetry: Event, Trigger; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, DateFormat, DateKey, Decor, Decor.is_empty, DeltaText, DiffAsk, Dir, DocLog, Editor, Editor.anchor, Editor.as_own_document, Editor.clone, Editor.col, Editor.date, Editor.dirty, Editor.in_fence, Editor.is_empty, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.opens_fence, Editor.row, Editor.take, Editor.text, Editor.trim_text_end, Editor.type_str, Editor.version, Editor.want_x, Edits, Edits.memory, Field, Field.key, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_word, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Mark, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.to, Rendered.lines, Rendered.words, Row, Row.clock, Row.fill, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, SharedLog, SoftStop, SoftStop.step, Target, Typed, Windows, text::align::fn, text::boxtable::fn, text::code::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::merge3::fn, text::select::fn, text::shell::fn, text::windows::fn |
-| `setup` | 0.86 | 438 | 510 | agent: Cmd, Event; atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn; core/tabs: Saved; core/version: core::version::fn; docs: FindConfig, Issue, Structure, docs::delta::fn, docs::find_rules::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Choice, Entry, Entry.off, Entry.on, Language, Language.command, Language.install, Language.name, Programs, Server, System, lsp::choice::fn, lsp::detect::fn, lsp::entry::fn; music: music::fn; repo: Limits, repo::fn; runtime: runtime::syntax_load::fn; session: Command, session::codex_hooks::fn; text: Config, Loglets |
+| `session` | 0.67 | 54 | 81 | core/shared: Command, Fact, Message, News, Output, Snap, State, core::shared::session::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::codex_hooks::fn, text::hooks::fn, text::shell::fn, text::terminal::fn |
+| `setup` | 0.78 | 380 | 485 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn; core/root: Setting; core/shared: AgentEnv, AgentEnv.agents_error, AgentEnv.clone, AgentEnv.off, AgentEnv.problems, AgentEnv.sources, AgentEnv.untrusted, AgentEnv.vars, Choice, Cmd, Entry, Entry.off, Entry.on, Event, FindConfig, Kind, Language, Language.command, Language.install, Language.name, NotesRepo, Profile, Profile.dir, Profile.entry, Profile.package, Profile.version, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user, Settings, Sources, Sources.profile, Sources.repo, State, Structure, core::shared::lsp::choice::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::settings::fn; core/version: core::version::fn; docs: Issue, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Programs, Server, System, lsp::detect::fn; music: music::fn; repo: Limits, repo::fn; runtime: runtime::syntax_load::fn; text: Config, Loglets, text::answers::fn, text::codex_hooks::fn, text::zendo_dir::fn |
+| `core` | 0.92 | 4931 | 5389 | keys: Clash, Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, DateFormat, DateKey, Decor, Decor.is_empty, DeltaText, DiffAsk, Dir, DocLog, Editor, Editor.anchor, Editor.as_own_document, Editor.clone, Editor.col, Editor.date, Editor.dirty, Editor.in_fence, Editor.is_empty, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.opens_fence, Editor.row, Editor.take, Editor.text, Editor.trim_text_end, Editor.type_str, Editor.version, Editor.want_x, Edits, Edits.memory, Field, Field.key, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_word, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Mark, PathQuery, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.to, Rendered.lines, Rendered.words, Row, Row.clock, Row.fill, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, Shared.clone, Shared.contains, Shared.split_whitespace, SharedLog, SoftStop, SoftStop.step, Target, Typed, Windows, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::merge3::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::shell::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
 | `atomic` | 0.92 | 12 | 13 | setup: setup::config::paths::fn |
-| `board` | 0.94 | 77 | 82 | atomic: atomic::fn; core/shared: core::shared::fn; procs: procs::fn |
-| `agent` | 0.95 | 72 | 76 | mcp: mcp::fn; setup: Kind; text: text::clipboard::fn |
-| `session` | 0.95 | 90 | 95 | core/shared: core::shared::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::shell::fn |
-| `text` | 0.96 | 459 | 480 | core/root: Fast, Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, core::ui::ink::fn, core::ui::memo::fn, core::ui::theme::fn; docs: docs::delta::fn, docs::notes::fn; setup: setup::config::paths::fn |
-| `lsp` | 0.98 | 92 | 94 | procs: procs::fn |
+| `text` | 0.95 | 469 | 492 | core/root: Fast, Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, core::ui::ink::fn, core::ui::memo::fn, core::ui::theme::fn; core/shared: FindRules, Verdict, core::shared::fn; docs: docs::delta::fn; setup: setup::config::paths::fn |
 | `keys` | 1.00 | 50 | 50 |  |
 | `music` | 1.00 | 82 | 82 |  |
-| `procs` | 1.00 | 6 | 6 |  |
 | `repo` | 1.00 | 1 | 1 |  |
 | `tea_demo` | 1.00 | 321 | 321 |  |
 | `test_folder` | 1.00 | 1 | 1 |  |
@@ -316,41 +318,42 @@ The 20 types with the largest fan-out.
 
 | Group | Cohesion | Inner | All | Leaving edges by target |
 | --- | ---: | ---: | ---: | --- |
-| `agent` | 0.12 | 15 | 122 | agent: Api, Attachment, Choice, Cmd, DiffView, Event; core/board_link: BoardLink, Cmd, Msg, Out, core::board_link::fn; core/chat_input: ChatPane, Cmd, EditMsg, EditOut, Msg, News, Out; core/hold: Hold, Msg, Out, core::hold::fn; core/images: ImageNames, Msg, Out, core::images::fn; core/jobs: Cmd, Jobs, Msg, Out; core/link: AgentLink, AgentLink.view, Cmd, Msg, News, Out, Question, View; core/names: Msg, Names, Out; core/root: ChatView, Msg, Out; core/shared: Ask, At, At.instant, Item, Ticket, ToolUse, core::shared::fn; core/side_chats: Cmd, ForkEdit, Msg, Out, SideChats, Told, core::side_chats::fn, core::side_chats::names::fn; core/terms_io: Msg, News, Out, Said, TermCmd, Terminals, Terminals.choose, Terminals.slot_of_fork, Terminals.zendo_id, core::terms_io::fn; core/titles: Msg, Out, Titles; core/transcript: Msg, Out, Threads, core::transcript::fn, core::transcript::thread::fn |
+| `agent` | 0.12 | 15 | 122 | core/board_link: BoardLink, Cmd, Msg, Out, core::board_link::fn; core/chat_input: ChatPane, Cmd, EditMsg, EditOut, Msg, News, Out; core/hold: Hold, Msg, Out, core::hold::fn; core/images: ImageNames, Msg, Out, core::images::fn; core/jobs: Cmd, Jobs, Msg, Out; core/link: AgentLink, AgentLink.view, Cmd, Msg, News, Out, Question, View; core/names: Msg, Names, Out; core/root: ChatView, Msg, Out; core/shared: Api, Ask, At, At.instant, Attachment, Choice, Cmd, DiffView, Event, Item, Ticket, ToolUse, core::shared::fn; core/side_chats: Cmd, ForkEdit, Msg, Out, SideChats, Told, core::side_chats::fn, core::side_chats::names::fn; core/terms_io: Msg, News, Out, Said, TermCmd, Terminals, Terminals.choose, Terminals.slot_of_fork, Terminals.zendo_id, core::terms_io::fn; core/titles: Msg, Out, Titles; core/transcript: Msg, Out, Threads, core::transcript::fn, core::transcript::thread::fn |
 | `jobs` | 0.27 | 6 | 22 | core/meta: Metadata, Msg, Out; core/recaps: Cmd, Msg, News, Out, Recaps, Recaps.reads; core/reviews: Msg, Out, Reviews; core/root: RecapJob; core/shared: RecapInput |
 | `logs` | 0.27 | 3 | 11 | text: DocLog, Loglet, Loglets, Shared, SharedLog |
-| `library` | 0.29 | 26 | 89 | core/shared: At, At.instant, At.local, Changed, FileOp, Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Other, Place, Refusal, Ticket, Visible, Wrap, core::shared::rank::fn; docs: Look, Note, Note.path, Seen, Seen.absent, Seen.backups, Seen.branches, Seen.git, Seen.notes, Seen.number, Seen.open, Seen.prompt, Seen.repo, Seen.stamps, Seen.structure, Seen.worktrees, Stamp, Store, Store.dir, Store.rel, Store.root, Structure, StructureNow, StructureNow.issues, StructureNow.seen, StructureNow.structure, docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; setup: setup::state::fn; text: Field, Kept, Shared, Typed |
+| `library` | 0.29 | 26 | 90 | core/shared: At, At.instant, At.local, Changed, FileOp, FileRequest, Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Look, Note, Note.path, Other, Place, Refusal, Seen, Seen.absent, Seen.backups, Seen.branches, Seen.git, Seen.notes, Seen.number, Seen.open, Seen.prompt, Seen.repo, Seen.stamps, Seen.structure, Seen.worktrees, Stamp, Store, Store.dir, Store.rel, Store.root, Structure, StructureNow, StructureNow.issues, StructureNow.seen, StructureNow.structure, Ticket, Visible, Wrap, core::shared::rank::fn, core::shared::state::fn; text: Field, Kept, Shared, Typed, text::note_names::fn, text::worktree::fn |
 | `help` | 0.33 | 1 | 3 | keys: Pane |
 | `key_seq` | 0.38 | 6 | 16 | keys: Key, Keymap, Pane |
-| `transcript` | 0.39 | 49 | 126 | agent: Attachment, Pick, ToolInfo.error, ToolInfo.exit, ToolInfo.input, ToolInfo.output, ToolInfo.place, ToolState, ToolState.ended; core/root: core::ui::memo::fn; core/shared: Ask, Ask.at, Ask.cursor, Ask.done, Ask.picks, Ask.questions, Ask.request, At, At.instant, Item, Items, Items.change_last, Items.clone, Items.get, Items.last_question, Items.push, Items.running_run, Outgoing, Outgoing.attach, Outgoing.command, Outgoing.n, Outgoing.question, Outgoing.reads, Outgoing.sent, Outgoing.text, ToolUse, ToolUse.id, ToolUse.info, ToolUse.kind, ToolUse.open, ToolUse.started, ToolUse.state, ToolUse.title, core::shared::chip_text::fn, core::shared::fn; session: Message, State, session::messages::fn; text: Code, Code.paint, Hue, Ink, Lit, Place, Row, Row.clock, Row.fill, text::ink::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::shell::fn |
-| `docs` | 0.43 | 120 | 278 | core/conflicts: Cmd, Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, News, Out, Version, Versions, View; core/editor: Cmd, Msg, News, Out, Writer, Writer.unsaved_of, Writer.written_docs, core::editor::fn, core::editor::read::fn, core::editor::reader::fn; core/find: Cmd, Find, Find.view, Msg, News, Out, View; core/library: Answer, Asked, Cmd, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.open_note, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shared_body_of, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Logs, Msg, Out; core/root: Cmd, Task; core/shared: At, At.instant, At.local, BaseHash, FileOp, Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Ticket, Visible; core/tabs: Cmd, Msg, News, Out, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: Cmd, FileTree, FileTree.view, Msg, News, Note, Open, Out, View; core/work: Cmd, Msg, News, Out, View, Work, Work.view; core/writes: Cmd, Msg, News, Out, Writes, Writes.held_paths, Writes.new_again, Writes.runs, Writes.text_of, Writes.unsaved, Writes.waiting_paths, Writes.waits; docs: Note; text: Edits, Edits.memory, Kept, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Piece, Read, Read.bytes, Read.kind, Refused, Shape, Shape.budget, Shared, Typed, Windows, text::merge3::fn |
+| `transcript` | 0.39 | 49 | 126 | core/root: core::ui::memo::fn; core/shared: Ask, Ask.at, Ask.cursor, Ask.done, Ask.picks, Ask.questions, Ask.request, At, At.instant, Attachment, Item, Items, Items.change_last, Items.clone, Items.get, Items.last_question, Items.push, Items.running_run, Message, Outgoing, Outgoing.attach, Outgoing.command, Outgoing.n, Outgoing.question, Outgoing.reads, Outgoing.sent, Outgoing.text, Pick, State, ToolInfo.error, ToolInfo.exit, ToolInfo.input, ToolInfo.output, ToolInfo.place, ToolState, ToolState.ended, ToolUse, ToolUse.id, ToolUse.info, ToolUse.kind, ToolUse.open, ToolUse.started, ToolUse.state, ToolUse.title, core::shared::chip_text::fn, core::shared::fn, core::shared::session::message::fn; text: Code, Code.paint, Hue, Ink, Lit, Place, Row, Row.clock, Row.fill, text::ink::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::shell::fn |
+| `docs` | 0.43 | 127 | 294 | core/conflicts: Cmd, Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, News, Out, Version, Versions, View; core/editor: Change, Cmd, Mode, Msg, News, Out, PlainMsg, Writer, Writer.unsaved_of, Writer.written_docs, core::editor::fn, core::editor::read::fn, core::editor::reader::fn; core/find: Cmd, Find, Find.view, Msg, News, Out, View; core/library: Answer, Asked, Cmd, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.open_note, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shared_body_of, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Logs, Msg, Out; core/root: Cmd, Task; core/shared: At, At.instant, At.local, BaseHash, FileOp, FileRequest, Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Note, Ticket, Visible; core/tabs: Cmd, Msg, News, Out, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: Cmd, FileTree, FileTree.view, Msg, News, Note, Open, Out, View; core/work: Cmd, Msg, News, Out, View, Work, Work.view; core/writes: Cmd, Msg, News, Out, Writes, Writes.held_paths, Writes.new_again, Writes.runs, Writes.text_of, Writes.unsaved, Writes.waiting_paths, Writes.waits; text: Edits, Edits.memory, Kept, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Piece, Read, Read.bytes, Read.kind, Refused, Shape, Shape.budget, Shared, Typed, Windows, text::merge3::fn |
 | `writes` | 0.44 | 11 | 25 | core/shared: AfterWrite, BaseHash; text: Shared, text::merge3::fn |
-| `tree` | 0.46 | 16 | 35 | docs: ChangeKind, Kind, Row, Scan, Scanned, StructureNow, StructureNow.structure, Tree, Tree.base_name, Tree.base_names, Tree.base_of, Tree.can_show, Tree.change, Tree.changes, Tree.changes_dir, Tree.collapse_all, Tree.deleted, Tree.error, Tree.expand_all, Tree.files, Tree.filter_label, Tree.find, Tree.find_regex, Tree.hint_until, Tree.main_checkout, Tree.moved_here, Tree.next_view, Tree.notes, Tree.notes_view, Tree.own_moves, Tree.project_head, Tree.reveal, Tree.root, Tree.rows, Tree.said_of_selected, Tree.scan, Tree.scan_in, Tree.scanned, Tree.scanning, Tree.scroll, Tree.sel, Tree.set_base, Tree.set_own_moves, Tree.settle, Tree.shown_base, Tree.stale, Tree.structure, Tree.toggle, Tree.view, Tree.views, Tree.walking, Tree.watched, Tree.worktree, View, View.is_worktree, View.name; text: Field, Typed |
-| `terms_io` | 0.47 | 17 | 36 | core/shared: Programs, Programs.handoff, Programs.home, Programs.shell, core::shared::fn; session: Command, Fact, Message, News, News.ended, News.facts, News.finished, News.messages, Output, Snap, State, session::fn, session::shells::fn |
-| `work` | 0.50 | 17 | 34 | core/shared: Latest, Latest.cancel, Latest.resolve, Latest.start, Latest.value, Ticket; docs: AtBase, BaseSaid, Rev; text: DeltaText, DiffAsk, Row, text::markdown::fn |
-| `rekey` | 0.52 | 27 | 52 | agent: Api; keys: Clash, Key, KeySeq, Keymap, Keymap.legacy, Pane, keys::actions::fn, keys::free::fn, keys::seq::fn; setup: Names |
-| `board_link` | 0.52 | 13 | 25 | board: End, Event, How, Line, Msg, SessionInfo, State, State.apply, State.choice, State.history, State.live_posts, State.msg, State.msgs, State.pending, State.taken, State.taken_as, board::fn; core/shared: core::shared::fn |
-| `chat_input` | 0.54 | 56 | 104 | agent: Attachment, Command; core/shared: At, At.instant, Chip, Chip.attach, Chip.context, Chip.label, Latest, Latest.cancel, Latest.resolve, Latest.start, Question, Ticket, core::shared::chip_text::fn, core::shared::fn, core::shared::rank::fn; docs: Opened; setup: DraftChip, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, SavedChip, Sent, Sent.chips, Sent.text; text: DateFormat, DateKey, Editor, Editor.clone, Editor.col, Editor.dirty, Editor.in_fence, Editor.is_empty, Editor.lines, Editor.move_to_end, Editor.opens_fence, Editor.row, Editor.take, Editor.text, Editor.type_str, text::edit::fn |
-| `root` | 0.54 | 1855 | 3407 | agent: Api, Attachment, Cmd, Event, Question; board: Msg, Msg.from, SessionInfo, board::deliver::fn, board::ids::fn; core/agent: Agent, Agent.board, Agent.chat, Agent.cli, Agent.hold, Agent.jobs, Agent.link_view, Agent.names, Agent.sides, Agent.threads, Agent.titles, Agent.view, Cmd, Heard, Msg, Out, core::agent::fn; core/agent_log: AgentLog, Cmd, Msg, Out; core/attention: Attention, Attention.blinking, Attention.blinks, Attention.focused, Attention.fork_since, Attention.forks, Attention.forks_since, Attention.since, Attention.sound, Msg, Out, SafeCmd; core/background: Background, Background.draw, Background.height, Background.list, Background.of, Bg, Cmd, Group, Msg, Out; core/base_pick: BasePick, BasePick.armed, BasePick.window, Cmd, Found, Label, Msg, Out, Stage, Window; core/board_link: BoardWatch, Msg, Out, Session; core/chat_input: ChipMove, ChipView, Cmd, Composer, EditMsg, EditOut, Msg, Out; core/codex_trust: Answer, Cmd, CodexTrust, CodexTrust.asking, CodexTrust.asking_recipe, Msg, Out; core/conflicts: Light, Msg, Row, Side, Versions, core::conflicts::view::fn; core/copies: Cmd, Copies, Msg, Out; core/docs: Cmd, Docs, Docs.all_tabs, Docs.as_is, Docs.as_now, Docs.backup_holds, Docs.body_of, Docs.branch_at, Docs.chosen_document, Docs.complete_folder, Docs.confirm_text, Docs.conflicts_view, Docs.find_view, Docs.follows, Docs.free_path, Docs.head_moved, Docs.held_after, Docs.in_root, Docs.is_there, Docs.large, Docs.large_view, Docs.last_look, Docs.library_view, Docs.logs, Docs.moves_from, Docs.moves_into, Docs.moves_refused, Docs.moves_under, Docs.moves_wait, Docs.note, Docs.note_index, Docs.prompt_waits, Docs.recap_next, Docs.rule_stamps, Docs.rules_for, Docs.shows, Docs.tabs, Docs.tag_patterns, Docs.templates, Docs.text_of, Docs.texts_in_no_file, Docs.titles, Docs.tree_moves_under, Docs.tree_view, Docs.words_for, Docs.work, Docs.work_view, Docs.worktree_of, Docs.writer, Docs.writes, Edit, FieldAt, FieldMsg, Follow, Large, LargeCmd, Move, Msg, News, Out, Part, Row, Saved, Step, View, Waiting, Waiting.path, core::docs::large::editing::fn; core/editor: Body, Change, Column.get, Comments, Flags, Geometry, Geometry.code, Geometry.head, Geometry.kept, Geometry.key, Geometry.note, Geometry.rows, Geometry.text, LineRows, Mode, Msg, Out, Pass, Reader, Say, TextPlace, TextPlace.anchor, TextPlace.cursor, TextPlace.in_head, TextPlace.lead, Texts, core::editor::reader::fn; core/find: Msg, Out, Row, Row.at, Row.path, Row.path_hits, Row.title; core/fonts: Cmd, FontTip, FontTip.view, Key, Msg, Out, SafeCmd; core/help: KeyHelp, KeyHelp.draw, KeyHelp.view, Msg; core/hold: Msg, core::hold::fn; core/images: Msg; core/jobs: Msg, Out; core/key_seq: KeySeq, KeySeq.follows, Msg, Seq; core/library: FilePrompt, Msg, News, Out; core/link: Msg, Question; core/link_open: Cmd, CodeLine, LinkOpen, Msg, News, NoLink, Out; core/logs: Msg; core/lsp: Held, Key, Lsp, Lsp.ready, Lsp.running, Lsp.serves, Lsp.state, Lsp.view, Lsp.wake_at, Lsp.wants_text, LspCmd, Msg, News, Other, Out, Seen, Shows, State, Want, Wanted; core/meta: Meta, Msg, Out, core::meta::fn; core/music: Cmd, Msg, Music, Music.view, Out; core/names: Msg, Out, core::names::fn; core/nav: At, Focused, Here, Landed, Landed.item, Landed.name, Msg, Name, Nav, Nav.hover, Nav.occ, Nav.view, Nav.waits, Out, Seen, Shown, Spot; core/picker: Msg, Out, ThemePicker, ThemePicker.open, ThemePicker.view; core/pointer: Cmd, Context, Msg, Out, Pointer, Pointer.view; core/recaps: Msg; core/rekey: Cmd, FloatButton, KeyTarget, Look, Msg, Out, Rekey, Rekey.draw, Rekey.view; core/reviews: Msg, Out, Review; core/shared: AfterWrite, Ask, At, At.instant, At.local, At.since, At.today, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, Chip, FileOp, Focus, Item, Items, Items.command_before, Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Other, Outgoing, Outgoing.fresh, Outgoing.question, Outgoing.text, Place, Programs, Programs.clone, Question, Question.doc, Question.shown, Question.text, Question.with_doc, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text, Refusal, StepOutput, StepOutput.lines, Ticket, ToolUse, Visible, Wrap, core::shared::fn; core/side: Msg, Side, SidePanels; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; core/status: Msg, Status, Status.ends_at, Status.view; core/syntax_ask: Cmd, Msg, Out, SyntaxAsk, SyntaxAsk.asking, SyntaxAsk.due, SyntaxAsk.view; core/tabs: Files, Msg, Out, SessionMsg, Tabs, View, Whose; core/terms_io: Msg, Said, Terminals; core/tips: Cmd, Msg, Out, Tips, Tips.open, Tips.status, core::tips::fn; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, core::titles::fn; core/transcript: Choice, Frozen, Frozen.items, Frozen.laid, ItemInks, ItemInks.rows, Laid, Msg, Out, RowPlace, Thread, Thread.items, Threads, Threads.get, core::transcript::laid::follow::fn, core::transcript::lay::after::fn, core::transcript::lay::chips::fn, core::transcript::lay::fn, core::transcript::lay::steps::fn, core::transcript::thread::fn; core/tree: Msg, Out, View, View.base, View.changes, View.changes_dir, View.changes_shown, View.error, View.filter, View.label, View.main_checkout, View.project, View.regex, View.scanning, View.view, View.walking, View.worktree; core/version: Msg, Out, Update, Update.latest; core/watch_limit: Answer, Msg, Out, WatchLimit, WatchLimit.asking, WatchLimit.view; core/work: Msg, Out; core/writes: Msg, Out; docs: FindRules, Kind, Look, Note, Note.created, Note.modified, Note.path, Note.title, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section, Scan, Seen, Seen.backups, Source, Stamp, View, docs::notes::fn, docs::search::fn, docs::structure::fn, docs::tree::worktree::fn; keys: Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::seq::fn; lsp: Answer, Kind, Place, Place.column, Place.line, Place.path, Place.text, Symbol, Symbol.container, Symbol.item, Symbol.name, Symbol.place, lsp::entry::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; session: Command, Message, Output, Output.done, Output.dropped, Output.exit, State, session::codex_hooks::fn, session::fn, session::keys::fn, session::messages::fn, session::mouse::fn, session::shells::fn; setup: AgentEnv, AgentEnv.agents_error, AgentEnv.off, AgentEnv.profile, AgentEnv.shell_vars, AgentEnv.sources, AgentEnv.trusted, AgentEnv.untrusted, AgentEnv.vars, History.list, History.merge, History.push, LastDoc, Names, NotesRepo, Opened, Profile, Recap, Snapshot, Sources, State, State.code_column, State.column, State.drafts, State.file, State.files, State.forget_note, State.fork_numbers, State.history, State.move_note, State.moves, State.names, State.recent, State.session, State.session_docs, State.session_tabs, State.set_session, State.show_recap, State.take_session, State.text, State.theme, State.threads, State.tree, State.tree_all, State.tree_view, State.widths, UserConfig, UserConfig.auto_recap, UserConfig.find, UserConfig.highlight, UserConfig.keymap, UserConfig.lsp, UserConfig.music, UserConfig.sound, UserConfig.tips, UserConfig.width, setup::answers::fn, setup::codex_trust::fn, setup::config::profile::fn, setup::state::fn; telemetry: Event, Trigger; text: Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, DateFormat, DateKey, Decor, Decor.is_empty, DeltaText, DiffAsk, Dir, Editor, Field, Highlight, Hue, Ink, Kept, Kept.block_of_word, Kept.view, Lit, Live, Live.block, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglets, Mark, Place, Range, Region, Rendered.lines, Rendered.words, Row, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shared, SoftStop, SoftStop.step, Typed, text::align::fn, text::boxtable::fn, text::code::fn, text::decor::fn, text::editor::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::select::fn, text::windows::fn |
-| `find` | 0.55 | 48 | 88 | core/shared: Latest, Latest.resolve, Latest.start, Latest.value, Ticket; docs: Ask, DirAsk, FindRules, FindRules.order, FindRules.page, Hit, Note, Order, Order.name, Order.other, Out, Snippet, docs::find_member::fn, docs::grep::fn, docs::search::fn; lsp: Symbol; setup: Sources; text: CodeKinds, Field, Field.set, Field.starts_with, Field.strip_prefix, Field.trim, Kept, Typed |
-| `link` | 0.57 | 16 | 28 | agent: Api, Attachment, Cmd; setup: Kind |
-| `pointer` | 0.61 | 11 | 18 | core/shared: Focus; text: Region, Selection |
-| `shared` | 0.63 | 17 | 27 | agent: Attachment, Pick, Question, ToolInfo, ToolState; docs: docs::notes::sums::fn; session: Command; text: Shared, text::code::fn |
-| `editor` | 0.64 | 70 | 110 | core/root: core::ui::memo::fn; core/shared: At, At.instant, At.local, Latest, Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket; text: Annotation, DateFormat, DateKey, Dir, Editor, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.lines, Editor.logged_again, Editor.row, Editor.trim_text_end, Editor.version, Editor.want_x, Kept, Kept.anchor_rows, Kept.annotate, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Live, Loglet, Mark, Range, Remade, Remade.from, Remade.to, Shared, SoftStop, SoftStop.step, text::boxtable::fn, text::code::fn, text::edit::fn |
-| `background` | 0.67 | 12 | 18 | core/shared: LogFailure; procs: Proc, procs::fn; session: session::fn |
-| `side_chats` | 0.68 | 17 | 25 | agent: Choice; board: board::ids::fn; core/shared: Outgoing, core::shared::fn |
+| `tree` | 0.46 | 16 | 35 | core/shared: ChangeKind, Kind, Row, Scan, Scanned, StructureNow, StructureNow.structure, Tree, Tree.base_name, Tree.base_names, Tree.base_of, Tree.can_show, Tree.change, Tree.changes, Tree.changes_dir, Tree.collapse_all, Tree.deleted, Tree.error, Tree.expand_all, Tree.files, Tree.filter_label, Tree.find, Tree.find_regex, Tree.hint_until, Tree.main_checkout, Tree.moved_here, Tree.next_view, Tree.notes, Tree.notes_view, Tree.own_moves, Tree.project_head, Tree.reveal, Tree.root, Tree.rows, Tree.said_of_selected, Tree.scan, Tree.scan_in, Tree.scanned, Tree.scanning, Tree.scroll, Tree.sel, Tree.set_base, Tree.set_own_moves, Tree.settle, Tree.shown_base, Tree.stale, Tree.structure, Tree.toggle, Tree.view, Tree.views, Tree.walking, Tree.watched, Tree.worktree, View, View.is_worktree, View.name; text: Field, Typed |
+| `terms_io` | 0.47 | 17 | 36 | core/shared: Command, Fact, Message, News, News.ended, News.facts, News.finished, News.messages, Output, Programs, Programs.handoff, Programs.home, Programs.shell, Snap, State, core::shared::fn, core::shared::session::fn; text: text::terminal::fn |
+| `work` | 0.50 | 17 | 34 | core/shared: AtBase, BaseSaid, Latest, Latest.cancel, Latest.resolve, Latest.start, Latest.value, Rev, Ticket; text: DeltaText, DiffAsk, Row, text::markdown::fn |
+| `rekey` | 0.52 | 27 | 52 | core/shared: Api, Names; keys: Clash, Key, KeySeq, Keymap, Keymap.legacy, Pane, keys::actions::fn, keys::free::fn, keys::seq::fn |
+| `board_link` | 0.54 | 14 | 26 | core/shared: End, Event, How, Line, Msg, SessionInfo, State, State.apply, State.choice, State.history, State.live_posts, State.msg, State.msgs, State.pending, State.taken, State.taken_as, core::shared::board::fn, core::shared::fn |
+| `chat_input` | 0.54 | 56 | 104 | core/shared: At, At.instant, Attachment, Chip, Chip.attach, Chip.context, Chip.label, Command, DraftChip, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, Latest, Latest.cancel, Latest.resolve, Latest.start, Opened, Question, SavedChip, Sent, Sent.chips, Sent.text, Ticket, core::shared::chip_text::fn, core::shared::fn, core::shared::rank::fn; text: DateFormat, DateKey, Editor, Editor.clone, Editor.col, Editor.dirty, Editor.in_fence, Editor.is_empty, Editor.lines, Editor.move_to_end, Editor.opens_fence, Editor.row, Editor.take, Editor.text, Editor.type_str, text::edit::fn |
+| `find` | 0.55 | 48 | 88 | core/shared: Ask, DirAsk, FindRules, FindRules.order, FindRules.page, Hit, Latest, Latest.resolve, Latest.start, Latest.value, Note, Order, Order.name, Order.other, Out, Snippet, Sources, Symbol, Ticket; text: CodeKinds, Field, Field.set, Field.starts_with, Field.strip_prefix, Field.trim, Kept, Typed, text::find_member::fn |
+| `root` | 0.55 | 1903 | 3486 | core/agent: Agent, Agent.board, Agent.chat, Agent.cli, Agent.hold, Agent.jobs, Agent.link_view, Agent.names, Agent.sides, Agent.threads, Agent.titles, Agent.view, Cmd, Heard, Msg, Out, core::agent::fn; core/agent_log: AgentLog, Cmd, Msg, Out; core/attention: Attention, Attention.blinking, Attention.blinks, Attention.focused, Attention.fork_since, Attention.forks, Attention.forks_since, Attention.since, Attention.sound, Msg, Out, SafeCmd; core/background: Background, Background.draw, Background.height, Background.list, Background.of, Bg, Cmd, Group, Msg, Out; core/base_pick: BasePick, BasePick.armed, BasePick.window, Cmd, Label, Msg, Out, Stage, Window; core/board_link: BoardWatch, Msg, Out, Session; core/chat_input: ChipMove, ChipView, Cmd, Composer, EditMsg, EditOut, Msg, Out; core/codex_trust: Answer, Cmd, CodexTrust, CodexTrust.asking, CodexTrust.asking_recipe, Msg, Out; core/conflicts: Light, Msg, Row, Side, Versions, core::conflicts::view::fn; core/copies: Cmd, Copies, Msg, Out; core/docs: Cmd, Docs, Docs.all_tabs, Docs.as_is, Docs.as_now, Docs.backup_holds, Docs.body_of, Docs.branch_at, Docs.chosen_document, Docs.complete_folder, Docs.confirm_text, Docs.conflicts_view, Docs.find_view, Docs.follows, Docs.free_path, Docs.head_moved, Docs.held_after, Docs.in_root, Docs.is_there, Docs.large, Docs.large_view, Docs.last_look, Docs.library_view, Docs.logs, Docs.moves_from, Docs.moves_into, Docs.moves_refused, Docs.moves_under, Docs.moves_wait, Docs.note, Docs.note_index, Docs.prompt_waits, Docs.recap_next, Docs.rule_stamps, Docs.rules_for, Docs.shows, Docs.tabs, Docs.tag_patterns, Docs.templates, Docs.text_of, Docs.texts_in_no_file, Docs.titles, Docs.tree_moves_under, Docs.tree_view, Docs.words_for, Docs.work, Docs.work_view, Docs.worktree_of, Docs.writer, Docs.writes, Edit, FieldAt, FieldMsg, Follow, Large, LargeCmd, Move, Msg, News, Out, Part, Row, Saved, Step, View, Waiting, Waiting.path, core::docs::large::editing::fn; core/editor: Body, Change, Column.get, Comments, Flags, Geometry, Geometry.code, Geometry.head, Geometry.kept, Geometry.key, Geometry.note, Geometry.rows, Geometry.text, LineRows, Mode, Msg, Out, Pass, Reader, Say, TextPlace, TextPlace.anchor, TextPlace.cursor, TextPlace.in_head, TextPlace.lead, Texts, core::editor::reader::fn; core/ending: Decided, Ending, Ending.view, Msg, Out; core/find: Msg, Out, Row, Row.at, Row.path, Row.path_hits, Row.title; core/fonts: Cmd, FontTip, FontTip.view, Key, Msg, Out, SafeCmd; core/help: KeyHelp, KeyHelp.draw, KeyHelp.problems, KeyHelp.view, Msg; core/hold: Msg, core::hold::fn; core/images: Msg; core/jobs: Msg, Out; core/key_seq: KeySeq, KeySeq.follows, Msg, Seq; core/library: FilePrompt, Msg, News, Out; core/link: Msg, Question; core/link_open: Cmd, CodeLine, LinkOpen, Msg, News, NoLink, Out; core/logs: Msg; core/lsp: Held, Key, Lsp, Lsp.ready, Lsp.running, Lsp.serves, Lsp.state, Lsp.view, Lsp.wake_at, Lsp.wants_text, LspCmd, Msg, News, Other, Out, Seen, Shows, State, Want, Wanted; core/meta: Meta, Msg, Out, core::meta::fn; core/music: Cmd, Msg, Music, Music.view, Out; core/names: Msg, Out, core::names::fn; core/nav: At, Focused, Here, Landed, Landed.item, Landed.name, Msg, Name, Nav, Nav.hover, Nav.occ, Nav.view, Nav.waits, Out, Seen, Shown, Spot; core/picker: Msg, Out, ThemePicker, ThemePicker.open, ThemePicker.view; core/pointer: Cmd, Context, Msg, Out, Pointer, Pointer.view; core/recaps: Msg; core/rekey: Cmd, FloatButton, KeyTarget, Look, Msg, Out, Rekey, Rekey.draw, Rekey.view; core/reviews: Msg, Out, Review; core/shared: AfterWrite, AgentEnv, AgentEnv.agents_error, AgentEnv.off, AgentEnv.profile, AgentEnv.shell_vars, AgentEnv.sources, AgentEnv.trusted, AgentEnv.untrusted, AgentEnv.vars, Answer, Api, Ask, At, At.instant, At.local, At.since, At.today, Attachment, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, Chip, Cmd, Command, Event, FileOp, FileRequest, FindRules, Focus, History.list, History.merge, History.push, Item, Items, Items.command_before, Kind, LastDoc, Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Look, Message, Msg, Msg.from, Names, Note, Note.created, Note.modified, Note.path, Note.title, NotesRepo, Opened, Other, Outgoing, Outgoing.fresh, Outgoing.question, Outgoing.text, Output, Output.done, Output.dropped, Output.exit, Place, Place.column, Place.line, Place.path, Place.text, Profile, Profile.cli, Profile.handoff, Profile.kind, Programs, Programs.clone, Question, Question.doc, Question.shown, Question.text, Question.with_doc, Recap, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text, Refusal, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section, Scan, Seen, Seen.backups, SessionInfo, Settings, Settings.auto_recap, Settings.declined, Settings.find, Settings.hint_models, Settings.keymap, Settings.keymap_file, Settings.lsp, Settings.music, Settings.name_models, Settings.sound, Settings.width, Snapshot, Source, Sources, Stamp, State, State.code_column, State.column, State.drafts, State.file, State.files, State.forget_note, State.fork_numbers, State.history, State.move_note, State.moves, State.names, State.recent, State.session, State.session_docs, State.session_tabs, State.set_session, State.show_recap, State.take_session, State.text, State.theme, State.threads, State.tree, State.tree_all, State.tree_view, State.widths, StepOutput, StepOutput.lines, Structure, Symbol, Symbol.container, Symbol.item, Symbol.name, Symbol.place, Ticket, ToolUse, Trigger, View, Visible, Wrap, core::shared::board::deliver::fn, core::shared::codex_home::fn, core::shared::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::session::fn, core::shared::session::message::fn, core::shared::settings::fn; core/side: Msg, Side, SidePanels; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; core/status: Msg, Status, Status.ends_at; core/syntax_ask: Cmd, Msg, Out, SyntaxAsk, SyntaxAsk.asking, SyntaxAsk.due, SyntaxAsk.view; core/tabs: Files, Msg, Out, SessionMsg, Tabs, View, Whose; core/terms_io: Msg, Said, Terminals; core/tips: Cmd, Msg, Out, Tips, Tips.open, Tips.status, core::tips::fn; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, core::titles::fn; core/transcript: Choice, Frozen, Frozen.items, Frozen.laid, ItemInks, ItemInks.rows, Laid, Msg, Out, RowPlace, Thread, Thread.items, Threads, Threads.get, core::transcript::laid::follow::fn, core::transcript::lay::after::fn, core::transcript::lay::chips::fn, core::transcript::lay::fn, core::transcript::lay::steps::fn, core::transcript::thread::fn; core/tree: Msg, Out, View, View.base, View.changes, View.changes_dir, View.changes_shown, View.error, View.filter, View.label, View.main_checkout, View.project, View.regex, View.scanning, View.view, View.walking, View.worktree; core/version: Msg, Out, Update, Update.view; core/watch_limit: Answer, Msg, Out, WatchLimit, WatchLimit.asking, WatchLimit.view; core/work: Msg, Out; core/writes: Msg, Out; keys: Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, DateFormat, DateKey, Decor, Decor.is_empty, DeltaText, DiffAsk, Dir, Editor, Field, Highlight, Hue, Ink, Kept, Kept.block_of_word, Kept.view, Lit, Live, Live.block, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglets, Mark, Place, Range, Region, Rendered.lines, Rendered.words, Row, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shared, SoftStop, SoftStop.step, Typed, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
+| `link` | 0.57 | 16 | 28 | core/shared: Api, Attachment, Cmd, Kind |
+| `pointer` | 0.58 | 11 | 19 | core/shared: Focus; text: Region, Selection |
+| `editor` | 0.65 | 74 | 114 | core/root: core::ui::memo::fn; core/shared: At, At.instant, At.local, Latest, Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket; text: Annotation, DateFormat, DateKey, Dir, Editor, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.lines, Editor.logged_again, Editor.row, Editor.trim_text_end, Editor.version, Editor.want_x, Kept, Kept.anchor_rows, Kept.annotate, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Live, Loglet, Mark, Range, Remade, Remade.from, Remade.to, Shared, SoftStop, SoftStop.step, text::boxtable::fn, text::code::fn, text::edit::fn |
+| `background` | 0.67 | 12 | 18 | core/shared: LogFailure, Proc, core::shared::procs::fn, core::shared::session::fn |
+| `tabs` | 0.67 | 33 | 49 | core/shared: History, History.at, History.places, LastDoc, LastDoc.path, Latest, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Saved, Saved.active, Saved.clock, Saved.docs, Saved.history, Saved.used, Ticket, Visit, core::shared::renamed::fn |
+| `side_chats` | 0.68 | 17 | 25 | core/shared: Choice, Outgoing, core::shared::fn; text: text::session_ids::fn |
 | `names` | 0.71 | 5 | 7 | core/shared: Item, Items |
+| `lsp` | 0.72 | 44 | 61 | core/shared: Answer, CallItem, Choice, Cmd, Event, Kind, Language, Language.command, Latest, Limits, Listed, core::shared::lsp::entry::fn |
 | `link_open` | 0.73 | 24 | 33 | core/shared: Latest, Latest.edit, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Ticket; text: Found, Target, text::link_ref::fn |
 | `recaps` | 0.73 | 8 | 11 | core/shared: RecapInput |
-| `tabs` | 0.75 | 40 | 53 | core/shared: Latest, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Ticket, core::shared::renamed::fn; setup: LastDoc, LastDoc.path |
-| `lsp` | 0.76 | 44 | 58 | core/shared: Latest; lsp: Answer, Choice, Cmd, Kind, Language, Language.command, Limits, Listed, lsp::entry::fn |
-| `base_pick` | 0.78 | 21 | 27 | core/shared: Latest, Latest.resolve, Latest.start, Ticket; text: Field, Field.key, Field.set, Field.text, Typed |
+| `base_pick` | 0.75 | 21 | 28 | core/shared: Latest, Latest.resolve, Latest.start, Ticket; text: Field, Field.key, Field.set, Field.text, Typed, text::git_ref::fn |
 | `agent_log` | 0.83 | 5 | 6 | core/shared: LogFailure |
-| `conflicts` | 0.83 | 40 | 48 | agent: Api; core/shared: BaseHash; docs: Stamp |
-| `nav` | 0.86 | 55 | 64 | lsp: Access, CallItem, Kind, Occurrence; text: Row |
+| `conflicts` | 0.83 | 40 | 48 | core/shared: Api, BaseHash, Stamp |
+| `nav` | 0.86 | 55 | 64 | core/shared: Access, CallItem, Kind, Occurrence; text: Row |
+| `shared` | 0.92 | 185 | 202 | keys: Keymap, Pane; text: CodeKinds, Field, PathQuery, Shared, Shared.clone, Shared.contains, Shared.split_whitespace, text::code::fn, text::find_member::fn, text::git_ref::fn, text::note_hash::fn, text::note_names::fn, text::session_ids::fn |
 | `attention` | 1.00 | 4 | 4 |  |
 | `codex_trust` | 1.00 | 11 | 11 |  |
 | `copies` | 1.00 | 5 | 5 |  |
+| `ending` | 1.00 | 5 | 5 |  |
 | `fonts` | 1.00 | 13 | 13 |  |
 | `hold` | 1.00 | 3 | 3 |  |
 | `images` | 1.00 | 3 | 3 |  |
@@ -363,7 +366,7 @@ The 20 types with the largest fan-out.
 | `syntax_ask` | 1.00 | 6 | 6 |  |
 | `tips` | 1.00 | 5 | 5 |  |
 | `titles` | 1.00 | 8 | 8 |  |
-| `version` | 1.00 | 3 | 3 |  |
+| `version` | 1.00 | 4 | 4 |  |
 | `watch_limit` | 1.00 | 7 | 7 |  |
 
 ## Cohesion of the modules
@@ -372,261 +375,277 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 | Group | Cohesion | Inner | All | Leaving edges by target |
 | --- | ---: | ---: | ---: | --- |
-| `agent::api::cli` | 0.00 | 0 | 3 | agent: Api, Api.effort, Api.env, Api.model, Api.path, Image, agent::api::fn |
-| `agent::sessions` | 0.00 | 0 | 4 | agent: Event, Shared, Shared.keys, Shared.loading, agent::model::fn; mcp: mcp::fn |
+| `agent::api::cli` | 0.00 | 0 | 3 | agent: Image, agent::api::fn; core/shared: Api, Api.effort, Api.env, Api.model, Api.path |
+| `agent::sessions` | 0.00 | 0 | 4 | agent: Shared, Shared.keys, Shared.loading, agent::model::fn; core/shared: Event; mcp: mcp::fn |
 | `bin::zendo-mock-agent::turn` | 0.00 | 0 | 1 | bin: bin::zendo-mock-agent::tasks::fn |
 | `bin::zendo-mock-panic::main` | 0.00 | 0 | 4 | runtime: Restore, Writer, runtime::terminal::modes::fn, runtime::tty::fn |
 | `board` | 0.00 | 0 | 1 | procs: procs::fn |
-| `board::compact` | 0.00 | 0 | 6 | board: Event, Line, Msg, State, State.msgs, State.posts, board::events::fn, board::state_posts::fn |
-| `board::deliver` | 0.00 | 0 | 3 | board: Kind.initiation, Kind.name, Msg, Msg.from, Msg.in_reply_to, Msg.kind, Msg.status, Msg.to, board::ids::fn |
-| `board::ids` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
-| `board::state` | 0.00 | 0 | 11 | board: End, Event, How, Kind.initiation, Line, Line.at, Line.ev, Msg, Msg.from, Msg.id, Msg.kind, Msg.reply_to, Msg.repo, Msg.to, PostState, board::events::fn, board::ids::fn, board::state_posts::fn; core/shared: core::shared::fn |
-| `board::tools_posts` | 0.00 | 0 | 11 | board: Ctx, Ctx.journal, Ctx.repo, Ctx.session, Event, Journal.beats, Journal.last_beat, Journal.now, Journal.state, Post, PostState, PostState.end, State, board::events::fn, board::fn, board::ids::fn, board::tools::fn; core/shared: core::shared::fn |
+| `board::beats` | 0.00 | 0 | 1 | core/shared: SessionInfo |
+| `board::tools_posts` | 0.00 | 0 | 9 | board: Ctx, Ctx.journal, Ctx.repo, Ctx.session, Journal.beats, Journal.last_beat, Journal.now, Journal.state, board::fn, board::tools::fn; core/shared: Event, Post, PostState, PostState.end, State, core::shared::fn |
 | `core::agent::cmd` | 0.00 | 0 | 6 | core/board_link: Cmd; core/chat_input: Cmd; core/jobs: Cmd; core/link: Cmd; core/side_chats: Cmd; core/terms_io: TermCmd |
 | `core::agent::view` | 0.00 | 0 | 8 | core/root: ChatView, Msg, Out; core/shared: At; core/transcript: Msg, Out, Threads, core::transcript::fn |
-| `core::app` | 0.00 | 0 | 37 | core/agent: Agent; core/agent_log: AgentLog; core/attention: Attention; core/background: Background; core/base_pick: BasePick; core/copies: Copies; core/docs: Docs; core/fonts: FontTip; core/help: KeyHelp; core/key_seq: KeySeq; core/link_open: LinkOpen; core/lsp: Lsp; core/music: Music; core/nav: Nav; core/picker: ThemePicker; core/pointer: Pointer; core/rekey: Rekey; core/root: Config, Facts, Held, Overlays, Own, StepWait, TabRun, Waits, Wakes; core/shared: At, Focus; core/side: SidePanels; core/status: Status; core/syntax_ask: SyntaxAsk; core/tips: Tips; core/version: Update; core/watch_limit: WatchLimit; keys: Keymap; responsiveness: Responsiveness; setup: State |
-| `core::app::after` | 0.00 | 0 | 15 | core/agent: Agent.cli, Agent.link_view, Agent.threads; core/docs: Docs.writer; core/editor: Pass; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.state, Config.agent, core::app::fn, core::app::info::fn; core/shared: At.instant, core::shared::fn; core/transcript: core::transcript::lay::after::fn; keys: Keymap.key, Pane; setup: State.session; text: Place, Row |
-| `core::app::app_config` | 0.00 | 0 | 3 | core/shared: Programs; setup: AgentEnv, AgentEnv.profile, NotesRepo |
-| `core::app::at_keys` | 0.00 | 0 | 13 | agent: Attachment; core/agent: Msg; core/chat_input: Msg; core/docs: Docs.templates; core/root: App, App.cfg, App.docs, App.keys, Commands, Config.root, core::app::chat::fn, core::app::events::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn; keys: Keymap.get, Keymap.get_or_plain |
-| `core::app::attention` | 0.00 | 0 | 26 | core/agent: Agent.cli, Agent.sides, Agent.view, Msg; core/attention: Attention.blinks, Attention.focused, Attention.fork_since, Attention.forks, Attention.forks_since, Attention.since, Msg, Out; core/docs: Docs.writer; core/editor: Mode; core/music: Msg; core/picker: ThemePicker.open; core/root: App, App.agent, App.attention, App.cfg, App.docs, App.now, App.picker, App.state, Cmd, Commands, Config.agent_env, SafeCmd, Setting, core::app::events::fn, core::app::files::fn, core::app::music::fn, core::app::side_info::fn, core::app::terminal::fn, core::ui::cli::fn; core/shared: At.instant, core::shared::fn; core/terms_io: Msg; setup: AgentEnv.sources, State.session |
-| `core::app::background` | 0.00 | 0 | 24 | core/agent: Agent.cli, Agent.threads, Msg; core/agent_log: Msg; core/background: Background.list, Bg, Group, Msg, Out; core/root: App, App.agent, App.bg, App.now, App.quit, Cmd, Commands, Sub, core::app::events::fn, core::app::info::fn, core::app::new::fn, core::app::side_info::fn; core/shared: At.instant, Item, Items.command_before, core::shared::fn; core/transcript: Msg, Thread, Thread.items, core::transcript::thread::fn; session: session::shells::fn |
-| `core::app::base_pick` | 0.00 | 0 | 24 | core/base_pick: Found, Label, Msg, Out; core/rekey: Msg; core/root: App, App.base_pick, App.cfg, App.held, App.keys, App.now, App.overlays, Ask, Cmd, Commands, Config.root, Overlay, Overlays.top, PasteInto, Pointed, Target, core::app::info::fn, core::app::input::fn, core::app::library::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn; core/shared: At.instant, Focus; keys: Keymap.get |
-| `core::app::board` | 0.00 | 0 | 19 | board: SessionInfo; core/agent: Agent.board, Agent.cli, Agent.threads, Msg, Out; core/board_link: BoardWatch, Msg, Out, Session; core/root: App, App.agent, App.cfg, App.now, Cmd, Commands, Config.offline, Sub, core::app::board_deliver::fn, core::app::cli::fn, core::app::events::fn, core::app::side_info::fn; core/shared: At.local, core::shared::fn |
-| `core::app::board_deliver` | 0.00 | 0 | 27 | agent: Question; board: Msg, Msg.from, board::deliver::fn, board::ids::fn; core/agent: Agent.threads, Msg; core/attention: Msg; core/docs: Docs.library_view; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Commands, Config.threads_key, core::app::attention::fn, core::app::board::fn, core::app::chat::fn, core::app::events::fn, core::app::side_info::fn, core::app::work::names::fn; core/shared: Ask, At.instant, Item, Outgoing, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg; core/transcript: Msg; session: session::messages::fn; setup: State.session |
-| `core::app::branch` | 0.00 | 0 | 13 | core/docs: Docs.all_tabs, Docs.branch_at, Docs.library_view, Docs.tree_view, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass; core/picker: ThemePicker.open; core/root: App, App.cfg, App.docs, App.focus, App.picker, App.state, Config.root, core::app::info::fn; core/shared: Focus, Other, core::shared::fn; docs: docs::tree::worktree::fn; setup: LastDoc, State.recent, State.session, State.session_docs, State.tree |
-| `core::app::chat` | 0.00 | 0 | 62 | agent: Attachment; core/agent: Agent.chat, Agent.cli, Agent.hold, Agent.link_view, Agent.threads, Agent.view, Msg, Out; core/board_link: Msg; core/chat_input: Msg, Out; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/link: Msg; core/picker: Msg; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.held, App.keys, App.now, App.state, App.tab_run, Ask, Commands, Config.agent, Config.agent_env, Config.offline, Config.root, Config.threads_key, Msg, Overlay, Panel, Told, core::app::chat::prompt::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::float::fn, core::app::forks::fn, core::app::fresh::fn, core::app::held::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::overlays::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn, core::app::undo::fn, core::app::work::image_names::fn; core/shared: At.instant, Chip, Focus, Outgoing, Outgoing.fresh, Outgoing.text, Question, Question.doc, Question.shown, Question.text, Question.with_doc, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg; core/transcript: Msg; keys: Keymap.hint, Pane; setup: AgentEnv.vars, State.drafts, State.session, State.tree; text: DateKey |
+| `core::app` | 0.00 | 0 | 38 | core/agent: Agent; core/agent_log: AgentLog; core/attention: Attention; core/background: Background; core/base_pick: BasePick; core/copies: Copies; core/docs: Docs; core/ending: Ending; core/fonts: FontTip; core/help: KeyHelp; core/key_seq: KeySeq; core/link_open: LinkOpen; core/lsp: Lsp; core/music: Music; core/nav: Nav; core/picker: ThemePicker; core/pointer: Pointer; core/rekey: Rekey; core/root: Config, Facts, Held, Overlays, Own, StepWait, TabRun, Waits, Wakes; core/shared: At, Focus, State; core/side: SidePanels; core/status: Status; core/syntax_ask: SyntaxAsk; core/tips: Tips; core/version: Update; core/watch_limit: WatchLimit; keys: Keymap; responsiveness: Responsiveness |
+| `core::app::after` | 0.00 | 0 | 15 | core/agent: Agent.cli, Agent.link_view, Agent.threads; core/docs: Docs.writer; core/editor: Pass; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.state, Config.agent, core::app::fn, core::app::info::fn; core/shared: At.instant, State.session, core::shared::fn; core/transcript: core::transcript::lay::after::fn; keys: Keymap.key, Pane; text: Place, Row |
+| `core::app::app_config` | 0.00 | 0 | 3 | core/shared: AgentEnv, AgentEnv.profile, NotesRepo, Programs |
+| `core::app::at_keys` | 0.00 | 0 | 13 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.templates; core/root: App, App.cfg, App.docs, App.keys, Commands, Config.root, core::app::chat::fn, core::app::events::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn; core/shared: Attachment; keys: Keymap.get, Keymap.get_or_plain |
+| `core::app::attention` | 0.00 | 0 | 26 | core/agent: Agent.cli, Agent.sides, Agent.view, Msg; core/attention: Attention.blinks, Attention.focused, Attention.fork_since, Attention.forks, Attention.forks_since, Attention.since, Msg, Out; core/docs: Docs.writer; core/editor: Mode; core/music: Msg; core/picker: ThemePicker.open; core/root: App, App.agent, App.attention, App.cfg, App.docs, App.now, App.picker, App.state, Cmd, Commands, Config.agent_env, SafeCmd, Setting, core::app::events::fn, core::app::files::fn, core::app::music::fn, core::app::side_info::fn, core::app::terminal::fn, core::ui::cli::fn; core/shared: AgentEnv.sources, At.instant, State.session, core::shared::fn; core/terms_io: Msg |
+| `core::app::background` | 0.00 | 0 | 24 | core/agent: Agent.cli, Agent.threads, Msg; core/agent_log: Msg; core/background: Background.list, Bg, Group, Msg, Out; core/root: App, App.agent, App.bg, App.now, App.quit, Cmd, Commands, Sub, core::app::events::fn, core::app::info::fn, core::app::new::fn, core::app::side_info::fn; core/shared: At.instant, Item, Items.command_before, core::shared::fn, core::shared::session::fn; core/transcript: Msg, Thread, Thread.items, core::transcript::thread::fn |
+| `core::app::base_pick` | 0.00 | 0 | 24 | core/base_pick: Label, Msg, Out; core/rekey: Msg; core/root: App, App.base_pick, App.cfg, App.held, App.keys, App.now, App.overlays, Ask, Cmd, Commands, Config.root, Overlay, Overlays.top, PasteInto, Pointed, Target, core::app::info::fn, core::app::input::fn, core::app::library::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn; core/shared: At.instant, Focus; keys: Keymap.get; text: text::git_ref::fn |
+| `core::app::board` | 0.00 | 0 | 19 | core/agent: Agent.board, Agent.cli, Agent.threads, Msg, Out; core/board_link: BoardWatch, Msg, Out, Session; core/root: App, App.agent, App.cfg, App.now, Cmd, Commands, Config.offline, Sub, core::app::board_deliver::fn, core::app::cli::fn, core::app::events::fn, core::app::side_info::fn; core/shared: At.local, SessionInfo, core::shared::fn |
+| `core::app::board_deliver` | 0.00 | 0 | 27 | core/agent: Agent.threads, Msg; core/attention: Msg; core/docs: Docs.library_view; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Commands, Config.threads_key, core::app::attention::fn, core::app::board::fn, core::app::chat::fn, core::app::events::fn, core::app::side_info::fn, core::app::work::names::fn; core/shared: Ask, At.instant, Item, Msg, Msg.from, Outgoing, Question, State.session, core::shared::board::deliver::fn, core::shared::fn, core::shared::session::message::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg; core/transcript: Msg; text: text::session_ids::fn |
+| `core::app::branch` | 0.00 | 0 | 13 | core/docs: Docs.all_tabs, Docs.branch_at, Docs.library_view, Docs.tree_view, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass; core/picker: ThemePicker.open; core/root: App, App.cfg, App.docs, App.focus, App.picker, App.state, Config.root, core::app::info::fn; core/shared: Focus, LastDoc, Other, State.recent, State.session, State.session_docs, State.tree, core::shared::fn; text: text::worktree::fn |
+| `core::app::chat` | 0.00 | 0 | 63 | core/agent: Agent.chat, Agent.cli, Agent.hold, Agent.link_view, Agent.threads, Agent.view, Msg, Out; core/board_link: Msg; core/chat_input: Msg, Out; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/link: Msg; core/picker: Msg; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.held, App.keys, App.now, App.state, App.tab_run, Ask, Commands, Config.agent, Config.agent_env, Config.offline, Config.root, Config.threads_key, Msg, Overlay, Panel, Told, core::app::chat::prompt::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::float::fn, core::app::forks::fn, core::app::fresh::fn, core::app::held::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::overlays::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn, core::app::undo::fn, core::app::work::image_names::fn; core/shared: AgentEnv.vars, At.instant, Attachment, Chip, Focus, Outgoing, Outgoing.fresh, Outgoing.text, Question, Question.doc, Question.shown, Question.text, Question.with_doc, State.drafts, State.session, State.tree, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg; core/transcript: Msg; keys: Keymap.hint, Pane; text: DateKey, text::zendo_dir::fn |
 | `core::app::chat::prompt` | 0.00 | 0 | 14 | core/agent: Agent.threads; core/docs: Docs.library_view, Docs.rules_for, Docs.writer; core/editor: Mode, Pass; core/root: App, App.agent, App.docs, Commands, core::app::board::fn, core::app::chat::fn, core::app::fn, core::app::info::fn, core::app::side_info::fn, core::app::version::fn; core/transcript: Thread, core::transcript::thread::fn |
-| `core::app::chat_keys` | 0.00 | 0 | 46 | core/agent: Agent.cli, Agent.threads, Msg, Out; core/chat_input: EditMsg, EditOut, Msg; core/docs: Docs.writer, Msg; core/editor: Msg, Pass; core/root: App, App.agent, App.docs, App.focus, App.held, App.keys, App.machine, App.now, App.state, Ask, Cmd, Commands, Facts.dates, Msg, PasteInto, Then, core::app::at_keys::fn, core::app::chat::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::forks::fn, core::app::forks::io::fn, core::app::fresh::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn; core/shared: At.instant, At.local, Focus, Question, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: Msg; keys: Keymap.get, keys::act::resolve::fn; setup: History.list, History.merge, History.push, State.history, State.session |
+| `core::app::chat_keys` | 0.00 | 0 | 46 | core/agent: Agent.cli, Agent.threads, Msg, Out; core/chat_input: EditMsg, EditOut, Msg; core/docs: Docs.writer, Msg; core/editor: Msg, Pass; core/root: App, App.agent, App.docs, App.focus, App.held, App.keys, App.machine, App.now, App.state, Ask, Cmd, Commands, Facts.dates, Msg, PasteInto, Then, core::app::at_keys::fn, core::app::chat::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::forks::fn, core::app::forks::io::fn, core::app::fresh::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn; core/shared: At.instant, At.local, Focus, History.list, History.merge, History.push, Question, State.history, State.session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: Msg; keys: Keymap.get, keys::act::resolve::fn |
 | `core::app::chat_view::msg` | 0.00 | 0 | 3 | core/root: Refreeze; core/shared: At; text: Row |
 | `core::app::chat_view::transcript::places` | 0.00 | 0 | 1 | core/transcript: RowPlace |
 | `core::app::chip_keys` | 0.00 | 0 | 10 | core/agent: Msg; core/chat_input: ChipMove, Msg; core/root: App, App.keys, Commands, core::app::events::fn, core::app::info::fn, core::app::side_info::fn, core::ui::chip_view::fn; keys: Keymap.get |
 | `core::app::chip_keys::tools` | 0.00 | 0 | 15 | core/agent: Agent.sides; core/chat_input: Msg; core/docs: Docs.as_is, Docs.body_of, Docs.library_view; core/editor: Pass; core/root: App, App.agent, App.cfg, App.docs, Commands, Config.root, core::app::chip_keys::fn, core::app::fn, core::app::info::fn, core::app::side_info::fn, core::app::version::fn; core/shared: core::shared::fn; core/transcript: core::transcript::thread::fn |
-| `core::app::cli` | 0.00 | 0 | 41 | core/agent: Agent.cli, Agent.threads, Msg, Out; core/background: Msg; core/board_link: Msg; core/docs: Docs.large, Docs.library_view, Docs.moves_wait, Docs.writes; core/hold: Msg; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.quit, App.state, Commands, Config.root, Config.threads_key, Msg, core::app::attention::fn, core::app::background::fn, core::app::chat::fn, core::app::cli::codex_hooks::fn, core::app::cli::forks::fn, core::app::count::fn, core::app::events::fn, core::app::find::fn, core::app::info::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::work::fn, core::app::work::names::fn; core/shared: At.instant, At.since, Chip, Item, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg, Said; core/transcript: Msg; keys: Keymap.get, Keymap.key, Pane; session: Command, Message, session::fn, session::keys::fn, session::messages::fn; setup: State.session |
-| `core::app::cli::codex_hooks` | 0.00 | 0 | 12 | core/agent: Msg; core/codex_trust: Msg, Out; core/root: App, App.machine, Cmd, Commands, Facts.codex, core::app::cli::fn, core::app::events::fn, core::app::info::fn; core/terms_io: Msg; session: session::codex_hooks::fn |
+| `core::app::cli` | 0.00 | 0 | 45 | core/agent: Agent.cli, Agent.threads, Msg, Out; core/background: Msg; core/board_link: Msg; core/docs: Docs.large, Docs.library_view, Docs.moves_wait, Docs.writes; core/ending: Decided, Msg, Out; core/hold: Msg; core/root: App, App.agent, App.cfg, App.docs, App.ending, App.keys, App.now, App.quit, App.state, Commands, Config.root, Config.threads_key, Msg, core::app::attention::fn, core::app::background::fn, core::app::chat::fn, core::app::cli::codex_hooks::fn, core::app::cli::forks::fn, core::app::count::fn, core::app::events::fn, core::app::find::fn, core::app::info::fn, core::app::input::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::work::fn, core::app::work::names::fn; core/shared: At.instant, At.since, Chip, Command, Item, Message, State.session, core::shared::fn, core::shared::session::fn, core::shared::session::message::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg, Said; core/transcript: Msg; keys: Keymap.get, Keymap.key, Pane; text: text::terminal::fn |
+| `core::app::cli::codex_hooks` | 0.00 | 0 | 12 | core/agent: Msg; core/codex_trust: Msg, Out; core/root: App, App.machine, Cmd, Commands, Facts.codex, core::app::cli::fn, core::app::events::fn, core::app::info::fn; core/terms_io: Msg; text: text::codex_hooks::fn |
 | `core::app::cli::codex_keys` | 0.00 | 0 | 10 | core/codex_trust: Answer, Msg; core/root: App, App.keys, Commands, Overlay, Pointed, Target, core::app::cli::codex_hooks::fn, core::app::syntax_question::fn; keys: Keymap.get |
-| `core::app::cli::forks` | 0.00 | 0 | 19 | board: board::ids::fn; core/agent: Agent.cli, Agent.hold, Agent.view, Msg, Out; core/root: App, App.agent, App.cfg, App.state, Commands, Config.threads_key, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::forks::fn, core::app::info::fn; core/shared: core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg, Said; core/transcript: Msg, core::transcript::thread::fn; setup: State.set_session |
+| `core::app::cli::forks` | 0.00 | 0 | 19 | core/agent: Agent.cli, Agent.hold, Agent.view, Msg, Out; core/root: App, App.agent, App.cfg, App.state, Commands, Config.threads_key, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::forks::fn, core::app::info::fn; core/shared: State.set_session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg, Said; core/transcript: Msg, core::transcript::thread::fn; text: text::session_ids::fn |
 | `core::app::cmd::own_text` | 0.00 | 0 | 1 | text: Loglets |
-| `core::app::cmd::setting` | 0.00 | 0 | 1 | setup: UserConfig, UserConfig.highlight, UserConfig.music, UserConfig.sound, UserConfig.tips |
-| `core::app::code_nav` | 0.00 | 0 | 45 | core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/link_open: NoLink; core/lsp: Lsp.serves, Other, Want; core/nav: Focused, Landed, Landed.item, Landed.name, Msg, Nav.waits, Out, Spot; core/root: App, App.docs, App.focus, App.keys, App.lsp, App.nav, App.overlays, Asked, Asked.indexing, Commands, Overlay, Overlays.has, core::app::code_nav::comments::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::code_nav::search::fn, core::app::count::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::read::large::fn, core::app::write_large::fn; core/shared: Focus, Place; keys: Keymap.act, Keymap.get, Pane, keys::act::resolve::fn; lsp: Answer, Kind, Place, Place.column, Place.line, Place.path, Symbol, Symbol.item, Symbol.name, Symbol.place; text: text::select::fn |
-| `core::app::code_nav::hover` | 0.00 | 0 | 39 | core/agent: Agent.cli; core/attention: Attention.focused; core/docs: Docs.library_view, Docs.writer; core/editor: Pass; core/lsp: Want; core/nav: Here, Msg, Name, Nav.hover, Nav.view, Out, Shown, Spot; core/pointer: Msg; core/root: App, App.agent, App.attention, App.docs, App.focus, App.nav, App.now, App.overlays, Commands, Overlays.top, Pointed, Pointed.under, Target, core::app::code_nav::fn, core::app::code_nav::hover::lay::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::pointer::fn, core::app::write_rows::fn, core::ui::code_hover::fn, core::ui::read_plan::fn; core/shared: At.instant, Focus; keys: Pane; lsp: Answer, Kind; text: Region, text::editor::fn, text::select::fn |
+| `core::app::code_nav` | 0.00 | 0 | 45 | core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/link_open: NoLink; core/lsp: Lsp.serves, Other, Want; core/nav: Focused, Landed, Landed.item, Landed.name, Msg, Nav.waits, Out, Spot; core/root: App, App.docs, App.focus, App.keys, App.lsp, App.nav, App.overlays, Asked, Asked.indexing, Commands, Overlay, Overlays.has, core::app::code_nav::comments::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::code_nav::search::fn, core::app::count::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::read::large::fn, core::app::write_large::fn; core/shared: Answer, Focus, Kind, Place, Place.column, Place.line, Place.path, Symbol, Symbol.item, Symbol.name, Symbol.place; keys: Keymap.act, Keymap.get, Pane, keys::act::resolve::fn; text: text::select::fn |
+| `core::app::code_nav::hover` | 0.00 | 0 | 39 | core/agent: Agent.cli; core/attention: Attention.focused; core/docs: Docs.library_view, Docs.writer; core/editor: Pass; core/lsp: Want; core/nav: Here, Msg, Name, Nav.hover, Nav.view, Out, Shown, Spot; core/pointer: Msg; core/root: App, App.agent, App.attention, App.docs, App.focus, App.nav, App.now, App.overlays, Commands, Overlays.top, Pointed, Pointed.under, Target, core::app::code_nav::fn, core::app::code_nav::hover::lay::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::pointer::fn, core::app::write_rows::fn, core::ui::code_hover::fn, core::ui::read_plan::fn; core/shared: Answer, At.instant, Focus, Kind; keys: Pane; text: Region, text::editor::fn, text::select::fn |
 | `core::app::code_nav::hover::lay` | 0.00 | 0 | 3 | text: Row, text::markdown::code::fn, text::markdown::fn |
-| `core::app::code_nav::occurrences` | 0.00 | 0 | 28 | core/agent: Agent.cli; core/docs: Docs.library_view, Docs.writer; core/editor: Mode, Pass; core/lsp: Want; core/nav: At, Msg, Nav.occ, Nav.view, Out; core/root: App, App.agent, App.docs, App.focus, App.nav, App.now, App.overlays, Commands, Overlays.top, RowSpan, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::write_rows::fn, core::ui::read_plan::fn; core/shared: At.instant, Focus; lsp: Answer, Kind |
-| `core::app::code_nav::search` | 0.00 | 0 | 17 | core/docs: Docs.find_view, Docs.library_view; core/lsp: Other, Want; core/root: App, App.docs, App.focus, App.overlays, App.state, Commands, Overlay, Overlays.has, core::app::code_nav::fn, core::app::find::fn, core::app::info::fn, core::app::lsp::fn; core/shared: Focus; lsp: Answer, Kind, Place, Place.text, Symbol; setup: State.session |
+| `core::app::code_nav::occurrences` | 0.00 | 0 | 28 | core/agent: Agent.cli; core/docs: Docs.library_view, Docs.writer; core/editor: Mode, Pass; core/lsp: Want; core/nav: At, Msg, Nav.occ, Nav.view, Out; core/root: App, App.agent, App.docs, App.focus, App.nav, App.now, App.overlays, Commands, Overlays.top, RowSpan, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::write_rows::fn, core::ui::read_plan::fn; core/shared: Answer, At.instant, Focus, Kind |
+| `core::app::code_nav::search` | 0.00 | 0 | 17 | core/docs: Docs.find_view, Docs.library_view; core/lsp: Other, Want; core/root: App, App.docs, App.focus, App.overlays, App.state, Commands, Overlay, Overlays.has, core::app::code_nav::fn, core::app::find::fn, core::app::info::fn, core::app::lsp::fn; core/shared: Answer, Focus, Kind, Place, Place.text, State.session, Symbol |
 | `core::app::commands` | 0.00 | 0 | 1 | core/root: Cmd |
-| `core::app::conflict` | 0.00 | 0 | 23 | core/agent: Agent.link_view; core/conflicts: Light, Msg, Side, Versions; core/docs: Docs.backup_holds, Docs.conflicts_view, Docs.moves_refused, Docs.texts_in_no_file, Docs.writer, Docs.writes, Msg; core/editor: Mode; core/root: App, App.agent, App.docs, App.keys, App.now, App.quit, App.status, Commands, Pointed, Target, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::write_large::fn, core::ui::conflict::fn; core/shared: At.instant, FileOp; core/status: Msg; core/writes: Msg; docs: Stamp; keys: Keymap.get |
-| `core::app::count` | 0.00 | 0 | 15 | core/agent: Agent.threads; core/docs: Docs.find_view, Docs.writer; core/editor: Mode; core/root: App, App.agent, App.docs, App.now, App.responsiveness, Cmd, Commands, Commands.root, SafeCmd; core/shared: At.instant, At.local, core::shared::fn; keys: Pane; responsiveness: Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; telemetry: Trigger; text: Region |
+| `core::app::conflict` | 0.00 | 0 | 23 | core/agent: Agent.link_view; core/conflicts: Light, Msg, Side, Versions; core/docs: Docs.backup_holds, Docs.conflicts_view, Docs.moves_refused, Docs.texts_in_no_file, Docs.writer, Docs.writes, Msg; core/editor: Mode; core/root: App, App.agent, App.docs, App.keys, App.now, App.quit, App.status, Commands, Pointed, Target, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::write_large::fn, core::ui::conflict::fn; core/shared: At.instant, FileOp, Stamp; core/status: Msg; core/writes: Msg; keys: Keymap.get |
+| `core::app::count` | 0.00 | 0 | 15 | core/agent: Agent.threads; core/docs: Docs.find_view, Docs.writer; core/editor: Mode; core/root: App, App.agent, App.docs, App.now, App.responsiveness, Cmd, Commands, Commands.root, SafeCmd; core/shared: At.instant, At.local, Trigger, core::shared::fn; keys: Pane; responsiveness: Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Region |
 | `core::app::cursor_map` | 0.00 | 0 | 15 | core/docs: Docs.writer, Msg; core/editor: Flags, LineRows, Msg, Pass, Texts; core/root: App, App.docs, Commands, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn; text: text::align::fn |
 | `core::app::date_keys` | 0.00 | 0 | 12 | core/docs: Msg, Out; core/editor: Msg, Out; core/root: App, App.keys, Commands, core::app::chat::fn, core::app::docs_calls::fn, core::app::files_apply::fn; keys: Keymap.get, Pane; text: DateKey |
 | `core::app::decor_ask` | 0.00 | 0 | 12 | core/agent: Agent.threads, Agent.view; core/docs: Docs.find_view, Docs.writer; core/editor: Mode, Pass; core/root: App, App.agent, App.docs, App.focus, App.now, App.screen, Base, Cmd, Commands, core::app::info::fn; core/shared: Focus; text: Highlight, text::decor::fn |
 | `core::app::delta` | 0.00 | 0 | 16 | core/docs: Docs.library_view, Docs.work, Docs.writer, Msg; core/editor: Mode, Pass; core/root: App, App.docs, App.focus, App.now, Commands, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::work::fn, core::app::work::recap::fn, core::ui::delta_pane::fn, core::ui::memo::fn; core/shared: Focus; core/work: Msg; text: DiffAsk |
 | `core::app::docs_calls` | 0.00 | 0 | 6 | core/docs: Cmd, Msg, Out; core/root: App, App.docs, App.now, Commands, core::app::files_apply::fn |
-| `core::app::events` | 0.00 | 0 | 51 | agent: Event; core/agent: Agent.threads, Heard, Msg, Out, core::agent::fn; core/board_link: Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Msg; core/hold: Msg, core::hold::fn; core/jobs: Msg, Out; core/link: Msg, Question; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Commands.link, Commands.terms, Config.threads_key, SafeCmd, Task, core::app::at_keys::fn, core::app::attention::fn, core::app::board::fn, core::app::chat::fn, core::app::chat_keys::fn, core::app::cli::fn, core::app::cmd::fn, core::app::files::fn, core::app::files_apply::fn, core::app::forks::fn, core::app::hold::fn, core::app::info::fn, core::app::new::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_info::fn, core::app::terminal::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::work::review::fn, core::app::work::title::fn; core/shared: Item, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: Msg, Out; setup: State.session, State.set_session |
+| `core::app::events` | 0.00 | 0 | 53 | core/agent: Agent.threads, Heard, Msg, Out, core::agent::fn; core/board_link: Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Msg; core/hold: Msg, core::hold::fn; core/jobs: Msg, Out; core/link: Msg, Question; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Commands.link, Commands.terms, Config.threads_key, Out, SafeCmd, Task, core::app::at_keys::fn, core::app::attention::fn, core::app::board::fn, core::app::chat::fn, core::app::chat_keys::fn, core::app::cli::fn, core::app::cmd::fn, core::app::files::fn, core::app::files_apply::fn, core::app::forks::fn, core::app::hold::fn, core::app::info::fn, core::app::new::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::work::review::fn, core::app::work::title::fn; core/shared: Event, Item, State.session, State.set_session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: Msg, Out |
 | `core::app::field_keys` | 0.00 | 0 | 32 | core/docs: Docs.tree_view, Docs.writer, FieldAt, FieldMsg, Msg, Out; core/editor: Mode, Msg; core/root: App, App.docs, App.held, App.keys, App.now, Ask, Cmd, Commands, Overlay, Panel, PasteInto, Told, core::app::base_pick::fn, core::app::chat::fn, core::app::count::fn, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::find::fn, core::app::held::fn, core::app::info::fn, core::app::input::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::tree::fn, core::app::undo::fn; core/shared: At.instant; keys: Keymap.get, Pane; text: Typed |
-| `core::app::files` | 0.00 | 0 | 65 | core/agent: Msg; core/docs: Docs.last_look, Docs.library_view, Docs.writer, Msg, News, Out; core/editor: Mode, Msg, Out, Pass; core/hold: Msg; core/jobs: Msg; core/library: News; core/picker: Msg; core/recaps: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.overlays, App.quit, App.state, Commands, Config.root, Msg, Overlay, Overlays.has, core::app::attention::fn, core::app::board::fn, core::app::branch::fn, core::app::chip_keys::tools::fn, core::app::conflict::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::find::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::new::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::read::large::fn, core::app::steps::fn, core::app::tips::fn, core::app::tree::fn, core::app::undo::fn, core::app::version::fn, core::app::wake::fn, core::app::work::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn, core::app::write_large::fn, core::ui::read_plan::fn; core/shared: AfterWrite, At.instant, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, Focus, Place, core::shared::fn; core/tips: Msg; core/titles: core::titles::fn; core/writes: Msg, Out; docs: Look, Seen, Seen.backups; setup: State.session, State.tree |
-| `core::app::files_apply` | 0.00 | 0 | 41 | core/agent: Msg; core/docs: Cmd, Docs.as_now, Docs.complete_folder, Docs.held_after, Docs.logs, Docs.moves_into, Docs.moves_under, Docs.prompt_waits, Docs.tree_moves_under, FieldAt, Follow, Msg, Out; core/editor: Out; core/logs: Msg; core/root: App, App.cfg, App.docs, App.focus, App.keys, App.now, App.quit, App.state, Cmd, Commands, Commands.files, Config.root, Own, OwnText, SafeCmd, Task, core::app::chip_keys::tools::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_open::fn, core::app::find::fn, core::app::info::fn, core::app::library::fn, core::app::library_said::fn, core::app::new::fn, core::app::tree::fn, core::app::version::fn, core::app::work::fn, core::app::write_large::fn; core/shared: FileOp, Focus, Refusal; core/titles: Msg; core/transcript: Msg; core/writes: Msg; keys: Keymap.get; setup: State.files, State.forget_note, State.move_note, State.moves, State.recent |
+| `core::app::files` | 0.00 | 0 | 66 | core/agent: Msg; core/docs: Docs.last_look, Docs.library_view, Docs.writer, Msg, News, Out; core/editor: Mode, Msg, Out, Pass; core/hold: Msg; core/jobs: Msg; core/library: News; core/picker: Msg; core/recaps: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.overlays, App.quit, App.state, Commands, Config.root, Msg, Overlay, Overlays.has, core::app::attention::fn, core::app::board::fn, core::app::branch::fn, core::app::chip_keys::tools::fn, core::app::conflict::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::find::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::new::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::read::large::fn, core::app::steps::fn, core::app::tips::fn, core::app::tree::fn, core::app::undo::fn, core::app::version::fn, core::app::wake::fn, core::app::work::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn, core::app::write_large::fn, core::ui::read_plan::fn; core/shared: AfterWrite, At.instant, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, Focus, Look, Place, Seen, Seen.backups, State.session, State.tree, core::shared::fn; core/tips: Msg; core/titles: core::titles::fn; core/writes: Msg, Out; text: text::note_names::fn |
+| `core::app::files_apply` | 0.00 | 0 | 41 | core/agent: Msg; core/docs: Cmd, Docs.as_now, Docs.complete_folder, Docs.held_after, Docs.logs, Docs.moves_into, Docs.moves_under, Docs.prompt_waits, Docs.tree_moves_under, FieldAt, Follow, Msg, Out; core/editor: Out; core/logs: Msg; core/root: App, App.cfg, App.docs, App.focus, App.keys, App.now, App.quit, App.state, Cmd, Commands, Commands.files, Config.root, Own, OwnText, SafeCmd, Task, core::app::chip_keys::tools::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_open::fn, core::app::find::fn, core::app::info::fn, core::app::library::fn, core::app::library_said::fn, core::app::new::fn, core::app::tree::fn, core::app::version::fn, core::app::work::fn, core::app::write_large::fn; core/shared: FileOp, Focus, Refusal, State.files, State.forget_note, State.move_note, State.moves, State.recent; core/titles: Msg; core/transcript: Msg; core/writes: Msg; keys: Keymap.get |
 | `core::app::files_open` | 0.00 | 0 | 33 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Msg, Pass, TextPlace, core::editor::reader::fn; core/root: App, App.docs, Cmd, Commands, Commands.files, Msg, core::app::chip_keys::fn, core::app::cursor_map::fn, core::app::delta::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::fit::model::fn, core::app::info::fn, core::app::library::fn, core::app::read::large::fn, core::app::side_info::fn, core::app::tree::fn, core::ui::layout::fn, core::ui::read::fn, core::ui::read_plan::fn; core/shared: Place, StepOutput, StepOutput.lines, Visible, Wrap |
-| `core::app::find` | 0.00 | 0 | 55 | core/agent: Agent.cli, Msg; core/docs: Docs.find_view, Docs.is_there, Docs.library_view, Docs.tag_patterns, Docs.titles, Docs.writer, FieldAt, Msg, Out; core/editor: Mode, Msg, Pass; core/find: Msg, Out; core/hold: Msg; core/lsp: Want; core/picker: Msg, ThemePicker.open; core/root: App, App.agent, App.cfg, App.docs, App.find_back, App.focus, App.keys, App.now, App.overlays, App.picker, App.state, Cmd, Commands, Config.agent_env, Config.notes_dir, Config.root, Config.user_config, Msg, Overlay, Overlays.has, SafeCmd, Task, core::app::chat::fn, core::app::cmd::fn, core::app::code_nav::search::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fn, core::app::info::fn, core::app::jumps::fn, core::app::lsp::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::selection::fn, core::app::tree::fn, core::app::version::fn, core::ui::find::fn; core/shared: At.local, Focus, Place; core/terms_io: Msg; docs: FindRules; keys: Keymap.get, keys::act::resolve::fn; lsp: Symbol; setup: AgentEnv.sources, Opened, State.recent, State.session, UserConfig, UserConfig.find |
-| `core::app::fit` | 0.00 | 0 | 43 | core/agent: Msg; core/docs: Docs.writer, Msg; core/editor: Geometry, Mode, Msg, Pass; core/rekey: Msg; core/root: App, App.docs, App.focus, App.now, App.overlays, App.screen, App.side, App.sized, App.state, Commands, Msg, Overlays.top, ScreenLayout, Target, WritePlan, core::app::delta::fn, core::app::events::fn, core::app::files_open::fn, core::app::find::fn, core::app::fit::chat::fn, core::app::fit::model::fn, core::app::fit::place::fn, core::app::input::fn, core::app::overlays::fn, core::app::read::large::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn, core::app::work::review::fn, core::ui::chat_plan::fn, core::ui::delta_pane::fn, core::ui::float::fn, core::ui::fn, core::ui::read_plan::fn, core::ui::tree::fn, core::ui::write::fn; core/shared: At, Focus; core/side: Msg; core/terms_io: Msg; setup: State.tree; text: Decor |
+| `core::app::find` | 0.00 | 0 | 55 | core/agent: Agent.cli, Msg; core/docs: Docs.find_view, Docs.is_there, Docs.library_view, Docs.tag_patterns, Docs.titles, Docs.writer, FieldAt, Msg, Out; core/editor: Mode, Msg, Pass; core/find: Msg, Out; core/hold: Msg; core/lsp: Want; core/picker: Msg, ThemePicker.open; core/root: App, App.agent, App.cfg, App.docs, App.find_back, App.focus, App.keys, App.now, App.overlays, App.picker, App.state, Cmd, Commands, Config.agent_env, Config.notes_dir, Config.root, Config.user_config, Msg, Overlay, Overlays.has, SafeCmd, Task, core::app::chat::fn, core::app::cmd::fn, core::app::code_nav::search::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fn, core::app::info::fn, core::app::jumps::fn, core::app::lsp::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::selection::fn, core::app::tree::fn, core::app::version::fn, core::ui::find::fn; core/shared: AgentEnv.sources, At.local, FindRules, Focus, Opened, Place, Settings, Settings.find, State.recent, State.session, Symbol; core/terms_io: Msg; keys: Keymap.get, keys::act::resolve::fn |
+| `core::app::fit` | 0.00 | 0 | 43 | core/agent: Msg; core/docs: Docs.writer, Msg; core/editor: Geometry, Mode, Msg, Pass; core/rekey: Msg; core/root: App, App.docs, App.focus, App.now, App.overlays, App.screen, App.side, App.sized, App.state, Commands, Msg, Overlays.top, ScreenLayout, Target, WritePlan, core::app::delta::fn, core::app::events::fn, core::app::files_open::fn, core::app::find::fn, core::app::fit::chat::fn, core::app::fit::model::fn, core::app::fit::place::fn, core::app::input::fn, core::app::overlays::fn, core::app::read::large::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn, core::app::work::review::fn, core::ui::chat_plan::fn, core::ui::delta_pane::fn, core::ui::float::fn, core::ui::fn, core::ui::read_plan::fn, core::ui::tree::fn, core::ui::write::fn; core/shared: At, Focus, State.tree; core/side: Msg; core/terms_io: Msg; text: Decor |
 | `core::app::fit::model` | 0.00 | 0 | 19 | core/docs: Docs.library_view, Docs.text_of, Docs.writer, Msg; core/editor: Body, Change, Geometry, Msg, Pass, TextPlace; core/root: App, App.docs, App.machine, App.sized, Commands, Facts.plain_past, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn, core::ui::write::fn; text: Mark, text::windows::fn |
 | `core::app::fit::place` | 0.00 | 0 | 14 | core/docs: Docs.writer, Msg; core/editor: Column.get, Geometry, Geometry.code, Geometry.head, Geometry.kept, Geometry.key, Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, TextPlace, TextPlace.anchor, TextPlace.cursor, TextPlace.in_head, TextPlace.lead; core/root: App, App.docs, Commands, core::app::cursor_map::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn |
 | `core::app::float` | 0.00 | 0 | 20 | core/docs: Docs.writer, Msg; core/editor: Mode, Msg; core/root: App, App.cfg, App.docs, App.keys, Commands, Config.notes_off, core::app::count::fn, core::app::date_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::find::fn, core::app::input::fn, core::app::selection::fn, core::app::steps::fn, core::app::work::title::fn, core::app::write::fn; keys: Keymap.get, Pane |
 | `core::app::fonts` | 0.00 | 0 | 10 | core/fonts: Key, Msg, Out; core/root: App, App.font_tip, Cmd, Commands, Pointed, SafeCmd, Target, core::app::info::fn |
-| `core::app::forks` | 0.00 | 0 | 31 | board: board::ids::fn; core/agent: Agent.cli, Agent.link_view, Agent.sides, Msg; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.fork_waits, App.state, Commands, Config.threads_key, Then, WaitMsg, WaitOut, Waiting, core::app::chat::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::forks::io::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: Ask, Item, Question, Question.shown, Question.text, core::shared::fn; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; core/transcript: Msg, core::transcript::thread::fn; setup: State.fork_numbers, State.session, State.take_session, State.threads |
-| `core::app::fresh` | 0.00 | 0 | 13 | core/agent: Msg; core/root: App, App.cfg, App.state, Commands, Config.threads_key, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::side_chat::keys::fn; core/shared: Outgoing, Outgoing.question, Outgoing.text, core::shared::fn; core/transcript: Msg, core::transcript::thread::fn; setup: State.names, State.take_session |
+| `core::app::forks` | 0.00 | 0 | 31 | core/agent: Agent.cli, Agent.link_view, Agent.sides, Msg; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.fork_waits, App.state, Commands, Config.threads_key, Then, WaitMsg, WaitOut, Waiting, core::app::chat::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::forks::io::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: Ask, Item, Question, Question.shown, Question.text, State.fork_numbers, State.session, State.take_session, State.threads, core::shared::fn; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; core/transcript: Msg, core::transcript::thread::fn; text: text::session_ids::fn |
+| `core::app::fresh` | 0.00 | 0 | 13 | core/agent: Msg; core/root: App, App.cfg, App.state, Commands, Config.threads_key, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::side_chat::keys::fn; core/shared: Outgoing, Outgoing.question, Outgoing.text, State.names, State.take_session, core::shared::fn; core/transcript: Msg, core::transcript::thread::fn |
+| `core::app::handoff` | 0.00 | 0 | 3 | core/shared: Command, Kind, Profile, Profile.cli, Profile.handoff, Profile.kind |
 | `core::app::held` | 0.00 | 0 | 7 | core/root: App, App.held, App.now, Ask, Commands, Commands.root, Held.waits, Told, core::app::step::fn; core/shared: At.instant |
 | `core::app::hold` | 0.00 | 0 | 13 | core/agent: Agent.hold, Msg; core/hold: Msg; core/root: App, App.agent, App.keys, App.now, Commands, core::app::cli::forks::fn, core::app::count::fn, core::app::events::fn, core::app::info::fn, core::app::undo::fn; core/shared: At.instant; keys: Keymap.get, Keymap.key, Pane |
-| `core::app::info` | 0.00 | 0 | 36 | core/agent: Agent.chat, Agent.cli, Agent.link_view, Agent.sides, Agent.view, Msg; core/base_pick: BasePick, BasePick.armed; core/chat_input: Composer, Msg; core/docs: Docs.library_view, Docs.note, Docs.note_index, Docs.words_for, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass; core/picker: ThemePicker.open, ThemePicker.view; core/root: App, App.agent, App.base_pick, App.cfg, App.docs, App.identity, App.now, App.picker, App.red, App.side, App.sized, App.start_waits, App.state, App.status, App.width_default, Commands, Config.agent, Config.agent_env, Config.notes_dir, Config.notes_repo, Config.root, Theme, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::fit::fn, core::app::fn, core::app::new::fn, core::app::side_info::fn, core::app::tree::fn, core::app::version::fn, core::ui::theme::fn; core/shared: At.instant, core::shared::fn; core/side: SidePanels; core/status: Msg; core/transcript: core::transcript::thread::fn; docs: Note; session: Command; setup: AgentEnv.agents_error, Names, Profile, State.code_column, State.column, State.session, setup::config::profile::fn; text: text::code::fn |
-| `core::app::input` | 0.00 | 0 | 65 | core/agent: Agent.cli, Agent.hold, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.tree_view, Docs.work_view, Docs.writer; core/editor: Mode, Pass; core/help: Msg; core/jobs: Msg; core/key_seq: KeySeq.follows, Msg, Seq; core/music: Msg; core/picker: ThemePicker.open; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_help, App.key_seq, App.keys, App.now, App.overlays, App.picker, App.state, App.tab_run, Commands, Msg, Overlay, Overlays.has, Panel, core::app::at_keys::fn, core::app::chat::fn, core::app::chat_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::conflict::fn, core::app::count::fn, core::app::date_keys::fn, core::app::delta::fn, core::app::events::fn, core::app::find::fn, core::app::fit::fn, core::app::float::fn, core::app::hold::fn, core::app::info::fn, core::app::input::overlay_keys::fn, core::app::modes::fn, core::app::mouse::fn, core::app::music::fn, core::app::note_tabs::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::read::fn, core::app::selection::fn, core::app::side_info::fn, core::app::tab::fn, core::app::terminal::fn, core::app::transcript_keys::fn, core::app::tree::fn, core::app::version::fn, core::app::write::fn, core::app::write_large::fn; core/shared: At.instant, Focus; core/terms_io: Msg; keys: Key, Keymap.act, Keymap.get, Keymap.get_or_plain, Pane, keys::act::resolve::fn; setup: State.session, State.tree |
+| `core::app::info` | 0.00 | 0 | 37 | core/agent: Agent.chat, Agent.cli, Agent.link_view, Agent.sides, Agent.view, Msg; core/base_pick: BasePick, BasePick.armed; core/chat_input: Composer, Msg; core/docs: Docs.library_view, Docs.note, Docs.note_index, Docs.words_for, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass; core/picker: ThemePicker.open, ThemePicker.view; core/root: App, App.agent, App.base_pick, App.cfg, App.docs, App.identity, App.now, App.picker, App.red, App.side, App.sized, App.start_waits, App.state, App.status, App.width_default, Commands, Config.agent, Config.agent_env, Config.notes_dir, Config.notes_repo, Config.root, Theme, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::fit::fn, core::app::fn, core::app::handoff::fn, core::app::new::fn, core::app::side_info::fn, core::app::tree::fn, core::app::version::fn, core::ui::theme::fn; core/shared: AgentEnv.agents_error, At.instant, Command, Names, Note, Profile, State.code_column, State.column, State.session, core::shared::fn, core::shared::profile::fn; core/side: SidePanels; core/status: Msg; core/transcript: core::transcript::thread::fn; text: text::code::fn |
+| `core::app::input` | 0.00 | 0 | 65 | core/agent: Agent.cli, Agent.hold, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.tree_view, Docs.work_view, Docs.writer; core/editor: Mode, Pass; core/help: Msg; core/jobs: Msg; core/key_seq: KeySeq.follows, Msg, Seq; core/music: Msg; core/picker: ThemePicker.open; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_help, App.key_seq, App.keys, App.now, App.overlays, App.picker, App.state, App.tab_run, Commands, Msg, Overlay, Overlays.has, Panel, core::app::at_keys::fn, core::app::chat::fn, core::app::chat_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::conflict::fn, core::app::count::fn, core::app::date_keys::fn, core::app::delta::fn, core::app::events::fn, core::app::find::fn, core::app::fit::fn, core::app::float::fn, core::app::hold::fn, core::app::info::fn, core::app::input::overlay_keys::fn, core::app::modes::fn, core::app::mouse::fn, core::app::music::fn, core::app::note_tabs::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::read::fn, core::app::selection::fn, core::app::side_info::fn, core::app::tab::fn, core::app::terminal::fn, core::app::transcript_keys::fn, core::app::tree::fn, core::app::version::fn, core::app::write::fn, core::app::write_large::fn; core/shared: At.instant, Focus, State.session, State.tree; core/terms_io: Msg; keys: Key, Keymap.act, Keymap.get, Keymap.get_or_plain, Pane, keys::act::resolve::fn |
 | `core::app::input::overlay_keys` | 0.00 | 0 | 21 | core/root: App, App.keys, App.overlays, Commands, Overlay, Overlays.has, core::app::base_pick::fn, core::app::chip_keys::fn, core::app::cli::codex_keys::fn, core::app::conflict::fn, core::app::count::fn, core::app::files_apply::fn, core::app::find::fn, core::app::float::fn, core::app::input::fn, core::app::music::fn, core::app::rekey::fn, core::app::tips::fn, core::app::undo::fn, core::app::watch_limit::fn, core::app::worktree::fn; keys: Keymap.act, Keymap.get, Pane |
 | `core::app::jobs` | 0.00 | 0 | 2 | core/meta: Meta; core/titles: TitleJob |
-| `core::app::jumps` | 0.00 | 0 | 18 | core/docs: Docs.is_there, Docs.library_view, Docs.writer; core/editor: Pass; core/root: App, App.cfg, App.docs, App.focus, Commands, Config.root, Pointed, Target, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::note_tabs::fn, core::app::version::fn; core/shared: Focus, Place; core/tabs: Out, SessionMsg; setup: LastDoc |
+| `core::app::jumps` | 0.00 | 0 | 18 | core/docs: Docs.is_there, Docs.library_view, Docs.writer; core/editor: Pass; core/root: App, App.cfg, App.docs, App.focus, Commands, Config.root, Pointed, Target, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::note_tabs::fn, core::app::version::fn; core/shared: Focus, LastDoc, Place; core/tabs: Out, SessionMsg |
 | `core::app::library` | 0.00 | 0 | 18 | core/docs: Msg, Out; core/library: Msg, Out; core/root: App, App.cfg, Commands, Config.root, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn; core/shared: FileOp, Other, Place, Refusal, Ticket, Visible, Wrap; text: Shared |
-| `core::app::library_said` | 0.00 | 0 | 14 | core/library: Out; core/root: App, App.cfg, Cmd, Commands, Config.root, SafeCmd, core::app::files::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::info::fn, core::app::library::fn, core::app::read::large::fn, core::app::tree::fn, core::app::worktree::fn |
-| `core::app::link_open` | 0.00 | 0 | 37 | core/agent: Agent.threads, Agent.view, Msg; core/docs: Docs.library_view, Docs.worktree_of, Docs.writer, Msg; core/editor: Msg, Pass; core/link_open: CodeLine, Msg, NoLink, Out; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.link_open, App.state, Cmd, Commands, Config.root, Msg, SafeCmd, TabChange, Task, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::note_tabs::fn, core::app::steps::fn, core::app::transcript_keys::fn, core::app::version::fn, core::ui::read_plan::fn; core/shared: Focus; keys: Pane; lsp: Kind; setup: State.session |
-| `core::app::modes` | 0.00 | 0 | 14 | core/fonts: Msg; core/picker: Msg, Out; core/root: App, App.focus, App.keys, App.picker, App.state, Commands, core::app::cmd::fn, core::app::fonts::fn, core::app::info::fn, core::app::tree::fn, core::app::work::fn, core::ui::theme::fn; core/shared: Focus; keys: Keymap.get; setup: State.theme, State.tree |
-| `core::app::mouse` | 0.00 | 0 | 67 | core/agent: Agent.cli, Agent.hold, Msg; core/chat_input: ChipMove, Msg; core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/fonts: Msg; core/jobs: Msg; core/key_seq: Msg; core/picker: ThemePicker.open; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_seq, App.keys, App.now, App.overlays, App.picker, App.state, App.tab_run, Commands, Msg, Overlay, Overlays.top, Pointed, Pointed.kind, Pointed.mods, Target, core::app::base_pick::fn, core::app::chip_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::codex_keys::fn, core::app::cmd::fn, core::app::code_nav::hover::fn, core::app::conflict::fn, core::app::count::fn, core::app::delta::fn, core::app::events::fn, core::app::files_apply::fn, core::app::find::fn, core::app::fit::fn, core::app::float::fn, core::app::fonts::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::mouse::buttons::fn, core::app::music::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::read::fn, core::app::rekey::fn, core::app::selection::fn, core::app::side_info::fn, core::app::steps::fn, core::app::tasks::fn, core::app::terminal_mouse::fn, core::app::tips::fn, core::app::transcript_mouse::fn, core::app::tree::fn, core::app::undo::fn, core::app::watch_limit::fn, core::app::work::fn; core/shared: At.instant, Focus; core/terms_io: Msg; keys: Pane; setup: State.widths; text: Region, Selection, text::select::fn |
+| `core::app::library_said` | 0.00 | 0 | 16 | core/library: Out; core/root: App, App.cfg, Cmd, Commands, Config.root, SafeCmd, core::app::files::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::info::fn, core::app::library::fn, core::app::note_tabs::fn, core::app::read::large::fn, core::app::tree::fn, core::app::worktree::fn; core/shared: FileRequest |
+| `core::app::link_open` | 0.00 | 0 | 37 | core/agent: Agent.threads, Agent.view, Msg; core/docs: Docs.library_view, Docs.worktree_of, Docs.writer, Msg; core/editor: Msg, Pass; core/link_open: CodeLine, Msg, NoLink, Out; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.link_open, App.state, Cmd, Commands, Config.root, Msg, SafeCmd, TabChange, Task, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::note_tabs::fn, core::app::steps::fn, core::app::transcript_keys::fn, core::app::version::fn, core::ui::read_plan::fn; core/shared: Focus, Kind, State.session; keys: Pane |
+| `core::app::modes` | 0.00 | 0 | 14 | core/fonts: Msg; core/picker: Msg, Out; core/root: App, App.focus, App.keys, App.picker, App.state, Commands, core::app::cmd::fn, core::app::fonts::fn, core::app::info::fn, core::app::tree::fn, core::app::work::fn, core::ui::theme::fn; core/shared: Focus, State.theme, State.tree; keys: Keymap.get |
+| `core::app::mouse` | 0.00 | 0 | 67 | core/agent: Agent.cli, Agent.hold, Msg; core/chat_input: ChipMove, Msg; core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/fonts: Msg; core/jobs: Msg; core/key_seq: Msg; core/picker: ThemePicker.open; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_seq, App.keys, App.now, App.overlays, App.picker, App.state, App.tab_run, Commands, Msg, Overlay, Overlays.top, Pointed, Pointed.kind, Pointed.mods, Target, core::app::base_pick::fn, core::app::chip_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::codex_keys::fn, core::app::cmd::fn, core::app::code_nav::hover::fn, core::app::conflict::fn, core::app::count::fn, core::app::delta::fn, core::app::events::fn, core::app::files_apply::fn, core::app::find::fn, core::app::fit::fn, core::app::float::fn, core::app::fonts::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::mouse::buttons::fn, core::app::music::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::read::fn, core::app::rekey::fn, core::app::selection::fn, core::app::side_info::fn, core::app::steps::fn, core::app::tasks::fn, core::app::terminal_mouse::fn, core::app::tips::fn, core::app::transcript_mouse::fn, core::app::tree::fn, core::app::undo::fn, core::app::watch_limit::fn, core::app::work::fn; core/shared: At.instant, Focus, State.widths; core/terms_io: Msg; keys: Pane; text: Region, Selection, text::select::fn |
 | `core::app::mouse::buttons` | 0.00 | 0 | 23 | core/agent: Msg; core/attention: Msg; core/background: Msg; core/music: Msg; core/root: App, Commands, Pointed, Target, core::app::attention::fn, core::app::background::fn, core::app::chat::fn, core::app::count::fn, core::app::events::fn, core::app::find::fn, core::app::music::fn, core::app::side_chat::keys::fn, core::app::spec::fn, core::app::terminal::fn, core::app::upgrade::fn; core/shared: core::shared::fn; core/terms_io: Msg; core/version: Msg; keys: Pane |
-| `core::app::msg` | 0.00 | 0 | 27 | core/agent: Msg; core/agent_log: Msg; core/attention: Msg; core/background: Msg; core/base_pick: Msg; core/codex_trust: Msg; core/copies: Msg; core/docs: News; core/fonts: Msg; core/link_open: News; core/lsp: News; core/music: Msg; core/pointer: Msg; core/rekey: Msg; core/root: Own, PasteInto, Pointed, Saved, Setting, Why; core/shared: FileOp, Refusal; core/status: Msg; core/syntax_ask: Msg; core/tips: Msg; core/version: Msg; core/watch_limit: Msg |
-| `core::app::music` | 0.00 | 0 | 17 | core/attention: Msg; core/music: Msg, Out; core/root: App, App.cfg, App.keys, App.music, App.overlays, Cmd, Commands, Commands.music, Config.agent_env, Msg, Overlay, Pointed, Setting, Target, core::app::attention::fn, core::app::info::fn; keys: Keymap.get, Pane; setup: AgentEnv.sources |
-| `core::app::note_tabs::colors` | 0.00 | 0 | 22 | core/docs: Docs.all_tabs, Docs.as_is, Docs.head_moved, Docs.is_there, Docs.library_view, Docs.rule_stamps, Docs.tabs, Docs.tree_view, Msg, News, Out; core/editor: Pass; core/root: App, App.cfg, App.docs, App.state, Cmd, Commands, Config.root, SafeCmd, Task, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::lsp::fn, core::app::new::fn, core::app::note_tabs::fn, core::app::version::fn; core/tabs: Files, Msg, SessionMsg, Whose; setup: State.session |
-| `core::app::pointer` | 0.00 | 0 | 14 | core/agent: Msg; core/pointer: Msg, Out; core/root: App, App.now, App.pointer, Cmd, Commands, Msg, core::app::cmd::fn, core::app::events::fn, core::app::link_open::fn, core::app::mouse::fn, core::app::selection::fn, core::app::wake::fn; core/shared: At.instant |
+| `core::app::msg` | 0.00 | 0 | 28 | core/agent: Msg; core/agent_log: Msg; core/attention: Msg; core/background: Msg; core/base_pick: Msg; core/codex_trust: Msg; core/copies: Msg; core/docs: News; core/ending: Msg; core/fonts: Msg; core/link_open: News; core/lsp: News; core/music: Msg; core/pointer: Msg; core/rekey: Msg; core/root: Own, PasteInto, Pointed, Saved, Setting, Why; core/shared: FileOp, Refusal; core/status: Msg; core/syntax_ask: Msg; core/tips: Msg; core/version: Msg; core/watch_limit: Msg |
+| `core::app::music` | 0.00 | 0 | 17 | core/attention: Msg; core/music: Msg, Out; core/root: App, App.cfg, App.keys, App.music, App.overlays, Cmd, Commands, Commands.music, Config.agent_env, Msg, Overlay, Pointed, Setting, Target, core::app::attention::fn, core::app::info::fn; core/shared: AgentEnv.sources; keys: Keymap.get, Pane |
+| `core::app::note_tabs::colors` | 0.00 | 0 | 22 | core/docs: Docs.all_tabs, Docs.as_is, Docs.head_moved, Docs.is_there, Docs.library_view, Docs.rule_stamps, Docs.tabs, Docs.tree_view, Msg, News, Out; core/editor: Pass; core/root: App, App.cfg, App.docs, App.state, Cmd, Commands, Config.root, SafeCmd, Task, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::lsp::fn, core::app::new::fn, core::app::note_tabs::fn, core::app::version::fn; core/shared: State.session; core/tabs: Files, Msg, SessionMsg, Whose |
+| `core::app::pointer` | 0.00 | 0 | 15 | core/agent: Msg; core/pointer: Msg, Out; core/root: App, App.now, App.pointer, Cmd, Commands, Msg, core::app::cmd::fn, core::app::events::fn, core::app::input::fn, core::app::link_open::fn, core::app::mouse::fn, core::app::selection::fn, core::app::wake::fn; core/shared: At.instant |
+| `core::app::query` | 0.00 | 0 | 22 | core/agent: Agent; core/attention: Attention; core/background: Background; core/docs: Docs; core/ending: Ending.view; core/fonts: FontTip; core/help: KeyHelp, KeyHelp.problems; core/music: Music; core/picker: ThemePicker; core/pointer: Pointer; core/rekey: Rekey; core/root: App, App.agent, App.attention, App.bg, App.cfg, App.docs, App.ending, App.focus, App.font_tip, App.key_help, App.machine, App.music, App.now, App.overlays, App.picker, App.pointer, App.quit, App.red, App.rekey, App.screen, App.state, App.status, App.tab_run, App.tips, App.update, Config, Config.root, Facts, Overlays, TabRun, core::app::conflict::fn; core/shared: At, Focus, State; core/tips: Tips; core/version: Update, Update.view |
 | `core::app::questions` | 0.00 | 0 | 16 | core/agent: Agent.threads, Msg; core/root: App, App.agent, App.keys, Commands, core::app::attention::fn, core::app::chat::fn, core::app::events::fn, core::app::info::fn; core/shared: Ask, Item, core::shared::fn; core/transcript: Choice, Msg, Thread, core::transcript::thread::fn; keys: Keymap.get |
-| `core::app::read` | 0.00 | 0 | 47 | core/agent: Agent.view, Msg; core/docs: Docs.work_view, Docs.writer, Msg, Out; core/editor: Msg, Out, Pass; core/link_open: NoLink; core/picker: Msg; core/pointer: Msg; core/root: App, App.agent, App.docs, App.state, Commands, Msg, core::app::chat::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::delta::fn, core::app::docs_calls::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::float::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::library::fn, core::app::link_open::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::read::large::fn, core::app::say::fn, core::app::selection::fn, core::app::spec::fn, core::app::steps::fn, core::app::upgrade::fn, core::app::version::fn, core::app::work::fn, core::app::work::recap::fn, core::app::work::review::fn; core/shared: Other; core/version: Msg; keys: Pane; setup: State.show_recap |
+| `core::app::read` | 0.00 | 0 | 47 | core/agent: Agent.view, Msg; core/docs: Docs.work_view, Docs.writer, Msg, Out; core/editor: Msg, Out, Pass; core/link_open: NoLink; core/picker: Msg; core/pointer: Msg; core/root: App, App.agent, App.docs, App.state, Commands, Msg, core::app::chat::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::delta::fn, core::app::docs_calls::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::float::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::library::fn, core::app::link_open::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::read::large::fn, core::app::say::fn, core::app::selection::fn, core::app::spec::fn, core::app::steps::fn, core::app::upgrade::fn, core::app::version::fn, core::app::work::fn, core::app::work::recap::fn, core::app::work::review::fn; core/shared: Other, State.show_recap; core/version: Msg; keys: Pane |
 | `core::app::read::large` | 0.00 | 0 | 17 | core/docs: Docs.large, Docs.large_view, Docs.library_view, Docs.writer, Move, Msg, View; core/editor: Mode, Pass; core/root: App, App.docs, Commands, core::app::files_apply::fn, core::app::files_open::fn, core::app::info::fn, core::app::library::fn, core::app::work::fn, core::ui::read_plan::fn; text: Shape, text::windows::fn |
-| `core::app::rekey` | 0.00 | 0 | 16 | core/help: Msg; core/rekey: Cmd, Msg, Out; core/root: App, App.cfg, App.key_help, App.keys, App.now, App.overlays, App.rekey, Cmd, Commands, Config.agent_env, Msg, Overlay, Pointed, Target, core::app::fit::fn, core::app::info::fn; core/shared: At.instant; setup: AgentEnv.sources |
-| `core::app::selection` | 0.00 | 0 | 41 | core/agent: Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/copies: Msg, Out; core/docs: Docs.library_view, Docs.writer, Msg, Out; core/editor: Mode, Msg, Out, Pass; core/picker: ThemePicker.open; core/pointer: Context, Msg; core/root: App, App.agent, App.copies, App.docs, App.focus, App.keys, App.now, App.picker, Cmd, Commands, Commands.clip, Msg, Pointed, Pointed.mods, Pointed.moved, ScreenCells, core::app::chat::fn, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::count::fn, core::app::docs_calls::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::pointer::fn, core::app::side_info::fn, core::app::work::fn, core::ui::read_plan::fn; core/shared: Focus; docs: docs::search::fn; keys: Keymap.get, Pane; text: Region, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region |
-| `core::app::side_chat` | 0.00 | 0 | 26 | core/agent: Agent.link_view, Agent.sides, Agent.threads, Msg, Out; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.focus, App.state, Commands, Config.threads_key, Msg, core::app::chat::fn, core::app::events::fn, core::app::forks::fn, core::app::info::fn, core::app::side_info::fn; core/shared: Focus, Item, Outgoing, Outgoing.question, Question, Question.shown, Question.text, core::shared::fn; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; core/transcript: Msg, Out, core::transcript::thread::fn; setup: State.session |
+| `core::app::rekey` | 0.00 | 0 | 16 | core/help: Msg; core/rekey: Cmd, Msg, Out; core/root: App, App.cfg, App.key_help, App.keys, App.now, App.overlays, App.rekey, Cmd, Commands, Config.agent_env, Msg, Overlay, Pointed, Target, core::app::fit::fn, core::app::info::fn; core/shared: AgentEnv.sources, At.instant |
+| `core::app::selection` | 0.00 | 0 | 41 | core/agent: Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/copies: Msg, Out; core/docs: Docs.library_view, Docs.writer, Msg, Out; core/editor: Mode, Msg, Out, Pass; core/picker: ThemePicker.open; core/pointer: Context, Msg; core/root: App, App.agent, App.copies, App.docs, App.focus, App.keys, App.now, App.picker, Cmd, Commands, Commands.clip, Msg, Pointed, Pointed.mods, Pointed.moved, ScreenCells, core::app::chat::fn, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::count::fn, core::app::docs_calls::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::pointer::fn, core::app::side_info::fn, core::app::work::fn, core::ui::read_plan::fn; core/shared: Focus; keys: Keymap.get, Pane; text: Region, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, text::find_member::fn |
+| `core::app::side_chat` | 0.00 | 0 | 26 | core/agent: Agent.link_view, Agent.sides, Agent.threads, Msg, Out; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.focus, App.state, Commands, Config.threads_key, Msg, core::app::chat::fn, core::app::events::fn, core::app::forks::fn, core::app::info::fn, core::app::side_info::fn; core/shared: Focus, Item, Outgoing, Outgoing.question, Question, Question.shown, Question.text, State.session, core::shared::fn; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; core/transcript: Msg, Out, core::transcript::thread::fn |
 | `core::app::side_chat::keys` | 0.00 | 0 | 14 | core/agent: Agent.sides; core/root: App, App.agent, App.focus, Commands, Then, core::app::cli::fn, core::app::forks::fn, core::app::forks::io::fn, core::app::info::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: Focus, Question, Question.shown, Question.text; core/side_chats: Msg, core::side_chats::names::fn |
-| `core::app::side_info` | 0.00 | 0 | 7 | core/agent: Agent.sides; core/root: App, App.agent, App.state, core::app::work::names::fn; core/shared: core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: core::transcript::thread::fn; setup: State.session |
-| `core::app::spec` | 0.00 | 0 | 24 | core/agent: Agent.chat, Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer; core/editor: Pass; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.state, Commands, Config.offline, Config.threads_key, core::app::chat::fn, core::app::cli::fn, core::app::events::fn, core::app::files::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::version::fn; core/shared: core::shared::fn; core/terms_io: Msg; core/titles: Msg; core/transcript: core::transcript::thread::fn; keys: Keymap.key, Pane; setup: State.session |
+| `core::app::side_info` | 0.00 | 0 | 7 | core/agent: Agent.sides; core/root: App, App.agent, App.state, core::app::work::names::fn; core/shared: State.session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: core::transcript::thread::fn |
+| `core::app::spec` | 0.00 | 0 | 24 | core/agent: Agent.chat, Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer; core/editor: Pass; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.state, Commands, Config.offline, Config.threads_key, core::app::chat::fn, core::app::cli::fn, core::app::events::fn, core::app::files::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::version::fn; core/shared: State.session, core::shared::fn; core/terms_io: Msg; core/titles: Msg; core/transcript: core::transcript::thread::fn; keys: Keymap.key, Pane |
 | `core::app::step` | 0.00 | 0 | 58 | core/agent: Msg; core/docs: Msg, News; core/editor: Pass; core/link_open: Msg; core/root: App, App.held, App.keys, App.now, App.overlays, App.screen, App.side, App.sized, App.status, App.unfit, App.write_failed, Ask, Cmd, Commands, Msg, Own, Setting, Told, Why, core::app::at_keys::fn, core::app::attention::fn, core::app::background::fn, core::app::base_pick::fn, core::app::cli::codex_hooks::fn, core::app::cli::fn, core::app::code_nav::hover::fn, core::app::count::fn, core::app::decor_ask::fn, core::app::delta::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::chat::fn, core::app::fit::fn, core::app::fonts::fn, core::app::info::fn, core::app::library::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::music::fn, core::app::new::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::rekey::fn, core::app::selection::fn, core::app::steps::fn, core::app::syntax_question::fn, core::app::tips::fn, core::app::tree::fn, core::app::undo::fn, core::app::upgrade::fn, core::app::version::fn, core::app::wake::fn, core::app::watch_limit::fn, core::app::work::fn, core::app::write_large::fn; core/shared: At, At.instant; core/side: Msg; keys: Keymap.legacy |
-| `core::app::syntax_question` | 0.00 | 0 | 22 | core/agent: Agent.view; core/editor: Pass; core/root: App, App.agent, App.cfg, App.keys, App.now, App.overlays, App.syntaxes, Cmd, Commands, Config.agent_env, Config.offline, Config.root, Config.user_config, Overlay, Overlays.has, Pointed, Setting, Target, core::app::chat::fn, core::app::info::fn, core::app::overlays::fn; core/shared: At.instant, Question; core/syntax_ask: Msg, Out, SyntaxAsk.due, SyntaxAsk.view; keys: Keymap.get; setup: AgentEnv.sources, UserConfig, UserConfig.highlight |
+| `core::app::syntax_question` | 0.00 | 0 | 22 | core/agent: Agent.view; core/editor: Pass; core/root: App, App.agent, App.cfg, App.keys, App.now, App.overlays, App.syntaxes, Cmd, Commands, Config.agent_env, Config.offline, Config.root, Config.user_config, Overlay, Overlays.has, Pointed, Setting, Target, core::app::chat::fn, core::app::info::fn, core::app::overlays::fn; core/shared: AgentEnv.sources, At.instant, Question, Settings, Settings.declined; core/syntax_ask: Msg, Out, SyntaxAsk.due, SyntaxAsk.view; keys: Keymap.get |
 | `core::app::tab` | 0.00 | 0 | 11 | core/agent: Msg; core/root: App, App.focus, App.now, App.tab_run, Commands, Msg, TabRun.from_transcript, core::app::events::fn, core::app::input::fn; core/shared: At.instant, Focus; keys: Pane |
 | `core::app::task` | 0.00 | 0 | 1 | core/docs: Part |
 | `core::app::tasks` | 0.00 | 0 | 14 | core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/root: App, App.docs, Commands, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn; text: text::markdown::blocks::fn, text::select::fn |
-| `core::app::terminal` | 0.00 | 0 | 32 | core/agent: Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/picker: Msg, ThemePicker.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.keys, App.picker, Commands, Config.offline, Config.root, Msg, core::app::chat::fn, core::app::count::fn, core::app::events::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::modes::fn, core::app::side_info::fn, core::ui::cli::fn; core/shared: Focus, core::shared::fn; core/terms_io: Msg; keys: Keymap.get, Pane; session: Output, Output.done, Output.dropped, Output.exit, session::keys::fn, session::shells::fn |
-| `core::app::terminal_mouse` | 0.00 | 0 | 17 | core/agent: Agent.cli, Msg; core/picker: ThemePicker.open; core/pointer: Msg; core/root: App, App.agent, App.focus, App.picker, Commands, Pointed, Pointed.kind, Pointed.mods, Pointed.moved, Under, core::app::events::fn, core::app::pointer::fn, core::app::selection::fn; core/shared: Focus; core/terms_io: Msg; session: session::keys::fn, session::mouse::fn; text: Region, Selection |
-| `core::app::tips` | 0.00 | 0 | 13 | core/root: App, App.cfg, App.keys, App.overlays, App.tips, Cmd, Commands, Config.agent_env, Overlay, Overlays.has, Pointed, Setting, Target; core/tips: Msg, Out; keys: Keymap.get; setup: AgentEnv.sources |
+| `core::app::terminal` | 0.00 | 0 | 32 | core/agent: Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass; core/picker: Msg, ThemePicker.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.keys, App.picker, Commands, Config.offline, Config.root, Msg, core::app::chat::fn, core::app::count::fn, core::app::events::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::modes::fn, core::app::side_info::fn, core::ui::cli::fn; core/shared: Focus, Output, Output.done, Output.dropped, Output.exit, core::shared::fn, core::shared::session::fn; core/terms_io: Msg; keys: Keymap.get, Pane; text: text::terminal::fn |
+| `core::app::terminal_mouse` | 0.00 | 0 | 16 | core/agent: Agent.cli, Msg; core/picker: ThemePicker.open; core/pointer: Msg; core/root: App, App.agent, App.focus, App.picker, Commands, Pointed, Pointed.kind, Pointed.mods, Pointed.moved, Under, core::app::events::fn, core::app::pointer::fn, core::app::selection::fn; core/shared: Focus; core/terms_io: Msg; text: Region, Selection, text::terminal::fn |
+| `core::app::tips` | 0.00 | 0 | 13 | core/root: App, App.cfg, App.keys, App.overlays, App.tips, Cmd, Commands, Config.agent_env, Overlay, Overlays.has, Pointed, Setting, Target; core/shared: AgentEnv.sources; core/tips: Msg, Out; keys: Keymap.get |
 | `core::app::transcript_keys` | 0.00 | 0 | 17 | core/agent: Msg, Out; core/chat_input: Msg; core/link_open: NoLink; core/root: App, App.now, Commands, Msg, Out, Refreeze, core::app::chat::fn, core::app::events::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::selection::fn, core::app::steps::fn; core/shared: At.instant |
 | `core::app::transcript_mouse` | 0.00 | 0 | 9 | core/agent: Agent.view, Msg; core/pointer: Msg; core/root: App, App.agent, Commands, Msg, core::app::events::fn, core::app::pointer::fn, core::ui::chat_plan::fn |
 | `core::app::undo` | 0.00 | 0 | 24 | core/background: Msg; core/chat_input: Msg; core/docs: Docs.logs, Docs.writer, Msg, Out; core/editor: Msg, Out; core/root: App, App.docs, App.keys, Commands, Pointed, Target, core::app::background::fn, core::app::chat::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::mouse::fn; core/shared: AfterWrite; core/writes: Msg, Out; keys: Keymap.get, Keymap.key, Pane |
 | `core::app::upgrade` | 0.00 | 0 | 6 | core/root: App, App.update, Commands, core::app::conflict::fn, core::app::info::fn; core/version: Msg, Out |
-| `core::app::version` | 0.00 | 0 | 21 | core/docs: Docs.all_tabs, Docs.as_is, Docs.body_of, Docs.chosen_document, Docs.follows, Docs.free_path, Docs.is_there, Docs.library_view, Docs.logs, Docs.moves_from, Docs.shows, Docs.worktree_of, Docs.writer; core/editor: Mode; core/root: App, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Config.root, Config.threads_key, Why, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::note_tabs::fn; core/shared: At.today, Other, Place, Ticket; docs: Source, docs::tree::worktree::fn; setup: LastDoc, State.session, State.session_docs |
+| `core::app::version` | 0.00 | 0 | 22 | core/docs: Docs.all_tabs, Docs.as_is, Docs.body_of, Docs.chosen_document, Docs.follows, Docs.free_path, Docs.is_there, Docs.library_view, Docs.logs, Docs.moves_from, Docs.shows, Docs.worktree_of, Docs.writer; core/editor: Mode; core/root: App, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Config.root, Config.threads_key, Why, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::note_tabs::fn; core/shared: At.today, LastDoc, Other, Place, Source, State.session, State.session_docs, Ticket; text: text::paths::fn, text::worktree::fn |
 | `core::app::watch_limit` | 0.00 | 0 | 15 | core/agent: Agent.cli, Msg; core/root: App, App.agent, App.keys, App.now, App.watch_limit, Commands, Pointed, Target, core::app::events::fn, core::app::info::fn; core/shared: At.instant; core/terms_io: Msg; core/watch_limit: Answer, Msg, Out, WatchLimit.view; keys: Keymap.get |
-| `core::app::work` | 0.00 | 0 | 37 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.body_of, Docs.find_view, Docs.library_view, Docs.tree_view, Docs.work, Docs.work_view, Docs.writer, Msg; core/editor: Mode, Pass; core/jobs: Msg; core/recaps: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.overlays, App.state, Cmd, Commands, Config.root, Overlay, Overlays.has, Overlays.over, SafeCmd, Task, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::tree::fn, core::ui::memo::fn, core::ui::read_plan::fn; core/shared: At.local, Focus, core::shared::fn; core/work: Msg, Out; docs: docs::tree::worktree::fn; setup: Snapshot, State.file, State.files, State.show_recap, setup::state::fn; text: DeltaText |
+| `core::app::work` | 0.00 | 0 | 37 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.body_of, Docs.find_view, Docs.library_view, Docs.tree_view, Docs.work, Docs.work_view, Docs.writer, Msg; core/editor: Mode, Pass; core/jobs: Msg; core/recaps: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.overlays, App.state, Cmd, Commands, Config.root, Overlay, Overlays.has, Overlays.over, SafeCmd, Task, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::tree::fn, core::ui::memo::fn, core::ui::read_plan::fn; core/shared: At.local, Focus, Snapshot, State.file, State.files, State.show_recap, core::shared::fn; core/work: Msg, Out; text: DeltaText, text::fnv::fn, text::worktree::fn |
 | `core::app::work::image_names` | 0.00 | 0 | 6 | core/agent: Agent.link_view, Msg; core/images: Msg; core/root: App, App.agent, Commands, core::app::events::fn |
-| `core::app::work::meta` | 0.00 | 0 | 17 | agent: Cmd; core/agent: Msg; core/docs: Docs.body_of, Docs.library_view, Docs.writer; core/jobs: Msg; core/meta: Meta, Msg, Out, core::meta::fn; core/root: App, App.cfg, App.docs, App.now, Commands, Config.offline, Config.root, RecapJob, RecapJob.buf, RecapJob.failed, RecapJob.meta, RecapJob.rel, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: At.local |
-| `core::app::work::names` | 0.00 | 0 | 19 | core/agent: Agent.link_view, Agent.names, Agent.threads, Msg; core/jobs: Msg; core/link: Question; core/names: Msg, Out, core::names::fn; core/root: App, App.agent, App.cfg, App.now, App.state, Commands, Config.threads_key, RecapJob, core::app::cmd::fn, core::app::events::fn, core::app::work::title::fn; core/shared: At.instant, core::shared::fn; core/transcript: Msg, core::transcript::thread::fn; setup: State.names, State.session, State.set_session |
-| `core::app::work::recap` | 0.00 | 0 | 24 | agent: Cmd; core/agent: Agent.jobs, Agent.link_view, Agent.threads, Msg; core/docs: Docs.library_view, Docs.titles, Docs.work; core/jobs: Msg; core/meta: Msg; core/recaps: Msg; core/reviews: Msg; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Commands, Config.offline, Config.root, RecapJob, RecapJob.auto, RecapJob.buf, RecapJob.failed, RecapJob.hash, RecapJob.meta, RecapJob.name, RecapJob.rel, RecapJob.review, RecapJob.text, RecapJob.title, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::info::fn, core::app::work::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::title::fn; core/shared: At.instant, At.local, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text; setup: Recap, State.file, State.files, State.show_recap |
-| `core::app::work::review` | 0.00 | 0 | 21 | agent: Cmd; core/agent: Agent.jobs, Msg; core/docs: Docs.body_of, Docs.library_view, Docs.writer; core/editor: Mode, Pass; core/jobs: Msg; core/reviews: Msg, Out, Review; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, Commands, Config.offline, Config.root, RecapJob, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: At.instant; keys: Keymap.key, Pane |
-| `core::app::work::title` | 0.00 | 0 | 24 | core/agent: Agent.jobs, Agent.link_view, Agent.titles, Msg; core/docs: Docs.body_of, Docs.free_path, Docs.writer, Msg; core/editor: Msg; core/jobs: Msg; core/link: Question; core/meta: core::meta::fn; core/root: App, App.agent, App.cfg, App.docs, App.now, Commands, Config.offline, RecapJob, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::version::fn; core/shared: At.local, At.today; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, core::titles::fn; docs: docs::notes::fn |
-| `core::app::worktree` | 0.00 | 0 | 17 | core/agent: Agent.cli, Agent.jobs, Agent.link_view, Agent.threads, Msg; core/docs: Docs.confirm_text, Docs.recap_next, Docs.tree_view; core/jobs: Msg; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.state, Commands, Config.offline, RecapJob, core::app::events::fn, core::app::library::fn, core::app::tree::fn; core/shared: At.instant; core/transcript: core::transcript::thread::fn; keys: Keymap.get, Keymap.key, Pane; session: State; setup: State.files, State.session, State.tree |
+| `core::app::work::meta` | 0.00 | 0 | 18 | core/agent: Msg; core/docs: Docs.body_of, Docs.library_view, Docs.writer; core/jobs: Msg; core/meta: Meta, Msg, Out, core::meta::fn; core/root: App, App.cfg, App.docs, App.now, Commands, Config.offline, Config.root, RecapJob, RecapJob.buf, RecapJob.failed, RecapJob.meta, RecapJob.rel, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: At.local, Cmd; text: text::fnv::fn |
+| `core::app::work::names` | 0.00 | 0 | 19 | core/agent: Agent.link_view, Agent.names, Agent.threads, Msg; core/jobs: Msg; core/link: Question; core/names: Msg, Out, core::names::fn; core/root: App, App.agent, App.cfg, App.now, App.state, Commands, Config.threads_key, RecapJob, core::app::cmd::fn, core::app::events::fn, core::app::work::title::fn; core/shared: At.instant, State.names, State.session, State.set_session, core::shared::fn; core/transcript: Msg, core::transcript::thread::fn |
+| `core::app::work::recap` | 0.00 | 0 | 25 | core/agent: Agent.jobs, Agent.link_view, Agent.threads, Msg; core/docs: Docs.library_view, Docs.titles, Docs.work; core/jobs: Msg; core/meta: Msg; core/recaps: Msg; core/reviews: Msg; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Commands, Config.offline, Config.root, RecapJob, RecapJob.auto, RecapJob.buf, RecapJob.failed, RecapJob.hash, RecapJob.meta, RecapJob.name, RecapJob.rel, RecapJob.review, RecapJob.text, RecapJob.title, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::info::fn, core::app::work::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::title::fn; core/shared: At.instant, At.local, Cmd, Recap, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text, State.file, State.files, State.show_recap; text: text::fnv::fn |
+| `core::app::work::review` | 0.00 | 0 | 22 | core/agent: Agent.jobs, Msg; core/docs: Docs.body_of, Docs.library_view, Docs.writer; core/editor: Mode, Pass; core/jobs: Msg; core/reviews: Msg, Out, Review; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, Commands, Config.offline, Config.root, RecapJob, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: At.instant, Cmd; keys: Keymap.key, Pane; text: text::fnv::fn |
+| `core::app::work::title` | 0.00 | 0 | 25 | core/agent: Agent.jobs, Agent.link_view, Agent.titles, Msg; core/docs: Docs.body_of, Docs.free_path, Docs.writer, Msg; core/editor: Msg; core/jobs: Msg; core/link: Question; core/meta: core::meta::fn; core/root: App, App.agent, App.cfg, App.docs, App.now, Commands, Config.offline, RecapJob, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::version::fn; core/shared: At.local, At.today; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, core::titles::fn; text: text::fnv::fn, text::note_names::fn |
+| `core::app::worktree` | 0.00 | 0 | 18 | core/agent: Agent.cli, Agent.jobs, Agent.link_view, Agent.threads, Msg; core/docs: Docs.confirm_text, Docs.recap_next, Docs.tree_view; core/jobs: Msg; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.state, Commands, Config.offline, RecapJob, core::app::events::fn, core::app::library::fn, core::app::tree::fn; core/shared: At.instant, State, State.files, State.session, State.tree; core/transcript: core::transcript::thread::fn; keys: Keymap.get, Keymap.key, Pane; text: text::fnv::fn |
 | `core::app::write` | 0.00 | 0 | 30 | core/docs: Docs.writer, Msg, Out; core/editor: Msg, Out; core/root: App, App.docs, App.focus, App.held, App.keys, App.machine, App.now, Ask, Cmd, Commands, Facts.dates, PasteInto, core::app::chat::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::link_open::fn, core::app::modes::fn, core::app::say::fn, core::app::selection::fn, core::app::undo::fn, core::app::work::fn, core::app::work::review::fn, core::app::write_large::fn, core::app::write_rows::fn; core/shared: At.instant, Focus; keys: Keymap.get, keys::act::resolve::fn; text: text::code::fn |
 | `core::app::write_large` | 0.00 | 0 | 30 | core/docs: Docs.large, Docs.large_view, Docs.library_view, Edit, Large, Move, Msg, News, Out, Saved, Step, Waiting, Waiting.path, core::docs::large::editing::fn; core/root: App, App.docs, App.focus, App.now, App.quit, App.status, App.wakes, Cmd, Commands, Commands.files, SafeCmd, Task, Wakes.large_edited, core::app::chat::fn, core::app::conflict::fn, core::app::files_apply::fn, core::app::info::fn, core::app::modes::fn, core::app::read::large::fn, core::app::work::fn; core/shared: At.instant, Focus; core/status: Msg; keys: keys::act::resolve::fn |
-| `core::chat_input::cmd` | 0.00 | 0 | 3 | core/shared: Ticket; docs: Opened |
+| `core::chat_input::cmd` | 0.00 | 0 | 3 | core/shared: Opened, Ticket |
 | `core::chat_input::composer::chip_view` | 0.00 | 0 | 3 | core/chat_input: ChipMove, RowStarts, RowStarts.kept, RowStarts.made, core::chat_input::composer::chip_view::chip_rows::fn |
 | `core::chat_input::composer::chips` | 0.00 | 0 | 2 | core/shared: Chip, core::shared::chip_text::fn |
-| `core::chat_input::composer::slash` | 0.00 | 0 | 2 | agent: Command |
-| `core::chat_input::composer_msg` | 0.00 | 0 | 8 | agent: Attachment, Command; core/chat_input: AtKey; core/shared: Chip, Question; setup: InputDraft; text: DateKey |
+| `core::chat_input::composer::slash` | 0.00 | 0 | 2 | core/shared: Command |
+| `core::chat_input::composer_msg` | 0.00 | 0 | 8 | core/chat_input: AtKey; core/shared: Attachment, Chip, Command, InputDraft, Question; text: DateKey |
 | `core::docs::backups` | 0.00 | 0 | 8 | core/conflicts: Msg, News; core/docs: Docs, Out; core/shared: At; core/writes: Msg, News, Out |
 | `core::docs::cmd` | 0.00 | 0 | 12 | core/conflicts: Cmd; core/docs: core::docs::loads::fn; core/editor: Cmd; core/find: Cmd; core/library: Cmd; core/root: Task; core/shared: Ticket, Visible; core/tabs: Cmd; core/tree: Cmd; core/work: Cmd; core/writes: Cmd |
 | `core::docs::large::answer` | 0.00 | 0 | 3 | text: Kind, Read, Read.bytes, Windows |
 | `core::docs::large::editing` | 0.00 | 0 | 3 | core/docs: Written; text: Edits, Piece |
 | `core::docs::library_feed` | 0.00 | 0 | 5 | core/docs: Docs, Out; core/library: Msg, News; core/shared: At |
+| `core::docs::plain_editor` | 0.00 | 0 | 4 | core/editor: Change, Mode, Msg, PlainMsg |
+| `core::docs::plain_library` | 0.00 | 0 | 2 | core/library: Msg; core/shared: FileRequest |
 | `core::docs::tree_feed` | 0.00 | 0 | 5 | core/docs: Docs, FieldMsg, Out; core/shared: At; core/tree: Msg |
 | `core::editor::edits` | 0.00 | 0 | 3 | core/editor: Out; text: Editor, Editor.anchor, Editor.col, Editor.dirty, Editor.lines, Editor.row, text::edit::fn |
 | `core::editor::float` | 0.00 | 0 | 3 | core/editor: Document, Draft, Reader |
 | `core::editor::geometry::make` | 0.00 | 0 | 4 | core/editor: Column.len, Column.range, Geometry, Geometry.code, Geometry.head, Geometry.note, Geometry.rows, Geometry.text; text: Kept, Remade, Remade.from, Remade.to |
 | `core::editor::geometry::notes` | 0.00 | 0 | 2 | core/shared: Ticket; text: Annotation |
+| `core::editor::read::plain` | 0.00 | 0 | 1 | core/editor: Msg |
 | `core::editor::reader::select` | 0.00 | 0 | 2 | core/editor: Texts; text: text::boxtable::fn |
 | `core::editor::writer::notes` | 0.00 | 0 | 2 | core/shared: Latest, Ticket |
-| `core::find::list::dir` | 0.00 | 0 | 5 | core/find: Find.dir_paths, Find.modes_of, Find.rel, Find.searched, Find.shown, Find.text_hits, FindMode, Of, Of.find, Row, core::find::list::fn |
-| `core::find::query` | 0.00 | 0 | 1 | docs: docs::grep::fn |
-| `core::library` | 0.00 | 0 | 38 | core/library: Answer, Asked, Cmd, FilePrompt, Msg, Opening, Out, Peek, Peek.ends, Peek.note, Peek.on, TreeAct, View, Watch, Watch.again, Watch.busy, Watch.seen, Watch.take_again, WorktreeUi, WorktreeUi.confirm, WorktreeUi.recap_check, core::library::new::fn, core::library::opening::fn, core::library::ops::fn, core::library::worktree::fn; core/shared: At, At.instant, At.local, Changed, FileOp, Latest, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Other, Place, Refusal, Ticket, Visible, Wrap; docs: Look, Note, Note.path, Seen, Seen.absent, Seen.backups, Seen.branches, Seen.git, Seen.notes, Seen.number, Seen.open, Seen.prompt, Seen.repo, Seen.stamps, Seen.structure, Seen.worktrees, Store, Store.dir, Store.rel, Store.root, Structure, StructureNow, StructureNow.issues, StructureNow.seen, StructureNow.structure, docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; setup: setup::state::fn; text: Shared |
-| `core::library::disk` | 0.00 | 0 | 1 | docs: Stamp |
+| `core::find::list::dir` | 0.00 | 0 | 6 | core/find: Find.dir_paths, Find.modes_of, Find.rel, Find.searched, Find.shown, Find.text_hits, FindMode, Of, Of.find, Row, core::find::list::fn; core/shared: Ask |
+| `core::find::query` | 0.00 | 0 | 1 | text: text::find_member::fn |
+| `core::library` | 0.00 | 0 | 37 | core/library: Answer, Asked, Cmd, FilePrompt, Msg, Opening, Out, Peek, Peek.ends, Peek.note, Peek.on, TreeAct, View, Watch, Watch.again, Watch.busy, Watch.seen, Watch.take_again, WorktreeUi, WorktreeUi.confirm, WorktreeUi.recap_check, core::library::new::fn, core::library::opening::fn, core::library::ops::fn, core::library::worktree::fn; core/shared: At, At.instant, At.local, Changed, FileOp, Latest, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Look, Note, Note.path, Other, Place, Refusal, Seen, Seen.absent, Seen.backups, Seen.branches, Seen.git, Seen.notes, Seen.number, Seen.open, Seen.prompt, Seen.repo, Seen.stamps, Seen.structure, Seen.worktrees, Store, Store.dir, Store.rel, Store.root, Structure, StructureNow, StructureNow.issues, StructureNow.seen, StructureNow.structure, Ticket, Visible, Wrap, core::shared::state::fn; text: Shared, text::note_names::fn, text::worktree::fn |
+| `core::library::disk` | 0.00 | 0 | 1 | core/shared: Stamp |
 | `core::library::opening` | 0.00 | 0 | 1 | core/shared: Wrap |
 | `core::library::ops` | 0.00 | 0 | 1 | core/shared: core::shared::rank::fn |
-| `core::library::out` | 0.00 | 0 | 8 | core/library: Asked, Cmd; core/shared: Changed, FileOp, Place, Refusal, Ticket; text: Typed |
+| `core::library::out` | 0.00 | 0 | 9 | core/library: Asked, Cmd; core/shared: Changed, FileOp, FileRequest, Place, Refusal, Ticket; text: Typed |
 | `core::library::view` | 0.00 | 0 | 3 | core/library: FilePrompt; core/shared: Other, Place |
-| `core::link::view` | 0.00 | 0 | 2 | agent: Api; core/link: Question |
+| `core::link::view` | 0.00 | 0 | 2 | core/link: Question; core/shared: Api |
 | `core::lsp::sync` | 0.00 | 0 | 3 | core/lsp: Server, State, Want |
 | `core::music::model` | 0.00 | 0 | 6 | core/music: Cmd, Msg, Out, Output, Shown, State |
 | `core::rekey::hints` | 0.00 | 0 | 6 | core/rekey: KeyTarget; keys: Key, KeySeq, Keymap, Pane, keys::actions::fn |
-| `core::side_chats::names` | 0.00 | 0 | 1 | board: board::ids::fn |
+| `core::shared::board::compact` | 0.00 | 0 | 6 | core/shared: Event, Line, Msg, State, State.msgs, State.posts, core::shared::board::state_posts::fn; text: text::session_ids::fn |
+| `core::shared::board::deliver` | 0.00 | 0 | 3 | core/shared: Kind.initiation, Kind.name, Msg, Msg.from, Msg.in_reply_to, Msg.kind, Msg.status, Msg.to; text: text::session_ids::fn |
+| `core::shared::board::state` | 0.00 | 0 | 10 | core/shared: End, Event, How, Kind.initiation, Line, Line.at, Line.ev, Msg, Msg.from, Msg.id, Msg.kind, Msg.reply_to, Msg.repo, Msg.to, PostState, core::shared::board::state_posts::fn, core::shared::fn; text: text::session_ids::fn |
+| `core::shared::note` | 0.00 | 0 | 4 | core/shared: TextHash, TextHash.clone; text: Shared, Shared.clone, Shared.contains, Shared.split_whitespace, text::note_hash::fn, text::note_names::fn |
+| `core::shared::session` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
+| `core::shared::settings` | 0.00 | 0 | 4 | core/shared: Entry, FindConfig, Kind; keys: Keymap |
+| `core::shared::tree::changes` | 0.00 | 0 | 2 | core/shared: ChangeKind |
+| `core::shared::tree::sections` | 0.00 | 0 | 1 | core/shared: Entry |
+| `core::shared::tree::shown` | 0.00 | 0 | 3 | core/shared: Row, Structure, View |
+| `core::side_chats::names` | 0.00 | 0 | 1 | text: text::session_ids::fn |
 | `core::tabs::sessions` | 0.00 | 0 | 6 | core/tabs: Msg, News, Out, SessionMsg, Tabs |
-| `core::transcript::cli` | 0.00 | 0 | 8 | agent: ToolState; core/shared: Item, ToolUse; core/transcript: Out, Threads, core::transcript::tools::fn; session: Message, session::messages::fn |
+| `core::transcript::cli` | 0.00 | 0 | 8 | core/shared: Item, Message, ToolState, ToolUse, core::shared::session::message::fn; core/transcript: Out, Threads, core::transcript::tools::fn |
 | `core::transcript::laid::follow` | 0.00 | 0 | 3 | core/shared: Item; core/transcript: Entry, core::transcript::lay::fn |
 | `core::transcript::lay::chips` | 0.00 | 0 | 6 | core/shared: core::shared::chip_text::fn, core::shared::fn; text: Hue, Ink, Row, text::ink::fn |
 | `core::transcript::lay::questions` | 0.00 | 0 | 5 | core/shared: Ask, Ask.at, Ask.cursor, Ask.done, Ask.picks, Ask.questions; text: Hue, Ink, Row, text::markdown::wrap::fn |
-| `core::transcript::lay::steps` | 0.00 | 0 | 7 | agent: ToolInfo.error, ToolInfo.exit, ToolInfo.input, ToolInfo.output, ToolInfo.place, ToolState, ToolState.ended; core/shared: ToolUse, ToolUse.info, ToolUse.kind, ToolUse.open, ToolUse.state, ToolUse.title; text: Hue, Ink, Row, text::markdown::wrap::fn |
+| `core::transcript::lay::steps` | 0.00 | 0 | 7 | core/shared: ToolInfo.error, ToolInfo.exit, ToolInfo.input, ToolInfo.output, ToolInfo.place, ToolState, ToolState.ended, ToolUse, ToolUse.info, ToolUse.kind, ToolUse.open, ToolUse.state, ToolUse.title; text: Hue, Ink, Row, text::markdown::wrap::fn |
 | `core::transcript::life` | 0.00 | 0 | 6 | core/shared: Item, Items; core/transcript: Msg, Out, Threads, core::transcript::ask::fn |
 | `core::transcript::threads` | 0.00 | 0 | 4 | core/shared: Items; core/transcript: Msg, Out, Thread |
-| `core::transcript::tools` | 0.00 | 0 | 7 | agent: ToolState; core/shared: Item, Items.change_last, ToolUse, ToolUse.id, ToolUse.info, ToolUse.kind, ToolUse.started, ToolUse.state, ToolUse.title; core/transcript: Out, Thread, Thread.items, Threads |
-| `core::tree::msg` | 0.00 | 0 | 7 | core/tree: Cmd, News, Note, Open; docs: StructureNow, View; text: Typed |
-| `core::ui` | 0.00 | 0 | 30 | core/docs: Docs.writer; core/editor: Pass; core/pointer: Pointer.view; core/root: App, App.docs, App.pointer, Base, Body, Frame, Frame.pane_rects, Frame.pass, Frame.regions, Frame.screen, Frame.view_height, Frame.visible, Overlay, Theme, Theme.acc2, Theme.bg, Theme.line, core::app::cli::fn, core::app::fn, core::app::info::fn, core::app::selection::fn, core::app::wake::fn, core::ui::back_button::fn, core::ui::chat::fn, core::ui::cli::fn, core::ui::code_hover::fn, core::ui::delta_pane::fn, core::ui::float::fn, core::ui::layout::fn, core::ui::overlays::fn, core::ui::screen::fn, core::ui::status::fn, core::ui::tab_row::fn, core::ui::tree::fn; core/shared: At, Focus; text: Decor, Selection |
-| `core::ui::back_button` | 0.00 | 0 | 9 | core/docs: Docs.writer; core/editor: Mode; core/root: App, App.docs, Frame, Frame.back_button, Frame.pane_rects, Frame.pass, Frame.regions, Theme, Theme.add, Theme.bg, core::app::jumps::fn, core::ui::read_plan::fn; core/shared: Focus; text: Region |
-| `core::ui::background` | 0.00 | 0 | 5 | core/background: Background.draw, Background.height; core/root: App, App.bg, Frame, Frame.bg_buttons, Frame.bg_toggle, Theme, Theme.dim, core::app::side_info::fn |
+| `core::transcript::tools` | 0.00 | 0 | 7 | core/shared: Item, Items.change_last, ToolState, ToolUse, ToolUse.id, ToolUse.info, ToolUse.kind, ToolUse.started, ToolUse.state, ToolUse.title; core/transcript: Out, Thread, Thread.items, Threads |
+| `core::tree::msg` | 0.00 | 0 | 7 | core/shared: StructureNow, View; core/tree: Cmd, News, Note, Open; text: Typed |
+| `core::ui` | 0.00 | 0 | 31 | core/docs: Docs.writer; core/editor: Pass; core/pointer: Pointer.view; core/root: App, Base, Body, Frame, Frame.pane_rects, Frame.pass, Frame.regions, Frame.screen, Frame.view_height, Frame.visible, Overlay, Theme, Theme.acc2, Theme.bg, Theme.line, core::app::cli::fn, core::app::fn, core::app::info::fn, core::app::query::fn, core::app::selection::fn, core::app::wake::fn, core::ui::back_button::fn, core::ui::chat::fn, core::ui::cli::fn, core::ui::code_hover::fn, core::ui::delta_pane::fn, core::ui::float::fn, core::ui::layout::fn, core::ui::overlays::fn, core::ui::screen::fn, core::ui::status::fn, core::ui::tab_row::fn, core::ui::tree::fn; core/shared: At, Focus; text: Decor, Selection |
+| `core::ui::back_button` | 0.00 | 0 | 10 | core/docs: Docs.writer; core/editor: Mode; core/root: App, Frame, Frame.back_button, Frame.pane_rects, Frame.pass, Frame.regions, Theme, Theme.add, Theme.bg, core::app::jumps::fn, core::app::query::fn, core::ui::read_plan::fn; core/shared: Focus; text: Region |
+| `core::ui::background` | 0.00 | 0 | 6 | core/background: Background.draw, Background.height; core/root: App, Frame, Frame.bg_buttons, Frame.bg_toggle, Theme, Theme.dim, core::app::query::fn, core::app::side_info::fn |
 | `core::ui::base_pick` | 0.00 | 0 | 8 | core/base_pick: Stage, Window; core/root: App, Frame, Frame.base_rows, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.fg, Theme.panel, Theme.sel, core::app::info::fn, core::ui::field::fn, core::ui::layers::fn |
-| `core::ui::chat` | 0.00 | 0 | 22 | core/agent: Agent.cli, Agent.threads, Agent.view; core/editor: Pass; core/root: App, App.agent, App.focus, App.keys, App.state, Frame, Frame.doc_line, Frame.input_rect, Frame.input_width, Frame.new_terminal_button, Frame.pass, Frame.regions, Frame.session_buttons, Frame.transcript_chips, Theme, Theme.acc, Theme.bg, Theme.dim, Theme.fg, Theme.panel, core::app::fn, core::app::info::fn, core::ui::background::fn, core::ui::chat_buttons::fn, core::ui::chat_input::fn, core::ui::chat_plan::fn, core::ui::chip_view::fn, core::ui::cli::fn, core::ui::side_tabs::fn, core::ui::thread::fn; core/shared: Focus, core::shared::fn; keys: Keymap.key, Pane; session: session::shells::fn; setup: State.session; text: Region |
+| `core::ui::chat` | 0.00 | 0 | 24 | core/agent: Agent.cli, Agent.threads, Agent.view; core/editor: Pass; core/root: App, App.keys, Frame, Frame.doc_line, Frame.input_rect, Frame.input_width, Frame.new_terminal_button, Frame.pass, Frame.regions, Frame.session_buttons, Frame.transcript_chips, Theme, Theme.acc, Theme.bg, Theme.dim, Theme.fg, Theme.panel, core::app::fn, core::app::info::fn, core::app::query::fn, core::ui::background::fn, core::ui::chat_buttons::fn, core::ui::chat_input::fn, core::ui::chat_plan::fn, core::ui::chip_view::fn, core::ui::cli::fn, core::ui::side_tabs::fn, core::ui::thread::fn; core/shared: Focus, State.session, core::shared::fn, core::shared::session::fn; keys: Keymap.key, Pane; text: Region, text::terminal::fn |
 | `core::ui::chat_buttons` | 0.00 | 0 | 7 | core/root: App, Frame, Frame.session_buttons, Theme, Theme.acc, Theme.bg, core::app::work::names::fn, core::ui::cli::fn; core/shared: At, core::shared::fn |
-| `core::ui::chat_input` | 0.00 | 0 | 8 | core/docs: Docs.library_view; core/root: App, App.docs, Frame, Frame.chip_rects, Theme, Theme.acc, Theme.bg, Theme.dim, Theme.fg, Theme.sel, core::app::chip_keys::tools::fn, core::app::info::fn, core::ui::chip_view::fn, core::ui::thread_chips::themed::fn |
+| `core::ui::chat_input` | 0.00 | 0 | 9 | core/docs: Docs.library_view; core/root: App, Frame, Frame.chip_rects, Theme, Theme.acc, Theme.bg, Theme.dim, Theme.fg, Theme.sel, core::app::chip_keys::tools::fn, core::app::info::fn, core::app::query::fn, core::ui::chip_view::fn, core::ui::thread_chips::themed::fn |
 | `core::ui::chip_view` | 0.00 | 0 | 11 | core/chat_input: ChipView; core/editor: Pass; core/root: App, Frame, Frame.chip_view_rect, Overlay, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.fg, Theme.panel, core::app::chip_keys::tools::fn, core::app::info::fn, core::ui::chat_plan::fn, core::ui::thread_chips::themed::fn; text: text::editor::fn |
-| `core::ui::cli` | 0.00 | 0 | 25 | board: board::ids::fn; core/agent: Agent.cli; core/background: Background.of; core/root: App, App.agent, App.bg, App.focus, App.keys, App.status, Frame, Frame.regions, Theme, Theme.acc, Theme.acc2, Theme.acc3, Theme.bg, Theme.dim, Theme.fg, core::app::attention::fn, core::app::hold::fn, core::app::side_info::fn, core::app::work::names::fn, core::ui::side_tabs::fn, core::ui::theme::fn, core::ui::thread::fn; core/shared: At, At.instant, Focus, core::shared::fn; core/status: Status.view; core/transcript: core::transcript::thread::fn; keys: Keymap.first, Keymap.has_default_key, Keymap.hint, Keymap.key, Pane; session: State, session::fn, session::shells::fn; text: Decor, Region |
-| `core::ui::code_hover` | 0.00 | 0 | 8 | core/docs: Docs.writer; core/root: App, App.docs, Frame, Frame.hover, Frame.pane_rects, Frame.regions, Theme, Theme.acc2, Theme.fg, Theme.panel, core::app::code_nav::hover::fn, core::ui::ink::fn; core/shared: Focus; text: Region |
+| `core::ui::cli` | 0.00 | 0 | 24 | core/agent: Agent.cli; core/background: Background.of; core/root: App, App.keys, Frame, Frame.regions, Theme, Theme.acc, Theme.acc2, Theme.acc3, Theme.bg, Theme.dim, Theme.fg, core::app::attention::fn, core::app::hold::fn, core::app::query::fn, core::app::side_info::fn, core::app::work::names::fn, core::ui::side_tabs::fn, core::ui::theme::fn, core::ui::thread::fn; core/shared: At, At.instant, Focus, State, core::shared::fn, core::shared::session::fn; core/transcript: core::transcript::thread::fn; keys: Keymap.first, Keymap.has_default_key, Keymap.hint, Keymap.key, Pane; text: Decor, Region, text::session_ids::fn |
+| `core::ui::code_hover` | 0.00 | 0 | 9 | core/docs: Docs.writer; core/root: App, Frame, Frame.hover, Frame.pane_rects, Frame.regions, Theme, Theme.acc2, Theme.fg, Theme.panel, core::app::code_nav::hover::fn, core::app::query::fn, core::ui::ink::fn; core/shared: Focus; text: Region |
 | `core::ui::code_pane` | 0.00 | 0 | 3 | core/root: Theme, Theme.dim, Theme.fg, core::ui::layout::fn; text: text::code::fn |
 | `core::ui::codex_trust` | 0.00 | 0 | 7 | core/codex_trust: Answer; core/root: App, App.keys, Ext.doc, Theme, Theme.dim, Theme.ext, Theme.fg, Theme.panel, core::ui::layers::fn; keys: Keymap.key, Pane |
 | `core::ui::field` | 0.00 | 0 | 2 | core/root: Theme, Theme.sel; text: Field |
-| `core::ui::find` | 0.00 | 0 | 20 | core/docs: Docs.find_view; core/editor: Pass; core/find: Row, Row.at, Row.path, Row.path_hits, Row.title; core/root: App, App.docs, Frame, Frame.find_deps, Frame.find_list, Frame.find_rows, Frame.pass, Overlay, ReadOf, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.panel, Theme.sel, core::app::info::fn, core::ui::find_marks::fn, core::ui::find_query::fn, core::ui::find_symbols::fn, core::ui::paint::fn, core::ui::read::fn, core::ui::read_head::fn, core::ui::read_window::fn, core::ui::screen::fn; core/shared: At; keys: Pane; text: Decor |
+| `core::ui::find` | 0.00 | 0 | 21 | core/docs: Docs.find_view; core/editor: Pass; core/find: Row, Row.at, Row.path, Row.path_hits, Row.title; core/root: App, Frame, Frame.find_deps, Frame.find_list, Frame.find_rows, Frame.pass, Overlay, ReadOf, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.panel, Theme.sel, core::app::info::fn, core::app::query::fn, core::ui::find_marks::fn, core::ui::find_query::fn, core::ui::find_symbols::fn, core::ui::paint::fn, core::ui::read::fn, core::ui::read_head::fn, core::ui::read_window::fn, core::ui::screen::fn; core/shared: At; keys: Pane; text: Decor |
 | `core::ui::find_marks` | 0.00 | 0 | 1 | core/root: Theme, Theme.acc, Theme.dim |
-| `core::ui::find_query` | 0.00 | 0 | 7 | core/docs: Docs.find_view; core/root: App, App.docs, Frame, Frame.find_order, Frame.find_regex, Theme, Theme.acc, Theme.acc2, Theme.del, Theme.dim, core::app::info::fn, core::ui::field::fn; keys: Pane |
-| `core::ui::find_symbols` | 0.00 | 0 | 7 | core/docs: Docs.find_view; core/root: App, App.docs, Theme, Theme.acc, Theme.dim, Theme.sel, core::app::code_nav::search::fn, core::app::info::fn, core::ui::field::fn; lsp: Symbol, Symbol.container, Symbol.name |
-| `core::ui::float` | 0.00 | 0 | 14 | core/docs: Docs.writer; core/editor: Pass; core/root: App, App.docs, App.keys, Frame, Frame.float, Frame.pass, ScreenLayout, ScreenLayout.area, Theme, Theme.bg, Theme.dim, Theme.line, core::app::branch::fn, core::app::info::fn, core::ui::fn, core::ui::write::fn; core/shared: Focus; keys: Keymap.first, Pane; text: text::editor::fn |
-| `core::ui::frame` | 0.00 | 0 | 12 | core/codex_trust: Answer; core/editor: Pass; core/rekey: FloatButton, KeyTarget; core/root: Overlay, Target; core/shared: At, Focus; core/watch_limit: Answer; docs: View; text: Decor, Region |
+| `core::ui::find_query` | 0.00 | 0 | 8 | core/docs: Docs.find_view; core/root: App, Frame, Frame.find_order, Frame.find_regex, Theme, Theme.acc, Theme.acc2, Theme.del, Theme.dim, core::app::info::fn, core::app::query::fn, core::ui::field::fn; keys: Pane |
+| `core::ui::find_symbols` | 0.00 | 0 | 8 | core/docs: Docs.find_view; core/root: App, Theme, Theme.acc, Theme.dim, Theme.sel, core::app::code_nav::search::fn, core::app::info::fn, core::app::query::fn, core::ui::field::fn; core/shared: Symbol, Symbol.container, Symbol.name |
+| `core::ui::float` | 0.00 | 0 | 15 | core/docs: Docs.writer; core/editor: Pass; core/root: App, App.keys, Frame, Frame.float, Frame.pass, ScreenLayout, ScreenLayout.area, Theme, Theme.bg, Theme.dim, Theme.line, core::app::branch::fn, core::app::info::fn, core::app::query::fn, core::ui::fn, core::ui::write::fn; core/shared: Focus; keys: Keymap.first, Pane; text: text::editor::fn |
+| `core::ui::frame` | 0.00 | 0 | 12 | core/codex_trust: Answer; core/editor: Pass; core/rekey: FloatButton, KeyTarget; core/root: Overlay, Target; core/shared: At, Focus, View; core/watch_limit: Answer; text: Decor, Region |
 | `core::ui::ink` | 0.00 | 0 | 2 | core/root: Theme; text: Row |
-| `core::ui::layout` | 0.00 | 0 | 28 | core/agent: Agent.view; core/attention: Attention.sound; core/docs: Docs.library_view, Docs.work_view, Docs.writer; core/editor: Mode; core/music: Music.view; core/picker: ThemePicker.view; core/root: App, App.agent, App.attention, App.cfg, App.docs, App.music, App.picker, App.state, App.update, Config.agent_env, Config.notes_dir, Ext.doc, Frame, Frame.music_button, Frame.pass, Frame.session_buttons, Frame.sound_button, Frame.upgrade_button, Theme, Theme.bg, Theme.dim, Theme.ext, Theme.fg, core::app::attention::fn, core::app::branch::fn, core::app::info::fn, core::app::mouse::fn, core::app::version::fn, core::ui::cli::fn, core::ui::read::fn, core::ui::write::fn; core/shared: Focus, core::shared::fn; core/side: Side; core/version: Update.latest; docs: Note, Note.created, Note.modified, docs::notes::fn, docs::tree::worktree::fn; setup: AgentEnv.profile, State.tree, State.widths |
-| `core::ui::overlays` | 0.00 | 0 | 26 | core/docs: Docs.writer; core/editor: Pass; core/fonts: FontTip.view; core/picker: ThemePicker.view; core/root: App, App.docs, App.font_tip, App.overlays, App.picker, Ext.doc, Frame, Frame.codex_answers, Frame.conflict_answers, Frame.conflict_explain, Frame.external_answers, Frame.float, Frame.font_button, Frame.font_items, Frame.layers, Frame.music_answers, Frame.recipe_answers, Frame.syntax_answers, Frame.watch_limit_answers, Layer, Overlay, Overlays.over, ScreenLayout, ScreenLayout.float, ScreenLayout.layers, Theme, Theme.acc, Theme.acc2, Theme.dim, Theme.ext, Theme.fg, Theme.panel, Theme.sel, core::app::info::fn, core::app::undo::fn, core::app::worktree::fn, core::ui::base_pick::fn, core::ui::chip_view::fn, core::ui::codex_trust::fn, core::ui::conflict::fn, core::ui::find::fn, core::ui::layers::fn, core::ui::overlay_keys::fn, core::ui::rekey::fn, core::ui::theme::fn, core::ui::tips::fn, core::ui::watch_limit::fn |
+| `core::ui::layout` | 0.00 | 0 | 29 | core/agent: Agent.view; core/attention: Attention.sound; core/docs: Docs.library_view, Docs.work_view, Docs.writer; core/editor: Mode; core/music: Music.view; core/picker: ThemePicker.view; core/root: App, Config.agent_env, Config.notes_dir, Ext.doc, Frame, Frame.music_button, Frame.pass, Frame.session_buttons, Frame.sound_button, Frame.upgrade_button, Theme, Theme.bg, Theme.dim, Theme.ext, Theme.fg, core::app::attention::fn, core::app::branch::fn, core::app::info::fn, core::app::mouse::fn, core::app::query::fn, core::app::version::fn, core::ui::cli::fn, core::ui::read::fn, core::ui::write::fn; core/shared: AgentEnv.profile, Focus, Note, Note.created, Note.modified, State.tree, State.widths, core::shared::fn; core/side: Side; core/version: Update.view; text: text::note_names::fn, text::worktree::fn |
+| `core::ui::overlays` | 0.00 | 0 | 27 | core/docs: Docs.writer; core/editor: Pass; core/fonts: FontTip.view; core/picker: ThemePicker.view; core/root: App, Ext.doc, Frame, Frame.codex_answers, Frame.conflict_answers, Frame.conflict_explain, Frame.external_answers, Frame.float, Frame.font_button, Frame.font_items, Frame.layers, Frame.music_answers, Frame.recipe_answers, Frame.syntax_answers, Frame.watch_limit_answers, Layer, Overlay, Overlays.over, ScreenLayout, ScreenLayout.float, ScreenLayout.layers, Theme, Theme.acc, Theme.acc2, Theme.dim, Theme.ext, Theme.fg, Theme.panel, Theme.sel, core::app::info::fn, core::app::query::fn, core::app::undo::fn, core::app::worktree::fn, core::ui::base_pick::fn, core::ui::chip_view::fn, core::ui::codex_trust::fn, core::ui::conflict::fn, core::ui::find::fn, core::ui::layers::fn, core::ui::overlay_keys::fn, core::ui::rekey::fn, core::ui::theme::fn, core::ui::tips::fn, core::ui::watch_limit::fn |
 | `core::ui::paint` | 0.00 | 0 | 7 | core/root: App, App.keys, Frame, Theme, Theme.acc2, Theme.bg, Theme.del, Theme.fg, core::app::info::fn; keys: Keymap.first, Pane; text: text::editor::fn |
-| `core::ui::read` | 0.00 | 0 | 28 | core/docs: Docs.library_view, Docs.work, Docs.writer; core/editor: Pass; core/root: App, App.docs, App.focus, Frame, Frame.over_limit, Frame.pass, Frame.regions, Frame.text_width, Frame.word_count, Frame.word_limit, ReadShown, Theme, Theme.acc2, Theme.dim, Theme.fg, core::app::code_nav::occurrences::fn, core::app::info::fn, core::app::spec::fn, core::app::version::fn, core::ui::code_pane::fn, core::ui::ink::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::paint::fn, core::ui::read_head::fn, core::ui::read_hints::fn, core::ui::read_large::fn, core::ui::read_marks::fn, core::ui::read_plan::fn, core::ui::read_window::fn, core::ui::review::fn; core/shared: Focus; docs: Note, Note.path, docs::notes::fn, docs::tree::worktree::fn; text: Region, text::boxtable::fn |
-| `core::ui::read_head` | 0.00 | 0 | 4 | core/agent: Agent.jobs; core/root: App, App.agent, App.state, Theme, Theme.acc, Theme.dim; setup: State.files, State.show_recap |
-| `core::ui::read_hints` | 0.00 | 0 | 6 | core/root: App, App.cfg, App.keys, Config.notes_dir, Theme, Theme.dim, core::app::info::fn; keys: Keymap.key, Pane |
-| `core::ui::read_large` | 0.00 | 0 | 9 | core/docs: Docs.large, Docs.large_view, Docs.writer, Row; core/editor: Mode; core/root: App, App.docs, App.focus, Frame, Frame.regions, Theme, Theme.del, Theme.dim, core::ui::paint::fn; core/shared: Focus; text: Region |
+| `core::ui::read` | 0.00 | 0 | 29 | core/docs: Docs.library_view, Docs.work, Docs.writer; core/editor: Pass; core/root: App, Frame, Frame.over_limit, Frame.pass, Frame.regions, Frame.text_width, Frame.word_count, Frame.word_limit, ReadShown, Theme, Theme.acc2, Theme.dim, Theme.fg, core::app::code_nav::occurrences::fn, core::app::info::fn, core::app::query::fn, core::app::spec::fn, core::app::version::fn, core::ui::code_pane::fn, core::ui::ink::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::paint::fn, core::ui::read_head::fn, core::ui::read_hints::fn, core::ui::read_large::fn, core::ui::read_marks::fn, core::ui::read_plan::fn, core::ui::read_window::fn, core::ui::review::fn; core/shared: Focus, Note, Note.path; text: Region, text::boxtable::fn, text::note_names::fn, text::worktree::fn |
+| `core::ui::read_head` | 0.00 | 0 | 5 | core/agent: Agent.jobs; core/root: App, Theme, Theme.acc, Theme.dim, core::app::query::fn; core/shared: State.files, State.show_recap |
+| `core::ui::read_hints` | 0.00 | 0 | 7 | core/root: App, App.keys, Config.notes_dir, Theme, Theme.dim, core::app::info::fn, core::app::query::fn; keys: Keymap.key, Pane |
+| `core::ui::read_large` | 0.00 | 0 | 10 | core/docs: Docs.large, Docs.large_view, Docs.writer, Row; core/editor: Mode; core/root: App, Frame, Frame.regions, Theme, Theme.del, Theme.dim, core::app::query::fn, core::ui::paint::fn; core/shared: Focus; text: Region |
 | `core::ui::read_marks` | 0.00 | 0 | 7 | core/editor: Reader; core/root: Frame, Frame.spec_button, ReadShown, ReadShown.first, ReadShown.lines, Theme, Theme.acc, Theme.acc2, Theme.bg, core::app::spec::fn, core::ui::paint::fn, core::ui::review::fn |
-| `core::ui::rekey` | 0.00 | 0 | 12 | core/rekey: KeyTarget, Look, Rekey.draw, Rekey.view; core/root: App, App.keys, App.rekey, Frame, Frame.float_buttons, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.panel, core::app::info::fn, core::ui::layers::fn; keys: KeySeq, Keymap.keys_of, Pane, keys::seq::fn |
-| `core::ui::review` | 0.00 | 0 | 6 | core/agent: Agent.jobs; core/root: App, App.agent, Theme, Theme.bg, Theme.del, Theme.dim, core::app::info::fn, core::app::work::review::fn; docs: Note, Note.path |
-| `core::ui::side_tabs` | 0.00 | 0 | 10 | core/agent: Agent.sides, Agent.threads; core/root: App, App.agent, Frame, Frame.side_tabs, Theme, Theme.acc, Theme.acc2, Theme.bg, core::app::attention::fn, core::app::side_info::fn, core::app::work::names::fn, core::ui::theme::fn; core/shared: At, core::shared::fn |
-| `core::ui::status` | 0.00 | 0 | 33 | core/agent: Agent.link_view, Agent.threads, Agent.view; core/docs: Docs.library_view, Docs.work_view, Docs.writer; core/editor: Mode; core/library: FilePrompt; core/picker: ThemePicker.view; core/pointer: Pointer.view; core/rekey: Rekey.view; core/root: App, App.agent, App.docs, App.focus, App.overlays, App.picker, App.pointer, App.red, App.rekey, App.state, App.status, App.tips, Frame, Frame.key_targets, Frame.pass, Frame.word_count, Frame.word_limit, KeysOf, NoteKeys, Overlay, Overlays.has, Theme, Theme.acc2, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.panel, Theme.sel, core::app::files_apply::fn, core::app::info::fn, core::app::selection::fn, core::app::terminal::fn, core::app::wake::fn, core::app::write_large::fn, core::ui::field::fn, core::ui::fn, core::ui::rekey::fn, core::ui::status_keys::fn, core::ui::theme::fn; core/shared: At, At.instant, Focus, core::shared::fn; core/status: Status.view; core/tips: Tips.status; docs: docs::structure::fn; setup: State.tree; text: Editor |
+| `core::ui::rekey` | 0.00 | 0 | 13 | core/rekey: KeyTarget, Look, Rekey.draw, Rekey.view; core/root: App, App.keys, Frame, Frame.float_buttons, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.panel, core::app::info::fn, core::app::query::fn, core::ui::layers::fn; keys: KeySeq, Keymap.keys_of, Pane, keys::seq::fn |
+| `core::ui::review` | 0.00 | 0 | 7 | core/agent: Agent.jobs; core/root: App, Theme, Theme.bg, Theme.del, Theme.dim, core::app::info::fn, core::app::query::fn, core::app::work::review::fn; core/shared: Note, Note.path |
+| `core::ui::side_tabs` | 0.00 | 0 | 11 | core/agent: Agent.sides, Agent.threads; core/root: App, Frame, Frame.side_tabs, Theme, Theme.acc, Theme.acc2, Theme.bg, core::app::attention::fn, core::app::query::fn, core::app::side_info::fn, core::app::work::names::fn, core::ui::theme::fn; core/shared: At, core::shared::fn |
+| `core::ui::status` | 0.00 | 0 | 33 | core/agent: Agent.link_view, Agent.threads, Agent.view; core/docs: Docs.library_view, Docs.work_view, Docs.writer; core/editor: Mode; core/library: FilePrompt; core/picker: ThemePicker.view; core/pointer: Pointer.view; core/rekey: Rekey.view; core/root: App, Frame, Frame.key_targets, Frame.pass, Frame.word_count, Frame.word_limit, KeysOf, NoteKeys, Overlay, Overlays.has, Theme, Theme.acc2, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.panel, Theme.sel, core::app::files_apply::fn, core::app::info::fn, core::app::query::fn, core::app::selection::fn, core::app::terminal::fn, core::app::wake::fn, core::app::write_large::fn, core::ui::field::fn, core::ui::fn, core::ui::rekey::fn, core::ui::status_keys::fn, core::ui::theme::fn; core/shared: At, At.instant, Focus, State.tree, Structure, core::shared::fn; core/tips: Tips.status; text: Editor |
 | `core::ui::status_seq` | 0.00 | 0 | 3 | core/root: App, Theme, Theme.acc2, core::app::input::fn |
 | `core::ui::tab_row` | 0.00 | 0 | 10 | core/lsp: Shows; core/root: App, Frame, Frame.pane_rects, Frame.pass, Frame.tab_buttons, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.danger, Theme.dim, Theme.foreign, core::app::lsp::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn; core/shared: Focus; core/tabs: Whose; core/transcript: core::transcript::lay::after::fn |
-| `core::ui::thread` | 0.00 | 0 | 11 | core/agent: Agent.threads, Agent.view; core/root: App, App.agent, App.focus, App.keys, Frame, Frame.play_buttons, Rows, Shown, Theme, Theme.acc2, Theme.bg, core::app::info::fn, core::ui::paint::fn; core/shared: At, Focus; text: Decor |
+| `core::ui::thread` | 0.00 | 0 | 12 | core/agent: Agent.threads, Agent.view; core/root: App, App.keys, Frame, Frame.play_buttons, Rows, Shown, Theme, Theme.acc2, Theme.bg, core::app::info::fn, core::app::query::fn, core::ui::paint::fn; core/shared: At, Focus; text: Decor |
 | `core::ui::thread_chips::themed` | 0.00 | 0 | 4 | core/root: ChipPart, Theme, core::ui::thread_chips::fn; core/transcript: core::transcript::lay::chips::fn |
-| `core::ui::tips` | 0.00 | 0 | 6 | core/root: App, Ext.doc, Frame, Frame.tip_buttons, Theme, Theme.ext, Theme.panel, core::ui::layers::fn; core/tips: core::tips::fn |
-| `core::ui::tree_strip` | 0.00 | 0 | 5 | core/docs: Docs.tree_view; core/root: App, App.docs, Frame, Frame.view_buttons, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.panel; docs: View |
+| `core::ui::tips` | 0.00 | 0 | 7 | core/root: App, Ext.doc, Frame, Frame.tip_buttons, Theme, Theme.ext, Theme.panel, core::app::query::fn, core::ui::layers::fn; core/tips: core::tips::fn |
+| `core::ui::tree_strip` | 0.00 | 0 | 6 | core/docs: Docs.tree_view; core/root: App, Frame, Frame.view_buttons, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, Theme.panel, core::app::query::fn; core/shared: View |
 | `core::ui::watch_limit` | 0.00 | 0 | 8 | core/root: App, App.keys, Ext.doc, Theme, Theme.dim, Theme.ext, Theme.panel, core::app::watch_limit::fn, core::ui::layers::fn; core/watch_limit: Answer; keys: Keymap.key, Pane |
-| `core::work::label` | 0.00 | 0 | 2 | core/work: Base; docs: BaseSaid |
+| `core::work::label` | 0.00 | 0 | 2 | core/shared: BaseSaid; core/work: Base |
 | `core::work::view` | 0.00 | 0 | 1 | core/work: Base |
 | `core::writes::base` | 0.00 | 0 | 1 | text: Shared |
-| `docs::find_member` | 0.00 | 0 | 3 | docs: FindRules, Verdict; text: CodeKinds |
-| `docs::notes::sums` | 0.00 | 0 | 1 | setup: setup::state::fn |
-| `docs::search_lines` | 0.00 | 0 | 4 | docs: Group, Note, Snippet, docs::search::fn |
-| `docs::tree::changes` | 0.00 | 0 | 2 | docs: ChangeKind |
-| `docs::tree::sections` | 0.00 | 0 | 1 | docs: Entry |
-| `docs::tree::shown` | 0.00 | 0 | 3 | docs: Row, Structure, View |
+| `docs::disk` | 0.00 | 0 | 12 | atomic: atomic::in_place::fn, atomic::lock::fn; core/shared: Opened, RecapInput, Source, Structure, StructureNow; docs: docs::structure::fn; setup: Problem, setup::doctor::fix::fn; text: text::fnv::fn, text::worktree::fn |
+| `docs::notes` | 0.00 | 0 | 3 | atomic: atomic::lock::fn; core/shared: Note; repo: repo::fn |
+| `docs::search_lines` | 0.00 | 0 | 5 | core/shared: Note; docs: Group, Snippet, docs::search::fn; text: text::find_member::fn |
+| `docs::structure` | 0.00 | 0 | 1 | core/shared: Structure |
+| `docs::tree` | 0.00 | 0 | 1 | core/shared: Scan, Scan.named, Scan.notes, Scan.root |
+| `docs::tree::worktree` | 0.00 | 0 | 1 | repo: repo::fn |
 | `keys::actions` | 0.00 | 0 | 6 | keys: Action, Group, Pane, keys::actions::edit::fn, keys::actions::last::fn, keys::actions::later::fn |
 | `keys::actions::edit` | 0.00 | 0 | 4 | keys: Action, Group, Pane, keys::actions::fn |
 | `keys::actions::last` | 0.00 | 0 | 4 | keys: Action, Group, Pane, keys::actions::fn |
 | `keys::actions::later` | 0.00 | 0 | 4 | keys: Action, Group, Pane, keys::actions::fn |
-| `mcp` | 0.00 | 0 | 10 | board: Ctx, Journal, board::fn, board::ids::fn, board::schema::fn, board::tools::fn; core/shared: core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: core::transcript::thread::fn; setup: setup::exe::fn |
+| `lsp::answers` | 0.00 | 0 | 3 | core/shared: Encoding, Place, core::shared::lsp::position::fn |
+| `lsp::progress` | 0.00 | 0 | 1 | core/shared: Progress |
+| `lsp::start` | 0.00 | 0 | 1 | core/shared: Limits |
+| `mcp` | 0.00 | 0 | 10 | board: Ctx, Journal, board::fn, board::schema::fn, board::tools::fn; core/shared: core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: core::transcript::thread::fn; setup: setup::exe::fn; text: text::session_ids::fn |
 | `music::output` | 0.00 | 0 | 3 | music: Control, Synth, music::fn |
-| `procs::linux` | 0.00 | 0 | 1 | procs: Proc |
-| `procs::macos` | 0.00 | 0 | 1 | procs: Proc |
+| `procs` | 0.00 | 0 | 3 | core/shared: Proc; procs: procs::linux::fn, procs::macos::fn |
+| `procs::linux` | 0.00 | 0 | 1 | core/shared: Proc |
+| `procs::macos` | 0.00 | 0 | 1 | core/shared: Proc |
 | `runtime` | 0.00 | 0 | 3 | core/root: Machine; setup: setup::doctor::upgrade::fn; text: DateFormat |
 | `runtime::clock` | 0.00 | 0 | 1 | core/shared: At |
-| `runtime::disk_look` | 0.00 | 0 | 10 | atomic: atomic::in_place::fn, atomic::lock::fn; docs: Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Seen, Stamp, docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; repo: repo::fn; setup: setup::state::fn |
-| `runtime::driver` | 0.00 | 0 | 66 | agent: Event; core/agent: Cmd, Msg; core/attention: Msg; core/background: Background.list, Msg; core/chat_input: Msg, Out; core/conflicts: Cmd; core/docs: Cmd, Msg; core/editor: Msg; core/find: Cmd; core/library: Msg, News; core/link: Cmd; core/music: Msg; core/pointer: Msg; core/rekey: Cmd; core/root: App, App.bg, App.quit, App.screen, Cmd, Commands, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, SafeCmd, Sub, Target, core::app::chat::fn, core::app::cli::fn, core::app::count::fn, core::app::files_apply::fn, core::app::find::fn, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::step::fn, core::app::sub::fn; core/shared: At, At.instant; core/terms_io: Msg, TermCmd; core/transcript: Msg; core/tree: Msg; core/writes: News; runtime: BoardEye, BoardEye.look, Context, Context.clone, Context.decor, Context.opener, Cursor, Cursor.batch, Mouse.message, Mouse.place_of, Mouse.show, PtySubs, PtySubs.sync, Screen, Services, Services.poll, Services.screens, Services.servers, Services.stop_agent, Services.take, Services.telemetry, Services.tell_terms, Services.term_news, Services.terminal_printed, Services.terminal_text, Services.wait, Terminal, Terminal.copied, Terminal.frame, Terminal.mouse, Terminal.take, runtime::clock::fn, runtime::disk_look::fn, runtime::fn, runtime::perform::fn, runtime::sources::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::writer::fn; setup: AgentEnv.sources, setup::config::layers::fn; telemetry: Telemetry, Telemetry.finish; text: Decor |
-| `runtime::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/root: Cmd, Msg, SafeCmd; runtime: Mouse, runtime::pointer::fn |
-| `runtime::driver_screen` | 0.00 | 0 | 7 | core/rekey: FloatButton, KeyTarget; core/root: Target; core/shared: Focus; docs: View; runtime: Mouse, Mouse.place_of, Mouse.places; text: Region |
-| `runtime::find::file` | 0.00 | 0 | 5 | docs: Ask, Hit, Snippet, docs::notes::fn, docs::search_lines::fn |
+| `runtime::disk_look` | 0.00 | 0 | 10 | atomic: atomic::in_place::fn, atomic::lock::fn; core/shared: Look, Look.branches, Look.exist, Look.notes, Look.number, Look.open, Look.root, Look.sessions, Look.stamp, Seen, Stamp; docs: docs::notes::fn, docs::structure::fn, docs::tree::worktree::fn; repo: repo::fn; text: text::zendo_dir::fn |
+| `runtime::driver` | 0.00 | 0 | 76 | core/agent: Cmd, Msg; core/attention: Msg; core/background: Background.list, Msg; core/chat_input: Msg; core/conflicts: Cmd; core/docs: Cmd, EditorPlain, FindPlain, LibraryPlain, PlainMsg, TreePlain, WorkPlain; core/editor: Msg, PlainMsg; core/ending: Msg; core/find: Cmd; core/library: Msg, News; core/link: Cmd; core/music: Msg; core/pointer: Msg; core/rekey: Cmd; core/root: App, Cmd, Config, Config.agent_env, Config.root, Config.user_config, Machine, Msg, SafeCmd, Sub, Target, core::app::count::fn, core::app::find::fn, core::app::fit::fn, core::app::lsp::fn, core::app::new::fn, core::app::query::fn, core::app::side_info::fn, core::app::step::fn, core::app::sub::fn; core/shared: AgentEnv.sources, At, At.instant, Event, FileRequest, Focus; core/status: Msg; core/terms_io: Msg, TermCmd; core/tips: Msg; core/transcript: Msg; core/tree: Msg; core/writes: News; runtime: BoardEye, BoardEye.look, Context, Context.clone, Context.decor, Context.opener, Cursor, Cursor.batch, Mouse.message, Mouse.place_of, Mouse.show, PtySubs, PtySubs.sync, Screen, Services, Services.poll, Services.screens, Services.servers, Services.stop_agent, Services.take, Services.telemetry, Services.tell_terms, Services.term_news, Services.terminal_printed, Services.terminal_text, Services.wait, Terminal, Terminal.copied, Terminal.frame, Terminal.mouse, Terminal.take, runtime::clock::fn, runtime::disk_look::fn, runtime::fn, runtime::perform::fn, runtime::sources::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::writer::fn; setup: setup::config::fn, setup::config::layers::fn; telemetry: Telemetry, Telemetry.finish; text: Decor |
+| `runtime::driver::steps` | 0.00 | 0 | 6 | core/copies: Cmd; core/pointer: Msg; core/root: Cmd, SafeCmd; runtime: Mouse, runtime::pointer::fn |
+| `runtime::driver_screen` | 0.00 | 0 | 7 | core/rekey: FloatButton, KeyTarget; core/root: Target; core/shared: Focus, View; runtime: Mouse, Mouse.place_of, Mouse.places; text: Region |
+| `runtime::find::file` | 0.00 | 0 | 6 | core/shared: Ask, Hit, Snippet; docs: docs::notes::fn, docs::search_lines::fn; text: text::note_names::fn |
 | `runtime::large_save` | 0.00 | 0 | 14 | atomic: Step, atomic::in_place::fn, atomic::lock::fn; core/docs: Base, Draft, Saved, Sized, Waiting, Written; core/shared: BaseHash; runtime: Over, Sum, runtime::perform_files::fn, runtime::write_locked::fn |
 | `runtime::line_scan` | 0.00 | 0 | 1 | text: LineIndex |
 | `runtime::link_resolve` | 0.00 | 0 | 7 | atomic: atomic::in_place::fn; core/link_open: Opening; docs: Bases, Bases.dirs, Bases.doc, Bases.home, Bases.notes, docs::link_find::fn; text: Found, Target, text::link_ref::fn |
-| `runtime::lsp_servers` | 0.00 | 0 | 18 | core/lsp: Key.checkout, Key.language, Looked, LspCmd, News, Run, Run.clone, Run.key, Wanted, Wanted.command, Wanted.limits, Wanted.options, Wanted.run; core/root: Msg, Sub; lsp: Cmd, Language, Start, lsp::detect::fn; runtime: Server, runtime::lsp_client::fn; setup: setup::config::agent_env::fn, setup::config::lsp_choice::fn |
-| `runtime::perform_backup` | 0.00 | 0 | 15 | atomic: Locked, atomic::lock::fn; core/conflicts: Cmd, Found, News, Side, Version, Versions; core/root: Msg; core/shared: BaseHash, FileOp, Refusal; core/writes: News; runtime: Context, Context.locks, runtime::perform::fn |
-| `runtime::perform_files` | 0.00 | 0 | 37 | atomic: Locked, atomic::in_place::fn; core/find: News; core/library: News, core::library::new::fn; core/root: Msg, Why, core::app::fit::fn; core/shared: BaseHash, FileOp, Refusal, Ticket, Visible, Wrap; core/work: Cmd, Diffed, News; core/writes: Cmd, News; docs: Source, Store, docs::delta::fn, docs::disk::fn, docs::notes::fn; runtime: Context, Context.decor, Context.large, Context.locks, Context.placed, Over, runtime::perform_backup::fn, runtime::tree_git_read::fn, runtime::write_locked::fn; text: Diff, DiffAsk, DiffAsk.key, DiffAsk.label, DiffAsk.new, DiffAsk.old, DiffAsk.path, DiffAsk.width, Filled, Highlight, Kept, text::code::fn, text::decor::run::fn, text::markdown::fn |
-| `runtime::perform_fonts` | 0.00 | 0 | 9 | core/fonts: Cmd, Font, Msg; core/root: Msg; setup: Recipes, System, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn |
-| `runtime::perform_forks` | 0.00 | 0 | 11 | board: board::ids::fn; core/codex_trust: Cmd, Msg, Question; core/root: Msg; core/side_chats: Cmd, Told; setup: Answers, setup::answers::fn, setup::codex_trust::fn, setup::fonts::recipe::fn |
-| `runtime::perform_link` | 0.00 | 0 | 8 | core/link_open: Cmd, LinkAsk, LinkAsk.dirs, LinkAsk.doc, LinkAsk.found, LinkAsk.notes, News, Opening; core/root: Msg; docs: Bases; runtime: Context, Context.decor, Context.opener, runtime::link_resolve::fn |
+| `runtime::lsp_servers` | 0.00 | 0 | 17 | core/lsp: Key.checkout, Key.language, Looked, LspCmd, News, Run, Run.clone, Run.key, Wanted, Wanted.command, Wanted.limits, Wanted.options, Wanted.run; core/root: Sub; core/shared: Cmd, Language; lsp: Start, lsp::detect::fn; runtime: Server, Sink, Sink.clone, runtime::lsp_client::fn; setup: setup::config::agent_env::fn, setup::config::lsp_choice::fn |
+| `runtime::perform_backup` | 0.00 | 0 | 14 | atomic: Locked, atomic::lock::fn; core/conflicts: Cmd, Found, News, Side, Version, Versions; core/shared: BaseHash, FileOp, Refusal; core/writes: News; runtime: Context, Context.large, Context.locks, runtime::perform::fn |
+| `runtime::perform_files` | 0.00 | 0 | 32 | atomic: Locked, atomic::in_place::fn; core/find: News; core/library: News; core/shared: BaseHash, FileOp, Refusal, Source, Ticket, Visible, Wrap; core/work: Cmd, Diffed, News; core/writes: Cmd, News; docs: docs::delta::fn, docs::disk::fn, docs::notes::fn; runtime: Context, Context.decor, Context.large, Context.locks, Context.placed, Over, runtime::perform_backup::fn, runtime::tree_git_read::fn, runtime::write_locked::fn; text: Diff, DiffAsk, DiffAsk.key, DiffAsk.label, DiffAsk.new, DiffAsk.old, DiffAsk.path, DiffAsk.width, Filled, Highlight, Kept, text::code::fn, text::decor::run::fn, text::markdown::fn |
+| `runtime::perform_fonts` | 0.00 | 0 | 8 | core/fonts: Cmd, Font, Msg; setup: Recipes, System, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn |
+| `runtime::perform_forks` | 0.00 | 0 | 11 | core/codex_trust: Cmd, Question, Told; core/root: Msg; core/side_chats: Cmd, Told; setup: Answers, setup::codex_trust::fn, setup::fonts::recipe::fn; text: text::answers::fn, text::session_ids::fn |
+| `runtime::perform_link` | 0.00 | 0 | 7 | core/link_open: Cmd, LinkAsk, LinkAsk.dirs, LinkAsk.doc, LinkAsk.found, LinkAsk.notes, News, Opening; docs: Bases; runtime: Context, Context.decor, Context.opener, runtime::link_resolve::fn |
 | `runtime::perform_music` | 0.00 | 0 | 3 | core/music: Cmd, Output; music: Speaker |
 | `runtime::range_read` | 0.00 | 0 | 10 | core/docs: Check, Check.block, Check.first, Check.stamp, Check.sums, Failure, LargeCmd, News, Stamp, Stamp.file, Stamp.len; core/root: Msg; runtime: Sum, runtime::abort::fn, runtime::large_save::fn, runtime::range_scan::fn |
-| `runtime::services` | 0.00 | 0 | 31 | agent: AgentHandle, Event, agent::fn; core/agent: Cmd; core/docs: Cmd; core/find: Cmd, News, WorkerCmd; core/link: Cmd; core/lsp: LspCmd; core/music: Msg; core/root: Cmd, Msg, SafeCmd, Sub; core/terms_io: News, TermCmd; music: Speaker; runtime: Copying, Copying.take, JournalWorker, Ptys, Servers, Servers.finish, Servers.send, Servers.sync, Settings, Worker, runtime::find::fn, runtime::guard::fn, runtime::perform_music::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write, session::shells::fn; telemetry: Telemetry, Telemetry.finish_until, Telemetry.record, Telemetry.tick |
-| `runtime::syntax_watch` | 0.00 | 0 | 4 | core/root: Msg; core/syntax_ask: Msg; runtime: runtime::sources::fn, runtime::syntax_load::fn |
-| `runtime::tab_whose` | 0.00 | 0 | 7 | core/root: Msg, core::app::version::fn; core/shared: Ticket; core/tabs: Facts, Files, Files.checkout, Files.tabs, Nested, News |
-| `runtime::terminal` | 0.00 | 0 | 27 | core/root: App, App.quit, Cmd, Commands, Msg, core::app::cli::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Start, Start.given_up, Start.music, Writes, Written, runtime::budget::fn, runtime::clock::fn, runtime::executor::fn, runtime::exit::fn, runtime::terminal::frame::fn, runtime::terminal::start::fn, runtime::tty::fn |
+| `runtime::services` | 0.00 | 0 | 31 | agent: AgentHandle, agent::fn; core/agent: Cmd; core/docs: Cmd; core/find: Cmd, News, WorkerCmd; core/link: Cmd; core/lsp: LspCmd; core/music: Msg; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Event; core/terms_io: News, TermCmd; music: Speaker; runtime: Copying, Copying.take, JournalWorker, Ptys, Servers, Servers.finish, Servers.send, Servers.sync, Settings, Sink, Worker, runtime::find::fn, runtime::guard::fn, runtime::perform_music::fn; session: Resume, Sessions, Sessions.finish, Sessions.news, Sessions.notify, Sessions.open, Sessions.open_shell, Sessions.paste, Sessions.printed, Sessions.put, Sessions.screens, Sessions.scroll, Sessions.size, Sessions.stop_all, Sessions.tell, Sessions.text, Sessions.watch, Sessions.write; telemetry: Telemetry, Telemetry.finish_until, Telemetry.record, Telemetry.tick |
+| `runtime::sink` | 0.00 | 0 | 2 | core/root: Msg |
+| `runtime::syntax_watch` | 0.00 | 0 | 4 | core/syntax_ask: Msg; runtime: Sink, runtime::sources::fn, runtime::syntax_load::fn |
+| `runtime::tab_whose` | 0.00 | 0 | 6 | core/shared: Ticket; core/tabs: Facts, Files, Files.checkout, Files.tabs, Nested, News; text: text::paths::fn |
+| `runtime::terminal` | 0.00 | 0 | 28 | core/ending: Msg; core/root: App, Cmd, Msg, core::app::query::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Sink, Start, Start.given_up, Start.music, Writes, Written, runtime::budget::fn, runtime::clock::fn, runtime::executor::fn, runtime::exit::fn, runtime::terminal::frame::fn, runtime::terminal::start::fn, runtime::tty::fn |
 | `runtime::terminal::caret` | 0.00 | 0 | 1 | core/root: Caret, Caret.block, Caret.color |
 | `runtime::terminal::effects` | 0.00 | 0 | 10 | core/attention: SafeCmd; core/copies: Cmd; core/fonts: SafeCmd; core/root: Cmd, SafeCmd; runtime: Bytes, Executor, runtime::pointer::fn, runtime::terminal::sound::fn; text: text::clipboard::fn |
 | `runtime::terminal::modes` | 0.00 | 0 | 4 | core/root: App, Caret, core::ui::caret::fn; runtime: runtime::terminal::caret::fn |
-| `runtime::tree_git` | 0.00 | 0 | 12 | atomic: atomic::in_place::fn; docs: Change, ChangeKind, Made, Scan, Scanned, Want, docs::tree::scan::fn; runtime: Link, Walk, Walked; setup: setup::sync::git::fn |
-| `runtime::tree_git_base` | 0.00 | 0 | 6 | core/base_pick: Answer, Cmd, Found, Msg; core/root: Msg; setup: setup::sync::git::fn |
-| `session::hooks` | 0.00 | 0 | 1 | session: State |
+| `runtime::tree_git` | 0.00 | 0 | 12 | atomic: atomic::in_place::fn; core/shared: Change, ChangeKind, Made, Scan, Scanned, Want; docs: docs::tree::fn; runtime: Link, Walk, Walked; setup: setup::sync::git::fn |
+| `runtime::tree_git_base` | 0.00 | 0 | 6 | core/base_pick: Answer, Cmd, Found, Msg; setup: setup::sync::git::fn; text: text::git_ref::fn |
 | `session::screen` | 0.00 | 0 | 1 | session: Replies |
-| `session::shells` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
 | `session::stops` | 0.00 | 0 | 1 | session: session::teller::fn |
-| `setup::codex_trust` | 0.00 | 0 | 2 | session: session::codex_hooks::fn; setup: setup::answers::fn |
+| `setup::codex_trust` | 0.00 | 0 | 2 | text: text::answers::fn, text::codex_hooks::fn |
+| `setup::config::agent_env` | 0.00 | 0 | 7 | core/shared: AgentEnv; repo: Limits, repo::fn; setup: UserConfig, UserConfig.profile_dirs, UserConfig.profiles, UserConfig.system_ca, setup::config::envrc::fn, setup::config::layers::fn, setup::config::trust::fn |
 | `setup::config::change` | 0.00 | 0 | 5 | atomic: atomic::lock::fn; setup: Recipes, UserConfig, setup::config::fn, setup::config::repo_file::fn |
-| `setup::config::consent_ask` | 0.00 | 0 | 10 | setup: Answer, Origin, Owner, Owner.config, Owner.locks, Owner.user, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, Terminal, Terminal.input, Terminal.out, setup::config::consent_save::fn, setup::config::parts::fn, setup::config::read::fn, setup::config::repo_file::fn, setup::config::settings_read::fn |
-| `setup::config::file_choice` | 0.00 | 0 | 6 | setup: Sources, Sources.profile, UserConfig, setup::config::layers::fn, setup::config::read::fn, setup::config::repo_file::fn, setup::config::settings_read::fn |
+| `setup::config::consent_ask` | 0.00 | 0 | 10 | core/shared: RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root; setup: Answer, Origin, Owner, Owner.config, Owner.locks, Owner.user, Terminal, Terminal.input, Terminal.out, setup::config::consent_save::fn, setup::config::parts::fn, setup::config::read::fn, setup::config::repo_file::fn, setup::config::settings_read::fn |
+| `setup::config::file_choice` | 0.00 | 0 | 6 | core/shared: Sources, Sources.profile; setup: UserConfig, setup::config::layers::fn, setup::config::read::fn, setup::config::repo_file::fn, setup::config::settings_read::fn |
 | `setup::config::keys_write` | 0.00 | 0 | 7 | keys: KeySeq, KeySpec, Pane; setup: UserConfig, setup::config::change::fn, setup::config::paths::fn, setup::config::settings_read::fn |
-| `setup::config::lsp_choice` | 0.00 | 0 | 4 | lsp: Choice, Entry, Entry.off, Entry.on, Language, lsp::choice::fn |
-| `setup::config::lsp_write` | 0.00 | 0 | 9 | lsp: Entry, Entry.off, Entry.on; setup: Sources, UserConfig, setup::config::change::fn, setup::config::file_choice::fn, setup::config::layers::fn, setup::config::lsp_choice::fn, setup::config::read::fn, setup::config::settings_read::fn |
-| `setup::config::models` | 0.00 | 0 | 1 | setup: Kind |
+| `setup::config::lsp_choice` | 0.00 | 0 | 4 | core/shared: Choice, Entry, Entry.off, Entry.on, Language, core::shared::lsp::choice::fn |
+| `setup::config::lsp_write` | 0.00 | 0 | 9 | core/shared: Entry, Entry.off, Entry.on, Sources; setup: UserConfig, setup::config::change::fn, setup::config::file_choice::fn, setup::config::layers::fn, setup::config::lsp_choice::fn, setup::config::read::fn, setup::config::settings_read::fn |
+| `setup::config::notes` | 0.00 | 0 | 3 | core/shared: NotesRepo; setup: Location, setup::sync::fn |
 | `setup::config::paths` | 0.00 | 0 | 3 | atomic: atomic::lock::fn; setup: UserConfig, setup::config::fn |
-| `setup::doctor::agent_checks` | 0.00 | 0 | 10 | agent: Cmd, Event; keys: Pane; setup: AgentEnv.untrusted, Out, Paths, Paths.env, Paths.root, Source, setup::config::agent_env::fn, setup::doctor::checks::fn, setup::doctor::fn |
+| `setup::config::profile` | 0.00 | 0 | 3 | core/shared: Profile, Profile.dir, Profile.entry, Profile.package, Profile.version; setup: Source, setup::config::paths::fn |
+| `setup::doctor::agent_checks` | 0.00 | 0 | 10 | core/shared: AgentEnv.untrusted, Cmd, Event; keys: Pane; setup: Out, Paths, Paths.env, Paths.root, Source, setup::config::agent_env::fn, setup::doctor::checks::fn, setup::doctor::fn |
 | `setup::doctor::notes` | 0.00 | 0 | 12 | setup: Location, Out, Paths, Paths.repo_notes, Paths.root, State, SyncLock, UserConfig, setup::doctor::fix::fn, setup::doctor::fn, setup::sync::fn, setup::sync::git::fn, setup::sync::lock::fn, setup::sync::stage::fn |
-| `setup::doctor::off` | 0.00 | 0 | 6 | setup: AgentEnv.agents_error, AgentEnv.off, Answers, Out, Out.origin, Out.problem, Paths, Paths.agents_off, Paths.env, Terminal, setup::answers::fn |
+| `setup::doctor::off` | 0.00 | 0 | 6 | core/shared: AgentEnv.agents_error, AgentEnv.off; setup: Answers, Out, Out.origin, Out.problem, Paths, Paths.agents_off, Paths.env, Terminal; text: text::answers::fn |
 | `setup::doctor::release` | 0.00 | 0 | 3 | core/version: core::version::fn; setup: Build, Out |
-| `setup::doctor::setup` | 0.00 | 0 | 15 | repo: repo::fn; setup: AgentEnv.clone, AgentEnv.sources, AgentEnv.vars, Out, Out.color, Paths, Paths.env, Paths.locks, Paths.repo_notes, Paths.root, Paths.settings, Place, UserConfig, UserConfig.agent, UserConfig.notes, UserConfig.system_ca, setup::config::agent_env::fn, setup::doctor::checks::fn, setup::doctor::fn, setup::doctor::fonts::fn, setup::doctor::notes::fn, setup::doctor::project::fn, setup::sync::fn, setup::sync::git::fn, setup::sync::lock::fn |
+| `setup::doctor::setup` | 0.00 | 0 | 15 | core/shared: AgentEnv.clone, AgentEnv.sources, AgentEnv.vars; repo: repo::fn; setup: Out, Out.color, Paths, Paths.env, Paths.locks, Paths.repo_notes, Paths.root, Paths.settings, Place, UserConfig, UserConfig.agent, UserConfig.notes, UserConfig.system_ca, setup::config::agent_env::fn, setup::doctor::checks::fn, setup::doctor::fn, setup::doctor::fonts::fn, setup::doctor::notes::fn, setup::doctor::project::fn, setup::sync::fn, setup::sync::git::fn, setup::sync::lock::fn |
 | `setup::doctor::upgrade` | 0.00 | 0 | 6 | repo: repo::fn; setup: Build, Out, Out.stdout, setup::doctor::fn, setup::doctor::release::fn, setup::exe::fn |
 | `setup::fonts::catalog` | 0.00 | 0 | 3 | setup: Font, Origin, Part |
-| `setup::logs` | 0.00 | 0 | 2 | setup: setup::state::fn; text: Loglets |
+| `setup::logs` | 0.00 | 0 | 2 | text: Loglets, text::zendo_dir::fn |
+| `setup::state` | 0.00 | 0 | 2 | core/shared: State; text: text::zendo_dir::fn |
 | `setup::sync::conflict` | 0.00 | 0 | 2 | setup: Stage, State |
 | `setup::sync::killed` | 0.00 | 0 | 1 | atomic: atomic::fn |
 | `setup::sync::mirror` | 0.00 | 0 | 2 | atomic: atomic::in_place::fn, atomic::lock::fn |
@@ -648,270 +667,277 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::decor::paint` | 0.00 | 0 | 6 | text: Decor, Kept, Kind, Mark, Row, text::editor::fn |
 | `text::edit` | 0.00 | 0 | 2 | text: DateKey, Editor, Editor.date |
 | `text::editor::history` | 0.00 | 0 | 5 | text: Known, Loglet, Mark, Op, Shared |
+| `text::find_member` | 0.00 | 0 | 3 | core/shared: FindRules, Verdict; text: CodeKinds |
 | `text::markdown::code` | 0.00 | 0 | 9 | text: Fence, Logical, Mark, Parse, Parse.doc, Rendered, text::code::fn, text::highlight::fn, text::markdown::doc_comment::fn, text::markdown::fence::fn |
 | `text::markdown::doc_comment` | 0.00 | 0 | 16 | text: Fence, Hue, Ink, Logical, Mark, Md, Parse, Parse.doc, Rendered, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Renderer, Row, text::ink::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::doc_comment::md::fn, text::markdown::fence::fn, text::markdown::split::fn |
 | `text::markdown::kept::lines` | 0.00 | 0 | 1 | text: Mark |
 | `text::markdown::kept::live` | 0.00 | 0 | 1 | text: Rendered, Rendered.lines |
-| `text::markdown::kept::tags` | 0.00 | 0 | 2 | docs: docs::notes::fn; text: Mark |
+| `text::markdown::kept::tags` | 0.00 | 0 | 2 | text: Mark, text::note_names::fn |
 | `text::markdown::kept::walk` | 0.00 | 0 | 4 | text: Block, BlockTags, Mark, Parse |
 | `text::markdown::kept::words` | 0.00 | 0 | 2 | text: Parse |
 | `text::markdown::starts` | 0.00 | 0 | 6 | text: Mark, Renderer, Renderer.code_rows, Renderer.front_rows, Renderer.out, Renderer.width, ToSource, text::align::fn, text::editor::fn, text::markdown::fn |
 | `text::markdown::table_dash` | 0.00 | 0 | 8 | text: Cell, Finder, Model, Part, Source, text::markdown::blocks::fn, text::markdown::fence::fn, text::markdown::table_find::fn |
 | `text::markdown::table_line` | 0.00 | 0 | 4 | text: Finder, Part, text::markdown::fence::fn, text::markdown::table_dash::fn |
 | `text::markdown::themed` | 0.00 | 0 | 8 | core/root: Theme, core::ui::ink::fn; text: Mark, Parse, Rendered, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn |
+| `text::note_hash` | 0.00 | 0 | 1 | text: text::fnv::fn |
+| `text::session_ids` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
+| `text::terminal` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
 | `text::windows::look` | 0.00 | 0 | 1 | text: Kind |
-| `main` | 0.02 | 1 | 63 | atomic: atomic::lock::fn; board: Journal, Watch, board::fn, board::ids::fn, board::watch::fn; core/root: App, Config, Config.agent_env, Config.notes_repo, Config.offline, Config.root, Config.user_config, Machine, core::app::conflict::fn, core::app::info::fn, core::app::new::fn; keys: keys::fn; main: main::args::fn; mcp: mcp::fn; repo: Limits, repo::fn; runtime: Restore, Start, runtime::clock::fn, runtime::exit::fn, runtime::fn, runtime::lsp_client::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::terminal::modes::fn, runtime::terminal::start::fn; setup: AgentEnv, AgentEnv.off, AgentEnv.sources, Answers, Command, DoctorFlags, NotesRepo, Owner, Paths, Syncer, Terminal, UserConfig, setup::answers::fn, setup::codex_trust::fn, setup::config::agent_env::fn, setup::config::fn, setup::config::layers::fn, setup::config::move_old::fn, setup::config::paths::fn, setup::config::settings_read::fn, setup::config::trust::fn, setup::doctor::checks::fn, setup::doctor::fonts::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::upgrade::fn, setup::exe::fn, setup::fonts::fn, setup::fonts::recipe::fn, setup::state::fn, setup::sync::fn; tea_demo: tea_demo::runtime::fn; telemetry: Telemetry |
-| `text::markdown::kept` | 0.02 | 1 | 45 | core/root: core::ui::memo::fn; docs: docs::notes::fn; text: Annotation, BlockState, BlockTags, BlockView, Change, Change.held, Change.new_end, Change.old_end, Chunks, Chunks.hashes, Docs, Docs.lines, Docs.of, Docs.on, Docs.span, Docs.version, Light, Lines, Lines.len, Live, Mark, Notes, Notes.all, Notes.changed, Notes.of, Notes.on, Notes.put, Notes.rows, Offsets, Offsets.add_rows, Offsets.extend, Offsets.get, Offsets.last, Offsets.len, Offsets.range, Offsets.search, Offsets.shift_from, Offsets.splice, Offsets.truncate, Old, Old.next, Parse, Parse.clone, Parse.front, Parse.is_code, Parse.light, Pass, Pass.count, Pass.counted, Pass.dirty, Pass.kept, Pass.owned, Pass.remade, Pass.resized, Pass.shift, Pass.since, Pass.skim, Pass.skim_row, Pass.stale, Pass.tail, Pass.walked, Pass.window, Pass.wrapped, Place, Place.at, Place.fenced, Place.next, Remade, Remade.from, Remade.number, Remade.to, Row, Run, Run.first, Run.len, Since, Spare, Spare.put, Spare.take, Spare.trim, Spared, Spliced, Splits, Stop, Walk, Walk.at, Walk.fenced, Walk.line, text::decor::fn, text::markdown::change::fn, text::markdown::fence::fn, text::markdown::fn, text::markdown::kept::code::fn, text::markdown::kept::docs::fn, text::markdown::kept::offsets::fn, text::markdown::spare::fn, text::markdown::split::fn |
-| `core::app::wake` | 0.02 | 1 | 41 | core/agent: Agent.chat, Agent.cli, Agent.hold, Agent.link_view, Agent.threads, Agent.view, Msg; core/attention: Attention.blinking; core/background: Background.list; core/chat_input: Msg; core/docs: Docs.library_view, Docs.tree_view, Docs.writer; core/editor: Mode; core/hold: core::hold::fn; core/pointer: Msg; core/root: App, App.agent, App.attention, App.bg, App.docs, App.held, App.now, App.overlays, App.quit, App.status, App.wakes, Ask, Commands, Held.until, Msg, Overlay, Overlays.has, Told, core::app::cli::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::events::fn, core::app::files::fn, core::app::fit::chat::fn, core::app::held::fn, core::app::info::fn, core::app::lsp::fn, core::app::pointer::fn, core::app::syntax_question::fn, core::app::tree::fn, core::app::version::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn, core::app::write_large::fn; core/shared: At.instant; core/status: Msg, Status.ends_at; core/transcript: core::transcript::lay::after::fn; session: State, session::fn |
-| `runtime::perform` | 0.03 | 2 | 78 | agent: Api, Question, agent::api::fn; core/agent: Cmd; core/agent_log: Cmd, Msg; core/background: Cmd, Msg; core/chat_input: Cmd; core/conflicts: News; core/copies: Msg; core/docs: Cmd; core/editor: Cmd, News; core/find: Cmd, News; core/jobs: Cmd, Msg; core/library: Cmd, News; core/link: Cmd, Find, Question; core/rekey: Cmd, KeysNow, Msg; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved, Setting; core/shared: FileOp, LogFailure, RecapInput; core/syntax_ask: Cmd, Msg; core/tabs: Cmd; core/tips: Cmd, Msg; core/tree: Cmd, News; docs: RecapInput, docs::disk::fn, docs::notes::fn, docs::notes::sums::fn, docs::tree::scan::fn; procs: procs::fn; runtime: Placed, runtime::disk_look::fn, runtime::lsp_servers::fn, runtime::perform_backup::fn, runtime::perform_files::fn, runtime::perform_fonts::fn, runtime::perform_forks::fn, runtime::perform_link::fn, runtime::range_read::fn, runtime::syntax_load::fn, runtime::tab_whose::fn, runtime::tree_git::fn, runtime::tree_git_base::fn, runtime::uncovered::fn; setup: Sources, Sources.profile, State, UserConfig, setup::config::file_choice::fn, setup::config::keys_write::fn, setup::config::layers::fn, setup::logs::fn, setup::state::fn; text: Decor, text::clipboard::fn, text::shared::fn, text::windows::fn |
-| `core::chat_input::composer` | 0.03 | 1 | 38 | agent: Attachment, Command; core/chat_input: AtKey, AtPick, ChipMove, ChipView, EditMsg, EditOut, Msg, Out, Slash, Slash.commands, Slash.hits, Slash.open, Slash.sel, Tools, core::chat_input::composer::at::fn, core::chat_input::composer::chip_view::fn, core::chat_input::composer::chips::fn, core::chat_input::composer::draft::fn, core::chat_input::composer::slash::fn; core/shared: At, Chip, Chip.attach, Chip.context, Chip.label, Latest, Latest.cancel, Latest.resolve, Latest.start, Question, Ticket, core::shared::chip_text::fn, core::shared::fn, core::shared::rank::fn; docs: Opened; setup: DraftChip, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, SavedChip, Sent, Sent.chips, Sent.text; text: Editor, Editor.clone, Editor.col, Editor.dirty, Editor.in_fence, Editor.is_empty, Editor.lines, Editor.move_to_end, Editor.opens_fence, Editor.row, Editor.take, Editor.text, Editor.type_str, text::edit::fn |
-| `core::find` | 0.03 | 1 | 36 | core/find: Cmd, FindMode, FindMode.step_in, Library, Match, Msg, News, Out, PathMatch, Preview, Ranked, Ranked.lower, Ranked.paths, Ranked.text, Row, Searched, Searched.ask, Searched.blank, Symbols, Tab, TextMatch, View, WorkerCmd, core::find::query::fn; core/shared: Latest, Latest.resolve, Latest.start, Latest.value; docs: Ask, DirAsk, FindRules, FindRules.order, FindRules.page, Hit, Note, Order, Order.name, Order.other, Out, Snippet, docs::find_member::fn, docs::grep::fn, docs::search::fn; text: CodeKinds, Field, Field.set, Field.starts_with, Field.strip_prefix, Field.trim, Kept |
-| `runtime::guard` | 0.03 | 2 | 68 | core/agent: Cmd; core/base_pick: Cmd, Msg; core/chat_input: Cmd, News; core/conflicts: Cmd, Found, News; core/docs: Cmd, LargeCmd; core/find: Cmd, News; core/fonts: Cmd, Msg; core/jobs: Cmd, Msg; core/library: Cmd, News; core/link: Cmd, News, Question; core/recaps: Cmd, News; core/rekey: Cmd, Msg; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved, Setting, Why; core/shared: FileOp, Refusal, Ticket; core/side_chats: Cmd, ForkEdit, Told; core/status: Msg; core/tree: Cmd, News; core/work: Cmd, News; core/writes: Cmd, News; docs: AtBase, BaseSaid, Opened, Scan, Scanned, StructureNow; runtime: Context, Restore, runtime::perform_forks::fn, runtime::range_read::fn; setup: State |
-| `core::app::note_tabs` | 0.03 | 1 | 33 | core/agent: Agent.cli; core/docs: Docs.all_tabs, Docs.body_of, Docs.follows, Docs.is_there, Docs.library_view, Docs.shows, Docs.tabs, Docs.writer, Msg, Out; core/editor: Mode, Pass; core/picker: ThemePicker.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.now, App.picker, App.state, Cmd, Commands, Config.root, Pointed, Target, Why, core::app::cmd::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::info::fn, core::app::jumps::fn, core::app::version::fn; core/shared: Focus, Place; core/tabs: Msg, Out, SessionMsg, Tabs, View; docs: Source; setup: LastDoc, State, State.session, State.session_docs, State.session_tabs |
-| `core::app::steps` | 0.03 | 1 | 33 | core/agent: Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer; core/editor: Mode; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.overlays, App.state, App.step_read, Cmd, Commands, Config.root, Msg, Overlay, Overlays.bottom_up, Refreeze, StepMsg, StepOut, Task, Why, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn, core::app::overlays::fn; core/shared: Focus, Item, Place, StepOutput, Ticket, ToolUse; core/side: Side; core/transcript: Msg; docs: Source; setup: State.session, State.tree_view |
-| `runtime::executor` | 0.03 | 1 | 32 | agent: Event; core/agent: Cmd, Msg; core/docs: Cmd; core/library: Cmd; core/link: Cmd; core/root: Cmd, Msg, SafeCmd, Sub; core/tree: Cmd; core/writes: Cmd; runtime: Aborts, Aborts.abort, Aborts.clone, Aborts.keep, AgentGate, Budget, Context, Context.copy_tools, Context.decor, Context.locks, Lane, Lane.close, Lane.push, Lane.queued_writes, Minutes, Release, Services, Sources, Writer, Writer.expect, Writer.push, Writer.settle, runtime::abort::fn, runtime::digest::fn, runtime::guard::fn, runtime::perform::fn, runtime::writer::fn; telemetry: Telemetry; text: Decor, Highlight |
-| `core::app::tree` | 0.03 | 1 | 31 | core/docs: Docs.in_root, Docs.tree_view, FieldAt, Msg, Out; core/root: App, App.cfg, App.docs, App.focus, App.keys, App.now, App.state, Commands, Config.root, Sub, core::app::base_pick::fn, core::app::chat::fn, core::app::cmd::fn, core::app::count::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::float::fn, core::app::info::fn, core::app::jumps::fn, core::app::library::fn, core::app::modes::fn, core::app::work::fn, core::app::worktree::fn; core/shared: At.instant, Focus; core/tree: Msg, Out; docs: View; keys: Keymap.get, Pane; setup: State.tree, State.tree_all, State.tree_view |
-| `core::app::lsp` | 0.03 | 1 | 30 | core/docs: Docs.library_view, Docs.worktree_of, Docs.writer; core/lsp: Held, Key, Lsp, Lsp.ready, Lsp.running, Lsp.state, Lsp.view, Lsp.wake_at, Lsp.wants_text, Msg, News, Other, Out, Seen, Shows, State, Want; core/root: App, App.cfg, App.docs, App.lsp, App.now, App.state, Cmd, Commands, Config.agent_env, Config.root, Sub, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::info::fn, core::app::new::fn; core/shared: At.instant; lsp: Kind, lsp::entry::fn; setup: AgentEnv.off, AgentEnv.untrusted, State.session, UserConfig, UserConfig.lsp |
-| `core::docs::loads` | 0.04 | 1 | 28 | core/conflicts: Msg; core/docs: Cmd, Docs, Docs.library, Docs.load_before, Docs.moving, Docs.writer, Docs.writes, Moves.from, Moves.held_over, Moves.hold, Moves.last_name, Moves.sent_source, Moves.source_of, Moves.to, Msg, Out, core::docs::backups::fn; core/editor: Msg, core::editor::fn; core/library: Asked, Cmd, Library.open_note, Library.shared_body_of, Library.waiting_load, Msg, Out; core/root: Task; core/shared: At, Ticket; core/writes: Msg, News, Out, Writes.new_again, Writes.unsaved; docs: Note; text: Shared |
-| `core::app::code_nav::comments` | 0.04 | 1 | 27 | core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Comments, Mode, Msg, Pass; core/lsp: Lsp.ready, Lsp.serves, Other; core/nav: Msg, Out, Seen; core/root: App, App.docs, App.lsp, App.nav, Commands, core::app::cursor_map::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::lsp::fn, core::app::read::large::fn, core::ui::read_plan::fn; lsp: Answer; text: text::code::fn, text::link_ref::fn, text::select::fn |
-| `core::ui::write` | 0.04 | 1 | 26 | core/agent: Agent.view; core/docs: Docs.writer; core/editor: Pass; core/root: App, App.agent, App.docs, App.focus, Frame, Frame.over_limit, Frame.pass, Frame.regions, Frame.text_width, Frame.word_count, Frame.word_limit, RowSpan, Theme, Theme.acc2, Theme.bg, Theme.fg, WriteRows, core::app::code_nav::occurrences::fn, core::app::fn, core::app::info::fn, core::app::spec::fn, core::ui::code_pane::fn, core::ui::float::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::paint::fn, core::ui::read::fn, core::ui::read_marks::fn, core::ui::review::fn, core::ui::write::write_shown::fn; core/shared: Focus; text: Decor, Region |
+| `main` | 0.02 | 1 | 64 | atomic: atomic::lock::fn; board: Journal, Watch, board::fn, board::watch::fn; core/root: App, Config, Config.agent_env, Config.notes_repo, Config.offline, Config.root, Config.user_config, Machine, core::app::info::fn, core::app::new::fn, core::app::query::fn; core/shared: AgentEnv, AgentEnv.off, AgentEnv.problems, AgentEnv.sources, NotesRepo, core::shared::codex_home::fn; keys: keys::fn; main: main::args::fn; mcp: mcp::fn; repo: Limits, repo::fn; runtime: Restore, Start, runtime::clock::fn, runtime::exit::fn, runtime::fn, runtime::lsp_client::fn, runtime::syntax_load::fn, runtime::terminal::fn, runtime::terminal::modes::fn, runtime::terminal::start::fn; setup: Answers, Command, DoctorFlags, Owner, Paths, Syncer, Terminal, UserConfig, setup::answers::fn, setup::config::agent_env::fn, setup::config::fn, setup::config::layers::fn, setup::config::move_old::fn, setup::config::notes::fn, setup::config::paths::fn, setup::config::settings_read::fn, setup::config::trust::fn, setup::doctor::checks::fn, setup::doctor::fonts::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::upgrade::fn, setup::exe::fn, setup::fonts::fn, setup::fonts::recipe::fn, setup::sync::fn; tea_demo: tea_demo::runtime::fn; telemetry: Telemetry; text: text::session_ids::fn, text::zendo_dir::fn |
+| `text::markdown::kept` | 0.02 | 1 | 47 | core/root: core::ui::memo::fn; text: Annotation, BlockState, BlockTags, BlockView, Change, Change.held, Change.new_end, Change.old_end, Chunks, Chunks.hashes, Docs, Docs.lines, Docs.of, Docs.on, Docs.span, Docs.version, Light, Lines, Lines.len, Live, Mark, Notes, Notes.all, Notes.changed, Notes.of, Notes.on, Notes.put, Notes.rows, Offsets, Offsets.add_rows, Offsets.extend, Offsets.get, Offsets.last, Offsets.len, Offsets.range, Offsets.search, Offsets.shift_from, Offsets.splice, Offsets.truncate, Old, Old.next, Parse, Parse.clone, Parse.front, Parse.is_code, Parse.light, Pass, Pass.count, Pass.counted, Pass.dirty, Pass.kept, Pass.owned, Pass.remade, Pass.resized, Pass.shift, Pass.since, Pass.skim, Pass.skim_row, Pass.stale, Pass.tail, Pass.walked, Pass.window, Pass.wrapped, Place, Place.at, Place.fenced, Place.next, Remade, Remade.from, Remade.number, Remade.to, Row, Run, Run.first, Run.len, Since, Spare, Spare.put, Spare.take, Spare.trim, Spared, Spliced, Splits, Stop, Walk, Walk.at, Walk.fenced, Walk.line, text::code::fn, text::decor::fn, text::markdown::change::fn, text::markdown::fence::fn, text::markdown::fn, text::markdown::kept::code::fn, text::markdown::kept::docs::fn, text::markdown::kept::offsets::fn, text::markdown::spare::fn, text::markdown::split::fn, text::note_names::fn |
+| `runtime::perform` | 0.02 | 2 | 84 | agent: LightAsk, agent::api::fn; core/agent: Cmd, Msg; core/agent_log: Cmd, Msg; core/background: Cmd, Msg; core/chat_input: Cmd, News; core/codex_trust: Msg; core/conflicts: News; core/copies: Msg; core/docs: Cmd, News; core/editor: Cmd, News; core/find: Cmd, News; core/jobs: Cmd, Msg; core/library: Cmd, News; core/link: Cmd, Find, News, Question; core/rekey: Cmd, KeysNow, Msg; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved, Setting; core/shared: Api, FileOp, LogFailure, Refusal, Sources, Sources.profile; core/syntax_ask: Cmd, Msg; core/tabs: Cmd; core/tips: Cmd, Msg; core/tree: Cmd, News; docs: docs::disk::fn, docs::notes::fn, docs::tree::fn; procs: procs::fn; runtime: Placed, runtime::disk_look::fn, runtime::lsp_servers::fn, runtime::perform_backup::fn, runtime::perform_files::fn, runtime::perform_fonts::fn, runtime::perform_forks::fn, runtime::perform_link::fn, runtime::range_read::fn, runtime::syntax_load::fn, runtime::tab_whose::fn, runtime::tree_git::fn, runtime::tree_git_base::fn, runtime::uncovered::fn; setup: UserConfig, setup::config::file_choice::fn, setup::config::fn, setup::config::keys_write::fn, setup::config::layers::fn, setup::logs::fn, setup::state::fn; text: Decor, text::clipboard::fn, text::fnv::fn, text::note_hash::fn, text::shared::fn, text::windows::fn, text::zendo_dir::fn |
+| `core::app::wake` | 0.02 | 1 | 41 | core/agent: Agent.chat, Agent.cli, Agent.hold, Agent.link_view, Agent.threads, Agent.view, Msg; core/attention: Attention.blinking; core/background: Background.list; core/chat_input: Msg; core/docs: Docs.library_view, Docs.tree_view, Docs.writer; core/editor: Mode; core/hold: core::hold::fn; core/pointer: Msg; core/root: App, App.agent, App.attention, App.bg, App.docs, App.held, App.now, App.overlays, App.quit, App.status, App.wakes, Ask, Commands, Held.until, Msg, Overlay, Overlays.has, Told, core::app::cli::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::events::fn, core::app::files::fn, core::app::fit::chat::fn, core::app::held::fn, core::app::info::fn, core::app::lsp::fn, core::app::pointer::fn, core::app::syntax_question::fn, core::app::tree::fn, core::app::version::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn, core::app::write_large::fn; core/shared: At.instant, State, core::shared::session::fn; core/status: Msg, Status.ends_at; core/transcript: core::transcript::lay::after::fn |
+| `core::chat_input::composer` | 0.03 | 1 | 38 | core/chat_input: AtKey, AtPick, ChipMove, ChipView, EditMsg, EditOut, Msg, Out, Slash, Slash.commands, Slash.hits, Slash.open, Slash.sel, Tools, core::chat_input::composer::at::fn, core::chat_input::composer::chip_view::fn, core::chat_input::composer::chips::fn, core::chat_input::composer::draft::fn, core::chat_input::composer::slash::fn; core/shared: At, Attachment, Chip, Chip.attach, Chip.context, Chip.label, Command, DraftChip, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, Latest, Latest.cancel, Latest.resolve, Latest.start, Opened, Question, SavedChip, Sent, Sent.chips, Sent.text, Ticket, core::shared::chip_text::fn, core::shared::fn, core::shared::rank::fn; text: Editor, Editor.clone, Editor.col, Editor.dirty, Editor.in_fence, Editor.is_empty, Editor.lines, Editor.move_to_end, Editor.opens_fence, Editor.row, Editor.take, Editor.text, Editor.type_str, text::edit::fn |
+| `core::find` | 0.03 | 1 | 34 | core/find: Cmd, FindMode, FindMode.step_in, Library, Match, Msg, News, Out, PathMatch, Preview, Ranked, Ranked.lower, Ranked.paths, Ranked.text, Row, Searched, Searched.ask, Searched.blank, Symbols, Tab, TextMatch, View, WorkerCmd, core::find::query::fn; core/shared: Ask, DirAsk, FindRules, FindRules.order, FindRules.page, Hit, Latest, Latest.resolve, Latest.start, Latest.value, Note, Order, Order.name, Order.other, Out, Snippet; text: CodeKinds, Field, Field.set, Field.starts_with, Field.strip_prefix, Field.trim, Kept, text::find_member::fn |
+| `runtime::executor` | 0.03 | 1 | 34 | core/agent: Cmd, Msg; core/docs: Cmd; core/library: Cmd; core/link: Cmd; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Event; core/tree: Cmd; core/writes: Cmd; runtime: Aborts, Aborts.abort, Aborts.clone, Aborts.keep, AgentGate, Budget, Context, Context.copy_tools, Context.decor, Context.locks, Lane, Lane.close, Lane.push, Lane.queued_writes, Minutes, Owned, Release, Services, Sink, Sources, Writer, Writer.expect, Writer.push, Writer.settle, runtime::abort::fn, runtime::digest::fn, runtime::guard::fn, runtime::perform::fn, runtime::writer::fn; telemetry: Telemetry; text: Decor, Highlight |
+| `runtime::guard` | 0.03 | 2 | 68 | core/agent: Cmd; core/base_pick: Cmd, Msg; core/chat_input: Cmd, News; core/conflicts: Cmd, Found, News; core/docs: Cmd, LargeCmd; core/find: Cmd, News; core/fonts: Cmd, Msg; core/jobs: Cmd, Msg; core/library: Cmd, News; core/link: Cmd, News, Question; core/recaps: Cmd, News; core/rekey: Cmd, Msg; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved, Setting, Why; core/shared: AtBase, BaseSaid, FileOp, Opened, Refusal, Scan, Scanned, State, StructureNow, Ticket; core/side_chats: Cmd, ForkEdit, Told; core/status: Msg; core/tree: Cmd, News; core/work: Cmd, News; core/writes: Cmd, News; runtime: Context, Restore, runtime::perform_forks::fn, runtime::range_read::fn |
+| `core::app::note_tabs` | 0.03 | 1 | 33 | core/agent: Agent.cli; core/docs: Docs.all_tabs, Docs.body_of, Docs.follows, Docs.is_there, Docs.library_view, Docs.shows, Docs.tabs, Docs.writer, Msg, Out; core/editor: Mode, Pass; core/picker: ThemePicker.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.now, App.picker, App.state, Cmd, Commands, Config.root, Pointed, Target, Why, core::app::cmd::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::info::fn, core::app::jumps::fn, core::app::version::fn; core/shared: Focus, LastDoc, Place, Source, State, State.session, State.session_docs, State.session_tabs; core/tabs: Msg, Out, SessionMsg, Tabs, View |
+| `core::app::steps` | 0.03 | 1 | 33 | core/agent: Agent.cli, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer; core/editor: Mode; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.overlays, App.state, App.step_read, Cmd, Commands, Config.root, Msg, Overlay, Overlays.bottom_up, Refreeze, StepMsg, StepOut, Task, Why, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn, core::app::overlays::fn; core/shared: Focus, Item, Place, Source, State.session, State.tree_view, StepOutput, Ticket, ToolUse; core/side: Side; core/transcript: Msg |
+| `core::app::tree` | 0.03 | 1 | 31 | core/docs: Docs.in_root, Docs.tree_view, FieldAt, Msg, Out; core/root: App, App.cfg, App.docs, App.focus, App.keys, App.now, App.state, Commands, Config.root, Sub, core::app::base_pick::fn, core::app::chat::fn, core::app::cmd::fn, core::app::count::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::float::fn, core::app::info::fn, core::app::jumps::fn, core::app::library::fn, core::app::modes::fn, core::app::work::fn, core::app::worktree::fn; core/shared: At.instant, Focus, State.tree, State.tree_all, State.tree_view, View; core/tree: Msg, Out; keys: Keymap.get, Pane |
+| `core::app::lsp` | 0.03 | 1 | 30 | core/docs: Docs.library_view, Docs.worktree_of, Docs.writer; core/lsp: Held, Key, Lsp, Lsp.ready, Lsp.running, Lsp.state, Lsp.view, Lsp.wake_at, Lsp.wants_text, Msg, News, Other, Out, Seen, Shows, State, Want; core/root: App, App.cfg, App.docs, App.lsp, App.now, App.state, Cmd, Commands, Config.agent_env, Config.root, Sub, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::info::fn, core::app::new::fn; core/shared: AgentEnv.off, AgentEnv.untrusted, At.instant, Kind, Settings, Settings.lsp, State.session, core::shared::lsp::entry::fn |
+| `core::docs::loads` | 0.04 | 1 | 28 | core/conflicts: Msg; core/docs: Cmd, Docs, Docs.library, Docs.load_before, Docs.moving, Docs.writer, Docs.writes, Moves.from, Moves.held_over, Moves.hold, Moves.last_name, Moves.sent_source, Moves.source_of, Moves.to, Msg, Out, core::docs::backups::fn; core/editor: Msg, core::editor::fn; core/library: Asked, Cmd, Library.open_note, Library.shared_body_of, Library.waiting_load, Msg, Out; core/root: Task; core/shared: At, Note, Ticket; core/writes: Msg, News, Out, Writes.new_again, Writes.unsaved; text: Shared |
+| `core::app::code_nav::comments` | 0.04 | 1 | 27 | core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Comments, Mode, Msg, Pass; core/lsp: Lsp.ready, Lsp.serves, Other; core/nav: Msg, Out, Seen; core/root: App, App.docs, App.lsp, App.nav, Commands, core::app::cursor_map::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::lsp::fn, core::app::read::large::fn, core::ui::read_plan::fn; core/shared: Answer; text: text::code::fn, text::link_ref::fn, text::select::fn |
+| `core::ui::write` | 0.04 | 1 | 27 | core/agent: Agent.view; core/docs: Docs.writer; core/editor: Pass; core/root: App, Frame, Frame.over_limit, Frame.pass, Frame.regions, Frame.text_width, Frame.word_count, Frame.word_limit, RowSpan, Theme, Theme.acc2, Theme.bg, Theme.fg, WriteRows, core::app::code_nav::occurrences::fn, core::app::fn, core::app::info::fn, core::app::query::fn, core::app::spec::fn, core::ui::code_pane::fn, core::ui::float::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::paint::fn, core::ui::read::fn, core::ui::read_marks::fn, core::ui::review::fn, core::ui::write::write_shown::fn; core/shared: Focus; text: Decor, Region |
 | `core::app::chat_view` | 0.04 | 1 | 25 | core/root: Asked, Follow, Freeze, Freeze.again, Freeze.holds, Freeze.key, Freeze.moved, Freeze.peek, Freeze.refreeze, Freeze.rows, Freeze.take, Kept, Live, Live.after, Live.at, Live.names, Msg, Out, Places, Refreeze, Round, Shown, Then, Transcript, Transcript.cursor, Transcript.drag_to, Transcript.enter_at, Transcript.focus, Transcript.go_to_end, Transcript.go_to_last_text, Transcript.key, Transcript.move_rows, Transcript.on, Transcript.place, Transcript.places, Transcript.put, Transcript.selection, Transcript.set_free, Transcript.show_rows, Transcript.unselect, core::app::chat_view::follow::fn; core/shared: At; core/transcript: RowPlace, Threads, Threads.get, core::transcript::laid::follow::fn; text: Row, text::select::fn |
-| `setup::doctor::checks` | 0.04 | 1 | 25 | docs: Structure, docs::structure::fn; lsp: System; music: music::fn; repo: repo::fn; runtime: runtime::syntax_load::fn; setup: AgentEnv.off, AgentEnv.vars, Change, Fix, Out, Out.failed, Paths, Paths.agents_off, Paths.answers, Paths.env, Paths.locks, Paths.notes_dir, Paths.root, Place, Problem, Source, UserConfig, UserConfig.highlight, UserConfig.keymap, UserConfig.keys, UserConfig.music, UserConfig.profiles, setup::doctor::agent_checks::fn, setup::doctor::codex_hooks::fn, setup::doctor::fix::fn, setup::doctor::fn, setup::doctor::fonts::fn, setup::doctor::lsp::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::setup::fn |
-| `core::agent` | 0.04 | 4 | 98 | agent: Api, Attachment, Choice, Cmd, Event; core/agent: Cmd, Heard, To, core::agent::event::fn, core::agent::view::fn; core/board_link: BoardLink, Msg, Out, core::board_link::fn; core/chat_input: ChatPane, EditMsg, EditOut, Msg, News, Out; core/hold: Hold, Msg, Out, core::hold::fn; core/images: ImageNames, Msg, Out, core::images::fn; core/jobs: Jobs, Msg, Out; core/link: AgentLink, AgentLink.view, Cmd, Msg, News, Out, Question, View; core/names: Msg, Names, Out; core/root: ChatView, Msg, Out; core/shared: Ask, At, At.instant, Ticket, ToolUse, core::shared::fn; core/side_chats: ForkEdit, Msg, Out, SideChats, Told, core::side_chats::fn, core::side_chats::names::fn; core/terms_io: Msg, News, Out, Said, Terminals, Terminals.choose, Terminals.slot_of_fork, Terminals.zendo_id, core::terms_io::fn; core/titles: Msg, Out, Titles; core/transcript: Msg, Out, Threads, core::transcript::fn, core::transcript::thread::fn |
+| `setup::doctor::checks` | 0.04 | 1 | 25 | core/shared: AgentEnv.off, AgentEnv.vars, Structure; docs: docs::structure::fn; lsp: System; music: music::fn; repo: repo::fn; runtime: runtime::syntax_load::fn; setup: Change, Fix, Out, Out.failed, Paths, Paths.agents_off, Paths.answers, Paths.env, Paths.locks, Paths.notes_dir, Paths.root, Place, Problem, Source, UserConfig, UserConfig.highlight, UserConfig.keymap, UserConfig.keys, UserConfig.music, UserConfig.profiles, setup::doctor::agent_checks::fn, setup::doctor::codex_hooks::fn, setup::doctor::fix::fn, setup::doctor::fn, setup::doctor::fonts::fn, setup::doctor::lsp::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::setup::fn |
+| `core::agent` | 0.04 | 4 | 98 | core/agent: Cmd, Heard, To, core::agent::event::fn, core::agent::view::fn; core/board_link: BoardLink, Msg, Out, core::board_link::fn; core/chat_input: ChatPane, EditMsg, EditOut, Msg, News, Out; core/hold: Hold, Msg, Out, core::hold::fn; core/images: ImageNames, Msg, Out, core::images::fn; core/jobs: Jobs, Msg, Out; core/link: AgentLink, AgentLink.view, Cmd, Msg, News, Out, Question, View; core/names: Msg, Names, Out; core/root: ChatView, Msg, Out; core/shared: Api, Ask, At, At.instant, Attachment, Choice, Cmd, Event, Ticket, ToolUse, core::shared::fn; core/side_chats: ForkEdit, Msg, Out, SideChats, Told, core::side_chats::fn, core::side_chats::names::fn; core/terms_io: Msg, News, Out, Said, Terminals, Terminals.choose, Terminals.slot_of_fork, Terminals.zendo_id, core::terms_io::fn; core/titles: Msg, Out, Titles; core/transcript: Msg, Out, Threads, core::transcript::fn, core::transcript::thread::fn |
+| `core::ui::layers` | 0.04 | 1 | 24 | core/docs: Docs.writer; core/editor: Pass; core/root: App, Body, Overlay, Overlays.bottom_up, Overlays.over, Rows, core::app::info::fn, core::app::query::fn, core::app::syntax_question::fn, core::app::undo::fn, core::ui::base_pick::fn, core::ui::chip_view::fn, core::ui::codex_trust::fn, core::ui::conflict::fn, core::ui::find::fn, core::ui::overlay_keys::fn, core::ui::overlays::fn, core::ui::rekey::fn, core::ui::tips::fn, core::ui::watch_limit::fn; core/shared: Focus |
 | `core::app::say` | 0.04 | 1 | 23 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass, Say; core/root: App, App.docs, App.focus, Commands, core::app::chat::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::selection::fn, core::app::side_info::fn, core::ui::read_plan::fn; core/shared: Focus; text: text::code::fn |
-| `core::ui::layers` | 0.04 | 1 | 23 | core/docs: Docs.writer; core/editor: Pass; core/root: App, App.docs, App.overlays, Body, Overlay, Overlays.bottom_up, Overlays.over, Rows, core::app::info::fn, core::app::syntax_question::fn, core::app::undo::fn, core::ui::base_pick::fn, core::ui::chip_view::fn, core::ui::codex_trust::fn, core::ui::conflict::fn, core::ui::find::fn, core::ui::overlay_keys::fn, core::ui::overlays::fn, core::ui::rekey::fn, core::ui::tips::fn, core::ui::watch_limit::fn; core/shared: Focus |
-| `core::app::new` | 0.04 | 3 | 67 | agent: Api; core/agent: Agent, Msg; core/agent_log: Msg, Out; core/attention: Attention; core/background: Background; core/board_link: Msg; core/chat_input: Msg; core/codex_trust: CodexTrust; core/docs: Docs, Docs.library_view, Msg; core/fonts: Msg; core/help: KeyHelp; core/jobs: Msg; core/key_seq: KeySeq; core/link: Msg; core/logs: Msg; core/music: Music; core/picker: Msg, ThemePicker; core/recaps: Msg; core/rekey: Msg; core/root: App, App.agent_log, App.cfg, App.docs, App.focus, App.now, App.picker, App.start_waits, App.state, Cmd, Commands, Config, Config.agent, Config.agent_env, Config.notes_dir, Config.programs, Config.root, Config.user_config, core::app::chat::fn, core::app::cli::codex_hooks::fn, core::app::events::fn, core::app::files::fn, core::app::find::fn, core::app::fonts::fn, core::app::forks::fn, core::app::info::fn, core::app::library::fn, core::app::lsp::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::rekey::fn, core::app::step::fn, core::app::syntax_question::fn, core::app::terminal::fn, core::app::tree::fn, core::ui::fn, core::ui::theme::fn; core/shared: At, At.instant, At.local, Focus, Programs.clone; core/terms_io: Terminals; core/tips: Tips; core/version: Update; responsiveness: Responsiveness; setup: AgentEnv.agents_error, AgentEnv.off, AgentEnv.shell_vars, AgentEnv.trusted, AgentEnv.vars, State, State.drafts, State.moves, State.tree, UserConfig, UserConfig.auto_recap, UserConfig.keymap, UserConfig.music, UserConfig.sound, UserConfig.width, setup::answers::fn, setup::codex_trust::fn, setup::config::profile::fn; text: DateFormat, Loglets |
+| `core::app::new` | 0.04 | 3 | 68 | core/agent: Agent, Msg; core/agent_log: Msg, Out; core/attention: Attention; core/background: Background; core/board_link: Msg; core/chat_input: Msg; core/codex_trust: CodexTrust; core/docs: Docs, Docs.library_view, Msg; core/fonts: Msg; core/help: KeyHelp; core/jobs: Msg; core/key_seq: KeySeq; core/link: Msg; core/logs: Msg; core/music: Music; core/picker: Msg, ThemePicker; core/recaps: Msg; core/rekey: Msg; core/root: App, App.agent_log, App.cfg, App.docs, App.focus, App.now, App.picker, App.start_waits, App.state, Cmd, Commands, Config, Config.agent, Config.agent_env, Config.notes_dir, Config.programs, Config.root, Config.user_config, core::app::chat::fn, core::app::cli::codex_hooks::fn, core::app::events::fn, core::app::files::fn, core::app::find::fn, core::app::fonts::fn, core::app::forks::fn, core::app::info::fn, core::app::library::fn, core::app::lsp::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::rekey::fn, core::app::step::fn, core::app::syntax_question::fn, core::app::terminal::fn, core::app::tree::fn, core::ui::fn, core::ui::theme::fn; core/shared: AgentEnv.agents_error, AgentEnv.off, AgentEnv.shell_vars, AgentEnv.trusted, AgentEnv.vars, Api, At, At.instant, At.local, Focus, Programs.clone, Settings, Settings.auto_recap, Settings.hint_models, Settings.keymap, Settings.keymap_file, Settings.music, Settings.name_models, Settings.sound, Settings.width, State, State.drafts, State.moves, State.tree, core::shared::codex_home::fn, core::shared::profile::fn, core::shared::settings::fn; core/terms_io: Terminals; core/tips: Tips; core/version: Update; responsiveness: Responsiveness; text: DateFormat, Loglets, text::answers::fn |
+| `core::ui::tree` | 0.05 | 1 | 21 | core/agent: Agent.jobs; core/docs: Docs.library_view, Docs.tree_view; core/root: App, FilterOf, Frame, Frame.tree_fold, Frame.tree_moves, Frame.tree_rows, HeadNames, RowsOf, Theme, Theme.dim, Theme.fg, Theme.panel, Theme.sel, core::app::info::fn, core::app::query::fn, core::ui::field::fn, core::ui::tree_head::fn, core::ui::tree_rows::fn, core::ui::tree_strip::fn; core/shared: Focus, Row, State.files, State.session, View; core/tree: View, View.base, View.changes, View.changes_dir, View.changes_shown, View.error, View.filter, View.label, View.main_checkout, View.project, View.regex, View.scanning, View.view, View.walking, View.worktree; keys: Pane |
+| `core::ui::write::write_shown` | 0.05 | 1 | 21 | core/docs: Docs.writer; core/editor: Pass; core/root: App, RowSpan, Theme, Window, Window.line0, Window.line_rows, Window.starts, WindowOf, core::app::info::fn, core::app::query::fn, core::app::write_rows::fn, core::ui::float::fn, core::ui::read::fn, core::ui::write::fn, core::ui::write::write_window::fn; text: Decor, Row, text::editor::fn |
 | `tea_demo::runtime::executor` | 0.05 | 1 | 21 | tea_demo: Cmd, Disk, Event, FileText, Msg, Resolution, Save, Save.base, Save.text, Seed, Taken, Ticket, Written |
-| `core::ui::tree` | 0.05 | 1 | 20 | core/agent: Agent.jobs; core/docs: Docs.library_view, Docs.tree_view; core/root: App, App.agent, App.docs, App.focus, App.state, FilterOf, Frame, Frame.tree_fold, Frame.tree_moves, Frame.tree_rows, HeadNames, RowsOf, Theme, Theme.dim, Theme.fg, Theme.panel, Theme.sel, core::app::info::fn, core::ui::field::fn, core::ui::tree_head::fn, core::ui::tree_rows::fn, core::ui::tree_strip::fn; core/shared: Focus; core/tree: View, View.base, View.changes, View.changes_dir, View.changes_shown, View.error, View.filter, View.label, View.main_checkout, View.project, View.regex, View.scanning, View.view, View.walking, View.worktree; docs: Row, View; keys: Pane; setup: State.files, State.session |
-| `core::ui::write::write_shown` | 0.05 | 1 | 20 | core/docs: Docs.writer; core/editor: Pass; core/root: App, App.docs, RowSpan, Theme, Window, Window.line0, Window.line_rows, Window.starts, WindowOf, core::app::info::fn, core::app::write_rows::fn, core::ui::float::fn, core::ui::read::fn, core::ui::write::fn, core::ui::write::write_window::fn; text: Decor, Row, text::editor::fn |
-| `agent::acp` | 0.05 | 1 | 19 | agent: Action, Can, Choice, Cmd, Command, DiffView, Event, Fork, Setting, agent::fn, agent::fork::fn, agent::questions::fn, agent::sessions::fn, agent::settings::fn, agent::tool_events::fn |
+| `core::ui::read_plan` | 0.05 | 1 | 20 | core/docs: Docs.library_view, Docs.writer; core/editor: Geometry, Pass; core/root: App, ReadOf, ReadShown, core::app::fn, core::app::info::fn, core::app::query::fn, core::ui::code_pane::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::read::fn, core::ui::read_head::fn, core::ui::read_window::fn; core/shared: Note, Note.path, Note.title; text: Decor, Editor |
+| `agent::acp` | 0.05 | 1 | 19 | agent: Action, Can, Fork, Setting, agent::fn, agent::fork::fn, agent::questions::fn, agent::sessions::fn, agent::settings::fn, agent::tool_events::fn; core/shared: Choice, Cmd, Command, DiffView, Event |
 | `core::transcript::lay` | 0.05 | 1 | 19 | core/root: core::ui::memo::fn; core/shared: Item, Items; core/transcript: core::transcript::lay::chips::fn, core::transcript::lay::questions::fn, core::transcript::lay::steps::fn; text: Code, Code.paint, Hue, Ink, Lit, Row, Row.clock, Row.fill, text::ink::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::shell::fn |
-| `core::ui::read_plan` | 0.05 | 1 | 19 | core/docs: Docs.library_view, Docs.writer; core/editor: Geometry, Pass; core/root: App, App.docs, ReadOf, ReadShown, core::app::fn, core::app::info::fn, core::ui::code_pane::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::read::fn, core::ui::read_head::fn, core::ui::read_window::fn; docs: Note, Note.path, Note.title; text: Decor, Editor |
+| `core::ui::overlay_keys` | 0.05 | 1 | 19 | core/help: KeyHelp, KeyHelp.draw, KeyHelp.view; core/rekey: KeyTarget; core/root: App, App.keys, Facts.version, Frame, Frame.key_targets, Theme, Theme.acc2, Theme.dim, Theme.fg, Theme.panel, core::app::code_nav::fn, core::app::info::fn, core::app::query::fn, core::ui::layers::fn, core::ui::rekey::fn; keys: Keymap.key, Pane, keys::actions::fn |
 | `text::markdown::table_draw` | 0.05 | 1 | 19 | text: Cell, Cell.blocks, Cell.col, Cell.cols, Cell.row, Cell.text, Hue, Ink, Model, Model.align, Model.bands, Model.caption, Model.cells, Model.cols, Model.head, Model.parts, Part, Row, text::ink::fn, text::markdown::inline::fn, text::markdown::table::fn, text::markdown::wrap::fn |
-| `core::docs` | 0.06 | 6 | 108 | core/conflicts: Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, News, Out, View; core/docs: Cmd, FieldAt, FieldMsg, Follow, LargeDocs, LargeDocs.shown, Loads, Loads.answered, Loads.asked, Loads.before, Loads.forget, Moves, Moves.0, Moves.2, Moves.answered, Moves.any, Moves.asked, Moves.from, Moves.goes_to, Moves.goes_under, Moves.held_after, Moves.held_writes, Moves.now, Moves.rebase, Moves.release, Moves.tree_move, Moves.tree_under, Moves.writes_after, Moves.writes_back, Msg, News, Out, View, core::docs::backups::fn, core::docs::field::fn, core::docs::library_feed::fn, core::docs::loads::fn, core::docs::moves::fn, core::docs::tree_feed::fn; core/editor: Msg, News, Out, Writer, Writer.unsaved_of, Writer.written_docs, core::editor::fn, core::editor::read::fn; core/find: Find, Find.view, Msg, News, Out, View; core/library: Answer, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Logs, Msg, Out; core/root: Cmd, Task; core/shared: At, At.instant, At.local, FileOp, Ticket; core/tabs: Msg, News, Out, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: FileTree, FileTree.view, Msg, News, Note, Open, Out, View; core/work: Msg, News, Out, View, Work, Work.view; core/writes: Msg, News, Out, Writes, Writes.held_paths, Writes.runs, Writes.text_of, Writes.waiting_paths, Writes.waits; docs: Note; text: Kept, Shared, Typed, text::merge3::fn |
-| `core::ui::overlay_keys` | 0.06 | 1 | 18 | core/help: KeyHelp, KeyHelp.draw, KeyHelp.view; core/rekey: KeyTarget; core/root: App, App.key_help, App.keys, App.machine, Facts.version, Frame, Frame.key_targets, Theme, Theme.acc2, Theme.dim, Theme.fg, Theme.panel, core::app::code_nav::fn, core::app::info::fn, core::ui::layers::fn, core::ui::rekey::fn; keys: Keymap.key, Pane, keys::actions::fn |
+| `core::docs` | 0.05 | 6 | 110 | core/conflicts: Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, News, Out, View; core/docs: Cmd, FieldAt, FieldMsg, Follow, LargeDocs, LargeDocs.shown, Loads, Loads.answered, Loads.asked, Loads.before, Loads.forget, Moves, Moves.0, Moves.2, Moves.answered, Moves.any, Moves.asked, Moves.from, Moves.goes_to, Moves.goes_under, Moves.held_after, Moves.held_writes, Moves.now, Moves.rebase, Moves.release, Moves.tree_move, Moves.tree_under, Moves.writes_after, Moves.writes_back, Msg, News, Out, PlainMsg, View, core::docs::backups::fn, core::docs::field::fn, core::docs::library_feed::fn, core::docs::loads::fn, core::docs::moves::fn, core::docs::tree_feed::fn; core/editor: Msg, News, Out, Writer, Writer.unsaved_of, Writer.written_docs, core::editor::fn, core::editor::read::fn; core/find: Find, Find.view, Msg, News, Out, View; core/library: Answer, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Logs, Msg, Out; core/root: Cmd, Task; core/shared: At, At.instant, At.local, FileOp, Note, Ticket; core/tabs: Msg, News, Out, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: FileTree, FileTree.view, Msg, News, Note, Open, Out, View; core/work: Msg, News, Out, View, Work, Work.view; core/writes: Msg, News, Out, Writes, Writes.held_paths, Writes.runs, Writes.text_of, Writes.waiting_paths, Writes.waits; text: Kept, Shared, Typed, text::merge3::fn |
+| `core::board_link` | 0.06 | 1 | 16 | core/board_link: Again, BoardAsk, Cmd, Msg, Out, Session, core::board_link::posts::fn; core/shared: End, Event, How, Msg, SessionInfo, State, State.apply, State.choice, State.history, State.live_posts, State.msg, State.msgs, State.pending, State.taken, State.taken_as, core::shared::board::fn, core::shared::fn |
 | `core::app::fit::chat` | 0.07 | 1 | 15 | core/agent: Agent.threads, Agent.view, Msg; core/editor: Pass; core/root: App, App.agent, App.now, App.sized, Base, Msg, ScreenLayout, ScreenLayout.area, core::app::after::fn, core::app::info::fn, core::ui::chat_plan::fn, core::ui::cli::fn; core/shared: Focus; core/transcript: Msg, core::transcript::laid::follow::fn |
-| `core::board_link` | 0.07 | 1 | 15 | board: End, Event, How, Msg, SessionInfo, State, State.apply, State.choice, State.history, State.live_posts, State.msg, State.msgs, State.pending, State.taken, State.taken_as, board::fn; core/board_link: Again, BoardAsk, Cmd, Msg, Out, Session; core/shared: core::shared::fn |
-| `core::transcript::lay::after` | 0.07 | 1 | 15 | agent: ToolInfo.place; core/shared: Item, Items.get, Items.running_run, ToolUse, ToolUse.info, ToolUse.kind, ToolUse.title, core::shared::chip_text::fn; core/transcript: Thread, Thread.busy, Thread.items, Thread.news, Thread.queue; session: State; text: Hue, Ink, Place, Row, text::ink::fn, text::markdown::wrap::fn |
+| `core::transcript::lay::after` | 0.07 | 1 | 15 | core/shared: Item, Items.get, Items.running_run, State, ToolInfo.place, ToolUse, ToolUse.info, ToolUse.kind, ToolUse.title, core::shared::chip_text::fn; core/transcript: Thread, Thread.busy, Thread.items, Thread.news, Thread.queue; text: Hue, Ink, Place, Row, text::ink::fn, text::markdown::wrap::fn |
 | `core::docs::large::owner` | 0.07 | 2 | 29 | core/docs: Check, Edit, Failure, LargeCmd, News, Op, Out, Part, Row, Saved, Scan, Stamp, Told, Writing, core::docs::large::answer::fn, core::docs::large::editing::fn, core::docs::large::fn; core/shared: Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Ticket; text: Kind, Line, Read, Read.bytes, Read.kind, Refused, Shape, Shape.budget, Windows |
-| `core::app::sub` | 0.07 | 1 | 14 | core/agent: Agent.cli; core/board_link: BoardWatch; core/lsp: Wanted; core/root: App, App.agent, core::app::background::fn, core::app::board::fn, core::app::branch::fn, core::app::files::fn, core::app::lsp::fn, core::app::syntax_question::fn, core::app::tree::fn; docs: Look, Scan |
+| `core::app::sub` | 0.07 | 1 | 14 | core/agent: Agent.cli; core/board_link: BoardWatch; core/lsp: Wanted; core/root: App, App.agent, core::app::background::fn, core::app::board::fn, core::app::branch::fn, core::app::files::fn, core::app::lsp::fn, core::app::syntax_question::fn, core::app::tree::fn; core/shared: Look, Scan |
 | `core::writes` | 0.07 | 1 | 14 | core/shared: AfterWrite, BaseHash; core/writes: Base, Cmd, Ends, Ends.end, Ends.none_out, Ends.send, Msg, News, Out, View; text: Shared, text::merge3::fn |
-| `setup::doctor::fix` | 0.07 | 1 | 14 | agent: Cmd, Event; atomic: atomic::fn; docs: Issue, Structure, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; setup: AgentEnv.untrusted, Out, Paths, Paths.agents_off, Paths.env, Paths.locks, Paths.root, UserConfig, setup::doctor::fn |
-| `core::find::msg` | 0.08 | 1 | 13 | core/find: Cmd, FindItem; core/shared: Ticket; docs: FindRules, Note, Out; lsp: Symbol; setup: Sources; text: Kept, Typed |
-| `core::app::forks::io` | 0.08 | 2 | 25 | board: board::ids::fn; core/agent: Agent.sides; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.fork_waits, App.now, Commands, Config.root, WaitMsg, WaitOut, Waiting, core::app::chat::fn, core::app::chat_keys::fn, core::app::cli::fn, core::app::forks::fn, core::app::info::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: At.instant, Question; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn |
-| `board::tools` | 0.08 | 1 | 12 | board: Event, Journal, Journal.state, Journal.transact, Kind, Msg, Msg.kind, State, Status, board::events::fn, board::fn, board::ids::fn, board::tools_posts::fn |
-| `core::library::msg` | 0.08 | 2 | 24 | core/shared: FileOp, Other, Place, Refusal, Ticket, Visible, Wrap; docs: Look, Note, Seen, StructureNow; text: Kept, Shared |
-| `setup::doctor::project` | 0.08 | 1 | 12 | docs: docs::structure::fn; lsp: System; repo: repo::fn; setup: AgentEnv.problems, Asker, Out, Paths, Paths.env, Paths.locks, Paths.root, Place, UserConfig, setup::doctor::fn, setup::doctor::lsp::fn |
+| `session` | 0.07 | 1 | 14 | core/shared: Command, Fact, News, Snap, core::shared::session::fn; session: Change, Cli, Seen, Stopped, Tell, session::stops::fn; text: text::shell::fn, text::terminal::fn |
+| `setup::doctor::fix` | 0.07 | 1 | 14 | atomic: atomic::fn; core/shared: AgentEnv.untrusted, Cmd, Event, Structure; docs: Issue, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; setup: Out, Paths, Paths.agents_off, Paths.env, Paths.locks, Paths.root, UserConfig, setup::doctor::fn |
+| `core::find::msg` | 0.08 | 1 | 13 | core/find: Cmd, FindItem; core/shared: FindRules, Note, Out, Sources, Symbol, Ticket; text: Kept, Typed |
+| `core::app::forks::io` | 0.08 | 2 | 25 | core/agent: Agent.sides; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.fork_waits, App.now, Commands, Config.root, WaitMsg, WaitOut, Waiting, core::app::chat::fn, core::app::chat_keys::fn, core::app::cli::fn, core::app::forks::fn, core::app::info::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: At.instant, Question; core/side_chats: Msg, Out, core::side_chats::fn, core::side_chats::names::fn; text: text::session_ids::fn |
+| `core::library::msg` | 0.08 | 2 | 25 | core/shared: FileOp, FileRequest, Look, Note, Other, Place, Refusal, Seen, StructureNow, Ticket, Visible, Wrap; text: Kept, Shared |
+| `core::ui::conflict` | 0.08 | 1 | 12 | core/conflicts: Row, core::conflicts::view::fn; core/docs: Docs.conflicts_view; core/root: App, Ext.doc, Theme, Theme.add, Theme.del, Theme.dim, Theme.ext, Theme.fg, Theme.panel, core::app::conflict::fn, core::app::info::fn, core::app::query::fn, core::ui::layers::fn, core::ui::overlay_keys::fn |
+| `runtime::tree_git_read` | 0.08 | 1 | 12 | core/base_pick: Found; core/shared: AtBase, BaseSaid, Rev; repo: repo::fn; runtime: runtime::tree_git::fn, runtime::tree_git_base::fn, runtime::tree_git_submodule::fn; setup: setup::sync::git::fn; text: text::git_ref::fn, text::worktree::fn |
+| `setup::doctor::project` | 0.08 | 1 | 12 | core/shared: AgentEnv.problems, Structure; lsp: System; repo: repo::fn; setup: Asker, Out, Paths, Paths.env, Paths.locks, Paths.root, Place, UserConfig, setup::doctor::fn, setup::doctor::lsp::fn |
 | `text::decor::chat` | 0.08 | 1 | 12 | text: Ask, Chunks, Decor, Lit, Mark, Rendered, Rendered.code, Rendered.lines, Rendered.starts, Row, text::decor::fn, text::markdown::fence::fn |
+| `runtime::terminal::start` | 0.09 | 2 | 23 | atomic: atomic::lock::fn; core/library: News; core/music: Msg, Output; core/root: App, Cmd, Msg, core::app::query::fn; core/tips: Msg; core/version: Msg; runtime: Context, Executor, Hold, Screen, Sink, runtime::terminal::effects::fn, runtime::terminal::fn, runtime::terminal::modes::fn; setup: Syncer; telemetry: Telemetry |
+| `board::tools` | 0.09 | 1 | 11 | board: Journal, Journal.state, Journal.transact, board::fn, board::tools_posts::fn; core/shared: Event, Kind, Msg, Msg.kind, State, Status; text: text::session_ids::fn |
 | `core::editor::reader` | 0.09 | 1 | 11 | core/editor: Flags, TextPlace, Texts, core::editor::reader::select::fn, core::editor::reader_place::fn; text: Dir, Range, SoftStop, SoftStop.step, text::boxtable::fn |
-| `core::ui::conflict` | 0.09 | 1 | 11 | core/conflicts: Row, core::conflicts::view::fn; core/docs: Docs.conflicts_view; core/root: App, App.docs, App.screen, Ext.doc, Theme, Theme.add, Theme.del, Theme.dim, Theme.ext, Theme.fg, Theme.panel, core::app::conflict::fn, core::app::info::fn, core::ui::layers::fn, core::ui::overlay_keys::fn |
-| `runtime::perform_board` | 0.09 | 1 | 11 | board: How, Journal; core/board_link: BoardAsk, Cmd, Msg; core/root: Cmd, Msg; runtime: runtime::guard::fn |
-| `runtime::terminal::start` | 0.09 | 2 | 22 | atomic: atomic::lock::fn; core/library: News; core/music: Msg, Output; core/root: App, App.cfg, Cmd, Config.root, Msg; core/tips: Msg; core/version: Msg; runtime: Context, Executor, Hold, Screen, runtime::terminal::effects::fn, runtime::terminal::fn, runtime::terminal::modes::fn; setup: Syncer; telemetry: Telemetry |
-| `runtime::tree_git_read` | 0.09 | 1 | 11 | core/base_pick: Found; docs: AtBase, BaseSaid, Rev, docs::tree::worktree::fn; repo: repo::fn; runtime: runtime::tree_git::fn, runtime::tree_git_base::fn, runtime::tree_git_submodule::fn; setup: setup::sync::git::fn |
+| `runtime::copy_worker` | 0.09 | 1 | 11 | core/copies: Cmd, Msg; core/root: Cmd; runtime: Sink, Sink.clone, runtime::guard::fn, runtime::perform::fn |
 | `text::editor` | 0.09 | 2 | 22 | text: DateFormat, DateFormat.format, DateKey, DatePick, DatePick.col, DatePick.date, DatePick.fmt, DatePick.row, History, History.at, History.document, History.fold, History.known, History.log, History.logged, History.logged_at, History.mark, History.open, History.renumber, History.spare, Known, Loglet, Loglet.clone, Loglet.external_next, Loglet.keep_external, Loglet.last, Loglet.record, Loglet.record_external, Loglet.redo, Loglet.replace_last, Loglet.undo, Mark, Mark.after, Mark.lines, Mark.same, Op, Shared, Shared.and_new_line, Shared.capacity, Shared.clone, Shared.len, Shared.place, Shared.split, Shared.trim_end, Since, Step, Step.after, Step.same, Touched, Touched.lines, Touched.steps, text::editor::date::fn, text::editor::fence::fn, text::editor::history::fn, text::editor::history::save::fn, text::editor::list::fn, text::editor::touched::fn, text::editor::wrap::fn, text::merge3::fn |
-| `session::pty` | 0.10 | 2 | 21 | mcp: mcp::fn; session: Command, Hooks, Inbox, Recorder, Resume, Resume.id, Resume.prompt, Shared, Shared.lock, Stopped, Tell, Teller, Threads, Threads.alive, Threads.input, Threads.reaped, Threads.stop, session::codex_hooks::fn, session::hooks::fn, session::pty_io::fn, session::screen::fn, session::shells::fn, session::teller::fn; setup: setup::exe::fn |
-| `core::agent::event` | 0.10 | 1 | 10 | agent: DiffView, Event; core/agent: Agent, Out; core/shared: Ask, At, Item; core/transcript: Msg |
+| `session::pty` | 0.10 | 2 | 21 | core/shared: Command; mcp: mcp::fn; session: Hooks, Inbox, Recorder, Resume, Resume.id, Resume.prompt, Shared, Shared.lock, Stopped, Tell, Teller, Threads, Threads.alive, Threads.input, Threads.reaped, Threads.stop, session::pty_io::fn, session::screen::fn, session::shells::fn, session::teller::fn; setup: setup::exe::fn; text: text::codex_hooks::fn, text::hooks::fn |
+| `core::agent::event` | 0.10 | 1 | 10 | core/agent: Agent, Out; core/shared: Ask, At, DiffView, Event, Item; core/transcript: Msg |
 | `core::app::write_rows` | 0.10 | 1 | 10 | core/docs: Docs.writer, Msg; core/editor: Msg, Pass; core/root: App, App.docs, Commands, core::app::files_apply::fn, core::app::fit::fn; text: text::editor::fn |
-| `runtime::pointer` | 0.10 | 1 | 10 | core/pointer: Cmd, Msg; core/root: Msg, Pointed, Target, Under; text: Selection, Selection.chat, Selection.region |
-| `runtime::tree_watch` | 0.10 | 2 | 20 | core/root: Msg; docs: Scan, Scan.clone, Scan.root, Scanned, Want, docs::tree::scan::fn; runtime: Backend, Walk, Walked, Walked.files, Walked.folder_of, Walked.folders, Walked.folders_of, Watching, Woke, runtime::sources::fn, runtime::tree_git::fn |
+| `core::ui::delta_pane` | 0.10 | 1 | 10 | core/docs: Docs.library_view, Docs.work, Docs.work_view; core/root: App, Frame, Frame.regions, Theme, Theme.acc, Theme.dim, Theme.fg, Theme.line, core::app::query::fn, core::app::work::fn; core/shared: Focus; keys: Pane; text: Region |
 | `tea_demo::runtime::sources` | 0.10 | 1 | 10 | tea_demo: Event, Msg, Sub, Watch |
-| `core::terms_io::terminals` | 0.11 | 2 | 19 | core/shared: Programs, Programs.handoff, Programs.home, Programs.shell, core::shared::fn; core/terms_io: Msg, Out, TermCmd, core::terms_io::choice::fn; session: Command, Fact, Message, News, News.ended, News.facts, News.finished, News.messages, Output, Snap, State, session::fn, session::shells::fn |
+| `core::terms_io::terminals` | 0.11 | 2 | 19 | core/shared: Command, Fact, Message, News, News.ended, News.facts, News.finished, News.messages, Output, Programs, Programs.handoff, Programs.home, Programs.shell, Snap, State, core::shared::fn, core::shared::session::fn; core/terms_io: Msg, Out, TermCmd, core::terms_io::choice::fn; text: text::terminal::fn |
 | `music::synth::piano` | 0.11 | 2 | 19 | music: Env, Env.active, Env.busy, Env.start, Env.tick, Osc, Osc.step, Rng, Svf, Svf.tick, Svf.tune, Voice, music::synth::dsp::fn |
 | `text::markdown::split` | 0.11 | 2 | 19 | text: Cuts, DocAt, Fence, Finder, Finder.find, Logical, Mark, Rendered, Renderer, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::starts::fn, text::markdown::table::fn, text::markdown::table_find::fn |
 | `text::markdown::table` | 0.11 | 2 | 19 | text: Canvas, Canvas.every_line, Logical, Mark, Model, Model.bands, Model.parts, Parse, Part, Row, text::editor::fn, text::markdown::blocks::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::table_find::fn |
+| `runtime::tree_watch` | 0.11 | 3 | 28 | core/shared: Scan, Scan.clone, Scan.root, Scanned, Want; core/status: Msg; core/tree: News; core/watch_limit: Msg; docs: docs::tree::fn; runtime: Backend, Sink, Sink.is_closed, Sink.send, Told, Walk, Walked, Walked.files, Walked.folder_of, Walked.folders, Walked.folders_of, Watching, Woke, runtime::sources::fn, runtime::tree_git::fn |
 | `core::editor::writer::pass` | 0.11 | 1 | 9 | core/editor: Document, Draft, Float, Mode, Reader, Say, Writer, Writer.document, Writer.draft, Writer.float, Writer.floats, Writer.held, Writer.held_hash, Writer.mode, Writer.say, Writer.view; text: Editor |
 | `core::rekey::view` | 0.11 | 1 | 9 | core/rekey: Choice, FloatButton, KeyFloat, KeyFloat.choice, KeyFloat.first, KeyFloat.from_model, KeyFloat.message, KeyFloat.suggestions, KeyFloat.target, KeyTarget, KeyTarget.action, KeyTarget.key, KeyTarget.pane; keys: KeySeq, Keymap, keys::seq::fn |
-| `core::ui::delta_pane` | 0.11 | 1 | 9 | core/docs: Docs.library_view, Docs.work, Docs.work_view; core/root: App, App.docs, App.focus, Frame, Frame.regions, Theme, Theme.acc, Theme.dim, Theme.fg, Theme.line, core::app::work::fn; core/shared: Focus; keys: Pane; text: Region |
+| `core::ui::caret` | 0.11 | 1 | 9 | core/docs: Docs.writer; core/editor: Pass; core/root: App, core::app::info::fn, core::app::input::fn, core::app::query::fn, core::ui::theme::fn; keys: Pane |
 | `keys::free` | 0.11 | 1 | 9 | keys: Key, Key.alt, Key.code, Key.ctrl, KeySeq, KeySeq.first, Keymap, Pane, keys::seq::fn |
-| `runtime::copy_worker` | 0.11 | 1 | 9 | core/copies: Cmd; core/root: Cmd, Msg; runtime: runtime::guard::fn, runtime::perform::fn |
-| `core::transcript` | 0.12 | 2 | 17 | agent: Attachment, Pick; core/shared: At, At.instant, Item, Outgoing, Outgoing.attach, Outgoing.command, Outgoing.n, Outgoing.question, Outgoing.reads, Outgoing.sent, Outgoing.text, ToolUse; core/transcript: Choice, Threads, core::transcript::cli::fn, core::transcript::life::fn, core::transcript::tools::fn; session: Message |
-| `runtime::exit` | 0.12 | 2 | 17 | core/docs: Cmd, Docs.moves_waiting, Docs.texts_in_no_file, Docs.writes, Docs.writes_held_by_moves; core/root: App, App.docs, App.quit, Cmd, Msg, SafeCmd, core::app::cli::fn, core::app::info::fn, core::app::input::fn, core::app::step::fn; core/shared: FileOp; runtime: Executor, runtime::clock::fn, runtime::executor::fn, runtime::writer::fn |
+| `runtime::exit` | 0.11 | 2 | 18 | core/docs: Cmd, Docs.moves_waiting, Docs.texts_in_no_file, Docs.writes, Docs.writes_held_by_moves; core/ending: Msg; core/root: App, Cmd, Msg, SafeCmd, core::app::cli::fn, core::app::query::fn, core::app::step::fn; core/shared: FileOp; core/status: Msg; runtime: Executor, runtime::clock::fn, runtime::executor::fn, runtime::writer::fn |
+| `runtime::perform_board` | 0.11 | 1 | 9 | board: Journal; core/board_link: BoardAsk, Cmd, Msg; core/root: Cmd; core/shared: How; runtime: runtime::guard::fn |
+| `runtime::pointer` | 0.11 | 1 | 9 | core/pointer: Cmd, Msg; core/root: Msg, Pointed, Target, Under; text: Selection, Selection.chat, Selection.region |
+| `setup::config` | 0.12 | 3 | 26 | atomic: atomic::lock::fn; core/root: Setting; core/shared: Entry, FindConfig, Kind, NotesRepo, Profile, Settings, core::shared::profile::fn, core::shared::settings::fn; keys: Keymap; setup: Consent, Notes, Problem, Trust, setup::config::change::fn, setup::config::layers::fn, setup::config::paths::fn, setup::config::profile::fn, setup::config::read::fn, setup::config::settings_read::fn, setup::config::write::fn; text: Config |
+| `core::transcript` | 0.12 | 2 | 17 | core/shared: At, At.instant, Attachment, Item, Message, Outgoing, Outgoing.attach, Outgoing.command, Outgoing.n, Outgoing.question, Outgoing.reads, Outgoing.sent, Outgoing.text, Pick, ToolUse; core/transcript: Choice, Threads, core::transcript::cli::fn, core::transcript::life::fn, core::transcript::tools::fn |
+| `lsp::session` | 0.12 | 2 | 17 | core/shared: Cmd, Encoding, End, Event, Limits.initialize, Limits.stop; lsp: Conn, Conn.bad, Conn.encoding, Conn.legend, Group, Group.end, Incoming, Legend, Queue, Start, Start.command, Start.language, Start.limits, Start.options, Start.root, lsp::group::fn, lsp::messages::fn, lsp::wire::fn |
+| `agent` | 0.12 | 1 | 8 | agent: Shared, agent::acp::fn; core/shared: Attachment, Cmd, Event, core::shared::agent::attach::fn; text: text::clipboard::fn |
 | `core::app::chat_view::transcript` | 0.12 | 1 | 8 | core/root: Local, Places, Places.anchor, Places.press, Places.row, Shown; text: Dir, Range, SoftStop, SoftStop.step, text::boxtable::fn |
-| `core::ui::caret` | 0.12 | 1 | 8 | core/docs: Docs.writer; core/editor: Pass; core/root: App, App.docs, core::app::info::fn, core::app::input::fn, core::ui::theme::fn; keys: Pane |
+| `core::editor::read` | 0.12 | 1 | 8 | core/editor: Geometry, Out, PlainMsg, Reader, TextPlace, Texts, Writer |
 | `keys` | 0.12 | 2 | 16 | keys: Action, Action.name, Action.pane, Input, Key, Key.ctrl, Key.shift, KeySeq, Pane, Pane.name, PaneAct, keys::act::resolve::fn, keys::actions::fn, keys::seq::fn |
+| `lsp::symbols` | 0.12 | 1 | 8 | core/shared: Access, CallItem, Encoding, Occurrence, Place, Symbol, core::shared::lsp::position::fn |
 | `music::synth` | 0.12 | 1 | 8 | music: Band, Band.chime, Band.clear, Band.play, Band.tick, Beat, Beat.bar, Beat.step, Master, Master.clear, Master.playing, Master.set_playing, Master.silent, Master.tick, Rng, music::synth::band::fn |
-| `runtime::find` | 0.12 | 1 | 8 | atomic: atomic::in_place::fn; docs: Ask, Hit; runtime: Compiled, runtime::find::read::fn; text: CodeKinds, CodeKinds.is_code |
+| `runtime::find` | 0.12 | 1 | 8 | atomic: atomic::in_place::fn; core/shared: Ask, Hit; runtime: Compiled, runtime::find::read::fn; text: CodeKinds, CodeKinds.is_code |
 | `setup::config::consent_save` | 0.12 | 1 | 8 | setup: Record, Record.fields, setup::config::agent_env::fn, setup::config::change::fn, setup::config::read::fn, setup::config::trust::fn, setup::config::trust_save::fn, setup::config::write::fn |
 | `setup::sync::meet` | 0.12 | 1 | 8 | setup: Change, Landed, State, setup::sync::git::fn, setup::sync::land::fn, setup::sync::stage::fn |
 | `setup::sync::stage` | 0.12 | 2 | 16 | atomic: atomic::fn, atomic::lock::fn; setup: Change, Change.new, Landed, State, setup::sync::conflict::fn, setup::sync::git::fn, setup::sync::killed::fn, setup::sync::land::fn, setup::sync::meet::fn, setup::sync::mirror::fn, setup::sync::pull::fn |
 | `tea_demo::core::conflict_dialog::view` | 0.12 | 1 | 8 | tea_demo: Areas, Areas.error, Areas.frame, Areas.keep, Areas.take, Areas.text, Areas.veil, Choice, ConflictDialog, ConflictDialog.disk, ConflictDialog.phase, Disk, Msg, Phase, Ui, Ui.buffer |
+| `telemetry` | 0.12 | 1 | 8 | core/shared: Event, Event.wait, Trigger; setup: setup::config::paths::fn; telemetry: Roll, Writer, telemetry::log::fn |
 | `text::decor::run` | 0.12 | 1 | 8 | text: Ask, Ask.doc, Ask.hashes, Ask.want, Decor, Filled, text::decor::fill::fn |
-| `setup::config` | 0.13 | 3 | 23 | atomic: atomic::lock::fn; docs: FindConfig; keys: Keymap; lsp: Entry; setup: Consent, Kind, Notes, NotesRepo, Problem, Profile, Trust, setup::config::change::fn, setup::config::layers::fn, setup::config::models::fn, setup::config::paths::fn, setup::config::profile::fn, setup::config::read::fn, setup::config::settings_read::fn, setup::config::write::fn; text: Config |
+| `runtime::sources` | 0.13 | 7 | 52 | board: Beat, Journal, board::fn; core/background: Msg; core/board_link: BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Msg; core/library: Cmd, News; core/root: Cmd, Msg, Sub; core/shared: Look, Scan, Scanned, Seen; core/status: Msg; core/syntax_ask: Msg; core/tree: Cmd, News; procs: procs::fn; runtime: Backend, FolderWatch, Sink, Sink.clone, Sinks, Sinks.tree, runtime::disk_look::fn, runtime::folder_watch::fn, runtime::guard::fn, runtime::syntax_watch::fn, runtime::tree_git::fn, runtime::tree_watch::fn |
 | `core::editor::writer` | 0.14 | 3 | 22 | core/editor: Annotated, Annotated.annotations, Annotated.path, Annotated.ticket, Annotated.version, Asks, Asks.asked, Asks.latest, Change, Change.body, Change.path, Comments, Comments.path, Comments.version, Document, Float, Mode, Moved, Moved.keys, Pass, Reader, Reader.anchor, Reader.rekey, Reader.row, Reader.rows_moved, Reader.scroll, Reader.text_changed, Say, Seen; core/root: core::ui::memo::fn; core/shared: Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket; text: Editor, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.lines, Editor.logged_again, Editor.row, Editor.trim_text_end, Editor.version, Editor.want_x, Kept |
-| `core::app::cmd` | 0.14 | 6 | 42 | core/agent: Cmd; core/agent_log: Cmd; core/attention: SafeCmd; core/background: Cmd; core/base_pick: Cmd; core/chat_input: Cmd; core/codex_trust: Cmd; core/copies: Cmd; core/docs: Cmd, LargeCmd; core/fonts: Cmd, SafeCmd; core/link_open: Cmd; core/lsp: LspCmd; core/music: Cmd; core/pointer: Cmd; core/rekey: Cmd; core/root: App, App.state, Commands, OwnText, Setting, Task; core/shared: FileOp, Other, StepOutput, Ticket; core/syntax_ask: Cmd; core/tips: Cmd; docs: Source; setup: Sources, State.text; telemetry: Event; text: Highlight |
-| `core::editor::read` | 0.14 | 1 | 7 | core/editor: Geometry, Out, Reader, TextPlace, Texts, Writer |
-| `core::work::msg` | 0.14 | 2 | 14 | core/shared: Ticket; core/work: Base, Diffed; docs: AtBase, Rev; text: DeltaText, DiffAsk |
+| `core::app::cmd` | 0.14 | 6 | 42 | core/agent: Cmd; core/agent_log: Cmd; core/attention: SafeCmd; core/background: Cmd; core/base_pick: Cmd; core/chat_input: Cmd; core/codex_trust: Cmd; core/copies: Cmd; core/docs: Cmd, LargeCmd; core/fonts: Cmd, SafeCmd; core/link_open: Cmd; core/lsp: LspCmd; core/music: Cmd; core/pointer: Cmd; core/rekey: Cmd; core/root: App, App.state, Commands, OwnText, Setting, Task; core/shared: Event, FileOp, Other, Source, Sources, State.text, StepOutput, Ticket; core/syntax_ask: Cmd; core/tips: Cmd; text: Highlight |
+| `core::work::msg` | 0.14 | 2 | 14 | core/shared: AtBase, Rev, Ticket; core/work: Base, Diffed; text: DeltaText, DiffAsk |
 | `music::synth::drums` | 0.14 | 2 | 14 | music: Env, Env.active, Env.busy, Env.hit, Env.tick, Osc, Osc.set, Osc.step, Rng, Svf, Svf.clear, Svf.tick, Voice, music::synth::dsp::fn |
+| `runtime::board_worker` | 0.14 | 1 | 7 | core/board_link: Cmd, Msg; core/root: Msg; runtime: Cursor, Sink |
 | `runtime::range_scan` | 0.14 | 2 | 14 | core/docs: Failure, Scan, Scan.index, Scan.stamp, Scan.sums, Stamp, Stamp.len; runtime: Sum, Sum.end, runtime::abort::fn, runtime::range_read::fn; text: LineIndex, LineIndex.block, LineIndex.bytes, LineIndex.push, LineIndex.shrink_to_fit |
-| `setup::doctor::fonts` | 0.14 | 3 | 21 | keys: Pane; setup: Answers, Answers.drop_retry, Answers.forget, Answers.mark_retry, Answers.remember, Answers.said_no, Curl, Out, Outcome, Recipes, UserConfig, setup::answers::fn, setup::doctor::checks::fn, setup::doctor::fn, setup::doctor::off::fn, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn |
+| `setup::doctor::fonts` | 0.14 | 3 | 21 | keys: Pane; setup: Answers, Answers.drop_retry, Answers.forget, Answers.mark_retry, Answers.remember, Answers.said_no, Curl, Out, Outcome, Recipes, UserConfig, setup::doctor::checks::fn, setup::doctor::fn, setup::doctor::off::fn, setup::fonts::catalog::fn, setup::fonts::fn, setup::fonts::recipe::fn; text: text::answers::fn |
 | `setup::fonts::install` | 0.14 | 1 | 7 | setup: Font, Font.parts, Net, Origin, Part, Part.file, Part.origin, Part.sha256, Zip, setup::fonts::fn |
 | `text::markdown::table_grid` | 0.14 | 1 | 7 | text: Cell, Model, Part, Source, text::markdown::blocks::fn, text::markdown::table_find::fn |
-| `runtime::sources` | 0.15 | 6 | 41 | board: Beat, Journal, board::fn; core/background: Msg; core/board_link: BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Msg; core/library: Cmd, News; core/root: Cmd, Msg, Sub; core/status: Msg; core/tree: Cmd, News; docs: Look, Scan, Scanned, Seen; procs: procs::fn; runtime: Backend, FolderWatch, runtime::disk_look::fn, runtime::folder_watch::fn, runtime::guard::fn, runtime::syntax_watch::fn, runtime::tree_git::fn, runtime::tree_watch::fn |
 | `setup::config::stack` | 0.15 | 2 | 13 | setup: Layered, Layered.env, Layered.off, Layered.problems, Off, Origin, Problem, Problem.error, Raw, Raw.all, Raw.at, Raw.torn, setup::config::parts::fn |
 | `tea_demo::runtime` | 0.15 | 2 | 13 | tea_demo: Config, FolderWatch, Msg, SafeFile, Services, Telemetry, Writer, tea_demo::core::app::fn, tea_demo::runtime::input::fn, tea_demo::runtime::keys::fn, tea_demo::runtime::run_loop::fn |
-| `core::chat_input::pane` | 0.16 | 5 | 32 | agent: Attachment, Command; core/chat_input: Cmd, Composer, EditMsg, EditOut, Msg, News, Out, core::chat_input::fn, core::chat_input::window::fn; core/shared: At, At.instant, Chip, Ticket, core::shared::fn; setup: InputDraft |
-| `core::link` | 0.16 | 3 | 19 | agent: Api, Attachment, Cmd; core/link: Cmd, Find, News, Question, View; setup: Kind |
+| `core::chat_input::pane` | 0.16 | 5 | 32 | core/chat_input: Cmd, Composer, EditMsg, EditOut, Msg, News, Out, core::chat_input::fn, core::chat_input::window::fn; core/shared: At, At.instant, Attachment, Chip, Command, InputDraft, Ticket, core::shared::fn |
+| `core::link` | 0.16 | 3 | 19 | core/link: Cmd, Find, News, Question, View; core/shared: Api, Attachment, Cmd, Kind |
 | `tea_demo::runtime::run_loop` | 0.16 | 4 | 25 | tea_demo: Cmd, Cycle, Disk, Event, Executor, Executor.board, Executor.is_writing, Executor.save, Executor.status, Executor.store, HitMap, HitMap.click, Input, Model, Msg, Saver, Saver.done, Saver.hurry, Saver.is_idle, Saver.note, Saver.start, Saver.wake, Screen, Sources, Sources.sync, Telemetry, Watch, tea_demo::core::app::fn, tea_demo::core::app::save::fn |
-| `agent::tool_events` | 0.17 | 1 | 6 | agent: Event, ToolInfo, ToolState, agent::acp::fn |
+| `agent::tool_events` | 0.17 | 1 | 6 | agent: agent::acp::fn; core/shared: Event, ToolInfo, ToolState |
 | `core::pointer` | 0.17 | 2 | 12 | core/pointer: Cmd, Context, Context.note, Context.transcript, Msg, Out; text: Region, Selection |
 | `core::transcript::thread` | 0.17 | 1 | 6 | core/shared: Ask, Item, Items, Items.change_last, Items.last_question, Items.push, Outgoing; core/transcript: Laid, Laid.fit, Laid.follow, Laid.settle |
 | `core::ui::read_window` | 0.17 | 2 | 12 | core/root: Theme, core::app::cursor_map::fn, core::ui::ink::fn; text: BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Decor, Decor.is_empty, Kept, Lit |
-| `core::ui::tree_rows` | 0.17 | 1 | 6 | core/root: Frame, Frame.tree_moves, Frame.tree_rows, Theme, Theme.dim, Theme.fg, Theme.sel, core::ui::theme::fn; docs: Kind, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section |
+| `core::ui::tree_rows` | 0.17 | 1 | 6 | core/root: Frame, Frame.tree_moves, Frame.tree_rows, Theme, Theme.dim, Theme.fg, Theme.sel, core::ui::theme::fn; core/shared: Kind, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section |
 | `setup::config::move_old` | 0.17 | 2 | 12 | atomic: atomic::lock::fn; setup: Block, Line, setup::config::change::fn, setup::config::cut::fn, setup::config::layers::fn, setup::config::paths::fn, setup::config::read::fn, setup::config::scan::fn, setup::config::settings_read::fn |
-| `setup::doctor::codex_hooks` | 0.17 | 1 | 6 | setup: Answers, Out, setup::answers::fn, setup::codex_trust::fn, setup::doctor::fn |
+| `setup::doctor::codex_hooks` | 0.17 | 1 | 6 | setup: Answers, Out, setup::codex_trust::fn, setup::doctor::fn; text: text::answers::fn |
 | `core::app::shown` | 0.17 | 4 | 23 | core/root: Rows, core::app::cursor_map::fn; core/shared: At, Item, Items; core/transcript: ItemInks, ItemInks.rows, Laid, RowPlace, core::transcript::lay::after::fn, core::transcript::lay::fn, core::transcript::lay::steps::fn; keys: Keymap, Pane; text: Ask, Decor, Row, text::markdown::fn |
-| `setup::config::layers` | 0.17 | 4 | 23 | atomic: atomic::lock::fn; setup: Origin, Problem, Sources, Sources.profile, Sources.repo, Use, UserConfig, UserConfig.profiles, setup::config::change::fn, setup::config::move_old::fn, setup::config::parts::fn, setup::config::read::fn, setup::config::repo_file::fn, setup::config::settings_read::fn, setup::config::stack::fn |
-| `core::work` | 0.18 | 3 | 17 | core/shared: Latest, Latest.cancel, Latest.resolve, Latest.start, Latest.value, Ticket; core/work: Base, Base.commit, Base.next, Cmd, Msg, News, Out, View, core::work::label::fn, core::work::msg::fn; docs: AtBase, BaseSaid; text: Row, text::markdown::fn |
-| `runtime::agent_gate` | 0.18 | 2 | 11 | agent: Cmd; core/agent: Cmd; core/link: Cmd; core/root: Cmd; runtime: Writer |
+| `setup::config::layers` | 0.17 | 4 | 23 | atomic: atomic::lock::fn; core/shared: Sources, Sources.profile, Sources.repo; setup: Origin, Problem, Use, UserConfig, UserConfig.profiles, setup::config::change::fn, setup::config::move_old::fn, setup::config::parts::fn, setup::config::read::fn, setup::config::repo_file::fn, setup::config::settings_read::fn, setup::config::stack::fn |
+| `core::work` | 0.18 | 3 | 17 | core/shared: AtBase, BaseSaid, Latest, Latest.cancel, Latest.resolve, Latest.start, Latest.value, Ticket; core/work: Base, Base.commit, Base.next, Cmd, Msg, News, Out, View, core::work::label::fn, core::work::msg::fn; text: Row, text::markdown::fn |
+| `runtime::writer` | 0.18 | 3 | 17 | core/docs: Cmd, News; core/root: Cmd, Msg; core/writes: Cmd, News; runtime: Sink, Sink.send |
+| `runtime::agent_gate` | 0.18 | 2 | 11 | core/agent: Cmd; core/link: Cmd; core/root: Cmd; core/shared: Cmd; runtime: Writer |
 | `tea_demo::core::app::save` | 0.18 | 2 | 11 | tea_demo: Board.snapshot, FileText, Hash, Model, Model.board, Model.store, Msg, Snapshot, Snapshot.text, Store.pending |
 | `text::markdown` | 0.18 | 4 | 22 | core/root: Theme, core::ui::ink::fn; text: Hue, Ink, Kind, Logical, Logical.mark, Logical.text, Logical.verbatim, Parse, Row, Tone, text::editor::fn, text::ink::fn, text::markdown::blocks::fn, text::markdown::inline::fn, text::markdown::split::fn, text::markdown::wrap::fn |
 | `tea_demo::core::board` | 0.19 | 5 | 27 | tea_demo: Hue, Latest, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Msg, Out, Rng, Saved, Saved.seed, Saved.tiles, Seed, Sides, Sides.height, Sides.width, Snapshot, Ticket, Tile, TileId, tea_demo::core::sizes::fn |
-| `lsp::conn` | 0.19 | 4 | 21 | lsp: Answer, Cmd, Disk, Disk.answer, Disk.request, Encoding, Event, Incoming, Kind, Legend, Queue, Queue.close, Queue.push, Queue.remove, What, Works, Works.apply, lsp::answers::fn, lsp::messages::fn, lsp::position::fn, lsp::symbols::fn, lsp::tokens::fn, lsp::wire::fn |
+| `lsp::conn` | 0.19 | 4 | 21 | core/shared: Answer, Cmd, Encoding, Event, Kind, core::shared::lsp::position::fn; lsp: Disk, Disk.answer, Disk.request, Incoming, Legend, Queue, Queue.close, Queue.push, Queue.remove, What, Works, Works.apply, lsp::answers::fn, lsp::messages::fn, lsp::symbols::fn, lsp::tokens::fn, lsp::wire::fn |
+| `agent::questions` | 0.20 | 1 | 5 | agent: Shared, Shared.next, Shared.replies; core/shared: Event, Pick, Question |
 | `core::base_pick::window` | 0.20 | 1 | 5 | core/base_pick: Cmd, Label, Label.dir, Label.root, Out; text: Field, Field.set, Field.text |
-| `core::board_link::msg` | 0.20 | 1 | 5 | board: Line, Msg; core/board_link: Again, Cmd |
-| `core::find::cmd` | 0.20 | 1 | 5 | core/shared: Ticket; docs: Ask, DirAsk; setup: Sources |
-| `core::rekey::msg` | 0.20 | 2 | 10 | agent: Api; core/rekey: FloatButton, KeyTarget; keys: KeySeq, Keymap |
+| `core::board_link::msg` | 0.20 | 1 | 5 | core/board_link: Again, Cmd; core/shared: Line, Msg |
+| `core::find::cmd` | 0.20 | 1 | 5 | core/shared: Ask, DirAsk, Sources, Ticket |
+| `core::rekey::msg` | 0.20 | 2 | 10 | core/rekey: FloatButton, KeyTarget; core/shared: Api; keys: KeySeq, Keymap |
 | `core::transcript::ask` | 0.20 | 1 | 5 | core/shared: Ask, Ask.at, Ask.cursor, Ask.done, Ask.picks, Ask.questions, Ask.request, Item; core/transcript: Out, Threads |
-| `core::tree::view` | 0.20 | 1 | 5 | docs: Row, Scan, View; text: Field |
+| `core::tree::view` | 0.20 | 1 | 5 | core/shared: Row, Scan, View; text: Field |
 | `core::ui::write::write_window` | 0.20 | 4 | 20 | text: BlockState, BlockView, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.starts, BlockView.state, Decor, Decor.is_empty, Hue, Ink, Kept, Kept.block_of_word, Kept.view, Lit, Live, Live.block, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Rendered.lines, Rendered.words, Row, Row.text |
 | `core::writes::msg` | 0.20 | 2 | 10 | core/shared: AfterWrite, BaseHash; core/writes: Base; text: Shared |
-| `runtime::board_worker` | 0.20 | 1 | 5 | core/board_link: Cmd; core/root: Msg; runtime: Cursor |
-| `runtime::lsp_client` | 0.20 | 1 | 5 | lsp: Cmd, Event, Start, lsp::session::fn |
-| `runtime::uncovered` | 0.20 | 1 | 5 | docs: docs::disk::fn, docs::tree::scan::fn; repo: repo::fn; text: text::highlight::fn |
-| `runtime::writer` | 0.20 | 3 | 15 | core/docs: Cmd, News; core/root: Cmd, Msg; core/writes: Cmd, News |
+| `runtime::lsp_client` | 0.20 | 1 | 5 | core/shared: Cmd, Event; lsp: Start, lsp::session::fn |
+| `runtime::uncovered` | 0.20 | 1 | 5 | docs: docs::disk::fn, docs::tree::fn; repo: repo::fn; text: text::highlight::fn |
 | `session::pty_io` | 0.20 | 1 | 5 | session: Change, Shared, Tell, Teller |
-| `session::teller` | 0.20 | 3 | 15 | session: Change, Inbox, Look, Message, Output, Shared, Stamp, State, Watch, Watch.look, Watch.printed, session::hooks::fn |
-| `session::transcript` | 0.20 | 1 | 5 | session: Message, Stamp, Stamp.changed, session::messages::fn |
-| `setup::config::agent_env` | 0.20 | 2 | 10 | repo: Limits, repo::fn; setup: RepoFile, Sources, UserConfig, UserConfig.profile_dirs, UserConfig.profiles, UserConfig.system_ca, setup::config::envrc::fn, setup::config::layers::fn, setup::config::trust::fn |
-| `setup::config::parts` | 0.20 | 2 | 10 | docs: docs::find_rules::fn; lsp: lsp::entry::fn; setup: Problem, Raw, UserConfig, setup::config::repo_file::fn |
-| `setup::doctor` | 0.20 | 2 | 10 | setup: AgentEnv, AgentEnv.vars, Answers, Kind, UserConfig, UserConfig.system_ca, setup::config::agent_env::fn, setup::config::profile::fn, setup::doctor::upgrade::fn |
-| `setup::doctor::lsp` | 0.20 | 3 | 15 | lsp: Choice, Language, Language.command, Language.install, Language.name, Programs, Server, lsp::detect::fn, lsp::entry::fn; setup: AgentEnv.sources, AgentEnv.untrusted, Out, Paths, Paths.env, Paths.locks, Paths.root |
+| `session::teller` | 0.20 | 3 | 15 | core/shared: Message, Output, State; session: Change, Inbox, Look, Shared, Stamp, Watch, Watch.look, Watch.printed |
+| `session::transcript` | 0.20 | 1 | 5 | core/shared: Message; session: Stamp, Stamp.changed, session::messages::fn |
+| `setup::doctor` | 0.20 | 2 | 10 | core/shared: AgentEnv, AgentEnv.vars, Kind, core::shared::profile::fn; setup: Answers, UserConfig, UserConfig.system_ca, setup::config::agent_env::fn, setup::doctor::upgrade::fn |
+| `setup::doctor::lsp` | 0.20 | 3 | 15 | core/shared: AgentEnv.sources, AgentEnv.untrusted, Choice, Language, Language.command, Language.install, Language.name, core::shared::lsp::entry::fn; lsp: Programs, Server, lsp::detect::fn; setup: Out, Paths, Paths.env, Paths.locks, Paths.root |
 | `setup::sync::git` | 0.20 | 1 | 5 | atomic: atomic::lock::fn; setup: setup::sync::conflict::fn, setup::sync::killed::fn, setup::sync::pull::fn |
 | `tea_demo::runtime::safe_file` | 0.20 | 2 | 10 | tea_demo: Disk, FileText, Hash, Stored, Taken, Written |
 | `text::decor::text` | 0.20 | 1 | 5 | core/root: core::ui::memo::fn; text: Mark, text::decor::fn |
 | `text::markdown::inline` | 0.20 | 1 | 5 | text: Hue, Ink, text::ink::fn, text::markdown::fn |
 | `text::markdown::kept::view` | 0.20 | 1 | 5 | text: Annotation, Mark, Parse, Row |
-| `docs::tree` | 0.21 | 5 | 24 | core/base_pick: Found; docs: Change, ChangeKind, Changes, Changes.bases, Changes.error, Changes.fresh, Changes.kinds, Changes.known, Changes.own, Changes.shown, Entry, Entry.paths, Inputs, Listing, Listing.bare, Listing.dirs, Listing.dirs_mut, Listing.files, Listing.files_mut, Listing.full, Listing.lower, Listing.make, Listing.rev, Listing.set, Listing.set_made, Need, Node, Opened, Opened.clear, Opened.contains, Opened.extend, Opened.insert, Opened.remove, Opened.rev, Scan, Scanned, Scanned.scan, Structure, Want, docs::structure::fn, docs::tree::changes::fn, docs::tree::fold::fn, docs::tree::sections::fn; text: Field |
+| `core::shared::tree` | 0.21 | 5 | 24 | core/shared: Change, ChangeKind, Changes, Changes.bases, Changes.error, Changes.fresh, Changes.kinds, Changes.known, Changes.own, Changes.shown, Entry, Entry.paths, Inputs, Listing, Listing.bare, Listing.dirs, Listing.dirs_mut, Listing.files, Listing.files_mut, Listing.full, Listing.lower, Listing.make, Listing.rev, Listing.set, Listing.set_made, Need, Node, Opened, Opened.clear, Opened.contains, Opened.extend, Opened.insert, Opened.remove, Opened.rev, Scan, Scanned, Scanned.scan, Structure, Want, core::shared::structure::fn, core::shared::tree::changes::fn, core::shared::tree::fold::fn, core::shared::tree::sections::fn; text: Field, text::git_ref::fn |
 | `core::docs::large::registry` | 0.21 | 4 | 19 | core/docs: Edit, Large, Large.path, Move, News, Out, Row, View, Writing; text: Shape |
-| `session` | 0.21 | 4 | 19 | core/shared: core::shared::fn; session: Change, Cli, Fact, News, Seen, Snap, Stopped, Tell, session::keys::fn, session::shells::fn, session::stops::fn; text: text::shell::fn |
 | `music::synth::band` | 0.21 | 3 | 14 | music: Bass, Chime, Hit, Kick, Piano, Pool, Pool.clear, Pool.play, Pool.tick, Rng, Room, Room.clear, Room.tick, Vinyl, Vinyl.clear, Vinyl.tick, music::synth::dsp::fn |
-| `core::library::peek` | 0.22 | 2 | 9 | core/shared: Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Other, Ticket; docs: Note |
-| `core::shared` | 0.22 | 2 | 9 | agent: Attachment, Pick, Question, ToolInfo, ToolState; session: Command |
+| `runtime::terminal::frame` | 0.21 | 6 | 28 | core/root: App, Msg, core::app::count::fn, core::app::fit::fn, core::app::query::fn; runtime: Bytes, Executor, Hold, Mouse, Restore, Writer, Writer.bytes, Writer.finish_within, Writer.show, Written, Written.number, Written.shows, Written.took, runtime::budget::fn, runtime::clock::fn, runtime::digest::fn, runtime::terminal::fn, runtime::terminal::modes::fn |
+| `core::library::peek` | 0.22 | 2 | 9 | core/shared: Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Note, Other, Ticket |
+| `core::shared` | 0.22 | 2 | 9 | core/shared: Attachment, Command, Pick, Question, ToolInfo, ToolState |
 | `runtime::syntax_load` | 0.22 | 2 | 9 | runtime: runtime::syntax_watch::fn; setup: setup::config::paths::fn; text: Config, Engine, Syntaxes, Syntaxes.install, text::syntaxes::fn |
-| `runtime::terminal::frame` | 0.22 | 6 | 27 | core/root: App, App.screen, Msg, core::app::count::fn, core::app::fit::fn; runtime: Bytes, Executor, Hold, Mouse, Restore, Writer, Writer.bytes, Writer.finish_within, Writer.show, Written, Written.number, Written.shows, Written.took, runtime::budget::fn, runtime::clock::fn, runtime::digest::fn, runtime::terminal::fn, runtime::terminal::modes::fn |
-| `setup::config::trust` | 0.22 | 4 | 18 | setup: AgentEnv, Origin, RepoFile, Sources, Use, UserConfig, UserConfig.repo_consents, UserConfig.trusted_dirs, setup::config::agent_env::fn, setup::config::consent_ask::fn, setup::config::envrc::fn, setup::config::layers::fn, setup::config::paths::fn, setup::config::repo_file::fn, setup::config::settings_read::fn, setup::config::trust_save::fn |
+| `setup::config::parts` | 0.22 | 2 | 9 | core/shared: core::shared::lsp::entry::fn; setup: Problem, Raw, UserConfig, setup::config::repo_file::fn |
+| `setup::config::trust` | 0.22 | 4 | 18 | core/shared: AgentEnv, RepoFile, Sources; setup: Origin, Use, UserConfig, UserConfig.repo_consents, UserConfig.trusted_dirs, setup::config::agent_env::fn, setup::config::consent_ask::fn, setup::config::envrc::fn, setup::config::layers::fn, setup::config::paths::fn, setup::config::repo_file::fn, setup::config::settings_read::fn, setup::config::trust_save::fn |
 | `setup::config::write` | 0.22 | 2 | 9 | setup: Block, UserConfig, setup::config::read::fn, setup::config::scan::fn, setup::config::sizes::fn |
+| `core::editor` | 0.23 | 6 | 26 | core/editor: Annotated, Change, Comments, Float, Mode, PlainMsg, Say, Writer, core::editor::edits::fn, core::editor::read::fn; core/shared: At, At.instant, At.local; text: DateFormat, DateKey, Editor, Kept, Loglet, Shared, text::edit::fn |
+| `core::ui::status_keys` | 0.23 | 3 | 13 | core/root: App, App.keys, Frame, Frame.over_limit, Overlay, Overlays.has, Theme, Theme.acc, Theme.acc2, core::app::info::fn, core::app::query::fn, core::ui::status_seq::fn; keys: Keymap.first, Keymap.key, Pane |
 | `tea_demo::core::app` | 0.24 | 6 | 25 | tea_demo: Board, Cmd, ConflictDialog, Keymap, Msg, StatusBar, Store, Store.subscriptions, Sub, tea_demo::core::app::keys::fn, tea_demo::core::app::links::fn |
-| `board::watch` | 0.25 | 2 | 8 | board: How, Journal, Journal.alive, Journal.claim, Journal.now, Journal.state, Kind, Msg, State, board::ids::fn |
+| `agent::api` | 0.25 | 1 | 4 | agent: agent::api::cli::fn; core/shared: Api, Api.env, Api.path, Kind |
+| `board::watch` | 0.25 | 2 | 8 | board: Journal, Journal.alive, Journal.claim, Journal.now, Journal.state; core/shared: How, Kind, Msg, State; text: text::session_ids::fn |
 | `core::app::chat_view::settle` | 0.25 | 1 | 4 | core/root: Out, Places; core/transcript: RowPlace |
-| `core::app::target` | 0.25 | 3 | 12 | core/codex_trust: Answer; core/rekey: FloatButton, KeyTarget; core/root: Overlay; core/shared: Focus; core/watch_limit: Answer; docs: View; text: Region |
-| `core::chat_input::window` | 0.25 | 2 | 8 | core/chat_input: ChipMove, Composer, Msg; core/shared: Ticket; docs: Opened |
-| `core::editor` | 0.25 | 6 | 24 | core/editor: Annotated, Change, Comments, Float, Mode, Say, Writer, core::editor::edits::fn; core/shared: At, At.instant, At.local; text: DateFormat, DateKey, Editor, Kept, Loglet, Shared, text::edit::fn |
+| `core::app::target` | 0.25 | 3 | 12 | core/codex_trust: Answer; core/rekey: FloatButton, KeyTarget; core/root: Overlay; core/shared: Focus, View; core/watch_limit: Answer; text: Region |
+| `core::chat_input::window` | 0.25 | 2 | 8 | core/chat_input: ChipMove, Composer, Msg; core/shared: Opened, Ticket |
+| `core::shared::session::facts` | 0.25 | 1 | 4 | core/shared: Message, Output, State |
 | `core::transcript::frozen` | 0.25 | 1 | 4 | core/shared: Items, Items.clone; core/transcript: Laid, Laid.next_cycle, Laid.settle, Thread, Thread.items |
-| `core::ui::status_keys` | 0.25 | 3 | 12 | core/root: App, App.keys, App.overlays, Frame, Frame.over_limit, Overlay, Overlays.has, Theme, Theme.acc, Theme.acc2, core::app::info::fn, core::ui::status_seq::fn; keys: Keymap.first, Keymap.key, Pane |
 | `keys::seq` | 0.25 | 1 | 4 | keys: Key, Pane |
-| `runtime::tree_git_submodule` | 0.25 | 1 | 4 | docs: Change; runtime: runtime::tree_git::fn; setup: setup::sync::git::fn |
-| `runtime::tree_watching` | 0.25 | 2 | 8 | core/root: Msg; core/status: Msg; core/watch_limit: Msg; runtime: Backend, Backend.limit, Backend.start, Heard, Refused |
-| `session::facts` | 0.25 | 1 | 4 | session: Message, Output, State |
+| `lsp::tokens` | 0.25 | 1 | 4 | core/shared: Encoding, Token, core::shared::lsp::position::fn |
+| `runtime::tree_git_submodule` | 0.25 | 1 | 4 | core/shared: Change; runtime: runtime::tree_git::fn; setup: setup::sync::git::fn |
 | `setup::answers` | 0.25 | 1 | 4 | atomic: atomic::fn, atomic::lock::fn; setup: setup::config::paths::fn |
-| `setup::config::notes` | 0.25 | 1 | 4 | setup: Location, setup::sync::fn |
 | `setup::sync::syncer` | 0.25 | 3 | 12 | atomic: atomic::lock::fn; setup: State, SyncLock, setup::sync::conflict::fn, setup::sync::git::fn, setup::sync::lock::fn, setup::sync::stage::fn |
 | `text::decor::delta` | 0.25 | 1 | 4 | text: Ink, Row |
 | `text::markdown::blocks` | 0.25 | 1 | 4 | text: Finder, Mark |
-| `core::rekey` | 0.26 | 7 | 27 | agent: Api; core/rekey: Cmd, KeysNow, Look, Look.acc2, Look.panel, Msg, Out, Shown, core::rekey::hints::fn, core::rekey::view::fn; keys: Clash, Key, KeySeq, Keymap, Keymap.legacy, Pane, keys::free::fn; setup: Names |
-| `core::tree` | 0.26 | 6 | 23 | core/tree: Change, Msg, Out, View, core::tree::scan::fn; docs: ChangeKind, Kind, Row, Scan, Scanned, StructureNow, StructureNow.structure, Tree, Tree.base_name, Tree.base_names, Tree.base_of, Tree.can_show, Tree.change, Tree.changes, Tree.changes_dir, Tree.collapse_all, Tree.deleted, Tree.error, Tree.expand_all, Tree.files, Tree.filter_label, Tree.find, Tree.find_regex, Tree.hint_until, Tree.main_checkout, Tree.moved_here, Tree.next_view, Tree.notes, Tree.notes_view, Tree.own_moves, Tree.project_head, Tree.reveal, Tree.root, Tree.rows, Tree.said_of_selected, Tree.scan, Tree.scan_in, Tree.scanned, Tree.scanning, Tree.scroll, Tree.sel, Tree.set_base, Tree.set_own_moves, Tree.settle, Tree.shown_base, Tree.stale, Tree.structure, Tree.toggle, Tree.view, Tree.views, Tree.walking, Tree.watched, Tree.worktree, View, View.is_worktree, View.name; text: Field, Typed |
+| `core::rekey` | 0.26 | 7 | 27 | core/rekey: Cmd, KeysNow, Look, Look.acc2, Look.panel, Msg, Out, Shown, core::rekey::hints::fn, core::rekey::view::fn; core/shared: Api, Names; keys: Clash, Key, KeySeq, Keymap, Keymap.legacy, Pane, keys::free::fn |
+| `core::tree` | 0.26 | 6 | 23 | core/shared: ChangeKind, Kind, Row, Scan, Scanned, StructureNow, StructureNow.structure, Tree, Tree.base_name, Tree.base_names, Tree.base_of, Tree.can_show, Tree.change, Tree.changes, Tree.changes_dir, Tree.collapse_all, Tree.deleted, Tree.error, Tree.expand_all, Tree.files, Tree.filter_label, Tree.find, Tree.find_regex, Tree.hint_until, Tree.main_checkout, Tree.moved_here, Tree.next_view, Tree.notes, Tree.notes_view, Tree.own_moves, Tree.project_head, Tree.reveal, Tree.root, Tree.rows, Tree.said_of_selected, Tree.scan, Tree.scan_in, Tree.scanned, Tree.scanning, Tree.scroll, Tree.sel, Tree.set_base, Tree.set_own_moves, Tree.settle, Tree.shown_base, Tree.stale, Tree.structure, Tree.toggle, Tree.view, Tree.views, Tree.walking, Tree.watched, Tree.worktree, View, View.is_worktree, View.name; core/tree: Change, Msg, Out, View, core::tree::scan::fn; text: Field, Typed |
 | `text::decor` | 0.26 | 5 | 19 | core/root: core::ui::memo::fn; text: Carry, Chunks, Chunks.hashes, Chunks.lines, Diff, Highlight, Kept, Lru, Lru.contains, Lru.get, Lru.is_empty, Lru.put, Lru.touch, Mark, Runner, text::decor::comments::fn, text::decor::delta::fn, text::decor::last::fn, text::decor::text::fn |
-| `board::journal` | 0.27 | 4 | 15 | atomic: atomic::fn; board: Beat, Beat.pid, Event, How, Line, State, board::compact::fn, board::events::fn, board::fn |
+| `board::journal` | 0.27 | 4 | 15 | atomic: atomic::fn; board: Beat, Beat.pid, board::fn; core/shared: Event, How, Line, State, core::shared::board::compact::fn, core::shared::board::fn; text: text::session_ids::fn |
 | `core::docs::large::draft` | 0.27 | 4 | 15 | core/conflicts: Version, Versions; core/docs: Scan, Scan.index, Scan.stamp, Scan.sums, Stamp, Stamp.len; core/shared: BaseHash; text: Edits, Edits.memory, LineIndex.block, LineIndex.lines |
-| `core::nav` | 0.27 | 7 | 26 | core/nav: Comments, Hover, Hover.shown, Mark, Msg, Occ, Occ.marks, Out, Shown, Spot; lsp: CallItem, Kind |
+| `core::nav` | 0.27 | 7 | 26 | core/nav: Comments, Hover, Hover.shown, Mark, Msg, Occ, Occ.marks, Out, Shown, Spot; core/shared: CallItem, Kind |
 | `core::jobs` | 0.27 | 6 | 22 | core/meta: Metadata, Msg, Out; core/recaps: Cmd, Msg, News, Out, Recaps, Recaps.reads; core/reviews: Msg, Out, Reviews; core/root: RecapJob; core/shared: RecapInput |
 | `core::logs` | 0.27 | 3 | 11 | text: DocLog, Loglet, Loglets, Shared, SharedLog |
 | `core::transcript::laid` | 0.27 | 3 | 11 | core/shared: Items; core/transcript: ItemInks, Memory, Memory.emptied, Memory.gone, Memory.held, Memory.live, Memory.recent, Memory.tick, Use, core::transcript::laid::follow::fn, core::transcript::laid::memory::fn, core::transcript::lay::fn |
+| `core::ui::chat_plan` | 0.27 | 3 | 11 | core/agent: Agent.cli, Agent.view; core/root: App, core::app::info::fn, core::app::query::fn, core::ui::background::fn, core::ui::chat_buttons::fn, core::ui::side_tabs::fn; core/shared: Focus |
 | `core::editor::geometry` | 0.28 | 5 | 18 | core/editor: Column, Comments, Comments.lines, Comments.rows, Comments.version, Moved, core::editor::geometry::make::fn; core/root: core::ui::memo::fn; text: Annotation, Editor, Kept, Kept.anchor_rows, Kept.annotate, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Live, Mark, text::code::fn |
 | `runtime::lane` | 0.28 | 5 | 18 | core/agent: Cmd; core/chat_input: Cmd; core/docs: Cmd; core/library: Cmd; core/rekey: Cmd; core/root: Cmd, Own, SafeCmd; core/tree: Cmd; runtime: runtime::writer::fn |
-| `agent::fork` | 0.29 | 2 | 7 | agent: Cmd, Event, Shared, Shared.forks, Shared.keys, Shared.read_only, agent::sessions::fn; mcp: mcp::fn |
+| `agent::fork` | 0.29 | 2 | 7 | agent: Shared, Shared.forks, Shared.keys, Shared.read_only, agent::sessions::fn; core/shared: Cmd, Event; mcp: mcp::fn |
 | `core::app::steps::model` | 0.29 | 2 | 7 | core/root: View; core/shared: Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Ticket |
 | `core::docs::moves` | 0.29 | 2 | 7 | core/docs: Docs, Out; core/library: Out; core/shared: At; core/writes: Msg |
-| `core::tabs::history` | 0.29 | 2 | 7 | core/shared: core::shared::renamed::fn; core/tabs: History, History.at, History.places, Visit; setup: LastDoc |
+| `core::pointer::msg` | 0.29 | 2 | 7 | core/shared: Focus; text: Selection |
+| `core::tabs::history` | 0.29 | 2 | 7 | core/shared: History, History.at, History.places, LastDoc, Visit, core::shared::renamed::fn |
 | `tea_demo::runtime::disk` | 0.29 | 2 | 7 | tea_demo: FileText, Hash, Stored |
-| `runtime::find::worker` | 0.29 | 9 | 31 | docs: Ask, DirAsk, FindRules, Out, docs::grep::fn; runtime: Kinds, Ordered, Pager, TextFiles, TextFiles.code, TextFiles.included, runtime::find::fn, runtime::syntax_load::fn; setup: Sources, setup::config::layers::fn; text: CodeKinds, CodeKinds.clone |
-| `core::side_chats` | 0.29 | 5 | 17 | board: board::ids::fn; core/shared: Outgoing, core::shared::fn; core/side_chats: Cmd, ForkEdit, Told, core::side_chats::forks::fn, core::side_chats::names::fn |
+| `runtime::find::worker` | 0.29 | 9 | 31 | core/shared: Ask, DirAsk, FindRules, Out, Sources; runtime: Kinds, Ordered, Pager, TextFiles, TextFiles.code, TextFiles.included, runtime::find::fn, runtime::syntax_load::fn; setup: setup::config::layers::fn; text: CodeKinds, CodeKinds.clone, text::find_member::fn |
+| `core::side_chats` | 0.29 | 5 | 17 | core/shared: Outgoing, core::shared::fn; core/side_chats: Cmd, ForkEdit, Told, core::side_chats::forks::fn, core::side_chats::names::fn; text: text::session_ids::fn |
 | `core::app::chat_view::frozen` | 0.30 | 3 | 10 | core/root: Shown; core/shared: At; core/transcript: Frozen, Frozen.items, Frozen.laid, Msg, Thread; text: Row |
-| `core::ui::chat_plan` | 0.30 | 3 | 10 | core/agent: Agent.cli, Agent.view; core/root: App, App.agent, App.focus, core::app::info::fn, core::ui::background::fn, core::ui::chat_buttons::fn, core::ui::side_tabs::fn; core/shared: Focus |
-| `lsp::session` | 0.30 | 6 | 20 | lsp: Cmd, Conn, Conn.bad, Conn.encoding, Conn.legend, Encoding, End, Event, Incoming, Legend, Limits.initialize, Limits.stop, Queue, Start, Start.command, Start.language, Start.limits, Start.options, Start.root, lsp::messages::fn, lsp::wire::fn; procs: procs::fn |
+| `runtime::tree_watching` | 0.30 | 3 | 10 | core/status: Msg; core/watch_limit: Msg; runtime: Backend, Backend.limit, Backend.start, Heard, Refused |
+| `setup::config::repo_file` | 0.30 | 3 | 10 | core/shared: RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user; setup: Problem, Raw, Raw.all, Raw.at, Raw.problems, Raw.torn, setup::config::agent_env::fn, setup::config::read::fn, setup::config::settings_read::fn, setup::config::trust::fn |
 | `tea_demo::core::app::layout` | 0.30 | 3 | 10 | tea_demo: Areas, Model, Model.overlays, Model.size, Overlay, tea_demo::core::board::layout::fn, tea_demo::core::conflict_dialog::layout::fn, tea_demo::core::sizes::fn |
 | `text::decor::fill` | 0.30 | 3 | 10 | core/root: core::ui::memo::fn; text: Ask, Ask.every, Ask.lang, Ask.want, Carry, Decor, text::decor::fn, text::highlight::fn, text::syntaxes::fn |
-| `agent::api::ask` | 0.33 | 2 | 6 | agent: Api, Image, agent::api::cli::fn, agent::api::fn |
-| `agent::settings` | 0.33 | 2 | 6 | agent: Command, Event, Shared, agent::model::fn |
+| `core::find::list` | 0.31 | 4 | 13 | core/find: Find, Find.blank, Find.meta_of, Find.modes_of, Find.path_matches, Find.rules, Find.searched, Find.shown, Find.text_matches, FindItem, FindMode, Msg, core::find::list::dir::fn; core/shared: Order, Snippet; text: text::find_member::fn |
+| `agent::api::ask` | 0.33 | 2 | 6 | agent: Image, agent::api::cli::fn, agent::api::fn; core/shared: Api |
+| `agent::settings` | 0.33 | 2 | 6 | agent: Shared, agent::model::fn; core/shared: Command, Event |
 | `atomic::lock` | 0.33 | 2 | 6 | atomic: Locked, atomic::fn, atomic::in_place::fn; setup: setup::config::paths::fn |
 | `core::app::held::model` | 0.33 | 3 | 9 | core/root: Msg; core/shared: At |
-| `core::app::overlays` | 0.33 | 7 | 21 | core/agent: Agent.view; core/base_pick: BasePick.window; core/codex_trust: CodexTrust.asking, CodexTrust.asking_recipe; core/docs: Docs.conflicts_view, Docs.library_view, Docs.work_view, Docs.writer; core/picker: ThemePicker.open; core/root: App, App.agent, App.base_pick, App.docs, App.focus, App.machine, App.overlays, App.picker, App.state, App.syntaxes, App.tips, App.watch_limit, Facts.codex, core::app::info::fn; core/shared: Focus; core/side: Side; core/syntax_ask: SyntaxAsk.asking; core/tips: Tips.open; core/watch_limit: WatchLimit.asking; setup: State.tree |
-| `core::chat_input` | 0.33 | 2 | 6 | core/chat_input: Composer; core/shared: At; setup: Sent; text: DateFormat |
+| `core::app::overlays` | 0.33 | 7 | 21 | core/agent: Agent.view; core/base_pick: BasePick.window; core/codex_trust: CodexTrust.asking, CodexTrust.asking_recipe; core/docs: Docs.conflicts_view, Docs.library_view, Docs.work_view, Docs.writer; core/picker: ThemePicker.open; core/root: App, App.agent, App.base_pick, App.docs, App.focus, App.machine, App.overlays, App.picker, App.state, App.syntaxes, App.tips, App.watch_limit, Facts.codex, core::app::info::fn; core/shared: Focus, State.tree; core/side: Side; core/syntax_ask: SyntaxAsk.asking; core/tips: Tips.open; core/watch_limit: WatchLimit.asking |
+| `core::base_pick` | 0.33 | 6 | 18 | core/base_pick: Answer, Cmd, Found, Stage, Window, Window.field; core/shared: Latest, Latest.resolve, Latest.start; text: Field.key, Typed, text::git_ref::fn |
+| `core::chat_input` | 0.33 | 2 | 6 | core/chat_input: Composer; core/shared: At, Sent; text: DateFormat |
 | `core::editor::geometry::column` | 0.33 | 1 | 3 | core/editor: Flags, Texts |
-| `core::find::list` | 0.33 | 4 | 12 | core/find: Find, Find.blank, Find.meta_of, Find.modes_of, Find.path_matches, Find.rules, Find.searched, Find.shown, Find.text_matches, FindItem, FindMode, Msg, core::find::list::dir::fn; docs: Order, docs::find_member::fn |
 | `core::help` | 0.33 | 1 | 3 | keys: Pane |
 | `core::library::prompt` | 0.33 | 1 | 3 | text: Field |
-| `core::pointer::msg` | 0.33 | 2 | 6 | core/shared: Focus; text: Selection |
-| `core::shared::base_hash` | 0.33 | 1 | 3 | docs: docs::notes::sums::fn; text: Shared |
+| `core::lsp::msgs` | 0.33 | 6 | 18 | core/lsp: Run, Want; core/shared: Answer, CallItem, Choice, Cmd, Event, Kind, Language, Listed |
+| `core::shared::base_hash` | 0.33 | 1 | 3 | text: Shared, text::note_hash::fn |
+| `core::shared::disk` | 0.33 | 1 | 3 | core/shared: Rev, Structure |
+| `core::shared::find_grep` | 0.33 | 2 | 6 | core/shared: FindRules; text: CodeKinds, PathQuery, text::find_member::fn |
 | `core::shared::items` | 0.33 | 2 | 6 | core/shared: Facts, Index, Index.agents, Index.asked, Index.command_before, Index.fronted, Index.inserted, Index.mark, Index.marked, Index.moved, Index.open, Index.question, Index.set, Index.size, Index.stepping, Index.tool, Index.user, Item, core::shared::items::index::fn |
+| `core::shared::lsp::client` | 0.33 | 3 | 9 | core/shared: CallItem, Encoding, Occurrence, Place, Progress, Symbol |
 | `core::terms_io::choice` | 0.33 | 1 | 3 | core/shared: core::shared::fn; core/terms_io: TermCmd |
-| `docs::disk` | 0.33 | 5 | 15 | atomic: atomic::in_place::fn, atomic::lock::fn; docs: Rev, Structure, docs::structure::fn, docs::tree::worktree::fn; setup: Problem, setup::doctor::fix::fn, setup::state::fn |
-| `lsp::answers` | 0.33 | 1 | 3 | lsp: Encoding, lsp::position::fn |
-| `runtime::find::read` | 0.33 | 4 | 12 | docs: Ask, Hit, docs::grep::fn; runtime: runtime::find::file::fn, runtime::find::fn |
+| `runtime::find::read` | 0.33 | 4 | 12 | core/shared: Ask, Hit; runtime: runtime::find::file::fn, runtime::find::fn; text: text::find_member::fn |
 | `runtime::write_locked` | 0.33 | 1 | 3 | atomic: Locked, Step |
 | `setup::config::trust_save` | 0.33 | 2 | 6 | setup: Trust, setup::config::change::fn, setup::config::read::fn, setup::config::write::fn |
-| `core::tabs` | 0.35 | 8 | 23 | core/shared: Ticket, core::shared::renamed::fn; core/tabs: Classes, Facts, Files, History, History.moved, History.rename, History.saved, History.step, Msg, Saved, Saved.active, Saved.clock, Saved.docs, Saved.history, Saved.used, Went; setup: LastDoc, LastDoc.path |
-| `core::base_pick` | 0.35 | 6 | 17 | core/base_pick: Answer, Cmd, Found, Stage, Window, Window.field; core/shared: Latest, Latest.resolve, Latest.start; text: Field.key, Typed |
+| `core::tabs` | 0.35 | 8 | 23 | core/shared: LastDoc, LastDoc.path, Saved, Saved.active, Saved.clock, Saved.docs, Saved.history, Saved.used, Ticket, core::shared::renamed::fn; core/tabs: Classes, Facts, Files, History, History.moved, History.rename, History.saved, History.step, Msg, Went |
 | `tea_demo::core::store` | 0.37 | 7 | 19 | tea_demo: FileText, FileText.hash, FileText.text, Hash, Latest, Latest.resolve, Latest.start, Latest.value, Stored, Ticket, tea_demo::core::store::update::fn |
+| `core::docs::plain` | 0.38 | 3 | 8 | core/docs: EditorPlain, LibraryPlain; core/find: Msg; core/tree: Msg; core/work: Msg |
 | `core::key_seq` | 0.38 | 6 | 16 | keys: Key, Keymap, Pane |
+| `core::shared::agent` | 0.38 | 3 | 8 | core/shared: Attachment, Pick, Question, ToolInfo, ToolState |
 | `music` | 0.38 | 3 | 8 | music: Synth, Teller, music::output::fn |
 | `tea_demo::core::status_bar::view` | 0.38 | 3 | 8 | tea_demo: Msg, Notice, Seed, StatusBar, Ui, Ui.buffer |
-| `telemetry` | 0.38 | 3 | 8 | keys: Pane; setup: setup::config::paths::fn; telemetry: Roll, Writer, telemetry::log::fn |
 | `text::markdown::doc_comment::md` | 0.38 | 3 | 8 | text: Finder, Mark, text::markdown::blocks::fn, text::markdown::doc_comment::fn, text::markdown::fence::fn |
 | `text::markdown::fence` | 0.38 | 3 | 8 | core/root: core::ui::memo::fn; text: Carry, text::highlight::fn, text::markdown::code::fn, text::markdown::table_find::fn |
-| `runtime::find::pages` | 0.38 | 10 | 26 | docs: Ask, Ask.text, FindRules, Hit, PathQuery, docs::find_member::fn, docs::grep::fn, docs::tree::scan::fn; runtime: Compiled, TextFiles, TextFiles.code, runtime::find::fn, runtime::find::read::fn |
+| `core::ui::screen` | 0.39 | 9 | 23 | core/agent: Agent.cli, Agent.hold; core/docs: Docs.writer; core/editor: Pass; core/root: App, Layer, Overlay, core::app::query::fn, core::ui::float::fn, core::ui::layers::fn, core::ui::layout::fn; core/shared: Focus; core/side: Side |
 | `core::docs::large::write` | 0.40 | 4 | 10 | core/docs: Draft, Draft.clone, Draft.edits, Draft.edits_mut, Draft.is_over, Draft.memory, Scan, Told, Written; core/shared: Latest, Latest.resolve, Latest.start, Ticket |
-| `core::lsp::msgs` | 0.40 | 6 | 15 | core/lsp: Run, Want; lsp: Answer, Choice, Kind, Language, Listed |
 | `core::ui::tree_head` | 0.40 | 2 | 5 | core/root: Frame, Frame.find_regex, Frame.tree_base, Theme, Theme.acc, Theme.acc2, Theme.bg, Theme.dim, core::ui::find_query::fn |
-| `lsp::client` | 0.40 | 4 | 10 | lsp: CallItem, Encoding, Occurrence, Place, Progress, Symbol |
+| `runtime::find::pages` | 0.40 | 10 | 25 | core/shared: Ask, Ask.text, FindRules, Hit; docs: docs::tree::fn; runtime: Compiled, TextFiles, TextFiles.code, runtime::find::fn, runtime::find::read::fn; text: PathQuery, text::find_member::fn |
 | `runtime::terminal::panic` | 0.40 | 2 | 5 | runtime: Shared, runtime::terminal::modes::fn |
+| `session::messages` | 0.40 | 2 | 5 | core/shared: Message; session: Tail |
 | `text::markdown::change` | 0.40 | 2 | 5 | core/root: Fast; text: Mark |
 | `text::markdown::wrap` | 0.40 | 2 | 5 | text: Ink, Row, text::ink::fn |
-| `core::ui::screen` | 0.41 | 9 | 22 | core/agent: Agent.cli, Agent.hold; core/docs: Docs.writer; core/editor: Pass; core/root: App, App.agent, App.docs, App.screen, Layer, Overlay, core::ui::float::fn, core::ui::layers::fn, core::ui::layout::fn; core/shared: Focus; core/side: Side |
 | `atomic::in_place` | 0.43 | 3 | 7 | atomic: atomic::fn, atomic::lock::fn |
-| `core::link::cmd` | 0.43 | 3 | 7 | agent: Api, Cmd; setup: Kind |
-| `docs::grep` | 0.43 | 3 | 7 | docs: FindRules, PathQuery, docs::search::fn; text: CodeKinds |
+| `core::link::cmd` | 0.43 | 3 | 7 | core/shared: Api, Cmd, Kind |
 | `setup::sync::land` | 0.43 | 3 | 7 | atomic: Locked, atomic::fn, atomic::in_place::fn; setup: setup::sync::git::fn |
 | `tea_demo::core::board::saved` | 0.43 | 6 | 14 | tea_demo: Hue, Seed, Tile, TileId, tea_demo::core::board::fn |
-| `core::lsp` | 0.43 | 16 | 37 | core/lsp: Held, LspCmd, Msg, News, Other, Out, Seen, Seen.active, Seen.allowed, Seen.held, Seen.now, Seen.root, Shows, View, Why, core::lsp::life::fn, core::lsp::shows::fn, core::lsp::sync::fn; core/shared: Latest; lsp: Answer, Cmd, Kind, Language, Limits, lsp::entry::fn |
-| `core::find::view` | 0.44 | 4 | 9 | core/find: FindMode; docs: Note; lsp: Symbol; text: Field, Kept |
-| `docs::notes` | 0.44 | 4 | 9 | atomic: atomic::lock::fn; docs: TextHash, TextHash.clone, docs::notes::sums::fn; repo: repo::fn; text: Shared, Shared.clone, Shared.contains, Shared.split_whitespace |
+| `core::lsp` | 0.43 | 16 | 37 | core/lsp: Held, LspCmd, Msg, News, Other, Out, Seen, Seen.active, Seen.allowed, Seen.held, Seen.now, Seen.root, Shows, View, Why, core::lsp::life::fn, core::lsp::shows::fn, core::lsp::sync::fn; core/shared: Answer, Cmd, Kind, Language, Latest, Limits, core::shared::lsp::entry::fn |
+| `core::find::view` | 0.44 | 4 | 9 | core/find: FindMode; core/shared: Note, Symbol; text: Field, Kept |
 | `runtime::abort` | 0.44 | 4 | 9 | core/root: Cmd, Msg, Task; core/shared: Ticket |
-| `session::watch` | 0.45 | 5 | 11 | session: Message, Output, State |
-| `text::ink` | 0.47 | 8 | 17 | core/root: Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, core::ui::theme::fn; docs: docs::delta::fn; text: Kind, text::markdown::table::fn |
-| `agent::api` | 0.50 | 2 | 4 | agent: agent::api::cli::fn; setup: Kind |
-| `board::state_posts` | 0.50 | 2 | 4 | board: Post, board::fn |
+| `text::ink` | 0.44 | 8 | 18 | core/root: Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, core::ui::theme::fn; docs: docs::delta::fn; text: Kind, text::counts::fn, text::markdown::table::fn |
+| `session::watch` | 0.45 | 5 | 11 | core/shared: Message, Output, State |
 | `core::app::tab::model` | 0.50 | 2 | 4 | keys: Pane |
-| `core::conflicts::explain` | 0.50 | 1 | 2 | agent: Api |
+| `core::conflicts::explain` | 0.50 | 1 | 2 | core/shared: Api |
 | `core::conflicts::text` | 0.50 | 2 | 4 | core/conflicts: Version, Waiting, Waiting.after_choice, Waiting.apart, Waiting.changed, Waiting.lost, Waiting.ours, Waiting.versions |
 | `core::conflicts::view` | 0.50 | 1 | 2 | core/conflicts: Row |
 | `core::docs::field` | 0.50 | 1 | 2 | core/library: Msg |
 | `core::docs::large::view` | 0.50 | 1 | 2 | core/editor: core::editor::reader::fn |
-| `core::find::symbols` | 0.50 | 2 | 4 | lsp: Symbol |
-| `core::lsp::shows` | 0.50 | 1 | 2 | lsp: Language, Language.command |
+| `core::find::symbols` | 0.50 | 2 | 4 | core/shared: Symbol |
+| `core::lsp::shows` | 0.50 | 1 | 2 | core/shared: Language, Language.command |
+| `core::shared::board::state_posts` | 0.50 | 2 | 4 | core/shared: Post, core::shared::board::fn |
+| `core::shared::lsp::entry` | 0.50 | 2 | 4 | core/shared: Listed, core::shared::lsp::choice::fn |
+| `core::shared::saved_tabs` | 0.50 | 2 | 4 | core/shared: LastDoc |
+| `core::shared::telemetry` | 0.50 | 1 | 2 | keys: Pane |
 | `core::shared::wrap` | 0.50 | 1 | 2 | text: text::code::fn |
-| `core::tabs::saved` | 0.50 | 2 | 4 | setup: LastDoc |
 | `core::ui::thread_chips` | 0.50 | 1 | 2 | core/shared: core::shared::fn |
 | `docs::delta` | 0.50 | 5 | 10 | text: Hue, Ink, Row, text::ink::fn, text::markdown::wrap::fn |
-| `docs::structure::check` | 0.50 | 3 | 6 | docs: Structure, Structure.entries, docs::structure::fn |
-| `docs::tree::worktree` | 0.50 | 1 | 2 | repo: repo::fn |
-| `lsp::entry` | 0.50 | 2 | 4 | lsp: Listed, lsp::choice::fn |
-| `lsp::tokens` | 0.50 | 2 | 4 | lsp: Encoding, lsp::position::fn |
+| `docs::search` | 0.50 | 3 | 6 | core/shared: Note; docs: docs::search_lines::fn; text: text::find_member::fn |
+| `docs::structure::check` | 0.50 | 3 | 6 | core/shared: Structure, Structure.entries, core::shared::structure::fn |
+| `lsp::group` | 0.50 | 2 | 4 | procs: procs::fn |
+| `lsp::messages` | 0.50 | 1 | 2 | core/shared: Kind |
 | `main::args` | 0.50 | 1 | 2 | setup: setup::config::paths::fn |
-| `procs` | 0.50 | 2 | 4 | procs: procs::linux::fn, procs::macos::fn |
-| `setup::config::profile` | 0.50 | 4 | 8 | session: Command; setup: Source, setup::config::fn, setup::config::paths::fn |
 | `setup::config::read` | 0.50 | 8 | 16 | setup: Lists, Origin, Path, UserConfig, setup::config::merge::fn, setup::config::parts::fn, setup::config::scan::fn, setup::config::sizes::fn |
-| `setup::config::repo_file` | 0.50 | 6 | 12 | setup: Problem, Raw, Raw.all, Raw.at, Raw.problems, Raw.torn, setup::config::agent_env::fn, setup::config::read::fn, setup::config::settings_read::fn, setup::config::trust::fn |
 | `setup::config::settings_read` | 0.50 | 1 | 2 | atomic: atomic::lock::fn |
 | `setup::sync` | 0.50 | 1 | 2 | atomic: atomic::fn |
 | `setup::sync::lock` | 0.50 | 1 | 2 | setup: setup::config::paths::fn |
@@ -920,53 +946,49 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::loglet` | 0.50 | 3 | 6 | text: Op, Op.is_noop |
 | `text::select` | 0.50 | 2 | 4 | text: Range, text::boxtable::fn |
 | `text::syntaxes` | 0.50 | 4 | 8 | text: Carry, Config, text::highlight::fn, text::syntax_refs::fn |
-| `responsiveness` | 0.53 | 8 | 15 | keys: Pane, keys::actions::fn; telemetry: Event, Trigger |
-| `core::side_chats::forks` | 0.57 | 4 | 7 | agent: Choice; core/side_chats: Out, core::side_chats::fn |
-| `core::terms_io` | 0.57 | 8 | 14 | core/terms_io: Terminals, Terminals.pressed, Terminals.quit_asked; session: Command, Message, News, Snap |
+| `responsiveness` | 0.53 | 8 | 15 | core/shared: Event, Trigger; keys: Pane, keys::actions::fn |
+| `core::side_chats::forks` | 0.57 | 4 | 7 | core/shared: Choice; core/side_chats: Out, core::side_chats::fn |
+| `core::terms_io` | 0.57 | 8 | 14 | core/shared: Command, Message, News, Snap; core/terms_io: Terminals, Terminals.pressed, Terminals.quit_asked |
 | `text::softstop` | 0.57 | 4 | 7 | text: Table, Table.bottom, Table.lines, Table.top, text::boxtable::fn |
-| `core::conflicts` | 0.57 | 23 | 40 | agent: Api; core/conflicts: Explain, Light, Lost, Row, View, core::conflicts::explain::fn, core::conflicts::text::fn, core::conflicts::view::fn; core/shared: BaseHash; docs: Stamp |
+| `core::conflicts` | 0.57 | 23 | 40 | core/conflicts: Explain, Light, Lost, Row, View, core::conflicts::explain::fn, core::conflicts::text::fn, core::conflicts::view::fn; core/shared: Api, BaseHash, Stamp |
 | `core::docs::large` | 0.59 | 13 | 22 | core/docs: Draft, Saved; core/shared: Ticket; text: Kind, LineIndex, Read |
-| `agent::questions` | 0.60 | 3 | 5 | agent: Event, Shared, Shared.next, Shared.replies |
 | `core::base_pick::git` | 0.60 | 3 | 5 | core/shared: Ticket |
-| `core::board_link::cmd` | 0.60 | 3 | 5 | board: Event |
+| `core::board_link::cmd` | 0.60 | 3 | 5 | core/shared: Event |
 | `core::shared::items::index` | 0.60 | 3 | 5 | core/shared: Item |
-| `docs::search` | 0.60 | 3 | 5 | docs: Note, docs::search_lines::fn |
+| `core::shared::tree::scan` | 0.60 | 3 | 5 | core/shared: Change, Made |
+| `core::ui::memo` | 0.60 | 3 | 5 | core/shared: Note, Note.modified, Note.path; text: text::counts::fn |
 | `music::synth::master` | 0.60 | 3 | 5 | music: Svf, music::synth::dsp::fn |
 | `text::field` | 0.60 | 3 | 5 | text: Editor, Editor.anchor, Editor.col, Editor.commit, Editor.delete_selection, Editor.end, Editor.end_group, Editor.line_move, Editor.lines, Editor.redo, Editor.selected_text, Editor.selection, Editor.set_text, Editor.type_str, Editor.undo, Editor.want_x, text::editor::fn |
 | `text::loglets` | 0.60 | 3 | 5 | text: Loglet, Shared |
-| `core::background` | 0.61 | 11 | 18 | core/background: core::background::view::fn; core/shared: LogFailure; procs: Proc, procs::fn; session: session::fn |
-| `lsp::symbols` | 0.64 | 7 | 11 | lsp: Encoding, Place, lsp::position::fn |
+| `core::background` | 0.61 | 11 | 18 | core/background: core::background::view::fn; core/shared: LogFailure, Proc, core::shared::procs::fn, core::shared::session::fn |
 | `text::windows` | 0.64 | 9 | 14 | text: Found, Found.end, Found.kind, Found.start, Found.whole, Line, LineIndex, LineIndex.block, LineIndex.bytes, LineIndex.line_at_block, LineIndex.lines, LineIndex.newline_block, LineIndex.reach, Ring, Ring.cap, Ring.held, Ring.parts, Ring.push, Ring.ranges, Ring.slice, text::windows::look::fn |
-| `core::find::rank` | 0.67 | 2 | 3 | docs: Ask |
+| `core::find::rank` | 0.67 | 2 | 3 | core/shared: Ask |
 | `core::transcript::laid::memory` | 0.67 | 2 | 3 | core/transcript: Entry, Entry.rows |
-| `docs::tree::scan` | 0.67 | 4 | 6 | docs: Change, Made |
-| `lsp::detect` | 0.67 | 2 | 3 | lsp: Language |
-| `session::codex_hooks` | 0.67 | 2 | 3 | session: session::hooks::fn |
+| `lsp::detect` | 0.67 | 2 | 3 | core/shared: Language |
+| `session::output` | 0.67 | 2 | 3 | core/shared: Output |
 | `setup::config::sizes` | 0.67 | 4 | 6 | setup: setup::config::scan::fn |
 | `tea_demo::core::board::tile` | 0.67 | 6 | 9 | tea_demo: Rng, Rng.below, Seed, Seed.0 |
 | `tea_demo::runtime::budget` | 0.67 | 2 | 3 | tea_demo: Telemetry |
 | `tea_demo::runtime::watch` | 0.67 | 2 | 3 | tea_demo: Msg |
+| `text::codex_hooks` | 0.67 | 2 | 3 | text: text::hooks::fn |
 | `text::markdown::kept::notes` | 0.67 | 2 | 3 | text: Row |
 | `text::merge3::pairs` | 0.67 | 2 | 3 | text: Hunk |
-| `agent` | 0.69 | 11 | 16 | agent: Pick, Question, Shared, agent::acp::fn; text: text::clipboard::fn |
-| `runtime::tree_walk` | 0.69 | 9 | 13 | atomic: atomic::in_place::fn; docs: Scan, Scan.root, Scan.want, Want, docs::tree::scan::fn |
+| `runtime::tree_walk` | 0.69 | 9 | 13 | atomic: atomic::in_place::fn; core/shared: Scan, Scan.root, Scan.want, Want; docs: docs::tree::fn |
 | `core::app::forks::pending` | 0.71 | 5 | 7 | core/root: Then; core/shared: Question |
 | `core::names` | 0.71 | 5 | 7 | core/shared: Item, Items |
 | `core::link_open` | 0.73 | 24 | 33 | core/shared: Latest, Latest.edit, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Ticket; text: Found, Target, text::link_ref::fn |
 | `core::recaps` | 0.73 | 8 | 11 | core/shared: RecapInput |
 | `text::markdown::table_find` | 0.73 | 11 | 15 | text: text::markdown::blocks::fn, text::markdown::fence::fn, text::markdown::table_dash::fn, text::markdown::table_grid::fn |
-| `core::nav::occ` | 0.75 | 9 | 12 | lsp: Access, Occurrence |
-| `core::ui::memo` | 0.75 | 3 | 4 | docs: Note, Note.modified, Note.path |
-| `docs::tree::listing` | 0.75 | 6 | 8 | docs: Kind, Row |
+| `core::nav::occ` | 0.75 | 9 | 12 | core/shared: Access, Occurrence |
+| `core::shared::board::events` | 0.75 | 6 | 8 | core/shared: End; text: text::session_ids::fn |
+| `core::shared::tree::listing` | 0.75 | 6 | 8 | core/shared: Kind, Row |
 | `setup::fonts` | 0.75 | 3 | 4 | setup: setup::config::paths::fn |
 | `setup::fonts::recipe` | 0.75 | 6 | 8 | setup: setup::config::change::fn, setup::config::paths::fn |
 | `text::merge3` | 0.75 | 3 | 4 | text: Side |
 | `text::windows::edits` | 0.75 | 6 | 8 | text: Line, Windows |
 | `core::tabs::whose` | 0.77 | 10 | 13 | core/shared: Latest, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Ticket |
-| `board::events` | 0.78 | 7 | 9 | board: End, board::ids::fn |
+| `core::shared::state` | 0.78 | 7 | 9 | core/shared: History, Saved |
 | `runtime::frames` | 0.80 | 16 | 20 | runtime: Hold, Shared |
-| `session::messages` | 0.80 | 4 | 5 | session: Tail |
-| `setup::state` | 0.80 | 8 | 10 | core/tabs: Saved; setup: History |
 | `core::agent_log` | 0.83 | 5 | 6 | core/shared: LogFailure |
 | `tea_demo::runtime::frames` | 0.83 | 5 | 6 | tea_demo: Telemetry |
 | `text::ot` | 0.88 | 7 | 8 | text: text::ot::scan::fn |
@@ -975,12 +997,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `bin::zendo-mock-agent::tasks` | 1.00 | 1 | 1 |  |
 | `bin::zendo-mock-lsp::main` | 1.00 | 2 | 2 |  |
 | `bin::zendo-mock-lsp::script` | 1.00 | 4 | 4 |  |
-| `board::beats` | 1.00 | 1 | 1 |  |
 | `core::app::chat_view::follow` | 1.00 | 1 | 1 |  |
 | `core::attention` | 1.00 | 4 | 4 |  |
 | `core::chat_input::tools` | 1.00 | 2 | 2 |  |
 | `core::codex_trust` | 1.00 | 11 | 11 |  |
 | `core::copies` | 1.00 | 5 | 5 |  |
+| `core::ending` | 1.00 | 5 | 5 |  |
 | `core::fonts` | 1.00 | 13 | 13 |  |
 | `core::hold` | 1.00 | 3 | 3 |  |
 | `core::images` | 1.00 | 3 | 3 |  |
@@ -991,27 +1013,33 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::nav::comments` | 1.00 | 4 | 4 |  |
 | `core::picker` | 1.00 | 3 | 3 |  |
 | `core::reviews` | 1.00 | 4 | 4 |  |
+| `core::shared::agent::attach` | 1.00 | 1 | 1 |  |
+| `core::shared::agent_env` | 1.00 | 3 | 3 |  |
+| `core::shared::find_rules` | 1.00 | 13 | 13 |  |
+| `core::shared::history` | 1.00 | 7 | 7 |  |
 | `core::shared::latest` | 1.00 | 1 | 1 |  |
+| `core::shared::lsp::choice` | 1.00 | 1 | 1 |  |
+| `core::shared::lsp::position` | 1.00 | 1 | 1 |  |
+| `core::shared::lsp::values` | 1.00 | 3 | 3 |  |
+| `core::shared::notes_repo` | 1.00 | 1 | 1 |  |
 | `core::shared::place` | 1.00 | 1 | 1 |  |
+| `core::shared::procs` | 1.00 | 2 | 2 |  |
+| `core::shared::profile` | 1.00 | 5 | 5 |  |
+| `core::shared::structure` | 1.00 | 4 | 4 |  |
+| `core::shared::tree::base` | 1.00 | 1 | 1 |  |
+| `core::shared::tree::worktree` | 1.00 | 1 | 1 |  |
 | `core::side` | 1.00 | 7 | 7 |  |
 | `core::status` | 1.00 | 3 | 3 |  |
 | `core::syntax_ask` | 1.00 | 6 | 6 |  |
 | `core::tips` | 1.00 | 5 | 5 |  |
 | `core::titles` | 1.00 | 8 | 8 |  |
 | `core::ui::theme` | 1.00 | 4 | 4 |  |
-| `core::version` | 1.00 | 3 | 3 |  |
+| `core::version` | 1.00 | 4 | 4 |  |
 | `core::watch_limit` | 1.00 | 7 | 7 |  |
-| `docs::find_rules` | 1.00 | 13 | 13 |  |
-| `docs::structure` | 1.00 | 4 | 4 |  |
-| `docs::tree::base` | 1.00 | 1 | 1 |  |
 | `keys::key` | 1.00 | 1 | 1 |  |
 | `keys::pane` | 1.00 | 2 | 2 |  |
-| `lsp::choice` | 1.00 | 1 | 1 |  |
 | `lsp::disk` | 1.00 | 2 | 2 |  |
-| `lsp::messages` | 1.00 | 1 | 1 |  |
-| `lsp::position` | 1.00 | 1 | 1 |  |
 | `lsp::programs` | 1.00 | 5 | 5 |  |
-| `lsp::progress` | 1.00 | 1 | 1 |  |
 | `lsp::queue` | 1.00 | 5 | 5 |  |
 | `lsp::wire` | 1.00 | 2 | 2 |  |
 | `music::synth::dsp` | 1.00 | 4 | 4 |  |
@@ -1022,13 +1050,11 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::digest` | 1.00 | 2 | 2 |  |
 | `runtime::tree_watcher` | 1.00 | 8 | 8 |  |
 | `runtime::tty` | 1.00 | 7 | 7 |  |
-| `session::output` | 1.00 | 3 | 3 |  |
 | `setup::config::cut` | 1.00 | 1 | 1 |  |
 | `setup::config::merge` | 1.00 | 2 | 2 |  |
 | `setup::config::scan` | 1.00 | 6 | 6 |  |
 | `setup::exe` | 1.00 | 1 | 1 |  |
 | `setup::fonts::remote` | 1.00 | 12 | 12 |  |
-| `setup::history` | 1.00 | 7 | 7 |  |
 | `tea_demo::core::board::layout` | 1.00 | 1 | 1 |  |
 | `tea_demo::core::conflict_dialog` | 1.00 | 8 | 8 |  |
 | `tea_demo::core::conflict_dialog::layout` | 1.00 | 1 | 1 |  |
@@ -1057,88 +1083,96 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 ### `graph_cross_edges`
 
-- `agent::api::Api → setup::config::profile::Kind` (uses)
+- `agent::acp::Shared → core::shared::agent::Event` (has, uses)
+- `agent::acp::Shared → core::shared::agent::Command` (has, uses)
+- `agent::acp::fn → core::shared::agent::Cmd` (uses)
+- `agent::acp::fn → core::shared::agent::DiffView` (uses)
+- `agent::acp::fn → core::shared::agent::Choice` (uses)
+- `agent::acp::fn → core::shared::agent::Event` (uses)
+- `agent::acp::fn → core::shared::agent::Command` (uses)
+- `agent::api::ask::fn → core::shared::agent::api::Api` (uses)
+- `agent::api::cli::fn → core::shared::agent::api::Api` (reads, uses)
+- `agent::api::fn → core::shared::agent::api::Api` (reads, uses)
+- `agent::api::fn → core::shared::profile::Kind` (uses)
+- `agent::fork::fn → core::shared::agent::Cmd` (uses)
+- `agent::fork::fn → core::shared::agent::Event` (uses)
 - `agent::fork::fn → mcp::fn` (uses)
+- `agent::fn → core::shared::agent::attach::Attachment` (uses)
+- `agent::fn → core::shared::agent::attach::fn` (uses)
+- `agent::fn → core::shared::agent::Event` (uses)
 - `agent::fn → text::clipboard::fn` (uses)
+- `agent::AgentHandle → core::shared::agent::Cmd` (has, uses)
+- `agent::questions::fn → core::shared::agent::questions::Question` (uses)
+- `agent::questions::fn → core::shared::agent::questions::Pick` (uses)
+- `agent::questions::fn → core::shared::agent::Event` (uses)
+- `agent::sessions::fn → core::shared::agent::Event` (uses)
 - `agent::sessions::fn → mcp::fn` (uses)
+- `agent::settings::fn → core::shared::agent::Event` (uses)
+- `agent::settings::fn → core::shared::agent::Command` (uses)
+- `agent::tool_events::fn → core::shared::agent::tool::ToolState` (uses)
+- `agent::tool_events::fn → core::shared::agent::tool::ToolInfo` (uses)
+- `agent::tool_events::fn → core::shared::agent::Event` (uses)
+- `agent::tool_events::Parts → core::shared::agent::tool::ToolState` (has)
 - `atomic::lock::fn → setup::config::paths::fn` (uses)
 - `bin::zendo-mock-panic::main::fn → runtime::frames::Writer` (uses)
 - `bin::zendo-mock-panic::main::fn → runtime::terminal::modes::fn` (uses)
 - `bin::zendo-mock-panic::main::fn → runtime::terminal::panic::Restore` (uses)
 - `bin::zendo-mock-panic::main::fn → runtime::tty::fn` (uses)
-- `board::ids::fn → core::shared::fn` (uses)
+- `board::beats::Beat → core::shared::board::session_info::SessionInfo` (has)
+- `board::journal::fn → core::shared::board::events::Line` (uses)
 - `board::journal::Journal → atomic::fn` (uses)
+- `board::journal::Journal → core::shared::board::compact::fn` (uses)
+- `board::journal::Journal → core::shared::board::events::How` (uses)
+- `board::journal::Journal → core::shared::board::events::Event` (uses)
+- `board::journal::Journal → core::shared::board::events::Line` (uses)
+- `board::journal::Journal → core::shared::board::state::State` (uses)
+- `board::journal::Journal → core::shared::board::fn` (uses)
+- `board::journal::Journal → text::session_ids::fn` (uses)
 - `board::fn → procs::fn` (uses)
-- `board::state::State → core::shared::fn` (uses)
+- `board::tools::fn → core::shared::board::events::Kind` (uses)
+- `board::tools::fn → core::shared::board::events::Status` (uses)
+- `board::tools::fn → core::shared::board::events::Msg` (reads, uses)
+- `board::tools::fn → core::shared::board::events::Event` (uses)
+- `board::tools::fn → core::shared::board::state::State` (uses)
+- `board::tools::fn → text::session_ids::fn` (uses)
+- `board::tools_posts::fn → core::shared::board::events::Post` (uses)
+- `board::tools_posts::fn → core::shared::board::events::Event` (uses)
+- `board::tools_posts::fn → core::shared::board::state::State` (uses)
+- `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads, uses)
 - `board::tools_posts::fn → core::shared::fn` (uses)
-- `core::agent::event::fn → agent::DiffView` (uses)
-- `core::agent::event::fn → agent::Event` (uses)
-- `core::agent::Agent → agent::Attachment` (uses)
-- `core::agent::Agent → agent::Cmd` (uses)
-- `core::agent::Agent → agent::Choice` (uses)
-- `core::agent::Agent → agent::Event` (uses)
-- `core::agent::Msg → agent::Event` (has, uses)
-- `core::agent::Out → agent::api::Api` (has)
+- `board::watch::Watch → core::shared::board::events::Kind` (uses)
+- `board::watch::Watch → core::shared::board::events::How` (uses)
+- `board::watch::Watch → core::shared::board::state::State` (uses)
+- `board::watch::fn → core::shared::board::events::Msg` (uses)
+- `board::watch::fn → text::session_ids::fn` (uses)
 - `core::app::after::fn → keys::Keymap` (reads)
 - `core::app::after::fn → keys::pane::Pane` (uses)
-- `core::app::after::fn → setup::state::State` (reads)
 - `core::app::after::fn → text::ink::Place` (uses)
 - `core::app::after::fn → text::ink::Row` (uses)
-- `core::app::app_config::Config → setup::config::agent_env::AgentEnv` (has, reads)
-- `core::app::app_config::Config → setup::config::notes::NotesRepo` (has)
-- `core::app::at_keys::fn → agent::Attachment` (uses)
 - `core::app::at_keys::fn → keys::Keymap` (reads)
-- `core::app::attention::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::attention::fn → setup::state::State` (reads)
-- `core::app::background::fn → session::shells::fn` (uses)
 - `core::app::base_pick::fn → keys::Keymap` (reads)
-- `core::app::board::fn → board::beats::SessionInfo` (uses)
-- `core::app::board_deliver::fn → agent::questions::Question` (uses)
-- `core::app::board_deliver::fn → board::deliver::fn` (uses)
-- `core::app::board_deliver::fn → board::events::Msg` (reads, uses)
-- `core::app::board_deliver::fn → board::ids::fn` (uses)
-- `core::app::board_deliver::fn → session::messages::fn` (uses)
-- `core::app::board_deliver::fn → setup::state::State` (reads)
-- `core::app::branch::fn → docs::tree::worktree::fn` (uses)
-- `core::app::branch::fn → setup::state::State` (reads)
-- `core::app::branch::fn → setup::state::LastDoc` (uses)
-- `core::app::chat::fn → agent::Attachment` (uses)
+- `core::app::base_pick::fn → text::git_ref::fn` (uses)
+- `core::app::board_deliver::fn → text::session_ids::fn` (uses)
+- `core::app::branch::fn → text::worktree::fn` (uses)
 - `core::app::chat::fn → keys::Keymap` (reads)
 - `core::app::chat::fn → keys::pane::Pane` (uses)
-- `core::app::chat::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::chat::fn → setup::state::State` (reads)
 - `core::app::chat::fn → text::editor::date::DateKey` (uses)
+- `core::app::chat::fn → text::zendo_dir::fn` (uses)
 - `core::app::chat_keys::fn → keys::Keymap` (reads)
 - `core::app::chat_keys::fn → keys::act::resolve::fn` (uses)
-- `core::app::chat_keys::fn → setup::history::History` (reads)
-- `core::app::chat_keys::fn → setup::state::State` (reads)
 - `core::app::chat_view::ChatView → text::ink::Row` (has, uses)
 - `core::app::chat_view::ChatView → text::select::fn` (uses)
 - `core::app::chat_view::msg::Msg → text::ink::Row` (has)
 - `core::app::chip_keys::fn → keys::Keymap` (reads)
 - `core::app::cli::fn → keys::Keymap` (reads)
 - `core::app::cli::fn → keys::pane::Pane` (uses)
-- `core::app::cli::fn → session::keys::fn` (uses)
-- `core::app::cli::fn → session::messages::Message` (uses)
-- `core::app::cli::fn → session::messages::fn` (uses)
-- `core::app::cli::fn → session::Command` (uses)
-- `core::app::cli::fn → session::fn` (uses)
-- `core::app::cli::fn → setup::state::State` (reads)
-- `core::app::cli::forks::fn → board::ids::fn` (uses)
-- `core::app::cli::forks::fn → setup::state::State` (reads)
-- `core::app::cmd::Cmd → docs::disk::Source` (has)
-- `core::app::cmd::Cmd → setup::config::repo_file::Sources` (has)
+- `core::app::cli::fn → text::terminal::fn` (uses)
+- `core::app::cli::forks::fn → text::session_ids::fn` (uses)
 - `core::app::cmd::Cmd → text::decor::run::Highlight` (has)
-- `core::app::cmd::SafeCmd → telemetry::Event` (has)
-- `core::app::cmd::fn → setup::state::State` (reads)
-- `core::app::cmd::setting::Setting → setup::config::UserConfig` (reads, uses)
-- `core::app::code_nav::comments::fn → lsp::client::Answer` (uses)
 - `core::app::code_nav::comments::fn → text::code::fn` (uses)
 - `core::app::code_nav::comments::fn → text::link_ref::fn` (uses)
 - `core::app::code_nav::comments::fn → text::select::fn` (uses)
 - `core::app::code_nav::hover::fn → keys::pane::Pane` (uses)
-- `core::app::code_nav::hover::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::hover::fn → lsp::client::Answer` (uses)
 - `core::app::code_nav::hover::fn → text::editor::fn` (uses)
 - `core::app::code_nav::hover::fn → text::select::Region` (uses)
 - `core::app::code_nav::hover::fn → text::select::fn` (uses)
@@ -1148,27 +1182,14 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::fn → keys::Keymap` (reads)
 - `core::app::code_nav::fn → keys::pane::Pane` (uses)
 - `core::app::code_nav::fn → keys::act::resolve::fn` (uses)
-- `core::app::code_nav::fn → lsp::answers::Place` (reads, uses)
-- `core::app::code_nav::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::fn → lsp::symbols::Symbol` (reads, uses)
 - `core::app::code_nav::fn → text::select::fn` (uses)
-- `core::app::code_nav::occurrences::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::occurrences::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::search::fn → lsp::answers::Place` (reads, uses)
-- `core::app::code_nav::search::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::search::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::search::fn → lsp::symbols::Symbol` (uses)
-- `core::app::code_nav::search::fn → setup::state::State` (reads)
-- `core::app::cli::codex_hooks::fn → session::codex_hooks::fn` (uses)
+- `core::app::cli::codex_hooks::fn → text::codex_hooks::fn` (uses)
 - `core::app::cli::codex_keys::fn → keys::Keymap` (reads)
-- `core::app::conflict::fn → docs::disk::Stamp` (uses)
 - `core::app::conflict::fn → keys::Keymap` (reads)
 - `core::app::count::fn → keys::pane::Pane` (uses)
 - `core::app::count::fn → responsiveness::Work` (uses)
 - `core::app::count::fn → responsiveness::Stamp` (uses)
 - `core::app::count::fn → responsiveness::Responsiveness` (reads)
-- `core::app::count::fn → telemetry::Trigger` (uses)
 - `core::app::count::fn → text::select::Region` (uses)
 - `core::app::cursor_map::fn → text::align::fn` (uses)
 - `core::app::date_keys::fn → keys::Keymap` (reads)
@@ -1177,103 +1198,56 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::decor_ask::fn → text::decor::fn` (uses)
 - `core::app::decor_ask::fn → text::decor::run::Highlight` (uses)
 - `core::app::delta::fn → text::decor::delta::DiffAsk` (uses)
-- `core::app::events::fn → agent::Event` (uses)
-- `core::app::events::fn → setup::state::State` (reads)
 - `core::app::field_keys::fn → keys::Keymap` (reads)
 - `core::app::field_keys::fn → keys::pane::Pane` (uses)
 - `core::app::field_keys::fn → text::field::Typed` (uses)
-- `core::app::files::fn → docs::disk::Look` (uses)
-- `core::app::files::fn → docs::disk::Seen` (reads, uses)
-- `core::app::files::fn → setup::state::State` (reads)
+- `core::app::files::fn → text::note_names::fn` (uses)
 - `core::app::files_apply::fn → keys::Keymap` (reads)
-- `core::app::files_apply::fn → setup::state::State` (reads)
-- `core::app::find::fn → docs::find_rules::FindRules` (uses)
 - `core::app::find::fn → keys::Keymap` (reads)
 - `core::app::find::fn → keys::act::resolve::fn` (uses)
-- `core::app::find::fn → lsp::symbols::Symbol` (uses)
-- `core::app::find::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::find::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::find::fn → setup::state::State` (reads)
-- `core::app::find::fn → setup::state::Opened` (uses)
-- `core::app::fit::fn → setup::state::State` (reads)
 - `core::app::fit::fn → text::decor::Decor` (uses)
 - `core::app::fit::model::fn → text::markdown::Mark` (uses)
 - `core::app::fit::model::fn → text::windows::fn` (uses)
 - `core::app::float::fn → keys::Keymap` (reads)
 - `core::app::float::fn → keys::pane::Pane` (uses)
-- `core::app::forks::io::fn → board::ids::fn` (uses)
-- `core::app::forks::fn → board::ids::fn` (uses)
-- `core::app::forks::fn → setup::state::State` (reads)
-- `core::app::fresh::fn → setup::state::State` (reads)
+- `core::app::forks::io::fn → text::session_ids::fn` (uses)
+- `core::app::forks::fn → text::session_ids::fn` (uses)
 - `core::app::chat_view::frozen::Live → text::ink::Row` (has)
 - `core::app::hold::fn → keys::Keymap` (reads)
 - `core::app::hold::fn → keys::pane::Pane` (uses)
-- `core::app::info::fn → docs::notes::Note` (uses)
-- `core::app::info::fn → session::Command` (uses)
-- `core::app::info::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::info::fn → setup::config::profile::Profile` (uses)
-- `core::app::info::fn → setup::config::profile::fn` (uses)
-- `core::app::info::fn → setup::config::profile::Names` (uses)
-- `core::app::info::fn → setup::state::State` (reads)
 - `core::app::info::fn → text::code::fn` (uses)
 - `core::app::input::fn → keys::key::Key` (uses)
 - `core::app::input::fn → keys::Keymap` (reads)
 - `core::app::input::fn → keys::pane::Pane` (uses)
 - `core::app::input::fn → keys::act::resolve::fn` (uses)
-- `core::app::input::fn → setup::state::State` (reads)
-- `core::app::jumps::fn → setup::state::LastDoc` (uses)
 - `core::app::library::fn → text::shared::Shared` (uses)
 - `core::app::link_open::fn → keys::pane::Pane` (uses)
-- `core::app::link_open::fn → lsp::client::Kind` (uses)
-- `core::app::link_open::fn → setup::state::State` (reads)
-- `core::app::lsp::fn → lsp::client::Kind` (uses)
-- `core::app::lsp::fn → lsp::entry::fn` (uses)
-- `core::app::lsp::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::lsp::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::lsp::fn → setup::state::State` (reads)
 - `core::app::App → keys::Keymap` (has)
 - `core::app::App → responsiveness::Responsiveness` (has)
-- `core::app::App → setup::state::State` (has)
 - `core::app::modes::fn → keys::Keymap` (reads)
-- `core::app::modes::fn → setup::state::State` (reads)
 - `core::app::mouse::fn → keys::pane::Pane` (uses)
-- `core::app::mouse::fn → setup::state::State` (reads)
 - `core::app::mouse::fn → text::select::Region` (uses)
 - `core::app::mouse::fn → text::select::fn` (uses)
 - `core::app::mouse::fn → text::select::Selection` (uses)
 - `core::app::mouse::buttons::fn → keys::pane::Pane` (uses)
 - `core::app::music::fn → keys::Keymap` (reads)
 - `core::app::music::fn → keys::pane::Pane` (uses)
-- `core::app::music::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::new::Saved → setup::state::State` (has)
 - `core::app::new::Saved → text::loglets::Loglets` (has)
-- `core::app::new::fn → agent::api::Api` (uses)
 - `core::app::new::fn → responsiveness::Responsiveness` (uses)
-- `core::app::new::fn → setup::answers::fn` (uses)
-- `core::app::new::fn → setup::codex_trust::fn` (uses)
-- `core::app::new::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::new::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::new::fn → setup::config::profile::fn` (uses)
-- `core::app::new::fn → setup::state::State` (reads)
+- `core::app::new::fn → text::answers::fn` (uses)
 - `core::app::new::Facts → text::editor::date::DateFormat` (has)
 - `core::app::new::Machine → text::editor::date::DateFormat` (has)
-- `core::app::note_tabs::fn → docs::disk::Source` (uses)
-- `core::app::note_tabs::fn → setup::state::State` (reads, uses)
-- `core::app::note_tabs::fn → setup::state::LastDoc` (uses)
 - `core::app::input::overlay_keys::fn → keys::Keymap` (reads)
 - `core::app::input::overlay_keys::fn → keys::pane::Pane` (uses)
-- `core::app::overlays::fn → setup::state::State` (reads)
 - `core::app::cmd::own_text::OwnText → text::loglets::Loglets` (has)
 - `core::app::questions::fn → keys::Keymap` (reads)
 - `core::app::read::fn → keys::pane::Pane` (uses)
-- `core::app::read::fn → setup::state::State` (reads)
 - `core::app::read::large::fn → text::windows::fn` (uses)
 - `core::app::read::large::fn → text::windows::Shape` (uses)
-- `core::app::rekey::fn → setup::config::agent_env::AgentEnv` (reads)
 - `core::app::say::fn → text::code::fn` (uses)
-- `core::app::selection::fn → docs::search::fn` (uses)
 - `core::app::selection::fn → keys::Keymap` (reads)
 - `core::app::selection::fn → keys::pane::Pane` (uses)
+- `core::app::selection::fn → text::find_member::fn` (uses)
 - `core::app::selection::fn → text::select::Region` (uses)
 - `core::app::selection::fn → text::select::Selection` (reads, uses)
 - `core::app::shown::Shown → keys::Keymap` (has, uses)
@@ -1283,126 +1257,61 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::shown::Shown → text::ink::Row` (has, uses)
 - `core::app::shown::Shown → text::markdown::fn` (uses)
 - `core::app::shown::fn → text::ink::Row` (uses)
-- `core::app::side_chat::fn → setup::state::State` (reads)
-- `core::app::side_info::fn → setup::state::State` (reads)
 - `core::app::spec::fn → keys::Keymap` (reads)
 - `core::app::spec::fn → keys::pane::Pane` (uses)
-- `core::app::spec::fn → setup::state::State` (reads)
 - `core::app::step::fn → keys::Keymap` (reads)
-- `core::app::steps::fn → docs::disk::Source` (uses)
-- `core::app::steps::fn → setup::state::State` (reads)
-- `core::app::sub::Sub → docs::disk::Look` (has)
-- `core::app::sub::Sub → docs::tree::scan::Scan` (has)
 - `core::app::syntax_question::fn → keys::Keymap` (reads)
-- `core::app::syntax_question::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::syntax_question::fn → setup::config::UserConfig` (reads, uses)
 - `core::app::tab::fn → keys::pane::Pane` (uses)
-- `core::app::note_tabs::colors::fn → setup::state::State` (reads)
 - `core::app::tab::model::TabRun → keys::pane::Pane` (uses)
 - `core::app::tab::model::Msg → keys::pane::Pane` (has)
-- `core::app::target::Target → docs::tree::View` (has)
 - `core::app::target::Target → text::select::Region` (has)
 - `core::app::target::Pointed → text::select::Region` (uses)
 - `core::app::tasks::fn → text::markdown::blocks::fn` (uses)
 - `core::app::tasks::fn → text::select::fn` (uses)
 - `core::app::terminal::fn → keys::Keymap` (reads)
 - `core::app::terminal::fn → keys::pane::Pane` (uses)
-- `core::app::terminal::fn → session::keys::fn` (uses)
-- `core::app::terminal::fn → session::output::Output` (reads, uses)
-- `core::app::terminal::fn → session::shells::fn` (uses)
-- `core::app::terminal_mouse::fn → session::keys::fn` (uses)
-- `core::app::terminal_mouse::fn → session::mouse::fn` (uses)
+- `core::app::terminal::fn → text::terminal::fn` (uses)
 - `core::app::terminal_mouse::fn → text::select::Region` (uses)
 - `core::app::terminal_mouse::fn → text::select::Selection` (uses)
+- `core::app::terminal_mouse::fn → text::terminal::fn` (uses)
 - `core::app::tips::fn → keys::Keymap` (reads)
-- `core::app::tips::fn → setup::config::agent_env::AgentEnv` (reads)
 - `core::app::chat_view::transcript::Transcript → text::boxtable::fn` (uses)
 - `core::app::chat_view::transcript::Transcript → text::softstop::Dir` (uses)
 - `core::app::chat_view::transcript::Transcript → text::softstop::SoftStop` (has, reads)
 - `core::app::chat_view::transcript::Table → text::boxtable::Range` (has)
-- `core::app::tree::fn → docs::tree::View` (uses)
 - `core::app::tree::fn → keys::Keymap` (reads)
 - `core::app::tree::fn → keys::pane::Pane` (uses)
-- `core::app::tree::fn → setup::state::State` (reads)
 - `core::app::undo::fn → keys::Keymap` (reads)
 - `core::app::undo::fn → keys::pane::Pane` (uses)
-- `core::app::version::fn → docs::disk::Source` (uses)
-- `core::app::version::fn → docs::tree::worktree::fn` (uses)
-- `core::app::version::fn → setup::state::State` (reads)
-- `core::app::version::fn → setup::state::LastDoc` (uses)
-- `core::app::wake::fn → session::State` (uses)
-- `core::app::wake::fn → session::fn` (uses)
+- `core::app::version::fn → text::paths::fn` (uses)
+- `core::app::version::fn → text::worktree::fn` (uses)
 - `core::app::watch_limit::fn → keys::Keymap` (reads)
-- `core::app::work::fn → docs::tree::worktree::fn` (uses)
-- `core::app::work::fn → setup::state::State` (reads)
-- `core::app::work::fn → setup::state::Snapshot` (uses)
-- `core::app::work::fn → setup::state::fn` (uses)
 - `core::app::work::fn → text::decor::delta::DeltaText` (uses)
-- `core::app::work::meta::fn → agent::Cmd` (uses)
-- `core::app::work::names::fn → setup::state::State` (reads)
-- `core::app::work::recap::fn → agent::Cmd` (uses)
-- `core::app::work::recap::fn → setup::state::State` (reads)
-- `core::app::work::recap::fn → setup::state::Recap` (uses)
-- `core::app::work::review::fn → agent::Cmd` (uses)
+- `core::app::work::fn → text::fnv::fn` (uses)
+- `core::app::work::fn → text::worktree::fn` (uses)
+- `core::app::work::meta::fn → text::fnv::fn` (uses)
+- `core::app::work::recap::fn → text::fnv::fn` (uses)
 - `core::app::work::review::fn → keys::Keymap` (reads)
 - `core::app::work::review::fn → keys::pane::Pane` (uses)
-- `core::app::work::title::fn → docs::notes::fn` (uses)
+- `core::app::work::review::fn → text::fnv::fn` (uses)
+- `core::app::work::title::fn → text::fnv::fn` (uses)
+- `core::app::work::title::fn → text::note_names::fn` (uses)
 - `core::app::worktree::fn → keys::Keymap` (reads)
 - `core::app::worktree::fn → keys::pane::Pane` (uses)
-- `core::app::worktree::fn → session::State` (uses)
-- `core::app::worktree::fn → setup::state::State` (reads)
+- `core::app::worktree::fn → text::fnv::fn` (uses)
 - `core::app::write::fn → keys::Keymap` (reads)
 - `core::app::write::fn → keys::act::resolve::fn` (uses)
 - `core::app::write::fn → text::code::fn` (uses)
 - `core::app::write_large::fn → keys::act::resolve::fn` (uses)
 - `core::app::write_rows::RowSpan → text::editor::fn` (uses)
-- `core::background::Background → procs::Proc` (uses)
-- `core::background::Background → procs::fn` (uses)
-- `core::background::Background → session::fn` (uses)
-- `core::background::Msg → procs::Proc` (has)
+- `core::base_pick::BasePick → text::git_ref::fn` (uses)
 - `core::base_pick::fn → text::field::Field` (reads)
 - `core::base_pick::fn → text::field::Typed` (uses)
 - `core::base_pick::window::Window → text::field::Field` (has, reads, uses)
-- `core::board_link::cmd::BoardAsk → board::events::Event` (has, uses)
-- `core::board_link::cmd::Again → board::events::Event` (has)
-- `core::board_link::msg::Msg → board::events::Line` (has)
-- `core::board_link::msg::Out → board::events::Msg` (has)
-- `core::board_link::BoardWatch → board::beats::SessionInfo` (has)
-- `core::board_link::BoardLink → board::events::Msg` (uses)
-- `core::board_link::BoardLink → board::events::How` (uses)
-- `core::board_link::BoardLink → board::events::Event` (uses)
-- `core::board_link::BoardLink → board::fn` (uses)
-- `core::board_link::BoardLink → board::state::State` (has, reads, uses)
-- `core::board_link::BoardLink → board::state_posts::End` (uses)
-- `core::chat_input::cmd::News → docs::disk::Opened` (has)
-- `core::chat_input::composer::Composer → agent::Attachment` (has, uses)
-- `core::chat_input::composer::Composer → agent::Command` (uses)
-- `core::chat_input::composer::Composer → docs::disk::Opened` (uses)
-- `core::chat_input::composer::Composer → setup::history::Sent` (reads, uses)
-- `core::chat_input::composer::Composer → setup::history::SavedChip` (uses)
-- `core::chat_input::composer::Composer → setup::state::InputDraft` (reads, uses)
-- `core::chat_input::composer::Composer → setup::state::DraftChip` (uses)
 - `core::chat_input::composer::Composer → text::edit::fn` (uses)
 - `core::chat_input::composer::Composer → text::editor::Editor` (has, reads, uses)
-- `core::chat_input::composer_msg::Msg → agent::Attachment` (has)
-- `core::chat_input::composer_msg::Msg → agent::Command` (has)
-- `core::chat_input::composer_msg::Msg → setup::state::InputDraft` (has)
 - `core::chat_input::composer_msg::Msg → text::editor::date::DateKey` (has)
-- `core::chat_input::composer_msg::Out → agent::Attachment` (has)
-- `core::chat_input::pane::ChatPane → agent::Attachment` (uses)
-- `core::chat_input::pane::ChatPane → agent::Command` (has, uses)
-- `core::chat_input::pane::ChatPane → setup::state::InputDraft` (has, uses)
-- `core::chat_input::pane::Msg → agent::Command` (has)
-- `core::chat_input::pane::Msg → setup::state::InputDraft` (has)
-- `core::chat_input::composer::slash::Slash → agent::Command` (has)
-- `core::chat_input::composer::slash::fn → agent::Command` (uses)
-- `core::chat_input::window::Msg → docs::disk::Opened` (has)
-- `core::chat_input::EditMsg → setup::history::Sent` (has)
 - `core::chat_input::EditMsg → text::editor::date::DateFormat` (has)
-- `core::conflicts::explain::Light → agent::api::Api` (has)
-- `core::conflicts::Cmd → agent::api::Api` (has)
-- `core::conflicts::Conflicts → docs::disk::Stamp` (has, uses)
-- `core::conflicts::Msg → docs::disk::Stamp` (has)
 - `core::docs::large::answer::fn → text::windows::Kind` (uses)
 - `core::docs::large::answer::fn → text::windows::Read` (reads, uses)
 - `core::docs::large::answer::fn → text::windows::Windows` (uses)
@@ -1425,9 +1334,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::large::LargeCmd → text::windows::Read` (has)
 - `core::docs::large::News → text::windows::Read` (has)
 - `core::docs::loads::Loads → text::shared::Shared` (has, uses)
-- `core::docs::loads::fn → docs::notes::Note` (uses)
 - `core::docs::loads::fn → text::shared::Shared` (uses)
-- `core::docs::Docs → docs::notes::Note` (uses)
 - `core::docs::Docs → text::markdown::kept::Kept` (uses)
 - `core::docs::Docs → text::merge3::fn` (uses)
 - `core::docs::Docs → text::shared::Shared` (uses)
@@ -1465,41 +1372,15 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::editor::Out → text::shared::Shared` (has)
 - `core::editor::fn → text::edit::fn` (uses)
 - `core::editor::fn → text::editor::Editor` (uses)
-- `core::find::cmd::WorkerCmd → docs::grep::Ask` (has)
-- `core::find::cmd::WorkerCmd → docs::grep::DirAsk` (has)
-- `core::find::cmd::WorkerCmd → setup::config::repo_file::Sources` (has)
-- `core::find::list::fn → docs::find_member::fn` (uses)
-- `core::find::list::fn → docs::find_rules::Order` (uses)
-- `core::find::msg::Msg → docs::find_rules::FindRules` (has)
-- `core::find::msg::Msg → lsp::symbols::Symbol` (has)
-- `core::find::msg::Msg → setup::config::repo_file::Sources` (has)
-- `core::find::msg::News → docs::grep::Out` (has)
-- `core::find::msg::News → docs::notes::Note` (has)
+- `core::find::list::fn → text::find_member::fn` (uses)
 - `core::find::msg::News → text::markdown::kept::Kept` (has)
-- `core::find::msg::Out → lsp::symbols::Symbol` (has)
 - `core::find::msg::Out → text::field::Typed` (has)
-- `core::find::query::fn → docs::grep::fn` (uses)
-- `core::find::rank::Searched → docs::grep::Ask` (has)
-- `core::find::symbols::Symbols → lsp::symbols::Symbol` (has, uses)
-- `core::find::symbols::Msg → lsp::symbols::Symbol` (has)
+- `core::find::query::fn → text::find_member::fn` (uses)
 - `core::find::view::View → text::field::Field` (has)
-- `core::find::view::Preview → docs::notes::Note` (has)
 - `core::find::view::Preview → text::markdown::kept::Kept` (has)
-- `core::find::view::Tab → lsp::symbols::Symbol` (has)
-- `core::find::FindItem → docs::grep::Snippet` (has)
-- `core::find::Find → docs::find_member::fn` (uses)
-- `core::find::Find → docs::find_rules::Order` (has, reads, uses)
-- `core::find::Find → docs::find_rules::FindRules` (has, reads, uses)
-- `core::find::Find → docs::grep::fn` (uses)
-- `core::find::Find → docs::grep::Snippet` (uses)
-- `core::find::Find → docs::grep::Hit` (has, uses)
-- `core::find::Find → docs::grep::Ask` (uses)
-- `core::find::Find → docs::grep::DirAsk` (uses)
-- `core::find::Find → docs::grep::Out` (uses)
-- `core::find::Find → docs::notes::Note` (has, uses)
-- `core::find::Find → docs::search::fn` (uses)
 - `core::find::Find → text::code_kinds::CodeKinds` (has, uses)
 - `core::find::Find → text::field::Field` (has, reads, uses)
+- `core::find::Find → text::find_member::fn` (uses)
 - `core::find::Find → text::markdown::kept::Kept` (has, uses)
 - `core::help::KeyHelp → keys::pane::Pane` (has, uses)
 - `core::help::Msg → keys::pane::Pane` (has)
@@ -1513,46 +1394,16 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::key_seq::fn → keys::key::Key` (uses)
 - `core::key_seq::fn → keys::Keymap` (uses)
 - `core::key_seq::fn → keys::pane::Pane` (uses)
-- `core::library::disk::Watch → docs::disk::Stamp` (uses)
-- `core::library::msg::Msg → docs::disk::Look` (has)
-- `core::library::msg::Msg → docs::disk::Seen` (has)
-- `core::library::msg::Msg → docs::disk::StructureNow` (has)
-- `core::library::msg::Msg → docs::notes::Note` (has)
 - `core::library::msg::Msg → text::shared::Shared` (has)
-- `core::library::msg::Cmd → docs::disk::Look` (has)
 - `core::library::msg::Cmd → text::shared::Shared` (has)
-- `core::library::msg::News → docs::disk::Seen` (has)
-- `core::library::msg::News → docs::notes::Note` (has)
 - `core::library::msg::News → text::markdown::kept::Kept` (has)
 - `core::library::msg::News → text::shared::Shared` (has)
 - `core::library::out::Out → text::field::Typed` (has)
-- `core::library::peek::Peek → docs::notes::Note` (has, uses)
-- `core::library::peek::Msg → docs::notes::Note` (has)
 - `core::library::prompt::FilePrompt → text::field::Field` (has, uses)
 - `core::library::prompt::fn → text::field::Field` (uses)
-- `core::library::Library → docs::disk::Look` (uses)
-- `core::library::Library → docs::disk::Seen` (reads, uses)
-- `core::library::Library → docs::disk::StructureNow` (reads, uses)
-- `core::library::Library → docs::notes::Note` (has, reads, uses)
-- `core::library::Library → docs::notes::Store` (has, reads, uses)
-- `core::library::Library → docs::notes::fn` (uses)
-- `core::library::Library → docs::structure::fn` (uses)
-- `core::library::Library → docs::structure::Structure` (has, uses)
-- `core::library::Library → docs::tree::worktree::fn` (uses)
-- `core::library::Library → setup::state::fn` (uses)
+- `core::library::Library → text::note_names::fn` (uses)
 - `core::library::Library → text::shared::Shared` (uses)
-- `core::link::cmd::Cmd → agent::api::Api` (has)
-- `core::link::cmd::Cmd → agent::Cmd` (has)
-- `core::link::cmd::Find → setup::config::profile::Kind` (has)
-- `core::link::cmd::News → agent::api::Api` (has)
-- `core::link::view::View → agent::api::Api` (has)
-- `core::link::AgentLink → agent::Attachment` (uses)
-- `core::link::AgentLink → agent::Cmd` (uses)
-- `core::link::ApiState → agent::api::Api` (has)
-- `core::link::Msg → agent::Attachment` (has)
-- `core::link::Msg → agent::Cmd` (has)
-- `core::link::Msg → setup::config::profile::Kind` (has)
-- `core::link::Out → agent::api::Api` (has)
+- `core::library::Library → text::worktree::fn` (uses)
 - `core::link_open::LinkAsk → text::link_ref::Target` (uses)
 - `core::link_open::LinkAsk → text::link_ref::Found` (has, uses)
 - `core::link_open::fn → text::link_ref::Found` (uses)
@@ -1565,28 +1416,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::logs::Msg → text::loglet::Loglet` (has)
 - `core::logs::Msg → text::loglets::Loglets` (has)
 - `core::logs::Msg → text::shared::Shared` (has)
-- `core::lsp::msgs::LspCmd → lsp::entry::Language` (has)
-- `core::lsp::msgs::Looked → lsp::choice::Choice` (uses)
-- `core::lsp::msgs::Looked → lsp::choice::Listed` (has, uses)
-- `core::lsp::msgs::Msg → lsp::client::Kind` (has)
-- `core::lsp::msgs::Out → lsp::client::Answer` (has)
-- `core::lsp::shows::fn → lsp::entry::Language` (reads, uses)
-- `core::lsp::fn → lsp::client::Limits` (uses)
-- `core::lsp::Wanted → lsp::client::Limits` (has)
-- `core::lsp::Want → lsp::client::Kind` (uses)
-- `core::lsp::Lsp → lsp::client::Cmd` (uses)
-- `core::lsp::Lsp → lsp::client::Answer` (uses)
-- `core::lsp::Lsp → lsp::entry::Language` (has, uses)
-- `core::lsp::Lsp → lsp::entry::fn` (uses)
 - `core::nav::hover::Shown → text::ink::Row` (has)
-- `core::nav::occ::Occ → lsp::symbols::Access` (uses)
-- `core::nav::occ::Occ → lsp::symbols::Occurrence` (uses)
-- `core::nav::occ::Msg → lsp::symbols::Occurrence` (has)
-- `core::nav::Nav → lsp::client::Kind` (uses)
-- `core::nav::Asked → lsp::client::Kind` (has)
-- `core::nav::Landed → lsp::symbols::CallItem` (has)
-- `core::nav::Msg → lsp::client::Kind` (has)
-- `core::nav::Out → lsp::client::Kind` (has)
 - `core::pointer::msg::Msg → text::select::Selection` (has)
 - `core::pointer::msg::Cmd → text::select::Selection` (has)
 - `core::pointer::msg::Out → text::select::Selection` (has)
@@ -1598,9 +1428,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::rekey::hints::fn → keys::Keymap` (uses)
 - `core::rekey::hints::fn → keys::pane::Pane` (uses)
 - `core::rekey::hints::fn → keys::seq::KeySeq` (uses)
-- `core::rekey::msg::Msg → agent::api::Api` (has)
 - `core::rekey::msg::KeysNow → keys::Keymap` (has)
-- `core::rekey::msg::Cmd → agent::api::Api` (has)
 - `core::rekey::msg::Cmd → keys::seq::KeySeq` (has)
 - `core::rekey::msg::Out → keys::Keymap` (has)
 - `core::rekey::view::fn → keys::Keymap` (uses)
@@ -1611,48 +1439,32 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::rekey::FloatButton → keys::seq::KeySeq` (has)
 - `core::rekey::KeyFloat → keys::key::Key` (has, uses)
 - `core::rekey::KeyFloat → keys::seq::KeySeq` (has, uses)
-- `core::rekey::Rekey → agent::api::Api` (has, uses)
 - `core::rekey::Rekey → keys::free::Clash` (uses)
 - `core::rekey::Rekey → keys::free::fn` (uses)
 - `core::rekey::Rekey → keys::key::Key` (uses)
 - `core::rekey::Rekey → keys::Keymap` (reads, uses)
 - `core::rekey::Rekey → keys::seq::KeySeq` (uses)
-- `core::rekey::Rekey → setup::config::profile::Names` (uses)
 - `core::shared::base_hash::BaseHash → text::shared::Shared` (has, uses)
-- `core::shared::base_hash::fn → docs::notes::sums::fn` (uses)
+- `core::shared::base_hash::fn → text::note_hash::fn` (uses)
+- `core::shared::board::compact::fn → text::session_ids::fn` (uses)
+- `core::shared::board::deliver::fn → text::session_ids::fn` (uses)
+- `core::shared::board::events::Msg → text::session_ids::fn` (uses)
+- `core::shared::board::state::State → text::session_ids::fn` (uses)
+- `core::shared::find_grep::Ask → text::find_member::fn` (uses)
+- `core::shared::find_grep::Ask → text::find_member::PathQuery` (uses)
+- `core::shared::find_grep::Out → text::code_kinds::CodeKinds` (has)
+- `core::shared::note::Note → text::note_hash::fn` (uses)
+- `core::shared::note::Note → text::note_names::fn` (uses)
+- `core::shared::note::Note → text::shared::Shared` (has, reads, uses)
+- `core::shared::settings::Settings → keys::Keymap` (has)
+- `core::shared::telemetry::Event → keys::pane::Pane` (has)
+- `core::shared::tree::Tree → text::field::Field` (has)
+- `core::shared::tree::Tree → text::git_ref::fn` (uses)
 - `core::shared::wrap::fn → text::code::fn` (uses)
-- `core::shared::ToolUse → agent::ToolState` (has)
-- `core::shared::ToolUse → agent::ToolInfo` (has)
-- `core::shared::Outgoing → agent::Attachment` (has)
-- `core::shared::Chip → agent::Attachment` (has)
-- `core::shared::Ask → agent::questions::Question` (has, uses)
-- `core::shared::Ask → agent::questions::Pick` (has, uses)
-- `core::shared::Programs → session::Command` (has)
-- `core::side_chats::forks::ForkEdit → agent::Choice` (has)
-- `core::side_chats::names::fn → board::ids::fn` (uses)
-- `core::side_chats::Side → board::ids::fn` (uses)
-- `core::side_chats::SideChats → board::ids::fn` (uses)
-- `core::tabs::Tabs → setup::state::LastDoc` (has, reads, uses)
-- `core::tabs::SessionMsg → setup::state::LastDoc` (has)
-- `core::tabs::history::History → setup::state::LastDoc` (uses)
-- `core::tabs::saved::Saved → setup::state::LastDoc` (has)
-- `core::tabs::saved::Visit → setup::state::LastDoc` (has)
-- `core::terms_io::terminals::Slot → session::facts::Fact` (has)
-- `core::terms_io::terminals::Slot → session::facts::Snap` (has)
-- `core::terms_io::terminals::Terminals → session::facts::Fact` (uses)
-- `core::terms_io::terminals::Terminals → session::facts::News` (reads, uses)
-- `core::terms_io::terminals::Terminals → session::facts::Snap` (uses)
-- `core::terms_io::terminals::Terminals → session::messages::Message` (has, uses)
-- `core::terms_io::terminals::Terminals → session::Command` (has, uses)
-- `core::terms_io::terminals::Terminals → session::State` (uses)
-- `core::terms_io::terminals::Terminals → session::fn` (uses)
-- `core::terms_io::terminals::Terminals → session::output::Output` (uses)
-- `core::terms_io::terminals::Terminals → session::shells::fn` (uses)
-- `core::terms_io::TermCmd → session::Command` (has)
-- `core::terms_io::Msg → session::Command` (has)
-- `core::terms_io::News → session::facts::News` (has)
-- `core::terms_io::News → session::facts::Snap` (has)
-- `core::terms_io::Said → session::messages::Message` (has)
+- `core::side_chats::names::fn → text::session_ids::fn` (uses)
+- `core::side_chats::Side → text::session_ids::fn` (uses)
+- `core::side_chats::SideChats → text::session_ids::fn` (uses)
+- `core::terms_io::terminals::Terminals → text::terminal::fn` (uses)
 - `core::transcript::lay::fn → text::decor::chat::Code` (uses)
 - `core::transcript::lay::fn → text::ink::Hue` (uses)
 - `core::transcript::lay::fn → text::ink::Ink` (uses)
@@ -1665,8 +1477,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::transcript::lay::ItemInks → text::decor::chat::Code` (has, reads)
 - `core::transcript::lay::ItemInks → text::decor::paint::Lit` (uses)
 - `core::transcript::lay::ItemInks → text::ink::Row` (has, uses)
-- `core::transcript::lay::after::fn → agent::ToolInfo` (reads)
-- `core::transcript::lay::after::fn → session::State` (uses)
 - `core::transcript::lay::after::fn → text::ink::Hue` (uses)
 - `core::transcript::lay::after::fn → text::ink::Ink` (uses)
 - `core::transcript::lay::after::fn → text::ink::fn` (uses)
@@ -1682,54 +1492,26 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::transcript::lay::questions::fn → text::ink::Ink` (uses)
 - `core::transcript::lay::questions::fn → text::ink::Row` (uses)
 - `core::transcript::lay::questions::fn → text::markdown::wrap::fn` (uses)
-- `core::transcript::lay::steps::fn → agent::ToolState` (reads, uses)
-- `core::transcript::lay::steps::fn → agent::ToolInfo` (reads)
 - `core::transcript::lay::steps::fn → text::ink::Hue` (uses)
 - `core::transcript::lay::steps::fn → text::ink::Ink` (uses)
 - `core::transcript::lay::steps::fn → text::ink::Row` (uses)
 - `core::transcript::lay::steps::fn → text::markdown::wrap::fn` (uses)
-- `core::transcript::Msg → session::messages::Message` (has)
-- `core::transcript::Out → agent::Attachment` (has)
-- `core::transcript::Out → agent::questions::Pick` (has)
-- `core::transcript::cli::fn → agent::ToolState` (uses)
-- `core::transcript::cli::fn → session::messages::Message` (uses)
-- `core::transcript::cli::fn → session::messages::fn` (uses)
-- `core::transcript::tools::fn → agent::ToolState` (uses)
-- `core::tree::msg::Msg → docs::tree::View` (has)
-- `core::tree::msg::Out → docs::disk::StructureNow` (has)
 - `core::tree::msg::Out → text::field::Typed` (has)
-- `core::tree::view::View → docs::tree::View` (has)
-- `core::tree::view::View → docs::tree::Row` (has)
-- `core::tree::view::View → docs::tree::scan::Scan` (has)
 - `core::tree::view::View → text::field::Field` (has)
-- `core::tree::FileTree → docs::disk::StructureNow` (reads, uses)
-- `core::tree::FileTree → docs::tree::Kind` (uses)
-- `core::tree::FileTree → docs::tree::View` (reads, uses)
-- `core::tree::FileTree → docs::tree::Row` (uses)
-- `core::tree::FileTree → docs::tree::Tree` (has, reads)
-- `core::tree::FileTree → docs::tree::scan::Scanned` (uses)
-- `core::tree::FileTree → docs::tree::worktree::ChangeKind` (uses)
 - `core::tree::FileTree → text::field::Field` (uses)
 - `core::tree::FileTree → text::field::Typed` (uses)
-- `core::tree::Cmd → docs::tree::scan::Scan` (has)
-- `core::tree::News → docs::disk::StructureNow` (has)
-- `core::tree::News → docs::tree::scan::Scanned` (has)
 - `core::ui::back_button::fn → text::select::Region` (uses)
 - `core::ui::caret::fn → keys::pane::Pane` (uses)
 - `core::ui::chat::fn → keys::Keymap` (reads)
 - `core::ui::chat::fn → keys::pane::Pane` (uses)
-- `core::ui::chat::fn → session::shells::fn` (uses)
-- `core::ui::chat::fn → setup::state::State` (reads)
 - `core::ui::chat::fn → text::select::Region` (uses)
+- `core::ui::chat::fn → text::terminal::fn` (uses)
 - `core::ui::chip_view::fn → text::editor::fn` (uses)
-- `core::ui::cli::fn → board::ids::fn` (uses)
 - `core::ui::cli::fn → keys::Keymap` (reads)
 - `core::ui::cli::fn → keys::pane::Pane` (uses)
-- `core::ui::cli::fn → session::State` (uses)
-- `core::ui::cli::fn → session::fn` (uses)
-- `core::ui::cli::fn → session::shells::fn` (uses)
 - `core::ui::cli::fn → text::decor::Decor` (uses)
 - `core::ui::cli::fn → text::select::Region` (uses)
+- `core::ui::cli::fn → text::session_ids::fn` (uses)
 - `core::ui::code_hover::fn → text::select::Region` (uses)
 - `core::ui::code_pane::fn → text::code::fn` (uses)
 - `core::ui::codex_trust::fn → keys::Keymap` (reads)
@@ -1740,20 +1522,15 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::find::fn → keys::pane::Pane` (uses)
 - `core::ui::find::fn → text::decor::Decor` (uses)
 - `core::ui::find_query::fn → keys::pane::Pane` (uses)
-- `core::ui::find_symbols::fn → lsp::symbols::Symbol` (reads, uses)
 - `core::ui::float::fn → keys::Keymap` (reads)
 - `core::ui::float::fn → keys::pane::Pane` (uses)
 - `core::ui::float::fn → text::editor::fn` (uses)
-- `core::ui::frame::Frame → docs::tree::View` (has)
 - `core::ui::frame::Frame → text::decor::Decor` (has, uses)
 - `core::ui::frame::Frame → text::select::Region` (has)
 - `core::ui::ink::fn → text::ink::Row` (uses)
-- `core::ui::layout::fn → docs::notes::Note` (reads, uses)
-- `core::ui::layout::fn → docs::notes::fn` (uses)
-- `core::ui::layout::fn → docs::tree::worktree::fn` (uses)
-- `core::ui::layout::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::ui::layout::fn → setup::state::State` (reads)
-- `core::ui::memo::fn → docs::notes::Note` (reads, uses)
+- `core::ui::layout::fn → text::note_names::fn` (uses)
+- `core::ui::layout::fn → text::worktree::fn` (uses)
+- `core::ui::memo::fn → text::counts::fn` (uses)
 - `core::ui::fn → text::decor::Decor` (uses)
 - `core::ui::fn → text::select::Selection` (uses)
 - `core::ui::overlay_keys::fn → keys::actions::fn` (uses)
@@ -1764,16 +1541,13 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::paint::fn → keys::Keymap` (reads)
 - `core::ui::paint::fn → keys::pane::Pane` (uses)
 - `core::ui::paint::fn → text::editor::fn` (uses)
-- `core::ui::read::fn → docs::notes::Note` (reads, uses)
-- `core::ui::read::fn → docs::notes::fn` (uses)
-- `core::ui::read::fn → docs::tree::worktree::fn` (uses)
 - `core::ui::read::fn → text::boxtable::fn` (uses)
+- `core::ui::read::fn → text::note_names::fn` (uses)
 - `core::ui::read::fn → text::select::Region` (uses)
-- `core::ui::read_head::fn → setup::state::State` (reads)
+- `core::ui::read::fn → text::worktree::fn` (uses)
 - `core::ui::read_hints::fn → keys::Keymap` (reads)
 - `core::ui::read_hints::fn → keys::pane::Pane` (uses)
 - `core::ui::read_large::fn → text::select::Region` (uses)
-- `core::ui::read_plan::fn → docs::notes::Note` (reads, uses)
 - `core::ui::read_plan::fn → text::decor::Decor` (uses)
 - `core::ui::read_plan::fn → text::editor::Editor` (uses)
 - `core::ui::read_window::ReadOf → text::decor::Decor` (has)
@@ -1787,20 +1561,11 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::rekey::fn → keys::pane::Pane` (uses)
 - `core::ui::rekey::fn → keys::seq::fn` (uses)
 - `core::ui::rekey::fn → keys::seq::KeySeq` (uses)
-- `core::ui::review::fn → docs::notes::Note` (reads, uses)
-- `core::ui::status::fn → docs::structure::fn` (uses)
-- `core::ui::status::fn → setup::state::State` (reads)
 - `core::ui::status::fn → text::editor::Editor` (uses)
 - `core::ui::status_keys::fn → keys::Keymap` (reads)
 - `core::ui::status_keys::fn → keys::pane::Pane` (uses)
 - `core::ui::thread::fn → text::decor::Decor` (uses)
-- `core::ui::tree::TreePlan → docs::tree::Row` (has)
-- `core::ui::tree::fn → docs::tree::View` (uses)
 - `core::ui::tree::fn → keys::pane::Pane` (uses)
-- `core::ui::tree::fn → setup::state::State` (reads)
-- `core::ui::tree_rows::fn → docs::tree::Kind` (uses)
-- `core::ui::tree_rows::fn → docs::tree::Row` (reads, uses)
-- `core::ui::tree_strip::fn → docs::tree::View` (uses)
 - `core::ui::watch_limit::fn → keys::Keymap` (reads)
 - `core::ui::watch_limit::fn → keys::pane::Pane` (uses)
 - `core::ui::write::fn → text::decor::Decor` (uses)
@@ -1824,16 +1589,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::write::write_window::fn → text::markdown::Rendered` (reads)
 - `core::ui::write::write_window::Part → text::markdown::kept::live::Live` (reads, uses)
 - `core::ui::write::write_window::Part → text::markdown::kept::view::BlockView` (reads, uses)
-- `core::work::label::fn → docs::tree::base::BaseSaid` (uses)
 - `core::work::msg::Msg → text::decor::delta::DiffAsk` (has)
 - `core::work::msg::Msg → text::decor::delta::DeltaText` (has)
-- `core::work::msg::News → docs::tree::base::AtBase` (has)
-- `core::work::msg::Cmd → docs::tree::base::Rev` (has)
 - `core::work::msg::Cmd → text::decor::delta::DiffAsk` (has)
 - `core::work::msg::Cmd → text::decor::delta::DeltaText` (has)
-- `core::work::msg::fn → docs::tree::base::Rev` (uses)
-- `core::work::Work → docs::tree::base::BaseSaid` (uses)
-- `core::work::Work → docs::tree::base::AtBase` (has, uses)
 - `core::work::Work → text::ink::Row` (has, uses)
 - `core::work::Work → text::markdown::fn` (uses)
 - `core::writes::base::Base → text::shared::Shared` (has)
@@ -1851,36 +1610,76 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `docs::delta::fn → text::markdown::wrap::fn` (uses)
 - `docs::disk::fn → atomic::in_place::fn` (uses)
 - `docs::disk::fn → atomic::lock::fn` (uses)
-- `docs::disk::fn → setup::doctor::fix::Problem` (uses)
+- `docs::disk::fn → core::shared::disk::StructureNow` (uses)
+- `docs::disk::fn → core::shared::disk::Source` (uses)
+- `docs::disk::fn → core::shared::disk::Opened` (uses)
+- `docs::disk::fn → core::shared::recap_input::RecapInput` (uses)
+- `docs::disk::fn → core::shared::structure::Structure` (uses)
 - `docs::disk::fn → setup::doctor::fix::fn` (uses)
-- `docs::disk::fn → setup::state::fn` (uses)
-- `docs::find_member::fn → text::code_kinds::CodeKinds` (uses)
-- `docs::grep::Out → text::code_kinds::CodeKinds` (has)
-- `docs::notes::Note → text::shared::Shared` (has, reads, uses)
+- `docs::disk::fn → setup::doctor::fix::Problem` (uses)
+- `docs::disk::fn → text::fnv::fn` (uses)
+- `docs::disk::fn → text::worktree::fn` (uses)
 - `docs::notes::fn → atomic::lock::fn` (uses)
+- `docs::notes::fn → core::shared::note::Note` (uses)
 - `docs::notes::fn → repo::fn` (uses)
-- `docs::notes::sums::fn → setup::state::fn` (uses)
-- `docs::tree::Tree → core::base_pick::git::Found` (uses)
-- `docs::tree::Tree → text::field::Field` (has)
+- `docs::search::fn → core::shared::note::Note` (uses)
+- `docs::search::fn → text::find_member::fn` (uses)
+- `docs::search_lines::fn → core::shared::note::Note` (uses)
+- `docs::search_lines::fn → text::find_member::fn` (uses)
+- `docs::structure::check::fn → core::shared::structure::Structure` (reads, uses)
+- `docs::structure::check::fn → core::shared::structure::fn` (uses)
+- `docs::structure::check::Report → core::shared::structure::Structure` (has)
+- `docs::structure::fn → core::shared::structure::Structure` (uses)
+- `docs::tree::fn → core::shared::tree::scan::Scan` (reads, uses)
 - `docs::tree::worktree::fn → repo::fn` (uses)
-- `lsp::session::fn → procs::fn` (uses)
-- `lsp::session::Group → procs::fn` (uses)
+- `lsp::answers::fn → core::shared::lsp::position::Encoding` (uses)
+- `lsp::answers::fn → core::shared::lsp::position::fn` (uses)
+- `lsp::answers::fn → core::shared::lsp::values::Place` (uses)
+- `lsp::conn::Conn → core::shared::lsp::client::Kind` (uses)
+- `lsp::conn::Conn → core::shared::lsp::client::Cmd` (uses)
+- `lsp::conn::Conn → core::shared::lsp::client::Answer` (uses)
+- `lsp::conn::Conn → core::shared::lsp::client::Event` (has, uses)
+- `lsp::conn::Conn → core::shared::lsp::position::Encoding` (has, uses)
+- `lsp::conn::Conn → core::shared::lsp::position::fn` (uses)
+- `lsp::detect::fn → core::shared::lsp::entry::Language` (uses)
+- `lsp::group::Group → procs::fn` (uses)
+- `lsp::group::fn → procs::fn` (uses)
+- `lsp::messages::fn → core::shared::lsp::client::Kind` (uses)
+- `lsp::progress::Works → core::shared::lsp::values::Progress` (uses)
+- `lsp::session::fn → core::shared::lsp::client::Limits` (reads)
+- `lsp::session::fn → core::shared::lsp::client::Cmd` (uses)
+- `lsp::session::fn → core::shared::lsp::client::End` (uses)
+- `lsp::session::fn → core::shared::lsp::client::Event` (uses)
+- `lsp::session::fn → core::shared::lsp::position::Encoding` (uses)
+- `lsp::start::Start → core::shared::lsp::client::Limits` (has)
+- `lsp::symbols::fn → core::shared::lsp::position::Encoding` (uses)
+- `lsp::symbols::fn → core::shared::lsp::position::fn` (uses)
+- `lsp::symbols::fn → core::shared::lsp::values::Place` (uses)
+- `lsp::symbols::fn → core::shared::lsp::values::Access` (uses)
+- `lsp::symbols::fn → core::shared::lsp::values::Occurrence` (uses)
+- `lsp::symbols::fn → core::shared::lsp::values::CallItem` (uses)
+- `lsp::symbols::fn → core::shared::lsp::values::Symbol` (uses)
+- `lsp::tokens::fn → core::shared::lsp::position::Encoding` (uses)
+- `lsp::tokens::fn → core::shared::lsp::position::fn` (uses)
+- `lsp::tokens::fn → core::shared::lsp::values::Token` (uses)
 - `main::Run → core::app::app_config::Config` (has)
-- `main::Run → setup::config::agent_env::AgentEnv` (has)
+- `main::Run → core::shared::agent_env::AgentEnv` (has)
 - `main::Run → setup::doctor::checks::DoctorFlags` (has)
 - `main::Run → setup::doctor::Paths` (has)
 - `main::fn → atomic::lock::fn` (uses)
-- `main::fn → board::ids::fn` (uses)
 - `main::fn → board::journal::Journal` (uses)
 - `main::fn → board::fn` (uses)
 - `main::fn → board::watch::Watch` (uses)
 - `main::fn → board::watch::fn` (uses)
 - `main::fn → core::app::app_config::Config` (reads, uses)
-- `main::fn → core::app::conflict::fn` (uses)
 - `main::fn → core::app::info::fn` (uses)
 - `main::fn → core::app::App` (uses)
 - `main::fn → core::app::new::fn` (uses)
 - `main::fn → core::app::new::Machine` (uses)
+- `main::fn → core::app::query::fn` (uses)
+- `main::fn → core::shared::agent_env::AgentEnv` (reads, uses)
+- `main::fn → core::shared::codex_home::fn` (uses)
+- `main::fn → core::shared::notes_repo::NotesRepo` (uses)
 - `main::fn → keys::fn` (uses)
 - `main::fn → mcp::fn` (uses)
 - `main::fn → repo::Limits` (uses)
@@ -1895,24 +1694,22 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `main::fn → runtime::terminal::panic::Restore` (uses)
 - `main::fn → runtime::terminal::start::fn` (uses)
 - `main::fn → runtime::terminal::start::Start` (uses)
-- `main::fn → setup::answers::fn` (uses)
 - `main::fn → setup::answers::Answers` (uses)
-- `main::fn → setup::codex_trust::fn` (uses)
+- `main::fn → setup::answers::fn` (uses)
 - `main::fn → setup::config::agent_env::fn` (uses)
-- `main::fn → setup::config::agent_env::AgentEnv` (reads, uses)
 - `main::fn → setup::config::layers::fn` (uses)
 - `main::fn → setup::config::fn` (uses)
 - `main::fn → setup::config::UserConfig` (uses)
 - `main::fn → setup::config::move_old::fn` (uses)
-- `main::fn → setup::config::notes::NotesRepo` (uses)
+- `main::fn → setup::config::notes::fn` (uses)
 - `main::fn → setup::config::paths::fn` (uses)
 - `main::fn → setup::config::settings_read::fn` (uses)
 - `main::fn → setup::config::trust::Owner` (uses)
 - `main::fn → setup::config::trust::Terminal` (uses)
 - `main::fn → setup::config::trust::Command` (uses)
 - `main::fn → setup::config::trust::fn` (uses)
-- `main::fn → setup::doctor::checks::DoctorFlags` (uses)
 - `main::fn → setup::doctor::checks::fn` (uses)
+- `main::fn → setup::doctor::checks::DoctorFlags` (uses)
 - `main::fn → setup::doctor::fonts::fn` (uses)
 - `main::fn → setup::doctor::Paths` (uses)
 - `main::fn → setup::doctor::off::fn` (uses)
@@ -1921,13 +1718,13 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `main::fn → setup::exe::fn` (uses)
 - `main::fn → setup::fonts::fn` (uses)
 - `main::fn → setup::fonts::recipe::fn` (uses)
-- `main::fn → setup::state::fn` (uses)
 - `main::fn → setup::sync::fn` (uses)
 - `main::fn → setup::sync::syncer::Syncer` (uses)
 - `main::fn → tea_demo::runtime::fn` (uses)
 - `main::fn → telemetry::Telemetry` (uses)
+- `main::fn → text::session_ids::fn` (uses)
+- `main::fn → text::zendo_dir::fn` (uses)
 - `main::args::fn → setup::config::paths::fn` (uses)
-- `mcp::fn → board::ids::fn` (uses)
 - `mcp::fn → board::journal::Journal` (uses)
 - `mcp::fn → board::fn` (uses)
 - `mcp::fn → board::schema::fn` (uses)
@@ -1937,103 +1734,58 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `mcp::fn → core::side_chats::names::fn` (uses)
 - `mcp::fn → core::transcript::thread::fn` (uses)
 - `mcp::fn → setup::exe::fn` (uses)
+- `mcp::fn → text::session_ids::fn` (uses)
+- `procs::linux::fn → core::shared::procs::Proc` (uses)
+- `procs::macos::fn → core::shared::procs::Proc` (uses)
+- `procs::fn → core::shared::procs::Proc` (uses)
+- `responsiveness::Run → core::shared::telemetry::Trigger` (has)
+- `responsiveness::Run → core::shared::telemetry::Event` (uses)
 - `responsiveness::Run → keys::pane::Pane` (has)
-- `responsiveness::Run → telemetry::Trigger` (has)
-- `responsiveness::Run → telemetry::Event` (uses)
+- `responsiveness::Responsiveness → core::shared::telemetry::Trigger` (uses)
+- `responsiveness::Responsiveness → core::shared::telemetry::Event` (has, uses)
 - `responsiveness::Responsiveness → keys::actions::fn` (uses)
 - `responsiveness::Responsiveness → keys::pane::Pane` (uses)
-- `responsiveness::Responsiveness → telemetry::Trigger` (uses)
-- `responsiveness::Responsiveness → telemetry::Event` (has, uses)
-- `runtime::agent_gate::AgentGate → agent::Cmd` (uses)
-- `runtime::agent_gate::fn → agent::Cmd` (uses)
 - `runtime::disk_look::fn → atomic::in_place::fn` (uses)
 - `runtime::disk_look::fn → atomic::lock::fn` (uses)
-- `runtime::disk_look::fn → docs::disk::Look` (reads, uses)
-- `runtime::disk_look::fn → docs::disk::Stamp` (uses)
-- `runtime::disk_look::fn → docs::disk::Seen` (uses)
 - `runtime::disk_look::fn → docs::notes::fn` (uses)
 - `runtime::disk_look::fn → docs::structure::fn` (uses)
 - `runtime::disk_look::fn → docs::tree::worktree::fn` (uses)
 - `runtime::disk_look::fn → repo::fn` (uses)
-- `runtime::disk_look::fn → setup::state::fn` (uses)
-- `runtime::driver::Driver → agent::Event` (uses)
-- `runtime::driver::Driver → core::app::chat::fn` (uses)
-- `runtime::driver::Driver → core::app::cli::fn` (uses)
-- `runtime::driver::Driver → core::app::commands::Commands` (uses)
+- `runtime::disk_look::fn → text::zendo_dir::fn` (uses)
 - `runtime::driver::Driver → core::app::count::fn` (uses)
-- `runtime::driver::Driver → core::app::files_apply::fn` (uses)
 - `runtime::driver::Driver → core::app::find::fn` (uses)
 - `runtime::driver::Driver → core::app::fit::fn` (uses)
 - `runtime::driver::Driver → core::app::lsp::fn` (uses)
 - `runtime::driver::Driver → core::app::new::fn` (uses)
+- `runtime::driver::Driver → core::app::side_info::fn` (uses)
 - `runtime::driver::Driver → core::app::step::fn` (uses)
 - `runtime::driver::Driver → core::app::sub::fn` (uses)
 - `runtime::driver::Driver → core::background::Background` (reads)
-- `runtime::driver::Driver → core::chat_input::composer_msg::Out` (uses)
-- `runtime::driver::Driver → setup::config::agent_env::AgentEnv` (reads)
 - `runtime::driver::Driver → setup::config::layers::fn` (uses)
+- `runtime::driver::Driver → setup::config::fn` (uses)
 - `runtime::driver::Driver → telemetry::Telemetry` (reads, uses)
 - `runtime::driver::Driver → text::decor::Decor` (uses)
-- `runtime::driver_screen::Screen → docs::tree::View` (uses)
 - `runtime::driver_screen::Screen → text::select::Region` (uses)
-- `runtime::executor::Executor → agent::Event` (uses)
 - `runtime::executor::Executor → telemetry::Telemetry` (uses)
 - `runtime::executor::Executor → text::decor::Decor` (uses)
 - `runtime::executor::Executor → text::decor::run::Highlight` (uses)
 - `runtime::exit::fn → core::app::cli::fn` (uses)
-- `runtime::exit::fn → core::app::info::fn` (uses)
-- `runtime::exit::fn → core::app::input::fn` (uses)
 - `runtime::exit::fn → core::app::step::fn` (uses)
-- `runtime::find::file::fn → docs::grep::Snippet` (uses)
-- `runtime::find::file::fn → docs::grep::Hit` (uses)
-- `runtime::find::file::fn → docs::grep::Ask` (uses)
 - `runtime::find::file::fn → docs::notes::fn` (uses)
 - `runtime::find::file::fn → docs::search_lines::fn` (uses)
+- `runtime::find::file::fn → text::note_names::fn` (uses)
 - `runtime::find::fn → atomic::in_place::fn` (uses)
-- `runtime::find::fn → docs::grep::Hit` (uses)
-- `runtime::find::fn → docs::grep::Ask` (uses)
 - `runtime::find::fn → text::code_kinds::CodeKinds` (reads)
 - `runtime::find::TextFiles → text::code_kinds::CodeKinds` (has)
-- `runtime::find::pages::Kinds → docs::find_rules::FindRules` (has)
-- `runtime::find::pages::Page → docs::grep::Hit` (has)
-- `runtime::find::pages::Pager → docs::find_member::PathQuery` (has)
-- `runtime::find::pages::Pager → docs::grep::Ask` (has, uses)
-- `runtime::find::pages::Place → docs::grep::Hit` (has)
-- `runtime::find::pages::Look → docs::find_member::fn` (uses)
-- `runtime::find::pages::Look → docs::find_member::PathQuery` (has)
-- `runtime::find::pages::Look → docs::grep::fn` (uses)
-- `runtime::find::pages::Look → docs::grep::Hit` (uses)
-- `runtime::find::pages::Look → docs::grep::Ask` (has, reads)
-- `runtime::find::pages::Look → docs::tree::scan::fn` (uses)
-- `runtime::find::read::Compiled → docs::grep::Ask` (uses)
-- `runtime::find::read::fn → docs::grep::fn` (uses)
-- `runtime::find::read::fn → docs::grep::Hit` (uses)
-- `runtime::find::read::fn → docs::grep::Ask` (uses)
-- `runtime::find::read::Readers → docs::grep::Hit` (has, uses)
-- `runtime::find::read::Answer → docs::grep::Hit` (has)
-- `runtime::find::worker::fn → docs::find_rules::FindRules` (uses)
-- `runtime::find::worker::fn → docs::grep::Ask` (uses)
-- `runtime::find::worker::fn → docs::grep::DirAsk` (uses)
-- `runtime::find::worker::fn → docs::grep::Out` (uses)
+- `runtime::find::pages::Pager → text::find_member::PathQuery` (has)
+- `runtime::find::pages::Look → docs::tree::fn` (uses)
+- `runtime::find::pages::Look → text::find_member::fn` (uses)
+- `runtime::find::pages::Look → text::find_member::PathQuery` (has)
+- `runtime::find::read::fn → text::find_member::fn` (uses)
 - `runtime::find::worker::fn → setup::config::layers::fn` (uses)
-- `runtime::find::worker::Settings → setup::config::repo_file::Sources` (has)
-- `runtime::find::worker::Job → docs::grep::Ask` (has)
-- `runtime::find::worker::Job → docs::grep::DirAsk` (has)
-- `runtime::find::worker::Worker → docs::grep::Ask` (uses)
-- `runtime::find::worker::Worker → docs::grep::DirAsk` (uses)
-- `runtime::find::worker::Worker → docs::grep::Out` (has, uses)
-- `runtime::find::worker::State → docs::find_rules::FindRules` (has)
-- `runtime::find::worker::State → docs::grep::fn` (uses)
-- `runtime::find::worker::State → docs::grep::Out` (uses)
 - `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads, uses)
+- `runtime::find::worker::State → text::find_member::fn` (uses)
 - `runtime::folder_watch::fn → atomic::in_place::fn` (uses)
-- `runtime::guard::Asked → docs::disk::StructureNow` (uses)
-- `runtime::guard::Asked → docs::disk::Opened` (uses)
-- `runtime::guard::Asked → docs::tree::base::BaseSaid` (uses)
-- `runtime::guard::Asked → docs::tree::base::AtBase` (uses)
-- `runtime::guard::Asked → docs::tree::scan::Scan` (has)
-- `runtime::guard::Asked → docs::tree::scan::Scanned` (uses)
-- `runtime::guard::Asked → setup::state::State` (uses)
 - `runtime::large_save::fn → atomic::in_place::Step` (uses)
 - `runtime::large_save::fn → atomic::in_place::fn` (uses)
 - `runtime::large_save::fn → atomic::lock::fn` (uses)
@@ -2044,14 +1796,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::link_resolve::fn → text::link_ref::Target` (uses)
 - `runtime::link_resolve::fn → text::link_ref::Found` (uses)
 - `runtime::link_resolve::fn → text::link_ref::fn` (uses)
-- `runtime::lsp_client::Server → lsp::client::Cmd` (has, uses)
-- `runtime::lsp_client::fn → lsp::client::Start` (uses)
-- `runtime::lsp_client::fn → lsp::client::Event` (uses)
 - `runtime::lsp_client::fn → lsp::session::fn` (uses)
-- `runtime::lsp_servers::Servers → lsp::client::Start` (uses)
-- `runtime::lsp_servers::Servers → lsp::client::Cmd` (uses)
+- `runtime::lsp_client::fn → lsp::start::Start` (uses)
+- `runtime::lsp_servers::Servers → lsp::start::Start` (uses)
 - `runtime::lsp_servers::fn → lsp::detect::fn` (uses)
-- `runtime::lsp_servers::fn → lsp::entry::Language` (uses)
 - `runtime::lsp_servers::fn → setup::config::agent_env::fn` (uses)
 - `runtime::lsp_servers::fn → setup::config::lsp_choice::fn` (uses)
 - `runtime::fn → setup::doctor::upgrade::fn` (uses)
@@ -2059,37 +1807,31 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::perform::Context → text::clipboard::fn` (uses)
 - `runtime::perform::Context → text::decor::Decor` (has)
 - `runtime::perform::Context → text::windows::fn` (uses)
-- `runtime::perform::fn → agent::api::ask::Question` (uses)
-- `runtime::perform::fn → agent::api::Api` (uses)
+- `runtime::perform::fn → agent::api::ask::LightAsk` (uses)
 - `runtime::perform::fn → agent::api::fn` (uses)
 - `runtime::perform::fn → docs::disk::fn` (uses)
-- `runtime::perform::fn → docs::disk::RecapInput` (uses)
 - `runtime::perform::fn → docs::notes::fn` (uses)
-- `runtime::perform::fn → docs::notes::sums::fn` (uses)
-- `runtime::perform::fn → docs::tree::scan::fn` (uses)
+- `runtime::perform::fn → docs::tree::fn` (uses)
 - `runtime::perform::fn → procs::fn` (uses)
 - `runtime::perform::fn → setup::config::file_choice::fn` (uses)
 - `runtime::perform::fn → setup::config::keys_write::fn` (uses)
 - `runtime::perform::fn → setup::config::layers::fn` (uses)
+- `runtime::perform::fn → setup::config::fn` (uses)
 - `runtime::perform::fn → setup::config::UserConfig` (uses)
-- `runtime::perform::fn → setup::config::repo_file::Sources` (reads, uses)
 - `runtime::perform::fn → setup::logs::fn` (uses)
-- `runtime::perform::fn → setup::state::State` (uses)
 - `runtime::perform::fn → setup::state::fn` (uses)
 - `runtime::perform::fn → text::clipboard::fn` (uses)
+- `runtime::perform::fn → text::fnv::fn` (uses)
+- `runtime::perform::fn → text::note_hash::fn` (uses)
 - `runtime::perform::fn → text::shared::fn` (uses)
+- `runtime::perform::fn → text::zendo_dir::fn` (uses)
 - `runtime::perform_backup::fn → atomic::in_place::Locked` (uses)
 - `runtime::perform_backup::fn → atomic::lock::fn` (uses)
-- `runtime::perform_board::fn → board::events::How` (uses)
 - `runtime::perform_board::fn → board::journal::Journal` (uses)
 - `runtime::perform_files::fn → atomic::in_place::Locked` (uses)
 - `runtime::perform_files::fn → atomic::in_place::fn` (uses)
-- `runtime::perform_files::fn → core::app::fit::fn` (uses)
-- `runtime::perform_files::fn → core::library::new::fn` (uses)
 - `runtime::perform_files::fn → docs::delta::fn` (uses)
 - `runtime::perform_files::fn → docs::disk::fn` (uses)
-- `runtime::perform_files::fn → docs::disk::Source` (uses)
-- `runtime::perform_files::fn → docs::notes::Store` (uses)
 - `runtime::perform_files::fn → docs::notes::fn` (uses)
 - `runtime::perform_files::fn → text::code::fn` (uses)
 - `runtime::perform_files::fn → text::decor::delta::DiffAsk` (reads, uses)
@@ -2104,32 +1846,23 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::perform_fonts::fn → setup::fonts::recipe::Recipes` (uses)
 - `runtime::perform_fonts::fn → setup::fonts::recipe::fn` (uses)
 - `runtime::perform_fonts::fn → setup::fonts::recipe::System` (uses)
-- `runtime::perform_forks::fn → board::ids::fn` (uses)
-- `runtime::perform_forks::fn → setup::answers::fn` (uses)
 - `runtime::perform_forks::fn → setup::answers::Answers` (uses)
 - `runtime::perform_forks::fn → setup::codex_trust::fn` (uses)
 - `runtime::perform_forks::fn → setup::fonts::recipe::fn` (uses)
+- `runtime::perform_forks::fn → text::answers::fn` (uses)
+- `runtime::perform_forks::fn → text::session_ids::fn` (uses)
 - `runtime::perform_link::fn → docs::link_find::Bases` (uses)
 - `runtime::perform_music::fn → music::Speaker` (uses)
 - `runtime::pointer::fn → text::select::Selection` (reads, uses)
 - `runtime::range_scan::fn → text::windows::index::LineIndex` (reads, uses)
 - `runtime::range_scan::Going → text::windows::index::LineIndex` (has, reads)
 - `runtime::services::Services → agent::fn` (uses)
-- `runtime::services::Services → agent::Event` (uses)
 - `runtime::services::Services → agent::AgentHandle` (has, uses)
 - `runtime::services::Services → music::Speaker` (has, uses)
 - `runtime::services::Services → session::Resume` (uses)
 - `runtime::services::Services → session::Sessions` (has, reads, uses)
-- `runtime::services::Services → session::shells::fn` (uses)
 - `runtime::services::Services → telemetry::Telemetry` (has, reads)
-- `runtime::sources::fn → docs::disk::Look` (uses)
-- `runtime::sources::fn → docs::disk::Seen` (uses)
-- `runtime::sources::fn → docs::tree::scan::Scan` (uses)
-- `runtime::sources::fn → docs::tree::scan::Scanned` (uses)
 - `runtime::sources::fn → procs::fn` (uses)
-- `runtime::sources::Sources → docs::disk::Look` (has, uses)
-- `runtime::sources::Sources → docs::disk::Seen` (has)
-- `runtime::sources::Sources → docs::tree::scan::Scan` (has, uses)
 - `runtime::sources::BoardEye → board::beats::Beat` (uses)
 - `runtime::sources::BoardEye → board::journal::Journal` (uses)
 - `runtime::sources::BoardEye → board::fn` (uses)
@@ -2139,9 +1872,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::syntax_load::fn → text::syntaxes::fn` (uses)
 - `runtime::syntax_load::Loader → text::highlight::Config` (has, uses)
 - `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (has, reads, uses)
-- `runtime::tab_whose::fn → core::app::version::fn` (uses)
-- `runtime::terminal::fn → core::app::cli::fn` (uses)
-- `runtime::terminal::fn → core::app::commands::Commands` (uses)
+- `runtime::tab_whose::fn → text::paths::fn` (uses)
 - `runtime::terminal::fn → core::app::step::fn` (uses)
 - `runtime::terminal::fn → core::app::sub::fn` (uses)
 - `runtime::terminal::fn → core::app::wake::fn` (uses)
@@ -2153,106 +1884,146 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::terminal::start::Start → setup::sync::syncer::Syncer` (has)
 - `runtime::terminal::start::Start → telemetry::Telemetry` (has)
 - `runtime::tree_git::fn → atomic::in_place::fn` (uses)
-- `runtime::tree_git::fn → docs::tree::listing::Made` (uses)
-- `runtime::tree_git::fn → docs::tree::scan::Scan` (uses)
-- `runtime::tree_git::fn → docs::tree::scan::Want` (uses)
-- `runtime::tree_git::fn → docs::tree::scan::Scanned` (uses)
-- `runtime::tree_git::fn → docs::tree::scan::fn` (uses)
-- `runtime::tree_git::fn → docs::tree::worktree::ChangeKind` (uses)
-- `runtime::tree_git::fn → docs::tree::worktree::Change` (uses)
+- `runtime::tree_git::fn → docs::tree::fn` (uses)
 - `runtime::tree_git::fn → setup::sync::git::fn` (uses)
 - `runtime::tree_git_base::fn → setup::sync::git::fn` (uses)
-- `runtime::tree_git_read::fn → docs::tree::base::Rev` (uses)
-- `runtime::tree_git_read::fn → docs::tree::base::BaseSaid` (uses)
-- `runtime::tree_git_read::fn → docs::tree::base::AtBase` (uses)
-- `runtime::tree_git_read::fn → docs::tree::worktree::fn` (uses)
+- `runtime::tree_git_base::fn → text::git_ref::fn` (uses)
 - `runtime::tree_git_read::fn → repo::fn` (uses)
 - `runtime::tree_git_read::fn → setup::sync::git::fn` (uses)
-- `runtime::tree_git_submodule::fn → docs::tree::worktree::Change` (uses)
+- `runtime::tree_git_read::fn → text::git_ref::fn` (uses)
+- `runtime::tree_git_read::fn → text::worktree::fn` (uses)
 - `runtime::tree_git_submodule::fn → setup::sync::git::fn` (uses)
 - `runtime::tree_walk::Walk → atomic::in_place::fn` (uses)
-- `runtime::tree_walk::Walk → docs::tree::scan::Scan` (reads, uses)
-- `runtime::tree_walk::Walk → docs::tree::scan::Want` (uses)
-- `runtime::tree_walk::Walk → docs::tree::scan::fn` (uses)
-- `runtime::tree_watch::fn → docs::tree::scan::Scan` (reads, uses)
-- `runtime::tree_watch::fn → docs::tree::scan::Want` (uses)
-- `runtime::tree_watch::fn → docs::tree::scan::fn` (uses)
-- `runtime::tree_watch::Known → docs::tree::scan::Scan` (has, reads)
-- `runtime::tree_watch::Known → docs::tree::scan::Want` (uses)
-- `runtime::tree_watch::Known → docs::tree::scan::Scanned` (uses)
-- `runtime::tree_watch::Known → docs::tree::scan::fn` (uses)
+- `runtime::tree_walk::Walk → docs::tree::fn` (uses)
+- `runtime::tree_watch::fn → docs::tree::fn` (uses)
+- `runtime::tree_watch::Known → docs::tree::fn` (uses)
 - `runtime::uncovered::fn → docs::disk::fn` (uses)
-- `runtime::uncovered::fn → docs::tree::scan::fn` (uses)
+- `runtime::uncovered::fn → docs::tree::fn` (uses)
 - `runtime::uncovered::fn → repo::fn` (uses)
 - `runtime::uncovered::fn → text::highlight::fn` (uses)
 - `runtime::write_locked::fn → atomic::in_place::Locked` (uses)
 - `runtime::write_locked::fn → atomic::in_place::Step` (uses)
-- `session::fn → core::shared::fn` (uses)
+- `session::messages::Inbox → core::shared::session::message::Message` (uses)
+- `session::messages::fn → core::shared::session::message::Message` (uses)
+- `session::Sessions → core::shared::session::facts::Fact` (has, uses)
+- `session::Sessions → core::shared::session::facts::News` (uses)
+- `session::Sessions → core::shared::session::facts::Snap` (uses)
+- `session::Sessions → core::shared::session::Command` (uses)
+- `session::Sessions → core::shared::session::fn` (uses)
 - `session::Sessions → text::shell::fn` (uses)
+- `session::Sessions → text::terminal::fn` (uses)
+- `session::output::Recorder → core::shared::session::output::Output` (has, uses)
 - `session::pty::fn → mcp::fn` (uses)
 - `session::pty::fn → setup::exe::fn` (uses)
-- `session::shells::fn → core::shared::fn` (uses)
-- `setup::answers::fn → atomic::fn` (uses)
+- `session::pty::fn → text::hooks::fn` (uses)
+- `session::pty::Cli → core::shared::session::Command` (uses)
+- `session::pty::Cli → text::codex_hooks::fn` (uses)
+- `session::teller::fn → core::shared::session::State` (uses)
+- `session::teller::Teller → core::shared::session::message::Message` (uses)
+- `session::teller::Teller → core::shared::session::output::Output` (has, uses)
+- `session::teller::Teller → core::shared::session::State` (uses)
+- `session::transcript::Tail → core::shared::session::message::Message` (uses)
+- `session::transcript::fn → core::shared::session::message::Message` (uses)
+- `session::watch::Seen → core::shared::session::output::Output` (has)
+- `session::watch::Seen → core::shared::session::State` (has, uses)
+- `session::watch::Change → core::shared::session::message::Message` (has)
+- `session::watch::Look → core::shared::session::output::Output` (has)
+- `session::watch::Look → core::shared::session::State` (has)
+- `session::watch::Watch → core::shared::session::State` (has, uses)
 - `setup::answers::Answers → atomic::lock::fn` (uses)
-- `setup::codex_trust::fn → session::codex_hooks::fn` (uses)
+- `setup::answers::fn → atomic::fn` (uses)
+- `setup::codex_trust::fn → text::answers::fn` (uses)
+- `setup::codex_trust::fn → text::codex_hooks::fn` (uses)
+- `setup::config::agent_env::fn → core::shared::agent_env::AgentEnv` (uses)
 - `setup::config::agent_env::fn → repo::Limits` (uses)
 - `setup::config::agent_env::fn → repo::fn` (uses)
 - `setup::config::change::fn → atomic::lock::fn` (uses)
+- `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads, uses)
+- `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads, uses)
 - `setup::config::keys_write::fn → keys::KeySpec` (uses)
 - `setup::config::keys_write::fn → keys::pane::Pane` (uses)
 - `setup::config::keys_write::fn → keys::seq::KeySeq` (uses)
 - `setup::config::layers::fn → atomic::lock::fn` (uses)
-- `setup::config::lsp_choice::fn → lsp::choice::Choice` (uses)
-- `setup::config::lsp_choice::fn → lsp::choice::fn` (uses)
-- `setup::config::lsp_choice::fn → lsp::entry::Entry` (reads, uses)
-- `setup::config::lsp_choice::fn → lsp::entry::Language` (uses)
-- `setup::config::lsp_write::fn → lsp::entry::Entry` (reads, uses)
+- `setup::config::layers::fn → core::shared::agent_env::Sources` (reads, uses)
+- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Choice` (uses)
+- `setup::config::lsp_choice::fn → core::shared::lsp::choice::fn` (uses)
+- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Entry` (reads, uses)
+- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Language` (uses)
+- `setup::config::lsp_write::fn → core::shared::agent_env::Sources` (uses)
+- `setup::config::lsp_write::fn → core::shared::lsp::entry::Entry` (reads, uses)
+- `setup::config::fn → core::app::cmd::setting::Setting` (uses)
+- `setup::config::fn → core::shared::profile::Profile` (uses)
+- `setup::config::fn → core::shared::profile::fn` (uses)
+- `setup::config::fn → core::shared::settings::Settings` (uses)
 - `setup::config::UserConfig → atomic::lock::fn` (uses)
-- `setup::config::UserConfig → docs::find_rules::FindConfig` (has)
+- `setup::config::UserConfig → core::shared::find_rules::FindConfig` (has)
+- `setup::config::UserConfig → core::shared::lsp::entry::Entry` (has)
+- `setup::config::UserConfig → core::shared::notes_repo::NotesRepo` (uses)
+- `setup::config::UserConfig → core::shared::profile::Kind` (uses)
+- `setup::config::UserConfig → core::shared::settings::fn` (uses)
 - `setup::config::UserConfig → keys::Keymap` (uses)
-- `setup::config::UserConfig → lsp::entry::Entry` (has)
 - `setup::config::UserConfig → text::highlight::Config` (has)
 - `setup::config::move_old::fn → atomic::lock::fn` (uses)
-- `setup::config::parts::fn → docs::find_rules::fn` (uses)
-- `setup::config::parts::fn → lsp::entry::fn` (uses)
+- `setup::config::notes::Notes → core::shared::notes_repo::NotesRepo` (has, uses)
+- `setup::config::parts::fn → core::shared::lsp::entry::fn` (uses)
 - `setup::config::paths::fn → atomic::lock::fn` (uses)
-- `setup::config::profile::Profile → session::Command` (uses)
+- `setup::config::profile::fn → core::shared::profile::Profile` (reads, uses)
+- `setup::config::repo_file::fn → core::shared::agent_env::RepoFile` (reads, uses)
 - `setup::config::settings_read::fn → atomic::lock::fn` (uses)
-- `setup::doctor::agent_checks::fn → agent::Cmd` (uses)
-- `setup::doctor::agent_checks::fn → agent::Event` (uses)
+- `setup::config::trust::fn → core::shared::agent_env::AgentEnv` (uses)
+- `setup::config::trust::fn → core::shared::agent_env::Sources` (uses)
+- `setup::config::trust::fn → core::shared::agent_env::RepoFile` (uses)
+- `setup::doctor::agent_checks::fn → core::shared::agent::Cmd` (uses)
+- `setup::doctor::agent_checks::fn → core::shared::agent::Event` (uses)
+- `setup::doctor::agent_checks::fn → core::shared::agent_env::AgentEnv` (reads)
 - `setup::doctor::agent_checks::fn → keys::pane::Pane` (uses)
+- `setup::doctor::checks::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::checks::fn → core::shared::structure::Structure` (uses)
 - `setup::doctor::checks::fn → docs::structure::fn` (uses)
-- `setup::doctor::checks::fn → docs::structure::Structure` (uses)
 - `setup::doctor::checks::fn → lsp::programs::System` (uses)
 - `setup::doctor::checks::fn → music::fn` (uses)
 - `setup::doctor::checks::fn → repo::fn` (uses)
 - `setup::doctor::checks::fn → runtime::syntax_load::fn` (uses)
-- `setup::doctor::fix::Problem → docs::structure::check::Issue` (has)
-- `setup::doctor::fix::fn → agent::Cmd` (uses)
-- `setup::doctor::fix::fn → agent::Event` (uses)
+- `setup::doctor::codex_hooks::fn → text::answers::fn` (uses)
 - `setup::doctor::fix::fn → atomic::fn` (uses)
+- `setup::doctor::fix::fn → core::shared::agent::Cmd` (uses)
+- `setup::doctor::fix::fn → core::shared::agent::Event` (uses)
+- `setup::doctor::fix::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::fix::fn → core::shared::structure::Structure` (uses)
 - `setup::doctor::fix::fn → docs::delta::fn` (uses)
 - `setup::doctor::fix::fn → docs::structure::check::fn` (uses)
 - `setup::doctor::fix::fn → docs::structure::fn` (uses)
-- `setup::doctor::fix::fn → docs::structure::Structure` (uses)
+- `setup::doctor::fix::Problem → docs::structure::check::Issue` (has)
 - `setup::doctor::fonts::fn → keys::pane::Pane` (uses)
+- `setup::doctor::fonts::fn → text::answers::fn` (uses)
+- `setup::doctor::lsp::Place → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::lsp::Place → core::shared::lsp::entry::Language` (uses)
 - `setup::doctor::lsp::Place → lsp::detect::fn` (uses)
-- `setup::doctor::lsp::Place → lsp::entry::Language` (uses)
-- `setup::doctor::lsp::Found → lsp::choice::Choice` (has)
-- `setup::doctor::lsp::Found → lsp::entry::Language` (has)
-- `setup::doctor::lsp::fn → lsp::choice::Choice` (uses)
-- `setup::doctor::lsp::fn → lsp::entry::Language` (reads, uses)
-- `setup::doctor::lsp::fn → lsp::entry::fn` (uses)
+- `setup::doctor::lsp::Found → core::shared::lsp::choice::Choice` (has)
+- `setup::doctor::lsp::Found → core::shared::lsp::entry::Language` (has)
+- `setup::doctor::lsp::fn → core::shared::lsp::choice::Choice` (uses)
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads, uses)
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::fn` (uses)
 - `setup::doctor::lsp::fn → lsp::programs::Server` (uses)
 - `setup::doctor::lsp::fn → lsp::programs::Programs` (uses)
-- `setup::doctor::project::fn → docs::structure::fn` (uses)
+- `setup::doctor::Paths → core::shared::agent_env::AgentEnv` (has)
+- `setup::doctor::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::fn → core::shared::profile::Kind` (uses)
+- `setup::doctor::fn → core::shared::profile::fn` (uses)
+- `setup::doctor::off::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::off::fn → text::answers::fn` (uses)
+- `setup::doctor::project::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::project::fn → core::shared::structure::Structure` (uses)
 - `setup::doctor::project::fn → lsp::programs::System` (uses)
 - `setup::doctor::project::fn → repo::fn` (uses)
 - `setup::doctor::release::fn → core::version::fn` (uses)
+- `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads)
 - `setup::doctor::setup::fn → repo::fn` (uses)
 - `setup::doctor::upgrade::fn → repo::fn` (uses)
 - `setup::logs::fn → text::loglets::Loglets` (uses)
-- `setup::state::State → core::tabs::saved::Saved` (has)
+- `setup::logs::fn → text::zendo_dir::fn` (uses)
+- `setup::state::fn → core::shared::state::State` (uses)
+- `setup::state::fn → text::zendo_dir::fn` (uses)
 - `setup::sync::git::fn → atomic::lock::fn` (uses)
 - `setup::sync::killed::fn → atomic::fn` (uses)
 - `setup::sync::land::fn → atomic::in_place::Locked` (uses)
@@ -2264,7 +2035,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `setup::sync::stage::fn → atomic::lock::fn` (uses)
 - `setup::sync::stage::Stage → atomic::fn` (uses)
 - `setup::sync::syncer::Worker → atomic::lock::fn` (uses)
-- `telemetry::Event → keys::pane::Pane` (has)
+- `telemetry::fn → core::shared::telemetry::Trigger` (uses)
+- `telemetry::fn → core::shared::telemetry::Event` (reads, uses)
+- `telemetry::Telemetry → core::shared::telemetry::Event` (has, uses)
 - `telemetry::Telemetry → setup::config::paths::fn` (uses)
 - `text::clipboard::fn → setup::config::paths::fn` (uses)
 - `text::code::themed::fn → core::ui::theme::Theme` (uses)
@@ -2272,6 +2045,8 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `text::decor::fill::fn → core::ui::memo::fn` (uses)
 - `text::decor::last::fn → core::ui::memo::fn` (uses)
 - `text::decor::text::fn → core::ui::memo::fn` (uses)
+- `text::find_member::fn → core::shared::find_rules::Verdict` (uses)
+- `text::find_member::fn → core::shared::find_rules::FindRules` (uses)
 - `text::highlight::Kind → core::ui::theme::Theme` (reads, uses)
 - `text::ink::Hue → core::ui::theme::Theme` (reads, uses)
 - `text::ink::Hue → core::ui::theme::fn` (uses)
@@ -2281,12 +2056,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `text::markdown::change::fn → core::ui::memo::Fast` (uses)
 - `text::markdown::fence::Fence → core::ui::memo::fn` (uses)
 - `text::markdown::kept::Kept → core::ui::memo::fn` (uses)
-- `text::markdown::kept::Kept → docs::notes::fn` (uses)
-- `text::markdown::kept::tags::BlockTags → docs::notes::fn` (uses)
 - `text::markdown::Rendered → core::ui::ink::fn` (uses)
 - `text::markdown::Rendered → core::ui::theme::Theme` (uses)
 - `text::markdown::themed::fn → core::ui::ink::fn` (uses)
 - `text::markdown::themed::fn → core::ui::theme::Theme` (uses)
+- `text::session_ids::fn → core::shared::fn` (uses)
+- `text::terminal::fn → core::shared::fn` (uses)
 
 ### `graph_core_cross_edges`
 
@@ -2625,6 +2400,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::syntax_ask::SyntaxAsk` (reads)
 - `core::app::overlays::fn → core::tips::Tips` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
+- `core::app::query::fn → core::help::KeyHelp` (reads)
 - `core::app::questions::fn → core::agent::Agent` (reads)
 - `core::app::questions::fn → core::transcript::thread::fn` (uses)
 - `core::app::questions::fn → core::transcript::thread::Thread` (uses)
@@ -2879,7 +2655,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::layout::fn → core::attention::Attention` (reads)
 - `core::ui::layout::fn → core::docs::Docs` (reads)
 - `core::ui::layout::fn → core::editor::kinds::Mode` (uses)
-- `core::ui::layout::fn → core::version::Update` (reads)
 - `core::ui::fn → core::docs::Docs` (reads)
 - `core::ui::fn → core::editor::writer::pass::Pass` (uses)
 - `core::ui::overlays::fn → core::docs::Docs` (reads)
@@ -2940,7 +2715,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::hold::Hold` (LCOM4 3: {n} {pressed} {stopped})
 - `core::library::disk::Watch` (LCOM4 2: {again, take_again} {busy, seen})
 - `core::rekey::KeyFloat` (LCOM4 7: {choice} {first} {from_model} {message} {opened} {suggestions} {target})
+- `core::shared::agent_env::AgentEnv` (LCOM4 2: {agents_error, sources} {shell_vars})
+- `core::shared::find_rules::FindRules` (LCOM4 3: {excluded, included, verdicts} {order} {page, rank_by_path, rank_by_text})
 - `core::shared::items::Items` (LCOM4 2: {append, at, change, change_last, change_sized, changed, changed_since, changes_since, command_before, fronts, get, index, insert, is_empty, iter, iter_from, last, last_change, last_question, last_user, len, name_from, new_conversation, open_tools, place, push, running_run, shared, stamp, stamps, to_vec, told, tool} {number})
+- `core::shared::state::State` (LCOM4 3: {file} {forget_note, move_note, session, set_session, take_session} {text})
+- `core::shared::tree::listing::Node` (LCOM4 2: {at} {flatten, rows})
+- `core::shared::tree::Tree` (LCOM4 3: {ask, base_name, base_names, base_of, can_show, change, changes, changes_dir, collapse_all, drop_changes, error, expand_all, files, filter_label, found, group_files, group_rows, inputs, make_rows, moved_here, named, need, next_view, notes_rows, own_moves, project_head, reveal, reveal_later, rows, said_of_selected, scan, scan_in, scanned, section_of, section_rows, set_base, set_own_moves, settle, shown_base, stale, stale_at, structured, take_changes, toggle, views, want, watched, worktree_rows} {scanning} {walking})
 - `core::shared::At` (LCOM4 2: {since} {today})
 - `core::side_chats::Side` (LCOM4 4: {fork, label, name, name_by} {input} {key} {waits})
 - `core::terms_io::terminals::Terminals` (LCOM4 6: {alternate, answered, busy, choose, close_ended, count, env, failed, finished, fit, forget_ask, fork_slot, free_terminal, fresh_for_quit, in_pane, messages, news, open, open_shell, pane, paste, pending, pid, put, quit_waits, resize, resize_pane, result, results, running, running_fork, screens, scroll, shell_env, shown, slot, slot_of_fork, started, state, stop_all, text, tick, touch, view, with_screen, write, zendo_id} {born} {command} {pressed} {quit_asked} {with_programs})
@@ -2951,34 +2731,26 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::frame::Frame` (LCOM4 3: {buttons, chips, clear_buttons, clear_pane_buttons, clear_places, cover, hits, questions} {decor} {now})
 - `core::ui::screen::ScreenLayout` (LCOM4 2: {editor_area, main, note_area, pane, panes, rows, terminal_size} {layer})
 - `core::ui::write::write_shown::WriteRows` (LCOM4 3: {cursor_span} {line_row} {row})
-- `docs::find_rules::FindRules` (LCOM4 3: {excluded, included, verdicts} {order} {page, rank_by_path, rank_by_text})
-- `docs::notes::Store` (LCOM4 2: {load_all, load_all_busy, path_for} {rel})
-- `docs::tree::listing::Node` (LCOM4 2: {at} {flatten, rows})
-- `docs::tree::Tree` (LCOM4 3: {ask, base_name, base_names, base_of, can_show, change, changes, changes_dir, collapse_all, drop_changes, error, expand_all, files, filter_label, found, group_files, group_rows, inputs, make_rows, moved_here, named, need, next_view, notes_rows, own_moves, project_head, reveal, reveal_later, rows, said_of_selected, scan, scan_in, scanned, section_of, section_rows, set_base, set_own_moves, settle, shown_base, stale, stale_at, structured, take_changes, toggle, views, want, watched, worktree_rows} {scanning} {walking})
 - `lsp::programs::System` (LCOM4 2: {check} {install})
 - `music::Control` (LCOM4 3: {chimes} {failed, open, report} {playing})
 - `music::synth::dsp::Env` (LCOM4 2: {active, busy, tick} {hit, start})
-- `runtime::driver::Driver` (LCOM4 6: {alone, arrange, asks_now, attention_msg, bg_msg, clip, commands_of, composer, decor, deref, docs_msg, draw, draw_alone, draw_at, drawn_at, edge_scroll, editor, end_telemetry, ended_of, files, finish_at, freeze, input, input_at, look, look_at_board, move_asked, music_msg, next_message, now, on_agent, on_focus, on_key, on_mouse, on_paste, pass, perform, perform_now, place_of, poll_find, poll_terminals, reader, scan_background_now, scan_if_due, screen, send, send_at, set_opener, set_telemetry, settle, settle_at, settle_find, settle_quit, step, stop_agent, take_clip, take_messages, telemetry, telemetry_mut, terminal_printed, terminal_text, tick, titles_read, tree, waiting, went_to} {open_shell} {stop_all} {term_put} {term_write} {transcript})
 - `runtime::find::worker::Worker` (LCOM4 3: {close, more, search, stop, walk} {halt} {poll, wait})
 - `runtime::frames::Slot` (LCOM4 2: {close, lock, put, put_bytes, take} {write})
 - `runtime::frames::Bytes` (LCOM4 2: {flush} {write})
 - `runtime::terminal::frame::Writes` (LCOM4 2: {built, wrote} {drawn})
 - `runtime::tree_walk::Walk` (LCOM4 2: {again, all, builder, folder, keeps, walk} {dirs})
 - `runtime::tty::Tty` (LCOM4 2: {flush} {write})
-- `session::codex_hooks::Hook` (LCOM4 2: {arg, hash} {key})
 - `session::pty::Cli` (LCOM4 5: {busy_now, drop, foreground, master_file, pid, printed, resize, scroll, stop, with_recorder, with_screen, write} {id} {last_output} {want_ready} {watch})
-- `setup::config::agent_env::AgentEnv` (LCOM4 2: {agents_error, sources} {shell_vars})
 - `setup::config::UserConfig` (LCOM4 8: {copy} {edited, save_changes} {hint_model} {keymap, keymap_file, keymap_file_in, keymap_in, keymap_path} {name_model} {notes_repo, notes_repo_mut} {save_to} {stats})
-- `setup::config::profile::Profile` (LCOM4 3: {command, entry_path, install_dir, installed, installed_version} {handoff_command} {names})
 - `setup::config::read::Reader` (LCOM4 2: {add_to_row, block, block_key, problem, settings, take, torn} {lines_of_settings})
 - `setup::config::trust_save::Record` (LCOM4 3: {fields, is} {inline} {table})
 - `setup::doctor::lsp::Place` (LCOM4 2: {detected} {show})
 - `setup::doctor::Out` (LCOM4 3: {fail, hint, line, more, ok, print, warn} {head} {paint})
-- `setup::state::State` (LCOM4 3: {file} {forget_note, move_note, session, set_session, take_session} {text})
 - `setup::sync::syncer::Worker` (LCOM4 2: {last, set, state, step, who} {with_locks})
 - `tea_demo::core::app::save::Save` (LCOM4 2: {conflict} {failed, written})
 - `tea_demo::core::board::tile::Tile` (LCOM4 2: {area, hue, update} {id})
 - `telemetry::Telemetry` (LCOM4 3: {dir} {due, finish, finish_until, measure, record, send, tick, waiting} {every})
+- `text::codex_hooks::Hook` (LCOM4 2: {arg, hash} {key})
 - `text::decor::text::Chunks` (LCOM4 2: {fmt} {hashes, line, redo})
 - `text::highlight::Carry` (LCOM4 2: {generation, line, run} {pieces, pieces_with})
 - `text::ink::Ink` (LCOM4 2: {bg, bold, crossed, fg, italic, on_page, style, underlined} {chip})
@@ -2990,42 +2762,35 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 ### `graph_foreign_reads`
 
+- `agent::api::cli::fn → core::shared::agent::api::Api` (reads)
+- `agent::api::fn → core::shared::agent::api::Api` (reads)
+- `board::tools::fn → core::shared::board::events::Msg` (reads)
+- `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads)
 - `core::agent::Agent → core::terms_io::terminals::Terminals` (reads)
 - `core::app::after::fn → core::agent::Agent` (reads)
 - `core::app::after::fn → core::docs::Docs` (reads)
 - `core::app::after::fn → keys::Keymap` (reads)
-- `core::app::after::fn → setup::state::State` (reads)
-- `core::app::app_config::Config → setup::config::agent_env::AgentEnv` (reads)
 - `core::app::at_keys::fn → core::docs::Docs` (reads)
 - `core::app::at_keys::fn → keys::Keymap` (reads)
 - `core::app::attention::fn → core::agent::Agent` (reads)
 - `core::app::attention::fn → core::attention::Attention` (reads)
 - `core::app::attention::fn → core::docs::Docs` (reads)
 - `core::app::attention::fn → core::picker::ThemePicker` (reads)
-- `core::app::attention::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::attention::fn → setup::state::State` (reads)
 - `core::app::background::fn → core::agent::Agent` (reads)
 - `core::app::background::fn → core::background::Background` (reads)
 - `core::app::background::fn → core::transcript::thread::Thread` (reads)
 - `core::app::base_pick::fn → keys::Keymap` (reads)
 - `core::app::board::fn → core::agent::Agent` (reads)
-- `core::app::board_deliver::fn → board::events::Msg` (reads)
 - `core::app::board_deliver::fn → core::agent::Agent` (reads)
 - `core::app::board_deliver::fn → core::docs::Docs` (reads)
-- `core::app::board_deliver::fn → setup::state::State` (reads)
 - `core::app::branch::fn → core::docs::Docs` (reads)
 - `core::app::branch::fn → core::picker::ThemePicker` (reads)
-- `core::app::branch::fn → setup::state::State` (reads)
 - `core::app::chat::fn → core::agent::Agent` (reads)
 - `core::app::chat::fn → core::docs::Docs` (reads)
 - `core::app::chat::fn → keys::Keymap` (reads)
-- `core::app::chat::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::chat::fn → setup::state::State` (reads)
 - `core::app::chat_keys::fn → core::agent::Agent` (reads)
 - `core::app::chat_keys::fn → core::docs::Docs` (reads)
 - `core::app::chat_keys::fn → keys::Keymap` (reads)
-- `core::app::chat_keys::fn → setup::history::History` (reads)
-- `core::app::chat_keys::fn → setup::state::State` (reads)
 - `core::app::chat::prompt::fn → core::agent::Agent` (reads)
 - `core::app::chat::prompt::fn → core::docs::Docs` (reads)
 - `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads)
@@ -3034,11 +2799,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::cli::fn → core::agent::Agent` (reads)
 - `core::app::cli::fn → core::docs::Docs` (reads)
 - `core::app::cli::fn → keys::Keymap` (reads)
-- `core::app::cli::fn → setup::state::State` (reads)
 - `core::app::cli::forks::fn → core::agent::Agent` (reads)
-- `core::app::cli::forks::fn → setup::state::State` (reads)
-- `core::app::cmd::fn → setup::state::State` (reads)
-- `core::app::cmd::setting::Setting → setup::config::UserConfig` (reads)
 - `core::app::code_nav::comments::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::comments::fn → core::lsp::Lsp` (reads)
 - `core::app::code_nav::hover::fn → core::agent::Agent` (reads)
@@ -3050,14 +2811,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::fn → core::nav::Nav` (reads)
 - `core::app::code_nav::fn → core::nav::Landed` (reads)
 - `core::app::code_nav::fn → keys::Keymap` (reads)
-- `core::app::code_nav::fn → lsp::answers::Place` (reads)
-- `core::app::code_nav::fn → lsp::symbols::Symbol` (reads)
 - `core::app::code_nav::occurrences::fn → core::agent::Agent` (reads)
 - `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::occurrences::fn → core::nav::Nav` (reads)
 - `core::app::code_nav::search::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::search::fn → lsp::answers::Place` (reads)
-- `core::app::code_nav::search::fn → setup::state::State` (reads)
 - `core::app::cli::codex_keys::fn → keys::Keymap` (reads)
 - `core::app::conflict::fn → core::agent::Agent` (reads)
 - `core::app::conflict::fn → core::docs::Docs` (reads)
@@ -3072,25 +2829,17 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::delta::fn → core::docs::Docs` (reads)
 - `core::app::events::fn → core::agent::Agent` (reads)
 - `core::app::events::fn → core::docs::Docs` (reads)
-- `core::app::events::fn → setup::state::State` (reads)
 - `core::app::field_keys::fn → core::docs::Docs` (reads)
 - `core::app::field_keys::fn → keys::Keymap` (reads)
 - `core::app::files::fn → core::docs::Docs` (reads)
-- `core::app::files::fn → docs::disk::Seen` (reads)
-- `core::app::files::fn → setup::state::State` (reads)
 - `core::app::files_apply::fn → core::docs::Docs` (reads)
 - `core::app::files_apply::fn → keys::Keymap` (reads)
-- `core::app::files_apply::fn → setup::state::State` (reads)
 - `core::app::files_open::fn → core::docs::Docs` (reads)
 - `core::app::find::fn → core::agent::Agent` (reads)
 - `core::app::find::fn → core::docs::Docs` (reads)
 - `core::app::find::fn → core::picker::ThemePicker` (reads)
 - `core::app::find::fn → keys::Keymap` (reads)
-- `core::app::find::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::find::fn → setup::config::UserConfig` (reads)
-- `core::app::find::fn → setup::state::State` (reads)
 - `core::app::fit::fn → core::docs::Docs` (reads)
-- `core::app::fit::fn → setup::state::State` (reads)
 - `core::app::fit::chat::fn → core::agent::Agent` (reads)
 - `core::app::fit::model::fn → core::docs::Docs` (reads)
 - `core::app::fit::place::fn → core::docs::Docs` (reads)
@@ -3101,8 +2850,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::float::fn → keys::Keymap` (reads)
 - `core::app::forks::io::fn → core::agent::Agent` (reads)
 - `core::app::forks::fn → core::agent::Agent` (reads)
-- `core::app::forks::fn → setup::state::State` (reads)
-- `core::app::fresh::fn → setup::state::State` (reads)
 - `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (reads)
 - `core::app::hold::fn → core::agent::Agent` (reads)
 - `core::app::hold::fn → keys::Keymap` (reads)
@@ -3110,39 +2857,25 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::info::fn → core::base_pick::BasePick` (reads)
 - `core::app::info::fn → core::docs::Docs` (reads)
 - `core::app::info::fn → core::picker::ThemePicker` (reads)
-- `core::app::info::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::info::fn → setup::state::State` (reads)
 - `core::app::input::fn → core::agent::Agent` (reads)
 - `core::app::input::fn → core::docs::Docs` (reads)
 - `core::app::input::fn → core::key_seq::KeySeq` (reads)
 - `core::app::input::fn → core::picker::ThemePicker` (reads)
 - `core::app::input::fn → keys::Keymap` (reads)
-- `core::app::input::fn → setup::state::State` (reads)
 - `core::app::jumps::fn → core::docs::Docs` (reads)
 - `core::app::link_open::fn → core::agent::Agent` (reads)
 - `core::app::link_open::fn → core::docs::Docs` (reads)
-- `core::app::link_open::fn → setup::state::State` (reads)
 - `core::app::lsp::fn → core::docs::Docs` (reads)
 - `core::app::lsp::fn → core::lsp::Lsp` (reads)
-- `core::app::lsp::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::lsp::fn → setup::config::UserConfig` (reads)
-- `core::app::lsp::fn → setup::state::State` (reads)
 - `core::app::modes::fn → keys::Keymap` (reads)
-- `core::app::modes::fn → setup::state::State` (reads)
 - `core::app::mouse::fn → core::agent::Agent` (reads)
 - `core::app::mouse::fn → core::docs::Docs` (reads)
 - `core::app::mouse::fn → core::picker::ThemePicker` (reads)
-- `core::app::mouse::fn → setup::state::State` (reads)
 - `core::app::music::fn → keys::Keymap` (reads)
-- `core::app::music::fn → setup::config::agent_env::AgentEnv` (reads)
 - `core::app::new::fn → core::docs::Docs` (reads)
-- `core::app::new::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::new::fn → setup::config::UserConfig` (reads)
-- `core::app::new::fn → setup::state::State` (reads)
 - `core::app::note_tabs::fn → core::agent::Agent` (reads)
 - `core::app::note_tabs::fn → core::docs::Docs` (reads)
 - `core::app::note_tabs::fn → core::picker::ThemePicker` (reads)
-- `core::app::note_tabs::fn → setup::state::State` (reads)
 - `core::app::input::overlay_keys::fn → keys::Keymap` (reads)
 - `core::app::overlays::fn → core::agent::Agent` (reads)
 - `core::app::overlays::fn → core::base_pick::BasePick` (reads)
@@ -3152,14 +2885,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::syntax_ask::SyntaxAsk` (reads)
 - `core::app::overlays::fn → core::tips::Tips` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
-- `core::app::overlays::fn → setup::state::State` (reads)
+- `core::app::query::fn → core::help::KeyHelp` (reads)
 - `core::app::questions::fn → core::agent::Agent` (reads)
 - `core::app::questions::fn → keys::Keymap` (reads)
 - `core::app::read::fn → core::agent::Agent` (reads)
 - `core::app::read::fn → core::docs::Docs` (reads)
-- `core::app::read::fn → setup::state::State` (reads)
 - `core::app::read::large::fn → core::docs::Docs` (reads)
-- `core::app::rekey::fn → setup::config::agent_env::AgentEnv` (reads)
 - `core::app::say::fn → core::docs::Docs` (reads)
 - `core::app::selection::fn → core::agent::Agent` (reads)
 - `core::app::selection::fn → core::docs::Docs` (reads)
@@ -3168,47 +2899,36 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::selection::fn → text::select::Selection` (reads)
 - `core::app::shown::fn → core::transcript::lay::ItemInks` (reads)
 - `core::app::side_chat::fn → core::agent::Agent` (reads)
-- `core::app::side_chat::fn → setup::state::State` (reads)
 - `core::app::side_chat::keys::fn → core::agent::Agent` (reads)
 - `core::app::side_info::fn → core::agent::Agent` (reads)
-- `core::app::side_info::fn → setup::state::State` (reads)
 - `core::app::spec::fn → core::agent::Agent` (reads)
 - `core::app::spec::fn → core::docs::Docs` (reads)
 - `core::app::spec::fn → keys::Keymap` (reads)
-- `core::app::spec::fn → setup::state::State` (reads)
 - `core::app::step::fn → keys::Keymap` (reads)
 - `core::app::steps::fn → core::agent::Agent` (reads)
 - `core::app::steps::fn → core::docs::Docs` (reads)
-- `core::app::steps::fn → setup::state::State` (reads)
 - `core::app::sub::fn → core::agent::Agent` (reads)
 - `core::app::syntax_question::fn → core::agent::Agent` (reads)
 - `core::app::syntax_question::fn → core::syntax_ask::SyntaxAsk` (reads)
 - `core::app::syntax_question::fn → keys::Keymap` (reads)
-- `core::app::syntax_question::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::syntax_question::fn → setup::config::UserConfig` (reads)
 - `core::app::note_tabs::colors::fn → core::docs::Docs` (reads)
-- `core::app::note_tabs::colors::fn → setup::state::State` (reads)
 - `core::app::tasks::fn → core::docs::Docs` (reads)
 - `core::app::terminal::fn → core::agent::Agent` (reads)
 - `core::app::terminal::fn → core::docs::Docs` (reads)
 - `core::app::terminal::fn → core::picker::ThemePicker` (reads)
 - `core::app::terminal::fn → keys::Keymap` (reads)
-- `core::app::terminal::fn → session::output::Output` (reads)
 - `core::app::terminal_mouse::fn → core::agent::Agent` (reads)
 - `core::app::terminal_mouse::fn → core::picker::ThemePicker` (reads)
 - `core::app::tips::fn → keys::Keymap` (reads)
-- `core::app::tips::fn → setup::config::agent_env::AgentEnv` (reads)
 - `core::app::chip_keys::tools::fn → core::agent::Agent` (reads)
 - `core::app::chip_keys::tools::fn → core::docs::Docs` (reads)
 - `core::app::chat_view::transcript::Transcript → text::softstop::SoftStop` (reads)
 - `core::app::transcript_mouse::fn → core::agent::Agent` (reads)
 - `core::app::tree::fn → core::docs::Docs` (reads)
 - `core::app::tree::fn → keys::Keymap` (reads)
-- `core::app::tree::fn → setup::state::State` (reads)
 - `core::app::undo::fn → core::docs::Docs` (reads)
 - `core::app::undo::fn → keys::Keymap` (reads)
 - `core::app::version::fn → core::docs::Docs` (reads)
-- `core::app::version::fn → setup::state::State` (reads)
 - `core::app::wake::fn → core::agent::Agent` (reads)
 - `core::app::wake::fn → core::attention::Attention` (reads)
 - `core::app::wake::fn → core::background::Background` (reads)
@@ -3217,14 +2937,11 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::watch_limit::fn → core::agent::Agent` (reads)
 - `core::app::watch_limit::fn → keys::Keymap` (reads)
 - `core::app::work::fn → core::docs::Docs` (reads)
-- `core::app::work::fn → setup::state::State` (reads)
 - `core::app::work::image_names::fn → core::agent::Agent` (reads)
 - `core::app::work::meta::fn → core::docs::Docs` (reads)
 - `core::app::work::names::fn → core::agent::Agent` (reads)
-- `core::app::work::names::fn → setup::state::State` (reads)
 - `core::app::work::recap::fn → core::agent::Agent` (reads)
 - `core::app::work::recap::fn → core::docs::Docs` (reads)
-- `core::app::work::recap::fn → setup::state::State` (reads)
 - `core::app::work::review::fn → core::agent::Agent` (reads)
 - `core::app::work::review::fn → core::docs::Docs` (reads)
 - `core::app::work::review::fn → keys::Keymap` (reads)
@@ -3234,7 +2951,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::worktree::fn → core::agent::Agent` (reads)
 - `core::app::worktree::fn → core::docs::Docs` (reads)
 - `core::app::worktree::fn → keys::Keymap` (reads)
-- `core::app::worktree::fn → setup::state::State` (reads)
 - `core::app::write::fn → core::docs::Docs` (reads)
 - `core::app::write::fn → keys::Keymap` (reads)
 - `core::app::write_large::fn → core::docs::large::draft::Waiting` (reads)
@@ -3242,9 +2958,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::write_rows::fn → core::docs::Docs` (reads)
 - `core::base_pick::fn → text::field::Field` (reads)
 - `core::base_pick::window::Window → text::field::Field` (reads)
-- `core::board_link::BoardLink → board::state::State` (reads)
-- `core::chat_input::composer::Composer → setup::history::Sent` (reads)
-- `core::chat_input::composer::Composer → setup::state::InputDraft` (reads)
 - `core::chat_input::composer::Composer → text::editor::Editor` (reads)
 - `core::docs::large::answer::fn → text::windows::Read` (reads)
 - `core::docs::large::draft::Written → text::windows::index::LineIndex` (reads)
@@ -3264,32 +2977,17 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::editor::geometry::make::fn → text::markdown::kept::sums::Remade` (reads)
 - `core::editor::reader::Reader → text::softstop::SoftStop` (reads)
 - `core::editor::writer::Writer → text::editor::Editor` (reads)
-- `core::find::Find → docs::find_rules::Order` (reads)
-- `core::find::Find → docs::find_rules::FindRules` (reads)
 - `core::find::Find → text::field::Field` (reads)
 - `core::jobs::Jobs → core::recaps::Recaps` (reads)
-- `core::library::Library → docs::disk::Seen` (reads)
-- `core::library::Library → docs::disk::StructureNow` (reads)
-- `core::library::Library → docs::notes::Note` (reads)
-- `core::library::Library → docs::notes::Store` (reads)
-- `core::lsp::shows::fn → lsp::entry::Language` (reads)
 - `core::rekey::Rekey → keys::Keymap` (reads)
-- `core::tabs::Tabs → setup::state::LastDoc` (reads)
-- `core::terms_io::terminals::Terminals → session::facts::News` (reads)
+- `core::shared::note::Note → text::shared::Shared` (reads)
 - `core::transcript::lay::fn → text::ink::Row` (reads)
 - `core::transcript::lay::ItemInks → text::decor::chat::Code` (reads)
-- `core::transcript::lay::after::fn → agent::ToolInfo` (reads)
-- `core::transcript::lay::steps::fn → agent::ToolState` (reads)
-- `core::transcript::lay::steps::fn → agent::ToolInfo` (reads)
-- `core::tree::FileTree → docs::disk::StructureNow` (reads)
-- `core::tree::FileTree → docs::tree::View` (reads)
-- `core::tree::FileTree → docs::tree::Tree` (reads)
 - `core::ui::back_button::fn → core::docs::Docs` (reads)
 - `core::ui::background::fn → core::background::Background` (reads)
 - `core::ui::caret::fn → core::docs::Docs` (reads)
 - `core::ui::chat::fn → core::agent::Agent` (reads)
 - `core::ui::chat::fn → keys::Keymap` (reads)
-- `core::ui::chat::fn → setup::state::State` (reads)
 - `core::ui::chat_input::fn → core::docs::Docs` (reads)
 - `core::ui::chat_plan::fn → core::agent::Agent` (reads)
 - `core::ui::cli::fn → core::agent::Agent` (reads)
@@ -3303,49 +3001,36 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::find::fn → core::find::view::Row` (reads)
 - `core::ui::find_query::fn → core::docs::Docs` (reads)
 - `core::ui::find_symbols::fn → core::docs::Docs` (reads)
-- `core::ui::find_symbols::fn → lsp::symbols::Symbol` (reads)
 - `core::ui::float::fn → core::docs::Docs` (reads)
 - `core::ui::float::fn → keys::Keymap` (reads)
 - `core::ui::layers::fn → core::docs::Docs` (reads)
 - `core::ui::layout::fn → core::agent::Agent` (reads)
 - `core::ui::layout::fn → core::attention::Attention` (reads)
 - `core::ui::layout::fn → core::docs::Docs` (reads)
-- `core::ui::layout::fn → core::version::Update` (reads)
-- `core::ui::layout::fn → docs::notes::Note` (reads)
-- `core::ui::layout::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::ui::layout::fn → setup::state::State` (reads)
-- `core::ui::memo::fn → docs::notes::Note` (reads)
 - `core::ui::fn → core::docs::Docs` (reads)
 - `core::ui::overlay_keys::fn → keys::Keymap` (reads)
 - `core::ui::overlays::fn → core::docs::Docs` (reads)
 - `core::ui::paint::fn → keys::Keymap` (reads)
 - `core::ui::read::fn → core::docs::Docs` (reads)
-- `core::ui::read::fn → docs::notes::Note` (reads)
 - `core::ui::read_head::fn → core::agent::Agent` (reads)
-- `core::ui::read_head::fn → setup::state::State` (reads)
 - `core::ui::read_hints::fn → keys::Keymap` (reads)
 - `core::ui::read_large::fn → core::docs::Docs` (reads)
 - `core::ui::read_plan::fn → core::docs::Docs` (reads)
-- `core::ui::read_plan::fn → docs::notes::Note` (reads)
 - `core::ui::read_window::fn → text::decor::Decor` (reads)
 - `core::ui::read_window::fn → text::markdown::kept::view::BlockView` (reads)
 - `core::ui::rekey::fn → keys::Keymap` (reads)
 - `core::ui::review::fn → core::agent::Agent` (reads)
-- `core::ui::review::fn → docs::notes::Note` (reads)
 - `core::ui::screen::fn → core::agent::Agent` (reads)
 - `core::ui::screen::fn → core::docs::Docs` (reads)
 - `core::ui::side_tabs::fn → core::agent::Agent` (reads)
 - `core::ui::status::fn → core::agent::Agent` (reads)
 - `core::ui::status::fn → core::docs::Docs` (reads)
 - `core::ui::status::fn → core::tips::Tips` (reads)
-- `core::ui::status::fn → setup::state::State` (reads)
 - `core::ui::status_keys::fn → keys::Keymap` (reads)
 - `core::ui::thread::fn → core::agent::Agent` (reads)
 - `core::ui::tree::fn → core::agent::Agent` (reads)
 - `core::ui::tree::fn → core::docs::Docs` (reads)
 - `core::ui::tree::fn → core::tree::view::View` (reads)
-- `core::ui::tree::fn → setup::state::State` (reads)
-- `core::ui::tree_rows::fn → docs::tree::Row` (reads)
 - `core::ui::tree_strip::fn → core::docs::Docs` (reads)
 - `core::ui::watch_limit::fn → keys::Keymap` (reads)
 - `core::ui::write::fn → core::agent::Agent` (reads)
@@ -3359,26 +3044,26 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::write::write_window::fn → text::markdown::Rendered` (reads)
 - `core::ui::write::write_window::Part → text::markdown::kept::live::Live` (reads)
 - `core::ui::write::write_window::Part → text::markdown::kept::view::BlockView` (reads)
-- `docs::notes::Note → text::shared::Shared` (reads)
+- `docs::structure::check::fn → core::shared::structure::Structure` (reads)
+- `docs::tree::fn → core::shared::tree::scan::Scan` (reads)
+- `lsp::session::fn → core::shared::lsp::client::Limits` (reads)
 - `main::fn → core::app::app_config::Config` (reads)
-- `main::fn → setup::config::agent_env::AgentEnv` (reads)
-- `runtime::disk_look::fn → docs::disk::Look` (reads)
+- `main::fn → core::shared::agent_env::AgentEnv` (reads)
+- `runtime::disk_look::fn → core::shared::disk::Look` (reads)
 - `runtime::driver::Driver → core::app::app_config::Config` (reads)
-- `runtime::driver::Driver → core::app::App` (reads)
 - `runtime::driver::Driver → core::background::Background` (reads)
+- `runtime::driver::Driver → core::shared::agent_env::AgentEnv` (reads)
 - `runtime::driver::Driver → core::shared::At` (reads)
-- `runtime::driver::Driver → setup::config::agent_env::AgentEnv` (reads)
 - `runtime::driver::Driver → telemetry::Telemetry` (reads)
-- `runtime::exit::fn → core::app::App` (reads)
 - `runtime::exit::fn → core::docs::Docs` (reads)
 - `runtime::find::fn → text::code_kinds::CodeKinds` (reads)
-- `runtime::find::pages::Look → docs::grep::Ask` (reads)
+- `runtime::find::pages::Look → core::shared::find_grep::Ask` (reads)
 - `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads)
 - `runtime::link_resolve::fn → docs::link_find::Bases` (reads)
 - `runtime::lsp_servers::Servers → core::lsp::Key` (reads)
 - `runtime::lsp_servers::Servers → core::lsp::Run` (reads)
 - `runtime::lsp_servers::Servers → core::lsp::Wanted` (reads)
-- `runtime::perform::fn → setup::config::repo_file::Sources` (reads)
+- `runtime::perform::fn → core::shared::agent_env::Sources` (reads)
 - `runtime::perform_files::fn → text::decor::delta::DiffAsk` (reads)
 - `runtime::perform_link::fn → core::link_open::LinkAsk` (reads)
 - `runtime::pointer::fn → text::select::Selection` (reads)
@@ -3393,393 +3078,29 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `runtime::sources::BoardEye → core::board_link::BoardWatch` (reads)
 - `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (reads)
 - `runtime::tab_whose::fn → core::tabs::whose::Files` (reads)
-- `runtime::terminal::fn → core::app::App` (reads)
 - `runtime::terminal::caret::fn → core::ui::caret::Caret` (reads)
-- `runtime::terminal::frame::fn → core::app::App` (reads)
-- `runtime::terminal::start::fn → core::app::app_config::Config` (reads)
-- `runtime::terminal::start::fn → core::app::App` (reads)
-- `runtime::tree_walk::Walk → docs::tree::scan::Scan` (reads)
-- `runtime::tree_watch::fn → docs::tree::scan::Scan` (reads)
-- `runtime::tree_watch::Known → docs::tree::scan::Scan` (reads)
-- `setup::config::lsp_choice::fn → lsp::entry::Entry` (reads)
-- `setup::config::lsp_write::fn → lsp::entry::Entry` (reads)
-- `setup::doctor::lsp::fn → lsp::entry::Language` (reads)
+- `runtime::tree_walk::Walk → core::shared::tree::scan::Scan` (reads)
+- `runtime::tree_watch::fn → core::shared::tree::scan::Scan` (reads)
+- `runtime::tree_watch::Known → core::shared::tree::scan::Scan` (reads)
+- `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads)
+- `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads)
+- `setup::config::layers::fn → core::shared::agent_env::Sources` (reads)
+- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Entry` (reads)
+- `setup::config::lsp_write::fn → core::shared::lsp::entry::Entry` (reads)
+- `setup::config::profile::fn → core::shared::profile::Profile` (reads)
+- `setup::config::repo_file::fn → core::shared::agent_env::RepoFile` (reads)
+- `setup::doctor::agent_checks::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::checks::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::fix::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::lsp::Place → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads)
+- `setup::doctor::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::off::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::project::fn → core::shared::agent_env::AgentEnv` (reads)
+- `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads)
+- `telemetry::fn → core::shared::telemetry::Event` (reads)
 - `text::highlight::Kind → core::ui::theme::Theme` (reads)
 - `text::ink::Hue → core::ui::theme::Theme` (reads)
-
-### `graph_core_to_io`
-
-- `core::agent::event::fn → agent::DiffView` (uses)
-- `core::agent::event::fn → agent::Event` (uses)
-- `core::agent::Agent → agent::Attachment` (uses)
-- `core::agent::Agent → agent::Cmd` (uses)
-- `core::agent::Agent → agent::Choice` (uses)
-- `core::agent::Agent → agent::Event` (uses)
-- `core::agent::Msg → agent::Event` (has, uses)
-- `core::agent::Out → agent::api::Api` (has)
-- `core::app::after::fn → setup::state::State` (reads)
-- `core::app::app_config::Config → setup::config::agent_env::AgentEnv` (has, reads)
-- `core::app::app_config::Config → setup::config::notes::NotesRepo` (has)
-- `core::app::at_keys::fn → agent::Attachment` (uses)
-- `core::app::attention::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::attention::fn → setup::state::State` (reads)
-- `core::app::background::fn → session::shells::fn` (uses)
-- `core::app::board::fn → board::beats::SessionInfo` (uses)
-- `core::app::board_deliver::fn → agent::questions::Question` (uses)
-- `core::app::board_deliver::fn → board::deliver::fn` (uses)
-- `core::app::board_deliver::fn → board::events::Msg` (reads, uses)
-- `core::app::board_deliver::fn → board::ids::fn` (uses)
-- `core::app::board_deliver::fn → session::messages::fn` (uses)
-- `core::app::board_deliver::fn → setup::state::State` (reads)
-- `core::app::branch::fn → docs::tree::worktree::fn` (uses)
-- `core::app::branch::fn → setup::state::State` (reads)
-- `core::app::branch::fn → setup::state::LastDoc` (uses)
-- `core::app::chat::fn → agent::Attachment` (uses)
-- `core::app::chat::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::chat::fn → setup::state::State` (reads)
-- `core::app::chat_keys::fn → setup::history::History` (reads)
-- `core::app::chat_keys::fn → setup::state::State` (reads)
-- `core::app::cli::fn → session::keys::fn` (uses)
-- `core::app::cli::fn → session::messages::Message` (uses)
-- `core::app::cli::fn → session::messages::fn` (uses)
-- `core::app::cli::fn → session::Command` (uses)
-- `core::app::cli::fn → session::fn` (uses)
-- `core::app::cli::fn → setup::state::State` (reads)
-- `core::app::cli::forks::fn → board::ids::fn` (uses)
-- `core::app::cli::forks::fn → setup::state::State` (reads)
-- `core::app::cmd::Cmd → docs::disk::Source` (has)
-- `core::app::cmd::Cmd → setup::config::repo_file::Sources` (has)
-- `core::app::cmd::SafeCmd → telemetry::Event` (has)
-- `core::app::cmd::fn → setup::state::State` (reads)
-- `core::app::cmd::setting::Setting → setup::config::UserConfig` (reads, uses)
-- `core::app::code_nav::comments::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::hover::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::hover::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::fn → lsp::answers::Place` (reads, uses)
-- `core::app::code_nav::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::fn → lsp::symbols::Symbol` (reads, uses)
-- `core::app::code_nav::occurrences::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::occurrences::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::search::fn → lsp::answers::Place` (reads, uses)
-- `core::app::code_nav::search::fn → lsp::client::Kind` (uses)
-- `core::app::code_nav::search::fn → lsp::client::Answer` (uses)
-- `core::app::code_nav::search::fn → lsp::symbols::Symbol` (uses)
-- `core::app::code_nav::search::fn → setup::state::State` (reads)
-- `core::app::cli::codex_hooks::fn → session::codex_hooks::fn` (uses)
-- `core::app::conflict::fn → docs::disk::Stamp` (uses)
-- `core::app::count::fn → telemetry::Trigger` (uses)
-- `core::app::events::fn → agent::Event` (uses)
-- `core::app::events::fn → setup::state::State` (reads)
-- `core::app::files::fn → docs::disk::Look` (uses)
-- `core::app::files::fn → docs::disk::Seen` (reads, uses)
-- `core::app::files::fn → setup::state::State` (reads)
-- `core::app::files_apply::fn → setup::state::State` (reads)
-- `core::app::find::fn → docs::find_rules::FindRules` (uses)
-- `core::app::find::fn → lsp::symbols::Symbol` (uses)
-- `core::app::find::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::find::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::find::fn → setup::state::State` (reads)
-- `core::app::find::fn → setup::state::Opened` (uses)
-- `core::app::fit::fn → setup::state::State` (reads)
-- `core::app::forks::io::fn → board::ids::fn` (uses)
-- `core::app::forks::fn → board::ids::fn` (uses)
-- `core::app::forks::fn → setup::state::State` (reads)
-- `core::app::fresh::fn → setup::state::State` (reads)
-- `core::app::info::fn → docs::notes::Note` (uses)
-- `core::app::info::fn → session::Command` (uses)
-- `core::app::info::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::info::fn → setup::config::profile::Profile` (uses)
-- `core::app::info::fn → setup::config::profile::fn` (uses)
-- `core::app::info::fn → setup::config::profile::Names` (uses)
-- `core::app::info::fn → setup::state::State` (reads)
-- `core::app::input::fn → setup::state::State` (reads)
-- `core::app::jumps::fn → setup::state::LastDoc` (uses)
-- `core::app::link_open::fn → lsp::client::Kind` (uses)
-- `core::app::link_open::fn → setup::state::State` (reads)
-- `core::app::lsp::fn → lsp::client::Kind` (uses)
-- `core::app::lsp::fn → lsp::entry::fn` (uses)
-- `core::app::lsp::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::lsp::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::lsp::fn → setup::state::State` (reads)
-- `core::app::App → setup::state::State` (has)
-- `core::app::modes::fn → setup::state::State` (reads)
-- `core::app::mouse::fn → setup::state::State` (reads)
-- `core::app::music::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::new::Saved → setup::state::State` (has)
-- `core::app::new::fn → agent::api::Api` (uses)
-- `core::app::new::fn → setup::answers::fn` (uses)
-- `core::app::new::fn → setup::codex_trust::fn` (uses)
-- `core::app::new::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::new::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::new::fn → setup::config::profile::fn` (uses)
-- `core::app::new::fn → setup::state::State` (reads)
-- `core::app::note_tabs::fn → docs::disk::Source` (uses)
-- `core::app::note_tabs::fn → setup::state::State` (reads, uses)
-- `core::app::note_tabs::fn → setup::state::LastDoc` (uses)
-- `core::app::overlays::fn → setup::state::State` (reads)
-- `core::app::read::fn → setup::state::State` (reads)
-- `core::app::rekey::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::selection::fn → docs::search::fn` (uses)
-- `core::app::side_chat::fn → setup::state::State` (reads)
-- `core::app::side_info::fn → setup::state::State` (reads)
-- `core::app::spec::fn → setup::state::State` (reads)
-- `core::app::steps::fn → docs::disk::Source` (uses)
-- `core::app::steps::fn → setup::state::State` (reads)
-- `core::app::sub::Sub → docs::disk::Look` (has)
-- `core::app::sub::Sub → docs::tree::scan::Scan` (has)
-- `core::app::syntax_question::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::syntax_question::fn → setup::config::UserConfig` (reads, uses)
-- `core::app::note_tabs::colors::fn → setup::state::State` (reads)
-- `core::app::target::Target → docs::tree::View` (has)
-- `core::app::terminal::fn → session::keys::fn` (uses)
-- `core::app::terminal::fn → session::output::Output` (reads, uses)
-- `core::app::terminal::fn → session::shells::fn` (uses)
-- `core::app::terminal_mouse::fn → session::keys::fn` (uses)
-- `core::app::terminal_mouse::fn → session::mouse::fn` (uses)
-- `core::app::tips::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::app::tree::fn → docs::tree::View` (uses)
-- `core::app::tree::fn → setup::state::State` (reads)
-- `core::app::version::fn → docs::disk::Source` (uses)
-- `core::app::version::fn → docs::tree::worktree::fn` (uses)
-- `core::app::version::fn → setup::state::State` (reads)
-- `core::app::version::fn → setup::state::LastDoc` (uses)
-- `core::app::wake::fn → session::State` (uses)
-- `core::app::wake::fn → session::fn` (uses)
-- `core::app::work::fn → docs::tree::worktree::fn` (uses)
-- `core::app::work::fn → setup::state::State` (reads)
-- `core::app::work::fn → setup::state::Snapshot` (uses)
-- `core::app::work::fn → setup::state::fn` (uses)
-- `core::app::work::meta::fn → agent::Cmd` (uses)
-- `core::app::work::names::fn → setup::state::State` (reads)
-- `core::app::work::recap::fn → agent::Cmd` (uses)
-- `core::app::work::recap::fn → setup::state::State` (reads)
-- `core::app::work::recap::fn → setup::state::Recap` (uses)
-- `core::app::work::review::fn → agent::Cmd` (uses)
-- `core::app::work::title::fn → docs::notes::fn` (uses)
-- `core::app::worktree::fn → session::State` (uses)
-- `core::app::worktree::fn → setup::state::State` (reads)
-- `core::background::Background → procs::Proc` (uses)
-- `core::background::Background → procs::fn` (uses)
-- `core::background::Background → session::fn` (uses)
-- `core::background::Msg → procs::Proc` (has)
-- `core::board_link::cmd::BoardAsk → board::events::Event` (has, uses)
-- `core::board_link::cmd::Again → board::events::Event` (has)
-- `core::board_link::msg::Msg → board::events::Line` (has)
-- `core::board_link::msg::Out → board::events::Msg` (has)
-- `core::board_link::BoardWatch → board::beats::SessionInfo` (has)
-- `core::board_link::BoardLink → board::events::Msg` (uses)
-- `core::board_link::BoardLink → board::events::How` (uses)
-- `core::board_link::BoardLink → board::events::Event` (uses)
-- `core::board_link::BoardLink → board::fn` (uses)
-- `core::board_link::BoardLink → board::state::State` (has, reads, uses)
-- `core::board_link::BoardLink → board::state_posts::End` (uses)
-- `core::chat_input::cmd::News → docs::disk::Opened` (has)
-- `core::chat_input::composer::Composer → agent::Attachment` (has, uses)
-- `core::chat_input::composer::Composer → agent::Command` (uses)
-- `core::chat_input::composer::Composer → docs::disk::Opened` (uses)
-- `core::chat_input::composer::Composer → setup::history::Sent` (reads, uses)
-- `core::chat_input::composer::Composer → setup::history::SavedChip` (uses)
-- `core::chat_input::composer::Composer → setup::state::InputDraft` (reads, uses)
-- `core::chat_input::composer::Composer → setup::state::DraftChip` (uses)
-- `core::chat_input::composer_msg::Msg → agent::Attachment` (has)
-- `core::chat_input::composer_msg::Msg → agent::Command` (has)
-- `core::chat_input::composer_msg::Msg → setup::state::InputDraft` (has)
-- `core::chat_input::composer_msg::Out → agent::Attachment` (has)
-- `core::chat_input::pane::ChatPane → agent::Attachment` (uses)
-- `core::chat_input::pane::ChatPane → agent::Command` (has, uses)
-- `core::chat_input::pane::ChatPane → setup::state::InputDraft` (has, uses)
-- `core::chat_input::pane::Msg → agent::Command` (has)
-- `core::chat_input::pane::Msg → setup::state::InputDraft` (has)
-- `core::chat_input::composer::slash::Slash → agent::Command` (has)
-- `core::chat_input::composer::slash::fn → agent::Command` (uses)
-- `core::chat_input::window::Msg → docs::disk::Opened` (has)
-- `core::chat_input::EditMsg → setup::history::Sent` (has)
-- `core::conflicts::explain::Light → agent::api::Api` (has)
-- `core::conflicts::Cmd → agent::api::Api` (has)
-- `core::conflicts::Conflicts → docs::disk::Stamp` (has, uses)
-- `core::conflicts::Msg → docs::disk::Stamp` (has)
-- `core::docs::loads::fn → docs::notes::Note` (uses)
-- `core::docs::Docs → docs::notes::Note` (uses)
-- `core::find::cmd::WorkerCmd → docs::grep::Ask` (has)
-- `core::find::cmd::WorkerCmd → docs::grep::DirAsk` (has)
-- `core::find::cmd::WorkerCmd → setup::config::repo_file::Sources` (has)
-- `core::find::list::fn → docs::find_member::fn` (uses)
-- `core::find::list::fn → docs::find_rules::Order` (uses)
-- `core::find::msg::Msg → docs::find_rules::FindRules` (has)
-- `core::find::msg::Msg → lsp::symbols::Symbol` (has)
-- `core::find::msg::Msg → setup::config::repo_file::Sources` (has)
-- `core::find::msg::News → docs::grep::Out` (has)
-- `core::find::msg::News → docs::notes::Note` (has)
-- `core::find::msg::Out → lsp::symbols::Symbol` (has)
-- `core::find::query::fn → docs::grep::fn` (uses)
-- `core::find::rank::Searched → docs::grep::Ask` (has)
-- `core::find::symbols::Symbols → lsp::symbols::Symbol` (has, uses)
-- `core::find::symbols::Msg → lsp::symbols::Symbol` (has)
-- `core::find::view::Preview → docs::notes::Note` (has)
-- `core::find::view::Tab → lsp::symbols::Symbol` (has)
-- `core::find::FindItem → docs::grep::Snippet` (has)
-- `core::find::Find → docs::find_member::fn` (uses)
-- `core::find::Find → docs::find_rules::Order` (has, reads, uses)
-- `core::find::Find → docs::find_rules::FindRules` (has, reads, uses)
-- `core::find::Find → docs::grep::fn` (uses)
-- `core::find::Find → docs::grep::Snippet` (uses)
-- `core::find::Find → docs::grep::Hit` (has, uses)
-- `core::find::Find → docs::grep::Ask` (uses)
-- `core::find::Find → docs::grep::DirAsk` (uses)
-- `core::find::Find → docs::grep::Out` (uses)
-- `core::find::Find → docs::notes::Note` (has, uses)
-- `core::find::Find → docs::search::fn` (uses)
-- `core::library::disk::Watch → docs::disk::Stamp` (uses)
-- `core::library::msg::Msg → docs::disk::Look` (has)
-- `core::library::msg::Msg → docs::disk::Seen` (has)
-- `core::library::msg::Msg → docs::disk::StructureNow` (has)
-- `core::library::msg::Msg → docs::notes::Note` (has)
-- `core::library::msg::Cmd → docs::disk::Look` (has)
-- `core::library::msg::News → docs::disk::Seen` (has)
-- `core::library::msg::News → docs::notes::Note` (has)
-- `core::library::peek::Peek → docs::notes::Note` (has, uses)
-- `core::library::peek::Msg → docs::notes::Note` (has)
-- `core::library::Library → docs::disk::Look` (uses)
-- `core::library::Library → docs::disk::Seen` (reads, uses)
-- `core::library::Library → docs::disk::StructureNow` (reads, uses)
-- `core::library::Library → docs::notes::Note` (has, reads, uses)
-- `core::library::Library → docs::notes::Store` (has, reads, uses)
-- `core::library::Library → docs::notes::fn` (uses)
-- `core::library::Library → docs::structure::fn` (uses)
-- `core::library::Library → docs::structure::Structure` (has, uses)
-- `core::library::Library → docs::tree::worktree::fn` (uses)
-- `core::library::Library → setup::state::fn` (uses)
-- `core::link::cmd::Cmd → agent::api::Api` (has)
-- `core::link::cmd::Cmd → agent::Cmd` (has)
-- `core::link::cmd::Find → setup::config::profile::Kind` (has)
-- `core::link::cmd::News → agent::api::Api` (has)
-- `core::link::view::View → agent::api::Api` (has)
-- `core::link::AgentLink → agent::Attachment` (uses)
-- `core::link::AgentLink → agent::Cmd` (uses)
-- `core::link::ApiState → agent::api::Api` (has)
-- `core::link::Msg → agent::Attachment` (has)
-- `core::link::Msg → agent::Cmd` (has)
-- `core::link::Msg → setup::config::profile::Kind` (has)
-- `core::link::Out → agent::api::Api` (has)
-- `core::lsp::msgs::LspCmd → lsp::entry::Language` (has)
-- `core::lsp::msgs::Looked → lsp::choice::Choice` (uses)
-- `core::lsp::msgs::Looked → lsp::choice::Listed` (has, uses)
-- `core::lsp::msgs::Msg → lsp::client::Kind` (has)
-- `core::lsp::msgs::Out → lsp::client::Answer` (has)
-- `core::lsp::shows::fn → lsp::entry::Language` (reads, uses)
-- `core::lsp::fn → lsp::client::Limits` (uses)
-- `core::lsp::Wanted → lsp::client::Limits` (has)
-- `core::lsp::Want → lsp::client::Kind` (uses)
-- `core::lsp::Lsp → lsp::client::Cmd` (uses)
-- `core::lsp::Lsp → lsp::client::Answer` (uses)
-- `core::lsp::Lsp → lsp::entry::Language` (has, uses)
-- `core::lsp::Lsp → lsp::entry::fn` (uses)
-- `core::nav::occ::Occ → lsp::symbols::Access` (uses)
-- `core::nav::occ::Occ → lsp::symbols::Occurrence` (uses)
-- `core::nav::occ::Msg → lsp::symbols::Occurrence` (has)
-- `core::nav::Nav → lsp::client::Kind` (uses)
-- `core::nav::Asked → lsp::client::Kind` (has)
-- `core::nav::Landed → lsp::symbols::CallItem` (has)
-- `core::nav::Msg → lsp::client::Kind` (has)
-- `core::nav::Out → lsp::client::Kind` (has)
-- `core::rekey::msg::Msg → agent::api::Api` (has)
-- `core::rekey::msg::Cmd → agent::api::Api` (has)
-- `core::rekey::Rekey → agent::api::Api` (has, uses)
-- `core::rekey::Rekey → setup::config::profile::Names` (uses)
-- `core::shared::base_hash::fn → docs::notes::sums::fn` (uses)
-- `core::shared::ToolUse → agent::ToolState` (has)
-- `core::shared::ToolUse → agent::ToolInfo` (has)
-- `core::shared::Outgoing → agent::Attachment` (has)
-- `core::shared::Chip → agent::Attachment` (has)
-- `core::shared::Ask → agent::questions::Question` (has, uses)
-- `core::shared::Ask → agent::questions::Pick` (has, uses)
-- `core::shared::Programs → session::Command` (has)
-- `core::side_chats::forks::ForkEdit → agent::Choice` (has)
-- `core::side_chats::names::fn → board::ids::fn` (uses)
-- `core::side_chats::Side → board::ids::fn` (uses)
-- `core::side_chats::SideChats → board::ids::fn` (uses)
-- `core::tabs::Tabs → setup::state::LastDoc` (has, reads, uses)
-- `core::tabs::SessionMsg → setup::state::LastDoc` (has)
-- `core::tabs::history::History → setup::state::LastDoc` (uses)
-- `core::tabs::saved::Saved → setup::state::LastDoc` (has)
-- `core::tabs::saved::Visit → setup::state::LastDoc` (has)
-- `core::terms_io::terminals::Slot → session::facts::Fact` (has)
-- `core::terms_io::terminals::Slot → session::facts::Snap` (has)
-- `core::terms_io::terminals::Terminals → session::facts::Fact` (uses)
-- `core::terms_io::terminals::Terminals → session::facts::News` (reads, uses)
-- `core::terms_io::terminals::Terminals → session::facts::Snap` (uses)
-- `core::terms_io::terminals::Terminals → session::messages::Message` (has, uses)
-- `core::terms_io::terminals::Terminals → session::Command` (has, uses)
-- `core::terms_io::terminals::Terminals → session::State` (uses)
-- `core::terms_io::terminals::Terminals → session::fn` (uses)
-- `core::terms_io::terminals::Terminals → session::output::Output` (uses)
-- `core::terms_io::terminals::Terminals → session::shells::fn` (uses)
-- `core::terms_io::TermCmd → session::Command` (has)
-- `core::terms_io::Msg → session::Command` (has)
-- `core::terms_io::News → session::facts::News` (has)
-- `core::terms_io::News → session::facts::Snap` (has)
-- `core::terms_io::Said → session::messages::Message` (has)
-- `core::transcript::lay::after::fn → agent::ToolInfo` (reads)
-- `core::transcript::lay::after::fn → session::State` (uses)
-- `core::transcript::lay::steps::fn → agent::ToolState` (reads, uses)
-- `core::transcript::lay::steps::fn → agent::ToolInfo` (reads)
-- `core::transcript::Msg → session::messages::Message` (has)
-- `core::transcript::Out → agent::Attachment` (has)
-- `core::transcript::Out → agent::questions::Pick` (has)
-- `core::transcript::cli::fn → agent::ToolState` (uses)
-- `core::transcript::cli::fn → session::messages::Message` (uses)
-- `core::transcript::cli::fn → session::messages::fn` (uses)
-- `core::transcript::tools::fn → agent::ToolState` (uses)
-- `core::tree::msg::Msg → docs::tree::View` (has)
-- `core::tree::msg::Out → docs::disk::StructureNow` (has)
-- `core::tree::view::View → docs::tree::View` (has)
-- `core::tree::view::View → docs::tree::Row` (has)
-- `core::tree::view::View → docs::tree::scan::Scan` (has)
-- `core::tree::FileTree → docs::disk::StructureNow` (reads, uses)
-- `core::tree::FileTree → docs::tree::Kind` (uses)
-- `core::tree::FileTree → docs::tree::View` (reads, uses)
-- `core::tree::FileTree → docs::tree::Row` (uses)
-- `core::tree::FileTree → docs::tree::Tree` (has, reads)
-- `core::tree::FileTree → docs::tree::scan::Scanned` (uses)
-- `core::tree::FileTree → docs::tree::worktree::ChangeKind` (uses)
-- `core::tree::Cmd → docs::tree::scan::Scan` (has)
-- `core::tree::News → docs::disk::StructureNow` (has)
-- `core::tree::News → docs::tree::scan::Scanned` (has)
-- `core::ui::chat::fn → session::shells::fn` (uses)
-- `core::ui::chat::fn → setup::state::State` (reads)
-- `core::ui::cli::fn → board::ids::fn` (uses)
-- `core::ui::cli::fn → session::State` (uses)
-- `core::ui::cli::fn → session::fn` (uses)
-- `core::ui::cli::fn → session::shells::fn` (uses)
-- `core::ui::find_symbols::fn → lsp::symbols::Symbol` (reads, uses)
-- `core::ui::frame::Frame → docs::tree::View` (has)
-- `core::ui::layout::fn → docs::notes::Note` (reads, uses)
-- `core::ui::layout::fn → docs::notes::fn` (uses)
-- `core::ui::layout::fn → docs::tree::worktree::fn` (uses)
-- `core::ui::layout::fn → setup::config::agent_env::AgentEnv` (reads)
-- `core::ui::layout::fn → setup::state::State` (reads)
-- `core::ui::memo::fn → docs::notes::Note` (reads, uses)
-- `core::ui::read::fn → docs::notes::Note` (reads, uses)
-- `core::ui::read::fn → docs::notes::fn` (uses)
-- `core::ui::read::fn → docs::tree::worktree::fn` (uses)
-- `core::ui::read_head::fn → setup::state::State` (reads)
-- `core::ui::read_plan::fn → docs::notes::Note` (reads, uses)
-- `core::ui::review::fn → docs::notes::Note` (reads, uses)
-- `core::ui::status::fn → docs::structure::fn` (uses)
-- `core::ui::status::fn → setup::state::State` (reads)
-- `core::ui::tree::TreePlan → docs::tree::Row` (has)
-- `core::ui::tree::fn → docs::tree::View` (uses)
-- `core::ui::tree::fn → setup::state::State` (reads)
-- `core::ui::tree_rows::fn → docs::tree::Kind` (uses)
-- `core::ui::tree_rows::fn → docs::tree::Row` (reads, uses)
-- `core::ui::tree_strip::fn → docs::tree::View` (uses)
-- `core::work::label::fn → docs::tree::base::BaseSaid` (uses)
-- `core::work::msg::News → docs::tree::base::AtBase` (has)
-- `core::work::msg::Cmd → docs::tree::base::Rev` (has)
-- `core::work::msg::fn → docs::tree::base::Rev` (uses)
-- `core::work::Work → docs::tree::base::BaseSaid` (uses)
-- `core::work::Work → docs::tree::base::AtBase` (has, uses)
 
 ### `tea_components_without_shape`
 
@@ -3805,7 +3126,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/tips` (no view)
 - `core/titles` (no view)
 - `core/transcript` (no view)
-- `core/version` (no view)
 
 ### `tea_edges_past_the_parent`
 
@@ -4031,56 +3351,14 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/jobs` (names `core::app::jobs::RecapJob`)
 - `core/root` (names `core::board_link::msg::Msg`, `core::chat_input::cmd::Cmd`, `core::chat_input::cmd::News`, `core::chat_input::composer::chip_view::ChipView`, `core::chat_input::composer::chip_view::chip_rows::ChipMove`, `core::chat_input::composer_msg::Msg`, `core::chat_input::pane::Msg`, `core::chat_input::window::Msg`, `core::conflicts::Cmd`, `core::conflicts::Found`, `core::conflicts::Msg`, `core::conflicts::News`, `core::conflicts::Side`, `core::conflicts::Version`, `core::conflicts::Versions`, `core::editor::Cmd`, `core::editor::Msg`, `core::editor::News`, `core::editor::Out`, `core::editor::kinds::Mode`, `core::editor::writer::pass::Pass`, `core::find::cmd::Cmd`, `core::find::cmd::WorkerCmd`, `core::find::msg::Out`, `core::hold::Msg`, `core::images::Msg`, `core::jobs::Msg`, `core::jobs::Out`, `core::library::msg::Cmd`, `core::library::msg::Msg`, `core::library::msg::News`, `core::library::out::Out`, `core::library::worktree::TreeAct`, `core::link::Msg`, `core::link::cmd::Cmd`, `core::link::cmd::News`, `core::side_chats::Msg`, `core::side_chats::forks::Cmd`, `core::side_chats::forks::Told`, `core::tabs::Cmd`, `core::tabs::Msg`, `core::tabs::SessionMsg`, `core::tabs::whose::Files`, `core::tabs::whose::Msg`, `core::tabs::whose::Whose`, `core::terms_io::Msg`, `core::terms_io::News`, `core::terms_io::TermCmd`, `core::terms_io::choice::Msg`, `core::transcript::Msg`, `core::transcript::ask::Choice`, `core::transcript::frozen::Frozen`, `core::transcript::frozen::Msg`, `core::transcript::laid::Laid`, `core::transcript::laid::Work`, `core::transcript::thread::Thread`, `core::transcript::threads::Threads`, `core::tree::msg::Msg`, `core::work::msg::Cmd`, `core::work::msg::Msg`, `core::work::msg::News`, `core::writes::msg::Cmd`, `core::writes::msg::News`)
 
-### `tea_runtime_past_update`
-
-- `runtime::driver → core::app::commands::Commands` (path)
-- `runtime::driver_msgs → core::app::chat::input` (path)
-- `runtime::driver_msgs → core::app::files_apply::docs_msg` (path)
-- `runtime::driver_msgs → core::app::step::finish` (path)
-- `runtime::driver_msgs → core::chat_input::composer_msg::Out` (path)
-- `runtime::driver::steps → core::app::chat::open_panel` (path)
-- `runtime::driver::steps → core::app::chat::switch_session` (path)
-- `runtime::driver::steps → core::app::cli::settle_quit` (path)
-- `runtime::driver::steps → core::app::commands::Commands` (path)
-- `runtime::driver::steps → core::app::count::end_actions` (path)
-- `runtime::driver::steps → core::app::events::agent_msg` (path)
-- `runtime::driver::steps → core::app::files::open_file` (path)
-- `runtime::driver::steps → core::app::files::reload` (path)
-- `runtime::driver::steps → core::app::files::save` (path)
-- `runtime::driver::steps → core::app::files_apply::move_file` (path)
-- `runtime::driver::steps → core::app::find::open_find` (path)
-- `runtime::driver::steps → core::app::fit::fit` (path)
-- `runtime::driver::steps → core::app::info::scan_tree` (path)
-- `runtime::driver::steps → core::app::input::focus_on` (path)
-- `runtime::driver::steps → core::app::input::quit` (path)
-- `runtime::driver::steps → core::app::modes::toggle_tree` (path)
-- `runtime::driver::steps → core::app::note_tabs::open_in_tab` (path)
-- `runtime::driver::steps → core::app::step::finish` (path)
-- `runtime::driver::steps → core::app::step::run` (path)
-- `runtime::driver::steps → core::app::tips::tips_msg` (path)
-- `runtime::driver::steps → core::app::tree::load_structure` (path)
-- `runtime::driver::steps → core::app::work::end_visit` (path)
-- `runtime::driver::steps → core::app::work::sync_visit` (path)
-- `runtime::exit → core::app::info::flash` (path)
-- `runtime::exit → core::app::input::quit` (path)
-- `runtime::exit → core::app::step::run` (path)
-- `runtime::perform_files → core::app::fit::margin` (path)
-- `runtime::perform_files → core::library::new::new_text` (path)
-- `runtime::tab_whose → core::app::version::lexical` (path)
-- `runtime::terminal → core::app::cli::settle_quit` (path)
-- `runtime::terminal → core::app::commands::Commands` (path)
-- `runtime::terminal → core::app::step::finish` (path)
-- `runtime::terminal → core::app::step::run` (path)
-
 ### `governance_exceptions`
 
 - `numbers.frame_reads` (issue 160)
 - `numbers.model_cells` (issue 160)
 - `numbers.model_changers` (issue 160)
-- `numbers.parent_doors` (issue 188)
+- `numbers.parent_doors` (by design 2026-12-16)
 - `numbers.test_arrange` (issue 160)
 - `numbers.graph_core_cross_edges` (issue 187)
-- `numbers.graph_core_to_io` (issue 188)
 - `numbers.graph_cross_edges` (by design 2026-12-13)
 - `numbers.graph_foreign_reads` (by design 2026-12-13)
 - `numbers.graph_split_structs` (by design 2026-12-13)
@@ -4088,7 +3366,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `numbers.tea_components_without_shape` (issue 187)
 - `numbers.tea_edges_past_the_parent` (issue 187)
 - `numbers.tea_flat_messages` (issue 187)
-- `numbers.tea_runtime_past_update` (issue 188)
 - `tea_flat_messages_kept.core::app::cmd::Cmd::Highlight` (issue 187)
 - `tea_flat_messages_kept.core::app::cmd::Cmd::LoadState` (issue 187)
 - `tea_flat_messages_kept.core::app::cmd::Cmd::ReadClipboard` (issue 187)

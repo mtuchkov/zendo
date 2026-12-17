@@ -1,9 +1,10 @@
 //! The find panel without an app (COMP-4).
-use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids, grep};
-use crate::docs::grep::Ask;
-use crate::docs::notes;
-use crate::lsp::client;
-use crate::lsp::client::Symbol;
+use super::{Cmd, Find, FindItem, FindMode, Msg, News, Out, PathBuf, WorkerCmd, default_ids};
+use crate::core::shared::find_grep;
+use crate::core::shared::find_grep::Ask;
+use crate::core::shared::lsp::client;
+use crate::core::shared::lsp::client::Symbol;
+use crate::core::shared::note::Note;
 use crate::text::markdown;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path;
@@ -115,7 +116,7 @@ fn the_find_panel_steps_and_tracks_the_recent_file() {
 #[test]
 fn the_find_panel_takes_the_answers_and_the_list() {
     let (mut f, _) = opened("parser");
-    let old = Msg::News(News::Found(grep::Out::Hits {
+    let old = Msg::News(News::Found(find_grep::Out::Hits {
         seq: 0,
         hits: vec![],
     }));
@@ -283,9 +284,9 @@ fn the_find_panel_takes_answers_only_while_open() {
     });
     f.update(Msg::Close);
     assert!(
-        f.update(Msg::News(News::Found(grep::Out::Files {
+        f.update(Msg::News(News::Found(find_grep::Out::Files {
             open: 1,
-            files: vec![path::PathBuf::from("/r/a.md")].into(),
+            files: vec![path::PathBuf::from("/r/a.md")],
             lower: vec!["a.md".into()]
         })))
         .is_empty()
@@ -501,7 +502,7 @@ fn the_places_that_code_found_ask_nothing() {
 /// The panel with the list `items`, each with `snippets` lines of its snippet.
 fn listed_with(n: usize, snippets: usize) -> Find {
     let (mut f, _) = opened("parser");
-    let snippet = |line| grep::Snippet {
+    let snippet = |line| find_grep::Snippet {
         line,
         text: String::new(),
         hits: Vec::new(),
@@ -581,18 +582,18 @@ fn an_older_walk_does_not_count() {
         settings: ("/r/zendo-config.toml".into(), Default::default()),
         code: None,
     });
-    let old = f.update(Msg::News(News::Found(grep::Out::Files {
+    let old = f.update(Msg::News(News::Found(find_grep::Out::Files {
         open: 1,
-        files: vec![path::PathBuf::from("/r/old.md")].into(),
+        files: vec![path::PathBuf::from("/r/old.md")],
         lower: vec!["old.md".into()],
     })));
     assert!(
         old.is_empty() && f.files().is_none(),
         "the files of the first open"
     );
-    f.update(Msg::News(News::Found(grep::Out::Files {
+    f.update(Msg::News(News::Found(find_grep::Out::Files {
         open: 2,
-        files: vec![path::PathBuf::from("/r/new.md")].into(),
+        files: vec![path::PathBuf::from("/r/new.md")],
         lower: vec!["new.md".into()],
     })));
     assert_eq!(f.files(), Some(&[path::PathBuf::from("/r/new.md")][..]));
@@ -603,11 +604,11 @@ fn an_older_walk_does_not_count() {
 // row; the next open takes the order of the rules again.
 #[test]
 fn the_order_comes_with_the_rules_of_the_open() {
-    use crate::docs::find_rules::{FindRules, Order};
+    use crate::core::shared::find_rules::{FindRules, Order};
     let dir = || Box::new(FindRules::of(&toml::from_str("sort = \"dir\"").unwrap()));
     let (mut f, _) = opened("zebra");
     assert_eq!(f.order(), Order::Rank);
-    f.update(Msg::News(News::Found(grep::Out::Rules {
+    f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened,
         rules: dir(),
     })));
@@ -622,7 +623,7 @@ fn the_order_comes_with_the_rules_of_the_open() {
         "{out:?}"
     );
     assert_eq!((f.sel, f.order()), (0, Order::Rank));
-    f.update(Msg::News(News::Found(grep::Out::Rules {
+    f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened,
         rules: dir(),
     })));
@@ -647,16 +648,16 @@ fn the_order_comes_with_the_rules_of_the_open() {
 // open leave the order alone.
 #[test]
 fn only_the_rules_of_this_open_change_the_order() {
-    use crate::docs::find_rules::{FindRules, Order};
+    use crate::core::shared::find_rules::{FindRules, Order};
     let dir = || Box::new(FindRules::of(&toml::from_str("sort = \"dir\"").unwrap()));
     let (mut f, _) = opened("zebra");
-    f.update(Msg::News(News::Found(grep::Out::Rules {
+    f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened - 1,
         rules: dir(),
     })));
     assert_eq!(f.order(), Order::Rank, "an older open");
     select_second(&mut f);
-    f.update(Msg::News(News::Found(grep::Out::Rules {
+    f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened,
         rules: dir(),
     })));
@@ -672,7 +673,7 @@ fn only_the_rules_of_this_open_change_the_order() {
 // and no match of the older search; the next valid expression searches in the new order.
 #[test]
 fn a_bad_regex_switches_the_order_with_the_last_valid_query() {
-    use crate::docs::find_rules::Order;
+    use crate::core::shared::find_rules::Order;
     let (mut f, _) = opened("con");
     let old = f.seq;
     type_query(&mut f, "con(");
@@ -685,7 +686,7 @@ fn a_bad_regex_switches_the_order_with_the_last_valid_query() {
     );
     assert_eq!((f.order(), f.sel), (Order::Dir, 0));
     assert!(
-        f.update(Msg::News(News::Found(grep::Out::Hits {
+        f.update(Msg::News(News::Found(find_grep::Out::Hits {
             seq: old,
             hits: vec![hit("/r/con.md", 1)]
         })))
@@ -707,8 +708,8 @@ fn a_bad_regex_switches_the_order_with_the_last_valid_query() {
 }
 
 /// A match in the text of `path` with `count` hits.
-fn hit(path: &str, count: usize) -> grep::Hit {
-    grep::Hit {
+fn hit(path: &str, count: usize) -> find_grep::Hit {
+    find_grep::Hit {
         path: path.into(),
         count,
         exact: false,
@@ -733,9 +734,9 @@ fn the_matches_of_rank_are_made_once_for_the_query() {
         .iter()
         .map(|p| p.strip_prefix("/r").unwrap().display().to_string())
         .collect();
-    f.update(Msg::News(News::Found(grep::Out::Files {
+    f.update(Msg::News(News::Found(find_grep::Out::Files {
         open: f.opened,
-        files: files.into(),
+        files,
         lower,
     })));
     let paths: Vec<(String, [Option<bool>; 3])> = f
@@ -754,7 +755,10 @@ fn the_matches_of_rank_are_made_once_for_the_query() {
         hit("/r/docs/zebra.md", 3),
         hit("/r/docs/notes/n.md", 5),
     ];
-    f.update(Msg::News(News::Found(grep::Out::Hits { seq: f.seq, hits })));
+    f.update(Msg::News(News::Found(find_grep::Out::Hits {
+        seq: f.seq,
+        hits,
+    })));
     let text: Vec<(String, bool, [Option<bool>; 3])> = f
         .text_matches()
         .map(|(h, t)| (h.path.display().to_string(), t.by_path, t.modes))
@@ -821,9 +825,9 @@ fn the_more_row_stays_selected_when_the_list_grows() {
 // with less than a page asks for the rest of its page.
 #[test]
 fn dir_asks_the_worker_for_pages() {
-    use crate::docs::find_rules::FindRules;
+    use crate::core::shared::find_rules::FindRules;
     let (mut f, _) = opened("");
-    f.update(Msg::News(News::Found(grep::Out::Rules {
+    f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened,
         rules: Box::new(FindRules::of(
             &toml::from_str("sort = \"dir\"\npage = 2").unwrap(),
@@ -877,11 +881,11 @@ fn page(
     f: &Find,
     fill: Option<u64>,
     (from, to): (usize, usize),
-    hits: Vec<grep::Hit>,
+    hits: Vec<find_grep::Hit>,
     end: bool,
 ) -> Msg {
     let seq = f.seq;
-    Msg::News(News::Found(grep::Out::Page {
+    Msg::News(News::Found(find_grep::Out::Page {
         seq,
         fill,
         from,
@@ -924,9 +928,9 @@ fn more_of(out: &[Out]) -> Option<(usize, usize, u64, usize)> {
 /// A panel in dir with pages of 2 and the query `zebra`, whose first page came and was listed with
 /// two rows of Docs, not at the end.
 fn paged() -> Find {
-    use crate::docs::find_rules::FindRules;
+    use crate::core::shared::find_rules::FindRules;
     let (mut f, _) = opened("");
-    f.update(Msg::News(News::Found(grep::Out::Rules {
+    f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened,
         rules: Box::new(FindRules::of(
             &toml::from_str("sort = \"dir\"\npage = 2").unwrap(),
@@ -934,7 +938,7 @@ fn paged() -> Find {
     })));
     type_query(&mut f, "zebra");
     f.update(Msg::Run);
-    f.update(Msg::News(News::Found(grep::Out::Page {
+    f.update(Msg::News(News::Found(find_grep::Out::Page {
         seq: f.seq,
         fill: None,
         from: 0,
@@ -1018,7 +1022,7 @@ fn a_page_selects_its_first_row_after_a_row_without_its_title() {
     f.update(Msg::Move { down: true });
     assert!(f.on_more());
     f.update(Msg::Enter);
-    f.update(Msg::News(News::Found(grep::Out::Page {
+    f.update(Msg::News(News::Found(find_grep::Out::Page {
         seq: f.seq,
         fill: Some(f.fill),
         from: 2,
@@ -1041,12 +1045,12 @@ fn a_page_selects_its_first_row_after_a_row_without_its_title() {
 // order.
 #[test]
 fn a_new_page_size_searches_again() {
-    use crate::docs::find_rules::FindRules;
+    use crate::core::shared::find_rules::FindRules;
     let mut f = paged();
     let rules = Box::new(FindRules::of(
         &toml::from_str("sort = \"dir\"\npage = 5").unwrap(),
     ));
-    let out = f.update(Msg::News(News::Found(grep::Out::Rules {
+    let out = f.update(Msg::News(News::Found(find_grep::Out::Rules {
         open: f.opened,
         rules,
     })));
@@ -1083,7 +1087,7 @@ fn a_page_from_an_old_place_is_dropped() {
         &f.update(Msg::Enter)[..],
         [Out::Do(Cmd::Worker(WorkerCmd::More { place: 2, .. }))]
     ));
-    let old = f.update(Msg::News(News::Found(grep::Out::Page {
+    let old = f.update(Msg::News(News::Found(find_grep::Out::Page {
         seq: f.seq,
         fill: Some(f.fill),
         from: 1,
@@ -1096,7 +1100,7 @@ fn a_page_from_an_old_place_is_dropped() {
         old.is_empty() && f.running() && f.text_hits().is_empty(),
         "a page from an old place"
     );
-    let page = f.update(Msg::News(News::Found(grep::Out::Page {
+    let page = f.update(Msg::News(News::Found(find_grep::Out::Page {
         seq: f.seq,
         fill: Some(f.fill),
         from: 2,
@@ -1266,7 +1270,7 @@ fn the_view_gives_the_tabs_of_the_modes() {
         ("Docs", " …".to_string(), true),
         "the search runs"
     );
-    f.update(Msg::News(News::Found(grep::Out::Hits {
+    f.update(Msg::News(News::Found(find_grep::Out::Hits {
         seq: f.seq,
         hits: vec![],
     })));
@@ -1307,7 +1311,7 @@ fn the_view_gives_the_tabs_of_the_modes() {
 fn two_rows() -> Find {
     let (mut f, _) = opened("parser");
     let mut a = item("/r/a.md");
-    a.snippets = vec![grep::Snippet {
+    a.snippets = vec![find_grep::Snippet {
         line: 3,
         text: "a parser".into(),
         hits: vec![],
@@ -1450,7 +1454,7 @@ fn the_view_gives_what_the_screen_draws() {
     let Some(Out::Do(Cmd::Preview { ticket, .. })) = out.last() else {
         panic!("{out:?}")
     };
-    let note = notes::Note::of(
+    let note = Note::of(
         Path::new("/r/a.md"),
         "# A\n".to_string(),
         chrono::Local::now(),
@@ -1474,4 +1478,12 @@ fn the_view_gives_what_the_screen_draws() {
         paged().view().more == Some(false),
         "the row that searches more shows"
     );
+}
+
+// CORE-3, COMP-3 (decision D3 of #188): the runtime opens the panel as `alt-/` opens it; the
+// panel tells its parent, which gives it the query and its folders, and asks for no walk itself.
+#[test]
+fn the_open_of_the_panel_goes_to_the_parent() {
+    let mut f = Find::default();
+    assert!(matches!(&f.update(Msg::Show)[..], [Out::Show]));
 }

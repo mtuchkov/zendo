@@ -1,17 +1,18 @@
 //! The result of the last command of a terminal (docs/zendo/terminal/terminal-output.md): `alt-o` in the input
 //! of a chat, the OSC 133 marks that the shell of the user sends, and a shell without marks.
-
 use crate::common;
+use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{fs, process};
-use zendo::core::app::{Focus, Item, ViewMsg, info, session_key};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Item, ViewMsg, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app};
 use zendo::runtime::Driver as App;
-use zendo::session::shell;
+use zendo::text::terminal::shell;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.
 fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {
@@ -51,7 +52,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 fn run(a: &mut App, i: usize, command: &str) {
     a.term_put(i, command, true);
     wait(a, &format!("the result of {command}"), |a| {
-        a.agent
+        query::agent(a)
             .cli()
             .result(shell(i))
             .is_some_and(|o| o.done && o.command.contains(command))
@@ -99,8 +100,7 @@ async fn alt_o_puts_the_result_into_the_input_and_does_not_send_it() {
         "{text}"
     );
     assert!(!text.contains("PROMPT>"), "no prompt: {text}");
-    let sent = a
-        .agent
+    let sent = query::agent(&a)
         .threads()
         .get(&session_key(0))
         .is_some_and(|t| t.items.iter().any(|i| matches!(i, Item::User(_))));
@@ -138,15 +138,19 @@ fn two_results(name: &str) -> (PathBuf, App) {
         true,
     );
     wait(&mut a, "the F5 terminal runs its command", |a| {
-        a.agent.cli().busy(0)
+        query::agent(a).cli().busy(0)
     });
     a.agent_msg(agent::Msg::Terms(choice::Msg::Put {
         command: "echo second".into(),
         run: true,
     }));
-    assert_eq!(a.agent.cli().pane(), Some(shell(1)), "the [>] terminal");
+    assert_eq!(
+        query::agent(&a).cli().pane(),
+        Some(shell(1)),
+        "the [>] terminal"
+    );
     wait(&mut a, "the result of the [>] terminal", |a| {
-        a.agent
+        query::agent(a)
             .cli()
             .result(shell(1))
             .is_some_and(|o| o.done && o.text.contains("second"))
@@ -154,9 +158,13 @@ fn two_results(name: &str) -> (PathBuf, App) {
     fs::write(&go, "").unwrap();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
-    assert_eq!(a.agent.cli().pane(), Some(shell(0)), "the F5 terminal");
+    assert_eq!(
+        query::agent(&a).cli().pane(),
+        Some(shell(0)),
+        "the F5 terminal"
+    );
     wait(&mut a, "the result of the F5 terminal", |a| {
-        a.agent
+        query::agent(a)
             .cli()
             .result(shell(0))
             .is_some_and(|o| o.done && o.text.contains("first"))
@@ -200,7 +208,7 @@ async fn a_command_that_runs_gives_output_that_is_not_complete() {
     // The command runs until the end of the test.
     a.term_put(0, "echo part; cat >/dev/null", true);
     wait(&mut a, "the output so far", |a| {
-        a.agent
+        query::agent(a)
             .cli()
             .result(shell(0))
             .is_some_and(|o| o.text.contains("part"))
@@ -223,12 +231,12 @@ async fn no_result_puts_nothing() {
     alt(&mut a, 'o');
     assert_eq!(input(&a), "");
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|s| s.contains("no terminal")),
         "{:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     done(&root, &mut a);
 }
@@ -269,7 +277,7 @@ fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
     fs::write(&path, rc).unwrap();
     key(&mut a, KeyCode::F(5));
     run(&mut a, 0, "echo \"rc=$ZENDO_RC z=$ZDOTDIR e=$ENV\"");
-    let o = a.agent.cli().result(shell(0)).unwrap();
+    let o = query::agent(&a).cli().result(shell(0)).unwrap();
     assert_eq!(
         o.text.as_str(),
         "rc=from-rc z= e=",

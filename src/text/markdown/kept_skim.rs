@@ -4,7 +4,10 @@
 //! new parse (DOC-9, DOC-17, DOC-25). A later scroll renders the skimmed blocks from their states.
 use super::split::skim_from;
 use super::{Block, BlockState, Change, Kept, Mark, Parse};
+use crate::text::code::lang_of;
+use crate::text::markdown::plain;
 use std::mem;
+use std::path::Path;
 
 impl Block {
     /// Whether the states at its start and at its end are the ones of a parse: rendered or skimmed.
@@ -105,6 +108,18 @@ impl Kept {
         self.render_stale(&src, &mut out, None);
         self.finish(&src, out);
         self.src = src;
+    }
+
+    /// The blocks of the open of `body`, the text of the file `path` at `width`, as the runtime
+    /// makes them (DOC-9): a code file with `code` keeps the state of each line, and only the
+    /// blocks of the screen of `height` rows render, with its `lead` rows above the source line
+    /// `line` and the `margin` rows below it.
+    pub fn opened(path: &Path, body: &str, (code, width): (bool, usize), line: usize, (height, lead, margin): (usize, usize, usize)) -> Kept {
+        let start = if code { Kept::code(&lang_of(path)) } else { Kept::new(true) };
+        let mut kept = start.named(path);
+        let lead = lead.min(height);
+        kept.open(&plain(body), width, line, (height + lead, height + margin - lead));
+        kept
     }
 
     /// The document `src` at `width` as its open makes it (DOC-9): only the blocks of the rows

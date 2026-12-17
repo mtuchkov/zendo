@@ -7,6 +7,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::Path;
 use zendo::core::app::Focus;
+use zendo::core::app::query;
 use zendo::core::find::FindMode;
 use zendo::runtime::Driver as App;
 
@@ -18,7 +19,7 @@ fn alt(a: &mut App, c: char) {
 }
 
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .find_view()
         .rows
         .iter()
@@ -28,7 +29,7 @@ fn listed(a: &App, root: &Path) -> Vec<String> {
 
 /// Replace the query with `q` and wait for the search.
 fn query(a: &mut App, q: &str) {
-    while !a.docs.find_view().query.is_empty() {
+    while !query::docs(a).find_view().query.is_empty() {
         key(a, KeyCode::Backspace);
     }
     typ(a, q);
@@ -60,7 +61,7 @@ async fn code_mode_finds_the_text_of_a_plugin_syntax() {
         a.tick();
     }
     alt(&mut a, '/');
-    while a.docs.find_view().mode != FindMode::Code {
+    while query::docs(&a).find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     a.settle_find();
@@ -108,7 +109,7 @@ async fn a_query_across_lines_finds_code() {
     );
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.find_view().mode != FindMode::Code {
+    while query::docs(&a).find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "fn alpha() {}⏎fn beta() {}");
@@ -118,7 +119,10 @@ async fn a_query_across_lines_finds_code() {
         "the lines one after another, not in b.rs"
     );
     assert_eq!(
-        a.docs.find_view().rows[0].snippets.first().map(|s| s.line),
+        query::docs(&a).find_view().rows[0]
+            .snippets
+            .first()
+            .map(|s| s.line),
         Some(0),
         "the first line, counted from 0"
     );
@@ -154,7 +158,7 @@ async fn a_new_plugin_counts_at_the_next_open() {
     let root = repo("find-code-new-plugin", &[("src/a.proto", "zebra\n")]);
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.find_view().mode != FindMode::Code {
+    while query::docs(&a).find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "zebra");
@@ -163,7 +167,7 @@ async fn a_new_plugin_counts_at_the_next_open() {
     fs::create_dir_all(root.join("syntaxes")).unwrap();
     fs::write(root.join("syntaxes/proto.sublime-syntax"), PROTO_SYNTAX).unwrap();
     alt(&mut a, '/');
-    while a.docs.find_view().mode != FindMode::Code {
+    while query::docs(&a).find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "zebra");
@@ -189,12 +193,11 @@ async fn a_line_of_code_shows_as_it_is() {
     );
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.find_view().mode != FindMode::Code {
+    while query::docs(&a).find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "zebra");
-    let rows: Vec<(String, Vec<String>)> = a
-        .docs
+    let rows: Vec<(String, Vec<String>)> = query::docs(&a)
         .find_view()
         .rows
         .iter()
@@ -229,12 +232,12 @@ async fn a_query_across_lines_finds_aligned_code() {
     );
     let mut a = app(&root);
     alt(&mut a, '/');
-    while a.docs.find_view().mode != FindMode::Code {
+    while query::docs(&a).find_view().mode != FindMode::Code {
         key(&mut a, KeyCode::Tab);
     }
     query(&mut a, "let x = 1;⏎let y = 2;");
     assert_eq!(listed(&a, &root), ["src/a.rs"]);
-    let snippet = a.docs.find_view().rows[0].snippets[0];
+    let snippet = query::docs(&a).find_view().rows[0].snippets[0];
     assert_eq!(
         (snippet.text, snippet.hits),
         ("let x  = 1;", &[(0, 11)][..]),

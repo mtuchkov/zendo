@@ -1,9 +1,12 @@
 //! The open of a large document on a real file, through the commands of the runtime.
 use super::super::Driver;
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::{Focus, Mode, fit, info, write_large};
-use crate::runtime::clock;
+use crate::core::shared::disk::Source;
+use crate::runtime::{clock, machine};
 use crate::test_folder;
+use crate::text::decor::Highlight;
 use ratatui::backend::TestBackend;
 use ratatui::buffer;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -56,9 +59,9 @@ fn a_large_file_opens_from_its_windows() {
         height: 30,
     });
     a.open_file(path.clone());
-    a.arrange(|app| app.focus = Focus::Note);
+    a.focus_on(Focus::Note);
     assert!(
-        info::note(&a).is_none() && a.docs.body_of(&path).is_none(),
+        info::note(&a).is_none() && query::docs(&a).body_of(&path).is_none(),
         "no note holds the text"
     );
     assert!(screen(&a).contains("log line 000000"), "the head shows");
@@ -81,7 +84,7 @@ fn a_large_file_opens_from_its_windows() {
         fs::read_to_string(&path).unwrap() == format!("x{text}"),
         "the save writes the edit"
     );
-    assert!(screen(&a).contains("xlog line 000000") && !a.docs.large().saving());
+    assert!(screen(&a).contains("xlog line 000000") && !query::docs(&a).large().saving());
 }
 
 // A6b, A6W-91, FAIL-1: a note that grows past the budget of the windows (lowered to 64 KiB) while
@@ -115,9 +118,9 @@ fn a_note_that_grows_past_the_budget_stays_open() {
         height: 30,
     });
     a.open_file(grow.clone());
-    a.arrange(|app| app.focus = Focus::Note);
+    a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let grown: String = "# Grow\n\nfirst\n".to_string()
         + &(0..10_000)
             .map(|n| format!("log line {n:06}\n"))
@@ -125,15 +128,19 @@ fn a_note_that_grows_past_the_budget_stays_open() {
     fs::write(&grow, &grown).unwrap();
     a.look();
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&grow),
         "the screen stays on the note"
     );
     assert!(
-        a.docs.files().notes().iter().any(|note| note.path == grow),
+        query::docs(&a)
+            .files()
+            .notes()
+            .iter()
+            .any(|note| note.path == grow),
         "the note stays in the notes"
     );
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     key(&mut a, KeyCode::Char('Z'));
     a.save();
     let text = fs::read_to_string(&grow).unwrap();
@@ -167,15 +174,19 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         user_config: root.join("zendo-config.toml"),
         programs: Default::default(),
     };
-    let mut a = Driver::new(config).unwrap();
+    // The note shows as plain rows past 64 KiB, in place of the budget of the windows.
+    let small = app::Machine {
+        plain_past: Some(64 << 10),
+        ..machine()
+    };
+    let mut a = Driver::on_machine(config, small).unwrap();
     a.context.large = 64 << 10;
-    a.arrange(|app| app.machine.plain_past = Some(64 << 10));
     a.send(app::Msg::Resize {
         width: 100,
         height: 30,
     });
     a.open_file(grow.clone());
-    a.arrange(|app| app.focus = Focus::Note);
+    a.focus_on(Focus::Note);
     assert!(
         !screen(&a).contains("**bold**"),
         "a note within the budget shows its markdown"
@@ -192,16 +203,16 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
         "plain rows past the budget"
     );
     assert_eq!(
-        a.docs.library_view().current,
+        query::docs(&a).library_view().current,
         Some(&grow),
         "the screen stays on the note"
     );
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     // Write mode shows plain rows too (DOC-35, A6W-220): the line under the heading, which the
     // cursor is not on, keeps its marks.
     assert_eq!(
-        a.docs.writer().editor().row,
+        query::docs(&a).writer().editor().row,
         0,
         "the cursor is on the heading"
     );
@@ -219,3 +230,9 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
     assert!(!root.join("docs/notes/grow.md~~").exists(), "no backup");
     let _ = fs::remove_dir_all(&root);
 }
+
+// ADR 0043, COMP-6: a read and a highlight are commands of the root; they answer with the data of
+// its message, which the arm of `perform` builds: the text of the read, and the number of runs
+// that filled the cache with something new.
+const _: fn(&super::Context, Source) -> Option<String> = super::read_text;
+const _: fn(&super::Context, Highlight) -> usize = super::highlight;

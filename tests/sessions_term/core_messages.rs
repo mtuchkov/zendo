@@ -1,5 +1,7 @@
 //! The messages of the core (docs/zendo/internals/messages.md).
 use crate::common;
+use crate::common::session_key;
+use zendo::core::app::query;
 
 use common::waits::wait_for;
 use common::{app, draw, key, repo, typ};
@@ -12,25 +14,28 @@ use std::time::Duration;
 use std::{env, fs, slice};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedReceiver;
-use zendo::core::app::{
-    Msg, Refusal, events, files as app_files, fit, info, modes, new, step, sub, tree as app_tree,
-    wake,
-};
+use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
+use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
+use zendo::core::shared::agent as zendo_agent;
+use zendo::core::shared::note::Note;
+use zendo::core::shared::session;
+use zendo::core::shared::session::Snap;
+use zendo::core::shared::settings::Settings;
+use zendo::core::shared::state;
+use zendo::core::shared::tree as docs_tree;
 use zendo::core::terms_io::choice;
 use zendo::core::{
-    agent as core_agent, app as core_app, background, docs, library, link, status, terms_io,
-    tree as core_tree, writes,
+    agent as core_agent, app as core_app, background, docs, editor, library, link, status,
+    terms_io, tree as core_tree, writes,
 };
-use zendo::docs::{notes, tree as docs_tree};
+use zendo::runtime;
 use zendo::runtime::clock;
 use zendo::runtime::pointer::Mouse;
 use zendo::runtime::sources::Ptys;
 use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
-use zendo::session::Snap;
-use zendo::setup::config::UserConfig;
-use zendo::setup::state;
+use zendo::setup::state::load as load_state;
 use zendo::text::decor::Decor;
-use zendo::{agent as zendo_agent, runtime, session};
+use zendo::text::terminal as text_terminal;
 
 fn screen(app: &mut App, at: core_app::At) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
@@ -96,7 +101,7 @@ fn the_time_of_the_core_is_the_time_of_its_messages() {
     at.instant += Duration::from_secs(10 * 24 * 3600);
     at.local += chrono::Duration::days(10);
     app.send_at(Msg::Tick, at);
-    app.step(|app, _| info::flash(app, "the time is data"));
+    app.status_msg(status::Msg::Say("the time is data".into()));
     let shows = |app: &mut App, at| {
         screen(app, at)
             .content()
@@ -138,7 +143,7 @@ async fn the_clipboard_comes_as_a_message() {
         text: Some(text.to_string()),
         files: None,
     };
-    app.step(|app, cmds| app_files::start_write(app, cmds, true));
+    app.editor(editor::Msg::WriteNew);
     let commands = app.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         at,
@@ -154,7 +159,7 @@ async fn the_clipboard_comes_as_a_message() {
     );
     app.send_at(pasted(PasteInto::Editor, "from the clipboard"), at);
     assert!(
-        app.docs
+        query::docs(&app)
             .writer()
             .editor()
             .text()
@@ -163,7 +168,7 @@ async fn the_clipboard_comes_as_a_message() {
     app.open_find();
     app.send_at(pasted(PasteInto::Field, "two\nlines"), at);
     assert_eq!(
-        app.docs.find_view().query.text(),
+        query::docs(&app).find_view().query.text(),
         "two lines",
         "each new line is a space in a field"
     );
@@ -227,14 +232,15 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
     let root = repo("messages-paste-esc", &[(A, "# A\n\nfirst\n")]);
     let mut app = app(&root);
     app.focus_on(Focus::Note);
-    app.step(|app, cmds| app_files::start_write(app, cmds, false));
+    key(&mut app, KeyCode::Char('i'));
+
     let _ = app.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char('v'), KeyModifiers::CONTROL)),
         app.now(),
     );
     key(&mut app, KeyCode::Esc);
     assert_eq!(
-        app.docs.writer().mode(),
+        query::docs(&app).writer().mode(),
         Mode::Write,
         "esc waits for the paste"
     );
@@ -247,7 +253,7 @@ async fn a_paste_whose_answer_comes_after_esc_is_in_the_file() {
         },
         app.now(),
     );
-    assert_eq!(app.docs.writer().mode(), Mode::Read);
+    assert_eq!(query::docs(&app).writer().mode(), Mode::Read);
     app.tick();
     assert!(
         fs::read_to_string(root.join(A)).unwrap().contains("PASTED"),
@@ -307,7 +313,7 @@ fn the_first_frame_does_not_wait() {
     let at = clock::now();
     let (mut core, first) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),
@@ -325,10 +331,8 @@ fn the_first_frame_does_not_wait() {
         first_frame.contains("Reading the notes") && !first_frame.contains("No notes yet"),
         "{first_frame}"
     );
-    step::run(&mut core, modes::toggle_tree);
-    step::run(&mut core, |app, cmds| {
-        app_tree::show_tree_view(app, cmds, docs_tree::View::Notes)
-    });
+    tree_msg(&mut core, core_tree::Msg::Toggle);
+    tree_msg(&mut core, core_tree::Msg::ShowView(docs_tree::View::Notes));
     let with_tree = frame_text(&mut core, at);
     assert_eq!(
         with_tree.matches("Reading the notes").count(),
@@ -437,7 +441,7 @@ fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
     let at = clock::now();
     let (core, _) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),
@@ -446,8 +450,8 @@ fn bare(name: &str) -> (core_app::App, core_app::At, PathBuf) {
     (core, at, root)
 }
 
-fn note(root: &Path, name: &str, body: &str, at: core_app::At) -> notes::Note {
-    notes::Note::of(
+fn note(root: &Path, name: &str, body: &str, at: core_app::At) -> Note {
+    Note::of(
         &root.join("docs/notes").join(name),
         body.to_string(),
         at.local,
@@ -469,8 +473,8 @@ fn a_late_answer_of_an_old_request_does_not_show() {
             }
         })
     };
-    let old = ticket(step::run(&mut core, app_files::reload).1).expect("the first load");
-    let new = ticket(step::run(&mut core, app_files::reload).1).expect("the second load");
+    let old = ticket(reload(&mut core)).expect("the first load");
+    let new = ticket(reload(&mut core)).expect("the second load");
     step::update(
         &mut core,
         Msg::docs(library::News::Loaded {
@@ -491,8 +495,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
         }),
         at,
     );
-    let titles: Vec<String> = core
-        .docs
+    let titles: Vec<String> = query::docs(&core)
         .titles()
         .into_iter()
         .map(|(_, title)| title)
@@ -504,7 +507,7 @@ fn a_late_answer_of_an_old_request_does_not_show() {
 /// writes into a note and leaves write mode, the agent tells its name and says something, and
 /// ticks pass. Each message has its time.
 fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(Msg, core_app::At)> {
-    use zendo::agent::Event;
+    use zendo::core::shared::agent::Event;
     let after = |ms: u64| {
         let mut at = start;
         at.instant += Duration::from_millis(ms);
@@ -541,7 +544,7 @@ fn scenario(root: &Path, start: core_app::At, notes: core_app::Ticket) -> Vec<(M
     ));
     log.push((
         Msg::agent(Event::Text {
-            key: core_app::session_key(0),
+            key: session_key(0),
             text: "an answer".into(),
         }),
         after(2800),
@@ -557,8 +560,7 @@ fn a_replayed_log_gives_the_same_state() {
     use zendo::core::app::Cmd;
     let play = || {
         let (mut core, at, root) = bare("replay");
-        let ticket = step::run(&mut core, app_files::reload)
-            .1
+        let ticket = reload(&mut core)
             .into_iter()
             .find_map(|c| {
                 if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = c {
@@ -624,7 +626,7 @@ fn later(at: core_app::At, ms: u64) -> core_app::At {
 fn nothing_runs_while_nothing_changes() {
     use zendo::core::app::Sub;
     let (mut core, at, root) = bare("rest");
-    let ticket = load_ticket(&step::run(&mut core, app_files::reload).1).expect("a load");
+    let ticket = load_ticket(&reload(&mut core)).expect("a load");
     step::update(
         &mut core,
         Msg::docs(library::News::Loaded {
@@ -655,7 +657,11 @@ fn nothing_runs_while_nothing_changes() {
 
 /// A message of the status bar at `rest` goes after its time: the timer message ends it.
 fn a_message_of_the_status_bar_goes_after_its_time(core: &mut core_app::App, rest: core_app::At) {
-    info::flash(core, "a message");
+    let said = status::Msg::Say("a message".into());
+    step::update(core, Msg::Status(said), rest);
+    // The step of the message settles the model at its timer, in the same instant: the next wake
+    // is the end of the message.
+    step::update(core, Msg::Tick, rest);
     let end = wake::next_wake(core).expect("the message has an end");
     let shows = end.duration_since(rest.instant);
     assert!(
@@ -664,7 +670,7 @@ fn a_message_of_the_status_bar_goes_after_its_time(core: &mut core_app::App, res
     );
     step::update(core, Msg::Tick, later(rest, shows.as_millis() as u64 + 1));
     assert!(
-        core.status.view().said.is_none() && wake::next_wake(core).is_none(),
+        query::status(core).view().said.is_none() && wake::next_wake(core).is_none(),
         "the timer message ended it"
     );
 }
@@ -711,7 +717,7 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         !closed.iter().any(|sub| matches!(sub, Sub::Tree(_))),
         "the tree is closed: no source"
     );
-    let mut asked = scans_of(&step::run(&mut core, modes::toggle_tree).1);
+    let mut asked = scans_of(&tree_msg(&mut core, core_tree::Msg::Toggle));
     asked.extend(scans_of(&step::update(&mut core, Msg::Tick, later(at, 10))));
     let [scan] = &asked[..] else {
         panic!("one scan when the tree opens: {asked:?}")
@@ -753,11 +759,11 @@ fn the_open_tree_is_a_source_and_not_a_timer() {
         later(at, 61_000),
     );
     assert_eq!(
-        core.docs.tree_view().files.len(),
+        query::docs(&core).tree_view().files.len(),
         2,
         "the answer of the source shows"
     );
-    step::run(&mut core, modes::toggle_tree);
+    tree_msg(&mut core, core_tree::Msg::Toggle);
     assert!(
         !sub::subscriptions(&core)
             .iter()
@@ -806,7 +812,10 @@ fn the_size_of_the_terminal_comes_as_a_message() {
         },
         at,
     );
-    assert_eq!((core.screen.width, core.screen.height), (132, 43));
+    assert_eq!(
+        (query::screen(&core).width, query::screen(&core).height),
+        (132, 43)
+    );
     step::update(
         &mut core,
         Msg::Resize {
@@ -815,7 +824,10 @@ fn the_size_of_the_terminal_comes_as_a_message() {
         },
         later(at, 10),
     );
-    assert_eq!((core.screen.width, core.screen.height), (80, 24));
+    assert_eq!(
+        (query::screen(&core).width, query::screen(&core).height),
+        (80, 24)
+    );
 }
 
 /// A fake service of the screens: it records each start and each stop of a source.
@@ -850,7 +862,7 @@ fn the_model_decides_which_sources_run() {
     use zendo::runtime::sources::PtySubs;
     let (mut core, at, root) = bare("sources");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
-    let terminal = session::shell(0);
+    let terminal = text_terminal::shell(0);
     let mut step_screens = |core: &mut core_app::App, service: &mut Screens| {
         step::update(core, Msg::Tick, at);
         subs.sync(&sub::subscriptions(core), service);
@@ -936,7 +948,7 @@ fn a_source_pushes_its_events() {
         "the quiet source got no call after its start"
     );
     assert_eq!(
-        core.agent.cli().text(1),
+        query::agent(&core).cli().text(1),
         "",
         "the core got no message of the session"
     );
@@ -950,7 +962,7 @@ fn a_source_pushes_its_events() {
         )])),
         later(at, 1000),
     );
-    assert_eq!(core.agent.cli().text(1), "one output");
+    assert_eq!(query::agent(&core).cli().text(1), "one output");
 }
 
 /// A fake service of the screens: the test has no terminal.
@@ -991,11 +1003,16 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
         })
     };
     let before = watched(&core).expect("the disk is a subscription");
-    core.state.recent.push(state::Opened {
+    let mut state = load_state(&root);
+    state.recent.push(state::Opened {
         path: "docs/other.md".into(),
         at: chrono::Local::now(),
     });
-    let commands = step::update(&mut core, Msg::Tick, clock::now());
+    let saved = core_app::Saved {
+        state: Box::new(state),
+        logs: Box::default(),
+    };
+    let commands = step::update(&mut core, Msg::StateLoaded(saved), clock::now());
     let look = commands
         .iter()
         .find_map(|c| {
@@ -1006,6 +1023,11 @@ fn a_look_of_the_core_does_not_hide_a_change_from_the_source() {
             }
         })
         .expect("a look of the core");
+    assert!(
+        look.exist.iter().any(|p| p.ends_with("docs/other.md")),
+        "the look names the new path of the screen: {:?}",
+        look.exist
+    );
     // Each look of the core has a number of its own, and the source looks with it from now on:
     // the next look of the source is new to it, whatever the source told before.
     assert!(
@@ -1050,7 +1072,7 @@ fn core_of_a_repository_with_a_note() -> (core_app::App, PathBuf) {
     };
     let (core, _) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         clock::now(),
         runtime::app_identity(),
@@ -1095,7 +1117,7 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
             core_app::Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
         )
     });
-    match core.docs.waiting_load().filter(|_| !asked) {
+    match query::docs(core).waiting_load().filter(|_| !asked) {
         Some(ticket) => step::update(
             core,
             Msg::docs(library::News::Loaded {
@@ -1113,12 +1135,28 @@ fn loads_after(core: &mut core_app::App, commands: Vec<core_app::Cmd>) -> Vec<co
 /// A message of the agent group to a bare core, as its parent sends one; the commands that it asks
 /// for are not done.
 fn agent(core: &mut core_app::App, msg: core_agent::Msg) {
-    step::run(core, |app, cmds| events::agent_msg(app, cmds, msg));
+    let at = query::now(core);
+    drop(step::update(core, Msg::agent(msg), at));
+}
+
+/// A message of the tree to a bare core, at the time of the model, as a key or a click sends it:
+/// the commands of the step.
+fn tree_msg(core: &mut core_app::App, msg: core_tree::Msg) -> Vec<core_app::Cmd> {
+    let at = query::now(core);
+    let plain = TreePlain::try_from(msg).expect("a request of a test");
+    step::update(core, Msg::docs(PlainMsg::Tree(plain)), at)
+}
+
+/// The documents are read again, at the time of the model: the commands of the step.
+fn reload(core: &mut core_app::App) -> Vec<core_app::Cmd> {
+    let at = query::now(core);
+    let msg = Msg::docs(PlainMsg::Library(LibraryPlain::Reload));
+    step::update(core, msg, at)
 }
 
 /// The message of the status bar, or no text.
 fn flash(core: &core_app::App) -> String {
-    core.status.view().said.unwrap_or_default()
+    query::status(core).view().said.unwrap_or_default()
 }
 
 // FAIL-1, FAIL-4: a notes folder that the runtime cannot read keeps the documents of the model;
@@ -1126,9 +1164,7 @@ fn flash(core: &core_app::App) -> String {
 #[test]
 fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
     let (mut core, at, root) = bare("notes-failed");
-    let reload = |core: &mut core_app::App| {
-        load_ticket(&step::run(core, app_files::reload).1).expect("a load")
-    };
+    let reload = |core: &mut core_app::App| load_ticket(&reload(core)).expect("a load");
     let ticket = reload(&mut core);
     step::update(
         &mut core,
@@ -1149,7 +1185,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
         }),
         at,
     );
-    assert_eq!(core.docs.titles().len(), 1, "the note stays");
+    assert_eq!(query::docs(&core).titles().len(), 1, "the note stays");
     assert_eq!(
         flash(&core),
         "the notes stay as they were: cannot read docs/notes: Permission denied"
@@ -1166,7 +1202,7 @@ fn a_notes_folder_that_cannot_be_read_keeps_the_notes() {
         at,
     );
     assert_eq!(
-        (core.docs.titles().len(), flash(&core)),
+        (query::docs(&core).titles().len(), flash(&core)),
         (1, String::new()),
         "the same failure shows once"
     );
@@ -1252,19 +1288,16 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
 fn a_program_that_did_not_start_leaves_no_terminal() {
     use zendo::core::terms_io::Msg as Io;
     let (mut core, at, root) = bare("term-failed");
-    let slot = session::shell(0);
-    step::run(&mut core, |app, cmds| {
-        events::agent_msg(
-            app,
-            cmds,
-            core_agent::Msg::TermIo(Io::OpenShell {
-                i: 0,
-                root: root.clone(),
-            }),
-        )
-    });
+    let slot = text_terminal::shell(0);
+    agent(
+        &mut core,
+        core_agent::Msg::TermIo(Io::OpenShell {
+            i: 0,
+            root: root.clone(),
+        }),
+    );
     assert!(
-        core.agent.cli().running(slot),
+        query::agent(&core).cli().running(slot),
         "the model waits for the shell"
     );
     step::update(
@@ -1275,7 +1308,10 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
         }),
         at,
     );
-    assert!(!core.agent.cli().running(slot), "no terminal in the slot");
+    assert!(
+        !query::agent(&core).cli().running(slot),
+        "no terminal in the slot"
+    );
     assert_eq!(
         flash(&core),
         "could not start the shell: No such file or directory"
@@ -1306,7 +1342,7 @@ fn a_refused_stop_shows_in_the_status_bar() {
 // session runs the group and no command step started before it.
 #[test]
 fn a_scan_places_its_new_group_in_a_thread() {
-    use zendo::procs::Proc;
+    use zendo::core::shared::procs::Proc;
     let (mut core, at, _) = bare("scan-places");
     let proc = |pid, ppid, args: &str| Proc {
         pid,
@@ -1322,16 +1358,12 @@ fn a_scan_places_its_new_group_in_a_thread() {
         exist: Vec::new(),
     };
     step::update(&mut core, Msg::Background(scan), at);
-    let found: Vec<_> = core
-        .bg
+    let found: Vec<_> = query::bg(&core)
         .list()
         .iter()
         .map(|b| (b.pgid, b.label.clone(), b.key.clone()))
         .collect();
-    assert_eq!(
-        found,
-        [(20, "sleep 9".to_string(), core_app::session_key(0))]
-    );
+    assert_eq!(found, [(20, "sleep 9".to_string(), session_key(0))]);
 }
 
 // FAIL-1, COMMAND-2, COMMAND-5: a command that ended by a defect of zendo shows its failure
@@ -1345,13 +1377,16 @@ fn a_command_that_failed_shows_its_failure() {
         error: "a defect in zendo: no file".into(),
     };
     step::update(&mut core, Msg::Status(failed), at);
-    let shown = core.status.view().said.unwrap_or_default();
+    let shown = query::status(&core).view().said.unwrap_or_default();
     assert!(
         shown.contains("Tips") && shown.contains("a defect in zendo: no file"),
         "the status bar: {shown:?}"
     );
     step::update(&mut core, Msg::Tick, later(at, 100));
-    assert!(core.status.view().said.is_some(), "the model goes on");
+    assert!(
+        query::status(&core).view().said.is_some(),
+        "the model goes on"
+    );
 }
 
 // MSG-1: each event of the terminal becomes a message, a value that says what occurred.
@@ -1397,14 +1432,14 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
     assert!(
-        app.agent.threads()[key.as_str()].busy.is_some(),
+        query::agent(&app).threads()[key.as_str()].busy.is_some(),
         "the question is on its way"
     );
     app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
         key: key.clone(),
         why: "2026-11-18-a.md: no room".into(),
     }));
-    let thread = &app.agent.threads()[key.as_str()];
+    let thread = &query::agent(&app).threads()[key.as_str()];
     assert!(thread.busy.is_none(), "the turn ended");
     let error = thread
         .items
@@ -1498,7 +1533,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
     }
     let key = info::key(&app);
     assert_eq!(
-        app.agent.threads()[key.as_str()].queue.len(),
+        query::agent(&app).threads()[key.as_str()].queue.len(),
         1,
         "the second question waits in the queue"
     );
@@ -1522,7 +1557,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
         info::composer(&app).input().text(),
         "first question\nsecond question"
     );
-    let error = app.agent.threads()[key.as_str()]
+    let error = query::agent(&app).threads()[key.as_str()]
         .items
         .iter()
         .map(|i| format!("{i:?}"))
@@ -1547,7 +1582,7 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
     typ(&mut app, "a question");
     key(&mut app, KeyCode::Enter);
     let key = info::key(&app);
-    assert_eq!(key, core_app::session_key(2));
+    assert_eq!(key, session_key(2));
     app.send(Msg::agent(core_agent::Msg::QuestionNotSent {
         key,
         why: "2026-11-18-a.md: no room".into(),
@@ -1626,12 +1661,11 @@ fn select(a: &mut App, rel: &str) {
 
 /// The notes of the library hold the note `rel`, and the status bar says no delete of it.
 fn has_note(a: &App, root: &Path, rel: &str) -> bool {
-    let said = a
-        .status
+    let said = query::status(a)
         .view()
         .said
         .is_some_and(|text| text.contains("deleted"));
-    a.docs
+    query::docs(a)
         .titles()
         .iter()
         .any(|(path, _)| *path == root.join(rel))
@@ -1640,7 +1674,7 @@ fn has_note(a: &App, root: &Path, rel: &str) -> bool {
 
 /// The tree shows the file `rel`.
 fn shows(a: &App, rel: &str) -> bool {
-    a.docs
+    query::docs(a)
         .tree_view()
         .rows
         .iter()
@@ -1651,7 +1685,7 @@ fn shows(a: &App, rel: &str) -> bool {
 fn delete_asked(a: &mut App) {
     a.on_key(KeyEvent::new(KeyCode::Delete, KeyModifiers::NONE));
     assert!(
-        a.docs.library_view().prompt.is_some(),
+        query::docs(a).library_view().prompt.is_some(),
         "the question of the delete"
     );
 }
@@ -1696,7 +1730,7 @@ fn a_key_gives_a_new_model_and_an_order() {
     let commands = a.commands_of(yes(), clock::now());
     assert!(commands.iter().any(|c| matches!(c, core_app::Cmd::File(core_app::FileOp::Delete { path }) if *path == root.join("docs/notes/2026-11-20-a.md"))), "{commands:?}");
     assert!(
-        a.docs.library_view().prompt.is_none(),
+        query::docs(&a).library_view().prompt.is_none(),
         "the model changed: the question has its answer"
     );
     assert!(
@@ -1755,7 +1789,7 @@ fn the_result_of_a_command_comes_back_as_a_message() {
         result: Err(Refusal::Failed("permission denied".into())),
     });
     assert!(shows(&a, "docs/locked/b.md"), "the second delete failed");
-    let said = a.status.view().said.unwrap_or_default();
+    let said = query::status(&a).view().said.unwrap_or_default();
     assert!(
         said.starts_with("delete failed"),
         "the failure shows: {said}"

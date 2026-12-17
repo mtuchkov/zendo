@@ -5,6 +5,7 @@ use super::{
     App, Constraint, Focus, Layout, Pass, Rect, float_text_area, shown_sides, side_widths,
 };
 use crate::core::app::overlays;
+use crate::core::app::query;
 
 /// Where each part of the screen is.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,8 +51,11 @@ pub enum Body {
 
 /// The geometry of the screen for the model as it is now.
 pub fn layout(app: &App, pass: Pass) -> ScreenLayout {
-    let area = Rect::new(0, 0, app.screen.width, app.screen.height);
-    let base = match (app.agent.hold().is_some(), app.agent.cli().view()) {
+    let area = Rect::new(0, 0, query::screen(app).width, query::screen(app).height);
+    let base = match (
+        query::agent(app).hold().is_some(),
+        query::agent(app).cli().view(),
+    ) {
         (true, _) => Base::Hold,
         (false, Some(n)) => Base::Terminal(n),
         (false, None) => Base::Rows(rows(app, area)),
@@ -68,7 +72,11 @@ pub fn layout(app: &App, pass: Pass) -> ScreenLayout {
     ScreenLayout {
         area,
         base,
-        float: app.docs.writer().seen(pass).float().map(|float| float.rect),
+        float: query::docs(app)
+            .writer()
+            .seen(pass)
+            .float()
+            .map(|float| float.rect),
         layers,
     }
 }

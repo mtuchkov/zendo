@@ -137,6 +137,10 @@ fn apply<T: super::Texts + ?Sized>(v: &mut super::Reader, rows: &T, msg: Msg, no
     Vec::new()
 }
 
+#[path = "read_plain.rs"]
+mod plain;
+pub use plain::PlainMsg;
+
 #[cfg(test)]
 #[path = "read_tests.rs"]
 mod tests;

@@ -2,8 +2,8 @@
 //! views, its keys, the name filter, and the row of the open document; what it tells its parent,
 //! which saves the view, opens the files and does the file actions (COMP-3, COMP-7).
 use super::{Cmd, News, Note, Open};
-use crate::docs::disk::StructureNow;
-use crate::docs::tree::View;
+use crate::core::shared::disk::StructureNow;
+use crate::core::shared::tree::View;
 use crate::keys::{ListAct, TreeAct};
 use crate::text::field::Typed;
 use ratatui::crossterm::event::KeyEvent;
@@ -61,10 +61,9 @@ pub enum Msg {
         saved: String,
         all: bool,
     },
-    /// The next view (`v`), with the hint of the strip from the time of the message, or the view
-    /// `view` (FILES-73, FILES-74, FILES-76).
+    /// The next view (`v`), with the hint of the strip from the time of the message (FILES-74,
+    /// FILES-76).
     NextView,
-    PickView(View),
     /// The first row of the view.
     FirstViewRow,
     /// The tree shows the open document again, now and at each draw.
@@ -119,6 +118,15 @@ pub enum Msg {
     Moves,
     /// Whether the tree was never filled, or has to fill again.
     Stale,
+    /// The user fills the tree, as its open fills it: the repository, or outside a repository only
+    /// the notes (FILES-25); the tree pane opens or closes (FILES-4). The parent does each: a step
+    /// of a test with no key (decision D3 of #188).
+    Fill,
+    Toggle,
+    /// The tree shows the view `view`, as a click on its letter or `o` shows it (FILES-73,
+    /// FILES-76): the tree picks it, and the parent fills the tree and shows the row of the open
+    /// document. A test sends it with no click (decision D3 of #188).
+    ShowView(View),
 }
 
 /// What the file tree tells its parent.
@@ -128,7 +136,9 @@ pub enum Out {
     Changed,
     /// A base of the worktree changed view changed (FILES-93); `worktree`: of the worktree that the
     /// worktree views list.
-    BaseSet { worktree: bool },
+    BaseSet {
+        worktree: bool,
+    },
     /// The view is `name` now: the state keeps it.
     View(&'static str),
     /// Enter on the row of a file, or on the old place of a move, or a click on the button of a
@@ -141,7 +151,10 @@ pub enum Out {
     /// `enter` in the name filter: open this file, from the root of the repository.
     FilterOpen(PathBuf),
     /// A key of a file action on the selected file: `d` delete, `r` rename, `m` move (FILES-37).
-    File { rel: Option<PathBuf>, what: char },
+    File {
+        rel: Option<PathBuf>,
+        what: char,
+    },
     /// `a`: the selected file goes to the chat; none when no file is selected (FILES-15).
     Attach(Option<PathBuf>),
     /// `n` in the Notes view: a new note (FILES-69).
@@ -159,6 +172,12 @@ pub enum Out {
     Moves(Vec<(PathBuf, PathBuf)>),
     /// The tree was never filled, or has to fill again.
     Stale,
+    /// Fill the tree (FILES-25); open or close the tree pane (FILES-4).
+    Fill,
+    Toggle,
+    /// The view that `ShowView` picked shows: the parent fills the tree, and shows the row of the
+    /// open document and the first row of the view (FILES-73).
+    Shown,
     /// A command for the runtime: a scan, which goes after the commands of the root, or the read
     /// of `project-structure.toml`.
     Do(Cmd),

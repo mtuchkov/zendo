@@ -4,11 +4,11 @@ use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
 use crate::core::app::{fit, new, overlays, step, sub, wake};
 use crate::core::rekey::KeyTarget;
+use crate::core::shared::settings::Settings;
 use crate::core::syntax_ask::{Cmd as SyntaxCmd, Msg as SyntaxMsg, QUIET};
 use crate::core::transcript::session_key;
 use crate::core::{agent, app as core_app, rekey};
 use crate::keys::Pane;
-use crate::setup::config::UserConfig;
 use crate::{keys, testing};
 use ratatui::crossterm::event::KeyModifiers;
 
@@ -106,23 +106,12 @@ fn start_asks_once_about_uncovered_extensions() {
         })
         .collect();
     assert_eq!(set, [&Setting::Declined(vec!["proto".into(), "tf".into()])]);
-    let mut user = UserConfig {
-        music: Some(false),
+    assert_eq!(set[0].key(), "highlight");
+    let mut cmds = Commands::default();
+    let user = Settings {
+        declined: vec!["proto".into(), "tf".into()],
         ..Default::default()
     };
-    set[0].apply(&mut user);
-    set[0].apply(&mut user);
-    assert_eq!(
-        user.highlight.as_ref().and_then(|h| h.declined.clone()),
-        Some(vec!["proto".to_string(), "tf".to_string()]),
-        "each once"
-    );
-    assert_eq!(
-        (user.music, set[0].key()),
-        (Some(false), "highlight"),
-        "only the highlight setting changes"
-    );
-    let mut cmds = Commands::default();
     at_start(&mut app, &mut cmds, &user);
     let declined: Vec<(&Vec<String>, &str)> = cmds
         .root
@@ -283,7 +272,7 @@ fn the_start_looks_only_with_the_agent() {
     for connect in [false, true] {
         let (mut app, cmds) = new::init(
             Config::default(),
-            &UserConfig::default(),
+            &Settings::default(),
             core_app::Machine::default(),
             testing::now(),
             testing::identity(),

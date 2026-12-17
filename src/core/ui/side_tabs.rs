@@ -5,6 +5,7 @@ use super::{
     App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr, theme,
 };
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::work::names;
 use crate::core::app::{SESSIONS, attention, side_info};
 use std::iter;
@@ -14,7 +15,7 @@ const SPIN: [&str; 4] = ["·  ", "·· ", "···", " ··"];
 
 /// The second row shows: the active agent session has a side chat or a fork (ASIDE-5).
 pub(crate) fn shows(app: &App) -> bool {
-    !app.agent
+    !query::agent(app)
         .sides()
         .of(side_info::side_session(app))
         .is_empty()
@@ -27,8 +28,8 @@ pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<Str
     let name = names::session_name(app, n)
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "thread".into());
-    let sides = app.agent.sides().of(n).iter().map(|s| {
-        let t = app.agent.threads().get(s.key());
+    let sides = query::agent(app).sides().of(n).iter().map(|s| {
+        let t = query::agent(app).threads().get(s.key());
         let busy = t
             .and_then(|t| t.busy)
             .map(|b| format!(" {}", SPIN[(now.since(b).as_millis() / 300) as usize % 4]))
@@ -51,8 +52,8 @@ pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<Str
 /// A question of the agent of one of the tabs of agent session `n` waits for the user (ASIDE-20).
 pub(crate) fn asks(app: &App, n: usize) -> bool {
     n < SESSIONS
-        && app.agent.sides().of(n).iter().any(|s| {
-            app.agent
+        && query::agent(app).sides().of(n).iter().any(|s| {
+            query::agent(app)
                 .threads()
                 .get(s.key())
                 .is_some_and(|t| t.asking().is_some())
@@ -112,7 +113,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, row: Rec
     if !shows(app) || row.height == 0 {
         return;
     }
-    let shown = app.agent.sides().shown(n).map(str::to_string);
+    let shown = query::agent(app).sides().shown(n).map(str::to_string);
     let mut x = row.x;
     for (text, key) in fit(tabs(app, n, fr.now()), row.width as usize) {
         let bg = tab_bg(

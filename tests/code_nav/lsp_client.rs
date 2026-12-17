@@ -13,10 +13,11 @@ use std::{fs, iter};
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time;
-use zendo::lsp::client::{
-    Access, Answer, Cmd, End, Event, Kind, Limits, Occurrence, Place, Progress, Start,
+use zendo::core::shared::lsp::client::{
+    Access, Answer, Cmd, End, Event, Kind, Limits, Occurrence, Place, Progress,
 };
-use zendo::lsp::position::Encoding;
+use zendo::core::shared::lsp::position::Encoding;
+use zendo::lsp::Start;
 use zendo::procs;
 use zendo::runtime::lsp_client::{self as client, Server};
 use zendo::runtime::test_folder;

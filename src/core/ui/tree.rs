@@ -6,8 +6,9 @@ use super::{
     markdown,
 };
 use crate::core::app::info;
+use crate::core::app::query;
+use crate::core::shared::tree::{Row, View};
 use crate::core::tree;
-use crate::docs::tree::{Row, View};
 use crate::keys::Pane;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -35,7 +36,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
         height: area.height,
     };
     let w = inner.width as usize;
-    let tree = app.docs.tree_view();
+    let tree = query::docs(app).tree_view();
     let foot = match tree
         .worktree
         .as_ref()
@@ -43,13 +44,12 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
         .filter(|_| tree.worktree_view)
     {
         Some(wt) => {
-            let recap = app
-                .state
+            let recap = query::state(app)
                 .files
                 .get(&wt)
                 .and_then(|f| f.recap.as_ref())
                 .map(|r| (r.at.format("%H:%M").to_string(), r.text.as_str()));
-            let writing = app.agent.jobs().job().is_some_and(|j| j.rel == wt);
+            let writing = query::agent(app).jobs().job().is_some_and(|j| j.rel == wt);
             worktree_foot(recap, writing, t, w)
         }
         None if tree.worktree_view => Vec::new(),
@@ -99,7 +99,7 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         foot,
         rows,
     } = plan;
-    let tree = app.docs.tree_view();
+    let tree = query::docs(app).tree_view();
     let w = inner.width as usize;
     let dim = Style::new().fg(t.dim);
     if !foot.is_empty() {
@@ -151,9 +151,9 @@ fn draw_tree_body(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, plan: Tre
         scroll: tree.scroll,
         sel: tree.sel,
         current: tree.current.as_deref(),
-        focused: app.focus == Focus::Tree,
+        focused: query::focus(app) == Focus::Tree,
         deleted: tree.deleted,
-        marked: app.docs.library_view().marked,
+        marked: query::docs(app).library_view().marked,
         extensions: tree.extensions,
         notes: tree.view == View::Notes,
         change: &change,
@@ -184,7 +184,7 @@ fn empty_text(app: &App, tree: &tree::View) -> String {
         }
         // FILES-31: the agent makes its worktree when it changes code the first time.
         View::Worktree | View::WorktreeChanged if tree.changes_dir.is_none() => {
-            let n = app.state.session;
+            let n = query::state(app).session;
             format!(
                 "Agent session {n} has no worktree yet: .worktrees/{n} comes when its agent changes code."
             )
@@ -227,7 +227,7 @@ fn head_filter(app: &App, tree: &tree::View, t: &Theme, n: usize) -> Option<Filt
         count,
         regex: tree.regex,
         bad: tree.regex && regex::Regex::new(q).is_err(),
-        focused: app.focus == Focus::Tree,
+        focused: query::focus(app) == Focus::Tree,
     })
 }
 

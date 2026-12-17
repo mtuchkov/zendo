@@ -3,12 +3,11 @@
 //! a look at its list each `EVERY` costs less than a watch that must follow the folder when it
 //! comes and goes.
 
+use super::sink::Sink;
 use super::sources::{Watched, watched};
-use crate::core::app::Msg;
 use crate::core::syntax_ask::Msg as SyntaxMsg;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
-use tokio::sync::mpsc::UnboundedSender;
 use std::{fs, thread};
 use std::fs::Metadata;
 
@@ -34,19 +33,20 @@ pub(crate) fn stamp(dir: &Path) -> Stamp {
     files
 }
 
-/// The source: a message when the stamp of the folder changes, while the core listens.
-pub(super) fn watch_syntaxes(dir: Watched<PathBuf>, sink: UnboundedSender<Msg>) {
+/// The source: a message of the question about the syntaxes when the stamp of the folder changes,
+/// while the core listens (ADR 0043).
+pub(super) fn watch_syntaxes(dir: Watched<PathBuf>, sink: Sink<SyntaxMsg>) {
     watch_from(dir, sink, super::syntax_load::read_stamp);
 }
 
 /// `watch_syntaxes` whose first look compares with the stamp that `read` gives for the folder: the
 /// stamp of the folder as the load at the start read it.
-fn watch_from(dir: Watched<PathBuf>, sink: UnboundedSender<Msg>, read: impl FnOnce(&Path) -> Option<Stamp>) {
+fn watch_from(dir: Watched<PathBuf>, sink: Sink<SyntaxMsg>, read: impl FnOnce(&Path) -> Option<Stamp>) {
     let mut last = watched(&dir).and_then(|dir| read(&dir));
     while let Some(dir) = watched(&dir).filter(|_| !sink.is_closed()) {
         let now = stamp(&dir);
         if last.as_ref().is_some_and(|last| *last != now) {
-            let _ = sink.send(Msg::Syntax(SyntaxMsg::Changed { dir: dir.clone() }));
+            sink.send(SyntaxMsg::Changed { dir: dir.clone() });
         }
         last = Some(now);
         thread::sleep(EVERY);

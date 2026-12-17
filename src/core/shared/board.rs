@@ -1,0 +1,23 @@
+//! The message board as the core knows it (BOARD, ADR 0021): the events of its journal, the state
+//! that they fold into, the ids of the sessions and the text of a message. Data and pure rules; the
+//! journal on disk, the MCP tools and the watches are the service `board`.
+
+pub mod compact;
+mod deliver;
+mod events;
+mod session_info;
+mod state;
+mod state_posts;
+
+pub use compact::MSG_RETAIN_MS;
+pub use deliver::{label, tagged};
+pub use events::{Event, How, Kind, Line, Msg, Post, Status};
+pub use session_info::SessionInfo;
+pub use state::State;
+pub use state_posts::{End, HISTORY_MS, Lease, PostState};
+
+/// A zendo process that wrote no heartbeat for this long is gone (BOARD-22).
+pub const HEARTBEAT_MS: u64 = 5_000;
+/// The fuse: this many turns in a row that the board starts without a question of the user
+/// (BOARD-37).
+pub const FUSE: usize = 10;

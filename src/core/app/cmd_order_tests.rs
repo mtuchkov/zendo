@@ -1,7 +1,7 @@
 use super::{Cmd, SafeCmd};
-use crate::agent::api::Api;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
 use crate::core::shared::Latest;
+use crate::core::shared::agent::api::Api;
 use crate::keys;
 use crate::keys::Pane;
 
@@ -123,8 +123,8 @@ fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
 #[test]
 fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
     use crate::core::app::Task;
+    use crate::core::shared::telemetry::{Event, Trigger};
     use crate::core::{attention, fonts};
-    use crate::telemetry::{Event, Trigger};
     use chrono::DateTime;
     let follow = SafeCmd::NoteFollowed {
         asked: "/r/docs/new.md".into(),

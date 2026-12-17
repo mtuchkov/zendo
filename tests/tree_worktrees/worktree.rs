@@ -1,20 +1,24 @@
 //! The worktree views of the file tree and the recap of the worktree (FILES-26 to FILES-37), in a
 //! real git repository with a worktree for agent session 1; agent session 0 works in the main
 //! checkout (SESSIONS-23).
-
 use crate::common;
+use crate::common::file_act;
+use crate::common::session_key;
 use common::waits::tick_until;
 use common::{app, ask_slow_in, draw, key, select_open_document, until};
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use zendo::core::shared::disk::Source;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
-use zendo::core::app::{Focus, Mode, chat, files as app_files, fit, info, tree as app_tree, wake};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, fit, info, wake};
 use zendo::core::library::prompt::FilePrompt;
-use zendo::core::{app as core_app, editor, library, tree as core_tree};
+use zendo::core::shared::tree::View;
+use zendo::core::{app as core_app, editor, tree as core_tree};
 use zendo::docs::disk;
-use zendo::docs::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};
 
 /// Run git in `dir`, as a test user.
@@ -76,7 +80,7 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
     };
     a.toggle_tree();
     // As a click on its letter: `v` would show the hint over the tree (FILES-73, FILES-74).
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, view));
+    a.tree(core_tree::Msg::ShowView(view));
     // FILES-79: the text views walk the files on a thread.
     a.settle();
     a
@@ -85,12 +89,12 @@ fn tree_with_keys(root: &Path, view: View, keys: &str) -> App {
 /// Tick until the worktree changed view has the answer of git (ADR 0009), at most `WITHIN`.
 fn settle(a: &mut App) {
     tick_until(a, "the answer of git in the worktree changed view", |a| {
-        !a.docs.tree_view().scanning
+        !query::docs(a).tree_view().scanning
     });
 }
 
 fn files(a: &App) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .tree_view()
         .files
         .iter()
@@ -118,8 +122,7 @@ fn the_worktree_view_lists_the_files_of_the_session_worktree() {
         files.iter().all(|f| f.starts_with(".worktrees/1/")),
         "no file of the main checkout: {files:?}"
     );
-    let rows: Vec<String> = a
-        .docs
+    let rows: Vec<String> = query::docs(&a)
         .tree_view()
         .rows
         .iter()
@@ -151,7 +154,7 @@ fn the_changed_view_lists_what_differs_from_main() {
         ]
     );
     assert!(
-        a.docs
+        query::docs(&a)
             .tree_view()
             .deleted
             .contains(Path::new(".worktrees/1/b.md")),
@@ -165,12 +168,12 @@ fn the_changed_view_lists_what_differs_from_main() {
     ))));
     key(&mut a, KeyCode::Enter);
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .is_none_or(|p| !p.ends_with("b.md")),
         "{:?}",
-        a.docs.library_view().current
+        query::docs(&a).library_view().current
     );
 
     // A new change shows without a restart.
@@ -197,16 +200,19 @@ async fn the_changed_view_reads_git_off_the_ui_thread() {
         width: 120,
         height: 30,
     });
-    // The step alone: the scan is a command that the runtime has not done yet.
-    a.alone(|app, cmds| chat::switch_session(app, cmds, 1));
+    // The key of agent session 1: the scan is a command that the runtime has not done yet.
+    a.send_waiting(core_app::Msg::Key(KeyEvent::new(
+        KeyCode::F(7),
+        KeyModifiers::NONE,
+    )));
     assert!(
-        a.docs.tree_view().scanning,
+        query::docs(&a).tree_view().scanning,
         "git runs away from the UI loop"
     );
     assert!(
-        a.docs.tree_view().files.is_empty(),
+        query::docs(&a).tree_view().files.is_empty(),
         "{:?}",
-        a.docs.tree_view().files
+        query::docs(&a).tree_view().files
     );
     let mut term = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
     term.draw(|f| drop(a.draw_alone(f, clock::now()))).unwrap();
@@ -237,9 +243,9 @@ fn the_changed_view_selects_the_open_file_when_git_answers() {
     a.open_file(root.join(".worktrees/1/c.md"));
     key(&mut a, KeyCode::Char('v'));
     a.settle();
-    assert_eq!(a.docs.tree_view().view, View::WorktreeChanged);
+    assert_eq!(query::docs(&a).tree_view().view, View::WorktreeChanged);
     settle(&mut a);
-    let t = a.docs.tree_view();
+    let t = query::docs(&a).tree_view();
     assert_eq!(
         t.rows.get(t.sel).map(|r| r.rel.clone()),
         Some(PathBuf::from(".worktrees/1/c.md"))
@@ -260,7 +266,7 @@ fn a_reveal_while_git_reads_selects_the_file_in_the_new_rows() {
     write(root.join(".worktrees/1/b.md"), "# b\n\nchanged\n");
     a.toggle_tree();
     settle(&mut a);
-    let t = a.docs.tree_view();
+    let t = query::docs(&a).tree_view();
     assert_eq!(
         t.rows.get(t.sel).map(|r| r.rel.clone()),
         Some(PathBuf::from(".worktrees/1/c.md"))
@@ -274,11 +280,14 @@ fn a_git_error_shows_in_the_changed_view() {
     git(&root, &["branch", "-m", "main", "trunk"]);
     let mut a = tree_in(&root, View::WorktreeChanged);
     settle(&mut a);
-    assert!(a.docs.tree_view().files.is_empty());
+    assert!(query::docs(&a).tree_view().files.is_empty());
     assert!(
-        a.docs.tree_view().error.is_some_and(|e| e.contains("main")),
+        query::docs(&a)
+            .tree_view()
+            .error
+            .is_some_and(|e| e.contains("main")),
         "{:?}",
-        a.docs.tree_view().error
+        query::docs(&a).tree_view().error
     );
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("Cannot read the changes"), "{screen}");
@@ -291,38 +300,38 @@ async fn the_worktree_views_follow_the_agent_session() {
     let root = repo("session");
     let mut a = tree_in(&root, View::Worktree);
     assert_eq!(
-        a.docs.tree_view().worktree.as_deref(),
+        query::docs(&a).tree_view().worktree.as_deref(),
         Some(Path::new(".worktrees/1"))
     );
     a.switch_session(2);
     a.settle();
     assert_eq!(
-        a.docs.tree_view().worktree,
+        query::docs(&a).tree_view().worktree,
         None,
         "agent session 3 has no worktree"
     );
     assert!(
-        a.docs.tree_view().files.is_empty(),
+        query::docs(&a).tree_view().files.is_empty(),
         "{:?}",
-        a.docs.tree_view().files
+        query::docs(&a).tree_view().files
     );
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(
         screen.contains("has no") && screen.contains("worktree yet"),
         "{screen}"
     );
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
+    a.tree(core_tree::Msg::ShowView(View::Text));
     key(&mut a, KeyCode::Char('v'));
     a.settle();
     assert!(
-        !a.docs.tree_view().view.is_worktree(),
+        !query::docs(&a).tree_view().view.is_worktree(),
         "v skips the worktree views: {:?}",
-        a.docs.tree_view().view
+        query::docs(&a).tree_view().view
     );
     a.switch_session(1);
     a.settle();
     assert_eq!(
-        a.docs.tree_view().worktree.as_deref(),
+        query::docs(&a).tree_view().worktree.as_deref(),
         Some(Path::new(".worktrees/1"))
     );
 }
@@ -338,7 +347,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
     ))));
     key(&mut a, KeyCode::Enter);
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(".worktrees/1/a.md").as_path())
     );
     let screen = draw(&mut a, 120, 30);
@@ -356,7 +365,7 @@ fn a_file_of_the_worktree_opens_with_the_worktree_in_its_head() {
         "at the right end of the title: {title}"
     );
     // The delta compares with the HEAD of the worktree, not of the main checkout.
-    let head = disk::Source::Head {
+    let head = Source::Head {
         root: root.clone(),
         rel: ".worktrees/1/a.md".into(),
     };
@@ -379,9 +388,9 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
 
     // The agent is idle: the usual question.
     key(&mut a, KeyCode::Delete);
-    assert!(a.docs.library_view().prompt.is_some());
+    assert!(query::docs(&a).library_view().prompt.is_some());
     key(&mut a, KeyCode::Esc);
-    assert!(a.docs.library_view().prompt.is_none());
+    assert!(query::docs(&a).library_view().prompt.is_none());
 
     // The agent of the session answers: a popup asks first; a key other than y cancels.
     ask_slow_in(&mut a, 1);
@@ -390,7 +399,9 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
         ".worktrees/1/a.md",
     ))));
     key(&mut a, KeyCode::Delete);
-    assert!(a.docs.library_view().prompt.is_none() && a.docs.library_view().confirm);
+    assert!(
+        query::docs(&a).library_view().prompt.is_none() && query::docs(&a).library_view().confirm
+    );
     let screen = draw(&mut a, 120, 30).join("\n");
     assert!(screen.contains("works in this worktree"), "{screen}");
     assert!(
@@ -398,11 +409,16 @@ async fn file_actions_in_a_worktree_ask_first_while_the_agent_works() {
         "the popup names the key of the keymap:\n{screen}"
     );
     key(&mut a, KeyCode::Char('n'));
-    assert!(!a.docs.library_view().confirm && a.docs.library_view().prompt.is_none());
+    assert!(
+        !query::docs(&a).library_view().confirm && query::docs(&a).library_view().prompt.is_none()
+    );
     key(&mut a, KeyCode::F(2));
     key(&mut a, KeyCode::Char('y'));
     assert!(
-        matches!(a.docs.library_view().prompt, Some(FilePrompt::Rename(..))),
+        matches!(
+            query::docs(&a).library_view().prompt,
+            Some(FilePrompt::Rename(..))
+        ),
         "after y, the question of the rename"
     );
 }
@@ -414,10 +430,13 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let wt = root.join(".worktrees/1");
     write(wt.join("a.md"), "# a\n\nchanged\n");
     let mut a = tree_in(&root, View::WorktreeChanged);
-    a.step(chat::ensure_agent);
-    until(&mut a, "the agent is ready", |a| a.agent.link_view().ready).await;
+    common::start_agent(&mut a);
+    until(&mut a, "the agent is ready", |a| {
+        query::agent(a).link_view().ready
+    })
+    .await;
     let recap = |a: &App| {
-        a.state
+        query::state(a)
             .files
             .get(".worktrees/1")
             .and_then(|f| f.recap.as_ref())
@@ -450,12 +469,12 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
         "a wake at the check at the latest"
     );
     assert!(
-        next > a.now.instant + Duration::from_secs(9 * 60),
+        next > query::now(&a).instant + Duration::from_secs(9 * 60),
         "ten minutes after the last check: {:?}",
-        next.saturating_duration_since(a.now.instant)
+        next.saturating_duration_since(query::now(&a).instant)
     );
     tick(&mut a, next - Duration::from_secs(5 * 60));
-    assert!(a.agent.jobs().free(), "no recap at 5 minutes");
+    assert!(query::agent(&a).jobs().free(), "no recap at 5 minutes");
     tick(&mut a, next);
     until(&mut a, "a new recap", |a| {
         recap(a).is_some_and(|(_, h)| h != first)
@@ -466,9 +485,12 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     // No change: no recap.
     let next = due(&a).expect("the next check");
     tick(&mut a, next);
-    assert!(a.agent.jobs().free(), "no recap without a change");
+    assert!(query::agent(&a).jobs().free(), "no recap without a change");
     assert!(
-        a.agent.threads().values().all(|t| t.items.is_empty()),
+        query::agent(&a)
+            .threads()
+            .values()
+            .all(|t| t.items.is_empty()),
         "the chat has no recap"
     );
 }
@@ -513,9 +535,9 @@ fn screen(a: &mut App) -> String {
 
 /// The file that the last question of agent session `n` attached, from the root.
 fn attached(a: &App, n: usize) -> Option<String> {
-    a.agent
+    query::agent(a)
         .threads()
-        .get(&core_app::session_key(n))?
+        .get(&session_key(n))?
         .files
         .last()
         .cloned()
@@ -531,7 +553,7 @@ async fn ask(a: &mut App) {
     key(a, KeyCode::Enter);
     let k = info::key(a);
     until(a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(&k).is_some_and(|t| {
+        query::agent(a).threads().get(&k).is_some_and(|t| {
             t.busy.is_none()
                 && t.items
                     .iter()
@@ -567,7 +589,7 @@ async fn choosing_a_session_shows_its_version_of_the_document() {
     a.settle();
     a.open_file(root.join("a.md"));
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(".worktrees/1/a.md").as_path()),
         "a file opens in the version of the session"
     );
@@ -640,7 +662,7 @@ async fn the_choice_of_the_document_stays_when_the_session_gets_a_checkout() {
     a.look();
     let moved = root.join(".worktrees/3/a.md");
     until(&mut a, "the moved document shows", |a| {
-        a.docs.library_view().current == Some(&moved)
+        query::docs(a).library_view().current == Some(&moved)
     })
     .await;
     a.open_panel();
@@ -671,11 +693,11 @@ async fn choosing_a_terminal_keeps_the_document() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(
-        a.agent.cli().pane().is_some(),
+        query::agent(&a).cli().pane().is_some(),
         "the terminal is in the chat pane"
     );
     assert_eq!(
-        a.docs.library_view().current.map(PathBuf::as_path),
+        query::docs(&a).library_view().current.map(PathBuf::as_path),
         Some(root.join(".worktrees/2/a.md").as_path())
     );
     a.stop_all();
@@ -731,7 +753,7 @@ async fn holding_m_and_u_shows_main_and_the_disk_until_the_key_goes_up() {
             wake <= ends,
             "a wake comes at the end of the held key at the latest"
         );
-        let now = a.now.instant;
+        let now = query::now(&a).instant;
         a.send_at(core_app::Msg::Tick, clock::at(wake.max(now)));
     }
     assert!(
@@ -796,7 +818,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     let mut a = app(&root);
     a.switch_session(1);
     a.settle();
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     for c in "idea\n\nwritten in one".chars() {
         key(
             &mut a,
@@ -808,7 +830,7 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
         );
     }
     a.save();
-    let saved = a.docs.library_view().current.cloned().unwrap();
+    let saved = query::docs(&a).library_view().current.cloned().unwrap();
     assert!(
         saved.starts_with(root.join(".worktrees/1/docs/notes")) && saved.exists(),
         "{}",
@@ -822,13 +844,13 @@ async fn a_new_note_is_saved_in_the_checkout_of_the_session() {
     assert!(screen(&mut a).contains("written in one"));
     a.switch_session(3);
     a.settle();
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     for c in "other".chars() {
         key(&mut a, KeyCode::Char(c));
     }
     a.save();
     assert!(
-        a.docs
+        query::docs(&a)
             .library_view()
             .current
             .cloned()
@@ -864,12 +886,12 @@ async fn a_new_note_of_a_notes_repo_stays_in_the_notes_repo() {
     .unwrap();
     a.switch_session(1);
     a.settle();
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     for c in "kept".chars() {
         key(&mut a, KeyCode::Char(c));
     }
     a.save();
-    let saved = a.docs.library_view().current.cloned().unwrap();
+    let saved = query::docs(&a).library_view().current.cloned().unwrap();
     assert!(
         saved.starts_with(&notes) && saved.exists(),
         "{}",
@@ -891,7 +913,7 @@ fn open_in(a: &mut App, root: &Path, rel: &str) {
 }
 
 fn current(a: &App, root: &Path) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(PathBuf::as_path)
@@ -975,12 +997,7 @@ async fn the_last_document_of_a_session_follows_a_rename() {
     a.switch_session(4);
     a.settle();
     open_in(&mut a, &root, "c.md");
-    a.files(library::Msg::FileAct {
-        rel: Some(PathBuf::from("b.md")),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "b.md", 'r');
     for _ in 0.."b.md".len() {
         key(&mut a, KeyCode::Backspace);
     }
@@ -1007,8 +1024,8 @@ fn long_doc(root: &Path) {
 /// The place of the read cursor and the view: (scroll, row).
 fn place(a: &App) -> (usize, usize) {
     (
-        a.docs.writer().view().scroll(),
-        a.docs.writer().view().row(),
+        query::docs(a).writer().view().scroll(),
+        query::docs(a).writer().view().row(),
     )
 }
 
@@ -1085,7 +1102,7 @@ async fn a_session_document_opens_again_with_only_its_place_rendered() {
     a.settle();
     let shown = screen(&mut a);
     assert_eq!(seen(&a), left, "back where the user left it: {shown}");
-    let made = a.docs.writer().renders();
+    let made = query::docs(&a).writer().renders();
     assert!(
         made <= 36,
         "the blocks of the screen at the place and its margin: {made}"
@@ -1134,10 +1151,9 @@ fn session_0_shows_the_changes_against_origin_main() {
     common::saved(&root, |s| s.session = 0);
     let mut a = app(&root);
     a.toggle_tree();
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::WorktreeChanged));
+    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
     settle(&mut a);
-    let rows: Vec<String> = a
-        .docs
+    let rows: Vec<String> = query::docs(&a)
         .tree_view()
         .rows
         .iter()
@@ -1168,9 +1184,13 @@ fn session_0_cannot_choose_the_worktree_view() {
             .any(|(_, v)| *v == View::Worktree),
         "W takes no click"
     );
-    a.step(|app, cmds| app_tree::show_tree_view(app, cmds, View::Text));
+    a.tree(core_tree::Msg::ShowView(View::Text));
     a.focus_on(Focus::Tree);
     key(&mut a, KeyCode::Char('v'));
-    assert_eq!(a.docs.tree_view().view, View::WorktreeChanged, "v passes W");
+    assert_eq!(
+        query::docs(&a).tree_view().view,
+        View::WorktreeChanged,
+        "v passes W"
+    );
     let _ = fs::remove_dir_all(&root);
 }

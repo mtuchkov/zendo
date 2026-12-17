@@ -6,12 +6,15 @@ use common::{app, draw, key, saved};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
-use zendo::core::app::{Focus, float};
+use zendo::core::app::Focus;
+use zendo::core::app::query;
+use zendo::text::counts;
+
+use zendo::core::app as core_app;
 use zendo::core::editor::read;
-use zendo::core::{app as core_app, ui};
-use zendo::docs::tree::View;
+use zendo::core::shared::state::Recap;
+use zendo::core::shared::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};
-use zendo::setup::state::Recap;
 
 /// Run git in `dir`, as a test user.
 fn git(dir: &Path, args: &[&str]) {
@@ -139,10 +142,10 @@ async fn the_top_line_names_the_branch_of_the_document() {
 
 /// The tree open in `view`, with the focus.
 fn tree_in(a: &mut App, view: View) {
-    if !a.state.tree {
+    if !query::state(a).tree {
         a.toggle_tree();
     }
-    while a.docs.tree_view().view != view {
+    while query::docs(a).tree_view().view != view {
         key(a, KeyCode::Char('v'));
     }
     a.focus_on(Focus::Tree);
@@ -180,7 +183,10 @@ async fn a_worktree_view_without_a_worktree_names_no_branch() {
     tree_in(&mut a, View::Worktree);
     a.switch_session(2);
     a.focus_on(Focus::Tree);
-    assert!(a.docs.tree_view().view.is_worktree(), "the view stays");
+    assert!(
+        query::docs(&a).tree_view().view.is_worktree(),
+        "the view stays"
+    );
     assert!(
         !names(&mut a, "main") && !names(&mut a, "agent"),
         "no branch\n{}",
@@ -231,7 +237,8 @@ async fn the_float_names_the_branch_of_the_document() {
     a.switch_session(1);
     a.open_file(notes.join("a.md"));
     a.focus_on(Focus::Claude);
-    a.step(float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
     let screen = draw(&mut a, 120, 40);
     let line = screen
         .iter()
@@ -312,10 +319,10 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
     a.reader(read::Msg::Place { row: 10, col: 0 });
     a.tick();
     key(&mut a, KeyCode::Char('m'));
-    let peeked = a.docs.writer().view().row();
+    let peeked = query::docs(&a).writer().view().row();
     key(&mut a, KeyCode::Down);
     assert_eq!(
-        a.docs.writer().view().row(),
+        query::docs(&a).writer().view().row(),
         peeked + 1,
         "the key moved the cursor"
     );
@@ -347,7 +354,11 @@ async fn no_rows_while_the_document_has_no_version() {
     a.focus_on(Focus::Note);
     a.reader(read::Msg::ToTop);
     (0..15).for_each(|_| key(&mut a, KeyCode::Down));
-    assert_eq!(a.docs.writer().view().row(), 0, "no rows to move in");
+    assert_eq!(
+        query::docs(&a).writer().view().row(),
+        0,
+        "no rows to move in"
+    );
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -368,14 +379,14 @@ async fn a_peek_at_the_same_text_renders_no_block_again() {
     a.open_file(root.join("a.md"));
     a.focus_on(Focus::Note);
     a.tick();
-    let before = a.docs.writer().renders();
+    let before = query::docs(&a).writer().renders();
     assert!(before > 0, "the document rendered its blocks");
     // The key asks for the version of `main`; its answer has not come yet.
     let m = core_app::Msg::Key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE));
     let asked = a.commands_of(m, clock::now());
     assert!(!asked.is_empty(), "the peek asks for the other version");
     assert_eq!(
-        a.docs.writer().renders(),
+        query::docs(&a).writer().renders(),
         before,
         "the model keeps its blocks while the peek waits"
     );
@@ -421,10 +432,13 @@ async fn a_peek_with_a_recap_hashes_no_text_on_a_draw() {
         "the text of main with its recap\n{}",
         screen.join("\n")
     );
-    let bytes = ui::bytes_hashed();
+    let bytes = counts::bytes_hashed();
     draw(&mut a, 120, 30);
-    let bytes = ui::bytes_hashed() - bytes;
-    assert!(a.docs.library_view().peek.is_some(), "the peek goes on");
+    let bytes = counts::bytes_hashed() - bytes;
+    assert!(
+        query::docs(&a).library_view().peek.is_some(),
+        "the peek goes on"
+    );
     assert!(
         bytes < body.len() / 8,
         "a draw hashes no text in the size of the note: {bytes} of {}",

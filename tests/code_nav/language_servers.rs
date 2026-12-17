@@ -14,11 +14,13 @@ use serde_json::json;
 use std::fs;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overlays, wake};
 use zendo::core::lsp::State;
 use zendo::core::{app, lsp as core_lsp};
 use zendo::procs;
 use zendo::runtime::lsp_servers::Servers;
+use zendo::runtime::sink::Sink;
 use zendo::runtime::{Driver as App, clock};
 
 /// True while the process `pid` runs and is no zombie, from `/proc` on Linux and libproc on macOS.
@@ -38,7 +40,7 @@ async fn the_server_starts_with_zendo_and_gets_the_text_of_the_note_pane() {
         .await;
     assert_eq!(init["params"]["rootUri"], uri(&p.root));
     until(&mut a, "the server is ready", |a| {
-        rust(a, &a.cfg.root) == State::Ready
+        rust(a, &query::cfg(a).root) == State::Ready
     })
     .await;
     let main = p.root.join("src/main.rs");
@@ -112,7 +114,10 @@ async fn a_repository_with_the_choice_off_starts_no_server() {
         Some(1),
         "no new tab"
     );
-    assert!(!a.overlays.has(overlays::Overlay::Find), "no Symbols tab");
+    assert!(
+        !query::overlays(&a).has(overlays::Overlay::Find),
+        "no Symbols tab"
+    );
 }
 
 // LSP-1, LSP-2: a language that the config adds runs its server in a repository that has it, and a
@@ -134,7 +139,7 @@ async fn a_new_language_comes_from_the_config() {
     );
     let mut a = App::new(p.config_with(&toy)).unwrap();
     until(&mut a, "the toy server is ready", |a| {
-        server(a, &a.cfg.root, "toy") == State::Ready
+        server(a, &query::cfg(a).root, "toy") == State::Ready
     })
     .await;
     a.open_file(p.root.join("a.toy"));
@@ -169,11 +174,14 @@ async fn a_failed_server_turns_off_only_navigation() {
     )))
     .unwrap();
     until(&mut a, "the failure of the server", |a| {
-        matches!(rust(a, &a.cfg.root), State::Failed { .. })
+        matches!(rust(a, &query::cfg(a).root), State::Failed { .. })
     })
     .await;
     // The message and the end of its time: a new flash of the same words ends later.
-    let first = a.status.view().said.zip(a.status.ends_at());
+    let first = query::status(&a)
+        .view()
+        .said
+        .zip(query::status(&a).ends_at());
     let said = first.clone().map(|(text, _)| text).unwrap_or_default();
     assert!(
         said.starts_with("no-such-server is missing, so code navigation of rust is off"),
@@ -184,29 +192,38 @@ async fn a_failed_server_turns_off_only_navigation() {
     a.tick();
     ctrl_click(&mut a, "fn main", 4);
     assert_eq!(current(&a, &p.root), "src/main.rs", "nothing opened");
-    assert!(!a.overlays.has(overlays::Overlay::Find), "no Symbols tab");
+    assert!(
+        !query::overlays(&a).has(overlays::Overlay::Find),
+        "no Symbols tab"
+    );
     a.open_panel();
     a.focus_on(Focus::Claude);
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     let key = CHAT_KEY;
     until(&mut a, "the answer of the agent", |a| {
-        a.agent.threads().get(key).is_some_and(|t| {
+        query::agent(a).threads().get(key).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, app::Item::Agent(_)))
         })
     })
     .await;
-    let user = a.agent.threads()[key]
+    let user = query::agent(&a).threads()[key]
         .items
         .iter()
         .any(|i| matches!(i, app::Item::User(q) if q.contains("what is in it")));
     assert!(
         user,
         "the agent got the question: {:?}",
-        a.agent.threads()[key].items.iter().collect::<Vec<_>>()
+        query::agent(&a).threads()[key]
+            .items
+            .iter()
+            .collect::<Vec<_>>()
     );
     // A second word would be a new flash with a later time.
-    let now = a.status.view().said.zip(a.status.ends_at());
+    let now = query::status(&a)
+        .view()
+        .said
+        .zip(query::status(&a).ends_at());
     assert!(
         now.as_ref()
             .is_none_or(|f| !f.0.contains("is missing") || Some(f) == first.as_ref()),
@@ -236,17 +253,17 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     let p = Mock::new("fails", json!({"exit_at_start": 3}));
     let mut a = p.app();
     a.open_file(p.root.join("src/main.rs"));
-    let waits = |a: &App| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > a.now.instant);
+    let waits = |a: &App| matches!(rust(a, &query::cfg(a).root), State::Failed { next, .. } if next > query::now(a).instant);
     until(&mut a, "the wait of the server for its next start", waits).await;
     assert_eq!(p.starts(), 2, "the first new start is at once");
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         flash.starts_with("rust-analyzer failed, so code navigation of rust is off"),
         "{flash}"
     );
     // VIEW-11: the model wakes at each second that the tab row shows, then at the new start; the
     // frames draw with the time of the model.
-    let State::Failed { next: second, .. } = rust(&a, &a.cfg.root) else {
+    let State::Failed { next: second, .. } = rust(&a, &query::cfg(&a).root) else {
         panic!()
     };
     let timer = |a: &App| {
@@ -255,7 +272,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
             .find(|(name, _)| *name == "language server")
             .and_then(|(_, at)| at)
     };
-    let now = a.now;
+    let now = query::now(&a);
     assert!(
         tab_row(&mut a, now)
             .trim_end()
@@ -276,7 +293,7 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
         a.send_at(app::Msg::Tick, clock::at(at));
         wakes += 1;
         if at < second {
-            let now = a.now;
+            let now = query::now(&a);
             let row = tab_row(&mut a, now);
             assert!(
                 row.trim_end().ends_with(&format!(
@@ -291,18 +308,18 @@ async fn a_server_that_fails_starts_again_at_once_then_after_a_minute() {
     until(
         &mut a,
         "the next failure of the server, a minute later",
-        |a| matches!(rust(a, &a.cfg.root), State::Failed { next, .. } if next > second),
+        |a| matches!(rust(a, &query::cfg(a).root), State::Failed { next, .. } if next > second),
     )
     .await;
     assert_eq!(p.starts(), 3, "it started again a minute later");
     // A second word would come with the failure of this step and show for its 4 s.
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_none_or(|t| !t.starts_with("rust-analyzer")),
         "said once: {:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
 }
 
@@ -382,7 +399,7 @@ async fn a_hung_server_takes_no_time_of_the_quit() {
 async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
     let p = Mock::new(&format!("finish-{run}"), json!({"deaf": true}));
     let (sink, _inbox) = mpsc::unbounded_channel();
-    let mut servers = Servers::new(sink);
+    let mut servers = Servers::new(Sink::new(&sink));
     let key = core_lsp::Key {
         checkout: p.root.clone(),
         language: "rust".into(),

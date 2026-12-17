@@ -3,12 +3,12 @@
 //! SESSIONS-4).
 use super::{Item, Out, Threads, ToolState, ToolUse};
 use std::time::Instant;
-use crate::session;
+use crate::core::shared::session;
 
 /// A message of Claude Code in the thread: a question that the chat sent shows once; the tool
 /// calls between two texts are one item, as the tools of the agent (CLIMSG-4, CLIMSG-9).
 pub(super) fn cli_message(threads: &mut Threads, key: String, message: session::Message, now: Instant) -> Option<Out> {
-    use crate::session::{Message, plain};
+    use crate::core::shared::session::{Message, plain};
     let t = threads.entry(&key);
     let tool = |id, title, kind| ToolUse { id, title, kind, state: ToolState::Done, ..Default::default() };
     match message {

@@ -7,9 +7,10 @@ use crate::common::waits::wait_for_async;
 use serde_json::{Value, json};
 use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
-use zendo::core::app::{Focus, cursor_map, fit, info, lsp};
+use zendo::core::app;
+use zendo::core::app::query;
+use zendo::core::app::{Focus, cursor_map, lsp};
 use zendo::core::lsp::State;
-use zendo::core::{app, editor, ui};
 use zendo::runtime::test_folder;
 
 /// The folder of a test: the repository `repo` with `Cargo.toml` and `src/main.rs`, and the mock
@@ -156,7 +157,7 @@ pub fn ctrl_click(a: &mut App, text: &str, at: usize) {
 
 /// The document of the note pane, from the root of the repository.
 pub fn current(a: &App, root: &Path) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string())
@@ -166,17 +167,7 @@ pub fn current(a: &App, root: &Path) -> String {
 /// The source line and char, from 0, of the read cursor.
 pub fn read_cursor(a: &mut App) -> (usize, usize) {
     draw(a, 120, 30);
-    let pass = editor::Pass::Front;
-    let note = info::note(a).expect("a document shows");
-    let src = ui::doc_lines(a, pass, note);
-    let shown = fit::shown(a, pass);
-    cursor_map::shown_to_source_in(
-        &shown.text,
-        &shown.rows,
-        (&shown.code, &shown.note),
-        &src[..],
-        a.docs.writer().view().cursor(),
-    )
+    cursor_map::read_cursor(a).expect("a document shows")
 }
 
 pub const MAIN: &str =
@@ -208,7 +199,7 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
     );
     let mut a = App::new(p.config_with(&lsp)).unwrap();
     until(&mut a, "the server is ready", |a| {
-        rust(a, &a.cfg.root) == State::Ready
+        rust(a, &query::cfg(a).root) == State::Ready
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));
@@ -221,7 +212,8 @@ pub async fn ready(p: &Mock, extra: &str) -> App {
 pub async fn shows(a: &mut App, root: &Path, doc: &str) {
     let path = root.join(doc);
     until(a, &format!("the note pane shows {doc}"), |a| {
-        a.docs.library_view().current == Some(&path) && a.docs.library_view().opening.is_none()
+        query::docs(a).library_view().current == Some(&path)
+            && query::docs(a).library_view().opening.is_none()
     })
     .await;
     draw(a, 120, 30);

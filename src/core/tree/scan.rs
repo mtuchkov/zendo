@@ -1,9 +1,9 @@
 //! The scans of the file tree, its views, its rows on the screen and the row of the open document
 //! (FILES-4, FILES-58, FILES-90, ADR 0009).
 use super::{Cmd, FileTree, Note, Open};
-use crate::docs::disk::StructureNow;
-use crate::docs::tree::Scanned;
-use crate::docs::tree::{Kind, Row, View};
+use crate::core::shared::disk::StructureNow;
+use crate::core::shared::tree::Scanned;
+use crate::core::shared::tree::{Kind, Row, View};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -32,19 +32,6 @@ impl FileTree {
     /// The active agent session works in the main checkout (SESSIONS-23).
     pub(super) fn set_main_checkout(&mut self, on: bool) {
         self.tree.main_checkout = on;
-    }
-
-    /// Scan, and wait for the walk of the text files (FILES-79): for the unit tests.
-    #[cfg(test)]
-    pub(super) fn scan_wait(
-        &mut self,
-        root: &Path,
-        notes: Option<PathBuf>,
-        worktree: Option<PathBuf>,
-    ) {
-        self.tree.notes = notes;
-        self.tree.worktree = worktree;
-        self.tree.scan_wait(root);
     }
 
     /// Outside a repository: fill the tree with the files under `under` only. The scan to ask

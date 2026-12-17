@@ -6,9 +6,9 @@
 //! What needs the data of the root goes up as what the group heard. These are free functions of
 //! the group: only `event` is open to it, and none is open past it (COMP-11).
 use super::{Agent, Msg, Out, view};
-use crate::agent::{Choice, Cmd, DiffView, Event};
 use crate::core::chat_input::Msg as ChatMsg;
 use crate::core::images::{self, IMAGE_PREFIX};
+use crate::core::shared::agent::{Choice, Cmd, DiffView, Event};
 use crate::core::shared::{Ask, At, Item, RECAP_PREFIX, ToolUse};
 use crate::core::side_chats::ForkEdit;
 use crate::core::transcript::Msg as TMsg;

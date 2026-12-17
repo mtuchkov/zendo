@@ -118,6 +118,12 @@ pub enum News {
     /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
     /// the label of the sync (ADR 0008).
     Library(library::News),
+    /// The one news that is a request of a test, not a fact of the runtime: a step of a test with
+    /// no key, which the test driver sends as a key sends it (decision D3 of #188). It carries the
+    /// message of one child, narrowed to the requests that a test sends (`PlainMsg`), in plain
+    /// data, as the root `Msg` is `Send`; the group takes it as that message, and the children
+    /// pass its requests up.
+    Plain(Box<PlainMsg>),
 }
 
 mod cmd;
@@ -379,6 +385,7 @@ impl Docs {
             Msg::News(News::Find(news)) => self.update(Msg::Find(find::Msg::News(news)), at),
             Msg::News(News::Tree(news)) => tree_feed::tree_update(self, tree::Msg::News(news), at),
             Msg::News(News::Library(news)) => library_feed::news(self, news, at),
+            Msg::News(News::Plain(msg)) => self.update((*msg).into(), at),
             Msg::MoveRefused(words) => {
                 self.moving.2.push(words);
                 vec![]
@@ -414,6 +421,12 @@ mod move_names;
 mod moves;
 mod wrap;
 pub use moves::Follow;
+mod plain;
+mod plain_editor;
+mod plain_library;
+pub use plain::{FindPlain, PlainMsg, TreePlain, WorkPlain};
+pub use plain_editor::EditorPlain;
+pub use plain_library::LibraryPlain;
 
 #[cfg(test)]
 #[path = "docs_tests.rs"]

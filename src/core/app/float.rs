@@ -94,3 +94,7 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 }
 
 
+
+#[cfg(test)]
+#[path = "float_tests.rs"]
+mod tests;

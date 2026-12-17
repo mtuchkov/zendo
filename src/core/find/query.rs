@@ -3,9 +3,9 @@
 use super::msg::Out;
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode, WorkerCmd};
-use crate::docs::find_rules;
-use crate::docs::grep::{self, Ask};
-use crate::docs::search::NEW_LINE;
+use crate::core::shared::find_grep::Ask;
+use crate::core::shared::find_rules;
+use crate::text::find_member::{self, NEW_LINE};
 use std::path::PathBuf;
 
 impl Find {
@@ -193,5 +193,5 @@ impl Find {
 
 /// The default form of a requirement ID (FIND-35).
 pub(super) fn default_ids() -> Vec<regex::Regex> {
-    vec![regex::Regex::new(grep::DEFAULT_ID).expect("the default compiles")]
+    vec![regex::Regex::new(find_member::DEFAULT_ID).expect("the default compiles")]
 }

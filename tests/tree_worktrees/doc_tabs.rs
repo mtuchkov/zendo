@@ -1,6 +1,7 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md): a link opens a tab, a second open shows
 //! it, each agent session has its own tabs, and the keys and a click change the active tab.
 use crate::common;
+use crate::common::file_act;
 use common::waits::tick_until;
 use common::{after_a_pause, app, config, draw, key, make_repo, saved, typ};
 use ratatui::backend::TestBackend;
@@ -14,16 +15,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{fs, process};
 use zendo::core::app::note_tabs::colors;
-use zendo::core::app::{
-    Focus, Mode, files as app_files, fit, float as app_float, info, modes, note_tabs, overlays,
-};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, fit, info, note_tabs, overlays};
 use zendo::core::editor::read;
+use zendo::core::shared::state::LastDoc;
 use zendo::core::tabs::saved as tabs_saved;
 use zendo::core::tabs::whose::Whose;
 use zendo::core::{app as core_app, editor, library, tree};
 use zendo::runtime::{Driver as App, test_folder};
-use zendo::setup::state;
-use zendo::setup::state::LastDoc;
+use zendo::setup::state::load as load_state;
 
 /// A repository of this test in a folder of its own, without what an earlier run left: `a.md`
 /// links to `b.md` and to `outside`, a file out of the repository.
@@ -110,21 +110,21 @@ fn saved_tabs(a: App, root: &Path) -> Vec<String> {
         .unwrap_or_default()
     };
     let (model, file) = (
-        paths(a.state.session_tabs.get(&0)),
-        paths(state::State::load(root).session_tabs.get(&0)),
+        paths(query::state(&a).session_tabs.get(&0)),
+        paths(load_state(root).session_tabs.get(&0)),
     );
     assert_eq!(
         file,
         model,
         "the state file lacks the last tabs of the model: the last change asked for no save, or the write of the state failed (FAIL-1); the status bar: {:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     drop(a);
     tabs(&app(root)).0
 }
 
 fn current(a: &App) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.display().to_string())
@@ -263,25 +263,25 @@ async fn a_tab_outside_the_repository_has_the_danger_color() {
     let d = scratch("outside");
     let root = d.join("repo");
     let mut a = on_a(&root);
+    a.freeze();
     ctrl_click(&mut a, "outside.md", 2);
     assert!(current(&a).ends_with("outside.md"));
-    let mut t = ratatui::Terminal::new(TestBackend::new(120, 30)).unwrap();
-    t.draw(|f| a.draw(f)).unwrap();
-    let buf = t.backend().buffer().clone();
-    let x = (0..119)
-        .find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u")
-        .expect("the tab");
+    let (paths, index) = tabs(&a);
+    assert!(
+        paths.len() == 2 && paths[1].ends_with("outside.md") && index == 1,
+        "the tabs after the click on the link outside: {paths:?}, active {index}"
+    );
     let theme = *info::theme(&a);
-    assert_eq!(buf[(x, 1)].bg, theme.danger, "the active tab outside");
+    assert_eq!(
+        tab_colors(&mut a, "outside.md").1,
+        theme.danger,
+        "the active tab outside"
+    );
     // An inactive tab outside: the danger ink on the page, told apart from the active one.
     alt(&mut a, ',');
-    t.draw(|f| a.draw(f)).unwrap();
-    let buf = t.backend().buffer().clone();
-    let x = (0..119)
-        .find(|&x| buf[(x, 1)].symbol() == "o" && buf[(x + 1, 1)].symbol() == "u")
-        .expect("the tab");
+    assert_eq!(tabs(&a).1, 0, "the active tab after alt+,: {:?}", tabs(&a));
     assert_eq!(
-        (buf[(x, 1)].fg, buf[(x, 1)].bg),
+        tab_colors(&mut a, "outside.md"),
         (theme.danger, theme.bg),
         "the inactive tab outside"
     );
@@ -296,7 +296,7 @@ async fn a_change_of_the_tab_saves_the_document() {
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     typ(&mut a, "zz");
     alt(&mut a, ',');
     assert!(
@@ -343,7 +343,7 @@ async fn a_failed_save_at_a_tab_change_is_said() {
     alt(&mut a, ',');
     fs::set_permissions(&docs, Permissions::from_mode(0o755)).unwrap();
     assert!(
-        a.status
+        query::status(&a)
             .view()
             .said
             .is_some_and(|f| f.contains("not saved")),
@@ -373,7 +373,10 @@ async fn a_click_on_the_help_changes_no_tab() {
         .expect("the tab of a.md");
     a.on_key(KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE));
     draw(&mut a, 120, 30);
-    assert!(a.overlays.has(overlays::Overlay::Help), "the help is open");
+    assert!(
+        query::overlays(&a).has(overlays::Overlay::Help),
+        "the help is open"
+    );
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),
@@ -396,7 +399,7 @@ async fn an_empty_new_note_does_not_hold_the_tab() {
     let root = d.join("repo");
     let mut a = on_a(&root);
     ctrl_click(&mut a, "docs/b.md", 2);
-    a.step(|app, cmds| app_files::start_write(app, cmds, true));
+    a.editor(editor::Msg::WriteNew);
     typ(&mut a, "x");
     key(&mut a, KeyCode::Backspace);
     alt(&mut a, ',');
@@ -438,7 +441,7 @@ fn place(a: &mut App, text: &str, at: usize) {
 /// The text of the read cursor row and its char.
 fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
-    let view = a.docs.writer().view();
+    let view = query::docs(a).writer().view();
     (
         fit::shown(a, editor::Pass::Front).text[view.row()]
             .trim()
@@ -465,7 +468,7 @@ async fn each_tab_keeps_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     place(&mut a, "bee line ", 4);
-    let (b_place, b_scroll) = (at_cursor(&mut a), a.docs.writer().view().scroll());
+    let (b_place, b_scroll) = (at_cursor(&mut a), query::docs(&a).writer().view().scroll());
     alt(&mut a, ',');
     for _ in 0..20 {
         key(&mut a, KeyCode::Char('j'));
@@ -475,7 +478,7 @@ async fn each_tab_keeps_its_place() {
     alt(&mut a, '.');
     assert!(current(&a).ends_with("docs/b.md"));
     assert_eq!(
-        (at_cursor(&mut a), a.docs.writer().view().scroll()),
+        (at_cursor(&mut a), query::docs(&a).writer().view().scroll()),
         (b_place.clone(), b_scroll),
         "b keeps its place"
     );
@@ -484,7 +487,7 @@ async fn each_tab_keeps_its_place() {
     // Write mode: the cursor of the editor is the place that the tab keeps.
     alt(&mut a, '.');
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Down);
     alt(&mut a, ',');
@@ -512,7 +515,7 @@ async fn a_tab_key_with_one_tab_keeps_write_mode() {
     let mut a = on_a(&root);
     key(&mut a, KeyCode::Char('i'));
     alt(&mut a, '.');
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -735,8 +738,8 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     }
     a.tick();
     let (row, scroll) = (
-        a.docs.writer().view().row(),
-        a.docs.writer().view().scroll(),
+        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().view().scroll(),
     );
     assert!(row > 0);
     alt(&mut a, ',');
@@ -746,8 +749,8 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
     assert_eq!(
         (
-            a.docs.writer().view().row(),
-            a.docs.writer().view().scroll()
+            query::docs(&a).writer().view().row(),
+            query::docs(&a).writer().view().scroll()
         ),
         (row, scroll),
         "the place of the tab"
@@ -774,14 +777,18 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     a.reader(read::Msg::Jump(60));
     a.tick();
     assert_eq!(tabs(&a).1, 1);
-    assert_eq!(a.docs.writer().view().row(), 60, "the line of find");
+    assert_eq!(
+        query::docs(&a).writer().view().row(),
+        60,
+        "the line of find"
+    );
     // A result on the first line.
     alt(&mut a, ',');
     a.open_file(root.join("docs/b.md"));
     a.reader(read::Msg::Jump(0));
     a.tick();
     assert_eq!(
-        (tabs(&a).1, a.docs.writer().view().row()),
+        (tabs(&a).1, query::docs(&a).writer().view().row()),
         (1, 0),
         "the first line of find"
     );
@@ -810,7 +817,10 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
         key(&mut a, KeyCode::Char('j'));
         a.tick();
     }
-    assert!(a.docs.writer().view().row() > 0, "the cursor moved");
+    assert!(
+        query::docs(&a).writer().view().row() > 0,
+        "the cursor moved"
+    );
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -840,14 +850,14 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     a.tick();
-    let row = a.docs.writer().view().row();
+    let row = query::docs(&a).writer().view().row();
     assert!(row > 0, "the cursor moved in one.md");
     alt(&mut a, ',');
     assert!(current(&a).ends_with("two.md"), "{}", current(&a));
     // The notes list loads on a worker, and its order can change while it loads: one of `]` and
     // `[` steps to one.md.
     tick_until(&mut a, "the notes list has both notes", |a| {
-        a.docs.titles().len() == 2
+        query::docs(a).titles().len() == 2
     });
     for k in [']', '['] {
         if !current(&a).ends_with("one.md") {
@@ -857,7 +867,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     }
     assert!(current(&a).ends_with("one.md"), "{}", current(&a));
     assert_eq!(
-        (tabs(&a).1, a.docs.writer().view().row()),
+        (tabs(&a).1, query::docs(&a).writer().view().row()),
         (1, row),
         "the tab of one.md, at its place"
     );
@@ -940,9 +950,15 @@ async fn a_click_on_the_float_closes_no_tab() {
     let rows = draw(&mut a, 120, 30);
     let at = rows[1].find(" c.md ×").unwrap();
     let x = (rows[1][..at].chars().count() + "c.md".len() + 2) as u16;
-    a.step(app_float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+
     draw(&mut a, 120, 30);
-    let float = a.docs.writer().float().map(|f| f.rect).expect("the float");
+    let float = query::docs(&a)
+        .writer()
+        .float()
+        .map(|f| f.rect)
+        .expect("the float");
     assert!(
         float.x <= x && x < float.right() && float.y <= 1,
         "the cross is under the float: {x}, {float:?}"
@@ -958,7 +974,10 @@ async fn a_click_on_the_float_closes_no_tab() {
             modifiers: KeyModifiers::NONE,
         });
     }
-    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float stays"
+    );
     assert_eq!(tabs(&a).0.len(), 3, "no tab closed");
     let _ = fs::remove_dir_all(&d);
 }
@@ -979,12 +998,7 @@ async fn a_rename_in_zendo_changes_the_path_of_its_tab() {
             2
         )
     );
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/b.md".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "docs/b.md", 'r');
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -1043,12 +1057,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     a.tick();
     a.open_in_tab(root.join(".worktrees/1/docs/b.md"), None);
     a.tick();
-    a.files(library::Msg::FileAct {
-        rel: Some(".worktrees/1/docs/b.md".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, ".worktrees/1/docs/b.md", 'r');
     for _ in 0..60 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -1068,7 +1077,7 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
     );
     // FILES-53 (B4A-11): the last document of session 0 is the file of the main checkout, which
     // did not move; that of session 1 follows its file.
-    let last = |a: &App, n: usize| a.state.session_docs.get(&n).map(|d| d.path.clone());
+    let last = |a: &App, n: usize| query::state(a).session_docs.get(&n).map(|d| d.path.clone());
     assert_eq!(
         (last(&a, 0).as_deref(), last(&a, 1).as_deref()),
         (Some("docs/b.md"), Some("docs/z.md"))
@@ -1082,53 +1091,6 @@ async fn a_rename_in_a_worktree_keeps_the_tabs_of_the_main_checkout() {
         "the tabs of session 0: {names:?}"
     );
     assert!(!current(&a).ends_with("docs/z.md"), "{}", current(&a));
-    let _ = fs::remove_dir_all(&d);
-}
-
-// TABS-14, FIND-8 (B4B-223): a rename of a folder in zendo changes the paths of the tabs and of
-// the recent files under it, as the editor follows its document.
-#[tokio::test]
-async fn a_rename_of_a_folder_changes_the_paths_of_its_tabs() {
-    let d = scratch("rename-folder");
-    let root = d.join("repo");
-    for name in ["docs/f/x.md", "docs/f/y.md"] {
-        fs::create_dir_all(root.join(name).parent().unwrap()).unwrap();
-        fs::write(root.join(name), "# X\n").unwrap();
-    }
-    let mut a = on_a(&root);
-    a.open_in_tab(root.join("docs/f/x.md"), None);
-    a.tick();
-    a.open_in_tab(root.join("docs/f/y.md"), None);
-    a.tick();
-    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/f/x.md", "docs/f/y.md"]);
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/f".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
-    for _ in 0..20 {
-        key(&mut a, KeyCode::Backspace);
-    }
-    typ(&mut a, "g");
-    key(&mut a, KeyCode::Enter);
-    a.tick();
-    assert!(
-        root.join("docs/g/y.md").is_file(),
-        "the folder has its new name"
-    );
-    assert_eq!(tabs(&a).0, ["docs/a.md", "docs/g/x.md", "docs/g/y.md"]);
-    let recent: Vec<String> = a.state.recent.iter().map(|o| o.path.clone()).collect();
-    assert!(
-        !recent.iter().any(|p| p.starts_with("docs/f/"))
-            && recent.iter().any(|p| p == "docs/g/y.md"),
-        "{recent:?}"
-    );
-    assert_eq!(
-        saved_tabs(a, &root),
-        ["docs/a.md", "docs/g/x.md", "docs/g/y.md"],
-        "the state file has the new paths"
-    );
     let _ = fs::remove_dir_all(&d);
 }
 
@@ -1264,12 +1226,7 @@ async fn a_tab_of_a_file_renamed_to_an_ignored_name_has_the_foreign_color() {
         theme.acc,
         "the active tab of the checkout"
     );
-    a.files(library::Msg::FileAct {
-        rel: Some("docs/b.md".into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, "docs/b.md", 'r');
     for _ in 0..20 {
         key(&mut a, KeyCode::Backspace);
     }
@@ -1418,10 +1375,15 @@ async fn a_tab_behind_the_float_has_the_color_of_its_file() {
     let d = with_others("float");
     let root = d.join("repo");
     let mut a = on_a(&root);
-    a.step(app_float::open_float);
+    // `alt-n`: a new note in a float.
+    a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::ALT));
+
     a.open_file(root.join("target/gen.md"));
     a.tick();
-    assert!(a.docs.writer().float().is_some(), "the float stays");
+    assert!(
+        query::docs(&a).writer().float().is_some(),
+        "the float stays"
+    );
     assert!(
         draw(&mut a, 120, 30)[1].starts_with(" gen.md "),
         "the tab row shows the document behind the float"
@@ -1446,13 +1408,13 @@ async fn a_rule_of_git_that_goes_takes_the_foreign_color_away() {
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
     // The source of the tree, which runs while the tree shows, walks the whole tree again after a
     // change of the rules of git.
-    a.step(modes::toggle_tree);
+    a.toggle_tree();
     a.tick();
     fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
-    let walks = a.docs.tree_view().walks;
+    let walks = query::docs(&a).tree_view().walks;
     a.tree(tree::Msg::ScanAgain);
     a.tick();
-    assert!(a.docs.tree_view().walks > walks, "the walk came");
+    assert!(query::docs(&a).tree_view().walks > walks, "the walk came");
     assert_eq!(
         tab_colors(&mut a, "gen.md"),
         (theme.bg, theme.acc2),
@@ -1491,7 +1453,10 @@ async fn saved_tabs_with_dot_dot_take_the_path_of_their_file() {
         "one tab of b.md, the active one"
     );
     assert_eq!(
-        a.state.session_docs.get(&0).map(|d| d.path.as_str()),
+        query::state(&a)
+            .session_docs
+            .get(&0)
+            .map(|d| d.path.as_str()),
         Some("docs/b.md")
     );
     a.open_in_tab(root.join("docs/b.md"), None);
@@ -1517,13 +1482,17 @@ async fn an_edit_of_a_rule_file_shows_with_the_tree_hidden() {
     alt(&mut a, ',');
     a.look();
     a.tick();
-    assert!(!a.state.tree, "the tree is hidden");
+    assert!(!query::state(&a).tree, "the tree is hidden");
     assert_eq!(tab_colors(&mut a, "gen.md"), (theme.foreign, theme.bg));
-    let walks = a.docs.tree_view().walks;
+    let walks = query::docs(&a).tree_view().walks;
     fs::write(root.join(".gitignore"), "*.gen.md\n").unwrap();
     a.look();
     a.tick();
-    assert_eq!(a.docs.tree_view().walks, walks, "no walk of the tree");
+    assert_eq!(
+        query::docs(&a).tree_view().walks,
+        walks,
+        "no walk of the tree"
+    );
     assert_eq!(
         tab_colors(&mut a, "gen.md"),
         (theme.bg, theme.acc2),

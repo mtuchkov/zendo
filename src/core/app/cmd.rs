@@ -3,13 +3,13 @@
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
+use crate::core::shared::agent_env::Sources;
+use crate::core::shared::disk::Source;
+use crate::core::shared::telemetry;
 use crate::core::{
     agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
     fonts, link_open, music, pointer, rekey, syntax_ask, tips,
 };
-use crate::docs::disk;
-use crate::setup::config::layers;
-use crate::telemetry;
 use crate::text::decor::Highlight;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime
@@ -24,7 +24,7 @@ pub enum Cmd {
     /// the queue of the path of its file (WRITE-23).
     Docs(docs::Cmd),
     /// Read one text for `why`: a file, or a file in a commit of git.
-    Read { why: Why, source: disk::Source },
+    Read { why: Why, source: Source },
     /// A command of the search of a link for the runtime (COMP-6): find the first candidate of a
     /// link whose target is there (LINK-3, LINK-7), or give a web address to the program of the
     /// system that opens it (LINK-4).
@@ -53,10 +53,7 @@ pub enum Cmd {
     /// A command of the tips for the runtime (COMP-6): read from the config file whether the user
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
-    Tips {
-        ask: tips::Cmd,
-        layers: layers::Sources,
-    },
+    Tips { ask: tips::Cmd, layers: Sources },
     /// A command of the background processes for the runtime (COMP-6): the stop or the kill
     /// signal to a process group (BG-3, BG-9).
     Background(background::Cmd),
@@ -66,14 +63,14 @@ pub enum Cmd {
     /// the root knows (REPO-1).
     Rekey {
         ask: rekey::Cmd,
-        layers: Option<layers::Sources>,
+        layers: Option<Sources>,
     },
     /// A question of the syntaxes: the search for the extensions that no syntax covers (SYNTAX-1),
     /// with the `layers` of the run that name the file of a decline (REPO-3), or the load of the
     /// plugin folder (SYNTAX-5).
     Syntax {
         ask: syntax_ask::Cmd,
-        layers: layers::Sources,
+        layers: Sources,
     },
     /// A question of the machine: the trust of the hooks of zendo in the Codex config
     /// (CODEXCLI-6), or the font recipe (CMD-31).
@@ -98,7 +95,7 @@ pub enum Cmd {
     /// run when it sets it, else to `config` (PROFILE-23).
     SetConfig {
         config: PathBuf,
-        layers: layers::Sources,
+        layers: Sources,
         setting: Setting,
     },
     /// A look for the languages of a checkout, or a command for a language server (ADR 0037).

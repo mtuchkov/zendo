@@ -4,8 +4,8 @@
 //! thread of each (COMP-7, COMP-9); the component keeps the list and tells what to signal and what
 //! to say.
 use crate::core::shared::LogFailure;
-use crate::procs::{self, Proc};
-use crate::session::QUIT_AGAIN;
+use crate::core::shared::procs::{self, Proc};
+use crate::core::shared::session::QUIT_AGAIN;
 use std::mem;
 use std::time::{Duration, Instant};
 

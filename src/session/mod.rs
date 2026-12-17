@@ -5,14 +5,9 @@
 //! while the user is in zendo. The rest of zendo sees only this type: open, write, resize, stop, the
 //! screen, and the state.
 
-mod facts;
-pub mod codex_hooks;
-mod hooks;
 mod messages;
 mod transcript;
-pub mod output;
-pub mod keys;
-pub mod mouse;
+mod output;
 mod pty;
 mod pty_io;
 mod screen;
@@ -21,10 +16,7 @@ mod stops;
 mod teller;
 mod watch;
 
-pub use facts::{Fact, News, Snap};
-pub use messages::{Message, plain};
 pub use pty::Cli;
-pub use shells::{TERMINALS, shell};
 #[cfg(test)]
 pub(crate) use teller::Gate;
 use watch::{Change, Seen};
@@ -36,64 +28,18 @@ use tokio::sync::Notify;
 /// A change that a terminal told, with its id.
 type Told = (teller::Id, Change);
 
-use crate::core::app::SESSIONS;
+use crate::core::shared::session::{Command, Fact, News, Snap};
+use crate::core::shared::session::{SLOTS, agent};
+use crate::text::terminal;
 use std::path::Path;
 use std::sync::{Arc, mpsc};
-use std::time::{Duration, Instant};
-
-/// The command line of the agent: the program and the arguments before the session ID.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Command {
-    pub program: String,
-    pub args: Vec<String>,
-    /// Claude Code: it gets the options of Claude Code, the hooks and the MCP server of the zendo
-    /// session. Another tool gets none of them (CODEXCLI-2).
-    pub claude: bool,
-    /// Codex: whether it gets the hooks of zendo in this run (CODEXCLI-5); none: not Codex.
-    pub codex: Option<bool>,
-}
+use std::time::Instant;
 
 /// What a Claude Code session resumes: the session ID, and the first prompt, if any (HANDOFF-5).
 #[derive(Clone, Copy, Debug)]
 pub struct Resume<'a> {
     pub id: &'a str,
     pub prompt: Option<&'a str>,
-}
-
-/// The state of a running Claude Code session.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum State {
-    Works,
-    /// Waits for an answer or a permission of the user.
-    Waits,
-    /// The turn ended.
-    Idle,
-}
-
-impl State {
-    pub fn word(self) -> &'static str {
-        match self {
-            State::Works => "works",
-            State::Waits => "waits",
-            State::Idle => "idle",
-        }
-    }
-}
-
-/// The time to quit again after the question (SESSIONS-19).
-pub const QUIT_AGAIN: Duration = Duration::from_secs(5);
-
-/// The slots of the terminals: the Claude Code sessions of the five agent sessions, then the
-/// shells of the five terminals (docs/zendo/terminal/terminal.md): slot `n` of a terminal is
-/// `shell(i)`.
-pub const SLOTS: usize = SESSIONS + TERMINALS + FORK_SLOTS;
-
-/// The slots of the terminals of the forks, after the terminals (FORK-20).
-pub const FORK_SLOTS: usize = 25;
-
-/// Slot `n` holds Claude Code or Codex: of an agent session or of a fork; else a shell.
-pub fn agent(n: usize) -> bool {
-    !(SESSIONS..SESSIONS + TERMINALS).contains(&n)
 }
 
 /// The processes of the terminals: a service of the runtime (ADR 0028). The model has what is
@@ -229,7 +175,7 @@ impl Sessions {
         let Some(c) = self.cli(n) else { return };
         let bracketed = c.with_screen(|s| s.bracketed_paste());
         let body = if soft && !bracketed { text.replace('\n', "\x1b\r") } else { text.to_string() };
-        self.write(n, &keys::paste(&body, bracketed));
+        self.write(n, &terminal::paste(&body, bracketed));
         if submit {
             self.write(n, b"\r");
         }
@@ -286,7 +232,7 @@ impl Sessions {
 
     /// The facts of slot `n`, with whether its shell runs a command now.
     fn fresh(&self, n: usize) -> Option<Fact> {
-        Some(with_look(self.fact(n)?, self.cli(n)?.busy_now()))
+        Some(self.fact(n)?.after_look(self.cli(n)?.busy_now()))
     }
 
     fn fact(&self, n: usize) -> Option<Fact> {
@@ -301,20 +247,6 @@ impl Sessions {
         self.cli(n).map(Cli::gate)
     }
 }
-
-/// The fact `fact` of a shell after a look `busy` at its terminal: a shell that runs a command
-/// works, a free one is idle. Where the look tells nothing (`None`), the fact stays as the thread of
-/// the terminal saw it (TERM-18, FAIL-1).
-fn with_look(fact: Fact, busy: Option<bool>) -> Fact {
-    match busy {
-        Some(busy) => Fact { state: if busy { State::Works } else { State::Idle }, busy, ..fact },
-        None => fact,
-    }
-}
-
-#[cfg(test)]
-#[path = "keys_tests.rs"]
-mod keys_tests;
 
 #[cfg(test)]
 #[path = "mod_tests.rs"]

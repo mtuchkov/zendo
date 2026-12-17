@@ -14,6 +14,7 @@ pub mod conflicts;
 pub mod copies;
 pub mod docs;
 pub mod editor;
+pub mod ending;
 pub mod find;
 pub mod fonts;
 pub mod help;

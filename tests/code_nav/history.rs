@@ -9,6 +9,7 @@ use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, note_tabs};
 use zendo::core::lsp::State;
 use zendo::core::{app, tree};
@@ -39,7 +40,7 @@ async fn ready_with_notes(p: &Mock) -> App {
     };
     let mut a = App::new(cfg).unwrap();
     until(&mut a, "the server is ready", |a| {
-        rust(a, &a.cfg.root) == State::Ready
+        rust(a, &query::cfg(a).root) == State::Ready
     })
     .await;
     a
@@ -266,7 +267,7 @@ async fn an_open_from_the_tree_or_find_is_a_move() {
 /// 1 when the flash line says now that a document is gone, and did not say it at `seen`, the flash
 /// line of the last look, with the end of its time; else 0. `seen` becomes the flash line of now.
 fn gone_said(a: &App, seen: &mut Option<(String, Instant)>) -> usize {
-    let now = a.status.view().said.zip(a.status.ends_at());
+    let now = query::status(a).view().said.zip(query::status(a).ends_at());
     let new = now != *seen
         && now
             .as_ref()
@@ -291,7 +292,13 @@ async fn a_gone_document_is_skipped() {
     fs::remove_file(root.join("docs/b.md")).unwrap();
     a.look();
     a.tick();
-    let (mut seen, mut said) = (a.status.view().said.zip(a.status.ends_at()), 0);
+    let (mut seen, mut said) = (
+        query::status(&a)
+            .view()
+            .said
+            .zip(query::status(&a).ends_at()),
+        0,
+    );
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
     said += gone_said(&a, &mut seen);
     assert!(

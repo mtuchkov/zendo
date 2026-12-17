@@ -14,13 +14,12 @@ mod lsp_write;
 pub mod parts;
 mod merge;
 pub mod move_old;
-mod notes;
+pub mod notes;
 mod paths;
-mod profile;
+pub mod profile;
 mod read;
 pub mod repo_file;
 mod scan;
-mod models;
 mod stack;
 mod settings_read;
 mod sizes;
@@ -45,17 +44,20 @@ pub use settings_read::{held_notices, untold_notices};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use crate::{atomic, keys, lsp};
-use crate::docs::find_rules::FindConfig;
+use crate::core::shared::lsp;
+use crate::{atomic, keys};
+use crate::core::shared::find_rules::FindConfig;
 use crate::keys::KeyConfig;
 use crate::text::highlight;
+use crate::core::app::Setting;
+use crate::core::shared::settings::{Settings, model_of};
 use std::{env, fs, io};
 use std::io::ErrorKind;
 
 pub const ADAPTER: &str = CLAUDE.package;
 pub const ADAPTER_VERSION: &str = CLAUDE.version;
 
-pub const PROFILES: [&Profile; 2] = [&CLAUDE, &CODEX];
+pub use crate::core::shared::profile::PROFILES;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct UserConfig {
@@ -163,13 +165,13 @@ impl UserConfig {
     /// The model that names the agent sessions of an agent of `kind`: the one of `[name_models]`,
     /// else `haiku` for Claude and `luna` for Codex (NAMES-12, NAMES-13).
     pub fn name_model(&self, kind: Kind) -> Option<String> {
-        models::model_of(&self.name_models, kind)
+        model_of(&self.name_models, kind)
     }
 
     /// The model of the key hints of an agent of `kind`: the one of `[hint_models]`, else `haiku`
     /// for Claude and `luna` for Codex (REKEY-6).
     pub fn hint_model(&self, kind: Kind) -> Option<String> {
-        models::model_of(&self.hint_models, kind)
+        model_of(&self.hint_models, kind)
     }
 
     /// The telemetry log is on: `stats`, or the old `usage`; default on (TELEM-12).
@@ -258,6 +260,34 @@ impl UserConfig {
     }
 }
 
+/// What the core reads of `cfg` at its start: the settings that `init` takes. The keymap file is
+/// read here, under its lock in `locks` (WRITE-17, A3R-72), because the core reads no file.
+pub fn settings_of(cfg: &UserConfig, locks: &Path) -> Settings {
+    Settings {
+        auto_recap: cfg.auto_recap,
+        name_models: cfg.name_models.clone(),
+        hint_models: cfg.hint_models.clone(),
+        keymap_file: cfg.keymap.clone(),
+        keymap: cfg.keymap_in(locks),
+        width: cfg.width,
+        sound: cfg.sound,
+        music: cfg.music,
+        declined: cfg.highlight.as_ref().and_then(|h| h.declined.clone()).unwrap_or_default(),
+        find: cfg.find.clone(),
+        lsp: cfg.lsp.clone(),
+    }
+}
+
+/// Write the setting of a button into `cfg` (CMD-19).
+pub fn apply_setting(setting: &Setting, cfg: &mut UserConfig) {
+    match setting {
+        Setting::Sound(on) => cfg.sound = Some(*on),
+        Setting::Music { on, .. } => cfg.music = Some(*on),
+        Setting::TipsOff => cfg.tips = Some(false),
+        Setting::Declined(exts) => cfg.highlight.get_or_insert_default().decline(exts),
+    }
+}
+
 /// Where the agent command came from, for `zendo doctor`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
@@ -290,10 +320,10 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
     } else if let Some(a) = &cfg.agent {
         (a.clone(), Source::Config)
     } else {
-        return CLAUDE.command();
+        return profile::command(&CLAUDE);
     };
     match Profile::by_id(&value) {
-        Some(p) => p.command(),
+        Some(p) => profile::command(p),
         None => (value, source),
     }
 }

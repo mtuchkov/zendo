@@ -1,7 +1,7 @@
 //! The answers about symbols as zendo types: the occurrences of a name (part of NAV-28), the calls
 //! of a function (part of NAV-29, NAV-33) and the symbols of the project (part of NAV-29, NAV-37).
 
-use super::{Access, CallItem, Encoding, Occurrence, PathBuf, Value, files, json, letter, occurrences, raws, symbol_params, symbols};
+use super::{Access, Encoding, Occurrence, PathBuf, Value, call_item_json, files, json, letter, occurrences, raws, symbol_params, symbols};
 use std::path::Path;
 
 fn range(line: u32, from: u32, to: u32) -> Value {
@@ -43,7 +43,7 @@ fn a_caller_is_the_calling_function_at_the_place_of_the_call() {
     let got = symbols(raws, Encoding::Utf8, &lines);
     assert_eq!((got[0].kind, got[0].name.as_str(), got[0].container.as_str()), ('F', "open", "fn open()"));
     assert_eq!((got[0].place.path.as_path(), got[0].place.line, got[0].place.column), (Path::new("/r/b.rs"), 1, 6));
-    assert_eq!(got[0].item.as_ref().map(CallItem::value), Some(item("open", "b.rs", 0)));
+    assert_eq!(got[0].item.as_ref().map(call_item_json), Some(item("open", "b.rs", 0)));
 }
 
 // NAV-29: a callee is the function that is called, at the place of the call in the file of the

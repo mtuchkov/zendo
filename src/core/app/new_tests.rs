@@ -1,17 +1,58 @@
 //! The start: the first model from the config.
-use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, UserConfig, init};
+use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
+use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
 use crate::core::app::{fonts as app_fonts, step};
 use crate::core::fonts as core_fonts;
-use crate::core::{agent as core_agent, link};
+use crate::core::shared::settings::Settings;
+use crate::core::shared::state::State;
+use crate::core::{agent as core_agent, docs, link};
 use crate::testing;
 use std::path::Path;
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {
+    app_of(Config::default())
+}
+
+/// A unit test of the core puts the focus on `pane` and changes nothing else: the world of a test
+/// that no message makes, as the search moves it to the note and keeps the keys of the transcript
+/// (MODEL-3). A focus message also gives the keys of the chat to its input (PANES-46).
+pub(crate) fn focus_in(app: &mut App, pane: Focus) {
+    app.focus = pane;
+}
+
+/// A unit test of the core changes the agent group past the root: it builds a thread with chosen
+/// items (`Agent::threads_mut`), or gives the group a message and drops its out-messages, the
+/// world of a test that no message of the root makes (MODEL-3).
+pub(crate) fn agent_in(app: &mut App) -> &mut core_agent::Agent {
+    &mut app.agent
+}
+
+/// A unit test of the core changes the saved state past the root: the world of a test that no
+/// message makes (MODEL-3).
+pub(crate) fn state_in(app: &mut App) -> &mut State {
+    &mut app.state
+}
+
+/// A unit test of the core changes the docs group past the root: it gives the group a message and
+/// drops its out-messages, the world of a test that no message of the root makes (MODEL-3).
+pub(crate) fn docs_in(app: &mut App) -> &mut docs::Docs {
+    &mut app.docs
+}
+
+/// A unit test gives the config of a model the folders `root` and `notes_dir`, while its documents
+/// keep the folders of its start: the world of the tests of the loop with two notes, which no
+/// message makes (MODEL-3). A model of `app_of` has the folders in its documents too.
+pub(crate) fn root_in(app: &mut App, root: &Path, notes_dir: &Path) {
+    (app.cfg.root, app.cfg.notes_dir) = (root.to_path_buf(), notes_dir.to_path_buf());
+}
+
+/// The model of a unit test: the start of a run with the config `cfg`, now.
+pub(crate) fn app_of(cfg: Config) -> App {
     init(
-        Config::default(),
-        &UserConfig::default(),
+        cfg,
+        &Settings::default(),
         Machine::default(),
         testing::now(),
         testing::identity(),
@@ -45,7 +86,7 @@ fn a_broken_strict_setting_turns_its_light_model_off() {
         }
         let (mut app, _) = init(
             cfg,
-            &UserConfig::default(),
+            &Settings::default(),
             Machine::default(),
             testing::now(),
             testing::identity(),
@@ -73,7 +114,7 @@ fn init_takes_the_facts_of_the_machine() {
     let start = |machine| {
         init(
             Config::default(),
-            &UserConfig::default(),
+            &Settings::default(),
             machine,
             testing::now(),
             testing::identity(),
@@ -145,7 +186,7 @@ fn the_keyboard_protocol_comes_as_a_message() {
 #[test]
 fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
     let now = testing::now();
-    let on = |cfg: Config, user: UserConfig| {
+    let on = |cfg: Config, user: Settings| {
         init(
             cfg,
             &user,
@@ -161,22 +202,19 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
         .auto_at(now.instant)
         .is_some()
     };
-    assert!(
-        on(Config::default(), UserConfig::default()),
-        "on by default"
-    );
+    assert!(on(Config::default(), Settings::default()), "on by default");
     assert!(on(
         Config::default(),
-        UserConfig {
+        Settings {
             auto_recap: Some(true),
-            ..UserConfig::default()
+            ..Settings::default()
         }
     ));
     assert!(!on(
         Config::default(),
-        UserConfig {
+        Settings {
             auto_recap: Some(false),
-            ..UserConfig::default()
+            ..Settings::default()
         }
     ));
     let mut cfg = Config::default();
@@ -187,9 +225,9 @@ fn auto_recap_false_or_an_error_turns_the_idle_recaps_off() {
     assert!(
         !on(
             cfg,
-            UserConfig {
+            Settings {
                 auto_recap: Some(true),
-                ..UserConfig::default()
+                ..Settings::default()
             }
         ),
         "an error turns them off"

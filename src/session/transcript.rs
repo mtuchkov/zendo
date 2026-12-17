@@ -3,7 +3,8 @@
 //! lines. The format of the file is not a public interface of Claude Code: a line that zendo does
 //! not understand gives no message.
 
-use super::messages::{Message, new_lines};
+use super::messages::new_lines;
+use crate::core::shared::session::Message;
 use std::path::{Path, PathBuf};
 use std::fs;
 

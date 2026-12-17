@@ -1,7 +1,6 @@
 //! Usage counts (docs/zendo/usage.md): each action of the keymap becomes an event of the telemetry
 //! log with its pane, its action and its trigger, at the place where it runs; zendo never reads the
 //! log.
-
 use crate::common;
 use common::{draw, key, measured_app, repo, typ};
 use ratatui::crossterm::event::{
@@ -10,11 +9,13 @@ use ratatui::crossterm::event::{
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::{env, fs, process};
+use zendo::core::app::query;
 use zendo::core::app::{Mode, input};
+use zendo::core::shared::telemetry::Trigger;
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, test_folder};
 use zendo::telemetry;
-use zendo::telemetry::{Telemetry, Trigger};
+use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-14-a.md";
 
@@ -121,9 +122,13 @@ async fn an_action_counts_under_its_pane_name_and_trigger() {
         "the mouse is another trigger"
     );
     // A global key in a pane counts under `global`.
-    let before = a.state.tree;
+    let before = query::state(&a).tree;
     alt(&mut a, 'b');
-    assert_ne!(a.state.tree, before, "the file tree opens or closes");
+    assert_ne!(
+        query::state(&a).tree,
+        before,
+        "the file tree opens or closes"
+    );
     assert_eq!(count(&mut a, Pane::Global, "toggle_tree", Trigger::Key), 1);
     clean(&[&root, &data]);
 }
@@ -134,7 +139,7 @@ async fn typed_text_is_not_counted() {
     let (root, data, mut a) = counting("text");
     draw(&mut a, 140, 30);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     typ(&mut a, "some words");
     a.end_telemetry();
     // The exit waits for the write only up to its limit; the writer may end it later (TELEM-9).
@@ -221,7 +226,7 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
     a.drawn_at(a.now().instant);
     a.telemetry_mut()
         .tick(Instant::now() + Duration::from_secs(16));
-    assert_eq!(a.status.view().said, None, "no message");
+    assert_eq!(query::status(&a).view().said, None, "no message");
     assert_eq!(draw(&mut a, 120, 40), before, "the screen is as before");
     alt(&mut a, 'b');
     assert_eq!(
@@ -230,7 +235,11 @@ async fn a_failed_write_changes_nothing_on_the_screen() {
         "the next action works and counts"
     );
     a.end_telemetry();
-    assert_eq!(a.status.view().said, None, "no message at the exit");
+    assert_eq!(
+        query::status(&a).view().said,
+        None,
+        "no message at the exit"
+    );
     let _ = fs::remove_file(&data);
     clean(&[&root]);
 }

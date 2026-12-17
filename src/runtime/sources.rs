@@ -3,17 +3,19 @@
 //! subscription that is gone stops it, and one that stays keeps its source, with what it
 //! watches as the model says it now (SUB-2, SUB-4). A source runs on a thread of its own and
 //! pushes its events into the queue of the loop; nothing asks it for news (SUB-3, SUB-7,
-//! SUB-10). The runtime keeps the sources (SUB-8).
+//! SUB-10). The runtime keeps the sources (SUB-8). Each source sends the answers of their owner
+//! through a sink of that owner (ADR 0043).
+use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::sink::Sink;
 use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
-use crate::docs::disk::{Look, Seen};
-use crate::docs::tree::{Scan, Scanned};
+use crate::core::shared::tree::{Scan, Scanned};
 use crate::procs;
-use crate::core::{background, board_link, library, status, tree};
+use crate::core::{background, board_link, library, status, syntax_ask, tree};
 use std::{process, thread};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -59,8 +61,31 @@ type Told = Arc<Mutex<Option<Seen>>>;
 /// as `Told` for the disk.
 pub(super) type ToldTree = Arc<Mutex<Option<Scanned>>>;
 
+/// The sinks of the sources, each typed by the owner of the answers of its source (ADR 0043), and
+/// the queue of the loop for the failure of the guard of a look and of a scan (COMMAND-10).
+#[derive(Clone)]
+struct Sinks {
+    seen: Sink<library::News>,
+    /// The status bar, for a watch of the disk that fails.
+    status: Sink<status::Msg>,
+    tree: super::tree_watch::Sinks,
+    procs: Sink<background::Msg>,
+    board: Sink<board_link::Msg>,
+    syntaxes: Sink<syntax_ask::Msg>,
+    guard: UnboundedSender<Msg>,
+}
+
+impl Sinks {
+    /// The sinks of the sources into the queue of the loop `queue`.
+    fn new(queue: UnboundedSender<Msg>) -> Self {
+        let status = Sink::new(&queue);
+        let tree = super::tree_watch::Sinks { tree: Sink::new(&queue), limit: Sink::new(&queue), status: Sink::clone(&status) };
+        Self { seen: Sink::new(&queue), status, tree, procs: Sink::new(&queue), board: Sink::new(&queue), syntaxes: Sink::new(&queue), guard: queue }
+    }
+}
+
 pub struct Sources {
-    sink: UnboundedSender<Msg>,
+    sinks: Sinks,
     ptys: PtySubs,
     disk: Option<Watched<Look>>,
     told: Told,
@@ -83,8 +108,8 @@ pub struct Sources {
 }
 
 impl Sources {
-    pub fn new(sink: UnboundedSender<Msg>) -> Self {
-        Self { sink, ptys: PtySubs::default(), disk: None, told: Told::default(), look: super::disk_look::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY, #[cfg(test)] held: None }
+    pub fn new(queue: UnboundedSender<Msg>) -> Self {
+        Self { sinks: Sinks::new(queue), ptys: PtySubs::default(), disk: None, told: Told::default(), look: super::disk_look::look, procs: None, board: None, tree: None, syntaxes: None, told_tree: ToldTree::default(), tree_every: TREE_EVERY, tree_backend: super::tree_watcher::Backend::system(), disk_every: EVERY, #[cfg(test)] held: None }
     }
 
     /// The look at the disk is `look`: a slow one of a test.
@@ -102,7 +127,7 @@ impl Sources {
     /// A look at the disk that the core asked for: its fact is in the sequence of the source of
     /// the disk (SUB-3, TICKET-1). It runs on a thread of its own.
     pub fn look_now(&self, look: Look) {
-        let (told, sink, does) = (Arc::clone(&self.told), self.sink.clone(), self.look);
+        let (told, sink, guard, does) = (Arc::clone(&self.told), self.sinks.seen.clone(), self.sinks.guard.clone(), self.look);
         #[cfg(test)]
         let held = self.held.clone();
         // A panic of the look comes to the core as the failure of its command (FAIL-1).
@@ -110,7 +135,7 @@ impl Sources {
             let tell = || tell_disk(&told, &sink, (&look, does));
             #[cfg(test)]
             let tell = || held.as_deref().map_or_else(tell, |held| held.around(tell));
-            super::guard::caught(&sink, &Cmd::docs(library::Cmd::LookAtDisk(look.clone())), || {
+            super::guard::caught(&guard, &Cmd::docs(library::Cmd::LookAtDisk(look.clone())), || {
                 tell();
             });
         });
@@ -120,8 +145,8 @@ impl Sources {
     /// the tree, so an older scan never comes after a newer fact (SUB-3, TICKET-1). It runs on a
     /// thread of its own.
     pub fn scan_now(&self, scan: Scan) {
-        let (told, sink) = (Arc::clone(&self.told_tree), self.sink.clone());
-        thread::spawn(move || super::guard::caught(&sink, &Cmd::docs(tree::Cmd::ScanTree(scan.clone())), || tell_tree(&told, &sink, scan.clone(), true)));
+        let (told, sink, guard) = (Arc::clone(&self.told_tree), self.sinks.tree.tree.clone(), self.sinks.guard.clone());
+        thread::spawn(move || super::guard::caught(&guard, &Cmd::docs(tree::Cmd::ScanTree(scan.clone())), || tell_tree(&told, &sink, scan.clone(), true)));
     }
 
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
@@ -129,22 +154,23 @@ impl Sources {
         self.ptys.sync(wanted, ptys);
         let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
         let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
-        let (told, does, every) = (Arc::clone(&self.told), self.look, self.disk_every);
-        follow(&mut self.disk, look, &self.sink, move |look, sink| watch_disk(look, sink, (&told, does), every));
+        let (told, does, every, sinks) = (Arc::clone(&self.told), self.look, self.disk_every, &self.sinks);
+        follow(&mut self.disk, look, &(sinks.seen.clone(), sinks.status.clone()), move |look, sinks| watch_disk(look, sinks, (&told, does), every));
         let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
-        follow(&mut self.procs, groups, &self.sink, watch_procs);
-        follow(&mut self.board, board, &self.sink, watch_board);
+        follow(&mut self.procs, groups, &sinks.procs, watch_procs);
+        follow(&mut self.board, board, &sinks.board, watch_board);
         let syntaxes = wanted.iter().find_map(|sub| if let Sub::Syntaxes(dir) = sub { Some(dir.clone()) } else { None });
-        follow(&mut self.syntaxes, syntaxes, &self.sink, super::syntax_watch::watch_syntaxes);
+        follow(&mut self.syntaxes, syntaxes, &sinks.syntaxes, super::syntax_watch::watch_syntaxes);
         let tree = wanted.iter().find_map(|sub| if let Sub::Tree(scan) = sub { Some(scan.clone()) } else { None });
         let (told, every, backend) = (Arc::clone(&self.told_tree), self.tree_every, self.tree_backend);
-        follow(&mut self.tree, tree, &self.sink, move |scan, sink| super::tree_watch::watch_tree(every, scan, sink, &told, backend));
+        follow(&mut self.tree, tree, &sinks.tree, move |scan, sinks| super::tree_watch::watch_tree(every, scan, sinks, &told, backend));
     }
 }
 
-/// One source: start its thread for a new subscription, tell a running one what to watch now,
-/// and let it end when the subscription is gone.
-fn follow<T: Clone + PartialEq + Send + 'static>(source: &mut Option<Watched<T>>, wanted: Option<T>, sink: &UnboundedSender<Msg>, run: impl FnOnce(Watched<T>, UnboundedSender<Msg>) + Send + 'static) {
+/// One source: start its thread for a new subscription, with a clone of the sinks `sink` of the
+/// owners of its answers, tell a running one what to watch now, and let it end when the
+/// subscription is gone.
+fn follow<T: Clone + PartialEq + Send + 'static, S: Clone + Send + 'static>(source: &mut Option<Watched<T>>, wanted: Option<T>, sink: &S, run: impl FnOnce(Watched<T>, S) + Send + 'static) {
     match (source.as_ref(), wanted) {
         (Some(watched), Some(now)) => {
             let mut held = watched.lock().unwrap_or_else(|e| e.into_inner());
@@ -175,14 +201,14 @@ pub(super) fn watched<T: Clone>(watched: &Watched<T>) -> Option<T> {
 /// and each `every`, which stays (WRITE-25); a message when what it sees is different from the
 /// last fact that went to the core. Changes made outside zendo come this way: Claude Code, git
 /// pull, another editor.
-fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&Told, fn(&Look) -> Seen), every: Duration) {
+fn watch_disk(look: Watched<Look>, (sink, status): (Sink<library::News>, Sink<status::Msg>), (told, does): (&Told, fn(&Look) -> Seen), every: Duration) {
     let mut folders = super::folder_watch::FolderWatch::default();
     loop {
         let Some(look) = watched(&look).filter(|_| !sink.is_closed()) else { return };
         folders.follow(&super::folder_watch::folders_of(&look.notes, look.open.as_deref()));
         // A watch that does not start is told once; the look goes on (FAIL-1, S75-7).
         if let Some(why) = folders.failure() {
-            let _ = sink.send(Msg::Status(status::Msg::WatchFailed(why)));
+            status.send(status::Msg::WatchFailed(why));
         }
         tell_disk(told, &sink, (&look, does));
         folders.wait(every);
@@ -204,13 +230,13 @@ fn watch_disk(look: Watched<Look>, sink: UnboundedSender<Msg>, (told, does): (&T
 ///   more at the next fact.
 ///
 /// A second fact would only wake the loop.
-fn tell_disk(told: &Told, sink: &UnboundedSender<Msg>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {
+fn tell_disk(told: &Told, sink: &Sink<library::News>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
     let seen = does(look);
     let tells = last.as_ref().is_none_or(|last| seen != *last && seen.number >= last.number);
     if tells {
         *last = Some(seen.clone());
-        let _ = sink.send(Msg::docs(library::News::Seen(Box::new(seen))));
+        sink.send(library::News::Seen(Box::new(seen)));
     }
     tells
 }
@@ -252,7 +278,7 @@ impl HeldLooks {
 pub const TREE_EVERY: Duration = Duration::from_secs(5);
 
 /// One scan: its fact goes to the core when `always`, else when it is new.
-fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: bool) {
+fn tell_tree(told: &ToldTree, sink: &Sink<tree::News>, scan: Scan, always: bool) {
     #[cfg(test)]
     super::tree_watch::held(&scan);
     tell_found(told, sink, always, || (super::tree_git::answer(scan), ()));
@@ -262,12 +288,12 @@ fn tell_tree(told: &ToldTree, sink: &UnboundedSender<Msg>, scan: Scan, always: b
 /// when `always`, else when it is new. The scan runs under the lock, so the order of the facts in
 /// the queue is the order of the scans. The source keeps the answer without what the view makes
 /// of it, and makes that only for a fact that goes.
-pub(super) fn tell_found<T>(told: &ToldTree, sink: &UnboundedSender<Msg>, always: bool, find: impl FnOnce() -> (Scanned, T)) -> T {
+pub(super) fn tell_found<T>(told: &ToldTree, sink: &Sink<tree::News>, always: bool, find: impl FnOnce() -> (Scanned, T)) -> T {
     let mut last = told.lock().unwrap_or_else(|e| e.into_inner());
     let (found, more) = find();
     if always || last.as_ref() != Some(&found) {
         *last = Some(found.clone());
-        let _ = sink.send(Msg::docs(tree::News::Scanned(Box::new(found.with_made()))));
+        sink.send(tree::News::Scanned(Box::new(found.with_made())));
     }
     more
 }
@@ -275,22 +301,22 @@ pub(super) fn tell_found<T>(told: &ToldTree, sink: &UnboundedSender<Msg>, always
 /// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
 /// a moment ago has no child yet: the first scan comes after the wait, so that the label of a
 /// new shell is the command that it runs (BG-1).
-fn watch_procs(groups: Watched<Vec<u32>>, sink: UnboundedSender<Msg>) {
+fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<background::Msg>) {
     loop {
         thread::sleep(EVERY);
         let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else { return };
-        let _ = sink.send(scan(&groups));
+        sink.send(scan(&groups));
     }
 }
 
 /// The board: a look at the journal and at the processes of the posts four times a second.
-fn watch_board(watch: Watched<BoardWatch>, sink: UnboundedSender<Msg>) {
+fn watch_board(watch: Watched<BoardWatch>, sink: Sink<board_link::Msg>) {
     let mut eye = BoardEye::default();
     loop {
         thread::sleep(Duration::from_millis(250));
         let Some(watch) = watched(&watch).filter(|_| !sink.is_closed()) else { return };
         if let Some(msg) = eye.look(&watch) {
-            let _ = sink.send(msg);
+            sink.send(msg);
         }
     }
 }
@@ -304,9 +330,10 @@ pub struct BoardEye {
 }
 
 impl BoardEye {
-    /// One look: the heartbeat of this zendo each second (BOARD-22), and a message when the
-    /// journal or the processes of the posts are different from the last look (BOARD-30).
-    pub fn look(&mut self, watch: &BoardWatch) -> Option<Msg> {
+    /// One look: the heartbeat of this zendo each second (BOARD-22), and a message of the board
+    /// link when the journal or the processes of the posts are different from the last look
+    /// (BOARD-30).
+    pub fn look(&mut self, watch: &BoardWatch) -> Option<board_link::Msg> {
         use crate::board::{Beat, Journal, now_ms, proc_alive};
         let journal = Journal::at(&watch.dir);
         if self.beat.is_none_or(|at| at.elapsed() >= EVERY) {
@@ -317,15 +344,16 @@ impl BoardEye {
         let now = (journal.stamp(), alive.clone());
         (self.seen.as_ref() != Some(&now)).then(|| {
             self.seen = Some(now);
-            Msg::agent(board_link::Msg::Stirred(alive))
+            board_link::Msg::Stirred(alive)
         })
     }
 }
 
-/// One scan of the process tree, with the groups of `groups` that are still there.
-pub fn scan(groups: &[u32]) -> Msg {
+/// One scan of the process tree, with the groups of `groups` that are still there, as the
+/// message of the background processes.
+pub fn scan(groups: &[u32]) -> background::Msg {
     let exist = groups.iter().copied().filter(|pgid| procs::group_exists(*pgid)).collect();
-    Msg::Background(background::Msg::Procs { me: process::id(), procs: procs::list(), exist })
+    background::Msg::Procs { me: process::id(), procs: procs::list(), exist }
 }
 
 #[cfg(test)]

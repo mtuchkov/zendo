@@ -3,12 +3,12 @@
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
 use super::{App, Cmd, Commands, Focus, Mode, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
+use crate::core::shared::disk::Source;
+use crate::core::shared::state;
+use crate::core::shared::state::LastDoc;
 use crate::core::tabs::{Out as TabsOut, SessionMsg as TabsMsg, Tabs};
 use crate::core::{docs, tabs as core_tabs};
-use crate::docs::disk;
 use crate::keys;
-use crate::setup::state;
-use crate::setup::state::LastDoc;
 
 /// A change of the tabs of the note pane (docs/zendo/panes/tabs.md).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -298,7 +298,7 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
     // the facts of the last look can be old (TABS-4).
     cmds.push(Cmd::Read {
         why: Why::Tab(p.clone()),
-        source: disk::Source::IsFile(p),
+        source: Source::IsFile(p),
     });
     if app.docs.writer().mode() == Mode::Read {
         files::when_open(
@@ -335,7 +335,7 @@ pub(super) fn tab_read(app: &mut App, cmds: &mut Commands, path: &Path, there: b
 
 /// A tab of a file outside the checkout of the session and outside the notes folder (TABS-6).
 pub fn tab_outside(app: &App, path: &str) -> bool {
-    let p = version::lexical(&app.cfg.root.join(path));
+    let p = version::in_repo(app, Path::new(path));
     version::doc_rel(app, &p).is_none() && !p.starts_with(app.docs.library_view().notes_dir)
 }
 

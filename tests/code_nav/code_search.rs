@@ -10,18 +10,38 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
+use ratatui::style::Color;
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::app::code_nav::{hover, occurrences as code_nav_occurrences};
 use zendo::core::app::overlays::Overlay;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
 use zendo::core::find::FindMode;
 use zendo::core::lsp::{LspCmd, SETTLE};
+use zendo::core::shared::lsp::client;
+use zendo::core::ui::theme::Theme;
 use zendo::core::{app, lsp as core_lsp, ui};
-use zendo::lsp::client;
+use zendo::docs::delta;
 use zendo::runtime::Driver as App;
+
+/// The selection color of the theme `t`, or its dim form, as the theme mixes it.
+fn selection_bg(t: &Theme, dim: bool) -> Color {
+    let shade = if dim {
+        ui::SELECTION_DIM
+    } else {
+        ui::SELECTION
+    };
+    delta::mix(t.bg, t.acc2, shade)
+}
+
+/// NAV-28: the background of an occurrence of the name under the cursor: the selection color where
+/// the name is written, the dim selection color where it is read.
+fn occurrence_bg(t: &Theme, write: bool) -> Color {
+    selection_bg(t, !write)
+}
 
 /// `src/main.rs` of the searches: `Store` on line 4, `open` defined on line 8 and called on lines
 /// 5 and 11.
@@ -87,13 +107,12 @@ fn g(a: &mut App, second: char) {
 
 /// The find panel shows its Symbols tab.
 fn symbols_tab(a: &App) -> bool {
-    a.overlays.has(Overlay::Find) && a.docs.find_view().mode == FindMode::Symbols
+    query::overlays(a).has(Overlay::Find) && query::docs(a).find_view().mode == FindMode::Symbols
 }
 
 /// The rows of the Symbols tab: the name and the place of each.
 fn rows(a: &App) -> Vec<(String, String, usize)> {
-    let tab = a
-        .docs
+    let tab = query::docs(a)
         .find_view()
         .tab
         .map(|t| t.rows.to_vec())
@@ -116,14 +135,14 @@ fn rows(a: &App) -> Vec<(String, String, usize)> {
 
 /// The file of the preview of the find panel, and the line that its rows are rendered around.
 fn find_preview(a: &App) -> Option<(PathBuf, usize)> {
-    let preview = a.docs.find_view().preview?;
+    let preview = query::docs(a).find_view().preview?;
     Some((preview.note.path.clone(), preview.rows?.1))
 }
 
 /// The preview of the find panel shows the place of the selected row: its file around its line.
 async fn previews(a: &mut App) {
     let wanted = |a: &App| {
-        let find = a.docs.find_view();
+        let find = query::docs(a).find_view();
         find.rows
             .get(find.sel)
             .map(|i| (i.path.to_path_buf(), i.snippets[0].line))
@@ -175,7 +194,7 @@ async fn the_uses_of_a_name_open_in_the_symbols_tab() {
     the_uses_of_store_show_with_their_previews(&mut a).await;
     the_first_caller_of_open_opens(&mut a).await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert!(a.overlays.has(Overlay::Find) && a.docs.find_view().tab.is_none());
+    assert!(query::overlays(&a).has(Overlay::Find) && query::docs(&a).find_view().tab.is_none());
     let modes = draw(&mut a, 160, 30)
         .into_iter()
         .find(|r| r.contains("Notes"))
@@ -219,7 +238,7 @@ async fn the_uses_of_store_show_with_their_previews(a: &mut App) {
         "the preview shows the place in its file: {screen}"
     );
     key(a, KeyCode::Esc);
-    assert!(!a.overlays.has(Overlay::Find));
+    assert!(!query::overlays(a).has(Overlay::Find));
 }
 
 /// `g c` on `open` shows its two callers, and `enter` opens the first.
@@ -247,7 +266,10 @@ async fn the_first_caller_of_open_opens(a: &mut App) {
     key(a, KeyCode::Up);
     key(a, KeyCode::Enter);
     a.tick();
-    assert!(!a.overlays.has(Overlay::Find), "enter closed the panel");
+    assert!(
+        !query::overlays(a).has(Overlay::Find),
+        "enter closed the panel"
+    );
     until(a, "the landing on the line 6", |a| {
         jumps::landing(a) == Some(6)
     })
@@ -482,18 +504,18 @@ async fn the_occurrences_of_a_name_have_a_background() {
     let bg = |dx: u16| buf[(x0 + dx, y)].bg;
     assert_eq!(
         bg(11),
-        ui::occurrence_bg(&t, true),
+        occurrence_bg(&t, true),
         "the second `x` is written: the selection color"
     );
     assert_eq!(
         bg(21),
-        ui::occurrence_bg(&t, false),
+        occurrence_bg(&t, false),
         "the third `x` is read: the dim selection color"
     );
-    assert_ne!(ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false));
+    assert_ne!(occurrence_bg(&t, true), occurrence_bg(&t, false));
     for dx in [4, 10, 12, 18, 19, 20, 22] {
         assert!(
-            ![ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false)].contains(&bg(dx)),
+            ![occurrence_bg(&t, true), occurrence_bg(&t, false)].contains(&bg(dx)),
             "the cell {dx} has no background of an occurrence"
         );
     }
@@ -520,7 +542,10 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
     // the handshake and the first progress does not end the wait for the first indexing (NAV-40).
     a.freeze();
     until(&mut a, "the server reads", |a| {
-        matches!(rust(a, &a.cfg.root), core_lsp::State::Reading { .. })
+        matches!(
+            rust(a, &query::cfg(a).root),
+            core_lsp::State::Reading { .. }
+        )
     })
     .await;
     a.open_file(p.root.join("src/main.rs"));
@@ -579,16 +604,16 @@ async fn tab_leaves_the_symbols_tab_and_comes_back() {
     g(&mut a, 'r');
     until(&mut a, "the Symbols tab", symbols_tab).await;
     press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
-    assert_eq!(a.docs.find_view().mode, FindMode::All);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::All);
     press(&mut a, KeyCode::BackTab, KeyModifiers::SHIFT);
     assert!(symbols_tab(&a) && rows(&a).len() == 3, "back with its rows");
     key(&mut a, KeyCode::Esc);
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert_eq!(a.docs.find_view().mode, FindMode::Docs);
+    assert_eq!(query::docs(&a).find_view().mode, FindMode::Docs);
     for _ in 0..4 {
         press(&mut a, KeyCode::Tab, KeyModifiers::NONE);
         assert_ne!(
-            a.docs.find_view().mode,
+            query::docs(&a).find_view().mode,
             FindMode::Symbols,
             "the tab went with the panel"
         );
@@ -603,7 +628,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     a.freeze();
     click_on(&mut a, "let x", 4, KeyModifiers::NONE);
     press(&mut a, KeyCode::Char('i'), KeyModifiers::NONE);
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     a.pass(Duration::from_millis(300));
     until(&mut a, "the occurrences", |a| {
         code_nav_occurrences::shows(a)
@@ -614,7 +639,7 @@ async fn the_occurrences_show_in_write_mode_and_go_with_an_edit() {
     let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
     assert_eq!(
         (buf[(x0 + 11, y)].bg, buf[(x0 + 21, y)].bg),
-        (ui::occurrence_bg(&t, true), ui::occurrence_bg(&t, false))
+        (occurrence_bg(&t, true), occurrence_bg(&t, false))
     );
     press(&mut a, KeyCode::Char('y'), KeyModifiers::NONE);
     assert!(!code_nav_occurrences::shows(&a), "the text changed");
@@ -652,12 +677,12 @@ async fn a_selection_keeps_its_color_over_an_occurrence() {
         let (x0, y) = place_of(&buf, "let x = 1; x += 2; f(x);");
         assert_eq!(
             buf[(x0 + 4, y)].bg,
-            ui::occurrence_bg(&t, true),
+            occurrence_bg(&t, true),
             "the first `x`, a write outside the selection (write mode {write})"
         );
         assert_eq!(
             buf[(x0 + 21, y)].bg,
-            ui::selection_bg(&t, false),
+            selection_bg(&t, false),
             "the selection over the third `x` (write mode {write})"
         );
     }
@@ -676,7 +701,7 @@ async fn an_overlay_takes_the_occurrences_away() {
     })
     .await;
     press(&mut a, KeyCode::Char('/'), KeyModifiers::ALT);
-    assert!(a.overlays.has(Overlay::Find));
+    assert!(query::overlays(&a).has(Overlay::Find));
     assert!(
         !code_nav_occurrences::shows(&a),
         "the find panel stands over the code"
@@ -707,7 +732,7 @@ async fn closing_the_panel_cancels_the_symbols_that_wait() {
     );
     key(&mut a, KeyCode::Esc);
     a.tick();
-    assert!(!a.overlays.has(Overlay::Find));
+    assert!(!query::overlays(&a).has(Overlay::Find));
     until(&mut a, "the cancel of the search of the symbols", |_| {
         p.log().iter().any(&cancel_of)
     })
@@ -752,7 +777,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     a.focus_on(Focus::Note);
     let indexing = |a: &App| app_lsp::indexing(a, None);
     until(&mut a, "the works of the first indexing end", |a| {
-        rust(a, &a.cfg.root) == State::Ready && indexing(a).is_some()
+        rust(a, &query::cfg(a).root) == State::Ready && indexing(a).is_some()
     })
     .await;
     a.pass(SETTLE);
@@ -762,7 +787,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "// ");
     key(&mut a, KeyCode::Esc);
-    let checking = |a: &App| matches!(rust(a, &a.cfg.root), State::Reading { title: Some(t), .. } if t == "cargo check");
+    let checking = |a: &App| matches!(rust(a, &query::cfg(a).root), State::Reading { title: Some(t), .. } if t == "cargo check");
     until(&mut a, "the check of the server", checking).await;
     assert!(
         matches!(app_lsp::shows(&a), Some(core_lsp::Shows::Reading { .. }))
@@ -795,11 +820,11 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     key(&mut a, KeyCode::Esc);
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);
     g(&mut a, 'd');
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(!flash.contains("reads the code"), "{flash}");
     until(&mut a, "the definition during the check", |a| {
-        a.docs.library_view().current == Some(&a.cfg.root.join("src/store.rs"))
-            && a.docs.library_view().opening.is_none()
+        query::docs(a).library_view().current == Some(&query::cfg(a).root.join("src/store.rs"))
+            && query::docs(a).library_view().opening.is_none()
     })
     .await;
     assert!(checking(&a), "the check goes on");

@@ -1,7 +1,8 @@
 //! The helpers of the tests of the language servers in the core, and the tests of the types.
 use super::{Duration, Instant, Key, Kind, Language, Looked, Lsp, LspCmd, Msg, News, Out, PathBuf, Run, Seen, State, Want, client, server_name};
-use crate::lsp::client::{End, Event, Progress};
-use crate::{lsp as crate_lsp, testing};
+use crate::core::shared::lsp::Listed;
+use crate::core::shared::lsp::client::{End, Event, Progress};
+use crate::testing;
 use std::sync::OnceLock;
 
 /// The time of the start of the tests.
@@ -48,7 +49,7 @@ pub fn follow(l: &mut Lsp, secs: u64, active: usize) -> Vec<Out> {
 /// The look of checkout `n` finds the languages `on`, each on for the repository, and `toy`, where
 /// `on` does not name it, neither on nor found.
 pub fn found(l: &mut Lsp, n: usize, on: &[&str]) {
-    let listed = |name: &&str| (name.to_string(), crate_lsp::Listed { on: on.contains(name).then(|| PathBuf::from(ROOT)).into_iter().collect(), off: Vec::new() });
+    let listed = |name: &&str| (name.to_string(), Listed { on: on.contains(name).then(|| PathBuf::from(ROOT)).into_iter().collect(), off: Vec::new() });
     let names = on.iter().copied().chain((!on.contains(&"toy")).then_some("toy"));
     let looked = Looked { main: Some(PathBuf::from(ROOT)), listed: names.collect::<Vec<_>>().iter().map(listed).collect(), has: on.iter().map(|s| s.to_string()).collect() };
     l.update(Msg::News(News::Found { checkout: checkout(n), looked }, t0()));
@@ -108,7 +109,7 @@ fn a_server_that_never_started_is_off() {
 #[test]
 fn the_core_chooses_the_languages_of_the_look() {
     let main = PathBuf::from("/srv/repo");
-    let lists = |on: &[&str], off: &[&str]| crate_lsp::Listed { on: on.iter().map(PathBuf::from).collect(), off: off.iter().map(PathBuf::from).collect() };
+    let lists = |on: &[&str], off: &[&str]| Listed { on: on.iter().map(PathBuf::from).collect(), off: off.iter().map(PathBuf::from).collect() };
     let looked = Looked {
         main: Some(main.clone()),
         listed: vec![

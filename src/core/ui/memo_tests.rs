@@ -1,6 +1,7 @@
 //! The cache of the view alone.
-use super::{GENERATION, WEIGHT, bytes_hashed, memo, stamp, stamp_text};
+use super::{GENERATION, WEIGHT, memo, stamp, stamp_text};
 use crate::core::ui::memo::MEMO;
+use crate::text::counts::bytes_hashed;
 use std::cell;
 
 #[test]

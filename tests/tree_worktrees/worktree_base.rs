@@ -1,7 +1,6 @@
 //! The base of the worktree changed view that the user chooses, and the bases of the delta
 //! (FILES-91 to FILES-97, WORK-6, WORK-14 to WORK-16), in a real git repository with a worktree for
 //! agent session 1.
-
 use crate::common;
 use common::rekey::{click, find, frame, screen};
 use common::waits::{tick_until_told, wait_for};
@@ -9,11 +8,15 @@ use common::{app, key, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::path::{Path, PathBuf};
 use std::{env, fs, process};
-use zendo::core::app::{Focus, delta, info, tree, work};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, info, work};
 use zendo::core::base_pick;
 use zendo::core::base_pick::BasePick;
+use zendo::core::docs::{PlainMsg, WorkPlain};
+use zendo::core::tree as core_tree;
 use zendo::core::work::Base;
-use zendo::docs::tree::View;
+
+use zendo::core::shared::tree::View;
 use zendo::runtime::{Driver as App, test_folder};
 
 /// Run git in `dir`, as a test user.
@@ -76,8 +79,8 @@ fn changed_view(root: &Path) -> App {
     common::saved(root, |s| s.session = 1);
     let mut a = app(root);
     a.toggle_tree();
-    a.step(|app, cmds| tree::show_tree_view(app, cmds, View::WorktreeChanged));
-    settle(&mut a, |a| !a.docs.tree_view().files.is_empty());
+    a.tree(core_tree::Msg::ShowView(View::WorktreeChanged));
+    settle(&mut a, |a| !query::docs(a).tree_view().files.is_empty());
     a
 }
 
@@ -98,13 +101,13 @@ fn settle(a: &mut App, done: impl Fn(&App) -> bool) {
     tick_until_told(
         a,
         "the tree view with the answer of git",
-        |a| done(a) && !a.docs.tree_view().scanning,
+        |a| done(a) && !query::docs(a).tree_view().scanning,
         tell,
     );
 }
 
 fn files(a: &App) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .tree_view()
         .files
         .iter()
@@ -167,7 +170,7 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
         find(&buf, "worktree Δ vs main", None).expect("the name of the view"),
     );
     assert!(info::base_armed(&a));
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     key(&mut a, KeyCode::Down);
     assert!(!info::base_armed(&a), "a key takes the button back");
     open_window(&mut a);
@@ -186,7 +189,7 @@ fn a_chosen_branch_becomes_the_base_of_the_changed_view() {
     enter(&mut a, "");
     assert!(pick(&a).window().is_none(), "the window closes");
     settle(&mut a, |a| files(a) == [".worktrees/1/b.md"]);
-    assert_eq!(a.docs.tree_view().base, Some("topic"));
+    assert_eq!(query::docs(&a).tree_view().base, Some("topic"));
     assert!(screen(&frame(&mut a)).contains("worktree Δ vs topic"));
     let _ = fs::remove_dir_all(root.parent().unwrap());
 }
@@ -222,7 +225,11 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
     assert!(shown.contains(&error), "the whole error: {error}");
     key(&mut a, KeyCode::Esc);
     assert!(pick(&a).window().is_none());
-    assert_eq!(a.docs.tree_view().base, Some("main"), "the base stays");
+    assert_eq!(
+        query::docs(&a).tree_view().base,
+        Some("main"),
+        "the base stays"
+    );
 
     open_window(&mut a);
     enter(&mut a, "far");
@@ -232,7 +239,7 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
         git(&root, &["branch", "--list", "far"]).contains("far"),
         "a local branch now"
     );
-    assert_eq!(a.docs.tree_view().base, Some("far"));
+    assert_eq!(query::docs(&a).tree_view().base, Some("far"));
     settle(&mut a, |a| {
         files(a) == [".worktrees/1/a.md", ".worktrees/1/b.md"]
     });
@@ -262,7 +269,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(work::toggle_delta);
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base main".into(), "# b\n".into())
@@ -272,8 +279,8 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
     a.focus_on(Focus::Note);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(work::toggle_delta);
-    assert_eq!(a.docs.work_view().base, Base::Worktree);
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
+    assert_eq!(query::docs(&a).work_view().base, Base::Worktree);
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base main".into(), "# b\n".into())
@@ -281,7 +288,7 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
 
     open_window(&mut a);
     enter(&mut a, "topic");
-    settle(&mut a, |a| a.docs.tree_view().base == Some("topic"));
+    settle(&mut a, |a| query::docs(a).tree_view().base == Some("topic"));
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base topic".into(), "# b\n".into()),
@@ -303,8 +310,8 @@ fn the_delta_compares_with_the_base_of_the_worktree() {
         (Base::Main, "vs main"),
         (Base::OriginMain, "vs origin/main"),
     ] {
-        a.step(delta::switch_base);
-        assert_eq!(a.docs.work_view().base, base);
+        a.docs_msg(PlainMsg::Work(WorkPlain::SwitchBase));
+        assert_eq!(query::docs(&a).work_view().base, base);
         let (got, text) = delta_text(&mut a);
         assert_eq!(got, label);
         let want = if matches!(base, Base::Main | Base::OriginMain) {
@@ -328,7 +335,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join("a.md"));
     a.tick();
-    a.step(work::toggle_delta);
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     assert_eq!(
         delta_text(&mut a),
         ("vs worktree base origin/main".into(), "# a\n".into())
@@ -339,7 +346,7 @@ fn a_missing_worktree_base_compares_with_head() {
     let mut a = app(&root);
     a.open_file(root.join(".worktrees/1/b.md"));
     a.tick();
-    a.step(work::toggle_delta);
+    a.docs_msg(PlainMsg::Work(WorkPlain::Toggle));
     let (label, text) = delta_text(&mut a);
     assert!(
         label.starts_with("vs git HEAD (no worktree base: ") && label.contains("main"),

@@ -1,6 +1,7 @@
 //! The config of a run: the paths, the agent and the programs that the start gives the model.
 use crate::core::shared;
-use crate::setup::config::{AgentEnv, NotesRepo};
+use crate::core::shared::agent_env::AgentEnv;
+use crate::core::shared::notes_repo::NotesRepo;
 use std::path::PathBuf;
 
 #[derive(Default)]

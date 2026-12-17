@@ -2,6 +2,7 @@
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
 use std::collections::{HashMap, VecDeque};
+use crate::core::app::query;
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -9,12 +10,12 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 
 use super::clock;
 use super::perform::{Context, perform};
-use crate::agent::Event;
-use crate::core::app::{App, At, Cmd, Commands, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
+use crate::core::shared::agent::Event;
+use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rekey};
 use crate::runtime::syntax_load;
-use crate::setup::config::layers;
+use crate::setup::config::{self, layers};
 use std::{mem, thread};
 use std::sync::PoisonError;
 use std::time::{Duration, Instant};
@@ -44,13 +45,18 @@ pub struct Driver {
     ptys: super::sources::PtySubs,
     /// What the terminal of the test has: its last frame, and its clipboard.
     pub(super) terminal: steps::Terminal,
-    /// The commands of a step of the core alone, which the executor has not done yet.
+    /// The commands of the messages of a test that the executor still works on (`send_waiting`).
     waiting: Vec<Cmd>,
     /// Messages came since the last draw: the next draw sends the message of the frame first,
     /// as the loop does (MSG-8).
     sent: bool,
-    /// A step of the core alone changed the model with no message: the next draw corrects it.
+    /// Commands wait: the next draw does them first.
     touched: bool,
+    /// A test arranged the model with no message: the next draw or settle corrects it with a
+    /// message that changes nothing, as `update` corrects a model after a message. That message
+    /// is a message for MSG-8: the next draw sends `Frame` after it. Each other message of a
+    /// test, also the one of `commands_of`, corrects the model as well; that one marks no `Frame`.
+    arranged: bool,
     /// The writes of each path that the driver did, as the writer of the program counts them.
     ended: HashMap<PathBuf, u64>,
     /// The files whose title the find panel asked the runtime for, in the order of the asks.
@@ -80,9 +86,9 @@ impl Driver {
         let user = layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
         syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
         let at = clock::now();
-        let (app, first) = new::init(config, &user, app::Machine { locks: context.locks.clone(), ..machine }, at, super::app_identity(), false);
+        let (app, first) = new::init(config, &config::settings_of(&user, &context.locks), machine, at, super::app_identity(), false);
         let (sink, inbox) = mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
+        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, arranged: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -99,20 +105,25 @@ impl Driver {
     /// One message with a time that the caller gives: a test of what the time changes.
     pub fn send_at(&mut self, msg: Msg, at: At) {
         self.went_to(at);
-        self.sent = true;
+        (self.sent, self.arranged) = (true, false);
         let mut commands = mem::take(&mut self.waiting);
         commands.extend(step::update(&mut self.app, msg, at));
         self.perform(commands, at);
     }
 
-    /// Does the commands that a direct call of a test left in the core, as `send` does for a
-    /// message.
+    /// Does the commands of the messages whose commands wait (`send_waiting`), as `send` does for
+    /// a message, at the time of the steps (`step_time`).
     pub fn settle(&mut self) {
-        self.settle_at(self.now());
+        self.settle_at(self.step_time());
     }
 
     fn settle_at(&mut self, at: At) {
-        self.finish_at(Commands::default(), at);
+        let mut commands = mem::take(&mut self.waiting);
+        if mem::take(&mut self.arranged) {
+            commands.extend(step::update(&mut self.app, Msg::Highlighted, at));
+            self.sent = true;
+        }
+        self.perform(commands, at);
     }
 
     /// Each command at once, and the messages of its result, until none is left. The results
@@ -129,21 +140,22 @@ impl Driver {
             let command = match self.terminal.take(command) {
                 Err(command) => *command,
                 Ok(answer) => {
-                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)).collect();
+                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|news| step::update(&mut self.app, Msg::Mouse(news), at)).collect();
                     waiting.extend(commands);
                     continue;
                 }
             };
             // The facts of the terminals for the quit come at once, not through the inbox.
             if let Cmd::Agent(agent::Cmd::Term(TermCmd::Tell { ticket })) = command {
-                let told = self.services.tell_terms(ticket);
+                let told = Msg::agent(self.services.tell_terms(ticket));
                 waiting.extend(step::update(&mut self.app, told, at));
                 continue;
             }
             // An ask of the board is done at once, in place of the journal worker (ADR 0021).
             if let Cmd::Agent(agent::Cmd::Board(ask)) = command {
-                let answers = self.journal.batch(vec![ask]);
-                waiting.extend(answers.into_iter().flat_map(|msg| step::update(&mut self.app, msg, at)));
+                let (links, failure) = self.journal.batch(vec![ask]);
+                let answers = links.into_iter().map(Msg::agent).chain(failure);
+                waiting.extend(answers.flat_map(|msg| step::update(&mut self.app, msg, at)));
                 continue;
             }
             let Some(command) = self.services.take(command) else { continue };
@@ -158,7 +170,7 @@ impl Driver {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);
-            for msg in perform(command, &self.context).into_iter().chain(ended) {
+            for msg in perform(command, &self.context).into_iter().chain(ended.map(Msg::docs)) {
                 waiting.extend(step::update(&mut self.app, msg, at));
             }
         }
@@ -174,19 +186,18 @@ impl Driver {
     }
 
     /// One frame at `at`, as the loop draws it: the size of the terminal of the test, then, after
-    /// messages, `Frame` (MSG-8), then the draw. A step of the core alone that changed the model
-    /// with no message gets the corrections of `update` first.
+    /// messages, `Frame` (MSG-8), then the draw. The commands that wait are done first.
     pub fn draw_at(&mut self, frame: &mut ratatui::Frame, at: At) {
-        if mem::take(&mut self.touched) {
+        if mem::take(&mut self.touched) || self.arranged {
             self.settle_at(at);
         }
         // A terminal that printed wakes the loop, and its screen comes before the frame.
         self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
-        if let Some(msg) = self.services.screens() {
-            self.send_at(msg, at);
+        if let Some(news) = self.services.screens() {
+            self.send_at(Msg::agent(news), at);
         }
         let area = frame.area();
-        if self.app.screen != area.as_size() {
+        if query::screen(&self.app) != area.as_size() {
             self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
         }
         if mem::take(&mut self.sent) {
@@ -235,8 +246,8 @@ impl Driver {
     pub fn scan_background_now(&mut self) {
         self.settle();
         self.poll_terminals();
-        let groups: Vec<u32> = self.app.bg.list().iter().map(|b| b.pgid).collect();
-        self.send(super::sources::scan(&groups));
+        let groups: Vec<u32> = query::bg(&self.app).list().iter().map(|b| b.pgid).collect();
+        self.send(Msg::Background(super::sources::scan(&groups)));
     }
 
     /// The subscription of the process scans, as the source of the program serves it: no scan
@@ -247,7 +258,7 @@ impl Driver {
         let since = *self.scanned.get_or_insert(now);
         if now.duration_since(since) >= Duration::from_secs(1) {
             self.scanned = Some(now);
-            self.send(super::sources::scan(&groups));
+            self.send(Msg::Background(super::sources::scan(&groups)));
         }
     }
 
@@ -255,7 +266,7 @@ impl Driver {
     fn look_at_board(&mut self) {
         let watch = sub::subscriptions(&self.app).into_iter().find_map(|sub| if let app::Sub::Board(watch) = sub { Some(watch) } else { None });
         if let Some(msg) = watch.and_then(|watch| self.board.look(&watch)) {
-            self.send(msg);
+            self.send(Msg::agent(msg));
         }
     }
 
@@ -274,7 +285,7 @@ impl Driver {
         // The screens follow the subscriptions of the model, as after each step of the loop.
         self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
         let news = [self.services.term_news(), self.services.screens()];
-        news.into_iter().flatten().for_each(|msg| self.send(msg));
+        news.into_iter().flatten().for_each(|news| self.send(Msg::agent(news)));
     }
 
     /// Give the core the messages that came from the agent and the light model, without a wait.
@@ -298,7 +309,8 @@ impl Driver {
 
     /// Take what the find service has now.
     pub fn poll_find(&mut self) {
-        self.services.poll().into_iter().for_each(|msg| self.send(msg));
+        let (found, terms) = self.services.poll();
+        found.into_iter().map(Msg::docs).chain(terms.map(Msg::agent)).for_each(|msg| self.send(msg));
     }
 
     pub fn edge_scroll(&mut self) {

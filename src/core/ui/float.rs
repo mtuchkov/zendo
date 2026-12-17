@@ -4,6 +4,7 @@ use super::{
     App, Block, Cache, Clear, Focus, Frame, Line, Paragraph, Pass, Rect, ScreenLayout, Span, Style,
     Theme, UnicodeWidthStr, draw_selection, draw_write,
 };
+use crate::core::app::query;
 use crate::core::app::{branch, info};
 use crate::keys::Pane;
 use crate::text::editor;
@@ -17,7 +18,12 @@ const MARGIN: u16 = 4;
 /// The float over the screen behind it, which is drawn already with the state of that screen.
 pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
     let pass = fr.pass;
-    let Some(r) = app.docs.writer().seen(pass).float().map(|float| float.rect) else {
+    let Some(r) = query::docs(app)
+        .writer()
+        .seen(pass)
+        .float()
+        .map(|float| float.rect)
+    else {
         return;
     };
     let t = *info::theme(app);
@@ -48,8 +54,7 @@ pub(crate) fn draw_float(f: &mut Frame, app: &App, fr: &mut Cache) {
         },
     );
     // PROFILE-16: with the notes off, the error in red in place of the note.
-    if let Some(error) = app
-        .docs
+    if let Some(error) = query::docs(app)
         .writer()
         .seen(pass)
         .float()
@@ -113,9 +118,9 @@ pub(crate) fn float_text_area(float: Rect) -> Option<Rect> {
 /// The top line of the float: the path of the note, or the notes folder and `new note` before the
 /// first save; the branch of the note (FILES-62) and the key that closes the float (FLOAT-6).
 fn draw_float_top(f: &mut Frame, app: &App, pass: Pass, t: &Theme, area: Rect) {
-    let path = match app.docs.writer().seen(pass).path() {
+    let path = match query::docs(app).writer().seen(pass).path() {
         Some(p) => info::rel(app, p),
-        None => format!("{}/new note", info::rel(app, &app.cfg.notes_dir)),
+        None => format!("{}/new note", info::rel(app, &query::cfg(app).notes_dir)),
     };
     let esc = app.keys.first(Pane::Write, "done");
     let mut right = vec![
@@ -173,7 +178,7 @@ fn fit_head(text: &str, width: usize) -> String {
 
 /// The date and the time when the user opened the float, under the title (FLOAT-7).
 pub(crate) fn float_date(app: &App, pass: Pass, t: &Theme) -> Vec<Line<'static>> {
-    let Some(fl) = app.docs.writer().seen(pass).float() else {
+    let Some(fl) = query::docs(app).writer().seen(pass).float() else {
         return Vec::new();
     };
     vec![

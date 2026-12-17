@@ -7,6 +7,7 @@
 //! the telemetry folder, and removes that folder at its end: the folder of the given file and the
 //! file stay as they are (A6W-181).
 use super::start::begin_with;
+use crate::core::app::query;
 use super::{App, Duration, Event, Executor, Input, Instant, Msg, Result, Start, clock, mpsc, run_on};
 use crate::runtime::frames::Hold;
 use crate::runtime::perform::Context;
@@ -19,10 +20,13 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use crate::{atomic, runtime, telemetry, test_folder};
 use crate::core::app;
-use crate::core::app::{Focus, files, new, step};
+use crate::core::app::{Focus, new, step};
+use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::pointer;
+use crate::core::shared::FileRequest;
 use crate::runtime::syntax_load;
 use crate::runtime::budget::Budget;
-use crate::setup::config::layers;
+use crate::setup::config::{self, layers};
 use std::{env, fs, io, process, thread};
 use tokio::{task, time};
 
@@ -81,7 +85,7 @@ impl Backend for Watched {
 static DATA: OnceLock<PathBuf> = OnceLock::new();
 
 fn services(app: &App, results: mpsc::UnboundedSender<Msg>) -> Executor {
-    Executor::start(Context::new(app.cfg.root.clone()), results)
+    Executor::start(Context::new(query::root(app).to_path_buf()), results)
 }
 
 fn begin_measured(app: &App, start: &mut Start, results: mpsc::UnboundedSender<Msg>) -> Executor {
@@ -325,15 +329,14 @@ async fn measure_large_document() {
     let locks = Context::new(root.clone()).locks;
     let user = layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
     syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
-    let (mut app, first) = new::init(config, &user, app::Machine { locks, ..runtime::machine() }, clock::now(), runtime::app_identity(), false);
+    let (mut app, first) = new::init(config, &config::settings_of(&user, &locks), runtime::machine(), clock::now(), runtime::app_identity(), false);
     let sized = step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
     let rss_before = rss_mb();
     let (t0, t0_utc) = (Instant::now(), chrono::Utc::now());
     let path = file.clone();
-    let ((), opened) = step::run(&mut app, |app, cmds| {
-        files::open_file(app, cmds, path);
-        app.focus = Focus::Note;
-    });
+    let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
+    let opened = [Msg::docs(open), Msg::Mouse(pointer::Msg::Focus(Focus::Note))];
+    let opened: Vec<_> = opened.into_iter().flat_map(|msg| step::update(&mut app, msg, clock::now())).collect();
     let mut start = Start { first: first.into_iter().chain(sized).chain(opened).collect(), ..Start::default() };
     let frames = Frames::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();

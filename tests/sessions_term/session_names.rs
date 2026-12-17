@@ -1,8 +1,8 @@
 //! The names of the agent sessions (docs/zendo/session-names/session-names.md), with the mock agent,
 //! which names each conversation `mock`, `stub` or `fake`, and the mock command line
 //! `zendo-mock-cli`.
-
 use crate::common;
+use crate::common::session_key;
 use common::claude::{mock_claude, mock_claude_with};
 use common::waits::{looked_again, over, tick_until, within_three_runs_async};
 use common::{app, ctrl, draw, key, repo, typ, until};
@@ -13,18 +13,19 @@ use ratatui::style::Color;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use zendo::core::app::query;
 #[cfg(unix)]
-use zendo::core::app::chat;
 use zendo::core::app::work::names;
-use zendo::core::app::{Cmd, Focus, Item, info, session_key};
+use zendo::core::app::{Cmd, Focus, Item, PasteInto, info};
+
 use zendo::core::names::STEP_TIME;
+use zendo::core::shared::session::Command;
 use zendo::core::{agent, app as core_app, link};
 use zendo::runtime::Driver as App;
-use zendo::session::Command;
 
 /// Ask in the chat of agent session `n` and wait until the turn ends.
 async fn ask(a: &mut App, n: usize, q: &str) {
-    if a.state.session != n || !a.agent.view().shown() {
+    if query::state(a).session != n || !query::agent(a).view().shown() {
         a.switch_session(n);
     }
     a.focus_on(Focus::Claude);
@@ -32,7 +33,7 @@ async fn ask(a: &mut App, n: usize, q: &str) {
     key(a, KeyCode::Enter);
     let key = session_key(n);
     until(a, "the end of the turn with an answer", |a| {
-        a.agent.threads().get(&key).is_some_and(|t| {
+        query::agent(a).threads().get(&key).is_some_and(|t| {
             t.busy.is_none() && t.items.iter().any(|i| matches!(i, Item::Agent(_)))
         })
     })
@@ -91,7 +92,7 @@ async fn the_first_agent_message_names_the_session() {
     })
     .await;
     assert_eq!(names::session_name(&a, 0).as_deref(), Some("mock"));
-    let t = &a.agent.threads()[&session_key(0)];
+    let t = &query::agent(&a).threads()[&session_key(0)];
     assert!(t.busy.is_some(), "the turn still runs");
     assert!(
         t.items.iter().any(|i| matches!(i, Item::Agent(_))),
@@ -115,7 +116,7 @@ async fn the_first_agent_message_names_the_session() {
         screen.iter().any(|r| r.trim_end().ends_with("F5")),
         "the F5 button has no name: {screen:#?}"
     );
-    let users: Vec<&Item> = a.agent.threads()[&session_key(0)]
+    let users: Vec<&Item> = query::agent(&a).threads()[&session_key(0)]
         .items
         .iter()
         .filter(|i| matches!(i, Item::User(_)))
@@ -135,8 +136,11 @@ async fn a_named_session_keeps_its_name() {
     let root = repo("names-keep", &[("README.txt", "no notes\n")]);
     let mut a = app(&root);
     assert_eq!(named(&mut a, 0).await, "mock");
-    let id = a.agent.threads()[&session_key(0)].session.clone().unwrap();
-    let first = a.agent.names().asked(&id).map(|c| c.size);
+    let id = query::agent(&a).threads()[&session_key(0)]
+        .session
+        .clone()
+        .unwrap();
+    let first = query::agent(&a).names().asked(&id).map(|c| c.size);
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     ask(&mut a, 0, &"a new topic ".repeat(30)).await;
     // The questions for a name are due at a tick: after more characters, or after more time of
@@ -144,7 +148,7 @@ async fn a_named_session_keeps_its_name() {
     a.tick();
     a.pass(STEP_TIME);
     assert_eq!(
-        a.agent.names().asked(&id).map(|c| c.size),
+        query::agent(&a).names().asked(&id).map(|c| c.size),
         first,
         "no more questions for a name"
     );
@@ -340,7 +344,7 @@ async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(
-        a.agent.cli().pane().is_some(),
+        query::agent(&a).cli().pane().is_some(),
         "the terminal is in the chat pane"
     );
     let screen = draw(&mut a, 160, 30);
@@ -406,7 +410,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
     assert!(
-        a.agent.cli().pane().is_some(),
+        query::agent(&a).cli().pane().is_some(),
         "the terminal is in the chat pane"
     );
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
@@ -420,7 +424,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(
-        a.agent.cli().pane().is_none(),
+        query::agent(&a).cli().pane().is_none(),
         "the terminal left the chat pane"
     );
     assert_eq!(
@@ -491,7 +495,12 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
     a.focus_on(Focus::Claude);
     let png = root.join("paste.png");
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
-    a.alone(|app, cmds| chat::attach_pasted_image(app, cmds, png));
+    a.send_waiting(core_app::Msg::Clipboard {
+        into: PasteInto::Chat,
+        image: Some(png),
+        text: None,
+        files: None,
+    });
     let throwaway = a
         .waiting()
         .iter()
@@ -524,7 +533,7 @@ async fn an_error_of_the_light_model_shows_once() {
     ))));
     ask(&mut a, 0, "first question").await;
     until(&mut a, "the error of the light model", |a| {
-        a.status
+        query::status(a)
             .view()
             .said
             .is_some_and(|f| f.contains("claude: Not logged in"))
@@ -534,19 +543,19 @@ async fn an_error_of_the_light_model_shows_once() {
     // An hour passes: the message of the status bar is over.
     a.pass(Duration::from_secs(3600));
     assert!(
-        a.status.view().said.is_none(),
+        query::status(&a).view().said.is_none(),
         "the flash is over, and no other waits"
     );
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     // The second question got its answer, an error again.
     until(&mut a, "the answer of the second question", |a| {
-        cli.asked().len() >= 2 && a.agent.link_view().asks.is_empty()
+        cli.asked().len() >= 2 && query::agent(a).link_view().asks.is_empty()
     })
     .await;
     assert!(
-        a.status.view().said.is_none(),
+        query::status(&a).view().said.is_none(),
         "the error shows once: {:?}",
-        a.status.view().said
+        query::status(&a).view().said
     );
     done(&root, &mut a);
 }

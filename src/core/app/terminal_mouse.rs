@@ -1,7 +1,7 @@
 //! The mouse over a terminal or a Claude Code session, in the chat pane or on the full screen
 //! (docs/zendo/terminal/terminal-mouse.md).
 use super::{App, Commands, Focus, MouseButton, MouseEvent, MouseEventKind, Pointed, PointerMsg, Rect, Region, Selection, Under};
-use crate::session::{keys, mouse};
+use crate::text::terminal;
 use crate::core::{agent, terms_io};
 use crate::core::app::{events, pointer, selection};
 
@@ -27,7 +27,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
     let modes = |s: &vt100::Screen| (s.mouse_protocol_mode(), s.mouse_protocol_encoding(), s.application_cursor());
     let Some((mode, encoding, app_cursor)) = app.agent.cli().with_screen(n, modes) else { return false };
     let alternate = app.agent.cli().alternate(n);
-    let bytes = mouse::encode(&MouseEvent { kind: p.kind, column, row, modifiers: p.mods }, mode, encoding);
+    let bytes = terminal::mouse_bytes(&MouseEvent { kind: p.kind, column, row, modifiers: p.mods }, mode, encoding);
     if !bytes.is_empty() {
         if matches!(p.kind, MouseEventKind::Down(_)) {
             press_in_session(app, cmds, n, (column, row, size.0, size.1));
@@ -36,15 +36,15 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
         return true;
     }
     let key = match p.kind {
-        MouseEventKind::ScrollUp => keys::arrow(true),
-        MouseEventKind::ScrollDown => keys::arrow(false),
+        MouseEventKind::ScrollUp => terminal::arrow(true),
+        MouseEventKind::ScrollDown => terminal::arrow(false),
         _ => return false,
     };
     if !alternate || mode != vt100::MouseProtocolMode::None {
         return false;
     }
     let lines = pointer::scroll_lines(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: keys::encode(&key, app_cursor).repeat(lines) }));
+    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&key, app_cursor).repeat(lines) }));
     true
 }
 

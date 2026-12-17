@@ -1,9 +1,9 @@
 //! The layout of the items of the chat reads no theme (MODEL-7): the rows of an item with no
 //! theme, in the colors of each theme, are its render in that theme.
 use super::{Item, Line, MessageChips, PLAY, Theme, agent_inked, user_inked};
-use crate::agent;
-use crate::agent::{ToolInfo, ToolState};
 use crate::core::app::{Ask, ToolUse, chips};
+use crate::core::shared::agent;
+use crate::core::shared::agent::{ToolInfo, ToolState};
 use crate::core::transcript::lay::{item_inked, steps};
 use crate::core::ui::ink;
 use crate::core::ui::ink::tests;

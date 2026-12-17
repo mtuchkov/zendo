@@ -11,6 +11,7 @@ use std::time::Instant;
 
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::sink::Sink;
 use crate::core::app::{Cmd, Msg};
 use crate::core::{docs, writes};
 use std::thread::Builder;
@@ -44,7 +45,12 @@ struct Shared {
     /// The number of the last request of each path that `expect` gave.
     asked: Mutex<HashMap<PathBuf, u64>>,
     does: Does,
+    /// The answers of `does`: the messages of the root that the dispatch of `perform` wrapped,
+    /// or the failure of the guard (COMMAND-10).
     results: UnboundedSender<Msg>,
+    /// The news of the writes that the writer tells itself: the end of the requests of a path
+    /// (ADR 0043).
+    told: Sink<writes::News>,
 }
 
 #[derive(Clone)]
@@ -53,14 +59,17 @@ pub(super) struct Writer {
 }
 
 impl Writer {
-    pub fn start(does: Does, results: UnboundedSender<Msg>) -> Self {
+    /// The writer whose requests `does` does; their answers and the end of the requests of a
+    /// path go into the one queue of `told`, in this order (WRITE-2).
+    pub fn start(does: Does, told: Sink<writes::News>) -> Self {
         Self {
             shared: Arc::new(Shared {
                 paths: Mutex::default(),
                 ended: Condvar::new(),
                 asked: Mutex::default(),
                 does,
-                results,
+                results: told.queue().clone(),
+                told,
             }),
         }
     }
@@ -230,10 +239,10 @@ impl Shared {
         // The core counts the requests that the runtime ended, also the ones that a later request
         // took the place of (WRITE-2, S76-21); before a wait for the writes ends.
         if write {
-            self.answer(vec![Msg::docs(writes::News::Ended {
+            self.told.send(writes::News::Ended {
                 path: path.to_path_buf(),
                 done: queue.done,
-            })]);
+            });
         }
         let next = queue.waiting.pop_front();
         queue.busy = next.is_some();

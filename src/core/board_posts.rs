@@ -1,8 +1,9 @@
 //! The posts of the board: their leases, and the ones that a session did not see yet, for its
 //! next question (BOARD-17, BOARD-30, BOARD-31, BOARD-35).
 use super::{BoardLink, Out};
-use crate::board;
-use crate::board::Event;
+use crate::core::shared::board;
+use crate::core::shared::board::Event;
+use std::collections::HashMap;
 
 impl BoardLink {
     /// The lease of a post ends with its process, and goes on when the process runs again after a
@@ -27,11 +28,29 @@ impl BoardLink {
 
     /// The posts that session `n` did not see yet, and the posts whose lease expired since it saw
     /// them, as context of its next question (BOARD-17). The source of the board beats each
-    /// second for this repository: its newest heartbeat is of `now`.
+    /// second for this repository: its newest heartbeat is of `now`. The question marks them as
+    /// seen.
     pub(super) fn posts_context(&mut self, n: usize, now: u64) -> String {
+        let (lines, marks) = self.unseen(n, now);
+        self.seen.entry(n).or_default().extend(marks);
+        context_of(&lines)
+    }
+
+    /// The text of `posts_context` with no change: a read of what the next question of session
+    /// `n` carries, for a unit test of the board.
+    #[cfg(test)]
+    pub(crate) fn unseen_posts(&self, n: usize, now: u64) -> String {
+        context_of(&self.unseen(n, now).0)
+    }
+
+    /// The lines of the posts that session `n` did not see yet, with the marks that seeing them
+    /// leaves: a post with whether its lease expired, a tombstone of its own post (BOARD-35).
+    fn unseen(&self, n: usize, now: u64) -> (Vec<String>, Vec<(String, bool)>) {
         let beat = Some(now);
-        let seen = self.seen.entry(n).or_default();
+        let none = HashMap::new();
+        let seen = self.seen.get(&n).unwrap_or(&none);
         let mut lines = Vec::new();
+        let mut marks = Vec::new();
         for p in self.state.live_posts() {
             let lease = p.lease(
                 now,
@@ -46,7 +65,7 @@ impl BoardLink {
                 Some(expired) => !*expired && !lease.live,
             };
             if new {
-                seen.insert(p.post.id.clone(), !lease.live);
+                marks.push((p.post.id.clone(), !lease.live));
                 let state = if lease.live {
                     "lease live".to_string()
                 } else {
@@ -61,21 +80,6 @@ impl BoardLink {
                 ));
             }
         }
-        lines.extend(self.tombstones(n));
-        if lines.is_empty() {
-            String::new()
-        } else {
-            format!(
-                "Board posts about shared resources of the machine:\n{}\n",
-                lines.join("\n")
-            )
-        }
-    }
-
-    /// The posts of session `n` that another session tombstoned, once (BOARD-35).
-    fn tombstones(&mut self, n: usize) -> Vec<String> {
-        let seen = self.seen.entry(n).or_default();
-        let mut lines = Vec::new();
         for p in self
             .state
             .history()
@@ -84,13 +88,24 @@ impl BoardLink {
             let Some(board::End::Tombstone { repo, session }) = &p.end else {
                 continue;
             };
-            if seen
-                .insert(format!("tombstone {}", p.post.id), true)
-                .is_none()
-            {
+            let mark = format!("tombstone {}", p.post.id);
+            if !seen.contains_key(&mark) && marks.iter().all(|(m, _)| *m != mark) {
+                marks.push((mark, true));
                 lines.push(format!("- your post {} about {} was tombstoned by session {session} of {repo}: post again if you still use it", p.post.id, p.post.resource));
             }
         }
-        lines
+        (lines, marks)
+    }
+}
+
+/// The context of a question with the lines of the posts, or none.
+fn context_of(lines: &[String]) -> String {
+    if lines.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "Board posts about shared resources of the machine:\n{}\n",
+            lines.join("\n")
+        )
     }
 }

@@ -6,14 +6,14 @@ use crate::core::app::new::tests;
 use crate::core::app::{BaseHash, files, files_apply, info, library_said, step, version, worktree};
 use crate::core::find::WorkerCmd;
 use crate::core::shared::Ticket;
+use crate::core::shared::note::Note;
+use crate::core::shared::state;
+use crate::core::shared::tree;
 use crate::core::{
     app, conflicts, docs, editor, find, library, shared as core_shared, transcript, ui, work,
     writes,
 };
-use crate::docs::notes::Note;
-use crate::docs::tree;
 use crate::keys::Pane;
-use crate::setup::state;
 use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
 use crate::text::shared as text_shared;

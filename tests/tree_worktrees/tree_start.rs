@@ -5,7 +5,8 @@ use crate::common;
 use common::{app, key, repo};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
-use zendo::docs::tree::View;
+use zendo::core::app::query;
+use zendo::core::shared::tree::View;
 
 const STRUCTURE: &str = "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n";
 
@@ -22,15 +23,19 @@ async fn the_tree_starts_in_the_structure_view() {
     );
     let mut a = app(&root);
     a.toggle_tree();
-    assert_eq!(a.docs.tree_view().view, View::Structure, "the default view");
+    assert_eq!(
+        query::docs(&a).tree_view().view,
+        View::Structure,
+        "the default view"
+    );
     key(&mut a, KeyCode::Char('v'));
     key(&mut a, KeyCode::Char('v'));
-    assert_eq!(a.docs.tree_view().view, View::Text);
+    assert_eq!(query::docs(&a).tree_view().view, View::Text);
     a.stop_all();
     drop(a);
     let mut a = app(&root);
     assert_eq!(
-        a.docs.tree_view().view,
+        query::docs(&a).tree_view().view,
         View::Structure,
         "the next start shows the structure view again"
     );
@@ -45,12 +50,12 @@ async fn without_main_materials_the_tree_starts_in_the_docs_view() {
     let mut a = app(&root);
     a.toggle_tree();
     key(&mut a, KeyCode::Char('v'));
-    assert_ne!(a.docs.tree_view().view, View::Docs);
+    assert_ne!(query::docs(&a).tree_view().view, View::Docs);
     a.stop_all();
     drop(a);
     let mut a = app(&root);
     assert_eq!(
-        a.docs.tree_view().view,
+        query::docs(&a).tree_view().view,
         View::Docs,
         "no structure: the docs view"
     );

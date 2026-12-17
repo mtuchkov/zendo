@@ -1,8 +1,8 @@
 //! The agent environment (docs/zendo/agent-env.md) and the threads of the profiles
 //! (docs/zendo/agent-profiles.md): every agent that zendo starts gets the same variables, also in a
 //! worktree whose `.envrc` git ignores.
-
 use crate::common;
+use crate::common::session_key;
 use common::waits::{tick_until_told, wait_until};
 use common::{ask_slow, ctrl, make_repo, rekey, repo};
 use std::os::unix::fs::PermissionsExt;
@@ -11,14 +11,18 @@ use std::process::Stdio;
 use std::time::Duration;
 use std::{env, fs, process};
 use zendo::agent::api;
-use zendo::agent::api::Api;
-use zendo::core::app::{Config, Focus, info, session_key};
-use zendo::core::{app, transcript};
+use zendo::core::app::query;
+use zendo::core::app::{Config, Focus, info};
+use zendo::core::shared::agent::api::Api;
+use zendo::core::{app, status, transcript};
+
+use zendo::agent;
+use zendo::core::shared::agent::Event;
+use zendo::core::shared::session::Command;
 use zendo::runtime::{Driver as App, clock, test_folder};
-use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
-use zendo::setup::state;
-use zendo::{agent, session};
+use zendo::text::terminal;
+use zendo::text::zendo_dir;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
 fn fresh(name: &str) -> PathBuf {
@@ -205,9 +209,9 @@ fn the_light_model_gets(base: &Path, env: &AgentEnv, want: &str) {
         effort: None,
         env: env.vars.clone(),
     };
-    assert!(api.usable());
+    assert!(api::usable(&api));
     assert_eq!(
-        api::ask(&api, &api::Question::Keys(1), "q", None).as_deref(),
+        api::ask(&api, &api::LightAsk::Keys(1), "q", None).as_deref(),
         Ok("ok")
     );
     let lines = fs::read_to_string(&light).unwrap();
@@ -236,16 +240,16 @@ fn write(path: &Path, text: &str) -> PathBuf {
 
 /// Write the state of `a` as the runtime writes it: `.zendo/db.json` of the repository.
 fn save(a: &App, root: &Path) {
-    let dir = state::dir(root);
+    let dir = zendo_dir::dir(root);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("db.json"), a.state.text()).unwrap();
+    fs::write(dir.join("db.json"), query::state(a).text()).unwrap();
 }
 
 /// The agent of a turn that runs tells its session `id`: zendo keeps it for the thread `key`.
 fn session_told(a: &mut App, key: &str, id: &str) {
     a.open_panel();
     ask_slow(a);
-    a.on_agent(agent::Event::Session {
+    a.on_agent(Event::Session {
         key: key.into(),
         id: id.into(),
         resumed: false,
@@ -272,7 +276,7 @@ async fn threads_are_kept_per_profile() {
     save(&old, &root);
     let mut work = with(Some("work"));
     assert_eq!(
-        work.state.session(&work.cfg.threads_key(), &key),
+        query::state(&work).session(&query::cfg(&work).threads_key(), &key),
         None,
         "the thread without a profile is not the one of work"
     );
@@ -280,12 +284,16 @@ async fn threads_are_kept_per_profile() {
     save(&work, &root);
     let none = with(None);
     assert_eq!(
-        none.state.session(&none.cfg.threads_key(), &key).as_deref(),
+        query::state(&none)
+            .session(&query::cfg(&none).threads_key(), &key)
+            .as_deref(),
         Some("before-profiles")
     );
     let work = with(Some("work"));
     assert_eq!(
-        work.state.session(&work.cfg.threads_key(), &key).as_deref(),
+        query::state(&work)
+            .session(&query::cfg(&work).threads_key(), &key)
+            .as_deref(),
         Some("of-work")
     );
 }
@@ -320,7 +328,7 @@ async fn a_terminal_shell_gets_the_agent_env() {
         },
     );
     a.open_shell(0, &root);
-    let n = session::shell(0);
+    let n = terminal::shell(0);
     a.term_write(
         n,
         b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r",
@@ -483,26 +491,24 @@ fn the_messages_of_the_start_show_one_after_another() {
     let mut a = app_in(&root, AgentEnv::default());
     let ends = |a: &mut App| {
         // The tick of the root comes a second after the time of the flash is over.
-        let over = a.status.ends_at().unwrap() + Duration::from_secs(1);
+        let over = query::status(a).ends_at().unwrap() + Duration::from_secs(1);
         a.send_at(app::Msg::Tick, clock::at(over));
     };
-    a.step(|app, _| {
-        info::flash_each(
-            app,
-            [
-                "[keys] 1 problem(s)".to_string(),
-                ".envrc: zendo skipped line 5".to_string(),
-            ],
-        )
-    });
-    assert_eq!(a.status.view().said.as_deref(), Some("[keys] 1 problem(s)"));
+    a.status_msg(status::Msg::SayEach(vec![
+        "[keys] 1 problem(s)".to_string(),
+        ".envrc: zendo skipped line 5".to_string(),
+    ]));
+    assert_eq!(
+        query::status(&a).view().said.as_deref(),
+        Some("[keys] 1 problem(s)")
+    );
     ends(&mut a);
     assert_eq!(
-        a.status.view().said.as_deref(),
+        query::status(&a).view().said.as_deref(),
         Some(".envrc: zendo skipped line 5")
     );
     ends(&mut a);
-    assert!(a.status.view().said.is_none());
+    assert!(query::status(&a).view().said.is_none());
 }
 
 // TRUST-10: at the start, zendo writes the records of the trust that it found into the log of the

@@ -5,10 +5,10 @@ use super::{DateTime, Find, Library, Local, Msg, PathBuf, listed};
 use crate::core::find;
 use crate::core::find::WorkerCmd;
 use crate::core::find::msg::News;
-use crate::docs::find_rules::FindRules;
-use crate::docs::grep;
-use crate::docs::grep::{Hit, Out, Snippet};
+use crate::core::shared::find_grep::{Hit, Out, Snippet};
+use crate::core::shared::find_rules::FindRules;
 use crate::testing;
+use crate::text::find_member;
 use std::iter;
 
 /// A find panel open over the repository `/r`, as the root opens it with this root, with the
@@ -99,11 +99,11 @@ impl Panel {
         let roots = [PathBuf::from("/r"), self.notes.clone()];
         let lower = files
             .iter()
-            .map(|p| grep::shown_of(&roots, p).to_lowercase())
+            .map(|p| find_member::shown_of(&roots, p).to_lowercase())
             .collect();
         self.found(Out::Files {
             open: self.open,
-            files: files.into(),
+            files,
             lower,
         });
     }

@@ -1,7 +1,5 @@
-use super::{
-    Beat, How, Journal, Kind, Msg, PathBuf, dir_of, journal, label, proc_alive, proc_start,
-    repo_of, tagged, tools,
-};
+use super::{Beat, Journal, PathBuf, dir_of, journal, proc_alive, proc_start, repo_of, tools};
+use crate::core::shared::board::How;
 use crate::runtime::test_folder;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
@@ -136,33 +134,6 @@ fn one_of_two_claims_wins() {
     });
     assert_eq!(wins.iter().filter(|w| **w).count(), 1, "{wins:?}");
     let _ = fs::remove_dir_all(c.journal.dir());
-}
-
-// BOARD-11: the agent gets the message in a tag; the chat shows the sender.
-#[test]
-fn a_message_is_tagged_for_the_agent_and_labeled_for_the_chat() {
-    let m = Msg {
-        id: "m1".into(),
-        repo: "/r".into(),
-        from: 3,
-        to: Some("session:2".into()),
-        kind: Kind::Task,
-        status: None,
-        in_reply_to: None,
-        reply_to: None,
-        text: "rebase".into(),
-    };
-    let t = tagged(&m);
-    assert!(
-        t.starts_with("<zendo_message from=\"3\" id=\"m1\" kind=\"task\" reply_to=\"session:3\""),
-        "{t}"
-    );
-    assert!(
-        t.trim_end().ends_with("</zendo_message>") && t.contains("\nrebase\n"),
-        "{t}"
-    );
-    assert_eq!(label(&m, "oci"), "from 3 · oci · task: rebase");
-    assert_eq!(label(&m, ""), "from 3 · task: rebase");
 }
 
 // TRUST-11: the board is in a folder with a full path. With `HOME=.` or a relative

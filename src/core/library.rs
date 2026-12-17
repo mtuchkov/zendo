@@ -4,9 +4,9 @@
 //! component: a change in the chat, the sessions or the focus goes to its parent as an `Out`, its
 //! commands go up as `Out::Do`, and the runtime answers them with its news (COMP-3, COMP-6). The
 //! file actions are in `ops.rs` and `new.rs`, what it gives the tree in `structure.rs`.
+use crate::core::shared::note::{Note, Store};
+use crate::core::shared::structure::Structure;
 use crate::core::shared::{At, Latest, Place, Ticket};
-use crate::docs::notes::{Note, Store};
-use crate::docs::structure::Structure;
 use peek::Peek;
 use prompt::FilePrompt;
 use std::cmp::Reverse;
@@ -280,7 +280,6 @@ pub(crate) mod field;
 mod msg;
 pub use msg::{Answer, Asked, Cmd, Msg, News};
 pub(crate) mod new;
-pub use new::new_text;
 mod opening;
 pub(crate) mod ops;
 mod out;

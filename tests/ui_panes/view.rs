@@ -1,6 +1,5 @@
 //! The screen is a function of the model (chapter 5 of the zendo book): the view reads the model,
 //! changes nothing, and builds the whole frame each time.
-
 use crate::common;
 
 use common::{app, key, repo};
@@ -12,13 +11,15 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use std::path::{Path, PathBuf};
 use std::{env, fs, time};
+use zendo::core::app::query;
 use zendo::core::app::{App, Focus, Msg, fit, info, new, step};
+use zendo::core::shared::agent;
+use zendo::core::shared::note::Note;
+use zendo::core::shared::settings::Settings;
 use zendo::core::{app as core_app, attention, docs, editor, library, ui};
-use zendo::docs::notes;
+use zendo::runtime;
 use zendo::runtime::{Driver, clock, test_folder};
-use zendo::setup::config::UserConfig;
 use zendo::text::decor::Decor;
-use zendo::{agent, runtime};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
 
@@ -79,7 +80,7 @@ fn frame(terminal: &mut Terminal<TestBackend>, app: &App) -> Vec<String> {
             drop(ui::draw(
                 f,
                 app,
-                app.now,
+                query::now(app),
                 editor::Pass::Screen,
                 Decor::none(),
             ))
@@ -100,16 +101,19 @@ type InTranscript = (usize, (usize, usize));
 /// What the keys and the mouse changed in the model, and a draw must not change.
 fn places(app: &App) -> (usize, usize, usize, usize, usize, Focus, InTranscript) {
     // The rows of the transcript that the model holds, and its cursor: the view reads them.
-    let transcript = app.agent.view().transcript();
+    let transcript = query::agent(app).view().transcript();
     (
-        app.docs.writer().view().scroll(),
-        app.docs.writer().view().row(),
-        app.docs.writer().view().col(),
-        app.docs.tree_view().sel,
-        app.docs.tree_view().scroll,
-        app.focus,
+        query::docs(app).writer().view().scroll(),
+        query::docs(app).writer().view().row(),
+        query::docs(app).writer().view().col(),
+        query::docs(app).tree_view().sel,
+        query::docs(app).tree_view().scroll,
+        query::focus(app),
         (
-            app.agent.view().rows(app.agent.threads()).len(),
+            query::agent(app)
+                .view()
+                .rows(query::agent(app).threads())
+                .len(),
             transcript.cursor(),
         ),
     )
@@ -225,12 +229,13 @@ async fn an_animation_changes_only_the_style() {
 async fn the_draw_does_not_change_the_time_of_the_model() {
     use std::time::Duration;
     let (root, a) = long_document("view-time");
-    let before = a.now;
+    let before = query::now(&a);
     let later = clock::at(before.instant + Duration::from_secs(90_000));
     let mut terminal = Terminal::new(TestBackend::new(140, 30)).unwrap();
     terminal.draw(|f| drop(a.draw_alone(f, later))).unwrap();
     assert_eq!(
-        a.now, before,
+        query::now(&a),
+        before,
         "the draw left the time of the model as it was"
     );
     let _ = fs::remove_dir_all(&root);
@@ -248,7 +253,7 @@ fn first_model(root: &Path, at: core_app::At) -> (App, core_app::Ticket) {
     };
     let (core, first) = new::init(
         config,
-        &UserConfig::default(),
+        &Settings::default(),
         core_app::Machine::default(),
         at,
         runtime::app_identity(),
@@ -284,7 +289,7 @@ fn visit(
         local: at.local + chrono::Duration::milliseconds(ms as i64),
     };
     let key = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
-    let note = notes::Note::of(
+    let note = Note::of(
         &root.join("docs/notes/2026-11-20-a.md"),
         "# A\n\nfirst line\n\nsecond line\n\nthird line\n".to_string(),
         at.local,

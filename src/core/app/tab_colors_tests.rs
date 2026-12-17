@@ -8,7 +8,7 @@ use crate::core::{app, docs, tabs};
 use crate::core::app::{Task, docs_calls, new, note_tabs, version};
 use crate::core::app::new::tests;
 use crate::core::tabs::{SessionMsg, whose};
-use crate::setup::config::UserConfig;
+use crate::core::shared::settings::Settings;
 
 // TABS-6, TABS-21, TABS-22: the key of a tab names its file with no `.` and no `name/..`: a path
 // that goes out of the repository through `..` is outside, one that stays in it is a path of it.
@@ -16,14 +16,12 @@ use crate::setup::config::UserConfig;
 fn a_key_has_no_dot_dot() {
     let cfg = Config { root: PathBuf::from("/r"), notes_dir: PathBuf::from("/r/docs/notes"), ..Config::default() };
     let machine = app::Machine::default();
-    let app = new::init(cfg, &UserConfig::default(), machine, testing::now(), testing::identity(), false).0;
+    let app = new::init(cfg, &Settings::default(), machine, testing::now(), testing::identity(), false).0;
     assert_eq!(version::doc_key(&app, Path::new("/r/docs/zendo/../a.md")), "docs/a.md");
     assert_eq!(version::doc_key(&app, Path::new("/r/docs/./a.md")), "docs/a.md");
     assert_eq!(version::doc_key(&app, Path::new("/r/docs/../../o.md")), "/o.md");
     assert!(note_tabs::tab_outside(&app, "docs/../../o.md"), "the path goes out of the repository");
     assert!(!note_tabs::tab_outside(&app, "docs/../a.md"));
-    assert_eq!(version::lexical(Path::new("/../a/./b/../c")), PathBuf::from("/a/c"));
-    assert_eq!(version::lexical(Path::new("../a/../../b")), PathBuf::from("../../b"));
 }
 
 // TICKET-7, TABS-13: the tabs of the saved state replace the tabs of the model: the question of

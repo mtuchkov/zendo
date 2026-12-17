@@ -1,16 +1,17 @@
 //! Find (docs/zendo/find.md): `alt-/` and `/` open the find panel; with an empty query it lists the
 //! recent files, with a query the files by path and then by text; the preview shows the selection.
 //! The search in the text runs on a worker: `settle_find` waits for it.
-
 use crate::common;
-use common::{app, draw, draw_at, key, repo, typ};
+use common::{app, draw, draw_at, file_act, key, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 use std::{env, fs};
-use zendo::core::app::{Focus, Mode, files as app_files, fit, overlays};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, fit, overlays};
+
+use zendo::core::shared::note::Note;
 use zendo::core::{app as core_app, docs, editor, find, library, ui};
-use zendo::docs::notes;
 use zendo::runtime::{Driver as App, clock, perform, test_folder};
 use zendo::setup::config::NotesRepo;
 
@@ -40,7 +41,7 @@ fn open(a: &mut App, root: &Path, rel: &str) {
 
 /// The paths of the list, relative to the repository.
 fn listed(a: &App, root: &Path) -> Vec<String> {
-    a.docs
+    query::docs(a)
         .find_view()
         .rows
         .iter()
@@ -55,7 +56,7 @@ fn find_app(name: &str) -> (PathBuf, App) {
 }
 
 /// The file of the preview `ticket` came, as the runtime tells it.
-fn preview(ticket: core_app::Ticket, note: Option<Box<notes::Note>>) -> core_app::Msg {
+fn preview(ticket: core_app::Ticket, note: Option<Box<Note>>) -> core_app::Msg {
     core_app::Msg::docs(find::News::Preview {
         ticket,
         note,
@@ -74,8 +75,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     open(&mut a, &root, C);
     alt(&mut a, '/');
     a.settle_find();
-    let first = a
-        .docs
+    let first = query::docs(&a)
         .find_view()
         .preview
         .map(|p| p.note)
@@ -95,7 +95,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     };
     let (old, _) = asked(a.commands_of(down, at)).expect("a move asks for the preview");
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .find_view()
             .preview
             .map(|p| p.note)
@@ -106,7 +106,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     let up = Msg::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
     let (new, path) = asked(a.commands_of(up, at)).expect("the move back asks again");
     let note = |title: &str| {
-        Some(Box::new(notes::Note::of(
+        Some(Box::new(Note::of(
             &path,
             format!("# {title}\n"),
             chrono::Local::now(),
@@ -114,7 +114,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     };
     a.commands_of(preview(old, note("Late")), at);
     assert_ne!(
-        a.docs
+        query::docs(&a)
             .find_view()
             .preview
             .map(|p| p.note)
@@ -124,7 +124,7 @@ async fn the_preview_takes_the_answer_for_the_selected_row() {
     );
     a.commands_of(preview(new, note("Now")), at);
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .find_view()
             .preview
             .map(|p| p.note)
@@ -159,8 +159,8 @@ async fn alt_slash_opens_find_from_every_pane() {
         }
         assert_eq!(
             (
-                a.overlays.has(overlays::Overlay::Find),
-                a.docs.find_view().query.text()
+                query::overlays(&a).has(overlays::Overlay::Find),
+                query::docs(&a).find_view().query.text()
             ),
             (true, ""),
             "{name}"
@@ -184,12 +184,12 @@ async fn an_empty_query_lists_the_recent_files() {
     }
     alt(&mut a, '/');
     assert_eq!(listed(&a, &root), vec![B, A]);
-    assert_eq!(a.docs.find_view().sel, 0);
+    assert_eq!(query::docs(&a).find_view().sel, 0);
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            a.docs.writer().mode(),
-            a.docs.library_view().current.cloned()
+            query::docs(&a).writer().mode(),
+            query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join(B))),
         "alt-/ enter goes back to the file before"
@@ -251,8 +251,7 @@ async fn the_row_shows_title_path_and_time() {
     draw(&mut a, 140, 40);
     // The time that zendo recorded at the open is the time of the open; the row shows it, drawn on
     // that day, so that a change of the minute or of the day during the test changes nothing.
-    let item = a
-        .docs
+    let item = query::docs(&a)
         .find_view()
         .rows
         .iter()
@@ -331,12 +330,7 @@ async fn a_rename_keeps_the_recent_place() {
     open(&mut a, &root, A);
     open(&mut a, &root, B);
     open(&mut a, &root, C);
-    a.files(library::Msg::FileAct {
-        rel: Some(PathBuf::from(A)),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(&mut a, A, 'r');
     for _ in 0.."a.md".len() {
         key(&mut a, KeyCode::Backspace);
     }
@@ -406,16 +400,17 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     key(&mut a, KeyCode::Enter);
     assert_eq!(
         (
-            a.docs.writer().mode(),
-            a.docs.library_view().current.cloned()
+            query::docs(&a).writer().mode(),
+            query::docs(&a).library_view().current.cloned()
         ),
         (Mode::Read, Some(root.join("docs/design.md")))
     );
     draw(&mut a, 140, 40);
     assert!(
-        fit::shown(&a, editor::Pass::Front).text[a.docs.writer().view().row()].contains("coffee"),
+        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()]
+            .contains("coffee"),
         "the cursor on the match: {}",
-        fit::shown(&a, editor::Pass::Front).text[a.docs.writer().view().row()]
+        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()]
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -429,16 +424,22 @@ async fn esc_changes_nothing() {
     draw(&mut a, 140, 40);
     key(&mut a, KeyCode::Char('i'));
     draw(&mut a, 140, 40);
-    let cursor = (a.docs.writer().editor().row, a.docs.writer().editor().col);
+    let cursor = (
+        query::docs(&a).writer().editor().row,
+        query::docs(&a).writer().editor().col,
+    );
     alt(&mut a, '/');
     key(&mut a, KeyCode::Down);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
         (
-            a.docs.writer().mode(),
-            a.focus,
-            a.docs.library_view().current.cloned(),
-            (a.docs.writer().editor().row, a.docs.writer().editor().col)
+            query::docs(&a).writer().mode(),
+            query::focus(&a),
+            query::docs(&a).library_view().current.cloned(),
+            (
+                query::docs(&a).writer().editor().row,
+                query::docs(&a).writer().editor().col
+            )
         ),
         (Mode::Write, Focus::Note, Some(root.join(B)), cursor)
     );
@@ -501,9 +502,9 @@ async fn ignored_files_are_not_searched() {
 async fn slash_in_the_notes_list_opens_find() {
     let (root, mut a) = find_app("find-notes-list");
     key(&mut a, KeyCode::Char('o'));
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     key(&mut a, KeyCode::Char('/'));
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -564,7 +565,7 @@ async fn a_query_finds_the_notes_of_the_notes_repo() {
     })
     .unwrap();
     let got = |a: &App| {
-        a.docs
+        query::docs(a)
             .find_view()
             .rows
             .iter()
@@ -611,7 +612,7 @@ async fn the_find_panel_draws_on_a_low_terminal() {
     });
     a.open_file(root.join("docs/notes/2026-11-20-a.md"));
     key(&mut a, KeyCode::Char('/'));
-    assert!(a.overlays.has(overlays::Overlay::Find));
+    assert!(query::overlays(&a).has(overlays::Overlay::Find));
     for height in (1..10).rev() {
         a.send(Msg::Resize { width: 80, height });
         draw(&mut a, 80, height);
@@ -624,12 +625,12 @@ async fn the_find_panel_draws_on_a_low_terminal() {
 async fn esc_gives_the_focus_back() {
     let (root, mut a) = find_app("find-focus-back");
     a.toggle_tree();
-    assert_eq!(a.focus, Focus::Tree);
+    assert_eq!(query::focus(&a), Focus::Tree);
     alt(&mut a, '/');
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        a.focus,
+        query::focus(&a),
         Focus::Tree,
         "the focus of the pane under the panel comes back"
     );
@@ -682,7 +683,7 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
     let root = repo("find-open-hidden", &files());
     large_code(&root, "src/large.rs");
     let mut a = under_a_terminal(&root);
-    a.alone(|app, cmds| app_files::open_file(app, cmds, root.join("src/large.rs")));
+    a.open_waiting(root.join("src/large.rs"));
     let asked = a.waiting().iter().find_map(|c| match c {
         Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
             ticket,
@@ -713,13 +714,13 @@ async fn an_open_under_a_full_screen_terminal_renders_a_window() {
         })
         .expect("the answer of the open");
     a.commands_of(answer, clock::now());
-    let in_update = a.docs.writer().renders();
+    let in_update = query::docs(&a).writer().renders();
     draw(&mut a, 160, 40);
     // The find panel takes the terminal from the full screen: the note pane shows under it.
     alt(&mut a, '/');
     draw(&mut a, 160, 40);
     let shows = ui::layout(&a, editor::Pass::Front).note_area().is_some();
-    let rendered = a.docs.writer().renders();
+    let rendered = query::docs(&a).writer().renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(shows, "the note pane shows after the open");
@@ -750,7 +751,7 @@ async fn a_new_width_under_a_full_screen_terminal_renders_a_window() {
         height: 30,
     });
     let narrow = fit::shown(&a, editor::Pass::Front).text.to_vec();
-    let rendered = a.docs.writer().renders();
+    let rendered = query::docs(&a).writer().renders();
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
     assert!(
@@ -783,7 +784,7 @@ async fn the_preview_of_a_large_file_renders_its_window() {
     a.send(core_app::Msg::Paste("large".into()));
     a.settle_find();
     assert_eq!(
-        a.docs
+        query::docs(&a)
             .find_view()
             .preview
             .map(|p| p.note)
@@ -792,15 +793,13 @@ async fn the_preview_of_a_large_file_renders_its_window() {
         "the preview is the large file: {:?}",
         listed(&a, &root)
     );
-    let in_command = a
-        .docs
+    let in_command = query::docs(&a)
         .find_view()
         .preview
         .and_then(|p| p.rows)
         .map(|(kept, _)| (kept.renders(), kept.line_count()));
     let screen = draw(&mut a, 160, 40);
-    let after = a
-        .docs
+    let after = query::docs(&a)
         .find_view()
         .preview
         .and_then(|p| p.rows)

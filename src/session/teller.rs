@@ -3,12 +3,12 @@
 //! the word of a hook, the messages of Claude Code, the group of the program and the result of a
 //! shell, and sends the changes, keyed by the terminal, with a wake of the loop. The loop reads no file and asks no process for a terminal.
 use super::messages::{Inbox, Stamp};
-use super::output::Output;
 use super::screen::Shared;
 use super::watch::{Change, Look, Watch};
-use super::{Message, State};
+use crate::core::shared::session::{Message, State, output::Output};
+use std::fs;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -161,7 +161,7 @@ impl Teller {
         let Some((stamp, hooks)) = self.hooks.as_mut() else { return (None, Vec::new()) };
         let read = stamp.changed(&hooks.state) || self.looks.is_multiple_of(READ_ANYWAY);
         let messages = hooks.inbox.as_mut().map(Inbox::take).unwrap_or_default();
-        (read.then(|| super::hooks::read(&hooks.state)).flatten(), messages)
+        (read.then(|| hook_state(&hooks.state)).flatten(), messages)
     }
 
     /// A shell runs a command: the foreground process group of the terminal is not the shell. A
@@ -184,6 +184,16 @@ impl Teller {
         recorder.poll_free(busy, self.printed, now);
         self.result = (Some(now), recorder.result());
         self.result.1.clone()
+    }
+}
+
+/// The state in the file of a session, if a hook wrote one.
+fn hook_state(path: &Path) -> Option<State> {
+    match fs::read_to_string(path).ok()?.trim() {
+        "works" => Some(State::Works),
+        "waits" => Some(State::Waits),
+        "idle" => Some(State::Idle),
+        _ => None,
     }
 }
 

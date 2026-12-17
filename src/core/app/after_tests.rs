@@ -3,11 +3,12 @@
 use super::{App, Pass, Row, thread_after, transcript_after};
 use crate::core::app::new::tests;
 use crate::core::app::{At, Msg, events, files_apply, step};
+use crate::core::shared::session;
+use crate::core::shared::session::{Fact, State};
 use crate::core::{agent, docs, editor, link, terms_io};
+use crate::keys;
 use crate::keys::{KeyConfig, Pane};
-use crate::session::{Fact, State};
 use crate::text::ink::Place;
-use crate::{keys, session};
 use std::time::Duration;
 
 /// The app of a test with a Claude Code session in the state `state`.

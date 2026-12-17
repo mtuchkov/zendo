@@ -2,10 +2,12 @@
 //! quit with a terminal.
 use super::{App, Cmd, Item, agent, session_key, settle_quit};
 use crate::core::app::new::tests;
-use crate::core::app::{Commands, Msg, ViewMsg, events, step};
-use crate::core::{agent as core_agent, link, terms_io, transcript};
-use crate::session;
-use crate::session::Message;
+use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
+use crate::core::shared::session;
+use crate::core::shared::session::Message;
+use crate::core::{agent as core_agent, docs, ending, link, terms_io, transcript};
+use crate::text::terminal;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.
 fn kept(id: &str) -> App {
@@ -172,7 +174,7 @@ fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
 /// The facts of the terminals where the shell of terminal 0 runs a command (`busy`) or waits at
 /// its prompt.
 fn shell_facts(busy: bool) -> Box<session::News> {
-    let n = session::shell(0);
+    let n = terminal::shell(0);
     let mut facts = vec![None; n + 1];
     let state = if busy {
         session::State::Works
@@ -225,4 +227,70 @@ fn the_quit_decides_with_the_facts_of_its_answer() {
         "the quit asks before it stops the command of its answer"
     );
     assert!(!app.quit, "the quit waits for the second quit");
+}
+
+// WRITE-7, CORE-3, COMP-3: the loop tells the exit that its writes ended; the root runs the steps
+// of the quit, and the query of the root gives what they decided. With no terminal, zendo ends.
+#[test]
+fn the_exit_settles_the_quit_and_the_query_tells_the_end() {
+    let mut app = tests::app();
+    app.quit = true;
+    let at = app.now;
+    step::update(&mut app, Msg::Ending(ending::Msg::Settle), at);
+    assert!(query::quits(&app), "the steps of the quit end zendo");
+}
+
+// WRITE-7, TERM-18, CORE-3: with a terminal open, the steps of the quit wait for the answer of
+// the terminals: the query tells that zendo does not end yet, and the quit stays asked.
+#[test]
+fn the_exit_with_a_terminal_waits_for_its_answer() {
+    let mut app = tests::app();
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: "/repo".into(),
+    };
+    step::run(&mut app, |app, cmds| {
+        events::agent_msg(app, cmds, core_agent::Msg::TermIo(open))
+    });
+    app.quit = true;
+    let at = app.now;
+    let cmds = step::update(&mut app, Msg::Ending(ending::Msg::Settle), at);
+    assert!(told_ticket(&cmds).is_some(), "the quit asks the terminals");
+    assert!(!query::quits(&app), "zendo waits for the answer");
+    assert!(app.quit, "the quit stays asked");
+}
+
+// WRITE-7, CORE-3: the loop leaves at an error of its draw; the exit quits as the quit key does,
+// and decides no end: the loop has no exit then.
+#[test]
+fn a_way_out_asks_for_the_quit() {
+    let mut app = tests::app();
+    let at = app.now;
+    step::update(&mut app, Msg::Ending(ending::Msg::WayOut), at);
+    assert!(app.quit, "a way out asks for the quit");
+    assert!(!query::quits(&app), "a way out decides no end");
+}
+
+// WRITE-7, S76-12 (B4B-21): the loop leaves at an error of its draw after the quit asked for its
+// writes: the ending asks for no second quit, so the text of the float goes to the writer once.
+#[test]
+fn a_way_out_after_the_quit_asks_for_no_second_save() {
+    let mut app = tests::app();
+    step::run(&mut app, float::open_float);
+    let at = app.now;
+    for c in "a text".chars() {
+        let key = KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+        step::update(&mut app, Msg::Key(key), at);
+    }
+    let writes = |cmds: &[Cmd]| {
+        cmds.iter()
+            .filter(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(_))))
+            .count()
+    };
+    let quit = step::update(&mut app, Msg::Ending(ending::Msg::WayOut), at);
+    assert!(app.quit, "the first way out asks for the quit");
+    assert_eq!(writes(&quit), 1, "the quit saves the text: {quit:?}");
+    let again = step::update(&mut app, Msg::Ending(ending::Msg::WayOut), at);
+    assert_eq!(writes(&again), 0, "no second save: {again:?}");
+    assert!(app.quit, "the quit stays asked");
 }

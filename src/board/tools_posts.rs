@@ -2,8 +2,10 @@
 //! BOARD-19, BOARD-29 to BOARD-34).
 
 use super::tools::{Ctx, Out, write};
-use super::{Event, Post, PostState, State, new_id, proc_start};
-use crate::core::app::SESSIONS;
+use super::{new_id, proc_start};
+use crate::core::shared::SESSIONS;
+use crate::core::shared::board::{Event, Post, PostState, State};
+use crate::text::session_ids::{self as ids, inbox};
 use serde_json::{Value, json};
 use std::process;
 
@@ -31,14 +33,14 @@ pub(super) fn children(ctx: &Ctx) -> Value {
         .iter()
         .filter(|b| b.repo == ctx.repo)
         .max_by_key(|b| b.at);
-    let mine = |id: usize| super::ids::fork_of(id).is_some_and(|(p, _)| p == ctx.session);
+    let mine = |id: usize| ids::fork_of(id).is_some_and(|(p, _)| p == ctx.session);
     let list: Vec<Value> = fresh
         .into_iter()
         .flat_map(|b| b.sessions.iter())
         .filter(|s| mine(s.id))
         .map(|s| {
-            let id = super::ids::show(s.id);
-            json!({ "id": id, "inbox": super::inbox(s.id), "worktree": format!(".worktrees/{id}"), "state": s.state, "name": s.name })
+            let id = ids::show(s.id);
+            json!({ "id": id, "inbox": inbox(s.id), "worktree": format!(".worktrees/{id}"), "state": s.state, "name": s.name })
         })
         .collect();
     json!({ "children": list })
@@ -63,7 +65,7 @@ pub(super) fn sessions(ctx: &Ctx) -> Value {
             };
             json!({
                 "id": n,
-                "inbox": super::inbox(n),
+                "inbox": inbox(n),
                 "name": info.map(|i| i.name.clone()).unwrap_or_default(),
                 "state": info.map_or("unknown", |i| i.state.as_str()),
                 "branch": branch(&dir),

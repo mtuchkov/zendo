@@ -42,7 +42,7 @@ fn visible_of(app: &App) -> Visible {
         Some(Place::At { scroll, row, text, .. }) => (text.map_or(*row, |(line, _)| line), row.saturating_sub(*scroll)),
         None => (0, 0),
     };
-    Visible { line, lead, height }
+    Visible { line, lead, height, margin: fit::margin(height) }
 }
 
 /// The width of the read view changed while a document opens: its open goes again at the new
@@ -198,3 +198,7 @@ fn to_line(app: &mut App, cmds: &mut Commands, line: usize, said: &str) -> bool 
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Jump(row)));
     there
 }
+
+#[cfg(test)]
+#[path = "files_open_tests.rs"]
+mod tests;

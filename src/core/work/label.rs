@@ -1,7 +1,7 @@
 //! What the delta compares the note with, and the name of it at the top of the pane (WORK-15,
 //! WORK-17).
 use super::{Base, Work};
-use crate::docs::tree::base::BaseSaid;
+use crate::core::shared::tree::base::BaseSaid;
 
 /// The label, the text and the identity of a base of the delta; no text: the read of the base
 /// waits.

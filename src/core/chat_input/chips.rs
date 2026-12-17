@@ -1,13 +1,13 @@
 //! Chips in the chat input: `⟦label⟧` tokens for a text (a selection, a paste) or a file. The
 //! arrows and the delete keys take a chip as one unit.
 use super::Composer;
-use crate::agent::Attachment;
 use crate::core::shared::Chip;
+use crate::core::shared::agent::Attachment;
 pub use crate::core::shared::chip_text::{
     CLOSE, LABEL_END, OPEN, chip_ranges, file_label, label_of, text_label, unescape,
 };
+use crate::core::shared::history::SavedChip;
 use crate::keys;
-use crate::setup::history::SavedChip;
 use std::iter;
 #[cfg(test)]
 use std::path::Path;

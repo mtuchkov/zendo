@@ -5,11 +5,12 @@ use common::{app, draw, key, repo, typ, until};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, info};
 use zendo::runtime::Driver as App;
 
 fn users(a: &App) -> usize {
-    a.agent.threads().get(CHAT_KEY).map_or(0, |t| {
+    query::agent(a).threads().get(CHAT_KEY).map_or(0, |t| {
         t.items
             .iter()
             .filter(|i| matches!(i, Item::User(_)))
@@ -36,7 +37,7 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     typ(&mut a, "second");
     key(&mut a, KeyCode::Enter);
     assert_eq!(users(&a), 1, "the second question waits");
-    assert_eq!(a.agent.threads()[CHAT_KEY].queue.len(), 1);
+    assert_eq!(query::agent(&a).threads()[CHAT_KEY].queue.len(), 1);
     assert_eq!(
         info::composer(&a).input().text(),
         "",
@@ -49,10 +50,10 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     );
     until(&mut a, "the second question in the chat", |a| users(a) == 2).await;
     until(&mut a, "the end of the turn", |a| {
-        a.agent.threads()[CHAT_KEY].busy.is_none()
+        query::agent(a).threads()[CHAT_KEY].busy.is_none()
     })
     .await;
-    assert!(a.agent.threads()[CHAT_KEY].queue.is_empty());
+    assert!(query::agent(&a).threads()[CHAT_KEY].queue.is_empty());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -70,9 +71,9 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
         "second",
         "the queued question is back in the input"
     );
-    assert!(a.agent.threads()[CHAT_KEY].queue.is_empty());
+    assert!(query::agent(&a).threads()[CHAT_KEY].queue.is_empty());
     until(&mut a, "the end of the turn", |a| {
-        a.agent.threads()[CHAT_KEY].busy.is_none()
+        query::agent(a).threads()[CHAT_KEY].busy.is_none()
     })
     .await;
     assert_eq!(users(&a), 1, "nothing more went");

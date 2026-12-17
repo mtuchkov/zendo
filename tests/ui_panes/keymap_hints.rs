@@ -1,6 +1,5 @@
 //! Key hints and messages take their keys from the keymap in effect (docs/zendo/panes/keymap.md: PANES-28,
 //! PANES-29): with other keys in the config, no hint shows a default key.
-
 use crate::common;
 use common::{ask_slow, draw, key, repo, typ};
 use ratatui::crossterm::event;
@@ -8,11 +7,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use zendo::core::app::work::review;
-use zendo::core::app::{ComposerMsg, Focus, hold as app_hold, modes, tree};
+use zendo::core::app::query;
+use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
 use zendo::core::find::FindMode;
-use zendo::core::{agent, app, hold as core_hold, music};
-use zendo::docs::tree::View;
+use zendo::core::{agent, app, hold as core_hold, jobs, music, reviews, tree as core_tree};
+
+use zendo::core::shared::tree::View;
 use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};
 use zendo::runtime::Driver as App;
 
@@ -39,9 +39,9 @@ new_note = ["N"]
 fn remapped(root: &Path) -> App {
     let a = common::app_with_keys(root, KEYS);
     assert!(
-        a.key_help.problems().is_empty(),
+        query::key_help(&a).problems().is_empty(),
         "{:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     a
 }
@@ -59,7 +59,7 @@ fn without_notes(name: &str) -> (PathBuf, App) {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 fn screen(a: &mut App) -> String {
@@ -70,7 +70,11 @@ fn screen(a: &mut App) -> String {
 #[test]
 fn the_review_names_its_key() {
     let (root, mut a) = with_notes("hints-review");
-    a.step(review::review_key);
+    // The review key of the keymap, `ctrl-y`.
+    a.on_key(event::KeyEvent::new(
+        event::KeyCode::Char('y'),
+        event::KeyModifiers::CONTROL,
+    ));
     let f = flash(&a);
     assert!(f.starts_with("^y again"), "{f}");
     let _ = fs::remove_dir_all(&root);
@@ -124,7 +128,8 @@ fn the_screen_without_notes_names_its_keys() {
         "{s}"
     );
     assert!(!s.contains("alt-?"), "{s}");
-    a.step(modes::open_notes);
+    // `o`: the Notes view of the tree.
+    key(&mut a, event::KeyCode::Char('o'));
     let s = screen(&mut a);
     assert!(
         s.contains("No notes yet. Press N."),
@@ -137,10 +142,10 @@ fn the_screen_without_notes_names_its_keys() {
 #[test]
 fn the_empty_docs_view_names_the_view_key() {
     let (root, mut a) = without_notes("hints-tree");
-    if !a.state.tree {
+    if !query::state(&a).tree {
         a.toggle_tree();
     }
-    a.step(|app, cmds| tree::show_tree_view(app, cmds, View::Docs));
+    a.tree(core_tree::Msg::ShowView(View::Docs));
     a.focus_on(Focus::Tree);
     let s = screen(&mut a);
     assert!(s.contains("Press V to show all."), "{s}");
@@ -173,7 +178,7 @@ fn an_action_without_a_key_has_no_hint() {
     assert!(
         a.keys.keys_of(Pane::Global, "quit").is_empty(),
         "no key: {:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     let s = screen(&mut a);
     assert!(!s.contains("Press  ") && !s.contains("Press C"), "{s}");
@@ -189,8 +194,11 @@ fn an_action_without_a_key_has_no_hint() {
         !status.contains(" keys "),
         "the status bar shows no hint without a key: {status}"
     );
-    a.step(review::review_key);
+    // No key asks for the review: its message, as a key of it would send it.
+    let at = a.now().instant;
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(reviews::Msg::Key(at))));
     assert!(!flash(&a).contains(" again"), "{}", flash(&a));
+
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -330,14 +338,14 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     );
     let mut a = common::app_with_keys(&root, SCREEN_KEYS);
     assert!(
-        a.key_help.problems().is_empty(),
+        query::key_help(&a).problems().is_empty(),
         "{:?}",
-        a.key_help.problems()
+        query::key_help(&a).problems()
     );
     // The question of the first start of the music, its two answers, and what its answer says.
     a.music_msg(music::Msg::Start(music::Output::Test));
     assert!(
-        a.overlays.has(app::overlays::Overlay::MusicQuestion),
+        query::overlays(&a).has(app::overlays::Overlay::MusicQuestion),
         "the question of the music is open"
     );
     let asks = screen(&mut a);
@@ -364,7 +372,7 @@ async fn the_questions_and_the_lists_name_the_keys_of_the_keymap() {
     // The find panel in Notes mode: the key that asks the agent.
     a.on_key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::ALT));
     for _ in 0..4 {
-        if a.docs.find_view().mode != FindMode::Notes {
+        if query::docs(&a).find_view().mode != FindMode::Notes {
             key(&mut a, KeyCode::Tab);
         }
     }

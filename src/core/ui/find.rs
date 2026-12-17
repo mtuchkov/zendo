@@ -8,6 +8,7 @@ use super::{
     UnicodeWidthStr, cursor_line, delta, layout, note_head, paint, read_window, tint, title_rows,
 };
 use crate::core::app;
+use crate::core::app::query;
 use crate::core::app::{info, overlays};
 use crate::core::find::Row;
 use crate::keys::Pane;
@@ -136,7 +137,7 @@ pub(crate) fn draw_find(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col
 /// FIND-26, FIND-43, FIND-63). The Symbols tab stands before All while code opened the panel, with
 /// the number of its rows (NAV-29, NAV-30).
 fn draw_modes(f: &mut Frame, app: &App, t: &Theme, row: Rect) {
-    let view = app.docs.find_view();
+    let view = query::docs(app).find_view();
     let mut spans = vec![Span::styled(
         format!("  {}  ", app.keys.first(Pane::List, "next_mode")),
         Style::new().fg(t.dim),
@@ -159,7 +160,7 @@ fn list_lines(app: &App, t: &Theme, w: u16, now: app::At) -> Vec<(Line<'static>,
     if super::find_symbols::shows(app) {
         return super::find_symbols::lines(app, t, w);
     }
-    let find = app.docs.find_view();
+    let find = query::docs(app).find_view();
     let mut lines = Vec::new();
     for (i, row) in find.rows.iter().enumerate() {
         lines.push((
@@ -238,7 +239,7 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let mut lines = list_lines(app, t, area.width, fr.now());
     fr.find_list = Some(area);
     if lines.iter().all(|(_, item)| item.is_none()) {
-        let empty = match app.docs.find_view().query.is_empty() {
+        let empty = match query::docs(app).find_view().query.is_empty() {
             _ if super::find_symbols::shows(app) => super::find_symbols::empty(app),
             true => "No recent files yet.",
             false => "Nothing found.",
@@ -248,7 +249,7 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
             None,
         ));
     }
-    let sel = app.docs.find_view().sel;
+    let sel = query::docs(app).find_view().sel;
     let at = lines
         .iter()
         .position(|(_, item)| *item == Some(sel))
@@ -283,7 +284,7 @@ fn draw_list(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
 /// FIND-10). The rows come from the blocks that the command of the preview rendered around the
 /// match: the view colors the rows of its window and renders no file (MODEL-7, BUDGET-1).
 fn draw_preview(f: &mut Frame, app: &App, (pass, decor): (Pass, &Decor), t: &Theme, area: Rect) {
-    let find = app.docs.find_view();
+    let find = query::docs(app).find_view();
     let Some((note, Some((kept, _)))) = find.preview.map(|p| (p.note, p.rows)) else {
         return;
     };

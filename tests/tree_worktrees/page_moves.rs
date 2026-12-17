@@ -8,6 +8,7 @@ use ratatui::crossterm::event::KeyCode;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::{fs, iter};
+use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, Msg, fit, info};
 use zendo::core::editor::{DocumentChange, Msg as EditorMsg, read};
 use zendo::core::{editor, ui};
@@ -42,7 +43,7 @@ fn opened(name: &str, write: bool) -> (PathBuf, Driver) {
     }
     draw(&mut a, 120, 30);
     assert!(
-        a.docs
+        query::docs(&a)
             .writer()
             .document()
             .and_then(|d| d.kept().stale())
@@ -60,7 +61,7 @@ fn every_line_shows(a: &mut Driver, when: &str) {
 
 fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
     let mut seen = vec![false; 300];
-    let mut scroll = a.docs.writer().view().scroll();
+    let mut scroll = query::docs(a).writer().view().scroll();
     for _ in 0..80 {
         let screen = draw(a, 120, 30);
         for row in &screen {
@@ -78,7 +79,7 @@ fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
         key(a, page);
         draw(a, 120, 30);
         let (now, screen) = (
-            a.docs.writer().view().scroll(),
+            query::docs(a).writer().view().scroll(),
             usize::from(ui::layout(a, editor::Pass::Front).main().height),
         );
         assert!(
@@ -127,7 +128,7 @@ async fn page_up_from_the_end_shows_every_line() {
 /// skims the blocks between, they leave no gap (DOC-25, D16-8).
 fn render_all(a: &mut Driver, (width, height): (u16, u16)) {
     for _ in 0..600 {
-        if a.docs
+        if query::docs(a)
             .writer()
             .document()
             .is_some_and(|d| d.kept().stale().is_none())
@@ -160,7 +161,10 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
         // The whole render: page downs to the end render every block.
         render_all(&mut a, (120, 30));
         assert_eq!(
-            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            query::docs(&a)
+                .writer()
+                .document()
+                .and_then(|d| d.kept().stale()),
             None,
             "every block is current"
         );
@@ -174,10 +178,10 @@ fn round_trip(name: &str, body: &str, fence: bool, row: usize) -> (usize, Vec<us
     {
         key(&mut a, code);
         draw(&mut a, 120, 30);
-        lines.push(a.docs.writer().editor().row);
+        lines.push(query::docs(&a).writer().editor().row);
     }
     let _ = fs::remove_dir_all(&root);
-    (a.docs.writer().editor().row, lines)
+    (query::docs(&a).writer().editor().row, lines)
 }
 
 // DOC-25 (D19-2a): after a fence typed at the top, eight page downs and eight page ups land on
@@ -209,7 +213,10 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     if whole {
         render_all(&mut a, (100, 40));
         assert_eq!(
-            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            query::docs(&a)
+                .writer()
+                .document()
+                .and_then(|d| d.kept().stale()),
             None,
             "every block is current"
         );
@@ -221,7 +228,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     for _ in 0..40 {
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
-        let cursor = a.docs.writer().view().cursor();
+        let cursor = query::docs(&a).writer().view().cursor();
         label |= fit::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
@@ -266,8 +273,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
     a.tick();
     a.focus_on(Focus::Note);
     draw(&mut a, 100, 40);
-    let stale = a
-        .docs
+    let stale = query::docs(&a)
         .writer()
         .document()
         .and_then(|d| d.kept().stale())
@@ -276,7 +282,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
     for (k, (row, col)) in places.enumerate() {
         a.reader(read::Msg::Place { row, col });
         draw(&mut a, 100, 40);
-        let before = a.docs.writer().view().cursor();
+        let before = query::docs(&a).writer().view().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
         let note = info::note(&a).expect("the note").clone();
         let area = ui::layout(&a, editor::Pass::Front)
@@ -298,7 +304,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         })));
         draw(&mut a, 100, 40);
         assert_eq!(
-            a.docs.writer().view().cursor(),
+            query::docs(&a).writer().view().cursor(),
             before,
             "the cursor keeps its place"
         );
@@ -358,7 +364,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     draw(&mut a, 120, 40);
     a.reader(read::Msg::Place { row: 600, col: 0 });
     draw(&mut a, 120, 40);
-    let scroll = a.docs.writer().view().scroll();
+    let scroll = query::docs(&a).writer().view().scroll();
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 160);
     // Narrow again: the window wraps narrow from the store; the rows after it stay wide.
     a.send(Msg::Resize {
@@ -366,8 +372,8 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         height: 40,
     });
     draw(&mut a, 60, 40);
-    let scroll = a.docs.writer().view().scroll();
-    let model = a.docs.writer().document().expect("the model");
+    let scroll = query::docs(&a).writer().view().scroll();
+    let model = query::docs(&a).writer().document().expect("the model");
     let (renders, stale) = (model.renders(), model.kept().stale());
     assert!(
         !model.kept().current_in(scroll + 50..scroll + 80),
@@ -375,12 +381,12 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     );
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 120);
     draw(&mut a, 60, 40);
-    let model = a.docs.writer().document().expect("the model");
+    let model = query::docs(&a).writer().document().expect("the model");
     assert_eq!(
         (
             model.renders(),
             model.kept().stale(),
-            a.docs.writer().view().scroll()
+            query::docs(&a).writer().view().scroll()
         ),
         (renders, stale, scroll),
         "no render, the same first row that is not current, the same scroll"
@@ -401,9 +407,9 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
 /// the cursor on the screen.
 fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     draw(a, 120, 30);
-    let scroll = a.docs.writer().view().scroll();
+    let scroll = query::docs(a).writer().view().scroll();
     let lay = ui::layout(a, editor::Pass::Front);
-    if a.docs.writer().mode() == Mode::Write {
+    if query::docs(a).writer().mode() == Mode::Write {
         let plan = ui::write_plan(
             a,
             editor::Pass::Front,
@@ -429,7 +435,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     let text = fit::shown(a, editor::Pass::Front).text.to_vec();
     (
         text[scroll..(scroll + height).min(text.len())].to_vec(),
-        a.docs.writer().view().row() - scroll,
+        query::docs(a).writer().view().row() - scroll,
     )
 }
 
@@ -551,15 +557,24 @@ fn write_pages_up(name: &str, whole: bool) -> Vec<(usize, Vec<String>)> {
     draw(&mut a, 120, 30);
     if whole {
         assert_eq!(
-            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            query::docs(&a)
+                .writer()
+                .document()
+                .and_then(|d| d.kept().stale()),
             None,
             "every block is current"
         );
     }
-    let first = (a.docs.writer().editor().row, text_on_screen(&mut a).0);
+    let first = (
+        query::docs(&a).writer().editor().row,
+        text_on_screen(&mut a).0,
+    );
     let pages = iter::once(first).chain((0..8).map(|_| {
         key(&mut a, KeyCode::PageUp);
-        (a.docs.writer().editor().row, text_on_screen(&mut a).0)
+        (
+            query::docs(&a).writer().editor().row,
+            text_on_screen(&mut a).0,
+        )
     }));
     let pages = pages.collect();
     let _ = fs::remove_dir_all(&root);
@@ -647,7 +662,10 @@ fn documents_pages_up(
     if whole {
         render_all(&mut a, (120, 30));
         assert_eq!(
-            a.docs.writer().document().and_then(|d| d.kept().stale()),
+            query::docs(&a)
+                .writer()
+                .document()
+                .and_then(|d| d.kept().stale()),
             None,
             "every block is current"
         );
@@ -675,9 +693,9 @@ fn documents_pages_up(
     }
     let line = |a: &Driver| {
         if write {
-            a.docs.writer().editor().row
+            query::docs(a).writer().editor().row
         } else {
-            a.docs.writer().view().row()
+            query::docs(a).writer().view().row()
         }
     };
     let mut pages = Vec::new();
@@ -715,9 +733,9 @@ type Landed = (Vec<String>, usize, usize, Option<(usize, usize)>);
 
 fn landed(a: &mut Driver) -> Landed {
     let (rows, y) = text_on_screen(a);
-    let e = a.docs.writer().editor();
-    let write = (a.docs.writer().mode() == Mode::Write).then_some((e.row, e.col));
-    (rows, y, a.docs.writer().view().cursor().1, write)
+    let e = query::docs(a).writer().editor();
+    let write = (query::docs(a).writer().mode() == Mode::Write).then_some((e.row, e.col));
+    (rows, y, query::docs(a).writer().view().cursor().1, write)
 }
 
 /// The places of `G` in the note `documents_note` with the last lines `tail`, in read mode and
@@ -735,8 +753,8 @@ fn bottom(name: &str, tail: &str, paged: bool) -> Vec<Landed> {
     draw(&mut a, 120, 30);
     if paged {
         let mut before = usize::MAX;
-        while a.docs.writer().view().row() != before {
-            before = a.docs.writer().view().row();
+        while query::docs(&a).writer().view().row() != before {
+            before = query::docs(&a).writer().view().row();
             key(&mut a, KeyCode::PageDown);
             draw(&mut a, 120, 30);
         }
@@ -800,16 +818,16 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
     draw(&mut a, 120, 30);
     if paged {
         let mut before = usize::MAX;
-        while a.docs.writer().view().row() != before {
-            before = a.docs.writer().view().row();
+        while query::docs(&a).writer().view().row() != before {
+            before = query::docs(&a).writer().view().row();
             key(&mut a, KeyCode::PageUp);
             draw(&mut a, 120, 30);
         }
     }
-    let made = a.docs.writer().geometries();
+    let made = query::docs(&a).writer().geometries();
     key(&mut a, KeyCode::Char('g'));
     key(&mut a, KeyCode::Char('g'));
-    let made = a.docs.writer().geometries() - made;
+    let made = query::docs(&a).writer().geometries() - made;
     let read = landed(&mut a);
     key(&mut a, KeyCode::Char('i'));
     let write = landed(&mut a);

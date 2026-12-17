@@ -173,6 +173,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Copies(msg) => selection::copies_msg(app, cmds, msg),
         Msg::AgentLog(msg) => new::agent_log_msg(app, cmds, msg),
         Msg::Lsp(news) => lsp::lsp_news(app, cmds, news),
+        Msg::Ending(msg) => cli::ending_msg(app, cmds, msg),
     }
 }
 
@@ -207,7 +208,8 @@ fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
         | docs::News::Conflicts(_)
         | docs::News::Editor(_)
         | docs::News::Find(_)
-        | docs::News::Tree(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
+        | docs::News::Tree(_)
+        | docs::News::Plain(_)) => files_apply::docs_msg(app, cmds, docs::Msg::News(news)),
     }
 }
 

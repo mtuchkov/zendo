@@ -1,6 +1,5 @@
 //! The question of the limit of the watches of the tree (docs/zendo/files/files-watch.md): it
 //! shows when the limit stops the watch, and an answer types its command in the F5 terminal.
-
 use crate::common;
 use common::repo;
 use common::waits::tick_until_told;
@@ -12,12 +11,13 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
 use zendo::core::terms_io::choice;
 use zendo::core::watch_limit::GRACE;
 use zendo::core::{agent, app, watch_limit as core_watch_limit};
 use zendo::runtime::Driver as App;
-use zendo::session::shell;
+use zendo::text::terminal::shell;
 
 /// An app with `/bin/sh` for the terminals, a home folder of its own, and the limit of the watches
 /// told: 10,474 folders over a limit of 8,192.
@@ -95,7 +95,7 @@ async fn permanent_types_the_command_in_f5() {
         "the question closes"
     );
     assert_eq!(
-        a.agent.cli().pane(),
+        query::agent(&a).cli().pane(),
         Some(shell(0)),
         "the F5 terminal shows"
     );
@@ -120,7 +120,7 @@ async fn permanent_types_the_command_in_f5() {
         .lines()
         .any(|l| l.contains("90-zendo-inotify.conf #typed-after"));
     assert!(
-        one_line && !text.contains("[sudo]") && !a.agent.cli().busy(0),
+        one_line && !text.contains("[sudo]") && !query::agent(&a).cli().busy(0),
         "typed, not run:\n{text}"
     );
     a.stop_all();
@@ -165,7 +165,9 @@ async fn a_click_on_until_restart_types_sysctl() {
 fn not_now_closes_and_asks_no_more() {
     let (root, mut a) = asked("watch-limit-not-now");
     a.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
-    assert!(app_watch_limit::limit_question(&a).is_none() && a.agent.cli().pane().is_none());
+    assert!(
+        app_watch_limit::limit_question(&a).is_none() && query::agent(&a).cli().pane().is_none()
+    );
     a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard {
         folders: 10_474,
         limit: Some(8_192),
@@ -191,7 +193,9 @@ fn a_key_typed_as_the_question_opens_answers_nothing() {
         limit: Some(8_192),
     }));
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-    assert!(app_watch_limit::limit_question(&a).is_some() && a.agent.cli().pane().is_none());
+    assert!(
+        app_watch_limit::limit_question(&a).is_some() && query::agent(&a).cli().pane().is_none()
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -206,11 +210,11 @@ async fn busy_terminals_show_the_command() {
             run: true,
         }));
         wait(&mut a, "the terminal runs its command", |a| {
-            a.agent.cli().busy(i)
+            query::agent(a).cli().busy(i)
         });
     }
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
-    let flash = a.status.view().said.unwrap_or_default();
+    let flash = query::status(&a).view().said.unwrap_or_default();
     assert!(
         flash.contains("run: sudo sysctl -w fs.inotify.max_user_watches=32768"),
         "{flash}"

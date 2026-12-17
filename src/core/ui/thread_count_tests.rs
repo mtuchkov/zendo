@@ -4,12 +4,16 @@
 use super::probe::{agent_text, chat_app, draw, long_app, user_text};
 use super::tests::{press, reference};
 use super::{App, Focus, Item, panel_tail, thread_after, transcript_after};
-use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, selection, step, wake};
+use crate::core::app::new::tests as app_tests;
+use crate::core::app::new::tests::{agent_in, state_in};
+use crate::core::app::query;
+use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selection, step, wake};
+use crate::core::shared::agent as crate_agent;
 use crate::core::transcript::laid::COUNT_BYTES;
 use crate::core::ui::chat_plan::transcript_holds;
 use crate::core::{agent as core_agent, editor, picker, transcript, ui};
+use crate::testing;
 use crate::text::decor::Decor;
-use crate::{agent as crate_agent, testing};
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::time::Duration;
@@ -35,12 +39,15 @@ fn body(app: &App) -> (usize, usize) {
 fn drawn(app: &App, at: At) -> (Vec<String>, usize, usize) {
     let ((w, h), t, key) = (body(app), info::theme(app), info::key(app));
     let hold = transcript_holds(app);
-    let (rows, new) = app
-        .agent
-        .view()
-        .drawn((&key, w), hold, app.agent.threads(), at);
+    let (rows, new) =
+        query::agent(app)
+            .view()
+            .drawn((&key, w), hold, query::agent(app).threads(), at);
     let rows = rows.keyed(&app.keys);
-    let start = app.agent.view().start_rows(&rows, h, hold).min(rows.len());
+    let start = query::agent(app)
+        .view()
+        .start_rows(&rows, h, hold)
+        .min(rows.len());
     (
         rows.window(start..start + h, |row| row.line(t))
             .lines
@@ -75,12 +82,18 @@ fn whole(app: &App, at: At) -> Vec<String> {
 
 /// The items whose count of rows is a guess in the rows of the transcript of the last fit.
 fn guesses(app: &App) -> usize {
-    app.agent.view().rows(app.agent.threads()).guesses()
+    query::agent(app)
+        .view()
+        .rows(query::agent(app).threads())
+        .guesses()
 }
 
 /// The rows of the transcript of the last fit.
 fn rows_len(app: &App) -> usize {
-    app.agent.view().rows(app.agent.threads()).len()
+    query::agent(app)
+        .view()
+        .rows(query::agent(app).threads())
+        .len()
 }
 
 /// The message of the frame that the loop sends before a draw after messages.
@@ -123,7 +136,7 @@ fn act(app: &mut App, act: &'static str, at: At) {
 
 /// The work of the model of the thread of the chat: the items that it laid and counted.
 fn done(app: &App) -> usize {
-    app.agent
+    query::agent(app)
         .threads()
         .get(&info::key(app))
         .map_or(0, |t| t.laid().work().laid + t.laid().work().counted)
@@ -140,7 +153,7 @@ fn work(app: &mut App, f: impl FnOnce(&mut App)) -> usize {
 fn budget(app: &mut App, bytes: usize) {
     let key = info::key(app);
     transcript::update(
-        app.agent.threads_mut(),
+        agent_in(app).threads_mut(),
         transcript::Msg::Budget { key, bytes },
         testing::now(),
     );
@@ -249,7 +262,10 @@ fn a_frame_during_a_replay_costs_a_bounded_part() {
         );
     }
     assert_eq!(
-        app.agent.threads().get(&key).map_or(0, |t| t.items.len()),
+        query::agent(&app)
+            .threads()
+            .get(&key)
+            .map_or(0, |t| t.items.len()),
         1500,
         "the chunks of a message join its item"
     );
@@ -278,7 +294,7 @@ fn the_rows_are_those_of_the_whole_render_once_they_are_counted() {
     }
     let (want, rows, t) = (
         whole(&app, at),
-        app.agent.view().rows(app.agent.threads()),
+        query::agent(&app).view().rows(query::agent(&app).threads()),
         info::theme(&app),
     );
     let got: Vec<String> = rows
@@ -387,8 +403,8 @@ fn a_scrolled_view_keeps_its_rows_while_the_counts_arrive() {
 fn page_up_selects(app: &mut App, at: At, text: impl Fn(&App) -> String) {
     for page in 0..10 {
         let (tr, rows) = (
-            app.agent.view().transcript(),
-            app.agent.view().rows(app.agent.threads()),
+            query::agent(app).view().transcript(),
+            query::agent(app).view().rows(query::agent(app).threads()),
         );
         let above = tr.row_text(tr.cursor().0 - 20, &rows);
         let before = selection::transcript_text(app);
@@ -418,13 +434,14 @@ fn the_cursor_and_a_selection_keep_their_text_while_the_counts_arrive() {
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     assert!(
-        app.agent.view().transcript().on() && app.agent.view().transcript().cursor().0 > 1000,
+        query::agent(&app).view().transcript().on()
+            && query::agent(&app).view().transcript().cursor().0 > 1000,
         "the transcript has the keys, the cursor at its end"
     );
     let text = |app: &App| {
-        app.agent.view().transcript().row_text(
-            app.agent.view().transcript().cursor().0,
-            &app.agent.view().rows(app.agent.threads()),
+        query::agent(app).view().transcript().row_text(
+            query::agent(app).view().transcript().cursor().0,
+            &query::agent(app).view().rows(query::agent(app).threads()),
         )
     };
     act(&mut app, "select", at);
@@ -483,25 +500,28 @@ fn a_jump_to_the_first_row_shows_the_rows_of_the_whole_render() {
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::Tab, at);
     let text = |app: &App| {
-        app.agent.view().transcript().row_text(
-            app.agent.view().transcript().cursor().0,
-            &app.agent.view().rows(app.agent.threads()),
+        query::agent(app).view().transcript().row_text(
+            query::agent(app).view().transcript().cursor().0,
+            &query::agent(app).view().rows(query::agent(app).threads()),
         )
     };
     assert!(
-        app.agent.view().transcript().cursor().0 > 1000,
+        query::agent(&app).view().transcript().cursor().0 > 1000,
         "the cursor at the end"
     );
     act(&mut app, "top", at);
     let want = whole(&app, at);
     assert_eq!(
-        (app.agent.view().transcript().cursor().0, text(&app)),
+        (
+            query::agent(&app).view().transcript().cursor().0,
+            text(&app)
+        ),
         (0, want[0].clone()),
         "the first row of the thread"
     );
     for page in 0..6 {
         act(&mut app, "page_down", at);
-        let row = app.agent.view().transcript().cursor().0;
+        let row = query::agent(&app).view().transcript().cursor().0;
         assert_eq!(
             (row, text(&app)),
             ((page + 1) * 20, want[row].clone()),
@@ -571,7 +591,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
         );
     }
     frame(&mut app, at);
-    let laid = app.agent.threads()[&key].laid();
+    let laid = query::agent(&app).threads()[&key].laid();
     assert!(
         laid.items_in(laid.rows() - 20..laid.rows())
             .all(|i| laid.sure(i)),
@@ -593,7 +613,7 @@ fn a_draw_after_events_of_the_agent_shows_the_end_of_the_whole_render() {
 fn a_view_at_the_end_stays_there_when_its_own_items_get_their_counts() {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = app.agent.threads_mut().entry_in_test(&key);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&key);
     (0..80).for_each(|i| {
         th.push(
             if i % 2 == 0 {
@@ -628,7 +648,7 @@ fn a_draw_with_no_message_leaves_the_sums_of_the_model() {
     press(&mut app, KeyCode::Char('x'), at);
     press(&mut app, KeyCode::PageUp, at);
     let sums = |app: &App| {
-        let rows = app.agent.view().rows(app.agent.threads());
+        let rows = query::agent(app).view().rows(query::agent(app).threads());
         let places: Vec<usize> = (0..rows.len())
             .step_by(97)
             .map(|r| rows.row_of(rows.place_of(r)))
@@ -747,7 +767,7 @@ fn the_screens_of_replayed_questions_with_context_are_the_whole_render() {
 fn a_fit_settles_its_window_in_as_many_rounds_as_it_needs() {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = app.agent.threads_mut().entry_in_test(&key);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&key);
     // A link with a long address: 40 rows by its bytes, one row in its render.
     (0..90).for_each(|i| {
         th.push(
@@ -783,13 +803,12 @@ fn on_a_run(counted: bool) -> (App, At) {
     assert_eq!(guesses(&app) > 300, !counted);
     press(&mut app, KeyCode::Tab, at);
     (0..6).for_each(|_| act(&mut app, "page_up", at));
-    while app
-        .agent
+    while query::agent(&app)
         .view()
         .transcript()
         .step_at(
-            app.agent.view().transcript().cursor().0,
-            &app.agent.view().rows(app.agent.threads()),
+            query::agent(&app).view().transcript().cursor().0,
+            &query::agent(&app).view().rows(query::agent(&app).threads()),
         )
         .is_none()
     {
@@ -799,9 +818,9 @@ fn on_a_run(counted: bool) -> (App, At) {
 }
 
 fn cursor_text(app: &App) -> String {
-    app.agent.view().transcript().row_text(
-        app.agent.view().transcript().cursor().0,
-        &app.agent.view().rows(app.agent.threads()),
+    query::agent(app).view().transcript().row_text(
+        query::agent(app).view().transcript().cursor().0,
+        &query::agent(app).view().rows(query::agent(app).threads()),
     )
 }
 
@@ -841,8 +860,8 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     (0..2).for_each(|_| act(&mut app, "up", at));
     let anchor = |app: &App| {
         let (tr, rows) = (
-            app.agent.view().transcript(),
-            app.agent.view().rows(app.agent.threads()),
+            query::agent(app).view().transcript(),
+            query::agent(app).view().rows(query::agent(app).threads()),
         );
         tr.selection()
             .map(|(a, b)| tr.row_text(a.0.max(b.0), &rows))
@@ -861,8 +880,8 @@ fn bottom_keeps_the_start_of_the_selection_while_the_counts_arrive() {
     step::run(&mut app, |a, c| events::agent_msg(a, c, msg));
     tick(&mut app, at);
     let (tr, rows) = (
-        app.agent.view().transcript(),
-        app.agent.view().rows(app.agent.threads()),
+        query::agent(&app).view().transcript(),
+        query::agent(&app).view().rows(query::agent(&app).threads()),
     );
     let now = tr.selection().map(|(a, _)| tr.row_text(a.0, &rows));
     assert_eq!(now, start, "the row of the start of the selection");
@@ -896,8 +915,10 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
         }
         (0..10).for_each(|_| press(&mut app, KeyCode::PageUp, at));
         let kept = screen(&app, at).0;
-        let other = (app.picker.view().theme + 1) % 2;
-        app.picker.update(picker::Msg::Show(other));
+        let other = (query::picker(&app).view().theme + 1) % 2;
+        step::run(&mut app, |app, cmds| {
+            modes::picker_msg(app, cmds, picker::Msg::Show(other))
+        });
         tick(&mut app, at);
         assert_eq!(screen(&app, at).0, kept, "{fronts} items in front");
     }
@@ -909,7 +930,7 @@ fn budget_work(app: &mut App, w: usize) -> usize {
     let key = info::key(app);
     work(app, |app| {
         drop(transcript::update(
-            app.agent.threads_mut(),
+            agent_in(app).threads_mut(),
             transcript::Msg::Fit { key, width: w },
             testing::now(),
         ))
@@ -931,14 +952,14 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
         budget_work(&mut app, 90) > 3,
         "the next cycle counts its budget"
     );
-    let th = app.agent.threads_mut().entry_in_test(&key);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&key);
     (0..65).for_each(|i| th.push(Item::Agent(agent_text(i)), at.instant));
     assert!(
         (2..=CYCLE).contains(&budget_work(&mut app, 90)),
         "a cycle with 65 new items counts a part of them"
     );
     transcript::update(
-        app.agent.threads_mut(),
+        agent_in(&mut app).threads_mut(),
         transcript::Msg::Text {
             key,
             text: " more".into(),
@@ -958,7 +979,7 @@ fn a_cycle_counts_its_budget_also_after_many_new_items_and_a_stream() {
 fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
     let (mut app, at) = chat_app();
     let key = info::key(&app);
-    let th = app.agent.threads_mut().entry_in_test(&key);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&key);
     (0..1000).for_each(|i| th.push(Item::Info(format!("line {i}")), at.instant));
     budget(&mut app, 0);
     let (fit, settle) = (
@@ -971,23 +992,23 @@ fn the_walk_to_the_next_guess_is_bounded_for_each_cycle() {
             rows: 2..usize::MAX,
         },
     );
-    transcript::update(app.agent.threads_mut(), fit.clone(), at);
-    transcript::update(app.agent.threads_mut(), settle, at);
+    transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
+    transcript::update(agent_in(&mut app).threads_mut(), settle, at);
     let guesses = |app: &App| {
         (0..1000)
-            .filter(|&i| !app.agent.threads()[&key].laid().sure(i))
+            .filter(|&i| !query::agent(app).threads()[&key].laid().sure(i))
             .count()
     };
     assert_eq!(guesses(&app), 1, "the first item is the guess");
     budget(&mut app, COUNT_BYTES);
-    transcript::update(app.agent.threads_mut(), fit.clone(), at);
+    transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
     assert_eq!(
         guesses(&app),
         1,
         "one cycle walks a part of the counted items"
     );
     let cycles = (1..20).find(|_| {
-        transcript::update(app.agent.threads_mut(), fit.clone(), at);
+        transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
         guesses(&app) == 0
     });
     assert!(
@@ -1006,16 +1027,16 @@ fn the_counts_arrive_after_an_item_went_in_front() {
         key: key.clone(),
         width: 90,
     };
-    transcript::update(app.agent.threads_mut(), fit.clone(), at);
+    transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
     let guesses = |app: &App| {
-        (0..app.agent.threads()[&key].items.len())
-            .filter(|&i| !app.agent.threads()[&key].laid().sure(i))
+        (0..query::agent(app).threads()[&key].items.len())
+            .filter(|&i| !query::agent(app).threads()[&key].laid().sure(i))
             .count()
     };
     assert!(guesses(&app) > 150);
     for i in 0..3 {
         transcript::update(
-            app.agent.threads_mut(),
+            agent_in(&mut app).threads_mut(),
             transcript::Msg::Session {
                 key: key.clone(),
                 id: format!("earlier-{i}"),
@@ -1023,10 +1044,10 @@ fn the_counts_arrive_after_an_item_went_in_front() {
             },
             at,
         );
-        transcript::update(app.agent.threads_mut(), fit.clone(), at);
+        transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
     }
     let cycles = (0..400).find(|_| {
-        transcript::update(app.agent.threads_mut(), fit.clone(), at);
+        transcript::update(agent_in(&mut app).threads_mut(), fit.clone(), at);
         guesses(&app) == 0
     });
     assert!(
@@ -1061,7 +1082,7 @@ fn a_draw_settles_no_rows_that_the_model_holds() {
             events::agent_msg(a, c, core_agent::Msg::View(far))
         });
         let sums = |app: &App| {
-            let rows = app.agent.view().rows(app.agent.threads());
+            let rows = query::agent(app).view().rows(query::agent(app).threads());
             (
                 rows.len(),
                 (0..rows.len())
@@ -1109,11 +1130,11 @@ fn a_stream_shows_while_the_transcript_has_the_keys() {
                 .any(|row| row.contains("First new")),
         "the rows wait below the frozen rows: {new}"
     );
-    app.focus = Focus::Note;
+    app_tests::focus_in(&mut app, Focus::Note);
     tick(&mut app, at);
     let at = follow_out(&mut app, at);
     assert!(
-        app.agent.view().transcript().on()
+        query::agent(&app).view().transcript().on()
             && screen(&app, at)
                 .0
                 .iter()
@@ -1148,7 +1169,7 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
     act(&mut app, "select", at);
     (0..3).for_each(|_| act(&mut app, "up", at));
     let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
-    app.focus = Focus::Note;
+    app_tests::focus_in(&mut app, Focus::Note);
     for cycle in 0..60 {
         tick(&mut app, at);
         assert_eq!(
@@ -1170,11 +1191,11 @@ fn the_cursor_keeps_its_text_while_the_focus_is_away() {
         }
     }
     assert!(
-        app.agent.view().transcript().on() && guesses(&app) < 300,
+        query::agent(&app).view().transcript().on() && guesses(&app) < 300,
         "counts arrived meanwhile: {} guesses",
         guesses(&app)
     );
-    app.focus = Focus::Claude;
+    app_tests::focus_in(&mut app, Focus::Claude);
     tick(&mut app, at);
     assert_eq!(
         (cursor_text(&app), selection::transcript_text(&mut app)),
@@ -1196,7 +1217,7 @@ fn the_cursor_keeps_its_text_through_events_that_move_its_rows() {
     act(&mut app, "select", at);
     (0..2).for_each(|_| act(&mut app, "up", at));
     let (cursor, selected) = (cursor_text(&app), selection::transcript_text(&mut app));
-    app.focus = Focus::Note;
+    app_tests::focus_in(&mut app, Focus::Note);
     tick(&mut app, at);
     let step = transcript::Msg::Step {
         key: key.clone(),
@@ -1231,7 +1252,7 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
     let key = info::key(&app);
     let spare = 400;
     transcript::update(
-        app.agent.threads_mut(),
+        agent_in(&mut app).threads_mut(),
         transcript::Msg::Spare { key, rows: spare },
         at,
     );
@@ -1241,10 +1262,16 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
     let mut most = 0;
     for _ in 0..150 {
         act(&mut app, "page_up", at);
-        most = most.max(app.agent.view().rows(app.agent.threads()).held());
+        most = most.max(
+            query::agent(&app)
+                .view()
+                .rows(query::agent(&app).threads())
+                .held(),
+        );
     }
     assert!(
-        rows_len(&app) > 0 && app.agent.view().transcript().cursor().0 < rows_len(&app) - 2500,
+        rows_len(&app) > 0
+            && query::agent(&app).view().transcript().cursor().0 < rows_len(&app) - 2500,
         "the cursor read 3,000 rows"
     );
     assert!(
@@ -1260,12 +1287,12 @@ fn the_frozen_rows_keep_the_limit_of_memory() {
 fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     let (mut app, at) = long_app(300);
     let keys = [0, 1].map(transcript::session_key);
-    let th = app.agent.threads_mut().entry_in_test(&keys[1]);
+    let th = agent_in(&mut app).threads_mut().entry_in_test(&keys[1]);
     (0..300).for_each(|i| th.push(super::probe::item(i, at.instant), at.instant));
     let spare = 1000;
     keys.iter().for_each(|key| {
         drop(transcript::update(
-            app.agent.threads_mut(),
+            agent_in(&mut app).threads_mut(),
             transcript::Msg::Spare {
                 key: key.clone(),
                 rows: spare,
@@ -1276,13 +1303,13 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
     let h = body(&app).1;
     let held = |app: &App| {
         keys.iter()
-            .filter_map(|k| app.agent.threads().get(k))
+            .filter_map(|k| query::agent(app).threads().get(k))
             .map(|t| t.laid().held())
             .sum::<usize>()
     };
     let (mut most, mut each) = (0, [0; 2]);
     for round in 0..4 {
-        app.state.session = round % 2;
+        state_in(&mut app).session = round % 2;
         tick(&mut app, at);
         for _ in 0..30 {
             let scroll = core_agent::Msg::View(ViewMsg::Scroll { up: true, n: 100 });
@@ -1290,7 +1317,7 @@ fn the_threads_shown_in_turn_keep_one_limit_of_memory() {
             tick(&mut app, at);
             most = most.max(held(&app));
             each[round % 2] =
-                each[round % 2].max(app.agent.threads()[&keys[round % 2]].laid().held());
+                each[round % 2].max(query::agent(&app).threads()[&keys[round % 2]].laid().held());
         }
     }
     assert!(

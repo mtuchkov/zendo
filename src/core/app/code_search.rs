@@ -7,7 +7,7 @@
 use super::{App, Commands, Focus, Overlay};
 use crate::core::app::{code_nav, find, info, lsp};
 use crate::core::lsp::{Other, Want};
-use crate::lsp::client::{Answer, Kind, Place as Found, Symbol};
+use crate::core::shared::lsp::client::{Answer, Kind, Place as Found, Symbol};
 use std::path::PathBuf;
 
 /// The places of an answer of the kind `kind` about the name `name` show in the Symbols tab of the

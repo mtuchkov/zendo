@@ -2,7 +2,7 @@
 //! a `×` to stop each process, and under `⏷` the list of all of them (docs/zendo/background.md:
 //! BG-1, BG-3; docs/zendo/background-line.md: BG-8, BG-11, BG-12).
 use super::{Background, Bg, ran, since};
-use crate::procs;
+use crate::core::shared::procs;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;

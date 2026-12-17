@@ -108,7 +108,7 @@ fn the_reads_of_a_document_wait_for_a_write_of_zendo() {
     fs::write(&file, "# a\n").unwrap();
     let reads: Vec<Box<dyn Fn() -> String + Send>> = vec![
         Box::new({ let (file, locks) = (file.clone(), locks.clone()); move || read(&locks, &Source::File(file.clone())).unwrap() }),
-        Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || notes::Store::new(root.clone(), root.join("notes")).load_all(&locks).unwrap()[0].body().to_string() }),
+        Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || notes::load_all(&root.join("notes"), &locks).unwrap()[0].body().to_string() }),
         Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || recap_input(&root, &locks, &[("notes/a.md".into(), None)], false, hash).unwrap().text }),
         Box::new({ let (root, locks) = (root.clone(), locks.clone()); move || changed_files(&root, &locks, &[("notes/a.md".into(), hash("half"))]).len().to_string() }),
     ];

@@ -1,11 +1,11 @@
 //! A selection that starts in a table with box borders keeps to the columns (PANES-34): the keys of
 //! read mode and the mouse.
-
 use crate::common;
 use common::{app, draw, key, repo};
 use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use std::fs;
 use std::time::Duration;
+use zendo::core::app::query;
 use zendo::core::app::{Focus, fit, info};
 use zendo::core::editor;
 use zendo::core::editor::read;
@@ -135,16 +135,16 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
         a.input_at(held);
         key(&mut a, KeyCode::Char('l'));
     }
-    let one = a
-        .docs
+    let one = query::docs(&a)
         .writer()
         .view()
         .table(&fit::shown(&a, editor::Pass::Front).text)
         .expect("a selection in the table")
         .cols;
-    let row = fit::shown(&a, editor::Pass::Front).text[a.docs.writer().view().row()].clone();
+    let row =
+        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()].clone();
     assert_eq!(
-        row.chars().nth(a.docs.writer().view().col() + 1),
+        row.chars().nth(query::docs(&a).writer().view().col() + 1),
         Some('│'),
         "the cursor stops before the line: {row}"
     );
@@ -152,8 +152,7 @@ fn the_keys_stop_at_the_edge_of_a_cell_and_two_quick_presses_go_on() {
     // quick press.
     a.input_at(held + Duration::from_millis(150));
     key(&mut a, KeyCode::Char('l'));
-    let two = a
-        .docs
+    let two = query::docs(&a)
         .writer()
         .view()
         .table(&fit::shown(&a, editor::Pass::Front).text)
@@ -213,7 +212,7 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     let ctx = chip.context.clone().unwrap_or_default();
     assert!(ctx.contains(NOTE) && ctx.contains("> Before the"), "{ctx}");
     assert!(
-        a.agent.view().shown() && a.focus == Focus::Claude,
+        query::agent(&a).view().shown() && query::focus(&a) == Focus::Claude,
         "the focus goes to the input"
     );
     let _ = fs::remove_dir_all(&root);

@@ -9,11 +9,12 @@ use ratatui::crossterm::event::{
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs, step};
+use zendo::core::app::query;
+use zendo::core::app::{Cmd, Focus, Mode, Msg, SafeCmd, Task, Ticket, fit, note_tabs};
 use zendo::core::editor::read;
 use zendo::core::link_open::{Cmd as LinkCmd, News, NoLink, Opening};
+use zendo::core::shared::disk::Source;
 use zendo::core::{app as core_app, docs, editor, writes};
-use zendo::docs::disk;
 use zendo::runtime::Driver as App;
 use zendo::runtime::clock;
 
@@ -74,7 +75,7 @@ fn tabs(a: &App) -> (Vec<String>, usize) {
 }
 
 fn current(a: &App) -> String {
-    a.docs
+    query::docs(a)
         .library_view()
         .current
         .map(|p| p.display().to_string())
@@ -82,16 +83,13 @@ fn current(a: &App) -> String {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 /// A key whose commands the executor still works on: they are done with the next step.
 fn key_not_done_yet(a: &mut App, key: KeyEvent) {
-    a.alone(|app, cmds| {
-        step::update(app, Msg::Key(key), clock::now())
-            .into_iter()
-            .for_each(|c| cmds.push(c))
-    });
+    let at = a.now();
+    a.send_waiting_at(Msg::Key(key), at);
 }
 
 // TABS-3: a key of an agent session, as the user presses it. The session that the user
@@ -105,7 +103,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(8));
     a.tick();
-    assert_eq!(a.state.session, 2);
+    assert_eq!(query::state(&a).session, 2);
     a.focus_on(Focus::Tree);
     a.open_file(root.join("docs/c.md"));
     a.tick();
@@ -117,7 +115,7 @@ async fn a_session_key_keeps_the_tabs_of_the_session() {
     after_a_pause(&mut a, Duration::from_millis(300));
     key(&mut a, KeyCode::F(6));
     a.tick();
-    assert_eq!(a.state.session, 0);
+    assert_eq!(query::state(&a).session, 0);
     assert_eq!(
         tabs(&a),
         (vec!["docs/a.md".into(), "docs/b.md".into()], 1),
@@ -136,14 +134,14 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     let mut a = on_a(&root);
     click(&mut a, "docs/b.md", 2, KeyModifiers::CONTROL);
     key(&mut a, KeyCode::Char('i'));
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     typ(&mut a, "zz");
     let cmds = a.commands_of(
         Msg::Key(KeyEvent::new(KeyCode::Char(','), KeyModifiers::ALT)),
         clock::now(),
     );
     assert_eq!(
-        (a.docs.writer().mode(), tabs(&a).1),
+        (query::docs(&a).writer().mode(), tabs(&a).1),
         (Mode::Read, 0),
         "the tab changed in the step of the key"
     );
@@ -173,7 +171,7 @@ async fn a_key_after_the_tab_key_goes_into_the_document_of_the_new_tab() {
     a.tick();
     assert!(current(&a).ends_with("docs/a.md"), "{}", current(&a));
     assert!(
-        a.docs.writer().editor().text().contains('q'),
+        query::docs(&a).writer().editor().text().contains('q'),
         "the key is in the text of the new tab"
     );
     let b = fs::read_to_string(root.join("docs/b.md")).unwrap();
@@ -247,7 +245,7 @@ async fn a_late_answer_of_no_link_starts_no_write_mode() {
         opening: None,
     }));
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Read,
         "the late answer started write mode on {}",
         current(&a)
@@ -295,7 +293,7 @@ async fn the_way_back_survives_a_new_width() {
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        fit::shown(a, editor::Pass::Front).text[a.docs.writer().view().row()]
+        fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().view().row()]
             .trim()
             .to_string()
     };
@@ -361,7 +359,7 @@ async fn enter_on_plain_words_asks_for_nothing() {
             .any(|c| matches!(c, Cmd::LinkOpen(LinkCmd::Find { .. }))),
         "{cmds:?}"
     );
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -391,7 +389,7 @@ async fn a_web_address_is_a_command_and_its_failure_is_said() {
         "{cmds:?}"
     );
     assert_eq!(
-        a.docs.writer().mode(),
+        query::docs(&a).writer().mode(),
         Mode::Read,
         "a web address starts no write mode"
     );
@@ -523,24 +521,27 @@ async fn the_last_document_waits_for_the_screen_to_follow_the_session() {
         clock::at(at),
     );
     a.commands_of(Msg::Tick, clock::at(at + Duration::from_millis(400)));
-    assert_eq!(a.state.session, 2);
+    assert_eq!(query::state(&a).session, 2);
     assert!(
-        a.docs.follows(),
+        query::docs(&a).follows(),
         "the screen has not followed the session yet"
     );
     assert!(
-        !a.state.session_docs.contains_key(&2),
+        !query::state(&a).session_docs.contains_key(&2),
         "session 2 has no last document yet"
     );
     assert!(
-        a.docs.tabs(2).is_none_or(|t| t.docs().is_empty()),
+        query::docs(&a).tabs(2).is_none_or(|t| t.docs().is_empty()),
         "and no tab"
     );
     // FAIL-1: the look of the key got no answer; the next look of the disk source, which looks
     // each second, ends the wait, and the session gets the document on the screen.
     a.look();
     a.tick();
-    assert!(!a.docs.follows(), "the look of the source ends the wait");
+    assert!(
+        !query::docs(&a).follows(),
+        "the look of the source ends the wait"
+    );
     assert_eq!(tabs(&a).0, ["docs/a.md"]);
     let _ = fs::remove_dir_all(&root);
 }
@@ -571,7 +572,7 @@ async fn a_tab_of_a_file_that_is_not_utf8_is_here() {
         matches!(
             asks[..],
             [Cmd::Read {
-                source: disk::Source::IsFile(_),
+                source: Source::IsFile(_),
                 ..
             }]
         ),

@@ -21,22 +21,22 @@
 //! `.gitignore` of the checkout and of each folder down to each file, the exclude file of git,
 //! `.gitmodules` and the global gitignore. The look of the core stamps them, and an edit of one
 //! asks again, also while the tree does not show (TABS-22).
-use crate::core::app::{Msg, Ticket};
+use crate::core::app::Ticket;
 use crate::core::tabs::whose::{Facts, Files, Nested};
-use crate::core::app::version::lexical;
+use crate::text::paths::lexical;
 use std::path::{Path, PathBuf};
 use crate::core::tabs;
 use ignore::gitignore;
 use std::fs;
 use std::collections::BTreeSet;
 
-/// The answer to the question `ticket` of the tabs of agent session `session`, which goes to the
-/// tabs through the docs group (COMP-6).
+/// The answer to the question `ticket` of the tabs of agent session `session`: the news of the tabs,
+/// which `perform` gives to the docs group (COMP-6).
 /// `global`: the global gitignore of the user counts, as the context of the runtime says.
-pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> Msg {
+pub(super) fn perform(session: usize, ticket: Ticket, files: Files, global: bool) -> tabs::News {
     let facts = files.tabs.iter().map(|(_, file)| facts(&files.checkout, file, global)).collect();
     let rules = rules(&files.checkout, files.tabs.iter().map(|(_, file)| file), global);
-    Msg::docs(tabs::News::Whose { session, ticket, files, facts, rules })
+    tabs::News::Whose { session, ticket, files, facts, rules }
 }
 
 /// The files of the rules of git that the facts of `files` in `checkout` depend on, there or

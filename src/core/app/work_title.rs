@@ -1,12 +1,13 @@
 //! The title of a new note in the float, joined with the app: the parent of the titles component
 //! (`crate::core::titles`) asks the agent or its API, and writes the title into the float or the
 //! file (COMP-7, docs/zendo/float-title.md).
-use super::{App, Local, RECAP_PREFIX, RecapJob, state};
+use super::{App, Local, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
 use crate::core::link::Question;
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::core::{agent, app, docs, editor, jobs, meta};
-use crate::docs::notes;
+use crate::text::fnv;
+use crate::text::note_names;
 use chrono::DateTime;
 use std::path::{Path, PathBuf};
 
@@ -164,7 +165,7 @@ fn send_title(
         cmds,
         agent::Msg::Jobs(jobs::Msg::Start(Box::new(RecapJob {
             rel,
-            hash: state::hash(&text),
+            hash: fnv::hash(&text),
             text,
             title: Some(job),
             ..RecapJob::default()
@@ -268,7 +269,7 @@ fn name_by_title(app: &mut App, cmds: &mut Commands, path: &Path, title: &str) -
         .get(..10)
         .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
         .unwrap_or_else(|| app.now.today());
-    let slug = Some(notes::slug(title))
+    let slug = Some(note_names::slug(title))
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "note".to_string());
     if dir.join(format!("{}-{slug}.md", date.format("%Y-%m-%d"))) == path {

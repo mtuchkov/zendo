@@ -9,6 +9,7 @@ use super::{
     App, Block, Clear, Color, Frame, Line, Paragraph, Rect, Span, Style, Theme, UnicodeWidthStr,
     markdown,
 };
+use crate::core::app::query;
 use crate::core::app::{conflict, info};
 use crate::core::conflicts;
 use crate::core::conflicts::Row;
@@ -68,7 +69,7 @@ fn want(words: usize, n: usize, explanation: usize, button: bool) -> usize {
 /// free, so that its words always show, and after a failure also the button that asks again
 /// (A7R-30, FAIL-1).
 fn offers(app: &App, t: &Theme, area: Rect) -> bool {
-    let view = app.docs.conflicts_view();
+    let view = query::docs(app).conflicts_view();
     if !view.can_explain {
         return false;
     }
@@ -86,7 +87,7 @@ fn offers(app: &App, t: &Theme, area: Rect) -> bool {
 pub(super) fn conflict_rect(app: &App, t: &Theme, area: Rect) -> Rect {
     let w = WIDTH.min(area.width);
     let (words, explanation) = texts(app, t, w);
-    let n = app.docs.conflicts_view().rows.len();
+    let n = query::docs(app).conflicts_view().rows.len();
     let want = want(words.len(), n, explanation.len(), offers(app, t, area));
     super::layers::centered(area, w, (want as u16).min(area.height))
 }
@@ -141,9 +142,9 @@ fn split(words: usize, height: usize, n: usize, told: usize, explain: bool) -> S
 
 /// The rows of the question on the screen as it is now.
 fn split_now(app: &App, t: &Theme, r: Rect) -> Split {
-    let n = app.docs.conflicts_view().rows.len();
+    let n = query::docs(app).conflicts_view().rows.len();
     let (words, explanation) = texts(app, t, r.width);
-    let screen = Rect::new(0, 0, app.screen.width, app.screen.height);
+    let screen = Rect::new(0, 0, query::screen(app).width, query::screen(app).height);
     split(
         words.len(),
         r.height.saturating_sub(2) as usize,
@@ -163,7 +164,7 @@ pub(crate) fn conflict_list_room(app: &App) -> usize {
         conflict_rect(
             app,
             &t,
-            Rect::new(0, 0, app.screen.width, app.screen.height),
+            Rect::new(0, 0, query::screen(app).width, query::screen(app).height),
         ),
     )
     .list
@@ -186,7 +187,7 @@ pub(super) fn draw_conflict(
         .style(Style::new().bg(t.panel));
     let inner = block.inner(r);
     f.render_widget(block, r);
-    let view = app.docs.conflicts_view();
+    let view = query::docs(app).conflicts_view();
     let (mut lines, explanation) = texts(app, t, r.width);
     let split = split_now(app, t, r);
     lines.truncate(split.words);

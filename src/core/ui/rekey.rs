@@ -2,6 +2,7 @@
 //! the help (docs/zendo/panes/key-change.md, REKEY-1, REKEY-26).
 use super::{App, Cache, Frame, Rect, Span, Style, Theme, UnicodeWidthStr};
 use crate::core::app::info;
+use crate::core::app::query;
 use crate::core::rekey::{KeyTarget, Look};
 use crate::keys::{KEYS_APART, KeySeq, Pane};
 use ratatui::crossterm::event::KeyCode;
@@ -78,7 +79,7 @@ pub(super) fn help_keys(
             height: 1,
         };
         targets.extend(target(pane, action, Some(k), rect));
-        let on = app.rekey.view().button
+        let on = query::rekey(app).view().button
             == Some(KeyTarget {
                 pane,
                 action,
@@ -100,7 +101,7 @@ pub(super) fn help_keys(
 
 /// The area of the key float in the middle of `area`: 70 chars wide, as high as its lines.
 pub(super) fn key_float_rect(app: &App, area: Rect) -> Rect {
-    super::layers::centered(area, 70, app.rekey.view().rows + 2)
+    super::layers::centered(area, 70, query::rekey(app).view().rows + 2)
 }
 
 /// The key float in the area `r` of its layer, over everything (REKEY-2, REKEY-3, REKEY-11,
@@ -117,8 +118,6 @@ pub(crate) fn draw_key_float(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
         panel: t.panel,
     };
     let names = info::names(app);
-    let buttons = app
-        .rekey
-        .draw(f, r, &look, &app.keys, &names, fr.now().instant);
+    let buttons = query::rekey(app).draw(f, r, &look, &app.keys, &names, fr.now().instant);
     fr.float_buttons.extend(buttons);
 }

@@ -1,6 +1,7 @@
 //! A rename of a document that is open: what the document has follows it to the new name.
 
 use crate::common;
+use crate::common::file_act;
 
 use common::{app, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
@@ -8,8 +9,10 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
-use zendo::core::app::{Focus, Mode, SafeCmd, files};
-use zendo::core::{app as core_app, docs, library, writes};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Mode, SafeCmd};
+
+use zendo::core::{app as core_app, docs, writes};
 use zendo::runtime::{Driver as App, perform as runtime_perform};
 
 const A: &str = "docs/notes/2026-11-20-a.md";
@@ -17,12 +20,7 @@ const Z: &str = "docs/notes/2026-11-20-z.md";
 
 /// The rename of the file tree: the question, the new name, `enter`.
 fn rename(a: &mut App, rel: &str, name: &str) {
-    a.files(library::Msg::FileAct {
-        rel: Some(rel.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
+    file_act(a, rel, 'r');
     for _ in 0..60 {
         key(a, KeyCode::Backspace);
     }
@@ -48,10 +46,10 @@ async fn a_rename_while_the_editor_holds_the_document() {
     let root = repo("rename-open", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
-    assert_eq!(a.docs.writer().mode(), Mode::Write);
+    assert_eq!(query::docs(&a).writer().mode(), Mode::Write);
     rename(&mut a, A, "2026-11-20-z.md");
     a.focus_on(Focus::Note);
     typ(&mut a, "two ");
@@ -73,9 +71,9 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     let root = repo("rename-visit", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "edit ");
-    a.step(files::finish_write);
+    key(&mut a, KeyCode::Esc);
     a.tick();
     rename(&mut a, A, "2026-11-20-z.md");
     a.look();
@@ -84,11 +82,10 @@ async fn the_visit_of_a_renamed_document_goes_with_it() {
     a.open_file(root.join("no-such-file.md"));
     a.tick();
     assert!(
-        !a.state.files.contains_key(A),
+        !query::state(&a).files.contains_key(A),
         "no facts under the name that is free"
     );
-    let facts = a
-        .state
+    let facts = query::state(&a)
         .files
         .get(Z)
         .expect("the facts of the visit under the new name");
@@ -118,19 +115,15 @@ async fn an_autosave_between_the_move_and_its_answer_goes_to_the_new_name() {
     let root = repo("rename-race", &[(A, "# A\n\nfirst\n")]);
     let mut a = app(&root);
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     a.tick();
     typ(&mut a, "two ");
+    file_act(&mut a, A, 'r');
+    // The times of the steps start after the question of the tree.
     let start = Instant::now();
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
-    a.files(library::Msg::FileAct {
-        rel: Some(A.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
     a.commands_of(Msg::Tick, at(0));
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60)
@@ -191,12 +184,15 @@ async fn a_refused_rename_leaves_the_editor_on_the_old_name() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     rename(&mut a, A, "2026-11-20-z.md");
     assert_eq!(
-        (a.docs.writer().path(), a.docs.library_view().current),
+        (
+            query::docs(&a).writer().path(),
+            query::docs(&a).library_view().current
+        ),
         (Some(&root.join(A)), Some(&root.join(A))),
         "the editor and the document stay"
     );
@@ -272,20 +268,16 @@ async fn an_autosave_before_a_refused_rename_keeps_the_text() {
     let mut a = app(&root);
     a.open_file(root.join(A));
     a.focus_on(Focus::Note);
-    a.step(|app, cmds| files::start_write(app, cmds, false));
+    key(&mut a, KeyCode::Char('i'));
     typ(&mut a, "one ");
     a.save();
     a.tick();
     typ(&mut a, "two ");
+    let context = Context::new(root.clone());
+    file_act(&mut a, A, 'r');
+    // The times of the steps start after the question of the tree.
     let start = Instant::now();
     let at = |ms: u64| clock::at(start + Duration::from_millis(ms));
-    let context = Context::new(root.clone());
-    a.files(library::Msg::FileAct {
-        rel: Some(A.into()),
-        what: 'r',
-        works: false,
-        at: String::new(),
-    });
     a.commands_of(Msg::Tick, at(0));
     let press = |code| Msg::Key(KeyEvent::new(code, KeyModifiers::NONE));
     let mut commands: Vec<Cmd> = (0..60)

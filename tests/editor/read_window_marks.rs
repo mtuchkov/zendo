@@ -9,7 +9,8 @@ use ratatui::buffer::Buffer;
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
-use zendo::core::app::{Focus, Msg, events, fit};
+use zendo::core::app::query;
+use zendo::core::app::{Focus, Msg, fit};
 use zendo::core::editor::read;
 use zendo::core::{agent, editor, jobs, reviews};
 use zendo::runtime::Driver;
@@ -69,7 +70,7 @@ async fn the_line_numbers_of_a_code_file_far_down() {
     let code: String = (0..600).map(|i| format!("fn f{i}() {{}}\n")).collect();
     let (root, mut a) = open("marks-gutter", &[("src/x.rs", &code)], "src/x.rs");
     until(&mut a, "the blocks of the document", |a| {
-        a.docs
+        query::docs(a)
             .writer()
             .document()
             .is_some_and(|d| d.kept().block_count() > 1)
@@ -122,7 +123,8 @@ async fn a_confusing_line_far_down_is_marked_on_its_row() {
         failed: None,
         at: chrono::Local::now(),
     };
-    a.step(|app, cmds| events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Reviews(done))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(done)));
+
     place_on(&mut a, "paragraph 210");
     let (rows, buf) = frame(&mut a, 100, 40);
     let y = rows

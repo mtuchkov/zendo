@@ -1,13 +1,15 @@
 //! The journal worker of the message board (ADR 0021, COMP-6): one thread that the runtime owns.
 //! It keeps the place in the journal, takes the asks of the board one batch at a time (the
 //! first ask that comes, and each ask that came while the last batch ran), and sends the lines of
-//! the journal in their order and the answer of each ask with its ticket (TICKET-1).
+//! the journal in their order and the answer of each ask with its ticket (TICKET-1), through the
+//! sink of the board link (ADR 0043).
 use std::sync::mpsc;
 use std::time::Instant;
 
 use super::perform_board::Cursor;
+use super::sink::Sink;
 use crate::core::app::Msg;
-use crate::core::board_link::Cmd as Ask;
+use crate::core::board_link::{Cmd as Ask, Msg as Link};
 use std::iter;
 use std::thread::Builder;
 
@@ -19,17 +21,34 @@ pub(super) struct JournalWorker {
 }
 
 impl JournalWorker {
-    /// The worker on the journal, which tells its messages with `tell`.
-    pub(super) fn start(tell: impl Fn(Msg) + Send + 'static) -> Self {
-        Self::start_with(tell, Cursor::default())
+    /// The worker on the journal, which tells the messages of the board link into `sink`, and
+    /// the failure of a batch that panicked into the queue of `sink` (COMMAND-10).
+    pub(super) fn start(sink: Sink<Link>) -> Self {
+        let guard = sink.queue().clone();
+        let tell = move |link| {
+            sink.send(link);
+        };
+        Self::start_with(
+            tell,
+            move |failure| drop(guard.send(failure)),
+            Cursor::default(),
+        )
     }
 
-    pub(super) fn start_with(tell: impl Fn(Msg) + Send + 'static, mut cursor: Cursor) -> Self {
+    /// The worker with the `cursor` of a test, which tells the messages of the board link with
+    /// `tell` and the failure of the guard with `fail`, after the messages of its batch.
+    pub(super) fn start_with(
+        tell: impl Fn(Link) + Send + 'static,
+        fail: impl Fn(Msg) + Send + 'static,
+        mut cursor: Cursor,
+    ) -> Self {
         let (asks, waiting) = mpsc::channel();
         let (end, ended) = mpsc::channel();
         let run = move || {
             while let Some(batch) = next_batch(&waiting) {
-                cursor.batch(batch).into_iter().for_each(&tell);
+                let (links, failure) = cursor.batch(batch);
+                links.into_iter().for_each(&tell);
+                failure.into_iter().for_each(&fail);
             }
             let _ = end.send(());
         };

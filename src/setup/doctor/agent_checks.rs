@@ -44,7 +44,7 @@ pub(super) fn check_adapter(cmd: &str, source: Source, env: &BTreeMap<String, St
     if source == Source::Installed
         && let Some(p) = config::Profile::by_kind(kind)
     {
-        match p.installed_version() {
+        match config::profile::installed_version(p) {
             Some(v) if v == p.version => o.ok("adapter", format!("{}@{v}", p.package)),
             Some(v) => {
                 o.warn("adapter", format!("{}@{v}; zendo expects {}", p.package, p.version));

@@ -1,6 +1,8 @@
 //! The tools of the board in the MCP server `zendo` (BOARD-1, BOARD-4 to BOARD-12, BOARD-26).
 
-use super::{Event, Journal, Kind, Msg, State, Status, inbox, inbox_of, new_id, owner_of};
+use super::{Journal, new_id};
+use crate::core::shared::board::{Event, Kind, Msg, State, Status};
+use crate::text::session_ids::{self as ids, inbox, inbox_of, owner_of};
 use serde_json::{Value, json};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -45,7 +47,7 @@ pub fn call(ctx: &Ctx, name: &str, a: &Value) -> Option<Out> {
             a["session"]
                 .as_u64()
                 .map(|n| n as usize)
-                .or_else(|| a["session"].as_str().and_then(super::ids::parse)),
+                .or_else(|| a["session"].as_str().and_then(ids::parse)),
         ),
         "leave" => leave(ctx, s("channel")),
         other => return super::tools_posts::call(ctx, other, a),
@@ -65,7 +67,7 @@ pub(super) fn write(
 
 /// The result of an initiation: its id and the command that waits for its response (BOARD-26).
 fn sent(ctx: &Ctx, id: &str) -> Value {
-    json!({ "id": id, "wait": format!("{} board watch --session {} --for {id}", ctx.exe, super::ids::show(ctx.session)) })
+    json!({ "id": id, "wait": format!("{} board watch --session {} --for {id}", ctx.exe, ids::show(ctx.session)) })
 }
 
 fn initiate(
@@ -200,7 +202,7 @@ fn check_response(st: &State, m: &Msg, s: usize, status: Option<Status>) -> Resu
 /// `invite`: the owner adds a session to its channel (BOARD-8).
 fn invite(ctx: &Ctx, channel: Option<&str>, session: Option<usize>) -> Out {
     let session = session
-        .filter(|n| super::ids::known(*n) && *n != ctx.session)
+        .filter(|n| ids::known(*n) && *n != ctx.session)
         .ok_or("session is one of the other sessions")?;
     write(ctx, |st| {
         let ch = st

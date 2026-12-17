@@ -2,14 +2,16 @@
 use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::core::app::BoardAsk;
 use crate::core::app::SafeCmd;
+use crate::core::shared::find_grep::{Ask, Out};
+use crate::core::shared::session;
+use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};
 use crate::core::{agent, board_link, docs, find, terms_io, tree};
-use crate::docs::grep::{Ask, Out};
 use crate::keys::Pane;
 use crate::runtime::board_worker::JournalWorker;
 use crate::runtime::{perform_board, test_folder};
-use crate::telemetry::Trigger;
+use crate::telemetry;
 use crate::testing::waits;
-use crate::{session, telemetry};
+use crate::text::terminal;
 use std::sync::mpsc as std_sync_mpsc;
 use std::time::Instant;
 use std::{env, fs, iter, thread};
@@ -21,9 +23,9 @@ fn worker(ask: WorkerCmd) -> Cmd {
 }
 
 /// What the worker sent, in the news of the find panel.
-fn found(msg: Msg) -> Option<Out> {
-    match msg {
-        Msg::Docs(docs::News::Find(find::News::Found(out))) => Some(out),
+fn found(news: find::News) -> Option<Out> {
+    match news {
+        find::News::Found(out) => Some(out),
         _ => None,
     }
 }
@@ -39,7 +41,8 @@ fn a_find_command_goes_to_the_find_service() {
     fs::write(root.join("docs/a.md"), "# A\n\nneedle\n").unwrap();
     let (sink, _inbox) = tokio_sync_mpsc::unbounded_channel();
     let mut services = Services::new(sink, root.join("locks"));
-    assert!(services.poll().is_empty(), "no service runs yet");
+    let (finds, terms) = services.poll();
+    assert!(finds.is_empty() && terms.is_none(), "no service runs yet");
     let other = Cmd::docs(tree::Cmd::LoadStructure { root: root.clone() });
     assert!(matches!(
         services.take(other),
@@ -88,8 +91,8 @@ fn a_find_command_goes_to_the_find_service() {
     let _ = fs::remove_dir_all(&root);
 }
 
-fn event() -> telemetry::Event {
-    telemetry::Event {
+fn event() -> shared_telemetry::Event {
+    shared_telemetry::Event {
         at: chrono::Utc::now(),
         pane: Pane::Global,
         action: "quit",
@@ -182,7 +185,7 @@ async fn a_program_that_does_not_start_says_so() {
     let session = inbox.try_recv().ok();
     let _ = fs::remove_dir_all(&root);
     assert!(
-        matches!(failed(&told), Some((n, error)) if n == session::shell(0) && !error.is_empty()),
+        matches!(failed(&told), Some((n, error)) if n == terminal::shell(0) && !error.is_empty()),
         "{told:?}"
     );
     assert!(
@@ -228,6 +231,7 @@ fn an_ask_of_the_board_that_waits_does_not_hold_the_last_write_of_the_telemetry(
         perform_board::ask(dir, ask)
     });
     services.journal = Some(JournalWorker::start_with(
+        |_| {},
         |_| {},
         perform_board::Cursor::with(does),
     ));
@@ -275,3 +279,11 @@ async fn a_copy_goes_to_the_worker_of_the_copies() {
         "{answer:?}"
     );
 }
+
+// ADR 0043, COMP-6: the services answer with the news of the owner, the terminals and the find
+// panel; the executor and the driver wrap it once as it enters the loop.
+const _: fn(&mut Services, u64) -> terms_io::News = Services::tell_terms;
+const _: fn(&mut Services) -> Option<terms_io::News> = Services::screens;
+const _: fn(&mut Services) -> Option<terms_io::News> = Services::term_news;
+const _: fn(&mut Services) -> (Vec<find::News>, Option<terms_io::News>) = Services::poll;
+const _: fn(&mut Services, Duration) -> Option<find::News> = Services::wait;

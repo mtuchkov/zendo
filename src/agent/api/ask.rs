@@ -6,9 +6,9 @@ use chrono::{DateTime, Local};
 use base64::engine::general_purpose::STANDARD;
 use std::fs;
 
-/// What a question asks for.
+/// What a request to the light model asks for: the request of the API, not a question of the user.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Question {
+pub enum LightAsk {
     /// The name of agent session `n`, whose Claude session is `id` (NAMES-1).
     Name { n: usize, id: String },
     /// The name of the pasted image at this path (CLAUDE-37).
@@ -28,7 +28,7 @@ const NAMES: &str = "You name things. Answer with the few words that the user as
 /// The system prompt of the explanation of lost changes (WRITE-20).
 const EXPLAIN: &str = "You explain the differences between two versions of a note to its author. Answer in at most three short sentences of plain text, and nothing else.";
 
-impl Question {
+impl LightAsk {
     /// The system prompt of the question, in place of the one of Claude Code.
     pub fn system(&self) -> &'static str {
         match self {
@@ -39,11 +39,11 @@ impl Question {
 }
 
 /// A question and the text of its answer, or the error.
-pub type Answer = (Question, Result<String, String>);
+pub type Answer = (LightAsk, Result<String, String>);
 
 /// The question `question` to `api` through `claude -p`, with its system prompt: the text of the
 /// answer, or the error (NAMES-21).
-pub fn ask(api: &Api, question: &Question, prompt: &str, image: Option<&Path>) -> Result<String, String> {
+pub fn ask(api: &Api, question: &LightAsk, prompt: &str, image: Option<&Path>) -> Result<String, String> {
     let image = image.map(read_image).transpose()?;
     cli::ask(api, question.system(), prompt, image.as_ref())
 }

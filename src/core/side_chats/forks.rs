@@ -3,7 +3,7 @@
 //! what the answer about an edit of a fork does; the parent goes on with the action that waits for
 //! each other answer, by the ticket of its question (TICKET-1).
 use super::{FORK_ASK, Out};
-use crate::agent;
+use crate::core::shared::agent;
 use std::path::PathBuf;
 
 /// A question about the checkouts of the forks, for the runtime.

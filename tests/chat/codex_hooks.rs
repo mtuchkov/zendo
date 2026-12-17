@@ -1,19 +1,21 @@
 //! The hooks of zendo for Codex in a terminal (docs/zendo/codex-hooks.md): the mock command line in
 //! its Codex mode in the place of `codex`, and a Codex home of each test.
-
 use crate::common;
+use crate::common::session_key;
 use common::waits::tick_until_told;
 use common::{config, ctrl, repo, typ};
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
+use zendo::core::app::Focus;
 use zendo::core::app::overlays::Overlay;
-use zendo::core::app::{Focus, session_key};
+use zendo::core::app::query;
+use zendo::core::shared::session::{Command, State};
 use zendo::core::{app, transcript};
+use zendo::runtime;
 use zendo::runtime::Driver as App;
-use zendo::session::{Command, State};
 use zendo::setup::answers::{Answers, CODEX_TRUST};
 use zendo::setup::{answers, codex_trust};
-use zendo::{runtime, session};
+use zendo::text::terminal;
 
 /// The mock command line as Codex: `resume` before the thread ID, and the hooks only when its
 /// config trusts them.
@@ -53,7 +55,6 @@ fn app_on(root: &Path, machine: impl FnOnce(app::Machine) -> app::Machine) -> Ap
     };
     let base = app::Machine {
         codex: Some(root.join("codex-home")),
-        locks: root.join("locks"),
         answers: Some(root.join("answers.json")),
         zendo: Some(env!("CARGO_BIN_EXE_zendo-mock-cli").into()),
         // As the start of zendo: the questions whose yes did not persist (CMD-33).
@@ -83,7 +84,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 }
 
 fn flash(a: &App) -> String {
-    a.status.view().said.unwrap_or_default()
+    query::status(a).view().said.unwrap_or_default()
 }
 
 fn trusted(config: &Path) -> bool {
@@ -91,7 +92,7 @@ fn trusted(config: &Path) -> bool {
 }
 
 fn popup(a: &App) -> bool {
-    a.overlays.has(Overlay::CodexTrust)
+    query::overlays(a).has(Overlay::CodexTrust)
 }
 
 const USER: &str =
@@ -116,11 +117,11 @@ async fn codex_gets_the_hooks_of_zendo() {
     // The mock command line runs the commands of the hooks of its options, as Codex does.
     typ(&mut a, "w");
     wait(&mut a, "the state waits", |a| {
-        a.agent.cli().state(0) == Some(State::Waits)
+        query::agent(a).cli().state(0) == Some(State::Waits)
     });
     typ(&mut a, "i");
     wait(&mut a, "the state idle", |a| {
-        a.agent.cli().state(0) == Some(State::Idle)
+        query::agent(a).cli().state(0) == Some(State::Idle)
     });
     let text = a.terminal_printed(0);
     assert!(
@@ -138,7 +139,10 @@ async fn a_popup_asks_to_trust_the_hooks_of_zendo() {
     let (root, config, mut a) = codex_app("codex-hooks-popup", Some(USER));
     ctrl(&mut a, 'o');
     wait(&mut a, "the question of the trust", popup);
-    assert!(!a.agent.cli().running(0), "Codex waits for the answer");
+    assert!(
+        !query::agent(&a).cli().running(0),
+        "Codex waits for the answer"
+    );
     typ(&mut a, "y");
     wait(&mut a, "the hooks in the arguments", |a| {
         a.terminal_printed(0).contains("hooks.SessionStart=")
@@ -193,7 +197,7 @@ async fn a_record_that_fails_opens_the_review_of_codex() {
         a.terminal_printed(0)
     );
     assert!(flash(&a).contains("could not record"), "{}", flash(&a));
-    let f5 = session::shell(0);
+    let f5 = terminal::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, "the hooks in the F5 terminal", |a| {
         a.terminal_printed(f5).contains("mock cli: -c hooks.")
@@ -215,7 +219,7 @@ async fn trust_in_codex_opens_its_review_in_f5() {
         "{}",
         flash(&a)
     );
-    let f5 = session::shell(0);
+    let f5 = terminal::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, "the hooks in the F5 terminal", |a| {
         a.terminal_printed(f5).contains("mock cli: -c hooks.")
@@ -268,7 +272,7 @@ async fn no_is_kept_until_the_trust_changes() {
 
 /// The popup of the font recipe is open.
 fn recipe_popup(a: &App) -> bool {
-    a.overlays.has(Overlay::RecipeQuestion)
+    query::overlays(a).has(Overlay::RecipeQuestion)
 }
 
 // CMD-31: after the upgrade of the top bar, zendo asks in popups the questions that the upgrade
@@ -296,7 +300,7 @@ async fn after_the_upgrade_of_the_top_bar_zendo_asks_what_it_skipped() {
     wait(&mut b, "the trust in the config of Codex", |_| {
         trusted(&config)
     });
-    let f5 = session::shell(0);
+    let f5 = terminal::shell(0);
     wait(&mut b, "the setup in the F5 terminal", |b| {
         b.terminal_printed(f5).contains("mock cli: setup fonts")
     });
@@ -378,7 +382,7 @@ async fn no_codex_no_question_after_the_upgrade() {
     });
     wait(&mut a, "the question of the recipe", recipe_popup);
     wait(&mut a, "the answer of the check", |a| {
-        !a.machine.codex.pending()
+        !query::machine(a).codex.pending()
     });
     assert!(!popup(&a), "no question about Codex");
     assert!(!root.join("codex-home").exists());
@@ -439,7 +443,7 @@ async fn a_mark_asks_only_while_its_state_is_not_fine() {
     let mut c = app_on(&root, with_fonts);
     wait(&mut c, "the question of the recipe", recipe_popup);
     wait(&mut c, "the answer of the check", |c| {
-        !c.machine.codex.pending()
+        !query::machine(c).codex.pending()
     });
     // The check of the trust ran: it dropped the mark of the trust, and found the trust fine.
     assert_eq!(answers.retries(), slice::from_ref(&recipe_mark));

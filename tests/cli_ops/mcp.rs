@@ -2,6 +2,7 @@
 //! and the terminal of a Claude Code session that zendo starts with it.
 
 use crate::common;
+use crate::common::session_key;
 use common::waits::wait_for;
 use common::{app, ctrl, key, repo, typ, until};
 use serde_json::{Value, json};
@@ -9,11 +10,12 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command as Process, Stdio};
-use zendo::core::app::{Focus, session_key};
+use zendo::core::app::Focus;
+use zendo::core::app::query;
+use zendo::core::shared::session::Command;
 use zendo::core::{app as core_app, transcript};
 use zendo::mcp;
 use zendo::runtime::Driver as App;
-use zendo::session::Command;
 
 /// The answers of the server that `program args` starts, to an initialize and a call of `session`.
 fn ask(program: &str, args: &[String]) -> Vec<Value> {
@@ -149,7 +151,7 @@ async fn the_chat_opens_its_session_with_the_server() {
     typ(&mut a, "hello");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the session of the thread", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(&session_key(1))
             .is_some_and(|t| t.session.is_some())

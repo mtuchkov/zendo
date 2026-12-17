@@ -3,6 +3,7 @@ use super::{
     App, Note, Pass, ReadOf, ReadShown, Rect, code_column, column, memo, note_head, shows_code,
     title_rows, window,
 };
+use crate::core::app::query;
 use crate::core::app::{DEFAULT_WORDS, info};
 use crate::core::editor;
 use crate::text::decor::Decor;
@@ -42,10 +43,10 @@ pub fn read_area(app: &App, area: Rect) -> (Rect, Rect, bool) {
 /// user peeks at another version, the note is that version, and no editor holds it (FILES-45,
 /// FILES-47).
 pub fn held_editor<'a>(app: &'a App, pass: Pass, note: &Note) -> Option<&'a Editor> {
-    if app.docs.library_view().peek.is_some() {
+    if query::docs(app).library_view().peek.is_some() {
         return None;
     }
-    app.docs
+    query::docs(app)
         .writer()
         .seen(pass)
         .held()
@@ -84,7 +85,7 @@ pub fn read_key(app: &App, pass: Pass, note: &Note, width: usize) -> (u64, Vec<S
 /// editor: the identity of the app, the editor and its version name one text, with no line read
 /// (BUDGET-1).
 pub fn read_body(app: &App, pass: Pass, note: &Note) -> u64 {
-    let seen = app.docs.writer().seen(pass);
+    let seen = query::docs(app).writer().seen(pass);
     let version =
         |editor: &Editor| memo::stamp((info::identity(app), &note.path, editor.version()));
     held_editor(app, pass, note).map_or_else(
@@ -99,7 +100,7 @@ pub fn read_geometry(app: &App, pass: Pass, area: Rect) -> Option<Rc<editor::Geo
     let note = info::note(app)?;
     let width = usize::from(read_area(app, area).1.width);
     let (key, _) = read_key(app, pass, note, width);
-    app.docs
+    query::docs(app)
         .writer()
         .seen(pass)
         .document()
@@ -146,11 +147,10 @@ fn read_shown(
     let width = usize::from(col.width);
     let (key, _) = read_key(app, pass, note, width);
     let (scroll, height) = (
-        app.docs.writer().seen(pass).view().scroll(),
+        query::docs(app).writer().seen(pass).view().scroll(),
         usize::from(col.height),
     );
-    let Some(d) = app
-        .docs
+    let Some(d) = query::docs(app)
         .writer()
         .seen(pass)
         .document()
@@ -174,4 +174,4 @@ fn read_shown(
 
 #[cfg(test)]
 #[path = "read_plan_tests.rs"]
-mod tests;
+pub(crate) mod tests;

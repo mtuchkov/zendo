@@ -1,7 +1,7 @@
 //! The keys of the file tree that change only the tree: the moves in the tree and its name filter.
 use super::{FileTree, FilterKey, Picked};
-use crate::docs::tree;
-use crate::docs::tree::{ChangeKind, Kind};
+use crate::core::shared::tree;
+use crate::core::shared::tree::{ChangeKind, Kind};
 use crate::keys::{ListAct, TreeAct as TreeKey};
 use crate::text::field::{Field, Typed};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};

@@ -5,7 +5,7 @@
 //! is `saved::Saved`, and the docs group holds the tabs of each session in `sessions::Sessions`.
 use crate::core::shared;
 use crate::core::shared::renamed;
-use crate::setup::state::LastDoc;
+use crate::core::shared::state::LastDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 

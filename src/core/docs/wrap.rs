@@ -2,7 +2,7 @@
 //! so that the root names only its child: `Msg::docs(library::News::..)` (issue #304). Each
 //! `impl` is written by hand: the graph of the app sees an `impl` as an item, not one that a
 //! macro writes.
-use super::{Cmd, News, large};
+use super::{Cmd, News, PlainMsg, large};
 use crate::core::{conflicts, editor, find, library, tabs, tree, work, writes};
 
 impl From<editor::News> for News {
@@ -104,3 +104,9 @@ impl From<library::Cmd> for Cmd {
 #[cfg(test)]
 #[path = "wrap_tests.rs"]
 mod tests;
+
+impl From<PlainMsg> for News {
+    fn from(msg: PlainMsg) -> Self {
+        News::Plain(Box::new(msg))
+    }
+}

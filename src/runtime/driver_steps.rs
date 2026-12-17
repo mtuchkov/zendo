@@ -1,20 +1,19 @@
 //! The steps that a test takes without a key: a function of the state, with the commands that it
 //! asks for, the times of an input event and of a draw, and the telemetry log of the test.
 use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
-use crate::core::app::{
-    Commands, Focus, chat, cli, count, events, files, files_apply, find, fit, info, input, modes,
-    note_tabs, step, tips as app_tips, tree, work,
-};
+use crate::core::app::{Focus, ViewMsg, count, find as app_find, query, step};
+use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
+use crate::core::shared::FileRequest as Request;
 use crate::core::terms_io::choice;
-use crate::core::{agent, app, copies, terms_io, tips as core_tips, writes};
+use crate::core::{agent, app, copies, ending, pointer as core_pointer, terms_io, tree, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event;
+use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
-use std::{io, mem};
 
 impl Driver {
     /// The time of now on the clock of the driver: the clock of the machine and the time that the
@@ -65,48 +64,56 @@ impl Driver {
         self.context.opener = opener;
     }
 
-    /// A step that a test takes with no message: `change` changes the state with the commands
-    /// of a step, and each command that it asks for is done, as after a message.
-    pub fn step<R>(&mut self, change: impl FnOnce(&mut App, &mut Commands) -> R) -> R {
-        let mut cmds = Commands::default();
-        let out = change(&mut self.app, &mut cmds);
-        self.finish_at(cmds, self.now());
-        out
+    /// The commands of one message, which the driver does not do: a test of what `update` asks.
+    /// The next draw does the commands that wait, as after a step of the loop. The message
+    /// corrects an arranged world, but it does not mark that the next draw sends `Frame` (MSG-8):
+    /// it is a probe of `update`, and `send_waiting` marks it for a message of a step.
+    pub fn commands_of(&mut self, msg: Msg, at: At) -> Vec<Cmd> {
+        self.went_to(at);
+        (self.touched, self.arranged) = (true, false);
+        step::update(&mut self.app, msg, at)
     }
 
-    /// A step of the core alone: its commands wait until the next step of the driver, as while
-    /// the executor of the program still works on them.
-    pub fn alone<R>(&mut self, change: impl FnOnce(&mut App, &mut Commands) -> R) -> R {
-        let (out, commands) = step::run(&mut self.app, change);
-        self.waiting.extend(commands);
-        self.touched = true;
-        out
-    }
-
-    /// The core asks for the move of `old` to `target`, as the title of a closed float does
-    /// (FLOAT-20): its commands wait until the next step, as while the runtime works on them.
-    pub fn move_asked(&mut self, old: &Path, target: &Path) {
-        self.alone(|app, cmds| files_apply::move_file(app, cmds, old, target));
+    /// The world of a test, before the step that needs it: what a real run takes from the
+    /// config, the machine or the saved state (a mock program, a config file, a saved session).
+    /// No command comes from it; the next message, draw or settle gives the model the corrections
+    /// of `update`.
+    pub fn arrange<R>(&mut self, world: impl FnOnce(&mut App) -> R) -> R {
+        self.arranged = true;
+        world(&mut self.app)
     }
 
     /// Does the commands `commands`, which a test took from the core with `commands_of`, as
-    /// after a message.
+    /// after a message, at the time of the steps (`step_time`).
     pub fn perform_now(&mut self, commands: Vec<app::Cmd>) {
-        self.perform(commands, self.now());
+        self.perform(commands, self.step_time());
     }
 
-    /// The commands of the steps of the core alone that wait for the next step of the driver.
+    /// A message of a test whose commands the executor still works on, at the time of the steps
+    /// (`step_time`): they wait until the next step of the driver, and a test reads them with
+    /// `waiting` (TICKET-1).
+    pub fn send_waiting(&mut self, msg: Msg) {
+        let at = self.step_time();
+        self.send_waiting_at(msg, at);
+    }
+
+    /// `send_waiting` at the time `at`, as an input event that the test gives a time.
+    pub fn send_waiting_at(&mut self, msg: Msg, at: At) {
+        let commands = self.commands_of(msg, at);
+        self.waiting.extend(commands);
+        (self.sent, self.touched) = (true, true);
+    }
+
+    /// The open of `path`, whose read waits until the next step of the driver, as while the
+    /// runtime reads the file.
+    pub fn open_waiting(&mut self, path: PathBuf) {
+        let request = LibraryPlain::Request(Request::OpenFile(path));
+        self.send_waiting(Msg::docs(PlainMsg::Library(request)));
+    }
+
+    /// The commands of the messages of a test that wait for the next step of the driver.
     pub fn waiting(&self) -> &[app::Cmd] {
         &self.waiting
-    }
-
-    /// The end of a step: the parts that it changed, the overlays and the side panels follow
-    /// them, as after a message (OVERLAY-1, SIDE-6), and each command of the step is done.
-    pub(super) fn finish_at(&mut self, mut cmds: Commands, at: At) {
-        fit::fit(&mut self.app, &mut cmds);
-        let mut commands = mem::take(&mut self.waiting);
-        commands.extend(step::finish(&mut self.app, cmds));
-        self.perform(commands, at);
     }
 
     /// Wait until the walk and the search of the find panel end, at most 30 s, far above their
@@ -114,13 +121,13 @@ impl Driver {
     pub fn settle_find(&mut self) {
         self.settle();
         let end = Instant::now() + Duration::from_secs(30);
-        while find::finding(&self.app) {
+        while app_find::finding(&self.app) {
             assert!(
                 Instant::now() < end,
                 "not within 30 s: the end of the walk and the search of the find panel"
             );
-            if let Some(msg) = self.services.wait(Duration::from_millis(50)) {
-                self.send(msg);
+            if let Some(news) = self.services.wait(Duration::from_millis(50)) {
+                self.send(Msg::docs(news));
             }
         }
     }
@@ -153,11 +160,14 @@ impl Driver {
     }
 
     /// The quit, as the loop runs it: with a terminal that runs, the first step asks the
-    /// service for the facts of this moment, and the step after their answer decides.
+    /// service for the facts of this moment, and the step after their answer decides. The
+    /// ending runs the steps of the quit, and the query `quits` gives what they decided (CORE-3).
     pub fn settle_quit(&mut self) -> bool {
-        let mut quits = self.step(cli::settle_quit);
-        if !quits && self.app.quit {
-            quits = self.step(cli::settle_quit);
+        self.send_step(Msg::Ending(ending::Msg::Settle));
+        let mut quits = query::quits(self);
+        if !quits && query::quit(&self.app) {
+            self.send_step(Msg::Ending(ending::Msg::Settle));
+            quits = query::quits(self);
         }
         quits
     }
@@ -215,54 +225,89 @@ impl Driver {
 
     /// The exit: the actions that wait get their events, and the log is written.
     pub fn end_telemetry(&mut self) {
-        self.step(count::end_actions);
+        self.send_step(Msg::Ending(ending::Msg::EndActions));
         self.services.telemetry.finish();
     }
 }
 
 impl Driver {
-    /// After a write of a document, the message of the writer of the program: the writes of its
-    /// path ended up to this one (S76-21).
-    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<Msg> {
+    /// After a write of a document, the news of the writer of the program: the writes of its
+    /// path ended up to this one (S76-21). The loop of the driver wraps it once (ADR 0043).
+    pub(super) fn ended_of(&mut self, command: &Cmd) -> Option<writes::News> {
         let path = writer::write_path(command)?;
         let done = self.ended.entry(path.clone()).or_default();
         *done += 1;
-        Some(Msg::docs(writes::News::Ended {
+        Some(writes::News::Ended {
             path: path.clone(),
             done: *done,
-        }))
+        })
     }
 }
 
-/// A step that a test takes with no key: the function of the state after `=`, and then each
-/// command that it asked for, as after a message.
-macro_rules! settled {
-    ($(fn $name:ident(&mut self $(, $arg:ident: $kind:ty)*) $(-> $out:ty)? = $step:path;)*) => {
-        impl Driver {
-            $(pub fn $name(&mut self $(, $arg: $kind)*) $(-> $out)? {
-                self.step(|app, cmds| $step(app, cmds $(, $arg)*))
-            })*
-        }
-    };
-}
+/// The requests that a test makes with no key: each is a message of the child that owns the work,
+/// which its parent wraps (COMP-5) and which the child passes up to the root (decision D3 of
+/// #188). The driver names no function of the core for them.
+impl Driver {
+    pub fn save(&mut self) {
+        self.docs_msg(PlainMsg::Editor(EditorPlain::Save));
+    }
 
-settled! {
-    fn save(&mut self) = files::save;
-    fn focus_on(&mut self, pane: Focus) = input::focus_on;
-    fn quit(&mut self) = input::quit;
-    fn open_file(&mut self, path: PathBuf) = files::open_file;
-    fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) = note_tabs::open_in_tab;
-    fn toggle_tree(&mut self) = modes::toggle_tree;
-    fn open_find(&mut self) = find::open_find;
-    fn open_panel(&mut self) = chat::open_panel;
-    fn switch_session(&mut self, n: usize) = chat::switch_session;
-    fn sync_visit(&mut self) = work::sync_visit;
-    fn end_visit(&mut self) = work::end_visit;
-    fn reload(&mut self) = files::reload;
-    fn scan_tree(&mut self) = info::scan_tree;
-    fn load_structure(&mut self) = tree::load_structure;
-    fn tips_msg(&mut self, msg: core_tips::Msg) = app_tips::tips_msg;
-    fn agent_msg(&mut self, msg: agent::Msg) = events::agent_msg;
+    pub fn focus_on(&mut self, pane: Focus) {
+        self.send_step(Msg::Mouse(core_pointer::Msg::Focus(pane)));
+    }
+
+    pub fn quit(&mut self) {
+        self.send_step(Msg::Ending(ending::Msg::Quit));
+    }
+
+    pub fn open_file(&mut self, path: PathBuf) {
+        self.docs_msg(PlainMsg::Library(LibraryPlain::Request(Request::OpenFile(
+            path,
+        ))));
+    }
+
+    pub fn open_in_tab(&mut self, path: PathBuf, line: Option<u32>) {
+        let request = Request::OpenInTab { path, line };
+        self.docs_msg(PlainMsg::Library(LibraryPlain::Request(request)));
+    }
+
+    pub fn toggle_tree(&mut self) {
+        self.tree(tree::Msg::Toggle);
+    }
+
+    pub fn open_find(&mut self) {
+        self.docs_msg(PlainMsg::Find(FindPlain::Show));
+    }
+
+    pub fn open_panel(&mut self) {
+        self.agent_msg(agent::Msg::View(ViewMsg::Open));
+    }
+
+    pub fn switch_session(&mut self, n: usize) {
+        self.agent_msg(agent::Msg::Terms(choice::Msg::Session(n)));
+    }
+
+    pub fn sync_visit(&mut self) {
+        self.docs_msg(PlainMsg::Work(WorkPlain::SyncVisit));
+    }
+
+    pub fn end_visit(&mut self) {
+        self.docs_msg(PlainMsg::Work(WorkPlain::EndVisit));
+    }
+
+    pub fn reload(&mut self) {
+        self.docs_msg(PlainMsg::Library(LibraryPlain::Reload));
+    }
+
+    pub fn scan_tree(&mut self) {
+        self.tree(tree::Msg::Fill);
+    }
+
+    /// Ask for `project-structure.toml` of the repository again.
+    pub fn load_structure(&mut self) {
+        let root = query::root(self).to_path_buf();
+        self.tree(tree::Msg::LoadStructure(root));
+    }
 }
 
 /// The terminal of a test: the cells of its last frame, and the text that zendo copied.
@@ -276,9 +321,10 @@ pub(in crate::runtime) struct Terminal {
 
 impl Terminal {
     /// The commands that the loop of the program does itself, with its terminal: the answer of
-    /// one, if it has an answer. Each other command comes back. The text of a mouse selection
-    /// is in the cells of the last frame (MOUSE-2).
-    pub(super) fn take(&mut self, command: Cmd) -> Result<Option<Msg>, Box<Cmd>> {
+    /// one, if it has an answer, as the message of the pointer, which the loop of the driver
+    /// wraps once (ADR 0043). Each other command comes back. The text of a mouse selection is
+    /// in the cells of the last frame (MOUSE-2).
+    pub(super) fn take(&mut self, command: Cmd) -> Result<Option<core_pointer::Msg>, Box<Cmd>> {
         match command {
             Cmd::Safe(app::SafeCmd::Attention(_) | app::SafeCmd::Fonts(_)) => Ok(None),
             Cmd::Copies(copies::Cmd::Copy(text)) => {

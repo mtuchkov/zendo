@@ -1,6 +1,6 @@
 //! The messages of the board link (BOARD, ADR 0021).
 use super::{Again, Cmd};
-use crate::board;
+use crate::core::shared::board;
 use std::path::PathBuf;
 
 /// A message of the board.

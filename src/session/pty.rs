@@ -3,7 +3,9 @@
 use super::output::Recorder;
 use super::messages::Inbox;
 use super::teller::{Hooks, Id, Tell, Teller};
-use super::{Command, Resume, hooks};
+use super::Resume;
+use crate::core::shared::session::Command;
+use crate::text::{codex_hooks, hooks};
 use portable_pty::{CommandBuilder, MasterPty, PtySize};
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
@@ -102,7 +104,7 @@ impl Cli {
         }
         let codex = cmd.codex == Some(true);
         if codex {
-            b.args(super::codex_hooks::args());
+            b.args(codex_hooks::args());
             b.env("ZENDO_STATE", &state_file);
             b.env("ZENDO_MESSAGES", &messages);
         }

@@ -9,9 +9,10 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{fs, io};
-use zendo::agent;
-use zendo::agent::Attachment;
+use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, ComposerMsg, Focus, Item, info};
+use zendo::core::shared::agent;
+use zendo::core::shared::agent::Attachment;
 use zendo::core::ui::CHIP_DIM;
 use zendo::docs::delta;
 use zendo::runtime::Driver as App;
@@ -97,7 +98,7 @@ async fn ask(a: &mut App, q: &str) -> String {
     typ(a, q);
     key(a, KeyCode::Enter);
     until(a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
@@ -108,7 +109,7 @@ async fn ask(a: &mut App, q: &str) -> String {
 
 /// The text of the agent after the last question.
 fn last_answer(a: &App) -> String {
-    let items = &a.agent.threads()[CHAT_KEY].items;
+    let items = &query::agent(a).threads()[CHAT_KEY].items;
     let from = items
         .iter()
         .rposition(|i| matches!(i, Item::User(_)))
@@ -139,7 +140,7 @@ async fn a_red_chip_goes_without_its_file() {
     typ(&mut a, "what is in it");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the end of the turn", |a| {
-        a.agent
+        query::agent(a)
             .threads()
             .get(CHAT_KEY)
             .is_some_and(|t| t.busy.is_none() && !t.items.is_empty())
@@ -152,7 +153,7 @@ async fn a_red_chip_goes_without_its_file() {
         !answer.contains(&gone),
         "the gone file does not go: {answer}"
     );
-    let asked = a.agent.threads()[CHAT_KEY]
+    let asked = query::agent(&a).threads()[CHAT_KEY]
         .items
         .iter()
         .find_map(|i| {

@@ -2,10 +2,13 @@
 //! the session view, the end of a session, and the question on quit.
 use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::{Pane, SessionAct};
-use crate::session::{Message, QUIT_AGAIN, keys};
-use crate::{keys as crate_keys, session};
-use crate::core::{agent as core_agent, background as core_background, board_link, hold, side_chats, terms_io, transcript};
-use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, side_chat, side_info, work};
+use crate::core::shared::session::{Message, QUIT_AGAIN};
+use crate::core::shared::session::agent as agent_slot;
+use crate::text::terminal;
+use crate::core::shared::session;
+use crate::keys as crate_keys;
+use crate::core::{agent as core_agent, background as core_background, board_link, ending, hold, side_chats, terms_io, transcript};
+use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
 use crate::core::app::work::names;
 use crate::core::terms_io::choice;
 
@@ -73,7 +76,7 @@ pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Opt
 /// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
 /// says why (COMMAND-2, FAIL-1).
 fn term_failed(app: &mut App, n: usize, error: &str) {
-    let what = if session::agent(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
+    let what = if agent_slot(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     info::flash(app, format!("could not start {what}: {error}"));
 }
 
@@ -106,7 +109,7 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         return chat::switch_session(app, cmds, m);
     }
     let app_cursor = app.agent.cli().with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
+    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&k, app_cursor) }));
 }
 
 /// Paste in the session view.
@@ -187,6 +190,24 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     false
 }
 
+/// A message of the ending of the loop (WRITE-7, COMP-3): a way out quits as the quit key does,
+/// unless a quit is asked already, and the quit of a test quits as the key does; the steps of the
+/// quit run, and the ending keeps what they decided, which the loop reads through `query::quits`
+/// (CORE-3); the end of a run ends the actions that wait (RESP-9).
+pub(crate) fn ending_msg(app: &mut App, cmds: &mut Commands, msg: ending::Msg) {
+    for out in app.ending.update(msg) {
+        match out {
+            ending::Out::Quit { again } if again || !app.quit => input::quit(app, cmds),
+            ending::Out::Quit { .. } => {}
+            ending::Out::EndActions => count::end_actions(app, cmds),
+            ending::Out::Settle => {
+                let ends = settle_quit(app, cmds);
+                ending_msg(app, cmds, ending::Msg::Settled(ending::Decided(ends)));
+            }
+        }
+    }
+}
+
 /// The Claude Code sessions and the terminal commands that run at the answer of the terminals to
 /// the ask of the quit; none while the answer has not come.
 fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
@@ -239,7 +260,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) 
             let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message };
             events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
         }
-        Said::Ended(n) if !session::agent(n) => {}
+        Said::Ended(n) if !agent_slot(n) => {}
         Said::Ended(n) => cli_ended(app, cmds, n),
         Said::Finished(n) => attention::turn_ended(app, cmds, n),
         Said::Failed { n, error } => term_failed(app, n, &error),

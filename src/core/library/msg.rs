@@ -1,9 +1,9 @@
 //! The messages of the library of documents (ADR 0008): the actions on files that the tree and the
 //! questions about a file ask for, the open of a document, the looks at the disk; the commands that
 //! the runtime does for it, and its news, the answers of the runtime (COMP-6).
-use crate::core::shared::{FileOp, Other, Place, Refusal, Ticket, Visible, Wrap};
-use crate::docs::disk::{Look, Seen, StructureNow};
-use crate::docs::notes::Note;
+use crate::core::shared::disk::{Look, Seen, StructureNow};
+use crate::core::shared::note::Note;
+use crate::core::shared::{FileOp, FileRequest, Other, Place, Refusal, Ticket, Visible, Wrap};
 use crate::keys::QuestionAct;
 use crate::text::markdown;
 use crate::text::shared::Shared;
@@ -136,6 +136,13 @@ pub enum Msg {
     Open {
         path: PathBuf,
     },
+    /// A request of the runtime for a file: the parent does it. A step of a test with no key
+    /// (decision D3 of #188).
+    Request(FileRequest),
+    /// The file operation `op`, as the tree asks for it after its question: a step of a unit test
+    /// of the runtime with no question (decision D3 of #188).
+    #[cfg(test)]
+    File(FileOp),
     /// Write mode starts on the document that opens, when it shows, or now when none opens
     /// (FILES-19); the user chose the document that shows: the open that waits is dropped (DOC-12).
     WriteWhenOpen,
