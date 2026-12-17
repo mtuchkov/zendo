@@ -41,10 +41,12 @@ impl Library {
             }
             Msg::LoadFailed { ticket, error } => self.load_failed(ticket, &error),
             Msg::Seen(seen) => {
+                // An older look tells the backups nothing (TICKET-1).
+                let backups = self.takes(seen.number).then(|| seen.backups.clone());
                 let changed = self.seen(*seen, self.session);
                 // The load goes first: the root asked for it before it followed the change.
                 let load = changed.came.then(|| self.reload());
-                [load, Some(Out::Seen(changed))]
+                [backups.map(Out::Backups), load, Some(Out::Seen(changed))]
                     .into_iter()
                     .flatten()
                     .collect()

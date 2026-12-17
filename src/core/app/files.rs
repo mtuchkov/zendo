@@ -1,5 +1,5 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use crate::core::shared::disk::{Look, Seen};
+use crate::core::shared::disk::Look;
 use crate::text::note_names;
 use super::{App, Commands, Focus, Mode, Overlay, Pass, PathBuf, Place, SESSIONS};
 #[cfg(test)]
@@ -207,19 +207,19 @@ pub(crate) fn look_for_new_paths(app: &mut App, cmds: &mut Commands) {
 }
 
 /// What the runtime tells the library goes to it through the docs group (COMP-6). A look goes with
-/// what the root does first: the backups that it found go to their question, and the library gets
-/// the active agent session; then the library tells what changed (`seen_changed`).
+/// what the root does first: the library gets the active agent session; then the library tells what
+/// changed (`seen_changed`), and the docs group gives the backups of a look that the library took to
+/// their question (WRITE-23, TICKET-1).
 pub(crate) fn library_news(app: &mut App, cmds: &mut Commands, news: core_library::News) {
-    if let core_library::News::Seen(seen) = &news {
-        before_look(app, cmds, seen);
+    if let core_library::News::Seen(_) = &news {
+        before_look(app, cmds);
     }
     files_apply::docs_msg(app, cmds, docs::Msg::News(docs::News::Library(news)));
 }
 
-/// What the root does with a look before the library takes it: the backups that it found go to
-/// their question (WRITE-23), and the library gets the active agent session (SESSIONS-23).
-fn before_look(app: &mut App, cmds: &mut Commands, seen: &Seen) {
-    conflict::backups_seen(app, cmds, seen.backups.clone());
+/// What the root does with a look before the library takes it: the library gets the active agent
+/// session (SESSIONS-23).
+fn before_look(app: &mut App, cmds: &mut Commands) {
     app_library::session(app, cmds, app.state.session);
 }
 

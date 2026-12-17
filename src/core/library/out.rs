@@ -4,6 +4,7 @@ use super::msg::{Asked, Cmd};
 use crate::core::shared;
 use crate::core::shared::{FileOp, FileRequest, Place, Refusal, Ticket};
 use crate::text::field::Typed;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// An out-message of the library.
@@ -63,6 +64,9 @@ pub enum Out {
     Loaded,
     /// The look watches paths that it did not know.
     Watched,
+    /// The backups of a look that the library took: the parent gives them to the question of the
+    /// backups (WRITE-23, TICKET-1). An older look gives none.
+    Backups(BTreeMap<PathBuf, shared::disk::Stamp>),
     /// What a look changed.
     Seen(shared::Changed),
     /// The paths whose branch the library neither knows nor waits for: no look told it, and no

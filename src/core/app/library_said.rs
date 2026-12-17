@@ -71,9 +71,10 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         | Out::Place(_)
         | Out::Stepped
         | Out::Unwritable(_) => {}
-        // The docs group gives a load, a cancel and a command as commands, and what a key did in
-        // the field of a question as the words of a field (`docs::loads::said`).
-        Out::Load { .. } | Out::Cancel(..) | Out::Do(_) | Out::Typed(_) => {}
+        // The docs group gives a load, a cancel and a command as commands, what a key did in
+        // the field of a question as the words of a field (`docs::loads::said`), and the backups
+        // of a look to the question of the backups (`docs::library_feed`).
+        Out::Load { .. } | Out::Cancel(..) | Out::Do(_) | Out::Typed(_) | Out::Backups(_) => {}
         // FILES-17: the text view shows a new folder.
         Out::MadeFolder(path) => {
             super::tree::folder_made(app, cmds);

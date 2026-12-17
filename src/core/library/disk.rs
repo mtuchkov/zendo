@@ -43,12 +43,17 @@ impl Library {
         said
     }
 
+    /// The look `number` is not older than the one that the library took last: an older one tells
+    /// nothing, neither the facts nor the backups (TICKET-1).
+    pub(super) fn takes(&self, number: u64) -> bool {
+        number >= self.looked
+    }
+
     /// What a look at the disk found: the facts that the screen shows from it, and what changed
     /// since the last look. Changes made outside zendo come this way: Claude Code, git pull,
     /// another editor. The notes do not count as changed at the first look.
     pub(super) fn seen(&mut self, seen: Seen, session: usize) -> Changed {
-        // An answer that is older than one that the model has tells nothing (TICKET-1).
-        if seen.number < self.looked {
+        if !self.takes(seen.number) {
             return Changed::default();
         }
         self.looked = seen.number;

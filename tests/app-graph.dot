@@ -5164,7 +5164,6 @@ digraph app {
   "core::app::conflict::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::conflict::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::conflict::fn" -> "core::editor::kinds::Mode" [label="uses"];
-  "core::app::conflict::fn" -> "core::shared::disk::Stamp" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::conflict::fn" -> "core::shared::At" [label="reads"];
   "core::app::conflict::fn" -> "core::status::Msg" [label="uses"];
@@ -5397,8 +5396,6 @@ digraph app {
   "core::app::files::fn" -> "core::shared::changed::Changed" [label="reads"];
   "core::app::files::fn" -> "core::shared::changed::Changed" [label="uses"];
   "core::app::files::fn" -> "core::shared::disk::Look" [label="uses"];
-  "core::app::files::fn" -> "core::shared::disk::Seen" [label="reads"];
-  "core::app::files::fn" -> "core::shared::disk::Seen" [label="uses"];
   "core::app::files::fn" -> "core::shared::place::Place" [label="uses"];
   "core::app::files::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::files::fn" -> "core::shared::fn" [label="uses"];
@@ -8459,6 +8456,7 @@ digraph app {
   "core::library::out::Out" -> "core::library::msg::Cmd" [label="has"];
   "core::library::out::Out" -> "core::library::msg::Asked" [label="has"];
   "core::library::out::Out" -> "core::shared::changed::Changed" [label="has"];
+  "core::library::out::Out" -> "core::shared::disk::Stamp" [label="has"];
   "core::library::out::Out" -> "core::shared::file_op::FileOp" [label="has"];
   "core::library::out::Out" -> "core::shared::file_op::Refusal" [label="has"];
   "core::library::out::Out" -> "core::shared::file_op::FileRequest" [label="has"];

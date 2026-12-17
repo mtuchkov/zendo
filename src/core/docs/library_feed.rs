@@ -3,6 +3,7 @@
 //! open for the editor; and what the root reads of it: its view, and the questions about a path
 //! that it answers with plain data (COMP-2, COMP-3).
 use super::{Docs, Out};
+use crate::core::conflicts::Msg as ConflictsMsg;
 use crate::core::library::{Msg, News, Out as LibraryOut};
 use crate::core::shared::At;
 use crate::core::shared::note::Note;
@@ -26,7 +27,13 @@ impl Docs {
     fn library_update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         let outs = self.library.update(msg, at);
         outs.into_iter()
-            .flat_map(|out| super::moves::library_said(self, out, at))
+            .flat_map(|out| match out {
+                // A look that the library took gives the backups (COMP-3, TICKET-1).
+                LibraryOut::Backups(seen) => {
+                    super::backups::conflicts_msg(self, ConflictsMsg::Seen(seen), at)
+                }
+                out => super::moves::library_said(self, out, at),
+            })
             .collect()
     }
 
