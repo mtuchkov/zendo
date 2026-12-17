@@ -467,6 +467,28 @@ fn the_checkouts_are_what_the_look_found() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// COMP-4, TICKET-1, WRITE-23: an older look after a newer one gives no backups; a look that the
+// library takes gives them once.
+#[test]
+fn an_older_look_gives_no_backups() {
+    let (root, mut f) = repo("an_older_look_gives_no_backups");
+    let mut backups = |number: u64| {
+        let seen = Seen {
+            number,
+            backups: [(root.join("a.md"), Default::default())].into(),
+            ..Seen::default()
+        };
+        let outs = f.update(library::Msg::Seen(Box::new(seen)), testing::now());
+        outs.iter()
+            .filter(|out| matches!(out, Out::Backups(_)))
+            .count()
+    };
+    assert_eq!(backups(2), 1, "a look that the library takes");
+    assert_eq!(backups(1), 0, "an older look");
+    assert_eq!(backups(2), 1, "a look of the same number");
+    let _ = fs::remove_dir_all(&root);
+}
+
 // CORE-1, CLAUDE-46: whether a path that the screen names is there is a fact of the last look; a
 // path that no look told about counts as there, and a new path asks for a look.
 #[test]
