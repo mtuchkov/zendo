@@ -1,7 +1,7 @@
 //! The worktree of an agent session on the disk (SESSIONS-21). Its path and the split of a path of
 //! it are `core::shared::tree::worktree`.
-use crate::text::worktree::rel;
 use crate::repo;
+use crate::text::worktree::rel;
 use std::path::{Path, PathBuf};
 
 /// The worktree of agent session `n`, when git made it: it is a repository (ZENDO-8). Agent session 0 works

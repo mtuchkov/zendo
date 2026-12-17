@@ -98,7 +98,9 @@ impl Entry {
 
     pub fn label(&self) -> String {
         let p = self.path().trim_end_matches('/');
-        self.label.clone().unwrap_or_else(|| p.rsplit('/').next().unwrap_or(p).to_string())
+        self.label
+            .clone()
+            .unwrap_or_else(|| p.rsplit('/').next().unwrap_or(p).to_string())
     }
 
     pub fn is_glob(&self) -> bool {
@@ -130,7 +132,9 @@ impl Structure {
 
     /// The main materials: an entry with one location without `*`, or a group of locations.
     pub fn main(&self) -> impl Iterator<Item = &Entry> {
-        self.entries.iter().filter(|e| e.main && (e.is_group() || !e.is_glob()))
+        self.entries
+            .iter()
+            .filter(|e| e.main && (e.is_group() || !e.is_glob()))
     }
 
     /// Entries that cover `rel`, from the most general to the most specific.
@@ -147,32 +151,57 @@ impl Structure {
 
     /// The template of a new document at `rel`: from the most specific entry that names one.
     pub fn template_for(&self, rel: &Path) -> Option<&str> {
-        self.covering(rel).into_iter().rev().find_map(|e| e.template.as_deref())
+        self.covering(rel)
+            .into_iter()
+            .rev()
+            .find_map(|e| e.template.as_deref())
     }
 
     /// Every template, with the folder of the entry that names it.
     pub fn templates(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.entries.iter().filter_map(|e| e.template.as_deref().map(|t| (t, e.path())))
+        self.entries
+            .iter()
+            .filter_map(|e| e.template.as_deref().map(|t| (t, e.path())))
     }
 
     /// The description of the most specific entry for `rel`.
     pub fn about(&self, rel: &Path) -> Option<&str> {
-        self.covering(rel).into_iter().rev().find_map(|e| e.about.as_deref())
+        self.covering(rel)
+            .into_iter()
+            .rev()
+            .find_map(|e| e.about.as_deref())
     }
 
     /// The Claude rules for a file: project rules, then each covering entry.
     pub fn rules_for(&self, rel: &Path) -> String {
         let mut out = String::new();
-        if let Some(c) = self.project.claude.as_deref().filter(|c| !c.trim().is_empty()) {
+        if let Some(c) = self
+            .project
+            .claude
+            .as_deref()
+            .filter(|c| !c.trim().is_empty())
+        {
             out.push_str("Project rules:\n");
             out.push_str(c.trim());
             out.push('\n');
         }
-        let here: Vec<&Entry> = self.covering(rel).into_iter().filter(|e| e.claude.as_deref().is_some_and(|c| !c.trim().is_empty())).collect();
+        let here: Vec<&Entry> = self
+            .covering(rel)
+            .into_iter()
+            .filter(|e| e.claude.as_deref().is_some_and(|c| !c.trim().is_empty()))
+            .collect();
         if !here.is_empty() {
-            out.push_str(&format!("Rules for {} (from {}):\n", rel.display(), Self::FILE));
+            out.push_str(&format!(
+                "Rules for {} (from {}):\n",
+                rel.display(),
+                Self::FILE
+            ));
             for e in here {
-                out.push_str(&format!("- {}: {}\n", e.paths_label(), e.claude.as_deref().unwrap_or("").trim().replace('\n', " ")));
+                out.push_str(&format!(
+                    "- {}: {}\n",
+                    e.paths_label(),
+                    e.claude.as_deref().unwrap_or("").trim().replace('\n', " ")
+                ));
             }
         }
         out

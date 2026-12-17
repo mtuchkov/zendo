@@ -15,22 +15,40 @@ pub fn notes_of(scan: &Scan) -> Vec<PathBuf> {
 /// The notes folder of `scan` and the folders in it, which a watch follows; hidden ones are
 /// skipped.
 pub fn notes_folders(scan: &Scan) -> Vec<PathBuf> {
-    let Some(dir) = scan.notes.as_deref() else { return Vec::new() };
-    let walk = ignore::WalkBuilder::new(dir).hidden(true).require_git(false).build();
-    walk.flatten().filter(|e| e.file_type().is_some_and(|t| t.is_dir())).map(ignore::DirEntry::into_path).collect()
+    let Some(dir) = scan.notes.as_deref() else {
+        return Vec::new();
+    };
+    let walk = ignore::WalkBuilder::new(dir)
+        .hidden(true)
+        .require_git(false)
+        .build();
+    walk.flatten()
+        .filter(|e| e.file_type().is_some_and(|t| t.is_dir()))
+        .map(ignore::DirEntry::into_path)
+        .collect()
 }
 
 /// The paths of the structure that are files now.
 pub fn named_of(scan: &Scan) -> Vec<PathBuf> {
-    scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect()
+    scan.named
+        .iter()
+        .filter(|rel| scan.root.join(rel).is_file())
+        .cloned()
+        .collect()
 }
 
 /// The markdown files of the notes folder `dir`, relative to it; hidden files are skipped.
 fn notes_in(dir: &Path) -> Vec<PathBuf> {
-    let walk = ignore::WalkBuilder::new(dir).hidden(true).require_git(false).build();
+    let walk = ignore::WalkBuilder::new(dir)
+        .hidden(true)
+        .require_git(false)
+        .build();
     let mut files: Vec<PathBuf> = walk
         .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && e.path().extension().is_some_and(|x| x == "md"))
+        .filter(|e| {
+            e.file_type().is_some_and(|t| t.is_file())
+                && e.path().extension().is_some_and(|x| x == "md")
+        })
         .filter_map(|e| e.path().strip_prefix(dir).ok().map(Path::to_path_buf))
         .collect();
     files.sort();
@@ -45,7 +63,11 @@ pub fn is_text(p: &Path) -> bool {
     use std::io::Read;
     let small = fs::metadata(p).is_ok_and(|m| m.len() <= TEXT_MAX);
     let mut head = Vec::with_capacity(4096);
-    let read = small && fs::File::open(p).and_then(|f| f.take(4096).read_to_end(&mut head)).is_ok();
+    let read = small
+        && fs::File::open(p)
+            .and_then(|f| f.take(4096).read_to_end(&mut head))
+            .is_ok();
     // A char may be cut at the end of the head: that is no error.
-    read && !head.contains(&0) && str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
+    read && !head.contains(&0)
+        && str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
 }
