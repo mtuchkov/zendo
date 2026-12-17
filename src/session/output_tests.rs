@@ -162,6 +162,68 @@ fn plain_text() {
     assert_eq!(plain(b"\x1b[1;32mok\x1b[0m\x1b]0;title\x07 done\r\n10%\r50%\r\nab\x08c"), "ok done\n50%\nac");
 }
 
+// TERM-27: a command wider than the terminal, in a readline shell without marks: readline ends the
+// full row with a space and a carriage return, so the screen line of the echo holds only the tail
+// of the command. The result keeps no part of the command line.
+#[test]
+fn a_wrapped_command_leaves_no_tail_in_the_result() {
+    let mut r = Recorder::default();
+    let command = format!("echo {}", "a".repeat(60));
+    r.feed(b"$ ");
+    r.run(&command);
+    r.feed(format!("{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ", &command[..40], &command[40..], "a".repeat(60)).as_bytes());
+    r.free();
+    let o = r.result().unwrap();
+    assert_eq!((o.command.as_str(), o.text.as_str()), (command.as_str(), "a".repeat(60).as_str()));
+}
+
+// TERM-27: the first line of the output is not dropped when it only looks like the end of the command:
+// no echo line, and the output `x` of `printf x`.
+#[test]
+fn an_output_equal_to_the_end_of_the_command_stays() {
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run("printf x");
+    r.feed(b"x\r\n$ ");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "x");
+}
+
+// TERM-27: the gate of the wrapped echo: no echo line, and a first row with a space and a bare
+// carriage return (`50% \r100%`) whose text is not the end of the command: the line stays.
+#[test]
+fn a_progress_row_that_is_not_the_end_of_the_command_stays() {
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run("sleep 1");
+    r.feed(b"50% \r100%\r\n$ ");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "100%");
+}
+
+// TERM-27: a command over 3 rows, and a redraw that comes in pieces: between the space and the
+// carriage return, and between the carriage return and the tail.
+#[test]
+fn a_wrapped_command_over_three_rows_and_in_pieces() {
+    let command = format!("echo {}", "b".repeat(90));
+    let echo = format!("{} \r{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ", &command[..40], &command[40..80], &command[80..], "b".repeat(90));
+    let cut = [40, 41, 42, 82, 83].map(|n| n.min(echo.len()));
+    let mut pieces = vec![&echo[..cut[0]]];
+    pieces.extend(cut.windows(2).map(|w| &echo[w[0]..w[1]]));
+    pieces.push(&echo[cut[4]..]);
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run(&command);
+    // The result is read after each piece: a half-fed wrap runs and is not done; the whole wrap
+    // gives the output only.
+    pieces.iter().for_each(|p| {
+        r.feed(p.as_bytes());
+        assert!(!r.result().unwrap().done);
+    });
+    r.free();
+    assert_eq!(r.result().unwrap().text, "b".repeat(90));
+}
+
 // TERM-27: fish without marks redraws its line and ends its prompt with a carriage return; the
 // output stays, and only the prompt goes.
 #[test]

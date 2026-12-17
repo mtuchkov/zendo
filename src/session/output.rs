@@ -197,7 +197,14 @@ impl Recorder {
         // Without a C mark the output starts at enter, with the echo of the command.
         if !self.c_now {
             let short = command.rsplit("$ ").next().unwrap_or(&command).trim().to_string();
-            if lines.first().is_some_and(|l| l.trim().is_empty() || (!short.is_empty() && l.trim_end().ends_with(&short))) {
+            // A command wider than the terminal: readline ends the full row with a space and a
+            // carriage return, so the echo line holds only the tail of the command.
+            let wrapped = wrapped_echo(&self.out);
+            let echo = |l: &str| {
+                let tail = l.trim();
+                !short.is_empty() && (l.trim_end().ends_with(&short) || (wrapped && !tail.is_empty() && short.ends_with(tail)))
+            };
+            if lines.first().is_some_and(|l| l.trim().is_empty() || echo(l)) {
                 lines.remove(0);
             }
         }
@@ -212,6 +219,15 @@ impl Recorder {
         let dropped = lines.len().saturating_sub(KEEP);
         Output { command, exit, text: lines[dropped..].join("\n"), dropped, done: end.is_some() }
     }
+}
+
+/// The first row of `out` holds a space and a bare carriage return, as readline writes at the wrap.
+/// An edge that #216 leaves open: output with no echo line whose first row holds ` \r` and ends
+/// with the end of the command (`x \rdone` of `printf done`) is taken for the tail of a wrapped
+/// echo, and its first line goes.
+fn wrapped_echo(out: &[u8]) -> bool {
+    let row = out.split(|b| *b == b'\n').next().unwrap_or_default();
+    row.windows(2).enumerate().any(|(i, w)| w == b" \r" && row.get(i + 2).is_some())
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
