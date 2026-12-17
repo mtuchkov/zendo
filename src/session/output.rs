@@ -197,7 +197,10 @@ impl Recorder {
         // Without a C mark the output starts at enter, with the echo of the command.
         if !self.c_now {
             let short = command.rsplit("$ ").next().unwrap_or(&command).trim().to_string();
-            if lines.first().is_some_and(|l| l.trim().is_empty() || (!short.is_empty() && l.trim_end().ends_with(&short))) {
+            // A command wider than the terminal: readline ends the full row with a space and a
+            // carriage return, so the echo line holds only the tail of the command.
+            let echo = |l: &str| !short.is_empty() && (l.trim_end().ends_with(&short) || (!l.trim().is_empty() && short.ends_with(l.trim())));
+            if lines.first().is_some_and(|l| l.trim().is_empty() || echo(l)) {
                 lines.remove(0);
             }
         }
