@@ -71,7 +71,8 @@ impl Library {
 
     /// As `opened`; `reload` tells whether a file that the library did not know asks for a load. A
     /// file that the open could not read does not: the load would read it again and wait for its
-    /// lock a second time (#217); the loads look at the file from now on all the same.
+    /// lock a second time (#217). The file is in `extra`, and the loads read it again through the look of
+    /// the disk (`came`), when the file is there and the library has no note of it.
     fn opened_then(
         &mut self,
         ticket: u64,

@@ -1853,4 +1853,8 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
         load_after("open-read-load", Answer::Read),
         "a file that is not there asks for a load"
     );
+    assert!(
+        load_after("open-large-load", Answer::Large(1000)),
+        "a large file asks for a load"
+    );
 }
