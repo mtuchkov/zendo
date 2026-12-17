@@ -1557,7 +1557,6 @@ digraph app {
   }
   subgraph "cluster_core::shared::agent_env" {
     label="core::shared::agent_env";
-    "core::shared::agent_env::fn" [label="fn", shape=note];
     "core::shared::agent_env::AgentEnv" [label="AgentEnv"];
     "core::shared::agent_env::Sources" [label="Sources"];
     "core::shared::agent_env::RepoFile" [label="RepoFile"];
@@ -8863,11 +8862,9 @@ digraph app {
   "core::reviews::Reviews" -> "core::reviews::fn" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Msg" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Out" [label="uses"];
-  "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::fn" [label="uses"];
   "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::Sources" [label="uses"];
   "core::shared::agent_env::AgentEnv" -> "core::shared::agent_env::RepoFile" [label="has"];
   "core::shared::agent_env::Sources" -> "core::shared::agent_env::RepoFile" [label="has"];
-  "core::shared::agent_env::RepoFile" -> "core::shared::agent_env::fn" [label="uses"];
   "core::shared::base_hash::BaseHash" -> "core::shared::base_hash::fn" [label="uses"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="has"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="uses"];
@@ -8897,6 +8894,7 @@ digraph app {
   "core::shared::items::index::Index" -> "core::shared::items::index::fn" [label="uses"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="has"];
   "core::shared::latest::Latest" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::shared::notes_repo::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "core::shared::place::Place" -> "core::shared::place::StepOutput" [label="has"];
   "core::shared::profile::Profile" -> "core::shared::profile::Kind" [label="has"];
   "core::shared::profile::Profile" -> "core::shared::profile::Kind" [label="uses"];

@@ -12,7 +12,7 @@ use std::io::ErrorKind;
 /// The option of Node.js that makes it use the CA certificates of the system.
 pub const SYSTEM_CA: &str = "--use-system-ca";
 pub use crate::core::shared::agent_env::AgentEnv;
-const NODE: &str = "NODE_OPTIONS";
+const NODE: &str = AgentEnv::NODE;
 
 /// The agent environment with the profile of the folder `at`, and the `.envrc` of the folder
 /// `envrc_of`. `env` gives a variable of the environment of zendo. The product builds it through

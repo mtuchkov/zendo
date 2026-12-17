@@ -2,7 +2,6 @@
 use super::{BTreeMap, Duration, Out, Path, PathBuf, Paths, SYSTEM_CA, UserConfig, apply, checks, config, fonts, is_tls_error, lsp, move_notes, npm_errors, run, tls_hints, user_changes, user_files, with_system_ca};
 use crate::repo;
 use crate::setup::sync;
-use crate::setup::sync::DEFAULT_SECONDS;
 use std::{env, fs, io};
 use std::io::Write;
 
@@ -254,7 +253,7 @@ pub(super) fn use_notes_repo(spec: &str, old: Option<&config::NotesRepo>) -> Res
     Ok(config::NotesRepo {
         path,
         machine: old.map(|o| o.machine.clone()).unwrap_or_else(sync::machine_name),
-        sync_seconds: old.map_or(DEFAULT_SECONDS, |o| o.sync_seconds),
+        sync_seconds: old.map_or(config::NotesRepo::DEFAULT_SYNC_SECONDS, |o| o.sync_seconds),
     })
 }
 

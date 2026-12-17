@@ -4,12 +4,6 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// The option of Node.js that the agents take from the environment; `setup::config` has the same.
-pub const NODE: &str = "NODE_OPTIONS";
-
-/// The name of the repository file at the root of the main checkout (REPO-1).
-pub const FILE: &str = "zendo.toml";
-
 /// The variables over the environment of zendo, the profile that gave some of them, and what zendo
 /// shows once at the start (ENV-7).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -35,6 +29,9 @@ pub struct AgentEnv {
 }
 
 impl AgentEnv {
+    /// The option of Node.js that the agents take from the environment; `setup::config` names it from here.
+    pub const NODE: &str = "NODE_OPTIONS";
+
     /// The files of this run over the config: the profile file, the repository file and the
     /// overrides files (REPO-1).
     pub fn sources(&self) -> Sources {
@@ -59,8 +56,8 @@ impl AgentEnv {
     pub fn shell_vars(&self) -> BTreeMap<String, String> {
         let mut vars = self.vars.clone();
         match &self.node_before_ca {
-            Some(Some(old)) => drop(vars.insert(NODE.into(), old.clone())),
-            Some(None) => drop(vars.remove(NODE)),
+            Some(Some(old)) => drop(vars.insert(Self::NODE.into(), old.clone())),
+            Some(None) => drop(vars.remove(Self::NODE)),
             None => {}
         }
         vars
@@ -100,7 +97,10 @@ pub struct RepoFile {
 }
 
 impl RepoFile {
+    /// The name of the repository file at the root of the main checkout (REPO-1).
+    pub const FILE: &str = "zendo.toml";
+
     pub fn path(&self) -> PathBuf {
-        self.root.join(FILE)
+        self.root.join(Self::FILE)
     }
 }

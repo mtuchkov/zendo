@@ -16,7 +16,11 @@ pub struct NotesRepo {
     pub sync_seconds: u64,
 }
 
-pub fn default_sync_seconds() -> u64 {
-    // The same as `setup::sync::DEFAULT_SECONDS`.
-    15
+impl NotesRepo {
+    /// The default of `sync_seconds`.
+    pub const DEFAULT_SYNC_SECONDS: u64 = 15;
+}
+
+fn default_sync_seconds() -> u64 {
+    NotesRepo::DEFAULT_SYNC_SECONDS
 }

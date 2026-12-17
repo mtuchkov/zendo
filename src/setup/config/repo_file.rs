@@ -18,7 +18,7 @@ pub const IGNORE: &str = "ignore_repo";
 pub use crate::core::shared::agent_env::{RepoFile, Sources};
 
 /// The name of the repository file at the root of the main checkout (REPO-1).
-pub const FILE: &str = "zendo.toml";
+pub const FILE: &str = RepoFile::FILE;
 
 /// What the run did with the repository file (REPO-5, REPO-6).
 #[derive(Clone, Debug, PartialEq, Eq)]

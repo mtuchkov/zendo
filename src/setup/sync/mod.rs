@@ -42,7 +42,6 @@ use crate::atomic;
 use std::{fs, io};
 
 pub const LOCATION_FILE: &str = ".zendo-location.toml";
-pub const DEFAULT_SECONDS: u64 = 15;
 
 /// What a location folder holds about itself.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

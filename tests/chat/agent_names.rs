@@ -14,10 +14,10 @@ const UI: [&str; 5] = [
 ];
 
 /// The profiles, the one place that holds the names of the agents; every text of the UI takes them
-/// from there (CODEXCLI-4).
+/// from there (CODEXCLI-4). Only the lines of its name constants are not scanned.
 const PROFILES: &str = "src/core/shared/profile.rs";
 
-/// The `.rs` files under `p`, without the unit tests and the profiles.
+/// The `.rs` files under `p`, without the unit tests.
 fn sources(p: &Path) -> Vec<PathBuf> {
     if p.is_file() {
         return vec![p.to_path_buf()];
@@ -26,11 +26,20 @@ fn sources(p: &Path) -> Vec<PathBuf> {
     entries
         .flat_map(|e| if e.is_dir() { sources(&e) } else { vec![e] })
         .filter(|f| {
-            f.extension().is_some_and(|x| x == "rs")
-                && !f.to_string_lossy().ends_with("_tests.rs")
-                && !f.ends_with(PROFILES)
+            f.extension().is_some_and(|x| x == "rs") && !f.to_string_lossy().ends_with("_tests.rs")
         })
         .collect()
+}
+
+/// The lines of the name constants of the profiles, which hold the names by design.
+fn is_name_constant(rel: &str, line: &str) -> bool {
+    let code = line.trim_start();
+    rel.ends_with(PROFILES) && (code.starts_with("name: \"") || code.starts_with("cli_name: \""))
+}
+
+/// Does the line of code `line` of the file `rel` name Claude in a text?
+fn names_claude(rel: &str, line: &str) -> bool {
+    !is_name_constant(rel, line) && texts(line).iter().any(|t| t.contains("Claude"))
 }
 
 /// The quoted texts of a line of code; a comment has none.
@@ -55,7 +64,7 @@ fn no_text_of_the_ui_names_claude_itself() {
             let rel = f.strip_prefix(root).unwrap().display().to_string();
             text.lines()
                 .enumerate()
-                .filter(|(_, l)| texts(l).iter().any(|t| t.contains("Claude")))
+                .filter(|(_, l)| names_claude(&rel, l))
                 .map(|(n, l)| format!("{rel}:{}: {}", n + 1, l.trim()))
                 .collect::<Vec<_>>()
         })
@@ -65,4 +74,15 @@ fn no_text_of_the_ui_names_claude_itself() {
         "texts that name Claude; use App::names:\n{}",
         found.join("\n")
     );
+}
+
+// CODEXCLI-4: of the profiles, only the lines of the name constants are free of the check; a text
+// with the name elsewhere in that file fails.
+#[test]
+fn the_profiles_free_only_their_name_constants() {
+    let rel = "src/core/shared/profile.rs";
+    assert!(!names_claude(rel, "    name: \"Claude\","));
+    assert!(!names_claude(rel, "    cli_name: \"Claude Code\","));
+    assert!(names_claude(rel, "    let hint = \"Ask Claude\";"));
+    assert!(names_claude("src/core/ui/x.rs", "    name: \"Claude\","));
 }
