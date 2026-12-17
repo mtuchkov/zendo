@@ -1,6 +1,6 @@
 use super::super::tests::{fresh, other};
 use super::{Ctx, Event, Out, Value, call};
-use crate::board::How;
+use crate::core::shared::board::How;
 use crate::testing::waits;
 use serde_json::json;
 use std::{fs, thread};

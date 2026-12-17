@@ -1,9 +1,9 @@
 //! The terminals of the forks (FORK-20): a fork goes on in Claude Code or Codex in a slot of its
 //! own, after the slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key};
-use crate::board::ids;
 use crate::core::app::{chat, cmd, events, forks, info};
 use crate::core::{agent as core_agent, side_chats, terms_io, transcript};
+use crate::text::session_ids as ids;
 
 /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
 pub(crate) fn key_of_slot(app: &App, n: usize) -> String {

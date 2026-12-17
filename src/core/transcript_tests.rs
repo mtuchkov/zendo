@@ -76,7 +76,7 @@ fn a_question_waits_or_goes_to_the_agent() {
 // shows once; its tool calls between two texts are one item; its answer ends the turn.
 #[test]
 fn the_messages_of_claude_code_go_into_the_thread() {
-    use crate::session::Message;
+    use crate::core::shared::session::Message;
     let (mut th, at) = (Threads::default(), testing::now());
     let cli = |m: Message| Msg::Cli { key: "k".into(), message: m };
     update(&mut th, Msg::ToCli { key: "k".into(), sent: "fix it".into(), shown: "fix it".into(), info: Some("sent to the tool; it queues the message while it works".into()) }, at);
@@ -343,7 +343,7 @@ fn the_transcript_takes_the_time_of_the_update() {
 // call of Claude Code starts its run at that time, and a held question starts its turn at it.
 #[test]
 fn the_items_and_a_held_turn_take_the_time_of_the_update() {
-    use crate::session::Message;
+    use crate::core::shared::session::Message;
     let (mut th, t0) = (Threads::default(), testing::now().instant);
     let at = |secs| testing::at(t0 + Duration::from_secs(secs));
     let k = || "k".to_string();

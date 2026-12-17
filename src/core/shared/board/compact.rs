@@ -1,7 +1,8 @@
 //! The compaction of the journal (ADR 0021): the lines that still matter, and a snapshot of the
 //! channels and of the leases and ends of the posts.
 
-use super::{Event, HISTORY_MS, Line, Msg, State, inbox_of};
+use super::{Event, HISTORY_MS, Line, Msg, State};
+use crate::text::session_ids::inbox_of;
 use std::collections::HashSet;
 
 /// A delivered message is kept this long after it was sent.
@@ -10,7 +11,7 @@ pub const MSG_RETAIN_MS: u64 = 24 * 3600 * 1000;
 /// The lines of a compacted journal with the same state as `lines` at the time `now`, without the
 /// messages that are delivered and older than MSG_RETAIN_MS, and without the posts that left the
 /// history (BOARD-1, BOARD-15).
-pub(super) fn keep(lines: Vec<Line>, now: u64) -> Vec<Line> {
+pub fn keep(lines: Vec<Line>, now: u64) -> Vec<Line> {
     let st = State::fold(lines.clone());
     let msgs = kept_msgs(&st, now);
     let since = now.saturating_sub(HISTORY_MS);

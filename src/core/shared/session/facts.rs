@@ -16,6 +16,22 @@ pub struct Fact {
     pub result: Option<Output>,
 }
 
+impl Fact {
+    /// The fact after a look `busy` at the terminal of a shell: a shell that runs a command works, a
+    /// free one is idle. Where the look tells nothing (`None`), the fact stays as the thread of the
+    /// terminal saw it (TERM-18, FAIL-1).
+    pub fn after_look(self, busy: Option<bool>) -> Fact {
+        match busy {
+            Some(busy) => Fact {
+                state: if busy { State::Works } else { State::Idle },
+                busy,
+                ..self
+            },
+            None => self,
+        }
+    }
+}
+
 /// What changed in the terminals since the service told last.
 #[derive(Clone, Debug, Default)]
 pub struct News {
@@ -44,6 +60,13 @@ impl Snap {
         let (rows, cols) = screen.size();
         let mut copy = vt100::Parser::new(rows, cols, 0);
         copy.process(screen.state_formatted().as_bytes());
-        Snap { screen: copy.screen().clone(), alternate: screen.alternate_screen() }
+        Snap {
+            screen: copy.screen().clone(),
+            alternate: screen.alternate_screen(),
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "facts_tests.rs"]
+mod tests;

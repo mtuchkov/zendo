@@ -11,16 +11,18 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use std::{env, fs, process};
 use zendo::board::tools::Ctx;
-use zendo::board::{Beat, Journal, SessionInfo};
-use zendo::board::{ids, tools};
+use zendo::board::{Beat, Journal, tools};
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, Item, SESSIONS, info};
 use zendo::core::shared::agent as zendo_agent;
+use zendo::core::shared::board::SessionInfo;
+use zendo::core::shared::session;
 use zendo::core::{agent as core_agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;
-use zendo::session::TERMINALS;
 use zendo::setup::codex_trust;
-use zendo::{board, mcp, runtime, session};
+use zendo::text::session_ids as ids;
+use zendo::text::terminal::TERMINALS;
+use zendo::{board, mcp, runtime};
 
 /// A board folder of its own for each test.
 fn board_dir(name: &str) -> PathBuf {

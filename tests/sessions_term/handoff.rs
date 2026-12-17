@@ -13,9 +13,9 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
 use zendo::core::app::{Msg, info};
 use zendo::core::hold::HOLD_AGAIN;
+use zendo::core::shared::session::Command;
 use zendo::runtime::Driver as App;
 use zendo::runtime::clock;
-use zendo::session::Command;
 
 fn mock() -> Command {
     Command {

@@ -1,8 +1,9 @@
 //! The state that the journal folds into: messages, claims, channels and choices (BOARD-1 to
 //! BOARD-11). Posts are in `state_posts.rs`.
 
-use super::{Event, How, Line, Msg, PostState, inbox, inbox_of, owner_of};
-use crate::core::app::SESSIONS;
+use super::{Event, How, Line, Msg, PostState};
+use crate::core::shared::SESSIONS;
+use crate::text::session_ids::{self, inbox, inbox_of, owner_of};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Default, Clone, Debug)]
@@ -131,13 +132,13 @@ impl State {
             return Some(name.into());
         }
         if let Some(n) = inbox_of(name) {
-            return super::ids::known(n).then(|| inbox(n));
+            return session_ids::known(n).then(|| inbox(n));
         }
         let member = |ch: &str| self.members(repo, ch).is_some_and(|m| m.contains(&s));
         if name.contains('/') {
             return member(name).then(|| name.to_string());
         }
-        let own = format!("{}/{name}", super::ids::show(s));
+        let own = format!("{}/{name}", session_ids::show(s));
         if member(&own) {
             return Some(own);
         }
@@ -155,7 +156,7 @@ impl State {
     pub fn resolve_or_create(&self, repo: &str, s: usize, name: &str) -> Option<String> {
         let new = !name.is_empty() && !name.contains('/') && !name.contains(':') && name != "all";
         self.resolve(repo, s, name)
-            .or_else(|| new.then(|| format!("{}/{name}", super::ids::show(s))))
+            .or_else(|| new.then(|| format!("{}/{name}", session_ids::show(s))))
     }
 
     /// The channel of a message: its target, or the session that the user chose.
@@ -279,7 +280,3 @@ impl State {
         v
     }
 }
-
-#[cfg(test)]
-#[path = "state_tests.rs"]
-mod tests;

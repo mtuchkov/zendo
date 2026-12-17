@@ -10,8 +10,8 @@ use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use crate::core::terms_io::{TermCmd, choice};
 use crate::core::{app, hold, images, jobs, link, recaps, terms_io, transcript};
-use crate::session::TERMINALS;
 use crate::testing;
+use crate::text::terminal::TERMINALS;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -616,8 +616,8 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
 // slot of the terminal of a fork.
 #[test]
 fn what_the_terminals_say_goes_up_to_the_root() {
+    use crate::core::shared::session::{Message, News};
     use crate::core::terms_io::Said;
-    use crate::session::{Message, News};
     let mut g = Agent::default();
     let news = News {
         ended: vec![2],

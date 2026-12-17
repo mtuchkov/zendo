@@ -12,10 +12,10 @@ use std::path::Path;
 use std::process::{Command as Process, Stdio};
 use zendo::core::app::Focus;
 use zendo::core::app::query;
+use zendo::core::shared::session::Command;
 use zendo::core::{app as core_app, transcript};
 use zendo::mcp;
 use zendo::runtime::Driver as App;
-use zendo::session::Command;
 
 /// The answers of the server that `program args` starts, to an initialize and a call of `session`.
 fn ask(program: &str, args: &[String]) -> Vec<Value> {

@@ -12,7 +12,7 @@ use zendo::core::app::{Focus, Item, ViewMsg, info};
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app};
 use zendo::runtime::Driver as App;
-use zendo::session::shell;
+use zendo::text::terminal::shell;
 
 /// An app with `program` for the terminals, a home directory with `bashrc`, and the chat open.
 fn app_with(name: &str, program: &str, bashrc: &str) -> (PathBuf, App) {

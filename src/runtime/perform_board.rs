@@ -4,10 +4,11 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
-use crate::board::{How, Journal, Place};
+use crate::board::{Journal, Place};
 use crate::core::app;
 use crate::core::app::{BoardAsk, Msg};
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
+use crate::core::shared::board::How;
 use std::process;
 
 /// The claims of one ask that this zendo won, for each session.

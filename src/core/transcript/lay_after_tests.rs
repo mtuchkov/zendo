@@ -2,7 +2,7 @@
 //! VIEW-8, KEYMAP-11).
 use super::{Duration, Instant, Place, Thread, fill, queue, session, status};
 use crate::core::shared::Outgoing;
-use crate::session as crate_session;
+use crate::core::shared::session as crate_session;
 
 fn at(t0: Instant, ms: u64) -> Option<Instant> {
     Some(t0 + Duration::from_millis(ms))

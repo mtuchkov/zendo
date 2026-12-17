@@ -33,3 +33,7 @@ pub mod link_ref;
 pub mod paths;
 pub mod shell;
 pub mod windows;
+pub mod codex_hooks;
+pub mod hooks;
+pub mod terminal;
+pub mod session_ids;

@@ -7,12 +7,10 @@
 //! (CLIMSG-2); the hook of "session start" only appends, so that zendo sees a new Claude session
 //! (NAMES-4).
 
-use super::State;
-use std::path::Path;
-use std::{fs, iter};
+use std::iter;
 
 /// The hook events and the state that each one reports.
-pub(super) const EVENTS: [(&str, &str); 6] = [
+pub(crate) const EVENTS: [(&str, &str); 6] = [
     ("UserPromptSubmit", "works"),
     ("PreToolUse", "works"),
     ("PostToolUse", "works"),
@@ -24,11 +22,11 @@ pub(super) const EVENTS: [(&str, &str); 6] = [
 /// Append the input of the hook to the file of the messages as one line, and print nothing:
 /// Claude Code adds the output of a "prompt sent" hook to the context (CLIMSG-2, CLIMSG-5). JSON has
 /// no raw new line in a string, so the new lines that `tr` takes out are only between tokens.
-pub(super) const MESSAGE_HOOK: &str = r#"{ tr -d '
+pub(crate) const MESSAGE_HOOK: &str = r#"{ tr -d '
 '; echo; } >> "$ZENDO_MESSAGES""#;
 
 /// The command of a hook that reports the state `state`.
-pub(super) fn state_command(state: &str) -> String {
+pub(crate) fn state_command(state: &str) -> String {
     format!("printf {state} > \"$ZENDO_STATE\"")
 }
 
@@ -51,16 +49,6 @@ pub fn settings() -> String {
         .chain(iter::once(("SessionStart".to_string(), serde_json::json!([{ "hooks": [{ "type": "command", "command": MESSAGE_HOOK }] }]))))
         .collect();
     serde_json::json!({ "hooks": hooks }).to_string()
-}
-
-/// The state in the file of a session, if a hook wrote one.
-pub fn read(path: &Path) -> Option<State> {
-    match fs::read_to_string(path).ok()?.trim() {
-        "works" => Some(State::Works),
-        "waits" => Some(State::Waits),
-        "idle" => Some(State::Idle),
-        _ => None,
-    }
 }
 
 #[cfg(test)]

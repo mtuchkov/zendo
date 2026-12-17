@@ -1,5 +1,5 @@
 use super::{Attention, Instant, Msg, Out, PathBuf, SafeCmd};
-use crate::board::ids;
+use crate::text::session_ids as ids;
 use std::time::Duration;
 
 /// The slots of a run in these tests: five sessions and five terminals.

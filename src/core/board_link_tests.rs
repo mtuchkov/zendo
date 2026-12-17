@@ -2,8 +2,8 @@
 use super::{
     Again, BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session,
 };
-use crate::board;
-use crate::board::FUSE;
+use crate::core::shared::board;
+use crate::core::shared::board::FUSE;
 
 /// The commands among the outs of a step of the board.
 fn commands(out: &[Out]) -> Vec<&Cmd> {

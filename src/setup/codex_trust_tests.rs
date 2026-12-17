@@ -1,7 +1,7 @@
 use super::{is_trusted, record, state, state_with, trusts, with_trust};
 use std::path::PathBuf;
 use crate::runtime::test_folder;
-use crate::session::codex_hooks;
+use crate::text::codex_hooks;
 use std::{env, fs};
 
 /// A folder of its own for a test, with a folder of locks; an earlier run leaves nothing.

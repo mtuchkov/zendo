@@ -9,7 +9,7 @@ use crate::core::agent;
 use crate::core::app::{events, info};
 use crate::core::codex_trust::{Msg as TrustMsg, Out as TrustOut};
 use crate::core::terms_io::choice;
-use crate::session::codex_hooks;
+use crate::text::codex_hooks;
 use std::path::Path;
 
 /// Codex of slot `n` waits for the answer whether its config trusts the hooks of zendo; each start

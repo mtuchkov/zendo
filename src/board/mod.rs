@@ -2,26 +2,16 @@
 //! servers, the watches and the zendo processes append to, and the state that it folds into.
 
 mod beats;
-mod compact;
 mod deliver;
-mod events;
-pub mod ids;
 mod journal;
 pub mod schema;
-mod state;
-mod state_posts;
 pub mod tools;
 mod tools_posts;
 pub mod watch;
 
-pub use beats::{Beat, SessionInfo};
-pub use compact::MSG_RETAIN_MS;
-pub use deliver::{label, tagged};
-pub use events::{Event, How, Kind, Line, Msg, Post, Status, inbox, inbox_of, owner_of};
+pub use beats::Beat;
 pub use journal::COMPACT_BYTES;
 pub use journal::{Journal, Place};
-pub use state::State;
-pub use state_posts::{End, HISTORY_MS, Lease, PostState};
 pub use tools_posts::post_json;
 
 use crate::procs;
@@ -30,12 +20,6 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process as std_process};
-
-/// A zendo process that wrote no heartbeat for this long is gone (BOARD-22).
-pub const HEARTBEAT_MS: u64 = 5_000;
-/// The fuse: this many turns in a row that the board starts without a question of the user
-/// (BOARD-37).
-pub const FUSE: usize = 10;
 
 /// The time now, in milliseconds since the Unix epoch.
 pub fn now_ms() -> u64 {
@@ -108,3 +92,11 @@ pub fn proc_alive(pid: u32, start: Option<u64>) -> bool {
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "state_tests.rs"]
+mod state_tests;
+
+#[cfg(test)]
+#[path = "compact_tests.rs"]
+mod compact_tests;

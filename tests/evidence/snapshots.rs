@@ -17,7 +17,6 @@ use ratatui::crossterm::event::{
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
-use zendo::board::ids;
 use zendo::core::app::{Cmd, Focus, Msg, info, lsp};
 use zendo::core::lsp::{LspCmd, News, Run};
 use zendo::core::shared::agent as zendo_agent;
@@ -28,6 +27,7 @@ use zendo::core::{agent as core_agent, app, side_chats};
 use zendo::runtime::{Driver as App, test_folder};
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;
+use zendo::text::session_ids as ids;
 
 const NOTE: &str = "docs/notes/2026-11-20-a.md";
 const TEXT: &str = "# A note\n\nThe first paragraph of the note, with a [link](b.md) and some **bold** text.\n\nПо-русски: съешь же ещё этих мягких французских булок, да выпей *чаю*.\n\n- one item\n- another item\n\n```rust\nfn main() {}\n```\n";

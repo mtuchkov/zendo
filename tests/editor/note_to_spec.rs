@@ -10,10 +10,10 @@ use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::query;
 use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
+use zendo::core::shared::session;
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, editor, titles, transcript};
 use zendo::runtime::Driver as App;
-use zendo::session;
 
 const NOTE: &str = "docs/notes/2026-11-17-tea.md";
 const DESIGN: &str = "docs/design.md";

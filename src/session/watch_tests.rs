@@ -1,6 +1,6 @@
 //! The changes that a terminal tells by itself, with the times of the test (ASYNC-1, ASYNC-7).
 use super::{Change, Duration, Instant, Look, Seen, State, Watch};
-use crate::session::output;
+use crate::core::shared::session::output;
 
 fn at(start: Instant, ms: u64) -> Instant {
     start + Duration::from_millis(ms)

@@ -1,5 +1,5 @@
 //! What the board asks of the runtime: one command for each ask of the journal.
-use crate::board::Event;
+use crate::core::shared::board::Event;
 use std::path::PathBuf;
 
 /// A command of the board for the runtime: one ask of the journal in `dir`, with its ticket. The

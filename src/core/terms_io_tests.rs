@@ -2,6 +2,7 @@
 use super::{
     Command, Instant, Message, Msg, News, Out, Said, Snap, TermCmd, Terminals, session, update,
 };
+use crate::text::terminal::shell;
 use std::num::NonZero;
 
 fn command() -> Command {
@@ -109,7 +110,7 @@ fn the_screens_of_the_runtime_show_in_their_slots() {
         root: "/repo".into(),
     };
     update(&mut t, open, now);
-    let n = session::shell(0);
+    let n = shell(0);
     let (rows, cols) = (
         NonZero::new(5).expect("rows"),
         NonZero::new(40).expect("columns"),
@@ -132,7 +133,7 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
         root: "/repo".into(),
     };
     update(&mut t, open, now);
-    let n = session::shell(0);
+    let n = shell(0);
     assert!(t.running(n), "the model waits for the shell");
     let failed = News::Failed {
         n,
@@ -147,7 +148,7 @@ fn a_program_that_did_not_start_goes_up_with_its_error() {
 /// The facts of the terminals where the shell of terminal 0 runs a command (`busy`) or waits at
 /// its prompt.
 fn shell_news(busy: bool) -> session::News {
-    let n = session::shell(0);
+    let n = shell(0);
     let mut facts = vec![None; n + 1];
     let state = if busy {
         session::State::Works

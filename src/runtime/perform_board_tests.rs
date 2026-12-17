@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Ask, BoardAsk, Cursor, Journal, Link};
 use crate::board;
-use crate::board::{Event, How, Kind, Line};
+use crate::core::shared::board::{self as shared_board, Event, How, Kind, Line};
 use crate::runtime::test_folder;
 use std::fs;
 use std::fs::OpenOptions;
@@ -19,7 +19,7 @@ fn folder(name: &str) -> PathBuf {
 
 /// A message of session 1 to session 2 of the kind `kind`, with the id `id`.
 fn message(id: &str, kind: Kind) -> Event {
-    Event::Msg(board::Msg {
+    Event::Msg(shared_board::Msg {
         id: id.into(),
         repo: "r".into(),
         from: 1,

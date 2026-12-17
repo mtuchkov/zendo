@@ -12,14 +12,15 @@ use crate::core::app::{
 };
 use crate::core::shared::agent as crate_agent;
 use crate::core::shared::agent::{ToolInfo, ToolState};
+use crate::core::shared::session;
+use crate::core::shared::session::Fact;
 use crate::core::transcript::{Msg, laid, update};
 use crate::core::ui::theme;
 use crate::core::{agent as core_agent, app, editor, hold, terms_io, ui};
 use crate::keys::Pane;
-use crate::session::Fact;
+use crate::testing;
 use crate::text::decor;
 use crate::text::decor::{Decor, Highlight};
-use crate::{session, testing};
 use proptest::collection;
 use proptest::prelude::{ProptestConfig, proptest};
 use proptest::test_runner::RngSeed;

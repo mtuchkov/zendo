@@ -5,8 +5,8 @@
 //! where it counts it (`count::did`, USAGE-1), so the code of an action holds no measurement code
 //! (RESP-2, ADR 0024). Each action becomes an event of the telemetry log with its time (TELEM-1).
 
+use crate::core::shared::telemetry::{Event, Trigger};
 use crate::keys::{ACTIONS, Pane};
-use crate::telemetry::{Event, Trigger};
 use chrono::Utc;
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};

@@ -11,9 +11,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
+use zendo::core::shared::session::Command;
 use zendo::core::{app, transcript};
 use zendo::runtime::Driver as App;
-use zendo::session::Command;
 
 fn mock() -> Command {
     Command {

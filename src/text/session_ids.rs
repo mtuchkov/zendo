@@ -1,7 +1,7 @@
 //! The ids of zendo sessions: `0` to `4` for the agent sessions, and `<parent>-<n>` for the forks of
 //! one (FORK-1). The board and its journal keep an id as a number: a fork `p-n` is
 //! `(p + 1) * FORKS + n`, so that the journal keeps its form and old entries stay valid.
-use crate::core::app::SESSIONS;
+use crate::core::shared::SESSIONS;
 
 /// The room for the numbers of the forks of one parent.
 pub const FORKS: usize = 100;
@@ -38,6 +38,21 @@ pub fn parse(text: &str) -> Option<usize> {
     known(id).then_some(id)
 }
 
+/// The inbox of session `n`.
+pub fn inbox(n: usize) -> String {
+    format!("session:{}", show(n))
+}
+
+/// The session of an inbox channel.
+pub fn inbox_of(channel: &str) -> Option<usize> {
+    parse(channel.strip_prefix("session:")?)
+}
+
+/// The owner of a named channel `<owner>/<name>`.
+pub fn owner_of(channel: &str) -> Option<usize> {
+    parse(channel.split_once('/')?.0)
+}
+
 #[cfg(test)]
-#[path = "ids_tests.rs"]
+#[path = "session_ids_tests.rs"]
 mod tests;

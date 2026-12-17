@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use std::{fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, info};
+use zendo::core::shared::session::{Command, State};
 use zendo::core::{app, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;
-use zendo::session::{Command, State};
 
 fn mock() -> Command {
     Command {

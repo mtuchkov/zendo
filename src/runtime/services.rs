@@ -19,8 +19,11 @@ use crate::core::lsp::LspCmd;
 use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent as core_agent, app, docs, find, link, music as core_music, terms_io};
+#[cfg(test)]
+use crate::session::Gate;
 use crate::session::{Resume, Sessions};
-use crate::{agent as crate_agent, music as crate_music, session, telemetry};
+use crate::text::terminal::shell as shell_slot;
+use crate::{agent as crate_agent, music as crate_music, telemetry};
 use std::{fs, io};
 
 pub struct Services {
@@ -166,7 +169,7 @@ impl Services {
                     self.terms
                         .open_shell(i, &root, (shell, &env), home.as_deref(), size)
                 {
-                    failed(session::shell(i), error);
+                    failed(shell_slot(i), error);
                 }
             }
             TermCmd::Write { n, bytes } => self.terms.write(n, &bytes),
@@ -243,7 +246,7 @@ impl Services {
 
     /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.
     #[cfg(test)]
-    pub(crate) fn looks_gate(&self, n: usize) -> Option<session::Gate> {
+    pub(crate) fn looks_gate(&self, n: usize) -> Option<Gate> {
         self.terms.looks_gate(n)
     }
 

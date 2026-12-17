@@ -2,8 +2,8 @@ use super::{
     BOUNDARY, CONFIRM, Cmd, FORK_ASK, ForkEdit, Instant, MOST, Msg, Out, Outgoing, SESSIONS, Side,
     SideChats, Told, fork_id, is_side, is_tab, strip_fork, strip_side,
 };
-use crate::board::ids;
 use crate::core::shared::agent;
+use crate::text::session_ids as ids;
 use std::time::Duration;
 
 /// Open a side chat of session `s`: its key.

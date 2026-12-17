@@ -6,8 +6,8 @@
 //! terminals in the message of the parent (COMP-6).
 pub mod choice;
 mod terminals;
-use crate::session;
-use crate::session::{Command, Message, Snap};
+use crate::core::shared::session;
+use crate::core::shared::session::{Command, Message, Snap};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;

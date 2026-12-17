@@ -4,9 +4,9 @@ use super::{
     App, Commands, Instant, KeyEvent, PathBuf, RECAP_PREFIX, RecapJob, agent, session_key,
 };
 use crate::core::app::{events, library};
+use crate::core::shared::session;
 use crate::core::{agent as core_agent, jobs};
 use crate::keys::{Pane, QuestionAct};
-use crate::session;
 use crate::text::fnv;
 
 const PROMPT: &str = "Recap the changes of the worktree below, for me to read at a glance.\n\

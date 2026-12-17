@@ -15,13 +15,14 @@ use ratatui::style::{Color, Modifier};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use zendo::board::ids;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, ViewMsg, attention as app_attention, info};
 use zendo::core::shared::agent::Event;
+use zendo::core::shared::session::{Command, State};
 use zendo::core::{agent, app, attention as core_attention, side_chats, transcript};
 use zendo::runtime::{Driver as App, clock};
-use zendo::session::{Command, State, shell};
+use zendo::text::session_ids as ids;
+use zendo::text::terminal::shell;
 
 fn mock() -> Command {
     Command {

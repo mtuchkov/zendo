@@ -4,7 +4,7 @@
 //! the core decides.
 use super::{App, Commands, Path, PathBuf, Question};
 use super::pending::{WaitMsg, WaitOut, Waiting};
-use crate::board::ids;
+use crate::text::session_ids as ids;
 use crate::core::side_chats;
 use crate::core::app::{ComposerMsg, chat, chat_keys, cli, forks, info, side_chat, side_info};
 use crate::core::side_chats::CONFIRM;

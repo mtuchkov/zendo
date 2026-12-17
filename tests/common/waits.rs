@@ -112,7 +112,7 @@ pub fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
 /// zendo has the third word, it has those messages (ASYNC-1). The fourth word leaves the session
 /// reported idle.
 pub fn looked_again(a: &mut App, root: &Path, n: usize) {
-    use zendo::session::State::{Idle, Waits};
+    use zendo::core::shared::session::State::{Idle, Waits};
     let state = root
         .join(".zendo/sessions")
         .join(format!("{}.state", n + 1));

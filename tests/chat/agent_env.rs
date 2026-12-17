@@ -18,10 +18,10 @@ use zendo::core::{app, status, transcript};
 
 use zendo::agent;
 use zendo::core::shared::agent::Event;
+use zendo::core::shared::session::Command;
 use zendo::runtime::{Driver as App, clock, test_folder};
-use zendo::session;
-use zendo::session::Command;
 use zendo::setup::config::{self, AgentEnv, UserConfig};
+use zendo::text::terminal;
 use zendo::text::zendo_dir;
 
 /// A clean folder of the test `name`: what an interrupted run left goes first.
@@ -328,7 +328,7 @@ async fn a_terminal_shell_gets_the_agent_env() {
         },
     );
     a.open_shell(0, &root);
-    let n = session::shell(0);
+    let n = terminal::shell(0);
     a.term_write(
         n,
         b"echo got=$FROM_ENVRC:$ZDOTDIR:$BASH_ENV:$NODE_OPTIONS=\r",

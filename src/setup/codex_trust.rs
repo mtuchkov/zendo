@@ -3,7 +3,7 @@
 //! there, and records them after the user agreed, as Codex does when its user trusts a hook.
 use std::path::Path;
 use crate::atomic;
-use crate::session::codex_hooks;
+use crate::text::codex_hooks;
 use crate::setup::answers;
 pub use crate::core::shared::codex_home::{config_of, home};
 use std::{fs, io, str};

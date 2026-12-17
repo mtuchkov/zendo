@@ -124,31 +124,7 @@ digraph app {
   }
   subgraph "cluster_board::beats" {
     label="board::beats";
-    "board::beats::SessionInfo" [label="SessionInfo"];
     "board::beats::Beat" [label="Beat"];
-  }
-  subgraph "cluster_board::compact" {
-    label="board::compact";
-    "board::compact::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_board::deliver" {
-    label="board::deliver";
-    "board::deliver::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_board::events" {
-    label="board::events";
-    "board::events::Kind" [label="Kind"];
-    "board::events::Status" [label="Status"];
-    "board::events::Msg" [label="Msg"];
-    "board::events::How" [label="How"];
-    "board::events::Post" [label="Post"];
-    "board::events::Event" [label="Event"];
-    "board::events::Line" [label="Line"];
-    "board::events::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_board::ids" {
-    label="board::ids";
-    "board::ids::fn" [label="fn", shape=note];
   }
   subgraph "cluster_board::journal" {
     label="board::journal";
@@ -160,17 +136,6 @@ digraph app {
   subgraph "cluster_board::schema" {
     label="board::schema";
     "board::schema::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_board::state" {
-    label="board::state";
-    "board::state::State" [label="State"];
-  }
-  subgraph "cluster_board::state_posts" {
-    label="board::state_posts";
-    "board::state_posts::fn" [label="fn", shape=note];
-    "board::state_posts::End" [label="End"];
-    "board::state_posts::PostState" [label="PostState"];
-    "board::state_posts::Lease" [label="Lease"];
   }
   subgraph "cluster_board::tools" {
     label="board::tools";
@@ -1582,6 +1547,43 @@ digraph app {
     "core::shared::base_hash::BaseHash" [label="BaseHash"];
     "core::shared::base_hash::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::shared::board" {
+    label="core::shared::board";
+    "core::shared::board::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::board::compact" {
+    label="core::shared::board::compact";
+    "core::shared::board::compact::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::board::deliver" {
+    label="core::shared::board::deliver";
+    "core::shared::board::deliver::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::board::events" {
+    label="core::shared::board::events";
+    "core::shared::board::events::Kind" [label="Kind"];
+    "core::shared::board::events::Status" [label="Status"];
+    "core::shared::board::events::Msg" [label="Msg"];
+    "core::shared::board::events::How" [label="How"];
+    "core::shared::board::events::Post" [label="Post"];
+    "core::shared::board::events::Event" [label="Event"];
+    "core::shared::board::events::Line" [label="Line"];
+  }
+  subgraph "cluster_core::shared::board::session_info" {
+    label="core::shared::board::session_info";
+    "core::shared::board::session_info::SessionInfo" [label="SessionInfo"];
+  }
+  subgraph "cluster_core::shared::board::state" {
+    label="core::shared::board::state";
+    "core::shared::board::state::State" [label="State"];
+  }
+  subgraph "cluster_core::shared::board::state_posts" {
+    label="core::shared::board::state_posts";
+    "core::shared::board::state_posts::fn" [label="fn", shape=note];
+    "core::shared::board::state_posts::End" [label="End"];
+    "core::shared::board::state_posts::PostState" [label="PostState"];
+    "core::shared::board::state_posts::Lease" [label="Lease"];
+  }
   subgraph "cluster_core::shared::changed" {
     label="core::shared::changed";
     "core::shared::changed::Changed" [label="Changed"];
@@ -1717,6 +1719,12 @@ digraph app {
     "core::shared::place::Place" [label="Place"];
     "core::shared::place::StepOutput" [label="StepOutput"];
   }
+  subgraph "cluster_core::shared::procs" {
+    label="core::shared::procs";
+    "core::shared::procs::Proc" [label="Proc"];
+    "core::shared::procs::Group" [label="Group"];
+    "core::shared::procs::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::shared::profile" {
     label="core::shared::profile";
     "core::shared::profile::Kind" [label="Kind"];
@@ -1746,6 +1754,27 @@ digraph app {
     "core::shared::saved_tabs::History" [label="History"];
     "core::shared::saved_tabs::Visit" [label="Visit"];
   }
+  subgraph "cluster_core::shared::session" {
+    label="core::shared::session";
+    "core::shared::session::Command" [label="Command"];
+    "core::shared::session::State" [label="State"];
+    "core::shared::session::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::session::facts" {
+    label="core::shared::session::facts";
+    "core::shared::session::facts::Fact" [label="Fact"];
+    "core::shared::session::facts::News" [label="News"];
+    "core::shared::session::facts::Snap" [label="Snap"];
+  }
+  subgraph "cluster_core::shared::session::message" {
+    label="core::shared::session::message";
+    "core::shared::session::message::Message" [label="Message"];
+    "core::shared::session::message::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::session::output" {
+    label="core::shared::session::output";
+    "core::shared::session::output::Output" [label="Output"];
+  }
   subgraph "cluster_core::shared::state" {
     label="core::shared::state";
     "core::shared::state::State" [label="State"];
@@ -1764,6 +1793,11 @@ digraph app {
     "core::shared::structure::Project" [label="Project"];
     "core::shared::structure::Entry" [label="Entry"];
     "core::shared::structure::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::shared::telemetry" {
+    label="core::shared::telemetry";
+    "core::shared::telemetry::Trigger" [label="Trigger"];
+    "core::shared::telemetry::Event" [label="Event"];
   }
   subgraph "cluster_core::shared::tree" {
     label="core::shared::tree";
@@ -2624,8 +2658,6 @@ digraph app {
   }
   subgraph "cluster_procs" {
     label="procs";
-    "procs::Proc" [label="Proc"];
-    "procs::Group" [label="Group"];
     "procs::fn" [label="fn", shape=note];
   }
   subgraph "cluster_procs::linux" {
@@ -3015,46 +3047,18 @@ digraph app {
   }
   subgraph "cluster_session" {
     label="session";
-    "session::Command" [label="Command"];
     "session::Resume" [label="Resume"];
-    "session::State" [label="State"];
-    "session::fn" [label="fn", shape=note];
     "session::Sessions" [label="Sessions"];
-  }
-  subgraph "cluster_session::codex_hooks" {
-    label="session::codex_hooks";
-    "session::codex_hooks::fn" [label="fn", shape=note];
-    "session::codex_hooks::Hook" [label="Hook"];
-  }
-  subgraph "cluster_session::facts" {
-    label="session::facts";
-    "session::facts::Fact" [label="Fact"];
-    "session::facts::News" [label="News"];
-    "session::facts::Snap" [label="Snap"];
-  }
-  subgraph "cluster_session::hooks" {
-    label="session::hooks";
-    "session::hooks::fn" [label="fn", shape=note];
-  }
-  subgraph "cluster_session::keys" {
-    label="session::keys";
-    "session::keys::fn" [label="fn", shape=note];
   }
   subgraph "cluster_session::messages" {
     label="session::messages";
-    "session::messages::Message" [label="Message"];
     "session::messages::Stamp" [label="Stamp"];
     "session::messages::Inbox" [label="Inbox"];
     "session::messages::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_session::mouse" {
-    label="session::mouse";
-    "session::mouse::fn" [label="fn", shape=note];
-  }
   subgraph "cluster_session::output" {
     label="session::output";
     "session::output::fn" [label="fn", shape=note];
-    "session::output::Output" [label="Output"];
     "session::output::Phase" [label="Phase"];
     "session::output::Recorder" [label="Recorder"];
   }
@@ -3655,8 +3659,6 @@ digraph app {
   subgraph "cluster_telemetry" {
     label="telemetry";
     "telemetry::fn" [label="fn", shape=note];
-    "telemetry::Trigger" [label="Trigger"];
-    "telemetry::Event" [label="Event"];
     "telemetry::Telemetry" [label="Telemetry"];
   }
   subgraph "cluster_telemetry::log" {
@@ -3702,6 +3704,11 @@ digraph app {
     label="text::code_kinds";
     "text::code_kinds::fn" [label="fn", shape=note];
     "text::code_kinds::CodeKinds" [label="CodeKinds"];
+  }
+  subgraph "cluster_text::codex_hooks" {
+    label="text::codex_hooks";
+    "text::codex_hooks::fn" [label="fn", shape=note];
+    "text::codex_hooks::Hook" [label="Hook"];
   }
   subgraph "cluster_text::counts" {
     label="text::counts";
@@ -3835,6 +3842,10 @@ digraph app {
     "text::highlight::Config" [label="Config"];
     "text::highlight::Kind" [label="Kind"];
     "text::highlight::Carry" [label="Carry"];
+  }
+  subgraph "cluster_text::hooks" {
+    label="text::hooks";
+    "text::hooks::fn" [label="fn", shape=note];
   }
   subgraph "cluster_text::ink" {
     label="text::ink";
@@ -4066,6 +4077,10 @@ digraph app {
     "text::select::fn" [label="fn", shape=note];
     "text::select::Selection" [label="Selection"];
   }
+  subgraph "cluster_text::session_ids" {
+    label="text::session_ids";
+    "text::session_ids::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_text::shared" {
     label="text::shared";
     "text::shared::Shared" [label="Shared"];
@@ -4092,6 +4107,10 @@ digraph app {
     "text::syntaxes::Engine" [label="Engine"];
     "text::syntaxes::fn" [label="fn", shape=note];
     "text::syntaxes::Syntaxes" [label="Syntaxes"];
+  }
+  subgraph "cluster_text::terminal" {
+    label="text::terminal";
+    "text::terminal::fn" [label="fn", shape=note];
   }
   subgraph "cluster_text::windows" {
     label="text::windows";
@@ -4245,104 +4264,60 @@ digraph app {
   "bin::zendo-mock-panic::main::fn" -> "runtime::terminal::modes::fn" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::terminal::panic::Restore" [label="uses"];
   "bin::zendo-mock-panic::main::fn" -> "runtime::tty::fn" [label="uses"];
-  "board::beats::Beat" -> "board::beats::SessionInfo" [label="has"];
-  "board::compact::fn" -> "board::events::Msg" [label="uses"];
-  "board::compact::fn" -> "board::events::Event" [label="uses"];
-  "board::compact::fn" -> "board::events::Line" [label="uses"];
-  "board::compact::fn" -> "board::events::fn" [label="uses"];
-  "board::compact::fn" -> "board::state::State" [label="reads"];
-  "board::compact::fn" -> "board::state::State" [label="uses"];
-  "board::compact::fn" -> "board::state_posts::fn" [label="uses"];
-  "board::deliver::fn" -> "board::events::Kind" [label="reads"];
-  "board::deliver::fn" -> "board::events::Msg" [label="reads"];
-  "board::deliver::fn" -> "board::events::Msg" [label="uses"];
-  "board::deliver::fn" -> "board::ids::fn" [label="uses"];
-  "board::events::Msg" -> "board::events::Kind" [label="has"];
-  "board::events::Msg" -> "board::events::Status" [label="has"];
-  "board::events::Msg" -> "board::events::fn" [label="uses"];
-  "board::events::Event" -> "board::events::Msg" [label="has"];
-  "board::events::Event" -> "board::events::How" [label="has"];
-  "board::events::Event" -> "board::events::Post" [label="has"];
-  "board::events::Event" -> "board::state_posts::End" [label="has"];
-  "board::events::Line" -> "board::events::Event" [label="has"];
-  "board::events::fn" -> "board::ids::fn" [label="uses"];
-  "board::ids::fn" -> "core::shared::fn" [label="uses"];
-  "board::journal::fn" -> "board::events::Line" [label="uses"];
+  "board::beats::Beat" -> "core::shared::board::session_info::SessionInfo" [label="has"];
+  "board::journal::fn" -> "core::shared::board::events::Line" [label="uses"];
   "board::journal::Journal" -> "atomic::fn" [label="uses"];
   "board::journal::Journal" -> "board::beats::Beat" [label="reads"];
   "board::journal::Journal" -> "board::beats::Beat" [label="uses"];
-  "board::journal::Journal" -> "board::compact::fn" [label="uses"];
-  "board::journal::Journal" -> "board::events::How" [label="uses"];
-  "board::journal::Journal" -> "board::events::Event" [label="uses"];
-  "board::journal::Journal" -> "board::events::Line" [label="uses"];
-  "board::journal::Journal" -> "board::events::fn" [label="uses"];
   "board::journal::Journal" -> "board::journal::fn" [label="uses"];
   "board::journal::Journal" -> "board::journal::Clock" [label="has"];
   "board::journal::Journal" -> "board::journal::Clock" [label="reads"];
   "board::journal::Journal" -> "board::journal::Clock" [label="uses"];
   "board::journal::Journal" -> "board::journal::Place" [label="uses"];
-  "board::journal::Journal" -> "board::fn" [label="uses"];
-  "board::journal::Journal" -> "board::state::State" [label="uses"];
+  "board::journal::Journal" -> "core::shared::board::compact::fn" [label="uses"];
+  "board::journal::Journal" -> "core::shared::board::events::How" [label="uses"];
+  "board::journal::Journal" -> "core::shared::board::events::Event" [label="uses"];
+  "board::journal::Journal" -> "core::shared::board::events::Line" [label="uses"];
+  "board::journal::Journal" -> "core::shared::board::state::State" [label="uses"];
+  "board::journal::Journal" -> "core::shared::board::fn" [label="uses"];
+  "board::journal::Journal" -> "text::session_ids::fn" [label="uses"];
   "board::journal::Clock" -> "board::fn" [label="uses"];
   "board::journal::Place" -> "board::journal::fn" [label="uses"];
   "board::fn" -> "procs::fn" [label="uses"];
-  "board::state::State" -> "board::events::Kind" [label="reads"];
-  "board::state::State" -> "board::events::Msg" [label="has"];
-  "board::state::State" -> "board::events::Msg" [label="reads"];
-  "board::state::State" -> "board::events::Msg" [label="uses"];
-  "board::state::State" -> "board::events::How" [label="has"];
-  "board::state::State" -> "board::events::How" [label="uses"];
-  "board::state::State" -> "board::events::Event" [label="uses"];
-  "board::state::State" -> "board::events::Line" [label="reads"];
-  "board::state::State" -> "board::events::Line" [label="uses"];
-  "board::state::State" -> "board::events::fn" [label="uses"];
-  "board::state::State" -> "board::ids::fn" [label="uses"];
-  "board::state::State" -> "board::state_posts::fn" [label="uses"];
-  "board::state::State" -> "board::state_posts::End" [label="uses"];
-  "board::state::State" -> "board::state_posts::PostState" [label="has"];
-  "board::state::State" -> "board::state_posts::PostState" [label="uses"];
-  "board::state::State" -> "core::shared::fn" [label="uses"];
-  "board::state_posts::PostState" -> "board::events::Post" [label="has"];
-  "board::state_posts::PostState" -> "board::fn" [label="uses"];
-  "board::state_posts::PostState" -> "board::state_posts::End" [label="has"];
-  "board::state_posts::PostState" -> "board::state_posts::Lease" [label="uses"];
   "board::tools::Ctx" -> "board::journal::Journal" [label="has"];
-  "board::tools::fn" -> "board::events::Kind" [label="uses"];
-  "board::tools::fn" -> "board::events::Status" [label="uses"];
-  "board::tools::fn" -> "board::events::Msg" [label="reads"];
-  "board::tools::fn" -> "board::events::Msg" [label="uses"];
-  "board::tools::fn" -> "board::events::Event" [label="uses"];
-  "board::tools::fn" -> "board::events::fn" [label="uses"];
-  "board::tools::fn" -> "board::ids::fn" [label="uses"];
   "board::tools::fn" -> "board::journal::Journal" [label="reads"];
   "board::tools::fn" -> "board::fn" [label="uses"];
-  "board::tools::fn" -> "board::state::State" [label="uses"];
   "board::tools::fn" -> "board::tools::Ctx" [label="reads"];
   "board::tools::fn" -> "board::tools::Ctx" [label="uses"];
   "board::tools::fn" -> "board::tools_posts::fn" [label="uses"];
-  "board::tools_posts::fn" -> "board::events::Post" [label="uses"];
-  "board::tools_posts::fn" -> "board::events::Event" [label="uses"];
-  "board::tools_posts::fn" -> "board::events::fn" [label="uses"];
-  "board::tools_posts::fn" -> "board::ids::fn" [label="uses"];
+  "board::tools::fn" -> "core::shared::board::events::Kind" [label="uses"];
+  "board::tools::fn" -> "core::shared::board::events::Status" [label="uses"];
+  "board::tools::fn" -> "core::shared::board::events::Msg" [label="reads"];
+  "board::tools::fn" -> "core::shared::board::events::Msg" [label="uses"];
+  "board::tools::fn" -> "core::shared::board::events::Event" [label="uses"];
+  "board::tools::fn" -> "core::shared::board::state::State" [label="uses"];
+  "board::tools::fn" -> "text::session_ids::fn" [label="uses"];
   "board::tools_posts::fn" -> "board::journal::Journal" [label="reads"];
   "board::tools_posts::fn" -> "board::fn" [label="uses"];
-  "board::tools_posts::fn" -> "board::state::State" [label="uses"];
-  "board::tools_posts::fn" -> "board::state_posts::PostState" [label="reads"];
-  "board::tools_posts::fn" -> "board::state_posts::PostState" [label="uses"];
   "board::tools_posts::fn" -> "board::tools::Ctx" [label="reads"];
   "board::tools_posts::fn" -> "board::tools::Ctx" [label="uses"];
   "board::tools_posts::fn" -> "board::tools::fn" [label="uses"];
+  "board::tools_posts::fn" -> "core::shared::board::events::Post" [label="uses"];
+  "board::tools_posts::fn" -> "core::shared::board::events::Event" [label="uses"];
+  "board::tools_posts::fn" -> "core::shared::board::state::State" [label="uses"];
+  "board::tools_posts::fn" -> "core::shared::board::state_posts::PostState" [label="reads"];
+  "board::tools_posts::fn" -> "core::shared::board::state_posts::PostState" [label="uses"];
   "board::tools_posts::fn" -> "core::shared::fn" [label="uses"];
-  "board::watch::Watch" -> "board::events::Kind" [label="uses"];
-  "board::watch::Watch" -> "board::events::How" [label="uses"];
   "board::watch::Watch" -> "board::journal::Journal" [label="has"];
   "board::watch::Watch" -> "board::journal::Journal" [label="reads"];
-  "board::watch::Watch" -> "board::state::State" [label="uses"];
   "board::watch::Watch" -> "board::watch::fn" [label="uses"];
   "board::watch::Watch" -> "board::watch::Seen" [label="reads"];
   "board::watch::Watch" -> "board::watch::Seen" [label="uses"];
-  "board::watch::fn" -> "board::events::Msg" [label="uses"];
-  "board::watch::fn" -> "board::ids::fn" [label="uses"];
+  "board::watch::Watch" -> "core::shared::board::events::Kind" [label="uses"];
+  "board::watch::Watch" -> "core::shared::board::events::How" [label="uses"];
+  "board::watch::Watch" -> "core::shared::board::state::State" [label="uses"];
+  "board::watch::fn" -> "core::shared::board::events::Msg" [label="uses"];
+  "board::watch::fn" -> "text::session_ids::fn" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="has"];
   "core::agent::cmd::Cmd" -> "core::board_link::cmd::Cmd" [label="uses"];
   "core::agent::cmd::Cmd" -> "core::chat_input::cmd::Cmd" [label="has"];
@@ -4584,7 +4559,7 @@ digraph app {
   "core::app::background::fn" -> "core::transcript::thread::Thread" [label="reads"];
   "core::app::background::fn" -> "core::transcript::thread::Thread" [label="uses"];
   "core::app::background::fn" -> "core::transcript::Msg" [label="uses"];
-  "core::app::background::fn" -> "session::shells::fn" [label="uses"];
+  "core::app::background::fn" -> "text::terminal::fn" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::base_pick::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::base_pick::fn" -> "core::app::cmd::PasteInto" [label="uses"];
@@ -4610,7 +4585,6 @@ digraph app {
   "core::app::base_pick::fn" -> "core::shared::At" [label="reads"];
   "core::app::base_pick::fn" -> "keys::Keymap" [label="reads"];
   "core::app::base_pick::fn" -> "text::git_ref::fn" [label="uses"];
-  "core::app::board::fn" -> "board::beats::SessionInfo" [label="uses"];
   "core::app::board::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::board::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::board::fn" -> "core::agent::Out" [label="uses"];
@@ -4628,12 +4602,9 @@ digraph app {
   "core::app::board::fn" -> "core::board_link::msg::Session" [label="uses"];
   "core::app::board::fn" -> "core::board_link::msg::Out" [label="uses"];
   "core::app::board::fn" -> "core::board_link::BoardWatch" [label="uses"];
+  "core::app::board::fn" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
   "core::app::board::fn" -> "core::shared::fn" [label="uses"];
   "core::app::board::fn" -> "core::shared::At" [label="reads"];
-  "core::app::board_deliver::fn" -> "board::deliver::fn" [label="uses"];
-  "core::app::board_deliver::fn" -> "board::events::Msg" [label="reads"];
-  "core::app::board_deliver::fn" -> "board::events::Msg" [label="uses"];
-  "core::app::board_deliver::fn" -> "board::ids::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::board_deliver::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -4649,6 +4620,10 @@ digraph app {
   "core::app::board_deliver::fn" -> "core::attention::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::board_deliver::fn" -> "core::shared::agent::questions::Question" [label="uses"];
+  "core::app::board_deliver::fn" -> "core::shared::board::deliver::fn" [label="uses"];
+  "core::app::board_deliver::fn" -> "core::shared::board::events::Msg" [label="reads"];
+  "core::app::board_deliver::fn" -> "core::shared::board::events::Msg" [label="uses"];
+  "core::app::board_deliver::fn" -> "core::shared::session::message::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::board_deliver::fn" -> "core::shared::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::shared::At" [label="reads"];
@@ -4658,7 +4633,7 @@ digraph app {
   "core::app::board_deliver::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::board_deliver::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::board_deliver::fn" -> "core::transcript::Msg" [label="uses"];
-  "core::app::board_deliver::fn" -> "session::messages::fn" [label="uses"];
+  "core::app::board_deliver::fn" -> "text::session_ids::fn" [label="uses"];
   "core::app::branch::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::branch::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::branch::fn" -> "core::app::App" [label="reads"];
@@ -4886,6 +4861,10 @@ digraph app {
   "core::app::cli::fn" -> "core::ending::Decided" [label="uses"];
   "core::app::cli::fn" -> "core::ending::Out" [label="uses"];
   "core::app::cli::fn" -> "core::hold::Msg" [label="uses"];
+  "core::app::cli::fn" -> "core::shared::session::message::Message" [label="uses"];
+  "core::app::cli::fn" -> "core::shared::session::message::fn" [label="uses"];
+  "core::app::cli::fn" -> "core::shared::session::Command" [label="uses"];
+  "core::app::cli::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::cli::fn" -> "core::shared::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::At" [label="reads"];
@@ -4898,12 +4877,7 @@ digraph app {
   "core::app::cli::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::cli::fn" -> "keys::Keymap" [label="reads"];
   "core::app::cli::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::cli::fn" -> "session::keys::fn" [label="uses"];
-  "core::app::cli::fn" -> "session::messages::Message" [label="uses"];
-  "core::app::cli::fn" -> "session::messages::fn" [label="uses"];
-  "core::app::cli::fn" -> "session::Command" [label="uses"];
-  "core::app::cli::fn" -> "session::fn" [label="uses"];
-  "core::app::cli::forks::fn" -> "board::ids::fn" [label="uses"];
+  "core::app::cli::fn" -> "text::terminal::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::cli::forks::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::forks::fn" -> "core::agent::Out" [label="uses"];
@@ -4923,6 +4897,7 @@ digraph app {
   "core::app::cli::forks::fn" -> "core::terms_io::Said" [label="uses"];
   "core::app::cli::forks::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::transcript::Msg" [label="uses"];
+  "core::app::cli::forks::fn" -> "text::session_ids::fn" [label="uses"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::agent_log::Cmd" [label="has"];
@@ -4964,7 +4939,7 @@ digraph app {
   "core::app::cmd::SafeCmd" -> "core::attention::SafeCmd" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::fonts::SafeCmd" [label="has"];
   "core::app::cmd::SafeCmd" -> "core::shared::latest::Ticket" [label="has"];
-  "core::app::cmd::SafeCmd" -> "telemetry::Event" [label="has"];
+  "core::app::cmd::SafeCmd" -> "core::shared::telemetry::Event" [label="has"];
   "core::app::cmd::Why" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::cmd::Why" -> "core::shared::other::Other" [label="has"];
   "core::app::cmd::Why" -> "core::shared::place::StepOutput" [label="has"];
@@ -5158,7 +5133,7 @@ digraph app {
   "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Msg" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::codex_trust::Out" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::terms_io::choice::Msg" [label="uses"];
-  "core::app::cli::codex_hooks::fn" -> "session::codex_hooks::fn" [label="uses"];
+  "core::app::cli::codex_hooks::fn" -> "text::codex_hooks::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::cli::codex_keys::fn" -> "core::app::App" [label="reads"];
@@ -5205,13 +5180,13 @@ digraph app {
   "core::app::count::fn" -> "core::app::App" [label="uses"];
   "core::app::count::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::count::fn" -> "core::editor::kinds::Mode" [label="uses"];
+  "core::app::count::fn" -> "core::shared::telemetry::Trigger" [label="uses"];
   "core::app::count::fn" -> "core::shared::fn" [label="uses"];
   "core::app::count::fn" -> "core::shared::At" [label="reads"];
   "core::app::count::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::count::fn" -> "responsiveness::Work" [label="uses"];
   "core::app::count::fn" -> "responsiveness::Stamp" [label="uses"];
   "core::app::count::fn" -> "responsiveness::Responsiveness" [label="reads"];
-  "core::app::count::fn" -> "telemetry::Trigger" [label="uses"];
   "core::app::count::fn" -> "text::select::Region" [label="uses"];
   "core::app::cursor_map::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::cursor_map::fn" -> "core::app::files_apply::fn" [label="uses"];
@@ -5706,7 +5681,6 @@ digraph app {
   "core::app::forks::io::Then" -> "core::app::App" [label="uses"];
   "core::app::forks::io::Then" -> "core::shared::question::Question" [label="has"];
   "core::app::forks::io::Then" -> "core::side_chats::names::fn" [label="uses"];
-  "core::app::forks::io::fn" -> "board::ids::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::forks::io::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::forks::io::fn" -> "core::app::chat::fn" [label="uses"];
@@ -5728,6 +5702,7 @@ digraph app {
   "core::app::forks::io::fn" -> "core::side_chats::fn" [label="uses"];
   "core::app::forks::io::fn" -> "core::side_chats::Msg" [label="uses"];
   "core::app::forks::io::fn" -> "core::side_chats::Out" [label="uses"];
+  "core::app::forks::io::fn" -> "text::session_ids::fn" [label="uses"];
   "core::app::forks::pending::Waits" -> "core::app::forks::pending::Waiting" [label="has"];
   "core::app::forks::pending::Waits" -> "core::app::forks::pending::WaitMsg" [label="uses"];
   "core::app::forks::pending::Waits" -> "core::app::forks::pending::WaitOut" [label="uses"];
@@ -5735,7 +5710,6 @@ digraph app {
   "core::app::forks::pending::Waiting" -> "core::shared::question::Question" [label="has"];
   "core::app::forks::pending::WaitMsg" -> "core::app::forks::pending::Waiting" [label="has"];
   "core::app::forks::pending::WaitOut" -> "core::app::forks::pending::Waiting" [label="has"];
-  "core::app::forks::fn" -> "board::ids::fn" [label="uses"];
   "core::app::forks::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::forks::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::forks::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -5768,6 +5742,7 @@ digraph app {
   "core::app::forks::fn" -> "core::side_chats::Out" [label="uses"];
   "core::app::forks::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::forks::fn" -> "core::transcript::Msg" [label="uses"];
+  "core::app::forks::fn" -> "text::session_ids::fn" [label="uses"];
   "core::app::fresh::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::fresh::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::fresh::fn" -> "core::app::chat::fn" [label="uses"];
@@ -5802,7 +5777,7 @@ digraph app {
   "core::app::handoff::fn" -> "core::shared::profile::Kind" [label="uses"];
   "core::app::handoff::fn" -> "core::shared::profile::Profile" [label="reads"];
   "core::app::handoff::fn" -> "core::shared::profile::Profile" [label="uses"];
-  "core::app::handoff::fn" -> "session::Command" [label="uses"];
+  "core::app::handoff::fn" -> "core::shared::session::Command" [label="uses"];
   "core::app::held::fn" -> "core::app::commands::Commands" [label="reads"];
   "core::app::held::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::held::fn" -> "core::app::held::model::Held" [label="reads"];
@@ -5865,6 +5840,7 @@ digraph app {
   "core::app::info::fn" -> "core::shared::profile::Profile" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::fn" [label="uses"];
   "core::app::info::fn" -> "core::shared::profile::Names" [label="uses"];
+  "core::app::info::fn" -> "core::shared::session::Command" [label="uses"];
   "core::app::info::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::info::fn" -> "core::shared::fn" [label="uses"];
   "core::app::info::fn" -> "core::shared::At" [label="reads"];
@@ -5873,7 +5849,6 @@ digraph app {
   "core::app::info::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::fn" [label="uses"];
-  "core::app::info::fn" -> "session::Command" [label="uses"];
   "core::app::info::fn" -> "text::code::fn" [label="uses"];
   "core::app::input::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::input::fn" -> "core::agent::Msg" [label="uses"];
@@ -6969,6 +6944,8 @@ digraph app {
   "core::app::terminal::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::terminal::fn" -> "core::picker::ThemePicker" [label="reads"];
   "core::app::terminal::fn" -> "core::picker::Msg" [label="uses"];
+  "core::app::terminal::fn" -> "core::shared::session::output::Output" [label="reads"];
+  "core::app::terminal::fn" -> "core::shared::session::output::Output" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::fn" [label="uses"];
   "core::app::terminal::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::terminal::fn" -> "core::terms_io::choice::Msg" [label="uses"];
@@ -6976,10 +6953,7 @@ digraph app {
   "core::app::terminal::fn" -> "core::ui::cli::fn" [label="uses"];
   "core::app::terminal::fn" -> "keys::Keymap" [label="reads"];
   "core::app::terminal::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::terminal::fn" -> "session::keys::fn" [label="uses"];
-  "core::app::terminal::fn" -> "session::output::Output" [label="reads"];
-  "core::app::terminal::fn" -> "session::output::Output" [label="uses"];
-  "core::app::terminal::fn" -> "session::shells::fn" [label="uses"];
+  "core::app::terminal::fn" -> "text::terminal::fn" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::terminal_mouse::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -6995,10 +6969,9 @@ digraph app {
   "core::app::terminal_mouse::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::terminal_mouse::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::terminal_mouse::fn" -> "session::keys::fn" [label="uses"];
-  "core::app::terminal_mouse::fn" -> "session::mouse::fn" [label="uses"];
   "core::app::terminal_mouse::fn" -> "text::select::Region" [label="uses"];
   "core::app::terminal_mouse::fn" -> "text::select::Selection" [label="uses"];
+  "core::app::terminal_mouse::fn" -> "text::terminal::fn" [label="uses"];
   "core::app::tips::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::tips::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::tips::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
@@ -7192,12 +7165,12 @@ digraph app {
   "core::app::wake::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::wake::fn" -> "core::hold::fn" [label="uses"];
   "core::app::wake::fn" -> "core::pointer::msg::Msg" [label="uses"];
+  "core::app::wake::fn" -> "core::shared::session::State" [label="uses"];
   "core::app::wake::fn" -> "core::shared::At" [label="reads"];
   "core::app::wake::fn" -> "core::status::Status" [label="reads"];
   "core::app::wake::fn" -> "core::status::Msg" [label="uses"];
   "core::app::wake::fn" -> "core::transcript::lay::after::fn" [label="uses"];
-  "core::app::wake::fn" -> "session::State" [label="uses"];
-  "core::app::wake::fn" -> "session::fn" [label="uses"];
+  "core::app::wake::fn" -> "text::terminal::fn" [label="uses"];
   "core::app::watch_limit::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::watch_limit::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::watch_limit::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -7389,12 +7362,12 @@ digraph app {
   "core::app::worktree::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::worktree::fn" -> "core::jobs::Msg" [label="uses"];
+  "core::app::worktree::fn" -> "core::shared::session::State" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::worktree::fn" -> "core::shared::At" [label="reads"];
   "core::app::worktree::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::worktree::fn" -> "keys::Keymap" [label="reads"];
   "core::app::worktree::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::app::worktree::fn" -> "session::State" [label="uses"];
   "core::app::worktree::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::write::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::write::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -7482,12 +7455,12 @@ digraph app {
   "core::background::Background" -> "core::background::Out" [label="uses"];
   "core::background::Background" -> "core::background::Group" [label="uses"];
   "core::background::Background" -> "core::background::fn" [label="uses"];
-  "core::background::Background" -> "procs::Proc" [label="uses"];
-  "core::background::Background" -> "procs::fn" [label="uses"];
-  "core::background::Background" -> "session::fn" [label="uses"];
+  "core::background::Background" -> "core::shared::procs::Proc" [label="uses"];
+  "core::background::Background" -> "core::shared::procs::fn" [label="uses"];
+  "core::background::Background" -> "core::shared::session::fn" [label="uses"];
   "core::background::Msg" -> "core::background::Bg" [label="has"];
+  "core::background::Msg" -> "core::shared::procs::Proc" [label="has"];
   "core::background::Msg" -> "core::shared::LogFailure" [label="has"];
-  "core::background::Msg" -> "procs::Proc" [label="has"];
   "core::background::Out" -> "core::background::Cmd" [label="has"];
   "core::background::Out" -> "core::background::Group" [label="has"];
   "core::background::Out" -> "core::shared::LogFailure" [label="has"];
@@ -7533,25 +7506,17 @@ digraph app {
   "core::base_pick::window::Window" -> "text::field::Field" [label="reads"];
   "core::base_pick::window::Window" -> "text::field::Field" [label="uses"];
   "core::board_link::cmd::Cmd" -> "core::board_link::cmd::BoardAsk" [label="has"];
-  "core::board_link::cmd::BoardAsk" -> "board::events::Event" [label="has"];
-  "core::board_link::cmd::BoardAsk" -> "board::events::Event" [label="uses"];
   "core::board_link::cmd::BoardAsk" -> "core::board_link::cmd::Again" [label="uses"];
-  "core::board_link::cmd::Again" -> "board::events::Event" [label="has"];
+  "core::board_link::cmd::BoardAsk" -> "core::shared::board::events::Event" [label="has"];
+  "core::board_link::cmd::BoardAsk" -> "core::shared::board::events::Event" [label="uses"];
   "core::board_link::cmd::Again" -> "core::board_link::cmd::BoardAsk" [label="uses"];
-  "core::board_link::msg::Msg" -> "board::events::Line" [label="has"];
+  "core::board_link::cmd::Again" -> "core::shared::board::events::Event" [label="has"];
   "core::board_link::msg::Msg" -> "core::board_link::cmd::Again" [label="has"];
   "core::board_link::msg::Msg" -> "core::board_link::msg::Session" [label="has"];
-  "core::board_link::msg::Out" -> "board::events::Msg" [label="has"];
+  "core::board_link::msg::Msg" -> "core::shared::board::events::Line" [label="has"];
   "core::board_link::msg::Out" -> "core::board_link::cmd::Cmd" [label="has"];
-  "core::board_link::BoardWatch" -> "board::beats::SessionInfo" [label="has"];
-  "core::board_link::BoardLink" -> "board::events::Msg" [label="uses"];
-  "core::board_link::BoardLink" -> "board::events::How" [label="uses"];
-  "core::board_link::BoardLink" -> "board::events::Event" [label="uses"];
-  "core::board_link::BoardLink" -> "board::fn" [label="uses"];
-  "core::board_link::BoardLink" -> "board::state::State" [label="has"];
-  "core::board_link::BoardLink" -> "board::state::State" [label="reads"];
-  "core::board_link::BoardLink" -> "board::state::State" [label="uses"];
-  "core::board_link::BoardLink" -> "board::state_posts::End" [label="uses"];
+  "core::board_link::msg::Out" -> "core::shared::board::events::Msg" [label="has"];
+  "core::board_link::BoardWatch" -> "core::shared::board::session_info::SessionInfo" [label="has"];
   "core::board_link::BoardLink" -> "core::board_link::cmd::Cmd" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::cmd::BoardAsk" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::cmd::Again" [label="uses"];
@@ -7560,6 +7525,14 @@ digraph app {
   "core::board_link::BoardLink" -> "core::board_link::msg::Out" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::fn" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::posts::fn" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::events::Msg" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::events::How" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::events::Event" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::state::State" [label="has"];
+  "core::board_link::BoardLink" -> "core::shared::board::state::State" [label="reads"];
+  "core::board_link::BoardLink" -> "core::shared::board::state::State" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::state_posts::End" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::fn" [label="uses"];
   "core::board_link::BoardLink" -> "core::shared::fn" [label="uses"];
   "core::chat_input::composer::chip_view::ChipView" -> "core::chat_input::composer::chip_view::chip_rows::RowStarts" [label="has"];
   "core::chat_input::composer::chip_view::ChipView" -> "core::chat_input::composer::chip_view::chip_rows::RowStarts" [label="reads"];
@@ -8934,6 +8907,44 @@ digraph app {
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="has"];
   "core::shared::base_hash::BaseHash" -> "text::shared::Shared" [label="uses"];
   "core::shared::base_hash::fn" -> "text::note_hash::fn" [label="uses"];
+  "core::shared::board::compact::fn" -> "core::shared::board::events::Msg" [label="uses"];
+  "core::shared::board::compact::fn" -> "core::shared::board::events::Event" [label="uses"];
+  "core::shared::board::compact::fn" -> "core::shared::board::events::Line" [label="uses"];
+  "core::shared::board::compact::fn" -> "core::shared::board::state::State" [label="reads"];
+  "core::shared::board::compact::fn" -> "core::shared::board::state::State" [label="uses"];
+  "core::shared::board::compact::fn" -> "core::shared::board::state_posts::fn" [label="uses"];
+  "core::shared::board::compact::fn" -> "text::session_ids::fn" [label="uses"];
+  "core::shared::board::deliver::fn" -> "core::shared::board::events::Kind" [label="reads"];
+  "core::shared::board::deliver::fn" -> "core::shared::board::events::Msg" [label="reads"];
+  "core::shared::board::deliver::fn" -> "core::shared::board::events::Msg" [label="uses"];
+  "core::shared::board::deliver::fn" -> "text::session_ids::fn" [label="uses"];
+  "core::shared::board::events::Msg" -> "core::shared::board::events::Kind" [label="has"];
+  "core::shared::board::events::Msg" -> "core::shared::board::events::Status" [label="has"];
+  "core::shared::board::events::Msg" -> "text::session_ids::fn" [label="uses"];
+  "core::shared::board::events::Event" -> "core::shared::board::events::Msg" [label="has"];
+  "core::shared::board::events::Event" -> "core::shared::board::events::How" [label="has"];
+  "core::shared::board::events::Event" -> "core::shared::board::events::Post" [label="has"];
+  "core::shared::board::events::Event" -> "core::shared::board::state_posts::End" [label="has"];
+  "core::shared::board::events::Line" -> "core::shared::board::events::Event" [label="has"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Kind" [label="reads"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Msg" [label="has"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Msg" [label="reads"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Msg" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::board::events::How" [label="has"];
+  "core::shared::board::state::State" -> "core::shared::board::events::How" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Event" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Line" [label="reads"];
+  "core::shared::board::state::State" -> "core::shared::board::events::Line" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::board::state_posts::fn" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::board::state_posts::End" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::board::state_posts::PostState" [label="has"];
+  "core::shared::board::state::State" -> "core::shared::board::state_posts::PostState" [label="uses"];
+  "core::shared::board::state::State" -> "core::shared::fn" [label="uses"];
+  "core::shared::board::state::State" -> "text::session_ids::fn" [label="uses"];
+  "core::shared::board::state_posts::PostState" -> "core::shared::board::events::Post" [label="has"];
+  "core::shared::board::state_posts::PostState" -> "core::shared::board::state_posts::End" [label="has"];
+  "core::shared::board::state_posts::PostState" -> "core::shared::board::state_posts::Lease" [label="uses"];
+  "core::shared::board::state_posts::PostState" -> "core::shared::board::fn" [label="uses"];
   "core::shared::disk::Seen" -> "core::shared::disk::Stamp" [label="has"];
   "core::shared::disk::StructureNow" -> "core::shared::structure::Structure" [label="has"];
   "core::shared::disk::Source" -> "core::shared::tree::base::Rev" [label="has"];
@@ -9017,6 +9028,9 @@ digraph app {
   "core::shared::note::Note" -> "text::shared::Shared" [label="uses"];
   "core::shared::notes_repo::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
   "core::shared::place::Place" -> "core::shared::place::StepOutput" [label="has"];
+  "core::shared::procs::fn" -> "core::shared::procs::Proc" [label="reads"];
+  "core::shared::procs::fn" -> "core::shared::procs::Proc" [label="uses"];
+  "core::shared::procs::fn" -> "core::shared::procs::Group" [label="uses"];
   "core::shared::profile::Profile" -> "core::shared::profile::Kind" [label="has"];
   "core::shared::profile::Profile" -> "core::shared::profile::Kind" [label="uses"];
   "core::shared::profile::Profile" -> "core::shared::profile::fn" [label="uses"];
@@ -9027,6 +9041,11 @@ digraph app {
   "core::shared::saved_tabs::Saved" -> "core::shared::state::LastDoc" [label="has"];
   "core::shared::saved_tabs::History" -> "core::shared::saved_tabs::Visit" [label="has"];
   "core::shared::saved_tabs::Visit" -> "core::shared::state::LastDoc" [label="has"];
+  "core::shared::session::facts::Fact" -> "core::shared::session::output::Output" [label="has"];
+  "core::shared::session::facts::Fact" -> "core::shared::session::State" [label="has"];
+  "core::shared::session::facts::Fact" -> "core::shared::session::State" [label="uses"];
+  "core::shared::session::facts::News" -> "core::shared::session::facts::Fact" [label="has"];
+  "core::shared::session::facts::News" -> "core::shared::session::message::Message" [label="has"];
   "core::shared::state::State" -> "core::shared::history::History" [label="has"];
   "core::shared::state::State" -> "core::shared::saved_tabs::Saved" [label="has"];
   "core::shared::state::State" -> "core::shared::state::InputDraft" [label="has"];
@@ -9043,6 +9062,8 @@ digraph app {
   "core::shared::structure::Structure" -> "core::shared::structure::Entry" [label="uses"];
   "core::shared::structure::Structure" -> "core::shared::structure::fn" [label="uses"];
   "core::shared::structure::Entry" -> "core::shared::structure::fn" [label="uses"];
+  "core::shared::telemetry::Event" -> "core::shared::telemetry::Trigger" [label="has"];
+  "core::shared::telemetry::Event" -> "keys::pane::Pane" [label="has"];
   "core::shared::tree::base::AtBase" -> "core::shared::tree::base::BaseSaid" [label="has"];
   "core::shared::tree::changes::fn" -> "core::shared::tree::worktree::ChangeKind" [label="uses"];
   "core::shared::tree::changes::Changes" -> "core::shared::tree::worktree::ChangeKind" [label="has"];
@@ -9121,7 +9142,7 @@ digraph app {
   "core::shared::Ask" -> "core::shared::agent::questions::Question" [label="uses"];
   "core::shared::Ask" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::shared::Ask" -> "core::shared::agent::questions::Pick" [label="uses"];
-  "core::shared::Programs" -> "session::Command" [label="has"];
+  "core::shared::Programs" -> "core::shared::session::Command" [label="has"];
   "core::side::fn" -> "core::side::Side" [label="uses"];
   "core::side::fn" -> "core::side::Class" [label="uses"];
   "core::side::SidePanels" -> "core::side::Side" [label="has"];
@@ -9137,11 +9158,10 @@ digraph app {
   "core::side_chats::forks::fn" -> "core::side_chats::forks::ForkEdit" [label="uses"];
   "core::side_chats::forks::fn" -> "core::side_chats::fn" [label="uses"];
   "core::side_chats::forks::fn" -> "core::side_chats::Out" [label="uses"];
-  "core::side_chats::names::fn" -> "board::ids::fn" [label="uses"];
-  "core::side_chats::Side" -> "board::ids::fn" [label="uses"];
+  "core::side_chats::names::fn" -> "text::session_ids::fn" [label="uses"];
   "core::side_chats::Side" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Side" -> "core::side_chats::fn" [label="uses"];
-  "core::side_chats::SideChats" -> "board::ids::fn" [label="uses"];
+  "core::side_chats::Side" -> "text::session_ids::fn" [label="uses"];
   "core::side_chats::SideChats" -> "core::shared::fn" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::forks::Cmd" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::forks::fn" [label="uses"];
@@ -9152,6 +9172,7 @@ digraph app {
   "core::side_chats::SideChats" -> "core::side_chats::Side" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::Msg" [label="uses"];
   "core::side_chats::SideChats" -> "core::side_chats::Out" [label="uses"];
+  "core::side_chats::SideChats" -> "text::session_ids::fn" [label="uses"];
   "core::side_chats::Msg" -> "core::shared::Outgoing" [label="has"];
   "core::side_chats::Msg" -> "core::side_chats::forks::Told" [label="has"];
   "core::side_chats::Msg" -> "core::side_chats::forks::ForkEdit" [label="has"];
@@ -9231,8 +9252,18 @@ digraph app {
   "core::terms_io::choice::Out" -> "core::terms_io::TermCmd" [label="has"];
   "core::terms_io::choice::fn" -> "core::shared::fn" [label="uses"];
   "core::terms_io::choice::fn" -> "core::terms_io::choice::Out" [label="uses"];
-  "core::terms_io::terminals::Slot" -> "session::facts::Fact" [label="has"];
-  "core::terms_io::terminals::Slot" -> "session::facts::Snap" [label="has"];
+  "core::terms_io::terminals::Slot" -> "core::shared::session::facts::Fact" [label="has"];
+  "core::terms_io::terminals::Slot" -> "core::shared::session::facts::Snap" [label="has"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::facts::Fact" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::facts::News" [label="reads"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::facts::News" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::facts::Snap" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::message::Message" [label="has"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::message::Message" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::output::Output" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::Command" [label="has"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::Command" [label="uses"];
+  "core::terms_io::terminals::Terminals" -> "core::shared::session::State" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "core::shared::fn" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "core::shared::Programs" [label="reads"];
   "core::terms_io::terminals::Terminals" -> "core::shared::Programs" [label="uses"];
@@ -9244,26 +9275,15 @@ digraph app {
   "core::terms_io::terminals::Terminals" -> "core::terms_io::terminals::QuitAsk" [label="has"];
   "core::terms_io::terminals::Terminals" -> "core::terms_io::terminals::QuitAsk" [label="uses"];
   "core::terms_io::terminals::Terminals" -> "core::terms_io::TermCmd" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::facts::Fact" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::facts::News" [label="reads"];
-  "core::terms_io::terminals::Terminals" -> "session::facts::News" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::facts::Snap" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::messages::Message" [label="has"];
-  "core::terms_io::terminals::Terminals" -> "session::messages::Message" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::Command" [label="has"];
-  "core::terms_io::terminals::Terminals" -> "session::Command" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::State" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::fn" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::output::Output" [label="uses"];
-  "core::terms_io::terminals::Terminals" -> "session::shells::fn" [label="uses"];
-  "core::terms_io::TermCmd" -> "session::Command" [label="has"];
+  "core::terms_io::terminals::Terminals" -> "text::terminal::fn" [label="uses"];
+  "core::terms_io::TermCmd" -> "core::shared::session::Command" [label="has"];
+  "core::terms_io::Msg" -> "core::shared::session::Command" [label="has"];
   "core::terms_io::Msg" -> "core::terms_io::News" [label="has"];
-  "core::terms_io::Msg" -> "session::Command" [label="has"];
-  "core::terms_io::News" -> "session::facts::News" [label="has"];
-  "core::terms_io::News" -> "session::facts::Snap" [label="has"];
+  "core::terms_io::News" -> "core::shared::session::facts::News" [label="has"];
+  "core::terms_io::News" -> "core::shared::session::facts::Snap" [label="has"];
   "core::terms_io::Out" -> "core::terms_io::TermCmd" [label="has"];
   "core::terms_io::Out" -> "core::terms_io::Said" [label="has"];
-  "core::terms_io::Said" -> "session::messages::Message" [label="has"];
+  "core::terms_io::Said" -> "core::shared::session::message::Message" [label="has"];
   "core::terms_io::fn" -> "core::terms_io::terminals::Terminals" [label="reads"];
   "core::terms_io::fn" -> "core::terms_io::terminals::Terminals" [label="uses"];
   "core::terms_io::fn" -> "core::terms_io::TermCmd" [label="uses"];
@@ -9346,13 +9366,13 @@ digraph app {
   "core::transcript::lay::after::fn" -> "core::shared::agent::tool::ToolInfo" [label="reads"];
   "core::transcript::lay::after::fn" -> "core::shared::chip_text::fn" [label="uses"];
   "core::transcript::lay::after::fn" -> "core::shared::items::Items" [label="reads"];
+  "core::transcript::lay::after::fn" -> "core::shared::session::State" [label="uses"];
   "core::transcript::lay::after::fn" -> "core::shared::ToolUse" [label="reads"];
   "core::transcript::lay::after::fn" -> "core::shared::ToolUse" [label="uses"];
   "core::transcript::lay::after::fn" -> "core::shared::Item" [label="uses"];
   "core::transcript::lay::after::fn" -> "core::transcript::lay::after::Part" [label="uses"];
   "core::transcript::lay::after::fn" -> "core::transcript::thread::Thread" [label="reads"];
   "core::transcript::lay::after::fn" -> "core::transcript::thread::Thread" [label="uses"];
-  "core::transcript::lay::after::fn" -> "session::State" [label="uses"];
   "core::transcript::lay::after::fn" -> "text::ink::Hue" [label="uses"];
   "core::transcript::lay::after::fn" -> "text::ink::Ink" [label="uses"];
   "core::transcript::lay::after::fn" -> "text::ink::fn" [label="uses"];
@@ -9396,11 +9416,11 @@ digraph app {
   "core::transcript::threads::Threads" -> "core::transcript::thread::Thread" [label="uses"];
   "core::transcript::threads::Threads" -> "core::transcript::Msg" [label="uses"];
   "core::transcript::threads::Threads" -> "core::transcript::Out" [label="uses"];
+  "core::transcript::Msg" -> "core::shared::session::message::Message" [label="has"];
   "core::transcript::Msg" -> "core::shared::ToolUse" [label="has"];
   "core::transcript::Msg" -> "core::shared::Item" [label="has"];
   "core::transcript::Msg" -> "core::shared::Outgoing" [label="has"];
   "core::transcript::Msg" -> "core::transcript::ask::Choice" [label="has"];
-  "core::transcript::Msg" -> "session::messages::Message" [label="has"];
   "core::transcript::Out" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::transcript::Out" -> "core::shared::agent::questions::Pick" [label="has"];
   "core::transcript::Out" -> "core::shared::Outgoing" [label="has"];
@@ -9422,13 +9442,13 @@ digraph app {
   "core::transcript::ask::fn" -> "core::transcript::Out" [label="uses"];
   "core::transcript::ask::fn" -> "core::transcript::ask::Choice" [label="uses"];
   "core::transcript::cli::fn" -> "core::shared::agent::tool::ToolState" [label="uses"];
+  "core::transcript::cli::fn" -> "core::shared::session::message::Message" [label="uses"];
+  "core::transcript::cli::fn" -> "core::shared::session::message::fn" [label="uses"];
   "core::transcript::cli::fn" -> "core::shared::ToolUse" [label="uses"];
   "core::transcript::cli::fn" -> "core::shared::Item" [label="uses"];
   "core::transcript::cli::fn" -> "core::transcript::threads::Threads" [label="uses"];
   "core::transcript::cli::fn" -> "core::transcript::Out" [label="uses"];
   "core::transcript::cli::fn" -> "core::transcript::tools::fn" [label="uses"];
-  "core::transcript::cli::fn" -> "session::messages::Message" [label="uses"];
-  "core::transcript::cli::fn" -> "session::messages::fn" [label="uses"];
   "core::transcript::life::fn" -> "core::shared::items::Items" [label="uses"];
   "core::transcript::life::fn" -> "core::shared::Item" [label="uses"];
   "core::transcript::life::fn" -> "core::transcript::threads::Threads" [label="uses"];
@@ -9546,8 +9566,8 @@ digraph app {
   "core::ui::chat::fn" -> "core::ui::thread::fn" [label="uses"];
   "core::ui::chat::fn" -> "keys::Keymap" [label="reads"];
   "core::ui::chat::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::ui::chat::fn" -> "session::shells::fn" [label="uses"];
   "core::ui::chat::fn" -> "text::select::Region" [label="uses"];
+  "core::ui::chat::fn" -> "text::terminal::fn" [label="uses"];
   "core::ui::chat_buttons::fn" -> "core::app::App" [label="uses"];
   "core::ui::chat_buttons::fn" -> "core::app::work::names::fn" [label="uses"];
   "core::ui::chat_buttons::fn" -> "core::shared::fn" [label="uses"];
@@ -9592,7 +9612,6 @@ digraph app {
   "core::ui::chip_view::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::thread_chips::themed::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "text::editor::fn" [label="uses"];
-  "core::ui::cli::fn" -> "board::ids::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::cli::fn" -> "core::app::attention::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::hold::fn" [label="uses"];
@@ -9602,6 +9621,7 @@ digraph app {
   "core::ui::cli::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::work::names::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::background::Background" [label="reads"];
+  "core::ui::cli::fn" -> "core::shared::session::State" [label="uses"];
   "core::ui::cli::fn" -> "core::shared::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::cli::fn" -> "core::shared::At" [label="reads"];
@@ -9616,11 +9636,10 @@ digraph app {
   "core::ui::cli::fn" -> "core::ui::thread::fn" [label="uses"];
   "core::ui::cli::fn" -> "keys::Keymap" [label="reads"];
   "core::ui::cli::fn" -> "keys::pane::Pane" [label="uses"];
-  "core::ui::cli::fn" -> "session::State" [label="uses"];
-  "core::ui::cli::fn" -> "session::fn" [label="uses"];
-  "core::ui::cli::fn" -> "session::shells::fn" [label="uses"];
   "core::ui::cli::fn" -> "text::decor::Decor" [label="uses"];
   "core::ui::cli::fn" -> "text::select::Region" [label="uses"];
+  "core::ui::cli::fn" -> "text::session_ids::fn" [label="uses"];
+  "core::ui::cli::fn" -> "text::terminal::fn" [label="uses"];
   "core::ui::code_hover::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::ui::code_hover::fn" -> "core::app::App" [label="uses"];
   "core::ui::code_hover::fn" -> "core::app::query::fn" [label="uses"];
@@ -10616,7 +10635,6 @@ digraph app {
   "main::Run" -> "setup::doctor::checks::DoctorFlags" [label="has"];
   "main::Run" -> "setup::doctor::Paths" [label="has"];
   "main::fn" -> "atomic::lock::fn" [label="uses"];
-  "main::fn" -> "board::ids::fn" [label="uses"];
   "main::fn" -> "board::journal::Journal" [label="uses"];
   "main::fn" -> "board::fn" [label="uses"];
   "main::fn" -> "board::watch::Watch" [label="uses"];
@@ -10676,10 +10694,10 @@ digraph app {
   "main::fn" -> "setup::sync::syncer::Syncer" [label="uses"];
   "main::fn" -> "tea_demo::runtime::fn" [label="uses"];
   "main::fn" -> "telemetry::Telemetry" [label="uses"];
+  "main::fn" -> "text::session_ids::fn" [label="uses"];
   "main::fn" -> "text::zendo_dir::fn" [label="uses"];
   "main::args::fn" -> "main::args::Args" [label="uses"];
   "main::args::fn" -> "setup::config::paths::fn" [label="uses"];
-  "mcp::fn" -> "board::ids::fn" [label="uses"];
   "mcp::fn" -> "board::journal::Journal" [label="uses"];
   "mcp::fn" -> "board::fn" [label="uses"];
   "mcp::fn" -> "board::schema::fn" [label="uses"];
@@ -10689,6 +10707,7 @@ digraph app {
   "mcp::fn" -> "core::side_chats::names::fn" [label="uses"];
   "mcp::fn" -> "core::transcript::thread::fn" [label="uses"];
   "mcp::fn" -> "setup::exe::fn" [label="uses"];
+  "mcp::fn" -> "text::session_ids::fn" [label="uses"];
   "music::fn" -> "music::Control" [label="uses"];
   "music::fn" -> "music::output::fn" [label="uses"];
   "music::fn" -> "music::synth::Synth" [label="uses"];
@@ -10818,22 +10837,23 @@ digraph app {
   "music::synth::Synth" -> "music::synth::Clock" [label="has"];
   "music::synth::Synth" -> "music::synth::Clock" [label="reads"];
   "music::synth::Synth" -> "music::synth::Clock" [label="uses"];
-  "procs::linux::fn" -> "procs::Proc" [label="uses"];
-  "procs::macos::fn" -> "procs::Proc" [label="uses"];
+  "procs::linux::fn" -> "core::shared::procs::Proc" [label="uses"];
+  "procs::macos::fn" -> "core::shared::procs::Proc" [label="uses"];
+  "procs::fn" -> "core::shared::procs::Proc" [label="uses"];
   "procs::fn" -> "procs::linux::fn" [label="uses"];
   "procs::fn" -> "procs::macos::fn" [label="uses"];
-  "procs::fn" -> "procs::Proc" [label="reads"];
-  "procs::fn" -> "procs::Proc" [label="uses"];
-  "procs::fn" -> "procs::Group" [label="uses"];
   "repo::fn" -> "repo::Limits" [label="reads"];
   "repo::fn" -> "repo::Limits" [label="uses"];
+  "responsiveness::Run" -> "core::shared::telemetry::Trigger" [label="has"];
+  "responsiveness::Run" -> "core::shared::telemetry::Event" [label="uses"];
   "responsiveness::Run" -> "keys::pane::Pane" [label="has"];
   "responsiveness::Run" -> "responsiveness::Stamp" [label="reads"];
   "responsiveness::Run" -> "responsiveness::Stamp" [label="uses"];
-  "responsiveness::Run" -> "telemetry::Trigger" [label="has"];
-  "responsiveness::Run" -> "telemetry::Event" [label="uses"];
   "responsiveness::Held" -> "responsiveness::Work" [label="has"];
   "responsiveness::Held" -> "responsiveness::Run" [label="has"];
+  "responsiveness::Responsiveness" -> "core::shared::telemetry::Trigger" [label="uses"];
+  "responsiveness::Responsiveness" -> "core::shared::telemetry::Event" [label="has"];
+  "responsiveness::Responsiveness" -> "core::shared::telemetry::Event" [label="uses"];
   "responsiveness::Responsiveness" -> "keys::actions::fn" [label="uses"];
   "responsiveness::Responsiveness" -> "keys::pane::Pane" [label="uses"];
   "responsiveness::Responsiveness" -> "responsiveness::fn" [label="uses"];
@@ -10845,9 +10865,6 @@ digraph app {
   "responsiveness::Responsiveness" -> "responsiveness::Run" [label="uses"];
   "responsiveness::Responsiveness" -> "responsiveness::Held" [label="has"];
   "responsiveness::Responsiveness" -> "responsiveness::Held" [label="uses"];
-  "responsiveness::Responsiveness" -> "telemetry::Trigger" [label="uses"];
-  "responsiveness::Responsiveness" -> "telemetry::Event" [label="has"];
-  "responsiveness::Responsiveness" -> "telemetry::Event" [label="uses"];
   "runtime::abort::Aborts" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::abort::Aborts" -> "core::app::task::Task" [label="uses"];
   "runtime::abort::Aborts" -> "core::shared::latest::Ticket" [label="uses"];
@@ -11463,10 +11480,10 @@ digraph app {
   "runtime::perform_board::Cursor" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::perform_board::Cursor" -> "runtime::guard::fn" [label="uses"];
   "runtime::perform_board::Cursor" -> "runtime::perform_board::fn" [label="uses"];
-  "runtime::perform_board::fn" -> "board::events::How" [label="uses"];
   "runtime::perform_board::fn" -> "board::journal::Journal" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::cmd::BoardAsk" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::msg::Msg" [label="uses"];
+  "runtime::perform_board::fn" -> "core::shared::board::events::How" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::perform_files::fn" -> "core::find::msg::News" [label="uses"];
@@ -11509,7 +11526,6 @@ digraph app {
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::Recipes" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "runtime::perform_fonts::fn" -> "setup::fonts::recipe::System" [label="uses"];
-  "runtime::perform_forks::fn" -> "board::ids::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "core::app::msg::Msg" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Cmd" [label="uses"];
   "runtime::perform_forks::fn" -> "core::codex_trust::Question" [label="uses"];
@@ -11520,6 +11536,7 @@ digraph app {
   "runtime::perform_forks::fn" -> "setup::codex_trust::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "runtime::perform_forks::fn" -> "text::answers::fn" [label="uses"];
+  "runtime::perform_forks::fn" -> "text::session_ids::fn" [label="uses"];
   "runtime::perform_link::fn" -> "core::link_open::LinkAsk" [label="reads"];
   "runtime::perform_link::fn" -> "core::link_open::LinkAsk" [label="uses"];
   "runtime::perform_link::fn" -> "core::link_open::Opening" [label="uses"];
@@ -11615,7 +11632,6 @@ digraph app {
   "runtime::services::Services" -> "session::Sessions" [label="has"];
   "runtime::services::Services" -> "session::Sessions" [label="reads"];
   "runtime::services::Services" -> "session::Sessions" [label="uses"];
-  "runtime::services::Services" -> "session::shells::fn" [label="uses"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="has"];
   "runtime::services::Services" -> "telemetry::Telemetry" [label="reads"];
   "runtime::sink::Owned" -> "core::app::msg::Msg" [label="uses"];
@@ -11961,37 +11977,22 @@ digraph app {
   "runtime::writer::Writer" -> "runtime::writer::Shared" [label="has"];
   "runtime::writer::Writer" -> "runtime::writer::Shared" [label="reads"];
   "runtime::writer::Writer" -> "runtime::writer::Shared" [label="uses"];
-  "session::codex_hooks::fn" -> "session::codex_hooks::Hook" [label="uses"];
-  "session::codex_hooks::fn" -> "session::hooks::fn" [label="uses"];
-  "session::codex_hooks::Hook" -> "session::codex_hooks::fn" [label="uses"];
-  "session::facts::Fact" -> "session::State" [label="has"];
-  "session::facts::Fact" -> "session::output::Output" [label="has"];
-  "session::facts::News" -> "session::facts::Fact" [label="has"];
-  "session::facts::News" -> "session::messages::Message" [label="has"];
-  "session::hooks::fn" -> "session::State" [label="uses"];
-  "session::messages::Inbox" -> "session::messages::Message" [label="uses"];
+  "session::messages::Inbox" -> "core::shared::session::message::Message" [label="uses"];
   "session::messages::Inbox" -> "session::messages::Stamp" [label="has"];
   "session::messages::Inbox" -> "session::messages::Stamp" [label="reads"];
   "session::messages::Inbox" -> "session::messages::Stamp" [label="uses"];
   "session::messages::Inbox" -> "session::messages::fn" [label="uses"];
   "session::messages::Inbox" -> "session::transcript::Tail" [label="has"];
   "session::messages::Inbox" -> "session::transcript::Tail" [label="uses"];
-  "session::messages::fn" -> "session::messages::Message" [label="uses"];
-  "session::fn" -> "core::shared::fn" [label="uses"];
-  "session::fn" -> "session::facts::Fact" [label="uses"];
-  "session::fn" -> "session::State" [label="uses"];
-  "session::fn" -> "session::shells::fn" [label="uses"];
-  "session::Sessions" -> "session::facts::Fact" [label="has"];
-  "session::Sessions" -> "session::facts::Fact" [label="uses"];
-  "session::Sessions" -> "session::facts::News" [label="uses"];
-  "session::Sessions" -> "session::facts::Snap" [label="uses"];
-  "session::Sessions" -> "session::keys::fn" [label="uses"];
-  "session::Sessions" -> "session::Command" [label="uses"];
+  "session::messages::fn" -> "core::shared::session::message::Message" [label="uses"];
+  "session::Sessions" -> "core::shared::session::facts::Fact" [label="has"];
+  "session::Sessions" -> "core::shared::session::facts::Fact" [label="uses"];
+  "session::Sessions" -> "core::shared::session::facts::News" [label="uses"];
+  "session::Sessions" -> "core::shared::session::facts::Snap" [label="uses"];
+  "session::Sessions" -> "core::shared::session::Command" [label="uses"];
   "session::Sessions" -> "session::Resume" [label="uses"];
-  "session::Sessions" -> "session::fn" [label="uses"];
   "session::Sessions" -> "session::pty::Cli" [label="has"];
   "session::Sessions" -> "session::pty::Cli" [label="uses"];
-  "session::Sessions" -> "session::shells::fn" [label="uses"];
   "session::Sessions" -> "session::stops::Stopped" [label="has"];
   "session::Sessions" -> "session::stops::Stopped" [label="uses"];
   "session::Sessions" -> "session::stops::fn" [label="uses"];
@@ -12000,18 +12001,18 @@ digraph app {
   "session::Sessions" -> "session::watch::Seen" [label="uses"];
   "session::Sessions" -> "session::watch::Change" [label="uses"];
   "session::Sessions" -> "text::shell::fn" [label="uses"];
+  "session::Sessions" -> "text::terminal::fn" [label="uses"];
+  "session::output::Recorder" -> "core::shared::session::output::Output" [label="has"];
+  "session::output::Recorder" -> "core::shared::session::output::Output" [label="uses"];
   "session::output::Recorder" -> "session::output::fn" [label="uses"];
-  "session::output::Recorder" -> "session::output::Output" [label="has"];
-  "session::output::Recorder" -> "session::output::Output" [label="uses"];
   "session::output::Recorder" -> "session::output::Phase" [label="has"];
   "session::output::Recorder" -> "session::output::Phase" [label="uses"];
   "session::pty::fn" -> "mcp::fn" [label="uses"];
-  "session::pty::fn" -> "session::hooks::fn" [label="uses"];
   "session::pty::fn" -> "setup::exe::fn" [label="uses"];
+  "session::pty::fn" -> "text::hooks::fn" [label="uses"];
   "session::pty::Replies" -> "session::output::Recorder" [label="has"];
-  "session::pty::Cli" -> "session::codex_hooks::fn" [label="uses"];
+  "session::pty::Cli" -> "core::shared::session::Command" [label="uses"];
   "session::pty::Cli" -> "session::messages::Inbox" [label="uses"];
-  "session::pty::Cli" -> "session::Command" [label="uses"];
   "session::pty::Cli" -> "session::Resume" [label="reads"];
   "session::pty::Cli" -> "session::Resume" [label="uses"];
   "session::pty::Cli" -> "session::output::Recorder" [label="uses"];
@@ -12030,6 +12031,7 @@ digraph app {
   "session::pty::Cli" -> "session::teller::Tell" [label="uses"];
   "session::pty::Cli" -> "session::teller::Hooks" [label="uses"];
   "session::pty::Cli" -> "session::teller::Teller" [label="uses"];
+  "session::pty::Cli" -> "text::codex_hooks::fn" [label="uses"];
   "session::pty_io::fn" -> "session::pty_io::Threads" [label="uses"];
   "session::pty_io::fn" -> "session::screen::Shared" [label="uses"];
   "session::pty_io::fn" -> "session::teller::Tell" [label="uses"];
@@ -12037,19 +12039,18 @@ digraph app {
   "session::pty_io::fn" -> "session::watch::Change" [label="uses"];
   "session::screen::Shared" -> "session::pty::Replies" [label="has"];
   "session::screen::Shared" -> "session::pty::Replies" [label="uses"];
-  "session::shells::fn" -> "core::shared::fn" [label="uses"];
   "session::stops::Stopped" -> "session::teller::fn" [label="uses"];
+  "session::teller::fn" -> "core::shared::session::State" [label="uses"];
   "session::teller::Tell" -> "session::watch::Change" [label="has"];
   "session::teller::Tell" -> "session::watch::Change" [label="uses"];
   "session::teller::Hooks" -> "session::messages::Inbox" [label="has"];
-  "session::teller::Teller" -> "session::hooks::fn" [label="uses"];
-  "session::teller::Teller" -> "session::messages::Message" [label="uses"];
+  "session::teller::Teller" -> "core::shared::session::message::Message" [label="uses"];
+  "session::teller::Teller" -> "core::shared::session::output::Output" [label="has"];
+  "session::teller::Teller" -> "core::shared::session::output::Output" [label="uses"];
+  "session::teller::Teller" -> "core::shared::session::State" [label="uses"];
   "session::teller::Teller" -> "session::messages::Stamp" [label="has"];
   "session::teller::Teller" -> "session::messages::Stamp" [label="uses"];
   "session::teller::Teller" -> "session::messages::Inbox" [label="uses"];
-  "session::teller::Teller" -> "session::State" [label="uses"];
-  "session::teller::Teller" -> "session::output::Output" [label="has"];
-  "session::teller::Teller" -> "session::output::Output" [label="uses"];
   "session::teller::Teller" -> "session::screen::Shared" [label="uses"];
   "session::teller::Teller" -> "session::teller::fn" [label="uses"];
   "session::teller::Teller" -> "session::teller::Tell" [label="has"];
@@ -12062,21 +12063,21 @@ digraph app {
   "session::teller::Teller" -> "session::watch::Watch" [label="has"];
   "session::teller::Teller" -> "session::watch::Watch" [label="reads"];
   "session::teller::Teller" -> "session::watch::Watch" [label="uses"];
-  "session::transcript::Tail" -> "session::messages::Message" [label="uses"];
+  "session::transcript::Tail" -> "core::shared::session::message::Message" [label="uses"];
   "session::transcript::Tail" -> "session::messages::Stamp" [label="has"];
   "session::transcript::Tail" -> "session::messages::Stamp" [label="reads"];
   "session::transcript::Tail" -> "session::messages::fn" [label="uses"];
   "session::transcript::Tail" -> "session::transcript::fn" [label="uses"];
-  "session::transcript::fn" -> "session::messages::Message" [label="uses"];
-  "session::watch::Seen" -> "session::State" [label="has"];
-  "session::watch::Seen" -> "session::State" [label="uses"];
-  "session::watch::Seen" -> "session::output::Output" [label="has"];
-  "session::watch::Change" -> "session::messages::Message" [label="has"];
+  "session::transcript::fn" -> "core::shared::session::message::Message" [label="uses"];
+  "session::watch::Seen" -> "core::shared::session::output::Output" [label="has"];
+  "session::watch::Seen" -> "core::shared::session::State" [label="has"];
+  "session::watch::Seen" -> "core::shared::session::State" [label="uses"];
+  "session::watch::Change" -> "core::shared::session::message::Message" [label="has"];
   "session::watch::Change" -> "session::watch::Seen" [label="has"];
-  "session::watch::Look" -> "session::State" [label="has"];
-  "session::watch::Look" -> "session::output::Output" [label="has"];
-  "session::watch::Watch" -> "session::State" [label="has"];
-  "session::watch::Watch" -> "session::State" [label="uses"];
+  "session::watch::Look" -> "core::shared::session::output::Output" [label="has"];
+  "session::watch::Look" -> "core::shared::session::State" [label="has"];
+  "session::watch::Watch" -> "core::shared::session::State" [label="has"];
+  "session::watch::Watch" -> "core::shared::session::State" [label="uses"];
   "session::watch::Watch" -> "session::watch::fn" [label="uses"];
   "session::watch::Watch" -> "session::watch::Seen" [label="has"];
   "session::watch::Watch" -> "session::watch::Seen" [label="uses"];
@@ -12087,8 +12088,8 @@ digraph app {
   "setup::answers::Answers" -> "setup::answers::fn" [label="uses"];
   "setup::answers::Answers" -> "setup::config::paths::fn" [label="uses"];
   "setup::answers::fn" -> "atomic::fn" [label="uses"];
-  "setup::codex_trust::fn" -> "session::codex_hooks::fn" [label="uses"];
   "setup::codex_trust::fn" -> "text::answers::fn" [label="uses"];
+  "setup::codex_trust::fn" -> "text::codex_hooks::fn" [label="uses"];
   "setup::config::agent_env::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
   "setup::config::agent_env::fn" -> "repo::Limits" [label="uses"];
   "setup::config::agent_env::fn" -> "repo::fn" [label="uses"];
@@ -13023,16 +13024,17 @@ digraph app {
   "tea_demo::runtime::watch::fn" -> "tea_demo::core::store::Msg" [label="uses"];
   "telemetry::log::Roll" -> "telemetry::log::fn" [label="uses"];
   "telemetry::log::Writer" -> "telemetry::log::Roll" [label="uses"];
-  "telemetry::Event" -> "keys::pane::Pane" [label="has"];
-  "telemetry::Event" -> "telemetry::Trigger" [label="has"];
+  "telemetry::fn" -> "core::shared::telemetry::Trigger" [label="uses"];
+  "telemetry::fn" -> "core::shared::telemetry::Event" [label="reads"];
+  "telemetry::fn" -> "core::shared::telemetry::Event" [label="uses"];
+  "telemetry::Telemetry" -> "core::shared::telemetry::Event" [label="has"];
+  "telemetry::Telemetry" -> "core::shared::telemetry::Event" [label="uses"];
   "telemetry::Telemetry" -> "setup::config::paths::fn" [label="uses"];
   "telemetry::Telemetry" -> "telemetry::log::fn" [label="uses"];
   "telemetry::Telemetry" -> "telemetry::log::Roll" [label="uses"];
   "telemetry::Telemetry" -> "telemetry::log::Writer" [label="has"];
   "telemetry::Telemetry" -> "telemetry::log::Writer" [label="uses"];
   "telemetry::Telemetry" -> "telemetry::fn" [label="uses"];
-  "telemetry::Telemetry" -> "telemetry::Event" [label="has"];
-  "telemetry::Telemetry" -> "telemetry::Event" [label="uses"];
   "test_folder::Owned" -> "test_folder::fn" [label="uses"];
   "text::align::fn" -> "text::align::Far" [label="uses"];
   "text::align::Far" -> "text::align::fn" [label="uses"];
@@ -13054,6 +13056,9 @@ digraph app {
   "text::code::fn" -> "text::markdown::Rendered" [label="uses"];
   "text::code_kinds::CodeKinds" -> "text::code_kinds::fn" [label="uses"];
   "text::code_kinds::CodeKinds" -> "text::syntaxes::fn" [label="uses"];
+  "text::codex_hooks::fn" -> "text::codex_hooks::Hook" [label="uses"];
+  "text::codex_hooks::fn" -> "text::hooks::fn" [label="uses"];
+  "text::codex_hooks::Hook" -> "text::codex_hooks::fn" [label="uses"];
   "text::decor::fn" -> "core::ui::memo::fn" [label="uses"];
   "text::decor::fn" -> "text::decor::Run" [label="reads"];
   "text::decor::fn" -> "text::decor::Run" [label="uses"];
@@ -13591,6 +13596,7 @@ digraph app {
   "text::select::Selection" -> "text::select::Region" [label="has"];
   "text::select::Selection" -> "text::select::Region" [label="uses"];
   "text::select::Selection" -> "text::select::fn" [label="uses"];
+  "text::session_ids::fn" -> "core::shared::fn" [label="uses"];
   "text::shell::fn" -> "text::shell::Block" [label="uses"];
   "text::softstop::Cell" -> "text::boxtable::fn" [label="uses"];
   "text::softstop::Cell" -> "text::boxtable::Table" [label="reads"];
@@ -13611,6 +13617,7 @@ digraph app {
   "text::syntaxes::Syntaxes" -> "text::syntaxes::Engine" [label="reads"];
   "text::syntaxes::Syntaxes" -> "text::syntaxes::Engine" [label="uses"];
   "text::syntaxes::Syntaxes" -> "text::syntaxes::fn" [label="uses"];
+  "text::terminal::fn" -> "core::shared::fn" [label="uses"];
   "text::windows::edits::Edits" -> "text::windows::edits::Piece" [label="has"];
   "text::windows::edits::Edits" -> "text::windows::edits::Piece" [label="uses"];
   "text::windows::edits::Edits" -> "text::windows::edits::Source" [label="uses"];

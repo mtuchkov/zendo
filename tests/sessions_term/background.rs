@@ -14,11 +14,11 @@ use std::fs;
 use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{Bg, Focus, info};
+use zendo::core::shared::session::Command;
 use zendo::core::terms_io::choice;
 use zendo::core::{agent, app as core_app, background, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;
-use zendo::session::Command;
 
 /// Stop the `sleep` processes under this process that a test of this file left behind: an
 /// earlier test of the same process that failed.
@@ -90,7 +90,7 @@ fn scan_until(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 /// Wait until the process group `pgid` is gone, at most `WITHIN`.
 fn gone(pgid: u32) {
     wait_until("the quit stopped it", || {
-        !procs::alive(&procs::list(), pgid)
+        !procs::list().iter().any(|p| p.pgid == pgid)
     });
 }
 

@@ -1,6 +1,7 @@
 //! The events of the journal of the board, one JSON object on each line (ADR 0021).
 
-use crate::board;
+use super::End;
+use crate::text::session_ids;
 use serde::{Deserialize, Serialize};
 
 /// The kind of a message (BOARD-5): an initiation is a question or a task, a response is an
@@ -80,7 +81,9 @@ pub struct Msg {
 impl Msg {
     /// The channel of the responses to this message.
     pub fn responses_to(&self) -> String {
-        self.reply_to.clone().unwrap_or_else(|| inbox(self.from))
+        self.reply_to
+            .clone()
+            .unwrap_or_else(|| session_ids::inbox(self.from))
     }
 }
 
@@ -172,7 +175,7 @@ pub enum Event {
     /// A compaction: why and when a post in the history ended.
     Ended {
         post: String,
-        end: board::End,
+        end: End,
     },
 }
 
@@ -184,17 +187,6 @@ pub struct Line {
     pub ev: Event,
 }
 
-/// The inbox of session `n`.
-pub fn inbox(n: usize) -> String {
-    format!("session:{}", super::ids::show(n))
-}
-
-/// The session of an inbox channel.
-pub fn inbox_of(channel: &str) -> Option<usize> {
-    super::ids::parse(channel.strip_prefix("session:")?)
-}
-
-/// The owner of a named channel `<owner>/<name>`.
-pub fn owner_of(channel: &str) -> Option<usize> {
-    super::ids::parse(channel.split_once('/')?.0)
-}
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

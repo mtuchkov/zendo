@@ -16,8 +16,8 @@ use zendo::core::app::{
 use zendo::core::editor::read;
 use zendo::core::{agent, app as core_app, editor, link};
 use zendo::runtime::Driver as App;
-use zendo::session;
 use zendo::setup::state::load as load_state;
+use zendo::text::terminal;
 
 const A: &str = "docs/notes/2026-11-12-a.md";
 const B: &str = "docs/notes/2026-11-12-b.md";
@@ -422,7 +422,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
     for want in [
         (3, None),
         (4, None),
-        (4, Some(session::shell(0))),
+        (4, Some(terminal::shell(0))),
         (0, None),
     ] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));

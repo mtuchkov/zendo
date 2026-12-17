@@ -1,13 +1,13 @@
 //! Posts and leases (BOARD-13 to BOARD-19, BOARD-29 to BOARD-35).
 
-use super::super::tests::{T0, beat, fresh, other, stopped};
-use super::super::tools::call;
-use super::super::{End, Event, HEARTBEAT_MS};
+use super::tests::{T0, beat, fresh, other, stopped};
+use super::tools::call;
+use crate::core::shared::board::{End, Event, HEARTBEAT_MS};
 use serde_json::json;
 use std::fs;
 use std::sync::atomic::Ordering;
 
-fn posts(c: &super::super::tools::Ctx) -> serde_json::Value {
+fn posts(c: &super::tools::Ctx) -> serde_json::Value {
     call(c, "posts", &json!({})).unwrap().unwrap()
 }
 
@@ -30,7 +30,7 @@ fn a_post_shows_in_another_repository() {
     assert_eq!(v["posts"][0]["resource"], "port:5220");
     assert_eq!(v["posts"][0]["repo"], "/r");
     assert_eq!(v["posts"][0]["lease_live"], true);
-    let again = super::super::Journal::at(a.journal.dir()).state();
+    let again = super::Journal::at(a.journal.dir()).state();
     assert_eq!(
         again.live_posts().count(),
         1,

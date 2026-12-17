@@ -5,11 +5,11 @@ use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
+use crate::core::shared::telemetry;
 use crate::core::{
     agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
     fonts, link_open, music, pointer, rekey, syntax_ask, tips,
 };
-use crate::telemetry;
 use crate::text::decor::Highlight;
 
 /// The effects of zendo on the outer world. Each stage of the move to the core and the runtime

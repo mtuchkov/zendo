@@ -17,7 +17,7 @@ use zendo::core::terms_io::choice;
 use zendo::core::watch_limit::GRACE;
 use zendo::core::{agent, app, watch_limit as core_watch_limit};
 use zendo::runtime::Driver as App;
-use zendo::session::shell;
+use zendo::text::terminal::shell;
 
 /// An app with `/bin/sh` for the terminals, a home folder of its own, and the limit of the watches
 /// told: 10,474 folders over a limit of 8,192.

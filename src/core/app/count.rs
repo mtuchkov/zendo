@@ -2,10 +2,10 @@
 //! (docs/zendo/usage.md, docs/zendo/telemetry.md) and the measurements (docs/zendo/responsiveness.md,
 //! RESP-2).
 use super::{App, Cmd, Commands, Mode, Region, SESSIONS, SafeCmd};
+use crate::core::shared::telemetry::Trigger;
 use crate::keys::{GlobalAct, Pane};
 use crate::responsiveness;
 use crate::responsiveness::Work;
-use crate::telemetry::Trigger;
 use std::collections::BTreeSet;
 
 /// The global actions that choose what the chat pane shows: an agent session or a terminal.

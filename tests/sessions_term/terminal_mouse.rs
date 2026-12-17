@@ -13,7 +13,7 @@ use zendo::core::app;
 use zendo::core::app::Focus;
 use zendo::core::app::query;
 use zendo::runtime::Driver as App;
-use zendo::session::shell;
+use zendo::text::terminal::shell;
 
 const W: u16 = 160;
 const H: u16 = 40;

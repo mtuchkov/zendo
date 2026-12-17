@@ -11,10 +11,11 @@ use std::time::{Duration, Instant};
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Mode, input};
+use zendo::core::shared::telemetry::Trigger;
 use zendo::keys::Pane;
 use zendo::runtime::{Driver as App, test_folder};
 use zendo::telemetry;
-use zendo::telemetry::{Telemetry, Trigger};
+use zendo::telemetry::Telemetry;
 
 const NOTE: &str = "docs/notes/2026-11-14-a.md";
 

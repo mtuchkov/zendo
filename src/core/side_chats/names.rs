@@ -2,7 +2,7 @@
 //! the keys of the threads of the tabs, and the boundaries of their first questions (ASIDE-3,
 //! ASIDE-7, ASIDE-9, FORK-1, FORK-6, FORK-11).
 
-use crate::board::ids;
+use crate::text::session_ids as ids;
 use std::path::{Path, PathBuf};
 
 /// The boundary that goes with the first question of a side chat (ASIDE-3).

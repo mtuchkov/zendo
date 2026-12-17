@@ -10,9 +10,9 @@ use crate::core::app;
 use crate::core::app::info;
 use crate::core::app::query;
 use crate::keys::Pane;
-use crate::session;
-use crate::session::TERMINALS;
 use crate::text::select::Region;
+use crate::text::terminal;
+use crate::text::terminal::TERMINALS;
 
 pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let pass = fr.pass;
@@ -210,7 +210,7 @@ fn draw_terminals(
     }
     let top = if under_agents { rule + 2 } else { area.y + 2 };
     let terms: Vec<usize> = (0..TERMINALS)
-        .filter(|i| *i == 0 || query::agent(app).cli().running(session::shell(*i)))
+        .filter(|i| *i == 0 || query::agent(app).cli().running(terminal::shell(*i)))
         .collect();
     let plus = top + 2 * terms.len() as u16;
     if terms.len() < TERMINALS && plus < area.bottom() {
@@ -231,7 +231,7 @@ fn draw_terminals(
     for (y, n) in terms
         .into_iter()
         .enumerate()
-        .map(|(k, i)| (top + 2 * k as u16, session::shell(i)))
+        .map(|(k, i)| (top + 2 * k as u16, terminal::shell(i)))
         .filter(|(y, _)| *y < area.bottom())
     {
         let r = Rect {

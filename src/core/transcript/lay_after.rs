@@ -8,7 +8,7 @@ use crate::core::shared::{Item, ToolUse};
 use crate::text::ink::{Hue, Ink, Piece, Place, Row, piece};
 use crate::text::markdown;
 use std::time::{Duration, Instant};
-use crate::session as crate_session;
+use crate::core::shared::session as crate_session;
 use std::iter;
 
 /// The phases of a spinner, one each 300 ms.
@@ -190,7 +190,7 @@ fn with_labels(text: &str) -> String {
 /// since `born` (zendo started), and the key of the action `key` that shows it, whose name the
 /// draw fills from the keymap (SESSIONS-20, KEYMAP-11).
 pub(crate) fn session(cli: &str, state: crate_session::State, born: Option<Instant>, key: Option<&'static str>) -> Row {
-    use crate::session::State;
+    use crate::core::shared::session::State;
     let dim = Ink::of(Hue::Dim);
     let mut parts = match state {
         State::Works => vec![Part::Text(piece(format!("{cli} works "), dim)), spinner(born, Duration::ZERO, dim)],

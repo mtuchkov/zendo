@@ -3,9 +3,10 @@
 use super::{App, Cmd, Item, agent, session_key, settle_quit};
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
+use crate::core::shared::session;
+use crate::core::shared::session::Message;
 use crate::core::{agent as core_agent, docs, ending, link, terms_io, transcript};
-use crate::session;
-use crate::session::Message;
+use crate::text::terminal;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// An app with the Claude session `id` kept for agent session 0, and its thread with a question.
@@ -173,7 +174,7 @@ fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
 /// The facts of the terminals where the shell of terminal 0 runs a command (`busy`) or waits at
 /// its prompt.
 fn shell_facts(busy: bool) -> Box<session::News> {
-    let n = session::shell(0);
+    let n = terminal::shell(0);
     let mut facts = vec![None; n + 1];
     let state = if busy {
         session::State::Works

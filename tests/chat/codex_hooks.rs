@@ -9,12 +9,13 @@ use std::{fs, slice};
 use zendo::core::app::Focus;
 use zendo::core::app::overlays::Overlay;
 use zendo::core::app::query;
+use zendo::core::shared::session::{Command, State};
 use zendo::core::{app, transcript};
+use zendo::runtime;
 use zendo::runtime::Driver as App;
-use zendo::session::{Command, State};
 use zendo::setup::answers::{Answers, CODEX_TRUST};
 use zendo::setup::{answers, codex_trust};
-use zendo::{runtime, session};
+use zendo::text::terminal;
 
 /// The mock command line as Codex: `resume` before the thread ID, and the hooks only when its
 /// config trusts them.
@@ -197,7 +198,7 @@ async fn a_record_that_fails_opens_the_review_of_codex() {
         a.terminal_printed(0)
     );
     assert!(flash(&a).contains("could not record"), "{}", flash(&a));
-    let f5 = session::shell(0);
+    let f5 = terminal::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, "the hooks in the F5 terminal", |a| {
         a.terminal_printed(f5).contains("mock cli: -c hooks.")
@@ -219,7 +220,7 @@ async fn trust_in_codex_opens_its_review_in_f5() {
         "{}",
         flash(&a)
     );
-    let f5 = session::shell(0);
+    let f5 = terminal::shell(0);
     // The mock command line itself prints its options: the line that the shell echoes does not count.
     wait(&mut a, "the hooks in the F5 terminal", |a| {
         a.terminal_printed(f5).contains("mock cli: -c hooks.")
@@ -300,7 +301,7 @@ async fn after_the_upgrade_of_the_top_bar_zendo_asks_what_it_skipped() {
     wait(&mut b, "the trust in the config of Codex", |_| {
         trusted(&config)
     });
-    let f5 = session::shell(0);
+    let f5 = terminal::shell(0);
     wait(&mut b, "the setup in the F5 terminal", |b| {
         b.terminal_printed(f5).contains("mock cli: setup fonts")
     });

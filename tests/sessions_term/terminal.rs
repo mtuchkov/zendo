@@ -13,7 +13,7 @@ use zendo::core::app::{Focus, Item, Mode, SESSIONS, ViewMsg, overlays};
 use zendo::core::{agent, app, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;
-use zendo::session::shell;
+use zendo::text::terminal::shell;
 
 /// An app with `/bin/sh` for the terminals and the chat open on agent session 1.
 fn app_with_shell(name: &str) -> (PathBuf, App) {

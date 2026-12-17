@@ -2,8 +2,10 @@
 //! the session view, the end of a session, and the question on quit.
 use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::{Pane, SessionAct};
-use crate::session::{Message, QUIT_AGAIN, keys};
-use crate::{keys as crate_keys, session};
+use crate::core::shared::session::{Message, QUIT_AGAIN};
+use crate::text::terminal;
+use crate::core::shared::session;
+use crate::keys as crate_keys;
 use crate::core::{agent as core_agent, background as core_background, board_link, ending, hold, side_chats, terms_io, transcript};
 use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
 use crate::core::app::work::names;
@@ -73,7 +75,7 @@ pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Opt
 /// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
 /// says why (COMMAND-2, FAIL-1).
 fn term_failed(app: &mut App, n: usize, error: &str) {
-    let what = if session::agent(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
+    let what = if terminal::agent(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     info::flash(app, format!("could not start {what}: {error}"));
 }
 
@@ -106,7 +108,7 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         return chat::switch_session(app, cmds, m);
     }
     let app_cursor = app.agent.cli().with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: keys::encode(&k, app_cursor) }));
+    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&k, app_cursor) }));
 }
 
 /// Paste in the session view.
@@ -257,7 +259,7 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) 
             let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message };
             events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
         }
-        Said::Ended(n) if !session::agent(n) => {}
+        Said::Ended(n) if !terminal::agent(n) => {}
         Said::Ended(n) => cli_ended(app, cmds, n),
         Said::Finished(n) => attention::turn_ended(app, cmds, n),
         Said::Failed { n, error } => term_failed(app, n, &error),

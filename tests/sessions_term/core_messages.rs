@@ -18,6 +18,8 @@ use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
 use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::note::Note;
+use zendo::core::shared::session;
+use zendo::core::shared::session::Snap;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
 use zendo::core::terms_io::choice;
@@ -25,15 +27,15 @@ use zendo::core::{
     agent as core_agent, app as core_app, background, docs, editor, library, link, status,
     terms_io, tree as core_tree, writes,
 };
+use zendo::runtime;
 use zendo::runtime::clock;
 use zendo::runtime::pointer::Mouse;
 use zendo::runtime::sources::Ptys;
 use zendo::runtime::{Driver as App, disk_look, sources, terminal, test_folder};
-use zendo::session::Snap;
 use zendo::setup::config::UserConfig;
 use zendo::setup::state::load as load_state;
 use zendo::text::decor::Decor;
-use zendo::{runtime, session};
+use zendo::text::terminal as text_terminal;
 
 fn screen(app: &mut App, at: core_app::At) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(140, 40)).unwrap();
@@ -860,7 +862,7 @@ fn the_model_decides_which_sources_run() {
     use zendo::runtime::sources::PtySubs;
     let (mut core, at, root) = bare("sources");
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
-    let terminal = session::shell(0);
+    let terminal = text_terminal::shell(0);
     let mut step_screens = |core: &mut core_app::App, service: &mut Screens| {
         step::update(core, Msg::Tick, at);
         subs.sync(&sub::subscriptions(core), service);
@@ -1286,7 +1288,7 @@ fn a_failed_write_of_a_file_of_zendo_shows_once() {
 fn a_program_that_did_not_start_leaves_no_terminal() {
     use zendo::core::terms_io::Msg as Io;
     let (mut core, at, root) = bare("term-failed");
-    let slot = session::shell(0);
+    let slot = text_terminal::shell(0);
     agent(
         &mut core,
         core_agent::Msg::TermIo(Io::OpenShell {
@@ -1340,7 +1342,7 @@ fn a_refused_stop_shows_in_the_status_bar() {
 // session runs the group and no command step started before it.
 #[test]
 fn a_scan_places_its_new_group_in_a_thread() {
-    use zendo::procs::Proc;
+    use zendo::core::shared::procs::Proc;
     let (mut core, at, _) = bare("scan-places");
     let proc = |pid, ppid, args: &str| Proc {
         pid,

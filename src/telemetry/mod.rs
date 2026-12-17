@@ -5,8 +5,8 @@
 
 mod log;
 
-use crate::keys::Pane;
-use chrono::{DateTime, SecondsFormat, Utc};
+use crate::core::shared::telemetry::{Event, Trigger};
+use chrono::{SecondsFormat, Utc};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use crate::setup::config;
@@ -29,51 +29,29 @@ const LAST_WRITE: Duration = Duration::from_secs(1);
 /// The folders of the summaries of earlier versions, which go at the start (TELEM-14).
 const OLD: [&str; 2] = ["usage", "responsiveness"];
 
-/// What started an action (USAGE-1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Trigger {
-    Key,
-    Mouse,
-}
-
-impl Trigger {
-    fn name(self) -> &'static str {
-        match self {
-            Trigger::Key => "key",
-            Trigger::Mouse => "mouse",
-        }
+/// The name of a trigger in a line of the log.
+fn trigger_name(trigger: Trigger) -> &'static str {
+    match trigger {
+        Trigger::Key => "key",
+        Trigger::Mouse => "mouse",
     }
 }
 
-/// The event of one action of the keymap (TELEM-1, USAGE-1, RESP-1).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Event {
-    /// The time of the input event of the action.
-    pub at: DateTime<Utc>,
-    pub pane: Pane,
-    pub action: &'static str,
-    pub trigger: Trigger,
-    /// The time that the user waited for the result; `None` when it did not come (RESP-9).
-    pub wait: Option<Duration>,
-}
-
-impl Event {
-    /// One line of JSON, with nothing that identifies the user (TELEM-6, TELEM-7).
-    pub fn line(&self, pid: u32) -> String {
-        let mut v = serde_json::json!({
-            "at": self.at.to_rfc3339_opts(SecondsFormat::Millis, true),
-            "zendo": env!("CARGO_PKG_VERSION"),
-            "os": OS,
-            "pid": pid,
-            "pane": self.pane.name(),
-            "action": self.action,
-            "trigger": self.trigger.name(),
-        });
-        if let Some(w) = self.wait {
-            v["wait_ms"] = u64::try_from(w.as_millis()).unwrap_or(u64::MAX).into();
-        }
-        v.to_string()
+/// One line of JSON of `event`, with nothing that identifies the user (TELEM-6, TELEM-7).
+pub fn line(event: &Event, pid: u32) -> String {
+    let mut v = serde_json::json!({
+        "at": event.at.to_rfc3339_opts(SecondsFormat::Millis, true),
+        "zendo": env!("CARGO_PKG_VERSION"),
+        "os": OS,
+        "pid": pid,
+        "pane": event.pane.name(),
+        "action": event.action,
+        "trigger": trigger_name(event.trigger),
+    });
+    if let Some(w) = event.wait {
+        v["wait_ms"] = u64::try_from(w.as_millis()).unwrap_or(u64::MAX).into();
     }
+    v.to_string()
 }
 
 /// The telemetry of this zendo process: the events that wait in memory, and the thread that writes
@@ -210,7 +188,7 @@ impl Telemetry {
 
     fn send(&mut self, now: Instant) {
         self.sent = now;
-        let events = self.waiting.drain(..).map(|e| e.line(self.pid));
+        let events = self.waiting.drain(..).map(|e| line(&e, self.pid));
         let lines = events.chain(self.measured.drain(..)).collect();
         if let Some(w) = &mut self.writer {
             w.send(lines);

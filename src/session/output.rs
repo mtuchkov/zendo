@@ -6,22 +6,10 @@ use std::{mem, str};
 use std::iter::Peekable;
 use std::str::Chars;
 
+use crate::core::shared::session::output::Output;
+
 /// The lines of the output that a result keeps, from the end (TERM-32).
 pub const KEEP: usize = 500;
-
-/// The result of a command (TERM-23, TERM-33).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Output {
-    pub command: String,
-    /// `None`: the shell sends no marks, so the exit code is unknown (TERM-27).
-    pub exit: Option<i32>,
-    /// The output without ANSI codes: at most the last `KEEP` lines.
-    pub text: String,
-    /// The lines that the result dropped from the start (TERM-32).
-    pub dropped: usize,
-    /// False while the command runs (TERM-30).
-    pub done: bool,
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Phase {

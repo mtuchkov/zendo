@@ -1,18 +1,12 @@
 //! The terminals of zendo (docs/zendo/terminal/terminal.md): the `F5` terminal and up to four `[>]`
 //! terminals, each a shell in a terminal that zendo owns.
-use super::{Cli, Path, SESSIONS, Sessions, keys};
+use super::{Cli, Path, Sessions};
+use crate::text::terminal::shell;
+use crate::text::terminal;
 use portable_pty::CommandBuilder;
 use crate::text::shell as text_shell;
 use std::{env, io};
 use std::collections::BTreeMap;
-
-/// The terminals: `F5` and four `[>]` (TERM-3).
-pub const TERMINALS: usize = 5;
-
-/// The slot of terminal `i`: 0 is `F5`, 1 to 4 are `[>]`.
-pub fn shell(i: usize) -> usize {
-    SESSIONS + i
-}
 
 impl Sessions {
     /// Start terminal `i` in `root` on a screen of `size`, if its shell does not run (TERM-12).
@@ -43,7 +37,7 @@ impl Sessions {
         self.cli(n).inspect(|c| c.want_ready(false));
         let (Some((text, run)), Some(c)) = (self.pending[n].take(), self.slots[n].as_ref()) else { return };
         let bracketed = c.with_screen(|s| s.bracketed_paste());
-        let mut bytes = keys::paste(&text_shell::for_shell(&text, bracketed), bracketed);
+        let mut bytes = terminal::paste(&text_shell::for_shell(&text, bracketed), bracketed);
         if run {
             bytes.push(b'\r');
             c.with_recorder(|r| r.run(&text));

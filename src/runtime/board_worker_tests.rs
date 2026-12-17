@@ -4,8 +4,9 @@ use std::sync::mpsc;
 
 use super::{Cursor, JournalWorker, Msg};
 use crate::board;
-use crate::board::{Event, Journal, Kind, Line};
+use crate::board::Journal;
 use crate::core::board_link::{Again, BoardAsk, Cmd as Ask, Msg as Link};
+use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
 use crate::core::{agent, status};
 use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
@@ -92,7 +93,7 @@ fn ask(dir: &Path, ticket: u64, ask: BoardAsk) -> Ask {
 
 /// A question of session 1 to session 2, with the id `id`.
 fn question(id: &str) -> Event {
-    Event::Msg(board::Msg {
+    Event::Msg(shared_board::Msg {
         id: id.into(),
         repo: "r".into(),
         from: 1,

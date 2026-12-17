@@ -1,4 +1,5 @@
-use super::{Inbox, Message, Stamp, plain};
+use super::{Inbox, Stamp};
+use crate::core::shared::session::Message;
 use std::io::Write;
 use crate::runtime::test_folder;
 use std::{env, fs};
@@ -44,13 +45,6 @@ fn a_stop_without_an_answer_gives_nothing() {
     append(&path, "{\"hook_event_name\":\"Stop\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"\"}\n{\"hook_event_name\":\"PreToolUse\"}\nnot json\n");
     assert!(inbox.take().is_empty());
     let _ = fs::remove_file(&path);
-}
-
-// CLIMSG-4: a pasted question comes back between the marks of pasted content; it is the same text.
-#[test]
-fn the_marks_of_pasted_content_are_not_part_of_the_text() {
-    assert_eq!(plain("<pasted_content id=\"1\">\none\ntwo\n</pasted_content id=\"1\">\n"), "one\ntwo");
-    assert_eq!(plain("  hi \n"), "hi");
 }
 
 // NAMES-4, NAMES-7: the start of a session gives its session ID, and whether `/clear` started it.

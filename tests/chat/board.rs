@@ -11,13 +11,15 @@ use std::process::Child;
 use std::time::{Duration, Instant};
 use std::{env, fs, process, thread};
 use tokio::time;
+use zendo::board::Journal;
 use zendo::board::tools::{Ctx, call};
-use zendo::board::{FUSE, How, Journal};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
+use zendo::core::shared::board::{self as shared_board, FUSE, How};
+use zendo::core::shared::session;
 use zendo::core::{agent, app, board_link, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};
-use zendo::{board as zendo_board, runtime, session};
+use zendo::{board as zendo_board, runtime};
 
 /// The folder of the board of a test: an interrupted earlier run leaves nothing behind.
 fn board_dir(name: &str) -> PathBuf {
@@ -582,8 +584,8 @@ async fn the_author_hears_of_a_tombstone_once() {
         .to_string();
     let j = Journal::at(query::agent(&a).board().dir().clone().unwrap());
     j.append(&[
-        zendo_board::Event::Expired { post: p.clone() },
-        zendo_board::Event::Tombstone {
+        shared_board::Event::Expired { post: p.clone() },
+        shared_board::Event::Tombstone {
             post: p,
             repo: "/other".into(),
             session: 1,

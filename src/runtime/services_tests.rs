@@ -3,13 +3,15 @@ use super::{Cmd, Duration, Msg, Services, TermCmd, WorkerCmd};
 use crate::core::app::BoardAsk;
 use crate::core::app::SafeCmd;
 use crate::core::shared::find_grep::{Ask, Out};
+use crate::core::shared::session;
+use crate::core::shared::telemetry::{self as shared_telemetry, Trigger};
 use crate::core::{agent, board_link, docs, find, terms_io, tree};
 use crate::keys::Pane;
 use crate::runtime::board_worker::JournalWorker;
 use crate::runtime::{perform_board, test_folder};
-use crate::telemetry::Trigger;
+use crate::telemetry;
 use crate::testing::waits;
-use crate::{session, telemetry};
+use crate::text::terminal;
 use std::sync::mpsc as std_sync_mpsc;
 use std::time::Instant;
 use std::{env, fs, iter, thread};
@@ -89,8 +91,8 @@ fn a_find_command_goes_to_the_find_service() {
     let _ = fs::remove_dir_all(&root);
 }
 
-fn event() -> telemetry::Event {
-    telemetry::Event {
+fn event() -> shared_telemetry::Event {
+    shared_telemetry::Event {
         at: chrono::Utc::now(),
         pane: Pane::Global,
         action: "quit",
@@ -183,7 +185,7 @@ async fn a_program_that_does_not_start_says_so() {
     let session = inbox.try_recv().ok();
     let _ = fs::remove_dir_all(&root);
     assert!(
-        matches!(failed(&told), Some((n, error)) if n == session::shell(0) && !error.is_empty()),
+        matches!(failed(&told), Some((n, error)) if n == terminal::shell(0) && !error.is_empty()),
         "{told:?}"
     );
     assert!(

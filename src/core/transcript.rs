@@ -4,7 +4,7 @@
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
 use crate::core::shared::agent::{Attachment, Pick, ToolState};
 use crate::core::shared::{At, Item, Outgoing, ToolUse};
-use crate::session::Message;
+use crate::core::shared::session::Message;
 use std::ops::Range;
 use std::path::PathBuf;
 mod frozen;

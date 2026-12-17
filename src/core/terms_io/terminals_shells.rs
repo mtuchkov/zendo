@@ -1,6 +1,6 @@
 //! The shells of the terminals, as the model knows them (docs/zendo/terminal/terminal.md).
 use super::{QuitAsk, SESSIONS, TERMINALS, TermCmd, Terminals, agent, shell};
-use crate::session::output::Output;
+use crate::core::shared::session::output::Output;
 
 impl Terminals {
     /// The slot of the terminal of the fork `zid` while it runs (FORK-20).

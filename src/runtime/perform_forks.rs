@@ -2,7 +2,7 @@
 //! (FORK-7, FORK-10, FORK-19, HISTORY-12): the runtime looks, the core decides.
 use std::path::{Component, Path, PathBuf};
 
-use crate::board::ids;
+use crate::text::session_ids as ids;
 use crate::core::app::Msg;
 use crate::core::side_chats::{Cmd as Ask, Told};
 use crate::core::codex_trust as core_codex_trust;

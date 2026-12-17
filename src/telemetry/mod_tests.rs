@@ -1,4 +1,4 @@
-use super::{Duration, EVERY, Event, Instant, Path, PathBuf, Telemetry, Trigger, Utc, log, read};
+use super::{Duration, EVERY, Event, Instant, Path, PathBuf, Telemetry, Trigger, Utc, line, log, read};
 use crate::keys::Pane;
 use std::sync::{Arc, Mutex, mpsc};
 use crate::testing;
@@ -78,16 +78,16 @@ fn a_slow_write_does_not_delay_the_screen() {
 // process; nothing of the user; no time for an event without one.
 #[test]
 fn an_event_is_one_line_of_json() {
-    let line = event("add_to_chat", Some(12)).line(4711);
-    assert!(!line.contains('\n'), "{line}");
-    let v: serde_json::Value = serde_json::from_str(&line).expect("JSON");
+    let out = line(&event("add_to_chat", Some(12)), 4711);
+    assert!(!out.contains('\n'), "{out}");
+    let v: serde_json::Value = serde_json::from_str(&out).expect("JSON");
     let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["action", "at", "os", "pane", "pid", "trigger", "wait_ms", "zendo"], "{line}");
+    assert_eq!(keys, ["action", "at", "os", "pane", "pid", "trigger", "wait_ms", "zendo"], "{out}");
     assert_eq!((v["pane"].as_str(), v["action"].as_str(), v["trigger"].as_str(), v["wait_ms"].as_u64(), v["pid"].as_u64()), (Some("read"), Some("add_to_chat"), Some("key"), Some(12), Some(4711)));
     assert_eq!(v["zendo"].as_str(), Some(env!("CARGO_PKG_VERSION")));
-    assert!(!line.contains('/') && !line.contains(&env::var("USER").unwrap_or_else(|_| "\u{0}".into())), "no path and no user name: {line}");
-    let none: serde_json::Value = serde_json::from_str(&event("send", None).line(1)).unwrap();
+    assert!(!out.contains('/') && !out.contains(&env::var("USER").unwrap_or_else(|_| "\u{0}".into())), "no path and no user name: {out}");
+    let none: serde_json::Value = serde_json::from_str(&line(&event("send", None), 1)).unwrap();
     assert!(none.get("wait_ms").is_none(), "no time: {none}");
 }
 

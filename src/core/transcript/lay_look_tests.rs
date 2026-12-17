@@ -226,7 +226,7 @@ fn the_look_of_the_items_is_written_out() {
 
 /// The rows after the items of a turn of each kind, at the width 40.
 fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
-    use crate::session::State;
+    use crate::core::shared::session::State;
     let now = Instant::now();
     let turn = |items: Vec<Item>, news| {
         let mut th = Thread { busy: Some(now), news, ..Thread::default() };

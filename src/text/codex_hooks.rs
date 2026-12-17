@@ -30,7 +30,10 @@ impl Hook {
     /// The option of `-c`: one group with this hook.
     fn arg(&self) -> String {
         let command = toml::Value::String(self.command.clone());
-        format!("hooks.{}=[{{hooks=[{{type=\"command\",command={command},timeout={TIMEOUT}}}]}}]", self.event)
+        format!(
+            "hooks.{}=[{{hooks=[{{type=\"command\",command={command},timeout={TIMEOUT}}}]}}]",
+            self.event
+        )
     }
 }
 
@@ -50,24 +53,53 @@ pub fn hash_of(label: &str, matcher: Option<&str>, command: &str, timeout: u32) 
         identity["matcher"] = matcher.into();
     }
     let digest = sha2::Sha256::digest(identity.to_string().as_bytes());
-    format!("sha256:{}", digest.iter().map(|b| format!("{b:02x}")).collect::<String>())
+    format!(
+        "sha256:{}",
+        digest
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    )
 }
 
 /// The hooks of zendo for Codex.
 pub fn hooks() -> Vec<Hook> {
-    let state = super::hooks::EVENTS.iter().filter(|(event, _)| *event != "Notification").map(|(event, state)| Hook { event, label: snake(event), command: super::hooks::state_command(state) });
-    let session = Hook { event: "SessionStart", label: snake("SessionStart"), command: super::hooks::MESSAGE_HOOK.to_string() };
+    let state = super::hooks::EVENTS
+        .iter()
+        .filter(|(event, _)| *event != "Notification")
+        .map(|(event, state)| Hook {
+            event,
+            label: snake(event),
+            command: super::hooks::state_command(state),
+        });
+    let session = Hook {
+        event: "SessionStart",
+        label: snake("SessionStart"),
+        command: super::hooks::MESSAGE_HOOK.to_string(),
+    };
     state.chain(iter::once(session)).collect()
 }
 
 /// `SessionStart` as `session_start`: the name of an event in a key of the trust.
 fn snake(event: &str) -> String {
-    event.chars().enumerate().flat_map(|(i, c)| (i > 0 && c.is_uppercase()).then_some('_').into_iter().chain(c.to_lowercase())).collect()
+    event
+        .chars()
+        .enumerate()
+        .flat_map(|(i, c)| {
+            (i > 0 && c.is_uppercase())
+                .then_some('_')
+                .into_iter()
+                .chain(c.to_lowercase())
+        })
+        .collect()
 }
 
 /// The options of the command line that give Codex the hooks of zendo for this run.
 pub fn args() -> Vec<String> {
-    hooks().iter().flat_map(|h| ["-c".to_string(), h.arg()]).collect()
+    hooks()
+        .iter()
+        .flat_map(|h| ["-c".to_string(), h.arg()])
+        .collect()
 }
 
 /// The key and the hash of the trust of each hook, in the table `hooks.state` of the Codex config.

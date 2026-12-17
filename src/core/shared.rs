@@ -1,7 +1,6 @@
 //! The shared types of the core: what each component may name. They name no component and
 //! nothing of the root (COMP-2).
 use crate::core::shared::agent::{Attachment, Pick, Question, ToolInfo, ToolState};
-use crate::session;
 use chrono::Local;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -23,6 +22,7 @@ pub mod base_hash;
 pub use base_hash::BaseHash;
 pub mod agent;
 pub mod agent_env;
+pub mod board;
 pub mod chip_text;
 pub mod codex_home;
 pub mod disk;
@@ -31,8 +31,10 @@ pub mod items;
 pub mod note;
 pub mod notes_repo;
 pub mod saved_tabs;
+pub mod session;
 pub mod state;
 pub mod structure;
+pub mod telemetry;
 pub mod tree;
 pub use items::Items;
 pub mod latest;
@@ -49,6 +51,7 @@ pub use file_op::{FileOp, FileRequest, Refusal};
 pub mod other;
 pub use other::Other;
 pub mod place;
+pub mod procs;
 pub mod profile;
 pub mod question;
 pub mod rank;

@@ -4,7 +4,8 @@ use crate::core::app::query;
 use super::Driver;
 use super::steps::Terminal;
 use crate::core::{pointer as core_pointer, writes};
-use crate::{atomic, session, test_folder};
+use crate::text::terminal;
+use crate::{atomic, test_folder};
 use crate::core::{app, library, status, tips};
 use crate::core::docs::{LibraryPlain, PlainMsg};
 use crate::core::editor::{self, read};
@@ -126,7 +127,7 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
     let programs = app::Programs { shell: Some("/bin/sh".into()), home: Some(root.clone()), ..Default::default() };
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), programs, ..Default::default() };
     let mut d = Driver::new(config).unwrap();
-    let n = session::shell(0);
+    let n = terminal::shell(0);
     d.open_shell(0, &root);
     waits::wait_until("the shell runs", || {
         d.poll_terminals();

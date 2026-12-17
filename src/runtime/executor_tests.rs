@@ -10,6 +10,7 @@ use crate::core::app::cmd::own_text::OwnText;
 use crate::core::app::{Cmd, Msg, Own, Task};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::telemetry as shared_telemetry;
 use crate::core::{
     agent as core_agent, app, docs, find, library, link, music, status, tips, tree, writes,
 };
@@ -1319,11 +1320,11 @@ async fn a_safe_command_gets_no_answer() {
         .unwrap()
         .insert(asked.clone(), file.clone());
     executor.services.borrow_mut().telemetry = telemetry::Telemetry::start(&data, 7);
-    let event = telemetry::Event {
+    let event = shared_telemetry::Event {
         at: chrono::Utc::now(),
         pane: keys::Pane::Global,
         action: "quit",
-        trigger: telemetry::Trigger::Key,
+        trigger: shared_telemetry::Trigger::Key,
         wait: None,
     };
     executor.run(Cmd::Safe(SafeCmd::Cancel(Task::Step, ticket)));

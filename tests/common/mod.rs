@@ -16,7 +16,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::{env, fs};
-use zendo::board::ids;
 use zendo::core::app::query;
 use zendo::core::app::{Config, Focus, sub, wake};
 use zendo::core::shared::state;
@@ -26,6 +25,7 @@ use zendo::keys::Pane;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock, disk_look, test_folder};
 use zendo::setup::state::load as load_state;
+use zendo::text::session_ids as ids;
 use zendo::text::zendo_dir;
 
 /// The key of the chat thread of agent session `n`, from 0, as the agent, the board and the saved

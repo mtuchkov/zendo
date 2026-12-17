@@ -5,7 +5,7 @@ use crate::core::app::{events, info as app_info, new, side_info};
 pub use crate::core::background::{Background, Bg, ran};
 use crate::core::background::{Group, Msg as BgMsg, Out as BgOut};
 use crate::core::{agent, agent_log, transcript};
-use crate::session::TERMINALS;
+use crate::text::terminal::TERMINALS;
 
 /// A process that starts this soon after a step belongs to that step.
 const SLACK: Duration = Duration::from_secs(2);
