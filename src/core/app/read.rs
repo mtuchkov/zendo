@@ -71,7 +71,7 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
             steps::drop_step_read(app, cmds);
             events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Hide));
         }
-        ReadAct::Back if app.docs.work_view().open => delta::close(app, cmds),
+        ReadAct::Back => delta::close(app, cmds),
         ReadAct::Quit => conflict::quit(app, cmds),
         ReadAct::Write => files::start_write(app, cmds, false),
         // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
@@ -115,7 +115,6 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::ToSpec => spec::note_to_spec(app, cmds),
         ReadAct::NextNote => step_note(app, cmds, 1),
         ReadAct::PrevNote => step_note(app, cmds, -1),
-        _ => {}
     }
 }
 

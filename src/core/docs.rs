@@ -437,6 +437,7 @@ impl Docs {
 mod backups;
 pub mod large;
 mod large_queries;
+mod work_queries;
 mod library_feed;
 mod tree_feed;
 mod loads;

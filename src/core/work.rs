@@ -27,6 +27,13 @@ struct Visit {
     edited: bool,
 }
 
+impl Visit {
+    /// The visit counts as work: an edit, or enough scrolls and clicks.
+    fn counts(&self) -> bool {
+        self.edited || self.interactions >= ENGAGED
+    }
+}
+
 /// Scrolls and clicks that make a visit count, when there is no edit.
 pub const ENGAGED: u32 = 12;
 
@@ -202,13 +209,18 @@ impl Work {
 
     /// Whether the diff of the input with the key `key` needs no ask: an ask runs, or the diff
     /// of that input failed.
-    pub fn diff_waits(&self, key: u64) -> bool {
+    fn diff_waits(&self, key: u64) -> bool {
         self.diff_asked.is_some() || self.diff_failed == Some(key)
     }
 
     /// The last diff of the document `path` that came.
     pub fn diffed(&self, path: &Path) -> Option<&Diffed> {
         self.diffs.iter().rev().find(|d| d.path == path)
+    }
+
+    /// Whether the diff of the document `path` with the input `key` needs an ask.
+    fn diff_wanted(&self, path: &Path, key: u64) -> bool {
+        !self.diff_waits(key) && self.diffed(path).is_none_or(|d| d.key != key)
     }
 
     /// The diff with the key `key` was asked for, and is the last one asked.
@@ -271,9 +283,28 @@ impl Work {
         self.delta_scroll
     }
 
+    /// The visit follows the note on screen: the same note keeps its visit; another one ends it, and
+    /// a new one starts. What counted of the visit that ended, for the parent to keep.
+    fn follow(&mut self, here: Option<PathBuf>) -> Option<Visit> {
+        if self.visit_path() == here.as_deref() {
+            return None;
+        }
+        let ended = self.take_visit();
+        self.start_visit(here);
+        ended
+    }
+
     /// The document of the visit that runs.
     pub fn visit_path(&self) -> Option<&Path> {
         self.visit.as_ref().map(|v| v.path.as_path())
+    }
+
+    /// The document of the visit that runs and counts as work.
+    fn counted_visit(&self) -> Option<&Path> {
+        self.visit
+            .as_ref()
+            .filter(|v| v.counts())
+            .map(|v| v.path.as_path())
     }
 
     /// Scrolls and clicks on the note on screen.
@@ -291,9 +322,7 @@ impl Work {
 
     /// The visit counts as work: an edit, or enough scrolls and clicks.
     pub fn visit_counts(&self) -> bool {
-        self.visit
-            .as_ref()
-            .is_some_and(|v| v.edited || v.interactions >= ENGAGED)
+        self.visit.as_ref().is_some_and(Visit::counts)
     }
 
     /// The visit that ends, for the app to keep when it counted.
@@ -306,9 +335,7 @@ impl Work {
 
     /// The visit ends: the visit that counted as work, for the parent to keep.
     fn take_visit(&mut self) -> Option<Visit> {
-        self.visit
-            .take()
-            .filter(|v| v.edited || v.interactions >= ENGAGED)
+        self.visit.take().filter(Visit::counts)
     }
 
     /// A new visit of the document on the screen, or none.

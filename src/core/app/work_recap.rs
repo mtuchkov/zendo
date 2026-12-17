@@ -2,11 +2,11 @@
 use super::{
     App, Cmd, Instant, Local, RECAP_PREFIX, Recap, RecapInput, RecapJob, delta, meta, names, title,
 };
-use crate::core::app::{Commands, chat, cmd, events, info, work};
+use crate::core::app::{Commands, chat, cmd, events, info, work, work as app_work};
 use crate::core::recaps::Msg as RecapsMsg;
 use crate::core::{agent, app, jobs, meta as core_meta, reviews};
 use crate::text::fnv;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const RECAP_PROMPT: &str = "Write a recap of this file, for me to read tomorrow morning.\n\
     Rules: at most 4 short markdown bullets, no preamble, no heading. Do not use tools and do not edit files.\n\
@@ -43,7 +43,13 @@ pub(crate) fn recap_asked(app: &mut App, cmds: &mut Commands) {
 
 /// The recaps ask for the files for an automatic recap.
 pub(crate) fn recap_auto(app: &mut App, cmds: &mut Commands) {
-    let candidates = auto_candidates(app);
+    app_work::ask_counted_visit(app, cmds);
+}
+
+/// The work tells the document of the visit that counts, if any: the recaps ask for the files for
+/// an automatic recap (WORK-10).
+pub(crate) fn recap_auto_of(app: &mut App, cmds: &mut Commands, counted: Option<PathBuf>) {
+    let candidates = auto_candidates(app, counted.as_deref());
     events::agent_msg(
         app,
         cmds,
@@ -58,14 +64,9 @@ fn agent_idle(app: &App) -> bool {
 /// The files for an automatic recap, the last one worked on first: worked on in the last
 /// week, each with the hash of the text that its recap is of. Any markdown file counts, also
 /// files opened from the tree (WORK-10).
-fn auto_candidates(app: &App) -> Vec<(String, Option<String>)> {
+fn auto_candidates(app: &App, counted: Option<&Path>) -> Vec<(String, Option<String>)> {
     let week = chrono::Duration::days(7);
-    let here = app
-        .docs
-        .work()
-        .visit_path()
-        .filter(|_| work::visit_counts(app))
-        .map(|path| info::rel(app, path));
+    let here = counted.map(|path| info::rel(app, path));
     let known = app.state.files.keys().cloned();
     let rels = known.chain(here.clone().filter(|h| !app.state.files.contains_key(h)));
     let mut candidates: Vec<(chrono::DateTime<Local>, String, Option<String>)> = rels

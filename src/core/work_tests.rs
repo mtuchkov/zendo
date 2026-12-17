@@ -257,6 +257,7 @@ fn the_lay_of_a_recap_highlights_no_line() {
 #[test]
 fn the_head_is_asked_at_the_commit_of_the_base() {
     let mut w = Work::default();
+    w.update(Msg::Toggle);
     let mut revs = Vec::new();
     for _ in 0..5 {
         let out = w.update(Msg::AskHead {
@@ -374,6 +375,7 @@ fn the_changes_go_to_the_parent_or_say_there_are_none() {
 #[test]
 fn the_text_of_the_base_comes_with_its_ticket() {
     let mut w = Work::default();
+    w.update(Msg::Toggle);
     let ticket = |out: Vec<Out>| {
         out.into_iter()
             .find_map(|o| {
@@ -425,7 +427,8 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
         View {
             open: false,
             base: Base::Worktree,
-            scroll: 0
+            scroll: 0,
+            counts: false
         }
     );
     w.update(Msg::Toggle);
@@ -435,7 +438,8 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
         View {
             open: true,
             base: Base::Worktree,
-            scroll: 4
+            scroll: 4,
+            counts: false
         }
     );
     w.update(Msg::SwitchBase);
@@ -444,7 +448,8 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
         View {
             open: true,
             base: Base::LastVisit,
-            scroll: 0
+            scroll: 0,
+            counts: false
         }
     );
 }
@@ -570,4 +575,121 @@ fn the_sync_of_the_visit_goes_to_the_parent() {
     let mut w = Work::default();
     assert!(matches!(&w.update(Msg::SyncVisit)[..], [Out::SyncVisit]));
     assert_eq!(w.visit_path(), None, "no visit starts");
+}
+
+// WORK-14, COMP-3: a pane that is closed asks for no head: the guard is the work's, not the
+// root's.
+#[test]
+fn a_closed_pane_asks_for_no_head() {
+    let mut w = Work::default();
+    assert!(w.update(ask_head("a.md")).is_empty(), "closed: no ask");
+    w.update(Msg::Toggle);
+    assert!(matches!(
+        &w.update(ask_head("a.md"))[..],
+        [Out::Do(Cmd::Read { .. })]
+    ));
+    w.update(Msg::Toggle);
+    assert!(
+        w.update(ask_head("a.md")).is_empty(),
+        "closed again: no ask"
+    );
+    w.update(Msg::Toggle);
+    assert!(
+        matches!(&w.update(ask_head("a.md"))[..], [Out::Do(Cmd::Read { .. })]),
+        "the pane that opens asks again"
+    );
+}
+
+// COMP-3: a close of a pane that is closed changes nothing and tells nothing.
+#[test]
+fn the_close_of_a_closed_pane_tells_nothing() {
+    let mut w = Work::default();
+    assert!(w.update(Msg::Close).is_empty());
+    assert!(!w.view().open);
+}
+
+// WORK-1, WORK-4, COMP-3: the visit follows the note on screen: the same note keeps its count;
+// another one ends the visit, which gives what counted, and starts a new one.
+#[test]
+fn the_visit_follows_the_note_on_screen() {
+    let mut w = Work::default();
+    let follow = |w: &mut Work, path: Option<&str>| w.update(Msg::Follow(path.map(Into::into)));
+    assert!(follow(&mut w, Some("a.md")).is_empty());
+    assert_eq!(w.visit_path(), Some(Path::new("a.md")));
+    w.interact(ENGAGED);
+    assert!(follow(&mut w, Some("a.md")).is_empty(), "the same note");
+    assert!(w.visit_counts(), "the count stays");
+    let out = follow(&mut w, Some("b.md"));
+    assert!(
+        matches!(&out[..], [Out::Ended { path, interactions: ENGAGED, edited: false }] if path == Path::new("a.md")),
+        "{out:?}"
+    );
+    assert_eq!(w.visit_path(), Some(Path::new("b.md")));
+    assert!(!w.visit_counts(), "a new visit has counted nothing");
+    assert!(
+        follow(&mut w, None).is_empty(),
+        "a visit that did not count ends with nothing"
+    );
+    assert_eq!(w.visit_path(), None);
+}
+
+// WORK-1, COMP-3: the work tells the path of the visit that counts, for the recaps of the notes
+// worked on, and none for a short stay.
+#[test]
+fn the_visit_that_counts_tells_its_path() {
+    let mut w = Work::default();
+    let told = |w: &mut Work| match &w.update(Msg::CountedVisit)[..] {
+        [Out::CountedVisit(path)] => path.clone(),
+        other => panic!("one answer: {other:?}"),
+    };
+    assert_eq!(told(&mut w), None, "no visit");
+    w.start_visit(Some("a.md".into()));
+    assert_eq!(told(&mut w), None, "a short stay");
+    w.mark_edited();
+    assert_eq!(told(&mut w), Some("a.md".into()));
+    assert!(w.view().counts, "the view tells it too");
+}
+
+// ASYNC-4, VIEW-4, COMP-3: the work says that a diff needs an ask when no ask runs, the input did
+// not fail, and the cache has no diff of the document for its key; it says nothing otherwise.
+#[test]
+fn a_diff_is_wanted_when_nothing_has_it_or_waits_for_it() {
+    let mut w = Work::default();
+    let path = Path::new("/r/a.md");
+    let wanted = |w: &mut Work, p: &Path, key| {
+        let out = w.update(Msg::WantDiff {
+            path: p.into(),
+            key,
+            width: 30,
+        });
+        match &out[..] {
+            [] => false,
+            [
+                Out::DiffWanted {
+                    path,
+                    key: k,
+                    width: 30,
+                },
+            ] => {
+                assert_eq!((path.as_path(), *k), (p, key));
+                true
+            }
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(wanted(&mut w, path, 7));
+    let diffed = Diffed {
+        key: 7,
+        path: path.into(),
+        rows: Some(2),
+    };
+    w.update(Msg::News(News::Diffed(Box::new(diffed), vec![7])));
+    assert!(!wanted(&mut w, path, 7), "the cache has it");
+    assert!(wanted(&mut w, path, 8), "another input");
+    assert!(wanted(&mut w, Path::new("/r/b.md"), 7), "another document");
+    w.diff_ask(8);
+    assert!(!wanted(&mut w, path, 9), "an ask runs");
+    w.diff_failed(9);
+    assert!(!wanted(&mut w, path, 9), "the input failed");
+    assert!(wanted(&mut w, path, 10));
 }

@@ -7199,6 +7199,7 @@ digraph app {
   "core::app::work::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::work::fn" -> "core::app::cmd::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::work::fn" -> "core::app::delta::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::events::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::fit::fn" [label="uses"];
@@ -7211,6 +7212,7 @@ digraph app {
   "core::app::work::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::work::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::work::fn" -> "core::app::tree::fn" [label="uses"];
+  "core::app::work::fn" -> "core::app::work::recap::fn" [label="uses"];
   "core::app::work::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::work::fn" -> "core::docs::Msg" [label="uses"];
@@ -10405,9 +10407,12 @@ digraph app {
   "core::work::msg::Cmd" -> "text::decor::delta::DeltaText" [label="has"];
   "core::work::msg::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::work::msg::Out" -> "core::work::msg::Cmd" [label="has"];
+  "core::work::msg::Out" -> "core::work::Visit" [label="reads"];
+  "core::work::msg::Out" -> "core::work::Visit" [label="uses"];
   "core::work::msg::fn" -> "core::shared::tree::base::Rev" [label="uses"];
   "core::work::msg::fn" -> "core::work::base::Base" [label="uses"];
   "core::work::view::View" -> "core::work::base::Base" [label="has"];
+  "core::work::Visit" -> "core::work::fn" [label="uses"];
   "core::work::Work" -> "core::shared::latest::Ticket" [label="uses"];
   "core::work::Work" -> "core::shared::latest::Latest" [label="has"];
   "core::work::Work" -> "core::shared::latest::Latest" [label="reads"];
