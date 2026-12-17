@@ -1321,6 +1321,7 @@ digraph app {
     label="core::logs";
     "core::logs::fn" [label="fn", shape=note];
     "core::logs::Logs" [label="Logs"];
+    "core::logs::Kept" [label="Kept"];
     "core::logs::Msg" [label="Msg"];
     "core::logs::Out" [label="Out"];
   }
@@ -8007,6 +8008,7 @@ digraph app {
   "core::docs::Docs" -> "core::library::Library" [label="uses"];
   "core::docs::Docs" -> "core::logs::Logs" [label="has"];
   "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
+  "core::docs::Docs" -> "core::logs::Kept" [label="uses"];
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
   "core::docs::Docs" -> "core::logs::Out" [label="uses"];
   "core::docs::Docs" -> "core::shared::file_op::FileOp" [label="uses"];
@@ -8606,6 +8608,7 @@ digraph app {
   "core::link_open::fn" -> "text::link_ref::Found" [label="uses"];
   "core::link_open::fn" -> "text::link_ref::fn" [label="uses"];
   "core::logs::Logs" -> "core::logs::fn" [label="uses"];
+  "core::logs::Logs" -> "core::logs::Kept" [label="uses"];
   "core::logs::Logs" -> "core::logs::Msg" [label="uses"];
   "core::logs::Logs" -> "core::logs::Out" [label="uses"];
   "core::logs::Logs" -> "text::loglet::Loglet" [label="uses"];
@@ -8614,9 +8617,11 @@ digraph app {
   "core::logs::Logs" -> "text::loglets::SharedLog" [label="uses"];
   "core::logs::Logs" -> "text::loglets::Loglets" [label="uses"];
   "core::logs::Logs" -> "text::shared::Shared" [label="uses"];
-  "core::logs::Msg" -> "text::loglet::Loglet" [label="has"];
+  "core::logs::Kept" -> "text::loglet::Loglet" [label="has"];
+  "core::logs::Kept" -> "text::shared::Shared" [label="has"];
+  "core::logs::Msg" -> "core::logs::Kept" [label="has"];
   "core::logs::Msg" -> "text::loglets::Loglets" [label="has"];
-  "core::logs::Msg" -> "text::shared::Shared" [label="has"];
+  "core::logs::Out" -> "core::logs::Kept" [label="has"];
   "core::lsp::life::fn" -> "core::lsp::life::Why" [label="uses"];
   "core::lsp::msgs::LspCmd" -> "core::lsp::Run" [label="has"];
   "core::lsp::msgs::LspCmd" -> "core::shared::lsp::client::Cmd" [label="has"];
@@ -9050,6 +9055,7 @@ digraph app {
   "core::shared::settings::Settings" -> "core::shared::find_rules::FindConfig" [label="has"];
   "core::shared::settings::Settings" -> "core::shared::lsp::entry::Entry" [label="has"];
   "core::shared::settings::Settings" -> "keys::Keymap" [label="has"];
+  "core::shared::settings::Settings" -> "keys::Keymap" [label="uses"];
   "core::shared::settings::fn" -> "core::shared::profile::Kind" [label="uses"];
   "core::shared::state::State" -> "core::shared::history::History" [label="has"];
   "core::shared::state::State" -> "core::shared::saved_tabs::Saved" [label="has"];

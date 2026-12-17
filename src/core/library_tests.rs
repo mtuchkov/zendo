@@ -1820,3 +1820,37 @@ fn the_requests_of_the_runtime_go_to_the_parent() {
         "the library opens nothing itself"
     );
 }
+
+// DOC-9, TICKET-1, WRITE-17 (#217): the answer of an open that could not read its file asks for no
+// load: the load would read the file again and wait for its lock a second time. The answer of an
+// open that read it, or found no file, asks for it, so that the loads look at the file.
+#[test]
+fn an_answer_that_refused_the_file_asks_for_no_load() {
+    use crate::core::library::{Answer, Msg};
+    let load_after = |name: &str, answer: Answer| {
+        let (root, mut f) = repo(name);
+        let Some(Out::Open { ticket, path, .. }) = f.open(root.join("unknown.md"), Instant::now())
+        else {
+            panic!("an open")
+        };
+        let said = f.update(
+            Msg::Opened {
+                ticket,
+                path,
+                read: None,
+                answer,
+            },
+            testing::now(),
+        );
+        let _ = fs::remove_dir_all(&root);
+        said.iter().any(|out| matches!(out, Out::Load { .. }))
+    };
+    assert!(
+        !load_after("open-refused-no-load", Answer::Refused("busy".into())),
+        "a refused file asks for no load"
+    );
+    assert!(
+        load_after("open-read-load", Answer::Read),
+        "a file that is not there asks for a load"
+    );
+}
