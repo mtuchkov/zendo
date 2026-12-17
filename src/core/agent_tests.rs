@@ -365,7 +365,7 @@ fn a_job_that_ended_forgets_its_session() {
 #[test]
 fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
     let (mut g, now) = (running(), Instant::now());
-    let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next(now)));
+    let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next));
     let ask = recaps::Msg::Ask {
         rel: "a.md".into(),
         in_work: false,

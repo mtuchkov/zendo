@@ -7,7 +7,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::crossterm::event;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use std::{env, fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Config, Mode, work};
@@ -161,9 +161,8 @@ async fn recaps_on_request_and_when_idle() {
     )
     .unwrap();
     a.reload();
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
-        Instant::now() - Duration::from_secs(120),
-    ))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    a.pass(Duration::from_secs(120));
     until(&mut a, "the automatic recap", |a| {
         query::state(a).files[REL]
             .recap
@@ -194,9 +193,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     })
     .await;
     interact(&mut a, ENGAGED);
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
-        Instant::now(),
-    ))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
     // A recap starts in the step of a tick: the test counts the steps.
     for _ in 0..10 {
         a.tick();
@@ -227,9 +224,8 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     )
     .unwrap();
     a.reload();
-    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(
-        Instant::now() - Duration::from_secs(120),
-    ))));
+    a.agent_msg(agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    a.pass(Duration::from_secs(120));
     // A recap starts in the step of a tick, and the commands of each step are done at once: the
     // test counts the steps.
     for _ in 0..10 {

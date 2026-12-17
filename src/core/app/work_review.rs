@@ -15,7 +15,7 @@ pub fn review_key(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Key(app.now.instant))),
+        agent::Msg::Jobs(jobs::Msg::Reviews(ReviewMsg::Key)),
     );
 }
 

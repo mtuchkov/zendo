@@ -2,6 +2,7 @@
 //! lines of the open file that a reader finds confusing, and a short summary. The summary shows at
 //! the top of the file, and the lines show marked, until the user opens another file. The parent
 //! saves the file, starts the agent and sends the prompt (COMP-7).
+use crate::core::shared::At;
 use chrono::Local;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -52,14 +53,14 @@ pub fn parse_review(s: &str) -> (String, Vec<(usize, String)>) {
 /// A message of the reviews.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// The review key at `at`: the second press within the chord asks.
-    Key(Instant),
+    /// The review key: the second press within the chord asks.
+    Key,
     /// The user asked for a review of `rel`.
     Ask(String),
     /// The agent is free: the next review that waits starts.
     Next,
     /// The review turn of `rel` ended with the answer `buf`, or failed with `failed`.
-    Done { rel: String, buf: String, failed: Option<String>, at: chrono::DateTime<Local> },
+    Done { rel: String, buf: String, failed: Option<String> },
     /// The open file is `here`: the review of another file goes.
     Here(Option<String>),
 }
@@ -92,11 +93,12 @@ impl Reviews {
         &self.shown
     }
 
-    pub fn update(&mut self, msg: Msg) -> Vec<Out> {
+    /// The message changes the reviews; `at`: the time of the message (MSG-3).
+    pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
-            Msg::Key(now) if self.armed.take().is_some_and(|t| now.saturating_duration_since(t) < REVIEW_CHORD) => return vec![Out::Now],
-            Msg::Key(now) => {
-                self.armed = Some(now);
+            Msg::Key if self.armed.take().is_some_and(|t| at.since(t) < REVIEW_CHORD) => return vec![Out::Now],
+            Msg::Key => {
+                self.armed = Some(at.instant);
                 return vec![Out::Hint];
             }
             Msg::Ask(rel) if !self.queue.contains(&rel) => {
@@ -105,14 +107,14 @@ impl Reviews {
             }
             Msg::Ask(_) => {}
             Msg::Next => return self.queue.pop_front().map(Out::Start).into_iter().collect(),
-            Msg::Done { rel, buf, failed, at } => {
+            Msg::Done { rel, buf, failed } => {
                 let (summary, lines) = parse_review(&buf);
                 if summary.is_empty() && lines.is_empty() {
                     let why = failed.as_deref().and_then(|e| e.lines().next()).unwrap_or("no answer").to_string();
                     return vec![Out::Flash(format!("review failed: {why}"))];
                 }
                 let n = lines.len();
-                self.shown = Some(Review { rel, summary, lines, at });
+                self.shown = Some(Review { rel, summary, lines, at: at.local });
                 return vec![Out::Flash(format!("review ready: {n} confusing line{}", if n == 1 { "" } else { "s" }))];
             }
             Msg::Here(here) => {

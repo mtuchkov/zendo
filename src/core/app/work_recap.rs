@@ -141,7 +141,7 @@ pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Next(app.now.instant))),
+        agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Next)),
     );
 }
 
@@ -221,7 +221,6 @@ pub(crate) fn job_ended(app: &mut App, cmds: &mut Commands, job: RecapJob) {
                 rel: job.rel,
                 buf: job.buf,
                 failed: job.failed,
-                at: app.now.local,
             })),
         );
         return;

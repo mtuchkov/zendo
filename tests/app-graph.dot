@@ -5915,7 +5915,6 @@ digraph app {
   "core::app::input::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::input::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::input::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::input::fn" -> "core::shared::At" [label="reads"];
   "core::app::input::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::input::fn" -> "keys::key::Key" [label="uses"];
   "core::app::input::fn" -> "keys::Keymap" [label="reads"];
@@ -7326,7 +7325,6 @@ digraph app {
   "core::app::work::review::fn" -> "core::reviews::Msg" [label="uses"];
   "core::app::work::review::fn" -> "core::reviews::Out" [label="uses"];
   "core::app::work::review::fn" -> "core::shared::agent::Cmd" [label="uses"];
-  "core::app::work::review::fn" -> "core::shared::At" [label="reads"];
   "core::app::work::review::fn" -> "keys::Keymap" [label="reads"];
   "core::app::work::review::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::work::review::fn" -> "text::fnv::fn" [label="uses"];
@@ -8410,6 +8408,8 @@ digraph app {
   "core::jobs::Jobs" -> "core::recaps::Msg" [label="uses"];
   "core::jobs::Jobs" -> "core::reviews::Reviews" [label="has"];
   "core::jobs::Jobs" -> "core::reviews::Reviews" [label="uses"];
+  "core::jobs::Jobs" -> "core::shared::At" [label="reads"];
+  "core::jobs::Jobs" -> "core::shared::At" [label="uses"];
   "core::jobs::Msg" -> "core::app::jobs::RecapJob" [label="has"];
   "core::jobs::Msg" -> "core::meta::Msg" [label="has"];
   "core::jobs::Msg" -> "core::recaps::Msg" [label="has"];
@@ -8912,6 +8912,8 @@ digraph app {
   "core::reviews::Reviews" -> "core::reviews::fn" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Msg" [label="uses"];
   "core::reviews::Reviews" -> "core::reviews::Out" [label="uses"];
+  "core::reviews::Reviews" -> "core::shared::At" [label="reads"];
+  "core::reviews::Reviews" -> "core::shared::At" [label="uses"];
   "core::shared::agent::attach::Attachment" -> "core::shared::agent::attach::fn" [label="uses"];
   "core::shared::agent::Cmd" -> "core::shared::agent::attach::Attachment" [label="has"];
   "core::shared::agent::Cmd" -> "core::shared::agent::questions::Pick" [label="has"];

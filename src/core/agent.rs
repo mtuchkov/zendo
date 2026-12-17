@@ -243,7 +243,7 @@ impl Agent {
             Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, at, out),
             Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, at, out),
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
-            Msg::Jobs(msg) => self.jobs.update(msg, at.instant).into_iter().for_each(|o| self.job_said(o, at, out)),
+            Msg::Jobs(msg) => self.jobs.update(msg, at).into_iter().for_each(|o| self.job_said(o, at, out)),
             Msg::Sides(msg) => self.sides_msg(msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).

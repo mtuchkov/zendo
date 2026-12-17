@@ -121,7 +121,6 @@ async fn a_confusing_line_far_down_is_marked_on_its_row() {
         rel: NOTE.to_string(),
         buf,
         failed: None,
-        at: chrono::Local::now(),
     };
     a.agent_msg(agent::Msg::Jobs(jobs::Msg::Reviews(done)));
 

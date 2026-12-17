@@ -104,7 +104,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         return true;
     }
     find::track_recent(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(app.now.instant))));
+    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
     app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<ChatAct>(k) != Some(ChatAct::InsertOutput) {

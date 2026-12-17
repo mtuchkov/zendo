@@ -6,7 +6,7 @@ use crate::core::app::RecapJob;
 use crate::core::meta::{self, Metadata};
 use crate::core::recaps::{self, Recaps};
 use crate::core::reviews::{self, Reviews};
-use crate::core::shared::RecapInput;
+use crate::core::shared::{At, RecapInput};
 use std::time::Instant;
 
 /// The job of the agent, and the components that wait for it.
@@ -107,8 +107,8 @@ fn recap_said(o: recaps::Out) -> Out {
 }
 
 impl Jobs {
-    /// The message changes the jobs; `now`: the time of the message (MSG-3).
-    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
+    /// The message changes the jobs; `at`: the time of the message (MSG-3).
+    pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
             Msg::Start(job) => self.job = Some(*job),
             Msg::Text(text) => self.job.iter_mut().for_each(|j| j.buf.push_str(&text)),
@@ -129,11 +129,11 @@ impl Jobs {
             }
             Msg::Drop => self.job = None,
             Msg::AgentUp(up) => self.agent_up = up,
-            Msg::Recaps(msg) => return self.recap_msg(msg),
+            Msg::Recaps(msg) => return self.recap_msg(msg, at.instant),
             Msg::Reviews(msg) => {
                 return self
                     .reviews
-                    .update(msg)
+                    .update(msg, at)
                     .into_iter()
                     .map(Out::Reviews)
                     .collect();
@@ -143,15 +143,15 @@ impl Jobs {
                 // The input that comes ends the read: the agent is free when it runs and has no
                 // job.
                 let free = self.agent_up && self.job.is_none();
-                return self.recap_msg(recaps::Msg::Read { news, free, now });
+                return self.recap_msg(recaps::Msg::Read { news, free }, at.instant);
             }
         }
         Vec::new()
     }
 
-    fn recap_msg(&mut self, msg: recaps::Msg) -> Vec<Out> {
+    fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {
         self.recaps
-            .update(msg)
+            .update(msg, now)
             .into_iter()
             .map(recap_said)
             .collect()

@@ -14,6 +14,7 @@ mod external_programs;
 mod format_list;
 mod handoffs;
 mod ink_source;
+mod message_time;
 mod old_name;
 mod one_arm;
 mod pre_commit;

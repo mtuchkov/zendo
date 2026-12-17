@@ -1,6 +1,6 @@
 //! The jobs of the agent without an app (COMP-4, ADR 0008).
 use super::{Cmd, Jobs, Msg, Out, RecapInput, RecapJob, meta, recaps, reviews};
-use std::time::Instant;
+use crate::testing;
 
 /// The ask of the user for the recap of `rel`.
 fn ask(rel: &str) -> Msg {
@@ -30,7 +30,7 @@ fn job(rel: &str) -> RecapJob {
 // stays with it, and its end gives it back once.
 #[test]
 fn the_agent_has_one_job_in_the_background() {
-    let (mut j, now) = (Jobs::default(), Instant::now());
+    let (mut j, now) = (Jobs::default(), testing::now());
     assert!(j.free());
     j.update(Msg::Start(Box::new(job("a.md"))), now);
     assert!(!j.free());
@@ -54,9 +54,9 @@ fn the_agent_has_one_job_in_the_background() {
 // recap counts as waiting. A recap whose input came when the agent had no time goes first.
 #[test]
 fn the_input_of_a_recap_holds_the_work() {
-    let (mut j, now) = (Jobs::default(), Instant::now());
+    let (mut j, now) = (Jobs::default(), testing::now());
     j.update(ask("a.md"), now);
-    j.update(Msg::Recaps(recaps::Msg::Next(now)), now);
+    j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(!j.free() && j.recaps().waits("a.md") && !j.recaps().waits("b.md"));
     j.update(ask("b.md"), now);
     let came = recaps::News::Input {
@@ -66,11 +66,10 @@ fn the_input_of_a_recap_holds_the_work() {
     let read = Msg::Recaps(recaps::Msg::Read {
         news: came,
         free: false,
-        now,
     });
     assert!(j.update(read, now).is_empty());
     assert!(j.free());
-    let next = j.update(Msg::Recaps(recaps::Msg::Next(now)), now);
+    let next = j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(
         matches!(&next[..], [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))] if *candidates == [("a.md".to_string(), None)]),
         "it goes first"
@@ -82,7 +81,6 @@ fn the_input_of_a_recap_holds_the_work() {
     let none = Msg::Recaps(recaps::Msg::Read {
         news: none,
         free: true,
-        now,
     });
     j.update(none, now);
     let auto = vec![("c.md".into(), None)];
@@ -95,14 +93,14 @@ fn the_input_of_a_recap_holds_the_work() {
 // job; else the recap that the user asked for goes first again.
 #[test]
 fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
-    let (mut j, now) = (Jobs::default(), Instant::now());
+    let (mut j, now) = (Jobs::default(), testing::now());
     let came = || {
         Msg::Read(recaps::News::Input {
             auto: false,
             input: Some(Box::new(input("a.md"))),
         })
     };
-    let next = || Msg::Recaps(recaps::Msg::Next(now));
+    let next = || Msg::Recaps(recaps::Msg::Next);
     j.update(ask("a.md"), now);
     let read = j.update(next(), now);
     assert!(
@@ -137,7 +135,7 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
 // their outs back.
 #[test]
 fn the_jobs_route_the_reviews_and_the_metadata() {
-    let (mut j, now) = (Jobs::default(), Instant::now());
+    let (mut j, now) = (Jobs::default(), testing::now());
     let review = j.update(Msg::Reviews(reviews::Msg::Ask("a.md".into())), now);
     assert!(
         matches!(&review[..], [Out::Reviews(reviews::Out::Asked)]),

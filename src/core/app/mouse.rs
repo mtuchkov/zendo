@@ -13,7 +13,7 @@ use crate::text::select;
 /// the sequence of keys that waits drops (NAV-19).
 fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
     app.key_seq.update(key_seq::Msg::Drop, &app.keys);
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input(app.now.instant))));
+    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
     app.tab_run.update(TabMsg::End);
 }
 
