@@ -6,7 +6,7 @@ use common::{app, key, repo};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use zendo::core::app::query;
-use zendo::docs::tree::View;
+use zendo::core::shared::tree::View;
 
 const STRUCTURE: &str = "[[entry]]\npath = \"docs\"\nlabel = \"Docs\"\nmain = true\n";
 

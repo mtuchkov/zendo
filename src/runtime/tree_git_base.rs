@@ -2,6 +2,7 @@
 //! (CORE-1): the local branches to choose from, whether a name names a commit, and the fetch of a
 //! branch that only `origin` has.
 use crate::core::base_pick::{Answer, Cmd, Found};
+use crate::text::git_ref;
 use crate::setup::sync::git;
 use std::path::Path;
 use std::time::Duration;
@@ -61,7 +62,7 @@ pub fn check(dir: &Path, name: &str) -> Found {
         Ok(false) => return Found::Invalid,
         Ok(true) => {}
     }
-    for kind in Found::KINDS {
+    for kind in git_ref::KINDS {
         let full = format!("{kind}{name}");
         match asks(dir, &["rev-parse", "--verify", "-q", &format!("{full}^{{commit}}")]) {
             Ok(true) => return Found::Commit(full),

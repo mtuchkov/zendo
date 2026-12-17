@@ -2,8 +2,8 @@
 //! the delta pane and its base, the diff of the pane and the text of its changes, and the visit
 //! that counts as work. The parent reads the file, keeps the visits in the state, and moves the
 //! focus (COMP-7). The jobs of the agent are `crate::core::jobs`.
+use crate::core::shared::tree::base::{AtBase, BaseSaid};
 use crate::core::shared::{Latest, Ticket};
-use crate::docs::tree::base::{AtBase, BaseSaid};
 use crate::text::{ink, markdown};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};

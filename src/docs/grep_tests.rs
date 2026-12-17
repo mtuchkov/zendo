@@ -1,5 +1,5 @@
 use super::{Ask, Path, PathBuf, first_words, shown_of};
-use crate::docs::search::NEW_LINE;
+use crate::text::find_member::NEW_LINE;
 
 // FIND-20: the first line of a query across lines gives its words without the marks of lists and
 // numbered lists, also for words that end with a letter outside ASCII.

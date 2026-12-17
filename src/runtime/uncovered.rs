@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use crate::repo;
-use crate::docs::{disk, tree};
+use crate::docs::tree;
+use crate::docs::disk;
 use crate::text::highlight;
 
 /// The files of one extension that the search reads at most to find one that is text.

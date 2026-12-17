@@ -5,7 +5,7 @@
 use crate::core::rekey::{FloatButton, KeyTarget};
 use super::{Focus, KeyModifiers, MouseEventKind, PathBuf, Region};
 use crate::core::{codex_trust, watch_limit};
-use crate::docs::tree;
+use crate::core::shared::tree;
 
 /// An element of the screen that the mouse can use.
 #[derive(Clone, Debug, PartialEq)]

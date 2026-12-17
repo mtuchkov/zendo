@@ -10,7 +10,8 @@ use crate::core::{app, conflicts, docs, editor, find, library, logs, shared as c
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
 use crate::core::editor::{Annotated, Annotation, DocumentChange, read};
 use crate::core::find::FindItem;
-use crate::docs::{disk, grep, tree as docs_tree};
+use crate::core::shared::tree as docs_tree;
+use crate::docs::{disk, grep};
 use crate::docs::disk::StructureNow;
 use crate::text::{ink, markdown, ot, shared as text_shared, windows};
 use crate::text::editor::SPARE_FROM;

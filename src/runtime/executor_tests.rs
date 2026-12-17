@@ -404,7 +404,7 @@ fn an_executor_that_is_dropped_does_its_writes() {
 async fn a_scan_of_the_tree_goes_to_the_source_of_the_tree() {
     // SUB-3, TICKET-1: the executor gives a scan of the tree that the core asked for to the
     // sources, which keep one sequence of the facts of the tree; no thread of a command does it.
-    use crate::docs::tree::{Scan, Want};
+    use crate::core::shared::tree::{Scan, Want};
     let root = test_folder::own(
         env::temp_dir().join(format!("zendo-executor-scan-{}", test_folder::tag())),
     );

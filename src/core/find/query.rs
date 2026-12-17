@@ -3,9 +3,9 @@
 use super::msg::Out;
 use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode, WorkerCmd};
-use crate::docs::find_rules;
+use crate::core::shared::find_rules;
 use crate::docs::grep::{self, Ask};
-use crate::docs::search::NEW_LINE;
+use crate::text::find_member::NEW_LINE;
 use std::path::PathBuf;
 
 impl Find {

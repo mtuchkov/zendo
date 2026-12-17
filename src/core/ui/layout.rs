@@ -7,7 +7,7 @@ use crate::core::app::query;
 use crate::core::app::{SESSIONS, attention, branch, info, mouse, version};
 use crate::core::side::Side;
 use crate::docs::notes;
-use crate::docs::tree::worktree;
+use crate::text::worktree;
 
 /// The width of a pane: the one you dragged, else a default.
 fn pane_width(app: &App, p: Focus, total: u16) -> u16 {

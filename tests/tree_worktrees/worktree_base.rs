@@ -16,7 +16,7 @@ use zendo::core::docs::{PlainMsg, WorkPlain};
 use zendo::core::tree as core_tree;
 use zendo::core::work::Base;
 
-use zendo::docs::tree::View;
+use zendo::core::shared::tree::View;
 use zendo::runtime::{Driver as App, test_folder};
 
 /// Run git in `dir`, as a test user.

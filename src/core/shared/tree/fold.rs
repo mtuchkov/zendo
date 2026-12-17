@@ -26,12 +26,21 @@ impl Tree {
 
     /// `[+]` in the head of the tree: every folder and main material opens (FILES-57).
     pub fn expand_all(&mut self) {
-        let mut open: Vec<PathBuf> = self.listing.files().iter().flat_map(|f| folders_above(f)).collect();
+        let mut open: Vec<PathBuf> = self
+            .listing
+            .files()
+            .iter()
+            .flat_map(|f| folders_above(f))
+            .collect();
         open.extend(self.listing.dirs().iter().cloned());
         open.extend(self.structure.iter().flat_map(|s| s.main().map(section_id)));
         if let Some(d) = &self.notes {
             open.push(d.clone());
-            open.extend(self.notes_files.iter().flat_map(|f| folders_above(&d.join(f)).filter(|p| p.starts_with(d)).collect::<Vec<_>>()));
+            open.extend(self.notes_files.iter().flat_map(|f| {
+                folders_above(&d.join(f))
+                    .filter(|p| p.starts_with(d))
+                    .collect::<Vec<_>>()
+            }));
         }
         self.opened.extend(open);
     }
@@ -98,5 +107,8 @@ impl Opened {
 
 /// The folders that hold `rel`, from its parent up; without the root.
 fn folders_above(rel: &Path) -> impl Iterator<Item = PathBuf> + '_ {
-    rel.ancestors().skip(1).filter(|d| !d.as_os_str().is_empty()).map(Path::to_path_buf)
+    rel.ancestors()
+        .skip(1)
+        .filter(|d| !d.as_os_str().is_empty())
+        .map(Path::to_path_buf)
 }

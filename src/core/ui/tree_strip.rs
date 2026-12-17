@@ -4,7 +4,7 @@ use super::{
     App, Cache, Color, Frame, Line, Modifier, Paragraph, Rect, Style, Theme, UnicodeWidthStr,
 };
 use crate::core::app::query;
-use crate::docs::tree::View;
+use crate::core::shared::tree::View;
 use ratatui::buffer::Buffer;
 
 /// The width of the strip: one column of letters and one empty column.

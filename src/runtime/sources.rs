@@ -13,7 +13,7 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::sink::Sink;
 use crate::core::app::{BoardWatch, Cmd, Msg, Sub};
 use crate::docs::disk::{Look, Seen};
-use crate::docs::tree::{Scan, Scanned};
+use crate::core::shared::tree::{Scan, Scanned};
 use crate::procs;
 use crate::core::{background, board_link, library, status, syntax_ask, tree};
 use std::{process, thread};

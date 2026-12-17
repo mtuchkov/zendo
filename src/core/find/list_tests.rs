@@ -5,7 +5,7 @@ use super::{DateTime, Find, Library, Local, Msg, PathBuf, listed};
 use crate::core::find;
 use crate::core::find::WorkerCmd;
 use crate::core::find::msg::News;
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_rules::FindRules;
 use crate::docs::grep;
 use crate::docs::grep::{Hit, Out, Snippet};
 use crate::testing;

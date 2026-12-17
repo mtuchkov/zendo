@@ -1,8 +1,8 @@
 //! What the screen draws of the file tree, as data (VIEW-1): the root and the screen read the tree
 //! only through this view and through its messages (COMP-2, COMP-3; docs/zendo/files/files.md).
 use super::FileTree;
-use crate::docs::tree;
-use crate::docs::tree::{ChangeKind, Kind, Row};
+use crate::core::shared::tree;
+use crate::core::shared::tree::{ChangeKind, Kind, Row};
 use crate::text::field::Field;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};

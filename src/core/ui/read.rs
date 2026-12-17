@@ -11,8 +11,8 @@ use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{info, spec, version};
 use crate::docs::notes;
-use crate::docs::tree::worktree;
 use crate::text::select::Region;
+use crate::text::worktree;
 use std::path::Path;
 use std::rc::Rc;
 

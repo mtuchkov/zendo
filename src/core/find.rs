@@ -4,8 +4,8 @@
 //! from the library that the root gives it; the root gives back the screen that the panel stood
 //! over (COMP-7).
 use crate::core::shared::Latest;
-use crate::docs::find_rules;
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_rules;
+use crate::core::shared::find_rules::FindRules;
 use crate::docs::grep::{self, Hit};
 use crate::docs::notes::Note;
 use crate::text::code_kinds::CodeKinds;

@@ -3,7 +3,7 @@
 //! matches, the selection, the preview, and the Symbols tab, as plain data. The root draws only
 //! from it and decides nothing from it: each decision is a message of the panel (COMP-3).
 use super::{Find, FindMode};
-use crate::docs::find_rules;
+use crate::core::shared::find_rules;
 use crate::docs::notes::Note;
 use crate::lsp::client::Symbol;
 use crate::text::field::Field;

@@ -17,12 +17,13 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use zendo::core::app::{Msg, Refusal, fit, info, new, step, sub, wake};
 use zendo::core::docs::{LibraryPlain, PlainMsg, TreePlain};
 use zendo::core::shared::state;
+use zendo::core::shared::tree as docs_tree;
 use zendo::core::terms_io::choice;
 use zendo::core::{
     agent as core_agent, app as core_app, background, docs, editor, library, link, status,
     terms_io, tree as core_tree, writes,
 };
-use zendo::docs::{notes, tree as docs_tree};
+use zendo::docs::notes;
 use zendo::runtime::clock;
 use zendo::runtime::pointer::Mouse;
 use zendo::runtime::sources::Ptys;

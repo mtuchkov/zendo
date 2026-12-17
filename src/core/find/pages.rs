@@ -3,7 +3,7 @@
 use super::Find;
 use super::msg::Out;
 use super::{Cmd, FindMode, WorkerCmd};
-use crate::docs::find_rules::Order;
+use crate::core::shared::find_rules::Order;
 use crate::docs::grep::{self, DirAsk};
 use std::path::{Path, PathBuf};
 

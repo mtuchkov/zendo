@@ -2,8 +2,6 @@
 //! search of the find panel, and the delta.
 pub mod delta;
 pub mod disk;
-pub mod find_member;
-pub mod find_rules;
 pub mod grep;
 pub mod link_find;
 pub mod notes;

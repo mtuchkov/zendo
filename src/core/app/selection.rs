@@ -1,6 +1,6 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{App, Cmd, Commands, Focus, KeyEvent, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region, Selection, ViewMsg, chips};
-use crate::docs::search::NEW_LINE;
+use crate::text::find_member::NEW_LINE;
 use crate::keys;
 use crate::core::{agent, copies, docs, editor, ui};
 use crate::core::app::{ComposerMsg, chat, code_nav, count, docs_calls, events, files_apply, fit, info, pointer, side_info, work};

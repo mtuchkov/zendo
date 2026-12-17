@@ -2,7 +2,7 @@
 //! search in the text, off the UI thread (FIND-36, FIND-39, FIND-57).
 use super::pages::{Kinds, Ordered, Pager};
 use super::{TextFiles, search};
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_rules::FindRules;
 use crate::docs::grep::{Ask, DirAsk, Out, shown_of};
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};

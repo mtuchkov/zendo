@@ -146,7 +146,7 @@ fn the_watch_of_the_folder_tells_a_change_at_once() {
 // different from the last one that it told.
 #[test]
 fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
-    use crate::docs::tree::{Scan, Want};
+    use crate::core::shared::tree::{Scan, Want};
     let root = test_folder::own(
         env::temp_dir().join(format!("zendo-sources-tree-{}", test_folder::tag())),
     );
@@ -209,7 +209,7 @@ fn the_tree_source_tells_a_change_and_is_quiet_without_one() {
 // got, also from a scan of the core.
 #[test]
 fn a_scan_of_the_core_and_the_source_of_the_tree_tell_one_sequence() {
-    use crate::docs::tree::{Scan, Want};
+    use crate::core::shared::tree::{Scan, Want};
     let root = test_folder::own(env::temp_dir().join(format!(
         "zendo-sources-tree-sequence-{}",
         test_folder::tag()

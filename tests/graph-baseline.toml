@@ -11,7 +11,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1168
+graph_cross_edges = 1122
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by
 # which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
@@ -29,12 +29,12 @@ graph_split_structs = 62
 # call of a method on a parameter whose type is a model of another component reads it, but for
 # `update`, `view` and `draw`. A method call or a field on the value of a query of the root
 # (`query::bg(app).list()`) reads the type of that value, as the read through the field does.
-graph_foreign_reads = 364
+graph_foreign_reads = 361
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
 # text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drives it to 0.
-graph_core_to_io = 279
+graph_core_to_io = 234
 
 # The TEA keys (tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs and
 # tea_test_paths.rs). The parent of a component is the deepest component that holds a model of it

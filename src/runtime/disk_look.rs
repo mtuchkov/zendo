@@ -23,7 +23,7 @@ pub fn look(look: &Look) -> Seen {
     let open = look.open.as_deref().and_then(modified);
     Seen {
         repo: repo::is_repo(&look.root),
-        structure: modified(&look.root.join(structure::FILE)),
+        structure: modified(&structure::path(&look.root)),
         notes: (notes.len(), notes.iter().copied().chain([open]).max().flatten()),
         backups: backups(&entries, look.open.as_deref()),
         open: look.open.clone().map(|path| (path.clone(), path.exists())),

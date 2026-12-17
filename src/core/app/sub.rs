@@ -7,7 +7,8 @@ use crate::core::app::{
     background, board, branch, files, lsp as app_lsp, syntax_question, tree as app_tree,
 };
 use crate::core::lsp as core_lsp;
-use crate::docs::{disk, tree as docs_tree};
+use crate::core::shared::tree as docs_tree;
+use crate::docs::disk;
 use std::iter;
 
 /// One source of events. Its kind is its identity (SUB-4); what it holds tells the source what

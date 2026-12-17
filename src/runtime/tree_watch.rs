@@ -21,7 +21,8 @@ use super::tree_watching::{Told, Watching, Woke};
 use crate::core::{status, tree, watch_limit};
 use super::tree_walk::{Walk, Walked};
 use super::tree_git::answer_walked;
-use crate::docs::tree::{Scan, Scanned, Want, named_of, notes_folders, notes_of};
+use crate::core::shared::tree::{Scan, Scanned, Want};
+use crate::docs::tree::{named_of, notes_folders, notes_of};
 use std::{env, mem};
 #[cfg(test)]
 use crate::testing::waits;

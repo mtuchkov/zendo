@@ -12,7 +12,7 @@ use zendo::core::app::{ComposerMsg, Focus, hold as app_hold};
 use zendo::core::find::FindMode;
 use zendo::core::{agent, app, hold as core_hold, jobs, music, reviews, tree as core_tree};
 
-use zendo::docs::tree::View;
+use zendo::core::shared::tree::View;
 use zendo::keys::{ACTIONS, DEFAULT_KEYMAP, KeyConfig, Keymap, LINUX_KEYMAP, MAC_KEYMAP, Pane};
 use zendo::runtime::Driver as App;
 

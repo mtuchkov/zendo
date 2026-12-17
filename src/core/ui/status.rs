@@ -10,7 +10,7 @@ use crate::core::app::wake::SHIMMER_AFTER;
 use crate::core::app::{
     SESSIONS, files_apply, info, overlays, selection as app_selection, terminal, write_large,
 };
-use crate::docs::structure;
+use crate::core::shared::structure::Structure;
 use crate::text::editor::Editor;
 use std::path::Path;
 use std::time::Duration;
@@ -191,7 +191,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return s;
     }
     if info::structure_missing(app) && !claude {
-        return format!("no {} · run zendo init", structure::FILE);
+        return format!("no {} · run zendo init", Structure::FILE);
     }
     if claude {
         return if query::agent(app).link_view().ready {

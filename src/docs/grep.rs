@@ -1,12 +1,12 @@
 //! The values of the search of the find panel that the core and the worker share (ADR 0017,
 //! ADR 0038): what to look for, the matches, and what the worker sends. The worker, with its walk
 //! and its reads of the files, is a service of the runtime; this module does no IO.
-use crate::docs::find_member::PathQuery;
-use crate::docs::find_rules::FindRules;
+use crate::text::find_member::PathQuery;
+use crate::core::shared::find_rules::FindRules;
 use crate::text::code_kinds::CodeKinds;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use crate::docs::search::NEW_LINE;
+use crate::text::find_member::NEW_LINE;
 use std::str::SplitWhitespace;
 
 /// The form of a requirement ID when `project-structure.toml` sets no tag pattern (FIND-34).

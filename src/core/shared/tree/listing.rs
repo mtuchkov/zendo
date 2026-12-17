@@ -32,12 +32,20 @@ pub struct Made {
 impl Made {
     /// What the text view needs of `files` and `dirs`.
     pub fn text(files: &[PathBuf], dirs: &[PathBuf]) -> Made {
-        Made { full: Some(Node::new(files, dirs)), lower: Some(lower(files)), bare: None }
+        Made {
+            full: Some(Node::new(files, dirs)),
+            lower: Some(lower(files)),
+            bare: None,
+        }
     }
 
     /// What the worktree view needs of `files`.
     pub fn worktree(files: &[PathBuf]) -> Made {
-        Made { bare: Some(Node::new(files, &[])), lower: Some(lower(files)), full: None }
+        Made {
+            bare: Some(Node::new(files, &[])),
+            lower: Some(lower(files)),
+            full: None,
+        }
     }
 }
 
@@ -66,7 +74,17 @@ pub struct Need {
 
 /// The path and the file name of each file in lower case.
 fn lower(files: &[PathBuf]) -> Vec<(String, String)> {
-    files.iter().map(|f| (f.to_string_lossy().to_lowercase(), f.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default())).collect()
+    files
+        .iter()
+        .map(|f| {
+            (
+                f.to_string_lossy().to_lowercase(),
+                f.file_name()
+                    .map(|n| n.to_string_lossy().to_lowercase())
+                    .unwrap_or_default(),
+            )
+        })
+        .collect()
 }
 
 impl Listing {
@@ -110,7 +128,11 @@ impl Listing {
 
     /// Makes what `need` asks for and is not made yet.
     pub fn make(&mut self, need: Need) {
-        let Made { full, bare, lower: low } = &mut self.made;
+        let Made {
+            full,
+            bare,
+            lower: low,
+        } = &mut self.made;
         if need.full && full.is_none() {
             *full = Some(Node::new(&self.files, &self.dirs));
         }
@@ -130,18 +152,27 @@ impl Listing {
 
     /// The folder tree of the files and the folders: the one made, or a new one.
     pub fn full(&self) -> Cow<'_, Node> {
-        self.made.full.as_ref().map_or_else(|| Cow::Owned(Node::new(&self.files, &self.dirs)), Cow::Borrowed)
+        self.made.full.as_ref().map_or_else(
+            || Cow::Owned(Node::new(&self.files, &self.dirs)),
+            Cow::Borrowed,
+        )
     }
 
     /// The folder tree of the files alone: the one made, or a new one.
     pub fn bare(&self) -> Cow<'_, Node> {
-        self.made.bare.as_ref().map_or_else(|| Cow::Owned(Node::new(&self.files, &[])), Cow::Borrowed)
+        self.made
+            .bare
+            .as_ref()
+            .map_or_else(|| Cow::Owned(Node::new(&self.files, &[])), Cow::Borrowed)
     }
 
     /// The path and the file name of each file in lower case, in the order of the files: the ones
     /// made, or new ones.
     pub fn lower(&self) -> Cow<'_, [(String, String)]> {
-        self.made.lower.as_deref().map_or_else(|| Cow::Owned(lower(&self.files)), Cow::Borrowed)
+        self.made
+            .lower
+            .as_deref()
+            .map_or_else(|| Cow::Owned(lower(&self.files)), Cow::Borrowed)
     }
 }
 
@@ -157,13 +188,21 @@ impl Node {
     pub fn new(files: &[PathBuf], dirs: &[PathBuf]) -> Node {
         let mut root = Node::default();
         for d in dirs {
-            d.iter().fold(&mut root, |node, part| node.dirs.entry(part.to_string_lossy().into_owned()).or_default());
+            d.iter().fold(&mut root, |node, part| {
+                node.dirs
+                    .entry(part.to_string_lossy().into_owned())
+                    .or_default()
+            });
         }
         for f in files {
             let parts: Vec<String> = f.iter().map(|c| c.to_string_lossy().into_owned()).collect();
             // A path with no name is no file.
-            let Some((name, dirs)) = parts.split_last() else { continue };
-            let node = dirs.iter().fold(&mut root, |node, d| node.dirs.entry(d.clone()).or_default());
+            let Some((name, dirs)) = parts.split_last() else {
+                continue;
+            };
+            let node = dirs
+                .iter()
+                .fold(&mut root, |node, d| node.dirs.entry(d.clone()).or_default());
             node.files.push(name.clone());
         }
         root
@@ -171,7 +210,9 @@ impl Node {
 
     /// The folder at `rel` from this one; None when it holds no file and no folder.
     pub fn at(&self, rel: &Path) -> Option<&Node> {
-        rel.iter().try_fold(self, |node, part| node.dirs.get(part.to_string_lossy().as_ref()))
+        rel.iter().try_fold(self, |node, part| {
+            node.dirs.get(part.to_string_lossy().as_ref())
+        })
     }
 
     /// The rows of this folder, which is at `at` at `depth`: folders first, then files; a folder
@@ -193,12 +234,24 @@ impl Node {
                 child = c;
             }
             let open = opened.contains(&rel);
-            out.push(Row { rel: rel.clone(), name, depth, kind: Kind::Dir { open }, section: false });
+            out.push(Row {
+                rel: rel.clone(),
+                name,
+                depth,
+                kind: Kind::Dir { open },
+                section: false,
+            });
             if open {
                 child.flatten(opened, rel, depth + 1, out);
             }
         }
-        out.extend(self.files.iter().map(|f| Row { rel: at.join(f), name: f.clone(), depth, kind: Kind::File, section: false }));
+        out.extend(self.files.iter().map(|f| Row {
+            rel: at.join(f),
+            name: f.clone(),
+            depth,
+            kind: Kind::File,
+            section: false,
+        }));
     }
 }
 

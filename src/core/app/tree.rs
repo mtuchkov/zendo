@@ -7,9 +7,9 @@ use crate::core::app::{
     modes, work, worktree,
 };
 use crate::core::docs::FieldAt;
+use crate::core::shared::tree as docs_tree;
 use crate::core::tree::{Msg as TreeMsg, Out as TreeOut};
 use crate::core::{app, docs};
-use crate::docs::tree as docs_tree;
 use crate::keys::{ListAct, Pane, TreeAct as TreeKey};
 
 /// What the sender of a message of the tree gives the router: the key that the tree did not take,

@@ -1,5 +1,6 @@
 //! Checks of the structure file: what zendo does not understand, and quick fixes.
-use super::{Path, Structure, is_glob};
+use crate::core::shared::structure::{Structure, is_glob};
+use std::path::Path;
 use std::collections::BTreeSet;
 
 // ----- checks and quick fixes --------------------------------------------------

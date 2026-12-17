@@ -1,38 +1,73 @@
 //! The rules of `[find]` in the settings (docs/zendo/find-code.md): `exclude` for every mode, and
 //! `include` and `exclude` for each of Notes, Docs and Code, each a list of extensions and of globs.
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use serde::{Deserialize, Deserializer, Serialize};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::iter;
 
 /// A part of `[find]` with an error costs only itself: it reads as empty, and the other rules stay
 /// (CMD-17).
 fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(d: D) -> Result<T, D::Error> {
-    Ok(toml::Value::deserialize(d).ok().and_then(|v| v.try_into().ok()).unwrap_or_default())
+    Ok(toml::Value::deserialize(d)
+        .ok()
+        .and_then(|v| v.try_into().ok())
+        .unwrap_or_default())
 }
 
 /// The table `[find]` of the settings.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FindConfig {
     /// The files that are in no mode (FIND-52).
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Rule::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Rule::is_empty"
+    )]
     pub exclude: Rule,
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "ModeRules::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "ModeRules::is_empty"
+    )]
     pub notes: ModeRules,
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "ModeRules::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "ModeRules::is_empty"
+    )]
     pub docs: ModeRules,
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "ModeRules::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "ModeRules::is_empty"
+    )]
     pub code: ModeRules,
     /// The order of the list at each open of the panel (FIND-60).
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub sort: Option<Order>,
     /// The most matches by path and in the text of a mode in rank (FIND-61).
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rank_by_path: Option<i64>,
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub rank_by_text: Option<i64>,
     /// The files of a page of dir (find-pages.md).
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub page: Option<i64>,
 }
 
@@ -69,15 +104,25 @@ const LIMITS: (usize, usize, usize) = (50, 200, 100);
 
 /// A number of the settings that is at least 1, or the default (FIND-73).
 fn positive(n: Option<i64>, default: usize) -> usize {
-    n.and_then(|n| usize::try_from(n).ok()).filter(|n| *n >= 1).unwrap_or(default)
+    n.and_then(|n| usize::try_from(n).ok())
+        .filter(|n| *n >= 1)
+        .unwrap_or(default)
 }
 
 /// The rules of one mode (FIND-51).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ModeRules {
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Rule::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Rule::is_empty"
+    )]
     pub include: Rule,
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Rule::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Rule::is_empty"
+    )]
     pub exclude: Rule,
 }
 
@@ -90,9 +135,17 @@ impl ModeRules {
 /// A rule: file extensions without the dot, and globs from the root of the repository.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Rule {
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub ext: Vec<String>,
-    #[serde(default, deserialize_with = "lenient", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub glob: Vec<String>,
 }
 
@@ -113,30 +166,49 @@ impl Matcher {
     /// A glob that does not compile costs only itself (CMD-17).
     fn of(rule: &Rule) -> Self {
         let mut globs = GlobSetBuilder::new();
-        rule.glob.iter().filter_map(|g| GlobBuilder::new(g).literal_separator(true).build().ok()).for_each(|g| {
-            globs.add(g);
-        });
-        Self { ext: rule.ext.iter().map(|e| e.trim_start_matches('.').to_lowercase()).collect(), globs: globs.build().unwrap_or_default() }
+        rule.glob
+            .iter()
+            .filter_map(|g| GlobBuilder::new(g).literal_separator(true).build().ok())
+            .for_each(|g| {
+                globs.add(g);
+            });
+        Self {
+            ext: rule
+                .ext
+                .iter()
+                .map(|e| e.trim_start_matches('.').to_lowercase())
+                .collect(),
+            globs: globs.build().unwrap_or_default(),
+        }
     }
 
     /// An `ext` matches the whole name or an end of it after a `.`, as the extensions of a syntax
     /// do; a glob the whole path (FIND-56).
-    fn matches(&self, file: &File) -> bool {
-        let ends = file.name.match_indices('.').map(|(i, _)| &file.name[i + 1..]);
-        let by_ext = !self.ext.is_empty() && iter::once(file.name.as_str()).chain(ends).any(|end| self.ext.iter().any(|e| e == end));
+    fn matches(&self, file: &Shown) -> bool {
+        let ends = file
+            .name
+            .match_indices('.')
+            .map(|(i, _)| &file.name[i + 1..]);
+        let by_ext = !self.ext.is_empty()
+            && iter::once(file.name.as_str())
+                .chain(ends)
+                .any(|end| self.ext.iter().any(|e| e == end));
         by_ext || self.globs.is_match(file.shown)
     }
 }
 
 /// A file as the rules match it: its path from the root, and its name in lower case.
-struct File<'a> {
+struct Shown<'a> {
     shown: &'a str,
     name: String,
 }
 
-impl<'a> File<'a> {
+impl<'a> Shown<'a> {
     fn of(shown: &'a str) -> Self {
-        Self { shown, name: shown.rsplit('/').next().unwrap_or(shown).to_lowercase() }
+        Self {
+            shown,
+            name: shown.rsplit('/').next().unwrap_or(shown).to_lowercase(),
+        }
     }
 }
 
@@ -172,8 +244,17 @@ impl FindRules {
     /// A setting that is not valid takes its default (FIND-73).
     pub fn of(cfg: &FindConfig) -> Self {
         let mode = |m: &ModeRules| (Matcher::of(&m.include), Matcher::of(&m.exclude));
-        let limits = (positive(cfg.rank_by_path, LIMITS.0), positive(cfg.rank_by_text, LIMITS.1), positive(cfg.page, LIMITS.2));
-        Self { exclude: Matcher::of(&cfg.exclude), modes: [mode(&cfg.notes), mode(&cfg.docs), mode(&cfg.code)], order: cfg.sort.unwrap_or_default(), limits }
+        let limits = (
+            positive(cfg.rank_by_path, LIMITS.0),
+            positive(cfg.rank_by_text, LIMITS.1),
+            positive(cfg.page, LIMITS.2),
+        );
+        Self {
+            exclude: Matcher::of(&cfg.exclude),
+            modes: [mode(&cfg.notes), mode(&cfg.docs), mode(&cfg.code)],
+            order: cfg.sort.unwrap_or_default(),
+            limits,
+        }
     }
 
     /// The order of each open of the panel (FIND-60).
@@ -198,13 +279,13 @@ impl FindRules {
 
     /// `[find] exclude` names the file `shown`, its path from the root (FIND-52).
     pub fn excluded(&self, shown: &str) -> bool {
-        self.exclude.matches(&File::of(shown))
+        self.exclude.matches(&Shown::of(shown))
     }
 
     /// The verdicts for the file `shown` in Notes, Docs and Code, in this order: the first rule
     /// that matches wins (FIND-55).
     pub fn verdicts(&self, shown: &str) -> [Verdict; 3] {
-        let file = File::of(shown);
+        let file = Shown::of(shown);
         let out = self.exclude.matches(&file);
         self.modes.each_ref().map(|(include, exclude)| {
             if out || exclude.matches(&file) {
@@ -223,43 +304,8 @@ impl FindRules {
     }
 }
 
-/// The keys of `[find]` that a find document names (find-code.md, find-sort.md, find-pages.md).
-const KEYS: [&str; 8] = ["exclude", "notes", "docs", "code", "sort", "rank_by_path", "rank_by_text", "page"];
-
-/// The errors of the table `[find]` as the user wrote it: each part with an error and each glob that
-/// does not compile, named; zendo reads the rest (CMD-17, PROFILE-15).
-pub fn problems(v: &toml::Value) -> Vec<String> {
-    let Some(table) = v.as_table() else { return vec!["find is a table, [find]".into()] };
-    let mut out: Vec<String> = table.keys().filter(|k| !KEYS.contains(&k.as_str())).map(|k| format!("find.{k} is no setting of the find panel: zendo does not use it")).collect();
-    out.extend(table.get("exclude").map(|r| rule_problems("find.exclude", r)).unwrap_or_default());
-    out.extend(table.get("sort").filter(|v| !matches!(v.as_str(), Some("rank" | "dir"))).map(|_| "find.sort is \"rank\" or \"dir\", so zendo sorts by rank".to_string()));
-    for key in ["rank_by_path", "rank_by_text", "page"] {
-        let bad = table.get(key).filter(|v| v.as_integer().is_none_or(|n| n < 1));
-        out.extend(bad.map(|_| format!("find.{key} is a number of 1 or more, so zendo takes its default")));
-    }
-    out.extend(["notes", "docs", "code"].into_iter().filter_map(|mode| Some((mode, table.get(mode)?))).flat_map(|(mode, m)| mode_problems(mode, m)));
-    out
-}
-
-/// The errors of the table of one mode: its keys other than `include` and `exclude`, and the errors
-/// of each of those two rules.
-fn mode_problems(mode: &str, m: &toml::Value) -> Vec<String> {
-    let Some(m) = m.as_table() else { return vec![format!("find.{mode} is a table, [find.{mode}], so zendo skips it")] };
-    let unknown = m.keys().filter(|k| !["include", "exclude"].contains(&k.as_str())).map(|k| format!("find.{mode}.{k} is no rule of a mode: zendo does not use it"));
-    let rules = ["include", "exclude"].into_iter().filter_map(|part| Some((part, m.get(part)?))).flat_map(|(part, r)| rule_problems(&format!("find.{mode}.{part}"), r));
-    unknown.chain(rules).collect()
-}
-
-/// The errors of one rule: a table of the lists `ext` and `glob` of texts, each glob a pattern.
-fn rule_problems(name: &str, v: &toml::Value) -> Vec<String> {
-    let Some(rule) = v.as_table() else { return vec![format!("{name} is a table {{ ext = [...], glob = [...] }}, so zendo skips it")] };
-    let list = |k: &str| rule.get(k).map(|l| l.as_array().filter(|a| a.iter().all(toml::Value::is_str)).ok_or(format!("{name}.{k} is a list of texts, so zendo skips it")));
-    let mut out: Vec<String> = rule.keys().filter(|k| !["ext", "glob"].contains(&k.as_str())).map(|k| format!("{name}.{k} is no part of a rule: zendo does not use it")).collect();
-    out.extend(["ext", "glob"].iter().filter_map(|k| list(k).and_then(Result::err)));
-    let globs = list("glob").and_then(Result::ok).into_iter().flatten().filter_map(toml::Value::as_str);
-    out.extend(globs.filter_map(|g| GlobBuilder::new(g).build().err().map(|e| format!("{name}.glob: {g} is no glob ({e}), so zendo skips it"))));
-    out
-}
+mod problems;
+pub use problems::problems;
 
 #[cfg(test)]
 #[path = "find_rules_tests.rs"]

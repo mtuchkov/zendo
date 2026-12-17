@@ -1,7 +1,7 @@
 //! The work on a document without an app or another component (COMP-4, ADR 0008).
 use super::{Base, Cmd, Diffed, ENGAGED, Msg, News, Out, View, Work};
-use crate::docs::tree::base;
-use crate::docs::tree::base::{AtBase, Rev};
+use crate::core::shared::tree::base;
+use crate::core::shared::tree::base::{AtBase, Rev};
 use crate::text::decor::{DeltaText, DiffAsk};
 use crate::text::highlight;
 use std::path::Path;
@@ -455,7 +455,7 @@ fn the_view_shows_the_pane_its_base_and_its_scroll() {
 #[test]
 fn a_base_that_was_not_read_is_no_new_file() {
     use super::label::{base_text, label_of};
-    use crate::docs::tree::base::BaseSaid;
+    use crate::core::shared::tree::base::BaseSaid;
     let unread = |why: &str| BaseSaid {
         base: None,
         missing: None,

@@ -15,9 +15,10 @@ use crate::core::{agent, app, base_pick, chat_input, conflicts, docs, find, font
 use crate::core::chat_input::News;
 use crate::core::docs::large::LargeCmd;
 use crate::core::side_chats::ForkEdit;
-use crate::docs::{disk, tree as docs_tree};
+use crate::core::shared::tree as docs_tree;
+use crate::docs::disk;
 use crate::docs::disk::StructureNow;
-use crate::docs::tree::base::{AtBase, BaseSaid};
+use crate::core::shared::tree::base::{AtBase, BaseSaid};
 use crate::setup::state;
 use std::{fmt, thread};
 use tokio::sync::mpsc::UnboundedSender;
@@ -188,7 +189,7 @@ impl Asked {
 
     /// The answer of a command that found nothing, which is what a failed read gives too.
     fn empty(self, error: String) -> Option<Msg> {
-        use crate::docs::tree::Scanned;
+        use crate::core::shared::tree::Scanned;
         Some(match self {
             Asked::Read(why) => Msg::WasRead { why, text: None },
             Asked::Open(ticket, path) => Msg::docs(library::News::Opened { ticket, path, read: None, kept: None, refused: None }),

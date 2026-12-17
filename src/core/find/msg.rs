@@ -4,7 +4,7 @@ use super::symbols::Msg as SymbolsMsg;
 use super::{Cmd, Find, FindItem, FindMode};
 use crate::core::shared::Ticket;
 use crate::core::shared::agent_env::Sources;
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_rules::FindRules;
 use crate::docs::grep;
 use crate::docs::notes::Note;
 use crate::lsp::client::Symbol;

@@ -10,7 +10,7 @@ use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, file
 use crate::core::app::code_nav::search;
 use crate::core::docs::FieldAt;
 use crate::core::terms_io::choice;
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_rules::FindRules;
 use crate::lsp::client::Symbol;
 use crate::core::shared::state;
 use crate::setup::config::UserConfig;

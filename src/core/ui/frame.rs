@@ -3,8 +3,8 @@
 //! runtime keeps them, and the model holds no place of a frame (MOUSE-2).
 use crate::core::app::{Focus, overlays};
 use crate::core::rekey::{FloatButton, KeyTarget};
+use crate::core::shared::tree;
 use crate::core::{app, codex_trust, editor, watch_limit};
-use crate::docs::tree;
 use crate::text::decor::Decor;
 use crate::text::select::Region;
 use ratatui::layout::Rect;

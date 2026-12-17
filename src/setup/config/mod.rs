@@ -46,7 +46,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use crate::{atomic, keys, lsp};
-use crate::docs::find_rules::FindConfig;
+use crate::core::shared::find_rules::FindConfig;
 use crate::keys::KeyConfig;
 use crate::text::highlight;
 use std::{env, fs, io};

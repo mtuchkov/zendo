@@ -2,9 +2,9 @@
 //! worker of the find panel (FIND-62, FIND-66, FIND-74, FIND-75; ADR 0038).
 use super::read::{self, Compiled};
 use super::{TextFiles, reads};
-use crate::docs::find_member::{self, PathQuery};
+use crate::text::find_member::{self, PathQuery};
 use crate::docs::grep::{Ask, Hit, shown_of};
-use crate::docs::find_rules::FindRules;
+use crate::core::shared::find_rules::FindRules;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use crate::docs::tree;

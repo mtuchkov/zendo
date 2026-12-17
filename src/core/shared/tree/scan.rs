@@ -3,10 +3,8 @@
 //! still waits for it (ADR 0009, ADR 0028, FILES-79).
 use super::worktree::Change;
 use super::{Instant, Kind, Made, Path, PathBuf, Row, Tree, View};
-use std::{fs, mem, str};
 use std::cmp::Reverse;
-#[cfg(test)]
-use crate::runtime::tree_git;
+use std::{mem, str};
 
 /// What the tree needs from the disk for its view.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +28,10 @@ pub enum Want {
     Worktree { worktree: Option<PathBuf> },
     /// The files that differ from the base of the worktree, as git tells them; `base`: the base
     /// that the user chose, none for the default (FILES-93, FILES-97).
-    Changes { worktree: PathBuf, base: Option<String> },
+    Changes {
+        worktree: PathBuf,
+        base: Option<String>,
+    },
 }
 
 /// The answer to a scan; the paths are relative to the root.
@@ -50,36 +51,6 @@ pub struct Scanned {
     pub against: Option<String>,
 }
 
-/// The markdown files of the notes folder of `scan`, relative to it (FILES-25).
-pub fn notes_of(scan: &Scan) -> Vec<PathBuf> {
-    scan.notes.as_deref().map(notes_in).unwrap_or_default()
-}
-
-/// The notes folder of `scan` and the folders in it, which a watch follows; hidden ones are
-/// skipped.
-pub fn notes_folders(scan: &Scan) -> Vec<PathBuf> {
-    let Some(dir) = scan.notes.as_deref() else { return Vec::new() };
-    let walk = ignore::WalkBuilder::new(dir).hidden(true).require_git(false).build();
-    walk.flatten().filter(|e| e.file_type().is_some_and(|t| t.is_dir())).map(ignore::DirEntry::into_path).collect()
-}
-
-/// The paths of the structure that are files now.
-pub fn named_of(scan: &Scan) -> Vec<PathBuf> {
-    scan.named.iter().filter(|rel| scan.root.join(rel).is_file()).cloned().collect()
-}
-
-/// The markdown files of the notes folder `dir`, relative to it; hidden files are skipped.
-fn notes_in(dir: &Path) -> Vec<PathBuf> {
-    let walk = ignore::WalkBuilder::new(dir).hidden(true).require_git(false).build();
-    let mut files: Vec<PathBuf> = walk
-        .flatten()
-        .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && e.path().extension().is_some_and(|x| x == "md"))
-        .filter_map(|e| e.path().strip_prefix(dir).ok().map(Path::to_path_buf))
-        .collect();
-    files.sort();
-    files
-}
-
 impl Tree {
     /// The scan of the view that shows now, to give to the runtime; none while the same scan
     /// runs. The tree keeps the rows of the same view until the answer comes.
@@ -91,23 +62,45 @@ impl Tree {
     /// The scan of only `under`, a folder in `root`; paths stay relative to `root`. Outside a
     /// repo, zendo walks only the notes folder and not the whole home folder.
     pub fn scan_in(&mut self, root: &Path, under: &Path) -> Option<Scan> {
-        self.ask(root, Want::Under { under: under.to_path_buf(), text: self.view == View::Text })
+        self.ask(
+            root,
+            Want::Under {
+                under: under.to_path_buf(),
+                text: self.view == View::Text,
+            },
+        )
     }
 
-    pub(super) fn want(&self, root: &Path) -> Want {
+    pub fn want(&self, root: &Path) -> Want {
         // FILES-79: the text views open each file to see that it is text.
         if self.view == View::Text || self.view == View::Worktree && self.worktree.is_some() {
-            return Want::Text { worktree: self.worktree.clone().filter(|_| self.view == View::Worktree) };
+            return Want::Text {
+                worktree: self
+                    .worktree
+                    .clone()
+                    .filter(|_| self.view == View::Worktree),
+            };
         }
         match self.changes_dir() {
-            _ if !self.view.is_worktree() => Want::Under { under: root.to_path_buf(), text: false },
-            Some(worktree) if self.view == View::WorktreeChanged => Want::Changes { base: self.base_of(&worktree).map(str::to_string), worktree },
+            _ if !self.view.is_worktree() => Want::Under {
+                under: root.to_path_buf(),
+                text: false,
+            },
+            Some(worktree) if self.view == View::WorktreeChanged => Want::Changes {
+                base: self.base_of(&worktree).map(str::to_string),
+                worktree,
+            },
             worktree => Want::Worktree { worktree },
         }
     }
 
     fn ask(&mut self, root: &Path, want: Want) -> Option<Scan> {
-        let scan = Scan { root: root.to_path_buf(), want, notes: self.notes.clone(), named: self.named() };
+        let scan = Scan {
+            root: root.to_path_buf(),
+            want,
+            notes: self.notes.clone(),
+            named: self.named(),
+        };
         if self.pending.as_ref() == Some(&scan) {
             return None;
         }
@@ -146,12 +139,24 @@ impl Tree {
             return false;
         }
         self.pending = None;
-        let Scanned { scan, files, dirs, notes_files, named_files, changes, made, against } = answer;
+        let Scanned {
+            scan,
+            files,
+            dirs,
+            notes_files,
+            named_files,
+            changes,
+            made,
+            against,
+        } = answer;
         self.named_files = named_files.into_iter().collect();
         match scan.want {
             Want::Under { under, .. } => {
                 let all = under != scan.root;
-                let files = files.into_iter().filter(|rel| all || self.view != View::Docs || self.docs.is_match(rel)).collect();
+                let files = files
+                    .into_iter()
+                    .filter(|rel| all || self.view != View::Docs || self.docs.is_match(rel))
+                    .collect();
                 self.listing.set(files, dirs);
                 self.drop_changes();
                 self.notes_files = notes_files;
@@ -171,13 +176,19 @@ impl Tree {
             }
             Want::Changes { worktree, base } => {
                 // An answer for another base than the chosen one is old (FILES-93).
-                if self.view != View::WorktreeChanged || self.changes_dir().as_ref() != Some(&worktree) || self.base_of(&worktree) != base.as_deref() {
+                if self.view != View::WorktreeChanged
+                    || self.changes_dir().as_ref() != Some(&worktree)
+                    || self.base_of(&worktree) != base.as_deref()
+                {
                     return false;
                 }
                 if let Some(against) = against {
                     self.git.known.insert(worktree.clone(), against);
                 }
-                self.take_changes(worktree, changes.unwrap_or_else(|| Err("git stopped without an answer".into())));
+                self.take_changes(
+                    worktree,
+                    changes.unwrap_or_else(|| Err("git stopped without an answer".into())),
+                );
             }
         }
         self.scanned = Some(now);
@@ -187,17 +198,15 @@ impl Tree {
         true
     }
 
-    /// A scan, done at once on the calling thread: for the unit tests.
-    #[cfg(test)]
-    pub fn scan_wait(&mut self, root: &Path) {
-        if let Some(scan) = self.scan(root) {
-            self.scanned(tree_git::perform(scan), Instant::now());
-        }
-    }
-
     /// The walk of the text files runs now.
     pub fn walking(&self) -> bool {
-        matches!(&self.pending, Some(Scan { want: Want::Text { .. }, .. }))
+        matches!(
+            &self.pending,
+            Some(Scan {
+                want: Want::Text { .. },
+                ..
+            })
+        )
     }
 
     /// Never filled, or asked to fill again; not while a scan runs (ADR 0009). The changes of
@@ -220,9 +229,23 @@ impl Tree {
     /// The files whose path has every word of `q`, in any case; more words in the file name come first.
     pub(super) fn found(&self, q: &str) -> Vec<Row> {
         if self.find_regex {
-            let Ok(re) = regex::RegexBuilder::new(q).case_insensitive(true).build() else { return Vec::new() };
-            let rows = self.listing.files().iter().filter(|f| re.is_match(&f.to_string_lossy()));
-            return rows.map(|f| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect();
+            let Ok(re) = regex::RegexBuilder::new(q).case_insensitive(true).build() else {
+                return Vec::new();
+            };
+            let rows = self
+                .listing
+                .files()
+                .iter()
+                .filter(|f| re.is_match(&f.to_string_lossy()));
+            return rows
+                .map(|f| Row {
+                    rel: f.clone(),
+                    name: f.display().to_string(),
+                    depth: 0,
+                    kind: Kind::File,
+                    section: false,
+                })
+                .collect();
         }
         let words: Vec<String> = q.split_whitespace().map(str::to_lowercase).collect();
         let lower = self.listing.lower();
@@ -232,22 +255,22 @@ impl Tree {
             .iter()
             .zip(lower.iter())
             .filter(|(_, (path, _))| words.iter().all(|w| path.contains(w.as_str())))
-            .map(|(f, (_, name))| (Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()), f))
+            .map(|(f, (_, name))| {
+                (
+                    Reverse(words.iter().filter(|w| name.contains(w.as_str())).count()),
+                    f,
+                )
+            })
             .collect();
         hits.sort();
-        hits.into_iter().map(|(_, f)| Row { rel: f.clone(), name: f.display().to_string(), depth: 0, kind: Kind::File, section: false }).collect()
+        hits.into_iter()
+            .map(|(_, f)| Row {
+                rel: f.clone(),
+                name: f.display().to_string(),
+                depth: 0,
+                kind: Kind::File,
+                section: false,
+            })
+            .collect()
     }
-}
-
-/// The text view lists a file up to this size.
-const TEXT_MAX: u64 = 2 << 20;
-
-/// A text file: not too large, and its head is UTF-8 without a NUL byte.
-pub fn is_text(p: &Path) -> bool {
-    use std::io::Read;
-    let small = fs::metadata(p).is_ok_and(|m| m.len() <= TEXT_MAX);
-    let mut head = Vec::with_capacity(4096);
-    let read = small && fs::File::open(p).and_then(|f| f.take(4096).read_to_end(&mut head)).is_ok();
-    // A char may be cut at the end of the head: that is no error.
-    read && !head.contains(&0) && str::from_utf8(&head).map_or_else(|e| e.error_len().is_none(), |_| true)
 }

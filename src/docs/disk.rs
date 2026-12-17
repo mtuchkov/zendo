@@ -2,13 +2,14 @@
 //! `Seen`: the runtime does the look, `runtime::disk_look`), the structure file, and which files
 //! differ from a known text. Each function here reads the disk, so the runtime calls it away from
 //! the UI loop (ADR 0028).
-use super::structure::{self, Structure};
-use super::tree::worktree;
+use super::structure;
+use crate::core::shared::structure::Structure;
+use crate::text::worktree;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use crate::atomic;
-use crate::docs::tree::base::Rev;
+use crate::core::shared::tree::base::Rev;
 use crate::setup::doctor;
 use std::{fs, io, process};
 use std::process::Stdio;
@@ -85,12 +86,12 @@ pub struct StructureNow {
 }
 
 pub fn load_structure(root: &Path) -> StructureNow {
-    let structure = Structure::load(root);
+    let structure = structure::load(root);
     let issues = match (&structure, doctor::structure_problem(root)) {
         (Some(Ok(_)), Some(doctor::Problem::Issues(list))) => list.len(),
         _ => 0,
     };
-    StructureNow { structure, issues, seen: fs::metadata(root.join(structure::FILE)).and_then(|m| m.modified()).ok() }
+    StructureNow { structure, issues, seen: fs::metadata(root.join(Structure::FILE)).and_then(|m| m.modified()).ok() }
 }
 
 /// The files of `known`, relative to `root`, whose text has a different hash now; read under the

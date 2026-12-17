@@ -1,7 +1,7 @@
 use super::{BTreeSet, Listing, Made, Need, Node, Path, PathBuf, Row};
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, proptest};
-use std::env;
 use proptest::test_runner::RngSeed;
+use std::env;
 
 fn paths(list: &[&str]) -> Vec<PathBuf> {
     list.iter().map(PathBuf::from).collect()
@@ -17,21 +17,35 @@ fn names(rows: &[Row]) -> Vec<String> {
 fn what_is_made_stays_until_a_change() {
     let mut l = Listing::default();
     l.set(paths(&["a/b.rs", "a/c.rs", "D.md"]), paths(&["a", "e"]));
-    let all = Need { full: true, bare: true, lower: true };
+    let all = Need {
+        full: true,
+        bare: true,
+        lower: true,
+    };
     l.make(all);
     let made = l.made().clone();
     assert!(made.full.is_some() && made.bare.is_some() && made.lower.is_some());
     let opened = BTreeSet::from([PathBuf::from("a")]);
-    assert_eq!(names(&l.full().rows(&opened, Path::new(""), 0)), ["a", "a/b.rs", "a/c.rs", "e", "D.md"]);
+    assert_eq!(
+        names(&l.full().rows(&opened, Path::new(""), 0)),
+        ["a", "a/b.rs", "a/c.rs", "e", "D.md"]
+    );
     assert_eq!(l.lower()[2], ("d.md".to_string(), "d.md".to_string()));
     l.make(all);
     assert_eq!(*l.made(), made, "made once");
     l.files_mut().push("f.md".into());
     assert_eq!(*l.made(), Made::default(), "a change of the files drops it");
-    assert!(names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"f.md".to_string()), "a read before the next make sees the change");
+    assert!(
+        names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"f.md".to_string()),
+        "a read before the next make sees the change"
+    );
     l.make(all);
     l.dirs_mut().push("g".into());
-    assert_eq!(*l.made(), Made::default(), "a change of the folders drops it");
+    assert_eq!(
+        *l.made(),
+        Made::default(),
+        "a change of the folders drops it"
+    );
     assert!(names(&l.full().rows(&opened, Path::new(""), 0)).contains(&"g".to_string()));
 }
 
@@ -42,16 +56,32 @@ fn what_the_scan_made_is_not_made_again() {
     let (files, dirs) = (paths(&["a/b.rs", "c.md"]), paths(&["a", "e"]));
     let mut l = Listing::default();
     l.set_made(files.clone(), dirs.clone(), Made::text(&files, &dirs));
-    assert_eq!(names(&l.full().rows(&BTreeSet::new(), Path::new(""), 0)), ["a", "e", "c.md"]);
+    assert_eq!(
+        names(&l.full().rows(&BTreeSet::new(), Path::new(""), 0)),
+        ["a", "e", "c.md"]
+    );
     assert_eq!(l.lower().len(), 2);
     let made = l.made().clone();
-    l.make(Need { full: true, bare: false, lower: true });
+    l.make(Need {
+        full: true,
+        bare: false,
+        lower: true,
+    });
     assert_eq!(*l.made(), made, "the scan made both");
     let mut w = Listing::default();
     w.set_made(files.clone(), Vec::new(), Made::worktree(&files));
-    assert_eq!(w.bare().at(Path::new("a")).map(|n| names(&n.rows(&BTreeSet::new(), Path::new("a"), 0))), Some(vec!["a/b.rs".to_string()]));
+    assert_eq!(
+        w.bare()
+            .at(Path::new("a"))
+            .map(|n| names(&n.rows(&BTreeSet::new(), Path::new("a"), 0))),
+        Some(vec!["a/b.rs".to_string()])
+    );
     let made = w.made().clone();
-    w.make(Need { full: false, bare: true, lower: true });
+    w.make(Need {
+        full: false,
+        bare: true,
+        lower: true,
+    });
     assert_eq!(*w.made(), made, "the scan made both");
 }
 

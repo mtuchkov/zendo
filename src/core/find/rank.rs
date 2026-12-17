@@ -3,9 +3,9 @@
 //! a page reads no path and no rule again (FIND-36, FIND-46, FIND-61, FIND-67).
 use super::Find;
 use super::msg::Out;
-use crate::docs::find_member;
-use crate::docs::find_rules::Order;
+use crate::core::shared::find_rules::Order;
 use crate::docs::grep::{self, Ask, Hit};
+use crate::text::find_member;
 use std::cmp::Reverse;
 use std::mem;
 use std::path::{Path, PathBuf};

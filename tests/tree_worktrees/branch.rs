@@ -13,7 +13,7 @@ use zendo::text::counts;
 use zendo::core::app as core_app;
 use zendo::core::editor::read;
 use zendo::core::shared::state::Recap;
-use zendo::docs::tree::View;
+use zendo::core::shared::tree::View;
 use zendo::runtime::{Driver as App, clock, test_folder};
 
 /// Run git in `dir`, as a test user.

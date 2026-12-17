@@ -7,7 +7,7 @@ use crate::core::app::{Focus, Target};
 use crate::runtime::pointer::Mouse;
 use crate::text::select::Region;
 use crate::core::rekey::{FloatButton, KeyTarget};
-use crate::docs::tree;
+use crate::core::shared::tree;
 
 /// The elements of the last frame of a test.
 pub struct Screen<'a>(&'a Mouse);

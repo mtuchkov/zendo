@@ -2,9 +2,10 @@
 //! the merge base of its branch and a base (FILES-27, FILES-93), their diff for the recap
 //! (FILES-28), and the scans of the tree with them.
 use super::tree_git_submodule::{self as submodule, Link};
-use crate::docs::tree::worktree::{Change, ChangeKind};
+use crate::core::shared::tree::worktree::{Change, ChangeKind};
 use super::tree_walk::{Walk, Walked};
-use crate::docs::tree::{Made, Scan, Scanned, Want, named_of, notes_of};
+use crate::core::shared::tree::{Made, Scan, Scanned, Want};
+use crate::docs::tree::{named_of, notes_of};
 use crate::setup::sync::git;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

@@ -3,10 +3,10 @@
 use super::tree_git_base::{LIMIT, asks, check};
 use super::tree_git_submodule::GITLINK;
 use crate::core::base_pick::Found;
-use crate::docs::tree::base::{AtBase, BaseSaid, Rev};
+use crate::core::shared::tree::base::{AtBase, BaseSaid, Rev};
 use std::path::Path;
 use crate::repo;
-use crate::docs::tree::worktree;
+use crate::text::{git_ref, worktree};
 use crate::setup::sync;
 use std::ffi::OsStr;
 
@@ -22,7 +22,7 @@ pub fn at_base(root: &Path, rel: &str, rev: &Rev) -> AtBase {
 /// read, with why; only a commit that is there without the file gives no text, a new file. With no
 /// merge base to find, the text of git HEAD, and why (WORK-15, WORK-17).
 pub fn read_at(dir: &Path, rel: &str, rev: &Rev) -> AtBase {
-    let said = |name: &str, missing: Option<String>| BaseSaid { base: Some(Found::short(name).to_string()), missing, unread: None };
+    let said = |name: &str, missing: Option<String>| BaseSaid { base: Some(git_ref::short(name).to_string()), missing, unread: None };
     // A commit that is there: its file, none for a new file, or why git could not read it.
     let at = |commit: &str, name: &str| match file_at(dir, commit, rel) {
         Ok(text) => AtBase { text, said: said(name, None) },

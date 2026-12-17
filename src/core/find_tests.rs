@@ -603,7 +603,7 @@ fn an_older_walk_does_not_count() {
 // row; the next open takes the order of the rules again.
 #[test]
 fn the_order_comes_with_the_rules_of_the_open() {
-    use crate::docs::find_rules::{FindRules, Order};
+    use crate::core::shared::find_rules::{FindRules, Order};
     let dir = || Box::new(FindRules::of(&toml::from_str("sort = \"dir\"").unwrap()));
     let (mut f, _) = opened("zebra");
     assert_eq!(f.order(), Order::Rank);
@@ -647,7 +647,7 @@ fn the_order_comes_with_the_rules_of_the_open() {
 // open leave the order alone.
 #[test]
 fn only_the_rules_of_this_open_change_the_order() {
-    use crate::docs::find_rules::{FindRules, Order};
+    use crate::core::shared::find_rules::{FindRules, Order};
     let dir = || Box::new(FindRules::of(&toml::from_str("sort = \"dir\"").unwrap()));
     let (mut f, _) = opened("zebra");
     f.update(Msg::News(News::Found(grep::Out::Rules {
@@ -672,7 +672,7 @@ fn only_the_rules_of_this_open_change_the_order() {
 // and no match of the older search; the next valid expression searches in the new order.
 #[test]
 fn a_bad_regex_switches_the_order_with_the_last_valid_query() {
-    use crate::docs::find_rules::Order;
+    use crate::core::shared::find_rules::Order;
     let (mut f, _) = opened("con");
     let old = f.seq;
     type_query(&mut f, "con(");
@@ -821,7 +821,7 @@ fn the_more_row_stays_selected_when_the_list_grows() {
 // with less than a page asks for the rest of its page.
 #[test]
 fn dir_asks_the_worker_for_pages() {
-    use crate::docs::find_rules::FindRules;
+    use crate::core::shared::find_rules::FindRules;
     let (mut f, _) = opened("");
     f.update(Msg::News(News::Found(grep::Out::Rules {
         open: f.opened,
@@ -924,7 +924,7 @@ fn more_of(out: &[Out]) -> Option<(usize, usize, u64, usize)> {
 /// A panel in dir with pages of 2 and the query `zebra`, whose first page came and was listed with
 /// two rows of Docs, not at the end.
 fn paged() -> Find {
-    use crate::docs::find_rules::FindRules;
+    use crate::core::shared::find_rules::FindRules;
     let (mut f, _) = opened("");
     f.update(Msg::News(News::Found(grep::Out::Rules {
         open: f.opened,
@@ -1041,7 +1041,7 @@ fn a_page_selects_its_first_row_after_a_row_without_its_title() {
 // order.
 #[test]
 fn a_new_page_size_searches_again() {
-    use crate::docs::find_rules::FindRules;
+    use crate::core::shared::find_rules::FindRules;
     let mut f = paged();
     let rules = Box::new(FindRules::of(
         &toml::from_str("sort = \"dir\"\npage = 5").unwrap(),

@@ -1,7 +1,7 @@
 //! The update of the file tree: each message changes the tree, and tells the parent what occurred
 //! (COMP-1, COMP-3).
 use super::{Cmd, FileTree, FilterKey, Msg, News, Out, Picked};
-use crate::docs::tree::View;
+use crate::core::shared::tree::View;
 use crate::keys::TreeAct;
 use std::time::Instant;
 

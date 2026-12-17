@@ -3,8 +3,8 @@
 //! panel makes them from its matches and from the library that the root gives it with
 //! `Msg::List`.
 use super::{Find, FindItem, FindMode, Msg, Out, Path, PathBuf, grep};
-use crate::docs::find_member::{self, is_md};
-use crate::docs::find_rules::Order;
+use crate::core::shared::find_rules::Order;
+use crate::text::find_member::{self, is_md};
 use chrono::{DateTime, Local};
 use std::array;
 use std::cell::RefCell;

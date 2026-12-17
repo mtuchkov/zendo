@@ -46,6 +46,8 @@ pub mod tree_git;
 pub mod tree_git_base;
 pub mod tree_git_read;
 mod tree_git_submodule;
+#[cfg(test)]
+mod tree_tests;
 pub(crate) mod tree_walk;
 pub(crate) mod tree_watch;
 pub(crate) mod tree_watcher;

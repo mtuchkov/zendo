@@ -3,7 +3,7 @@
 //! `m` and `u` held in read mode show the version of `main` and of the main checkout on disk.
 use super::{App, Cmd, Commands, Instant, KeyEvent, Mode, Path, PathBuf, Place, Ticket, Why};
 use crate::core::shared::state::LastDoc;
-use crate::docs::tree::worktree;
+use crate::text::worktree;
 
 use crate::core::app::{cmd, files, fit, info, library, note_tabs};
 use crate::core::shared;

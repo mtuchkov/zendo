@@ -18,8 +18,8 @@ use zendo::core::shared::FileRequest;
 use zendo::core::terms_io::choice;
 use zendo::core::tree as core_tree;
 
+use zendo::core::shared::tree as docs_tree;
 use zendo::core::{agent, app as core_app, editor, transcript};
-use zendo::docs::tree as docs_tree;
 use zendo::runtime;
 use zendo::runtime::{Driver as App, clock};
 use zendo::setup::config::UserConfig;

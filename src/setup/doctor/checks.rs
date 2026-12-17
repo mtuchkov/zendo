@@ -2,9 +2,11 @@
 use super::{BTreeMap, Change, Fix, IsTerminal, Out, Path, Paths, Problem, Source, UserConfig, agent_var, agent_vars, apply, check_adapter, check_claude, check_node, codex_hooks, config, counts, fix_adapter, fix_structure, fonts, handoff_key, handshake, is_tls_error, live_prompt, lsp, notes_repo_check, off, project_changes, structure_problem, user_changes, user_files};
 use crate::{lsp as crate_lsp, music, repo};
 use crate::docs::structure;
-use crate::docs::structure::Structure;
+use crate::core::shared::structure::Structure;
 use crate::runtime::syntax_load;
 use std::{fs, io};
+
+const FILE: &str = Structure::FILE;
 
 /// The flags of `zendo doctor`.
 #[derive(Clone, Copy, Default)]
@@ -46,8 +48,8 @@ pub async fn doctor(paths: &Paths, agent_flag: Option<String>, flags: DoctorFlag
     }
     println!();
     match structure_problem(&paths.root) {
-        Some(_) if flags.fix => println!("  To give {} to the agent: zendo doctor --fix --agent\n", structure::FILE),
-        Some(_) => println!("  To repair {}: zendo doctor --fix\n", structure::FILE),
+        Some(_) if flags.fix => println!("  To give {} to the agent: zendo doctor --fix --agent\n", FILE),
+        Some(_) => println!("  To repair {}: zendo doctor --fix\n", FILE),
         None if !pending.is_empty() => println!("  To bring these files up to date: zendo doctor --fix\n"),
         None => {}
     }
@@ -160,23 +162,23 @@ fn check_settings(cfg: &UserConfig, o: &mut Out) {
 
 fn check_structure(paths: &Paths, o: &mut Out) {
     // FIND-48: many tag patterns are a warning, not a problem of the file.
-    if let Some(w) = Structure::load(&paths.root).and_then(Result::ok).and_then(|s| s.tag_patterns_warning()) {
+    if let Some(w) = structure::load(&paths.root).and_then(Result::ok).and_then(|s| s.tag_patterns_warning()) {
         o.warn("tags", w);
     }
     // The project structure file, when the repo has one.
     match structure_problem(&paths.root) {
         None => {
-            if let Some(Ok(st)) = Structure::load(&paths.root) {
-                o.ok("structure", format!("{} · {}", structure::FILE, counts(&st)));
+            if let Some(Ok(st)) = structure::load(&paths.root) {
+                o.ok("structure", format!("{} · {}", FILE, counts(&st)));
             }
         }
-        Some(Problem::Missing) => o.warn("structure", format!("no {}, but project-structure.md is there", structure::FILE)),
+        Some(Problem::Missing) => o.warn("structure", format!("no {}, but project-structure.md is there", FILE)),
         Some(Problem::Parse(e)) => {
-            o.fail("structure", format!("{} does not parse", structure::FILE));
+            o.fail("structure", format!("{} does not parse", FILE));
             o.more(e.lines().take(6).collect::<Vec<_>>().join("\n"));
         }
         Some(Problem::Issues(list)) => {
-            o.warn("structure", format!("{}: zendo does not understand {} thing{}", structure::FILE, list.len(), if list.len() == 1 { "" } else { "s" }));
+            o.warn("structure", format!("{}: zendo does not understand {} thing{}", FILE, list.len(), if list.len() == 1 { "" } else { "s" }));
             let shown: Vec<String> = list.iter().take(8).map(|i| format!("{}: {}", i.at, i.what)).collect();
             o.more(shown.join("\n"));
             if list.len() > 8 {

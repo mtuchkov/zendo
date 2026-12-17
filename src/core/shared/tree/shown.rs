@@ -28,7 +28,20 @@ pub(super) struct Inputs<'a> {
 
 impl Inputs<'_> {
     fn owned(self) -> Inputs<'static> {
-        let Inputs { files, view, find, find_regex, opened, worktree, main_checkout, structure, named_files, notes, notes_files, notes_view } = self;
+        let Inputs {
+            files,
+            view,
+            find,
+            find_regex,
+            opened,
+            worktree,
+            main_checkout,
+            structure,
+            named_files,
+            notes,
+            notes_files,
+            notes_view,
+        } = self;
         Inputs {
             files,
             view,
@@ -62,7 +75,11 @@ impl Tree {
     /// `update` calls it at the end of each message.
     pub fn settle(&mut self) {
         self.listing.make(self.need());
-        if !self.shown.as_ref().is_some_and(|(was, _)| *was == self.inputs()) {
+        if !self
+            .shown
+            .as_ref()
+            .is_some_and(|(was, _)| *was == self.inputs())
+        {
             let rows: Rc<[Row]> = self.make_rows().into();
             self.shown = Some((self.inputs().owned(), rows));
         }
@@ -73,7 +90,11 @@ impl Tree {
     pub(super) fn need(&self) -> Need {
         let (sections, notes) = (self.structured().is_some(), self.view == View::Notes);
         let bare = self.view.is_worktree() || sections;
-        Need { full: !bare && !notes, bare, lower: self.find.is_some() }
+        Need {
+            full: !bare && !notes,
+            bare,
+            lower: self.find.is_some(),
+        }
     }
 
     pub(super) fn inputs(&self) -> Inputs<'_> {
