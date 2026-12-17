@@ -57,11 +57,24 @@ impl History {
     /// the last message of the session, adds nothing (HISTORY-7).
     pub fn push(&mut self, session: usize, text: &str, chips: Vec<SavedChip>, at: DateTime<Local>) {
         let text = text.trim();
-        if text.is_empty() || self.list(session).last().is_some_and(|m| m.text == text && m.chips == chips) {
+        if text.is_empty()
+            || self
+                .list(session)
+                .last()
+                .is_some_and(|m| m.text == text && m.chips == chips)
+        {
             return;
         }
-        let t = self.sessions.entry(session).or_insert_with(|| Thread { start: at, sent: Vec::new() });
-        t.sent.push(Sent { text: text.to_string(), at, chips, merged: None });
+        let t = self.sessions.entry(session).or_insert_with(|| Thread {
+            start: at,
+            sent: Vec::new(),
+        });
+        t.sent.push(Sent {
+            text: text.to_string(),
+            at,
+            chips,
+            merged: None,
+        });
         keep_last(&mut t.sent);
     }
 
@@ -69,9 +82,18 @@ impl History {
     /// history, in the order of time, and the new thread sees the common history of now
     /// (HISTORY-2, HISTORY-4).
     pub fn merge(&mut self, session: usize, now: DateTime<Local>) {
-        let old = self.sessions.insert(session, Thread { start: now, sent: Vec::new() });
+        let old = self.sessions.insert(
+            session,
+            Thread {
+                start: now,
+                sent: Vec::new(),
+            },
+        );
         let sent = old.map(|t| t.sent).unwrap_or_default();
-        self.common.extend(sent.into_iter().map(|m| Sent { merged: Some(now), ..m }));
+        self.common.extend(sent.into_iter().map(|m| Sent {
+            merged: Some(now),
+            ..m
+        }));
         self.common.sort_by_key(|m| m.at);
         keep_last(&mut self.common);
     }
@@ -82,7 +104,11 @@ impl History {
     pub fn list(&self, session: usize) -> Vec<Sent> {
         let thread = self.sessions.get(&session);
         let start = thread.map(|t| t.start);
-        let seen = |m: &&Sent| m.merged.zip(start).is_none_or(|(merged, start)| merged <= start);
+        let seen = |m: &&Sent| {
+            m.merged
+                .zip(start)
+                .is_none_or(|(merged, start)| merged <= start)
+        };
         let own = thread.into_iter().flat_map(|t| &t.sent);
         let mut all: Vec<&Sent> = self.common.iter().filter(seen).chain(own).collect();
         all.sort_by_key(|m| m.at);

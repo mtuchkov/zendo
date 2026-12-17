@@ -1,9 +1,8 @@
-use super::{Path, config_of, home, is_trusted, record, state, state_with, trusts, with_trust};
+use super::{is_trusted, record, state, state_with, trusts, with_trust};
 use std::path::PathBuf;
 use crate::runtime::test_folder;
 use crate::session::codex_hooks;
 use std::{env, fs};
-use std::collections::BTreeMap;
 
 /// A folder of its own for a test, with a folder of locks; an earlier run leaves nothing.
 fn dir(name: &str) -> PathBuf {
@@ -62,22 +61,6 @@ fn a_record_that_fails_leaves_the_config() {
     fs::write(&config, "model = [\n").unwrap();
     assert!(record(&d.join("locks"), &config).is_err());
     assert_eq!(fs::read_to_string(&config).unwrap(), "model = [\n");
-}
-
-// CODEXCLI-9: the Codex home is `$CODEX_HOME` of the agents, else `.codex` in the home folder.
-#[test]
-fn the_codex_home_comes_from_the_agents() {
-    let env = BTreeMap::from([("CODEX_HOME".to_string(), "/tmp/codex-x".to_string())]);
-    assert_eq!(home(&env, Path::new("/home/u")), PathBuf::from("/tmp/codex-x"));
-    assert_eq!(home(&Default::default(), Path::new("/home/u")), PathBuf::from("/home/u/.codex"));
-}
-
-// CODEXCLI-6: Codex runs with the variables of the agents, so their `CODEX_HOME` names its config.
-#[test]
-fn the_codex_config_follows_the_agents() {
-    let env = BTreeMap::from([("CODEX_HOME".to_string(), "/tmp/codex-y".to_string())]);
-    assert_eq!(config_of(&env, PathBuf::from("/home/u/.codex")), PathBuf::from("/tmp/codex-y/config.toml"));
-    assert_eq!(config_of(&Default::default(), PathBuf::from("/home/u/.codex")), PathBuf::from("/home/u/.codex/config.toml"));
 }
 
 // CODEXCLI-7: a config that is not UTF-8 stays as it was, byte for byte, and the record says why.

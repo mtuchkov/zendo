@@ -3,7 +3,7 @@
 //! engaged visits, the text you last worked on (the base for delta), and recaps.
 
 use super::saved_tabs::Saved;
-use crate::setup::history::History;
+use crate::core::shared::history::History;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

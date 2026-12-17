@@ -13,7 +13,11 @@ const UI: [&str; 5] = [
     "src/keys/actions_last.rs",
 ];
 
-/// The `.rs` files under `p`, without the unit tests.
+/// The profiles, the one place that holds the names of the agents; every text of the UI takes them
+/// from there (CODEXCLI-4).
+const PROFILES: &str = "src/core/shared/profile.rs";
+
+/// The `.rs` files under `p`, without the unit tests and the profiles.
 fn sources(p: &Path) -> Vec<PathBuf> {
     if p.is_file() {
         return vec![p.to_path_buf()];
@@ -22,7 +26,9 @@ fn sources(p: &Path) -> Vec<PathBuf> {
     entries
         .flat_map(|e| if e.is_dir() { sources(&e) } else { vec![e] })
         .filter(|f| {
-            f.extension().is_some_and(|x| x == "rs") && !f.to_string_lossy().ends_with("_tests.rs")
+            f.extension().is_some_and(|x| x == "rs")
+                && !f.to_string_lossy().ends_with("_tests.rs")
+                && !f.ends_with(PROFILES)
         })
         .collect()
 }

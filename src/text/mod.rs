@@ -18,6 +18,7 @@ pub mod syntaxes;
 pub mod ink;
 pub mod markdown;
 pub mod align;
+pub mod answers;
 pub mod boxtable;
 pub mod clipboard;
 pub mod counts;

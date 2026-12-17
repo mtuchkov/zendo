@@ -2,9 +2,9 @@
 //! keys, the choices, the clash and the suggestions (REKEY-2, REKEY-3, REKEY-11, REKEY-15,
 //! REKEY-25, REKEY-26, REKEY-29), and the key that a click made a button (REKEY-1).
 use super::{Choice, FloatButton, KeyFloat, KeyTarget, Rekey, hints};
+use crate::core::shared::profile::Names;
 use crate::keys;
 use crate::keys::{KEYS_APART, Keymap};
-use crate::setup::config::Names;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};

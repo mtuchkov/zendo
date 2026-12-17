@@ -6,8 +6,8 @@ use crate::core::codex_trust::{Answer, CodexTrust, Msg as TrustMsg, Told};
 use crate::core::terms_io::TermCmd;
 use crate::core::transcript::session_key;
 use crate::core::{agent, app as core_app, codex_trust, side_chats};
-use crate::setup::answers;
 use crate::setup::config::UserConfig;
+use crate::text::answers;
 use crate::{session, testing};
 
 /// An app whose Codex config is not trusted, with a thread in agent sessions 0 to 2.

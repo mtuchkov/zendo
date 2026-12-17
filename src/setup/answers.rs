@@ -4,29 +4,9 @@
 use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::setup::config;
+pub use crate::text::answers::{CODEX_TRUST, FONT_RECIPE, PROFILE_ENV, fingerprint, recipe_mark};
 use std::{fs, io};
 use std::convert::Infallible;
-
-/// The question of the trust of the hooks of zendo in Codex (CODEXCLI-6, CODEXCLI-10).
-pub const CODEX_TRUST: &str = "codex_trust";
-/// The question whether the agents of doctor start without the variables of a profile (PROFILE-21).
-pub const PROFILE_ENV: &str = "profile_env";
-/// The question whether an agent may find the font recipe of the terminal (FONT-22).
-pub const FONT_RECIPE: &str = "font_recipe";
-
-/// The mark of the question of the font recipe of `terminal`: it is asked again only in that
-/// terminal (CMD-33).
-pub fn recipe_mark(terminal: &str) -> String {
-    format!("{FONT_RECIPE}:{terminal}")
-}
-
-/// The fingerprint of a state of its `parts`.
-pub fn fingerprint(parts: &[&str]) -> String {
-    use sha2::Digest;
-    // A part as JSON, so that the parts `a`, `b` and the part `ab` differ.
-    let digest = sha2::Sha256::digest(serde_json::json!(parts).to_string().as_bytes());
-    digest.iter().map(|b| format!("{b:02x}")).collect()
-}
 
 /// The file of the answers and the folder of its lock; none: nothing is remembered, as in a test.
 /// Each change reads, edits and writes the file under its lock, so that two writers at the same

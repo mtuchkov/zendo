@@ -16,8 +16,10 @@ use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
 use crate::responsiveness::Responsiveness;
-use crate::setup::{answers, codex_trust, config};
-use crate::setup::answers::CODEX_TRUST;
+use crate::core::shared::codex_home;
+use crate::text::answers;
+use crate::core::shared::profile::kind_of;
+use crate::text::answers::CODEX_TRUST;
 use crate::text::editor::DateFormat;
 use crate::text::loglets::Loglets;
 use ratatui::layout::Size;
@@ -134,7 +136,7 @@ pub(crate) fn agent_log_msg(app: &mut App, cmds: &mut Commands, msg: agent_log::
 pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
     let docs = docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
     let (keys, key_problems) = user.keymap_in(&machine.locks);
-    let kind = config::kind_of(&cfg.agent);
+    let kind = kind_of(&cfg.agent);
     let naming_off = light_off(&cfg, "name_models");
     let name_model = user.name_model(kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
@@ -142,7 +144,7 @@ pub fn init(cfg: Config, user: &UserConfig, machine: Machine, at: At, identity: 
     // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
     let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
-    let codex_config = codex.map(|home| codex_trust::config_of(&cfg.agent_env.vars, home));
+    let codex_config = codex.map(|home| codex_home::config_of(&cfg.agent_env.vars, home));
     let root = cfg.root.clone();
     let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
     let find_api = link::Msg::FindApi { kind, hints: user.hint_model(kind), env: cfg.agent_env.vars.clone() };

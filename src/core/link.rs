@@ -12,7 +12,7 @@ pub use view::View;
 use crate::agent;
 use crate::agent::Attachment;
 use crate::agent::api::Api;
-use crate::setup::config;
+use crate::core::shared::profile::Kind;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::mem;
@@ -86,7 +86,7 @@ pub enum Msg {
     /// of the link, and the one of the key hints `hints`, for the agent `kind`, with the variables
     /// of the agents `env` (NAMES-15, REKEY-6, ENV-1).
     FindApi {
-        kind: config::Kind,
+        kind: Kind,
         hints: Option<String>,
         env: BTreeMap<String, String>,
     },

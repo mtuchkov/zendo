@@ -3,13 +3,13 @@ use super::{
     ALL_KEY, App, Commands, Composer, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Note, Pass,
     Path, PathBuf, SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
+use crate::core::app::handoff::handoff_command;
 use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
 use crate::core::base_pick::BasePick;
+use crate::core::shared::profile::{Names, Profile, kind_of};
 use crate::core::side::SidePanels;
 use crate::core::{agent, status, ui};
 use crate::session;
-use crate::setup::config;
-use crate::setup::config::Profile;
 use crate::text::code;
 use crate::text::code::CODE_WIDTH;
 use std::path;
@@ -42,7 +42,7 @@ pub fn repo_notes_outside(app: &App) -> Option<PathBuf> {
 
 /// The agent profile, when zendo knows the agent.
 pub fn profile(app: &App) -> Option<&'static Profile> {
-    Profile::by_kind(config::kind_of(&app.cfg.agent))
+    Profile::by_kind(kind_of(&app.cfg.agent))
 }
 
 /// "note" for a file of the notes folder, "document" for any other file.
@@ -88,7 +88,7 @@ pub(crate) fn agent_late_at(app: &App) -> Option<Instant> {
 
 /// The names of the agent and its command-line tool in the text of the UI, from the config
 /// (CODEXCLI-4). Another agent: the name that it gave, and the program of the hand-off.
-pub fn names(app: &App) -> config::Names {
+pub fn names(app: &App) -> Names {
     if let Some(p) = profile(app) {
         return p.names();
     }
@@ -106,7 +106,7 @@ pub fn names(app: &App) -> config::Names {
         .map_or("the command line".into(), |n| {
             n.to_string_lossy().into_owned()
         });
-    config::Names { agent, cli }
+    Names { agent, cli }
 }
 
 pub fn agent_label(app: &App) -> &'static str {
@@ -120,7 +120,7 @@ pub fn handoff_cli(app: &App) -> Option<session::Command> {
         .cli()
         .command()
         .cloned()
-        .or_else(|| profile(app)?.handoff_command())
+        .or_else(|| handoff_command(profile(app)?))
 }
 
 /// A feature that the agent cannot do: its keys stay, and say so.

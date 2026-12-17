@@ -1,23 +1,12 @@
 //! The trust of the hooks of zendo in the Codex config (CODEXCLI-6, CODEXCLI-7): Codex runs a hook
 //! only when `hooks.state` of its config holds the hash of the hook. zendo looks for its hashes
 //! there, and records them after the user agreed, as Codex does when its user trusts a hook.
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use crate::atomic;
 use crate::session::codex_hooks;
 use crate::setup::answers;
+pub use crate::core::shared::codex_home::{config_of, home};
 use std::{fs, io, str};
-use std::collections::BTreeMap;
-
-/// The Codex home of the agents: `$CODEX_HOME` in `env`, else `.codex` in the folder `home`.
-pub fn home(env: &BTreeMap<String, String>, home: &Path) -> PathBuf {
-    env.get("CODEX_HOME").filter(|v| !v.is_empty()).map_or_else(|| home.join(".codex"), PathBuf::from)
-}
-
-/// The Codex config of the agents: in `$CODEX_HOME` of `env`, else in the Codex home `process`
-/// of zendo.
-pub fn config_of(env: &BTreeMap<String, String>, process: PathBuf) -> PathBuf {
-    env.get("CODEX_HOME").filter(|v| !v.is_empty()).map_or(process, PathBuf::from).join("config.toml")
-}
 
 /// The text of a Codex config holds the hash of each hook of zendo under its key.
 pub fn trusts(text: &str) -> bool {

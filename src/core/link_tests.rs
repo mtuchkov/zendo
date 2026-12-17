@@ -2,7 +2,7 @@
 use super::{AgentLink, Api, Cmd, Find, Msg, News, Out, Question};
 use crate::agent;
 use crate::agent::Attachment;
-use crate::setup::config;
+use crate::core::shared::profile::Kind;
 use chrono::Local;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -124,7 +124,7 @@ fn the_search_for_the_light_models_names_the_name_model() {
     let mut l = AgentLink::with_name_model(Some("light".into()), false);
     let env = [("A".to_string(), "1".to_string())].into();
     let find = Msg::FindApi {
-        kind: config::Kind::Claude,
+        kind: Kind::Claude,
         hints: Some("hint".into()),
         env,
     };

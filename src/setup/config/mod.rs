@@ -16,7 +16,7 @@ mod merge;
 pub mod move_old;
 mod notes;
 mod paths;
-mod profile;
+pub mod profile;
 mod read;
 pub mod repo_file;
 mod scan;
@@ -55,7 +55,7 @@ use std::io::ErrorKind;
 pub const ADAPTER: &str = CLAUDE.package;
 pub const ADAPTER_VERSION: &str = CLAUDE.version;
 
-pub const PROFILES: [&Profile; 2] = [&CLAUDE, &CODEX];
+pub use crate::core::shared::profile::PROFILES;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct UserConfig {
@@ -290,10 +290,10 @@ pub fn resolve_agent(flag: Option<String>, cfg: &UserConfig) -> (String, Source)
     } else if let Some(a) = &cfg.agent {
         (a.clone(), Source::Config)
     } else {
-        return CLAUDE.command();
+        return profile::command(&CLAUDE);
     };
     match Profile::by_id(&value) {
-        Some(p) => p.command(),
+        Some(p) => profile::command(p),
         None => (value, source),
     }
 }

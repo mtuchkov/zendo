@@ -2,9 +2,9 @@
 //! suggestions when it clashes, and the write of the keys ends the change (REKEY-2, REKEY-3,
 //! REKEY-9, REKEY-25, REKEY-27, REKEY-29, REKEY-31).
 use super::{Choice, Cmd, KeyFloat, KeyTarget, KeysNow, Out, Rekey, hints};
+use crate::core::shared::profile::Names;
 use crate::keys;
 use crate::keys::{Clash, Key, KeySeq, Keymap};
-use crate::setup::config::Names;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 impl<A: Copy + PartialEq> Rekey<A> {

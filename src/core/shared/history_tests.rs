@@ -2,7 +2,9 @@ use super::{DateTime, History, Local, MAX, SavedChip, Sent};
 use chrono::TimeDelta;
 
 fn at(s: i64) -> DateTime<Local> {
-    DateTime::from_timestamp(1_800_000_000 + s, 0).unwrap().with_timezone(&Local)
+    DateTime::from_timestamp(1_800_000_000 + s, 0)
+        .unwrap()
+        .with_timezone(&Local)
 }
 
 fn texts(h: &History, session: usize) -> Vec<String> {
@@ -20,15 +22,39 @@ fn a_thread_sees_the_common_history_of_its_start_and_its_own_messages() {
     assert_eq!(texts(&h, 0), ["one", "three"]);
     assert_eq!(texts(&h, 1), ["two"]);
     h.merge(1, at(4));
-    assert_eq!(texts(&h, 0), ["one", "three"], "the thread of session 0 started before the merge");
-    assert_eq!(texts(&h, 1), ["two"], "the new thread starts with the common history");
-    assert_eq!(texts(&h, 2), ["two"], "a session without a thread sees the common history");
+    assert_eq!(
+        texts(&h, 0),
+        ["one", "three"],
+        "the thread of session 0 started before the merge"
+    );
+    assert_eq!(
+        texts(&h, 1),
+        ["two"],
+        "the new thread starts with the common history"
+    );
+    assert_eq!(
+        texts(&h, 2),
+        ["two"],
+        "a session without a thread sees the common history"
+    );
     h.merge(0, at(5));
-    assert_eq!(texts(&h, 0), ["one", "two", "three"], "a new thread: the common history of now, by time");
-    assert_eq!(texts(&h, 1), ["two"], "the thread of session 1 started before the second merge");
+    assert_eq!(
+        texts(&h, 0),
+        ["one", "two", "three"],
+        "a new thread: the common history of now, by time"
+    );
+    assert_eq!(
+        texts(&h, 1),
+        ["two"],
+        "the thread of session 1 started before the second merge"
+    );
     h.push(2, "four", Vec::new(), at(6));
     h.merge(1, at(7));
-    assert_eq!(texts(&h, 2), ["one", "two", "three", "four"], "the thread of session 2 started at its first message");
+    assert_eq!(
+        texts(&h, 2),
+        ["one", "two", "three", "four"],
+        "the thread of session 2 started at its first message"
+    );
 }
 
 // HISTORY-2: a new thread moves the history of its session into the common history, in the order
@@ -52,7 +78,12 @@ fn a_new_thread_merges_its_session_into_the_common_history_by_time() {
 fn the_history_keeps_the_last_1000_messages() {
     let mut h = History::default();
     for i in 0..1005 {
-        h.push(2, &format!("m{i}"), Vec::new(), at(0) + TimeDelta::seconds(i));
+        h.push(
+            2,
+            &format!("m{i}"),
+            Vec::new(),
+            at(0) + TimeDelta::seconds(i),
+        );
     }
     assert_eq!(texts(&h, 2).len(), MAX);
     h.merge(2, at(2000));
@@ -86,12 +117,19 @@ fn the_history_goes_to_json_and_back() {
     assert_eq!(texts(&back, 3), ["kept", "mine"]);
     let old: History = serde_json::from_str("{}").unwrap();
     assert!(old.list(0).is_empty() && old.is_empty());
-    let no_chips: Sent = serde_json::from_str(r#"{"text":"t","at":"2026-11-18T03:00:00-08:00"}"#).unwrap();
-    assert!(no_chips.chips.is_empty(), "a message from 0.98.0 has no chips");
+    let no_chips: Sent =
+        serde_json::from_str(r#"{"text":"t","at":"2026-11-18T03:00:00-08:00"}"#).unwrap();
+    assert!(
+        no_chips.chips.is_empty(),
+        "a message from 0.98.0 has no chips"
+    );
 }
 
 fn chip(label: &str, text: &str) -> SavedChip {
-    SavedChip { label: label.into(), text: text.into() }
+    SavedChip {
+        label: label.into(),
+        text: text.into(),
+    }
 }
 
 // HISTORY-7: a message keeps its text chips, with their labels and their text, also in db.json;
@@ -99,12 +137,31 @@ fn chip(label: &str, text: &str) -> SavedChip {
 #[test]
 fn a_message_keeps_its_text_chips() {
     let mut h = History::default();
-    h.push(0, "why ⟦fn main · 3 lines⟧", vec![chip("⟦fn main · 3 lines⟧", "fn main() {}")], at(1));
-    h.push(0, "why ⟦fn main · 3 lines⟧", vec![chip("⟦fn main · 3 lines⟧", "fn other() {}")], at(2));
-    h.push(0, "⟦only · 1 line⟧", vec![chip("⟦only · 1 line⟧", "only")], at(3));
+    h.push(
+        0,
+        "why ⟦fn main · 3 lines⟧",
+        vec![chip("⟦fn main · 3 lines⟧", "fn main() {}")],
+        at(1),
+    );
+    h.push(
+        0,
+        "why ⟦fn main · 3 lines⟧",
+        vec![chip("⟦fn main · 3 lines⟧", "fn other() {}")],
+        at(2),
+    );
+    h.push(
+        0,
+        "⟦only · 1 line⟧",
+        vec![chip("⟦only · 1 line⟧", "only")],
+        at(3),
+    );
     let back: History = serde_json::from_str(&serde_json::to_string(&h).unwrap()).unwrap();
     let list = back.list(0);
-    assert_eq!(list.len(), 3, "the other chip text is another message; a message of only a chip goes in");
+    assert_eq!(
+        list.len(),
+        3,
+        "the other chip text is another message; a message of only a chip goes in"
+    );
     assert_eq!(list[0].chips, [chip("⟦fn main · 3 lines⟧", "fn main() {}")]);
     assert_eq!(list[2].text, "⟦only · 1 line⟧");
 }

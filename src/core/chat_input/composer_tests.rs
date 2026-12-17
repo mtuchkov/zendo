@@ -2,9 +2,9 @@
 use super::{AtKey, Attachment, Composer, PathBuf};
 use crate::agent::Command;
 use crate::core::app::DELTA_QUESTION;
+use crate::core::shared::history::{SavedChip, Sent};
 use crate::docs::disk;
 use crate::keys::{ChatAct, GlobalAct};
-use crate::setup::history::{SavedChip, Sent};
 use crate::{keys, test_folder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::{env, fs};

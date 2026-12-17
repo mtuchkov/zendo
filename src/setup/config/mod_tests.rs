@@ -8,16 +8,6 @@ use std::sync::mpsc;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
 
-// CODEXCLI-1, CODEXCLI-2: the profile builds the command line of the hand-off; only Claude Code
-// gets the options of Claude Code.
-#[test]
-fn the_profile_builds_the_command_line_of_the_handoff() {
-    let codex = CODEX.handoff_command().expect("Codex has a hand-off");
-    assert_eq!((codex.program.as_str(), codex.args, codex.claude), ("codex", vec!["resume".to_string()], false));
-    let claude = CLAUDE.handoff_command().expect("Claude has a hand-off");
-    assert_eq!((claude.program.as_str(), claude.args, claude.claude), ("claude", vec!["--resume".to_string()], true));
-}
-
 // CODEXCLI-4: each profile names its agent and its command-line tool, and the names fill the
 // marks `{agent}` and `{cli}` of a text of the UI.
 #[test]

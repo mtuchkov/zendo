@@ -3,7 +3,7 @@
 //! link in the message of the group, so it does not know where the link is in the tree.
 use crate::agent;
 use crate::agent::api::Api;
-use crate::setup::config;
+use crate::core::shared::profile::Kind;
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -39,7 +39,7 @@ pub enum Cmd {
 /// (ENV-1).
 #[derive(Clone, Debug)]
 pub struct Find {
-    pub kind: config::Kind,
+    pub kind: Kind,
     pub names: Option<String>,
     pub hints: Option<String>,
     pub env: BTreeMap<String, String>,

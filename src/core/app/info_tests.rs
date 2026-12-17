@@ -1,7 +1,9 @@
 //! The names of the agent in the texts of the UI (CODEXCLI-4).
 use super::App;
+use crate::core::app::handoff::handoff_command;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, events};
+use crate::core::shared::profile::{CLAUDE, CODEX};
 use crate::core::{agent, jobs};
 
 fn flash_of(app: &App) -> String {
@@ -55,4 +57,20 @@ fn the_agent_is_late_only_past_its_limit() {
     app.now.instant = asked + limit + Duration::from_millis(1);
     assert!(super::agent_late(&app), "past the limit");
     assert_eq!(super::agent_late_at(&app), None, "the time is over");
+}
+
+// CODEXCLI-1, CODEXCLI-2: the profile builds the command line of the hand-off; only Claude Code
+// gets the options of Claude Code.
+#[test]
+fn the_profile_builds_the_command_line_of_the_handoff() {
+    let codex = handoff_command(&CODEX).expect("Codex has a hand-off");
+    assert_eq!(
+        (codex.program.as_str(), codex.args, codex.claude),
+        ("codex", vec!["resume".to_string()], false)
+    );
+    let claude = handoff_command(&CLAUDE).expect("Claude has a hand-off");
+    assert_eq!(
+        (claude.program.as_str(), claude.args, claude.claude),
+        ("claude", vec!["--resume".to_string()], true)
+    );
 }
