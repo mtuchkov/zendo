@@ -134,13 +134,13 @@ fn moved(app: &mut App, cmds: &mut Commands, by: isize) -> bool {
 /// False when zendo stays open: edits in no file keep it open once, and the status line names
 /// the file and why; the second quit leaves without them (WRITE-34, A6W-180, A6W-191).
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
-    !docs_stays(app, cmds, large::Msg::Quit)
+    !docs_stays(app, cmds, docs::Msg::Large(large::Msg::Quit))
 }
 
-/// A message of the large documents; true when they tell that zendo stays open (`Out::Stays`).
-fn docs_stays(app: &mut App, cmds: &mut Commands, msg: large::Msg) -> bool {
+/// A message of the docs group; true when the large documents tell `Out::Stays`.
+fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
     let mut stays = false;
-    for out in app.docs.update(docs::Msg::Large(msg), app.now) {
+    for out in app.docs.update(msg, app.now) {
         stays |= matches!(out, docs::Out::Large(large::Out::Stays));
         files_apply::docs_said(app, cmds, out);
     }
@@ -183,7 +183,7 @@ pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
 /// An answer of the runtime for a large document. A save that a quit waits for and that did not
 /// write keeps zendo open once (WRITE-7).
 pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
-    let stays = docs_stays_news(app, cmds, msg);
+    let stays = docs_stays(app, cmds, docs::Msg::News(docs::News::Large(msg)));
     // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
     if app.quit && stays {
         app.quit = false;
@@ -193,19 +193,6 @@ pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
             app.now.instant,
         );
     }
-}
-
-/// The answer goes to the large documents; true when they tell that zendo stays open.
-fn docs_stays_news(app: &mut App, cmds: &mut Commands, msg: News) -> bool {
-    let mut stays = false;
-    for out in app
-        .docs
-        .update(docs::Msg::News(docs::News::Large(msg)), app.now)
-    {
-        stays |= matches!(out, docs::Out::Large(large::Out::Stays));
-        files_apply::docs_said(app, cmds, out);
-    }
-    stays
 }
 
 #[cfg(test)]

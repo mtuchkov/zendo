@@ -393,8 +393,7 @@ impl Docs {
                 moves::follow(self, old, new, follow == Follow::Now, at);
                 back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
             }
-            // A view of a document that the note pane left closes with its owner.
-            Msg::Large(large::Msg::Fit { .. }) if self.large.shown().is_some() && self.large_view().is_none() => self.update(Msg::Large(large::Msg::Hide), at),
+            Msg::Large(large::Msg::Fit { .. }) if self.view_left() => self.update(Msg::Large(large::Msg::Hide), at),
             Msg::Large(msg) => {
                 let outs = self.large.update(msg);
                 outs.into_iter().flat_map(|out| backups::large_said(self, out, at)).collect()

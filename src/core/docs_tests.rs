@@ -782,3 +782,16 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
     assert!(WorkPlain::try_from(work::Msg::Fit(3)).is_err(), "a fit comes from the core");
     assert!(FindPlain::try_from(find::Msg::Symbols(Vec::new())).is_err(), "symbols come from a server");
 }
+
+// COMP-3, COMP-7: a view of a large document that the note pane left (the library shows another
+// document) closes with its owner at the next fit, by the group, not by the root.
+#[test]
+fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
+    use crate::core::docs::large;
+    let shape = windows::Shape { budget: 1024, margin: 4 };
+    let mut d = Docs::default();
+    d.update(Msg::Large(large::Msg::View { path: "/r/big.md".into(), shape, height: 10 }), testing::now());
+    assert!(d.large_open() && !d.large_shows(), "the library shows no such document");
+    d.update(Msg::Large(large::Msg::Fit { height: 10 }), testing::now());
+    assert!(!d.large_open(), "the fit closed the view of the document that was left");
+}

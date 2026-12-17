@@ -1,5 +1,6 @@
 use super::super::registry::{LargeDocs, Msg, Step};
 use super::super::{LargeCmd, Move, News, Op, Out, Row, Scan, Stamp, View};
+use crate::core::shared::{BaseHash, Latest};
 use crate::text::windows::{LineIndex, Shape};
 
 const SHAPE: Shape = Shape {
@@ -265,4 +266,109 @@ fn the_view_gives_what_the_screen_draws() {
         Some((20, Some(3))),
         "no row past the end"
     );
+}
+
+// COMP-3, DOC-34: the view gives the words of a failed scan, and a row that failed for each line.
+#[test]
+fn the_view_gives_the_words_of_a_failure() {
+    let mut docs = LargeDocs::default();
+    let outs = docs.update(Msg::View {
+        path: "/docs/a.md".into(),
+        shape: SHAPE,
+        height: 10,
+    });
+    let LargeCmd::Index { doc, ticket, .. } = scan_in(&outs) else {
+        panic!("a scan")
+    };
+    docs.update(Msg::News(News::Indexed {
+        doc,
+        ticket,
+        answer: Err(super::super::Failure::Failed("the disk is gone".into())),
+        grown: false,
+        more: false,
+    }));
+    let draw = docs.draw(10).expect("a view");
+    assert_eq!(draw.failed, "the disk is gone");
+    assert!(draw.rows.iter().all(|row| *row == Row::Failed), "{draw:?}");
+}
+
+// COMP-3, WRITE-7: the words of an answer of a save, for each answer that is not a good write.
+#[test]
+fn the_words_of_a_save_that_did_not_write() {
+    use super::super::{Saved, Sized, Waiting, Written};
+    let saved = |answer| News::Saved {
+        doc: 0,
+        ticket: Latest::new(()).start().0,
+        path: "/docs/a.md".into(),
+        answer,
+    };
+    let sized = Some(Sized {
+        len: 1,
+        hash: BaseHash::of("x"),
+    });
+    let waits = Saved::Waits(Waiting {
+        path: "/docs/a.md".into(),
+        backup: "/docs/a.md~~".into(),
+        file: sized.clone(),
+        kept: sized,
+    });
+    let written = Saved::Written(Written {
+        len: 0,
+        block: 64,
+        sums: Vec::new(),
+    });
+    assert_eq!(super::saved_words(&saved(Ok(written))), None);
+    assert_eq!(
+        super::saved_words(&saved(Ok(Saved::Changed))).as_deref(),
+        Some(
+            "a.md: the file changed on the disk: the edits are not saved and cannot be saved over it; esc twice drops them"
+        )
+    );
+    assert_eq!(
+        super::saved_words(&saved(Ok(waits))).as_deref(),
+        Some("a.md: not saved: a.md~~ waits for the choice of the version that stays")
+    );
+    assert_eq!(
+        super::saved_words(&saved(Err("no room".into()))).as_deref(),
+        Some("a.md: not saved: no room")
+    );
+}
+
+// COMP-3, WRITE-7: edits that a document that the note pane left could not save are dropped, with
+// words, and the registry counts the drop and tells `Stays`.
+#[test]
+fn edits_of_a_left_document_that_could_not_be_saved_are_dropped_and_counted() {
+    let (mut docs, doc) = shown();
+    step(&mut docs, Step::Start);
+    let writing = docs
+        .owners
+        .get_mut(&doc)
+        .and_then(|owner| owner.writing.as_mut())
+        .expect("write mode");
+    assert!(writing.apply(Op {
+        at: 0,
+        removed: vec!["line 0".into()],
+        added: vec!["zero".into()]
+    }));
+    let saves = step(&mut docs, Step::Save);
+    let [Out::Do(LargeCmd::Save { ticket, path, .. })] = &saves[..] else {
+        panic!("one save: {saves:?}")
+    };
+    docs.update(Msg::Hide);
+    assert_eq!(docs.drops(), 0, "the document stays while its save runs");
+    let failed = News::Saved {
+        doc,
+        ticket: *ticket,
+        path: path.clone(),
+        answer: Err("no room".into()),
+    };
+    let told = docs.update(Msg::News(failed));
+    assert_eq!(docs.drops(), 1);
+    assert!(
+        flashes(&told)
+            .iter()
+            .any(|words| words.contains("edits that were not saved are dropped")),
+        "{told:?}"
+    );
+    assert!(told.iter().any(|out| matches!(out, Out::Stays)), "{told:?}");
 }

@@ -10,6 +10,12 @@ impl Docs {
         self.large.shown().is_some()
     }
 
+    /// A view of a large document is open, and the note pane shows another document: the view
+    /// closes with its owner at the next fit.
+    pub(super) fn view_left(&self) -> bool {
+        self.large_open() && self.large_view().is_none()
+    }
+
     /// The note pane shows a large document.
     pub fn large_shows(&self) -> bool {
         self.large_view().is_some()

@@ -199,8 +199,9 @@ pub enum Out {
     /// The view went to the line `line` of a place of an open that a later scan counted: the words
     /// that the file has no such line go (A6W-120).
     Reached(usize),
-    /// Edits are in no file, or a save did not write: zendo stays open once when the user is
-    /// leaving (WRITE-7, WRITE-34).
+    /// Edits are in no file, or a save did not write, so zendo may not leave with them (WRITE-7,
+    /// WRITE-34). It is told for each such answer or exit, also when no quit is pending; the
+    /// sender decides what it means: a pending quit stays open once, else nothing.
     Stays,
 }
 

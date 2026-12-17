@@ -9,9 +9,6 @@ impl LargeDocs {
     /// A step of write mode on the document of the view: the cursor moves with an edit, and the
     /// owner reads the lines of the view; a step that does not go says why.
     pub(super) fn write(&mut self, step: Step, height: usize) -> Vec<Out> {
-        if step == Step::Done {
-            return self.done(height);
-        }
         let Some(view) = self.view.as_mut() else {
             return Vec::new();
         };
@@ -19,7 +16,7 @@ impl LargeDocs {
             return Vec::new();
         };
         let cmds = match step {
-            Step::Done => return Vec::new(),
+            Step::Done => return self.done(height),
             Step::Start => owner
                 .start_write()
                 .err()
