@@ -11,6 +11,8 @@ pub struct View {
     pub base: Base,
     /// The first row of the delta that shows.
     pub scroll: usize,
+    /// The visit that runs counts as work (WORK-1).
+    pub counts: bool,
 }
 
 impl Work {
@@ -20,6 +22,7 @@ impl Work {
             open: self.delta_open,
             base: self.delta_base,
             scroll: self.delta_scroll,
+            counts: self.visit_counts(),
         }
     }
 }

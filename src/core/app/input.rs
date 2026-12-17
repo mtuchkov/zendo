@@ -86,7 +86,7 @@ pub fn key_pane(app: &App) -> keys::Pane {
         Pane::Tools
     } else if app.agent.view().shown() && app.focus == Focus::Claude {
         Pane::Chat
-    } else if app.docs.work_view().open && app.focus == Focus::Delta {
+    } else if app.docs.delta_open() && app.focus == Focus::Delta {
         Pane::Delta
     } else if app.state.tree && app.focus == Focus::Tree {
         Pane::Tree

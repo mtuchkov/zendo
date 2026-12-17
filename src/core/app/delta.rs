@@ -8,6 +8,7 @@ use crate::core::app::{App, Commands, Focus, Mode, files, fit as app_fit, info, 
 use crate::core::{app, docs, ui, work as core_work};
 use crate::keys::DeltaAct;
 use crate::text::decor::DiffAsk;
+use std::path::PathBuf;
 
 /// The next base of the delta (WORK-6).
 pub fn switch_base(app: &mut App, cmds: &mut Commands) {
@@ -89,10 +90,19 @@ pub(crate) fn ask_diff(app: &mut App, cmds: &mut Commands) {
     let width = usize::from(ui::delta_plan(app, area).inner.width);
     let key = diff_key(app, pass, width);
     let path = app.docs.library_view().current.cloned().unwrap_or_default();
-    let work = app.docs.work();
-    if work.diff_waits(key) || work.diffed(&path).is_some_and(|d| d.key == key) {
-        return;
-    }
+    app_work::work_msg(app, cmds, core_work::Msg::WantDiff { path, key, width });
+}
+
+/// The work wants the diff of the input `key` of `path` at `width`: the ask takes the base and the
+/// text of the note (ASYNC-4, VIEW-4).
+pub(crate) fn diff_wanted(
+    app: &mut App,
+    cmds: &mut Commands,
+    path: PathBuf,
+    key: u64,
+    width: usize,
+) {
+    let pass = app::Pass::Screen;
     let (label, old) = app_work::delta_base(app, pass);
     let new = app_work::note_text(app, pass).unwrap_or_default();
     let ask = Box::new(DiffAsk {

@@ -5,7 +5,7 @@ use super::{Base, Diffed, Work};
 use crate::core::shared::Ticket;
 use crate::core::shared::tree::base::{AtBase, Rev};
 use crate::text::decor::{DeltaText, DiffAsk};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A message of the delta and the visit.
 #[derive(Debug)]
@@ -40,8 +40,17 @@ pub enum Msg {
     /// Ask for the diff of the input `ask`: the cache of the view has none for its key, and no ask
     /// runs (ASYNC-4, VIEW-4).
     AskDiff(Box<DiffAsk>),
+    /// Whether the diff of the document `path` with the input `key`, at `width`, needs an ask: the
+    /// work tells its parent, which makes the ask (ASYNC-4, VIEW-4).
+    WantDiff {
+        path: PathBuf,
+        key: u64,
+        width: usize,
+    },
     /// Ask for the text of the changes of the note, for the chat (WORK-8).
     AskChanges(Box<DeltaText>),
+    /// Which document the visit that counts is of, for the recaps of the notes worked on (WORK-1).
+    CountedVisit,
     /// What the runtime tells the work.
     News(News),
     /// Scrolls and clicks on the document; an edit.
@@ -54,6 +63,9 @@ pub enum Msg {
     /// left, and starts one for the note on screen (WORK-1). A step of a test with no key
     /// (decision D3 of #188).
     SyncVisit,
+    /// The visit follows the note on screen, `here`: the same note keeps its visit; another one ends
+    /// it, which tells what counted, and starts a new one (WORK-1).
+    Follow(Option<PathBuf>),
     VisitMoved {
         old: PathBuf,
         new: PathBuf,
@@ -123,6 +135,15 @@ pub enum Out {
     NoChanges,
     /// Let the visit follow the note on screen (WORK-1).
     SyncVisit,
+    /// The diff of the input `key` of `path`, at `width`, needs an ask: the cache has none, and no
+    /// ask runs (ASYNC-4, VIEW-4).
+    DiffWanted {
+        path: PathBuf,
+        key: u64,
+        width: usize,
+    },
+    /// The document of the visit that counts as work, if any (WORK-1).
+    CountedVisit(Option<PathBuf>),
 }
 
 /// The commit whose text the base `commit` reads: git HEAD (none), a branch, or the merge base of
@@ -153,6 +174,8 @@ impl Work {
                 self.close_delta();
                 self.end_head().map(Out::Cancel)
             }
+            // A pane that is closed asks for no head (WORK-14).
+            Msg::AskHead { .. } if !self.delta_open => None,
             Msg::AskHead { rel, root, chosen } => {
                 let Some((ticket, replaced)) = self.ask_head(&rel) else {
                     return Vec::new();
@@ -174,6 +197,12 @@ impl Work {
                 Some(Out::Do(Cmd::Diff(ask)))
             }
             Msg::AskChanges(ask) => Some(Out::Do(Cmd::DeltaText(ask))),
+            Msg::WantDiff { path, key, width } => self
+                .diff_wanted(&path, key)
+                .then_some(Out::DiffWanted { path, key, width }),
+            Msg::CountedVisit => Some(Out::CountedVisit(
+                self.counted_visit().map(Path::to_path_buf),
+            )),
             Msg::News(news) => self.news(news),
             other => self.pane_update(other),
         };
@@ -215,13 +244,8 @@ impl Work {
             Msg::Interact(n) => self.interact(n),
             Msg::Edited => self.mark_edited(),
             Msg::StartVisit(path) => self.start_visit(path),
-            Msg::EndVisit => {
-                return self.take_visit().map(|v| Out::Ended {
-                    path: v.path,
-                    interactions: v.interactions,
-                    edited: v.edited,
-                });
-            }
+            Msg::EndVisit => return self.take_visit().map(Out::from),
+            Msg::Follow(here) => return self.follow(here).map(Out::from),
             Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
             Msg::SyncVisit => return Some(Out::SyncVisit),
             Msg::LayRecap { text, width } => self.lay_recap(&text, width),

@@ -74,8 +74,14 @@ pub fn mark_edited(app: &mut App, cmds: &mut Commands) {
     work_msg(app, cmds, work::Msg::Edited);
 }
 
+/// Ask the work which document its visit that counts is of: it answers with `Out::CountedVisit`
+/// (WORK-1).
+pub fn ask_counted_visit(app: &mut App, cmds: &mut Commands) {
+    work_msg(app, cmds, work::Msg::CountedVisit);
+}
+
 pub fn visit_counts(app: &App) -> bool {
-    app.docs.work().visit_counts()
+    app.docs.visit_counts()
 }
 
 /// Start a visit for the note on screen; end the visit of the note we left.
@@ -88,11 +94,7 @@ pub fn sync_visit(app: &mut App, cmds: &mut Commands) {
     let here = info::active_doc(app, app::Pass::Front)
         .cloned()
         .filter(|_| !hidden);
-    if app.docs.work().visit_path() == here.as_deref() {
-        return;
-    }
-    end_visit(app, cmds);
-    work_msg(app, cmds, work::Msg::StartVisit(here));
+    work_msg(app, cmds, work::Msg::Follow(here));
 }
 
 /// A visit that counted moves the delta base to the text you just worked on.
@@ -164,12 +166,9 @@ fn worktree_base(app: &App, rel: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// While the delta pane shows, the model asks for the open document in git HEAD: once for a
-/// document, and again after each look at the disk.
+/// The model asks for the open document in git HEAD, which the work takes while the delta pane
+/// shows: once for a document, and again after each look at the disk.
 pub(crate) fn ask_delta_head(app: &mut App, cmds: &mut Commands) {
-    if !app.docs.work_view().open {
-        return;
-    }
     let Some(rel) = app.docs.library_view().current.map(|p| info::rel(app, p)) else {
         return;
     };
@@ -318,6 +317,10 @@ pub(crate) fn work_said(app: &mut App, cmds: &mut Commands, out: work::Out) {
         Out::Changes { label, diff } => delta_told(app, cmds, &label, &diff),
         Out::NoChanges => info::flash(app, "no changes to ask about"),
         Out::SyncVisit => sync_visit(app, cmds),
+        Out::DiffWanted { path, key, width } => {
+            app::delta::diff_wanted(app, cmds, path, key, width)
+        }
+        Out::CountedVisit(counted) => recap::recap_auto_of(app, cmds, counted),
     }
 }
 
