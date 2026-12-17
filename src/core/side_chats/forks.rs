@@ -2,8 +2,8 @@
 //! FORK-10, FORK-19, HISTORY-12): the runtime looks at the disk and at git. The side chats decide
 //! what the answer about an edit of a fork does; the parent goes on with the action that waits for
 //! each other answer, by the ticket of its question (TICKET-1).
-use super::{FORK_ASK, Out};
-use crate::core::shared::agent;
+use super::{FORK_ASK, Out, fork_tree};
+use crate::core::shared::agent::{self, DiffView};
 use std::path::PathBuf;
 
 /// A question about the checkouts of the forks, for the runtime.
@@ -49,6 +49,36 @@ pub struct ForkEdit {
     pub paths: Vec<PathBuf>,
     /// An edit that names no file: it may go anywhere.
     pub blind: bool,
+}
+
+/// A permission request of the agent of the fork `id`, as the agent told it, and the root of the
+/// repository.
+#[derive(Clone, Debug)]
+pub struct Permission {
+    pub id: usize,
+    pub root: PathBuf,
+    pub key: String,
+    pub request: u64,
+    pub title: String,
+    pub kind: String,
+    pub diffs: Vec<DiffView>,
+    pub choices: Vec<agent::Choice>,
+}
+
+/// The edit of the fork `id` that a permission request asks for: its files from the root of the
+/// repository and its worktree; an edit that shows no file may go anywhere (FORK-10).
+pub(super) fn edit_of(p: Permission) -> Box<ForkEdit> {
+    let root = p.root.as_path();
+    let blind = p.diffs.is_empty() && matches!(p.kind.as_str(), "edit" | "delete" | "move");
+    Box::new(ForkEdit {
+        key: p.key,
+        request: p.request,
+        title: p.title,
+        choices: p.choices,
+        tree: fork_tree(root, p.id),
+        paths: p.diffs.into_iter().map(|d| root.join(d.path)).collect(),
+        blind,
+    })
 }
 
 /// What the answer `told` tells the parent.
