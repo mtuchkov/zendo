@@ -189,6 +189,31 @@ fn an_output_equal_to_the_end_of_the_command_stays() {
     assert_eq!(r.result().unwrap().text, "x");
 }
 
+// TERM-27: the gate of the wrapped echo: no echo line, and a first row with a space and a bare
+// carriage return (`50% \r100%`) whose text is not the end of the command: the line stays.
+#[test]
+fn a_progress_row_that_is_not_the_end_of_the_command_stays() {
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run("sleep 1");
+    r.feed(b"50% \r100%\r\n$ ");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "100%");
+}
+
+// TERM-27: the remaining edge of the rule: no echo line, a first row with a space and a bare
+// carriage return, and the text after the last `\r` is the end of the command (`done` of
+// `printf done`). The rule takes it for the tail of a wrapped echo and drops the line.
+#[test]
+fn a_progress_row_that_ends_like_the_command_is_dropped() {
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run("printf done");
+    r.feed(b"x \rdone\r\n$ ");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "");
+}
+
 // TERM-27: a command over 3 rows, and a redraw that comes in pieces: between the space and the
 // carriage return, and between the carriage return and the tail.
 #[test]
@@ -202,7 +227,12 @@ fn a_wrapped_command_over_three_rows_and_in_pieces() {
     let mut r = Recorder::default();
     r.feed(b"$ ");
     r.run(&command);
-    pieces.iter().for_each(|p| r.feed(p.as_bytes()));
+    // The result is read after each piece: a half-fed wrap runs and is not done; the whole wrap
+    // gives the output only.
+    pieces.iter().for_each(|p| {
+        r.feed(p.as_bytes());
+        assert!(!r.result().unwrap().done);
+    });
     r.free();
     assert_eq!(r.result().unwrap().text, "b".repeat(90));
 }
