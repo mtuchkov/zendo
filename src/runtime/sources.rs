@@ -224,10 +224,8 @@ fn watch_disk(look: Watched<Look>, (sink, status): (Sink<library::News>, Sink<st
 ///   as when a subscription to the look of the core looked first.
 /// - A fact with a lower number does not go: the facts go under the lock, in the order of the
 ///   queue, so the core has the newer one already and drops the older one (`number < looked`).
-///   Before that drop, the conflicts component reads the backups of each fact (`before_look`):
-///   from an older fact it would take the stale stamps of the backups over the newer ones, read
-///   again each backup whose stamp differs and each waiting backup that went, and read them once
-///   more at the next fact.
+///   The core gives the backups of a fact to the conflicts component only when the library takes
+///   the fact (`Out::Backups`), so an older fact would change nothing there either.
 ///
 /// A second fact would only wake the loop.
 fn tell_disk(told: &Told, sink: &Sink<library::News>, (look, does): (&Look, fn(&Look) -> Seen)) -> bool {

@@ -115,6 +115,23 @@ fn the_merge_of_a_change_from_outside_keeps_its_base() {
     assert!(matches!(&out[..], [Out::Write(super::Cmd::Writes(writes::Cmd::Write { base: Some(base), queued: false, .. }))] if *base == BaseHash::of("theirs\n\none\n")), "{out:?}");
 }
 
+// TICKET-1, COMP-3, WRITE-23: the backups of a look reach the conflicts only from a look that the
+// library takes: an older look after a newer one tells them nothing, and a newer one does.
+#[test]
+fn an_older_look_gives_the_conflicts_no_backups() {
+    let mut d = Docs::default();
+    let path = PathBuf::from("/r/docs/notes/a.md");
+    let stamp = |bytes: u64| Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, bytes)) };
+    let look = |d: &mut Docs, number: u64, bytes: u64| {
+        let seen = Seen { number, backups: [(path.clone(), stamp(bytes))].into(), ..Default::default() };
+        let outs = d.update(Msg::Library(FilesMsg::Seen(Box::new(seen))), testing::now());
+        outs.iter().any(|o| matches!(o, Out::Do(super::Cmd::Conflicts(conflicts::Cmd::Look { path: p })) if *p == path))
+    };
+    assert!(look(&mut d, 2, 1), "a look that the library takes asks about its backup");
+    assert!(!look(&mut d, 1, 2), "an older look asks about nothing");
+    assert!(look(&mut d, 3, 2), "the newer look still sees the change of the backup");
+}
+
 // WRITE-24 (S73-6, S73-11 L12): a load that meets an own write that waits gives no busy read: the
 // end of that write, when its backup goes, is no change of the notes.
 #[test]

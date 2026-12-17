@@ -4,9 +4,7 @@
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::conflicts::{Msg as ConflictsMsg, Side, Versions};
-use crate::core::shared::disk::Stamp;
 use crate::core::{docs, status, ui, writes};
-use std::collections::BTreeMap;
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Conflicts(msg));
@@ -30,11 +28,6 @@ pub(crate) fn backup_failed(app: &mut App, path: &PathBuf) {
             app.now.instant,
         );
     }
-}
-
-/// The backups that a look found (WRITE-23, WRITE-28).
-pub(crate) fn backups_seen(app: &mut App, cmds: &mut Commands, backups: BTreeMap<PathBuf, Stamp>) {
-    conflicts_msg(app, cmds, ConflictsMsg::Seen(backups));
 }
 
 /// A key while the question of a backup shows: `yes` keeps the backup, `no` keeps the file, and

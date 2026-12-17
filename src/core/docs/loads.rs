@@ -174,6 +174,8 @@ pub(super) fn said(docs: &Docs, out: library::Out) -> Vec<super::Out> {
         Out::Cancel(asked, ticket) => cancel(task_of(asked), Some(ticket)).into_iter().collect(),
         Out::Do(cmd) => vec![super::Out::Do(super::Cmd::Library(cmd))],
         Out::Typed(typed) => vec![super::Out::Typed(typed)],
+        // The docs group gives them to the backups, before it asks this (`library_update`).
+        Out::Backups(_) => Vec::new(),
         out @ (Out::Flash(_)
         | Out::Deleted(_)
         | Out::Moved { .. }
