@@ -1930,12 +1930,13 @@ fn no_getter_hands_the_root_a_note() {
     assert_eq!(found, Vec::<String>::new(), "getters that hand out a Note");
 }
 
-// VIEW-1: the facts of the document on the screen are plain data of the open note: its path, text,
+// VIEW-1, COMP-2: the facts of the document on the screen are plain data of the open note: its path, text,
 // title and number of lines, and none with no note.
 #[test]
 fn the_facts_of_the_open_note_are_its_path_text_and_lines() {
     let (root, mut f) = repo("facts");
-    let first = f.current().cloned().expect("an open note");
+    let first = root.join("docs/a.md");
+    open_now(&mut f, first.clone());
     let facts = f.note_facts().expect("the facts of the open note");
     assert_eq!(
         (facts.path, facts.body, facts.lines),

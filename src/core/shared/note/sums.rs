@@ -45,8 +45,6 @@ impl Note {
         self
     }
 
-    /// The hash of the text, as the recap keeps it of the text that it read; none while the runtime
-    /// makes it.
     /// What the screen reads of the note, as plain data.
     pub fn facts(&self) -> Facts<'_> {
         let key = match self.text_hash() {
@@ -70,6 +68,8 @@ impl Note {
         }
     }
 
+    /// The hash of the text, as the recap keeps it of the text that it read; none while the runtime
+    /// makes it.
     pub fn text_hash(&self) -> Option<&str> {
         match &self.hash {
             TextHash::Made(hash) => Some(hash),
