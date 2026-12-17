@@ -2,12 +2,12 @@
 //! file): theme, Claude thread ids, and per-file work:
 //! engaged visits, the text you last worked on (the base for delta), and recaps.
 
+use super::saved_tabs::Saved;
 use crate::setup::history::History;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use super::saved_tabs::Saved;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct State {
@@ -172,7 +172,10 @@ impl State {
         self.threads.get(agent).and_then(|m| m.get(note)).cloned()
     }
     pub fn set_session(&mut self, agent: &str, note: &str, id: String) {
-        self.threads.entry(agent.to_string()).or_default().insert(note.to_string(), id);
+        self.threads
+            .entry(agent.to_string())
+            .or_default()
+            .insert(note.to_string(), id);
     }
     pub fn take_session(&mut self, agent: &str, note: &str) -> Option<String> {
         self.threads.get_mut(agent).and_then(|m| m.remove(note))
@@ -184,7 +187,11 @@ impl State {
     /// The file `old` is now `new`: its thread moves in every agent and every profile
     /// (PROFILE-10). False when it had no thread.
     pub fn move_note(&mut self, old: &str, new: &str) -> bool {
-        let moved = |m: &mut BTreeMap<String, String>| m.remove(old).map(|id| m.insert(new.to_string(), id)).is_some();
+        let moved = |m: &mut BTreeMap<String, String>| {
+            m.remove(old)
+                .map(|id| m.insert(new.to_string(), id))
+                .is_some()
+        };
         // Every map moves its thread, so no short circuit.
         self.threads.values_mut().map(moved).filter(|m| *m).count() > 0
     }
@@ -195,7 +202,11 @@ impl State {
 
     /// The state when no file of it reads: the one of a first start.
     pub fn unread() -> Self {
-        State { focus_dim: true, show_recap: true, ..Default::default() }
+        State {
+            focus_dim: true,
+            show_recap: true,
+            ..Default::default()
+        }
     }
 
     /// The state as the text of its file.
