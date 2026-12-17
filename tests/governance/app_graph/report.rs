@@ -283,7 +283,7 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
     let top_of = |m: &[String]| Some(top(m).to_string());
     let component_of = |m: &[String]| component(m).map(str::to_string);
     [
-        "# The type graph of the app\n\nWritten by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040); do not change it by hand. The test compares the summary with the code, and `tests/graph-baseline.toml` holds the numbers that only go down. The full graph `tests/app-graph.dot` is for reading as text and for diffs; it has 600 clusters and Graphviz does not render it. `tests/app-graph-top.dot` has one node per top module or core component and renders.\n\n## Summary\n\n".to_string(),
+        "# The type graph of the app\n\nWritten by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040); do not change it by hand. The test compares the summary with the code, and `tests/graph-baseline.toml` holds the numbers that only go down. The full graph `tests/app-graph.dot` is for reading as text and for diffs; it has hundreds of clusters, Graphviz does not render it, and no test compares it, so only a run with `ZENDO_UPDATE_GRAPH=1` keeps it current. `tests/app-graph-top.dot` has one node per top module or core component, renders, and the test compares it whole, as the summary.\n\n## Summary\n\n".to_string(),
         format!("{}\n\n## Top modules of `src/`\n\nAn edge is the number of distinct pairs of nodes, of all kinds.\n\n", summary(keys)),
         mermaid(graph, &top_of),
         "\n## Components of `src/core`\n\n".to_string(),
