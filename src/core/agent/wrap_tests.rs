@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use crate::core::agent::{Cmd, Msg};
 use crate::core::board_link::BoardAsk;
 use crate::core::chat_input::{Msg as ChatMsg, News};
+use crate::core::shared::agent;
 use crate::core::terms_io::TermCmd;
-use crate::core::{board_link, chat_input, jobs, link, recaps, side_chats, terms_io};
+use crate::core::{board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io};
 
 // COMP-5, COMP-6: the message of the board, the answer of the side chats, the news of the chat
 // inputs, the news of the terminals, the news of the link and the message of the jobs become the
@@ -102,5 +103,73 @@ fn the_command_of_each_child_becomes_the_command_of_the_group() {
     assert!(matches!(
         Cmd::from(read),
         Cmd::Jobs(jobs::Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
+    ));
+}
+
+// COMP-5, FLOAT-19, NAMES-15: the root asks the light model by name, and the group tells that the
+// question for the title of a float has no answer yet.
+#[test]
+fn the_group_names_the_open_question_for_a_title() {
+    use crate::core::agent::Agent;
+    use crate::core::shared::agent::api::Api;
+    use crate::testing;
+    let (mut g, now, opened) = (Agent::default(), testing::now(), chrono::Local::now());
+    let api = || Api {
+        path: "claude".into(),
+        model: "haiku".into(),
+        effort: None,
+        env: Default::default(),
+    };
+    g.update(
+        Msg::from(link::News::ApiFound {
+            names: Some(api()),
+            hints: None,
+        }),
+        now,
+    );
+    g.update(Msg::from(link::News::ApiChecked(Some(api()))), now);
+    assert!(!g.title_asked(opened));
+    g.update(Msg::ask_title(opened, None, "which title".into()), now);
+    assert!(g.title_asked(opened));
+    assert!(!g.title_asked(opened + chrono::Duration::seconds(1)));
+    g.update(
+        Msg::from(link::News::Answer {
+            question: link::Question::Title { opened, old: None },
+            result: Ok("T".into()),
+        }),
+        now,
+    );
+    assert!(!g.title_asked(opened));
+}
+
+// COMP-5: each constructor of the group wraps the message of its child.
+#[test]
+fn the_constructors_wrap_the_messages_of_the_link_and_of_the_images() {
+    let path = PathBuf::from("/tmp/a.png");
+    assert!(matches!(
+        Msg::send(agent::Cmd::Forget { key: "k".into() }),
+        Msg::Link(link::Msg::Send(agent::Cmd::Forget { .. }))
+    ));
+    assert!(
+        matches!(Msg::agent_down("gone".into()), Msg::Link(link::Msg::Down(why)) if why == "gone")
+    );
+    assert!(
+        matches!(Msg::throwaway("k".into(), "t".into()), Msg::Link(link::Msg::Throwaway { key, text, attach }) if key == "k" && text == "t" && attach.is_empty())
+    );
+    assert!(matches!(
+        Msg::ask_name(2, "s".into(), "p".into()),
+        Msg::Link(link::Msg::AskApi {
+            question: link::Question::Name { n: 2, .. },
+            image: None,
+            ..
+        })
+    ));
+    assert!(matches!(
+        Msg::image_pasted(path, true, false),
+        Msg::Images(images::Msg::Pasted {
+            api: true,
+            sessions: false,
+            ..
+        })
     ));
 }

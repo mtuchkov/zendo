@@ -3,7 +3,6 @@
 //! file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
-use crate::core::link::Question;
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::core::{agent, app, docs, editor, jobs, meta};
 use crate::text::fnv;
@@ -152,11 +151,11 @@ fn send_title(
         &text,
     );
     if app.agent.link_view().api.is_some() {
-        let question = Question::Title {
-            opened: job.opened,
-            old: job.old,
-        };
-        events::ask_light(app, cmds, question, prompt);
+        events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::ask_title(job.opened, job.old, prompt),
+        );
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
@@ -180,13 +179,7 @@ fn send_title(
 
 /// A question for the title of the float that opened at `opened` runs.
 fn title_runs(app: &App, opened: DateTime<Local>) -> bool {
-    let in_api = app
-        .agent
-        .link_view()
-        .asks
-        .iter()
-        .any(|q| matches!(q, Question::Title { opened: o, .. } if *o == opened));
-    in_api
+    app.agent.title_asked(opened)
         || app
             .agent
             .jobs()

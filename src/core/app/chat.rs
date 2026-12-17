@@ -1,6 +1,6 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held};
-use crate::core::{agent, board_link, docs, editor, link, picker, side_chats, transcript};
+use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
 use crate::core::app::{ComposerMsg, ComposerOut, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io::choice;
@@ -13,7 +13,7 @@ pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
         return;
     }
     let log = zendo_dir::dir(&app.cfg.root).join("agent.log");
-    events::agent_msg(app, cmds, agent::Msg::Link(link::Msg::Start { command: app.cfg.agent.clone(), env: app.cfg.agent_env.vars.clone(), root: app.cfg.root.clone(), log }));
+    events::agent_msg(app, cmds, agent::Msg::start_agent(app.cfg.agent.clone(), app.cfg.agent_env.vars.clone(), app.cfg.root.clone(), log));
 }
 
 pub fn open_panel(app: &mut App, cmds: &mut Commands) {

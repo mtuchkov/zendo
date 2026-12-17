@@ -4,7 +4,6 @@
 use super::App;
 use crate::core::agent;
 use crate::core::app::{Commands, events};
-use crate::core::images::Msg as ImagesMsg;
 use std::path::PathBuf;
 
 /// Ask the name model for a name of the pasted image at `path`: through the API of the agent,
@@ -15,13 +14,5 @@ pub(crate) fn name_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
         return;
     }
     let (api, sessions) = (link.api.is_some(), link.running && link.images);
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Images(ImagesMsg::Pasted {
-            path,
-            api,
-            sessions,
-        }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::image_pasted(path, api, sessions));
 }

@@ -3,7 +3,6 @@
 //! repository (COMP-7, NAMES-3).
 use super::{App, Instant, RECAP_PREFIX, RecapJob, title};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
-use crate::core::link::Question;
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
 use crate::core::{agent, app, jobs, transcript};
 
@@ -136,7 +135,7 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
         .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
         .replace("{{MESSAGES}}", &messages);
     if app.agent.link_view().api.is_some() {
-        return events::ask_light(app, cmds, Question::Name { n, id }, prompt);
+        return events::agent_msg(app, cmds, agent::Msg::ask_name(n, id, prompt));
     }
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
     events::agent_msg(

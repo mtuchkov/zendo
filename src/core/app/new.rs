@@ -3,7 +3,7 @@
 use super::{App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::settings::{Settings, model_of};
-use crate::core::{agent, agent_log, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
+use crate::core::{agent, agent_log, board_link, docs, fonts as core_fonts, jobs, key_seq, logs, picker, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
 use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
 use crate::core::app::cli::codex_hooks;
@@ -142,7 +142,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
     let codex_config = codex.map(|home| codex_home::config_of(&cfg.agent_env.vars, home));
     let root = cfg.root.clone();
     let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
-    let find_api = link::Msg::FindApi { kind, hints: model_of(&user.hint_models, kind), env: cfg.agent_env.vars.clone() };
+    let find_api = agent::Msg::find_api(kind, model_of(&user.hint_models, kind), cfg.agent_env.vars.clone());
     let mut app = App {
         identity,
         now: at,
@@ -200,10 +200,10 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
 
 /// The first asks of the start, in their order: the settings of the config file, the saved state,
 /// the light model (`find_api`), the documents, and with `connect` the agent.
-fn first_asks(app: &mut App, cmds: &mut Commands, user: &Settings, (find_api, connect): (link::Msg, bool)) {
+fn first_asks(app: &mut App, cmds: &mut Commands, user: &Settings, (find_api, connect): (agent::Msg, bool)) {
     settings_file(app, cmds, user);
     cmds.push(Cmd::LoadState { root: app.cfg.root.clone() });
-    events::agent_msg(app, cmds, agent::Msg::Link(find_api));
+    events::agent_msg(app, cmds, find_api);
     files::reload(app, cmds);
     if connect {
         with_agent(app, cmds, user);

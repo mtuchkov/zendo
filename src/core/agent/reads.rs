@@ -15,6 +15,14 @@ impl Agent {
         self.link.view()
     }
 
+    /// A question to the light model for the title of the float that opened at `opened` has no
+    /// answer yet (FLOAT-19).
+    pub fn title_asked(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
+        let asks = self.link.view().asks;
+        asks.iter()
+            .any(|q| matches!(q, link::Question::Title { opened: o, .. } if *o == opened))
+    }
+
     /// The chat threads: their items, turns and queues.
     pub fn threads(&self) -> &Threads {
         &self.threads
