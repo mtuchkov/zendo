@@ -6180,7 +6180,6 @@ digraph app {
   "core::app::mouse::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::mouse::fn" -> "core::shared::Focus" [label="uses"];
-  "core::app::mouse::fn" -> "core::shared::At" [label="reads"];
   "core::app::mouse::fn" -> "core::terms_io::Msg" [label="uses"];
   "core::app::mouse::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::mouse::fn" -> "text::select::Region" [label="uses"];
@@ -7666,6 +7665,8 @@ digraph app {
   "core::chat_input::window::fn" -> "core::chat_input::composer::Composer" [label="uses"];
   "core::chat_input::window::fn" -> "core::chat_input::window::Msg" [label="uses"];
   "core::chat_input::window::fn" -> "core::chat_input::window::Out" [label="uses"];
+  "core::chat_input::window::fn" -> "core::shared::At" [label="reads"];
+  "core::chat_input::window::fn" -> "core::shared::At" [label="uses"];
   "core::chat_input::EditMsg" -> "core::shared::history::Sent" [label="has"];
   "core::chat_input::EditMsg" -> "text::editor::date::DateFormat" [label="has"];
   "core::chat_input::fn" -> "core::chat_input::composer::Composer" [label="uses"];

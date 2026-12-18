@@ -521,7 +521,6 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
         session: 0,
         msg: window::Msg::ClickMessage {
             content: "@/repo/a.png".into(),
-            at,
         },
     };
     g.update(click(), testing::at(at));

@@ -98,7 +98,7 @@ digraph app_top {
   "core/base_pick" -> "core/shared" [label="3"];
   "core/base_pick" -> "text" [label="4"];
   "core/board_link" -> "core/shared" [label="12"];
-  "core/chat_input" -> "core/shared" [label="44"];
+  "core/chat_input" -> "core/shared" [label="45"];
   "core/chat_input" -> "text" [label="4"];
   "core/conflicts" -> "core/shared" [label="8"];
   "core/docs" -> "core/conflicts" [label="12"];
@@ -174,7 +174,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="19"];
   "core/root" -> "core/reviews" [label="4"];
-  "core/root" -> "core/shared" [label="376"];
+  "core/root" -> "core/shared" [label="375"];
   "core/root" -> "core/side" [label="8"];
   "core/root" -> "core/side_chats" [label="18"];
   "core/root" -> "core/status" [label="7"];

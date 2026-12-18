@@ -58,3 +58,21 @@ fn no_message_of_the_jobs_holds_a_time() {
         "these variants of `Msg` hold a time; `update` takes it as a parameter (MSG-3):\n{held:#?}"
     );
 }
+
+/// The files of the chat input, a child of the agent group.
+const CHAT_INPUT: [&str; 3] = [
+    "src/core/chat_input/pane.rs",
+    "src/core/chat_input/window.rs",
+    "src/core/chat_input/composer_msg.rs",
+];
+
+// MSG-3, COMP-4 (#310): no message of the chat pane, of its inputs or of the chip window holds a
+// time; the double-click takes the time of the update.
+#[test]
+fn no_message_of_the_chat_input_holds_a_time() {
+    let held: Vec<String> = CHAT_INPUT.iter().flat_map(|file| timed(file)).collect();
+    assert!(
+        held.is_empty(),
+        "these variants of `Msg` hold a time; `update` takes it as a parameter (MSG-3):\n{held:#?}"
+    );
+}

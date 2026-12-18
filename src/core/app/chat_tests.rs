@@ -119,10 +119,8 @@ fn background_changes_go_to_the_input_of_their_session() {
 
 /// A click on the chip `content` of a message in the chat of agent session 0.
 fn click(app: &mut App, cmds: &mut Commands, content: &str) {
-    let at = app.now.instant;
     let msg = window::Msg::ClickMessage {
         content: content.into(),
-        at,
     };
     chip_keys::chip_msg(app, cmds, 0, msg);
 }

@@ -180,28 +180,28 @@ impl ChatPane {
                     .map(|out| Out::Edit { session, out })
                     .collect();
             }
-            Msg::Window { session, msg } => return self.window(session, msg),
+            Msg::Window { session, msg } => return self.window(session, msg, at),
             Msg::LabelImage { path, name } => self.label_image(&path, &name),
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick => return Vec::from_iter(self.due(at.instant).then_some(Out::Due)),
             Msg::Saved => self.mark_saved(),
             Msg::Forget(n) => drop(self.tabs.remove(&n)),
             Msg::Pasted(text) => return vec![Out::Do(Cmd::DroppedFiles { text })],
-            Msg::News(news) => return self.news(news),
+            Msg::News(news) => return self.news(news, at),
         }
         Vec::new()
     }
 
     /// A message of the chip window of slot `session`.
-    fn window(&mut self, session: usize, msg: window::Msg) -> Vec<Out> {
-        let outs = window::update(self.composer_mut(session), msg);
+    fn window(&mut self, session: usize, msg: window::Msg, at: At) -> Vec<Out> {
+        let outs = window::update(self.composer_mut(session), msg, at);
         outs.into_iter().map(|o| window_said(session, o)).collect()
     }
 
     /// An answer of the runtime: the text of a chip goes to its window; the files of the
     /// repository and the files of a paste go to the root, which adds what the inputs do not
     /// know (COMP-7).
-    fn news(&mut self, news: News) -> Vec<Out> {
+    fn news(&mut self, news: News, at: At) -> Vec<Out> {
         match news {
             News::ChipOpened {
                 session,
@@ -215,6 +215,7 @@ impl ChatPane {
                     label,
                     opened,
                 },
+                at,
             ),
             News::FilesListed { session, files } => vec![Out::FilesListed { session, files }],
             News::Dropped { text, files } => vec![Out::Dropped { text, files }],

@@ -194,10 +194,10 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
         app.focus = Focus::Claude;
-        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickChip { label, at: app.now.instant });
+        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickChip { label });
     }
     if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickMessage { content, at: app.now.instant });
+        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickMessage { content });
     }
     if p.on(&Target::DocLine) {
         return tools::doc_msg(app, cmds, true);
