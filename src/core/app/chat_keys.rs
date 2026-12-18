@@ -136,26 +136,27 @@ pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) {
-    use crate::core::chat_input::EditOut;
+    use core_agent::Out;
     let session = side_info::input_slot(app);
     let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
-    let outs = outs.into_iter().filter_map(|o| if let core_agent::Out::Edit { out, .. } = o { Some(out) } else { None });
-    for out in outs.collect::<Vec<_>>() {
+    for out in outs {
         match out {
-            EditOut::Paste => {
+            Out::EditPaste => {
                 app.held.update(held::Ask::Hold(app.now.instant));
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
-            EditOut::Templates => at_keys::pick_template(app, cmds),
-            EditOut::Below => tools::enter(app, cmds),
-            EditOut::Copy(text) => cmds.copy(text),
+            Out::EditTemplates => at_keys::pick_template(app, cmds),
+            Out::EditBelow => tools::enter(app, cmds),
+            Out::EditCopy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            EditOut::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
-            EditOut::Send => {
+            Out::EditSend if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
+            Out::EditSend => {
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);
             }
+            // An edit tells nothing else.
+            _ => {}
         }
     }
 }

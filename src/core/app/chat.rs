@@ -1,7 +1,7 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held};
 use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
-use crate::core::app::{ComposerMsg, ComposerOut, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
+use crate::core::app::{ComposerMsg, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io;
 use crate::keys::{ChatAct, Pane};
@@ -254,7 +254,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     // The choice of the open document in this input goes with the question, also to a side chat or
     // a fork (TOOLS-3).
     let with_doc = tools::chosen(app);
-    let Some(q) = input(app, cmds, ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let ComposerOut::Question(v) = o { Some(Question { with_doc, ..v }) } else { None }) else { return };
+    let Some(q) = input(app, cmds, ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let agent::Out::InputQuestion(v) = o { Some(Question { with_doc, ..v }) } else { None }) else { return };
     if !app.agent.link_view().images && info::composer(app).sends_image() {
         info::flash(app, format!("{} takes no images here: they go as file links", info::agent_label(app)));
     }
@@ -276,7 +276,7 @@ fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {
 }
 
 /// A message of the chat input of the active agent session; its outs come back to the caller.
-pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec<ComposerOut> {
+pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec<agent::Out> {
     let session = side_info::input_slot(app);
     input_of(app, cmds, session, msg)
 }
@@ -284,14 +284,13 @@ pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec
 /// A message of the chat input of agent session `session`; its outs come back to the caller. The
 /// agent group lifts the list of the files for the suggestions, which the runtime gives, as its
 /// command (COMP-6).
-pub(crate) fn input_of(app: &mut App, cmds: &mut Commands, session: usize, msg: ComposerMsg) -> Vec<ComposerOut> {
-    let outs = events::agent_update(app, cmds, agent::Msg::input(session, msg));
-    outs.into_iter().filter_map(|o| if let agent::Out::Input { out, .. } = o { Some(out) } else { None }).collect()
+pub(crate) fn input_of(app: &mut App, cmds: &mut Commands, session: usize, msg: ComposerMsg) -> Vec<agent::Out> {
+    events::agent_update(app, cmds, agent::Msg::input(session, msg))
 }
 
 /// The label that a chip got, from the outs of the chat input.
-pub(crate) fn label_of(outs: Vec<ComposerOut>) -> String {
-    outs.into_iter().find_map(|o| if let ComposerOut::Label(l) = o { Some(l) } else { None }).unwrap_or_default()
+pub(crate) fn label_of(outs: Vec<agent::Out>) -> String {
+    outs.into_iter().find_map(|o| if let agent::Out::InputLabel(l) = o { Some(l) } else { None }).unwrap_or_default()
 }
 
 // The outs of the chat input that the other modules of the root wait for: only this module reads
@@ -299,47 +298,47 @@ pub(crate) fn label_of(outs: Vec<ComposerOut>) -> String {
 
 /// What a key did in the file suggestions of the active input; `take`: the key of the next pane.
 pub(crate) fn at_key(app: &mut App, cmds: &mut Commands, key: KeyEvent, act: Option<ChatAct>, take: bool) -> AtKey {
-    input(app, cmds, ComposerMsg::KeyAt { key, act, take }).into_iter().find_map(|o| if let ComposerOut::At(v) = o { Some(v) } else { None }).unwrap_or(AtKey::Unused)
+    input(app, cmds, ComposerMsg::KeyAt { key, act, take }).into_iter().find_map(|o| if let agent::Out::InputAt(v) = o { Some(v) } else { None }).unwrap_or(AtKey::Unused)
 }
 
 /// Whether the slash commands of the active input took the key; `take`: the key of the next pane.
 pub(crate) fn slash_key(app: &mut App, cmds: &mut Commands, key: KeyEvent, act: Option<ChatAct>, take: bool) -> bool {
-    input(app, cmds, ComposerMsg::KeySlash { key, act, take }).iter().any(|o| matches!(o, ComposerOut::Slash))
+    input(app, cmds, ComposerMsg::KeySlash { key, act, take }).iter().any(|o| matches!(o, agent::Out::InputSlash))
 }
 
 /// Whether the date selector of the active input took the key (TEXT-16, TEXT-17).
 pub(crate) fn date_key(app: &mut App, cmds: &mut Commands, key: DateKey) -> bool {
-    input(app, cmds, ComposerMsg::Date(key)).iter().any(|o| matches!(o, ComposerOut::Took))
+    input(app, cmds, ComposerMsg::Date(key)).iter().any(|o| matches!(o, agent::Out::InputTook))
 }
 
 /// The selected text of the active input, copied, and cut with `cut` (PANES-37).
 pub(crate) fn selected(app: &mut App, cmds: &mut Commands, cut: bool) -> Option<String> {
-    input(app, cmds, ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let ComposerOut::Copied(t) = o { Some(t) } else { None })
+    input(app, cmds, ComposerMsg::Selected { cut }).into_iter().find_map(|o| if let agent::Out::InputCopied(t) = o { Some(t) } else { None })
 }
 
 /// The next pick of `n` in the active input.
 pub(crate) fn next_pick(app: &mut App, cmds: &mut Commands, n: usize) -> usize {
-    input(app, cmds, ComposerMsg::NextPick(n)).into_iter().find_map(|o| if let ComposerOut::Pick(v) = o { Some(v) } else { None }).unwrap_or(0)
+    input(app, cmds, ComposerMsg::NextPick(n)).into_iter().find_map(|o| if let agent::Out::InputPick(v) = o { Some(v) } else { None }).unwrap_or(0)
 }
 
 /// The text that leaves the active input.
 pub(crate) fn take_text(app: &mut App, cmds: &mut Commands) -> String {
-    input(app, cmds, ComposerMsg::TakeText).into_iter().find_map(|o| if let ComposerOut::Text(v) = o { Some(v) } else { None }).unwrap_or_default()
+    input(app, cmds, ComposerMsg::TakeText).into_iter().find_map(|o| if let agent::Out::InputText(v) = o { Some(v) } else { None }).unwrap_or_default()
 }
 
 /// The context of the next question, which leaves the active input.
 pub(crate) fn take_context(app: &mut App, cmds: &mut Commands) -> Option<String> {
-    input(app, cmds, ComposerMsg::TakeContext).into_iter().find_map(|o| if let ComposerOut::Context(v) = o { Some(v) } else { None }).flatten()
+    input(app, cmds, ComposerMsg::TakeContext).into_iter().find_map(|o| if let agent::Out::InputContext(v) = o { Some(v) } else { None }).flatten()
 }
 
 /// The files and images that leave the active input.
 pub(crate) fn take_attach(app: &mut App, cmds: &mut Commands) -> Vec<Attachment> {
-    input(app, cmds, ComposerMsg::TakeAttach).into_iter().find_map(|o| if let ComposerOut::Attach(v) = o { Some(v) } else { None }).unwrap_or_default()
+    input(app, cmds, ComposerMsg::TakeAttach).into_iter().find_map(|o| if let agent::Out::InputAttach(v) = o { Some(v) } else { None }).unwrap_or_default()
 }
 
 /// The message for Claude Code and its chips, which leave the input of slot `slot`.
 pub(crate) fn take_message(app: &mut App, cmds: &mut Commands, slot: usize) -> Option<(String, Vec<Chip>)> {
-    input_of(app, cmds, slot, ComposerMsg::TakeMessage).into_iter().find_map(|o| if let ComposerOut::Message(q, chips) = o { Some((q, chips)) } else { None })
+    input_of(app, cmds, slot, ComposerMsg::TakeMessage).into_iter().find_map(|o| if let agent::Out::InputMessage(q, chips) = o { Some((q, chips)) } else { None })
 }
 
 #[path = "chat_prompt.rs"]

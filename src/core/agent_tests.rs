@@ -844,3 +844,32 @@ fn the_decision_of_the_quit_goes_up_to_the_root() {
         "{out:?}"
     );
 }
+
+// COMP-3, COMP-4 (#310): the group lifts what the chat input and its edits tell into its own outs,
+// each with the plain value that the root needs, and no out of the input is left for the root to
+// name.
+#[test]
+fn the_group_lifts_the_outs_of_the_chat_input() {
+    use crate::core::chat_input::EditMsg;
+    use crate::keys::ChatAct;
+    let mut g = Agent::default();
+    let typed = g.update(
+        Msg::input(0, ComposerMsg::TypeStr("a".into())),
+        testing::now(),
+    );
+    assert!(typed.is_empty(), "{typed:?}");
+    let pick = g.update(Msg::input(0, ComposerMsg::NextPick(0)), testing::now());
+    assert!(matches!(&pick[..], [Out::InputPick(_)]), "{pick:?}");
+    let paste = EditMsg::Act {
+        act: ChatAct::Paste,
+        width: 40,
+        history: Vec::new(),
+    };
+    let pasted = g.update(Msg::edit(0, paste), testing::now());
+    assert!(matches!(&pasted[..], [Out::EditPaste]), "{pasted:?}");
+    let text = g.update(Msg::input(0, ComposerMsg::TakeText), testing::now());
+    assert!(
+        matches!(&text[..], [Out::InputText(t)] if t == "a"),
+        "{text:?}"
+    );
+}

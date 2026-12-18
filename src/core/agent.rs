@@ -21,9 +21,11 @@ use crate::core::shared::session::Message;
 use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
 use crate::core::images::ImageNames;
 use crate::core::link::AgentLink;
-use crate::core::chat_input::{ChatPane, ComposerMsg, ComposerOut, EditMsg, EditOut, window};
-use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
-use crate::core::shared::{At, Ticket};
+use crate::core::chat_input::{AtKey, ChatPane, ComposerMsg, EditMsg, window};
+use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::shared::agent::Attachment;
+use crate::core::shared::question::Question;
+use crate::core::shared::{At, Chip, Ticket};
 use crate::core::jobs::Jobs;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
@@ -158,8 +160,29 @@ pub enum Out {
     SideDirty { dirty: Option<PathBuf>, ticket: u64 },
     SideOutside { key: String, request: u64, title: String, choices: Vec<(String, String)> },
     SideFailed { ticket: u64 },
-    Input { session: usize, out: ComposerOut },
-    Edit { session: usize, out: EditOut },
+    /// What the chat input tells the caller of its message, each as the plain value that the
+    /// caller needs (COMP-3): the label that a chip got, the text, the next pick, what a key did
+    /// in the file suggestions, whether the slash commands or the date selector took the key, the
+    /// question, the message with its chips, the context, the files and images, and the text
+    /// that a copy takes.
+    InputLabel(String),
+    InputText(String),
+    InputPick(usize),
+    InputAt(AtKey),
+    InputSlash,
+    InputQuestion(Question),
+    InputMessage(String, Vec<Chip>),
+    InputContext(Option<String>),
+    InputAttach(Vec<Attachment>),
+    InputCopied(String),
+    InputTook,
+    /// What the edits of the chat input tell the root: read the clipboard into the input, add a
+    /// template, copy a text, send the input, and the cursor goes below the last row.
+    EditPaste,
+    EditTemplates,
+    EditCopy(String),
+    EditSend,
+    EditBelow,
     /// A line of the chip window of a chat input for the status bar, as it is.
     ChipFlash(String),
     /// The open of the file of a chip of the input of slot `session` with this ticket is old
@@ -191,20 +214,6 @@ pub enum Out {
     Ask(Cmd),
     /// What the group heard from the agent that the root does with the data of the root (COMP-3).
     Heard(Heard),
-}
-
-/// What the chat pane tells: a command goes on to the root as a command of the group.
-fn chat_said(o: ChatOut) -> Out {
-    match o {
-        ChatOut::Input { session, out } => Out::Input { session, out },
-        ChatOut::Edit { session, out } => Out::Edit { session, out },
-        ChatOut::Flash(text) => Out::ChipFlash(text),
-        ChatOut::Cancel { session, ticket } => Out::ChipCancel { session, ticket },
-        ChatOut::Do(cmd) => Out::Ask(Cmd::ChatInput(cmd)),
-        ChatOut::FilesListed { session, files } => Out::FilesListed { session, files },
-        ChatOut::Dropped { text, files } => Out::Dropped { text, files },
-        ChatOut::Due => Out::DraftsDue,
-    }
 }
 
 /// What the terminals say, as the out of the group that names its kind.
@@ -318,7 +327,7 @@ impl Agent {
     /// A message of the chat pane: what the inputs tell goes to the root, and a command of
     /// theirs goes up as a command of the group (COMP-6).
     fn chat_msg(&mut self, msg: ChatMsg, at: At, out: &mut Vec<Out>) {
-        out.extend(self.chat.update(msg, at).into_iter().map(chat_said));
+        out.extend(self.chat.update(msg, at).into_iter().filter_map(lift::chat_said));
     }
 
     /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes

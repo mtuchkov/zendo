@@ -81,14 +81,14 @@ digraph app_top {
   "board" -> "procs" [label="1"];
   "board" -> "text" [label="3"];
   "core/agent" -> "core/board_link" [label="7"];
-  "core/agent" -> "core/chat_input" [label="12"];
+  "core/agent" -> "core/chat_input" [label="13"];
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="5"];
   "core/agent" -> "core/jobs" [label="6"];
   "core/agent" -> "core/link" [label="10"];
   "core/agent" -> "core/names" [label="3"];
   "core/agent" -> "core/root" [label="6"];
-  "core/agent" -> "core/shared" [label="22"];
+  "core/agent" -> "core/shared" [label="25"];
   "core/agent" -> "core/side_chats" [label="10"];
   "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="3"];
@@ -147,7 +147,7 @@ digraph app_top {
   "core/root" -> "core/background" [label="16"];
   "core/root" -> "core/base_pick" [label="10"];
   "core/root" -> "core/board_link" [label="9"];
-  "core/root" -> "core/chat_input" [label="33"];
+  "core/root" -> "core/chat_input" [label="31"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/conflicts" [label="5"];
   "core/root" -> "core/copies" [label="5"];
