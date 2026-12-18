@@ -2155,3 +2155,51 @@ fn the_tree_follows_the_moves_and_the_folders_of_the_library() {
     );
     assert_eq!(app.docs.tree_view().view, tree::View::Text);
 }
+
+// DOC-1: `an_edit_changes_the_text_and_its_version`: a typed char changes the text and gives it a
+// new version; the draws change neither.
+#[test]
+fn an_edit_changes_the_text_and_its_version() {
+    use crate::core::app::query;
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    let mut app = tests::app();
+    let at = testing::now();
+    let mut cmds = Commands::default();
+    let note = docs::Msg::Editor(editor::Msg::StartOn {
+        text: "# A\n\nText.".into(),
+        path: "/r/a.md".into(),
+    });
+    files_apply::docs_msg(&mut app, &mut cmds, note);
+    files_apply::docs_msg(
+        &mut app,
+        &mut cmds,
+        docs::Msg::Editor(editor::Msg::Mode(editor::Mode::Write)),
+    );
+    let before = query::docs(&app).writer().editor().version();
+    step::update(
+        &mut app,
+        Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
+        at,
+    );
+    let (text, version) = (
+        query::docs(&app).writer().editor().text(),
+        query::docs(&app).writer().editor().version(),
+    );
+    assert!(
+        text.contains('x') && version > before,
+        "{text:?} {before} {version}"
+    );
+    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
+    for _ in 0..2 {
+        term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none())))
+            .unwrap();
+    }
+    assert_eq!(
+        (
+            query::docs(&app).writer().editor().text(),
+            query::docs(&app).writer().editor().version()
+        ),
+        (text, version),
+        "the draws change nothing"
+    );
+}

@@ -15,7 +15,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_components_without_shape` | 22 |
 | `tea_edges_past_the_parent` | 171 |
 | `tea_flat_messages` | 27 |
-| `tea_components_without_alone_test` | 5 |
+| `tea_components_without_alone_test` | 4 |
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `governance_exceptions` | 99 |
@@ -3314,7 +3314,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 - `core/agent` (names `core::app::chat_view::msg::Msg`, `core::app::jobs::RecapJob`, `core::recaps::Cmd`, `core::recaps::Msg`, `core::recaps::News`)
 - `core/docs` (names `core::app::task::Task`)
-- `core/editor` (names `core::app::commands::Commands`, `core::app::msg::Msg`, `core::docs::Msg`)
 - `core/jobs` (names `core::app::jobs::RecapJob`)
 - `core/root` (names `core::board_link::msg::Msg`, `core::chat_input::cmd::Cmd`, `core::chat_input::cmd::News`, `core::chat_input::composer::chip_view::ChipView`, `core::chat_input::composer::chip_view::chip_rows::ChipMove`, `core::chat_input::composer_msg::Msg`, `core::chat_input::pane::Msg`, `core::chat_input::window::Msg`, `core::conflicts::Cmd`, `core::conflicts::Found`, `core::conflicts::Msg`, `core::conflicts::News`, `core::conflicts::Side`, `core::conflicts::Version`, `core::conflicts::Versions`, `core::editor::Cmd`, `core::editor::Msg`, `core::editor::News`, `core::editor::Out`, `core::editor::kinds::Mode`, `core::editor::writer::pass::Pass`, `core::find::cmd::Cmd`, `core::find::cmd::WorkerCmd`, `core::find::msg::Out`, `core::hold::Msg`, `core::images::Msg`, `core::jobs::Msg`, `core::jobs::Out`, `core::library::msg::Cmd`, `core::library::msg::Msg`, `core::library::msg::News`, `core::library::out::Out`, `core::library::worktree::TreeAct`, `core::link::Msg`, `core::link::cmd::Cmd`, `core::link::cmd::News`, `core::side_chats::Msg`, `core::side_chats::forks::Cmd`, `core::side_chats::forks::Told`, `core::tabs::Cmd`, `core::tabs::Msg`, `core::tabs::SessionMsg`, `core::tabs::whose::Files`, `core::tabs::whose::Msg`, `core::tabs::whose::Whose`, `core::terms_io::Msg`, `core::terms_io::News`, `core::terms_io::TermCmd`, `core::transcript::Msg`, `core::transcript::ask::Choice`, `core::transcript::frozen::Frozen`, `core::transcript::frozen::Msg`, `core::transcript::laid::Laid`, `core::transcript::laid::Work`, `core::transcript::thread::Thread`, `core::transcript::threads::Threads`, `core::tree::msg::Msg`, `core::work::msg::Cmd`, `core::work::msg::Msg`, `core::work::msg::News`, `core::writes::msg::Cmd`, `core::writes::msg::News`)
 
