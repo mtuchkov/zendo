@@ -1,6 +1,6 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Cmd, Msg, Out, Start};
+use super::{Agent, Cmd, InputOut, Msg, Out, Start};
 use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
 use crate::core::shared::Programs;
@@ -859,17 +859,23 @@ fn the_group_lifts_the_outs_of_the_chat_input() {
     );
     assert!(typed.is_empty(), "{typed:?}");
     let pick = g.update(Msg::input(0, ComposerMsg::NextPick(0)), testing::now());
-    assert!(matches!(&pick[..], [Out::InputPick(_)]), "{pick:?}");
+    assert!(
+        matches!(&pick[..], [Out::Chat(InputOut::Pick(_))]),
+        "{pick:?}"
+    );
     let paste = EditMsg::Act {
         act: ChatAct::Paste,
         width: 40,
         history: Vec::new(),
     };
     let pasted = g.update(Msg::edit(0, paste), testing::now());
-    assert!(matches!(&pasted[..], [Out::EditPaste]), "{pasted:?}");
+    assert!(
+        matches!(&pasted[..], [Out::Chat(InputOut::Paste)]),
+        "{pasted:?}"
+    );
     let text = g.update(Msg::input(0, ComposerMsg::TakeText), testing::now());
     assert!(
-        matches!(&text[..], [Out::InputText(t)] if t == "a"),
+        matches!(&text[..], [Out::Chat(InputOut::Text(t))] if t == "a"),
         "{text:?}"
     );
 }

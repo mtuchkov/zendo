@@ -141,7 +141,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="21"];
   "core/reviews" -> "core/shared" [label="1"];
-  "core/root" -> "core/agent" [label="130"];
+  "core/root" -> "core/agent" [label="132"];
   "core/root" -> "core/agent_log" [label="6"];
   "core/root" -> "core/attention" [label="14"];
   "core/root" -> "core/background" [label="16"];

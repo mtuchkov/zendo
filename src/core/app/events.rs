@@ -90,9 +90,8 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::SideFailed { ticket } => super::forks::question_failed(app, cmds, ticket),
             // The callers of the side chats read these (`side_chat::sides_msg`).
             AgentOut::SideOpened { .. } | AgentOut::SideTells(_) | AgentOut::SidePending(_) | AgentOut::SideBoundary(_) | AgentOut::SideRefork(_) | AgentOut::SideAgain => {}
-            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`).
-            AgentOut::InputLabel(_) | AgentOut::InputText(_) | AgentOut::InputPick(_) | AgentOut::InputAt(_) | AgentOut::InputSlash | AgentOut::InputQuestion(_) | AgentOut::InputMessage(..) | AgentOut::InputContext(_) | AgentOut::InputAttach(_) | AgentOut::InputCopied(_) | AgentOut::InputTook => {}
-            AgentOut::EditPaste | AgentOut::EditTemplates | AgentOut::EditCopy(_) | AgentOut::EditSend | AgentOut::EditBelow => {}
+            // The callers of the chat input read its outs (`chat::input`, `chat_input_msg`).
+            AgentOut::Chat(_) => {}
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
             AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),

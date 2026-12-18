@@ -89,6 +89,32 @@ pub enum Msg {
     QuestionNotSent { key: String, why: String },
 }
 
+/// What the chat input tells the caller of its message, each as the plain value that the caller
+/// needs (COMP-3): the label that a chip got, the text, the next pick, what a key did in the file
+/// suggestions, whether the slash commands or the date selector took the key, the question, the
+/// message with its chips, the context, the files and images, and the text that a copy takes; and
+/// what its edits tell: read the clipboard into the input, add a template, copy a text, send the
+/// input, and the cursor goes below the last row.
+#[derive(Debug)]
+pub enum InputOut {
+    Label(String),
+    Text(String),
+    Pick(usize),
+    At(AtKey),
+    Slash,
+    Question(Question),
+    Message(String, Vec<Chip>),
+    Context(Option<String>),
+    Attach(Vec<Attachment>),
+    Copied(String),
+    Took,
+    Paste,
+    Templates,
+    Copy(String),
+    Send,
+    Below,
+}
+
 /// What the agent group tells the root.
 #[derive(Debug)]
 pub enum Out {
@@ -160,29 +186,8 @@ pub enum Out {
     SideDirty { dirty: Option<PathBuf>, ticket: u64 },
     SideOutside { key: String, request: u64, title: String, choices: Vec<(String, String)> },
     SideFailed { ticket: u64 },
-    /// What the chat input tells the caller of its message, each as the plain value that the
-    /// caller needs (COMP-3): the label that a chip got, the text, the next pick, what a key did
-    /// in the file suggestions, whether the slash commands or the date selector took the key, the
-    /// question, the message with its chips, the context, the files and images, and the text
-    /// that a copy takes.
-    InputLabel(String),
-    InputText(String),
-    InputPick(usize),
-    InputAt(AtKey),
-    InputSlash,
-    InputQuestion(Question),
-    InputMessage(String, Vec<Chip>),
-    InputContext(Option<String>),
-    InputAttach(Vec<Attachment>),
-    InputCopied(String),
-    InputTook,
-    /// What the edits of the chat input tell the root: read the clipboard into the input, add a
-    /// template, copy a text, send the input, and the cursor goes below the last row.
-    EditPaste,
-    EditTemplates,
-    EditCopy(String),
-    EditSend,
-    EditBelow,
+    /// What the chat input and its edits tell the caller of their message (COMP-3).
+    Chat(InputOut),
     /// A line of the chip window of a chat input for the status bar, as it is.
     ChipFlash(String),
     /// The open of the file of a chip of the input of slot `session` with this ticket is old

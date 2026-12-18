@@ -1,6 +1,6 @@
 //! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
 //! COMP-7): the group keeps what is its own and tells the root only what the root does.
-use super::{Agent, ChatMsg, Cmd, Msg, Out, session_of};
+use super::{Agent, ChatMsg, Cmd, InputOut, Msg, Out, session_of};
 use crate::core::app;
 use crate::core::board_link::{self, BOARD_REQUEST};
 use crate::core::chat_input::ComposerMsg;
@@ -27,17 +27,17 @@ pub(super) fn chat_said(o: ChatOut) -> Option<Out> {
 /// What the chat input tells, as the out of the group that names its kind.
 fn input_said(out: ComposerOut) -> Option<Out> {
     Some(match out {
-        ComposerOut::Label(label) => Out::InputLabel(label),
-        ComposerOut::Text(text) => Out::InputText(text),
-        ComposerOut::Pick(pick) => Out::InputPick(pick),
-        ComposerOut::At(key) => Out::InputAt(key),
-        ComposerOut::Slash => Out::InputSlash,
-        ComposerOut::Question(question) => Out::InputQuestion(question),
-        ComposerOut::Message(text, chips) => Out::InputMessage(text, chips),
-        ComposerOut::Context(context) => Out::InputContext(context),
-        ComposerOut::Attach(attach) => Out::InputAttach(attach),
-        ComposerOut::Copied(text) => Out::InputCopied(text),
-        ComposerOut::Took => Out::InputTook,
+        ComposerOut::Label(label) => Out::Chat(InputOut::Label(label)),
+        ComposerOut::Text(text) => Out::Chat(InputOut::Text(text)),
+        ComposerOut::Pick(pick) => Out::Chat(InputOut::Pick(pick)),
+        ComposerOut::At(key) => Out::Chat(InputOut::At(key)),
+        ComposerOut::Slash => Out::Chat(InputOut::Slash),
+        ComposerOut::Question(question) => Out::Chat(InputOut::Question(question)),
+        ComposerOut::Message(text, chips) => Out::Chat(InputOut::Message(text, chips)),
+        ComposerOut::Context(context) => Out::Chat(InputOut::Context(context)),
+        ComposerOut::Attach(attach) => Out::Chat(InputOut::Attach(attach)),
+        ComposerOut::Copied(text) => Out::Chat(InputOut::Copied(text)),
+        ComposerOut::Took => Out::Chat(InputOut::Took),
         // The pane lifts the list of the files as its command: it tells the group nothing.
         ComposerOut::ListFiles => return None,
     })
@@ -46,11 +46,11 @@ fn input_said(out: ComposerOut) -> Option<Out> {
 /// What the edits of the chat input tell, as the out of the group that names its kind.
 fn edit_said(out: EditOut) -> Out {
     match out {
-        EditOut::Paste => Out::EditPaste,
-        EditOut::Templates => Out::EditTemplates,
-        EditOut::Copy(text) => Out::EditCopy(text),
-        EditOut::Send => Out::EditSend,
-        EditOut::Below => Out::EditBelow,
+        EditOut::Paste => Out::Chat(InputOut::Paste),
+        EditOut::Templates => Out::Chat(InputOut::Templates),
+        EditOut::Copy(text) => Out::Chat(InputOut::Copy(text)),
+        EditOut::Send => Out::Chat(InputOut::Send),
+        EditOut::Below => Out::Chat(InputOut::Below),
     }
 }
 
@@ -208,81 +208,6 @@ impl Agent {
             }),
             // The news of a thread whose late turn the chat ended is for the group alone.
             T::Late(_) => {}
-        }
-    }
-}
-
-impl Out {
-    /// The out comes from the chat input or its edits. The match lists each out, so that a new
-    /// out of the group fails to compile here until it is placed.
-    pub fn is_chat_input(&self) -> bool {
-        match self {
-            Out::InputLabel(..)
-            | Out::InputText(..)
-            | Out::InputPick(..)
-            | Out::InputAt(..)
-            | Out::InputSlash
-            | Out::InputQuestion(..)
-            | Out::InputMessage(..)
-            | Out::InputContext(..)
-            | Out::InputAttach(..)
-            | Out::InputCopied(..)
-            | Out::InputTook
-            | Out::EditPaste
-            | Out::EditTemplates
-            | Out::EditCopy(..)
-            | Out::EditSend
-            | Out::EditBelow => true,
-            Out::Flash(..)
-            | Out::KeepSession(..)
-            | Out::Dispatch { .. }
-            | Out::Queued { .. }
-            | Out::Unsent { .. }
-            | Out::OpenSession(..)
-            | Out::CliAnswered(..)
-            | Out::OpenStepFile { .. }
-            | Out::TurnEnded { .. }
-            | Out::Reload
-            | Out::StartCli { .. }
-            | Out::Board(..)
-            | Out::Names(..)
-            | Out::Titles(..)
-            | Out::View(..)
-            | Out::OpenTerminal(..)
-            | Out::ThenPut { .. }
-            | Out::ShowSession(..)
-            | Out::ThenFull(..)
-            | Out::TermFlash(..)
-            | Out::CliEnded(..)
-            | Out::CliFinished(..)
-            | Out::CliMessage(..)
-            | Out::CliFailed { .. }
-            | Out::QuitReady(..)
-            | Out::QuitStops(..)
-            | Out::ForkSlot(..)
-            | Out::Jobs(..)
-            | Out::SideOpened { .. }
-            | Out::SideTells(..)
-            | Out::SidePending(..)
-            | Out::SideBoundary(..)
-            | Out::SideRefork(..)
-            | Out::SideAgain
-            | Out::SideNumber { .. }
-            | Out::SideDirty { .. }
-            | Out::SideOutside { .. }
-            | Out::SideFailed { .. }
-            | Out::ChipFlash(..)
-            | Out::ChipCancel { .. }
-            | Out::FilesListed { .. }
-            | Out::Dropped { .. }
-            | Out::DraftsDue
-            | Out::LinkAsk(..)
-            | Out::Hints(..)
-            | Out::Named { .. }
-            | Out::Titled { .. }
-            | Out::TermsAsk(..)
-            | Out::Ask(..)
-            | Out::Heard(..) => false,
         }
     }
 }

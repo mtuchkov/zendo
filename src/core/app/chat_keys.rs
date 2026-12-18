@@ -136,29 +136,28 @@ pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) {
-    use core_agent::Out;
+    use core_agent::{InputOut, Out};
     let session = side_info::input_slot(app);
     let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
-    for out in outs {
+    let outs = outs.into_iter().filter_map(|o| if let Out::Chat(out) = o { Some(out) } else { None });
+    for out in outs.collect::<Vec<_>>() {
         match out {
-            Out::EditPaste => {
+            InputOut::Paste => {
                 app.held.update(held::Ask::Hold(app.now.instant));
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
-            Out::EditTemplates => at_keys::pick_template(app, cmds),
-            Out::EditBelow => tools::enter(app, cmds),
-            Out::EditCopy(text) => cmds.copy(text),
+            InputOut::Templates => at_keys::pick_template(app, cmds),
+            InputOut::Below => tools::enter(app, cmds),
+            InputOut::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            Out::EditSend if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
-            Out::EditSend => {
+            InputOut::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
+            InputOut::Send => {
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);
             }
-            // An edit tells no answer of the input: the group names each out of the input, so that
-            // a new one fails to compile in `is_chat_input` until it is placed.
-            Out::InputLabel(_) | Out::InputText(_) | Out::InputPick(_) | Out::InputAt(_) | Out::InputSlash | Out::InputQuestion(_) | Out::InputMessage(..) | Out::InputContext(_) | Out::InputAttach(_) | Out::InputCopied(_) | Out::InputTook => {}
-            other => debug_assert!(!other.is_chat_input(), "an out of the chat input is not handled: {other:?}"),
+            // An edit tells no answer of the input.
+            InputOut::Label(_) | InputOut::Text(_) | InputOut::Pick(_) | InputOut::At(_) | InputOut::Slash | InputOut::Question(_) | InputOut::Message(..) | InputOut::Context(_) | InputOut::Attach(_) | InputOut::Copied(_) | InputOut::Took => {}
         }
     }
 }
