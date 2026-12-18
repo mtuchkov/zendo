@@ -155,7 +155,7 @@ digraph app_top {
   "core/root" -> "core/editor" [label="145"];
   "core/root" -> "core/ending" [label="6"];
   "core/root" -> "core/find" [label="3"];
-  "core/root" -> "core/fonts" [label="12"];
+  "core/root" -> "core/fonts" [label="11"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
   "core/root" -> "core/jobs" [label="13"];
@@ -169,7 +169,7 @@ digraph app_top {
   "core/root" -> "core/music" [label="11"];
   "core/root" -> "core/names" [label="3"];
   "core/root" -> "core/nav" [label="27"];
-  "core/root" -> "core/picker" [label="25"];
+  "core/root" -> "core/picker" [label="28"];
   "core/root" -> "core/pointer" [label="17"];
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="19"];

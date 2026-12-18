@@ -502,6 +502,7 @@ digraph app {
   subgraph "cluster_core::app::modes" {
     label="core::app::modes";
     "core::app::modes::fn" [label="fn", shape=note];
+    "core::app::modes::Route" [label="Route"];
   }
   subgraph "cluster_core::app::mouse" {
     label="core::app::mouse";
@@ -1446,6 +1447,8 @@ digraph app {
     "core::picker::ThemePicker" [label="ThemePicker"];
     "core::picker::Shown" [label="Shown"];
     "core::picker::Msg" [label="Msg"];
+    "core::picker::Key" [label="Key"];
+    "core::picker::Hit" [label="Hit"];
     "core::picker::Out" [label="Out"];
   }
   subgraph "cluster_core::pointer" {
@@ -5688,11 +5691,10 @@ digraph app {
   "core::app::fonts::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::fonts::fn" -> "core::app::App" [label="reads"];
   "core::app::fonts::fn" -> "core::app::App" [label="uses"];
-  "core::app::fonts::fn" -> "core::app::target::Target" [label="uses"];
-  "core::app::fonts::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::fonts::fn" -> "core::fonts::Key" [label="uses"];
   "core::app::fonts::fn" -> "core::fonts::Msg" [label="uses"];
   "core::app::fonts::fn" -> "core::fonts::Out" [label="uses"];
+  "core::app::fonts::fn" -> "core::picker::Key" [label="uses"];
   "core::app::forks::io::Then" -> "core::app::forks::io::fn" [label="uses"];
   "core::app::forks::io::Then" -> "core::app::App" [label="uses"];
   "core::app::forks::io::Then" -> "core::shared::question::Question" [label="has"];
@@ -5889,6 +5891,7 @@ digraph app {
   "core::app::input::fn" -> "core::app::App" [label="reads"];
   "core::app::input::fn" -> "core::app::App" [label="uses"];
   "core::app::input::fn" -> "core::app::modes::fn" [label="uses"];
+  "core::app::input::fn" -> "core::app::modes::Route" [label="uses"];
   "core::app::input::fn" -> "core::app::mouse::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::music::fn" [label="uses"];
   "core::app::input::fn" -> "core::app::note_tabs::fn" [label="uses"];
@@ -6103,10 +6106,13 @@ digraph app {
   "core::app::modes::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::modes::fn" -> "core::app::App" [label="reads"];
   "core::app::modes::fn" -> "core::app::App" [label="uses"];
+  "core::app::modes::fn" -> "core::app::modes::Route" [label="uses"];
   "core::app::modes::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::modes::fn" -> "core::app::work::fn" [label="uses"];
   "core::app::modes::fn" -> "core::fonts::Msg" [label="uses"];
   "core::app::modes::fn" -> "core::picker::Msg" [label="uses"];
+  "core::app::modes::fn" -> "core::picker::Key" [label="uses"];
+  "core::app::modes::fn" -> "core::picker::Hit" [label="uses"];
   "core::app::modes::fn" -> "core::picker::Out" [label="uses"];
   "core::app::modes::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::modes::fn" -> "core::shared::Focus" [label="uses"];
@@ -6128,12 +6134,13 @@ digraph app {
   "core::app::mouse::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::float::fn" [label="uses"];
-  "core::app::mouse::fn" -> "core::app::fonts::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::input::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::jumps::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::App" [label="reads"];
   "core::app::mouse::fn" -> "core::app::App" [label="uses"];
+  "core::app::mouse::fn" -> "core::app::modes::fn" [label="uses"];
+  "core::app::mouse::fn" -> "core::app::modes::Route" [label="uses"];
   "core::app::mouse::fn" -> "core::app::mouse::buttons::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::music::fn" [label="uses"];
   "core::app::mouse::fn" -> "core::app::note_tabs::fn" [label="uses"];
@@ -6167,10 +6174,9 @@ digraph app {
   "core::app::mouse::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::mouse::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::editor::Msg" [label="uses"];
-  "core::app::mouse::fn" -> "core::fonts::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::key_seq::Msg" [label="uses"];
-  "core::app::mouse::fn" -> "core::picker::ThemePicker" [label="reads"];
+  "core::app::mouse::fn" -> "core::picker::Hit" [label="uses"];
   "core::app::mouse::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::recaps::Msg" [label="uses"];
   "core::app::mouse::fn" -> "core::shared::state::State" [label="reads"];
@@ -8821,7 +8827,12 @@ digraph app {
   "core::nav::Out" -> "core::shared::lsp::client::Kind" [label="has"];
   "core::picker::ThemePicker" -> "core::picker::Shown" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Msg" [label="uses"];
+  "core::picker::ThemePicker" -> "core::picker::Key" [label="uses"];
+  "core::picker::ThemePicker" -> "core::picker::Hit" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Out" [label="uses"];
+  "core::picker::Msg" -> "core::picker::Key" [label="has"];
+  "core::picker::Msg" -> "core::picker::Hit" [label="has"];
+  "core::picker::Out" -> "core::picker::Key" [label="has"];
   "core::pointer::msg::Msg" -> "core::pointer::msg::Context" [label="has"];
   "core::pointer::msg::Msg" -> "core::shared::Focus" [label="has"];
   "core::pointer::msg::Msg" -> "text::select::Selection" [label="has"];

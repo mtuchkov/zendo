@@ -1,7 +1,7 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Overlay, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target, overlays};
-use crate::core::{agent, docs, editor, fonts as core_fonts, jobs, key_seq, recaps, terms_io, ui};
-use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, fonts as app_fonts, input, jumps, music, note_tabs, pointer, read as app_read, rekey, selection, side_info, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
+use crate::core::{agent, docs, editor, jobs, key_seq, picker, recaps, terms_io, ui};
+use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, input, jumps, modes, music, note_tabs, pointer, read as app_read, rekey, selection, side_info, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cli::codex_keys;
 use crate::core::chat_input::window;
@@ -178,17 +178,17 @@ fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     tools::click(app, cmds, p.on(&Target::DocLine));
-    if app.picker.open() && app_fonts::click_font_list(app, cmds, p) {
-        return;
-    }
-    if app.picker.open() && p.on(&Target::FontButton) {
-        app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Open);
-        return;
-    }
+    // The open theme picker has the click first: its font list and its font button (FONT-36).
+    let held = match modes::picker_click(app, cmds, picker_hit(p)) {
+        modes::Route::Took => return,
+        route => route == modes::Route::Held,
+    };
     if super::base_pick::click(app, cmds, p) || rekey::click_key(app, cmds, p) || note_tabs::click_tab(app, cmds, p) {
         return;
     }
-    focus_pane_at(app, cmds, p);
+    if !held {
+        focus_pane_at(app, cmds, p);
+    }
     if click_button(app, cmds, p) || click_panel_button(app, cmds, p) {
         return;
     }
@@ -229,12 +229,19 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
+/// What a click hits, as far as the theme picker has to know: a font of its list, or its font
+/// button (FONT-36).
+fn picker_hit(p: &Pointed) -> picker::Hit {
+    match p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None }) {
+        Some(i) => picker::Hit::Font(i),
+        None if p.on(&Target::FontButton) => picker::Hit::Button,
+        None => picker::Hit::Else,
+    }
+}
+
 /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
 /// input, and to the transcript only for a click in it (PANES-46).
 fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    if app.picker.open() {
-        return;
-    }
     if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
         input::focus_on(app, cmds, pane);
     }

@@ -136,18 +136,25 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         count::did(app, cmds, Pane::Global, "help");
         return open_help(app, help_pane_now(app));
     }
-    if app.picker.open() {
-        // KEYMAP-3: a global key with ctrl or alt that the theme picker does not take.
-        let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-        if let Some(act) = global_of(app, &k).filter(|_| modified && app.keys.act(Pane::Theme, &k).is_none()) {
-            global_key(app, cmds, act, Pane::Global);
+    // KEYMAP-3: a global key with ctrl or alt that the theme list has no action for, and quit.
+    let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    let global = global_of(app, &k).filter(|_| modified && app.keys.act(Pane::Theme, &k).is_none());
+    let quits = app.keys.get::<GlobalAct>(&k) == Some(GlobalAct::Quit);
+    match modes::theme_key(app, cmds, &k, global.is_some() || quits) {
+        modes::Route::Unused => {}
+        modes::Route::Passed => {
+            match global {
+                Some(act) => {
+                    global_key(app, cmds, act, Pane::Global);
+                }
+                None => {
+                    count::did(app, cmds, Pane::Global, "quit");
+                    quit(app, cmds);
+                }
+            }
             return;
         }
-        if app.keys.get::<GlobalAct>(&k) == Some(GlobalAct::Quit) {
-            count::did(app, cmds, Pane::Global, "quit");
-            return quit(app, cmds);
-        }
-        return super::modes::key_theme(app, cmds, k);
+        modes::Route::Held | modes::Route::Took => return,
     }
     if info::composer(app).at().is_some() && key_pane(app) == Pane::Chat && at_keys::key_at(app, cmds, k) {
         return;
@@ -244,7 +251,9 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
     true
 }
 
-/// The pane whose keys the help shows: the pane in focus, or only the global keys.
+/// The pane whose keys the help shows: the pane in focus, or only the global keys. The read of
+/// the picker stays: f1 comes before the keys of the picker, so no key has reached it, and the
+/// picker is the owner of whether it covers the screen.
 pub(super) fn help_pane_now(app: &App) -> keys::Pane {
     if app.overlays.has(Overlay::Find) || app.picker.open() {
         return keys::Pane::Global;
