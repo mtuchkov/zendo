@@ -64,17 +64,16 @@ Plan lines with no issue (rule: no new tickets):
 - ADR 0044: fork 4-7 is closed; its 8 commits on the local branch `docs/panic-stops-zendo` are not pushed. Take them over after #188: merge into the top, check, critic, push, PR.
 - Then: the end of #187; #363 with #301; #191 cut by layer.
 
-## State of 2026-12-17, afternoon
+## State of 2026-12-17, evening
 
-Above #370 the stack holds one draft pull request per leaf ticket, each on the one before: #371 (#280, part; `Refs`), #372 (#217), #373 (#216, part; `Refs`), #374 (#250), #375 (#321), #376 (#305), #377 (#283), #378 (#275, top: `refactor/fork-edit-in-side-chats`). Each had a full check of its exact tree and critics until ACCEPT; the bodies are in `/data0/tmp/pr-*.md`, the running notes in `/data0/tmp/s4-plan-notes.md`, the epic table in `/data0/tmp/s4-table.md`.
+Above #370 the stack holds one draft pull request per leaf ticket, each on the one before: #371 (#280, part), #372 (#217), #373 (#216, part), #374 (#250), #375 (#321), #376 (#305), #377 (#283), #378 (#275), #379 (#278, part), #380 (#287, part), #381 (#316, part), #382 (#314, part), #383 (#270), #384 (#312, part), #385 (#310, part), #386 (#268, top: `refactor/hover-guards`). A part pull request names its ticket with `Refs`, and the ticket stays open. Each commit had a full check of its exact tree and critics until ACCEPT; the bodies are in `/data0/tmp/pr-*.md`, the running notes in `/data0/tmp/s4-plan-notes.md`, the epic table in `/data0/tmp/s4-table.md`. Rejected first forms are kept on the local branches `keep/305-v1` and `keep/270-v1`.
 
 Open questions for the user (asked in chat, no answer yet; defaults hold):
-- ADR 0044 (branch `fix/panic-stops-zendo`, 23fb21bf, local only): the honest form raises `graph_cross_edges` 979 → 982 (patch `/data0/tmp/s4-adr44-honest.patch`). Default: it waits.
-- #280: the two other moves raise keys (table in #371). Default: they wait, #280 stays open.
+- ADR 0044 (branch `fix/panic-stops-zendo`, 23fb21bf, local only): the honest form raises `graph_cross_edges` 979 → 982 (patch `/data0/tmp/s4-adr44-honest.patch`). Default: it waits. The move of the module of #278 (step 1b) waits for it too: it changes `src/runtime/guard.rs`, which ADR 0044 deletes.
+- The rest of the part tickets (#280, #287, #314, #316) raises a key by 1 to 3 pairs each (measured in each body); the getters `Agent::cli()` (#312) and `Agent::chat()` (#310) have about 200 sites each. Default: they wait.
 - #216: no requirement states the cut of the echo of a command that zendo sends. Default: none is added.
 
-Out of scope, no ticket: the IDs `A3R-*` and `A6W-*` name no requirement of a table (#370, #377).
-Next candidates: #268, #270, #278, #287, #290, #310, #312, #314, #316 (reads of the root; measure first, stop on a rise).
+Lessons of this round: a getter read moved into a view, a 1:1 wrapper constructor, a message that only answers "open", and a change of behavior to drop a read all hide reads from the graph; critics rejected each. Next candidate: #290 (a view of the editor and tests of the editor alone).
 
 ## What to watch
 

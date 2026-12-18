@@ -167,3 +167,56 @@ fn a_spent_pause_is_not_idle_until_the_pointer_leaves_its_name() {
     moved(&mut h, None, t0);
     assert!(h.idle());
 }
+
+// NAV-14, BUDGET-1: the hover asks where the user is only while it shows, waits for its answer, or
+// counts a pause; with nothing to follow a step costs nothing.
+#[test]
+fn a_step_asks_where_the_user_is_only_while_the_hover_is_busy() {
+    let (mut h, t0) = (Hover::default(), Instant::now());
+    let store = name(4, 12, 17);
+    assert_eq!(h.update(Msg::Step), Out::Done, "idle");
+    moved(&mut h, Some(store.clone()), t0);
+    assert_eq!(h.update(Msg::Step), Out::Locate, "a pause counts");
+    h.update(Msg::Due(t0 + PAUSE));
+    assert_eq!(h.update(Msg::Step), Out::Done, "a spent pause waits for nothing");
+    h.update(Msg::Asked { name: store.clone(), pointer: true, at: here("a.rs") });
+    assert_eq!(h.update(Msg::Step), Out::Locate, "a request waits");
+    h.update(Msg::Answer(laid(10), here("a.rs")));
+    assert_eq!(h.update(Msg::Step), Out::Locate, "a hover shows");
+    h.update(Msg::Close);
+    assert_eq!(h.update(Msg::Step), Out::Done, "closed");
+}
+
+// NAV-14, BUDGET-1: a move off the text with nothing to follow costs nothing; on the text, on the
+// hover, or with something to follow, the hover asks where the user is.
+#[test]
+fn a_move_off_the_text_with_nothing_to_follow_costs_nothing() {
+    let (mut h, t0) = (Hover::default(), Instant::now());
+    assert_eq!(h.update(Msg::Moving { text: false, over: false }), Out::Done);
+    assert_eq!(h.update(Msg::Moving { text: true, over: false }), Out::Locate);
+    assert_eq!(h.update(Msg::Moving { text: false, over: true }), Out::Locate);
+    moved(&mut h, Some(name(4, 12, 17)), t0);
+    h.update(Msg::Close);
+    assert_eq!(h.update(Msg::Moving { text: false, over: false }), Out::Locate, "a spent pause ends with the move");
+    assert_eq!(h.update(Msg::Off { over: false, now: t0 }), Out::Done);
+    assert_eq!(h.update(Msg::Moving { text: false, over: false }), Out::Done);
+}
+
+// NAV-14: every path that drops the hover that showed tells it: a move off the name, a follow of
+// another place, a close.
+#[test]
+fn each_path_that_drops_a_hover_tells_it() {
+    let (mut h, t0) = (Hover::default(), Instant::now());
+    let store = name(4, 12, 17);
+    shown(&mut h, &store, t0);
+    assert_eq!(moved(&mut h, None, t0 + PAUSE), Out::Closed { cancelled: false }, "a move off the name");
+    shown(&mut h, &store, t0);
+    assert_eq!(h.update(Msg::Off { over: false, now: t0 + PAUSE }), Out::Closed { cancelled: false }, "a move where the hover does not apply");
+    assert_eq!(h.shown(), None);
+    shown(&mut h, &store, t0);
+    assert_eq!(h.update(Msg::Follow(Here { scroll: 1, ..here("a.rs") })), Out::Closed { cancelled: false }, "a scroll");
+    shown(&mut h, &store, t0);
+    h.update(Msg::Asked { name: store.clone(), pointer: true, at: here("a.rs") });
+    assert_eq!(h.update(Msg::Follow(here("b.rs"))), Out::Closed { cancelled: true }, "another tab, with a request that waited");
+    assert_eq!(h.update(Msg::Follow(here("b.rs"))), Out::Done, "nothing was left");
+}

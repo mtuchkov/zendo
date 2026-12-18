@@ -1,5 +1,5 @@
 //! The hover in the app without a server: what closes it, and what a key does then.
-use super::{App, Commands, Focus, KeyCode, KeyEvent, Msg, Name, Pointed, PointerMsg, Region, Target, due_at, focus, follow, here, key, lay, moved, name_of, pressed, shown, update, wheel, word_at};
+use super::{App, Commands, Focus, KeyCode, KeyEvent, Msg, Name, Out, Pointed, PointerMsg, Region, Target, due_at, focus, follow, here, key, lay, moved, name_of, pressed, shown, update, wheel, word_at};
 use crate::core::app::{mouse, overlays};
 use crate::core::app::overlays::Overlay;
 use crate::core::app::target::Under;
@@ -19,6 +19,11 @@ fn ev(code: KeyCode) -> KeyEvent {
 fn pointed(kind: MouseEventKind, targets: &[Target]) -> Pointed {
     let under = targets.iter().map(|target| Under { target: target.clone(), x: 1, y: 1, width: 30, height: 8 }).collect();
     Pointed { kind, mods: KeyModifiers::NONE, under, moved: (0, 0) }
+}
+
+/// The hover waits for something: a step would ask where the user is.
+fn step_asks_where(app: &mut App) -> bool {
+    update(app, Msg::Step) == Out::Locate
 }
 
 /// An app whose hover shows for the cursor, or for the pointer.
@@ -85,11 +90,11 @@ fn without_a_server_the_hover_closes_and_a_move_asks_nothing() {
     let mut cmds = Commands::default();
     let mut app = tests::app();
     moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
-    assert!(!app.nav.hover().busy() && due_at(&app).is_none());
+    assert!(!step_asks_where(&mut app) && due_at(&app).is_none());
     let mut app = showing(false);
     app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
     follow(&mut app, &mut cmds);
-    assert!(shown(&app).is_none() && !app.nav.hover().busy());
+    assert!(shown(&app).is_none() && !step_asks_where(&mut app));
     assert!(app.pointer.view(Default::default()).sel.is_none(), "the selection went with the hover");
 }
 
@@ -135,7 +140,7 @@ fn the_hover_goes_when_the_window_loses_the_focus() {
     focus(&mut app, &mut cmds, true);
     assert!(shown(&app).is_some());
     focus(&mut app, &mut cmds, false);
-    assert!(shown(&app).is_none() && !app.nav.hover().busy());
+    assert!(shown(&app).is_none() && !step_asks_where(&mut app));
 }
 
 // NAV-13: a scroll of the hover ends a selection in it, whose cells show other text now.
@@ -171,4 +176,34 @@ fn the_name_under_a_char_starts_where_its_first_char_is() {
     assert_eq!(name_of("a + b", 0, 2, 0, 2), Some(Name { line: 0, from: 2, to: 3, row: 0, x: 2 }), "an operator is a name of one char");
     assert_eq!(name_of("a + b", 0, 1, 0, 1), None, "a space is no name");
     assert_eq!(name_of("\u{4e2d}\u{6587}ab", 0, 1, 0, 2), Some(Name { line: 0, from: 0, to: 4, row: 0, x: 0 }), "a wide char takes two cells");
+}
+
+// NAV-14, BUDGET-1: with nothing to follow a step and a move ask for no place of the user; a hover
+// that does not apply closes on a step and on a move, and the hover says what it asks for.
+#[test]
+fn a_step_and_a_move_with_nothing_to_follow_ask_for_no_place() {
+    let mut cmds = Commands::default();
+    let mut app = tests::app();
+    follow(&mut app, &mut cmds);
+    moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[]));
+    assert!(!step_asks_where(&mut app), "idle: nothing to follow");
+    let mut app = showing(true);
+    assert!(step_asks_where(&mut app), "a hover that shows asks");
+    follow(&mut app, &mut cmds);
+    assert!(shown(&app).is_none() && !step_asks_where(&mut app), "it does not apply: it closes");
+    let mut app = showing(true);
+    moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[]));
+    assert!(shown(&app).is_none(), "a move where it does not apply");
+}
+
+// NAV-13, NAV-14: a move that drops the hover ends the selection in it at once, with no step
+// between.
+#[test]
+fn a_move_that_drops_the_hover_ends_its_selection() {
+    let mut cmds = Commands::default();
+    let mut app = showing(true);
+    app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
+    moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
+    assert!(shown(&app).is_none());
+    assert!(app.pointer.view(Default::default()).sel.is_none(), "the selection went with the hover");
 }
