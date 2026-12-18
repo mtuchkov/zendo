@@ -126,8 +126,10 @@ Rules:
 - zendo shall need no utility: a program that the user must install for a feature of zendo to
   work. zendo shall do its work in its own code: for example, it shall read and parse a file
   itself, not through a program.
-- The agent shall not make zendo start a program that zendo does not start already, unless the user
-  approves that program directly. `tests/governance/external_programs.rs` checks it in `cargo test`:
+- WHEN a change makes zendo start a program that is not in the list `[external_programs]`, or
+  start a listed program from a file that is not in it, the agent shall get the approval of the
+  user first (see Auto approve for a rename). `tests/governance/external_programs.rs` checks it in
+  `cargo test`:
   a file of `src` that starts a program is in its list `[external_programs]` of
   `tests/lists-baseline.toml`, with the programs that it names and the reason.
 - An exception to a check of `tests/governance/` is a named item with its reason and one of: the
@@ -157,11 +159,26 @@ Rules:
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
+## Auto approve
+
+The agent makes these changes with no question to the user, and names each in the pull request:
+
+- a rename or a move of a file of `[external_programs]` (`tests/lists-baseline.toml`) that starts
+  the same programs: its key in the list follows the file;
+- a change of a specification that only adds or corrects a reference: a link, a source, the path
+  or the name of a test.
+
+Everything else that a rule of this file gives to the user still needs the user.
+
 ## Architecture: the core and the runtime
 
 zendo is built as a core that decides and a runtime that does
 ([ADR 0028](docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md),
 [Core and runtime](docs/zendo/internals/core-and-runtime.md)). Each change of code shall keep it.
+WHERE a decision needs the state of several components, the agent shall use a pattern of
+[Refactoring toward The Elm Architecture](docs/guides/elm-refactoring.md). Identical entities, such
+as an agent session and a fork, share their behavior
+([ADR 0046](docs/architecture/decisions/0046-identical-entities-share-their-behavior.md)).
 
 - The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
   call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`.
