@@ -2840,6 +2840,7 @@ digraph app {
   }
   subgraph "cluster_runtime::given_paths" {
     label="runtime::given_paths";
+    "runtime::given_paths::Root" [label="Root"];
     "runtime::given_paths::Given" [label="Given"];
   }
   subgraph "cluster_runtime::guard" {
@@ -11307,6 +11308,8 @@ digraph app {
   "runtime::frames::fn" -> "runtime::tty::Shared" [label="uses"];
   "runtime::frames::fn" -> "runtime::tty::Hold" [label="uses"];
   "runtime::frames::Drew" -> "runtime::frames::Written" [label="has"];
+  "runtime::given_paths::Given" -> "runtime::given_paths::Root" [label="has"];
+  "runtime::given_paths::Given" -> "runtime::given_paths::Root" [label="uses"];
   "runtime::guard::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "runtime::guard::fn" -> "core::app::cmd::SafeCmd" [label="uses"];

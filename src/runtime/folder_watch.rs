@@ -64,9 +64,11 @@ impl FolderWatch {
     pub fn follow(&mut self, folders: &[PathBuf]) {
         if self.folders != folders {
             (self.folders, self.watched, self.on) = (folders.to_vec(), Vec::new(), None);
+            self.given.clear();
         }
         if self.on.is_none() {
             self.watched.clear();
+            self.given.clear();
             self.on = self.start().map_err(|why| self.fail(format!("the folders of the documents ({why})"))).ok();
         }
         let Some((watcher, _)) = &mut self.on else { return };

@@ -28,7 +28,7 @@ fn only_a_removal_or_a_move_away_drops_the_watches() {
 // is made by the test: inotify of Linux tells the given path.
 #[test]
 fn an_event_by_the_real_path_of_a_linked_folder_tells_the_given_path() {
-    let base = test_folder::temp("zendo-tree-watcher-linked");
+    let base = test_folder::own(test_folder::temp("zendo-tree-watcher-linked"));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(base.join("real/src")).unwrap();
     symlink(base.join("real"), base.join("link")).unwrap();

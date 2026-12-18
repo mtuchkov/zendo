@@ -511,3 +511,17 @@ fn an_event_by_the_real_path_of_a_linked_folder_is_of_the_folder() {
     let Some(Told::Change { paths }) = told_of(Ok(change), &folders, &watch.given) else { panic!("a change of a file") };
     assert_eq!(paths, vec![given.join("a.md")]);
 }
+
+// FILES-101, WRITE-16 (#214): with the link and the real folder both watched (the folder of an open
+// document), an event by the real path stays by the real path, as on Linux.
+#[test]
+fn an_event_in_a_form_that_is_watched_keeps_its_form() {
+    use notify::event::CreateKind;
+    use notify::{Event, EventKind};
+    let (given, real) = linked("both-forms");
+    let mut watch = FolderWatch::default();
+    watch.follow(&[given.clone(), real.clone()]);
+    let change = Event::new(EventKind::Create(CreateKind::File)).add_path(real.join("a.md"));
+    let Some(Told::Change { paths }) = told_of(Ok(change), &[given, real.clone()], &watch.given) else { panic!("a change of a file") };
+    assert_eq!(paths, vec![real.join("a.md")]);
+}
