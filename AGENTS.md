@@ -168,8 +168,6 @@ The agent makes these changes with no question to the user, and names each in th
 - a change of a specification that only adds or corrects a reference: a link, a source, the path
   or the name of a test.
 
-Everything else that a rule of this file gives to the user still needs the user.
-
 ## Architecture: the core and the runtime
 
 zendo is built as a core that decides and a runtime that does
