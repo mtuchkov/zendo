@@ -746,7 +746,7 @@ fn the_link_starts_the_agent_for_a_title_only_when_it_serves_one() {
         "no light model answers, and the agent is not down"
     );
     assert_eq!(starts(g.update(start(), now)), 0, "it runs");
-    g.update(Msg::agent_down("gone".into()), now);
+    g.update(Msg::Link(link::Msg::Down("gone".into())), now);
     assert_eq!(starts(g.update(start(), now)), 0, "the agent is down");
 }
 

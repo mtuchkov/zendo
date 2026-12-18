@@ -5,22 +5,16 @@
 use super::{Cmd, Msg};
 use crate::core::chat_input::Msg as ChatMsg;
 use crate::core::shared::agent;
-use crate::core::shared::profile::Kind;
 use crate::core::terms_io::TermCmd;
 use crate::core::{board_link, chat_input, images, jobs, link, side_chats, terms_io};
-use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-/// What the root asks of the link and of the image names, by name: the root builds the message of
-/// the group, and the group wraps the message of the child (COMP-5).
+/// What the root asks of the link and of the image names that is a request of the group, not a
+/// message of one child (COMP-5).
 impl Msg {
-    /// A command for the agent, which goes while it runs (ADR 0008).
-    pub fn send(cmd: agent::Cmd) -> Msg {
-        Msg::Link(link::Msg::Send(cmd))
-    }
-
-    /// Start the agent process `command` in `root`, with its log in the file `log`.
+    /// Start the agent process `command` in `root`, with its log in the file `log`; the link drops
+    /// the start while the agent runs (ZENDO-2).
     pub fn start_agent(
         command: String,
         env: BTreeMap<String, String>,
@@ -32,25 +26,6 @@ impl Msg {
             env,
             root,
             log,
-        })
-    }
-
-    /// The agent process is gone, for the reason `why`.
-    pub fn agent_down(why: String) -> Msg {
-        Msg::Link(link::Msg::Down(why))
-    }
-
-    /// Find the light models on the machine at the start (NAMES-15, REKEY-6, ENV-1).
-    pub fn find_api(kind: Kind, hints: Option<String>, env: BTreeMap<String, String>) -> Msg {
-        Msg::Link(link::Msg::FindApi { kind, hints, env })
-    }
-
-    /// A question in the throwaway session `key`, with nothing beside its text (NAMES-12, NAMES-16).
-    pub fn throwaway(key: String, text: String) -> Msg {
-        Msg::Link(link::Msg::Throwaway {
-            key,
-            text,
-            attach: Vec::new(),
         })
     }
 
@@ -84,26 +59,6 @@ impl Msg {
             env,
             root,
             log,
-        })
-    }
-
-    /// Ask the light model, when there is one, for the name of agent session `n`, whose Claude
-    /// session is `id` (NAMES-1, NAMES-15).
-    pub fn ask_name(n: usize, id: String, prompt: String) -> Msg {
-        Msg::Link(link::Msg::AskApi {
-            question: link::Question::Name { n, id },
-            prompt,
-            image: None,
-        })
-    }
-
-    /// Ask the light model, when there is one, for the title of the float that opened at `opened`,
-    /// whose title of the agent is `old` (FLOAT-18, FLOAT-19).
-    pub fn ask_title(opened: DateTime<Local>, old: Option<String>, prompt: String) -> Msg {
-        Msg::Link(link::Msg::AskApi {
-            question: link::Question::Title { opened, old },
-            prompt,
-            image: None,
         })
     }
 

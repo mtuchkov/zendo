@@ -3,7 +3,7 @@
 use super::{App, CONTINUE, Cmd, Commands, Event, Item, Outgoing, SESSIONS, SafeCmd, ViewOut, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::transcript::Msg as TMsg;
-use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, side_chats};
+use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, link, side_chats};
 use crate::core::app::{ComposerMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, steps, work};
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
@@ -13,13 +13,13 @@ pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
 
 /// A command for the agent: the link of the group sends it while the agent runs (ADR 0008).
 pub(crate) fn to_agent(app: &mut App, cmds: &mut Commands, cmd: agent::Cmd) {
-    agent_msg(app, cmds, core_agent::Msg::send(cmd));
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Send(cmd)));
 }
 
 /// A question in the throwaway session `key`, with nothing beside its text: the link sets its name
 /// model first, while the agent runs (NAMES-12, NAMES-16).
 pub(crate) fn ask_throwaway(app: &mut App, cmds: &mut Commands, key: String, text: String) {
-    agent_msg(app, cmds, core_agent::Msg::throwaway(key, text));
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Throwaway { key, text, attach: Vec::new() }));
 }
 
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
@@ -231,7 +231,7 @@ fn error_text(app: &App, text: String) -> String {
 fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     agent_msg(app, cmds, core_agent::Msg::Jobs(jobs::Msg::Drop));
     agent_msg(app, cmds, core_agent::Msg::Transcript(TMsg::Exited));
-    agent_msg(app, cmds, core_agent::Msg::agent_down(text));
+    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Down(text)));
     // The forks went with the agent: a side chat must not come back as a session that edits.
     side_chat::reopen_sides(app, cmds);
     let key = side_info::thread_key(app);

@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use crate::core::agent::{Cmd, Msg};
 use crate::core::board_link::BoardAsk;
 use crate::core::chat_input::{Msg as ChatMsg, News};
-use crate::core::shared::agent;
 use crate::core::terms_io::TermCmd;
 use crate::core::{board_link, chat_input, images, jobs, link, recaps, side_chats, terms_io};
 
@@ -129,7 +128,14 @@ fn the_group_names_the_open_question_for_a_title() {
     );
     g.update(Msg::from(link::News::ApiChecked(Some(api()))), now);
     assert!(!g.title_asked(opened));
-    g.update(Msg::ask_title(opened, None, "which title".into()), now);
+    g.update(
+        Msg::Link(link::Msg::AskApi {
+            question: link::Question::Title { opened, old: None },
+            prompt: "which title".into(),
+            image: None,
+        }),
+        now,
+    );
     assert!(g.title_asked(opened));
     assert!(!g.title_asked(opened + chrono::Duration::seconds(1)));
     g.update(
@@ -142,28 +148,19 @@ fn the_group_names_the_open_question_for_a_title() {
     assert!(!g.title_asked(opened));
 }
 
-// COMP-5: each constructor of the group wraps the message of its child.
+// COMP-5, ZENDO-2: the group requests wrap the message of their child.
 #[test]
-fn the_constructors_wrap_the_messages_of_the_link_and_of_the_images() {
+fn the_requests_of_the_group_wrap_the_messages_of_the_link_and_of_the_images() {
     let path = PathBuf::from("/tmp/a.png");
-    assert!(matches!(
-        Msg::send(agent::Cmd::Forget { key: "k".into() }),
-        Msg::Link(link::Msg::Send(agent::Cmd::Forget { .. }))
-    ));
-    assert!(
-        matches!(Msg::agent_down("gone".into()), Msg::Link(link::Msg::Down(why)) if why == "gone")
+    let (env, root, log) = (
+        Default::default(),
+        PathBuf::from("/r"),
+        PathBuf::from("/r/log"),
     );
+    let start = Msg::start_agent_for_titles("agent".into(), env, root, log);
     assert!(
-        matches!(Msg::throwaway("k".into(), "t".into()), Msg::Link(link::Msg::Throwaway { key, text, attach }) if key == "k" && text == "t" && attach.is_empty())
+        matches!(start, Msg::Link(link::Msg::StartFor { when: link::Need::Titles, command, .. }) if command == "agent")
     );
-    assert!(matches!(
-        Msg::ask_name(2, "s".into(), "p".into()),
-        Msg::Link(link::Msg::AskApi {
-            question: link::Question::Name { n: 2, .. },
-            image: None,
-            ..
-        })
-    ));
     assert!(matches!(
         Msg::image_pasted(path, true, false),
         Msg::Images(images::Msg::Pasted {

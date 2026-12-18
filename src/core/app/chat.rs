@@ -9,18 +9,8 @@ use crate::text::editor::DateKey;
 use crate::text::zendo_dir;
 use std::collections::BTreeMap;
 
-/// The type of the message that asks the link to start the agent: the link starts it when it does
-/// not run, and, for a job that needs it, when the job does.
-type StartMsg = fn(String, BTreeMap<String, String>, PathBuf, PathBuf) -> agent::Msg;
-
-fn start_with(app: &mut App, cmds: &mut Commands, start: StartMsg) {
-    if app.cfg.offline {
-        return;
-    }
-    let log = zendo_dir::dir(&app.cfg.root).join("agent.log");
-    events::agent_msg(app, cmds, start(app.cfg.agent.clone(), app.cfg.agent_env.vars.clone(), app.cfg.root.clone(), log));
-}
-
+/// The agent starts when it does not run: each call goes through `update`, also while it runs, and
+/// the link drops the start then (ZENDO-2).
 pub fn ensure_agent(app: &mut App, cmds: &mut Commands) {
     start_with(app, cmds, agent::Msg::start_agent);
 }
@@ -33,6 +23,16 @@ pub(crate) fn ensure_agent_without_api(app: &mut App, cmds: &mut Commands) {
 /// The agent starts for a title (FLOAT-18, FLOAT-19, NAMES-16).
 pub(crate) fn ensure_agent_for_titles(app: &mut App, cmds: &mut Commands) {
     start_with(app, cmds, agent::Msg::start_agent_for_titles);
+}
+
+type StartMsg = fn(String, BTreeMap<String, String>, PathBuf, PathBuf) -> agent::Msg;
+
+fn start_with(app: &mut App, cmds: &mut Commands, start: StartMsg) {
+    if app.cfg.offline {
+        return;
+    }
+    let log = zendo_dir::dir(&app.cfg.root).join("agent.log");
+    events::agent_msg(app, cmds, start(app.cfg.agent.clone(), app.cfg.agent_env.vars.clone(), app.cfg.root.clone(), log));
 }
 
 pub fn open_panel(app: &mut App, cmds: &mut Commands) {

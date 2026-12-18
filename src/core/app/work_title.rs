@@ -3,6 +3,7 @@
 //! file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
+use crate::core::link::{self, Question};
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::core::{agent, app, docs, editor, jobs, meta};
 use crate::text::fnv;
@@ -150,11 +151,16 @@ fn send_title(
         &text,
     );
     if app.agent.link_view().api.is_some() {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::ask_title(job.opened, job.old, prompt),
-        );
+        let question = Question::Title {
+            opened: job.opened,
+            old: job.old,
+        };
+        let ask = link::Msg::AskApi {
+            question,
+            prompt,
+            image: None,
+        };
+        events::agent_msg(app, cmds, agent::Msg::Link(ask));
         return true;
     }
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");

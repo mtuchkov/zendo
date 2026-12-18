@@ -121,7 +121,8 @@ pub enum Msg {
 /// When a job needs the agent to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Need {
-    /// No light model answers, or its check is not over.
+    /// No light model answers, or a model is pending: a model that zendo has not checked yet
+    /// counts as none here, and not for `Titles`.
     NoApi,
     /// No light model answers and none is being checked, and the agent is not down.
     Titles,
