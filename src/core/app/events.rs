@@ -219,7 +219,7 @@ fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str)
     agent_msg(app, cmds, core_agent::Msg::Event(Event::TurnEnd { key: key.clone(), stop: "not sent".into() }));
     let session = side_info::slot_of_key(app, &key);
     if let Some(question) = question {
-        agent_msg(app, cmds, core_agent::Msg::Input { session, msg: ComposerMsg::PutBack(question) });
+        agent_msg(app, cmds, core_agent::Msg::input(session, ComposerMsg::PutBack(question)));
     }
 }
 

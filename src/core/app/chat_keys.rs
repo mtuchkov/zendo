@@ -18,7 +18,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(ChatAct::Back) if app.docs.writer().say().is_some() => {
             files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
             super::chat::input(app, cmds, ComposerMsg::TakeText);
-            events::agent_msg(app, cmds, core_agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::DropContext });
+            events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext));
             app.focus = Focus::Note;
         }
         Some(ChatAct::Back) => {
@@ -26,7 +26,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
                 steps::drop_step_read(app, cmds);
                 events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
                 events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
-                events::agent_msg(app, cmds, core_agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::ClearChips });
+                events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips));
             }
             app.focus = Focus::Note;
         }
@@ -55,7 +55,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(a) => chat_input_msg(app, cmds, input_act(app, a)),
     }
     at_keys::update_at(app, cmds);
-    events::agent_msg(app, cmds, core_agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::UpdateSlash });
+    events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash));
 }
 
 /// The queued questions of a thread go back into the chat input, before what it holds.
@@ -138,7 +138,7 @@ pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) {
     use crate::core::chat_input::EditOut;
     let session = side_info::input_slot(app);
-    let outs = events::agent_update(app, cmds, core_agent::Msg::Edit { session, msg });
+    let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
     let outs = outs.into_iter().filter_map(|o| if let core_agent::Out::Edit { out, .. } = o { Some(out) } else { None });
     for out in outs.collect::<Vec<_>>() {
         match out {

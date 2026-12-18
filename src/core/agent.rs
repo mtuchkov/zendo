@@ -77,13 +77,9 @@ pub enum Msg {
     View(ViewMsg),
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
-    /// The drafts of the chat inputs: their load, the look at their changes, their save.
+    /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
+    /// the input of an agent session.
     Chat(ChatMsg),
-    /// A message of the chat input of agent session `session`: its changes, its edits, its chip
-    /// window.
-    Input { session: usize, msg: ComposerMsg },
-    Edit { session: usize, msg: EditMsg },
-    Window { session: usize, msg: window::Msg },
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
     /// The question of the thread `key` did not go to the agent: the write of a note that it
@@ -239,6 +235,23 @@ fn term_io_said(o: terms_io::Out) -> Out {
     }
 }
 
+impl Msg {
+    /// A message of the chat input of agent session `session`: its changes (COMP-5).
+    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
+        Msg::Chat(ChatMsg::Input { session, msg })
+    }
+
+    /// A message of the edits of the chat input of agent session `session` (COMP-5).
+    pub fn edit(session: usize, msg: EditMsg) -> Msg {
+        Msg::Chat(ChatMsg::Edit { session, msg })
+    }
+
+    /// A message of the chip window of the chat input of agent session `session` (COMP-5).
+    pub fn window(session: usize, msg: window::Msg) -> Msg {
+        Msg::Chat(ChatMsg::Window { session, msg })
+    }
+}
+
 impl Agent {
     /// The agent group of a run: its terminals and its link are built from `start` (COMP-1).
     pub fn of(start: Start) -> Agent {
@@ -287,9 +300,6 @@ impl Agent {
                 told.into_iter().for_each(|o| lift::transcript_said(self, o, at, out));
                 out.extend(said.into_iter().map(Out::View));
             }
-            Msg::Edit { session, msg } => self.chat_msg(ChatMsg::Edit { session, msg }, at, out),
-            Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, at, out),
-            Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, at, out),
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
             Msg::Jobs(msg) => self.jobs.update(msg, at).into_iter().for_each(|o| self.job_said(o, at, out)),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),

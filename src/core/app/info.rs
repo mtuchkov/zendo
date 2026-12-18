@@ -157,10 +157,7 @@ pub fn split_document(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::Context(ctx),
-        },
+        agent::Msg::input(side_info::input_slot(app), ComposerMsg::Context(ctx)),
     );
     let scope = scope(app, Pass::Front);
     // The task is about the document: it goes, whatever the chat tool says (TOOLS-14); not while

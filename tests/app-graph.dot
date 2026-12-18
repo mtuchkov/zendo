@@ -4452,11 +4452,11 @@ digraph app {
   "core::agent::Msg" -> "core::board_link::msg::Msg" [label="has"];
   "core::agent::Msg" -> "core::board_link::msg::Msg" [label="uses"];
   "core::agent::Msg" -> "core::chat_input::cmd::News" [label="uses"];
-  "core::agent::Msg" -> "core::chat_input::composer_msg::Msg" [label="has"];
+  "core::agent::Msg" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::agent::Msg" -> "core::chat_input::pane::Msg" [label="has"];
   "core::agent::Msg" -> "core::chat_input::pane::Msg" [label="uses"];
-  "core::agent::Msg" -> "core::chat_input::window::Msg" [label="has"];
-  "core::agent::Msg" -> "core::chat_input::EditMsg" [label="has"];
+  "core::agent::Msg" -> "core::chat_input::window::Msg" [label="uses"];
+  "core::agent::Msg" -> "core::chat_input::EditMsg" [label="uses"];
   "core::agent::Msg" -> "core::hold::Msg" [label="has"];
   "core::agent::Msg" -> "core::images::Msg" [label="has"];
   "core::agent::Msg" -> "core::images::Msg" [label="uses"];

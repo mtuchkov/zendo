@@ -517,11 +517,13 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     use crate::core::chat_input::{Cmd as ChatCmd, News, window};
     use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), Instant::now());
-    let click = || Msg::Window {
-        session: 0,
-        msg: window::Msg::ClickMessage {
-            content: "@/repo/a.png".into(),
-        },
+    let click = || {
+        Msg::window(
+            0,
+            window::Msg::ClickMessage {
+                content: "@/repo/a.png".into(),
+            },
+        )
     };
     g.update(click(), testing::at(at));
     let asked = g.update(click(), testing::at(at));

@@ -108,7 +108,7 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<ChatAct>(k) != Some(ChatAct::InsertOutput) {
-        events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::DropPick });
+        events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropPick));
     }
     // Any key ends a mouse selection; the text is already copied.
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);

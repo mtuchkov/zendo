@@ -69,7 +69,7 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     if app.state.tree {
         info::scan_tree(app, cmds);
     }
-    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::ClosePicks });
+    events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClosePicks));
     open_panel(app, cmds);
     let f = app.keys.hint(Pane::Global, &format!("session_{}", app.state.session), "");
     info::flash(app, format!("agent session {}{}", app.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
@@ -285,7 +285,7 @@ pub(crate) fn input(app: &mut App, cmds: &mut Commands, msg: ComposerMsg) -> Vec
 /// agent group lifts the list of the files for the suggestions, which the runtime gives, as its
 /// command (COMP-6).
 pub(crate) fn input_of(app: &mut App, cmds: &mut Commands, session: usize, msg: ComposerMsg) -> Vec<ComposerOut> {
-    let outs = events::agent_update(app, cmds, agent::Msg::Input { session, msg });
+    let outs = events::agent_update(app, cmds, agent::Msg::input(session, msg));
     outs.into_iter().filter_map(|o| if let agent::Out::Input { out, .. } = o { Some(out) } else { None }).collect()
 }
 

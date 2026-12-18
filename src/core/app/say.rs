@@ -154,8 +154,8 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     chat::open_panel(app, cmds);
     let key = info::key(app);
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::StartSay(Say { path, line: mark.0, col: mark.1, key, rewrite })));
-    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::Default { question: default_question(rewrite, code).to_string(), about: if rewrite { "the selection" } else { "the mark" } } });
-    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::Clear });
+    events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::Default { question: default_question(rewrite, code).to_string(), about: if rewrite { "the selection" } else { "the mark" } }));
+    events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::Clear));
     // The chip brings the place and the task; the user writes the idea after it.
     super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base: say_label(rewrite, mark.0), context: Some(with_the_idea(&ctx)), attach: None, at_end: false }));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).

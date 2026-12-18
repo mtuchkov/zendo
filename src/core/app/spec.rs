@@ -92,10 +92,10 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::Context(spec_task(&rel)),
-        },
+        agent::Msg::input(
+            side_info::input_slot(app),
+            ComposerMsg::Context(spec_task(&rel)),
+        ),
     );
     let scope = info::scope(app, Pass::Front);
     chat::ask_about(app, cmds, spec_question(&rel), scope, path.to_path_buf());
@@ -103,10 +103,7 @@ fn send_to_spec(app: &mut App, cmds: &mut Commands, path: &Path) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::DropContext,
-        },
+        agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext),
     );
 }
 
@@ -160,14 +157,14 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::PutFirst {
+        agent::Msg::input(
+            side_info::input_slot(app),
+            ComposerMsg::PutFirst {
                 text: format!("/new {question}"),
                 label: SPEC_CHIP.to_string(),
                 context: spec_task(rel),
             },
-        },
+        ),
     );
     let starts = app.keys.key(Pane::Chat, "send").map_or(
         "the task waits in the chat input, for a new thread".to_string(),
