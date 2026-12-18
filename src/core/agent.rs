@@ -15,6 +15,7 @@ pub use event::Heard;
 use crate::core::app::{BoardLink, ChatView, Hold, Outgoing, Terminals, Threads, ViewMsg, ViewOut};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::session::Message;
 use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
 use crate::core::images::ImageNames;
 use crate::core::link::AgentLink;
@@ -127,9 +128,20 @@ pub enum Out {
     ShowSession(usize),
     ThenFull(usize),
     TermFlash(String),
-    /// What the terminals tell the root: the messages of Claude Code, the programs that ended or
-    /// did not start, the turns that ended, and the answers to the quit and to the slot of a fork.
-    TermIo(terms_io::Said),
+    /// What the terminals tell the root, each with the data of the root (COMP-3): the Claude Code
+    /// session of agent session `n` ended (SESSIONS-12); the turn or the command of slot `n` ended
+    /// (ATTN-1); a message of the Claude Code session of agent session `n` (CLIMSG-1); the program
+    /// of slot `n` did not start, with the error of the system (COMMAND-2).
+    CliEnded(usize),
+    CliFinished(usize),
+    CliMessage(usize, Message),
+    CliFailed { n: usize, error: String },
+    /// The answers to the quit and to the slot of a fork, which their callers read (TERM-18,
+    /// FORK-20): the Claude Code sessions and the terminal commands that run at the answer of the
+    /// terminals, none while it has not come; the slot of the terminal of the fork, none when all
+    /// are taken.
+    QuitReady(Option<usize>),
+    ForkSlot(Option<usize>),
     Jobs(jobs::Out),
     /// What the side chats tell that the root does or reads (COMP-3): a tab opened, the notices of
     /// a session, the first question of a tab that waits, the boundary of a fork, the session that
@@ -208,10 +220,23 @@ fn chat_said(o: ChatOut) -> Out {
     }
 }
 
+/// What the terminals say, as the out of the group that names its kind.
+fn said_up(said: terms_io::Said) -> Out {
+    use terms_io::Said;
+    match said {
+        Said::Ended(n) => Out::CliEnded(n),
+        Said::Finished(n) => Out::CliFinished(n),
+        Said::Message(n, message) => Out::CliMessage(n, message),
+        Said::QuitReady(n) => Out::QuitReady(n),
+        Said::ForkSlot(n) => Out::ForkSlot(n),
+        Said::Failed { n, error } => Out::CliFailed { n, error },
+    }
+}
+
 /// What the terminals tell goes on to the root, and a command goes on as a command of the group.
 fn term_io_said(o: terms_io::Out) -> Out {
     match o {
-        terms_io::Out::Said(said) => Out::TermIo(said),
+        terms_io::Out::Said(said) => said_up(said),
         terms_io::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
     }
 }

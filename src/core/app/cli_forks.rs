@@ -2,6 +2,7 @@
 //! own, after the slots of the terminals, with the MCP server `zendo` of the fork.
 use super::{App, Commands, SESSIONS, agent, session_key};
 use crate::core::app::{chat, cmd, events, forks, info};
+use crate::core::shared::session::agent as agent_slot;
 use crate::core::{agent as core_agent, side_chats, terms_io, transcript};
 use crate::text::session_ids as ids;
 
@@ -24,7 +25,7 @@ pub(crate) fn fork_slot(app: &mut App, cmds: &mut Commands, zid: usize) -> Optio
         core_agent::Msg::TermIo(terms_io::Msg::ForkSlot { zid, held }),
     );
     outs.into_iter().find_map(|o| {
-        if let core_agent::Out::TermIo(terms_io::Said::ForkSlot(n)) = o {
+        if let core_agent::Out::ForkSlot(n) = o {
             n
         } else {
             None
@@ -50,8 +51,12 @@ pub(crate) fn fork_cli_started(app: &mut App, cmds: &mut Commands, n: usize, id:
 }
 
 /// The Claude Code session of slot `n` ended: zendo goes back, and opens the thread again, so the
-/// chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13, FORK-20).
+/// chat shows what happened in Claude Code (SESSIONS-12, SESSIONS-13, FORK-20). A terminal command
+/// that ended is no session.
 pub(crate) fn cli_ended(app: &mut App, cmds: &mut Commands, n: usize) {
+    if !agent_slot(n) {
+        return;
+    }
     let key = key_of_slot(app, n);
     events::to_agent(app, cmds, agent::Cmd::Forget { key: key.clone() });
     events::agent_msg(

@@ -624,7 +624,6 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
 #[test]
 fn what_the_terminals_say_goes_up_to_the_root() {
     use crate::core::shared::session::{Message, News};
-    use crate::core::terms_io::Said;
     let mut g = Agent::default();
     let news = News {
         ended: vec![2],
@@ -636,7 +635,7 @@ fn what_the_terminals_say_goes_up_to_the_root() {
         testing::now(),
     );
     assert!(
-        matches!(&out[..], [Out::TermIo(Said::Message(2, Message::Text(text))), Out::TermIo(Said::Ended(2))] if text == "the parser"),
+        matches!(&out[..], [Out::CliMessage(2, Message::Text(text)), Out::CliEnded(2)] if text == "the parser"),
         "{out:?}"
     );
     let failed = terms_io::News::Failed {
@@ -645,15 +644,12 @@ fn what_the_terminals_say_goes_up_to_the_root() {
     };
     let out = g.update(Msg::from(failed), testing::now());
     assert!(
-        matches!(&out[..], [Out::TermIo(Said::Failed { n: 3, error })] if error == "no shell"),
+        matches!(&out[..], [Out::CliFailed { n: 3, error }] if error == "no shell"),
         "{out:?}"
     );
     let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
     let out = g.update(Msg::TermIo(fork), testing::now());
-    assert!(
-        matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
-        "{out:?}"
-    );
+    assert!(matches!(&out[..], [Out::ForkSlot(Some(_))]), "{out:?}");
 }
 
 // COMP-3, COMP-7 (#316): the news of a thread whose late turn the chat ended, and the late event of

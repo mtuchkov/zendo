@@ -4484,8 +4484,8 @@ digraph app {
   "core::agent::Out" -> "core::names::Out" [label="has"];
   "core::agent::Out" -> "core::shared::agent::api::Api" [label="has"];
   "core::agent::Out" -> "core::shared::latest::Ticket" [label="has"];
+  "core::agent::Out" -> "core::shared::session::message::Message" [label="has"];
   "core::agent::Out" -> "core::shared::Outgoing" [label="has"];
-  "core::agent::Out" -> "core::terms_io::Said" [label="has"];
   "core::agent::Out" -> "core::titles::Out" [label="has"];
   "core::agent::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "core::agent::fn" -> "core::agent::Out" [label="uses"];
@@ -4493,6 +4493,7 @@ digraph app {
   "core::agent::fn" -> "core::shared::fn" [label="uses"];
   "core::agent::fn" -> "core::terms_io::choice::Out" [label="uses"];
   "core::agent::fn" -> "core::terms_io::Out" [label="uses"];
+  "core::agent::fn" -> "core::terms_io::Said" [label="uses"];
   "core::agent::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::agent_log::AgentLog" -> "core::agent_log::Msg" [label="uses"];
   "core::agent_log::AgentLog" -> "core::agent_log::Cmd" [label="uses"];
@@ -4862,7 +4863,6 @@ digraph app {
   "core::app::cli::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::agent::Out" [label="uses"];
   "core::app::cli::fn" -> "core::app::app_config::Config" [label="reads"];
-  "core::app::cli::fn" -> "core::app::attention::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::background::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat::fn" [label="uses"];
   "core::app::cli::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
@@ -4899,7 +4899,6 @@ digraph app {
   "core::app::cli::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::cli::fn" -> "core::terms_io::choice::Msg" [label="uses"];
   "core::app::cli::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::cli::fn" -> "core::terms_io::Said" [label="uses"];
   "core::app::cli::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::cli::fn" -> "keys::Keymap" [label="reads"];
   "core::app::cli::fn" -> "keys::pane::Pane" [label="uses"];
@@ -4920,7 +4919,6 @@ digraph app {
   "core::app::cli::forks::fn" -> "core::shared::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::side_chats::names::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::terms_io::Msg" [label="uses"];
-  "core::app::cli::forks::fn" -> "core::terms_io::Said" [label="uses"];
   "core::app::cli::forks::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::cli::forks::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::cli::forks::fn" -> "text::session_ids::fn" [label="uses"];
@@ -5289,6 +5287,7 @@ digraph app {
   "core::app::events::fn" -> "core::app::chat_keys::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
   "core::app::events::fn" -> "core::app::cli::fn" [label="uses"];
+  "core::app::events::fn" -> "core::app::cli::forks::fn" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::SafeCmd" [label="uses"];
   "core::app::events::fn" -> "core::app::cmd::fn" [label="uses"];
