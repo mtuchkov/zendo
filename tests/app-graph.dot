@@ -173,6 +173,10 @@ digraph app {
     label="core::agent::lift";
     "core::agent::lift::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::agent::start" {
+    label="core::agent::start";
+    "core::agent::start::Start" [label="Start"];
+  }
   subgraph "cluster_core::agent::view" {
     label="core::agent::view";
     "core::agent::view::fn" [label="fn", shape=note];
@@ -4364,6 +4368,7 @@ digraph app {
   "core::agent::lift::fn" -> "core::shared::At" [label="uses"];
   "core::agent::lift::fn" -> "core::side_chats::Msg" [label="uses"];
   "core::agent::lift::fn" -> "core::transcript::Out" [label="uses"];
+  "core::agent::start::Start" -> "core::shared::Programs" [label="has"];
   "core::agent::view::fn" -> "core::app::chat_view::ChatView" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::agent::view::fn" -> "core::app::chat_view::msg::Out" [label="uses"];
@@ -4377,6 +4382,7 @@ digraph app {
   "core::agent::Agent" -> "core::agent::event::To" [label="uses"];
   "core::agent::Agent" -> "core::agent::event::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::lift::fn" [label="uses"];
+  "core::agent::Agent" -> "core::agent::start::Start" [label="uses"];
   "core::agent::Agent" -> "core::agent::view::fn" [label="uses"];
   "core::agent::Agent" -> "core::agent::Msg" [label="uses"];
   "core::agent::Agent" -> "core::agent::Out" [label="uses"];
@@ -6260,6 +6266,7 @@ digraph app {
   "core::app::music::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::new::Saved" -> "core::shared::state::State" [label="has"];
   "core::app::new::Saved" -> "text::loglets::Loglets" [label="has"];
+  "core::app::new::fn" -> "core::agent::start::Start" [label="uses"];
   "core::app::new::fn" -> "core::agent::Agent" [label="uses"];
   "core::app::new::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::new::fn" -> "core::agent_log::Msg" [label="uses"];
@@ -6321,7 +6328,6 @@ digraph app {
   "core::app::new::fn" -> "core::shared::At" [label="reads"];
   "core::app::new::fn" -> "core::shared::At" [label="uses"];
   "core::app::new::fn" -> "core::shared::Programs" [label="reads"];
-  "core::app::new::fn" -> "core::terms_io::terminals::Terminals" [label="uses"];
   "core::app::new::fn" -> "core::tips::Tips" [label="uses"];
   "core::app::new::fn" -> "core::ui::fn" [label="uses"];
   "core::app::new::fn" -> "core::ui::theme::fn" [label="uses"];

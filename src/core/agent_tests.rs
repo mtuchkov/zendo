@@ -1,8 +1,9 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Cmd, Msg, Out};
+use super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
+use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
@@ -12,7 +13,8 @@ use crate::core::shared::session::TERMINALS;
 use crate::core::terms_io::{TermCmd, choice};
 use crate::core::{app, hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
 use crate::testing;
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 // COMP-7, CLAUDE-37, CLAUDE-38: the name of a pasted image goes from the link to the chip of the
@@ -783,4 +785,40 @@ fn the_group_forgets_the_session_only_of_a_job_that_ended() {
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
     );
+}
+
+// COMP-1, COMP-4, ENV-1: the group builds its terminals from the plain data of its start: the
+// first shell starts with the shell, the home and the variables that the start gave.
+#[test]
+fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
+    let start = Start {
+        name_model: None,
+        naming_off: false,
+        root: PathBuf::from("/repo"),
+        at: Instant::now(),
+        env: BTreeMap::new(),
+        shell_env: BTreeMap::from([("HOME_ENV".to_string(), "kept".to_string())]),
+        programs: Programs {
+            handoff: None,
+            shell: Some("/bin/fish".into()),
+            home: Some("/home/x".into()),
+        },
+    };
+    let mut g = Agent::of(start);
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: PathBuf::from("/repo"),
+    };
+    let out = g.update(Msg::TermIo(open), testing::now());
+    let [
+        Out::TermsAsk(Cmd::Term(TermCmd::OpenShell {
+            shell, env, home, ..
+        })),
+    ] = &out[..]
+    else {
+        panic!("{out:?}");
+    };
+    assert_eq!(shell.as_deref(), Some("/bin/fish"));
+    assert_eq!(env.get("HOME_ENV").map(String::as_str), Some("kept"));
+    assert_eq!(home.as_deref(), Some(Path::new("/home/x")));
 }

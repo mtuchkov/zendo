@@ -7,10 +7,12 @@ mod cmd;
 mod event;
 mod lift;
 mod reads;
+mod start;
 mod view;
 mod wrap;
 pub use cmd::Cmd;
 pub use event::Heard;
+pub use start::Start;
 
 use crate::core::app::{BoardLink, ChatView, Hold, Outgoing, Terminals, Threads, ViewMsg, ViewOut};
 use crate::core::shared::agent;
@@ -242,9 +244,10 @@ fn term_io_said(o: terms_io::Out) -> Out {
 }
 
 impl Agent {
-    /// The agent group of a run in the repository `root`, with its terminals and a link that
-    /// names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
-    pub fn of(name_model: Option<String>, naming_off: bool, cli: Terminals, root: PathBuf) -> Agent {
+    /// The agent group of a run: its terminals and its link are built from `start` (COMP-1).
+    pub fn of(start: Start) -> Agent {
+        let Start { name_model, naming_off, root, at, env, shell_env, programs } = start;
+        let cli = Terminals::of_run(at, env, shell_env).with_programs(programs);
         Agent { link: AgentLink::with_name_model(name_model, naming_off), cli, root, ..Agent::default() }
     }
 
