@@ -211,3 +211,78 @@ impl Agent {
         }
     }
 }
+
+impl Out {
+    /// The out comes from the chat input or its edits. The match lists each out, so that a new
+    /// out of the group fails to compile here until it is placed.
+    pub fn is_chat_input(&self) -> bool {
+        match self {
+            Out::InputLabel(..)
+            | Out::InputText(..)
+            | Out::InputPick(..)
+            | Out::InputAt(..)
+            | Out::InputSlash
+            | Out::InputQuestion(..)
+            | Out::InputMessage(..)
+            | Out::InputContext(..)
+            | Out::InputAttach(..)
+            | Out::InputCopied(..)
+            | Out::InputTook
+            | Out::EditPaste
+            | Out::EditTemplates
+            | Out::EditCopy(..)
+            | Out::EditSend
+            | Out::EditBelow => true,
+            Out::Flash(..)
+            | Out::KeepSession(..)
+            | Out::Dispatch { .. }
+            | Out::Queued { .. }
+            | Out::Unsent { .. }
+            | Out::OpenSession(..)
+            | Out::CliAnswered(..)
+            | Out::OpenStepFile { .. }
+            | Out::TurnEnded { .. }
+            | Out::Reload
+            | Out::StartCli { .. }
+            | Out::Board(..)
+            | Out::Names(..)
+            | Out::Titles(..)
+            | Out::View(..)
+            | Out::OpenTerminal(..)
+            | Out::ThenPut { .. }
+            | Out::ShowSession(..)
+            | Out::ThenFull(..)
+            | Out::TermFlash(..)
+            | Out::CliEnded(..)
+            | Out::CliFinished(..)
+            | Out::CliMessage(..)
+            | Out::CliFailed { .. }
+            | Out::QuitReady(..)
+            | Out::QuitStops(..)
+            | Out::ForkSlot(..)
+            | Out::Jobs(..)
+            | Out::SideOpened { .. }
+            | Out::SideTells(..)
+            | Out::SidePending(..)
+            | Out::SideBoundary(..)
+            | Out::SideRefork(..)
+            | Out::SideAgain
+            | Out::SideNumber { .. }
+            | Out::SideDirty { .. }
+            | Out::SideOutside { .. }
+            | Out::SideFailed { .. }
+            | Out::ChipFlash(..)
+            | Out::ChipCancel { .. }
+            | Out::FilesListed { .. }
+            | Out::Dropped { .. }
+            | Out::DraftsDue
+            | Out::LinkAsk(..)
+            | Out::Hints(..)
+            | Out::Named { .. }
+            | Out::Titled { .. }
+            | Out::TermsAsk(..)
+            | Out::Ask(..)
+            | Out::Heard(..) => false,
+        }
+    }
+}

@@ -244,18 +244,21 @@ fn term_io_said(o: terms_io::Out) -> Out {
     }
 }
 
+/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
+/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
+/// and `Window` one for one.
 impl Msg {
-    /// A message of the chat input of agent session `session`: its changes (COMP-5).
+    /// A message of the chat input of agent session `session`: its changes.
     pub fn input(session: usize, msg: ComposerMsg) -> Msg {
         Msg::Chat(ChatMsg::Input { session, msg })
     }
 
-    /// A message of the edits of the chat input of agent session `session` (COMP-5).
+    /// A message of the edits of the chat input of agent session `session`.
     pub fn edit(session: usize, msg: EditMsg) -> Msg {
         Msg::Chat(ChatMsg::Edit { session, msg })
     }
 
-    /// A message of the chip window of the chat input of agent session `session` (COMP-5).
+    /// A message of the chip window of the chat input of agent session `session`.
     pub fn window(session: usize, msg: window::Msg) -> Msg {
         Msg::Chat(ChatMsg::Window { session, msg })
     }

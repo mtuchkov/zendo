@@ -155,8 +155,10 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) 
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);
             }
-            // An edit tells nothing else.
-            _ => {}
+            // An edit tells no answer of the input: the group names each out of the input, so that
+            // a new one fails to compile in `is_chat_input` until it is placed.
+            Out::InputLabel(_) | Out::InputText(_) | Out::InputPick(_) | Out::InputAt(_) | Out::InputSlash | Out::InputQuestion(_) | Out::InputMessage(..) | Out::InputContext(_) | Out::InputAttach(_) | Out::InputCopied(_) | Out::InputTook => {}
+            other => debug_assert!(!other.is_chat_input(), "an out of the chat input is not handled: {other:?}"),
         }
     }
 }
