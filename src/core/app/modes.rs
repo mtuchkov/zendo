@@ -76,6 +76,7 @@ fn react(app: &mut App, cmds: &mut Commands, msg: picker::Msg) -> Route {
             Out::Offer(key) => {
                 if !app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Key(app_fonts::font_key(key)))
                 {
+                    // The route of `Act` is dropped: it gives only the outs `Keep` and `Font`.
                     picker_msg(app, cmds, picker::Msg::Act(key));
                 }
             }

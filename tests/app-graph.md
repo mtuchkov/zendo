@@ -8,9 +8,9 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | Key | Count |
 | --- | ---: |
 | `graph_cross_edges` | 979 |
-| `graph_core_cross_edges` | 614 |
+| `graph_core_cross_edges` | 615 |
 | `graph_split_structs` | 61 |
-| `graph_foreign_reads` | 336 |
+| `graph_foreign_reads` | 337 |
 | `graph_core_to_io` | 0 |
 | `tea_components_without_shape` | 22 |
 | `tea_edges_past_the_parent` | 177 |
@@ -876,7 +876,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `agent::settings` | 0.33 | 2 | 6 | agent: Shared, agent::model::fn; core/shared: Command, Event |
 | `atomic::lock` | 0.33 | 2 | 6 | atomic: Locked, atomic::fn, atomic::in_place::fn; setup: setup::config::paths::fn |
 | `core::app::held::model` | 0.33 | 3 | 9 | core/root: Msg; core/shared: At |
-| `core::app::overlays` | 0.33 | 7 | 21 | core/agent: Agent.view; core/base_pick: BasePick.window; core/codex_trust: CodexTrust.asking, CodexTrust.asking_recipe; core/docs: Docs.conflicts_view, Docs.delta_open, Docs.library_view, Docs.writer; core/picker: ThemePicker.view; core/root: App, App.agent, App.base_pick, App.docs, App.focus, App.machine, App.overlays, App.picker, App.state, App.syntaxes, App.tips, App.watch_limit, Facts.codex, core::app::info::fn; core/shared: Focus, State.tree; core/side: Side; core/syntax_ask: SyntaxAsk.asking; core/tips: Tips.open; core/watch_limit: WatchLimit.asking |
+| `core::app::overlays` | 0.33 | 7 | 21 | core/agent: Agent.view; core/base_pick: BasePick.window; core/codex_trust: CodexTrust.asking, CodexTrust.asking_recipe; core/docs: Docs.conflicts_view, Docs.delta_open, Docs.library_view, Docs.writer; core/picker: ThemePicker.open; core/root: App, App.agent, App.base_pick, App.docs, App.focus, App.machine, App.overlays, App.picker, App.state, App.syntaxes, App.tips, App.watch_limit, Facts.codex, core::app::info::fn; core/shared: Focus, State.tree; core/side: Side; core/syntax_ask: SyntaxAsk.asking; core/tips: Tips.open; core/watch_limit: WatchLimit.asking |
 | `core::base_pick` | 0.33 | 6 | 18 | core/base_pick: Answer, Cmd, Found, Stage, Window, Window.field; core/shared: Latest, Latest.resolve, Latest.start; text: Field.key, Typed, text::git_ref::fn |
 | `core::chat_input` | 0.33 | 2 | 6 | core/chat_input: Composer; core/shared: At, Sent; text: DateFormat |
 | `core::editor::geometry::column` | 0.33 | 1 | 3 | core/editor: Flags, Texts |
@@ -2392,6 +2392,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::base_pick::BasePick` (reads)
 - `core::app::overlays::fn → core::codex_trust::CodexTrust` (reads)
 - `core::app::overlays::fn → core::docs::Docs` (reads)
+- `core::app::overlays::fn → core::picker::ThemePicker` (reads)
 - `core::app::overlays::fn → core::syntax_ask::SyntaxAsk` (reads)
 - `core::app::overlays::fn → core::tips::Tips` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
@@ -2868,6 +2869,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::base_pick::BasePick` (reads)
 - `core::app::overlays::fn → core::codex_trust::CodexTrust` (reads)
 - `core::app::overlays::fn → core::docs::Docs` (reads)
+- `core::app::overlays::fn → core::picker::ThemePicker` (reads)
 - `core::app::overlays::fn → core::syntax_ask::SyntaxAsk` (reads)
 - `core::app::overlays::fn → core::tips::Tips` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
