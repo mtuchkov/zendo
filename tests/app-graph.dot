@@ -4892,7 +4892,6 @@ digraph app {
   "core::app::cli::fn" -> "core::shared::session::message::Message" [label="uses"];
   "core::app::cli::fn" -> "core::shared::session::message::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::session::Command" [label="uses"];
-  "core::app::cli::fn" -> "core::shared::session::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::cli::fn" -> "core::shared::fn" [label="uses"];
   "core::app::cli::fn" -> "core::shared::At" [label="reads"];

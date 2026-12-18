@@ -2,7 +2,6 @@
 //! variables of the agents.
 use super::Terminals;
 use crate::core::shared::session::Command;
-use std::time::Instant;
 use crate::core::shared;
 use std::collections::BTreeMap;
 
@@ -27,10 +26,6 @@ impl Terminals {
 
     pub fn pressed(&self) -> Option<(usize, (u16, u16, u16, u16))> {
         self.pressed
-    }
-
-    pub fn quit_asked(&self) -> Option<Instant> {
-        self.quit_asked
     }
 
     pub fn env(&self) -> &BTreeMap<String, String> {

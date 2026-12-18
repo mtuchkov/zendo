@@ -1,6 +1,8 @@
 //! The shells of the terminals, as the model knows them (docs/zendo/terminal/terminal.md).
 use super::{QuitAsk, SESSIONS, TERMINALS, TermCmd, Terminals, agent, shell};
 use crate::core::shared::session::output::Output;
+use crate::core::shared::session::QUIT_AGAIN;
+use std::time::Instant;
 
 impl Terminals {
     /// The slot of the terminal of the fork `zid` while it runs (FORK-20).
@@ -102,6 +104,18 @@ impl Terminals {
         if ticket == self.asked && self.quit_ask != QuitAsk::Idle {
             self.quit_ask = QuitAsk::Told(self.count());
         }
+    }
+
+    /// The quit decided with sessions that run (SESSIONS-6, SESSIONS-19): a quit within 5 s of the
+    /// question stops each session, and says so; the first one asks, at `now`.
+    pub(in crate::core::terms_io) fn quit_again(&mut self, now: Instant, asks: &mut Vec<TermCmd>) -> bool {
+        let again = self.quit_asked.is_some_and(|t| now.saturating_duration_since(t) < QUIT_AGAIN);
+        if again {
+            self.stop_all(asks);
+        } else {
+            self.quit_asked = Some(now);
+        }
+        again
     }
 
     /// The quit waits for the facts of the service: it asked, and it did not decide yet.

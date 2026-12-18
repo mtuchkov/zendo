@@ -142,6 +142,9 @@ pub enum Out {
     /// terminals, none while it has not come; the slot of the terminal of the fork, none when all
     /// are taken.
     QuitReady(Option<usize>),
+    /// The answer to the quit with sessions that run: they stop, because the quit came again within
+    /// 5 s of the question; else the quit asked (SESSIONS-6, SESSIONS-19).
+    QuitStops(bool),
     ForkSlot(Option<usize>),
     Jobs(jobs::Out),
     /// What the side chats tell that the root does or reads (COMP-3): a tab opened, the notices of
@@ -216,6 +219,7 @@ fn said_up(said: terms_io::Said) -> Out {
         Said::Finished(n) => Out::CliFinished(n),
         Said::Message(n, message) => Out::CliMessage(n, message),
         Said::QuitReady(n) => Out::QuitReady(n),
+        Said::QuitStops(stops) => Out::QuitStops(stops),
         Said::ForkSlot(n) => Out::ForkSlot(n),
         Said::Failed { n, error } => Out::CliFailed { n, error },
     }

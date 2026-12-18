@@ -822,3 +822,24 @@ fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
     assert_eq!(env.get("HOME_ENV").map(String::as_str), Some("kept"));
     assert_eq!(home.as_deref(), Some(Path::new("/home/x")));
 }
+
+// COMP-3, SESSIONS-6, SESSIONS-19: the quit that the terminals decide goes up to the root as an out
+// of the group: the first quit asks, a quit within 5 s stops the sessions.
+#[test]
+fn the_decision_of_the_quit_goes_up_to_the_root() {
+    let mut g = Agent::default();
+    let at = testing::now();
+    let out = g.update(Msg::Terms(terms_io::Msg::QuitAgain), at);
+    assert!(matches!(&out[..], [Out::QuitStops(false)]), "{out:?}");
+    let out = g.update(Msg::Terms(terms_io::Msg::QuitAgain), at);
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::QuitStops(true),
+                Out::TermsAsk(Cmd::Term(TermCmd::StopAll))
+            ]
+        ),
+        "{out:?}"
+    );
+}

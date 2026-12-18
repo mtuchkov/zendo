@@ -2,7 +2,7 @@
 //! the session view, the end of a session, and the question on quit.
 use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::{Pane, SessionAct};
-use crate::core::shared::session::{Message, QUIT_AGAIN};
+use crate::core::shared::session::Message;
 use crate::core::shared::session::agent as agent_slot;
 use crate::text::terminal;
 use crate::core::shared::session;
@@ -178,12 +178,13 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     if n == 0 {
         return quit_now(app, cmds);
     }
-    if app.agent.cli().quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::StopAll));
+    // The terminals decide with the time of the step: a quit within 5 s of the question stops the
+    // sessions.
+    let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitAgain));
+    if outs.iter().any(|o| matches!(o, core_agent::Out::QuitStops(true))) {
         return quit_now(app, cmds);
     }
     app.quit = false;
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitAsked));
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
     false

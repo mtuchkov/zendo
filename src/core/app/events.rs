@@ -82,7 +82,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::CliFinished(n) => attention::turn_ended(app, cmds, n),
             AgentOut::CliFailed { n, error } => cli::term_failed(app, n, &error),
             // The quit and the open of the terminal of a fork read them where they ask.
-            AgentOut::QuitReady(_) | AgentOut::ForkSlot(_) => {}
+            AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
             AgentOut::SideNumber { n, ticket } => super::forks::number_answered(app, cmds, n, ticket),
             AgentOut::SideDirty { dirty, ticket } => super::forks::dirty_answered(app, cmds, dirty, ticket),

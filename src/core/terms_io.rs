@@ -137,8 +137,9 @@ pub enum Msg {
     QuitOver,
     /// A step called off the quit that waits for the facts: their answer is for no quit.
     QuitOff,
-    /// The first quit asked whether to stop the sessions, at the time of the message.
-    QuitAsked,
+    /// The quit decided with sessions that run: a quit within 5 s of the question stops them, the
+    /// first one asks, at the time of the message (SESSIONS-6, SESSIONS-19).
+    QuitAgain,
     /// The quit asks whether the terminals are known as they are now: with no session, or once
     /// the runtime told them; else the runtime is asked to tell them.
     CheckQuit,
@@ -238,6 +239,9 @@ pub enum Said {
     /// the answer of the runtime, with which the quit decides (zero with no slot that runs); none
     /// while the answer has not come.
     QuitReady(Option<usize>),
+    /// The answer to `QuitAgain`: the sessions stop, because the quit came again within 5 s of the
+    /// question; else the quit asked.
+    QuitStops(bool),
     /// The answer to `ForkSlot`; none when all are taken.
     ForkSlot(Option<usize>),
     /// The program of slot `n` did not start, with the error of the system: the parent says so
@@ -288,7 +292,7 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
                 .collect();
         }
         Msg::QuitOver | Msg::QuitOff => t.forget_ask(),
-        Msg::QuitAsked => t.quit_asked = Some(now),
+        Msg::QuitAgain => return vec![Out::Said(Said::QuitStops(t.quit_again(now, asks)))],
         Msg::CheckQuit => return vec![Out::Said(Said::QuitReady(t.fresh_for_quit(asks)))],
         Msg::StopAll => t.stop_all(asks),
         Msg::Next => return t.next_terminal(),
