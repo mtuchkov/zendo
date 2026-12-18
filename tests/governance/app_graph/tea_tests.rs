@@ -741,8 +741,9 @@ fn pairs_of(graph: &Graph, key: &str) -> Vec<String> {
 
 // COMP-2, COMP-5, COMP-7 (issue #225): a parent that holds the model of its child, wraps its
 // message, matches its out-messages and calls its `update` and its view delegates to it, and adds
-// no pair to `graph_core_cross_edges` and no read to `graph_foreign_reads`; a read of a getter of
-// the child, also through a parameter, and a child that names its parent, still count.
+// no pair to `graph_core_cross_edges` and no read to `graph_foreign_reads`; a call of a method
+// that the child does not define as a query, also through a parameter, and a child that names its
+// parent, still count.
 #[test]
 fn a_parent_that_delegates_to_its_child_is_no_cross_edge() {
     let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
@@ -923,18 +924,19 @@ fn a_read_through_a_query_of_the_root_counts() {
     }
 }
 
-// COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a
-// number and so is no view, reads the model of the child, also through a parameter.
+// COMP-2 (issue #225): a parent that calls a method of its child named `draw`, which changes the
+// child and gives a number and so is no view and no query, reads the model of the child, also
+// through a parameter.
 #[test]
 fn a_getter_named_draw_of_a_child_is_a_read() {
     let app = APP.replace(
         "pub fn view(&self) -> crate::view::Ui { todo!() } }",
         "pub fn view(&self) -> crate::view::Ui { todo!() }\n\
-         pub fn count(&self) -> usize { self.b.draw() } }\n\
-         pub fn total(b: &crate::core::b::B) -> usize { b.draw() }",
+         pub fn count(&mut self) -> usize { self.b.draw() } }\n\
+         pub fn total(b: &mut crate::core::b::B) -> usize { b.draw() }",
     );
     let b = format!(
-        "{}impl B {{ pub fn draw(&self) -> usize {{ 0 }} }}\n",
+        "{}impl B {{ pub fn draw(&mut self) -> usize {{ 0 }} }}\n",
         part("B")
     );
     let graph = tree(&[("core::app", &app), ("core::b", &b)], &[]);
@@ -1002,4 +1004,101 @@ fn two_holders_at_the_same_depth_are_no_parent() {
         text.contains("  - **a**: model `A`; messages `Msg`; out-messages `Out`; parent `root`\n"),
         "{text}"
     );
+}
+
+/// A component with its model `name`, which holds `holds`, a public field `n` and a private field
+/// `m`, its queries `ready`, `n` and `m`, of the names of the fields, a method `whole` that gives
+/// the model, and a method `set` that changes it.
+fn queried(name: &str, holds: &str) -> String {
+    part(name).replace(
+        &format!("pub struct {name};"),
+        &format!(
+            "pub struct {name} {{ pub n: usize, m: usize{holds} }}\n\
+             impl {name} {{ pub fn ready(&self) -> bool {{ true }} pub fn n(&self) -> usize {{ self.n }} \
+             pub fn m(&self) -> usize {{ self.m }} \
+             pub fn whole(&self) -> &{name} {{ self }} pub fn set(&mut self) -> bool {{ true }} }}"
+        ),
+    )
+}
+
+/// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of a tree where the root
+/// holds `a` and `b`, and `a` holds `c`, with `code` added to the module `module`.
+fn reads_with(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
+    let modules = [
+        ("core::app", APP.to_string()),
+        ("core::a", queried("A", ", c: crate::core::c::C")),
+        ("core::b", queried("B", "")),
+        ("core::c", queried("C", "")),
+    ];
+    let texts = modules.map(|(m, text)| {
+        let text = if m == module { text + code } else { text };
+        (m, text)
+    });
+    let changed: Vec<(&str, &str)> = texts.iter().map(|(m, t)| (*m, t.as_str())).collect();
+    let graph = tree(&changed, &[("core::c::tests", OWN_TEST)]);
+    let foreign = pairs_of(&graph, "graph_foreign_reads");
+    (foreign, pairs_of(&graph, "graph_core_cross_edges"))
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 1 of docs/guides/elm-refactoring.md): a parent
+// holds the models of its children and reads a direct child through a query of the child: a
+// method of the model of the child, in the code of the child, that takes `&self`, changes nothing
+// and gives a value that is no model. Such a read adds no pair to `graph_foreign_reads` and to
+// `graph_core_cross_edges`; a private field of the name of a query is no door. A read of a public
+// field, also of the name of a query, a call that changes the child or gives a model, and a query
+// of a grandchild past its child, of a sibling, of the parent, or of a component outside the
+// subtree still count.
+#[test]
+fn a_parent_reads_its_direct_child_through_a_query() {
+    let none = (vec![], vec![]);
+    let query = "impl App { pub fn ready(&self) -> bool { self.b.ready() } }\n\
+                 pub fn peek(b: &crate::core::b::B) -> usize { b.m() }\n";
+    assert_eq!(reads_with("core::app", query), none, "the root reads b");
+    let deep = "impl A { pub fn deep(&self) -> bool { self.c.ready() } }\n";
+    assert_eq!(reads_with("core::a", deep), none, "a reads its child c");
+    let counted = [
+        (
+            "core::app",
+            "impl App { pub fn n(&self) -> usize { self.b.n } }\n",
+            "core::app::App → core::b::B",
+        ),
+        (
+            "core::app",
+            "pub fn poke(b: &mut crate::core::b::B) -> bool { b.set() }\n",
+            "core::app::fn → core::b::B",
+        ),
+        (
+            "core::app",
+            "pub fn all(b: &crate::core::b::B) -> bool { b.whole().ready() }\n",
+            "core::app::fn → core::b::B",
+        ),
+        (
+            "core::app",
+            "pub fn past(c: &crate::core::c::C) -> bool { c.ready() }\n",
+            "core::app::fn → core::c::C",
+        ),
+        (
+            "core::b",
+            "pub fn sibling(a: &crate::core::a::A) -> bool { a.ready() }\n",
+            "core::b::fn → core::a::A",
+        ),
+        (
+            "core::c",
+            "pub fn up(a: &crate::core::a::A) -> bool { a.ready() }\n",
+            "core::c::fn → core::a::A",
+        ),
+        (
+            "core::c",
+            "pub fn out(b: &crate::core::b::B) -> bool { b.ready() }\n",
+            "core::c::fn → core::b::B",
+        ),
+    ];
+    for (module, code, pair) in counted {
+        let (foreign, cross) = reads_with(module, code);
+        assert_eq!(foreign, [format!("{pair} (reads)")], "{code}");
+        assert!(
+            cross.iter().any(|p| p.starts_with(pair)),
+            "{code}: {cross:?}"
+        );
+    }
 }

@@ -55,8 +55,11 @@ root, and reads no model but its own (COMP-2).
 
 Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
 `graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`,
-`Cmd` and `Out` and what they carry, and calls its `update` and its view adds to none of them; a
-getter of the child does, also through a parameter.
+`Cmd` and `Out` and what they carry, calls its `update` and its view, and reads it through its
+queries adds to none of them. A query is a method of the model of the child, in the code of the
+child, that takes `&self`, changes nothing and gives a value that names no model. A read of a field
+of the child, a call that changes it, and a read of a grandchild past the child or of a sibling
+still count, also through a parameter.
 
 A model that the root changes through its methods and public fields, with no `update` of its own,
 gives the root an edge into each of them. WHEN the model gets its own `update`, each of those
