@@ -43,7 +43,7 @@ fn the_answers_of_the_agent_group_are_a_message_of_the_root() {
     ));
     assert!(matches!(
         Msg::agent(terms_io::News::Screens(Vec::new())),
-        Msg::Agent(agent::Msg::TermIo(terms_io::Msg::News(
+        Msg::Agent(agent::Msg::Terms(terms_io::Msg::News(
             terms_io::News::Screens(_)
         )))
     ));

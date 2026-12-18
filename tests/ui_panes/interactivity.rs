@@ -15,7 +15,7 @@ use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
 use zendo::core::shared::agent::{Event, ToolInfo, ToolState};
-use zendo::core::terms_io::choice;
+use zendo::core::terms_io;
 use zendo::core::tree as core_tree;
 
 use zendo::core::shared::settings::Settings;
@@ -704,7 +704,7 @@ fn core_key(core: &mut core_app::App, code: KeyCode) -> Vec<core_app::Cmd> {
 // its late answer opens nothing.
 #[test]
 fn a_switch_of_the_session_or_a_close_of_the_chat_drops_the_click_on_the_file_of_a_step() {
-    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(choice::Msg::Session(1)));
+    let switch: Leave = |core| agent_step(core, agent::Msg::Terms(terms_io::Msg::Session(1)));
     // `c` in the note pane closes the chat.
     let close: Leave = |core| {
         let at = query::now(core);
@@ -882,7 +882,7 @@ async fn a_change_of_the_view_after_a_click_on_the_file_of_a_step_keeps_the_scre
         (
             "session view",
             |_| {},
-            |a| a.agent_msg(agent::Msg::Terms(choice::Msg::View(Some(0)))),
+            |a| a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(Some(0)))),
         ),
     ];
     let opened: Vec<&str> = changes

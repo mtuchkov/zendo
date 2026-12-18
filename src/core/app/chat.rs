@@ -3,7 +3,7 @@ use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, Key
 use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
 use crate::core::app::{ComposerMsg, ComposerOut, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
-use crate::core::terms_io::choice;
+use crate::core::terms_io;
 use crate::keys::{ChatAct, Pane};
 use crate::text::editor::DateKey;
 use crate::text::zendo_dir;
@@ -57,7 +57,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
 pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     // The place in the document of the session that the user leaves (FILES-54).
     find::track_recent(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Pane(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Pane(None)));
     app.state.session = n % SESSIONS;
     steps::drop_step_read(app, cmds);
     // The checkout of the session and its last document can be new or gone: the look tells,

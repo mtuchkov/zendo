@@ -11,7 +11,7 @@ use std::{fs, slice};
 use zendo::core::app::query;
 use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
 use zendo::core::shared::session;
-use zendo::core::terms_io::choice;
+use zendo::core::terms_io;
 use zendo::core::{agent, app as core_app, editor, titles, transcript};
 use zendo::runtime::Driver as App;
 
@@ -333,7 +333,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
         query::agent(a).cli().running(0)
     })
     .await;
-    a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
     a.agent_msg(agent::Msg::Titles(titles::Msg::Closed {
@@ -590,8 +590,8 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
     let (x, y) = find(&screen, BUTTON)
         .unwrap_or_else(|| panic!("the button in the float:\n{}", screen.join("\n")));
     // A terminal in the chat pane, on the full screen (TERM-37, FLOAT-14).
-    a.agent_msg(agent::Msg::Terms(choice::Msg::View(Some(0))));
-    a.agent_msg(agent::Msg::Terms(choice::Msg::Pane(Some(0))));
+    a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(Some(0))));
+    a.agent_msg(agent::Msg::Terms(terms_io::Msg::Pane(Some(0))));
     click(&mut a, x + 3, y);
     assert!(
         query::docs(&a).writer().float().is_none(),

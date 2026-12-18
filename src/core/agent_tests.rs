@@ -10,7 +10,7 @@ use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
-use crate::core::terms_io::{TermCmd, choice};
+use crate::core::terms_io::TermCmd;
 use crate::core::{app, hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
 use crate::testing;
 use std::collections::BTreeMap;
@@ -556,7 +556,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         i: 0,
         root: PathBuf::from("/repo"),
     };
-    let out = g.update(Msg::TermIo(open), testing::now());
+    let out = g.update(Msg::Terms(open), testing::now());
     assert!(
         matches!(
             &out[..],
@@ -564,7 +564,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         ),
         "{out:?}"
     );
-    let put = choice::Msg::PutInto {
+    let put = terms_io::Msg::PutInto {
         i: 0,
         command: "ls".into(),
         run: true,
@@ -590,7 +590,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
 #[test]
 fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     let mut g = Agent::default();
-    let put = choice::Msg::Put {
+    let put = terms_io::Msg::Put {
         command: "ls".into(),
         run: true,
     };
@@ -599,8 +599,8 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
         matches!(&out[..], [Out::OpenTerminal(0), Out::ThenPut { i: 0, command, run: true }] if command == "ls"),
         "{out:?}"
     );
-    g.update(Msg::Terms(choice::Msg::View(Some(0))), testing::now());
-    let step = choice::Msg::StepFull { forward: true };
+    g.update(Msg::Terms(terms_io::Msg::View(Some(0))), testing::now());
+    let step = terms_io::Msg::StepFull { forward: true };
     let out = g.update(Msg::Terms(step), testing::now());
     assert!(
         matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
@@ -609,11 +609,11 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     for i in 1..TERMINALS {
         let root = PathBuf::from("/repo");
         g.update(
-            Msg::TermIo(terms_io::Msg::OpenShell { i, root }),
+            Msg::Terms(terms_io::Msg::OpenShell { i, root }),
             testing::now(),
         );
     }
-    let out = g.update(Msg::Terms(choice::Msg::New), testing::now());
+    let out = g.update(Msg::Terms(terms_io::Msg::New), testing::now());
     assert!(
         matches!(&out[..], [Out::TermFlash(text)] if text == "all 4 [>] terminals are open"),
         "{out:?}"
@@ -650,7 +650,7 @@ fn what_the_terminals_say_goes_up_to_the_root() {
         "{out:?}"
     );
     let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
-    let out = g.update(Msg::TermIo(fork), testing::now());
+    let out = g.update(Msg::Terms(fork), testing::now());
     assert!(matches!(&out[..], [Out::ForkSlot(Some(_))]), "{out:?}");
 }
 
@@ -809,7 +809,7 @@ fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
         i: 0,
         root: PathBuf::from("/repo"),
     };
-    let out = g.update(Msg::TermIo(open), testing::now());
+    let out = g.update(Msg::Terms(open), testing::now());
     let [
         Out::TermsAsk(Cmd::Term(TermCmd::OpenShell {
             shell, env, home, ..

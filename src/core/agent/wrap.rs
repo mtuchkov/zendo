@@ -99,7 +99,7 @@ impl From<chat_input::News> for Msg {
 
 impl From<terms_io::News> for Msg {
     fn from(news: terms_io::News) -> Self {
-        Msg::TermIo(terms_io::Msg::News(news))
+        Msg::Terms(terms_io::Msg::News(news))
     }
 }
 

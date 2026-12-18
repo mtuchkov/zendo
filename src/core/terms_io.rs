@@ -4,7 +4,7 @@
 //! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
 //! for the runtime go to the parent as outs, and the runtime answers with the `News` of the
 //! terminals in the message of the parent (COMP-6).
-pub mod choice;
+mod choice;
 mod terminals;
 use crate::core::shared::session;
 use crate::core::shared::session::{Command, Message, Snap};
@@ -77,7 +77,7 @@ pub enum TermCmd {
     StopAll,
 }
 
-/// A message of the terminals.
+/// A message of the terminals: the programs in them, and the choice of the terminal that shows.
 #[derive(Clone, Debug)]
 pub enum Msg {
     /// Start the Claude Code session of agent session `n` with `command`, resuming `id`; `prompt`:
@@ -144,6 +144,44 @@ pub enum Msg {
     CheckQuit,
     /// Stop each session.
     StopAll,
+    /// `F5` without a block: the `F5` terminal; in a terminal, the next one that is open, in a
+    /// ring (TERM-11, TERM-52).
+    Next,
+    /// `[+]`: a new `[>]` terminal (TERM-54).
+    New,
+    /// A command for the first terminal that does not run one (TERM-1, TERM-4, TERM-21).
+    Put {
+        command: String,
+        run: bool,
+    },
+    /// Terminal `i` shows now: the command that waits for it goes into its shell.
+    PutInto {
+        i: usize,
+        command: String,
+        run: bool,
+    },
+    /// `alt-]` and `alt-[` in the chat pane: the next or the previous agent session or terminal
+    /// that runs, in a ring; `session` is the agent session of the chat (TERM-41, TERM-49).
+    StepInChat {
+        forward: bool,
+        session: usize,
+    },
+    /// `alt-]` and `alt-[` on the full screen: one that runs shows on the full screen; an agent
+    /// session without Claude Code shows its chat (TERM-51).
+    StepFull {
+        forward: bool,
+    },
+    /// Slot `n` shows now: on the full screen when it runs.
+    Full(usize),
+    /// Leave the full screen of slot `n`; a terminal leaves the chat pane too (TERM-22, TERM-42).
+    Leave(usize),
+    /// The slot on the full screen, or none (SESSIONS-7, TERM-38).
+    View(Option<usize>),
+    /// The terminal in the chat pane, or none: the chat shows (TERM-37, SIDE-9).
+    Pane(Option<usize>),
+    /// The chat of agent session `n` shows, as `F6` to `F10` show it: a step of a test with no
+    /// key (decision D3 of #188).
+    Session(usize),
 }
 
 /// What the runtime tells the terminals (COMP-6).
@@ -171,6 +209,20 @@ pub enum Out {
     Said(Said),
     /// A command for the service of the terminals.
     Cmd(TermCmd),
+    /// Show terminal `i` in the chat pane, and start its shell (TERM-12, TERM-37).
+    Open(usize),
+    /// Then the command goes into it (`Msg::PutInto`).
+    Then {
+        i: usize,
+        command: String,
+        run: bool,
+    },
+    /// Show the chat of agent session `n`.
+    Session(usize),
+    /// Then slot `n` shows on the full screen when it runs (`Msg::Full`).
+    ThenFull(usize),
+    /// A line for the status bar.
+    Flash(String),
 }
 
 /// What the terminals tell their parent.
@@ -197,12 +249,12 @@ pub enum Said {
 /// their service.
 pub fn update(t: &mut Terminals, msg: Msg, now: Instant) -> Vec<Out> {
     let mut asks = Vec::new();
-    let told = said(t, msg, now, &mut asks);
-    let cmds = asks.into_iter().map(Out::Cmd);
-    told.into_iter().map(Out::Said).chain(cmds).collect()
+    let mut outs = said(t, msg, now, &mut asks);
+    outs.extend(asks.into_iter().map(Out::Cmd));
+    outs
 }
 
-fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> Vec<Said> {
+fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> Vec<Out> {
     match msg {
         Msg::Open {
             n,
@@ -212,7 +264,9 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
             root,
         } => t.open(n, &command, &id, prompt.as_deref(), &root, asks),
         Msg::OpenShell { i, root } => t.open_shell(i, &root, asks),
-        Msg::ForkSlot { zid, held } => return vec![Said::ForkSlot(t.fork_slot(zid, held))],
+        Msg::ForkSlot { zid, held } => {
+            return vec![Out::Said(Said::ForkSlot(t.fork_slot(zid, held)))];
+        }
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
         Msg::Paste {
@@ -225,12 +279,29 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
         Msg::Resize { rows, cols } => t.resize(rows, cols, asks),
         Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
         Msg::Pressed(pressed) => t.pressed = pressed,
-        Msg::News(news) => return told(t, news),
-        Msg::Finished => return t.finished().into_iter().map(Said::Finished).collect(),
+        Msg::News(news) => return told(t, news).into_iter().map(Out::Said).collect(),
+        Msg::Finished => {
+            return t
+                .finished()
+                .into_iter()
+                .map(|n| Out::Said(Said::Finished(n)))
+                .collect();
+        }
         Msg::QuitOver | Msg::QuitOff => t.forget_ask(),
         Msg::QuitAsked => t.quit_asked = Some(now),
-        Msg::CheckQuit => return vec![Said::QuitReady(t.fresh_for_quit(asks))],
+        Msg::CheckQuit => return vec![Out::Said(Said::QuitReady(t.fresh_for_quit(asks)))],
         Msg::StopAll => t.stop_all(asks),
+        Msg::Next => return t.next_terminal(),
+        Msg::New => return t.new_terminal(),
+        Msg::Put { command, run } => return t.put_command(command, run),
+        Msg::PutInto { i, command, run } => t.put_into(i, &command, run, asks),
+        Msg::StepInChat { forward, session } => return t.step_in_chat(forward, session),
+        Msg::StepFull { forward } => return t.step_full(forward),
+        Msg::Session(n) => return vec![Out::Session(n)],
+        Msg::Full(n) => t.show_full(n),
+        Msg::Leave(n) => t.leave(n),
+        Msg::View(view) => t.view = view,
+        Msg::Pane(pane) => t.pane = pane,
     }
     Vec::new()
 }

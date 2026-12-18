@@ -9,7 +9,7 @@ use crate::core::{agent, docs, editor, hold, lsp as core_lsp, picker, shared, ui
 use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, lsp as app_lsp, modes, note_tabs, pointer, selection, version};
 use crate::core::app::code_nav::search;
 use crate::core::docs::FieldAt;
-use crate::core::terms_io::choice;
+use crate::core::terms_io;
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
 use crate::core::shared::state;
@@ -39,7 +39,7 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
     }
     events::agent_msg(app, cmds, agent::Msg::Hold(hold::Msg::Leave));
     let view = app.agent.cli().view();
-    events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(None)));
     let roots: Vec<PathBuf> = iter::once(app.cfg.root.clone()).chain(info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
     // The syntax plugins are the folder `syntaxes` beside the config (FIND-50).
@@ -207,7 +207,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
             app_lsp::cancel(app, cmds, core_lsp::Want::Symbols);
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
             app.focus = focus;
-            events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(view)));
+            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(view)));
             app.overlays.update(overlays::Msg::Close(Overlay::Find));
         }
         FindOut::Recent(path) => add_recent(app, cmds, &path),
@@ -298,7 +298,7 @@ fn ask_all(app: &mut App, cmds: &mut Commands, q: String) {
 /// line of the match, as a move of the history (FIND-11, HIST-2).
 fn open_found(app: &mut App, cmds: &mut Commands, path: PathBuf, line: Option<usize>) {
     close_find(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(None)));
     let from = jumps::here(app);
     files::open_file(app, cmds, path.clone());
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));

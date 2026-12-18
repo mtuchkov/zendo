@@ -22,7 +22,7 @@ pub(crate) fn fork_slot(app: &mut App, cmds: &mut Commands, zid: usize) -> Optio
     let outs = events::agent_update(
         app,
         cmds,
-        core_agent::Msg::TermIo(terms_io::Msg::ForkSlot { zid, held }),
+        core_agent::Msg::Terms(terms_io::Msg::ForkSlot { zid, held }),
     );
     outs.into_iter().find_map(|o| {
         if let core_agent::Out::ForkSlot(n) = o {

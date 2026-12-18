@@ -26,7 +26,6 @@ use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
 use crate::core::shared::{At, Ticket};
 use crate::core::jobs::Jobs;
 use crate::core::side_chats::SideChats;
-use crate::core::terms_io::choice;
 use crate::core::titles::Titles;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
@@ -71,11 +70,11 @@ pub enum Msg {
     Transcript(transcript::Msg),
     Hold(hold::Msg),
     Board(board_link::Msg),
-    Terms(choice::Msg),
+    /// A message of the terminals: the programs in them, and the choice of the terminal that shows.
+    Terms(terms_io::Msg),
     Names(names::Msg),
     Titles(titles::Msg),
     View(ViewMsg),
-    TermIo(terms_io::Msg),
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
     /// The drafts of the chat inputs: their load, the look at their changes, their save.
@@ -123,8 +122,8 @@ pub enum Out {
     View(ViewOut),
     /// What the choice of a terminal tells the root (COMP-3): show terminal `i` in the chat pane
     /// and start its shell (TERM-12, TERM-37), and then put the command into it
-    /// (`choice::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
-    /// full screen when it runs (`choice::Msg::Full`); a line for the status bar, as it is.
+    /// (`terms_io::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
+    /// full screen when it runs (`terms_io::Msg::Full`); a line for the status bar, as it is.
     OpenTerminal(usize),
     ThenPut { i: usize, command: String, run: bool },
     ShowSession(usize),
@@ -195,19 +194,6 @@ pub enum Out {
     Heard(Heard),
 }
 
-/// What the choice of a terminal tells the root: what to show, and a command, which goes on as a
-/// command of the group.
-fn terms_said(o: choice::Out) -> Out {
-    match o {
-        choice::Out::Open(i) => Out::OpenTerminal(i),
-        choice::Out::Then { i, command, run } => Out::ThenPut { i, command, run },
-        choice::Out::Session(n) => Out::ShowSession(n),
-        choice::Out::ThenFull(n) => Out::ThenFull(n),
-        choice::Out::Flash(text) => Out::TermFlash(text),
-        choice::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
-    }
-}
-
 /// What the chat pane tells: a command goes on to the root as a command of the group.
 fn chat_said(o: ChatOut) -> Out {
     match o {
@@ -235,11 +221,17 @@ fn said_up(said: terms_io::Said) -> Out {
     }
 }
 
-/// What the terminals tell goes on to the root, and a command goes on as a command of the group.
+/// What the terminals tell goes on to the root: what to show, and a command goes on as a command
+/// of the group (COMP-3, COMP-6).
 fn term_io_said(o: terms_io::Out) -> Out {
     match o {
         terms_io::Out::Said(said) => said_up(said),
         terms_io::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
+        terms_io::Out::Open(i) => Out::OpenTerminal(i),
+        terms_io::Out::Then { i, command, run } => Out::ThenPut { i, command, run },
+        terms_io::Out::Session(n) => Out::ShowSession(n),
+        terms_io::Out::ThenFull(n) => Out::ThenFull(n),
+        terms_io::Out::Flash(text) => Out::TermFlash(text),
     }
 }
 
@@ -284,8 +276,6 @@ impl Agent {
                 self.hold_said(outs, at, out);
             }
             Msg::Board(msg) => out.extend(self.board.update(msg).into_iter().map(Out::Board)),
-            // The root opens a terminal before its command goes in: the order stays with the root.
-            Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(terms_said)),
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
@@ -301,7 +291,8 @@ impl Agent {
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg, at.instant).into_iter().map(term_io_said)),
+            // The root opens a terminal before its command goes in: the order stays with the root.
+            Msg::Terms(msg) => out.extend(terms_io::update(&mut self.cli, msg, at.instant).into_iter().map(term_io_said)),
             Msg::Event(e) => event::event(self, e, at, out),
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks

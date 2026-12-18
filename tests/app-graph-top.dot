@@ -90,7 +90,7 @@ digraph app_top {
   "core/agent" -> "core/root" [label="6"];
   "core/agent" -> "core/shared" [label="22"];
   "core/agent" -> "core/side_chats" [label="10"];
-  "core/agent" -> "core/terms_io" [label="9"];
+  "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="3"];
   "core/agent" -> "core/transcript" [label="14"];
   "core/agent_log" -> "core/shared" [label="1"];
@@ -180,7 +180,7 @@ digraph app_top {
   "core/root" -> "core/status" [label="7"];
   "core/root" -> "core/syntax_ask" [label="7"];
   "core/root" -> "core/tabs" [label="12"];
-  "core/root" -> "core/terms_io" [label="17"];
+  "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="11"];
   "core/root" -> "core/titles" [label="8"];
   "core/root" -> "core/transcript" [label="54"];
@@ -269,7 +269,7 @@ digraph app_top {
   "runtime" -> "core/status" [label="9"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tabs" [label="5"];
-  "runtime" -> "core/terms_io" [label="5"];
+  "runtime" -> "core/terms_io" [label="4"];
   "runtime" -> "core/tips" [label="4"];
   "runtime" -> "core/transcript" [label="1"];
   "runtime" -> "core/tree" [label="12"];

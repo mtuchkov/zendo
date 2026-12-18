@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, process};
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, ViewMsg, info};
-use zendo::core::terms_io::choice;
+use zendo::core::terms_io;
 use zendo::core::{agent, app};
 use zendo::runtime::Driver as App;
 use zendo::text::terminal::shell;
@@ -140,7 +140,7 @@ fn two_results(name: &str) -> (PathBuf, App) {
     wait(&mut a, "the F5 terminal runs its command", |a| {
         query::agent(a).cli().busy(0)
     });
-    a.agent_msg(agent::Msg::Terms(choice::Msg::Put {
+    a.agent_msg(agent::Msg::Terms(terms_io::Msg::Put {
         command: "echo second".into(),
         run: true,
     }));

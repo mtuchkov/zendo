@@ -149,7 +149,7 @@ fn a_quit_that_is_called_off_leaves_its_answer_to_no_quit() {
         root: "/repo".into(),
     };
     step::run(&mut app, |app, cmds| {
-        events::agent_msg(app, cmds, core_agent::Msg::TermIo(open))
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(open))
     });
     app.quit = true;
     let (quits, cmds) = step::run(&mut app, settle_quit);
@@ -205,7 +205,7 @@ fn the_quit_decides_with_the_facts_of_its_answer() {
         root: "/repo".into(),
     };
     step::run(&mut app, |app, cmds| {
-        events::agent_msg(app, cmds, core_agent::Msg::TermIo(open))
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(open))
     });
     app.quit = true;
     let (_, cmds) = step::run(&mut app, settle_quit);
@@ -250,7 +250,7 @@ fn the_exit_with_a_terminal_waits_for_its_answer() {
         root: "/repo".into(),
     };
     step::run(&mut app, |app, cmds| {
-        events::agent_msg(app, cmds, core_agent::Msg::TermIo(open))
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(open))
     });
     app.quit = true;
     let at = app.now;

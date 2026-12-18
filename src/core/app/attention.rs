@@ -159,7 +159,7 @@ pub(crate) fn chat_turn_ended(
 /// Each tick: the turns that ended, and the end of the blink of each session and each fork that
 /// the user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Finished));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Finished));
     let seen: Vec<usize> = app.attention.blinks().filter(|n| sees(app, *n)).collect();
     if !seen.is_empty() {
         attention_msg(app, cmds, AttentionMsg::Seen(seen));
