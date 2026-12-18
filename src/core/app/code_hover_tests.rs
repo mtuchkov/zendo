@@ -22,7 +22,7 @@ fn pointed(kind: MouseEventKind, targets: &[Target]) -> Pointed {
 }
 
 /// The hover waits for something: a step would ask where the user is.
-fn busy(app: &mut App) -> bool {
+fn step_asks_where(app: &mut App) -> bool {
     update(app, Msg::Step) == Out::Locate
 }
 
@@ -90,11 +90,11 @@ fn without_a_server_the_hover_closes_and_a_move_asks_nothing() {
     let mut cmds = Commands::default();
     let mut app = tests::app();
     moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[Target::Region(Region::Note)]));
-    assert!(!busy(&mut app) && due_at(&app).is_none());
+    assert!(!step_asks_where(&mut app) && due_at(&app).is_none());
     let mut app = showing(false);
     app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
     follow(&mut app, &mut cmds);
-    assert!(shown(&app).is_none() && !busy(&mut app));
+    assert!(shown(&app).is_none() && !step_asks_where(&mut app));
     assert!(app.pointer.view(Default::default()).sel.is_none(), "the selection went with the hover");
 }
 
@@ -140,7 +140,7 @@ fn the_hover_goes_when_the_window_loses_the_focus() {
     focus(&mut app, &mut cmds, true);
     assert!(shown(&app).is_some());
     focus(&mut app, &mut cmds, false);
-    assert!(shown(&app).is_none() && !busy(&mut app));
+    assert!(shown(&app).is_none() && !step_asks_where(&mut app));
 }
 
 // NAV-13: a scroll of the hover ends a selection in it, whose cells show other text now.
@@ -186,11 +186,11 @@ fn a_step_and_a_move_with_nothing_to_follow_ask_for_no_place() {
     let mut app = tests::app();
     follow(&mut app, &mut cmds);
     moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[]));
-    assert!(!busy(&mut app), "idle: nothing to follow");
+    assert!(!step_asks_where(&mut app), "idle: nothing to follow");
     let mut app = showing(true);
-    assert!(busy(&mut app), "a hover that shows asks");
+    assert!(step_asks_where(&mut app), "a hover that shows asks");
     follow(&mut app, &mut cmds);
-    assert!(shown(&app).is_none() && !busy(&mut app), "it does not apply: it closes");
+    assert!(shown(&app).is_none() && !step_asks_where(&mut app), "it does not apply: it closes");
     let mut app = showing(true);
     moved(&mut app, &mut cmds, &pointed(MouseEventKind::Moved, &[]));
     assert!(shown(&app).is_none(), "a move where it does not apply");

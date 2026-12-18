@@ -62,7 +62,7 @@ fn hover_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Out {
     if matches!(out, Out::Cancelled | Out::Closed { cancelled: true }) {
         lsp::cancel(app, cmds, Want::Hover);
     }
-    // A selection in a hover that went goes with it.
+    // A selection in a hover that went ends at once, not at the next step (NAV-13, NAV-14).
     if matches!(out, Out::Closed { .. }) {
         pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
     }
