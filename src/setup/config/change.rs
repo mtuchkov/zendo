@@ -48,7 +48,7 @@ pub(crate) fn change_in_folder(locks: &Path, path: &Path, edit: impl FnOnce(Opti
 /// system denies the user the write of its folder, whatever the mode bits say (A3R-14).
 pub fn failure(locks: &Path, path: &Path, error: &io::Error) -> String {
     let file = path.display();
-    let backup = atomic::backup_for(path);
+    let backup = atomic::backup_shown(path);
     let folder = backup.parent().unwrap_or(Path::new("."));
     match error.kind() {
         io::ErrorKind::WouldBlock => format!("cannot write {file}: a second zendo holds its lock and writes it now: wait until it saves, or close it, then try again"),
@@ -65,8 +65,8 @@ pub fn failure(locks: &Path, path: &Path, error: &io::Error) -> String {
 /// write the file while the backup is there (WRITE-26), and no editor of zendo opens these files.
 /// A `name~~` that links to no file is no backup: the next write removes it (WRITE-40).
 pub fn left_backup(path: &Path) -> Option<String> {
-    let backup = atomic::backup_for(path);
-    if !atomic::holds_backup(&backup) {
+    let backup = atomic::backup_shown(path);
+    if !atomic::holds_backup(&atomic::backup_for(path)) {
         return None;
     }
     let (file, kept) = (path.display(), backup.display());

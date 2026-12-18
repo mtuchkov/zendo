@@ -157,6 +157,26 @@ fn a_left_backup_of_a_profile_or_a_recipe_is_named() {
     assert_eq!(left.len(), 3, "{left:#?}");
 }
 
+// FAIL-6, WRITE-23: the config is in a folder that the user reaches through a link: the message
+// names the backup and the file in the form that the user gave, not the backup with the real
+// folder and the file with the link.
+#[test]
+fn a_left_backup_in_a_linked_folder_is_named_in_the_form_the_user_gave() {
+    let dir = test_folder::temp("zendo-change-linked");
+    let _ = fs::remove_dir_all(&dir);
+    let (real, linked) = (dir.join("real"), dir.join("linked"));
+    fs::create_dir_all(&real).unwrap();
+    symlink(&real, &linked).unwrap();
+    let path = linked.join("config.toml");
+    fs::write(&path, "a = 1\n").unwrap();
+    fs::write(real.join("config.toml~~"), "a = 0\n").unwrap();
+    let message = super::left_backup(&path).expect("the backup is left");
+    let (backup, file) = (linked.join("config.toml~~").display().to_string(), path.display().to_string());
+    assert!(message.starts_with(&format!("{backup} holds the text of {file} from")), "{message}");
+    assert!(message.ends_with(&format!("then delete {backup}")), "{message}");
+    assert!(!message.contains(&real.display().to_string()), "no real folder in the message: {message}");
+}
+
 // WRITE-23, FAIL-7, REPO-3: a backup left beside an overrides file, the one of the user or the one
 // of a profile, is named at the start and by doctor, also when only the backup is there.
 #[test]

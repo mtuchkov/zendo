@@ -68,6 +68,18 @@ pub fn backup_for(path: &Path) -> PathBuf {
     backup_of(&real_of(path))
 }
 
+/// The backup of `path` in the form of `path`, for a message (FAIL-6): when it is beside `path`,
+/// also in a folder that `path` reaches through a link, it is the name of the backup in the
+/// folder of `path`; else it is the backup with its own path.
+pub fn backup_shown(path: &Path) -> PathBuf {
+    let backup = backup_for(path);
+    let folder = |p: &Path| p.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
+    match backup.file_name() {
+        Some(name) if folder(path) == backup.parent().map(Path::to_path_buf) => path.with_file_name(name),
+        _ => backup,
+    }
+}
+
 /// Whether the name `backup`, a `name~~`, holds a backup of zendo (WRITE-26, WRITE-40): the name is
 /// there, and it is no link to no file, also through a file. A link that zendo cannot follow, as a
 /// link to itself, counts as a backup, so that nothing goes past a backup that zendo cannot read. A
