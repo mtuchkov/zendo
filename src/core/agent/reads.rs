@@ -15,6 +15,14 @@ impl Agent {
         self.link.view()
     }
 
+    /// A question to the light model for the title of the float that opened at `opened` has no
+    /// answer yet (FLOAT-19).
+    pub fn title_asked(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
+        let asks = self.link.view().asks;
+        asks.iter()
+            .any(|q| matches!(q, link::Question::Title { opened: o, .. } if *o == opened))
+    }
+
     /// The chat threads: their items, turns and queues.
     pub fn threads(&self) -> &Threads {
         &self.threads
@@ -53,13 +61,6 @@ impl Agent {
     /// The closed floats and the questions for their titles (FLOAT-19).
     pub fn titles(&self) -> &Titles {
         &self.titles
-    }
-
-    /// The agent has to start for a title: no light model answers, and the agent is not down
-    /// (FLOAT-18, FLOAT-19, NAMES-16).
-    pub fn serves_titles(&self) -> bool {
-        let link = self.link.view();
-        link.api.is_none() && !link.api_pending && link.down.is_none()
     }
 
     /// The job of the agent in the background, and what waits for it.

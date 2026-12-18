@@ -85,7 +85,7 @@ digraph app_top {
   "core/agent" -> "core/hold" [label="5"];
   "core/agent" -> "core/images" [label="5"];
   "core/agent" -> "core/jobs" [label="6"];
-  "core/agent" -> "core/link" [label="9"];
+  "core/agent" -> "core/link" [label="10"];
   "core/agent" -> "core/names" [label="3"];
   "core/agent" -> "core/root" [label="6"];
   "core/agent" -> "core/shared" [label="20"];
@@ -158,7 +158,6 @@ digraph app_top {
   "core/root" -> "core/fonts" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
-  "core/root" -> "core/images" [label="1"];
   "core/root" -> "core/jobs" [label="13"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/library" [label="5"];

@@ -722,17 +722,32 @@ fn the_group_lifts_what_the_transcript_tells() {
     );
 }
 
-// FLOAT-18, FLOAT-19, NAMES-16 (#316): the group tells the root whether the agent has to start for a
-// title; the root reads no view of the link for it.
+// FLOAT-18, FLOAT-19, NAMES-16, ZENDO-2 (#314): the link decides whether the agent starts for a
+// title: not while it runs, and not after it went down.
 #[test]
-fn the_group_tells_whether_the_agent_serves_titles() {
-    let (mut g, now) = (running(), testing::now());
-    assert!(
-        g.serves_titles(),
+fn the_link_starts_the_agent_for_a_title_only_when_it_serves_one() {
+    let (mut g, now) = (Agent::default(), testing::now());
+    let start = || {
+        Msg::start_agent_for_titles(
+            "agent".into(),
+            Default::default(),
+            "/r".into(),
+            "/r/log".into(),
+        )
+    };
+    let starts = |out: Vec<Out>| {
+        out.iter()
+            .filter(|o| matches!(o, Out::LinkAsk(Cmd::Link(link::Cmd::StartAgent { .. }))))
+            .count()
+    };
+    assert_eq!(
+        starts(g.update(start(), now)),
+        1,
         "no light model answers, and the agent is not down"
     );
+    assert_eq!(starts(g.update(start(), now)), 0, "it runs");
     g.update(Msg::Link(link::Msg::Down("gone".into())), now);
-    assert!(!g.serves_titles(), "the agent is down");
+    assert_eq!(starts(g.update(start(), now)), 0, "the agent is down");
 }
 
 // COMP-7, ADR 0008 (#316): the group tells the agent to forget the session of a job only when the

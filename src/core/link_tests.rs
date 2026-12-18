@@ -1,11 +1,11 @@
 //! The link without an app and without an agent process (ADR 0008, COMP-4).
-use super::{AgentLink, Api, Cmd, Find, Msg, News, Out, Question};
+use super::{AgentLink, Api, Cmd, Find, Msg, Need, News, Out, Question};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::profile::Kind;
 use chrono::Local;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The commands for the runtime among the outs of the link.
 fn asks(outs: Vec<Out>) -> Vec<Cmd> {
@@ -277,4 +277,59 @@ fn a_throwaway_question_sets_the_name_model_first() {
         matches!(&sent[..], [Cmd::Agent(agent::Cmd::Prompt { .. })]),
         "the default model: {sent:?}"
     );
+}
+
+// ZENDO-2, ADR 0008: the start of an agent that runs does nothing: the link keeps the time of the
+// first start, and sends no second process.
+#[test]
+fn a_start_while_the_agent_runs_does_nothing() {
+    let (mut l, first) = (AgentLink::default(), Instant::now());
+    assert_eq!(asks(l.update(start(), first)).len(), 1);
+    let again = asks(l.update(start(), first + Duration::from_secs(5)));
+    assert!(again.is_empty(), "{again:?}");
+    assert_eq!(l.view().waits_since, Some(first));
+}
+
+// FLOAT-18, FLOAT-19, NAMES-16: a job that needs the agent starts it where no light model answers;
+// a title does not start it while the login is checked, or after the agent went down.
+#[test]
+fn the_link_starts_the_agent_for_a_job_that_needs_it() {
+    let now = Instant::now();
+    let start_for = |when| Msg::StartFor {
+        when,
+        command: "agent".into(),
+        env: Default::default(),
+        root: "/repo".into(),
+        log: "/repo/log".into(),
+    };
+    let mut l = AgentLink::default();
+    assert_eq!(asks(l.update(start_for(Need::Titles), now)).len(), 1);
+    assert!(
+        asks(l.update(start_for(Need::NoApi), now)).is_empty(),
+        "runs already"
+    );
+    l.update(Msg::Down("gone".into()), now);
+    assert!(
+        asks(l.update(start_for(Need::Titles), now)).is_empty(),
+        "down"
+    );
+    assert_eq!(asks(l.update(start_for(Need::NoApi), now)).len(), 1);
+    let mut checked = with_api();
+    assert!(
+        asks(checked.update(start_for(Need::NoApi), now)).is_empty(),
+        "api answers"
+    );
+    let mut pending = AgentLink::default();
+    pending.update(
+        Msg::News(News::ApiFound {
+            names: Some(api("haiku")),
+            hints: None,
+        }),
+        now,
+    );
+    assert!(
+        asks(pending.update(start_for(Need::Titles), now)).is_empty(),
+        "checking"
+    );
+    assert_eq!(asks(pending.update(start_for(Need::NoApi), now)).len(), 1);
 }

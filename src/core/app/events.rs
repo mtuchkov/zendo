@@ -22,11 +22,6 @@ pub(crate) fn ask_throwaway(app: &mut App, cmds: &mut Commands, key: String, tex
     agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Throwaway { key, text, attach: Vec::new() }));
 }
 
-/// A question to the light model with no image: the link asks it when it has one (NAMES-15).
-pub(crate) fn ask_light(app: &mut App, cmds: &mut Commands, question: link::Question, prompt: String) {
-    agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::AskApi { question, prompt, image: None }));
-}
-
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> bool {
