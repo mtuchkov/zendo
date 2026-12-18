@@ -7,6 +7,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
 use notify::{RecursiveMode, Watcher};
+use super::given_paths::Given;
 use crate::atomic;
 use notify::event::ModifyKind;
 use std::{fs, mem, thread};
@@ -42,6 +43,8 @@ pub(super) struct FolderWatch {
     on: Option<(notify::RecommendedWatcher, Receiver<Told>)>,
     /// Why a watch did not start, until the source tells it (S75-7).
     failure: Option<String>,
+    /// The real paths of the folders that a link leads to (#214).
+    given: Given,
     told: bool,
     /// The last wake of the look.
     woke: Option<Instant>,
@@ -70,7 +73,10 @@ impl FolderWatch {
         let new: Vec<(usize, PathBuf)> = self.folders.iter().cloned().enumerate().filter(|(_, f)| !self.watched.contains(f) && f.is_dir()).collect();
         for (at, folder) in new {
             match refused(&folder).map_or_else(|| watcher.watch(&folder, RecursiveMode::NonRecursive), Err) {
-                Ok(()) => self.watched.push(folder),
+                Ok(()) => {
+                    self.given.note(&folder);
+                    self.watched.push(folder);
+                }
                 Err(why) => {
                     // The notes folder is the first one (`folders_of`).
                     let what = if at == 0 { "the notes folder" } else { "the folder of the open document" };
@@ -83,13 +89,9 @@ impl FolderWatch {
     fn start(&self) -> Result<(notify::RecommendedWatcher, Receiver<Told>), String> {
         let (tell, told) = channel();
         let folders = self.folders.clone();
+        let given = self.given.clone();
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-            let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(ModifyKind::Name(_)));
-            let gone = event.as_ref().ok().filter(went).is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
-            #[cfg(test)]
-            let paths = event.as_ref().map(|e| e.paths.clone()).unwrap_or_default();
-            let told = if gone { Some(Told::Gone) } else { changes(event).then_some(Told::Change { #[cfg(test)] paths }) };
-            told.into_iter().for_each(|told| drop(tell.send(told)));
+            told_of(event, &folders, &given).into_iter().for_each(|told| drop(tell.send(told)));
         });
         Ok((watcher.map_err(|why| why.to_string())?, told))
     }
@@ -144,6 +146,20 @@ impl FolderWatch {
             self.heard_paths = woke.all.into_iter().flat_map(|told| if let Told::Change { paths } = told { paths } else { Vec::new() }).collect();
         }
     }
+}
+
+/// What an event of the watcher tells the look, with its paths in the form the user gave (#214): a
+/// folder that the user reached through a link is told by its real path on macOS.
+fn told_of(event: notify::Result<notify::Event>, folders: &[PathBuf], given: &Given) -> Option<Told> {
+    let event = event.map(|mut e| {
+        e.paths = given.all(mem::take(&mut e.paths));
+        e
+    });
+    let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(ModifyKind::Name(_)));
+    let gone = event.as_ref().ok().filter(went).is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
+    #[cfg(test)]
+    let paths = event.as_ref().map(|e| e.paths.clone()).unwrap_or_default();
+    if gone { Some(Told::Gone) } else { changes(event).then_some(Told::Change { #[cfg(test)] paths }) }
 }
 
 /// The watcher ended: it has nothing more to tell.

@@ -1,5 +1,5 @@
 //! The watch of the folders of the documents, on real folders, each test in a folder of its own.
-use super::{CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, changes, channel, refuse, wake};
+use super::{told_of, CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, changes, channel, refuse, wake};
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
 use std::time::{Duration, Instant};
@@ -7,6 +7,7 @@ use crate::runtime::test_folder;
 use std::{fs, slice, thread};
 use std::collections::VecDeque;
 use std::fs::{OpenOptions, Permissions};
+use std::os::unix::fs::symlink;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 
@@ -482,4 +483,31 @@ fn a_watcher_that_ends_in_the_gap_does_not_spin() {
         assert!(watch.on.is_none(), "the watcher is started again at the next follow");
         over("no busy wait for the gap", took, Duration::from_millis(500))
     });
+}
+
+/// A real folder `real/notes` and a link `link` to `real`.
+fn linked(name: &str) -> (PathBuf, PathBuf) {
+    let dir = folder(name);
+    fs::create_dir_all(dir.join("real/notes")).unwrap();
+    symlink(dir.join("real"), dir.join("link")).unwrap();
+    (dir.join("link/notes"), dir.join("real/notes").canonicalize().unwrap())
+}
+
+// WRITE-16, FILES-101 (#214): the folder that the user gave through a link, told as gone by its real
+// path (FSEvents of macOS), is gone for the watch; and a change of a file in it comes in the form
+// given. The event is made by the test: inotify of Linux tells the given path.
+#[test]
+fn an_event_by_the_real_path_of_a_linked_folder_is_of_the_folder() {
+    use notify::event::{CreateKind, RemoveKind};
+    use notify::{Event, EventKind};
+    let (given, real) = linked("real-event");
+    let mut watch = FolderWatch::default();
+    watch.follow(slice::from_ref(&given));
+    assert!(watch.is_on(), "the linked folder is watched");
+    let folders = [given.clone()];
+    let gone = Event::new(EventKind::Remove(RemoveKind::Folder)).add_path(real.clone());
+    assert!(matches!(told_of(Ok(gone), &folders, &watch.given), Some(Told::Gone)), "the real path of the folder is the folder");
+    let change = Event::new(EventKind::Create(CreateKind::File)).add_path(real.join("a.md"));
+    let Some(Told::Change { paths }) = told_of(Ok(change), &folders, &watch.given) else { panic!("a change of a file") };
+    assert_eq!(paths, vec![given.join("a.md")]);
 }

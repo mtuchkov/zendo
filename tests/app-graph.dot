@@ -2838,6 +2838,10 @@ digraph app {
     "runtime::frames::fn" [label="fn", shape=note];
     "runtime::frames::Drew" [label="Drew"];
   }
+  subgraph "cluster_runtime::given_paths" {
+    label="runtime::given_paths";
+    "runtime::given_paths::Given" [label="Given"];
+  }
   subgraph "cluster_runtime::guard" {
     label="runtime::guard";
     "runtime::guard::fn" [label="fn", shape=note];
@@ -11264,13 +11268,17 @@ digraph app {
   "runtime::find::worker::State" -> "text::code_kinds::CodeKinds" [label="uses"];
   "runtime::find::worker::State" -> "text::find_member::fn" [label="uses"];
   "runtime::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::folder_watch::fn" -> "runtime::folder_watch::Told" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Heard" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Wake" [label="uses"];
+  "runtime::folder_watch::fn" -> "runtime::given_paths::Given" [label="uses"];
   "runtime::folder_watch::FolderWatch" -> "runtime::folder_watch::fn" [label="uses"];
   "runtime::folder_watch::FolderWatch" -> "runtime::folder_watch::Told" [label="has"];
   "runtime::folder_watch::FolderWatch" -> "runtime::folder_watch::Told" [label="uses"];
   "runtime::folder_watch::FolderWatch" -> "runtime::folder_watch::Wake" [label="reads"];
   "runtime::folder_watch::FolderWatch" -> "runtime::folder_watch::Wake" [label="uses"];
+  "runtime::folder_watch::FolderWatch" -> "runtime::given_paths::Given" [label="has"];
+  "runtime::folder_watch::FolderWatch" -> "runtime::given_paths::Given" [label="reads"];
   "runtime::folder_watch::Heard" -> "runtime::folder_watch::Told" [label="uses"];
   "runtime::folder_watch::Heard" -> "runtime::folder_watch::Ended" [label="uses"];
   "runtime::folder_watch::Wake" -> "runtime::folder_watch::Told" [label="has"];
@@ -11990,9 +11998,12 @@ digraph app {
   "runtime::tree_watch::Known" -> "runtime::tree_watch::fn" [label="uses"];
   "runtime::tree_watcher::Watcher" -> "runtime::tree_watcher::Refused" [label="uses"];
   "runtime::tree_watcher::Backend" -> "runtime::tree_watcher::fn" [label="uses"];
+  "runtime::tree_watcher::fn" -> "runtime::given_paths::Given" [label="uses"];
   "runtime::tree_watcher::fn" -> "runtime::tree_watcher::Heard" [label="uses"];
   "runtime::tree_watcher::fn" -> "runtime::tree_watcher::Refused" [label="uses"];
   "runtime::tree_watcher::fn" -> "runtime::tree_watcher::Notify" [label="uses"];
+  "runtime::tree_watcher::Notify" -> "runtime::given_paths::Given" [label="has"];
+  "runtime::tree_watcher::Notify" -> "runtime::given_paths::Given" [label="reads"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::Refused" [label="uses"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::Watcher" [label="implements"];
   "runtime::tree_watcher::Notify" -> "runtime::tree_watcher::fn" [label="uses"];
