@@ -168,8 +168,8 @@ pub fn ask_about_selection(app: &mut App, cmds: &mut Commands) {
         info::flash(app, "nothing to ask about here");
         return;
     };
-    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::Context(ctx) });
-    events::agent_msg(app, cmds, agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" } });
+    events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::Context(ctx)));
+    events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::Default { question: "Look at the selected text: what is unclear, missing or wrong?".into(), about: "the selection" }));
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
     chat::open_panel(app, cmds);
 }

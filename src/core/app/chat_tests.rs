@@ -48,15 +48,15 @@ fn background_changes_go_to_the_input_of_their_session() {
     let mut cmds = Commands::default();
     let img = PathBuf::from("/tmp/zendo-test-paste.png");
     a.agent.update(
-        core_agent::Msg::Input {
-            session: 0,
-            msg: ComposerMsg::AddChip {
+        core_agent::Msg::input(
+            0,
+            ComposerMsg::AddChip {
                 base: "Image #1".into(),
                 context: None,
                 attach: Some(Attachment::Image(img.clone())),
                 at_end: false,
             },
-        },
+        ),
         a.now,
     );
     // A turn runs, so the next question waits in the queue.
@@ -119,10 +119,8 @@ fn background_changes_go_to_the_input_of_their_session() {
 
 /// A click on the chip `content` of a message in the chat of agent session 0.
 fn click(app: &mut App, cmds: &mut Commands, content: &str) {
-    let at = app.now.instant;
     let msg = window::Msg::ClickMessage {
         content: content.into(),
-        at,
     };
     chip_keys::chip_msg(app, cmds, 0, msg);
 }

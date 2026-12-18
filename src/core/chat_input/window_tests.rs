@@ -8,14 +8,16 @@ use super::{Composer, Instant, Msg, Opened, Out, chips};
 fn the_chip_window_runs_alone() {
     let (mut c, at) = (Composer::default(), Instant::now());
     let content = format!("{}text{}", chips::OPEN, chips::CLOSE);
-    c.window(Msg::ClickMessage {
-        content: content.clone(),
+    c.window(
+        Msg::ClickMessage {
+            content: content.clone(),
+        },
         at,
-    });
+    );
     assert!(c.view().is_none(), "one click");
-    c.window(Msg::ClickMessage { content, at });
+    c.window(Msg::ClickMessage { content }, at);
     assert!(c.view().is_some(), "a double-click opens the window");
-    c.window(Msg::Close);
+    c.window(Msg::Close, at);
     assert!(c.view().is_none());
 }
 
@@ -25,23 +27,31 @@ fn the_chip_window_runs_alone() {
 fn the_window_shows_a_text_that_is_no_chip() {
     let (mut c, at) = (Composer::default(), Instant::now());
     let content = "@/repo/a.md".to_string();
-    c.window(Msg::ClickMessage {
-        content: content.clone(),
+    c.window(
+        Msg::ClickMessage {
+            content: content.clone(),
+        },
         at,
-    });
-    let outs = c.window(Msg::ClickMessage { content, at });
+    );
+    let outs = c.window(Msg::ClickMessage { content }, at);
     let Some(Out::Fetch { ticket, label, .. }) = outs.into_iter().next() else {
         panic!("the chip asks for its file")
     };
-    c.window(Msg::Show {
-        label: "› Read a.md".into(),
-        lines: vec!["kept".into()],
-    });
-    c.window(Msg::Opened {
-        ticket,
-        label,
-        opened: Opened::Text("the file".into()),
-    });
+    c.window(
+        Msg::Show {
+            label: "› Read a.md".into(),
+            lines: vec!["kept".into()],
+        },
+        at,
+    );
+    c.window(
+        Msg::Opened {
+            ticket,
+            label,
+            opened: Opened::Text("the file".into()),
+        },
+        at,
+    );
     let v = c.view().expect("the window is open");
     assert_eq!(
         (v.label.as_str(), v.lines.clone(), v.style),
@@ -55,35 +65,44 @@ fn the_window_shows_a_text_that_is_no_chip() {
 fn the_window_cancels_the_open_of_a_chip_file_that_waits() {
     let (mut c, at) = (Composer::default(), Instant::now());
     let content = "@/repo/a.md".to_string();
-    c.window(Msg::ClickMessage {
-        content: content.clone(),
+    c.window(
+        Msg::ClickMessage {
+            content: content.clone(),
+        },
         at,
-    });
-    let outs = c.window(Msg::ClickMessage {
-        content: content.clone(),
+    );
+    let outs = c.window(
+        Msg::ClickMessage {
+            content: content.clone(),
+        },
         at,
-    });
+    );
     let Some(Out::Fetch { ticket: first, .. }) = outs.into_iter().next() else {
         panic!("the chip asks for its file")
     };
-    let outs = c.window(Msg::Show {
-        label: "› Read a.md".into(),
-        lines: vec!["kept".into()],
-    });
+    let outs = c.window(
+        Msg::Show {
+            label: "› Read a.md".into(),
+            lines: vec!["kept".into()],
+        },
+        at,
+    );
     assert!(
         matches!(&outs[..], [Out::Cancel(t)] if *t == first),
         "{outs:?}"
     );
-    c.window(Msg::ClickMessage {
-        content: content.clone(),
+    c.window(
+        Msg::ClickMessage {
+            content: content.clone(),
+        },
         at,
-    });
-    let outs = c.window(Msg::ClickMessage { content, at });
+    );
+    let outs = c.window(Msg::ClickMessage { content }, at);
     let Some(Out::Fetch { ticket: second, .. }) = outs.into_iter().last() else {
         panic!("the chip asks again")
     };
     assert!(
-        matches!(&c.window(Msg::Close)[..], [Out::Cancel(t)] if *t == second),
+        matches!(&c.window(Msg::Close, at)[..], [Out::Cancel(t)] if *t == second),
         "the close cancels the open"
     );
 }

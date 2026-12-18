@@ -77,10 +77,7 @@ pub(crate) fn pick_template(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::PickTemplate,
-        },
+        agent::Msg::input(side_info::input_slot(app), ComposerMsg::PickTemplate),
     );
     update_at(app, cmds);
 }

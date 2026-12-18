@@ -21,9 +21,11 @@ use crate::core::shared::session::Message;
 use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
 use crate::core::images::ImageNames;
 use crate::core::link::AgentLink;
-use crate::core::chat_input::{ChatPane, ComposerMsg, ComposerOut, EditMsg, EditOut, window};
-use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
-use crate::core::shared::{At, Ticket};
+use crate::core::chat_input::{AtKey, ChatPane, ComposerMsg, EditMsg, window};
+use crate::core::chat_input::Msg as ChatMsg;
+use crate::core::shared::agent::Attachment;
+use crate::core::shared::question::Question;
+use crate::core::shared::{At, Chip, Ticket};
 use crate::core::jobs::Jobs;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
@@ -77,18 +79,40 @@ pub enum Msg {
     View(ViewMsg),
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
-    /// The drafts of the chat inputs: their load, the look at their changes, their save.
+    /// A message of the chat inputs: the drafts, and the changes, the edits and the chip window of
+    /// the input of an agent session.
     Chat(ChatMsg),
-    /// A message of the chat input of agent session `session`: its changes, its edits, its chip
-    /// window.
-    Input { session: usize, msg: ComposerMsg },
-    Edit { session: usize, msg: EditMsg },
-    Window { session: usize, msg: window::Msg },
     /// An event of the agent process, which the group gives to the child that owns it (ACT-2).
     Event(agent::Event),
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
     QuestionNotSent { key: String, why: String },
+}
+
+/// What the chat input tells the caller of its message, each as the plain value that the caller
+/// needs (COMP-3): the label that a chip got, the text, the next pick, what a key did in the file
+/// suggestions, whether the slash commands or the date selector took the key, the question, the
+/// message with its chips, the context, the files and images, and the text that a copy takes; and
+/// what its edits tell: read the clipboard into the input, add a template, copy a text, send the
+/// input, and the cursor goes below the last row.
+#[derive(Debug)]
+pub enum InputOut {
+    Label(String),
+    Text(String),
+    Pick(usize),
+    At(AtKey),
+    Slash,
+    Question(Question),
+    Message(String, Vec<Chip>),
+    Context(Option<String>),
+    Attach(Vec<Attachment>),
+    Copied(String),
+    Took,
+    Paste,
+    Templates,
+    Copy(String),
+    Send,
+    Below,
 }
 
 /// What the agent group tells the root.
@@ -162,8 +186,8 @@ pub enum Out {
     SideDirty { dirty: Option<PathBuf>, ticket: u64 },
     SideOutside { key: String, request: u64, title: String, choices: Vec<(String, String)> },
     SideFailed { ticket: u64 },
-    Input { session: usize, out: ComposerOut },
-    Edit { session: usize, out: EditOut },
+    /// What the chat input and its edits tell the caller of their message (COMP-3).
+    Chat(InputOut),
     /// A line of the chip window of a chat input for the status bar, as it is.
     ChipFlash(String),
     /// The open of the file of a chip of the input of slot `session` with this ticket is old
@@ -197,20 +221,6 @@ pub enum Out {
     Heard(Heard),
 }
 
-/// What the chat pane tells: a command goes on to the root as a command of the group.
-fn chat_said(o: ChatOut) -> Out {
-    match o {
-        ChatOut::Input { session, out } => Out::Input { session, out },
-        ChatOut::Edit { session, out } => Out::Edit { session, out },
-        ChatOut::Flash(text) => Out::ChipFlash(text),
-        ChatOut::Cancel { session, ticket } => Out::ChipCancel { session, ticket },
-        ChatOut::Do(cmd) => Out::Ask(Cmd::ChatInput(cmd)),
-        ChatOut::FilesListed { session, files } => Out::FilesListed { session, files },
-        ChatOut::Dropped { text, files } => Out::Dropped { text, files },
-        ChatOut::Due => Out::DraftsDue,
-    }
-}
-
 /// What the terminals say, as the out of the group that names its kind.
 fn said_up(said: terms_io::Said) -> Out {
     use terms_io::Said;
@@ -236,6 +246,26 @@ fn term_io_said(o: terms_io::Out) -> Out {
         terms_io::Out::Session(n) => Out::ShowSession(n),
         terms_io::Out::ThenFull(n) => Out::ThenFull(n),
         terms_io::Out::Flash(text) => Out::TermFlash(text),
+    }
+}
+
+/// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
+/// build it for the input of agent session `session` and replace the old variants `Input`, `Edit`
+/// and `Window` one for one.
+impl Msg {
+    /// A message of the chat input of agent session `session`: its changes.
+    pub fn input(session: usize, msg: ComposerMsg) -> Msg {
+        Msg::Chat(ChatMsg::Input { session, msg })
+    }
+
+    /// A message of the edits of the chat input of agent session `session`.
+    pub fn edit(session: usize, msg: EditMsg) -> Msg {
+        Msg::Chat(ChatMsg::Edit { session, msg })
+    }
+
+    /// A message of the chip window of the chat input of agent session `session`.
+    pub fn window(session: usize, msg: window::Msg) -> Msg {
+        Msg::Chat(ChatMsg::Window { session, msg })
     }
 }
 
@@ -287,9 +317,6 @@ impl Agent {
                 told.into_iter().for_each(|o| lift::transcript_said(self, o, at, out));
                 out.extend(said.into_iter().map(Out::View));
             }
-            Msg::Edit { session, msg } => self.chat_msg(ChatMsg::Edit { session, msg }, at, out),
-            Msg::Window { session, msg } => self.chat_msg(ChatMsg::Window { session, msg }, at, out),
-            Msg::Input { session, msg } => self.chat_msg(ChatMsg::Input { session, msg }, at, out),
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
             Msg::Jobs(msg) => self.jobs.update(msg, at).into_iter().for_each(|o| self.job_said(o, at, out)),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
@@ -308,7 +335,7 @@ impl Agent {
     /// A message of the chat pane: what the inputs tell goes to the root, and a command of
     /// theirs goes up as a command of the group (COMP-6).
     fn chat_msg(&mut self, msg: ChatMsg, at: At, out: &mut Vec<Out>) {
-        out.extend(self.chat.update(msg, at).into_iter().map(chat_said));
+        out.extend(self.chat.update(msg, at).into_iter().filter_map(lift::chat_said));
     }
 
     /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes

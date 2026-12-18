@@ -8,7 +8,7 @@ use super::composer::chip_view::{ChipView, context_lines};
 use super::composer::chips;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::disk::Opened;
-use crate::core::shared::{CHAT_MARK, Ticket};
+use crate::core::shared::{At, CHAT_MARK, Ticket};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -16,9 +16,9 @@ use std::time::Instant;
 #[derive(Clone, Debug)]
 pub enum Msg {
     /// A click on a chip of the input; the second one of a double-click opens it.
-    ClickChip { label: String, at: Instant },
+    ClickChip { label: String },
     /// A click on a chip of a message; the second one of a double-click opens it (CLAUDE-63).
-    ClickMessage { content: String, at: Instant },
+    ClickMessage { content: String },
     /// The file of a chip gave its text, opened in the program of the system, or did neither
     /// (CLAUDE-49, CLAUDE-52, CLAUDE-53).
     Opened {
@@ -57,22 +57,23 @@ pub enum Out {
     Cancel(Ticket),
 }
 
-/// The update of the window of a chip.
-pub fn update(composer: &mut Composer, msg: Msg) -> Vec<Out> {
-    composer.window(msg)
+/// The update of the window of a chip, at the time `at` of the message of the root (MSG-3): the
+/// second click of a double-click comes within a short time of the first.
+pub fn update(composer: &mut Composer, msg: Msg, at: At) -> Vec<Out> {
+    composer.window(msg, at.instant)
 }
 
 impl Composer {
-    fn window(&mut self, msg: Msg) -> Vec<Out> {
+    fn window(&mut self, msg: Msg, at: Instant) -> Vec<Out> {
         match msg {
-            Msg::ClickChip { label, at } if self.double_click(&label, at) => {
+            Msg::ClickChip { label } if self.double_click(&label, at) => {
                 let Some(chip) = self.chips().iter().find(|c| c.label == label).cloned() else {
                     return Vec::new();
                 };
                 let name = label.trim_matches([chips::OPEN, chips::CLOSE]).to_string();
                 return self.open_source(name, chip.attach, chip.context);
             }
-            Msg::ClickMessage { content, at } if self.double_click(&content, at) => {
+            Msg::ClickMessage { content } if self.double_click(&content, at) => {
                 return self.open_message_chip(&content);
             }
             Msg::ClickChip { .. } | Msg::ClickMessage { .. } => {}

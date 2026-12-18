@@ -9,7 +9,7 @@ use crate::core::{agent, app, ui};
 /// the open of the file of a chip as its command, and the root cancels an old open and shows a
 /// line in the status bar (`events::agent_update`, `events::agent_said`; COMP-3, COMP-6).
 pub(crate) fn chip_msg(app: &mut App, cmds: &mut Commands, session: usize, msg: window::Msg) {
-    events::agent_msg(app, cmds, agent::Msg::Window { session, msg });
+    events::agent_msg(app, cmds, agent::Msg::window(session, msg));
 }
 
 /// The keys while the chip window is open: the scroll keys and `esc`; the others do nothing. A

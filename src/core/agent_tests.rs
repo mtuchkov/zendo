@@ -1,6 +1,6 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Cmd, Msg, Out, Start};
+use super::{Agent, Cmd, InputOut, Msg, Out, Start};
 use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
 use crate::core::shared::Programs;
@@ -517,12 +517,13 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
     use crate::core::chat_input::{Cmd as ChatCmd, News, window};
     use crate::core::shared::disk::Opened;
     let (mut g, at) = (Agent::default(), Instant::now());
-    let click = || Msg::Window {
-        session: 0,
-        msg: window::Msg::ClickMessage {
-            content: "@/repo/a.png".into(),
-            at,
-        },
+    let click = || {
+        Msg::window(
+            0,
+            window::Msg::ClickMessage {
+                content: "@/repo/a.png".into(),
+            },
+        )
     };
     g.update(click(), testing::at(at));
     let asked = g.update(click(), testing::at(at));
@@ -841,5 +842,40 @@ fn the_decision_of_the_quit_goes_up_to_the_root() {
             ]
         ),
         "{out:?}"
+    );
+}
+
+// COMP-3, COMP-4 (#310): the group lifts what the chat input and its edits tell into its own outs,
+// each with the plain value that the root needs, and no out of the input is left for the root to
+// name.
+#[test]
+fn the_group_lifts_the_outs_of_the_chat_input() {
+    use crate::core::chat_input::EditMsg;
+    use crate::keys::ChatAct;
+    let mut g = Agent::default();
+    let typed = g.update(
+        Msg::input(0, ComposerMsg::TypeStr("a".into())),
+        testing::now(),
+    );
+    assert!(typed.is_empty(), "{typed:?}");
+    let pick = g.update(Msg::input(0, ComposerMsg::NextPick(0)), testing::now());
+    assert!(
+        matches!(&pick[..], [Out::Chat(InputOut::Pick(_))]),
+        "{pick:?}"
+    );
+    let paste = EditMsg::Act {
+        act: ChatAct::Paste,
+        width: 40,
+        history: Vec::new(),
+    };
+    let pasted = g.update(Msg::edit(0, paste), testing::now());
+    assert!(
+        matches!(&pasted[..], [Out::Chat(InputOut::Paste)]),
+        "{pasted:?}"
+    );
+    let text = g.update(Msg::input(0, ComposerMsg::TakeText), testing::now());
+    assert!(
+        matches!(&text[..], [Out::Chat(InputOut::Text(t))] if t == "a"),
+        "{text:?}"
     );
 }

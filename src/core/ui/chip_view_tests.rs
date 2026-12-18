@@ -1,6 +1,6 @@
 //! The chip window on the screen: the work of a frame follows the size of the window, not the size
 //! of its text (BUDGET-1, CLAUDE-49, CLAUDE-50).
-use super::{fit_label, wrapped_rows};
+use super::fit_label;
 use crate::core::app::{ChipMove, ChipView};
 use unicode_width::UnicodeWidthStr;
 
@@ -21,13 +21,9 @@ fn a_frame_takes_the_rows_that_fill_the_window() {
     v.scroll_rows(ChipMove::Rows(70_000), 40);
     let shown: Vec<&str> = v.shown(40, 10).map(|(l, _)| l).collect();
     assert_eq!((shown.len(), shown[0]), (10, "line 70000"));
+    assert_eq!(v.wrapped_rows(40, 12), 12, "the rows count up to the room");
     assert_eq!(
-        wrapped_rows(&v, 40, 12),
-        12,
-        "the rows count up to the room"
-    );
-    assert_eq!(
-        wrapped_rows(&view(vec!["a".into(), "b".repeat(50)]), 40, 12),
+        view(vec!["a".into(), "b".repeat(50)]).wrapped_rows(40, 12),
         3,
         "a short text has its rows"
     );
@@ -37,11 +33,7 @@ fn a_frame_takes_the_rows_that_fill_the_window() {
 #[test]
 fn an_empty_line_is_a_row_of_the_window() {
     assert_eq!(
-        wrapped_rows(
-            &view(vec![String::new(), String::new(), "a".into()]),
-            40,
-            12
-        ),
+        view(vec![String::new(), String::new(), "a".into()]).wrapped_rows(40, 12),
         3
     );
 }

@@ -1,13 +1,58 @@
 //! What the side chats and the transcript tell, lifted into the outs of the group (COMP-3,
 //! COMP-7): the group keeps what is its own and tells the root only what the root does.
-use super::{Agent, ChatMsg, Cmd, Msg, Out, session_of};
+use super::{Agent, ChatMsg, Cmd, InputOut, Msg, Out, session_of};
 use crate::core::app;
 use crate::core::board_link::{self, BOARD_REQUEST};
 use crate::core::chat_input::ComposerMsg;
+use crate::core::chat_input::{ComposerOut, EditOut, Out as ChatOut};
 use crate::core::shared::agent::Pick;
 use crate::core::shared::{At, agent};
 use crate::core::side_chats::{self, FORK_ASK};
 use crate::core::{hold, link, transcript};
+
+/// What the chat pane tells: a command goes on to the root as a command of the group.
+pub(super) fn chat_said(o: ChatOut) -> Option<Out> {
+    Some(match o {
+        ChatOut::Input { out, .. } => return input_said(out),
+        ChatOut::Edit { out, .. } => edit_said(out),
+        ChatOut::Flash(text) => Out::ChipFlash(text),
+        ChatOut::Cancel { session, ticket } => Out::ChipCancel { session, ticket },
+        ChatOut::Do(cmd) => Out::Ask(Cmd::ChatInput(cmd)),
+        ChatOut::FilesListed { session, files } => Out::FilesListed { session, files },
+        ChatOut::Dropped { text, files } => Out::Dropped { text, files },
+        ChatOut::Due => Out::DraftsDue,
+    })
+}
+
+/// What the chat input tells, as the out of the group that names its kind.
+fn input_said(out: ComposerOut) -> Option<Out> {
+    Some(match out {
+        ComposerOut::Label(label) => Out::Chat(InputOut::Label(label)),
+        ComposerOut::Text(text) => Out::Chat(InputOut::Text(text)),
+        ComposerOut::Pick(pick) => Out::Chat(InputOut::Pick(pick)),
+        ComposerOut::At(key) => Out::Chat(InputOut::At(key)),
+        ComposerOut::Slash => Out::Chat(InputOut::Slash),
+        ComposerOut::Question(question) => Out::Chat(InputOut::Question(question)),
+        ComposerOut::Message(text, chips) => Out::Chat(InputOut::Message(text, chips)),
+        ComposerOut::Context(context) => Out::Chat(InputOut::Context(context)),
+        ComposerOut::Attach(attach) => Out::Chat(InputOut::Attach(attach)),
+        ComposerOut::Copied(text) => Out::Chat(InputOut::Copied(text)),
+        ComposerOut::Took => Out::Chat(InputOut::Took),
+        // The pane lifts the list of the files as its command: it tells the group nothing.
+        ComposerOut::ListFiles => return None,
+    })
+}
+
+/// What the edits of the chat input tell, as the out of the group that names its kind.
+fn edit_said(out: EditOut) -> Out {
+    match out {
+        EditOut::Paste => Out::Chat(InputOut::Paste),
+        EditOut::Templates => Out::Chat(InputOut::Templates),
+        EditOut::Copy(text) => Out::Chat(InputOut::Copy(text)),
+        EditOut::Send => Out::Chat(InputOut::Send),
+        EditOut::Below => Out::Chat(InputOut::Below),
+    }
+}
 
 /// A message of the side chats (`Agent::sides_msg`).
 pub(super) fn sides_msg(g: &mut Agent, msg: side_chats::Msg, at: At, out: &mut Vec<Out>) {

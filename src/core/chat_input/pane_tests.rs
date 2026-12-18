@@ -119,11 +119,10 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
         session: 3,
         msg: window::Msg::ClickMessage {
             content: content.into(),
-            at,
         },
     };
-    p.up(click("@/repo/a.md"));
-    let first = p.up(click("@/repo/a.md"));
+    p.update(click("@/repo/a.md"), testing::at(at));
+    let first = p.update(click("@/repo/a.md"), testing::at(at));
     let [
         Out::Do(Cmd::OpenChip {
             session: 3,
@@ -138,8 +137,8 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
     };
     assert_eq!(path, &PathBuf::from("/repo/a.md"));
     let ticket = *ticket;
-    p.up(click("@/repo/b.md"));
-    let second = p.up(click("@/repo/b.md"));
+    p.update(click("@/repo/b.md"), testing::at(at));
+    let second = p.update(click("@/repo/b.md"), testing::at(at));
     assert!(
         matches!(&second[..], [Out::Cancel { session: 3, ticket: old }, Out::Do(Cmd::OpenChip { session: 3, .. })] if *old == ticket),
         "{second:?}"
@@ -152,12 +151,11 @@ fn the_pane_asks_the_runtime_for_what_an_input_needs() {
 }
 
 /// A click on the image chip of a message in the chat of slot 1.
-fn image_click(at: Instant) -> Msg {
+fn image_click() -> Msg {
     Msg::Window {
         session: 1,
         msg: window::Msg::ClickMessage {
             content: "@/repo/a.png".into(),
-            at,
         },
     }
 }
@@ -170,8 +168,8 @@ fn image_click(at: Instant) -> Msg {
 fn the_answers_of_the_runtime_go_to_the_input_or_up() {
     let mut p = ChatPane::default();
     let at = Instant::now();
-    p.up(image_click(at));
-    let asked = p.up(image_click(at));
+    p.update(image_click(), testing::at(at));
+    let asked = p.update(image_click(), testing::at(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &asked[..] else {
         panic!("the chip asks for its file: {asked:?}")
     };
@@ -193,8 +191,8 @@ fn the_answers_of_the_runtime_go_to_the_input_or_up() {
         session: 1,
         msg: window::Msg::Close,
     });
-    p.up(image_click(at));
-    let again = p.up(image_click(at));
+    p.update(image_click(), testing::at(at));
+    let again = p.update(image_click(), testing::at(at));
     let [Out::Do(Cmd::OpenChip { ticket, label, .. })] = &again[..] else {
         panic!("the chip asks for its file again: {again:?}")
     };
@@ -262,5 +260,31 @@ fn a_tick_takes_the_time_of_the_update() {
     assert!(
         matches!(tick(&mut p, 2)[..], [Out::Due]),
         "2 s after the change"
+    );
+}
+
+// MSG-3, CLAUDE-63, COMP-4 (#310): a click holds no time: two clicks on a chip of a message are a
+// double-click when the updates that carry them come within 500 ms, and are not when they come
+// later.
+#[test]
+fn a_double_click_takes_the_time_of_the_updates() {
+    let click = || Msg::Window {
+        session: 0,
+        msg: window::Msg::ClickMessage {
+            content: "@/repo/a.md".into(),
+        },
+    };
+    let t0 = testing::now().instant;
+    let mut p = ChatPane::default();
+    p.update(click(), testing::at(t0));
+    let slow = p.update(click(), testing::at(t0 + Duration::from_secs(10)));
+    assert!(slow.is_empty(), "10 s apart are two clicks: {slow:?}");
+    let fast = p.update(
+        click(),
+        testing::at(t0 + Duration::from_secs(10) + Duration::from_millis(100)),
+    );
+    assert!(
+        matches!(&fast[..], [Out::Do(Cmd::OpenChip { session: 0, .. })]),
+        "100 ms apart are a double-click: {fast:?}"
     );
 }

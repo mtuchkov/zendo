@@ -86,10 +86,7 @@ pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::Input {
-                session: side_info::input_slot(app),
-                msg: ComposerMsg::DropPick,
-            },
+            agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropPick),
         );
         return info::flash(app, "no terminal has the result of a command yet");
     }

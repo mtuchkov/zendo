@@ -57,7 +57,7 @@ impl Driver {
     /// what the input has through the model.
     pub fn composer(&mut self, msg: ComposerMsg) {
         let session = side_info::input_slot(self);
-        self.agent_msg(agent::Msg::Input { session, msg });
+        self.agent_msg(agent::Msg::input(session, msg));
     }
 
     /// A message of the agent group, which the root gives to the group as the runtime tells it

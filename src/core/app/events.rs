@@ -90,8 +90,8 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::SideFailed { ticket } => super::forks::question_failed(app, cmds, ticket),
             // The callers of the side chats read these (`side_chat::sides_msg`).
             AgentOut::SideOpened { .. } | AgentOut::SideTells(_) | AgentOut::SidePending(_) | AgentOut::SideBoundary(_) | AgentOut::SideRefork(_) | AgentOut::SideAgain => {}
-            // The callers of the chat input read the other outs (`chat::input`, `chat_input_msg`).
-            AgentOut::Input { .. } | AgentOut::Edit { .. } => {}
+            // The callers of the chat input read its outs (`chat::input`, `chat_input_msg`).
+            AgentOut::Chat(_) => {}
             AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
             AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
             AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
@@ -219,7 +219,7 @@ fn question_not_sent(app: &mut App, cmds: &mut Commands, key: String, why: &str)
     agent_msg(app, cmds, core_agent::Msg::Event(Event::TurnEnd { key: key.clone(), stop: "not sent".into() }));
     let session = side_info::slot_of_key(app, &key);
     if let Some(question) = question {
-        agent_msg(app, cmds, core_agent::Msg::Input { session, msg: ComposerMsg::PutBack(question) });
+        agent_msg(app, cmds, core_agent::Msg::input(session, ComposerMsg::PutBack(question)));
     }
 }
 

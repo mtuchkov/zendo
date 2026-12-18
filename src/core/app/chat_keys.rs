@@ -18,7 +18,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(ChatAct::Back) if app.docs.writer().say().is_some() => {
             files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
             super::chat::input(app, cmds, ComposerMsg::TakeText);
-            events::agent_msg(app, cmds, core_agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::DropContext });
+            events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext));
             app.focus = Focus::Note;
         }
         Some(ChatAct::Back) => {
@@ -26,7 +26,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
                 steps::drop_step_read(app, cmds);
                 events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
                 events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
-                events::agent_msg(app, cmds, core_agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::ClearChips });
+                events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips));
             }
             app.focus = Focus::Note;
         }
@@ -55,7 +55,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(a) => chat_input_msg(app, cmds, input_act(app, a)),
     }
     at_keys::update_at(app, cmds);
-    events::agent_msg(app, cmds, core_agent::Msg::Input { session: side_info::input_slot(app), msg: ComposerMsg::UpdateSlash });
+    events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash));
 }
 
 /// The queued questions of a thread go back into the chat input, before what it holds.
@@ -136,26 +136,28 @@ pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
 /// A message of the chat input: the parent gives it the width and the history, and does
 /// the clipboard, the copy, the templates and the send (COMP-3, COMP-7).
 fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) {
-    use crate::core::chat_input::EditOut;
+    use core_agent::{InputOut, Out};
     let session = side_info::input_slot(app);
-    let outs = events::agent_update(app, cmds, core_agent::Msg::Edit { session, msg });
-    let outs = outs.into_iter().filter_map(|o| if let core_agent::Out::Edit { out, .. } = o { Some(out) } else { None });
+    let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
+    let outs = outs.into_iter().filter_map(|o| if let Out::Chat(out) = o { Some(out) } else { None });
     for out in outs.collect::<Vec<_>>() {
         match out {
-            EditOut::Paste => {
+            InputOut::Paste => {
                 app.held.update(held::Ask::Hold(app.now.instant));
                 cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
             }
-            EditOut::Templates => at_keys::pick_template(app, cmds),
-            EditOut::Below => tools::enter(app, cmds),
-            EditOut::Copy(text) => cmds.copy(text),
+            InputOut::Templates => at_keys::pick_template(app, cmds),
+            InputOut::Below => tools::enter(app, cmds),
+            InputOut::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            EditOut::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
-            EditOut::Send => {
+            InputOut::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
+            InputOut::Send => {
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);
             }
+            // An edit tells no answer of the input.
+            InputOut::Label(_) | InputOut::Text(_) | InputOut::Pick(_) | InputOut::At(_) | InputOut::Slash | InputOut::Question(_) | InputOut::Message(..) | InputOut::Context(_) | InputOut::Attach(_) | InputOut::Copied(_) | InputOut::Took => {}
         }
     }
 }

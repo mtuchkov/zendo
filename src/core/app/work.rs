@@ -224,21 +224,21 @@ fn delta_told(app: &mut App, cmds: &mut Commands, label: &str, d: &str) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")),
-        },
+        agent::Msg::input(
+            side_info::input_slot(app),
+            ComposerMsg::Context(format!("Changes in this note ({label}):\n{d}")),
+        ),
     );
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Input {
-            session: side_info::input_slot(app),
-            msg: ComposerMsg::Default {
+        agent::Msg::input(
+            side_info::input_slot(app),
+            ComposerMsg::Default {
                 question: DELTA_QUESTION.into(),
                 about: "the changes",
             },
-        },
+        ),
     );
     chat::open_panel(app, cmds);
 }
