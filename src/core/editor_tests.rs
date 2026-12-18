@@ -123,7 +123,8 @@ fn a_typed_char_changes_the_text_and_its_version() {
     assert!(w.editor().text().contains('x') && w.editor().version() > before, "{:?}", w.editor().text());
     let (text_after, version) = (w.editor().text(), w.editor().version());
     assert_ne!(text_after, text);
-    update(&mut w, Msg::Left, testing::now());
+    let moved = update(&mut w, Msg::Left, testing::now());
+    assert!(moved.is_empty(), "a move tells nothing: {moved:?}");
     assert_eq!((w.editor().text(), w.editor().version()), (text_after, version), "a move changes neither");
 }
 
