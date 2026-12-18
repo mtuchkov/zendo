@@ -35,6 +35,9 @@ The project structure is the set of top-level folders, the folders of `docs/`, a
 - The agent shall assign new requirement identifiers only in a user-reviewed high-level
   specification. Retired identifiers shall not be reused.
 - Drafts and templates shall remain non-authoritative until reviewed.
+- WHERE entities are identical, such as an agent session and a fork, a specification shall state
+  their shared behavior once and for each entity only its difference
+  ([ADR 0046](docs/architecture/decisions/0046-identical-entities-share-their-behavior.md)).
 - The `status` field of a document's YAML front matter shall hold one value of this enum: `draft` (not reviewed by the user, including
   transcriptions and translations), `approved`, `implemented` (the code implements the document, and
   its acceptance is incomplete), `completed` (acceptance evidence is recorded), `rejected`, or
@@ -126,10 +129,12 @@ Rules:
 - zendo shall need no utility: a program that the user must install for a feature of zendo to
   work. zendo shall do its work in its own code: for example, it shall read and parse a file
   itself, not through a program.
-- The agent shall not make zendo start a program that zendo does not start already, unless the user
-  approves that program directly. `tests/governance/external_programs.rs` checks it in `cargo test`:
-  a file of `src` that starts a program is in its list `[external_programs]` of
-  `tests/lists-baseline.toml`, with the programs that it names and the reason.
+- WHEN a change makes a file of `src` start a program that the entry of the file in
+  `[external_programs]` of `tests/lists-baseline.toml` does not name, or the file has no entry
+  there, the agent shall get the approval of the user for that program first (see Auto approve
+  for a rename or a move).
+  `tests/governance/external_programs.rs` checks it in `cargo test`: a file of `src` that starts a
+  program is in the list, with the programs that it names and the reason.
 - An exception to a check of `tests/governance/` is a named item with its reason and one of: the
   issue that removes it, or the words "by design" with the date of the approval of the user. Each
   exception is an item of a table of a baseline file `tests/*-baseline.toml`, one inline table:
@@ -157,11 +162,23 @@ Rules:
 - CI checks the GitHub workflows with `actionlint`. The agent shall run `actionlint` before it
   commits a change of `.github/workflows/`.
 
+## Auto approve
+
+WHEN a change is one of these, the agent shall make it with no question to the user:
+
+- a rename or a move of a file of `[external_programs]` (`tests/lists-baseline.toml`) that starts
+  the same programs: its key in the list follows the file;
+- a change of a specification that only adds or corrects a reference: a link, an entry of
+  `sources` in the front matter, the path or the name of a test. The Source cell of a requirement
+  is not a reference.
+
 ## Architecture: the core and the runtime
 
 zendo is built as a core that decides and a runtime that does
 ([ADR 0028](docs/architecture/decisions/0028-a-core-that-decides-and-a-runtime-that-does.md),
 [Core and runtime](docs/zendo/internals/core-and-runtime.md)). Each change of code shall keep it.
+WHERE a decision needs the state of several components, the agent shall use a pattern of
+[Refactoring toward The Elm Architecture](docs/guides/elm-refactoring.md).
 
 - The core shall do no IO (CORE-1): no file, process, network, clock, thread, channel or terminal
   call. An effect is a `Cmd` that the runtime performs; its result comes back as a `Msg`.
