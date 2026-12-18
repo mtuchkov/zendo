@@ -2,6 +2,7 @@
 use super::{App, Commands, Focus, KeyCode, KeyEvent, THEMES};
 use crate::core::app::{cmd, fonts as app_fonts, info, tree, work};
 use crate::core::{fonts as core_fonts, picker};
+use crate::keys::ThemeAct;
 
 /// The tree pane opens with the saved view, a new scan and the open document, and takes the focus;
 /// or it closes.
@@ -28,12 +29,35 @@ pub fn open_notes(app: &mut App, cmds: &mut Commands) {
     app.focus = Focus::Tree;
 }
 
+/// What the theme picker did with a key or a click that reached it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Route {
+    /// The list is closed: the key or the click goes on to the root.
+    Unused,
+    /// The open list leaves a global key to the root.
+    Passed,
+    /// The click is in the open list, and no pane under it takes the focus.
+    Held,
+    /// The open list took the key or the click.
+    Took,
+}
+
 /// A message of the theme picker: the parent looks at the fonts when it opens, and saves the
 /// theme that the user keeps (COMP-3).
 pub fn picker_msg(app: &mut App, cmds: &mut Commands, msg: picker::Msg) {
+    react(app, cmds, msg);
+}
+
+/// A message of the theme picker, and what the root does with its outs (COMP-3, COMP-7): the key
+/// that the picker offers goes to the font list first.
+fn react(app: &mut App, cmds: &mut Commands, msg: picker::Msg) -> Route {
     use crate::core::picker::Out;
+    let mut route = Route::Took;
     for out in app.picker.update(msg) {
         match out {
+            Out::Unused => route = Route::Unused,
+            Out::Pass => route = Route::Passed,
+            Out::Held => route = Route::Held,
             Out::Opened => {
                 app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Look);
             }
@@ -41,30 +65,47 @@ pub fn picker_msg(app: &mut App, cmds: &mut Commands, msg: picker::Msg) {
                 app.state.theme = THEMES[index].name.to_string();
                 cmd::save_state(app, cmds);
             }
+            Out::Font => {
+                app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Open);
+            }
+            Out::PickFont(i) => {
+                if !app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Pick(i)) {
+                    route = Route::Held;
+                }
+            }
+            Out::Offer(key) => {
+                if !app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Key(app_fonts::font_key(key)))
+                {
+                    picker_msg(app, cmds, picker::Msg::Act(key));
+                }
+            }
         }
     }
+    route
 }
 
-/// A key in the theme list: the keys of `[theme]`; `esc` is fixed (PANES-48).
-/// The open font list takes each key first (FONT-36).
-pub(crate) fn key_theme(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
-    use crate::core::app::fonts::{font_key, fonts_msg};
-    use crate::core::picker::Msg as Picker;
-    use crate::keys::ThemeAct;
-    let act = app.keys.get::<ThemeAct>(&k);
-    if fonts_msg(app, cmds, core_fonts::Msg::Key(font_key(&k, act))) {
-        return;
+/// A click reaches the theme picker first; `hit` is what it hits.
+pub(crate) fn picker_click(app: &mut App, cmds: &mut Commands, hit: picker::Hit) -> Route {
+    react(app, cmds, picker::Msg::Click(hit))
+}
+
+/// A key reaches the theme picker (PANES-48): the keys of `[theme]` and `esc`, and the open font
+/// list takes each key first (FONT-36). `global` says that the key is for the global actions
+/// (KEYMAP-3): then the open list passes it back.
+pub(crate) fn theme_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent, global: bool) -> Route {
+    let key = picker_key(k.code == KeyCode::Esc, app.keys.get::<ThemeAct>(k));
+    react(app, cmds, picker::Msg::Key { key, global })
+}
+
+/// The key of the list for `esc` and the action of the keymap: the action `font` comes first, as
+/// the font list takes it (PANES-48).
+fn picker_key(esc: bool, act: Option<ThemeAct>) -> picker::Key {
+    match (esc, act) {
+        (_, Some(ThemeAct::Font)) => picker::Key::Font,
+        (_, Some(ThemeAct::Down)) => picker::Key::Down,
+        (_, Some(ThemeAct::Up)) => picker::Key::Up,
+        (_, Some(ThemeAct::Keep)) => picker::Key::Keep,
+        (true, _) | (_, Some(ThemeAct::Cancel)) => picker::Key::Cancel,
+        _ => picker::Key::Other,
     }
-    let msg = match (k.code, act) {
-        (_, Some(ThemeAct::Font)) => {
-            fonts_msg(app, cmds, core_fonts::Msg::Open);
-            return;
-        }
-        (_, Some(ThemeAct::Down)) => Picker::Next,
-        (_, Some(ThemeAct::Up)) => Picker::Prev,
-        (_, Some(ThemeAct::Keep)) => Picker::Keep,
-        (KeyCode::Esc, _) | (_, Some(ThemeAct::Cancel)) => Picker::Cancel,
-        _ => return,
-    };
-    picker_msg(app, cmds, msg);
 }

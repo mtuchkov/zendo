@@ -40,6 +40,40 @@ pub enum Msg {
     Close,
     /// The saved state names this theme.
     Show(usize),
+    /// A key reaches the picker: `key` is what the keymap made of it (KEYMAP-5), and `global`
+    /// says that it is a global key that the list leaves to the parent: a key with `ctrl` or
+    /// `alt` that the list has no action for, or the key to quit (KEYMAP-3).
+    Key {
+        key: Key,
+        global: bool,
+    },
+    /// The key that the picker offered, which the font list did not take: the picker acts on it.
+    Act(Key),
+    /// A click reaches the picker, on this target.
+    Click(Hit),
+}
+
+/// A key of the open list, as the picker maps the keymap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Down,
+    Up,
+    Keep,
+    /// `esc` or the action `cancel`.
+    Cancel,
+    /// The action `font`.
+    Font,
+    /// A key that the list has no action for.
+    Other,
+}
+
+/// What a click hits, as far as the picker has to tell: a font of the font list, the button of the
+/// font list, or the rest of the screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hit {
+    Font(usize),
+    Button,
+    Else,
 }
 
 /// What the theme picker tells its parent.
@@ -49,6 +83,19 @@ pub enum Out {
     Opened,
     /// Save this theme, an index of the themes, for the repository.
     Keep(usize),
+    /// The list is closed: the key or the click is for the parent (COMP-3).
+    Unused,
+    /// The list is open and leaves the key to the global actions of the parent.
+    Pass,
+    /// The list is open and offers the key to the font list first; when the font list does not
+    /// take it, the parent sends `Msg::Act` (COMP-7).
+    Offer(Key),
+    /// The list opens the font list (FONT-36).
+    Font,
+    /// The click is on this font of the font list (FONT-36).
+    PickFont(usize),
+    /// The click is in the list: no pane under it takes the focus (PANES-15).
+    Held,
 }
 
 impl ThemePicker {
@@ -74,6 +121,28 @@ impl ThemePicker {
         }
     }
 
+    /// The outs of a click in the open list.
+    fn click(hit: Hit) -> Vec<Out> {
+        match hit {
+            Hit::Font(i) => vec![Out::PickFont(i)],
+            Hit::Button => vec![Out::Font],
+            Hit::Else => vec![Out::Held],
+        }
+    }
+
+    /// The open list acts on a key that the font list did not take (PANES-48).
+    fn act(&mut self, key: Key) -> Vec<Out> {
+        match key {
+            Key::Font => return vec![Out::Font],
+            Key::Down => return self.update(Msg::Next),
+            Key::Up => return self.update(Msg::Prev),
+            Key::Keep => return self.update(Msg::Keep),
+            Key::Cancel => return self.update(Msg::Cancel),
+            Key::Other => {}
+        }
+        Vec::new()
+    }
+
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let n = self.count;
         match msg {
@@ -90,6 +159,11 @@ impl ThemePicker {
             Msg::Cancel => (self.open, self.index) = (false, self.before),
             Msg::Close => self.open = false,
             Msg::Show(index) => (self.index, self.before) = (index % n, index % n),
+            Msg::Key { .. } | Msg::Click(_) if !self.open => return vec![Out::Unused],
+            Msg::Key { global: true, .. } => return vec![Out::Pass],
+            Msg::Key { key, .. } => return vec![Out::Offer(key)],
+            Msg::Click(hit) => return Self::click(hit),
+            Msg::Act(key) => return self.act(key),
         }
         Vec::new()
     }

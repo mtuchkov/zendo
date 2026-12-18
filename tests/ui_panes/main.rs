@@ -19,6 +19,7 @@ mod links;
 mod lofi;
 mod pane_click;
 mod pane_drag;
+mod picker_routes;
 mod responsiveness;
 mod side_panels;
 mod start;

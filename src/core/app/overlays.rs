@@ -156,7 +156,7 @@ pub(crate) fn sides_now(app: &App) -> [(side::Side, bool); 4] {
         (Side::Tree, app.state.tree),
         (Side::Chat, app.agent.view().shown()),
         (Side::Delta, app.docs.delta_open()),
-        (Side::Theme, app.picker.open()),
+        (Side::Theme, app.picker.view().list.is_some()),
     ]
 }
 

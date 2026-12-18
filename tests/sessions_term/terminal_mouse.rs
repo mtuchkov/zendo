@@ -258,3 +258,27 @@ async fn a_drag_copies_from_a_terminal_in_the_chat_pane() {
 async fn a_drag_copies_from_a_terminal_on_the_full_screen() {
     drag_copies("term-drag-full", true);
 }
+
+// TERM-47, PANES-15: the press in a program of the chat pane gives the terminal the keys, but not
+// while the theme picker is open beside the note: a second press, while the program still has the
+// first one, leaves the focus in the note.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_press_in_the_chat_pane_leaves_the_focus_while_the_picker_is_open() {
+    let (root, mut a, (x, y)) = program("term-mouse-picker", false, REPORTS);
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    assert_eq!(
+        query::focus(&a),
+        Focus::Claude,
+        "the press gives the terminal the keys"
+    );
+    a.focus_on(Focus::Note);
+    a.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
+    assert!(query::picker(&a).open(), "the picker is open");
+    mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
+    assert_eq!(
+        query::focus(&a),
+        Focus::Note,
+        "the open picker keeps the focus"
+    );
+    done(root, a);
+}

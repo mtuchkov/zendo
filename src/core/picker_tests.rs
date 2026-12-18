@@ -1,5 +1,5 @@
 //! The theme picker alone (COMP-4).
-use super::{Msg, Out, Shown, ThemePicker};
+use super::{Hit, Key, Msg, Out, Shown, ThemePicker};
 
 /// The number of the themes that the parent gives in these tests.
 const THEMES: usize = 3;
@@ -83,4 +83,89 @@ fn the_view_gives_the_theme_on_the_note_and_the_list() {
             list: None
         }
     );
+}
+
+/// A key that the keymap made `key`.
+fn key(key: Key) -> Msg {
+    Msg::Key { key, global: false }
+}
+
+// COMP-3, COMP-4, SIDE-1: a closed list gives each key and each click back to the parent.
+#[test]
+fn the_closed_list_gives_a_key_and_a_click_back() {
+    let mut picker = ThemePicker::new(THEMES);
+    for msg in [
+        key(Key::Down),
+        Msg::Key {
+            key: Key::Cancel,
+            global: true,
+        },
+        Msg::Click(Hit::Font(0)),
+        Msg::Click(Hit::Button),
+        Msg::Click(Hit::Else),
+    ] {
+        assert_eq!(picker.update(msg), [Out::Unused], "{msg:?}");
+    }
+    assert!(!picker.open);
+}
+
+// PANES-48, FONT-36, COMP-3: the open list offers each key to the font list first; the parent
+// sends `Act` for the key that the font list did not take, and the list acts on it.
+#[test]
+fn the_open_list_offers_its_keys_and_then_acts_on_them() {
+    let mut picker = ThemePicker::new(THEMES);
+    picker.update(Msg::Show(1));
+    picker.update(Msg::Open);
+    for k in [
+        Key::Down,
+        Key::Up,
+        Key::Keep,
+        Key::Cancel,
+        Key::Font,
+        Key::Other,
+    ] {
+        assert_eq!(picker.update(key(k)), [Out::Offer(k)]);
+    }
+    assert_eq!(picker.index, 1, "an offer changes nothing");
+    assert!(picker.update(Msg::Act(Key::Down)).is_empty());
+    assert_eq!(picker.index, 2);
+    picker.update(Msg::Act(Key::Up));
+    assert_eq!(picker.index, 1);
+    assert!(picker.update(Msg::Act(Key::Other)).is_empty());
+    assert_eq!(picker.update(Msg::Act(Key::Font)), [Out::Font]);
+    picker.update(Msg::Act(Key::Down));
+    assert!(picker.update(Msg::Act(Key::Cancel)).is_empty());
+    assert_eq!(
+        (picker.open, picker.index),
+        (false, 1),
+        "cancel brings the theme before"
+    );
+    picker.update(Msg::Open);
+    assert_eq!(picker.update(Msg::Act(Key::Keep)), [Out::Keep(1)]);
+    assert!(!picker.open);
+}
+
+// KEYMAP-3, COMP-3: the open list leaves a global key to the parent, with no change.
+#[test]
+fn the_open_list_leaves_a_global_key_to_the_parent() {
+    let mut picker = ThemePicker::new(THEMES);
+    picker.update(Msg::Open);
+    let before = picker.clone();
+    let msg = Msg::Key {
+        key: Key::Other,
+        global: true,
+    };
+    assert_eq!(picker.update(msg), [Out::Pass]);
+    assert_eq!(picker, before);
+}
+
+// FONT-36, PANES-15, COMP-3: a click on a font or on the font button tells the parent; each click
+// in the open list holds the focus.
+#[test]
+fn the_open_list_tells_what_a_click_hits() {
+    let mut picker = ThemePicker::new(THEMES);
+    picker.update(Msg::Open);
+    assert_eq!(picker.update(Msg::Click(Hit::Font(2))), [Out::PickFont(2)]);
+    assert_eq!(picker.update(Msg::Click(Hit::Button)), [Out::Font]);
+    assert_eq!(picker.update(Msg::Click(Hit::Else)), [Out::Held]);
 }
