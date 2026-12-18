@@ -62,6 +62,10 @@ fn hover_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Out {
     if matches!(out, Out::Cancelled | Out::Closed { cancelled: true }) {
         lsp::cancel(app, cmds, Want::Hover);
     }
+    // A selection in a hover that went goes with it.
+    if matches!(out, Out::Closed { .. }) {
+        pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
+    }
     out
 }
 
@@ -84,25 +88,21 @@ pub(crate) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
     let over = p.on(&Target::Hover);
     let text = matches!(p.region(), Some((Region::Note, _)));
-    // A move off the text with nothing to follow costs nothing.
-    if app.nav.hover().idle() && !(over || text) {
+    // A move off the text with nothing to follow costs nothing: the hover says so.
+    if update(app, Msg::Moving { text, over }) != Out::Locate {
         return;
     }
-    let applies = applies(app);
-    if !applies && app.nav.hover().idle() {
-        return;
-    }
-    let on = if applies { pointed(app, p) } else { None };
-    hover_msg(
-        app,
-        cmds,
-        Msg::Moved {
-            on,
+    let now = app.now.instant;
+    let msg = match applies(app) {
+        true => Msg::Moved {
+            on: pointed(app, p),
             over,
-            now: app.now.instant,
+            now,
             at: here(app),
         },
-    );
+        false => Msg::Off { over, now },
+    };
+    hover_msg(app, cmds, msg);
 }
 
 /// The chars `from..to` of the name under the char `column` of `text`: a run of letters, digits and
@@ -244,13 +244,10 @@ fn ask(
 }
 
 /// The end of each step: the hover goes where the user left its place, and a pause that is over
-/// asks its hover (NAV-11, NAV-14). A selection in a hover that went goes with it.
+/// asks its hover (NAV-11, NAV-14). With nothing to follow, the hover asks for no place.
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    if app.nav.hover().busy() {
+    if update(app, Msg::Step) == Out::Locate {
         go_on(app, cmds);
-    }
-    if app.nav.hover().shown().is_none() {
-        pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
     }
 }
 

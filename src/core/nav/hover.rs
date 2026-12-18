@@ -126,6 +126,15 @@ pub enum Msg {
     Close,
     /// The user is here now: a hover, a request or a pause of another place goes (NAV-14).
     Follow(Here),
+    /// The end of a step: while the hover shows, waits or counts a pause, it asks where the user
+    /// is (`Out::Locate`); otherwise it costs nothing (NAV-14, BUDGET-1).
+    Step,
+    /// The pointer moved, onto the text of the note pane or onto the hover (`text`, `over`): with
+    /// nothing to follow and the pointer on neither, a move costs nothing; otherwise the hover asks
+    /// where the user is (NAV-11, NAV-14, BUDGET-1).
+    Moving { text: bool, over: bool },
+    /// The pointer moved, and the hover does not apply here: no name is under it (NAV-14).
+    Off { over: bool, now: Instant },
     /// The wheel over the hover, whose text shows this many rows: this many rows up or down
     /// (NAV-13).
     Scroll(isize, usize),
@@ -135,6 +144,9 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Out {
     Done,
+    /// The hover needs where the user is: the parent answers with `Follow` or `Close` (a step), or
+    /// with `Moved` or `Off` (a move of the pointer), and computes it only on this out (BUDGET-1).
+    Locate,
     /// The pause on this name is over: ask its hover at this line and char.
     Ask(Name, (usize, usize)),
     /// The request that waited is not wanted any more: the parent cancels it at its server.
@@ -148,8 +160,11 @@ pub enum Out {
 impl Hover {
     pub fn update(&mut self, msg: Msg) -> Out {
         match msg {
-            Msg::Moved { on, over, now, at } => return self.moved(on, over, now, at),
+            Msg::Moved { on, over, now, at } => return self.moved(on, over, now, Some(at)),
             Msg::Due(now) => return self.due(now),
+            Msg::Step => return self.locate(self.busy()),
+            Msg::Moving { text, over } => return self.locate(!self.idle() || text || over),
+            Msg::Off { over, now } => return self.moved(None, over, now, None),
             Msg::Asked { name, pointer, at } => self.asked = Some(Asked { name, pointer, at }),
             Msg::Answer(text, here) => self.answer(text, &here),
             Msg::Close => return self.close(),
@@ -164,13 +179,18 @@ impl Hover {
         self.showing.as_ref().map(|s| &s.shown)
     }
 
+    /// The hover needs where the user is, or nothing changes (BUDGET-1).
+    fn locate(&self, needs: bool) -> Out {
+        if needs { Out::Locate } else { Out::Done }
+    }
+
     /// The hover shows, waits for its answer, or waits for the end of a pause.
-    pub fn busy(&self) -> bool {
+    fn busy(&self) -> bool {
         self.showing.is_some() || self.asked.is_some() || self.rest.as_ref().is_some_and(|r| !r.asked)
     }
 
     /// No pause, spent or not, no request and no hover: a move off the text changes nothing.
-    pub fn idle(&self) -> bool {
+    fn idle(&self) -> bool {
         self.showing.is_none() && self.asked.is_none() && self.rest.is_none()
     }
 
@@ -182,19 +202,20 @@ impl Hover {
     /// The pointer on the hover keeps it; off the name of a hover of the pointer, the hover goes;
     /// on another name a new pause starts; a request of the pointer for a name that it left ends
     /// (NAV-14, NAV-16).
-    fn moved(&mut self, on: Option<(Name, usize)>, over: bool, now: Instant, at: Here) -> Out {
+    fn moved(&mut self, on: Option<(Name, usize)>, over: bool, now: Instant, at: Option<Here>) -> Out {
         if over && self.showing.is_some() {
             return Out::Done;
         }
         let on_it = |name: &Name| on.as_ref().is_some_and(|(n, _)| n == name);
-        if self.showing.as_ref().is_some_and(|s| s.pointer && !on_it(&s.name)) {
+        let showed = self.showing.as_ref().is_some_and(|s| s.pointer && !on_it(&s.name));
+        if showed {
             self.showing = None;
         }
         let left = self.asked.as_ref().is_some_and(|a| a.pointer && !on_it(&a.name));
-        if !self.rest.as_ref().is_some_and(|r| on_it(&r.name) && r.at == at) {
-            self.rest = on.map(|(name, column)| Rest { name, column, since: now, asked: false, at });
+        if !self.rest.as_ref().is_some_and(|r| on_it(&r.name) && Some(&r.at) == at.as_ref()) {
+            self.rest = on.zip(at).map(|((name, column), at)| Rest { name, column, since: now, asked: false, at });
         }
-        self.drop_asked(left)
+        self.ends(showed, left)
     }
 
     fn due(&mut self, now: Instant) -> Out {
@@ -222,10 +243,7 @@ impl Hover {
             rest.asked = true;
         }
         let waits = self.asked.is_some();
-        match (showed, self.drop_asked(waits)) {
-            (true, out) => Out::Closed { cancelled: out == Out::Cancelled },
-            (false, out) => out,
-        }
+        self.ends(showed, waits)
     }
 
     fn scroll(&mut self, by: isize, height: usize) -> Out {
@@ -235,14 +253,25 @@ impl Hover {
     }
 
     fn follow(&mut self, here: &Here) -> Out {
-        if self.showing.as_ref().is_some_and(|s| s.at != *here) {
+        let showed = self.showing.as_ref().is_some_and(|s| s.at != *here);
+        if showed {
             self.showing = None;
         }
         if self.rest.as_ref().is_some_and(|r| r.at != *here) {
             self.rest = None;
         }
         let left = self.asked.as_ref().is_some_and(|a| a.at != *here);
-        self.drop_asked(left)
+        self.ends(showed, left)
+    }
+
+    /// The end of a path that may drop the hover that showed (`showed`) and the request that waits
+    /// (`left`): the hover that showed went (NAV-14), or the request is not wanted any more.
+    fn ends(&mut self, showed: bool, left: bool) -> Out {
+        let out = self.drop_asked(left);
+        match showed {
+            true => Out::Closed { cancelled: out == Out::Cancelled },
+            false => out,
+        }
     }
 
     fn drop_asked(&mut self, drop: bool) -> Out {
