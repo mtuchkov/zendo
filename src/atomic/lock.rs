@@ -68,6 +68,24 @@ pub fn backup_for(path: &Path) -> PathBuf {
     backup_of(&real_of(path))
 }
 
+/// The backup of `path` in the form of `path`, for a message (FAIL-6): when it is beside `path`,
+/// also in a folder that `path` reaches through a link, it is the name of the backup in the
+/// folder of `path`; else it is the backup with its canonical folder.
+pub fn backup_shown(path: &Path) -> PathBuf {
+    let backup = backup_for(path);
+    match backup.file_name() {
+        Some(name) if beside(path, &backup) => path.with_file_name(name),
+        _ => backup,
+    }
+}
+
+/// Whether `backup`, a canonical path, is in the folder of `path`, also a folder that `path`
+/// reaches through a link.
+fn beside(path: &Path, backup: &Path) -> bool {
+    let folder = path.parent().map(|p| if p.as_os_str().is_empty() { Path::new(".") } else { p });
+    folder.and_then(|p| fs::canonicalize(p).ok()).as_deref() == backup.parent()
+}
+
 /// Whether the name `backup`, a `name~~`, holds a backup of zendo (WRITE-26, WRITE-40): the name is
 /// there, and it is no link to no file, also through a file. A link that zendo cannot follow, as a
 /// link to itself, counts as a backup, so that nothing goes past a backup that zendo cannot read. A
@@ -89,8 +107,7 @@ pub fn backup_waits(path: &Path) -> Option<io::Error> {
     if !holds_backup(&backup) {
         return None;
     }
-    let folder = |p: &Path| p.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
-    let shown = if folder(path) == backup.parent().map(Path::to_path_buf) { super::name(&backup) } else { backup.display().to_string() };
+    let shown = if beside(path, &backup) { super::name(&backup) } else { backup.display().to_string() };
     Some(super::in_place::waits(&shown))
 }
 
