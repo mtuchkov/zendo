@@ -77,7 +77,12 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::ThenPut { i, command, run } => super::terminal::then_put(app, cmds, i, command, run),
             AgentOut::ShowSession(n) => chat::switch_session(app, cmds, n),
             AgentOut::ThenFull(n) => super::terminal::then_full(app, cmds, n),
-            AgentOut::TermIo(said) => cli::io_said(app, cmds, said),
+            AgentOut::CliMessage(n, message) => cli::cli_message(app, cmds, n, message),
+            AgentOut::CliEnded(n) => cli::cli_ended(app, cmds, n),
+            AgentOut::CliFinished(n) => attention::turn_ended(app, cmds, n),
+            AgentOut::CliFailed { n, error } => cli::term_failed(app, n, &error),
+            // The quit and the open of the terminal of a fork read them where they ask.
+            AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}
             AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
             AgentOut::SideNumber { n, ticket } => super::forks::number_answered(app, cmds, n, ticket),
             AgentOut::SideDirty { dirty, ticket } => super::forks::dirty_answered(app, cmds, dirty, ticket),

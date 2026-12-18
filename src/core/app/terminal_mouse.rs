@@ -13,7 +13,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
     // The program that got the press gets the drag and the release, also outside its screen.
     let pressed = app.agent.cli().pressed().filter(|(slot, _)| *slot == n).map(|(_, at)| at);
     if matches!(p.kind, MouseEventKind::Up(_)) {
-        events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Pressed(None)));
+        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Pressed(None)));
     }
     let over = p.region().filter(|(region, _)| *region == Region::Panel).map(|(_, at)| (at.x, at.y, at.width, at.height));
     // The cell of the screen of the program: under the pointer, or as near to it as its
@@ -32,7 +32,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
         if matches!(p.kind, MouseEventKind::Down(_)) {
             press_in_session(app, cmds, n, (column, row, size.0, size.1));
         }
-        events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Write { n, bytes }));
+        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Write { n, bytes }));
         return true;
     }
     let key = match p.kind {
@@ -44,7 +44,7 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
         return false;
     }
     let lines = pointer::scroll_lines(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&key, app_cursor).repeat(lines) }));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&key, app_cursor).repeat(lines) }));
     true
 }
 
@@ -54,7 +54,7 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
     match p.kind {
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
             pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
+            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
         }
         MouseEventKind::Down(MouseButton::Left) => {
             let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
@@ -70,7 +70,7 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
 /// the size in `at`: it has the mouse until the release, and a terminal in the chat pane gets
 /// the keys, as after a click in the transcript (TERM-47).
 fn press_in_session(app: &mut App, cmds: &mut Commands, n: usize, at: (u16, u16, u16, u16)) {
-    events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Pressed(Some((n, at)))));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Pressed(Some((n, at)))));
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     if app.agent.cli().view().is_none() && !app.picker.open() {
         app.focus = Focus::Claude;

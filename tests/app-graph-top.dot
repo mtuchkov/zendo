@@ -88,9 +88,9 @@ digraph app_top {
   "core/agent" -> "core/link" [label="10"];
   "core/agent" -> "core/names" [label="3"];
   "core/agent" -> "core/root" [label="6"];
-  "core/agent" -> "core/shared" [label="20"];
+  "core/agent" -> "core/shared" [label="22"];
   "core/agent" -> "core/side_chats" [label="10"];
-  "core/agent" -> "core/terms_io" [label="9"];
+  "core/agent" -> "core/terms_io" [label="7"];
   "core/agent" -> "core/titles" [label="3"];
   "core/agent" -> "core/transcript" [label="14"];
   "core/agent_log" -> "core/shared" [label="1"];
@@ -141,7 +141,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="21"];
   "core/reviews" -> "core/shared" [label="1"];
-  "core/root" -> "core/agent" [label="129"];
+  "core/root" -> "core/agent" [label="130"];
   "core/root" -> "core/agent_log" [label="6"];
   "core/root" -> "core/attention" [label="14"];
   "core/root" -> "core/background" [label="16"];
@@ -174,13 +174,13 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="19"];
   "core/root" -> "core/reviews" [label="4"];
-  "core/root" -> "core/shared" [label="377"];
+  "core/root" -> "core/shared" [label="376"];
   "core/root" -> "core/side" [label="8"];
   "core/root" -> "core/side_chats" [label="18"];
   "core/root" -> "core/status" [label="7"];
   "core/root" -> "core/syntax_ask" [label="7"];
   "core/root" -> "core/tabs" [label="12"];
-  "core/root" -> "core/terms_io" [label="20"];
+  "core/root" -> "core/terms_io" [label="15"];
   "core/root" -> "core/tips" [label="11"];
   "core/root" -> "core/titles" [label="8"];
   "core/root" -> "core/transcript" [label="54"];
@@ -269,7 +269,7 @@ digraph app_top {
   "runtime" -> "core/status" [label="9"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tabs" [label="5"];
-  "runtime" -> "core/terms_io" [label="5"];
+  "runtime" -> "core/terms_io" [label="4"];
   "runtime" -> "core/tips" [label="4"];
   "runtime" -> "core/transcript" [label="1"];
   "runtime" -> "core/tree" [label="12"];

@@ -4,7 +4,6 @@ use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::{Focus, ViewMsg, count, find as app_find, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::shared::FileRequest as Request;
-use crate::core::terms_io::choice;
 use crate::core::{agent, app, copies, ending, pointer as core_pointer, terms_io, tree, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
@@ -174,7 +173,7 @@ impl Driver {
 
     /// Each terminal stops, as at the quit (SESSIONS-6).
     pub fn stop_all(&mut self) {
-        self.agent_msg(agent::Msg::TermIo(terms_io::Msg::StopAll));
+        self.agent_msg(agent::Msg::Terms(terms_io::Msg::StopAll));
     }
 
     /// The agent process stops, as when it ends by itself: its exit comes through the inbox,
@@ -186,7 +185,7 @@ impl Driver {
 
     /// Bytes for the program of slot `n`.
     pub fn term_write(&mut self, n: usize, bytes: &[u8]) {
-        self.agent_msg(agent::Msg::TermIo(terms_io::Msg::Write {
+        self.agent_msg(agent::Msg::Terms(terms_io::Msg::Write {
             n,
             bytes: bytes.to_vec(),
         }));
@@ -194,7 +193,7 @@ impl Driver {
 
     /// Start the shell of terminal `i` in `root`, if it does not run (TERM-12).
     pub fn open_shell(&mut self, i: usize, root: &Path) {
-        self.agent_msg(agent::Msg::TermIo(terms_io::Msg::OpenShell {
+        self.agent_msg(agent::Msg::Terms(terms_io::Msg::OpenShell {
             i,
             root: root.to_path_buf(),
         }));
@@ -203,7 +202,7 @@ impl Driver {
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
     pub fn term_put(&mut self, i: usize, command: &str, run: bool) {
-        self.agent_msg(agent::Msg::Terms(choice::Msg::PutInto {
+        self.agent_msg(agent::Msg::Terms(terms_io::Msg::PutInto {
             i,
             command: command.to_string(),
             run,
@@ -284,7 +283,7 @@ impl Driver {
     }
 
     pub fn switch_session(&mut self, n: usize) {
-        self.agent_msg(agent::Msg::Terms(choice::Msg::Session(n)));
+        self.agent_msg(agent::Msg::Terms(terms_io::Msg::Session(n)));
     }
 
     pub fn sync_visit(&mut self) {

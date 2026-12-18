@@ -15,7 +15,7 @@ use std::time::Instant;
 use zendo::core::app::query;
 use zendo::core::app::{Bg, Focus, info};
 use zendo::core::shared::session::Command;
-use zendo::core::terms_io::choice;
+use zendo::core::terms_io;
 use zendo::core::{agent, app as core_app, background, transcript};
 use zendo::procs;
 use zendo::runtime::Driver as App;
@@ -155,7 +155,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }
-    a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
     scan_until(&mut a, "the process of the session", |a| {
         query::bg(a).of(&session_key(0)).count() == 1
     });

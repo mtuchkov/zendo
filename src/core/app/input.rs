@@ -6,7 +6,7 @@ use crate::keys;
 use crate::core::{agent, help, jobs, music as core_music, recaps};
 use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, fit, float, info, modes, mouse, music as app_music, note_tabs, pointer, read, selection, side_info, tab, terminal, transcript_keys, tree, version, write, write_large};
 use crate::core::app::chip_keys::tools;
-use crate::core::terms_io::choice;
+use crate::core::terms_io;
 
 /// The first key of the sequence that waits in the pane that gets the keys, and the keys that can
 /// follow it with their actions: the status bar shows them (NAV-19).
@@ -228,7 +228,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::NewNote => float::open_float(app, cmds),
         GlobalAct::Music => app_music::music_msg(app, cmds, core_music::Msg::Toggle),
         GlobalAct::Find => find::open_find(app, cmds),
-        GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
+        GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
         GlobalAct::Terminal => terminal::terminal_key(app, cmds, false),
         GlobalAct::TerminalRun => terminal::terminal_key(app, cmds, true),
         GlobalAct::Session0 => chat::switch_session(app, cmds, 0),

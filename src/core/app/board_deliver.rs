@@ -142,7 +142,7 @@ fn board_send_cli(
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::TermIo(terms_io::Msg::Paste {
+        agent::Msg::Terms(terms_io::Msg::Paste {
             n,
             text: text.to_string(),
             soft: true,

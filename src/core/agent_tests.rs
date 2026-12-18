@@ -1,18 +1,20 @@
 //! The agent group without the root (COMP-4, COMP-7, COMP-8): the out-messages that one child
 //! gives another stay in the group.
-use super::{Agent, Cmd, Msg, Out};
+use super::{Agent, Cmd, Msg, Out, Start};
 use crate::core::app::{ChatMsg, ComposerMsg, Outgoing, RecapJob, ViewMsg};
 use crate::core::board_link::BOARD_REQUEST;
+use crate::core::shared::Programs;
 use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
-use crate::core::terms_io::{TermCmd, choice};
+use crate::core::terms_io::TermCmd;
 use crate::core::{app, hold, images, jobs, link, recaps, side_chats, terms_io, transcript};
 use crate::testing;
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 // COMP-7, CLAUDE-37, CLAUDE-38: the name of a pasted image goes from the link to the chip of the
@@ -545,8 +547,8 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
 }
 
 // COMP-6, TERM-12, TERM-37: a command of the terminals goes up as the command of the group for the
-// terminals, which the root puts in the part of the terminals; a command of the choice of a
-// terminal goes up the same way.
+// terminals, which the root puts in the part of the terminals; a command of `PutInto` goes up the
+// same way.
 #[test]
 fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
     let mut g = Agent::default();
@@ -554,7 +556,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         i: 0,
         root: PathBuf::from("/repo"),
     };
-    let out = g.update(Msg::TermIo(open), testing::now());
+    let out = g.update(Msg::Terms(open), testing::now());
     assert!(
         matches!(
             &out[..],
@@ -562,7 +564,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
         ),
         "{out:?}"
     );
-    let put = choice::Msg::PutInto {
+    let put = terms_io::Msg::PutInto {
         i: 0,
         command: "ls".into(),
         run: true,
@@ -588,7 +590,7 @@ fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
 #[test]
 fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     let mut g = Agent::default();
-    let put = choice::Msg::Put {
+    let put = terms_io::Msg::Put {
         command: "ls".into(),
         run: true,
     };
@@ -597,8 +599,8 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
         matches!(&out[..], [Out::OpenTerminal(0), Out::ThenPut { i: 0, command, run: true }] if command == "ls"),
         "{out:?}"
     );
-    g.update(Msg::Terms(choice::Msg::View(Some(0))), testing::now());
-    let step = choice::Msg::StepFull { forward: true };
+    g.update(Msg::Terms(terms_io::Msg::View(Some(0))), testing::now());
+    let step = terms_io::Msg::StepFull { forward: true };
     let out = g.update(Msg::Terms(step), testing::now());
     assert!(
         matches!(&out[..], [Out::ShowSession(1), Out::ThenFull(1)]),
@@ -607,11 +609,11 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
     for i in 1..TERMINALS {
         let root = PathBuf::from("/repo");
         g.update(
-            Msg::TermIo(terms_io::Msg::OpenShell { i, root }),
+            Msg::Terms(terms_io::Msg::OpenShell { i, root }),
             testing::now(),
         );
     }
-    let out = g.update(Msg::Terms(choice::Msg::New), testing::now());
+    let out = g.update(Msg::Terms(terms_io::Msg::New), testing::now());
     assert!(
         matches!(&out[..], [Out::TermFlash(text)] if text == "all 4 [>] terminals are open"),
         "{out:?}"
@@ -624,7 +626,6 @@ fn the_choice_of_a_terminal_tells_the_root_in_the_outs_of_the_group() {
 #[test]
 fn what_the_terminals_say_goes_up_to_the_root() {
     use crate::core::shared::session::{Message, News};
-    use crate::core::terms_io::Said;
     let mut g = Agent::default();
     let news = News {
         ended: vec![2],
@@ -636,7 +637,7 @@ fn what_the_terminals_say_goes_up_to_the_root() {
         testing::now(),
     );
     assert!(
-        matches!(&out[..], [Out::TermIo(Said::Message(2, Message::Text(text))), Out::TermIo(Said::Ended(2))] if text == "the parser"),
+        matches!(&out[..], [Out::CliMessage(2, Message::Text(text)), Out::CliEnded(2)] if text == "the parser"),
         "{out:?}"
     );
     let failed = terms_io::News::Failed {
@@ -645,15 +646,12 @@ fn what_the_terminals_say_goes_up_to_the_root() {
     };
     let out = g.update(Msg::from(failed), testing::now());
     assert!(
-        matches!(&out[..], [Out::TermIo(Said::Failed { n: 3, error })] if error == "no shell"),
+        matches!(&out[..], [Out::CliFailed { n: 3, error }] if error == "no shell"),
         "{out:?}"
     );
     let fork = terms_io::Msg::ForkSlot { zid: 7, held: None };
-    let out = g.update(Msg::TermIo(fork), testing::now());
-    assert!(
-        matches!(&out[..], [Out::TermIo(Said::ForkSlot(Some(_)))]),
-        "{out:?}"
-    );
+    let out = g.update(Msg::Terms(fork), testing::now());
+    assert!(matches!(&out[..], [Out::ForkSlot(Some(_))]), "{out:?}");
 }
 
 // COMP-3, COMP-7 (#316): the news of a thread whose late turn the chat ended, and the late event of
@@ -786,5 +784,62 @@ fn the_group_forgets_the_session_only_of_a_job_that_ended() {
     let out = g.update(end("(recap) a.md"), testing::now());
     assert!(
         matches!(&agent_commands(out)[..], [agent::Cmd::Forget { key }] if key == "(recap) a.md")
+    );
+}
+
+// COMP-1, COMP-4, ENV-1: the group builds its terminals from the plain data of its start: the
+// first shell starts with the shell, the home and the variables that the start gave.
+#[test]
+fn the_group_builds_its_terminals_from_the_plain_data_of_its_start() {
+    let start = Start {
+        name_model: None,
+        naming_off: false,
+        root: PathBuf::from("/repo"),
+        at: Instant::now(),
+        env: BTreeMap::new(),
+        shell_env: BTreeMap::from([("HOME_ENV".to_string(), "kept".to_string())]),
+        programs: Programs {
+            handoff: None,
+            shell: Some("/bin/fish".into()),
+            home: Some("/home/x".into()),
+        },
+    };
+    let mut g = Agent::of(start);
+    let open = terms_io::Msg::OpenShell {
+        i: 0,
+        root: PathBuf::from("/repo"),
+    };
+    let out = g.update(Msg::Terms(open), testing::now());
+    let [
+        Out::TermsAsk(Cmd::Term(TermCmd::OpenShell {
+            shell, env, home, ..
+        })),
+    ] = &out[..]
+    else {
+        panic!("{out:?}");
+    };
+    assert_eq!(shell.as_deref(), Some("/bin/fish"));
+    assert_eq!(env.get("HOME_ENV").map(String::as_str), Some("kept"));
+    assert_eq!(home.as_deref(), Some(Path::new("/home/x")));
+}
+
+// COMP-3, SESSIONS-6, SESSIONS-19: the quit that the terminals decide goes up to the root as an out
+// of the group: the first quit asks, a quit within 5 s stops the sessions.
+#[test]
+fn the_decision_of_the_quit_goes_up_to_the_root() {
+    let mut g = Agent::default();
+    let at = testing::now();
+    let out = g.update(Msg::Terms(terms_io::Msg::QuitAgain), at);
+    assert!(matches!(&out[..], [Out::QuitStops(false)]), "{out:?}");
+    let out = g.update(Msg::Terms(terms_io::Msg::QuitAgain), at);
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::QuitStops(true),
+                Out::TermsAsk(Cmd::Term(TermCmd::StopAll))
+            ]
+        ),
+        "{out:?}"
     );
 }

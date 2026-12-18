@@ -7,14 +7,17 @@ mod cmd;
 mod event;
 mod lift;
 mod reads;
+mod start;
 mod view;
 mod wrap;
 pub use cmd::Cmd;
 pub use event::Heard;
+pub use start::Start;
 
 use crate::core::app::{BoardLink, ChatView, Hold, Outgoing, Terminals, Threads, ViewMsg, ViewOut};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::session::Message;
 use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
 use crate::core::images::ImageNames;
 use crate::core::link::AgentLink;
@@ -23,7 +26,6 @@ use crate::core::chat_input::{Msg as ChatMsg, Out as ChatOut};
 use crate::core::shared::{At, Ticket};
 use crate::core::jobs::Jobs;
 use crate::core::side_chats::SideChats;
-use crate::core::terms_io::choice;
 use crate::core::titles::Titles;
 use chrono::{DateTime, Local};
 use std::path::PathBuf;
@@ -68,11 +70,11 @@ pub enum Msg {
     Transcript(transcript::Msg),
     Hold(hold::Msg),
     Board(board_link::Msg),
-    Terms(choice::Msg),
+    /// A message of the terminals: the programs in them, and the choice of the terminal that shows.
+    Terms(terms_io::Msg),
     Names(names::Msg),
     Titles(titles::Msg),
     View(ViewMsg),
-    TermIo(terms_io::Msg),
     Jobs(jobs::Msg),
     Sides(side_chats::Msg),
     /// The drafts of the chat inputs: their load, the look at their changes, their save.
@@ -120,16 +122,30 @@ pub enum Out {
     View(ViewOut),
     /// What the choice of a terminal tells the root (COMP-3): show terminal `i` in the chat pane
     /// and start its shell (TERM-12, TERM-37), and then put the command into it
-    /// (`choice::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
-    /// full screen when it runs (`choice::Msg::Full`); a line for the status bar, as it is.
+    /// (`terms_io::Msg::PutInto`); show the chat of agent session `n`, and then show slot `n` on the
+    /// full screen when it runs (`terms_io::Msg::Full`); a line for the status bar, as it is.
     OpenTerminal(usize),
     ThenPut { i: usize, command: String, run: bool },
     ShowSession(usize),
     ThenFull(usize),
     TermFlash(String),
-    /// What the terminals tell the root: the messages of Claude Code, the programs that ended or
-    /// did not start, the turns that ended, and the answers to the quit and to the slot of a fork.
-    TermIo(terms_io::Said),
+    /// What the terminals tell the root, each with the data of the root (COMP-3): the Claude Code
+    /// session of agent session `n` ended (SESSIONS-12); the turn or the command of slot `n` ended
+    /// (ATTN-1); a message of the Claude Code session of agent session `n` (CLIMSG-1); the program
+    /// of slot `n` did not start, with the error of the system (COMMAND-2).
+    CliEnded(usize),
+    CliFinished(usize),
+    CliMessage(usize, Message),
+    CliFailed { n: usize, error: String },
+    /// The answers to the quit and to the slot of a fork, which their callers read (TERM-18,
+    /// FORK-20): the Claude Code sessions and the terminal commands that run at the answer of the
+    /// terminals, none while it has not come; the slot of the terminal of the fork, none when all
+    /// are taken.
+    QuitReady(Option<usize>),
+    /// The answer to the quit with sessions that run: they stop, because the quit came again within
+    /// 5 s of the question; else the quit asked (SESSIONS-6, SESSIONS-19).
+    QuitStops(bool),
+    ForkSlot(Option<usize>),
     Jobs(jobs::Out),
     /// What the side chats tell that the root does or reads (COMP-3): a tab opened, the notices of
     /// a session, the first question of a tab that waits, the boundary of a fork, the session that
@@ -181,19 +197,6 @@ pub enum Out {
     Heard(Heard),
 }
 
-/// What the choice of a terminal tells the root: what to show, and a command, which goes on as a
-/// command of the group.
-fn terms_said(o: choice::Out) -> Out {
-    match o {
-        choice::Out::Open(i) => Out::OpenTerminal(i),
-        choice::Out::Then { i, command, run } => Out::ThenPut { i, command, run },
-        choice::Out::Session(n) => Out::ShowSession(n),
-        choice::Out::ThenFull(n) => Out::ThenFull(n),
-        choice::Out::Flash(text) => Out::TermFlash(text),
-        choice::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
-    }
-}
-
 /// What the chat pane tells: a command goes on to the root as a command of the group.
 fn chat_said(o: ChatOut) -> Out {
     match o {
@@ -208,18 +211,39 @@ fn chat_said(o: ChatOut) -> Out {
     }
 }
 
-/// What the terminals tell goes on to the root, and a command goes on as a command of the group.
+/// What the terminals say, as the out of the group that names its kind.
+fn said_up(said: terms_io::Said) -> Out {
+    use terms_io::Said;
+    match said {
+        Said::Ended(n) => Out::CliEnded(n),
+        Said::Finished(n) => Out::CliFinished(n),
+        Said::Message(n, message) => Out::CliMessage(n, message),
+        Said::QuitReady(n) => Out::QuitReady(n),
+        Said::QuitStops(stops) => Out::QuitStops(stops),
+        Said::ForkSlot(n) => Out::ForkSlot(n),
+        Said::Failed { n, error } => Out::CliFailed { n, error },
+    }
+}
+
+/// What the terminals tell goes on to the root: what to show, and a command goes on as a command
+/// of the group (COMP-3, COMP-6).
 fn term_io_said(o: terms_io::Out) -> Out {
     match o {
-        terms_io::Out::Said(said) => Out::TermIo(said),
+        terms_io::Out::Said(said) => said_up(said),
         terms_io::Out::Cmd(cmd) => Out::TermsAsk(Cmd::Term(cmd)),
+        terms_io::Out::Open(i) => Out::OpenTerminal(i),
+        terms_io::Out::Then { i, command, run } => Out::ThenPut { i, command, run },
+        terms_io::Out::Session(n) => Out::ShowSession(n),
+        terms_io::Out::ThenFull(n) => Out::ThenFull(n),
+        terms_io::Out::Flash(text) => Out::TermFlash(text),
     }
 }
 
 impl Agent {
-    /// The agent group of a run in the repository `root`, with its terminals and a link that
-    /// names sessions with `name_model`; with `naming_off` nothing names (PROFILE-14).
-    pub fn of(name_model: Option<String>, naming_off: bool, cli: Terminals, root: PathBuf) -> Agent {
+    /// The agent group of a run: its terminals and its link are built from `start` (COMP-1).
+    pub fn of(start: Start) -> Agent {
+        let Start { name_model, naming_off, root, at, env, shell_env, programs } = start;
+        let cli = Terminals::of_run(at, env, shell_env).with_programs(programs);
         Agent { link: AgentLink::with_name_model(name_model, naming_off), cli, root, ..Agent::default() }
     }
 
@@ -256,8 +280,6 @@ impl Agent {
                 self.hold_said(outs, at, out);
             }
             Msg::Board(msg) => out.extend(self.board.update(msg).into_iter().map(Out::Board)),
-            // The root opens a terminal before its command goes in: the order stays with the root.
-            Msg::Terms(msg) => out.extend(self.cli.choose(msg).into_iter().map(terms_said)),
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
@@ -273,7 +295,8 @@ impl Agent {
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
-            Msg::TermIo(msg) => out.extend(terms_io::update(&mut self.cli, msg, at.instant).into_iter().map(term_io_said)),
+            // The root opens a terminal before its command goes in: the order stays with the root.
+            Msg::Terms(msg) => out.extend(terms_io::update(&mut self.cli, msg, at.instant).into_iter().map(term_io_said)),
             Msg::Event(e) => event::event(self, e, at, out),
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks

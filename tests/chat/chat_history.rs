@@ -10,7 +10,7 @@ use std::path::Path;
 use zendo::core::app::query;
 use zendo::core::app::{ComposerMsg, Focus, Item, info};
 use zendo::core::shared::session;
-use zendo::core::terms_io::choice;
+use zendo::core::terms_io;
 use zendo::core::{agent, app as core_app, transcript};
 use zendo::runtime::Driver as App;
 
@@ -368,7 +368,7 @@ async fn new_does_not_go_to_claude_code() {
         query::agent(a).cli().running(0)
     })
     .await;
-    a.agent_msg(agent::Msg::Terms(choice::Msg::View(None)));
+    a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");
     key(&mut a, KeyCode::Enter);

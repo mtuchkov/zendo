@@ -23,7 +23,6 @@ use zendo::core::shared::session::Snap;
 use zendo::core::shared::settings::Settings;
 use zendo::core::shared::state;
 use zendo::core::shared::tree as docs_tree;
-use zendo::core::terms_io::choice;
 use zendo::core::{
     agent as core_agent, app as core_app, background, docs, editor, library, link, status,
     terms_io, tree as core_tree, writes,
@@ -870,7 +869,7 @@ fn the_model_decides_which_sources_run() {
     step_screens(&mut core, &mut service);
     agent(
         &mut core,
-        core_agent::Msg::TermIo(terms_io::Msg::Open {
+        core_agent::Msg::Terms(terms_io::Msg::Open {
             n: 1,
             command: claude(),
             id: "id-1".into(),
@@ -880,24 +879,24 @@ fn the_model_decides_which_sources_run() {
     );
     agent(
         &mut core,
-        core_agent::Msg::Terms(choice::Msg::View(Some(1))),
+        core_agent::Msg::Terms(terms_io::Msg::View(Some(1))),
     );
     step_screens(&mut core, &mut service);
     agent(
         &mut core,
-        core_agent::Msg::TermIo(terms_io::Msg::OpenShell {
+        core_agent::Msg::Terms(terms_io::Msg::OpenShell {
             i: 0,
             root: root.clone(),
         }),
     );
     agent(
         &mut core,
-        core_agent::Msg::Terms(choice::Msg::Pane(Some(terminal))),
+        core_agent::Msg::Terms(terms_io::Msg::Pane(Some(terminal))),
     );
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::Terms(choice::Msg::View(None)));
+    agent(&mut core, core_agent::Msg::Terms(terms_io::Msg::View(None)));
     step_screens(&mut core, &mut service);
-    agent(&mut core, core_agent::Msg::Terms(choice::Msg::Pane(None)));
+    agent(&mut core, core_agent::Msg::Terms(terms_io::Msg::Pane(None)));
     step_screens(&mut core, &mut service);
     assert_eq!(
         service.0,
@@ -920,7 +919,7 @@ fn a_source_pushes_its_events() {
     let (mut subs, mut service) = (PtySubs::default(), Screens::default());
     agent(
         &mut core,
-        core_agent::Msg::TermIo(terms_io::Msg::Open {
+        core_agent::Msg::Terms(terms_io::Msg::Open {
             n: 1,
             command: claude(),
             id: "id-1".into(),
@@ -930,7 +929,7 @@ fn a_source_pushes_its_events() {
     );
     agent(
         &mut core,
-        core_agent::Msg::Terms(choice::Msg::View(Some(1))),
+        core_agent::Msg::Terms(terms_io::Msg::View(Some(1))),
     );
     subs.sync(&sub::subscriptions(&core), &mut service);
     for ms in [300, 600, 900] {
@@ -1291,7 +1290,7 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
     let slot = text_terminal::shell(0);
     agent(
         &mut core,
-        core_agent::Msg::TermIo(Io::OpenShell {
+        core_agent::Msg::Terms(Io::OpenShell {
             i: 0,
             root: root.clone(),
         }),

@@ -2,15 +2,14 @@
 //! the session view, the end of a session, and the question on quit.
 use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::{Pane, SessionAct};
-use crate::core::shared::session::{Message, QUIT_AGAIN};
+use crate::core::shared::session::Message;
 use crate::core::shared::session::agent as agent_slot;
 use crate::text::terminal;
 use crate::core::shared::session;
 use crate::keys as crate_keys;
 use crate::core::{agent as core_agent, background as core_background, board_link, ending, hold, side_chats, terms_io, transcript};
-use crate::core::app::{ViewMsg, attention, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
+use crate::core::app::{ViewMsg, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
 use crate::core::app::work::names;
-use crate::core::terms_io::choice;
 
 /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
 /// does not run. While the chat answers, the session view waits for the end of the turn
@@ -32,7 +31,7 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
         None => active(app),
     };
     if app.agent.cli().running(n) {
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::View(Some(n))));
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::View(Some(n))));
         return;
     }
     if app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()) {
@@ -69,13 +68,13 @@ pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Opt
     let Some(id) = thread_of(app, n) else { return };
     // The model counts the session as running at once; a start that fails comes back as a
     // message (`term_failed`).
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: app.cfg.root.clone() }));
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::View(Some(n))));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: app.cfg.root.clone() }));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::View(Some(n))));
 }
 
 /// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
 /// says why (COMMAND-2, FAIL-1).
-fn term_failed(app: &mut App, n: usize, error: &str) {
+pub(crate) fn term_failed(app: &mut App, n: usize, error: &str) {
     let what = if agent_slot(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
     info::flash(app, format!("could not start {what}: {error}"));
 }
@@ -85,16 +84,16 @@ fn term_failed(app: &mut App, n: usize, error: &str) {
 pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent) {
     if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
         count::did(app, cmds, Pane::Session, "leave");
-        return events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::Leave(n)));
+        return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Leave(n)));
     }
     use crate::keys::GlobalAct;
     let global = app.keys.get::<crate_keys::GlobalAct>(&k).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
     count::did_some(app, cmds, Pane::Global, global.map(GlobalAct::name));
     if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
-        return events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::StepFull { forward: a == GlobalAct::NextSession }));
+        return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::StepFull { forward: a == GlobalAct::NextSession }));
     }
     if global == Some(GlobalAct::Terminal) {
-        return events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::Next));
+        return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Next));
     }
     let session = match global {
         Some(GlobalAct::Session0) => Some(0),
@@ -105,16 +104,16 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         _ => None,
     };
     if let Some(m) = session {
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(choice::Msg::Full(m)));
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Full(m)));
         return chat::switch_session(app, cmds, m);
     }
     let app_cursor = app.agent.cli().with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&k, app_cursor) }));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&k, app_cursor) }));
 }
 
 /// Paste in the session view.
 pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
 }
 
 /// `enter` in the chat of an agent session whose Claude Code session runs: the question goes to
@@ -138,7 +137,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     }
     // Without bracketed paste a new line would send the question: alt-enter is a new line.
     let sent = session::plain(&text);
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
     events::agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::UserAsked));
     let key = info::key(app);
     events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::ToCli { key, sent, shown, info: Some(format!("sent to {}; it queues the message while it works", info::names(app).cli)) }));
@@ -172,19 +171,20 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // with the programs that run at that answer (TERM-18). The background processes get their
     // signal after it, one time.
     let Some(n) = app.quit.then(|| running_at_answer(app, cmds)).flatten() else { return false };
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitOver));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOver));
     if !app_background::background_msg(app, cmds, core_background::Msg::Quit { ok: app.keys.key(Pane::Question, "ok") }) {
         return false;
     }
     if n == 0 {
         return quit_now(app, cmds);
     }
-    if app.agent.cli().quit_asked().is_some_and(|t| app.now.since(t) < QUIT_AGAIN) {
-        events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::StopAll));
+    // The terminals decide with the time of the step: a quit within 5 s of the question stops the
+    // sessions.
+    let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitAgain));
+    if outs.iter().any(|o| matches!(o, core_agent::Out::QuitStops(true))) {
         return quit_now(app, cmds);
     }
     app.quit = false;
-    events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitAsked));
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
     false
@@ -211,9 +211,9 @@ pub(crate) fn ending_msg(app: &mut App, cmds: &mut Commands, msg: ending::Msg) {
 /// The Claude Code sessions and the terminal commands that run at the answer of the terminals to
 /// the ask of the quit; none while the answer has not come.
 fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
-    let outs = events::agent_update(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::CheckQuit));
+    let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(terms_io::Msg::CheckQuit));
     outs.into_iter().find_map(|o| match o {
-        core_agent::Out::TermIo(terms_io::Said::QuitReady(n)) => n,
+        core_agent::Out::QuitReady(n) => n,
         _ => None,
     })
 }
@@ -222,7 +222,7 @@ fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
 /// terminals leaves that answer to no quit, so the next quit asks them again (TERM-18, TICKET-1).
 pub(crate) fn quit_off(app: &mut App, cmds: &mut Commands) {
     if !app.quit && app.agent.cli().quit_waits() {
-        events::agent_msg(app, cmds, core_agent::Msg::TermIo(terms_io::Msg::QuitOff));
+        events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOff));
     }
 }
 
@@ -240,14 +240,12 @@ pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
     app.agent.cli().running_fork(zid)
 }
 
-/// What the terminals tell the root: a Claude session started; a Claude Code session ended, so
-/// zendo goes back and opens the agent session again, so the chat shows what happened in Claude
-/// Code; a turn or a command ended; a program did not start (SESSIONS-12, SESSIONS-13, NAMES-4,
-/// ATTN-1, COMMAND-2).
-pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) {
-    use crate::core::terms_io::Said;
-    match said {
-        Said::Message(n, Message::Session { id, clear }) if n < SESSIONS => {
+/// A message of the Claude Code session of slot `n`: a Claude session started, so the names keep
+/// it, and the fork or the thread of the slot takes it; any other message is for the thread of
+/// the slot (CLIMSG-1, NAMES-4, FORK-22, ASIDE-24).
+pub(crate) fn cli_message(app: &mut App, cmds: &mut Commands, n: usize, message: Message) {
+    match message {
+        Message::Session { id, clear } if n < SESSIONS => {
             // `/clear` typed in Claude Code: the thread ends, and its side chats and forks with it
             // (FORK-22, ASIDE-24).
             if clear {
@@ -255,17 +253,11 @@ pub(crate) fn io_said(app: &mut App, cmds: &mut Commands, said: terms_io::Said) 
             }
             names::claude_session_started(app, cmds, n, id, clear);
         }
-        Said::Message(n, Message::Session { id, .. }) => fork_cli_started(app, cmds, n, id),
-        Said::Message(n, message) => {
+        Message::Session { id, .. } => fork_cli_started(app, cmds, n, id),
+        message => {
             let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message };
             events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
         }
-        Said::Ended(n) if !agent_slot(n) => {}
-        Said::Ended(n) => cli_ended(app, cmds, n),
-        Said::Finished(n) => attention::turn_ended(app, cmds, n),
-        Said::Failed { n, error } => term_failed(app, n, &error),
-        // The quit and the open of the terminal of a fork read them where they ask.
-        Said::QuitReady(_) | Said::ForkSlot(_) => {}
     }
 }
 

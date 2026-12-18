@@ -3,7 +3,7 @@
 use super::{App, Commands, Pointed, SESSIONS, Target};
 use crate::core::{agent, attention as core_attention, background as core_background, music as core_music, version};
 use crate::core::app::{attention as app_attention, background as app_background, chat, count, events, find, music as app_music, side_chat, spec, terminal, upgrade};
-use crate::core::terms_io::choice;
+use crate::core::terms_io;
 use crate::keys::Pane;
 
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
@@ -39,7 +39,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
     } else if let Some((key, close)) = p.find(|t| if let Target::SideTab(key, close) = t { Some((key.clone(), *close)) } else { None }) {
         side_chat::click_side_tab(app, cmds, key, close);
     } else if p.on(&Target::NewTerminal) {
-        events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::New));
+        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::New));
     } else if p.on(&Target::BgToggle) {
         app_background::background_msg(app, cmds, core_background::Msg::ToggleList);
     } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
@@ -47,7 +47,7 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
         app_background::background_msg(app, cmds, if stop { Bg::Stop(pgid) } else { Bg::Show(pgid) });
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
         count::did_by_mouse(app, cmds, Pane::Global, "terminal");
-        events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Put { command: cmd, run: false }));
+        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Put { command: cmd, run: false }));
     } else {
         return false;
     }

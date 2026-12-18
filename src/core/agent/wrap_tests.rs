@@ -37,7 +37,7 @@ fn the_answers_of_each_child_become_the_message_of_the_group() {
     };
     assert!(matches!(
         Msg::from(failed),
-        Msg::TermIo(terms_io::Msg::News(terms_io::News::Failed { n: 2, error })) if error == "no shell"
+        Msg::Terms(terms_io::Msg::News(terms_io::News::Failed { n: 2, error })) if error == "no shell"
     ));
     assert!(matches!(
         Msg::from(link::News::ApiChecked(None)),

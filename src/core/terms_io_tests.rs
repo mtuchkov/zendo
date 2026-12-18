@@ -2,8 +2,11 @@
 use super::{
     Command, Instant, Message, Msg, News, Out, Said, Snap, TermCmd, Terminals, session, update,
 };
+use crate::core::shared::session::QUIT_AGAIN;
 use crate::text::terminal::shell;
 use std::num::NonZero;
+use std::path::PathBuf;
+use std::time::Duration;
 
 fn command() -> Command {
     Command {
@@ -49,7 +52,7 @@ fn the_terminals_change_by_their_messages() {
         now,
     ));
     outs.extend(update(&mut t, Msg::Pressed(Some((0, (1, 2, 3, 4)))), now));
-    outs.extend(update(&mut t, Msg::QuitAsked, now));
+    outs.extend(update(&mut t, Msg::QuitAgain, now));
     assert!(t.running(0) && t.pressed.is_some() && t.quit_asked == Some(now));
     outs.extend(update(&mut t, Msg::StopAll, now));
     assert!(!t.running(0));
@@ -255,5 +258,42 @@ fn only_the_answer_to_the_ask_lets_the_quit_decide() {
         check(&mut t),
         [Out::Said(Said::QuitReady(Some(1)))],
         "the quit decides with the facts of its answer, not with the older news after it"
+    );
+}
+
+// SESSIONS-6, SESSIONS-19, COMP-3: the first quit with a session that runs asks, and a quit within
+// 5 s of the question stops each session; a quit after the 5 s asks again. The terminals decide
+// with the time of the message.
+#[test]
+fn a_quit_within_five_seconds_of_the_question_stops_the_sessions() {
+    let mut t = Terminals::default();
+    let now = Instant::now();
+    let open = Msg::Open {
+        n: 0,
+        command: command(),
+        id: "a".into(),
+        prompt: None,
+        root: PathBuf::from("/repo"),
+    };
+    update(&mut t, open, now);
+    assert_eq!(
+        update(&mut t, Msg::QuitAgain, now),
+        [Out::Said(Said::QuitStops(false))],
+        "the first quit asks"
+    );
+    assert!(t.running(0), "the sessions run after the question");
+    let soon = now + QUIT_AGAIN - Duration::from_millis(1);
+    let out = update(&mut t, Msg::QuitAgain, soon);
+    assert_eq!(
+        out,
+        [Out::Said(Said::QuitStops(true)), Out::Cmd(TermCmd::StopAll)],
+        "the quit again stops them"
+    );
+    assert!(!t.running(0), "the stop took the sessions away");
+    let late = now + QUIT_AGAIN;
+    assert_eq!(
+        update(&mut t, Msg::QuitAgain, late),
+        [Out::Said(Said::QuitStops(false))],
+        "after 5 s the quit asks again"
     );
 }

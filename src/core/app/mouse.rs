@@ -277,7 +277,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.cli().pane().is_some() => {
             let n = app.agent.cli().pane().unwrap_or_default();
-            events::agent_msg(app, cmds, agent::Msg::TermIo(terms_io::Msg::Scroll { n, up }));
+            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Scroll { n, up }));
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {

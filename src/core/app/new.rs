@@ -11,7 +11,6 @@ use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
 use crate::core::music::Music;
 use crate::core::picker::ThemePicker;
-use crate::core::terms_io::Terminals;
 use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
@@ -141,7 +140,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
     let codex_config = codex.map(|home| codex_home::config_of(&cfg.agent_env.vars, home));
     let root = cfg.root.clone();
-    let terminals = Terminals::of_run(at.instant, cfg.agent_env.vars.clone(), cfg.agent_env.shell_vars()).with_programs(cfg.programs.clone());
+    let start = agent::Start { name_model, naming_off, root, at: at.instant, env: cfg.agent_env.vars.clone(), shell_env: cfg.agent_env.shell_vars(), programs: cfg.programs.clone() };
     let find_api = link::Msg::FindApi { kind, hints: model_of(&user.hint_models, kind), env: cfg.agent_env.vars.clone() };
     let mut app = App {
         identity,
@@ -158,7 +157,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         music: Music::new(user.music, config_file.clone()),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
-        agent: Agent::of(name_model, naming_off, terminals, root),
+        agent: Agent::of(start),
         start_waits: NOTES | DISK,
         machine: Facts { version, dates, plain_past, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
         screen: Size::new(80, 24),

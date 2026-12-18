@@ -5,7 +5,6 @@ use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::shared::session::TERMINALS;
 use crate::core::shared::session::output;
-use crate::core::terms_io::choice;
 use crate::core::ui::cli;
 use crate::core::{agent, docs, editor, picker, terms_io};
 use crate::keys::{ChatAct, GlobalAct, SessionAct};
@@ -35,9 +34,9 @@ pub(crate) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
         Some(command) => events::agent_msg(
             app,
             cmds,
-            agent::Msg::Terms(choice::Msg::Put { command, run }),
+            agent::Msg::Terms(terms_io::Msg::Put { command, run }),
         ),
-        None => events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Next)),
+        None => events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Next)),
     }
 }
 
@@ -47,17 +46,17 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::TermIo(terms_io::Msg::OpenShell {
+        agent::Msg::Terms(terms_io::Msg::OpenShell {
             i,
             root: app.cfg.root.clone(),
         }),
     );
-    events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(None)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(None)));
     if app.cfg.offline {
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::Terms(choice::Msg::View(Some(shell(i)))),
+            agent::Msg::Terms(terms_io::Msg::View(Some(shell(i)))),
         );
         return;
     }
@@ -74,13 +73,9 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
     events::agent_msg(
         app,
         cmds,
-        agent::Msg::Terms(choice::Msg::Pane(Some(shell(i)))),
+        agent::Msg::Terms(terms_io::Msg::Pane(Some(shell(i)))),
     );
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::TermIo(terms_io::Msg::Touch(shell(i))),
-    );
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Touch(shell(i))));
 }
 
 /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
@@ -125,12 +120,12 @@ pub(crate) fn key_pane_terminal(app: &mut App, cmds: &mut Commands, n: usize, k:
     use crate::keys::Pane;
     if app.keys.get::<SessionAct>(&k) == Some(SessionAct::Leave) {
         count::did(app, cmds, Pane::Session, "leave");
-        events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Pane(None)));
+        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Pane(None)));
         return;
     }
     if app.keys.get::<ChatAct>(&k) == Some(ChatAct::Handoff) {
         count::did(app, cmds, Pane::Chat, "handoff");
-        events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(Some(n))));
+        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(Some(n))));
         return;
     }
     match app.keys.get::<GlobalAct>(&k) {
@@ -144,7 +139,7 @@ pub(crate) fn key_pane_terminal(app: &mut App, cmds: &mut Commands, n: usize, k:
             events::agent_msg(
                 app,
                 cmds,
-                agent::Msg::TermIo(terms_io::Msg::Write {
+                agent::Msg::Terms(terms_io::Msg::Write {
                     n,
                     bytes: terminal::key_bytes(&k, app_cursor),
                 }),
@@ -174,12 +169,12 @@ fn output_text(name: &str, o: &output::Output) -> String {
 
 /// After the open of terminal `i`: the command goes into the terminal that runs now (COMP-3).
 pub(crate) fn then_put(app: &mut App, cmds: &mut Commands, i: usize, command: String, run: bool) {
-    let put = choice::Msg::PutInto { i, command, run };
+    let put = terms_io::Msg::PutInto { i, command, run };
     events::agent_msg(app, cmds, agent::Msg::Terms(put));
 }
 
 /// After the chat of a session or a terminal shows: slot `n` shows on the full screen when it
 /// runs (TERM-51).
 pub(crate) fn then_full(app: &mut App, cmds: &mut Commands, n: usize) {
-    events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::Full(n)));
+    events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Full(n)));
 }

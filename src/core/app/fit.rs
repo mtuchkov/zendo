@@ -241,13 +241,13 @@ fn fit_screen(app: &mut App, cmds: &mut Commands, pass: Pass) {
         events::agent_msg(
             app,
             cmds,
-            agent::Msg::TermIo(terms_io::Msg::Resize { rows, cols }),
+            agent::Msg::Terms(terms_io::Msg::Resize { rows, cols }),
         );
         pane.into_iter().for_each(|terminal| {
             events::agent_msg(
                 app,
                 cmds,
-                agent::Msg::TermIo(terms_io::Msg::ResizePane {
+                agent::Msg::Terms(terms_io::Msg::ResizePane {
                     rows: terminal.height,
                     cols: terminal.width,
                 }),

@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{Msg, watch_limit as app_watch_limit};
-use zendo::core::terms_io::choice;
+use zendo::core::terms_io;
 use zendo::core::watch_limit::GRACE;
 use zendo::core::{agent, app, watch_limit as core_watch_limit};
 use zendo::runtime::Driver as App;
@@ -205,7 +205,7 @@ async fn busy_terminals_show_the_command() {
     let (root, mut a) = asked("watch-limit-busy");
     for i in 0..5 {
         // A command that runs until its input ends: the stop at the end of the test.
-        a.agent_msg(agent::Msg::Terms(choice::Msg::Put {
+        a.agent_msg(agent::Msg::Terms(terms_io::Msg::Put {
             command: "cat >/dev/null".into(),
             run: true,
         }));

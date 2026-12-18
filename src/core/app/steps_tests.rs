@@ -2,7 +2,7 @@
 use super::{App, Commands, Mode, view_of};
 use crate::core::app::events;
 use crate::core::app::new::tests;
-use crate::core::terms_io::choice;
+use crate::core::terms_io;
 use crate::core::{agent, docs, editor, library};
 
 /// A change of one part of the model.
@@ -30,7 +30,7 @@ fn each_part_of_the_view_of_a_click_counts() {
         }),
         ("tree view", |app, _| app.state.tree_view = "text".into()),
         ("session view", |app, cmds| {
-            events::agent_msg(app, cmds, agent::Msg::Terms(choice::Msg::View(Some(0))))
+            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(Some(0))))
         }),
     ];
     let unseen: Vec<&str> = parts
