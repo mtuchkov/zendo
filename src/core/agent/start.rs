@@ -9,6 +9,7 @@ use std::time::Instant;
 pub struct Start {
     /// The light model that names the sessions; with `naming_off` nothing names (PROFILE-14).
     pub name_model: Option<String>,
+    /// Nothing names the sessions (PROFILE-14).
     pub naming_off: bool,
     /// The root of the repository: the files that the agent names are from it (ACT-6).
     pub root: PathBuf,
@@ -16,6 +17,7 @@ pub struct Start {
     pub at: Instant,
     /// The variables of the agents for a Claude Code session and for a shell (ENV-1, ENV-5).
     pub env: BTreeMap<String, String>,
+    /// The same for the shell of a terminal: without the system CA of the agents (ENV-5).
     pub shell_env: BTreeMap<String, String>,
     /// The programs of the terminals that the run has of its own.
     pub programs: Programs,

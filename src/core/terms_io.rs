@@ -1,7 +1,8 @@
 //! The terminals and their programs as a component (COMP-1, COMP-4; docs/zendo/sessions.md,
 //! docs/zendo/terminal): open a Claude Code session or a shell, the keys, pastes and wheel turns
 //! that go into them, their sizes, the news of the runtime, and the stop on quit. It works on the
-//! model of the terminals, as the choice of a terminal (`crate::core::terms`) does; the commands
+//! model of the terminals, and so does the choice of a terminal (`choice`, a part of it, with the
+//! messages and outs of the terminals); the commands
 //! for the runtime go to the parent as outs, and the runtime answers with the `News` of the
 //! terminals in the message of the parent (COMP-6).
 mod choice;

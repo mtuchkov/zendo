@@ -547,8 +547,8 @@ fn an_open_outside_goes_up_as_a_line_of_the_chip_window() {
 }
 
 // COMP-6, TERM-12, TERM-37: a command of the terminals goes up as the command of the group for the
-// terminals, which the root puts in the part of the terminals; a command of the choice of a
-// terminal goes up the same way.
+// terminals, which the root puts in the part of the terminals; a command of `PutInto` goes up the
+// same way.
 #[test]
 fn a_command_of_the_terminals_goes_up_as_a_command_of_the_group() {
     let mut g = Agent::default();
