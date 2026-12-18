@@ -1,4 +1,5 @@
 use super::{change_file, left_backups, left_of};
+use std::io::{Error, ErrorKind};
 use std::path::PathBuf;
 use crate::atomic;
 use crate::runtime::test_folder;
@@ -175,6 +176,40 @@ fn a_left_backup_in_a_linked_folder_is_named_in_the_form_the_user_gave() {
     assert!(message.starts_with(&format!("{backup} holds the text of {file} from")), "{message}");
     assert!(message.ends_with(&format!("then delete {backup}")), "{message}");
     assert!(!message.contains(&real.display().to_string()), "no real folder in the message: {message}");
+}
+
+// FAIL-6, WRITE-23: the file is a link to a file in another folder: the backup is beside
+// the target, and the message names it with its own path, and the file as given.
+#[test]
+fn a_left_backup_of_a_linked_file_is_named_with_its_own_folder() {
+    let dir = test_folder::temp("zendo-change-linked-file");
+    let _ = fs::remove_dir_all(&dir);
+    let (real, here) = (dir.join("real"), dir.join("here"));
+    fs::create_dir_all(&real).unwrap();
+    fs::create_dir_all(&here).unwrap();
+    fs::write(real.join("config.toml"), "a = 1\n").unwrap();
+    symlink(real.join("config.toml"), here.join("config.toml")).unwrap();
+    fs::write(real.join("config.toml~~"), "a = 0\n").unwrap();
+    let message = super::left_backup(&here.join("config.toml")).expect("the backup is left");
+    let (backup, file) = (fs::canonicalize(&real).unwrap().join("config.toml~~"), here.join("config.toml"));
+    assert!(message.starts_with(&format!("{} holds the text of {} from", backup.display(), file.display())), "{message}");
+}
+
+// FAIL-6, WRITE-23: a write that fails with a backup in a linked folder names the backup and the
+// file in the form that the user gave.
+#[test]
+fn a_failed_write_in_a_linked_folder_names_both_paths_as_given() {
+    let dir = test_folder::temp("zendo-change-linked-failure");
+    let _ = fs::remove_dir_all(&dir);
+    let (real, linked) = (dir.join("real"), dir.join("linked"));
+    fs::create_dir_all(&real).unwrap();
+    symlink(&real, &linked).unwrap();
+    let path = linked.join("config.toml");
+    fs::write(&path, "a = 1\n").unwrap();
+    fs::write(real.join("config.toml~~"), "a = 0\n").unwrap();
+    let error = super::failure(&dir.join("locks"), &path, &Error::from(ErrorKind::AlreadyExists));
+    assert!(error.starts_with(&format!("{} holds the text of {} from", linked.join("config.toml~~").display(), path.display())), "{error}");
+    assert!(!error.contains(&real.display().to_string()), "{error}");
 }
 
 // WRITE-23, FAIL-7, REPO-3: a backup left beside an overrides file, the one of the user or the one
