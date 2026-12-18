@@ -17,6 +17,7 @@ pub mod exit;
 pub(crate) mod find;
 mod folder_watch;
 pub mod frames;
+mod given_paths;
 mod guard;
 mod lane;
 pub mod large_save;

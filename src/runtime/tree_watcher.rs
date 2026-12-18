@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
 use notify::{RecursiveMode, Watcher as _, event};
+use super::given_paths::Given;
 use std::fs;
 use std::io::ErrorKind;
 use std::sync::mpsc;
@@ -58,6 +59,10 @@ fn limit() -> Option<u64> {
 
 struct Notify {
     inner: notify::RecommendedWatcher,
+    /// The real paths of the roots of the streams: FSEvents names them (#214). inotify tells the
+    /// path that was given, so on Linux no root is noted and an event costs nothing more.
+    #[cfg(target_os = "macos")]
+    given: Given,
     /// The folders of the streams on macOS: each one watches all under it.
     #[cfg(target_os = "macos")]
     roots: Vec<PathBuf>,
@@ -79,6 +84,7 @@ impl Watcher for Notify {
             return Ok(());
         }
         self.inner.watch(folder, RecursiveMode::Recursive).map_err(refused)?;
+        self.given.note(folder);
         self.roots.push(folder.to_path_buf());
         Ok(())
     }
@@ -94,6 +100,7 @@ impl Watcher for Notify {
         if let Some(at) = self.roots.iter().position(|root| root == folder) {
             self.roots.remove(at);
             let _ = self.inner.unwatch(folder);
+            self.given.forget(folder);
         }
     }
 }
@@ -114,20 +121,28 @@ fn drops(kind: &notify::EventKind) -> bool {
     matches!(kind, notify::EventKind::Remove(_) | notify::EventKind::Modify(ModifyKind::Name(RenameMode::From | RenameMode::Any)))
 }
 
+/// What an event of the watcher tells the source, with its paths in the form the user gave (#214).
+fn heard_of(event: notify::Result<notify::Event>, given: &Given) -> Option<Heard> {
+    match event {
+        // A read, or a change of the text of a file alone, changes no list of files.
+        Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(event::ModifyKind::Data(_))) => None,
+        Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths { dropped: drops(&e.kind), paths: given.all(e.paths) }),
+        _ => Some(Heard::Lost),
+    }
+}
+
 fn start() -> Result<Started, String> {
     let (tell, heard) = mpsc::channel();
+    let given = Given::default();
+    let told = given.clone();
+    #[cfg(not(target_os = "macos"))]
+    drop(given);
     let inner = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        let heard = match event {
-            // A read, or a change of the text of a file alone, changes no list of files.
-            Ok(e) if e.kind.is_access() || matches!(e.kind, notify::EventKind::Modify(event::ModifyKind::Data(_))) => None,
-            Ok(e) if !e.need_rescan() && !e.paths.is_empty() => Some(Heard::Paths { dropped: drops(&e.kind), paths: e.paths }),
-            _ => Some(Heard::Lost),
-        };
-        heard.into_iter().for_each(|h| drop(tell.send(h)));
+        heard_of(event, &told).into_iter().for_each(|h| drop(tell.send(h)));
     })
     .map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
-    let watcher = Notify { inner, roots: Vec::new() };
+    let watcher = Notify { inner, given, roots: Vec::new() };
     #[cfg(not(target_os = "macos"))]
     let watcher = Notify { inner };
     Ok((Box::new(watcher), heard))

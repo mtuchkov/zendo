@@ -66,14 +66,14 @@ Plan lines with no issue (rule: no new tickets):
 
 ## State of 2026-12-17, evening
 
-Above #370 the stack holds one draft pull request per leaf ticket, each on the one before: #371 (#280, part), #372 (#217), #373 (#216, part), #374 (#250), #375 (#321), #376 (#305), #377 (#283), #378 (#275), #379 (#278, part), #380 (#287, part), #381 (#316, part), #382 (#314, part), #383 (#270), #384 (#312, part), #385 (#310, part), #386 (#268, top: `refactor/hover-guards`). A part pull request names its ticket with `Refs`, and the ticket stays open. Each commit had a full check of its exact tree and critics until ACCEPT; the bodies are in `/data0/tmp/pr-*.md`, the running notes in `/data0/tmp/s4-plan-notes.md`, the epic table in `/data0/tmp/s4-table.md`. Rejected first forms are kept on the local branches `keep/305-v1` and `keep/270-v1`.
+Above #370 the stack holds one draft pull request per leaf ticket, each on the one before: #371 (#280, part), #372 (#217), #373 (#216, part), #374 (#250), #375 (#321), #376 (#305), #377 (#283), #378 (#275), #379 (#278, part), #380 (#287, part), #381 (#316, part), #382 (#314, part), #383 (#270), #384 (#312, part), #385 (#310, part), #386 (#268), #387 (#290, part), #388 (#215), #389 (#214, top: `fix/watch-linked-folder`). A part pull request names its ticket with `Refs`, and the ticket stays open. Each commit had a full check of its exact tree and critics until ACCEPT; the bodies are in `/data0/tmp/pr-*.md`, the running notes in `/data0/tmp/s4-plan-notes.md`, the epic table in `/data0/tmp/s4-table.md`. Rejected first forms are kept on the local branches `keep/305-v1` and `keep/270-v1`.
 
 Open questions for the user (asked in chat, no answer yet; defaults hold):
 - ADR 0044 (branch `fix/panic-stops-zendo`, 23fb21bf, local only): the honest form raises `graph_cross_edges` 979 → 982 (patch `/data0/tmp/s4-adr44-honest.patch`). Default: it waits. The move of the module of #278 (step 1b) waits for it too: it changes `src/runtime/guard.rs`, which ADR 0044 deletes.
 - The rest of the part tickets (#280, #287, #314, #316) raises a key by 1 to 3 pairs each (measured in each body); the getters `Agent::cli()` (#312) and `Agent::chat()` (#310) have about 200 sites each. Default: they wait.
 - #216: no requirement states the cut of the echo of a command that zendo sends. Default: none is added.
 
-Lessons of this round: a getter read moved into a view, a 1:1 wrapper constructor, a message that only answers "open", and a change of behavior to drop a read all hide reads from the graph; critics rejected each. Next candidate: #290 (a view of the editor and tests of the editor alone).
+Lessons of this round: a getter read moved into a view, a 1:1 wrapper constructor, a message that only answers "open", and a change of behavior to drop a read all hide reads from the graph; critics rejected each. Every ticket of #177 left now waits: for a decision of the user (ADR 0044; the rises of the part tickets; #295, a sentence of a requirement; #320, the renamed key of `[external_programs]`; #251, #254, #307, an honest count of the graph raises numbers), for a merge (#228 needs #223 on `main`), or for the order of the epic (#191, #301, #363 after #187). The view of the editor (#290) waits for item 2 of #254 (commented there).
 
 ## What to watch
 
