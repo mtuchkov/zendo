@@ -173,6 +173,11 @@ fn rows_of(line: &str, from: usize, width: usize) -> impl Iterator<Item = (usize
 }
 
 impl ChipView {
+    /// The rows of the text of the window at `width` cells, counted up to `most` (BUDGET-1).
+    pub fn wrapped_rows(&self, width: usize, most: usize) -> usize {
+        self.rows_at(0, 0, width).take(most).count()
+    }
+
     /// The rows of the text at `width` cells from the byte `at` of the line `line`: the line of
     /// each, its first byte and its end.
     pub fn rows_at(

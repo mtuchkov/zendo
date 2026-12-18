@@ -6,7 +6,7 @@ use super::{
 };
 use crate::core::app::chip_keys::tools;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
-use crate::core::app::{ChipView, info, overlays};
+use crate::core::app::{info, overlays};
 use crate::text::editor;
 use ratatui::widgets::Padding;
 
@@ -132,7 +132,7 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
         .max(1) as u16;
     let room = input.y.saturating_sub(top);
     let h =
-        (wrapped_rows(v, usize::from(inner), usize::from(room)) + 2).min(usize::from(room)) as u16;
+        (v.wrapped_rows(usize::from(inner), usize::from(room)) + 2).min(usize::from(room)) as u16;
     let w = inner + 4;
     (h >= 3).then(|| Rect {
         x: input.right() - w,
@@ -207,11 +207,6 @@ fn fit_label(label: &str, cells: usize) -> String {
         })
         .collect();
     format!("{cut}…{tail}")
-}
-
-/// The rows of the text of the window `v` at `width` cells, counted up to `most` (BUDGET-1).
-fn wrapped_rows(v: &ChipView, width: usize, most: usize) -> usize {
-    v.rows_at(0, 0, width).take(most).count()
 }
 
 /// The cells of the text of the chip window on the screen: its width and its height; None when

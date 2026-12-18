@@ -9665,7 +9665,6 @@ digraph app {
   "core::ui::chip_view::fn" -> "core::app::App" [label="uses"];
   "core::ui::chip_view::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::ui::chip_view::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
-  "core::ui::chip_view::fn" -> "core::chat_input::composer::chip_view::ChipView" [label="uses"];
   "core::ui::chip_view::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::chat_plan::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::frame::Frame" [label="reads"];

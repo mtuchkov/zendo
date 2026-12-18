@@ -147,7 +147,7 @@ digraph app_top {
   "core/root" -> "core/background" [label="16"];
   "core/root" -> "core/base_pick" [label="10"];
   "core/root" -> "core/board_link" [label="9"];
-  "core/root" -> "core/chat_input" [label="31"];
+  "core/root" -> "core/chat_input" [label="30"];
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/conflicts" [label="5"];
   "core/root" -> "core/copies" [label="5"];
