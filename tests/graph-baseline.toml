@@ -65,7 +65,7 @@ tea_flat_messages = 27
 
 # Components of src/core with no unit tests (`*_tests.rs`), or whose unit tests name a type of a
 # component that is neither the component, a child of it, nor `shared` (COMP-4).
-tea_components_without_alone_test = 5
+tea_components_without_alone_test = 4
 
 # Distinct paths of a program file of src/runtime into src/core other than the messages, the
 # commands and the subscriptions with what they carry, the seam of the root (`app::new::init`,

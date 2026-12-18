@@ -1,17 +1,12 @@
 //! The editor of the note pane and the float without an app (COMP-4).
-use crate::core::app::query;
 use crate::text::counts;
 use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
 use crate::testing;
 use crate::core::shared as core_shared;
 use std::time::Duration;
-use crate::core::{app, docs, editor, ui};
-use crate::core::app::{Commands, files_apply, step};
-use crate::core::app::new::tests;
+use crate::core::ui;
 use crate::text::shared;
-use crate::text::decor::Decor;
 use crate::text::editor::SPARE_FROM;
-use ratatui::backend::TestBackend;
 
 fn writer(text: &str) -> Writer {
     let mut w = Writer::default();
@@ -67,8 +62,8 @@ fn the_editor_copies_and_gives_back_other_actions() {
 fn the_float_takes_the_edits_while_it_is_open() {
     let mut w = writer("behind");
     update(&mut w, Msg::OpenFloat { error: None }, testing::now());
-    update(&mut w, Msg::Mode(app::Mode::Write), testing::now());
-    assert!(w.float().is_some() && w.mode() == app::Mode::Write);
+    update(&mut w, Msg::Mode(Mode::Write), testing::now());
+    assert!(w.float().is_some() && w.mode() == Mode::Write);
     update(&mut w, Msg::TypeStr("new".into()), testing::now());
     assert!(w.editor().text().contains("new"));
     update(&mut w, Msg::CloseFloat, testing::now());
@@ -115,27 +110,22 @@ fn the_editor_takes_the_time_of_its_update() {
     assert_eq!(w.float().map(|f| f.opened), Some(at.local), "the float opens at the local time");
 }
 
-// DOC-1: `an_edit_changes_the_text_and_its_version`: a typed char changes the text and gives it a
-// new version; the draws change neither.
+// DOC-1, COMP-4: the editor alone: a typed char changes its text and gives it a new version, and a
+// move changes neither.
 #[test]
-fn an_edit_changes_the_text_and_its_version() {
-    use crate::core::app::Mode;
-    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-    let mut app = tests::app();
-    let at = testing::now();
-    let mut cmds = Commands::default();
-    let note = docs::Msg::Editor(Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() });
-    files_apply::docs_msg(&mut app, &mut cmds, note);
-    files_apply::docs_msg(&mut app, &mut cmds, docs::Msg::Editor(Msg::Mode(Mode::Write)));
-    let before = query::docs(&app).writer().editor().version();
-    step::update(&mut app, app::Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)), at);
-    let (text, version) = (query::docs(&app).writer().editor().text(), query::docs(&app).writer().editor().version());
-    assert!(text.contains('x') && version > before, "{text:?} {before} {version}");
-    let mut term = ratatui::Terminal::new(TestBackend::new(100, 30)).unwrap();
-    for _ in 0..2 {
-        term.draw(|f| drop(ui::draw(f, &app, at, editor::Pass::Screen, Decor::none()))).unwrap();
-    }
-    assert_eq!((query::docs(&app).writer().editor().text(), query::docs(&app).writer().editor().version()), (text, version), "the draws change nothing");
+fn a_typed_char_changes_the_text_and_its_version() {
+    let mut w = Writer::default();
+    update(&mut w, Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() }, testing::now());
+    update(&mut w, Msg::Mode(Mode::Write), testing::now());
+    let (text, before) = (w.editor().text(), w.editor().version());
+    let ty = Msg::Type { c: 'x', prose: true, width: 80, dates: DateFormat::default() };
+    assert_eq!(update(&mut w, ty, testing::now()), [Out::Edited]);
+    assert!(w.editor().text().contains('x') && w.editor().version() > before, "{:?}", w.editor().text());
+    let (text_after, version) = (w.editor().text(), w.editor().version());
+    assert_ne!(text_after, text);
+    let moved = update(&mut w, Msg::Left, testing::now());
+    assert!(moved.is_empty(), "a move tells nothing: {moved:?}");
+    assert_eq!((w.editor().text(), w.editor().version()), (text_after, version), "a move changes neither");
 }
 
 // DOC-1: a new text in the note pane goes on from the version of the one before, so a version names
