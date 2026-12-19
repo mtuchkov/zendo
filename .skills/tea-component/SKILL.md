@@ -57,9 +57,13 @@ Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_ed
 `graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`,
 `Cmd` and `Out` and what they carry, calls its `update` and its view, and reads it through its
 queries adds to none of them. A query is a method of the model of the child, in the code of the
-child, that takes `&self`, changes nothing and gives a value that names no model. A read of a field
-of the child, a call that changes it, and a read of a grandchild past the child or of a sibling
-still count, also through a parameter.
+child, that takes `&self`, takes no `&mut` and gives a fact, not a model: a value of std (a flag,
+a number, a text, a path, an instant, and an option, a result, a tuple, a slice or a `Vec` of
+them), or a type of the child by value that holds no borrow and reaches no model and no type
+outside the child. A read of a public field of the child, a call that changes it or gives a part
+of it (`&Inner`, `View<'_>`, `&Vec<Item>`, an iterator), the view of a grandchild that the child
+forwards, and a read of a grandchild past the child or of a sibling still count, also through a
+parameter.
 
 A model that the root changes through its methods and public fields, with no `update` of its own,
 gives the root an edge into each of them. WHEN the model gets its own `update`, each of those

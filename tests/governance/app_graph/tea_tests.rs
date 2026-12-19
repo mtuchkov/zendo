@@ -325,6 +325,7 @@ fn a_view_draws_a_frame_or_gives_a_value() {
         none
     );
     assert_eq!(with("impl B { pub fn view(&self) -> usize { 0 } }"), none);
+    assert_eq!(with("impl B { pub fn draw(&self) -> usize { 0 } }"), none);
     assert_eq!(
         with("impl B { pub fn view(&mut self) -> Vec<u8> { todo!() } }"),
         none
@@ -1022,8 +1023,9 @@ fn queried(name: &str, holds: &str) -> String {
 }
 
 /// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of a tree where the root
-/// holds `a` and `b`, and `a` holds `c`, with `code` added to the module `module`.
-fn reads_with(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
+/// holds `a` and `b`, and `a` holds `c`, with each code of `code` added to its module, or as a new
+/// module.
+fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
     let modules = [
         ("core::app", APP.to_string()),
         ("core::a", queried("A", ", c: crate::core::c::C")),
@@ -1031,13 +1033,22 @@ fn reads_with(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
         ("core::c", queried("C", "")),
     ];
     let texts = modules.map(|(m, text)| {
-        let text = if m == module { text + code } else { text };
-        (m, text)
+        let added = code.iter().filter(|(n, _)| *n == m);
+        (m, added.fold(text, |t, (_, c)| t + c))
     });
-    let changed: Vec<(&str, &str)> = texts.iter().map(|(m, t)| (*m, t.as_str())).collect();
+    let new = code
+        .iter()
+        .filter(|(m, _)| !texts.iter().any(|(n, _)| n == m));
+    let mut changed: Vec<(&str, &str)> = texts.iter().map(|(m, t)| (*m, t.as_str())).collect();
+    changed.extend(new.copied());
     let graph = tree(&changed, &[("core::c::tests", OWN_TEST)]);
     let foreign = pairs_of(&graph, "graph_foreign_reads");
     (foreign, pairs_of(&graph, "graph_core_cross_edges"))
+}
+
+/// The same with `code` added to the module `module`.
+fn reads_with(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
+    reads_in(&[(module, code)])
 }
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 1 of docs/guides/elm-refactoring.md): a parent
@@ -1092,6 +1103,12 @@ fn a_parent_reads_its_direct_child_through_a_query() {
             "pub fn out(b: &crate::core::b::B) -> bool { b.ready() }\n",
             "core::c::fn → core::b::B",
         ),
+        (
+            "core::app",
+            "impl crate::core::b::B { pub fn sneak(&self) -> bool { true } }\n\
+             pub fn sneak(b: &crate::core::b::B) -> bool { b.sneak() }\n",
+            "core::app::fn → core::b::B",
+        ),
     ];
     for (module, code, pair) in counted {
         let (foreign, cross) = reads_with(module, code);
@@ -1101,4 +1118,84 @@ fn a_parent_reads_its_direct_child_through_a_query() {
             "{code}: {cross:?}"
         );
     }
+    let past = "impl App { pub fn past(&self) -> bool { self.a.c.ready() } }\n";
+    let (foreign, _) = reads_with("core::app", past);
+    let grandchild = "core::app::App → core::c::C (reads)".to_string();
+    assert!(foreign.contains(&grandchild), "{past}: {foreign:?}");
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4 of docs/guides/elm-refactoring.md): a query
+// gives a fact, not a model. It takes no `&mut`, and its value is a value of std (a flag, a
+// number, a char, a text, a path, an instant, a duration, and an option, a result, a tuple, a
+// slice or a `Vec` of them), or a type of the component of the child, by value, that holds no
+// borrow and reaches no model and no type outside the component through its fields. A method of
+// the child that gives a part of its model, a type of another component (the view of a
+// grandchild), a type of `shared`, a reference to a type of the child, or a trait object is no
+// query: the read of the parent through it counts.
+#[test]
+fn a_query_gives_a_fact_and_no_part_of_a_model() {
+    let root = |call: &str| format!("pub fn r(b: &crate::core::b::B) -> usize {{ {call}; 0 }}\n");
+    let facts = [
+        "impl B { pub fn f(&self) -> Option<&str> { None } }",
+        "impl B { pub fn f(&self) -> &[String] { &[] } }",
+        "impl B { pub fn f(&self) -> Result<std::path::PathBuf, String> { todo!() } }",
+        "impl B { pub fn f(&self) -> (bool, usize, Option<std::time::Instant>) { todo!() } }",
+        "impl B { pub fn f(&self) -> Vec<Mode> { todo!() } }\npub enum Mode { On, Off }",
+        "impl B { pub fn f(&self) -> Row { todo!() } }\npub struct Row { pub v: Vec<Mode> }\npub enum Mode { On }",
+    ];
+    for code in facts {
+        let found = reads_in(&[("core::b", code), ("core::app", &root("b.f()"))]);
+        assert_eq!(found, (vec![], vec![]), "a fact: {code}");
+    }
+    let parts = [
+        "impl B { pub fn f(&self) -> &Inner { todo!() } }\npub struct Inner { pub x: usize }",
+        "impl B { pub fn f(&self) -> Handle<'_> { Handle(self) } }\npub struct Handle<'a>(pub &'a B);",
+        "impl B { pub fn f(&self) -> Snap { todo!() } }\npub struct Snap { pub b: B }",
+        "impl B { pub fn f(&self) -> Wrap { todo!() } }\npub struct Wrap { pub all: Vec<Snap> }\npub struct Snap { pub b: Box<B> }",
+        "impl B { pub fn f(&self) -> View<'_> { todo!() } }\npub struct View<'a> { pub n: &'a usize }",
+        "impl B { pub fn f(&self) -> &Vec<Item> { todo!() } }\npub struct Item { pub v: usize }",
+        "impl B { pub fn f(&self) -> &[Item] { todo!() } }\npub struct Item { pub v: usize }",
+        "impl B { pub fn f(&self) -> Box<dyn std::any::Any> { todo!() } }",
+        "impl B { pub fn f(&self) -> impl Iterator<Item = usize> { todo!() } }",
+        "impl B { pub fn f(&self) -> crate::core::c::Part { todo!() } }",
+        "impl B { pub fn f(&self) -> crate::core::shared::S { todo!() } }",
+        "impl B { pub fn f(&self, out: &mut Vec<usize>) -> bool { true } }",
+    ];
+    let others = [
+        ("core::c", "pub struct Part { pub y: usize }\n"),
+        ("core::shared", "pub struct S { pub y: usize }\n"),
+    ];
+    for code in parts {
+        let call = if code.contains("&mut Vec") {
+            "b.f(&mut vec![])"
+        } else {
+            "b.f()"
+        };
+        let root = root(call);
+        let mut changed = vec![("core::b", code), ("core::app", root.as_str())];
+        changed.extend(others);
+        let (foreign, _) = reads_in(&changed);
+        assert_eq!(
+            foreign,
+            ["core::app::fn → core::b::B (reads)"],
+            "no fact: {code}"
+        );
+    }
+    let forward = [
+        ("core::c", "pub struct Part { pub y: usize }\n"),
+        (
+            "core::a",
+            "impl A { pub fn part(&self) -> crate::core::c::Part { todo!() } }\n",
+        ),
+        (
+            "core::app",
+            "pub fn r(a: &crate::core::a::A) -> usize { a.part().y }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&forward);
+    assert_eq!(
+        foreign,
+        ["core::app::fn → core::a::A (reads)"],
+        "a type of a grandchild"
+    );
 }

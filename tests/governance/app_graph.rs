@@ -24,6 +24,8 @@ mod failure;
 mod lcom;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
+#[path = "app_graph/queries.rs"]
+mod queries;
 #[path = "app_graph/report.rs"]
 mod report;
 #[path = "app_graph/report_top.rs"]
