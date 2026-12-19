@@ -11,8 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
 use super::nodes::{Index, Source};
-use super::queries::{Has, methods, queries};
+use super::queries::{methods, queries};
 use super::tea::{enum_of, is_view, owner, parents};
+use super::type_marks::Has;
 
 /// The types of the component `c` that its parent names freely: its models, and its `Msg`, `Cmd`
 /// and `Out` with each type of `c` that they carry, also inside another one, but not through a
@@ -43,7 +44,7 @@ fn interface(graph: &Graph, index: &Index, has: &Has, c: &str) -> Vec<usize> {
 /// of the child, and a read of the child through a method that is a view or a query.
 pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<Edge> {
     let parents = parents(graph);
-    let views = methods(index, sources, &|_, _, sig| is_view(sig));
+    let views = methods(index, sources, &|_, sig| is_view(sig));
     let mut has: Has = BTreeMap::new();
     let held = graph.edges.keys().filter(|e| e.kind == EdgeKind::Has);
     held.for_each(|e| has.entry(e.from).or_default().push(e.to));

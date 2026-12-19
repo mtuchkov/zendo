@@ -18,6 +18,8 @@ use syn::visit;
 mod delegations;
 #[path = "app_graph/edges.rs"]
 mod edges;
+#[path = "app_graph/facts.rs"]
+mod facts;
 #[path = "app_graph/failure.rs"]
 mod failure;
 #[path = "app_graph/lcom.rs"]
@@ -44,6 +46,8 @@ mod tea_paths;
 mod tea_test_paths;
 #[path = "app_graph/tea_tests.rs"]
 mod tea_tests;
+#[path = "app_graph/type_marks.rs"]
+mod type_marks;
 
 use edges::{Edge, EdgeKind};
 use nodes::{Index, Node, Source};

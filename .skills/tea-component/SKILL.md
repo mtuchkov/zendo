@@ -61,7 +61,8 @@ child, that takes `&self` and facts, no `&mut`, no callback and no type paramete
 fact, not a model: a value of std (a flag, a number, a text, a path, a time, a date, and an
 option, a result, a tuple, a slice, a `Vec`, a set or a map of them), or a type of the child or of
 `shared` by value that holds no borrow, no trait and no function, and reaches no model, no type
-that the model holds, and no other component. A read of a public field of the child, a call that
+that the model holds but an enum with no field, and no other component. A model that implements
+`Deref` and a generic `impl` block give no query. A read of a public field of the child, a call that
 changes it or gives a part of it (`&Inner`, `View<'_>`, `&Vec<Item>`, a copy of a field, an
 iterator), a call that takes a callback, the view of a grandchild that the child forwards, and a
 read of a grandchild past the child or of a sibling still count, also through a parameter.

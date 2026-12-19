@@ -8,9 +8,9 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | Key | Count |
 | --- | ---: |
 | `graph_cross_edges` | 979 |
-| `graph_core_cross_edges` | 578 |
+| `graph_core_cross_edges` | 577 |
 | `graph_split_structs` | 61 |
-| `graph_foreign_reads` | 309 |
+| `graph_foreign_reads` | 308 |
 | `graph_core_to_io` | 0 |
 | `tea_components_without_shape` | 22 |
 | `tea_edges_past_the_parent` | 171 |
@@ -2175,7 +2175,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::fn → core::editor::kinds::Mode` (uses)
 - `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::code_nav::fn → core::editor::Msg` (uses)
-- `core::app::code_nav::fn → core::nav::Nav` (reads)
 - `core::app::code_nav::fn → core::nav::Landed` (reads)
 - `core::app::code_nav::occurrences::fn → core::agent::Agent` (reads)
 - `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads)
@@ -2755,7 +2754,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::hover::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::hover::fn → core::nav::Nav` (reads)
 - `core::app::code_nav::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::fn → core::nav::Nav` (reads)
 - `core::app::code_nav::fn → core::nav::Landed` (reads)
 - `core::app::code_nav::fn → keys::Keymap` (reads)
 - `core::app::code_nav::occurrences::fn → core::agent::Agent` (reads)

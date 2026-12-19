@@ -1023,8 +1023,8 @@ fn queried(name: &str, holds: &str) -> String {
 }
 
 /// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of a tree where the root
-/// holds `a` and `b`, `a` holds `c`, and `b` holds a `Held` that a code can declare, with each code of `code` added to its module, or as a new
-/// module.
+/// holds `a` and `b`, `a` holds `c`, and `b` holds a `Held` that a code can declare, with each
+/// code of `code` added to its module, or as a new module.
 fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
     let modules = [
         ("core::app", APP.to_string()),
@@ -1179,9 +1179,9 @@ fn a_query_takes_and_gives_facts() {
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): a method of the child that gives a part of
 // its model is no query: a reference to a type of the child, a type that holds the model or a
-// borrow, a copy of a type that the model holds, a type of another component (the view of a
-// grandchild that the child forwards), a type of `shared` that holds a model or another
-// component, a trait object, or a method that changes what it gets.
+// borrow, a copy of a type that the model holds (but an enum with no field), a type of another
+// component (the view of a grandchild that the child forwards), a type of `shared` that holds a
+// model or another component, a trait object, or a method that changes what it gets.
 #[test]
 fn a_method_that_gives_a_part_of_the_model_is_no_query() {
     counted(&[
@@ -1218,8 +1218,8 @@ fn a_method_that_gives_a_part_of_the_model_is_no_query() {
 }
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): a method that takes a callback, a trait
-// object, an `impl` trait, a function pointer or a type parameter is no query: the parent reads
-// the model in its closure, where the graph sees no type.
+// object, an `impl` trait, a function pointer or a type parameter, also of its `impl` block, is no
+// query: the parent reads the model in its closure, where the graph sees no type.
 #[test]
 fn a_method_that_takes_a_callback_is_no_query() {
     counted(&[
@@ -1228,13 +1228,16 @@ fn a_method_that_takes_a_callback_is_no_query() {
         "impl B { pub fn f(&self, g: fn(&B) -> usize) -> usize { g(self) } }",
         "impl B { pub fn f<F: Fn(&B) -> bool>(&self, g: F) -> bool { g(self) } }",
         "impl B { pub fn f(&self, k: &Key) -> bool { true } }\npub struct Key { pub x: usize }",
+        "pub trait Check<T> { fn f(&self, g: T) -> bool; }\n\
+         impl<String: Fn(&B) -> bool> Check<String> for B { fn f(&self, g: String) -> bool { g(self) } }",
     ]);
 }
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): a type that only looks like a fact is none:
 // a local alias of the name of a fact of std, an alias that hides a reference, a type parameter
-// of the name of a fact, a type of the child with a trait object in a field, and an alias that
-// another module declares.
+// of the name of a fact, a type of the child with a trait object in a field, an alias that
+// another module declares, and a name that a `use … as` gives another item. A model that
+// implements `Deref` has no query: a read of a field of its target would pass as one.
 #[test]
 fn a_disguised_type_is_no_fact() {
     counted(&[
@@ -1244,6 +1247,8 @@ fn a_disguised_type_is_no_fact() {
         "impl B { pub fn f<String: Default>(&self) -> String { todo!() } }",
         "pub struct Snap { pub x: Box<dyn std::any::Any> }\nimpl B { pub fn f(&self) -> Snap { todo!() } }",
         "pub struct Call { pub g: fn() -> usize }\nimpl B { pub fn f(&self) -> Call { todo!() } }",
+        "pub type Opaque = Box<dyn std::any::Any>;\nuse self::Opaque as String;\n\
+         impl B { pub fn f(&self) -> String { todo!() } }",
     ]);
     let alias = [
         (
@@ -1262,4 +1267,30 @@ fn a_disguised_type_is_no_fact() {
     let (foreign, _) = reads_in(&alias);
     let read = ["core::app::fn → core::b::B (reads)"];
     assert_eq!(foreign, read, "an alias of another module");
+    // A model that derefs to a type gives the fields of that type: no method of it is a query.
+    let deref = [
+        (
+            "core::b",
+            "pub struct Held { pub x: usize }\nimpl B { pub fn x(&self) -> usize { 0 } }\n\
+             impl std::ops::Deref for B { type Target = Held; fn deref(&self) -> &Held { todo!() } }",
+        ),
+        (
+            "core::app",
+            "pub fn r(b: &crate::core::b::B) -> usize { b.x }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&deref);
+    assert_eq!(foreign, read, "a field through `Deref`");
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): an enum whose variants carry no field is a
+// fact like a flag, also when the model holds it; an enum of the model with a field is a part of
+// the model.
+#[test]
+fn an_enum_with_no_field_is_a_fact() {
+    let flag = "pub enum Held { On, Off }\nimpl B { pub fn f(&self) -> Option<Held> { None } }";
+    assert_eq!(reads_of_f(flag), (vec![], vec![]), "{flag}");
+    counted(&[
+        "pub enum Held { On(usize), Off }\nimpl B { pub fn f(&self) -> Option<Held> { None } }",
+    ]);
 }
