@@ -1,12 +1,11 @@
-//! The facts that a query takes and gives (pattern 4 of docs/guides/elm-refactoring.md): a value
-//! of std, or a value of a type of the child or of `shared` that holds no borrow, no trait and no
-//! function, and reaches no model, no type that the model holds but an enum with no field, and no
-//! type of another component (`queries.rs`).
+//! What a fact is: the types that a query takes and gives (pattern 4 of
+//! docs/guides/elm-refactoring.md, `queries.rs`). A fact is a value of std, or a value of a type of
+//! the child or of `shared` that holds no borrow, no trait and no function, and reaches no model,
+//! no type that the model holds but an enum with no field, and no type of another component.
 
 use std::collections::BTreeSet;
 
 use super::nodes::Index;
-use super::tea_paths::changes;
 use super::type_marks::{Types, reach};
 use super::{Graph, component};
 
@@ -36,7 +35,7 @@ pub struct Facts<'g> {
 
 impl Facts<'_> {
     /// True if `ty` is a fact; `behind` is true behind a reference, where only std may be.
-    fn fact(&self, ty: &syn::Type, behind: bool) -> bool {
+    pub fn fact(&self, ty: &syn::Type, behind: bool) -> bool {
         match ty {
             syn::Type::Reference(r) => self.fact(&r.elem, true),
             syn::Type::Paren(p) => self.fact(&p.elem, behind),
@@ -101,24 +100,5 @@ impl Facts<'_> {
                 && (!self.part.contains(&n) || types.fieldless.contains(&n))
                 && !types.no_value.contains(&n)
         })
-    }
-
-    /// True if `sig` is a query: it takes `&self` and facts, has no type parameter, changes
-    /// nothing that it gets, and gives a fact.
-    pub fn query(&self, sig: &syn::Signature) -> bool {
-        let by_ref = sig
-            .receiver()
-            .is_some_and(|r| r.reference.is_some() && r.mutability.is_none());
-        let mut lifetimes = sig.generics.params.iter();
-        let plain = lifetimes.all(|p| matches!(p, syn::GenericParam::Lifetime(_)));
-        let takes = sig.inputs.iter().all(|input| match input {
-            syn::FnArg::Receiver(_) => true,
-            syn::FnArg::Typed(t) => self.fact(&t.ty, false),
-        });
-        let gives = match &sig.output {
-            syn::ReturnType::Type(_, ty) => self.fact(ty, false),
-            syn::ReturnType::Default => false,
-        };
-        by_ref && plain && takes && !changes(sig) && gives
     }
 }

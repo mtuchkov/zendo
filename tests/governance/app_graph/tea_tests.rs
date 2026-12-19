@@ -1152,8 +1152,9 @@ fn counted(codes: &[&str]) {
 // takes facts and gives a fact. A fact is a value of std: a flag, a number, a char, a text, a
 // path, an instant, a system time, a date, and an option, a result, a tuple, a slice, a `Vec`, a
 // set or a map of facts; or a type of the child or of `shared`, by value, that holds no borrow, no
-// trait and no function, and reaches no model, no type that the model holds, and no type of
-// another component through its fields. The read of the parent through such a query is no read.
+// trait and no function, and reaches no model, no type that the model holds but an enum with no
+// field (`an_enum_with_no_field_is_a_fact`), and no type of another component through its fields.
+// The read of the parent through such a query is no read.
 #[test]
 fn a_query_takes_and_gives_facts() {
     let facts = [
@@ -1237,7 +1238,8 @@ fn a_method_that_takes_a_callback_is_no_query() {
 // a local alias of the name of a fact of std, an alias that hides a reference, a type parameter
 // of the name of a fact, a type of the child with a trait object in a field, an alias that
 // another module declares, and a name that a `use … as` gives another item. A model that
-// implements `Deref` has no query: a read of a field of its target would pass as one.
+// implements `Deref` has no query: a read of a field of its target would pass as one. A name of a
+// query that another method of the model has, which is no query, is no query either.
 #[test]
 fn a_disguised_type_is_no_fact() {
     counted(&[
@@ -1253,11 +1255,11 @@ fn a_disguised_type_is_no_fact() {
     let alias = [
         (
             "core::b::kinds",
-            "pub type Pair = Box<dyn std::any::Any>;\n",
+            "pub type String = Box<dyn std::any::Any>;\n",
         ),
         (
             "core::b",
-            "use kinds::Pair;\nimpl B { pub fn f(&self) -> Pair { todo!() } }",
+            "use kinds::String;\nimpl B { pub fn f(&self) -> String { todo!() } }",
         ),
         (
             "core::app",
@@ -1281,6 +1283,23 @@ fn a_disguised_type_is_no_fact() {
     ];
     let (foreign, _) = reads_in(&deref);
     assert_eq!(foreign, read, "a field through `Deref`");
+    // Two methods of one name: the one that gives a part of the model keeps the name from the
+    // queries, as the graph does not know which of them a call names.
+    let clash = [
+        (
+            "core::b",
+            "pub struct Inner { pub x: usize }\n\
+             pub trait Good { fn f(&self) -> bool; }\npub trait Bad { fn f(&self) -> &Inner; }\n\
+             impl Good for B { fn f(&self) -> bool { true } }\n\
+             impl Bad for B { fn f(&self) -> &Inner { todo!() } }",
+        ),
+        (
+            "core::app",
+            "use crate::core::b::Bad;\npub fn r(b: &crate::core::b::B) -> usize { b.f().x }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&clash);
+    assert_eq!(foreign, read, "a name of a query and of a part");
 }
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): an enum whose variants carry no field is a

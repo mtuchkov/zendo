@@ -13,21 +13,21 @@
 # constant and no static: the door through which the runtime reads the model.
 graph_cross_edges = 979
 
-# The same between two different components of src/core, without `shared` (COMP-2). An edge by
-# which a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model
-# of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
-# a method of the child that is a view or a query (pattern 1 and pattern 4 of
+# The same between two different components of src/core, without `shared` (COMP-2). An edge by which
+# a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
+# child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through a
+# method of the child that is a view or a query (pattern 1 and pattern 4 of
 # docs/guides/elm-refactoring.md): a method of the model of the child, in the code of the child and
 # in a block with no type parameter, that takes `&self` and facts, no `&mut`, no callback and no
-# type parameter, and gives a fact; a model that implements `Deref` has no query. A fact is a flag,
-# a number, a char, a text, a path, an instant, a system time, a duration or a date, an option, a
-# result, a tuple, a slice, a `Vec`, a set or a map of facts, or a type of the child or of `shared`
-# by value that holds no borrow, no trait and no function, and reaches no model, no type that the
-# model holds but an enum with no field, and no type of another component through its fields. A
-# read of a public field of the child counts, and so does a method that gives a reference to a type
-# of the child, a copy of a type that the model holds, a type of another component, or a trait. A
-# known limit: the graph does not expand macros (#251), so a type that a macro declares with the
-# name of a fact of std passes as that fact.
+# type parameter, and gives a fact, and no other method of its name on the model is no query; a
+# model that implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an
+# instant, a system time, a duration or a date, an option, a result, a tuple, a slice, a `Vec`, a
+# set or a map of facts, or a type of the child or of `shared` by value that holds no borrow, no
+# trait and no function, and reaches no model, no type that the model holds but an enum with no
+# field, and no type of another component through its fields. A read of a public field of the child
+# counts, and so does a method that gives a reference to a type of the child, a copy of a type that
+# the model holds, a type of another component, or a trait. A known limit: the graph does not expand
+# macros (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
 graph_core_cross_edges = 577
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
