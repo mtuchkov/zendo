@@ -18,12 +18,13 @@ graph_cross_edges = 979
 # of the child, or into its `Msg`, `Cmd` and `Out` (COMP-3) and what they carry, and a read through
 # a method of the child that is a view or a query (pattern 1 and pattern 4 of
 # docs/guides/elm-refactoring.md): a method of the model of the child, in the code of the child,
-# that takes `&self`, takes no `&mut` and gives a fact. A fact is a flag, a number, a char, a text,
-# a path, an instant or a duration of std, an option, a result, a tuple, a slice or a `Vec` of
-# facts, or a type of the child by value that holds no borrow and reaches no model and no type
-# outside the child through its fields. A read of a public field of the child counts, and so does
-# a method that gives a reference to a type of the child, a type of another component or of
-# `shared`, or a trait.
+# that takes `&self` and facts, no `&mut`, no callback and no type parameter, and gives a fact. A
+# fact is a flag, a number, a char, a text, a path, an instant, a system time, a duration or a date,
+# an option, a result, a tuple, a slice, a `Vec`, a set or a map of facts, or a type of the child or
+# of `shared` by value that holds no borrow, no trait and no function, and reaches no model, no
+# type that the model holds, and no type of another component through its fields. A read of a
+# public field of the child counts, and so does a method that gives a reference to a type of the
+# child, a copy of a type that the model holds, a type of another component, or a trait.
 graph_core_cross_edges = 578
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call

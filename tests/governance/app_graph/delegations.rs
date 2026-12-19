@@ -11,18 +11,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
 use super::nodes::{Index, Source};
-use super::queries::{methods, queries};
+use super::queries::{Has, methods, queries};
 use super::tea::{enum_of, is_view, owner, parents};
 
 /// The types of the component `c` that its parent names freely: its models, and its `Msg`, `Cmd`
 /// and `Out` with each type of `c` that they carry, also inside another one, but not through a
 /// model.
-fn interface(
-    graph: &Graph,
-    index: &Index,
-    has: &BTreeMap<usize, Vec<usize>>,
-    c: &str,
-) -> Vec<usize> {
+fn interface(graph: &Graph, index: &Index, has: &Has, c: &str) -> Vec<usize> {
     let enums = ["Msg", "Cmd", "Out"].into_iter();
     let mut found: BTreeSet<usize> = enums
         .filter_map(|name| enum_of(graph, index, c, name))
@@ -49,10 +44,10 @@ fn interface(
 pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<Edge> {
     let parents = parents(graph);
     let views = methods(index, sources, &|_, _, sig| is_view(sig));
-    let queries = queries(graph, index, sources);
-    let mut has: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    let mut has: Has = BTreeMap::new();
     let held = graph.edges.keys().filter(|e| e.kind == EdgeKind::Has);
     held.for_each(|e| has.entry(e.from).or_default().push(e.to));
+    let queries = queries(graph, index, sources, &has);
     let interfaces: BTreeMap<&String, Vec<usize>> = parents
         .keys()
         .map(|c| (c, interface(graph, index, &has, c)))
