@@ -310,26 +310,24 @@ impl AgentLink {
             News::ApiFound { names, hints } => {
                 let names = names.filter(|_| !self.naming_off);
                 let check = names.map(Cmd::CheckApi).map(Out::Cmd);
-                self.api = match check {
+                let light = self.set_api(match check {
                     Some(_) => ApiState::Pending,
                     None => ApiState::Ready(None),
-                };
-                let light = self.light();
+                });
                 check
                     .into_iter()
                     .chain([Out::Hints(hints), light])
                     .collect()
             }
-            News::ApiChecked(api) => {
-                self.api = ApiState::Ready(api);
-                vec![self.light()]
-            }
+            News::ApiChecked(api) => vec![self.set_api(ApiState::Ready(api))],
             News::Answer { question, result } => self.answered(question, result),
         }
     }
 
-    /// The light model of the names as the link knows it now.
-    fn light(&self) -> Out {
+    /// The light model of the names changes only here, and the change goes up, so the parent
+    /// never keeps an old one (WRITE-20, NAMES-21).
+    fn set_api(&mut self, api: ApiState) -> Out {
+        self.api = api;
         Out::Light {
             api: self.api(),
             checking: self.api_pending(),

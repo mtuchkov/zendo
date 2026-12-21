@@ -1,5 +1,5 @@
 //! The link without an app and without an agent process (ADR 0008, COMP-4).
-use super::{AgentLink, Api, Cmd, Find, Msg, Need, News, Out, Question};
+use super::{AgentLink, Api, Cmd, Find, Msg, Need, News, Out, Question, View};
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::profile::Kind;
@@ -59,8 +59,8 @@ fn a_link_without_an_agent_sends_nothing() {
     assert!(!l.running() && !l.ready());
     assert!(asks(l.update(cancel(), asked)).is_empty());
     let mut sent = asks(l.update(start(), asked));
-    assert_eq!(l.view().waits_since, Some(asked));
-    assert!(l.view().starting);
+    assert_eq!(l.waits_since(), Some(asked));
+    assert!(l.starting());
     sent.extend(asks(l.update(cancel(), asked)));
     assert!(l.running());
     assert!(matches!(
@@ -72,7 +72,7 @@ fn a_link_without_an_agent_sends_nothing() {
     ));
     l.update(Msg::Down("the agent ended".into()), asked);
     let after = asks(l.update(cancel(), asked));
-    assert!(!l.running() && after.is_empty() && l.view().waits_since.is_none());
+    assert!(!l.running() && after.is_empty() && l.waits_since().is_none());
 }
 
 // ADR 0008, COMP-4, CLAUDE-1, CLAUDE-37, ASIDE-6, ZENDO-2: the agent is ready from the time it
@@ -87,13 +87,18 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
         fork: true,
     };
     l.update(ready, now);
-    assert!(
-        l.ready() && l.takes_images() && l.view().down.is_none() && l.view().waits_since.is_none()
-    );
-    assert_eq!(l.view().name.as_deref(), Some("claude"));
-    assert!(!l.cannot_fork() && !l.view().starting);
+    assert!(l.ready() && l.takes_images() && !l.cannot_fork());
+    let up = View {
+        name: Some("claude".into()),
+        down: None,
+        starting: false,
+        waits_since: None,
+    };
+    assert_eq!(l.view(), up);
+    assert_eq!(l.name().as_deref(), Some("claude"));
+    assert!(l.down().is_none() && !l.starting() && l.waits_since().is_none());
     l.update(Msg::Down("the agent ended".into()), now);
-    assert_eq!(l.view().down.as_deref(), Some("the agent ended"));
+    assert_eq!(l.down().as_deref(), Some("the agent ended"));
     assert!(!l.running());
 }
 
@@ -308,7 +313,7 @@ fn a_start_while_the_agent_runs_does_nothing() {
     assert_eq!(asks(l.update(start(), first)).len(), 1);
     let again = asks(l.update(start(), first + Duration::from_secs(5)));
     assert!(again.is_empty(), "{again:?}");
-    assert_eq!(l.view().waits_since, Some(first));
+    assert_eq!(l.waits_since(), Some(first));
 }
 
 // FLOAT-18, FLOAT-19, NAMES-16: a job that needs the agent starts it where no light model answers;
@@ -377,4 +382,9 @@ fn the_link_tells_each_change_of_the_light_model() {
     assert_eq!(lights(checked), [(Some(api("haiku")), false)]);
     let failed = l.update(Msg::News(News::ApiChecked(None)), now);
     assert_eq!(lights(failed), [(None, false)]);
+    let none = News::ApiFound {
+        names: None,
+        hints: None,
+    };
+    assert_eq!(lights(l.update(Msg::News(none), now)), [(None, false)]);
 }

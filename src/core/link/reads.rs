@@ -1,13 +1,14 @@
 //! What the agent group reads of the link (VIEW-1, pattern 4 of docs/guides/elm-refactoring.md):
-//! the view of what the screen shows of the agent process, and the facts that the group and the
-//! root decide on. Only a message changes the link (COMP-11).
+//! the facts that the group, the root and the screen read, each by its own query, and the view of
+//! the link, the same facts of the agent process in one value (COMP-1). Only a message changes the
+//! link (COMP-11).
 use super::{AgentLink, ApiState, Question};
 use crate::core::shared::agent::api::Api;
 use chrono::{DateTime, Local};
 use std::time::Instant;
 
-/// What the screen shows of the agent process, as plain data: its name, why it went down, that
-/// it starts, and from when it has not answered (ZENDO-2).
+/// The agent process as plain data: its name, why it went down, that it starts, and from when it
+/// has not answered (ZENDO-2). The queries below give each fact alone, with no copy of the rest.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct View {
     /// The name of the agent, from the time it is ready.
@@ -22,15 +23,35 @@ pub struct View {
 }
 
 impl AgentLink {
-    /// What the screen shows of the agent process.
+    /// The agent process as plain data.
     pub fn view(&self) -> View {
-        let starting = self.running && self.name.is_none();
         View {
-            name: self.name.clone(),
-            down: self.down.clone(),
-            starting,
-            waits_since: self.asked_at.filter(|_| starting),
+            name: self.name(),
+            down: self.down(),
+            starting: self.starting(),
+            waits_since: self.waits_since(),
         }
+    }
+
+    /// The name of the agent, from the time it is ready.
+    pub fn name(&self) -> Option<String> {
+        self.name.clone()
+    }
+
+    /// Why the agent went down.
+    pub fn down(&self) -> Option<String> {
+        self.down.clone()
+    }
+
+    /// The agent process runs and has not told its name yet (ZENDO-2).
+    pub fn starting(&self) -> bool {
+        self.running && self.name.is_none()
+    }
+
+    /// When the model asked for the agent process, while it starts: the root tells from it when
+    /// the agent does not answer (ZENDO-2).
+    pub fn waits_since(&self) -> Option<Instant> {
+        self.asked_at.filter(|_| self.starting())
     }
 
     /// The agent process runs, as far as the model knows.

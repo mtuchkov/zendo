@@ -4447,7 +4447,6 @@ digraph app {
   "core::agent::Agent" -> "core::jobs::Out" [label="uses"];
   "core::agent::Agent" -> "core::link::cmd::Cmd" [label="uses"];
   "core::agent::Agent" -> "core::link::cmd::Question" [label="uses"];
-  "core::agent::Agent" -> "core::link::reads::View" [label="reads"];
   "core::agent::Agent" -> "core::link::AgentLink" [label="has"];
   "core::agent::Agent" -> "core::link::AgentLink" [label="reads"];
   "core::agent::Agent" -> "core::link::AgentLink" [label="uses"];
