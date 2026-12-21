@@ -405,8 +405,9 @@ fn a_backup_of_a_save_that_answers_after_its_document_closed_still_goes_to_the_b
     assert!(d.backup_holds(&path), "the backups wait for the choice of the user");
 }
 
-// COMP-3, COMP-5, UNDO-4: the group gives each message of the undo history to it, and says in
-// its own out-message when the history file is to be written again.
+// COMP-3, COMP-4, COMP-5, UNDO-4: the group gives each message of the undo history to it, and says
+// in its own out-message when the history file is to be written again; the out carries the text of
+// the history file, which the root writes: the loglets of the documents that the history keeps.
 #[test]
 fn the_group_says_when_the_undo_history_changes() {
     let mut d = Docs::default();
@@ -415,24 +416,11 @@ fn the_group_says_when_the_undo_history_changes() {
     let mut log = Loglet::default();
     log.record(ot::Op::diff("a", "ab"));
     let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), kept: logs::Kept { log, text: "ab".into() } }), testing::now());
-    assert!(matches!(&put[..], [Out::Logs(_)]), "{put:?}");
-    assert!(d.logs().get("docs/a.md").is_some(), "the history of the document");
-    assert!(matches!(&d.update(gone("docs/a.md"), testing::now())[..], [Out::Logs(_)]));
-}
-
-// UNDO-4, COMP-3, COMP-4: the out-message of a change of the undo history carries the text of the
-// history file, which the root writes: the loglets of the documents that the history keeps.
-#[test]
-fn the_group_gives_the_text_of_the_history_file() {
-    let mut d = Docs::default();
-    let mut log = Loglet::default();
-    log.record(ot::Op::diff("a", "ab"));
-    let put = d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), kept: logs::Kept { log, text: "ab".into() } }), testing::now());
     let [Out::Logs(text)] = <[Out; 1]>::try_from(put).expect("one out-message") else { panic!("the history file") };
     let file = text.made();
     assert!(file.contains("docs/a.md") && file.contains("\"ab\""), "the loglet of the document: {file}");
-    let gone = d.update(Msg::Logs(logs::Msg::Remove("docs/a.md".into())), testing::now());
-    let [Out::Logs(text)] = <[Out; 1]>::try_from(gone).expect("one out-message") else { panic!("the history file") };
+    assert!(d.has_log("docs/a.md"), "the history of the document");
+    let [Out::Logs(text)] = <[Out; 1]>::try_from(d.update(gone("docs/a.md"), testing::now())).expect("one out-message") else { panic!("the history file") };
     assert!(!text.made().contains("docs/a.md"), "the history of the document went");
 }
 

@@ -302,7 +302,7 @@ impl Docs {
 
     /// The loglets of the documents (UNDO-4): the unit tests read them.
     #[cfg(test)]
-    pub fn logs(&self) -> &Logs {
+    fn logs(&self) -> &Logs {
         &self.logs
     }
 
@@ -378,6 +378,8 @@ impl Docs {
     /// history of a document goes on in the editor (UNDO-4).
     fn logs_said(&mut self, out: logs::Out, at: core_shared::At) -> Vec<Out> {
         match out {
+            // The text is taken when the history changes: `Out::Logs` stays the last out of an
+            // update that changes the history, so the root writes the newest text last (UNDO-4).
             logs::Out::Changed => vec![Out::Logs(OwnText::Logs(Box::new(self.logs.view())))],
             logs::Out::Resume(logs::Kept { log, text }) => self.update(Msg::Editor(editor::Msg::Resume { log, text }), at),
         }
