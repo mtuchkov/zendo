@@ -4441,6 +4441,7 @@ digraph app {
   "core::agent::Agent" -> "core::images::Msg" [label="uses"];
   "core::agent::Agent" -> "core::images::Out" [label="uses"];
   "core::agent::Agent" -> "core::jobs::Jobs" [label="has"];
+  "core::agent::Agent" -> "core::jobs::Jobs" [label="reads"];
   "core::agent::Agent" -> "core::jobs::Jobs" [label="uses"];
   "core::agent::Agent" -> "core::jobs::Msg" [label="uses"];
   "core::agent::Agent" -> "core::jobs::Out" [label="uses"];
@@ -4481,6 +4482,7 @@ digraph app {
   "core::agent::Agent" -> "core::titles::Titles" [label="uses"];
   "core::agent::Agent" -> "core::transcript::thread::fn" [label="uses"];
   "core::agent::Agent" -> "core::transcript::threads::Threads" [label="has"];
+  "core::agent::Agent" -> "core::transcript::threads::Threads" [label="reads"];
   "core::agent::Agent" -> "core::transcript::threads::Threads" [label="uses"];
   "core::agent::Agent" -> "core::transcript::Msg" [label="uses"];
   "core::agent::Agent" -> "core::transcript::Out" [label="uses"];
@@ -7677,7 +7679,6 @@ digraph app {
   "core::app::work::recap::fn" -> "core::app::work::names::fn" [label="uses"];
   "core::app::work::recap::fn" -> "core::app::work::title::fn" [label="uses"];
   "core::app::work::recap::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::work::recap::fn" -> "core::jobs::Jobs" [label="reads"];
   "core::app::work::recap::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::work::recap::fn" -> "core::library::view::View" [label="reads"];
   "core::app::work::recap::fn" -> "core::meta::Msg" [label="uses"];
@@ -7690,7 +7691,6 @@ digraph app {
   "core::app::work::recap::fn" -> "core::shared::state::FileState" [label="reads"];
   "core::app::work::recap::fn" -> "core::shared::state::Recap" [label="uses"];
   "core::app::work::recap::fn" -> "core::shared::At" [label="reads"];
-  "core::app::work::recap::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::work::recap::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::review::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::work::review::fn" -> "core::agent::Msg" [label="uses"];
@@ -10564,7 +10564,6 @@ digraph app {
   "core::ui::read_head::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::read_head::fn" -> "core::app::App" [label="uses"];
   "core::ui::read_head::fn" -> "core::app::query::fn" [label="uses"];
-  "core::ui::read_head::fn" -> "core::jobs::Jobs" [label="reads"];
   "core::ui::read_head::fn" -> "core::shared::state::State" [label="reads"];
   "core::ui::read_head::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::read_head::fn" -> "core::ui::theme::Theme" [label="uses"];
@@ -10843,7 +10842,6 @@ digraph app {
   "core::ui::tree::fn" -> "core::app::App" [label="uses"];
   "core::ui::tree::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::tree::fn" -> "core::docs::Docs" [label="reads"];
-  "core::ui::tree::fn" -> "core::jobs::Jobs" [label="reads"];
   "core::ui::tree::fn" -> "core::library::view::View" [label="reads"];
   "core::ui::tree::fn" -> "core::shared::profile::Names" [label="reads"];
   "core::ui::tree::fn" -> "core::shared::state::State" [label="reads"];

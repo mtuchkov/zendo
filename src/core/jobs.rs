@@ -220,6 +220,11 @@ impl Jobs {
         self.job.as_ref().map(|(_, job)| job)
     }
 
+    /// The job of the agent in the background is about the file `rel`.
+    pub fn works_on(&self, rel: &str) -> bool {
+        self.job.as_ref().is_some_and(|(_, job)| job.rel == rel)
+    }
+
     /// The agent has no job in the background, and no input of a recap is read.
     pub fn free(&self) -> bool {
         self.job.is_none() && !self.recaps.reads()

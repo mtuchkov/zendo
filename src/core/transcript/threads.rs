@@ -114,6 +114,11 @@ impl Threads {
     pub fn busy(&self, key: &str) -> bool {
         self.map.get(key).is_some_and(|t| t.busy.is_some())
     }
+
+    /// The agent answers in a thread (WORK-2).
+    pub fn any_busy(&self) -> bool {
+        self.map.values().any(|t| t.busy.is_some())
+    }
 }
 
 impl<Q: AsRef<str> + ?Sized> ops::Index<&Q> for Threads {

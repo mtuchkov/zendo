@@ -8,6 +8,7 @@ use crate::core::link;
 use crate::core::names;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
+use std::time::Instant;
 
 impl Agent {
     /// What the root and the screen read of the link to the agent (VIEW-1).
@@ -21,6 +22,28 @@ impl Agent {
         let asks = self.link.view().asks;
         asks.iter()
             .any(|q| matches!(q, link::Question::Title { opened: o, .. } if *o == opened))
+    }
+
+    /// The agent can take a job in the background: it runs, told its name, has no job, and no
+    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008).
+    pub fn takes_job(&self) -> bool {
+        self.jobs.idle()
+    }
+
+    /// The agent can take a job, and answers in no chat thread (WORK-2).
+    pub fn idle(&self) -> bool {
+        self.takes_job() && !self.threads.any_busy()
+    }
+
+    /// The job of the agent in the background is about the file `rel` (WORK-9).
+    pub fn works_on(&self, rel: &str) -> bool {
+        self.jobs.works_on(rel)
+    }
+
+    /// The time at which an automatic recap can start; none while they are off (WORK-10,
+    /// WORK-18).
+    pub fn recap_at(&self, now: Instant) -> Option<Instant> {
+        self.jobs.recap_at(now)
     }
 
     /// The chat threads: their items, turns and queues.

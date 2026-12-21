@@ -293,3 +293,21 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
     );
     assert!(j.free());
 }
+
+// WORK-9, ADR 0008, COMP-4 (#316): the jobs tell whether their job is the recap of a file, so a
+// second ask for it waits for that answer.
+#[test]
+fn the_jobs_tell_whether_their_job_is_of_a_file() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    assert!(!j.works_on("a.md"), "no job");
+    j.update(
+        Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
+    assert!(j.works_on("a.md") && !j.works_on("b.md"));
+    j.update(Msg::Drop, now);
+    assert!(!j.works_on("a.md"), "the job went");
+}

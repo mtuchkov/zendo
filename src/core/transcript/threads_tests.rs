@@ -27,3 +27,15 @@ fn each_question_gets_a_new_number() {
     t.remove("a");
     assert_eq!((a, t.number()), (1, 2), "a clear of a thread does not start the numbers again");
 }
+
+// WORK-2, ADR 0008: the threads tell whether the agent answers in any of them.
+#[test]
+fn the_threads_tell_whether_any_answers() {
+    let mut t = Threads::default();
+    assert!(!t.any_busy(), "no thread");
+    t.entry("a");
+    t.entry("b").busy = Some(Instant::now());
+    assert!(t.any_busy());
+    t.values_mut().for_each(|th| th.busy = None);
+    assert!(!t.any_busy());
+}

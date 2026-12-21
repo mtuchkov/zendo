@@ -49,7 +49,7 @@ pub fn tree_plan(app: &App, area: Rect) -> TreePlan {
                 .get(&wt)
                 .and_then(|f| f.recap.as_ref())
                 .map(|r| (r.at.format("%H:%M").to_string(), r.text.as_str()));
-            let writing = query::agent(app).jobs().job().is_some_and(|j| j.rel == wt);
+            let writing = query::agent(app).works_on(&wt);
             worktree_foot(recap, writing, t, w)
         }
         None if tree.worktree_view => Vec::new(),
