@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::{env, fs, thread};
 
 /// The paths that the tests of this process took.
@@ -56,7 +56,7 @@ pub fn tag() -> u64 {
 /// fixes bring back a test with a linked root.
 pub fn own(path: PathBuf) -> PathBuf {
     let path = real_parent(path);
-    let new = TAKEN.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_default().insert(path.clone());
+    let new = TAKEN.lock().unwrap().get_or_insert_default().insert(path.clone());
     if new {
         let lock = lock(&path);
         remove(&path);
@@ -105,7 +105,7 @@ static WAITING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// Takes the lock `file` at `name`, which another run holds, when that run lets it go; while the
 /// thread waits, `waits_for` tells it.
 fn wait_for(file: File, name: PathBuf) -> Option<File> {
-    let waiting = || WAITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let waiting = || WAITING.lock().unwrap();
     waiting().push(name.clone());
     let locked = file.lock();
     let mut list = waiting();
@@ -119,7 +119,7 @@ fn wait_for(file: File, name: PathBuf) -> Option<File> {
 /// the lock holds the thread back.
 #[cfg(test)]
 fn waits_for(lock: &Path) -> bool {
-    WAITING.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|w| w == lock)
+    WAITING.lock().unwrap().iter().any(|w| w == lock)
 }
 
 /// The path `name` with the number of the test in the temporary folder of the system, owned by

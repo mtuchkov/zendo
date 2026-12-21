@@ -43,6 +43,7 @@ impl Locked {
     }
 
     pub(crate) fn keep_beside_with(&self, text: &[u8], disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         // A `name~~` that is a link to no file is no backup: it goes first (WRITE-40).
         no_link_to_no_file(&self.backup)?;
         let temp = super::temp_beside(&self.backup);
@@ -73,6 +74,7 @@ impl Locked {
     }
 
     pub(crate) fn choose_backup_with(&self, disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         let bytes = fs::read(&self.backup)?;
         disk(Step::Put(&self.path, &bytes))?;
         self.choose_file_with(disk)
@@ -84,6 +86,7 @@ impl Locked {
     }
 
     pub(crate) fn choose_file_with(&self, disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         found(fs::remove_file(&self.backup))?;
         disk(Step::Folder(&self.backup))
     }

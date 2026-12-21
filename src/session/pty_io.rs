@@ -117,9 +117,9 @@ fn write_input(file: &OwnedFd, queue: &Receiver<Vec<u8>>, alive: &AtomicBool) {
 /// The looks of `teller` at the facts of the terminal, each `WAIT`, while the terminal lives: the
 /// time of the last output comes from the thread of the output.
 fn look(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), mut teller: Teller, alive: &AtomicBool) {
-    let mut seen = last.lock().map(|at| *at).unwrap_or_else(|_| Instant::now());
+    let mut seen = *last.lock().unwrap();
     while alive.load(Ordering::SeqCst) {
-        let at = last.lock().map(|at| *at).unwrap_or(seen);
+        let at = *last.lock().unwrap();
         if at > seen {
             seen = at;
             teller.printed(at);
@@ -150,9 +150,7 @@ fn read_output(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), answe
 /// The bytes go to the screen; the answers to the queries of the program go to its input.
 fn fed(bytes: &[u8], (screen, last): (&Shared, &Mutex<Instant>), answers: &Input, (notify, watching): &Wake) {
     let replies = shown(bytes, screen, || {
-        if let Ok(mut t) = last.lock() {
-            *t = Instant::now();
-        }
+        *last.lock().unwrap() = Instant::now();
     });
     if !replies.is_empty() {
         let _ = answers.send(replies);

@@ -7,7 +7,7 @@
 use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, ErrorKind, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 use ratatui::Terminal;
@@ -41,7 +41,9 @@ impl Shared {
         loop {
             match self.lock.try_lock() {
                 Ok(guard) => return Some(guard),
-                Err(TryLockError::Poisoned(guard)) => return Some(guard.into_inner()),
+                // The way back of the terminal runs in the hook of a panic and must not panic: with a
+                // poisoned lock, which only a test makes, the terminal goes back without the lock.
+                Err(TryLockError::Poisoned(_)) => return None,
                 Err(TryLockError::WouldBlock) if Instant::now() < until => thread::sleep(Duration::from_millis(5)),
                 Err(TryLockError::WouldBlock) => return None,
             }
@@ -50,7 +52,7 @@ impl Shared {
 
     /// The lock of the terminal for one write; none once the terminal went back.
     pub(super) fn hold(&self) -> Option<MutexGuard<'_, ()>> {
-        let guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let guard = self.lock.lock().unwrap();
         (!self.is_back()).then_some(guard)
     }
 

@@ -12,7 +12,7 @@ use crate::core::{
 use crate::text::decor::Decor;
 use ratatui::layout::Rect;
 use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 
 impl Driver {
     /// A step of a test with no key for the docs group: the message of one of its children,
@@ -129,16 +129,7 @@ impl Driver {
     /// The draw of the view alone, at `at`: no message of the runtime comes first, and the
     /// elements of the frame go to the caller.
     pub fn draw_alone(&self, frame: &mut ratatui::Frame, at: app::At) -> Vec<(Rect, app::Target)> {
-        fit::draw(
-            self,
-            frame,
-            at,
-            &self
-                .context
-                .decor
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner),
-        )
+        fit::draw(self, frame, at, &self.context.decor.lock().unwrap())
     }
 
     /// The cache of the view that the highlight commands of the driver fill (DOC-3).

@@ -17,6 +17,7 @@ mod ink_source;
 mod message_time;
 mod old_name;
 mod one_arm;
+mod panics;
 mod pre_commit;
 mod release;
 mod short_paths;

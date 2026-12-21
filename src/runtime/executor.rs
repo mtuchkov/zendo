@@ -6,9 +6,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::agent_gate::{AgentGate, Release};
-use super::guard::guarded;
 use super::lane::Lane;
-use super::perform::{Context, perform};
+use super::perform::Context;
 use super::services::Services;
 use super::writer::{Does, Writer};
 #[cfg(test)]
@@ -26,13 +25,15 @@ use std::{mem, thread};
 use tokio::sync::mpsc;
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
-pub(crate) type Perform = fn(Cmd, &Context) -> Vec<Msg>;
+#[doc(hidden)]
+pub type Perform = fn(Cmd, &Context) -> Vec<Msg>;
 
 /// The time that the exit gives to the commands in order that wait (WRITE-7).
 pub const EXIT_LIMIT: Duration = Duration::from_secs(2);
 
 pub struct Executor {
     perform: Perform,
+    stopped: Stopped,
     context: Arc<Context>,
     results: UnboundedSender<Msg>,
     /// The commands whose order counts go to one thread, which does them one by one.
@@ -61,19 +62,17 @@ pub struct Executor {
 }
 
 impl Executor {
-    pub fn start(context: Context, results: UnboundedSender<Msg>) -> Self {
-        Self::start_with(perform, context, results)
-    }
-
-    pub(crate) fn start_with(
-        perform: Perform,
+    /// As `start_with`; `stopped` says whether zendo ends by a panic.
+    pub(crate) fn start_stopping(
+        (perform, stopped): (Perform, Stopped),
         context: Context,
         results: UnboundedSender<Msg>,
     ) -> Self {
         let context = Arc::new(context);
         let cx = Arc::clone(&context);
-        // A command that panics gives its failure, and the lane does the next one (FAIL-1).
-        let does: Does = Arc::new(move |command| guarded(perform, command, &cx));
+        // A command that panics ends zendo in the hook of the panic, and no command is performed
+        // from then on (FAIL-9).
+        let does: Does = Arc::new(move |command| unless_stopped(stopped, perform, command, &cx));
         let writer = Writer::start(Arc::clone(&does), super::sink::Sink::new(&results));
         let (to_writer, out, aborts) = (
             writer.clone(),
@@ -103,6 +102,7 @@ impl Executor {
         let senders = results.strong_count();
         Self {
             perform,
+            stopped,
             context,
             results,
             lane,
@@ -120,14 +120,15 @@ impl Executor {
         }
     }
 
-    /// Starts one command and returns at once (COMMAND-6).
+    /// Starts one command and returns at once (COMMAND-6). Once zendo ends by a panic of another
+    /// thread, it starts none (FAIL-9).
     pub fn run(&self, command: Cmd) {
-        // A cancel sets the abort handle of the task of its request (TICKET-8), under the guard
-        // (COMMAND-10).
+        if (self.stopped)() {
+            return;
+        }
+        // A cancel sets the abort handle of the task of its request (TICKET-8).
         if let Cmd::Safe(SafeCmd::Cancel(task, ticket)) = command {
-            return self.safely(SafeCmd::Cancel(task, ticket), |_| {
-                self.aborts.abort(task, ticket)
-            });
+            return self.aborts.abort(task, ticket);
         }
         self.aborts.keep(&command);
         let Some(command) = self.gated(command) else {
@@ -155,20 +156,16 @@ impl Executor {
         if let Cmd::Highlight(highlight) = &command
             && !matches!(**highlight, Highlight::Run(..))
         {
-            let runs = self
-                .context
-                .decor
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .begin(highlight);
+            let runs = self.context.decor.lock().unwrap().begin(highlight);
             return runs
                 .into_iter()
                 .for_each(|(id, ask)| self.run(Cmd::Highlight(Box::new(Highlight::Run(id, ask)))));
         }
         // A thread of its own, which the end of the program does not wait for: a question to the
         // light model or a walk of a large repository can run long after the quit (ASYNC-3).
-        let (perform, cx, out, aborts) = (
+        let (perform, stopped, cx, out, aborts) = (
             self.perform,
+            self.stopped,
             Arc::clone(&self.context),
             self.results.clone(),
             self.aborts.clone(),
@@ -177,16 +174,10 @@ impl Executor {
             send(
                 &out,
                 super::abort::unless_aborted(&aborts, command, |command| {
-                    guarded(perform, command, &cx)
+                    unless_stopped(stopped, perform, command, &cx)
                 }),
             )
         });
-    }
-
-    /// `work` of the safe command `command` on the thread of the loop, before `perform`: a panic
-    /// in it sends the failure of the guard to the core (COMMAND-10).
-    pub fn safely(&self, command: SafeCmd, work: impl FnOnce(SafeCmd)) {
-        super::guard::safe(&self.results, command, work);
     }
 
     /// A write of a document gets its number; a command for the agent goes, or waits for the
@@ -321,8 +312,8 @@ impl Executor {
         let end = Instant::now() + limit;
         let mut board = None;
         if !mem::replace(&mut self.finished, true) {
-            // Each way out ends here, a panic too: the digest of the minute goes to the log
-            // before it ends (FRAME-9, S81-19).
+            // Each way out but a panic ends here: the digest of the minute goes to the log before
+            // it ends (FRAME-9, S81-19).
             let last = self.minutes.borrow_mut().flush();
             // The records that the limit dropped and that no record counted go too (S81-90).
             let dropped = self.budget.borrow_mut().dropped();
@@ -351,12 +342,13 @@ impl Executor {
     }
 }
 
-/// Each way out of the loop ends the executor: also an error of the draw and a panic do the
-/// writes and the events of the log that end within the time limit (WRITE-7, TELEM-9).
+/// Each way out of the loop but a panic ends the executor: also an error of the draw does the
+/// writes and the events of the log that end within the time limit (WRITE-7, TELEM-9). A panic
+/// ends the program in its hook, and no thread unwinds to here (FAIL-9).
 impl Drop for Executor {
     fn drop(&mut self) {
-        // The exit gave up already, and a way out with no exit (an error of the draw, a panic)
-        // waits only to the time limit too: a write in place that stops keeps its backup, which
+        // The exit gave up already, and a way out with no exit (an error of the draw) waits only
+        // to the time limit too: a write in place that stops keeps its backup, which
         // the next start reconciles (WRITE-7, FAIL-7, S76-2).
         if !self.given_up {
             let _ = self.finish(EXIT_LIMIT);
@@ -373,6 +365,10 @@ fn send(results: &UnboundedSender<Msg>, messages: Vec<Msg>) {
 
 #[path = "executor_due.rs"]
 mod due;
+#[path = "executor_stop.rs"]
+mod stop;
+pub(crate) use stop::{Stopped, unless_stopped};
+
 #[path = "executor_late.rs"]
 mod late;
 #[path = "executor_news.rs"]

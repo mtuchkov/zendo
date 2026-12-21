@@ -16,7 +16,7 @@ use crate::keys::KeyConfig;
 use crate::runtime::{clock, perform, test_folder};
 use ratatui::backend::TestBackend;
 use std::{fs, thread};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 use tokio::time;
 
@@ -78,7 +78,7 @@ static GATES: Mutex<Gates> = Mutex::new(Gates { open: Vec::new(), started: Vec::
 static GATES_CHANGED: Condvar = Condvar::new();
 
 fn gates() -> MutexGuard<'static, Gates> {
-    GATES.lock().unwrap_or_else(PoisonError::into_inner)
+    GATES.lock().unwrap()
 }
 
 /// Let the held writes of `gate` go.
@@ -96,7 +96,7 @@ fn held_at(gate: &str) {
 
 /// Waits until a held write of `gate` started, at most `WITHIN`.
 fn gate_started(gate: &str) {
-    let (held, waited) = GATES_CHANGED.wait_timeout_while(gates(), WITHIN, |gates| !gates.started.iter().any(|started| started == gate)).unwrap_or_else(PoisonError::into_inner);
+    let (held, waited) = GATES_CHANGED.wait_timeout_while(gates(), WITHIN, |gates| !gates.started.iter().any(|started| started == gate)).unwrap();
     drop(held);
     assert!(!waited.timed_out(), "not within {WITHIN:?}: the held write of {gate} starts");
 }
@@ -113,7 +113,7 @@ static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).
 fn looked(path: PathBuf) -> Vec<Msg> {
     use crate::core::conflicts::{Found, Version, Versions};
-    let stopped = STOPPED.lock().unwrap_or_else(PoisonError::into_inner).contains(&path);
+    let stopped = STOPPED.lock().unwrap().contains(&path);
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
     let found = if stopped { Found::Both(versions) } else { Found::None };
     vec![Msg::docs(conflicts::News::Found { path, found })]
@@ -121,7 +121,7 @@ fn looked(path: PathBuf) -> Vec<Msg> {
 
 /// The writes of documents whose path has `name` that the fake disk got.
 fn writes_of(name: &str) -> usize {
-    WRITES.lock().unwrap_or_else(PoisonError::into_inner).iter().filter(|path| path.to_string_lossy().contains(name)).count()
+    WRITES.lock().unwrap().iter().filter(|path| path.to_string_lossy().contains(name)).count()
 }
 
 /// A write of a document: "held:<gate>" waits for its gate, "never" does not end in the time of a
@@ -143,7 +143,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         return looked(path);
     }
     let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
-    WRITES.lock().unwrap_or_else(PoisonError::into_inner).push(path.clone());
+    WRITES.lock().unwrap().push(path.clone());
     match body.as_str() {
         "never\n" => never_answers(),
         // A new note whose name a file holds goes to the next free name, as `write_note` does.
@@ -153,7 +153,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
-            STOPPED.lock().unwrap_or_else(PoisonError::into_inner).push(path.clone());
+            STOPPED.lock().unwrap().push(path.clone());
             return vec![Msg::docs(writes::News::Waits { path })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
@@ -1154,21 +1154,35 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
 async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
     // FAIL-2, WRITE-7 (B4B-120, B4B-91): the first move ended, and the second ends during the way
     // out: the save that waited for it is written within the limit of the way out, and no words
-    // claim a backup.
-    let root = test_folder::temp("zendo-way-out-late-save");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
-    // The answer of the first move: the held move goes to the runtime.
-    while !query::docs(&app).moves_waiting(false).is_empty() {
-        let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of the first move") };
-        step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
-    }
-    let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-    drop(executor);
-    let found = texts(&root, &["a.md", "b.md", "c.md"]);
-    let _ = fs::remove_dir_all(&root);
-    assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
-    assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+    // claim a backup. The move and the save share the time limit of the way out: a run over it
+    // runs again, in a folder of its own (AGENTS.md, Tests).
+    let mut run = 0;
+    within_three_runs(|| {
+        run += 1;
+        let root = test_folder::temp(&format!("zendo-way-out-late-save-{run}"));
+        async move {
+            let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+            // The answer of the first move: the held move goes to the runtime.
+            held_moves_answered(&mut app, &executor, &mut answers, 0).await;
+            let mut given = None;
+            let start = Instant::now();
+            let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            let took = start.elapsed();
+            drop(executor);
+            let found = texts(&root, &["a.md", "b.md", "c.md"]);
+            let _ = fs::remove_dir_all(&root);
+            // Words come only from a run over the limit: it took the limit, and the words name the
+            // save that did not end, whose backup stays, or claim no backup.
+            if let Some(said) = given {
+                assert!(took >= runtime::EXIT_LIMIT, "words within the limit of the way out ({took:?}): {said}");
+                assert!(said.contains("zendo ended before the write of") || !said.contains("backup"), "{said}");
+                return Err(format!("the limit of the way out ran out: {said}"));
+            }
+            assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
+            Ok(())
+        }
+    })
+    .await;
 }
 
 #[test]
@@ -1210,16 +1224,31 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
     // WRITE-7, FAIL-2 (B4B-141, B4B-140): three chained moves and a save of the last name; the
     // first move ended before the way out. The way out has time left: it does the move that its
     // drain releases, then the save that the answer of that move releases, in a second round.
-    let root = test_folder::temp("zendo-way-out-late-moves");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
-    held_moves_answered(&mut app, &executor, &mut answers, 1).await;
-    let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-    drop(executor);
-    let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
-    let _ = fs::remove_dir_all(&root);
-    assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
-    assert_eq!(given, None);
+    // Both rounds share the time limit of the way out: a run over it runs again (AGENTS.md, Tests).
+    // Each run has a folder of its own: a late move of a run over the limit lands in its folder.
+    let mut run = 0;
+    within_three_runs(|| {
+        run += 1;
+        let root = test_folder::temp(&format!("zendo-way-out-late-moves-{run}"));
+        async move {
+            let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
+            held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+            let mut given = None;
+            let start = Instant::now();
+            let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            let took = start.elapsed();
+            drop(executor);
+            let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
+            let _ = fs::remove_dir_all(&root);
+            if let Some(said) = given {
+                assert!(took >= runtime::EXIT_LIMIT, "words within the limit of the way out ({took:?}): {said}");
+                return Err(format!("the limit of the way out ran out: {said}"));
+            }
+            assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
+            Ok(())
+        }
+    })
+    .await;
 }
 
 /// The answers that come, until `left` moves are held: the moves that the answers release go to

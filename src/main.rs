@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use zendo::core::app::{App, Config, info, new, query};
 use zendo::setup::config::{UserConfig, layers, self};
 use zendo::text::zendo_dir;
-use zendo::setup::{answers, codex_trust, doctor, exe, fonts, sync};
+use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state, sync};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -164,6 +164,8 @@ fn mcp_session() -> Option<usize> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    // FAIL-9: a panic of any thread ends zendo, in each command of zendo, from its first step.
+    terminal::Restore::ends_by_panic();
     // Before anything else: the server only answers on stdin and stdout.
     if let Some(n) = mcp_session() {
         return Ok(mcp::serve(io::stdin().lock(), io::stdout().lock(), n)?);
@@ -184,6 +186,8 @@ async fn main() -> Result<()> {
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = exe::exe();
+    // FAIL-11: a panic adds its report to a file of zendo in the repository.
+    terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report);
     let (mut app, mut start) = open_app(cfg).await?;
 
     let term = ratatui::init();
@@ -207,6 +211,8 @@ async fn main() -> Result<()> {
     if let Some(words) = query::exit_words(&app) {
         eprintln!("zendo: {words}");
     }
+    // FAIL-13: a panic of another thread ends zendo now: the status is not the one of a success.
+    terminal::Restore::wait_for_the_end();
     result?;
     if query::upgrades(&app) {
         upgrade_and_restart(exe).await;

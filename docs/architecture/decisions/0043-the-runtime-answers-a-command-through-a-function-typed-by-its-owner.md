@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-12-15"
 date: "2026-12-15"
-note: "From issues #226, #319 and #188. On 2026-12-15 the user chose typed answers in phase 3 (#188) in place of the graph check of #226, which stays off in #177, and approved this record."
+note: "From issues #226, #319 and #188. On 2026-12-15 the user chose typed answers in phase 3 (#188) in place of the graph check of #226, which stays off in #177, and approved this record. ADR 0044 replaces the part on the guard of a panic: a panic ends zendo, and COMMAND-10 is retired (User, 2026-12-15)."
 sources:
   - "../../zendo/internals/components.md (COMP-5, COMP-6)"
   - "../../zendo/internals/commands.md (COMMAND-2, COMMAND-4, COMMAND-8 to COMMAND-10)"
@@ -57,6 +57,7 @@ Option C, in phase 3 (#188), which already rewrites the calls of the runtime pas
 - Where one worker answers several children of a group, its channel shall be typed by the group,
   and the group shall route by its own `update` (COMP-3).
 - The guard shall stay one path for the failure of a panic (COMMAND-10), outside the typed return.
+  Replaced by [ADR 0044](0044-a-panic-stops-zendo-at-once.md).
 
 ## Consequences
 

@@ -11,6 +11,7 @@ mod core_messages;
 mod handoff;
 #[cfg(target_os = "linux")]
 mod links_terminal;
+mod panic_probe;
 mod program_terminal;
 mod session_input;
 mod session_names;

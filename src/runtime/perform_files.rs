@@ -41,7 +41,7 @@ pub(super) fn write_note(context: &Context, write: writes::Cmd) -> Vec<writes::N
     match over(&context.locks, &path, &body, base, new) {
         Ok(Some(Over::Disk(_))) if new => {
             let free = free_beside(&path);
-            context.placed.lock().unwrap_or_else(|e| e.into_inner()).insert(path.clone(), free.clone());
+            context.placed.lock().unwrap().insert(path.clone(), free.clone());
             let done = over(&context.locks, &free, &body, None, false).map(|over| over.map(|_| String::new()));
             vec![writes::News::Placed { asked: path, at: free.clone() }, written(free.clone(), done)]
         }
@@ -87,7 +87,7 @@ fn free_beside(path: &Path) -> PathBuf {
 /// and a name inside a folder that moved before is inside its new name, also the target of a move
 /// (B4B-190).
 pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
-    let placed = context.placed.lock().unwrap_or_else(|e| e.into_inner());
+    let placed = context.placed.lock().unwrap();
     match op {
         FileOp::Delete { path } => FileOp::Delete { path: placed.real(path) },
         FileOp::Move { old, target, done } => FileOp::Move { old: placed.real(old), target: placed.inside(target), done },
@@ -97,7 +97,14 @@ pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
 }
 
 pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
+    file_op_when(atomic::alive(), locks, op)
+}
+
+/// `file_op`, when zendo is `alive`: else its error, and no change of a file (FAIL-9). The gate
+/// is here, directly before the change, and not only at the start of the command.
+pub(super) fn file_op_when(alive: io::Result<()>, locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
     let failed = |error: io::Error| Refusal::Failed(error.to_string());
+    alive.map_err(failed)?;
     let folder_of = |path: &Path| path.parent().map_or(Ok(()), fs::create_dir_all);
     match op {
         FileOp::Delete { path } => fs::remove_file(path).map(|()| None).map_err(failed),
@@ -177,7 +184,7 @@ pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize
     use crate::text::decor::{Filled, Highlight, run};
     let runs = match highlight {
         Highlight::Run(id, ask) => vec![(id, ask)],
-        asks => context.decor.lock().unwrap_or_else(|e| e.into_inner()).begin(&asks),
+        asks => context.decor.lock().unwrap().begin(&asks),
     };
     runs.into_iter().map(|(id, ask)| run(&context.decor, id, ask)).filter(|filled| *filled == Filled::New).count()
 }
@@ -187,7 +194,7 @@ pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize
 /// (VIEW-7). A diff that the cache has comes again with no work.
 fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
     use crate::core::work::News;
-    let lock = || context.decor.lock().unwrap_or_else(|e| e.into_inner());
+    let lock = || context.decor.lock().unwrap();
     let diffed = |rows| Diffed { key: ask.key, path: ask.path.clone(), rows };
     if let Some((rows, kept)) = lock().reuse_diff(ask.key) {
         return News::Diffed(Box::new(diffed(rows)), kept);

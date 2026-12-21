@@ -3,7 +3,6 @@
 use std::path::{Component, Path, PathBuf};
 
 use crate::text::session_ids as ids;
-use crate::core::app::Msg;
 use crate::core::side_chats::{Cmd as Ask, Told};
 use crate::core::codex_trust as core_codex_trust;
 use crate::setup::{answers, codex_trust as setup_codex_trust};
@@ -51,13 +50,6 @@ pub fn perform(ask: Ask, root: &Path) -> Told {
             Told::Edit { edit, outside }
         }
     }
-}
-
-/// The answer `told` for the side chats in the message of the root, which the root and the agent
-/// group give down to them: the guard answers the question of a command that failed with it
-/// (COMP-6, COMMAND-10).
-pub(super) fn told_msg(told: Told) -> Msg {
-    Msg::agent(told)
 }
 
 /// The answer to a question about the machine, from the disk (CODEXCLI-6, CODEXCLI-7, CMD-31,

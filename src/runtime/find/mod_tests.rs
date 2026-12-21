@@ -6,7 +6,7 @@ use crate::runtime::test_folder;
 use crate::testing::waits;
 use std::{env, fs, iter, panic, slice, thread};
 use std::panic::AssertUnwindSafe;
-use std::sync::{Mutex, PoisonError, mpsc};
+use std::sync::{Mutex, mpsc};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A folder of its own for each test, with the given files.
@@ -112,7 +112,7 @@ fn gated_walk(roots: &[PathBuf]) -> Vec<PathBuf> {
 #[test]
 fn the_worker_answers_the_last_query_only() {
     let root = dir("worker", &[("docs/a.md", "# A\n\nalpha\n"), ("docs/b.md", "# B\n\nbeta\n")]);
-    let gate = GATE.lock().unwrap_or_else(PoisonError::into_inner);
+    let gate = GATE.lock().unwrap();
     let w = Worker::start(Default::default(), gated_walk);
     w.walk((vec![root.clone()], Vec::new(), root.join("no-plugins"), 1), None);
     w.search(1, Ask::Text { query: "alpha".into(), regex: false }, None);

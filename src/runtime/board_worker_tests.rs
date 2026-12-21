@@ -2,12 +2,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
-use super::{Cursor, JournalWorker, Msg};
+use super::{Cursor, JournalWorker};
 use crate::board;
 use crate::board::Journal;
-use crate::core::board_link::{Again, BoardAsk, Cmd as Ask, Msg as Link};
+use crate::core::agent;
+use crate::core::app::Msg;
+use crate::core::board_link::{BoardAsk, Cmd as Ask, Msg as Link};
 use crate::core::shared::board::{self as shared_board, Event, Kind, Line};
-use crate::core::{agent, status};
 use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
 use crate::testing::waits::WITHIN;
@@ -35,33 +36,23 @@ fn journal(name: &str) -> PathBuf {
 }
 
 /// A worker that does each ask with `does`, and the messages that it sends: the messages of the
-/// board link in the message of the root, as their sink wraps them, and the failure of the guard.
+/// board link in the message of the root, as their sink wraps them.
 fn worker(does: super::super::perform_board::Does) -> (JournalWorker, mpsc::Receiver<Msg>) {
     let (sink, messages) = mpsc::channel();
-    let guard = sink.clone();
     let tell = move |link: Link| drop(sink.send(Msg::agent(link)));
-    let fail = move |failure| drop(guard.send(failure));
     (
-        JournalWorker::start_with(tell, fail, Cursor::with(does)),
+        JournalWorker::start_with(tell, Cursor::with(does)),
         messages,
     )
 }
 
-/// The next message of the worker as the message of the board link; the failure that the status
-/// bar shows is `None`.
+/// The next message of the worker as the message of the board link.
 fn next(messages: &mpsc::Receiver<Msg>, what: &str) -> Option<Link> {
     match messages
         .recv_timeout(WITHIN)
         .unwrap_or_else(|_| panic!("not within {WITHIN:?}: {what}"))
     {
         Msg::Agent(agent::Msg::Board(link)) => Some(link),
-        Msg::Status(status::Msg::CommandFailed { command, error }) => {
-            assert!(
-                command == "Board" && error.contains("a defect in the journal"),
-                "the failure names the command of the board: {command}: {error}"
-            );
-            None
-        }
         other => panic!("not a message of the board: {other:?}"),
     }
 }
@@ -74,7 +65,7 @@ fn until(messages: &mpsc::Receiver<Msg>, ticket: u64) -> Vec<Option<Link>> {
             messages,
             &format!("the answer of the ask {ticket}, after {got:?}"),
         );
-        let end = matches!(&link, Some(Link::Done { ticket: t, .. } | Link::Failed { ticket: t, .. }) if *t == ticket);
+        let end = matches!(&link, Some(Link::Done { ticket: t, .. }) if *t == ticket);
         got.push(link);
         if end {
             return got;
@@ -127,7 +118,7 @@ fn ids(news: &[Option<Link>]) -> Vec<String> {
 fn tickets(news: &[Option<Link>]) -> Vec<u64> {
     news.iter()
         .filter_map(|link| {
-            if let Some(Link::Done { ticket, .. } | Link::Failed { ticket, .. }) = link {
+            if let Some(Link::Done { ticket, .. }) = link {
                 Some(*ticket)
             } else {
                 None
@@ -153,9 +144,6 @@ fn held() -> (
                 on_go.recv_timeout(WITHIN * 2).is_ok(),
                 "the test lets the first batch go"
             );
-        }
-        if matches!(ask, BoardAsk::Land { session: 9, .. }) {
-            panic!("a defect in the journal");
         }
         super::super::perform_board::ask(dir, ask)
     });
@@ -225,61 +213,6 @@ fn a_compaction_gives_one_restart_and_no_event_twice() {
     );
 }
 
-// COMMAND-2, FAIL-1 (R2C-21, R2C-22): a batch that panics answers each of its asks that it
-// failed, with what the board takes twice for it to go again, and the status bar names the
-// command of the board once. The place in the journal stays: the next batch reads what the
-// failed one appended, once, and the worker goes on.
-#[test]
-fn a_failure_of_the_journal_answers_each_waiting_ask() {
-    let dir = journal("failure");
-    let (does, started, go) = held();
-    let (worker, messages) = worker(does);
-    worker.ask(ask(&dir, 1, BoardAsk::Poll));
-    assert!(started.recv_timeout(WITHIN).is_ok(), "the first batch runs");
-    let choice = Event::Choice {
-        msg: "m1".into(),
-        to: Some(2),
-    };
-    worker.ask(ask(
-        &dir,
-        2,
-        BoardAsk::Append(vec![choice.clone(), question("q")]),
-    ));
-    worker.ask(ask(&dir, 3, BoardAsk::Claim(vec![(0, vec!["m2".into()])])));
-    worker.ask(ask(
-        &dir,
-        4,
-        BoardAsk::Land {
-            session: 9,
-            ids: vec!["m3".into()],
-        },
-    ));
-    go.send(()).unwrap();
-    assert!(
-        matches!(&until(&messages, 1)[..], [Some(Link::Restart(lines)), Some(Link::Done { ticket: 1, .. })] if lines.len() == 1)
-    );
-    let mut failed = until(&messages, 4);
-    failed.push(next(&messages, "the failure of the batch"));
-    let land = Some(Again::Land {
-        session: 9,
-        ids: vec!["m3".into()],
-    });
-    assert!(
-        matches!(&failed[..], [Some(Link::Failed { ticket: 2, again: Some(Again::Choices(events)) }), Some(Link::Failed { ticket: 3, again: None }), Some(Link::Failed { ticket: 4, again }), None] if events[..] == [choice.clone()] && *again == land),
-        "{failed:?}"
-    );
-    worker.ask(ask(&dir, 5, BoardAsk::Poll));
-    let news = until(&messages, 5);
-    assert!(
-        matches!(
-            &news[..],
-            [Some(Link::Events(_)), Some(Link::Done { ticket: 5, .. })]
-        ),
-        "{news:?}"
-    );
-    assert_eq!(ids(&news), ["q"], "the lines of the failed batch come once");
-}
-
 // BOARD-22, WRITE-7: the exit waits for the asks of the board within its limit: the quit removes
 // the heartbeat of this zendo.
 #[test]
@@ -305,5 +238,5 @@ fn the_exit_does_the_asks_that_wait() {
 }
 
 // ADR 0043, COMP-6: the worker of the program tells the messages of the board link through their
-// sink, and only the failure of the guard into the queue of that sink itself (COMMAND-10).
+// sink.
 const _: fn(Sink<Link>) -> JournalWorker = JournalWorker::start;

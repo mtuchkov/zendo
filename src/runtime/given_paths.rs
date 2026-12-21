@@ -5,7 +5,7 @@
 //! the message of a left backup does (FAIL-6), and compares only paths of that form (FILES-101,
 //! WRITE-16).
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// A watched root: the path that was given, and its real path.
 struct Root {
@@ -20,8 +20,12 @@ struct Root {
 pub(super) struct Given(Arc<Mutex<Vec<Root>>>);
 
 impl Given {
+    /// The roots under the lock. A poisoned lock means that a thread panicked, which ends zendo
+    /// (ADR 0044): no code goes on with what it left.
     fn roots(&self) -> MutexGuard<'_, Vec<Root>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0
+            .lock()
+            .expect("a thread panicked under the lock of the watched roots")
     }
 
     /// A root is watched at the path `given`. Its real path is read now: at the time of an event

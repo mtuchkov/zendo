@@ -3,11 +3,30 @@
 
 pub use crate::core::shared::state::State;
 use crate::text::zendo_dir::dir;
-use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 /// The files of `.zendo` that git does not see: the state, the loglets (UNDO-4) and the log.
-const IGNORED: &str = "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\n";
+const IGNORED: &str =
+    "db.json\ndb.json.tmp\ndb.log.json\ndb.log.json.tmp\nstate.json\nagent.log\npanic.log\n";
+
+/// The file of the reports of the panics of zendo in the repository `root`: a file of zendo
+/// itself, which each start keeps (FAIL-11).
+pub fn panic_log(root: &Path) -> PathBuf {
+    dir(root).join("panic.log")
+}
+
+/// Add `report` to the file `log` behind the reports that it holds (FAIL-11); the folder comes
+/// when it is missing.
+pub fn add_report(log: &Path, report: &str) -> io::Result<()> {
+    use std::io::Write;
+    log.parent().map_or(Ok(()), fs::create_dir_all)?;
+    fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)?
+        .write_all(report.as_bytes())
+}
 
 /// `.zendo/.gitignore` gets the files of IGNORED that it does not have; its other lines stay.
 pub(crate) fn ignore(d: &Path) {

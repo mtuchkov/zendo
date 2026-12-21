@@ -106,7 +106,8 @@ struct Restore;
 
 impl Restore {
     /// The panic hook of ratatui leaves raw mode and the alternate screen; this one lets the
-    /// mouse go first.
+    /// mouse go first. The hook from before, which the program set first, then ends the program;
+    /// in the demo its time limit starts only after these writes to the terminal.
     fn arm() -> Self {
         let leave = panic::take_hook();
         panic::set_hook(Box::new(move |panic| {

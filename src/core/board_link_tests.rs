@@ -1,7 +1,5 @@
 //! The board alone (COMP-4).
-use super::{
-    Again, BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session,
-};
+use super::{BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session};
 use crate::core::shared::board;
 use crate::core::shared::board::FUSE;
 
@@ -359,10 +357,6 @@ fn a_late_answer_of_an_old_ticket_is_dropped() {
         .is_empty(),
         "the board waits for the answer of its poll"
     );
-    let again = Some(Again::Land {
-        session: 2,
-        ids: vec!["a".into()],
-    });
     b.update(Msg::Done {
         ticket,
         won: Vec::new(),
@@ -376,91 +370,12 @@ fn a_late_answer_of_an_old_ticket_is_dropped() {
         "a second answer of the ticket"
     );
     assert!(
-        b.update(Msg::Failed { ticket, again }).is_empty(),
-        "a failure after the answer"
-    );
-    assert!(
         !commands(&b.update(Msg::Tick {
             sessions: ready(),
             offline: false
         }))
         .is_empty(),
         "the board claims again after the answer"
-    );
-}
-
-// COMMAND-2, FAIL-1 (R2C-22): a command of the board that failed with no answer loses no decision
-// of the user: the choice of the user for a task goes again, one time; a claim does not go twice.
-#[test]
-fn the_choice_goes_again_one_time_after_a_failure() {
-    let mut b = BoardLink::open("/board", "r".into());
-    b.update(Msg::Events(vec![line(
-        1,
-        msg("t", 1, None, board::Kind::Task),
-    )]));
-    let request = b
-        .update(Msg::Tick {
-            sessions: ready(),
-            offline: false,
-        })
-        .iter()
-        .find_map(|o| {
-            if let Out::Ask { request, .. } = o {
-                Some(*request)
-            } else {
-                None
-            }
-        });
-    let reply = b.update(Msg::Reply {
-        request: request.expect("the question of the task"),
-        to: Some(2),
-    });
-    let choice = commands(&reply)[0].clone();
-    let again = || choice.ask.again();
-    let next = b.update(Msg::Failed {
-        ticket: choice.ticket,
-        again: again(),
-    });
-    let [
-        Cmd {
-            ticket,
-            ask: BoardAsk::Append(events),
-            ..
-        },
-    ] = &commands(&next)[..]
-    else {
-        panic!("the choice goes again: {next:?}")
-    };
-    assert!(
-        matches!(events[..], [Event::Choice { to: Some(2), .. }]) && *ticket != choice.ticket,
-        "{next:?}"
-    );
-    assert!(
-        b.update(Msg::Failed {
-            ticket: *ticket,
-            again: again()
-        })
-        .is_empty(),
-        "the choice that failed two times does not go a third time"
-    );
-    let polled = poll(&mut b);
-    assert!(
-        b.update(Msg::Failed {
-            ticket: commands(&polled)[0].ticket,
-            again: None
-        })
-        .is_empty(),
-        "a poll does not go again"
-    );
-    assert!(
-        matches!(
-            commands(&poll(&mut b))[..],
-            [Cmd {
-                ask: BoardAsk::Poll,
-                ..
-            }]
-        ),
-        "the board asks on"
     );
 }
 

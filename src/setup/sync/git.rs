@@ -67,7 +67,7 @@ pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
             Err(e) => return Err(e.to_string()),
         }
     };
-    let bytes = |h: JoinHandle<Vec<u8>>| h.join().unwrap_or_default();
+    let bytes = |h: JoinHandle<Vec<u8>>| h.join().expect("the reader of the output panicked");
     if status.success() {
         return Ok(bytes(stdout));
     }

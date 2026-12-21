@@ -167,9 +167,10 @@ impl Syncer {
     /// At exit: stop the loop, then the last commit and push of the worker.
     pub fn finish(mut self) -> State {
         self.stop.store(true, Ordering::Relaxed);
-        match self.thread.take().map(|t| t.join()) {
-            Some(Ok(worker)) => worker.last(EXIT_WAIT),
-            _ => self.state(),
+        // A thread never ends by a panic: a panic ends zendo (FAIL-9).
+        match self.thread.take() {
+            Some(thread) => thread.join().expect("the thread of the sync panicked").last(EXIT_WAIT),
+            None => self.state(),
         }
     }
 }

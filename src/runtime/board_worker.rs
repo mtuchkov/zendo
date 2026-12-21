@@ -8,7 +8,6 @@ use std::time::Instant;
 
 use super::perform_board::Cursor;
 use super::sink::Sink;
-use crate::core::app::Msg;
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
 use std::iter;
 use std::thread::Builder;
@@ -21,34 +20,22 @@ pub(super) struct JournalWorker {
 }
 
 impl JournalWorker {
-    /// The worker on the journal, which tells the messages of the board link into `sink`, and
-    /// the failure of a batch that panicked into the queue of `sink` (COMMAND-10).
+    /// The worker on the journal, which tells the messages of the board link into `sink`.
     pub(super) fn start(sink: Sink<Link>) -> Self {
-        let guard = sink.queue().clone();
         let tell = move |link| {
             sink.send(link);
         };
-        Self::start_with(
-            tell,
-            move |failure| drop(guard.send(failure)),
-            Cursor::default(),
-        )
+        Self::start_with(tell, Cursor::default())
     }
 
     /// The worker with the `cursor` of a test, which tells the messages of the board link with
-    /// `tell` and the failure of the guard with `fail`, after the messages of its batch.
-    pub(super) fn start_with(
-        tell: impl Fn(Link) + Send + 'static,
-        fail: impl Fn(Msg) + Send + 'static,
-        mut cursor: Cursor,
-    ) -> Self {
+    /// `tell`.
+    pub(super) fn start_with(tell: impl Fn(Link) + Send + 'static, mut cursor: Cursor) -> Self {
         let (asks, waiting) = mpsc::channel();
         let (end, ended) = mpsc::channel();
         let run = move || {
             while let Some(batch) = next_batch(&waiting) {
-                let (links, failure) = cursor.batch(batch);
-                links.into_iter().for_each(&tell);
-                failure.into_iter().for_each(&fail);
+                cursor.batch(batch).into_iter().for_each(&tell);
             }
             let _ = end.send(());
         };

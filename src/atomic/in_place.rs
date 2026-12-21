@@ -99,6 +99,7 @@ impl Locked {
     }
 
     pub(crate) fn write_with(&self, old: Option<&[u8]>, contents: &[u8], disk: Disk) -> io::Result<()> {
+        super::stop::alive()?;
         no_backup(&self.backup, &self.shown(&self.backup))?;
         no_link_to_no_file(&self.backup)?;
         if let Some(old) = old {

@@ -17,7 +17,6 @@ use crate::core::{agent, app, conflicts, docs, find, library, link, pointer, rek
 use crate::runtime::syntax_load;
 use crate::setup::config::{self, layers};
 use std::{mem, thread};
-use std::sync::PoisonError;
 use std::time::{Duration, Instant};
 use tokio::time;
 use tokio::sync::mpsc;
@@ -153,8 +152,7 @@ impl Driver {
             }
             // An ask of the board is done at once, in place of the journal worker (ADR 0021).
             if let Cmd::Agent(agent::Cmd::Board(ask)) = command {
-                let (links, failure) = self.journal.batch(vec![ask]);
-                let answers = links.into_iter().map(Msg::agent).chain(failure);
+                let answers = self.journal.batch(vec![ask]).into_iter().map(Msg::agent);
                 waiting.extend(answers.flat_map(|msg| step::update(&mut self.app, msg, at)));
                 continue;
             }
@@ -204,7 +202,7 @@ impl Driver {
             self.send_at(Msg::Frame, at);
             self.sent = false;
         }
-        let decor = self.context.decor.lock().unwrap_or_else(PoisonError::into_inner);
+        let decor = self.context.decor.lock().unwrap();
         let hits = fit::draw(&self.app, frame, at, &decor);
         drop(decor);
         self.terminal.mouse.show(hits);

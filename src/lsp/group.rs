@@ -4,7 +4,7 @@
 use crate::procs;
 use std::collections::BTreeSet;
 use std::mem;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 
 /// The process group of a server: its drop ends the group, also when tokio drops the task, where
 /// `kill_on_drop` ends only the server itself.
@@ -23,7 +23,7 @@ static GROUPS: Mutex<Groups> = Mutex::new(Groups {
 });
 
 fn groups() -> MutexGuard<'static, Groups> {
-    GROUPS.lock().unwrap_or_else(PoisonError::into_inner)
+    GROUPS.lock().unwrap()
 }
 
 impl Group {

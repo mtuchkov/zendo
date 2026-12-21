@@ -30,7 +30,7 @@ use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, PoisonError, mpsc as sync_mpsc};
+use std::sync::{Arc, Mutex, mpsc as sync_mpsc};
 use std::{fs, io, mem, panic, process, thread};
 use tokio::sync::oneshot;
 use tokio::{task, time};
@@ -246,7 +246,7 @@ pub(super) fn held() -> (Takes, Receiver<()>, Gate) {
     )
 }
 
-/// A terminal whose writes take a time, and then panic or draw; it keeps the time of each frame.
+/// A terminal whose writes take a time, and then fail or draw; it keeps the time of each frame.
 pub(super) struct Odd(
     pub(super) TestBackend,
     pub(super) Takes,
@@ -254,8 +254,13 @@ pub(super) struct Odd(
     pub(super) Flushes,
 );
 
+/// The result of the test backend, which has no error, as a result of a terminal.
+fn drawn<T>(done: Result<T, <TestBackend as Backend>::Error>) -> io::Result<T> {
+    done.map_err(|never| match never {})
+}
+
 impl Backend for Odd {
-    type Error = <TestBackend as Backend>::Error;
+    type Error = io::Error;
 
     fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
         &mut self,
@@ -279,32 +284,34 @@ impl Backend for Odd {
                 }
             }
         }
-        assert!(!self.2, "the terminal of the test breaks");
-        self.0.draw(content)
+        if self.2 {
+            return Err(io::Error::other("the terminal of the test breaks"));
+        }
+        drawn(self.0.draw(content))
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
-        self.0.hide_cursor()
+        drawn(self.0.hide_cursor())
     }
     fn show_cursor(&mut self) -> Result<(), Self::Error> {
-        self.0.show_cursor()
+        drawn(self.0.show_cursor())
     }
     fn get_cursor_position(&mut self) -> Result<Position, Self::Error> {
-        self.0.get_cursor_position()
+        drawn(self.0.get_cursor_position())
     }
     fn set_cursor_position<P: Into<Position>>(&mut self, position: P) -> Result<(), Self::Error> {
-        self.0.set_cursor_position(position)
+        drawn(self.0.set_cursor_position(position))
     }
     fn clear(&mut self) -> Result<(), Self::Error> {
-        self.0.clear()
+        drawn(self.0.clear())
     }
     fn clear_region(&mut self, clear_type: ClearType) -> Result<(), Self::Error> {
-        self.0.clear_region(clear_type)
+        drawn(self.0.clear_region(clear_type))
     }
     fn size(&self) -> Result<Size, Self::Error> {
-        self.0.size()
+        drawn(self.0.size())
     }
     fn window_size(&mut self) -> Result<WindowSize, Self::Error> {
-        self.0.window_size()
+        drawn(self.0.window_size())
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
         let text = self.0.buffer().content().iter().map(Cell::symbol).collect();
@@ -313,7 +320,7 @@ impl Backend for Odd {
             .lock()
             .unwrap()
             .push((Instant::now(), text, cursor, self.0.buffer().clone()));
-        self.0.flush()
+        drawn(self.0.flush())
     }
 }
 
@@ -672,11 +679,11 @@ pub(super) fn waits(timers: [Option<time::Instant>; 4], kept: time::Instant, on_
         .flatten()
         .min()
         .map(time::Instant::into_std);
-    *WAIT.lock().unwrap_or_else(PoisonError::into_inner) = Some((Instant::now(), first, on_way));
+    *WAIT.lock().unwrap() = Some((Instant::now(), first, on_way));
     WAIT_RECORDED.store(super::scenario::steps(), Ordering::SeqCst);
     let after_work = KEPT
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap()
         .replace(kept)
         .is_some_and(|last| last != kept);
     if !after_work {
@@ -696,8 +703,8 @@ pub(super) fn waits_so_far() -> u64 {
 
 /// The waits of a loop of an earlier test are not the waits of this one.
 pub(super) fn forget_the_waits() {
-    *WAIT.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    *KEPT.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    *WAIT.lock().unwrap() = None;
+    *KEPT.lock().unwrap() = None;
 }
 
 /// The last wait of the loop began after `after`, and its first timer comes when `comes` holds
@@ -709,11 +716,9 @@ fn waits_so(after: Instant, comes: impl Fn(Instant, Instant) -> bool) -> bool {
 /// As `waits_so`; with `settled`, also no frame was on its way to the terminal when the wait
 /// began. One read of the wait, so that its parts are of one wait.
 fn waits_so_with(after: Instant, settled: bool, comes: impl Fn(Instant, Instant) -> bool) -> bool {
-    WAIT.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .is_some_and(|(began, first, on_way)| {
-            began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at))
-        })
+    WAIT.lock().unwrap().is_some_and(|(began, first, on_way)| {
+        began > after && (!settled || !on_way) && first.is_none_or(|at| comes(began, at))
+    })
 }
 
 /// The last wait of the loop began after `after`, and it has no timer before the end of the
@@ -1094,7 +1099,7 @@ fn begin_hanging_log(
     let executor = begin_never(app, start, results);
     let (began, go) = LOG_HANGS
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap()
         .take()
         .expect("the hang of the test");
     let hangs = move |_: &Path, _: &str| {
@@ -1118,7 +1123,7 @@ async fn a_hanging_log_write_does_not_spin_the_loop() {
     let _ = fs::remove_dir_all(idle_stats());
     forget_the_waits();
     let ((began, begins), (lets_go, go)) = (sync_mpsc::channel(), sync_mpsc::channel());
-    *LOG_HANGS.lock().unwrap_or_else(PoisonError::into_inner) = Some((began, go));
+    *LOG_HANGS.lock().unwrap() = Some((began, go));
     let (mut app, mut start) = (two_notes(), Start::default());
     scripted(
         &mut app,
