@@ -2,7 +2,7 @@
 status: "approved"
 approved: "2026-12-15"
 date: "2026-12-15"
-note: "From the review of step 4a of issue #319, which found that a panic caught on the thread of the loop left zendo running with no screen, and from the decisions of the user of 2026-12-15: a failure is safer than a run on a state that a panic left, and after a panic zendo does as little as it can with data that was good before the panic. The first text of this record chose a last save of the unsaved text to a backup; the user replaced that choice on the same day, before any code. It replaces the part of ADR 0042 on the guard of a safe command; COMMAND-10 is retired. The review of the code added to the Decision, after the approval and not yet seen by the user: the stop of each start as the first step of the hook, the hook in each command of zendo, the report before the way back of the terminal, the time limit of the end, the join of a thread that panicked, and the message that names the lost text only when zendo held the terminal."
+note: "From the review of step 4a of issue #319, which found that a panic caught on the thread of the loop left zendo running with no screen, and from the decisions of the user of 2026-12-15: a failure is safer than a run on a state that a panic left, and after a panic zendo does as little as it can with data that was good before the panic. The first text of this record chose a last save of the unsaved text to a backup; the user replaced that choice on the same day, before any code. It replaces the part of ADR 0042 on the guard of a safe command; COMMAND-10 is retired. The review of the code added to the Decision, after the approval and not yet seen by the user: the stop of each start as the first step of the hook, the hook in each command of zendo, the report before the way back of the terminal, the time limit of the end, the join of a thread that panicked, and the message that names the lost text only when zendo held the terminal. The review of the merge added to the Consequences, on 2026-12-21 and not yet seen by the user: the work in the queue of a worker that still runs, and the test program `tests/sessions_term/panic_probe.rs`."
 sources:
   - "../../zendo/failures.md (FAIL-1, FAIL-2, FAIL-7, FAIL-8)"
   - "../../zendo/internals/commands.md (COMMAND-2, COMMAND-5, COMMAND-10)"
@@ -77,10 +77,9 @@ specification of the failures gets the requirements above with new identifiers.
 - The tests of the failure of a command after a panic go. The end is tested through the program
   `zendo-mock-panic` and `tests/sessions_term/panic_probe.rs`.
 
-The stop covers the commands of the executor and the writes of `zendo::atomic`. Work that a
-service or the sync of the notes has in hand, such as a push, goes on until the end. So does a
-copy, a board batch or a telemetry record in the queue of its worker: none writes user data or
-backups. Only the
+The stop covers the commands of the executor and the writes of `zendo::atomic`. Work that a service
+or the sync of the notes has in hand, such as a push, goes on until the end. So does a copy, a board
+batch or a telemetry record in the queue of its worker: none writes user data or backups. Only the
 TUI waits for the end by a panic of another thread before it gives its own exit status.
 
 Open, for the user: the time limit of the end is 5 seconds in the code, and an end at the limit

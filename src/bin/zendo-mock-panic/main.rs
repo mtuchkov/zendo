@@ -136,7 +136,11 @@ fn add_report_and_hold(log: &Path, report: &str) -> io::Result<()> {
 fn panic_while_the_loop_ends() {
     thread::spawn(|| panic!("a panic of a thread for the test of the terminal"));
     let until = Instant::now() + Duration::from_secs(30);
-    while !IN_THE_HOOK.load(Ordering::SeqCst) && Instant::now() < until {
+    while !IN_THE_HOOK.load(Ordering::SeqCst) {
+        assert!(
+            Instant::now() < until,
+            "the hook of the panic of the thread does not run within 30 s"
+        );
         thread::sleep(Duration::from_millis(5));
     }
 }
@@ -173,8 +177,11 @@ fn main() {
             terminal::Restore::ends_within(Duration::from_millis(300));
         }
         ("writer", ..) | (_, None, _) => {}
+        // The hook holds for up to 30 s: the end gets a limit above it, so the wait and its
+        // words apply.
         ("drop", Some(log), _) => {
-            terminal::Restore::reports_in(PathBuf::from(log), add_report_and_hold)
+            terminal::Restore::reports_in(PathBuf::from(log), add_report_and_hold);
+            terminal::Restore::ends_within(Duration::from_secs(60));
         }
         (_, Some(log), _) => terminal::Restore::reports_in(PathBuf::from(log), append),
     }

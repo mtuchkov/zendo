@@ -1154,21 +1154,30 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
 async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
     // FAIL-2, WRITE-7 (B4B-120, B4B-91): the first move ended, and the second ends during the way
     // out: the save that waited for it is written within the limit of the way out, and no words
-    // claim a backup.
-    let root = test_folder::temp("zendo-way-out-late-save");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
-    // The answer of the first move: the held move goes to the runtime.
-    while !query::docs(&app).moves_waiting(false).is_empty() {
-        let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of the first move") };
-        step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
-    }
-    let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-    drop(executor);
-    let found = texts(&root, &["a.md", "b.md", "c.md"]);
-    let _ = fs::remove_dir_all(&root);
-    assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
-    assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+    // claim a backup. The move and the save share the time limit of the way out: a run over it
+    // runs again, in a folder of its own (AGENTS.md, Tests).
+    let mut run = 0;
+    within_three_runs(|| {
+        run += 1;
+        let root = test_folder::temp(&format!("zendo-way-out-late-save-{run}"));
+        async move {
+            let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+            // The answer of the first move: the held move goes to the runtime.
+            held_moves_answered(&mut app, &executor, &mut answers, 0).await;
+            let mut given = None;
+            let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            drop(executor);
+            let found = texts(&root, &["a.md", "b.md", "c.md"]);
+            let _ = fs::remove_dir_all(&root);
+            assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+            if let Some(said) = given {
+                return Err(format!("the limit of the way out ran out: {said}"));
+            }
+            assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
+            Ok(())
+        }
+    })
+    .await;
 }
 
 #[test]
@@ -1211,20 +1220,25 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
     // first move ended before the way out. The way out has time left: it does the move that its
     // drain releases, then the save that the answer of that move releases, in a second round.
     // Both rounds share the time limit of the way out: a run over it runs again (AGENTS.md, Tests).
-    within_three_runs(|| async {
-        let root = test_folder::temp("zendo-way-out-late-moves");
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
-        held_moves_answered(&mut app, &executor, &mut answers, 1).await;
-        let mut given = None;
-        let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-        drop(executor);
-        let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
-        let _ = fs::remove_dir_all(&root);
-        if let Some(said) = given {
-            return Err(format!("the limit of the way out ran out: {said}"));
+    // Each run has a folder of its own: a late move of a run over the limit lands in its folder.
+    let mut run = 0;
+    within_three_runs(|| {
+        run += 1;
+        let root = test_folder::temp(&format!("zendo-way-out-late-moves-{run}"));
+        async move {
+            let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
+            held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+            let mut given = None;
+            let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            drop(executor);
+            let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
+            let _ = fs::remove_dir_all(&root);
+            if let Some(said) = given {
+                return Err(format!("the limit of the way out ran out: {said}"));
+            }
+            assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
+            Ok(())
         }
-        assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
-        Ok(())
     })
     .await;
 }
