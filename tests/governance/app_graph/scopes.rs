@@ -5,6 +5,7 @@
 //! annotated type.
 
 use std::collections::BTreeMap;
+use std::mem;
 
 use super::bindings::{Name, inferred};
 use super::edges::foreign;
@@ -112,10 +113,13 @@ impl Reads<'_> {
             self.bound.clone(),
             self.params.clone(),
             self.foreign.clone(),
-            self.values.clone(),
         );
+        let values = self.values.inner();
+        let outer_values = mem::replace(&mut self.values, values);
         visit(self);
-        (self.bound, self.params, self.foreign, self.values) = outer;
+        (self.bound, self.params, self.foreign) = outer;
+        // A name of the outer scopes that the scope assigned keeps nothing there either.
+        self.values = mem::take(&mut self.values).back(outer_values);
     }
 }
 

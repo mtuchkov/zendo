@@ -347,18 +347,7 @@ impl Builder<'_> {
 
     /// The parameters of a function that are a name, each with the node of its type.
     fn params(&self, body: &Body) -> BTreeMap<String, usize> {
-        let params = body.sig.inputs.iter().filter_map(|input| match input {
-            syn::FnArg::Typed(typed) => match &*typed.pat {
-                syn::Pat::Ident(name) => Some((
-                    name.ident.to_string(),
-                    self.index
-                        .resolve(&body.module, &inner_path(&typed.ty)?, body.this)?,
-                )),
-                _ => None,
-            },
-            syn::FnArg::Receiver(_) => None,
-        });
-        params.collect()
+        params_of(self.index, &body.module, body.this, body.sig)
     }
 
     /// The edges `uses` and `reads` of a function, and its use of the fields of `self` when it is
@@ -435,6 +424,27 @@ impl Builder<'_> {
                 .push(method);
         }
     }
+}
+
+/// The parameters of the function `sig` of `module` that are a name, each with the node of its
+/// type; `this` is the node of `Self`.
+pub fn params_of(
+    index: &Index,
+    module: &[String],
+    this: Option<usize>,
+    sig: &syn::Signature,
+) -> BTreeMap<String, usize> {
+    let params = sig.inputs.iter().filter_map(|input| match input {
+        syn::FnArg::Typed(typed) => match &*typed.pat {
+            syn::Pat::Ident(name) => Some((
+                name.ident.to_string(),
+                index.resolve(module, &inner_path(&typed.ty)?, this)?,
+            )),
+            _ => None,
+        },
+        syn::FnArg::Receiver(_) => None,
+    });
+    params.collect()
 }
 
 /// The names that the patterns of a function bind.

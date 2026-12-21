@@ -3,7 +3,7 @@
 //! the function gives, so a field read or a method call on it reads that type, as through a field
 //! chain; the graph does not guess a type through a generic, a trait or an associated type.
 
-use super::tea_tests::{APP, pairs_of, tree};
+use super::tea_tests::{APP, pairs_of, reads_in, tree};
 use super::{EdgeKind, edges_of, fixture};
 
 /// The types of `core::a` that a chain of calls goes through: `seen` gives a `Reader`, its page a
@@ -72,16 +72,60 @@ fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
             "runtime::fn → core::a::Reader.top"
         ]
     );
-    // A name that an assignment gives another value keeps nothing of the first (L2 of round 3).
-    let assigned = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
-                    let mut q = r.again(); q = crate::core::a::seen(1); q.page().n }\n";
-    assert_eq!(
-        reads_of(assigned),
-        [
+    // A name that an assignment gives another value keeps nothing of the first (L2 of round 3),
+    // also where the assignment is in a nested scope, or of a tuple or through `*` (R1, R3 of
+    // round 4). A name that the nested scope binds again keeps the outer name as it was.
+    let assigned = [
+        "q = crate::core::a::seen(1);",
+        "if true { q = crate::core::a::seen(1); }",
+        "{ q = crate::core::a::seen(1); }",
+        "loop { q = crate::core::a::seen(1); break; }",
+        "match 1 { _ => { q = crate::core::a::seen(1); } }",
+        "let mut g = || q = crate::core::a::seen(1); g();",
+        "(q, _) = (crate::core::a::seen(1), 1);",
+        "let p = &mut q; *p = crate::core::a::seen(1);",
+    ];
+    for code in assigned {
+        let code = format!(
+            "pub fn f(r: &mut crate::core::a::Reader) -> usize {{\n\
+             let mut q = r.again(); {code} q.page().n }}\n"
+        );
+        let read = [
             "runtime::fn → core::a::Page.n",
-            "runtime::fn → core::a::Reader.page"
-        ]
-    );
+            "runtime::fn → core::a::Reader.page",
+        ];
+        assert_eq!(reads_of(&code), read, "{code}");
+    }
+    let shadowed = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
+                    let mut q = r.again();\n\
+                    { let mut q = crate::core::a::seen(1); q = crate::core::a::seen(2); }\n\
+                    q.page().n }\n";
+    assert_eq!(reads_of(shadowed), ["runtime::fn → core::a::Page.n"]);
+}
+
+// COMP-2 (issue #254, R2 and R4 of critic round 4): a function nested in a function, and a method
+// of an `impl` block or of a trait declared in a function, is a scope of its own: its parameters
+// have their types, and the names of the outer function neither type nor hide its names.
+#[test]
+fn a_nested_function_has_its_own_names() {
+    let read = ["runtime::fn → core::a::Page.n"];
+    let typed = "pub fn f() -> usize {\n\
+                 fn inner(r: &crate::core::a::Reader) -> usize { r.page().n } 0 }\n";
+    assert_eq!(reads_of(typed), read);
+    let read = ["runtime::fn → core::a::Reader.top"];
+    let nested = [
+        "use crate::core::a::seen;\npub fn f(seen: usize) -> usize {\n\
+         struct L;\nimpl L { fn g(&self) -> usize { seen(1).top } } seen }\n",
+        "use crate::core::a::seen;\npub fn f(seen: usize) -> usize {\n\
+         trait T { fn g(&self) -> usize { seen(1).top } } seen }\n",
+    ];
+    for code in nested {
+        assert_eq!(reads_of(code), read, "{code}");
+    }
+    let foreign = "pub fn f() -> bool {\n\
+                   fn inner(b: &mut crate::core::b::B) -> bool { b.set() } false }\n";
+    let (foreign, _) = reads_in(&[("core::app", foreign)]);
+    assert_eq!(foreign, ["core::app::fn → core::b::B (reads)"]);
 }
 
 // COMP-2 (issue #254, finding 3 of critic round 1, N1 of round 2): a call of a name that is
@@ -328,8 +372,7 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
 // counts, also through a parameter and a name that a `let` binds, and so does a copy of a type
 // that another model of the child holds (N3 of critic round 2). A read on the value of a view or
 // of a query by a grandparent, a sibling or the runtime counts, and so does a read of the parent
-// on a plain value of the child that a method that is no view and no query gives (N2), also
-// where an assignment gives it to a name that held the value of a view (L2 of round 3). Each counts
+// on a plain value of the child that a method that is no view and no query gives (N2). Each counts
 // in `graph_foreign_reads`, and between components in `graph_core_cross_edges`.
 #[test]
 fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
@@ -387,12 +430,6 @@ fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
             "impl App { pub fn g(&self) -> bool { self.b.kept().k } }\n",
             "core::app::App → core::b::Kept",
         ),
-        (
-            "core::app",
-            "impl App { pub fn g(&mut self) -> bool {\n\
-             let mut s = self.b.view(); s = self.b.take(); s.lit } }\n",
-            "core::app::App → core::b::Shown",
-        ),
     ];
     for (module, code, pair) in others {
         let (foreign, cross) = family(module, code);
@@ -400,6 +437,29 @@ fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
         assert!(foreign.contains(&read), "{code}: {foreign:?}");
         let across = module != "runtime";
         assert_eq!(cross.contains(&read), across, "{code}: {cross:?}");
+    }
+}
+
+// COMP-2, COMP-7 (issue #254, L2 of critic round 3, R1 and R3 of round 4): a name that held the
+// value of a view and that an assignment gives the plain value of another method counts, also
+// where the assignment is in a nested scope or a closure, of a tuple, or through `*`.
+#[test]
+fn a_read_on_a_name_that_an_assignment_changed_counts() {
+    let assigned = [
+        "s = self.b.take();",
+        "if true { s = self.b.take(); }",
+        "let mut f = || s = self.b.take(); f();",
+        "(s, _) = (self.b.take(), 1);",
+        "let p = &mut s; *p = self.b.take();",
+    ];
+    for code in assigned {
+        let code = format!(
+            "impl App {{ pub fn g(&mut self) -> bool {{\n\
+             let mut s = self.b.view(); {code} s.lit }} }}\n"
+        );
+        let (foreign, _) = family("core::app", &code);
+        let read = "core::app::App → core::b::Shown (reads)".to_string();
+        assert!(foreign.contains(&read), "{code}: {foreign:?}");
     }
 }
 

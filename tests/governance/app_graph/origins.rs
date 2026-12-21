@@ -7,10 +7,13 @@
 //! A read on the value of a method call, on a part of it (a field chain or a pattern), or on a name
 //! that holds one keeps that method as its origin. A name keeps the value of a call through `let`,
 //! a type annotation, an alias (`let t = s;`) and a tuple of a tuple, also with a rest; an
-//! assignment gives it the new value. A function nested in a function is a scope of its own, whose
-//! parameters are its locals. The direct parent reads the value of a view or of a query of its
-//! child freely only where each read of the edge has such an origin and the value is plain data of
-//! the child, each type that it holds too (`delegations.rs`).
+//! assignment gives it the new value, and after a nested scope that assigns it, it keeps nothing.
+//! A name in a tuple on the left of an assignment keeps nothing, and an assignment through `*`
+//! leaves no name a value that the graph follows. A function, or a method of an `impl` block or of
+//! a trait, declared in a function is a scope of its own, whose parameters are its locals with
+//! their types. The direct parent reads the value of a view or of a query of its child freely only
+//! where each read of the edge has such an origin and the value is plain data of the child, each
+//! type that it holds too (`delegations.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,13 +39,19 @@ pub struct Values {
     own: BTreeSet<String>,
     /// The method whose value each name holds.
     given: BTreeMap<String, Method>,
+    /// The names that the current scope binds.
+    fresh: BTreeSet<String>,
+    /// The names of the outer scopes that an assignment in this scope, or in a scope in it,
+    /// changed.
+    changed: BTreeSet<String>,
 }
 
 impl Values {
     /// The values of a function whose parameters are `params`.
     pub fn of(params: BTreeSet<String>) -> Self {
         Self {
-            locals: params,
+            locals: params.clone(),
+            fresh: params,
             ..Self::default()
         }
     }
@@ -50,7 +59,34 @@ impl Values {
     /// A name that a pattern binds again: it is local and holds no value that the graph follows.
     pub fn bind(&mut self, name: &str) {
         self.locals.insert(name.to_string());
+        self.fresh.insert(name.to_string());
         self.forget(name);
+    }
+
+    /// A name that an assignment changes: it holds no value that the graph follows, also in the
+    /// outer scopes when the name is theirs.
+    fn change(&mut self, name: &str) {
+        self.forget(name);
+        if !self.fresh.contains(name) {
+            self.changed.insert(name.to_string());
+        }
+    }
+
+    /// The values of a scope in this one: it binds nothing yet and changed nothing.
+    pub fn inner(&self) -> Self {
+        let (fresh, changed) = (BTreeSet::new(), BTreeSet::new());
+        Self {
+            fresh,
+            changed,
+            ..self.clone()
+        }
+    }
+
+    /// The values of the outer scope `outer` after this scope in it: each name of the outer scopes
+    /// that this scope changed holds nothing that the graph follows there either.
+    pub fn back(self, mut outer: Self) -> Self {
+        self.changed.iter().for_each(|name| outer.change(name));
+        outer
     }
 
     /// A name that holds no value that the graph follows.
@@ -121,16 +157,29 @@ impl Reads<'_> {
         }
     }
 
-    /// An assignment to a bare name gives it what it keeps of the new value, and nothing of the
-    /// old one.
-    pub(super) fn assign(&mut self, left: &syn::Expr, right: &syn::Expr) {
-        let syn::Expr::Path(p) = left else { return };
-        let Some(name) = p.path.get_ident().map(ToString::to_string) else {
-            return;
-        };
-        let kept = self.kept_by(name.clone(), right);
-        self.values.forget(&name);
-        self.keep(vec![kept]);
+    /// An assignment to a bare name gives it what it keeps of the new value `right`, and nothing
+    /// of the old one, also in the outer scopes. A name in a tuple on the left keeps nothing, and
+    /// an assignment through `*` leaves no name a value that the graph follows.
+    pub(super) fn assign(&mut self, left: &syn::Expr, right: Option<&syn::Expr>) {
+        match left {
+            syn::Expr::Path(p) => {
+                let Some(name) = p.path.get_ident().map(ToString::to_string) else {
+                    return;
+                };
+                let kept = right.map(|right| self.kept_by(name.clone(), right));
+                self.values.change(&name);
+                self.keep(kept.into_iter().collect());
+            }
+            syn::Expr::Tuple(t) => t.elems.iter().for_each(|e| self.assign(e, None)),
+            syn::Expr::Paren(p) => self.assign(&p.expr, right),
+            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => {
+                let values = &self.values;
+                let names: BTreeSet<String> =
+                    values.given.keys().chain(&values.own).cloned().collect();
+                names.iter().for_each(|name| self.values.change(name));
+            }
+            _ => {}
+        }
     }
 
     /// True if `expr` is a chain of method calls that starts at a parameter whose type is `node`

@@ -4,12 +4,13 @@
 //! resolved through the declared field types and the declared return types only.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::mem;
 
 use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
-use super::edges::Locals;
-use super::nodes::Index;
+use super::edges::{Locals, foreign, params_of};
+use super::nodes::{Index, inner_path};
 use super::origins::{Method, Read, Values};
 use super::returns::Returns;
 use super::shapes::Shapes;
@@ -108,6 +109,25 @@ impl Reads<'_> {
         self.keep(kept);
     }
 
+    /// A function declared in a function: a scope of its own, with its parameters and their
+    /// types, and `this` as its `Self`.
+    fn nested(&mut self, sig: &syn::Signature, block: &syn::Block, this: Option<usize>) {
+        let mut names = Locals::default();
+        names.visit_signature(sig);
+        let params = params_of(self.index, self.module, this, sig);
+        let foreign = params
+            .iter()
+            .filter(|(_, n)| foreign(self.index, self.models, self.module, **n));
+        let foreign: BTreeSet<String> = foreign.map(|(name, _)| name.clone()).collect();
+        let outer = mem::replace(&mut self.this, this);
+        self.scoped(|reads| {
+            (reads.bound, reads.params, reads.foreign) = (BTreeMap::new(), params, foreign);
+            reads.values = Values::of(names.0);
+            reads.visit_block(block);
+        });
+        self.this = outer;
+    }
+
     fn take(&mut self, patterns: &Patterns, pat: &syn::Pat, value: &Value, origin: Option<Method>) {
         let mut bound = Bound::default();
         patterns.bind(pat, value, &mut bound);
@@ -133,21 +153,34 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         self.scoped(|reads| visit::visit_block(reads, block));
     }
 
-    // A function nested in a function captures nothing: its parameters are its locals.
+    // A function, an `impl` block or a trait declared in a function captures nothing.
     fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
-        let mut names = Locals::default();
-        names.visit_signature(&f.sig);
-        self.scoped(|reads| {
-            (reads.bound, reads.params) = (BTreeMap::new(), BTreeMap::new());
-            reads.foreign = BTreeSet::new();
-            reads.values = Values::of(names.0);
-            reads.visit_block(&f.block);
-        });
+        self.nested(&f.sig, &f.block, None);
+    }
+
+    fn visit_item_impl(&mut self, block: &'ast syn::ItemImpl) {
+        let path = inner_path(&block.self_ty);
+        let this = path.and_then(|p| self.index.resolve(self.module, &p, None));
+        for item in &block.items {
+            if let syn::ImplItem::Fn(f) = item {
+                self.nested(&f.sig, &f.block, this);
+            }
+        }
+    }
+
+    fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
+        for inner in &item.items {
+            if let syn::TraitItem::Fn(f) = inner
+                && let Some(block) = &f.default
+            {
+                self.nested(&f.sig, block, None);
+            }
+        }
     }
 
     fn visit_expr_assign(&mut self, expr: &'ast syn::ExprAssign) {
         visit::visit_expr_assign(self, expr);
-        self.assign(&expr.left, &expr.right);
+        self.assign(&expr.left, Some(&expr.right));
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
