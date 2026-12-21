@@ -20,6 +20,8 @@ mod bindings;
 mod bindings_tests;
 #[path = "app_graph/delegations.rs"]
 mod delegations;
+#[path = "app_graph/delegations_tests.rs"]
+mod delegations_tests;
 #[path = "app_graph/edges.rs"]
 mod edges;
 #[path = "app_graph/facts.rs"]

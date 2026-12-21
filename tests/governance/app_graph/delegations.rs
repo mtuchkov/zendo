@@ -8,14 +8,18 @@
 //! (`facts.rs`, issue #254): each read of the edge reads the value of such a call (`origins.rs`).
 //! Any other edge from a parent into its child counts: a read of a field, a call that changes the
 //! child, a call that gives no fact, a read of a copy of a type that a model of the child holds
-//! that a view gives, or a read of a plain value of the child that another method gives.
+//! that a view gives, or a read of a plain value of the child that another method gives. The types
+//! that a view or a query of the child takes as a parameter that is a fact belong to its interface
+//! as the payloads of its messages do (`parameters`, the comment on `side::Screen` of #254).
 
 use std::collections::{BTreeMap, BTreeSet};
+
+use syn::visit::{self, Visit};
 
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
 use super::facts::Facts;
-use super::nodes::{Index, Source};
+use super::nodes::{Index, Source, inner_path, walk};
 use super::queries::{methods, queries};
 use super::returns::Returns;
 use super::tea::{enum_of, is_view, owner, parents};
@@ -54,17 +58,16 @@ fn plain_values(
     graph: &Graph,
     index: &Index,
     sources: &[Source],
-    has: &Has,
+    types: &Types,
     doors: &BTreeSet<(usize, String)>,
 ) -> BTreeSet<(usize, String)> {
     let returns = Returns::of(index, sources);
-    let types = Types::of(index, sources, has);
     let plain = |&&(model, ref name): &&(usize, String)| {
-        let part = parts(graph, has, model);
+        let part = parts(graph, types.has, model);
         let facts = Facts {
             graph,
             index,
-            types: &types,
+            types,
             module: &graph.nodes[model].module,
             model,
             part: &part,
@@ -73,6 +76,72 @@ fn plain_values(
         graph.models.contains(&model) && given.is_some_and(|node| facts.value(node))
     };
     doors.iter().filter(plain).cloned().collect()
+}
+
+/// The types that a view or a query of a model takes as a parameter that is a fact
+/// (`Facts::fact`): a value of the component of the model or of `shared`, not behind a reference,
+/// that holds no borrow, no trait and no function, and reaches no model and no type that a model of
+/// the component holds but an enum with no field; with each type that they hold. A parameter that
+/// is no fact gives none of its types.
+fn parameters(
+    graph: &Graph,
+    index: &Index,
+    sources: &[Source],
+    types: &Types,
+    doors: &BTreeSet<(usize, String)>,
+) -> BTreeSet<usize> {
+    let mut found = BTreeSet::new();
+    for source in sources {
+        walk(&source.tree.items, &source.module, &mut |item, module| {
+            let syn::Item::Impl(block) = item else { return };
+            let resolved = inner_path(&block.self_ty).and_then(|p| index.resolve(module, &p, None));
+            let Some(model) = resolved.filter(|m| graph.models.contains(m)) else {
+                return;
+            };
+            let part = parts(graph, types.has, model);
+            let facts = Facts {
+                graph,
+                index,
+                types,
+                module,
+                model,
+                part: &part,
+            };
+            let signatures = block.items.iter().filter_map(|inner| match inner {
+                syn::ImplItem::Fn(f) => Some(&f.sig),
+                _ => None,
+            });
+            let doors = signatures.filter(|sig| doors.contains(&(model, sig.ident.to_string())));
+            let typed = doors
+                .flat_map(|sig| &sig.inputs)
+                .filter_map(|input| match input {
+                    syn::FnArg::Typed(t) => Some(&*t.ty),
+                    syn::FnArg::Receiver(_) => None,
+                });
+            let named = typed
+                .filter(|ty| facts.fact(ty, false))
+                .flat_map(|ty| named(ty).into_iter())
+                .filter_map(|path| index.resolve(module, &path, Some(model)));
+            found.extend(named.flat_map(|node| reach(types.has, node)));
+        });
+    }
+    found
+}
+
+/// The paths of the types that `ty` names, also inside another type.
+fn named(ty: &syn::Type) -> Vec<Vec<String>> {
+    #[derive(Default)]
+    struct Paths(Vec<Vec<String>>);
+    impl<'a> Visit<'a> for Paths {
+        fn visit_type_path(&mut self, p: &'a syn::TypePath) {
+            let segments = p.path.segments.iter();
+            self.0.push(segments.map(|s| s.ident.to_string()).collect());
+            visit::visit_type_path(self, p);
+        }
+    }
+    let mut paths = Paths::default();
+    paths.visit_type(ty);
+    paths.0
 }
 
 /// The models of the component of `model` and each type that they hold.
@@ -84,8 +153,9 @@ fn parts(graph: &Graph, has: &Has, model: usize) -> BTreeSet<usize> {
 }
 
 /// The edges by which a parent delegates to a child: an edge `has` or `uses` into the interface
-/// of the child, a read of the child through a method that is a view or a query, and a read of
-/// the plain value that such a method gives.
+/// of the child or into a plain parameter type of a view or a query of the child, a read of the
+/// child through a method that is a view or a query, and a read of the plain value that such a
+/// method gives.
 pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<Edge> {
     let parents = parents(graph);
     let views = methods(index, sources, &|_, sig| is_view(sig));
@@ -94,7 +164,9 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
     held.for_each(|e| has.entry(e.from).or_default().push(e.to));
     let queries = queries(graph, index, sources, &has);
     let doors: BTreeSet<(usize, String)> = views.union(&queries).cloned().collect();
-    let plain = plain_values(graph, index, sources, &has, &doors);
+    let types = Types::of(index, sources, &has);
+    let plain = plain_values(graph, index, sources, &types, &doors);
+    let taken = parameters(graph, index, sources, &types, &doors);
     // Each read of the edge reads the plain value of a view or of a query.
     let plain_origin = |o: &Option<(usize, String)>| o.as_ref().is_some_and(|d| plain.contains(d));
     let through = |e: &Edge| {
@@ -118,9 +190,10 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
                 let method = (e.to, e.via.clone());
                 doors.contains(&method) || through(e)
             }
-            _ => interfaces
-                .get(&y.to_string())
-                .is_some_and(|i| i.contains(&e.to)),
+            _ => {
+                let interface = interfaces.get(&y.to_string());
+                taken.contains(&e.to) || interface.is_some_and(|i| i.contains(&e.to))
+            }
         };
         parent && delegated
     };

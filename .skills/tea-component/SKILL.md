@@ -57,7 +57,9 @@ Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_ed
 `graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`, `Cmd`
 and `Out` and what they carry, calls its `update` and its view, reads it through its queries, and
 reads the value of its view or of a query where that value is a fact (section 11) adds to none of
-them. A query is a method of the model of the child, in the code of the child, that
+them. The types that a view or a query of the child takes as a parameter that is a fact, with what
+they hold, are a part of the same interface as the payloads of `Msg`: the parent names and builds
+them freely (`side::Screen`, #254). A query is a method of the model of the child, in the code of the child, that
 takes `&self` and facts, no `&mut`, no callback and no type parameter, and gives a fact, not a
 model: a value of std (a flag, a number, a text, a path, a time, a date, and an option, a result, a
 tuple, a slice, a `Vec`, a set or a map of them), or a type of the child or of `shared` by value
@@ -68,7 +70,9 @@ a query, also a default method of a trait and a method of a blanket impl. A read
 of a public field of the child, a call that changes it or gives a part of it (`&Inner`, `View<'_>`,
 `&Vec<Item>`, a copy of a field, an iterator), a call that takes a callback, the view of a
 grandchild that the child forwards, and a read of a grandchild past the child or of a sibling still
-count, also through a parameter.
+count, also through a parameter. So does a parameter type of a view that is no fact (a borrow, a
+part of the model, a type behind a reference), and a parameter type that a grandparent, a sibling or
+the runtime names.
 
 A model that the root changes through its methods and public fields, with no `update` of its own,
 gives the root an edge into each of them. WHEN the model gets its own `update`, each of those
@@ -243,7 +247,9 @@ rejects a lower count that comes from such code. Each of these came up in a revi
 - A typed parameter that becomes a tuple of numbers drops an edge and keeps the reads. A struct of
   the callee with only the values that it needs (`ScreenCells` of `code_comments`) drops the edge
   alike; it is the real change because it names what the callee needs. Say in the pull request why
-  the callee needs no more.
+  the callee needs no more. A struct of the child that its view or its query takes as a fact is a
+  part of the delegation interface (step 4), so the view needs no loose plain parameters in its
+  place to drop the edge of its parent.
 - `graph_split_structs` does not see a read inside a macro (`vec![self.a]`): a read that moves out
   of a macro changes the count with no change of the design. Say so in the pull request (#251).
 
