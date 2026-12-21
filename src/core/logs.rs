@@ -99,6 +99,11 @@ impl Logs {
         Loglets::of(self.docs.clone())
     }
 
+    /// The history keeps the loglet of the document `rel` (UNDO-4, NOTE-35).
+    pub fn has(&self, rel: &str) -> bool {
+        self.docs.contains_key(rel)
+    }
+
     /// The history of the document `rel`, when it has one.
     pub fn get(&self, rel: &str) -> Option<&DocLog> {
         self.docs.get(rel).map(|doc| &**doc)

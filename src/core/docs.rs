@@ -294,6 +294,11 @@ impl Docs {
         self.writes.held_paths().filter(lost).cloned().collect()
     }
 
+    /// The undo history keeps the document `rel`: its name is taken (UNDO-4, NOTE-35).
+    pub fn has_log(&self, rel: &str) -> bool {
+        self.logs.has(rel)
+    }
+
     /// The loglets of the documents (UNDO-4).
     pub fn logs(&self) -> &Logs {
         &self.logs

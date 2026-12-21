@@ -168,7 +168,7 @@ digraph app_top {
   "core/root" -> "core/library" [label="48"];
   "core/root" -> "core/link" [label="18"];
   "core/root" -> "core/link_open" [label="11"];
-  "core/root" -> "core/logs" [label="4"];
+  "core/root" -> "core/logs" [label="3"];
   "core/root" -> "core/lsp" [label="27"];
   "core/root" -> "core/meta" [label="7"];
   "core/root" -> "core/music" [label="12"];

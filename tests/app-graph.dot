@@ -7486,7 +7486,6 @@ digraph app {
   "core::app::version::fn" -> "core::editor::reader::Reader" [label="reads"];
   "core::app::version::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::version::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::version::fn" -> "core::logs::Logs" [label="reads"];
   "core::app::version::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::version::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::version::fn" -> "core::shared::other::Other" [label="uses"];
@@ -8295,6 +8294,7 @@ digraph app {
   "core::docs::Docs" -> "core::library::Library" [label="reads"];
   "core::docs::Docs" -> "core::library::Library" [label="uses"];
   "core::docs::Docs" -> "core::logs::Logs" [label="has"];
+  "core::docs::Docs" -> "core::logs::Logs" [label="reads"];
   "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
   "core::docs::Docs" -> "core::logs::Kept" [label="reads"];
   "core::docs::Docs" -> "core::logs::Kept" [label="uses"];

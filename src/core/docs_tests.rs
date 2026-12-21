@@ -420,6 +420,21 @@ fn the_group_says_when_the_undo_history_changes() {
     assert!(matches!(&d.update(gone("docs/a.md"), testing::now())[..], [Out::Logs]));
 }
 
+// NOTE-35, UNDO-4, COMP-4: the group tells whether its undo history keeps a document, so a new
+// note takes no name that has a history; a history that goes takes the name with it.
+#[test]
+fn the_group_tells_whether_a_document_has_a_history() {
+    let mut d = Docs::default();
+    assert!(!d.has_log("docs/a.md"), "no history yet");
+    let mut log = Loglet::default();
+    log.record(ot::Op::diff("a", "ab"));
+    d.update(Msg::Logs(logs::Msg::Put { rel: "docs/a.md".into(), kept: logs::Kept { log, text: "ab".into() } }), testing::now());
+    assert!(d.has_log("docs/a.md"), "the history of the document");
+    assert!(!d.has_log("docs/b.md"), "another document");
+    d.update(Msg::Logs(logs::Msg::Remove("docs/a.md".into())), testing::now());
+    assert!(!d.has_log("docs/a.md"), "the history went");
+}
+
 // COMP-3, COMP-7, UNDO-4, UNDO-6: the group gives the stored history to its editor, which holds a
 // file that changed since the save; a document with no history changes nothing.
 #[test]

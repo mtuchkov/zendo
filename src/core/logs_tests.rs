@@ -148,3 +148,12 @@ fn the_history_gives_back_the_loglet_of_a_document() {
     );
     assert!(logs.update(Msg::Resume("docs/b.md".into()), now).is_empty());
 }
+
+// UNDO-4, NOTE-35, COMP-4: the history tells whether it keeps the loglet of a document, so a new
+// note takes no name that has a history.
+#[test]
+fn the_history_tells_whether_it_keeps_a_document() {
+    let logs = with("docs/a.md");
+    assert!(logs.has("docs/a.md"), "the document with a loglet");
+    assert!(!logs.has("docs/b.md"), "a document with no loglet");
+}
