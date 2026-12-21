@@ -1,4 +1,4 @@
-use super::{Path, io, write, write_with};
+use super::{Path, io, write, write_when, write_with};
 use std::io::Write;
 use std::path::PathBuf;
 use crate::runtime::test_folder;
@@ -91,4 +91,21 @@ fn a_write_to_a_missing_folder_fails() {
     assert!(write(&d.join("no/such/file.md"), "x").is_err());
     assert_eq!(names(&d), Vec::<String>::new());
     let _ = std_fs::remove_dir_all(&d);
+}
+
+// FAIL-9 (ADR 0044): a write that would start while zendo ends by a panic gives the error of the
+// stop, makes no file, and leaves the file as it was; with no stop it writes.
+#[test]
+fn a_write_after_the_stop_makes_no_file() {
+    let d = dir("stopped");
+    let file = d.join("note.md");
+    std_fs::write(&file, "old").unwrap();
+    let stopped = Err(io::Error::other("no write starts"));
+    let refused = write_when(stopped, &file, |f| f.write_all(b"new"));
+    assert_eq!(refused.unwrap_err().to_string(), "no write starts");
+    assert_eq!(std_fs::read_to_string(&file).unwrap(), "old");
+    assert_eq!(names(&d), ["note.md"], "no temporary file stays");
+    write_when(Ok(()), &file, |f| f.write_all(b"new")).unwrap();
+    assert_eq!(std_fs::read_to_string(&file).unwrap(), "new");
+    let _ = std_fs::remove_dir_all(d);
 }

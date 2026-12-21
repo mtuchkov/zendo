@@ -1,12 +1,10 @@
 //! The asks of the message board on its journal (ADR 0021): the cursor keeps the place in the
 //! journal after the last lines that the board got, does the asks of one batch in their order,
 //! reads the journal once after them, and answers each ask with its ticket (COMP-6, TICKET-1).
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 use crate::board::{Journal, Place};
-use crate::core::app;
-use crate::core::app::{BoardAsk, Msg};
+use crate::core::app::BoardAsk;
 use crate::core::board_link::{Cmd as Ask, Msg as Link};
 use crate::core::shared::board::How;
 use std::process;
@@ -16,10 +14,6 @@ pub(super) type Won = Vec<(usize, Vec<String>)>;
 
 /// Does one ask on the journal in a folder: `ask`, or a fake of a test.
 pub(super) type Does = Box<dyn FnMut(&Path, BoardAsk) -> Won + Send>;
-
-/// The answers of one batch: the messages of the board link, and the failure of the guard when
-/// the batch panicked, which goes after them (COMMAND-10).
-pub(super) type Batch = (Vec<Link>, Option<Msg>);
 
 /// The place in the journal after the lines that the board got, and its folder.
 type At = (PathBuf, Place);
@@ -43,31 +37,8 @@ impl Cursor {
 
     /// The asks of one batch in their order, then one read of the journal: the messages of the
     /// board link, the new lines first, then the answer of each ask, which the sink of the board
-    /// wraps (ADR 0043, COMP-6). A batch that panics answers each of its asks that
-    /// it failed, with what the board takes twice (`BoardAsk::again`), and the failure of the
-    /// command once, which the guard gives (COMMAND-10); the place stays where it was (COMMAND-2,
-    /// FAIL-1).
-    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Batch {
-        let Some(first) = asks.first() else {
-            return (Vec::new(), None);
-        };
-        let named = app::Cmd::agent(first.clone());
-        let failed: Vec<Link> = asks
-            .iter()
-            .map(|a| Link::Failed {
-                ticket: a.ticket,
-                again: a.ask.again(),
-            })
-            .collect();
-        match catch_unwind(AssertUnwindSafe(|| self.run(asks))) {
-            Ok(links) => (links, None),
-            Err(panic) => (failed, Some(super::guard::failure(&named, panic.as_ref()))),
-        }
-    }
-
-    /// The asks of one batch, then one read of the journal: the messages of the board link only
-    /// (ADR 0043, COMP-6).
-    fn run(&mut self, asks: Vec<Ask>) -> Vec<Link> {
+    /// wraps (ADR 0043, COMP-6).
+    pub(super) fn batch(&mut self, asks: Vec<Ask>) -> Vec<Link> {
         let dir = asks.last().map(|a| a.dir.clone()).unwrap_or_default();
         let done: Vec<Link> = asks
             .into_iter()

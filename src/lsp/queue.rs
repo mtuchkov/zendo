@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::Notify;
 use std::io;
 use std::io::ErrorKind;
@@ -43,7 +43,7 @@ pub struct Queue(Arc<(Mutex<State>, Notify)>);
 
 impl Queue {
     fn state(&self) -> MutexGuard<'_, State> {
-        self.0.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.0.lock().unwrap()
     }
 
     /// Puts a frame about the file `about` in the queue. A change takes the place of the last frame

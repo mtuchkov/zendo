@@ -18,7 +18,6 @@ pub(crate) mod find;
 mod folder_watch;
 pub mod frames;
 mod given_paths;
-mod guard;
 mod lane;
 pub mod large_save;
 pub mod line_scan;

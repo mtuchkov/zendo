@@ -232,7 +232,6 @@ fn an_ask_of_the_board_that_waits_does_not_hold_the_last_write_of_the_telemetry(
     });
     services.journal = Some(JournalWorker::start_with(
         |_| {},
-        |_| {},
         perform_board::Cursor::with(does),
     ));
     let board = data.join("board");

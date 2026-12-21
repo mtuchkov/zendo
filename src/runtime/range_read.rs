@@ -35,7 +35,7 @@ pub fn perform(command: large::LargeCmd, locks: &Path) -> News {
 }
 
 /// The message of the root that gives `news` to the large documents, through the docs group
-/// (COMP-6): the guard wraps the failure of a command with it; `perform` wraps the answer itself.
+/// (COMP-6): `perform` wraps the answer itself.
 pub fn told(news: News) -> app::Msg {
     app::Msg::docs(news)
 }

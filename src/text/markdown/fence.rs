@@ -120,7 +120,7 @@ impl Fence {
         let Some(carry) = &self.carry else { return (None, self.clone()) };
         let key = (self.hash, ui::stamp(body));
         let cache = CACHE.get_or_init(|| Mutex::new((HashMap::new(), 0)));
-        let hit = cache.lock().ok().and_then(|c| c.0.get(&key).filter(|(at, ..)| at == self).map(|(_, rows, next)| (rows.clone(), next.clone())));
+        let hit = cache.lock().unwrap().0.get(&key).filter(|(at, ..)| at == self).map(|(_, rows, next)| (rows.clone(), next.clone()));
         if let Some((rows, next)) = hit {
             return (Some(rows), next);
         }
@@ -128,9 +128,7 @@ impl Fence {
             return (None, Fence::new(self.lang.clone(), self.file, None));
         };
         let next = Fence::new(self.lang.clone(), self.file, Some(carry));
-        if let Ok(mut c) = cache.lock() {
-            put(&mut c, key, (self.clone(), rows.clone(), next.clone()));
-        }
+        put(&mut cache.lock().unwrap(), key, (self.clone(), rows.clone(), next.clone()));
         (Some(rows), next)
     }
 }

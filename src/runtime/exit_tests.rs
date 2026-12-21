@@ -16,7 +16,7 @@ use crate::keys::KeyConfig;
 use crate::runtime::{clock, perform, test_folder};
 use ratatui::backend::TestBackend;
 use std::{fs, thread};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 use tokio::time;
 
@@ -78,7 +78,7 @@ static GATES: Mutex<Gates> = Mutex::new(Gates { open: Vec::new(), started: Vec::
 static GATES_CHANGED: Condvar = Condvar::new();
 
 fn gates() -> MutexGuard<'static, Gates> {
-    GATES.lock().unwrap_or_else(PoisonError::into_inner)
+    GATES.lock().unwrap()
 }
 
 /// Let the held writes of `gate` go.
@@ -96,7 +96,7 @@ fn held_at(gate: &str) {
 
 /// Waits until a held write of `gate` started, at most `WITHIN`.
 fn gate_started(gate: &str) {
-    let (held, waited) = GATES_CHANGED.wait_timeout_while(gates(), WITHIN, |gates| !gates.started.iter().any(|started| started == gate)).unwrap_or_else(PoisonError::into_inner);
+    let (held, waited) = GATES_CHANGED.wait_timeout_while(gates(), WITHIN, |gates| !gates.started.iter().any(|started| started == gate)).unwrap();
     drop(held);
     assert!(!waited.timed_out(), "not within {WITHIN:?}: the held write of {gate} starts");
 }
@@ -113,7 +113,7 @@ static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 /// The answer of the fake disk to a look of the backups at `path` (WRITE-23, WRITE-26).
 fn looked(path: PathBuf) -> Vec<Msg> {
     use crate::core::conflicts::{Found, Version, Versions};
-    let stopped = STOPPED.lock().unwrap_or_else(PoisonError::into_inner).contains(&path);
+    let stopped = STOPPED.lock().unwrap().contains(&path);
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
     let found = if stopped { Found::Both(versions) } else { Found::None };
     vec![Msg::docs(conflicts::News::Found { path, found })]
@@ -121,7 +121,7 @@ fn looked(path: PathBuf) -> Vec<Msg> {
 
 /// The writes of documents whose path has `name` that the fake disk got.
 fn writes_of(name: &str) -> usize {
-    WRITES.lock().unwrap_or_else(PoisonError::into_inner).iter().filter(|path| path.to_string_lossy().contains(name)).count()
+    WRITES.lock().unwrap().iter().filter(|path| path.to_string_lossy().contains(name)).count()
 }
 
 /// A write of a document: "held:<gate>" waits for its gate, "never" does not end in the time of a
@@ -143,7 +143,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         return looked(path);
     }
     let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
-    WRITES.lock().unwrap_or_else(PoisonError::into_inner).push(path.clone());
+    WRITES.lock().unwrap().push(path.clone());
     match body.as_str() {
         "never\n" => never_answers(),
         // A new note whose name a file holds goes to the next free name, as `write_note` does.
@@ -153,7 +153,7 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
-            STOPPED.lock().unwrap_or_else(PoisonError::into_inner).push(path.clone());
+            STOPPED.lock().unwrap().push(path.clone());
             return vec![Msg::docs(writes::News::Waits { path })];
         }
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),

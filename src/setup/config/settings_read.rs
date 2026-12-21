@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::{io, mem};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard};
 use crate::{atomic, keys};
 
 /// The tries of the lock of the first read of a file, a pause of 20 ms between two: about 0.3 s.
@@ -28,7 +28,7 @@ struct Seen {
 static RUN: Mutex<BTreeMap<(PathBuf, PathBuf), Seen>> = Mutex::new(BTreeMap::new());
 
 fn run() -> MutexGuard<'static, BTreeMap<(PathBuf, PathBuf), Seen>> {
-    RUN.lock().unwrap_or_else(PoisonError::into_inner)
+    RUN.lock().unwrap()
 }
 
 /// The bytes of the settings file `path`, read under its shared lock in `locks`.

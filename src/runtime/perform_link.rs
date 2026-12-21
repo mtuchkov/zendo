@@ -19,11 +19,11 @@ pub(super) fn link_open(ask: LinkOpenCmd, context: &super::perform::Context) -> 
         },
         LinkOpenCmd::Comments { ticket, code } => News::Comments {
             ticket,
-            spans: context
-                .decor
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .comments((&code.lang, code.every), &code.hashes, code.line),
+            spans: context.decor.lock().unwrap().comments(
+                (&code.lang, code.every),
+                &code.hashes,
+                code.line,
+            ),
         },
         LinkOpenCmd::Open(target) => {
             let failure = (context.opener)(Path::new(&target))

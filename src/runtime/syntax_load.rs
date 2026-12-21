@@ -87,7 +87,7 @@ impl<'a> Loader<'a> {
     /// `init` with the load `load`: the first call takes the setup and loads while it holds it,
     /// and a later call waits for that load and loads nothing.
     fn init_with(&self, cfg: Option<&Config>, dir: &Path, load: impl FnOnce(Option<&Config>, &Path)) {
-        let mut setup = self.setup.lock().unwrap_or_else(|e| e.into_inner());
+        let mut setup = self.setup.lock().unwrap();
         if setup.is_none() {
             *setup = Some(cfg.cloned());
             load(cfg, dir);
@@ -96,7 +96,7 @@ impl<'a> Loader<'a> {
 
     /// `load` into the syntaxes of the loader.
     pub(crate) fn load(&self, dir: &Path) {
-        let cfg = self.setup.lock().unwrap_or_else(|e| e.into_inner()).clone().flatten();
+        let cfg = self.setup.lock().unwrap().clone().flatten();
         self.load_with(cfg.as_ref(), dir);
     }
 
@@ -104,7 +104,7 @@ impl<'a> Loader<'a> {
     fn load_with(&self, cfg: Option<&Config>, dir: &Path) {
         let load = self.loads.fetch_add(1, Ordering::SeqCst) + 1;
         let stamp = super::syntax_watch::stamp(dir);
-        let mut read = self.read.lock().unwrap_or_else(|e| e.into_inner());
+        let mut read = self.read.lock().unwrap();
         // The stamp of a newer load stays: the loads take their numbers in the order they start.
         if read.as_ref().is_none_or(|(last, ..)| *last < load) {
             *read = Some((load, dir.to_path_buf(), stamp));
@@ -115,7 +115,7 @@ impl<'a> Loader<'a> {
 
     /// The stamp of `dir` that the last load read, if it read that folder.
     pub(crate) fn read_stamp(&self, dir: &Path) -> Option<Stamp> {
-        self.read.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|(_, read, _)| read == dir).map(|(_, _, stamp)| stamp.clone())
+        self.read.lock().unwrap().as_ref().filter(|(_, read, _)| read == dir).map(|(_, _, stamp)| stamp.clone())
     }
 }
 

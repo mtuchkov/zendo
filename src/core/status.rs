@@ -40,9 +40,6 @@ pub enum Msg {
     /// The message that shows goes when it is this one, no longer true, and the next that waits
     /// shows.
     Unsay(String),
-    /// A command of the kind `command` ended by a defect of zendo, with `error`; the answer of
-    /// the command, when it has one, comes beside this message (COMMAND-2, FAIL-1).
-    CommandFailed { command: String, error: String },
     /// The watch of the folders of the documents did not start, for this reason: the look of
     /// each second goes on (FAIL-1).
     WatchFailed(String),
@@ -69,9 +66,6 @@ impl Status {
             Msg::Tick if self.over(at) => self.next(at),
             Msg::Unsay(text) if self.shows(&text) => self.next(at),
             Msg::Tick | Msg::Unsay(_) => {}
-            Msg::CommandFailed { command, error } => {
-                self.flash = Some((format!("zendo: {command} failed: {error}"), at));
-            }
             Msg::WatchFailed(why) => {
                 let text =
                     format!("the watch of {why} did not start: changes show within a second");

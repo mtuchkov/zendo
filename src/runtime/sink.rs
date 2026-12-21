@@ -1,8 +1,7 @@
 //! The senders of the services, typed by the component that owns their answers (COMP-6, ADR
 //! 0043): a service sends the answer of its owner, and its sink wraps the answer into the message
 //! of the root once, as it enters the queue of the loop. The type of the answer names its wrap
-//! (`Owned`), so a sink cannot carry the wrap of another owner. The failure of a panic does not
-//! go this way: the guard sends it into the queue itself (COMMAND-10).
+//! (`Owned`), so a sink cannot carry the wrap of another owner.
 //!
 //! A message of the root is no answer of an owner, and a sink takes no wrap of its own; neither
 //! compiles:
@@ -110,9 +109,9 @@ impl<M> Sink<M> {
         self.queue.is_closed()
     }
 
-    /// The queue of the loop under this sink, for what is wrapped already: the failure of the
-    /// guard of the worker that sends into this sink (COMMAND-10), and the answers of `perform`.
-    /// One value carries both ways, so they reach the same queue in the order of the sends.
+    /// The queue of the loop under this sink, for what is wrapped already: the answers of
+    /// `perform`. One value carries both ways, so they reach the same queue in the order of the
+    /// sends.
     pub(super) fn queue(&self) -> &UnboundedSender<Msg> {
         &self.queue
     }

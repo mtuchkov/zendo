@@ -22,7 +22,7 @@ impl Shared {
     pub(super) fn lock(&self) -> MutexGuard<'_, vt100::Parser<Replies>> {
         use std::sync::atomic::Ordering;
         self.waiting.fetch_add(1, Ordering::SeqCst);
-        let parser = self.parser.lock().unwrap_or_else(|e| e.into_inner());
+        let parser = self.parser.lock().unwrap();
         self.waiting.fetch_sub(1, Ordering::SeqCst);
         parser
     }
@@ -33,7 +33,7 @@ impl Shared {
         while self.waiting.load(atomic::Ordering::SeqCst) > 0 {
             thread::yield_now();
         }
-        self.parser.lock().unwrap_or_else(|e| e.into_inner())
+        self.parser.lock().unwrap()
     }
 }
 

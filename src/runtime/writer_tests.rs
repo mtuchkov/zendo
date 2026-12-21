@@ -548,6 +548,6 @@ async fn a_new_note_at_the_old_name_does_not_write_over_the_moved_note() {
 }
 
 // ADR 0043, COMP-6: the writer tells the end of the requests of a path through the sink of the
-// writes; the answers of `does`, which the dispatch of `perform` or the guard made, go into the
-// queue of that sink, so that they keep their order (WRITE-2).
+// writes; the answers of `does`, which the dispatch of `perform` made, go into the queue of
+// that sink, so that they keep their order (WRITE-2).
 const _: fn(Does, Sink<writes::News>) -> Writer = Writer::start;

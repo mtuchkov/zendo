@@ -137,17 +137,17 @@ impl Syntaxes {
         Hash::hash(lines, &mut h);
         let key = (syntax.name.clone(), e.generation, Hasher::finish(&h));
         let cache = self.cache.get_or_init(|| Mutex::new(HashMap::new()));
-        if let Some(v) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
+        if let Some(v) = cache.lock().unwrap().get(&key).cloned() {
             return Some(v);
         }
         let mut carry = Carry { state: ParseState::new(syntax), stack: ScopeStack::new(), generation: e.generation };
         let out = carry.run(self, lines)?;
-        if let Ok(mut c) = cache.lock() {
-            if c.len() > 200 {
-                c.clear();
-            }
-            c.insert(key, out.clone());
+        let mut c = cache.lock().unwrap();
+        if c.len() > 200 {
+            c.clear();
         }
+        c.insert(key, out.clone());
+        drop(c);
         Some(out)
     }
 

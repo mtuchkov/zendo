@@ -35,7 +35,7 @@ fn message(id: &str, kind: Kind) -> Event {
 /// The messages of one poll of the journal in `dir` with the ticket `ticket`: the messages of
 /// the board link, with no wrap (ADR 0043).
 fn poll(cursor: &mut Cursor, dir: &Path, ticket: u64) -> Vec<Link> {
-    cursor.run(vec![Ask {
+    cursor.batch(vec![Ask {
         dir: dir.to_path_buf(),
         ticket,
         ask: BoardAsk::Poll,
@@ -144,7 +144,6 @@ fn a_new_file_with_the_id_of_the_old_one_starts_again() {
     );
 }
 
-// ADR 0043, COMP-6: a batch of the board answers with the messages of the board link only, and
-// the failure of the guard apart from them (COMMAND-10); the sink of the board link wraps them.
-const _: fn(&mut Cursor, Vec<Ask>) -> Vec<Link> = Cursor::run;
-const _: fn(&mut Cursor, Vec<Ask>) -> super::Batch = Cursor::batch;
+// ADR 0043, COMP-6: a batch of the board answers with the messages of the board link only; the
+// sink of the board link wraps them.
+const _: fn(&mut Cursor, Vec<Ask>) -> Vec<Link> = Cursor::batch;
