@@ -910,7 +910,7 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
     };
     g.update(Msg::Jobs(start), testing::at(now));
     assert!(!g.takes_job() && !g.idle(), "a job runs");
-    assert!(g.works_on("a.md") && !g.works_on("b.md"));
+    assert!(g.writes_recap_of("a.md") && !g.writes_recap_of("b.md"));
     assert_eq!(g.recap_at(now), Some(now));
     g.update(
         Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff)),

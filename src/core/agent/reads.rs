@@ -46,9 +46,10 @@ impl Agent {
         self.takes_job() && !self.answers()
     }
 
-    /// The job of the agent in the background is about the file `rel` (WORK-9).
-    pub fn works_on(&self, rel: &str) -> bool {
-        self.jobs.works_on(rel)
+    /// The agent writes the recap of the file `rel` now, which the heads of the recap show
+    /// (WORK-9).
+    pub fn writes_recap_of(&self, rel: &str) -> bool {
+        self.jobs.writes_recap_of(rel)
     }
 
     /// The time at which an automatic recap can start; none while they are off (WORK-10,

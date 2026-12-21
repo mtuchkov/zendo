@@ -317,12 +317,26 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
     assert!(j.has_no_job());
 }
 
-// WORK-9, ADR 0008, COMP-4 (#316): the jobs tell whether their job, of any kind, is of a file:
-// none with no job, the file of the job while it runs, and none after it went.
+// WORK-9, WORK-11, COMP-4: the jobs tell whether they write the recap of a file, which its head
+// shows: none with no job, nor during another job of the file (a review), which writes no recap;
+// the file of a recap job while it runs, and none after it went.
 #[test]
-fn the_jobs_tell_whether_their_job_is_of_a_file() {
+fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
     let (mut j, now) = (Jobs::default(), testing::now());
-    assert!(!j.works_on("a.md"), "no job");
+    assert!(!j.writes_recap_of("a.md"), "no job");
+    let review = RecapJob {
+        review: true,
+        ..job("a.md")
+    };
+    j.update(
+        Msg::Start {
+            key: "(recap) review a.md".into(),
+            job: Box::new(review),
+        },
+        now,
+    );
+    assert!(!j.writes_recap_of("a.md"), "a review writes no recap");
+    j.update(Msg::Drop, now);
     j.update(
         Msg::Start {
             key: "(recap) a.md".into(),
@@ -330,9 +344,9 @@ fn the_jobs_tell_whether_their_job_is_of_a_file() {
         },
         now,
     );
-    assert!(j.works_on("a.md") && !j.works_on("b.md"));
+    assert!(j.writes_recap_of("a.md") && !j.writes_recap_of("b.md"));
     j.update(Msg::Drop, now);
-    assert!(!j.works_on("a.md"), "the job went");
+    assert!(!j.writes_recap_of("a.md"), "the job went");
 }
 
 // WORK-9, COMP-4 (#316): the jobs tell the recaps which file their recap job is of, so an ask for
