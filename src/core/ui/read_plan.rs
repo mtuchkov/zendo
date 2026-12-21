@@ -149,7 +149,7 @@ fn read_shown(
     let width = usize::from(col.width);
     let (key, _) = read_key(app, pass, note, width);
     let (scroll, height) = (
-        query::docs(app).writer().seen(pass).view().scroll(),
+        query::docs(app).writer().view(pass).scroll,
         usize::from(col.height),
     );
     let Some(d) = query::docs(app)

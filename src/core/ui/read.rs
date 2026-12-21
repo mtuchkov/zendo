@@ -10,6 +10,7 @@ use super::{
 use crate::core::app::code_nav::occurrences;
 use crate::core::app::query;
 use crate::core::app::{info, spec, version};
+use crate::core::editor::Screen;
 use crate::text::note_names;
 use crate::text::select::Region;
 use crate::text::worktree;
@@ -109,11 +110,8 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
     fr.regions.push((Region::Note, col));
     (fr.word_limit, fr.word_count, fr.over_limit) =
         (plan.word_limit, plan.word_count, plan.over_limit);
-    let (h, scroll, row) = (
-        col.height as usize,
-        query::docs(app).writer().seen(pass).view().scroll(),
-        query::docs(app).writer().seen(pass).view().row(),
-    );
+    let view = query::docs(app).writer().view(pass);
+    let (h, scroll, row) = (col.height as usize, view.scroll, view.row);
     // `update` kept the cursor in the text and the view on the cursor (LAYOUT-3).
     if let Some(r) = fr.over_limit {
         let y0 = col.y as i64 + r as i64 - scroll as i64;
@@ -128,7 +126,11 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         shown.end,
     );
     let w = col.width as usize;
-    let table = if active { table_of(app, pass) } else { None };
+    let table = if active {
+        table_of(app, pass, view)
+    } else {
+        None
+    };
     // The occurrences of the name under the cursor have their backgrounds (NAV-28).
     let occurrences = if active {
         occurrences::read_marks(app, pass)
@@ -136,15 +138,14 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         Vec::new()
     };
     // The rows of the screen, from the window (DOC-10).
-    let reader = active.then(|| query::docs(app).writer().seen(pass).view());
-    let view = screen_rows(
-        reader,
+    let rows = screen_rows(
+        active.then_some(view),
         &shown,
         t,
         (scroll, h, w),
         (&marks, table.as_ref(), &occurrences),
     );
-    f.render_widget(Paragraph::new(view), col);
+    f.render_widget(Paragraph::new(rows), col);
     if code {
         draw_gutter(
             f,
@@ -163,20 +164,19 @@ pub(crate) fn draw_read(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, are
         .collect();
     draw_spec_button(f, app, fr, t, col, &note, &head);
     if active {
-        place_cursor(f, app, pass, &shown, col);
+        place_cursor(f, view, &shown, col);
     }
 }
 
 /// The block cursor on the current char of the window `shown` in the column `col`, when its row is
 /// on the screen; the terminal makes it blink.
-fn place_cursor(f: &mut Frame, app: &App, pass: Pass, shown: &ReadShown, col: Rect) {
-    let view = query::docs(app).writer().seen(pass).view();
-    let (h, scroll, row) = (col.height as usize, view.scroll(), view.row());
+fn place_cursor(f: &mut Frame, view: Screen, shown: &ReadShown, col: Rect) {
+    let (h, scroll, row) = (col.height as usize, view.scroll, view.row);
     if row >= scroll && row < scroll + h {
         let x: usize = shown
             .text_of(row)
             .chars()
-            .take(view.col())
+            .take(view.col)
             .map(|c| unicode_width::UnicodeWidthChar::width(c).unwrap_or(0))
             .sum();
         f.set_cursor_position((
@@ -186,10 +186,9 @@ fn place_cursor(f: &mut Frame, app: &App, pass: Pass, shown: &ReadShown, col: Re
     }
 }
 
-fn table_of(app: &App, pass: Pass) -> Option<InTable> {
+fn table_of(app: &App, pass: Pass, view: Screen) -> Option<InTable> {
     use crate::text::boxtable::{REACH, in_table};
-    let view = query::docs(app).writer().seen(pass).view();
-    let (anchor, cursor) = (view.anchor()?, view.cursor());
+    let (anchor, cursor) = (view.anchor?, (view.row, view.col));
     let rows = anchor.0.min(cursor.0).saturating_sub(REACH)..anchor.0.max(cursor.0) + REACH + 1;
     let text = query::docs(app)
         .writer()
@@ -221,7 +220,7 @@ pub(crate) fn draw_spec_button(
     rows: &[String],
 ) {
     if spec::is_note(app, note.path) {
-        let scroll = query::docs(app).writer().seen(fr.pass).view().scroll();
+        let scroll = query::docs(app).writer().view(fr.pass).scroll;
         spec_button_on(f, fr, t, col, (&date_label(note), rows), scroll);
     }
 }

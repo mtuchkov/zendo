@@ -19,10 +19,12 @@ mod kinds;
 pub mod read;
 mod reader;
 mod reader_place;
+mod screen;
 mod writer;
 pub use float::Float;
 pub use kinds::{Mode, Say};
 pub use reader::{Pos, Reader, TextPlace};
+pub use screen::Screen;
 pub use writer::{Draft, Pass, Seen, Writer};
 use crate::text::editor::{DateFormat, DateKey, Editor};
 

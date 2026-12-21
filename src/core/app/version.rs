@@ -132,16 +132,16 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     }
     let (doc, read) = (doc_key(app, p), app.docs.writer().mode() == Mode::Read);
     let (scroll, row, col) = (
-        app.docs.writer().view().scroll(),
-        app.docs.writer().view().row(),
-        app.docs.writer().view().col(),
+        app.docs.writer().reader().scroll(),
+        app.docs.writer().reader().row(),
+        app.docs.writer().reader().col(),
     );
     // The place in the text, when the last rows made it for this document and the cursor is in
     // the text, not in the head (DOC-4).
     let text = app
         .docs
         .writer()
-        .view()
+        .reader()
         .at()
         .filter(|at| at.doc == p && !at.in_head.0)
         .map(|at| at.cursor);

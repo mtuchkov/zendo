@@ -72,7 +72,7 @@ fn seen(app: &App) -> Option<Seen> {
     let cursor = if write {
         (writer.editor().row, writer.editor().col)
     } else {
-        writer.view().cursor()
+        writer.reader().cursor()
     };
     Some((
         app.docs.library_view().current?.clone(),

@@ -276,7 +276,7 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
     if let Some(column) = comments::name_link(app, line, &text, column) {
         return ask(app, cmds, Kind::Definition, line, column);
     }
-    let row = fit::shown(app, Pass::Front).text.get(app.docs.writer().view().scroll() + usize::from(y)).cloned().unwrap_or_default();
+    let row = fit::shown(app, Pass::Front).text.get(app.docs.writer().reader().scroll() + usize::from(y)).cloned().unwrap_or_default();
     let on = select::char_at(&row, usize::from(x)).and_then(|i| row.chars().nth(i)).is_some_and(|c| !c.is_whitespace());
     let or = if on { NoLink::Code { line, column } } else { NoLink::Nothing };
     ask_link(app, cmds, &[(text, column)], Some((&path, line)), or) || on && ask(app, cmds, Kind::Definition, line, column)
@@ -297,7 +297,7 @@ pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) ->
 /// text of write mode, as the rows of write mode show them.
 fn write_place(app: &App, x: usize, y: usize) -> Option<(usize, usize)> {
     let plan = fit::written(app, Pass::Front);
-    let row = app.docs.writer().view().scroll() + y;
+    let row = app.docs.writer().reader().scroll() + y;
     plan.shown.spans.iter().find(|s| s.row == row).and_then(|s| s.char_at(x))
 }
 

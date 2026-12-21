@@ -32,7 +32,7 @@ fn changed_on_disk(a: &mut Driver, path: &Path, text: &str) {
 
 /// The first row of the note pane that shows.
 fn scroll_of(a: &Driver) -> usize {
-    query::docs(a).writer().view().scroll()
+    query::docs(a).writer().reader().scroll()
 }
 
 fn rows(a: &Driver) -> Vec<String> {
@@ -458,8 +458,8 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
     a.reader(read::Msg::Place { row, col });
     let symbol = |a: &Driver| {
         let (row, col) = (
-            query::docs(a).writer().view().row(),
-            query::docs(a).writer().view().col(),
+            query::docs(a).writer().reader().row(),
+            query::docs(a).writer().reader().col(),
         );
         let text = &rows(a)[row];
         let start = text[..text.char_indices().nth(col).map_or(text.len(), |(i, _)| i)]
@@ -477,7 +477,7 @@ async fn the_cursor_stays_on_its_symbol_after_a_resize() {
         height: 40,
     });
     assert_ne!(
-        rows(&a)[query::docs(&a).writer().view().row()],
+        rows(&a)[query::docs(&a).writer().reader().row()],
         shown[row],
         "the wrap changed"
     );
@@ -513,7 +513,7 @@ async fn esc_after_an_edit_keeps_the_place_of_write_mode() {
     key(&mut a, KeyCode::Home);
     typ(&mut a, "X");
     key(&mut a, KeyCode::Esc);
-    let row = query::docs(&a).writer().view().row();
+    let row = query::docs(&a).writer().reader().row();
     assert!(
         rows(&a)[row].starts_with("Xthird"),
         "the read cursor is on the edit: {:?}",
@@ -551,7 +551,7 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
     let words = |a: &Driver| {
         query::docs(a)
             .writer()
-            .view()
+            .reader()
             .selection_text(&rows(a), &[])
             .split_whitespace()
             .collect::<Vec<_>>()
@@ -570,7 +570,7 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         height: 40,
     });
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         0,
         "the cursor on the title stays on it"
     );
@@ -584,7 +584,11 @@ async fn the_selection_and_the_head_keep_their_places_after_a_resize() {
         height: 40,
     });
     assert_eq!(
-        query::docs(&a).writer().view().anchor().map(|(row, _)| row),
+        query::docs(&a)
+            .writer()
+            .reader()
+            .anchor()
+            .map(|(row, _)| row),
         Some(0),
         "the other end on the title stays on it"
     );
@@ -625,7 +629,7 @@ async fn a_placement_on_the_old_position_is_a_move() {
         .unwrap();
     a.editor(EditorMsg::Cursor { row: line, col: 2 });
     key(&mut a, KeyCode::Esc);
-    let row = query::docs(&a).writer().view().row();
+    let row = query::docs(&a).writer().reader().row();
     assert!(
         rows(&a)[row].starts_with("short"),
         "the read cursor is on the line of the write cursor: {:?}",
@@ -661,16 +665,16 @@ async fn the_cursor_keeps_its_word_when_the_chat_opens() {
         .unwrap();
     a.reader(read::Msg::Place { row, col });
     let word = |a: &Driver| {
-        rows(a)[query::docs(a).writer().view().row()]
+        rows(a)[query::docs(a).writer().reader().row()]
             .chars()
-            .skip(query::docs(a).writer().view().col())
+            .skip(query::docs(a).writer().reader().col())
             .take_while(|c| *c != ' ')
             .collect::<String>()
     };
     assert_eq!(word(&a), "w42");
     key(&mut a, KeyCode::Char('+'));
     assert!(
-        query::docs(&a).writer().view().anchor().is_none(),
+        query::docs(&a).writer().reader().anchor().is_none(),
         "no selection"
     );
     assert_eq!(word(&a), "w42", "the cursor stays on its word");
@@ -707,13 +711,13 @@ async fn an_ended_selection_stays_ended_when_the_chat_opens() {
     a.reader(read::Msg::Place { row, col });
     key(&mut a, KeyCode::Char('+'));
     assert_eq!(
-        query::docs(&a).writer().view().anchor(),
+        query::docs(&a).writer().reader().anchor(),
         None,
         "the selection ended"
     );
-    let word = rows(&a)[query::docs(&a).writer().view().row()]
+    let word = rows(&a)[query::docs(&a).writer().reader().row()]
         .chars()
-        .skip(query::docs(&a).writer().view().col())
+        .skip(query::docs(&a).writer().reader().col())
         .take_while(|c| *c != ' ')
         .collect::<String>();
     assert_eq!(word, "w42", "the cursor stays on its word");
@@ -730,9 +734,9 @@ async fn the_left_place_is_a_place_in_the_text() {
         &[(A, &format!("# A\n\n{}\n", words.trim_end()))],
     );
     let word = |a: &Driver| {
-        rows(a)[query::docs(a).writer().view().row()]
+        rows(a)[query::docs(a).writer().reader().row()]
             .chars()
-            .skip(query::docs(a).writer().view().col())
+            .skip(query::docs(a).writer().reader().col())
             .take_while(|c| *c != ' ')
             .collect::<String>()
     };
@@ -780,9 +784,9 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
         ],
     );
     let word = |a: &Driver| {
-        rows(a)[query::docs(a).writer().view().row()]
+        rows(a)[query::docs(a).writer().reader().row()]
             .chars()
-            .skip(query::docs(a).writer().view().col())
+            .skip(query::docs(a).writer().reader().col())
             .take_while(|c| *c != ' ')
             .collect::<String>()
     };
@@ -799,7 +803,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
     assert!(a.settle_quit());
     let mut a = start_at(&root, 100);
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         0,
         "the cursor on the title stays on it"
     );
@@ -818,7 +822,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
         Some(root.join(B)).as_ref()
     );
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         0,
         "B takes no place of A"
     );
@@ -827,7 +831,7 @@ async fn the_left_place_keeps_the_screen_row_the_head_and_its_document() {
 
 /// The row of the read cursor on the screen.
 fn screen_row(a: &Driver) -> usize {
-    query::docs(a).writer().view().row() - query::docs(a).writer().view().scroll()
+    query::docs(a).writer().reader().row() - query::docs(a).writer().reader().scroll()
 }
 
 /// The app of `root` that starts in a terminal `width` cells wide.
@@ -887,11 +891,11 @@ async fn a_new_text_keeps_the_cursor_on_its_line() {
     );
     a.send(Msg::Tick);
     assert_eq!(
-        rows(&a)[query::docs(&a).writer().view().row()],
+        rows(&a)[query::docs(&a).writer().reader().row()],
         "gamma",
         "the cursor moved with its line"
     );
-    assert_eq!(query::docs(&a).writer().view().col(), 2);
+    assert_eq!(query::docs(&a).writer().reader().col(), 2);
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -922,9 +926,9 @@ async fn a_cursor_on_a_bullet_keeps_it_after_a_resize() {
         width: 60,
         height: 30,
     });
-    let row = query::docs(&a).writer().view().row();
+    let row = query::docs(&a).writer().reader().row();
     assert!(rows(&a)[row].contains("second"), "{:?}", rows(&a)[row]);
-    assert_eq!(query::docs(&a).writer().view().col(), 0, "on the bullet");
+    assert_eq!(query::docs(&a).writer().reader().col(), 0, "on the bullet");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -951,9 +955,9 @@ async fn a_cursor_on_the_indent_of_a_wrapped_item_keeps_its_word() {
     });
     a.send(Msg::Tick);
     let next = |a: &Driver| {
-        rows(a)[query::docs(a).writer().view().row()]
+        rows(a)[query::docs(a).writer().reader().row()]
             .chars()
-            .skip(query::docs(a).writer().view().col())
+            .skip(query::docs(a).writer().reader().col())
             .skip_while(|c| !c.is_alphanumeric())
             .take_while(|c| *c != ' ')
             .collect::<String>()
@@ -1007,7 +1011,7 @@ async fn the_other_end_on_a_bullet_goes_with_its_item() {
     });
     let anchor = query::docs(&a)
         .writer()
-        .view()
+        .reader()
         .anchor()
         .expect("the selection stays");
     assert!(
@@ -1352,9 +1356,9 @@ async fn an_open_at_a_line_renders_no_rows_on_the_loop() {
         Some(&root.join("other/b.md"))
     );
     assert!(
-        query::docs(&a).writer().view().row() > 20,
+        query::docs(&a).writer().reader().row() > 20,
         "the cursor at the line: {}",
-        query::docs(&a).writer().view().row()
+        query::docs(&a).writer().reader().row()
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -1588,7 +1592,7 @@ async fn a_new_width_while_a_document_loads_asks_for_a_new_wrap() {
 /// width `narrow`, in the document `A`.
 fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: usize) {
     let shown = fit::shown(a, editor::Pass::Front).text.to_vec();
-    let row = query::docs(a).writer().view().row();
+    let row = query::docs(a).writer().reader().row();
     key(a, KeyCode::Down);
     assert_eq!(
         query::docs(a).library_view().current,
@@ -1596,11 +1600,11 @@ fn the_cursor_moves_on_the_rows_that_show(a: &mut Driver, root: &Path, narrow: u
         "the answer of the old wrap does not open it"
     );
     assert_eq!(
-        query::docs(a).writer().view().row(),
+        query::docs(a).writer().reader().row(),
         row + 1,
         "the cursor moves on the rows that show"
     );
-    let scroll = query::docs(a).writer().view().scroll();
+    let scroll = query::docs(a).writer().reader().scroll();
     assert!(
         shown[scroll..(scroll + 20).min(shown.len())]
             .iter()
@@ -1820,7 +1824,7 @@ async fn an_open_fence_parses_only_the_visible_part() {
             "page {page}: the blocks that come into the screen and the margin: {made}"
         );
         let (scroll, d) = (
-            query::docs(&a).writer().view().scroll(),
+            query::docs(&a).writer().reader().scroll(),
             query::docs(&a).writer().document().expect("the model"),
         );
         let body = scroll.saturating_sub(d.head_rows())..scroll + 50 - d.head_rows();
@@ -1991,7 +1995,7 @@ async fn write_mode_renders_and_reads_only_the_window() {
         .editor_area()
         .expect("write mode shows");
     let plan = ui::write_plan(&a, editor::Pass::Front, area);
-    let y = usize::from(plan.col.y) + plan.vrow - query::docs(&a).writer().view().scroll();
+    let y = usize::from(plan.col.y) + plan.vrow - query::docs(&a).writer().reader().scroll();
     assert!(
         screen[y].contains(&line),
         "the typed text on the row of the cursor {y}: {screen:#?}"
@@ -2248,7 +2252,7 @@ fn write_screen_is_whole(a: &mut Driver, when: &str) {
     let (rows, words, line_rows) = whole_write(a, usize::from(plan.col.width));
     let (head, scroll, height) = (
         plan.shown.head.len(),
-        query::docs(a).writer().view().scroll(),
+        query::docs(a).writer().reader().scroll(),
         usize::from(plan.col.height),
     );
     let cursor = query::docs(a).writer().editor().row;
@@ -2646,7 +2650,7 @@ fn whole_read(a: &Driver, body: &str) -> markdown::Kept {
 fn screen_is_whole(a: &mut Driver, whole: &markdown::Kept, when: &str) {
     draw(a, 80, 50);
     let d = query::docs(a).writer().document().expect("the model");
-    let (scroll, head) = (query::docs(a).writer().view().scroll(), d.head_rows());
+    let (scroll, head) = (query::docs(a).writer().reader().scroll(), d.head_rows());
     let body = scroll.saturating_sub(head)..(scroll + 40).saturating_sub(head);
     assert!(
         d.kept().current_in(body.clone()),

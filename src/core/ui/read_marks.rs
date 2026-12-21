@@ -5,7 +5,7 @@ use super::{
     UnicodeWidthStr, confusing, cursor_line, delta, paint, paint_marks, tint,
 };
 use crate::core::app::SPEC_BUTTON;
-use crate::core::editor::Reader;
+use crate::core::editor::Screen;
 use crate::text::boxtable::Range;
 
 /// The selection in a table (PANES-34), with the first row of the rows that it is of and those
@@ -13,10 +13,10 @@ use crate::text::boxtable::Range;
 pub(super) type InTable = (Range, usize, Vec<String>);
 
 /// The rows of the screen from the window `shown`, `h` rows from `scroll` in a column `w` wide:
-/// the confusing rows `marks` tinted, and with the reader `view` of the pane in focus, its cursor
+/// the confusing rows `marks` tinted, and with the view `view` of the editor in focus, its cursor
 /// line, the occurrences and the selection over them (DOC-10).
 pub(super) fn screen_rows(
-    view: Option<&Reader>,
+    view: Option<Screen>,
     shown: &ReadShown,
     t: &Theme,
     (scroll, h, w): (usize, usize, usize),
@@ -44,7 +44,7 @@ pub(super) fn screen_rows(
 /// The cursor line, the occurrences of the name under the cursor (NAV-28) and the selection over
 /// them on one row; `table` is the selection in a table (PANES-34).
 fn mark_row(
-    view: &Reader,
+    view: Screen,
     shown: &ReadShown,
     t: &Theme,
     i: usize,
@@ -52,7 +52,7 @@ fn mark_row(
     width: usize,
     (table, occurrences): (Option<&InTable>, &[Mark]),
 ) -> Line<'static> {
-    let l = if i == view.row() {
+    let l = if i == view.row {
         tint(l, cursor_line(t), width)
     } else {
         l
@@ -64,7 +64,7 @@ fn mark_row(
             None => l,
         };
     }
-    match view.selection() {
+    match view.selection {
         Some(((r1, c1), (r2, c2))) if i >= r1 && i <= r2 => {
             let n = shown.text_of(i).trim_end().chars().count();
             let from = if i == r1 { c1 } else { 0 };

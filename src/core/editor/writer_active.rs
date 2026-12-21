@@ -49,9 +49,9 @@ impl Writer {
         }
     }
 
-    /// The view of the active editor: the cursor, the selection and the scroll.
-    pub fn view(&self) -> &Reader {
-        self.seen(Pass::Front).view()
+    /// The reader of the active editor: the cursor, the selection and the scroll.
+    pub fn reader(&self) -> &Reader {
+        self.seen(Pass::Front).reader()
     }
 
     pub(in crate::core::editor) fn view_mut(&mut self) -> &mut Reader {

@@ -30,7 +30,7 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
             seen.document()
         };
         if let Some(d) = document {
-            out.extend(asks(d.kept(), near(seen.view().scroll())));
+            out.extend(asks(d.kept(), near(seen.reader().scroll())));
         }
     }
     if let Some((kept, line)) = app.docs.find_view().preview.and_then(|p| p.rows) {

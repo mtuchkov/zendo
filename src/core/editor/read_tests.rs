@@ -23,15 +23,15 @@ fn writer_of(lines: &[&str]) -> Writer {
 fn the_read_view_moves_by_its_messages() {
     let mut w = writer_of(&["one two", "", "three"]);
     update(&mut w, Msg::MoveRows { by: 1 }, testing::now().instant);
-    assert_eq!(w.view().cursor().0, 1);
+    assert_eq!(w.reader().cursor().0, 1);
     update(&mut w, Msg::Place { row: 0, col: 0 }, testing::now().instant);
     update(&mut w, Msg::Select, testing::now().instant);
     update(&mut w, Msg::MoveCol { right: true }, testing::now().instant);
-    assert_eq!((w.view().cursor(), w.view().anchor()), ((0, 1), Some((0, 0))));
+    assert_eq!((w.reader().cursor(), w.reader().anchor()), ((0, 1), Some((0, 0))));
     let out = update(&mut w, Msg::MoveWord { right: true }, testing::now().instant);
     assert!(matches!(out[..], [Out::Steps(n)] if n == 3), "the chars to the next word count: {out:?}");
     update(&mut w, Msg::Unselect, testing::now().instant);
-    assert_eq!(w.view().anchor(), None);
+    assert_eq!(w.reader().anchor(), None);
 }
 
 // DOC-4: a selection that starts at the cursor starts at the place of the cursor in the text too.
@@ -42,9 +42,9 @@ fn a_selection_starts_at_the_place_of_the_cursor() {
     let at = TextPlace::at("/r/a.md".into(), 1, (5, 7));
     update(&mut w, Msg::Remember(at), testing::now().instant);
     update(&mut w, Msg::ToggleSelect, testing::now().instant);
-    assert_eq!(w.view().at().and_then(|at| at.anchor), Some((5, 7)), "the other end at the place of the cursor");
+    assert_eq!(w.reader().at().and_then(|at| at.anchor), Some((5, 7)), "the other end at the place of the cursor");
     update(&mut w, Msg::ToggleSelect, testing::now().instant);
-    assert_eq!(w.view().at().and_then(|at| at.anchor), None, "no other end");
+    assert_eq!(w.reader().at().and_then(|at| at.anchor), None, "no other end");
 }
 
 /// A writer on the code file `/r/a.rs` of three lines, with the author row of the annotation of
@@ -97,7 +97,7 @@ fn the_read_view_takes_the_time_of_its_update() {
     let press = |w: &mut Writer, at: Instant| {
         update(w, Msg::MoveCol { right: true }, at);
         update(w, Msg::SoftStop { act: "select_right", before: (4, 8) }, at);
-        w.view().cursor()
+        w.reader().cursor()
     };
     let start = |w: &mut Writer| {
         update(w, Msg::Place { row: 4, col: 4 }, t0);

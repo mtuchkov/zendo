@@ -28,7 +28,7 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
     let (Some(text), Some(pane), Some(line)) = (
         text,
         pane,
-        jumps::landing(app).filter(|_| query::docs(app).writer().seen(pass).mode() == Mode::Read),
+        jumps::landing(app).filter(|_| query::docs(app).writer().view(pass).mode == Mode::Read),
     ) else {
         return;
     };
@@ -39,7 +39,7 @@ pub(crate) fn draw_back(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme) {
         return;
     };
     let Some(dy) = row
-        .checked_sub(query::docs(app).writer().seen(pass).view().scroll())
+        .checked_sub(query::docs(app).writer().view(pass).scroll)
         .filter(|dy| *dy < text.height as usize)
     else {
         return;

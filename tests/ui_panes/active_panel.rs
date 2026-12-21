@@ -90,7 +90,7 @@ fn state(a: &Driver) -> String {
         query::focus(a),
         query::docs(a).writer().mode(),
         query::docs(a).writer().editor().text(),
-        query::docs(a).writer().view().cursor(),
+        query::docs(a).writer().reader().cursor(),
         query::docs(a).tree_view().sel,
         query::docs(a).library_view().current
     )
@@ -431,7 +431,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
     a.open_file(root.join(A));
     key(&mut a, KeyCode::Char('t'));
     draw(&mut a, 140, 30);
-    let before = query::docs(&a).writer().view().cursor();
+    let before = query::docs(&a).writer().reader().cursor();
     for kind in [
         MouseEventKind::Down(MouseButton::Left),
         MouseEventKind::Up(MouseButton::Left),
@@ -444,7 +444,7 @@ async fn the_note_behind_the_theme_picker_takes_no_click() {
         });
     }
     assert_eq!(
-        query::docs(&a).writer().view().cursor(),
+        query::docs(&a).writer().reader().cursor(),
         before,
         "the read cursor stays"
     );

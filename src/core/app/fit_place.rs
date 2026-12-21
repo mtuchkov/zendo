@@ -15,7 +15,7 @@ pub(super) fn keep_text_place(app: &mut App, cmds: &mut Commands, pass: Pass, sh
     // The lines as they are: no list of them is made for a key (BUDGET-1).
     let lines = ui::doc_lines(app, pass, &note);
     let src: &[String] = &lines;
-    let view = app.docs.writer().seen(pass).view();
+    let view = app.docs.writer().seen(pass).reader();
     // A render of a window that left the rows of the cursor and of the other end as they were
     // keeps their places: the map from a row to the text and back is not the same on each row.
     let above = |row: usize| shown.kept.is_some_and(|(key, from)| view.at().is_some_and(|at| at.key == key) && row < from);

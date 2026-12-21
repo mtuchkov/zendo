@@ -293,7 +293,7 @@ async fn the_way_back_survives_a_new_width() {
     click(&mut a, "the assignment", 3, KeyModifiers::CONTROL);
     let at = |a: &mut App, w: u16| {
         draw(a, w, 30);
-        fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().view().row()]
+        fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
             .trim()
             .to_string()
     };

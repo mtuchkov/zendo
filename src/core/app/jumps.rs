@@ -25,7 +25,7 @@ pub(crate) fn shows(app: &App, p: &Path) -> bool {
 /// The place of the read cursor in the open document: the place that a move leaves (HIST-2).
 pub(crate) fn here(app: &App) -> Option<LastDoc> {
     let path = open_key(app)?;
-    let (view, open) = (app.docs.writer().view(), app.docs.library_view().current);
+    let (view, open) = (app.docs.writer().reader(), app.docs.library_view().current);
     // The place is in the text: it leads to the same line at each width (DOC-4).
     let text = view
         .at()

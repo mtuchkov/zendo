@@ -111,7 +111,7 @@ pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
         ..LastDoc::default()
     });
     if app.docs.writer().mode() == Mode::Read {
-        let (view, open) = (app.docs.writer().view(), app.docs.library_view().current);
+        let (view, open) = (app.docs.writer().reader(), app.docs.library_view().current);
         (doc.scroll, doc.row, doc.col) = (view.scroll(), view.row(), view.col());
         // The place in the text, as the last document of a session has it (DOC-4).
         doc.text = view

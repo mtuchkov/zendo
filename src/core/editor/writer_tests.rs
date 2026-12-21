@@ -54,10 +54,10 @@ fn the_float_is_the_active_editor_while_it_is_open() {
     w.start_on("behind", "/r/a.md".into());
     w.view_mut().place(0, 3);
     w.open_float(Float::new(chrono::Local::now(), None));
-    assert_eq!((w.editor().text().as_str(), w.path(), w.view().cursor()), (NEW_NOTE, None, (0, 0)));
+    assert_eq!((w.editor().text().as_str(), w.path(), w.reader().cursor()), (NEW_NOTE, None, (0, 0)));
     w.editor_mut().type_str("New");
     assert!(w.take_float().is_some_and(|float| float.draft.editor.text().contains("New")));
-    assert_eq!((w.editor().text().as_str(), w.file(), w.view().cursor()), ("behind", Some(Path::new("/r/a.md")), (0, 3)));
+    assert_eq!((w.editor().text().as_str(), w.file(), w.reader().cursor()), ("behind", Some(Path::new("/r/a.md")), (0, 3)));
     assert!(w.float().is_none() && w.take_float().is_none());
 }
 
@@ -122,9 +122,9 @@ fn the_places_of_comments_keep_the_top_row() {
     let comments = |path: &str, version: Option<u64>| Msg::Comments(Box::new(Comments { path: path.into(), version, lines: one(45..58), rows: 40..100 }));
     update(&mut w, comments("/r/a.rs", version.map(|v| v + 1)), testing::now());
     update(&mut w, comments("/r/b.rs", version), testing::now());
-    assert_eq!((w.view().scroll(), text(&w, 45).as_deref().map(|t| t.starts_with("///"))), (top, Some(true)), "nothing changed");
+    assert_eq!((w.reader().scroll(), text(&w, 45).as_deref().map(|t| t.starts_with("///"))), (top, Some(true)), "nothing changed");
     update(&mut w, comments("/r/a.rs", version), testing::now());
-    assert_ne!(w.view().scroll(), top, "the rows above the screen moved");
-    assert_eq!(text(&w, w.view().scroll()), before, "the top row keeps its text");
-    assert_eq!(text(&w, w.view().row()).as_deref(), Some("let x62 = 62;"), "the cursor keeps its line");
+    assert_ne!(w.reader().scroll(), top, "the rows above the screen moved");
+    assert_eq!(text(&w, w.reader().scroll()), before, "the top row keeps its text");
+    assert_eq!(text(&w, w.reader().row()).as_deref(), Some("let x62 = 62;"), "the cursor keeps its line");
 }

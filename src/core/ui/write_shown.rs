@@ -94,7 +94,7 @@ pub(super) fn write_shown(
         .written_document()
         .filter(|d| d.key() == write_key(app, pass, w));
     let (scroll, height) = (
-        query::docs(app).writer().seen(pass).view().scroll(),
+        query::docs(app).writer().view(pass).scroll,
         usize::from(col.height),
     );
     let found = model.and_then(|d| Some((d.kept(), d.live().filter(|l| (l.cursor, l.raw) == at)?)));

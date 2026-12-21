@@ -8,7 +8,7 @@ use crate::text::select;
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
 pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) -> bool {
-    let at = app.docs.writer().view().scroll() + dy;
+    let at = app.docs.writer().reader().scroll() + dy;
     if app.docs.writer().mode() == Mode::Write {
         return click_task_in_write(app, cmds, at, dx);
     }

@@ -83,7 +83,7 @@ async fn slash_on_a_selection_keeps_its_line_breaks() {
     assert_eq!(
         (
             query::docs(&a).writer().mode(),
-            query::docs(&a).writer().view().row()
+            query::docs(&a).writer().reader().row()
         ),
         (Mode::Read, one),
         "enter opens the file at the match"

@@ -171,7 +171,7 @@ async fn a_click_on_the_file_of_a_step_opens_it() {
         "the file opened"
     );
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         fit::shown(&a, editor::Pass::Front).rows[4],
         "at the row of its line 5"
     );
@@ -287,7 +287,7 @@ async fn a_step_past_the_end_shows_its_output_in_the_chip_window() {
         .last()
         .expect("rows");
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         last,
         "at the row of the last line"
     );
@@ -463,7 +463,7 @@ async fn the_wheel_and_the_keys_move_by_the_rows_on_the_screen() {
 async fn a_step_at_a_line_of_its_file_opens_no_window() {
     let (root, a) = click_a_step_at("inter-at-line", 5, &["kept one"]);
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         fit::shown(&a, editor::Pass::Front).rows[4],
         "at the row of its line 5"
     );

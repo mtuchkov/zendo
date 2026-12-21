@@ -174,7 +174,7 @@ async fn esc_saves_the_float_and_restores_the_screen() {
     a.reader(read::Msg::Place { row: 10, col: 0 });
     a.reader(read::Msg::Select);
     a.reader(read::Msg::Place { row: 12, col: 0 });
-    let scroll = query::docs(&a).writer().view().scroll();
+    let scroll = query::docs(&a).writer().reader().scroll();
     alt(&mut a, 'n');
     typ(&mut a, "A line of text.");
     title(&mut a, "Tea");
@@ -208,9 +208,9 @@ async fn esc_saves_the_float_and_restores_the_screen() {
         (
             query::docs(&a).writer().mode(),
             query::focus(&a),
-            query::docs(&a).writer().view().row(),
-            query::docs(&a).writer().view().anchor(),
-            query::docs(&a).writer().view().scroll()
+            query::docs(&a).writer().reader().row(),
+            query::docs(&a).writer().reader().anchor(),
+            query::docs(&a).writer().reader().scroll()
         ),
         (Mode::Read, Focus::Note, 12, Some((10, 0)), scroll)
     );
@@ -1154,7 +1154,7 @@ async fn place_applies_at_close(off: Option<String>) {
     }
     draw(&mut a, 140, 40);
     assert!(
-        query::docs(&a).writer().view().scroll() > 0,
+        query::docs(&a).writer().reader().scroll() > 0,
         "the note pane scrolled first"
     );
     alt(&mut a, 'n');
@@ -1168,8 +1168,8 @@ async fn place_applies_at_close(off: Option<String>) {
     let line_1 = fit::shown(&a, editor::Pass::Front).rows[0];
     assert_eq!(
         (
-            query::docs(&a).writer().view().scroll(),
-            query::docs(&a).writer().view().cursor().0
+            query::docs(&a).writer().reader().scroll(),
+            query::docs(&a).writer().reader().cursor().0
         ),
         (0, line_1),
         "the place of the step applied: the row of its line 1"
@@ -1446,18 +1446,18 @@ fn model_stamp(app: &core_app::App) -> String {
         w.path().cloned(),
         w.editor().text(),
         (w.editor().row, w.editor().col),
-        w.view().scroll(),
-        w.view().cursor(),
-        w.view().anchor(),
+        w.reader().scroll(),
+        w.reader().cursor(),
+        w.reader().anchor(),
     );
     let behind = (
         pane.mode(),
         pane.path().cloned(),
         pane.editor().text(),
         (pane.editor().row, pane.editor().col),
-        pane.view().scroll(),
-        pane.view().cursor(),
-        pane.view().anchor(),
+        pane.reader().scroll(),
+        pane.reader().cursor(),
+        pane.reader().anchor(),
     );
     format!(
         "{:?}",
@@ -1493,7 +1493,7 @@ async fn the_fit_corrects_the_note_pane_behind_a_float() {
     typ(&mut a, "a float");
     draw(&mut a, 160, 40);
     let pane = |app: &App| {
-        let view = query::docs(app).writer().seen(Pass::Screen).view();
+        let view = query::docs(app).writer().seen(Pass::Screen).reader();
         (view.scroll(), view.cursor())
     };
     assert_eq!(
@@ -1506,7 +1506,7 @@ async fn the_fit_corrects_the_note_pane_behind_a_float() {
     draw(&mut a, 100, 12);
     assert!(
         query::docs(&a).writer().float().is_some()
-            && query::docs(&a).writer().view().scroll() != pane(&a).0,
+            && query::docs(&a).writer().reader().scroll() != pane(&a).0,
         "the float has a scroll of its own"
     );
     assert_ne!(pane(&plain), before, "the new size moves the note pane");
