@@ -11,7 +11,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1055
+graph_cross_edges = 1052
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -61,10 +61,10 @@ graph_split_structs = 61
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 708
+graph_foreign_reads = 707
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
-# lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
+# lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
 # text::clipboard and mcp (CORE-1). Phase 3 of the structural refactor drove it to 0.
 # A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
 graph_core_to_io = 0

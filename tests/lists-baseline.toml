@@ -18,7 +18,7 @@
 "src/runtime/perform_forks.rs" = { programs = ["git"], reason = "changes that are not committed, before a fork closes or a new thread starts", by_design = "2026-11-20" }
 "src/board/mod.rs" = { programs = ["git"], reason = "the main checkout of a worktree, for the board", by_design = "2026-11-20" }
 "src/board/tools_posts.rs" = { programs = ["git"], reason = "the branch of a session", by_design = "2026-11-20" }
-"src/music/output.rs" = { programs = ["paplay", "aplay", "pw-cat"], reason = "the sound of the music on Linux", by_design = "2026-11-20" }
+"src/runtime/music/output.rs" = { programs = ["paplay", "aplay", "pw-cat"], reason = "the sound of the music on Linux", by_design = "2026-11-20" }
 "src/session/pty.rs" = { programs = [], reason = "Claude Code, Codex and the shell of the user in a terminal of zendo", by_design = "2026-11-20" }
 "src/setup/doctor/mod.rs" = { programs = [], reason = "the helper `run` of the checks; its callers name the programs", by_design = "2026-11-20" }
 "src/setup/doctor/agent_checks.rs" = { programs = ["node", "npm", "claude"], reason = "the checks of the agent", by_design = "2026-11-20" }

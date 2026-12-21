@@ -525,7 +525,7 @@ impl<'ast> Visit<'ast> for Waiting {
     fn visit_field(&mut self, field: &'ast syn::Field) {
         // A command in any type of the field: a list, a queue, an option, a tuple.
         let mut names = CommandTypes {
-            in_music: self.path.starts_with("src/music"),
+            in_music: self.path.starts_with("src/runtime/music"),
             found: false,
         };
         names.visit_type(&field.ty);
@@ -548,7 +548,7 @@ impl<'ast> Visit<'ast> for Waiting {
 }
 
 /// A type that names a command of the runtime, or an ask of the board or the music (`Ask` alone
-/// in `src/music`, else `music::Ask`; the `Ask` of the agent is a question, no command).
+/// in `src/runtime/music`, else `music::Ask`; the `Ask` of the agent is a question, no command).
 struct CommandTypes {
     in_music: bool,
     found: bool,
@@ -569,7 +569,7 @@ impl<'ast> Visit<'ast> for CommandTypes {
 // no field holds a list of commands, and no function takes them out of the model.
 #[test]
 fn the_model_holds_no_command() {
-    let found: Vec<String> = code(&["src/core", "src/music"])
+    let found: Vec<String> = code(&["src/core", "src/runtime/music"])
         .iter()
         .flat_map(|(path, text)| {
             let mut waiting = Waiting {

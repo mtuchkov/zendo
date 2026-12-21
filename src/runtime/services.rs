@@ -11,6 +11,7 @@ use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::find::Worker;
+use super::music::Speaker;
 use super::sink::Sink;
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
@@ -23,7 +24,7 @@ use crate::core::{agent as core_agent, app, docs, find, link, music as core_musi
 use crate::session::Gate;
 use crate::session::{Resume, Sessions};
 use crate::text::terminal::shell as shell_slot;
-use crate::{agent as crate_agent, music as crate_music, telemetry};
+use crate::{agent as crate_agent, telemetry};
 use std::{fs, io};
 
 pub struct Services {
@@ -47,7 +48,7 @@ pub struct Services {
     /// (USAGE-1, TELEM-12).
     pub telemetry: telemetry::Telemetry,
     /// The speaker of the lofi music, with its audio thread.
-    speaker: crate_music::Speaker,
+    speaker: Speaker,
     /// The language servers of the checkouts (ADR 0037).
     servers: super::lsp_servers::Servers,
     /// The folder of the locks of the reads of the settings (FIND-57).
@@ -59,7 +60,7 @@ impl Services {
     pub fn new(queue: UnboundedSender<Msg>, locks: PathBuf) -> Self {
         // The speaker tells the core each change of its output by itself (LOFI-3, ASYNC-1).
         let told = Sink::new(&queue);
-        let speaker = crate_music::Speaker::telling(Arc::new(move |open| {
+        let speaker = Speaker::telling(Arc::new(move |open| {
             told.send(core_music::Msg::Output(open));
         }));
         // The terminals tell their changes with the wake of the services (ASYNC-1).

@@ -81,7 +81,7 @@ const BASELINE: &str = "tests/graph-baseline.toml";
 /// the user, `repo` reads the files of git, `test_folder` makes and locks the folders of the tests,
 /// `text::clipboard` runs the programs of the clipboard, and `mcp` serves the tools of the agent on
 /// its streams. The rest of `text` does no IO (`core_source.rs` checks it).
-const IO: [&str; 15] = [
+const IO: [&str; 14] = [
     "runtime",
     "docs",
     "lsp",
@@ -89,7 +89,6 @@ const IO: [&str; 15] = [
     "setup",
     "session",
     "board",
-    "music",
     "procs",
     "telemetry",
     "atomic",
