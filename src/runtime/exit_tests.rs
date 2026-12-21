@@ -1210,16 +1210,23 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
     // WRITE-7, FAIL-2 (B4B-141, B4B-140): three chained moves and a save of the last name; the
     // first move ended before the way out. The way out has time left: it does the move that its
     // drain releases, then the save that the answer of that move releases, in a second round.
-    let root = test_folder::temp("zendo-way-out-late-moves");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
-    held_moves_answered(&mut app, &executor, &mut answers, 1).await;
-    let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-    drop(executor);
-    let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
-    let _ = fs::remove_dir_all(&root);
-    assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
-    assert_eq!(given, None);
+    // Both rounds share the time limit of the way out: a run over it runs again (AGENTS.md, Tests).
+    within_three_runs(|| async {
+        let root = test_folder::temp("zendo-way-out-late-moves");
+        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
+        held_moves_answered(&mut app, &executor, &mut answers, 1).await;
+        let mut given = None;
+        let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+        drop(executor);
+        let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
+        let _ = fs::remove_dir_all(&root);
+        if let Some(said) = given {
+            return Err(format!("the limit of the way out ran out: {said}"));
+        }
+        assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
+        Ok(())
+    })
+    .await;
 }
 
 /// The answers that come, until `left` moves are held: the moves that the answers release go to
