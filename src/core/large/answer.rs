@@ -11,7 +11,7 @@ use std::mem;
 
 impl super::Large {
     /// An answer of the runtime for this document; an answer for another one is dropped.
-    pub fn update(&mut self, msg: News) -> Vec<Out> {
+    pub(super) fn update(&mut self, msg: News) -> Vec<Out> {
         if msg.doc() != self.doc {
             return Vec::new();
         }

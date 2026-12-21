@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use super::view::View;
 use super::{Move, Step};
 use super::steps::{dropped, saved_words, settled};
-use super::{Large, News, Out, Row, Saved, Writing};
+use super::{Large, News, Out, Saved, Writing};
 use crate::core::shared::large_draw::Draw;
 use crate::text::windows::Shape;
 
@@ -70,7 +70,9 @@ impl LargeDocs {
         (doc, cmds)
     }
 
-    pub fn get(&self, doc: u64) -> Option<&Large> {
+    /// The owner of the document `doc`: the unit tests read it.
+    #[cfg(test)]
+    pub(crate) fn get(&self, doc: u64) -> Option<&Large> {
         self.owners.get(&doc)
     }
 
@@ -120,14 +122,17 @@ impl LargeDocs {
         }
     }
 
-    /// The read view of the large document that the note pane shows.
-    pub fn shown(&self) -> Option<&View> {
+    /// The read view of the large document that the note pane shows: the unit tests read it.
+    #[cfg(test)]
+    pub(crate) fn shown(&self) -> Option<&View> {
         self.view.as_ref()
     }
 
     /// What the screen draws of the view in `height` lines, as plain data (VIEW-1): the rows from
     /// its top, the line of its cursor, the words of the last failure of its owner, and the caret
-    /// of write mode; no rows while no view shows.
+    /// of write mode; no rows while no view shows. A view always has its owner: `view` opens them
+    /// together and `hide` closes them together, and only the unit tests send `Msg::Close` for the
+    /// document of the view.
     pub fn draw(&self, height: usize) -> Draw {
         let Some((view, owner)) = self.view.as_ref().and_then(|view| Some((view, self.owners.get(&view.doc())?))) else { return Draw::default() };
         let rows = owner.rows(view.top()..view.top() + height);
@@ -136,8 +141,9 @@ impl LargeDocs {
     }
 
     /// The rows of the `height` lines of the view from its top, with the words of the last
-    /// failure of its owner.
-    pub fn rows(&self, height: usize) -> Option<(Vec<Row>, Option<&str>)> {
+    /// failure of its owner: the unit tests read them.
+    #[cfg(test)]
+    pub(crate) fn rows(&self, height: usize) -> Option<(Vec<super::Row>, Option<&str>)> {
         let view = self.view.as_ref()?;
         let owner = self.owners.get(&view.doc())?;
         Some((owner.rows(view.top()..view.top() + height), owner.failed()))
@@ -234,8 +240,16 @@ impl LargeDocs {
     }
 
     /// The write mode of the document of the view, while it has one.
-    pub fn writing(&self) -> Option<&Writing> {
-        self.owners.get(&self.view.as_ref()?.doc())?.writing()
+    #[cfg(not(test))]
+    pub(super) fn writing(&self) -> Option<&Writing> {
+        self.shown_owner()?.writing()
+    }
+
+    /// The write mode of the document of the view, while it has one: the unit tests of the root
+    /// and of the runtime read its draft too.
+    #[cfg(test)]
+    pub(crate) fn writing(&self) -> Option<&Writing> {
+        self.shown_owner()?.writing()
     }
 
     /// Write mode is on in the document of the view.
@@ -250,7 +264,7 @@ impl LargeDocs {
     }
 
     /// The owner of the document of the view.
-    pub fn shown_owner(&self) -> Option<&Large> {
+    pub(super) fn shown_owner(&self) -> Option<&Large> {
         self.owners.get(&self.view.as_ref()?.doc())
     }
 

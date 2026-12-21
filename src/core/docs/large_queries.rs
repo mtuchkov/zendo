@@ -8,7 +8,7 @@ impl Docs {
     /// A read view of a large document is open, also when the note pane shows another document
     /// already: the view then closes at the next fit.
     pub fn large_open(&self) -> bool {
-        self.large.view_path().is_some()
+        self.large.viewing()
     }
 
     /// A view of a large document is open, and the note pane shows another document: the view
@@ -19,9 +19,9 @@ impl Docs {
 
     /// The note pane shows a large document: the read view is of the current document.
     pub fn large_shows(&self) -> bool {
-        self.large
-            .view_path()
-            .is_some_and(|path| self.library.current() == Some(&path))
+        self.library
+            .current()
+            .is_some_and(|path| self.large.shows(path))
     }
 
     /// Write mode is on in the large document that the note pane shows (DOC-32).

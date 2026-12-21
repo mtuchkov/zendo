@@ -280,7 +280,7 @@ fn a_cancelled_read_stops() {
     );
 }
 
-// A6b draft (read off the loop), A6W-27, COMP-6: `Cmd::Large` goes through the commands of the
+// A6b draft (read off the loop), A6W-27, COMP-6: `docs::Cmd::Large` goes through the commands of the
 // runtime (`perform`) and answers with its document, its ticket and its read, in the message of
 // the docs group, which gives it to the large documents.
 #[test]

@@ -7,6 +7,7 @@ use crate::core::shared::{BaseHash, Visible};
 use crate::core::shared::note::Note;
 use std::path::{Path, PathBuf};
 use crate::testing;
+use crate::core::large::Cmd as LargeCmd;
 use crate::core::{app, conflicts, docs, editor, find, library, logs, shared as core_shared, tree as core_tree, work, writes};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, TreePlain, WorkPlain};
 use crate::core::editor::{Annotated, Annotation, DocumentChange, read};
@@ -779,6 +780,65 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
     assert!(TreePlain::try_from(core_tree::Msg::ShowView(docs_tree::View::Notes)).is_ok());
     assert!(WorkPlain::try_from(work::Msg::Fit(3)).is_err(), "a fit comes from the core");
     assert!(FindPlain::try_from(find::Msg::Symbols(Vec::new())).is_err(), "symbols come from a server");
+}
+
+// COMP-3, WRITE-7, WRITE-34: a save of a large document that did not write is told by the group as
+// its own out-messages: the words for the status line, and that zendo stays open once.
+#[test]
+fn a_save_that_did_not_write_is_told_as_words_and_a_stay_by_the_group() {
+    use crate::core::large;
+    let at = testing::now();
+    let (mut d, doc, ticket, path) = saving_large(at);
+    let failed = large::News::Saved { doc, ticket, path, answer: Err("the disk is full".into()) };
+    let outs = d.update(Msg::News(News::Large(failed)), at);
+    assert!(outs.iter().any(|out| matches!(out, Out::Flash(words) if words == "big.md: not saved: the disk is full")), "{outs:?}");
+    assert!(outs.iter().any(|out| matches!(out, Out::Stays)), "{outs:?}");
+}
+
+/// The group with the large document `/r/big.md` open in the note pane and in its read view, 10
+/// lines high, and the scan of its view.
+fn large_shown() -> (Docs, LargeCmd) {
+    use crate::core::large;
+    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), testing::now());
+    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
+    let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else { panic!("an open: {asked:?}") };
+    d.update(Msg::News(News::Library(library::News::LargeOpened { ticket: *ticket, path: path.clone(), budget: 1024 })), at);
+    let shape = windows::Shape { budget: 1024, margin: 4 };
+    let view = d.update(Msg::Large(large::Msg::View { path, shape, height: 10 }), at);
+    let [Out::Do(super::Cmd::Large(scan @ large::Cmd::Index { .. }))] = &view[..] else { panic!("one scan: {view:?}") };
+    assert!(d.large_shows(), "the note pane shows the large document");
+    (d, scan.clone())
+}
+
+/// The answer of the scan `ask` of a file of `lines` lines.
+fn large_scanned(ask: &LargeCmd, lines: usize) -> Msg {
+    use crate::core::large;
+    let large::Cmd::Index { doc, ticket, .. } = ask.clone() else { panic!("not a scan: {ask:?}") };
+    let mut index = LineIndex::new(64);
+    index.push("line\n".repeat(lines).as_bytes());
+    let scan = Box::new(large::Scan { index, ..large::Scan::default() });
+    Msg::News(News::Large(large::News::Indexed { doc, ticket, answer: Ok(scan), grown: false, more: false }))
+}
+
+// COMP-3, A6W-120: the view of a large document went to the line of a place of an open that a
+// later scan counted: the group tells it as its own out-message, and the root takes away the words
+// that the file has no such line.
+#[test]
+fn a_place_that_a_later_scan_counted_is_told_by_the_group() {
+    use crate::core::large;
+    use crate::core::shared::large_doc::Move;
+    let (mut d, scan) = large_shown();
+    let at = testing::now();
+    d.update(large_scanned(&scan, 7), at);
+    d.update(Msg::Large(large::Msg::Move { by: Move::To { top: None, row: 50 }, height: 10 }), at);
+    let touched = d.update(Msg::Large(large::Msg::Touched), at);
+    let again = touched.iter().find_map(|out| match out {
+        Out::Do(super::Cmd::Large(ask @ large::Cmd::Index { .. })) => Some(ask),
+        _ => None,
+    });
+    d.update(large_scanned(again.expect("a scan"), 100), at);
+    let fit = d.update(Msg::Large(large::Msg::Fit { height: 10 }), at);
+    assert!(fit.iter().any(|out| matches!(out, Out::Reached(50))), "{fit:?}");
 }
 
 // COMP-3, COMP-7: a view of a large document that the note pane left (the library shows another

@@ -1,9 +1,11 @@
 use super::{Cmd, SafeCmd};
+use crate::core::large::Cmd as LargeCmd;
 use crate::core::rekey::{Cmd as RekeyCmd, KeyTarget};
-use crate::core::shared::Latest;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::{Latest, Ticket};
 use crate::keys;
 use crate::keys::Pane;
+use std::path::PathBuf;
 
 /// A command of the change of a key, with no layers.
 fn rekey(ask: RekeyCmd) -> Cmd {
@@ -68,6 +70,63 @@ fn a_command_of_a_backup_is_in_order_and_its_question_to_the_light_model_is_not(
         prompt: "why".into(),
     });
     assert!(!Cmd::Docs(explain.clone()).in_order() && explain.with_root());
+}
+
+/// The scan, a read and the save of the large document 1, with the ticket `ticket`.
+fn large_asks(ticket: Ticket) -> [LargeCmd; 3] {
+    use crate::core::large::{Draft, Part, Scan};
+    use crate::text::windows::{Kind, Read};
+    let path = PathBuf::from("/r/big.log");
+    let read = Read {
+        kind: Kind::Head,
+        bytes: 0..8,
+    };
+    [
+        LargeCmd::Index {
+            doc: 1,
+            ticket,
+            path: path.clone(),
+            known: None,
+            held: Vec::new(),
+        },
+        LargeCmd::Read {
+            doc: 1,
+            part: Part::Head,
+            ticket,
+            path: path.clone(),
+            read,
+            check: Box::default(),
+        },
+        LargeCmd::Save {
+            doc: 1,
+            ticket,
+            path,
+            draft: Box::new(Draft::new(&Scan::default())),
+        },
+    ]
+}
+
+// WRITE-1, DOC-31: the save of the edits of a large document goes in the lane of the writes, in
+// order with the writes of the documents; its scan and its reads run beside them.
+#[test]
+fn the_save_of_a_large_document_is_in_order_and_its_scan_and_reads_are_not() {
+    let ticket = Latest::<()>::default().start().0;
+    let [index, read, save] = large_asks(ticket).map(Cmd::docs);
+    assert!(!index.in_order() && !read.in_order() && save.in_order());
+}
+
+// TICKET-7: the scan, a read and the save of a large document name the task of their document and
+// part, which a cancel of the docs group names the same way.
+#[test]
+fn a_command_of_a_large_document_names_the_task_of_its_part() {
+    use crate::core::app::Task;
+    use crate::core::large::Part;
+    let ticket = Latest::<()>::default().start().0;
+    let tasks = large_asks(ticket).map(|ask| Cmd::docs(ask).task());
+    assert_eq!(
+        tasks,
+        [Part::Index, Part::Head, Part::Save].map(|part| Some((Task::Large(1, part), ticket)))
+    );
 }
 
 // WRITE-1, FONT-35: the set of a font writes the file of the recipes in the lane of the writes;

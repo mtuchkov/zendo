@@ -1,13 +1,18 @@
 //! What the parent asks of the large documents: plain facts of the read view and of its owner
 //! (pattern 4 of the TEA guide, COMP-2), so that the parent reads no part of their model.
-use std::path::PathBuf;
+use std::path::Path;
 
 use super::LargeDocs;
 
 impl LargeDocs {
-    /// The file of the read view, while a view is open.
-    pub fn view_path(&self) -> Option<PathBuf> {
-        self.view.as_ref().map(|view| view.path().to_path_buf())
+    /// A read view is open.
+    pub fn viewing(&self) -> bool {
+        self.view.is_some()
+    }
+
+    /// The read view is open on the file `path`.
+    pub fn shows(&self, path: &Path) -> bool {
+        self.view.as_ref().is_some_and(|view| view.path() == path)
     }
 
     /// The lines of the document of the view, once a scan that started after its last open
