@@ -2,11 +2,11 @@
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::{Executor, Perform};
+use crate::atomic::stopped;
 use crate::core::app::{Cmd, Msg};
 use crate::runtime::perform::{Context, perform};
-use crate::runtime::perform_files::stopped;
 
-/// Whether zendo ends by a panic; the executor of the program asks `perform_files::stopped`, a test a
+/// Whether zendo ends by a panic; the executor of the program asks `atomic::stopped`, a test a
 /// function of its own.
 pub(crate) type Stopped = fn() -> bool;
 

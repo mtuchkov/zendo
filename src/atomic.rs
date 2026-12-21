@@ -15,7 +15,8 @@ mod lock;
 mod stop;
 mod update;
 
-pub use in_place::{Locked, alive, in_place, is_backup, stopped};
+pub use in_place::{Locked, in_place, is_backup};
+pub use stop::{alive, stopped};
 pub(crate) use in_place::{Step, disk};
 #[cfg(test)]
 pub(crate) use in_place::backup_of;

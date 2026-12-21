@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use zendo::core::app::{App, Config, info, new, query};
 use zendo::setup::config::{UserConfig, layers, self};
 use zendo::text::zendo_dir;
-use zendo::setup::{answers, codex_trust, doctor, exe, fonts, sync};
+use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state, sync};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -187,7 +187,7 @@ async fn main() -> Result<()> {
     // The path of this binary, before an upgrade replaces it.
     let exe = exe::exe();
     // FAIL-11: a panic adds its report to a file of zendo in the repository.
-    terminal::reports_in_repo(&cfg.root);
+    terminal::Restore::reports_in(state::panic_log(&cfg.root), state::add_report);
     let (mut app, mut start) = open_app(cfg).await?;
 
     let term = ratatui::init();

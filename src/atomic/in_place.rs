@@ -8,17 +8,6 @@ use std::path::{Path, PathBuf};
 use super::{found, name};
 use std::os::unix::fs as unix_fs;
 
-/// zendo ends by a panic: no command and no write starts (FAIL-9).
-pub fn stopped() -> bool {
-    super::stop::stopped()
-}
-
-/// The error of a write, a move or a delete that would start while zendo ends by a panic. A
-/// change of user data that is no write of this module asks it first.
-pub fn alive() -> io::Result<()> {
-    super::stop::alive()
-}
-
 /// A file of the user under the advisory lock of zendo (WRITE-17), for a write in place with a
 /// backup (ADR 0029).
 pub struct Locked {

@@ -61,9 +61,9 @@ digraph app {
   }
   subgraph "cluster_atomic::in_place" {
     label="atomic::in_place";
-    "atomic::in_place::fn" [label="fn", shape=note];
     "atomic::in_place::Locked" [label="Locked"];
     "atomic::in_place::Step" [label="Step"];
+    "atomic::in_place::fn" [label="fn", shape=note];
   }
   subgraph "cluster_atomic::lock" {
     label="atomic::lock";
@@ -2881,8 +2881,8 @@ digraph app {
   }
   subgraph "cluster_runtime::perform" {
     label="runtime::perform";
-    "runtime::perform::fn" [label="fn", shape=note];
     "runtime::perform::Context" [label="Context"];
+    "runtime::perform::fn" [label="fn", shape=note];
   }
   subgraph "cluster_runtime::perform_backup" {
     label="runtime::perform_backup";
@@ -4272,17 +4272,16 @@ digraph app {
   "agent::tool_events::fn" -> "core::shared::agent::tool::ToolInfo" [label="uses"];
   "agent::tool_events::fn" -> "core::shared::agent::Event" [label="uses"];
   "agent::tool_events::Parts" -> "core::shared::agent::tool::ToolState" [label="has"];
-  "atomic::in_place::fn" -> "atomic::in_place::Step" [label="uses"];
-  "atomic::in_place::fn" -> "atomic::lock::fn" [label="uses"];
-  "atomic::in_place::fn" -> "atomic::stop::fn" [label="uses"];
-  "atomic::in_place::fn" -> "atomic::fn" [label="uses"];
-  "atomic::in_place::Locked" -> "atomic::in_place::fn" [label="uses"];
   "atomic::in_place::Locked" -> "atomic::in_place::Step" [label="uses"];
+  "atomic::in_place::Locked" -> "atomic::in_place::fn" [label="uses"];
   "atomic::in_place::Locked" -> "atomic::lock::fn" [label="uses"];
   "atomic::in_place::Locked" -> "atomic::stop::fn" [label="uses"];
   "atomic::in_place::Locked" -> "atomic::fn" [label="uses"];
-  "atomic::lock::fn" -> "atomic::in_place::fn" [label="uses"];
+  "atomic::in_place::fn" -> "atomic::in_place::Step" [label="uses"];
+  "atomic::in_place::fn" -> "atomic::lock::fn" [label="uses"];
+  "atomic::in_place::fn" -> "atomic::fn" [label="uses"];
   "atomic::lock::fn" -> "atomic::in_place::Locked" [label="uses"];
+  "atomic::lock::fn" -> "atomic::in_place::fn" [label="uses"];
   "atomic::lock::fn" -> "atomic::lock::Held" [label="uses"];
   "atomic::lock::fn" -> "atomic::lock::ReadStep" [label="uses"];
   "atomic::lock::fn" -> "atomic::stop::fn" [label="uses"];
@@ -11362,6 +11361,7 @@ digraph app {
   "main::fn" -> "setup::exe::fn" [label="uses"];
   "main::fn" -> "setup::fonts::fn" [label="uses"];
   "main::fn" -> "setup::fonts::recipe::fn" [label="uses"];
+  "main::fn" -> "setup::state::fn" [label="uses"];
   "main::fn" -> "setup::sync::fn" [label="uses"];
   "main::fn" -> "setup::sync::syncer::Syncer" [label="uses"];
   "main::fn" -> "tea_demo::runtime::fn" [label="uses"];
@@ -11674,10 +11674,10 @@ digraph app {
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="has"];
   "runtime::driver::Driver" -> "runtime::driver::steps::Terminal" [label="reads"];
   "runtime::driver::Driver" -> "runtime::fn" [label="uses"];
-  "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="has"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="reads"];
   "runtime::driver::Driver" -> "runtime::perform::Context" [label="uses"];
+  "runtime::driver::Driver" -> "runtime::perform::fn" [label="uses"];
   "runtime::driver::Driver" -> "runtime::perform_board::Cursor" [label="has"];
   "runtime::driver::Driver" -> "runtime::perform_board::Cursor" [label="reads"];
   "runtime::driver::Driver" -> "runtime::pointer::Mouse" [label="reads"];
@@ -11714,6 +11714,7 @@ digraph app {
   "runtime::driver::steps::Terminal" -> "runtime::pointer::Mouse" [label="has"];
   "runtime::driver::steps::Terminal" -> "runtime::pointer::fn" [label="uses"];
   "runtime::executor::fn" -> "core::app::msg::Msg" [label="uses"];
+  "runtime::executor::Executor" -> "atomic::stop::fn" [label="uses"];
   "runtime::executor::Executor" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::executor::Executor" -> "core::agent::Msg" [label="uses"];
   "runtime::executor::Executor" -> "core::app::cmd::Cmd" [label="uses"];
@@ -11742,11 +11743,10 @@ digraph app {
   "runtime::executor::Executor" -> "runtime::lane::Lane" [label="has"];
   "runtime::executor::Executor" -> "runtime::lane::Lane" [label="reads"];
   "runtime::executor::Executor" -> "runtime::lane::Lane" [label="uses"];
-  "runtime::executor::Executor" -> "runtime::perform::fn" [label="uses"];
   "runtime::executor::Executor" -> "runtime::perform::Context" [label="has"];
   "runtime::executor::Executor" -> "runtime::perform::Context" [label="reads"];
   "runtime::executor::Executor" -> "runtime::perform::Context" [label="uses"];
-  "runtime::executor::Executor" -> "runtime::perform_files::fn" [label="uses"];
+  "runtime::executor::Executor" -> "runtime::perform::fn" [label="uses"];
   "runtime::executor::Executor" -> "runtime::services::Services" [label="has"];
   "runtime::executor::Executor" -> "runtime::services::Services" [label="uses"];
   "runtime::executor::Executor" -> "runtime::sink::Owned" [label="uses"];
@@ -11948,8 +11948,8 @@ digraph app {
   "runtime::lane::Lane" -> "runtime::lane::Shared" [label="reads"];
   "runtime::lane::Lane" -> "runtime::lane::Shared" [label="uses"];
   "runtime::lane::Lane" -> "runtime::writer::fn" [label="uses"];
-  "runtime::large_save::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::large_save::fn" -> "atomic::in_place::Step" [label="uses"];
+  "runtime::large_save::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::large_save::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::large_save::fn" -> "core::docs::large::draft::Saved" [label="uses"];
   "runtime::large_save::fn" -> "core::docs::large::draft::Written" [label="uses"];
@@ -12007,6 +12007,11 @@ digraph app {
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
   "runtime::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
   "runtime::fn" -> "text::editor::date::DateFormat" [label="uses"];
+  "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
+  "runtime::perform::Context" -> "runtime::perform_files::Placed" [label="has"];
+  "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
+  "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
+  "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
   "runtime::perform::fn" -> "agent::api::ask::LightAsk" [label="uses"];
   "runtime::perform::fn" -> "agent::api::ask::fn" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
@@ -12077,7 +12082,6 @@ digraph app {
   "runtime::perform::fn" -> "runtime::range_read::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tab_whose::fn" [label="uses"];
-  "runtime::perform::fn" -> "runtime::terminal::panic::Restore" [label="uses"];
   "runtime::perform::fn" -> "runtime::tree_git::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::tree_git_base::fn" [label="uses"];
   "runtime::perform::fn" -> "runtime::uncovered::fn" [label="uses"];
@@ -12095,11 +12099,6 @@ digraph app {
   "runtime::perform::fn" -> "text::note_hash::fn" [label="uses"];
   "runtime::perform::fn" -> "text::shared::fn" [label="uses"];
   "runtime::perform::fn" -> "text::zendo_dir::fn" [label="uses"];
-  "runtime::perform::Context" -> "runtime::perform::fn" [label="uses"];
-  "runtime::perform::Context" -> "runtime::perform_files::Placed" [label="has"];
-  "runtime::perform::Context" -> "text::clipboard::fn" [label="uses"];
-  "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
-  "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
   "runtime::perform_backup::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::perform_backup::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::perform_backup::fn" -> "core::conflicts::Side" [label="uses"];
@@ -12114,9 +12113,9 @@ digraph app {
   "runtime::perform_backup::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "runtime::perform_backup::fn" -> "core::shared::file_op::Refusal" [label="uses"];
   "runtime::perform_backup::fn" -> "core::writes::msg::News" [label="uses"];
-  "runtime::perform_backup::fn" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_backup::fn" -> "runtime::perform::Context" [label="uses"];
+  "runtime::perform_backup::fn" -> "runtime::perform::fn" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::board_link::cmd::Cmd" [label="uses"];
   "runtime::perform_board::Cursor" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::perform_board::Cursor" -> "runtime::perform_board::fn" [label="uses"];
@@ -12124,8 +12123,9 @@ digraph app {
   "runtime::perform_board::fn" -> "core::board_link::cmd::BoardAsk" [label="uses"];
   "runtime::perform_board::fn" -> "core::board_link::msg::Msg" [label="uses"];
   "runtime::perform_board::fn" -> "core::shared::board::events::How" [label="uses"];
-  "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::perform_files::fn" -> "atomic::in_place::Locked" [label="uses"];
+  "runtime::perform_files::fn" -> "atomic::in_place::fn" [label="uses"];
+  "runtime::perform_files::fn" -> "atomic::stop::fn" [label="uses"];
   "runtime::perform_files::fn" -> "core::find::msg::News" [label="uses"];
   "runtime::perform_files::fn" -> "core::library::msg::News" [label="uses"];
   "runtime::perform_files::fn" -> "core::shared::base_hash::BaseHash" [label="uses"];
@@ -12385,7 +12385,6 @@ digraph app {
   "runtime::terminal::fn" -> "runtime::exit::Exit" [label="uses"];
   "runtime::terminal::fn" -> "runtime::exit::fn" [label="uses"];
   "runtime::terminal::fn" -> "runtime::frames::Written" [label="uses"];
-  "runtime::terminal::fn" -> "runtime::perform::fn" [label="uses"];
   "runtime::terminal::fn" -> "runtime::pointer::Mouse" [label="uses"];
   "runtime::terminal::fn" -> "runtime::sink::Sink" [label="uses"];
   "runtime::terminal::fn" -> "runtime::terminal::frame::Redraw" [label="uses"];

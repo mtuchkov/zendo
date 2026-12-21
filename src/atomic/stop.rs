@@ -13,12 +13,12 @@ pub(super) fn stop() {
 }
 
 /// zendo ends by a panic: no command and no write starts.
-pub(super) fn stopped() -> bool {
+pub fn stopped() -> bool {
     STOPPED.load(Ordering::SeqCst)
 }
 
 /// The error of a write that would start while zendo ends by a panic.
-pub(super) fn alive() -> io::Result<()> {
+pub fn alive() -> io::Result<()> {
     refuse(stopped())
 }
 

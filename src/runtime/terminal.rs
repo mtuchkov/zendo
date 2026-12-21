@@ -39,16 +39,10 @@ use ratatui::backend::Backend;
 use std::mem;
 use std::cell::RefCell;
 use std::io::Write;
-use std::path::Path;
 use tokio::time;
 
 /// The way the loop gets its executor: the one of the program, or one of a test.
 pub(super) type Begin = fn(&App, &mut Start, mpsc::UnboundedSender<Msg>) -> Executor;
-
-/// The file of the reports of the panics of the repository `root` gets each report (FAIL-11).
-pub fn reports_in_repo(root: &Path) {
-    super::perform::keep_reports(root);
-}
 
 /// The loop of the program on the terminal `term`, which a writer of the frames takes over
 /// (FRAME-1) through a terminal of its own (FAIL-8, S81-1): the terminal of ratatui writes

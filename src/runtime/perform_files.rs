@@ -96,11 +96,6 @@ pub(super) fn in_place(context: &Context, op: FileOp) -> FileOp {
     }
 }
 
-/// Whether zendo ends by a panic: no command starts then (FAIL-9).
-pub(super) fn stopped() -> bool {
-    atomic::stopped()
-}
-
 pub(super) fn file_op(locks: &Path, op: &FileOp) -> Result<Option<String>, Refusal> {
     file_op_when(atomic::alive(), locks, op)
 }

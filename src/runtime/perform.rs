@@ -26,12 +26,6 @@ use std::sync::{Arc, Mutex};
 use crate::text::zendo_dir;
 use crate::text::fnv;
 
-/// The reports of the panics of zendo go to the file of the repository `root` that `state` names
-/// (FAIL-11): a file of zendo itself, no user data.
-pub(super) fn keep_reports(root: &Path) {
-    super::terminal::Restore::reports_in(state::panic_log(root), state::add_report);
-}
-
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
 pub struct Context {
