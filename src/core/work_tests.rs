@@ -202,27 +202,30 @@ fn the_delta_and_the_visit_change_by_their_messages() {
     assert!(!w.view().open);
 }
 
-// VIEW-4 (S81-121): the model lays the rows of a recap once for its text and width, and keeps the
-// last ones: the head of a note takes them, and the view renders none.
+// VIEW-4 (S81-121), COMP-3: the model lays the rows of a recap once for its text and width, and
+// keeps the last ones: the head of a note takes them, and the view renders none. The work decides
+// which of the recaps that the parent names it lays: a recap that it laid is not laid again.
 #[test]
 fn the_model_lays_the_rows_of_a_recap() {
     let mut w = Work::default();
     assert!(w.recap_rows("- one", 40).is_none());
-    w.update(Msg::LayRecap {
-        text: "- one".into(),
-        width: 40,
-    });
+    w.update(Msg::LayRecaps(vec![("- one".into(), 40)]));
     let rows = w.recap_rows("- one", 40).expect("the rows are laid").len();
     assert!(
         rows > 0 && w.recap_rows("- one", 30).is_none(),
         "another width has its own rows"
     );
-    (0..super::RECAPS).for_each(|i| {
-        drop(w.update(Msg::LayRecap {
-            text: format!("- {i}"),
-            width: 40,
-        }))
-    });
+    w.update(Msg::LayRecaps(vec![
+        ("- one".into(), 40),
+        ("- one".into(), 30),
+    ]));
+    assert_eq!(
+        w.recaps_laid(),
+        2,
+        "only the recap that has no rows is laid"
+    );
+    let more = (0..super::RECAPS).map(|i| (format!("- {i}"), 40)).collect();
+    w.update(Msg::LayRecaps(more));
     assert!(w.recap_rows("- one", 40).is_none(), "the oldest goes");
     assert!(
         w.recap_rows(&format!("- {}", super::RECAPS - 1), 40)
@@ -240,10 +243,7 @@ fn the_lay_of_a_recap_highlights_no_line() {
         .collect();
     let text = format!("- the recap\n\n```rust\n{code}```\n");
     let parsed = highlight::parsed();
-    w.update(Msg::LayRecap {
-        text: text.clone(),
-        width: 60,
-    });
+    w.update(Msg::LayRecaps(vec![(text.clone(), 60)]));
     assert_eq!(highlight::parsed(), parsed, "the lay highlights no line");
     assert!(
         w.recap_rows(&text, 60).is_some_and(|rows| rows.len() > 200),

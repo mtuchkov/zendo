@@ -7605,7 +7605,6 @@ digraph app {
   "core::app::work::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::work::fn" -> "core::work::msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::work::msg::Out" [label="uses"];
-  "core::app::work::fn" -> "core::work::Work" [label="reads"];
   "core::app::work::fn" -> "text::decor::delta::DeltaText" [label="uses"];
   "core::app::work::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::fn" -> "text::worktree::fn" [label="uses"];

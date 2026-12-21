@@ -288,7 +288,7 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
             .map(|(kept, _)| (p.note.path.to_path_buf(), kept.width()))
     });
     wanted.extend(rows);
-    let texts: Vec<(String, usize)> = wanted
+    let recaps: Vec<(String, usize)> = wanted
         .into_iter()
         .filter_map(|(path, width)| {
             app.state
@@ -297,10 +297,10 @@ pub(crate) fn lay_recaps(app: &mut App, cmds: &mut Commands) {
                 .and_then(|f| f.recap.as_ref())
                 .map(|r| (r.text.clone(), width))
         })
-        .filter(|(text, width)| app.docs.work().recap_rows(text, *width).is_none())
         .collect();
-    for (text, width) in texts {
-        work_msg(app, cmds, work::Msg::LayRecap { text, width });
+    // The work lays the rows of each that it has not laid (COMP-3).
+    if !recaps.is_empty() {
+        work_msg(app, cmds, work::Msg::LayRecaps(recaps));
     }
 }
 

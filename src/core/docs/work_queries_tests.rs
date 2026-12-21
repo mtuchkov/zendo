@@ -59,3 +59,14 @@ fn the_group_names_the_base_of_the_delta() {
         )
     );
 }
+
+// VIEW-4 (S81-121), BUDGET-1: the group says how many recaps the work laid so far, and the same
+// recap again lays none.
+#[test]
+fn the_group_says_how_many_recaps_the_work_laid() {
+    let mut d = Docs::default();
+    assert_eq!(d.recaps_laid(), 0);
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    assert_eq!(d.recaps_laid(), 1);
+}

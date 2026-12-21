@@ -38,6 +38,11 @@ impl Docs {
         self.work.base_with_text(rel, visit, worktree)
     }
 
+    /// The recaps that the work laid so far: a test sees that a key lays none (BUDGET-1).
+    pub fn recaps_laid(&self) -> usize {
+        self.work.recaps_laid()
+    }
+
     /// The key of the input and the rows of the last diff of the document `path` that came, which
     /// the delta pane shows; no rows: no change (VIEW-7).
     pub fn delta_diff(&self, path: &Path) -> Option<(u64, Option<usize>)> {
