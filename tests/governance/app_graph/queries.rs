@@ -6,7 +6,9 @@
 //! so the read of the method is the only edge that shows it.
 //!
 //! A known limit: the graph does not expand macros (#251), so a type that a `macro_rules!`
-//! declares with the name of a fact of std, such as `struct String`, passes as that fact.
+//! declares with the name of a fact of std, such as `struct String`, passes as that fact. A view
+//! whose name is also the name of a method of a trait of the model that is no view passes as the
+//! view in the same way: `views` does not see a name clash (beside #251).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -66,9 +68,12 @@ fn signature(facts: &Facts, sig: &syn::Signature) -> bool {
 
 /// The queries of the models, the whole rule: a method of a model, in the code of the component
 /// of the model and in a block with no type parameter, with the signature of a query. A model that
-/// derefs to another type has none. No query has the name of another method of the model that is
-/// no query, as the graph does not know which of them a call names, nor the name of a field of the
-/// model that another module can read: a read of the field would pass as the query.
+/// derefs to another type has none. A name gives a query only if each other method of the model
+/// with that name is a query too, as the graph does not know which of them a call names: a default
+/// method of a trait that the model does not override and a method of a blanket impl count as
+/// such methods (`Types::unseen`), and the graph does not judge them. The name of a field of the
+/// model that another module can read gives no query either: a read of the field would pass as
+/// the query.
 pub fn queries(
     graph: &Graph,
     index: &Index,
@@ -99,6 +104,8 @@ pub fn queries(
     let queries = methods(index, sources, &keep);
     let fails = |of: Of, sig: &syn::Signature| graph.models.contains(&of.1) && !keep(of, sig);
     let others = methods(index, sources, &fails);
-    let closed = others.union(&types.open_fields).cloned().collect();
+    let unseen = types.unseen(&graph.models);
+    let closed: BTreeSet<_> = others.union(&types.open_fields).cloned().collect();
+    let closed = closed.union(&unseen).cloned().collect();
     queries.difference(&closed).cloned().collect()
 }

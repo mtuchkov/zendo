@@ -19,8 +19,9 @@ graph_cross_edges = 979
 # method of the child that is a view or a query (pattern 1 and pattern 4 of
 # docs/guides/elm-refactoring.md): a method of the model of the child, in the code of the child and
 # in a block with no type parameter, that takes `&self` and facts, no `&mut`, no callback and no
-# type parameter, and gives a fact, and no other method of its name on the model is no query; a
-# model that implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an
+# type parameter, and gives a fact, and each other method of the model with the same name is a
+# query too, also a default method of a trait and a method of a blanket impl; a model that
+# implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an
 # instant, a system time, a duration or a date, an option, a result, a tuple, a slice, a `Vec`, a
 # set or a map of facts, or a type of the child or of `shared` by value that holds no borrow, no
 # trait and no function, and reaches no model, no type that the model holds but an enum with no

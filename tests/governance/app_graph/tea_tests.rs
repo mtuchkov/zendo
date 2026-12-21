@@ -1300,6 +1300,21 @@ fn a_disguised_type_is_no_fact() {
     ];
     let (foreign, _) = reads_in(&clash);
     assert_eq!(foreign, read, "a name of a query and of a part");
+    // The same name from a default method of a trait, or from a blanket impl, also keeps it out.
+    let good = "pub struct Inner { pub x: usize }\npub trait Good { fn f(&self) -> bool; }\n\
+                impl Good for B { fn f(&self) -> bool { true } }\n";
+    let hidden = [
+        "pub trait Bad { fn f(&self) -> &Inner { todo!() } }\nimpl Bad for B {}",
+        "pub trait Bad { fn f(&self) -> &Inner; }\n\
+         impl<T: AsRef<B>> Bad for T { fn f(&self) -> &Inner { todo!() } }",
+    ];
+    for code in hidden {
+        let child = format!("{good}{code}");
+        let root =
+            "use crate::core::b::Bad;\npub fn r(b: &crate::core::b::B) -> usize { b.f().x }\n";
+        let (foreign, _) = reads_in(&[("core::b", &child), ("core::app", root)]);
+        assert_eq!(foreign, read, "a name of a query and of a part: {code}");
+    }
 }
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): an enum whose variants carry no field is a
