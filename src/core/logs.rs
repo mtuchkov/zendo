@@ -1,8 +1,8 @@
 //! The undo history of the documents as a component (COMP-1, UNDO-4): the history of a document
 //! is kept at each save, goes with the document, or follows its name, and the histories of the
 //! saved state come at the start. When the history says so, the parent gives the text of the
-//! history file to the root, which writes it (COMP-3, COMP-7). The loglets are `text::loglets`: their copies
-//! share their texts and their operations with the model (BUDGET-1).
+//! history file to the root, which writes it (COMP-3, COMP-7). The loglets are `text::loglets`:
+//! their copies share their texts and their operations with the model (BUDGET-1).
 use crate::text::loglet::Loglet;
 use crate::text::loglets::{DocLog, Loglets, SharedLog};
 use crate::text::shared::Shared;
