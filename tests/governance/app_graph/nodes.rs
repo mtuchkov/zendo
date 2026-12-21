@@ -322,8 +322,8 @@ impl Index {
         seen: &mut BTreeSet<Place>,
     ) -> Option<usize> {
         let first = path.first()?;
-        // `self`, `super` or `crate` at the end names a module, which no node is.
-        if matches!(path.last()?.as_str(), "self" | "super" | "crate") {
+        // `self` or `super` at the end names a module, which no node is.
+        if matches!(path.last()?.as_str(), "self" | "super") {
             return None;
         }
         match first.as_str() {

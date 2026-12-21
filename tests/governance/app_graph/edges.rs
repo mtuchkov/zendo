@@ -93,6 +93,9 @@ impl<'ast> Visit<'ast> for Paths {
         self.0.extend(paths.into_iter().map(|path| (path, line)));
         visit::visit_macro(self, mac);
     }
+
+    /// A visibility (`pub(in crate::a::b)`) names a module, which no node is (issue #254).
+    fn visit_visibility(&mut self, _: &'ast syn::Visibility) {}
 }
 
 /// A token of a macro for its paths: a name, a `:`, or anything else.

@@ -115,13 +115,43 @@ fn a_constant_or_a_unit_struct_named_as_a_module_is_the_item() {
     assert_eq!(unit.as_deref(), Some("limits::unit"));
 }
 
-// COMP-2, issue #254: `self`, `super` and `crate` alone name no item, also where the parent has
-// an item with the name of the module.
+// COMP-2, issue #254: a path that ends at `self` or `super` names no item, also where the parent
+// of that module has an item with its name (`atomic::update`); `crate` alone has no name to look
+// up.
 #[test]
-fn a_keyword_alone_names_no_item() {
-    let files = with_atomic(&[]);
+fn a_keyword_at_the_end_names_no_item() {
+    let deep = [
+        ("atomic::update::deep", "mod deeper;\n"),
+        ("atomic::update::deep::deeper", ""),
+    ];
+    let files = with_atomic(&deep);
     assert_eq!(resolved(&files, "atomic::update", "self"), None);
-    assert_eq!(resolved(&files, "atomic::update", "super"), None);
-    assert_eq!(resolved(&files, "atomic::update", "crate"), None);
-    assert_eq!(resolved(&files, "atomic::update", "super::super"), None);
+    assert_eq!(resolved(&files, "atomic::update::deep", "super"), None);
+    let up = resolved(&files, "atomic::update::deep::deeper", "super::super");
+    assert_eq!(up, None);
+}
+
+// COMP-2, issue #254: the receiver `self` in a method of a type of `atomic::update` gives no edge
+// to the function `update` of its parent.
+#[test]
+fn the_receiver_self_gives_no_edge() {
+    let update = "pub struct Held { x: u8 }\npub fn update() {}\n\
+                  impl Held { pub fn get(&self) -> u8 { self.x } }\n";
+    let graph = fixture(&[("atomic", ATOMIC[0].1), ("atomic::update", update)]);
+    assert_eq!(edges_of(&graph, EdgeKind::Uses), Vec::<String>::new());
+}
+
+// COMP-2, issue #254: a restricted visibility (`pub(in crate::a::b)`) of a constant of an `impl`
+// or of an item in a body names no item, also where `a` has an item `b`.
+#[test]
+fn a_visibility_path_gives_no_edge() {
+    let c = "pub struct S;\n\
+             impl S {\n    pub(in crate::a::b) const X: u8 = 0;\n    \
+             pub fn f() { pub(in crate::a::b) fn inner() {} }\n}\n";
+    let graph = fixture(&[
+        ("a", "mod b;\npub fn b() {}\n"),
+        ("a::b", "mod c;\n"),
+        ("a::b::c", c),
+    ]);
+    assert_eq!(edges_of(&graph, EdgeKind::Uses), Vec::<String>::new());
 }
