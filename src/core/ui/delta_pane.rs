@@ -77,7 +77,7 @@ pub(crate) fn draw_delta(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
 
     // The diff of the cache: until the first one comes, the label of the model and no rows.
     let diff = plan.key.and_then(|key| fr.decor().diff(key));
-    let label = diff.map_or_else(|| work::delta_base_of(app).0, |d| d.label.clone());
+    let label = diff.map_or_else(|| work::delta_label(app).0, |d| d.label.clone());
     let stats = diff
         .map(|d| format!(" · +{} −{}", d.added, d.removed))
         .unwrap_or_default();

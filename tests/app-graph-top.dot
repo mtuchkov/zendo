@@ -189,7 +189,7 @@ digraph app_top {
   "core/root" -> "core/tips" [label="11"];
   "core/root" -> "core/titles" [label="9"];
   "core/root" -> "core/transcript" [label="75"];
-  "core/root" -> "core/tree" [label="12"];
+  "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];
   "core/root" -> "core/work" [label="8"];

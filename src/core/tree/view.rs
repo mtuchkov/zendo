@@ -50,9 +50,6 @@ pub struct View<'a> {
     /// The name of the view in the head, and the base of the worktree changed view (FILES-96).
     pub label: &'static str,
     pub base: Option<&'a str>,
-    /// The name of the base of each checkout that has one: the chosen one, else the one that git
-    /// counted from last (FILES-96, FILES-97).
-    pub base_names: BTreeMap<PathBuf, String>,
     /// The worktree of the active agent session, the folder whose changes the changed view lists,
     /// and that folder while the changed view shows: its name is a button (FILES-32, FILES-81,
     /// FILES-91).
@@ -84,6 +81,12 @@ pub struct Change {
 }
 
 impl FileTree {
+    /// The name of the base of the checkout `dir`: the chosen one, else the one that git counted
+    /// from last for it (FILES-96, FILES-97).
+    pub fn base_name(&self, dir: &Path) -> Option<String> {
+        self.tree.base_name(dir).map(str::to_string)
+    }
+
     /// What the screen draws of the file tree (VIEW-1).
     pub fn view(&self) -> View<'_> {
         let rows = self.tree.rows();
@@ -125,7 +128,6 @@ impl FileTree {
             rules,
             label: self.tree.filter_label(),
             base: self.tree.shown_base(),
-            base_names: self.tree.base_names(),
             worktree: self.tree.worktree.clone(),
             changes_dir: self.tree.changes_dir(),
             changes_shown: self.tree.changes_dir().filter(|_| changed),

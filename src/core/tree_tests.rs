@@ -220,7 +220,8 @@ fn the_button_of_a_move_selects_its_place_and_opens_it() {
 }
 
 // COMP-4, FILES-29, FILES-93, FILES-100: the recap reads the changes of the worktree that a
-// worktree view lists, against its chosen base; the tree tells the chosen base of a checkout.
+// worktree view lists, against its chosen base; the tree tells the chosen base of a checkout, and
+// names it (FILES-96, FILES-97).
 #[test]
 fn the_recap_asks_for_the_worktree_of_the_view_with_its_base() {
     let mut f = FileTree::default();
@@ -266,12 +267,17 @@ fn the_recap_asks_for_the_worktree_of_the_view_with_its_base() {
         matches!(&up(&mut f, Msg::Recap)[..], [Out::Recap { base: Some(base), name, .. }] if base == "refs/heads/topic" && name == "topic")
     );
     assert!(
-        matches!(&up(&mut f, Msg::BaseOf(wt))[..], [Out::BaseOf(Some(base))] if base == "refs/heads/topic")
+        matches!(&up(&mut f, Msg::BaseOf(wt.clone()))[..], [Out::BaseOf(Some(base))] if base == "refs/heads/topic")
     );
     assert!(matches!(
         &up(&mut f, Msg::BaseOf(".worktrees/2".into()))[..],
         [Out::BaseOf(None)]
     ));
+    assert_eq!(
+        (f.base_name(&wt), f.base_name(Path::new(".worktrees/2"))),
+        (Some("topic".to_string()), None),
+        "the name of the base of a checkout, for the delta (FILES-96, FILES-97)"
+    );
 }
 
 // COMP-4, FILES-87: the tree gives the moves of zendo for the state; a tree that was never filled

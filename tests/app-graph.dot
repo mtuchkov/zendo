@@ -7599,7 +7599,6 @@ digraph app {
   "core::app::work::fn" -> "core::shared::fn" [label="uses"];
   "core::app::work::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::work::fn" -> "core::shared::At" [label="reads"];
-  "core::app::work::fn" -> "core::tree::view::View" [label="reads"];
   "core::app::work::fn" -> "core::ui::memo::fn" [label="uses"];
   "core::app::work::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::work::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];

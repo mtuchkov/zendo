@@ -67,7 +67,7 @@ pub(crate) fn fit(app: &mut App, max: usize) {
 /// The key of the input of the diff of the delta pane at `width` columns: the document, the base
 /// and its identity, the version of the text, and the width.
 fn diff_key(app: &App, pass: app::Pass, width: usize) -> u64 {
-    let (label, _, base) = app_work::delta_base_of(app);
+    let (label, base) = app_work::delta_label(app);
     let path = app.docs.library_view().current;
     let seen = app.docs.writer().seen(pass);
     // The text of write mode has a version; the text of a note a hash made once for each text.

@@ -3,7 +3,6 @@
 //! the work of git for the base window and its answer are of the window (`core::base_pick`).
 use super::Tree;
 use crate::text::git_ref;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The commit of a base of the delta whose text the delta reads (WORK-6, WORK-14).
@@ -67,14 +66,6 @@ impl Tree {
         self.base_of(dir)
             .or_else(|| self.git.known.get(dir).map(String::as_str))
             .map(git_ref::short)
-    }
-
-    /// The name of the base of each checkout that has a chosen base or a base that git counted
-    /// from (FILES-96, FILES-97).
-    pub fn base_names(&self) -> BTreeMap<PathBuf, String> {
-        let dirs = self.git.bases.keys().chain(self.git.known.keys());
-        dirs.filter_map(|dir| Some((dir.clone(), self.base_name(dir)?.to_string())))
-            .collect()
     }
 
     /// The base that the head of the tree names (FILES-96).

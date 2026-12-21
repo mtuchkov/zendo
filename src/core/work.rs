@@ -15,7 +15,6 @@ mod msg;
 mod view;
 pub use base::Base;
 use base::Of;
-pub use label::BaseOf;
 pub use msg::{Cmd, Msg, News, Out};
 pub use view::View;
 

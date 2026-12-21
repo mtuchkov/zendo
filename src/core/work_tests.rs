@@ -536,35 +536,40 @@ fn a_visit_that_did_not_count_ends_with_nothing() {
     );
 }
 
-// WORK-4, WORK-6, WORK-15: the base of the last visit is the text that the last visit that
-// counted kept; with none kept, the label says so; the other bases name the base of the worktree.
+// WORK-4, WORK-6, WORK-15, COMP-2: the base of the last visit is the text that the last visit that
+// counted kept, with its label and its identity; with none kept, the label says so; the other bases
+// name the base of the worktree. The parent gives the visit and the name as facts, and the work
+// gives the label, the identity and the text as facts.
 #[test]
 fn the_base_of_the_last_visit_is_the_text_that_the_visit_kept() {
     let mut w = Work::default();
+    let visit = || {
+        Some((
+            "since your last visit · Tue 1 Dec 10:30".to_string(),
+            5,
+            "kept\n",
+        ))
+    };
     let main = || Some("main".to_string());
-    let base = w.base_of(
-        "a.md",
-        || Some(("since your last visit".to_string(), Some("kept\n"), 5)),
-        main,
+    assert_eq!(
+        w.base_label("a.md", visit(), main()),
+        ("vs worktree base main".to_string(), 0),
     );
     assert_eq!(
-        base,
-        ("vs worktree base main".to_string(), None, 0),
+        w.base_with_text("a.md", visit(), main()),
+        ("vs worktree base main".to_string(), None),
         "the text of the base waits"
     );
     w.update(Msg::SwitchBase);
-    let base = w.base_of(
-        "a.md",
-        || Some(("since your last visit".to_string(), Some("kept\n"), 5)),
-        main,
+    let since = "since your last visit · Tue 1 Dec 10:30".to_string();
+    assert_eq!(w.base_label("a.md", visit(), main()), (since.clone(), 5));
+    assert_eq!(
+        w.base_with_text("a.md", visit(), main()),
+        (since, Some("kept\n".to_string()))
     );
     assert_eq!(
-        base,
-        ("since your last visit".to_string(), Some("kept\n"), 5)
-    );
-    assert_eq!(
-        w.base_of("a.md", || None, main),
-        ("vs git HEAD (no visit saved yet)".to_string(), None, 0)
+        w.base_label("a.md", None, main()),
+        ("vs git HEAD (no visit saved yet)".to_string(), 0)
     );
 }
 

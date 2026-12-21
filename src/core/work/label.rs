@@ -5,26 +5,48 @@ use crate::core::shared::tree::base::BaseSaid;
 
 /// The label, the text and the identity of a base of the delta; no text: the read of the base
 /// waits.
-pub type BaseOf<'a> = (String, Option<&'a str>, u64);
+type BaseOf<'a> = (String, Option<&'a str>, u64);
 
 impl Work {
-    /// What the delta of `rel` compares with: a label, the text, and the identity of the text,
-    /// which is no hash of it (BUDGET-1). `visit` gives the last visit that counted, when the
-    /// state keeps one; `worktree` the name of the base of the worktree of the checkout of `rel`.
-    /// No text: the read of the base waits.
-    pub fn base_of<'a>(
+    /// What the delta of `rel` compares with: a label, and the identity of the text, which is no
+    /// hash of it (BUDGET-1). `visit` is the last visit that counted, when the state of the parent
+    /// keeps one: its label, the identity of its text, and its text; `worktree` the name of the base
+    /// of the worktree of the checkout of `rel`.
+    pub fn base_label(
+        &self,
+        rel: &str,
+        visit: Option<(String, u64, &str)>,
+        worktree: Option<String>,
+    ) -> (String, u64) {
+        let (label, _, id) = self.base_of(rel, visit, worktree);
+        (label, id)
+    }
+
+    /// What the delta of `rel` compares with, as `base_label` names it, and its text; no text: the
+    /// read of the base waits.
+    pub fn base_with_text(
+        &self,
+        rel: &str,
+        visit: Option<(String, u64, &str)>,
+        worktree: Option<String>,
+    ) -> (String, Option<String>) {
+        let (label, text, _) = self.base_of(rel, visit, worktree);
+        (label, text.map(str::to_string))
+    }
+
+    fn base_of<'a>(
         &'a self,
         rel: &str,
-        visit: impl FnOnce() -> Option<BaseOf<'a>>,
-        worktree: impl FnOnce() -> Option<String>,
+        visit: Option<(String, u64, &'a str)>,
+        worktree: Option<String>,
     ) -> BaseOf<'a> {
         if self.delta_base == Base::LastVisit
-            && let Some(visit) = visit()
+            && let Some((label, id, text)) = visit
         {
-            return visit;
+            return (label, Some(text), id);
         }
         let said = self.head_said(rel);
-        let name = said.and_then(|s| s.base.clone()).or_else(worktree);
+        let name = said.and_then(|s| s.base.clone()).or(worktree);
         let (label, text) = base_text(
             label_of(self.delta_base, name, said),
             self.head_of(rel),

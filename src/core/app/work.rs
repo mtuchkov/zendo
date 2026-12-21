@@ -119,34 +119,47 @@ pub fn mark_tree(app: &mut App, cmds: &mut Commands) {
 
 /// The text the delta starts from, and a label for it.
 pub fn delta_base(app: &App, pass: app::Pass) -> (String, String) {
-    let (label, text, _) = delta_base_of(app);
+    let (label, text) = delta_base_of(app);
     // The runtime reads git, and the text comes with a later message: until then the delta is
     // empty, not the whole document.
-    let text = text.map_or_else(|| note_text(app, pass).unwrap_or_default(), str::to_string);
+    let text = text.unwrap_or_else(|| note_text(app, pass).unwrap_or_default());
     (label, text)
 }
 
-/// What the delta compares with: a label, the text, and the identity of the text, which is no hash
-/// of it (BUDGET-1). No text: the text of the note, while the runtime reads git HEAD.
-pub fn delta_base_of(app: &App) -> (String, Option<&str>, u64) {
+/// What the delta compares with: a label, and the identity of the text, which is no hash of it
+/// (BUDGET-1).
+pub fn delta_label(app: &App) -> (String, u64) {
     let Some(path) = app.docs.library_view().current else {
-        return ("no note".into(), Some(""), 0);
+        return ("no note".into(), 0);
     };
     let rel = info::rel(app, path);
-    let visit = || {
-        let seen = app.state.files.get(&rel).and_then(|f| f.seen.as_ref())?;
-        Some((
-            format!(
-                "since your last visit · {}",
-                seen.at.format("%a %-d %b %H:%M")
-            ),
-            Some(seen.text.as_str()),
-            ui::stamp(&seen.hash),
-        ))
-    };
     app.docs
-        .work()
-        .base_of(&rel, visit, || worktree_base(app, &rel))
+        .delta_base_label(&rel, last_visit(app, &rel), worktree_base(app, &rel))
+}
+
+/// What the delta compares with: a label and the text. No text: the text of the note, while the
+/// runtime reads git HEAD.
+pub fn delta_base_of(app: &App) -> (String, Option<String>) {
+    let Some(path) = app.docs.library_view().current else {
+        return ("no note".into(), Some(String::new()));
+    };
+    let rel = info::rel(app, path);
+    app.docs
+        .delta_base_text(&rel, last_visit(app, &rel), worktree_base(app, &rel))
+}
+
+/// The last visit of `rel` that counted, as the state keeps it: its label, the identity of its
+/// text, which is no hash of it (BUDGET-1), and its text (WORK-4).
+fn last_visit<'a>(app: &'a App, rel: &str) -> Option<(String, u64, &'a str)> {
+    let seen = app.state.files.get(rel).and_then(|f| f.seen.as_ref())?;
+    Some((
+        format!(
+            "since your last visit · {}",
+            seen.at.format("%a %-d %b %H:%M")
+        ),
+        ui::stamp(&seen.hash),
+        seen.text.as_str(),
+    ))
 }
 
 /// The checkout of the file `rel`, from the root: its worktree, or the main checkout (empty).
@@ -158,13 +171,8 @@ fn checkout_of(rel: &str) -> PathBuf {
 /// the one that git counted from last; with neither, `main` for a worktree (FILES-96, FILES-97).
 fn worktree_base(app: &App, rel: &str) -> Option<String> {
     let dir = checkout_of(rel);
-    let worktree = (!dir.as_os_str().is_empty()).then_some("main");
-    let names = app.docs.tree_view().base_names;
-    names
-        .get(&dir)
-        .map(String::as_str)
-        .or(worktree)
-        .map(str::to_string)
+    let worktree = (!dir.as_os_str().is_empty()).then(|| "main".to_string());
+    app.docs.base_name(&dir).or(worktree)
 }
 
 /// The model asks for the open document in git HEAD, which the work takes while the delta pane

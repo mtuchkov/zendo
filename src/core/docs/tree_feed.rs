@@ -4,6 +4,7 @@
 //! commands.
 use super::{Cmd, Docs, FieldMsg, Out};
 use crate::core::{library, shared, tree};
+use std::path::Path;
 use std::time::Instant;
 
 /// A key or a paste in the name filter of the tree, as its message.
@@ -24,6 +25,12 @@ impl Docs {
     /// What the screen draws of the file tree (VIEW-1): the view of the tree.
     pub fn tree_view(&self) -> tree::View<'_> {
         self.tree.view()
+    }
+
+    /// The name of the base of the checkout `dir`: the chosen one, else the one that git counted
+    /// from last for it (FILES-96, FILES-97).
+    pub fn base_name(&self, dir: &Path) -> Option<String> {
+        self.tree.base_name(dir)
     }
 
     /// The open document, as the tree takes it: its path, its path from the root of the
