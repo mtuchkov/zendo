@@ -1,5 +1,5 @@
 //! The model of the new note in a float (FLOAT-1 to FLOAT-15): a second editor in write mode,
-//! with a draft and a view of its own.
+//! with a draft and a reader of its own.
 use super::{Draft, Reader};
 use chrono::Local;
 use ratatui::layout::Rect;
@@ -13,9 +13,9 @@ pub struct Float {
     /// The error that turned the notes off: the float shows it in place of the note and saves
     /// nothing (PROFILE-16).
     pub error: Option<String>,
-    /// The text of the new note, and its view.
+    /// The text of the new note, and its reader.
     pub(crate) draft: Draft,
-    pub(crate) view: Reader,
+    pub(crate) reader: Reader,
     /// The blocks of its text in write mode, with the live block (DOC-7).
     pub(crate) document: Option<super::Document>,
 }
@@ -24,7 +24,7 @@ impl Float {
     /// A float with a new note, opened at `opened`: an empty title line, the cursor on the first
     /// line of the body (FLOAT-17).
     pub(crate) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
-        let (draft, view) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), error, draft, view, document: None }
+        let (draft, reader) = (Draft::new_note(), Reader::default());
+        Self { opened, rect: Rect::default(), error, draft, reader, document: None }
     }
 }

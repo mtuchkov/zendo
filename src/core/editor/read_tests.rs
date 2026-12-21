@@ -8,8 +8,8 @@ use crate::testing;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-/// A writer whose model has the rows of `lines` (DOC-2).
-fn writer_of(lines: &[&str]) -> Writer {
+/// A writer whose model has the rows of `lines` (DOC-2); the tests of the view use it too.
+pub(in crate::core::editor) fn writer_of(lines: &[&str]) -> Writer {
     let mut w = Writer::default();
     let src = lines.iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
     let change = DocumentChange { key: 1, path: "/r/a.md".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };

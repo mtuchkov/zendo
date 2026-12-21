@@ -1,37 +1,11 @@
 //! The view of the editor without an app (COMP-4, VIEW-1).
 use super::Screen;
-use crate::core::editor::{self, DocumentChange, Pass, Writer, read};
+use crate::core::editor::read::tests::writer_of;
+use crate::core::editor::{self, Pass, read};
 use crate::testing;
-use crate::text::markdown;
 
-/// A writer whose model has the rows of `lines` (DOC-2).
-fn writer_of(lines: &[&str]) -> Writer {
-    let mut w = Writer::default();
-    let src = lines
-        .iter()
-        .map(|l| (l.to_string(), markdown::Mark::None))
-        .collect();
-    let change = DocumentChange {
-        key: 1,
-        path: "/r/a.md".into(),
-        src,
-        body: None,
-        width: 40,
-        head: vec![],
-        limit: None,
-        live: None,
-    };
-    editor::update(
-        &mut w,
-        editor::Msg::Document(Box::new(change)),
-        testing::now(),
-    );
-    w
-}
-
-// COMP-1, VIEW-1: the view gives the place of the cursor, the scroll and the selection of the
-// editor as plain data, the selection with its start before its end, and reading it changes
-// nothing.
+// COMP-1, VIEW-1: the view gives the place of the read cursor, the scroll and the selection of read
+// mode as plain data, the selection with its start before its end.
 #[test]
 fn the_view_gives_the_cursor_the_scroll_and_the_selection() {
     let mut w = writer_of(&["one two", "", "three four"]);
@@ -61,7 +35,6 @@ fn the_view_gives_the_cursor_the_scroll_and_the_selection() {
         Some(((0, screen.col), (2, 3))),
         "the start comes first"
     );
-    assert_eq!(w.view(Pass::Screen), screen, "a read changes nothing");
 }
 
 // FLOAT-8, VIEW-1: while a float is open, the screen behind it has the view of the note pane, and

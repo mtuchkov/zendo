@@ -55,9 +55,9 @@ fn document(text: &str) -> Editor {
 }
 
 pub struct Writer {
-    /// The text of the note pane, its view and its mode (ACTIVE-2).
+    /// The text of the note pane, its reader and its mode (ACTIVE-2).
     draft: Draft,
-    view: Reader,
+    reader: Reader,
     mode: Mode,
     /// `alt-n`: the new note in a float; the screen behind waits in it (FLOAT-1).
     float: Option<Float>,
@@ -73,7 +73,7 @@ pub struct Writer {
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), view: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0, asks: Default::default() }
+        Self { draft: Draft::empty(), reader: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0, asks: Default::default() }
     }
 }
 
@@ -108,7 +108,7 @@ impl Writer {
         let before = self.draft.editor.version();
         let editor = document(text).after(before);
         if same_path {
-            self.view.text_changed(&self.draft.editor.lines, &editor.lines);
+            self.reader.text_changed(&self.draft.editor.lines, &editor.lines);
         }
         let hash = Some((editor.version(), ui::stamp_lines(&editor.lines)));
         self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };

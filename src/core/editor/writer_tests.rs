@@ -52,7 +52,7 @@ fn the_time_since_the_last_edit_counts_from_the_touch() {
 fn the_float_is_the_active_editor_while_it_is_open() {
     let mut w = Writer::default();
     w.start_on("behind", "/r/a.md".into());
-    w.view_mut().place(0, 3);
+    w.reader_mut().place(0, 3);
     w.open_float(Float::new(chrono::Local::now(), None));
     assert_eq!((w.editor().text().as_str(), w.path(), w.reader().cursor()), (NEW_NOTE, None, (0, 0)));
     w.editor_mut().type_str("New");
@@ -115,7 +115,7 @@ fn the_places_of_comments_keep_the_top_row() {
     let change = DocumentChange { key: 1, path: "/r/a.rs".into(), src: Vec::new(), body: Some(DocumentBody { stamp: 1, held: true, plain: false }), width: 50, head: vec![], limit: None, live: None };
     update(&mut w, Msg::Document(Box::new(change)), testing::now());
     let top = w.document().expect("a document").kept().row_of_line(60);
-    w.view_mut().rows_moved(top, top + 2, None);
+    w.reader_mut().rows_moved(top, top + 2, None);
     let text = |w: &Writer, row: usize| w.document().and_then(|d| d.geometry().text.get(row).cloned());
     let (before, version) = (text(&w, top), w.document().and_then(|d| d.version()));
     assert_eq!(before.as_deref(), Some("let x60 = 60;"));

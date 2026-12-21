@@ -55,7 +55,7 @@ impl<'a> Seen<'a> {
 
     /// The reader of the editor: the cursor, the selection and the scroll.
     pub fn reader(&self) -> &'a Reader {
-        self.float().map_or(&self.writer.view, |float| &float.view)
+        self.float().map_or(&self.writer.reader, |float| &float.reader)
     }
 
     pub fn editor(&self) -> &'a Editor {

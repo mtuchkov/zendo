@@ -54,10 +54,10 @@ impl Writer {
         self.seen(Pass::Front).reader()
     }
 
-    pub(in crate::core::editor) fn view_mut(&mut self) -> &mut Reader {
+    pub(in crate::core::editor) fn reader_mut(&mut self) -> &mut Reader {
         match &mut self.float {
-            Some(float) => &mut float.view,
-            None => &mut self.view,
+            Some(float) => &mut float.reader,
+            None => &mut self.reader,
         }
     }
 

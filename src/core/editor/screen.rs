@@ -1,7 +1,9 @@
 //! The view of the editor (COMP-1, VIEW-1): what the screen draws of the editor of one pass, as
-//! plain data: the cursor, the selection and the scroll, the mode, and the state of the save. It
-//! reads the writer and changes nothing; the screen takes these values from it, not from the reader
-//! or the draft of the model.
+//! plain data: the read cursor, the selection of read mode and the scroll, the mode, and the state
+//! of the save. It reads the writer and changes nothing; the screen takes these values from it, not
+//! from the reader or the draft of the model. One module of the screen still waits: `ui::code_hover`
+//! takes the scroll of the editor in front from its reader, since the view would make it name the
+//! pass (#290).
 use super::{Mode, Pass, Pos, Writer};
 use chrono::{DateTime, Local};
 
@@ -10,16 +12,17 @@ use chrono::{DateTime, Local};
 pub struct Screen {
     /// The first row on the screen.
     pub scroll: usize,
-    /// The row and the char of the cursor.
+    /// The read cursor: a row and a char of the shown text. Write mode has its cursor in the source
+    /// lines of the text, not here.
     pub row: usize,
     pub col: usize,
-    /// The other end of the selection.
+    /// The other end of the selection of read mode.
     pub anchor: Option<Pos>,
-    /// The selection, start before end, both ends in it.
+    /// The selection of read mode, start before end, both ends in it.
     pub selection: Option<(Pos, Pos)>,
     /// Read mode or write mode (ACTIVE-2).
     pub mode: Mode,
-    /// Write mode: a part of the text is selected.
+    /// Write mode: a part of the text is selected (the selection of write mode).
     pub text_selected: bool,
     /// The text has a change that no save wrote.
     pub dirty: bool,
