@@ -4,9 +4,10 @@
 /// A line of the view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
-    /// The line, without its terminator, as far as the screen can show it.
+    /// The line, without its terminator; in a `Draw`, as far as the screen can show it.
     Text(String),
-    /// The start of a line that is longer than its window, as far as the screen can show it.
+    /// The start of a line that is longer than its window; in a `Draw`, as far as the screen can
+    /// show it.
     Cut(String),
     /// No window holds the line yet: its read waits or is still to ask.
     Loading,

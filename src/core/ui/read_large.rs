@@ -17,15 +17,13 @@ const LOADING: &str = "loading…";
 /// Draws the read view of the large document that the note pane shows, in `col`: false when the
 /// note pane shows no large document.
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
-    let size = (usize::from(col.height), usize::from(col.width));
-    let Some(draw) = query::docs(app).large_draw(size.0, size.1) else {
+    let width = usize::from(col.width);
+    let Some(draw) = query::docs(app).large_draw(usize::from(col.height), width) else {
         return false;
     };
     fr.regions.push((Region::Note, col));
-    let (width, active) = (
-        usize::from(col.width),
-        query::focus(app) == Focus::Note && query::docs(app).writer().mode() != Mode::Write,
-    );
+    let active =
+        query::focus(app) == Focus::Note && query::docs(app).writer().mode() != Mode::Write;
     let (rows, failed) = (&draw.rows, draw.failed.as_str());
     let writing = draw.caret.filter(|_| query::focus(app) == Focus::Note);
     let lines: Vec<Line> = rows

@@ -8,8 +8,9 @@ use super::{LargeDocs, Row, Writing};
 use crate::core::shared::large_draw::Draw;
 
 /// The chars that the view copies for each column of the screen. A char fills one column or more,
-/// but for a mark that fills none: four for each column leave room for such marks. The screen cuts
-/// each row to its width by the width of each char (`ui::read_large`).
+/// but for a mark that fills none: four for each column leave room for three such marks, and more
+/// than three marks for each column cut the row short. The screen cuts each row to its width by the
+/// width of each char (`ui::read_large`).
 const CHARS_PER_COLUMN: usize = 4;
 
 impl LargeDocs {
