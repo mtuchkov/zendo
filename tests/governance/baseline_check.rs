@@ -1097,29 +1097,68 @@ fn a_file_of_external_programs_with_a_new_program_in_place_needs_its_approval() 
         &widened.replace("2026-11-20", &today),
     );
     passes(&check_with_body(&dir, body));
-    write(
-        &dir,
-        "tests/lists-baseline.toml",
-        &PROGRAMS.replace("[\"paplay\", \"aplay\"]", "[ \"paplay\",\"aplay\" ]"),
-    );
-    passes(&check_with_body(&dir, ""));
+    // The programs are a set: other blanks, quotes or order, or fewer programs, need no line.
+    for programs in [
+        "[ \"paplay\",\"aplay\" ]",
+        "['aplay', \"paplay\"]",
+        "[\"paplay\"]",
+        "[]",
+    ] {
+        write(
+            &dir,
+            "tests/lists-baseline.toml",
+            &PROGRAMS.replace("[\"paplay\", \"aplay\"]", programs),
+        );
+        passes(&check_with_body(&dir, ""));
+    }
 }
 
 #[test]
-fn a_moved_file_of_external_programs_with_other_programs_or_reason_needs_its_approval() {
-    // AGENTS.md, Auto approve: only the key follows the file; programs in another order or another
-    // reason are a change of the item, which the user approves.
-    let named = "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have";
+fn a_string_of_many_lines_in_a_baseline_cannot_be_read() {
+    // The check reads each item on one line: a string in triple quotes, which TOML lets run over
+    // many lines, would hide its text from the check.
+    for (name, quotes) in [("basic-triple", "\"\"\""), ("literal-triple", "'''")] {
+        let dir = repo_programs(name);
+        let text = PROGRAMS.replace("\"the sound\"", &format!("{quotes}the sound{quotes}"));
+        write(&dir, "tests/lists-baseline.toml", &text);
+        fails_with(
+            &check_with_body(&dir, ""),
+            "line 3 of tests/lists-baseline.toml: the check cannot read it",
+        );
+    }
+}
+
+#[test]
+fn a_moved_file_of_external_programs_keeps_its_item_with_the_same_or_fewer_programs() {
+    // AGENTS.md, Auto approve and Code: the programs are a set; a move that names them in another
+    // order or with other quotes, or that names fewer, starts no program that the user did not
+    // approve.
     let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs");
-    let dir = repo_programs("moved-reordered");
-    move_out(
-        &dir,
-        &moved.replace("[\"paplay\", \"aplay\"]", "[\"aplay\", \"paplay\"]"),
-    );
-    fails_with(&check_with_body(&dir, ""), named);
+    let follows = "external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs";
+    for (name, programs) in [
+        ("moved-reordered", "[\"aplay\", 'paplay']"),
+        ("moved-narrower", "[\"paplay\"]"),
+    ] {
+        let dir = repo_programs(name);
+        move_out(&dir, &moved.replace("[\"paplay\", \"aplay\"]", programs));
+        let out = check_with_body(&dir, "");
+        passes(&out);
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains(follows), "{name}: {text}");
+    }
+}
+
+#[test]
+fn a_moved_file_of_external_programs_with_another_reason_needs_its_approval() {
+    // AGENTS.md, Auto approve: only the key follows the file; another reason is a change of the
+    // item, which the user approves.
     let dir = repo_programs("moved-reason");
+    let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs");
     move_out(&dir, &moved.replace("the sound", "the sound and more"));
-    fails_with(&check_with_body(&dir, ""), named);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
 }
 
 #[test]
@@ -1139,6 +1178,28 @@ fn a_moved_file_of_own_writes_needs_its_approval() {
     fails_with(
         &check_with_body(&dir, ""),
         "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    // The file is in both lists, with no program named and the same reason and end: only the
+    // table of the item tells the two moves apart.
+    let both = "# The lists.\n[external_programs]\n\"src/a/out.rs\" = { programs = [], reason = \"the sound\", by_design = \"2026-11-20\" }\n\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "moved-both-lists",
+        &[
+            ("tests/lists-baseline.toml", both),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    move_out(&dir, &both.replace("src/a/out.rs", "src/b/out.rs"));
+    let out = check_with_body(&dir, "");
+    fails_with(
+        &out,
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
+        "{text}"
     );
 }
 

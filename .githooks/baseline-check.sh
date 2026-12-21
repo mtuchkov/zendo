@@ -21,22 +21,25 @@
 # empty: the checkout keeps its header or one of its names.
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
-# or `by_design = "<date>"`) or, in [external_programs], other programs, passes only when the
-# body of the pull request has the line, or the item of a list, `Exception approved:
-# <table>.<name>` outside a block of code, which the user reviews, and its end is new: an issue
-# that no exception of the base names, or a date of approval from the date of the base to the day
-# after the head. Once the base has the check of the exceptions (tests/governance/exceptions.rs),
-# a name of a new table and the item of a new number are new exceptions too. The count of the
-# exceptions, `governance_exceptions`, may rise by the approved new exceptions. A pull request
-# that closes an issue that an exception still names fails. CI gives the body in the variable
-# PR_BODY, and the summary of its job lists the approved names; by hand, `--body <file>` gives it.
+# or `by_design = "<date>"`) or, in [external_programs], a program that the base did not name,
+# passes only when the body of the pull request has the line, or the item of a list, `Exception
+# approved: <table>.<name>` outside a block of code, which the user reviews, and its end is new:
+# an issue that no exception of the base names, or a date of approval from the date of the base to
+# the day after the head. Once the base has the check of the exceptions
+# (tests/governance/exceptions.rs), a name of a new table and the item of a new number are new
+# exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the approved
+# new exceptions. A pull request that closes an issue that an exception still names fails. CI
+# gives the body in the variable PR_BODY, and the summary of its job lists the approved names; by
+# hand, `--body <file>` gives it.
 #
 # AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception.
 # It passes with no line when git sees the file of an item of the base renamed to its name, from
 # the base to the checkout, with at least 90% of the file alike (`git diff -M90%`, where git takes
-# 50% by default), no baseline of the checkout keeps the old item, and the item has the same
-# programs, the same reason and the same end: only its key follows the file. Any other new item of
-# the list needs its line.
+# 50% by default), no baseline of the checkout keeps the old item, the item names no program that
+# the old item did not name, and it has the same reason and the same end: only its key follows the
+# file. Any other new item of the list needs its line, also a move with less of the file alike.
+# The programs of an item are a set: their order, quotes and blanks, and a program that leaves,
+# need no line.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -172,10 +175,12 @@ reasons() {
 }
 
 # The numbers of the lines of the TOML file $1 that the check cannot read: each line shall be
-# blank, a comment, a key before the first table, a table header, or a name in a table.
+# blank, a comment, a key before the first table, a table header, or a name in a table, with no
+# string in triple quotes, which could run over many lines.
 unread() {
 	awk '
 		/^[ \t]*(#.*)?$/ { next }
+		/"""|\047\047\047/ { print NR; next }
 		/^\[[A-Za-z0-9_]+\][ \t]*$/ { table = 1; next }
 		!table && /^[A-Za-z0-9_]+[ \t]*=[ \t]*[0-9]+[ \t]*(#.*)?$/ { next }
 		table && /^[ \t]*("[^"]+"|[A-Za-z0-9_]+)[ \t]*=[ \t]*\{.*\}[ \t]*(#.*)?$/ { next }
@@ -436,9 +441,29 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
+# The programs of the list $1 that the list $2 does not name, one on each line. Each list is
+# `[...]` of strings, or empty; a program is read without its quotes and blanks.
+beyond() {
+	awk -v now="$1" -v before="$2" '
+		function names(list, set,    n, part, i) {
+			gsub(/^\[|\]$/, "", list)
+			n = split(list, part, ",")
+			for (i = 1; i <= n; i++) {
+				gsub(/["\047 \t]/, "", part[i])
+				if (part[i] != "") set[part[i]] = 1
+			}
+		}
+		BEGIN {
+			names(before, old)
+			names(now, new)
+			for (p in new) if (!(p in old)) print p
+		}
+	'
+}
+
 # The check of the exception $1 of the file $2 that the base held: another end, or in
-# [external_programs] other programs, passes only approved (AGENTS.md, Code: a new program needs
-# the approval of the user).
+# [external_programs] a program that the base did not name, passes only approved (AGENTS.md,
+# Code: a new program needs the approval of the user).
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
@@ -449,7 +474,7 @@ changed() {
 	[ "${1%%.*}" = external_programs ] || return 0
 	now=$(value_of "$1" "$work/programs")
 	before=$(base_of "$1" "$work/base-programs")
-	if [ "$now" != "$before" ]; then
+	if [ -n "$(beyond "$now" "$before")" ]; then
 		admit "$1" "$2" "has the programs ${now:-none}, and the base has ${before:-none}"
 	fi
 }
@@ -462,14 +487,15 @@ value_of() {
 # True when the item $1 of [external_programs] of the baseline file whose programs and reasons are
 # in $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve): git
 # sees the file of the item $old of the base renamed to its name, no baseline of the checkout
-# keeps $old, and the item has the same programs, reason and end.
+# keeps $old, the item names no program that $old did not name, and it has the same reason and
+# end.
 moved() {
 	[ "${1%%.*}" = external_programs ] || return 1
 	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
 	old=external_programs.$path
-	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" &&
-		[ "$(value_of "$1" "$work/programs")" = "$(value_of "$old" "$work/base-programs")" ] &&
-		[ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
+	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" || return 1
+	added=$(beyond "$(value_of "$1" "$work/programs")" "$(value_of "$old" "$work/base-programs")")
+	[ -z "$added" ] && [ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
 		[ "$(end_of "$1")" = "$(value_of "$old" "$work/base-ends")" ]
 }
 
