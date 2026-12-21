@@ -11,7 +11,10 @@ use super::{edges_of, fixture};
 /// `src/atomic.rs` does; `atomic::update` holds a type too.
 const ATOMIC: [(&str, &str); 2] = [
     ("atomic", "mod update;\npub use update::update;\n"),
-    ("atomic::update", "pub struct Held;\npub fn update() {}\npub fn inner() {}\n"),
+    (
+        "atomic::update",
+        "pub struct Held;\npub fn update() {}\npub fn inner() {}\n",
+    ),
 ];
 
 /// The sources of the modules `files`, each a module (`setup::doctor`) with its text.
