@@ -325,6 +325,7 @@ fn a_view_draws_a_frame_or_gives_a_value() {
         none
     );
     assert_eq!(with("impl B { pub fn view(&self) -> usize { 0 } }"), none);
+    assert_eq!(with("impl B { pub fn draw(&self) -> usize { 0 } }"), none);
     assert_eq!(
         with("impl B { pub fn view(&mut self) -> Vec<u8> { todo!() } }"),
         none
@@ -741,8 +742,9 @@ fn pairs_of(graph: &Graph, key: &str) -> Vec<String> {
 
 // COMP-2, COMP-5, COMP-7 (issue #225): a parent that holds the model of its child, wraps its
 // message, matches its out-messages and calls its `update` and its view delegates to it, and adds
-// no pair to `graph_core_cross_edges` and no read to `graph_foreign_reads`; a read of a getter of
-// the child, also through a parameter, and a child that names its parent, still count.
+// no pair to `graph_core_cross_edges` and no read to `graph_foreign_reads`; a call of a method
+// that the child does not define as a query, also through a parameter, and a child that names its
+// parent, still count.
 #[test]
 fn a_parent_that_delegates_to_its_child_is_no_cross_edge() {
     let app = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
@@ -923,18 +925,19 @@ fn a_read_through_a_query_of_the_root_counts() {
     }
 }
 
-// COMP-2 (issue #225): a parent that calls a getter of its child named `draw`, which gives a
-// number and so is no view, reads the model of the child, also through a parameter.
+// COMP-2 (issue #225): a parent that calls a method of its child named `draw`, which changes the
+// child and gives a number and so is no view and no query, reads the model of the child, also
+// through a parameter.
 #[test]
 fn a_getter_named_draw_of_a_child_is_a_read() {
     let app = APP.replace(
         "pub fn view(&self) -> crate::view::Ui { todo!() } }",
         "pub fn view(&self) -> crate::view::Ui { todo!() }\n\
-         pub fn count(&self) -> usize { self.b.draw() } }\n\
-         pub fn total(b: &crate::core::b::B) -> usize { b.draw() }",
+         pub fn count(&mut self) -> usize { self.b.draw() } }\n\
+         pub fn total(b: &mut crate::core::b::B) -> usize { b.draw() }",
     );
     let b = format!(
-        "{}impl B {{ pub fn draw(&self) -> usize {{ 0 }} }}\n",
+        "{}impl B {{ pub fn draw(&mut self) -> usize {{ 0 }} }}\n",
         part("B")
     );
     let graph = tree(&[("core::app", &app), ("core::b", &b)], &[]);
@@ -1002,4 +1005,326 @@ fn two_holders_at_the_same_depth_are_no_parent() {
         text.contains("  - **a**: model `A`; messages `Msg`; out-messages `Out`; parent `root`\n"),
         "{text}"
     );
+}
+
+/// A component with its model `name`, which holds `holds`, a public field `n` and a private field
+/// `m`, its queries `ready`, `n` and `m`, of the names of the fields, a method `whole` that gives
+/// the model, and a method `set` that changes it.
+fn queried(name: &str, holds: &str) -> String {
+    part(name).replace(
+        &format!("pub struct {name};"),
+        &format!(
+            "pub struct {name} {{ pub n: usize, m: usize{holds} }}\n\
+             impl {name} {{ pub fn ready(&self) -> bool {{ true }} pub fn n(&self) -> usize {{ self.n }} \
+             pub fn m(&self) -> usize {{ self.m }} \
+             pub fn whole(&self) -> &{name} {{ self }} pub fn set(&mut self) -> bool {{ true }} }}"
+        ),
+    )
+}
+
+/// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of a tree where the root
+/// holds `a` and `b`, `a` holds `c`, and `b` holds a `Held` that a code can declare, with each
+/// code of `code` added to its module, or as a new module.
+fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
+    let modules = [
+        ("core::app", APP.to_string()),
+        ("core::a", queried("A", ", c: crate::core::c::C")),
+        ("core::b", queried("B", ", held: Held")),
+        ("core::c", queried("C", "")),
+    ];
+    let texts = modules.map(|(m, text)| {
+        let added = code.iter().filter(|(n, _)| *n == m);
+        (m, added.fold(text, |t, (_, c)| t + c))
+    });
+    let new = code
+        .iter()
+        .filter(|(m, _)| !texts.iter().any(|(n, _)| n == m));
+    let mut changed: Vec<(&str, &str)> = texts.iter().map(|(m, t)| (*m, t.as_str())).collect();
+    changed.extend(new.copied());
+    let graph = tree(&changed, &[("core::c::tests", OWN_TEST)]);
+    let foreign = pairs_of(&graph, "graph_foreign_reads");
+    (foreign, pairs_of(&graph, "graph_core_cross_edges"))
+}
+
+/// The same with `code` added to the module `module`.
+fn reads_with(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
+    reads_in(&[(module, code)])
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 1 of docs/guides/elm-refactoring.md): a parent
+// holds the models of its children and reads a direct child through a query of the child: a
+// method of the model of the child, in the code of the child, that takes `&self` and facts and
+// gives a fact (`a_query_takes_and_gives_facts`). Such a read adds no pair to
+// `graph_foreign_reads` and to `graph_core_cross_edges`; a private field of the name of a query
+// is no door. A read of a public field, also of the name of a query, a call that changes the
+// child or gives a model, and a query of a grandchild past its child, of a sibling, of the
+// parent, or of a component outside the subtree still count.
+#[test]
+fn a_parent_reads_its_direct_child_through_a_query() {
+    let none = (vec![], vec![]);
+    let query = "impl App { pub fn ready(&self) -> bool { self.b.ready() } }\n\
+                 pub fn peek(b: &crate::core::b::B) -> usize { b.m() }\n";
+    assert_eq!(reads_with("core::app", query), none, "the root reads b");
+    let deep = "impl A { pub fn deep(&self) -> bool { self.c.ready() } }\n";
+    assert_eq!(reads_with("core::a", deep), none, "a reads its child c");
+    let counted = [
+        (
+            "core::app",
+            "impl App { pub fn n(&self) -> usize { self.b.n } }\n",
+            "core::app::App → core::b::B",
+        ),
+        (
+            "core::app",
+            "pub fn poke(b: &mut crate::core::b::B) -> bool { b.set() }\n",
+            "core::app::fn → core::b::B",
+        ),
+        (
+            "core::app",
+            "pub fn all(b: &crate::core::b::B) -> bool { b.whole().ready() }\n",
+            "core::app::fn → core::b::B",
+        ),
+        (
+            "core::app",
+            "pub fn past(c: &crate::core::c::C) -> bool { c.ready() }\n",
+            "core::app::fn → core::c::C",
+        ),
+        (
+            "core::b",
+            "pub fn sibling(a: &crate::core::a::A) -> bool { a.ready() }\n",
+            "core::b::fn → core::a::A",
+        ),
+        (
+            "core::c",
+            "pub fn up(a: &crate::core::a::A) -> bool { a.ready() }\n",
+            "core::c::fn → core::a::A",
+        ),
+        (
+            "core::c",
+            "pub fn out(b: &crate::core::b::B) -> bool { b.ready() }\n",
+            "core::c::fn → core::b::B",
+        ),
+        (
+            "core::app",
+            "impl crate::core::b::B { pub fn sneak(&self) -> bool { true } }\n\
+             pub fn sneak(b: &crate::core::b::B) -> bool { b.sneak() }\n",
+            "core::app::fn → core::b::B",
+        ),
+    ];
+    for (module, code, pair) in counted {
+        let (foreign, cross) = reads_with(module, code);
+        assert_eq!(foreign, [format!("{pair} (reads)")], "{code}");
+        assert!(
+            cross.iter().any(|p| p.starts_with(pair)),
+            "{code}: {cross:?}"
+        );
+    }
+    let past = "impl App { pub fn past(&self) -> bool { self.a.c.ready() } }\n";
+    let (foreign, _) = reads_with("core::app", past);
+    let grandchild = "core::app::App → core::c::C (reads)".to_string();
+    assert!(foreign.contains(&grandchild), "{past}: {foreign:?}");
+}
+
+/// The pairs of the root that calls the method `f` that `code` gives `b`: the pairs of
+/// `graph_foreign_reads` and of `graph_core_cross_edges`. `c` has a `Part`, and `shared` an `S`
+/// that holds a number, a `Bad` that holds the model of `b`, and a `Far` that holds a `Part`.
+fn reads_of_f(code: &str) -> (Vec<String>, Vec<String>) {
+    let root = "pub fn r(b: &crate::core::b::B) -> usize { b.f(); 0 }\n";
+    let shared = "pub struct S { pub y: usize }\npub struct Bad { pub b: crate::core::b::B }\n\
+                  pub struct Far { pub p: crate::core::c::Part }\n";
+    reads_in(&[
+        ("core::b", code),
+        ("core::app", root),
+        ("core::c", "pub struct Part { pub y: usize }\n"),
+        ("core::shared", shared),
+    ])
+}
+
+/// Fails unless the read of the root through `f` of each code counts.
+fn counted(codes: &[&str]) {
+    for code in codes {
+        let (foreign, _) = reads_of_f(code);
+        let read = ["core::app::fn → core::b::B (reads)"];
+        assert_eq!(foreign, read, "no fact: {code}");
+    }
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4 of docs/guides/elm-refactoring.md): a query
+// takes facts and gives a fact. A fact is a value of std: a flag, a number, a char, a text, a
+// path, an instant, a system time, a date, and an option, a result, a tuple, a slice, a `Vec`, a
+// set or a map of facts; or a type of the child or of `shared`, by value, that holds no borrow, no
+// trait and no function, and reaches no model, no type that the model holds but an enum with no
+// field (`an_enum_with_no_field_is_a_fact`), and no type of another component through its fields.
+// The read of the parent through such a query is no read.
+#[test]
+fn a_query_takes_and_gives_facts() {
+    let facts = [
+        "impl B { pub fn f(&self) -> Option<&str> { None } }",
+        "impl B { pub fn f(&self) -> &[String] { &[] } }",
+        "impl B { pub fn f(&self) -> Result<std::path::PathBuf, String> { todo!() } }",
+        "impl B { pub fn f(&self) -> (bool, usize, Option<std::time::Instant>) { todo!() } }",
+        "impl B { pub fn f(&self) -> std::time::SystemTime { todo!() } }",
+        "impl B { pub fn f(&self) -> chrono::NaiveDate { todo!() } }",
+        "impl B { pub fn f(&self) -> &BTreeSet<PathBuf> { todo!() } }",
+        "impl B { pub fn f(&self) -> HashMap<String, Vec<u8>> { todo!() } }",
+        "impl B { pub fn f(&self) -> crate::core::shared::S { todo!() } }",
+        "impl B { pub fn f(&self, p: &Path, k: &str, n: usize) -> bool { true } }",
+        "impl B { pub fn f<'a>(&'a self, k: &'a str) -> Option<&'a str> { None } }",
+        "impl B { pub fn f(&self) -> Vec<Mode> { todo!() } }\npub enum Mode { On, Off }",
+        "impl B { pub fn f(&self) -> Row { todo!() } }\npub struct Row { pub v: Vec<Mode> }\npub enum Mode { On }",
+        "pub type Pair = (bool, usize);\nimpl B { pub fn f(&self) -> Pair { todo!() } }",
+    ];
+    for code in facts {
+        assert_eq!(reads_of_f(code), (vec![], vec![]), "a fact: {code}");
+    }
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): a method of the child that gives a part of
+// its model is no query: a reference to a type of the child, a type that holds the model or a
+// borrow, a copy of a type that the model holds (but an enum with no field), a type of another
+// component (the view of a grandchild that the child forwards), a type of `shared` that holds a
+// model or another component, a trait object, or a method that changes what it gets.
+#[test]
+fn a_method_that_gives_a_part_of_the_model_is_no_query() {
+    counted(&[
+        "impl B { pub fn f(&self) -> &Inner { todo!() } }\npub struct Inner { pub x: usize }",
+        "impl B { pub fn f(&self) -> Handle<'_> { Handle(self) } }\npub struct Handle<'a>(pub &'a B);",
+        "impl B { pub fn f(&self) -> Snap { todo!() } }\npub struct Snap { pub b: B }",
+        "impl B { pub fn f(&self) -> Wrap { todo!() } }\npub struct Wrap { pub all: Vec<Snap> }\npub struct Snap { pub b: Box<B> }",
+        "impl B { pub fn f(&self) -> View<'_> { todo!() } }\npub struct View<'a> { pub n: &'a usize }",
+        "impl B { pub fn f(&self) -> &Vec<Item> { todo!() } }\npub struct Item { pub v: usize }",
+        "impl B { pub fn f(&self) -> &[Item] { todo!() } }\npub struct Item { pub v: usize }",
+        "impl B { pub fn f(&self) -> Held { todo!() } }\npub struct Held { pub x: usize }",
+        "impl B { pub fn f(&self) -> Row { todo!() } }\npub struct Row { pub h: Held }\npub struct Held { pub x: usize }",
+        "impl B { pub fn f(&self) -> Box<dyn std::any::Any> { todo!() } }",
+        "impl B { pub fn f(&self) -> impl Iterator<Item = usize> { todo!() } }",
+        "impl B { pub fn f(&self) -> crate::core::c::Part { todo!() } }",
+        "impl B { pub fn f(&self) -> crate::core::shared::Bad { todo!() } }",
+        "impl B { pub fn f(&self) -> crate::core::shared::Far { todo!() } }",
+        "impl B { pub fn f(&self, out: &mut Vec<usize>) -> bool { true } }",
+    ]);
+    let forward = [
+        ("core::c", "pub struct Part { pub y: usize }\n"),
+        (
+            "core::a",
+            "impl A { pub fn part(&self) -> crate::core::c::Part { todo!() } }\n",
+        ),
+        (
+            "core::app",
+            "pub fn r(a: &crate::core::a::A) -> usize { a.part().y }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&forward);
+    let read = ["core::app::fn → core::a::A (reads)"];
+    assert_eq!(foreign, read, "a type of a grandchild");
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): a method that takes a callback, a trait
+// object, an `impl` trait, a function pointer or a type parameter, also of its `impl` block, is no
+// query: the parent reads the model in its closure, where the graph sees no type.
+#[test]
+fn a_method_that_takes_a_callback_is_no_query() {
+    counted(&[
+        "impl B { pub fn f(&self, g: &dyn Fn(&B) -> bool) -> bool { g(self) } }",
+        "impl B { pub fn f(&self, g: impl Fn(&Inner) -> bool) -> bool { todo!() } }\npub struct Inner { pub x: usize }",
+        "impl B { pub fn f(&self, g: fn(&B) -> usize) -> usize { g(self) } }",
+        "impl B { pub fn f<F: Fn(&B) -> bool>(&self, g: F) -> bool { g(self) } }",
+        "impl B { pub fn f(&self, k: &Key) -> bool { true } }\npub struct Key { pub x: usize }",
+        "pub trait Check<T> { fn f(&self, g: T) -> bool; }\n\
+         impl<String: Fn(&B) -> bool> Check<String> for B { fn f(&self, g: String) -> bool { g(self) } }",
+    ]);
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): a type that only looks like a fact is none:
+// a local alias of the name of a fact of std, an alias that hides a reference, a type parameter
+// of the name of a fact, a type of the child with a trait object in a field, an alias that
+// another module declares, and a name that a `use … as` gives another item. A model that
+// implements `Deref` has no query: a read of a field of its target would pass as one. A name of a
+// query that another method of the model has, which is no query, is no query either.
+#[test]
+fn a_disguised_type_is_no_fact() {
+    counted(&[
+        "pub type Path = Box<dyn std::any::Any>;\nimpl B { pub fn f(&self) -> Path { todo!() } }",
+        "pub struct Inner { pub x: usize }\npub type R = &'static Inner;\n\
+         impl B { pub fn f(&self) -> R { todo!() } }",
+        "impl B { pub fn f<String: Default>(&self) -> String { todo!() } }",
+        "pub struct Snap { pub x: Box<dyn std::any::Any> }\nimpl B { pub fn f(&self) -> Snap { todo!() } }",
+        "pub struct Call { pub g: fn() -> usize }\nimpl B { pub fn f(&self) -> Call { todo!() } }",
+        "pub type Opaque = Box<dyn std::any::Any>;\nuse self::Opaque as String;\n\
+         impl B { pub fn f(&self) -> String { todo!() } }",
+    ]);
+    let alias = [
+        (
+            "core::b::kinds",
+            "pub type String = Box<dyn std::any::Any>;\n",
+        ),
+        (
+            "core::b",
+            "use kinds::String;\nimpl B { pub fn f(&self) -> String { todo!() } }",
+        ),
+        (
+            "core::app",
+            "pub fn r(b: &crate::core::b::B) -> usize { b.f(); 0 }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&alias);
+    let read = ["core::app::fn → core::b::B (reads)"];
+    assert_eq!(foreign, read, "an alias of another module");
+    // A model that derefs to a type gives the fields of that type: no method of it is a query.
+    let deref = [
+        (
+            "core::b",
+            "pub struct Held { pub x: usize }\nimpl B { pub fn x(&self) -> usize { 0 } }\n\
+             impl std::ops::Deref for B { type Target = Held; fn deref(&self) -> &Held { todo!() } }",
+        ),
+        (
+            "core::app",
+            "pub fn r(b: &crate::core::b::B) -> usize { b.x }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&deref);
+    assert_eq!(foreign, read, "a field through `Deref`");
+    // Two methods of one name: the one that gives a part of the model keeps the name from the
+    // queries, as the graph does not know which of them a call names.
+    let clash = [
+        (
+            "core::b",
+            "pub struct Inner { pub x: usize }\n\
+             pub trait Good { fn f(&self) -> bool; }\npub trait Bad { fn f(&self) -> &Inner; }\n\
+             impl Good for B { fn f(&self) -> bool { true } }\n\
+             impl Bad for B { fn f(&self) -> &Inner { todo!() } }",
+        ),
+        (
+            "core::app",
+            "use crate::core::b::Bad;\npub fn r(b: &crate::core::b::B) -> usize { b.f().x }\n",
+        ),
+    ];
+    let (foreign, _) = reads_in(&clash);
+    assert_eq!(foreign, read, "a name of a query and of a part");
+    // The same name from a default method of a trait, or from a blanket impl, also keeps it out.
+    let good = "pub struct Inner { pub x: usize }\npub trait Good { fn f(&self) -> bool; }\n\
+                impl Good for B { fn f(&self) -> bool { true } }\n";
+    let hidden = [
+        "pub trait Bad { fn f(&self) -> &Inner { todo!() } }\nimpl Bad for B {}",
+        "pub trait Bad { fn f(&self) -> &Inner; }\n\
+         impl<T: AsRef<B>> Bad for T { fn f(&self) -> &Inner { todo!() } }",
+    ];
+    for code in hidden {
+        let child = format!("{good}{code}");
+        let root =
+            "use crate::core::b::Bad;\npub fn r(b: &crate::core::b::B) -> usize { b.f().x }\n";
+        let (foreign, _) = reads_in(&[("core::b", &child), ("core::app", root)]);
+        assert_eq!(foreign, read, "a name of a query and of a part: {code}");
+    }
+}
+
+// COMP-2, COMP-7 (decision of 2026-12-18, pattern 4): an enum whose variants carry no field is a
+// fact like a flag, also when the model holds it; an enum of the model with a field is a part of
+// the model.
+#[test]
+fn an_enum_with_no_field_is_a_fact() {
+    let flag = "pub enum Held { On, Off }\nimpl B { pub fn f(&self) -> Option<Held> { None } }";
+    assert_eq!(reads_of_f(flag), (vec![], vec![]), "{flag}");
+    counted(&[
+        "pub enum Held { On(usize), Off }\nimpl B { pub fn f(&self) -> Option<Held> { None } }",
+    ]);
 }

@@ -591,9 +591,10 @@ impl<'ast> Visit<'ast> for Reads<'_> {
 
     // A method call reads when its receiver is a field of a chain (`app.x.m()`) or the value of a
     // query of the root (`query::x(app).m()`), also through a name that a `let` binds to one, or
-    // a parameter whose type is a model of another component (COMP-2); a call on `self` or on another parameter is the use of a type that the signature
-    // names. A call of `update` on a model gives it a message, as the parent does in TEA (COMP-7):
-    // no read. A call of a view is a read, which the delegations of a parent excuse.
+    // a parameter whose type is a model of another component (COMP-2); a call on `self` or on
+    // another parameter is the use of a type that the signature names. A call of `update` on a
+    // model gives it a message, as the parent does in TEA (COMP-7): no read. A call of a view or
+    // of a query is a read, which the delegations of a parent excuse.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let name = match &*call.receiver {
             syn::Expr::Path(p) => p.path.get_ident().map(ToString::to_string),

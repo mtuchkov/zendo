@@ -38,7 +38,7 @@ fn seam(module: &[String], name: &str) -> bool {
 const SEAM_TYPES: [&str; 3] = ["Msg", "Cmd", "Sub"];
 
 /// True if a function takes a `&mut` or a `mut self`: it can change what it gets.
-fn changes(sig: &syn::Signature) -> bool {
+pub fn changes(sig: &syn::Signature) -> bool {
     #[derive(Default)]
     struct Mut(bool);
     impl<'ast> Visit<'ast> for Mut {
