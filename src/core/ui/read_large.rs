@@ -71,22 +71,21 @@ fn row_line(row: &Row, failed: &str, width: usize, t: &Theme) -> Line<'static> {
 fn caret_line(text: &str, col: usize, width: usize, t: &Theme) -> Line<'static> {
     let chars: Vec<char> = text.chars().collect();
     let col = col.min(chars.len());
-    let wide = |c: &char| columns(*c);
-    // The caret fills the columns of its char, at least one: a wide char fills two.
-    let caret = chars
+    // The char that the caret shows: a char that fills one column or more, and fits in the line;
+    // past the end of the line, on a control char, on a mark of no column and on a char wider than
+    // the line, the caret is a space.
+    let under = chars
         .get(col)
-        .filter(|c| !c.is_control())
-        .map_or(1, |c| wide(c).max(1));
-    let mut used: usize = chars[..col].iter().map(wide).sum();
+        .copied()
+        .filter(|c| !c.is_control() && (1..=width.max(1)).contains(&columns(*c)));
+    let caret = under.map_or(1, columns);
+    let mut used: usize = chars[..col].iter().copied().map(columns).sum();
     let mut left = 0;
     while used + caret > width.max(1) && left < col {
-        used -= wide(&chars[left]);
+        used -= columns(chars[left]);
         left += 1;
     }
-    let at = chars
-        .get(col)
-        .filter(|c| !c.is_control())
-        .map_or_else(|| " ".to_string(), char::to_string);
+    let at = under.map_or_else(|| " ".to_string(), String::from);
     let before: String = chars[left..col].iter().collect();
     let after: String = chars.get(col + 1..).unwrap_or_default().iter().collect();
     let rest = width.saturating_sub(used + caret);

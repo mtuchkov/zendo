@@ -46,3 +46,17 @@ fn the_caret_keeps_its_colours_on_the_cursor_line() {
         (" ", Some(t.bg), Some(t.fg))
     );
 }
+
+// DOC-32: on a mark that fills no column, as a combining accent, the caret shows as a space in
+// reverse, so it is seen.
+#[test]
+fn the_caret_on_a_mark_of_no_column_shows_as_a_space() {
+    assert_eq!(shown("e\u{301}x", 1, 10), "e x");
+}
+
+// DOC-32: in a line one column wide, a wide char under the caret does not fit: the caret shows as
+// a space in reverse.
+#[test]
+fn the_caret_on_a_char_wider_than_the_line_shows_as_a_space() {
+    assert_eq!(shown("日", 0, 1), " ");
+}
