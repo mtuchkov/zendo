@@ -12433,7 +12433,6 @@ digraph app {
   "runtime::terminal::fn" -> "runtime::budget::fn" [label="uses"];
   "runtime::terminal::fn" -> "runtime::clock::fn" [label="uses"];
   "runtime::terminal::fn" -> "runtime::executor::fn" [label="uses"];
-  "runtime::terminal::fn" -> "runtime::executor::Executor" [label="reads"];
   "runtime::terminal::fn" -> "runtime::executor::Executor" [label="uses"];
   "runtime::terminal::fn" -> "runtime::exit::Exit" [label="uses"];
   "runtime::terminal::fn" -> "runtime::exit::fn" [label="uses"];
@@ -14065,7 +14064,6 @@ digraph app {
   "text::markdown::fence::Cuts" -> "text::markdown::fence::fn" [label="uses"];
   "text::markdown::fence::Cuts" -> "text::markdown::table_find::fn" [label="uses"];
   "text::markdown::inline::fn" -> "text::ink::Hue" [label="uses"];
-  "text::markdown::inline::fn" -> "text::ink::Ink" [label="reads"];
   "text::markdown::inline::fn" -> "text::ink::Ink" [label="uses"];
   "text::markdown::inline::fn" -> "text::ink::fn" [label="uses"];
   "text::markdown::inline::fn" -> "text::markdown::inline::Text" [label="reads"];
@@ -14181,7 +14179,6 @@ digraph app {
   "text::markdown::Rendered" -> "core::ui::theme::Theme" [label="uses"];
   "text::markdown::fn" -> "text::editor::fn" [label="uses"];
   "text::markdown::fn" -> "text::ink::Hue" [label="uses"];
-  "text::markdown::fn" -> "text::ink::Ink" [label="reads"];
   "text::markdown::fn" -> "text::ink::Ink" [label="uses"];
   "text::markdown::fn" -> "text::ink::Row" [label="uses"];
   "text::markdown::fn" -> "text::markdown::Mark" [label="uses"];

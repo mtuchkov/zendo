@@ -90,7 +90,7 @@ impl Facts<'_> {
     /// True if `node` and each type that it holds belong to the component of the model or to
     /// `shared`, are no model, are values, and are no type that the model holds but an enum with
     /// no field.
-    fn value(&self, node: usize) -> bool {
+    pub fn value(&self, node: usize) -> bool {
         let home = component(&self.graph.nodes[self.model].module);
         let types = self.types;
         reach(types.has, node).into_iter().all(|n| {

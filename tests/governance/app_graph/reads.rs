@@ -30,6 +30,8 @@ pub struct Reads<'f> {
     /// known variant or struct binds, while their scope lasts.
     pub bound: BTreeMap<String, usize>,
     pub this: Option<usize>,
+    /// The names that the patterns of the function bind, its parameters too.
+    pub locals: BTreeSet<String>,
     pub found: Vec<(usize, String, usize)>,
 }
 
@@ -70,8 +72,8 @@ impl Reads<'_> {
 
     /// The node of a value that a pattern binds: a name that the arms around it bind (`scope`) or
     /// that a `let` or a pattern bound before, a field of a chain, or the value of a call
-    /// (`returns.rs`). A parameter alone gives none: a method call on a bound name is a read, and on a
-    /// parameter the use of a type that the signature names.
+    /// (`returns.rs`). A parameter alone gives none: a method call on a bound name is a read, and
+    /// on a parameter the use of a type that the signature names.
     pub(super) fn named(&self, expr: &syn::Expr, scope: &[Name]) -> Option<usize> {
         match bare(expr) {
             syn::Expr::Path(p) => {
@@ -190,10 +192,11 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     // A method call reads when its receiver is a field of a chain (`app.x.m()`) or the value of a
     // call whose type the graph knows (`query::x(app).m()`, `app.x.view().m()`, `returns.rs`),
     // also through a name that a `let` or a pattern binds to one, or a parameter whose type is a
-    // model of another component (COMP-2); a call on `self` or on another parameter is the use of
-    // a type that the signature names. A call of
-    // `update` on a model gives it a message, as the parent does in TEA (COMP-7): no read. A call
-    // of a view or of a query is a read, which the delegations of a parent excuse.
+    // model of another component (COMP-2). A call on `self`, on another parameter, or on the value
+    // of a chain of calls from that parameter that has its type (`p.again().m()`) is the use of a
+    // type that the signature names. A call of `update` on a model gives it a message, as the
+    // parent does in TEA (COMP-7): no read. A call of a view or of a query is a read, which the
+    // delegations of a parent excuse.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         let name = match &*call.receiver {
             syn::Expr::Path(p) => p.path.get_ident().map(ToString::to_string),
@@ -207,9 +210,10 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         let of_a_field = field || named(&|n| self.bound.contains_key(n));
         let of_a_param = named(&|n| self.foreign.contains(n)) && call.method != "update";
         let delegates = |to: &usize| call.method == "update" && self.models.contains(to);
+        let own = |to: &usize| self.back_to_param(&call.receiver, *to);
         let read = self
             .chain(&call.receiver)
-            .filter(|to| (of_a_field && !delegates(to)) || of_a_param);
+            .filter(|to| (of_a_field && !delegates(to) && !own(to)) || of_a_param);
         if let Some(to) = read {
             self.found
                 .push((to, call.method.to_string(), call.method.span().start().line));

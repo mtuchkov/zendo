@@ -3,17 +3,22 @@
 //! `graph_foreign_reads` do not count. A parent holds and names the model of its child, names the
 //! `Msg`, the `Cmd` and the `Out` of the child and what they carry (COMP-3, COMP-5), calls the
 //! view of the child, and reads the child through its queries (pattern 1 and pattern 4 of
-//! docs/guides/elm-refactoring.md, `queries.rs`). Any other edge from a parent into its child
-//! counts: a read of a field, a call that changes the child, or a call that gives no fact.
+//! docs/guides/elm-refactoring.md, `queries.rs`), also the value that a view or a query of the
+//! model of the child gives where that value is plain data of the child by the rule of a fact
+//! (`facts.rs`, issue #254). Any other edge from a parent into its child counts: a read of a field,
+//! a call that changes the child, a call that gives no fact, or a read of a copy of a type that the
+//! model holds that a view gives.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
+use super::facts::Facts;
 use super::nodes::{Index, Source};
 use super::queries::{methods, queries};
+use super::returns::Returns;
 use super::tea::{enum_of, is_view, owner, parents};
-use super::type_marks::Has;
+use super::type_marks::{Has, Types, reach};
 
 /// The types of the component `c` that its parent names freely: its models, and its `Msg`, `Cmd`
 /// and `Out` with each type of `c` that they carry, also inside another one, but not through a
@@ -40,8 +45,39 @@ fn interface(graph: &Graph, index: &Index, has: &Has, c: &str) -> Vec<usize> {
     found.into_iter().collect()
 }
 
+/// The types that a view or a query of a model gives where the type is plain data of the component
+/// of the model by the rule of a fact (`Facts::value`): a value of the component or of `shared`
+/// that holds no borrow, no trait and no function, and reaches no model and no type that the model
+/// holds but an enum with no field. A copy of the state of the model (`Gesture`) is none.
+fn plain_values(
+    graph: &Graph,
+    index: &Index,
+    sources: &[Source],
+    has: &Has,
+    doors: &BTreeSet<(usize, String)>,
+) -> BTreeSet<usize> {
+    let returns = Returns::of(index, sources);
+    let types = Types::of(index, sources, has);
+    let value = |&(model, ref name): &(usize, String)| {
+        let given = returns.method(model, name)?;
+        let part = reach(has, model);
+        let facts = Facts {
+            graph,
+            index,
+            types: &types,
+            module: &graph.nodes[model].module,
+            model,
+            part: &part,
+        };
+        facts.value(given).then_some(given)
+    };
+    let of_models = doors.iter().filter(|(m, _)| graph.models.contains(m));
+    of_models.filter_map(value).collect()
+}
+
 /// The edges by which a parent delegates to a child: an edge `has` or `uses` into the interface
-/// of the child, and a read of the child through a method that is a view or a query.
+/// of the child, a read of the child through a method that is a view or a query, and a read of
+/// the plain value that such a method gives.
 pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet<Edge> {
     let parents = parents(graph);
     let views = methods(index, sources, &|_, sig| is_view(sig));
@@ -49,6 +85,8 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
     let held = graph.edges.keys().filter(|e| e.kind == EdgeKind::Has);
     held.for_each(|e| has.entry(e.from).or_default().push(e.to));
     let queries = queries(graph, index, sources, &has);
+    let doors: BTreeSet<(usize, String)> = views.union(&queries).cloned().collect();
+    let plain = plain_values(graph, index, sources, &has, &doors);
     let interfaces: BTreeMap<&String, Vec<usize>> = parents
         .keys()
         .map(|c| (c, interface(graph, index, &has, c)))
@@ -62,7 +100,7 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
         let delegated = match e.kind {
             EdgeKind::Reads => {
                 let method = (e.to, e.via.clone());
-                views.contains(&method) || queries.contains(&method)
+                doors.contains(&method) || plain.contains(&e.to)
             }
             _ => interfaces
                 .get(&y.to_string())

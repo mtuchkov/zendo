@@ -8,9 +8,9 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | Key | Count |
 | --- | ---: |
 | `graph_cross_edges` | 1039 |
-| `graph_core_cross_edges` | 915 |
+| `graph_core_cross_edges` | 903 |
 | `graph_split_structs` | 61 |
-| `graph_foreign_reads` | 760 |
+| `graph_foreign_reads` | 747 |
 | `graph_core_to_io` | 0 |
 | `tea_components_without_shape` | 22 |
 | `tea_edges_past_the_parent` | 469 |
@@ -622,7 +622,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `runtime::sink` | 0.00 | 0 | 2 | core/root: Msg |
 | `runtime::syntax_watch` | 0.00 | 0 | 4 | core/syntax_ask: Msg; runtime: Sink, runtime::sources::fn, runtime::syntax_load::fn |
 | `runtime::tab_whose` | 0.00 | 0 | 6 | core/shared: Ticket; core/tabs: Facts, Files, Files.checkout, Files.tabs, Nested, News; text: text::paths::fn |
-| `runtime::terminal` | 0.00 | 0 | 28 | core/ending: Msg; core/root: App, Cmd, Msg, core::app::query::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Executor.due, Executor.printed, Executor.waits, Executor.wake, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Screen.writes, Sink, Start, Start.given_up, Start.music, Writes, Writes.on_way, Written, runtime::budget::fn, runtime::clock::fn, runtime::executor::fn, runtime::exit::fn, runtime::terminal::frame::fn, runtime::terminal::start::fn, runtime::tty::fn |
+| `runtime::terminal` | 0.00 | 0 | 28 | core/ending: Msg; core/root: App, Cmd, Msg, core::app::query::fn, core::app::step::fn, core::app::sub::fn, core::app::wake::fn; core/shared: At; runtime: Executor, Exit, Hold, Input, Input.event, Input.read, Mouse, Redraw, Restore, Screen, Screen.writes, Sink, Start, Start.given_up, Start.music, Writes, Writes.on_way, Written, runtime::budget::fn, runtime::clock::fn, runtime::executor::fn, runtime::exit::fn, runtime::terminal::frame::fn, runtime::terminal::start::fn, runtime::tty::fn |
 | `runtime::terminal::caret` | 0.00 | 0 | 1 | core/root: Caret, Caret.block, Caret.color |
 | `runtime::terminal::effects` | 0.00 | 0 | 10 | core/attention: SafeCmd; core/copies: Cmd; core/fonts: SafeCmd; core/root: Cmd, SafeCmd; runtime: Bytes, Executor, runtime::pointer::fn, runtime::terminal::sound::fn; text: text::clipboard::fn |
 | `runtime::terminal::modes` | 0.00 | 0 | 4 | core/root: App, Caret, core::ui::caret::fn; runtime: runtime::terminal::caret::fn |
@@ -800,7 +800,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::ui::chat_plan` | 0.18 | 3 | 17 | core/agent: Agent.cli, Agent.view; core/chat_input: Composer.at, Composer.input, Composer.slash, Slash.hits, Slash.open; core/root: App, ChatView.transcript, Transcript.on, core::app::info::fn, core::app::query::fn, core::ui::background::fn, core::ui::chat_buttons::fn, core::ui::side_tabs::fn; core/shared: Focus; core/terms_io: Terminals.pane; text: Editor.segments |
 | `runtime::agent_gate` | 0.18 | 2 | 11 | core/agent: Cmd; core/link: Cmd; core/root: Cmd; core/shared: Cmd; runtime: Writer |
 | `tea_demo::core::app::save` | 0.18 | 2 | 11 | tea_demo: Board.snapshot, FileText, Hash, Model, Model.board, Model.store, Msg, Snapshot, Snapshot.text, Store.pending |
-| `text::markdown` | 0.18 | 4 | 22 | core/root: Theme, core::ui::ink::fn; text: Hue, Ink, Ink.crossed, Kind, Logical, Logical.mark, Logical.text, Logical.verbatim, Parse, Row, Tone, text::editor::fn, text::ink::fn, text::markdown::blocks::fn, text::markdown::inline::fn, text::markdown::split::fn, text::markdown::wrap::fn |
+| `text::markdown` | 0.18 | 4 | 22 | core/root: Theme, core::ui::ink::fn; text: Hue, Ink, Kind, Logical, Logical.mark, Logical.text, Logical.verbatim, Parse, Row, Tone, text::editor::fn, text::ink::fn, text::markdown::blocks::fn, text::markdown::inline::fn, text::markdown::split::fn, text::markdown::wrap::fn |
 | `tea_demo::core::board` | 0.19 | 5 | 27 | tea_demo: Hue, Latest, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Msg, Out, Rng, Saved, Saved.seed, Saved.tiles, Seed, Sides, Sides.height, Sides.width, Snapshot, Ticket, Tile, TileId, tea_demo::core::sizes::fn |
 | `core::ui::status_keys` | 0.19 | 3 | 16 | core/chat_input: Composer.input; core/root: App, App.keys, Frame, Frame.over_limit, Overlay, Overlays.has, Theme, Theme.acc, Theme.acc2, core::app::info::fn, core::app::query::fn, core::ui::status_seq::fn; core/shared: Names.fill; keys: Keymap.first, Keymap.key, Pane; text: Editor.selection |
 | `lsp::conn` | 0.19 | 4 | 21 | core/shared: Answer, Cmd, Encoding, Event, Kind, core::shared::lsp::position::fn; lsp: Disk, Disk.answer, Disk.request, Incoming, Legend, Queue, Queue.close, Queue.push, Queue.remove, What, Works, Works.apply, lsp::answers::fn, lsp::messages::fn, lsp::symbols::fn, lsp::tokens::fn, lsp::wire::fn |
@@ -823,7 +823,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `setup::sync::git` | 0.20 | 1 | 5 | atomic: atomic::lock::fn; setup: setup::sync::conflict::fn, setup::sync::killed::fn, setup::sync::pull::fn |
 | `tea_demo::runtime::safe_file` | 0.20 | 2 | 10 | tea_demo: Disk, FileText, Hash, Stored, Taken, Written |
 | `text::decor::text` | 0.20 | 1 | 5 | core/root: core::ui::memo::fn; text: Mark, text::decor::fn |
-| `text::markdown::inline` | 0.20 | 1 | 5 | text: Hue, Ink, Ink.italic, Ink.underlined, text::ink::fn, text::markdown::fn |
+| `text::markdown::inline` | 0.20 | 1 | 5 | text: Hue, Ink, text::ink::fn, text::markdown::fn |
 | `text::markdown::kept::view` | 0.20 | 1 | 5 | text: Annotation, Mark, Parse, Row |
 | `core::shared::tree` | 0.21 | 5 | 24 | core/shared: Change, Change.kind, Change.rel, ChangeKind, Changes, Changes.bases, Changes.error, Changes.fresh, Changes.kinds, Changes.known, Changes.own, Changes.shown, Entry, Entry.paths, Inputs, Inputs.owned, Listing, Listing.bare, Listing.dirs, Listing.dirs_mut, Listing.files, Listing.files_mut, Listing.full, Listing.lower, Listing.make, Listing.rev, Listing.set, Listing.set_made, Need, Node, Opened, Opened.clear, Opened.contains, Opened.extend, Opened.insert, Opened.remove, Opened.rev, Scan, Scan.root, Scan.want, Scanned, Scanned.against, Scanned.changes, Scanned.dirs, Scanned.files, Scanned.made, Scanned.named_files, Scanned.notes_files, Scanned.scan, Structure, Want, core::shared::structure::fn, core::shared::tree::changes::fn, core::shared::tree::fold::fn, core::shared::tree::sections::fn; text: Field, text::git_ref::fn |
 | `setup::config::trust` | 0.21 | 4 | 19 | core/shared: AgentEnv, AgentEnv.off, AgentEnv.problems, RepoFile, Sources, Sources.profile, Sources.repo; setup: Layered.cfg, Layered.env, Layered.problems, Layered.repo, Origin, Use, UserConfig, UserConfig.repo_consents, UserConfig.trusted_dirs, setup::config::agent_env::fn, setup::config::consent_ask::fn, setup::config::envrc::fn, setup::config::layers::fn, setup::config::paths::fn, setup::config::repo_file::fn, setup::config::settings_read::fn, setup::config::trust_save::fn |
@@ -2499,7 +2499,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::info::fn → core::editor::writer::Writer` (reads)
 - `core::app::info::fn → core::library::view::View` (reads)
 - `core::app::info::fn → core::link::view::View` (reads)
-- `core::app::info::fn → core::picker::Shown` (reads)
 - `core::app::info::fn → core::side_chats::SideChats` (reads)
 - `core::app::info::fn → core::terms_io::terminals::Terminals` (reads)
 - `core::app::info::fn → core::transcript::thread::fn` (uses)
@@ -2544,7 +2543,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::lsp::fn → core::docs::Docs` (reads)
 - `core::app::lsp::fn → core::editor::writer::Writer` (reads)
 - `core::app::lsp::fn → core::library::view::View` (reads)
-- `core::app::lsp::fn → core::lsp::shows::View` (reads)
 - `core::app::lsp::fn → core::lsp::shows::Shows` (uses)
 - `core::app::lsp::fn → core::lsp::State` (uses)
 - `core::app::lsp::fn → core::lsp::Lsp` (reads)
@@ -2596,8 +2594,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::editor::writer::Writer` (reads)
 - `core::app::overlays::fn → core::library::view::View` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
-- `core::app::query::fn → core::ending::Shown` (reads)
-- `core::app::query::fn → core::version::View` (reads)
 - `core::app::questions::fn → core::agent::Agent` (reads)
 - `core::app::questions::fn → core::chat_input::composer::Composer` (reads)
 - `core::app::questions::fn → core::transcript::thread::fn` (uses)
@@ -2697,7 +2693,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::sub::fn → core::terms_io::terminals::Terminals` (reads)
 - `core::app::syntax_question::fn → core::agent::Agent` (reads)
 - `core::app::syntax_question::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::syntax_question::fn → core::syntax_ask::Shown` (reads)
 - `core::app::note_tabs::colors::fn → core::docs::Docs` (reads)
 - `core::app::note_tabs::colors::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::note_tabs::colors::fn → core::library::view::View` (reads)
@@ -2774,7 +2769,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::watch_limit::fn → core::agent::Agent` (reads)
 - `core::app::watch_limit::fn → core::terms_io::terminals::Terminals` (reads)
 - `core::app::watch_limit::fn → core::terms_io::Msg` (uses)
-- `core::app::watch_limit::fn → core::watch_limit::Shown` (reads)
 - `core::app::work::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::work::fn → core::docs::Docs` (reads)
 - `core::app::work::fn → core::editor::kinds::Mode` (uses)
@@ -2884,7 +2878,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::Docs → core::logs::Kept` (reads)
 - `core::docs::Docs → core::tabs::sessions::Sessions` (reads)
 - `core::docs::Docs → core::tree::view::View` (uses)
-- `core::docs::Docs → core::work::view::View` (reads, uses)
+- `core::docs::Docs → core::work::view::View` (uses)
 - `core::docs::Docs → core::writes::Writes` (reads)
 - `core::docs::Msg → core::editor::read::Msg` (has)
 - `core::docs::News → core::library::msg::News` (has, uses)
@@ -2961,9 +2955,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads)
 - `core::ui::layout::fn → core::editor::writer::Writer` (reads)
 - `core::ui::layout::fn → core::library::view::View` (reads)
-- `core::ui::layout::fn → core::music::Shown` (reads)
-- `core::ui::layout::fn → core::picker::Shown` (reads)
-- `core::ui::layout::fn → core::version::View` (reads)
 - `core::ui::layout::fn → core::work::view::View` (reads)
 - `core::ui::fn → core::docs::Docs` (reads)
 - `core::ui::fn → core::editor::writer::pass::Pass` (uses)
@@ -2973,8 +2964,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::overlays::fn → core::editor::writer::pass::Pass` (uses)
 - `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads)
 - `core::ui::overlays::fn → core::editor::writer::Writer` (reads)
-- `core::ui::overlays::fn → core::fonts::Shown` (reads)
-- `core::ui::overlays::fn → core::picker::Shown` (reads)
 - `core::ui::read::fn → core::docs::Docs` (reads)
 - `core::ui::read::fn → core::editor::writer::pass::Pass` (uses)
 - `core::ui::read::fn → core::editor::writer::pass::Seen` (reads)
@@ -3018,7 +3007,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::status::fn → core::library::prompt::FilePrompt` (uses)
 - `core::ui::status::fn → core::library::view::View` (reads)
 - `core::ui::status::fn → core::link::view::View` (reads)
-- `core::ui::status::fn → core::picker::Shown` (reads)
 - `core::ui::status::fn → core::pointer::Shown` (reads)
 - `core::ui::status::fn → core::rekey::view::Shown` (reads)
 - `core::ui::status::fn → core::work::view::View` (reads)
@@ -3338,7 +3326,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::info::fn → core::editor::writer::Writer` (reads)
 - `core::app::info::fn → core::library::view::View` (reads)
 - `core::app::info::fn → core::link::view::View` (reads)
-- `core::app::info::fn → core::picker::Shown` (reads)
 - `core::app::info::fn → core::side_chats::SideChats` (reads)
 - `core::app::info::fn → core::terms_io::terminals::Terminals` (reads)
 - `core::app::input::fn → core::agent::Agent` (reads)
@@ -3367,7 +3354,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::lsp::fn → core::docs::Docs` (reads)
 - `core::app::lsp::fn → core::editor::writer::Writer` (reads)
 - `core::app::lsp::fn → core::library::view::View` (reads)
-- `core::app::lsp::fn → core::lsp::shows::View` (reads)
 - `core::app::lsp::fn → core::lsp::Lsp` (reads)
 - `core::app::modes::fn → keys::Keymap` (reads)
 - `core::app::mouse::fn → core::agent::Agent` (reads)
@@ -3399,8 +3385,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::library::view::View` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
 - `core::app::cmd::own_text::OwnText → text::loglets::Loglets` (reads)
-- `core::app::query::fn → core::ending::Shown` (reads)
-- `core::app::query::fn → core::version::View` (reads)
 - `core::app::questions::fn → core::agent::Agent` (reads)
 - `core::app::questions::fn → core::chat_input::composer::Composer` (reads)
 - `core::app::questions::fn → core::transcript::threads::Threads` (reads)
@@ -3460,7 +3444,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::sub::fn → core::agent::Agent` (reads)
 - `core::app::sub::fn → core::terms_io::terminals::Terminals` (reads)
 - `core::app::syntax_question::fn → core::agent::Agent` (reads)
-- `core::app::syntax_question::fn → core::syntax_ask::Shown` (reads)
 - `core::app::syntax_question::fn → keys::Keymap` (reads)
 - `core::app::note_tabs::colors::fn → core::docs::Docs` (reads)
 - `core::app::note_tabs::colors::fn → core::library::view::View` (reads)
@@ -3514,7 +3497,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::wake::fn → text::editor::Editor` (reads)
 - `core::app::watch_limit::fn → core::agent::Agent` (reads)
 - `core::app::watch_limit::fn → core::terms_io::terminals::Terminals` (reads)
-- `core::app::watch_limit::fn → core::watch_limit::Shown` (reads)
 - `core::app::watch_limit::fn → keys::Keymap` (reads)
 - `core::app::work::fn → core::docs::Docs` (reads)
 - `core::app::work::fn → core::editor::writer::pass::Seen` (reads)
@@ -3587,7 +3569,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::Docs → core::library::Library` (reads)
 - `core::docs::Docs → core::logs::Kept` (reads)
 - `core::docs::Docs → core::tabs::sessions::Sessions` (reads)
-- `core::docs::Docs → core::work::view::View` (reads)
 - `core::docs::Docs → core::writes::Writes` (reads)
 - `core::editor::edits::fn → text::editor::Editor` (reads)
 - `core::editor::geometry::Document → text::editor::Editor` (reads)
@@ -3674,9 +3655,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads)
 - `core::ui::layout::fn → core::editor::writer::Writer` (reads)
 - `core::ui::layout::fn → core::library::view::View` (reads)
-- `core::ui::layout::fn → core::music::Shown` (reads)
-- `core::ui::layout::fn → core::picker::Shown` (reads)
-- `core::ui::layout::fn → core::version::View` (reads)
 - `core::ui::layout::fn → core::work::view::View` (reads)
 - `core::ui::layout::fn → text::editor::Editor` (reads)
 - `core::ui::fn → core::docs::Docs` (reads)
@@ -3686,8 +3664,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::overlays::fn → core::docs::Docs` (reads)
 - `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads)
 - `core::ui::overlays::fn → core::editor::writer::Writer` (reads)
-- `core::ui::overlays::fn → core::fonts::Shown` (reads)
-- `core::ui::overlays::fn → core::picker::Shown` (reads)
 - `core::ui::paint::fn → keys::Keymap` (reads)
 - `core::ui::read::fn → core::docs::Docs` (reads)
 - `core::ui::read::fn → core::editor::writer::pass::Seen` (reads)
@@ -3728,7 +3704,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::ui::status::fn → core::editor::writer::Writer` (reads)
 - `core::ui::status::fn → core::library::view::View` (reads)
 - `core::ui::status::fn → core::link::view::View` (reads)
-- `core::ui::status::fn → core::picker::Shown` (reads)
 - `core::ui::status::fn → core::pointer::Shown` (reads)
 - `core::ui::status::fn → core::rekey::view::Shown` (reads)
 - `core::ui::status::fn → core::work::view::View` (reads)

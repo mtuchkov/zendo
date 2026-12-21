@@ -10,7 +10,7 @@ use syn::visit::Visit;
 use super::lcom::Method;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::reads::Reads;
-use super::returns::{self, Returns};
+use super::returns::Returns;
 use super::shapes::Shapes;
 use crate::core_update::of_tests;
 use syn::visit;
@@ -398,6 +398,7 @@ impl Builder<'_> {
             params,
             bound: BTreeMap::new(),
             this: body.this,
+            locals: locals.0,
             found: Vec::new(),
         };
         let mut method = Method {
@@ -473,9 +474,6 @@ pub fn edges(index: &Index, models: &BTreeSet<usize>, sources: &[Source]) -> Fou
             bodies.extend(builder.item(&source.file, item, module));
         });
     }
-    // The value of a query is a fact: the `has` edges of the items give the queries.
-    let queries = returns::queries_of(index, models, sources, &builder.found.edges);
-    builder.returns.forget(&queries);
     bodies.iter().for_each(|body| builder.body(body));
     builder.found
 }

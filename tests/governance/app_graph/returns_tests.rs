@@ -14,9 +14,15 @@ const READER: &str = "pub struct Reader { pub top: usize }\n\
                       pub fn seen(n: usize) -> Reader { todo!() }\n\
                       pub fn many(n: usize) -> Vec<Reader> { todo!() }\n\
                       impl Reader { pub fn page(&self) -> &Page { todo!() } \
-                      pub fn again(&mut self) -> &mut Self { self } }\n\
+                      pub fn again(&mut self) -> &mut Self { self } \
+                      pub fn boxed(&self) -> Box<Page> { todo!() } \
+                      pub fn shared(&self) -> std::rc::Rc<Page> { todo!() } \
+                      pub fn sent(&self) -> std::sync::Arc<Scroll> { todo!() } }\n\
                       impl Page { pub fn scroll(&self) -> Scroll { todo!() } \
+                      pub fn again(&self) -> Scroll { todo!() } \
                       pub fn maybe(&self) -> Option<Scroll> { None } }\n\
+                      pub trait Turn { fn turn(&self) -> Reader; }\n\
+                      impl Turn for Scroll { fn turn(&self) -> Reader { todo!() } }\n\
                       impl Scroll { pub fn line(&self) -> usize { self.top } }\n";
 
 /// The reads of a graph where `runtime` holds `code`, beside `READER` in `core::a`.
@@ -27,22 +33,58 @@ fn reads_of(code: &str) -> Vec<String> {
 
 // COMP-2 (issue #254, decision of 2026-12-18): the value of a method call has the type that the
 // method gives when the graph knows the type of the receiver and the method is in an `impl` of
-// that type: a field read or a method call on it reads that type, through `&`, `&mut` and
-// `Self`, also at the end of a chain of three calls. A call on a parameter that is no model of
-// another component reads nothing itself, as before.
+// that type, also of a trait: a field read or a method call on it reads that type, through `&`,
+// `&mut`, `Box`, `Rc`, `Arc` and `Self`, also at the end of a chain of three calls. One name of
+// two receiver types (`again`) gives the type of the method of each receiver. A call on a
+// parameter that is no model of another component reads nothing itself, as before.
 #[test]
 fn the_value_of_a_method_call_has_the_type_that_the_method_gives() {
     let code = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
-                r.page().scroll().line() + r.page().n + r.again().top }\n";
+                r.page().scroll().line() + r.page().n + r.again().top\n\
+                + r.boxed().n + r.shared().again().line() + r.sent().turn().top }\n";
     assert_eq!(
         reads_of(code),
         [
+            "runtime::fn → core::a::Page.again",
             "runtime::fn → core::a::Page.n",
             "runtime::fn → core::a::Page.scroll",
             "runtime::fn → core::a::Reader.top",
             "runtime::fn → core::a::Scroll.line",
+            "runtime::fn → core::a::Scroll.turn",
         ]
     );
+}
+
+// COMP-2 (issue #254, finding 5 of critic round 1): a method call on the value of a call whose
+// type is the type of the parameter that the chain starts from is the use of that type, as the
+// method call on the parameter: `r.again().page()` reads nothing of `Reader`, as `r.page()`
+// does not. A field read on it reads, as `r.top` does.
+#[test]
+fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
+    let code = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
+                r.again().page().n + r.again().again().top }\n";
+    assert_eq!(
+        reads_of(code),
+        [
+            "runtime::fn → core::a::Page.n",
+            "runtime::fn → core::a::Reader.top"
+        ]
+    );
+}
+
+// COMP-2 (issue #254, finding 3 of critic round 1): a call of a name that the function binds, a
+// closure or a parameter, gives no type, also where a function of the program has that name.
+#[test]
+fn a_call_of_a_local_name_has_no_type() {
+    let codes = [
+        "use crate::core::a::seen;\n\
+         pub fn f() -> usize { let seen = |n: usize| n; seen(1).top }\n",
+        "use crate::core::a::seen;\n\
+         pub fn f(seen: &dyn Fn(usize) -> usize) -> usize { seen(1).top }\n",
+    ];
+    for code in codes {
+        assert_eq!(reads_of(code), Vec::<String>::new(), "{code}");
+    }
 }
 
 // COMP-2 (issue #254, decision of 2026-12-18): the value of a call of a free function of the
@@ -70,11 +112,13 @@ fn the_value_of_a_free_function_has_the_type_that_it_gives() {
 
 /// Methods whose value has no type that the graph can know: a name that two blocks give
 /// different types, a type parameter of the block or of the method, an associated type, an
-/// option, a default method of a trait, a method of the unit tests, and a generic function.
+/// option, a default method of a trait, a method of the unit tests, a generic function, and two
+/// free functions of one name that give different types.
 const LIMITS: &str = "pub struct Got { pub n: usize }\n\
                       pub struct Two;\n\
                       pub struct Wrap<T>(pub T);\n\
-                      pub trait Named { fn get(&self) -> usize; fn name(&self) -> Got { todo!() } }\n\
+                      pub trait Named { fn get(&self) -> usize; \
+                      fn name(&self) -> Got { todo!() } }\n\
                       impl Two { pub fn get(&self) -> Got { todo!() } \
                       pub fn pick<T>(&self) -> T { todo!() } \
                       pub fn maybe(&self) -> Option<Got> { None } }\n\
@@ -84,19 +128,23 @@ const LIMITS: &str = "pub struct Got { pub n: usize }\n\
                       #[cfg(test)]\nimpl Two { fn hidden(&self) -> Got { todo!() } }\n\
                       impl<T> Wrap<T> { pub fn inner(&self) -> T { todo!() } \
                       pub fn whole(&self) -> &Self { self } }\n\
-                      pub fn any<T>() -> T { todo!() }\n";
+                      pub fn any<T>() -> T { todo!() }\n\
+                      #[cfg(unix)]\npub fn twin() -> Got { todo!() }\n\
+                      #[cfg(not(unix))]\npub fn twin() -> Two { todo!() }\n";
 
 // COMP-2 (issue #254): the graph does not guess the type of the value of a call. A method whose
 // name two `impl` blocks of the type give different types, a type parameter of the method or of
 // its block, an associated type (`Self::Target`), an option, a default method of a trait that the
-// type does not override, a method of the unit tests and a generic function give no type: the
-// reads on their value give no edge. `Self` of a generic block is the type of the block.
+// type does not override, a method of the unit tests, a generic function and two free functions
+// of one name that give different types give no type: the reads on their value give no edge.
+// `Self` of a generic block is the type of the block.
 #[test]
 fn the_value_of_a_call_has_no_type_that_the_graph_cannot_resolve() {
-    let code = "pub fn f(t: &crate::core::a::Two, w: &crate::core::a::Wrap<crate::core::a::Got>) -> usize {\n\
-                t.get().n + t.pick::<crate::core::a::Got>().n + t.deref().n + t.maybe().unwrap().n\n\
-                + t.name().n + t.hidden().n + w.inner().n + crate::core::a::any::<crate::core::a::Got>().n\n\
-                + w.whole().0.n }\n";
+    let code = "use crate::core::a::{Got, Two, Wrap, any};\n\
+                pub fn f(t: &Two, w: &Wrap<Got>) -> usize {\n\
+                t.get().n + t.pick::<Got>().n + t.deref().n + t.maybe().unwrap().n\n\
+                + t.name().n + t.hidden().n + w.inner().n + any::<Got>().n\n\
+                + w.whole().0.n + crate::core::a::twin().n }\n";
     let graph = fixture(&[("core::a", LIMITS), ("runtime", code)]);
     assert_eq!(
         edges_of(&graph, EdgeKind::Reads),
@@ -104,9 +152,9 @@ fn the_value_of_a_call_has_no_type_that_the_graph_cannot_resolve() {
     );
 }
 
-/// A component `a` whose view gives a `Gesture` with a getter and a public field, whose query
+/// A component `a` whose model holds a `Gesture` and whose view gives a copy of it, whose query
 /// `size` gives a number, and whose query `sized` gives a `Size`, a fact of `a`.
-const VIEWED: &str = "pub struct A { n: usize }\n\
+const VIEWED: &str = "pub struct A { n: usize, g: Gesture }\n\
                       pub enum Msg { Go }\n\
                       pub enum Out { Done }\n\
                       pub struct Gesture { pub sel: usize }\n\
@@ -118,41 +166,111 @@ const VIEWED: &str = "pub struct A { n: usize }\n\
                       pub fn size(&self) -> usize { self.n } \
                       pub fn sized(&self) -> Size { todo!() } }\n";
 
-/// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of the tree where `a` is
-/// `VIEWED` and the root holds `code` beside `APP`.
-fn root_reads(code: &str) -> (Vec<String>, Vec<String>) {
-    let app = format!("{APP}{code}");
-    let graph = tree(&[("core::a", VIEWED), ("core::app", &app)], &[]);
+/// A component `b` that holds the model of `c` and whose view gives `Shown`, plain data of `b`.
+const SHOWN: &str = "pub struct B { c: crate::core::c::C }\n\
+                     pub enum Msg { Go }\n\
+                     pub enum Out { Done }\n\
+                     pub struct Shown { pub lit: bool }\n\
+                     impl Shown { pub fn on(&self) -> bool { self.lit } }\n\
+                     impl B { pub fn update(&mut self, m: Msg) {} \
+                     pub fn view(&self) -> Shown { todo!() } }\n";
+
+/// A component `c`, the child of `b`, whose view gives `Lamp`, plain data of `c`.
+const LAMP: &str = "pub struct C;\n\
+                    pub enum Msg { Go }\n\
+                    pub enum Out { Done }\n\
+                    pub struct Lamp { pub on: bool }\n\
+                    impl C { pub fn update(&mut self, m: Msg) {} \
+                    pub fn view(&self) -> Lamp { todo!() } }\n";
+
+/// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of the tree where the root
+/// holds `a` and `b`, and `b` holds `c`, with `code` added to `module`.
+fn family(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
+    let texts = [
+        ("core::app", APP),
+        ("core::a", VIEWED),
+        ("core::b", SHOWN),
+        ("core::c", LAMP),
+    ];
+    let texts = texts.map(|(m, t)| {
+        (
+            m,
+            if m == module {
+                format!("{t}{code}")
+            } else {
+                t.into()
+            },
+        )
+    });
+    let mut changed: Vec<(&str, &str)> = texts.iter().map(|(m, t)| (*m, t.as_str())).collect();
+    if !texts.iter().any(|(m, _)| *m == module) {
+        changed.push((module, code));
+    }
+    let graph = tree(&changed, &[]);
     let foreign = pairs_of(&graph, "graph_foreign_reads");
     (foreign, pairs_of(&graph, "graph_core_cross_edges"))
 }
 
-// COMP-2, COMP-7 (issue #254, decision of 2026-12-18): a parent reads its direct child freely
-// only through a view or a query. The call of the view or of the query stays free, and so does a
-// read on the fact that a query gives, a method of std or a read of a fact of the child: the
-// value of a query has no type for the graph, so the read adds no edge to a type of the program.
+// COMP-2, COMP-7 (issue #254, decision of 2026-12-18, finding 1 of critic round 1): a parent reads
+// its direct child freely through a view or a query. The call of the view or of the query stays
+// free, and so does a read on the value that it gives where the value is plain data of the child
+// by the rule of a fact (`facts.rs`): a method of std on a number, a field or a getter of a value
+// of the child (`Shown`, `Size`, `Lamp`), also through a parameter and a name that a `let` binds.
 #[test]
-fn the_call_of_a_view_or_a_query_of_a_child_and_a_fact_stay_free() {
+fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
     let codes = [
-        "impl App { pub fn g(&self) -> usize { let _ = self.a.view(); self.a.size().pow(2) } }\n",
-        "pub fn g(a: &crate::core::a::A) -> usize { let _ = a.view(); a.size().max(1) }\n",
-        "impl App { pub fn g(&self) -> usize { let n = self.a.size(); n.min(3) } }\n",
-        "impl App { pub fn g(&self) -> usize { self.a.sized().n + self.a.sized().twice() } }\n",
-        "impl App { pub fn g(&self) -> usize { let s = self.a.sized(); s.twice() } }\n",
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> usize {\n\
+             let _ = self.a.view(); self.a.size().pow(2) } }\n",
+        ),
+        (
+            "core::app",
+            "pub fn g(a: &crate::core::a::A) -> usize { let _ = a.view(); a.size().max(1) }\n",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> usize { let n = self.a.size(); n.min(3) } }\n",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> usize { self.a.sized().n + self.a.sized().twice() } }\n",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> usize { let s = self.a.sized(); s.twice() } }\n",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> bool { self.b.view().lit && self.b.view().on() } }\n",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> bool { let s = self.b.view(); s.on() } }\n",
+        ),
+        (
+            "core::app",
+            "pub fn g(b: &crate::core::b::B) -> bool { b.view().lit }\n",
+        ),
+        (
+            "core::b",
+            "impl B { pub fn g(&self) -> bool { self.c.view().on } }\n",
+        ),
     ];
-    for code in codes {
-        assert_eq!(root_reads(code), (vec![], vec![]), "{code}");
+    for (module, code) in codes {
+        assert_eq!(family(module, code), (vec![], vec![]), "{code}");
     }
 }
 
-// COMP-2, COMP-7 (issue #254, decision of 2026-12-18): the value that a view of a child gives is
-// not free: a getter or a field read on a type of the child that the view gives reads that type,
-// as the skill says (`Pointer::view() -> Gesture`, then `.sel()`), also where the view has the
-// shape of a query, through a parameter and through a name that a `let` binds to the value. It counts in `graph_foreign_reads` and in
-// `graph_core_cross_edges`.
+// COMP-2, COMP-7 (issue #254, decision of 2026-12-18, findings 1 and 2 of critic round 1): the
+// value that a view gives is free only for the direct parent and only where it is plain data of
+// the child. A copy of a type that the model holds (`Pointer::view() -> Gesture`, then `.sel()`)
+// counts, also through a parameter and a name that a `let` binds; and a read on the value of a
+// view or of a query by a grandparent, a sibling or the runtime counts. Each counts in
+// `graph_foreign_reads`, and between components in `graph_core_cross_edges`.
 #[test]
-fn a_read_on_the_value_of_the_view_of_a_child_counts() {
-    let codes = [
+fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
+    let gesture = [
         (
             "impl App { pub fn g(&self) -> usize { self.a.view().sel() } }\n",
             "core::app::App",
@@ -170,14 +288,39 @@ fn a_read_on_the_value_of_the_view_of_a_child_counts() {
             "core::app::fn",
         ),
     ];
-    for (code, from) in codes {
+    for (code, from) in gesture {
         let pair = format!("{from} → core::a::Gesture (reads)");
-        let (foreign, cross) = root_reads(code);
-        assert_eq!(
-            (&foreign[..], &cross[..]),
-            (&[pair.clone()][..], &[pair][..]),
-            "{code}"
-        );
+        let (foreign, cross) = family("core::app", code);
+        assert_eq!((foreign, cross), (vec![pair.clone()], vec![pair]), "{code}");
+    }
+    let others = [
+        (
+            "core::app",
+            "pub fn g(c: &crate::core::c::C) -> bool { c.view().on }\n",
+            "core::app::fn → core::c::Lamp",
+        ),
+        (
+            "core::a",
+            "pub fn g(b: &crate::core::b::B) -> bool { b.view().lit }\n",
+            "core::a::fn → core::b::Shown",
+        ),
+        (
+            "core::b",
+            "pub fn g(a: &crate::core::a::A) -> usize { a.sized().n }\n",
+            "core::b::fn → core::a::Size",
+        ),
+        (
+            "runtime",
+            "pub fn g(b: &crate::core::b::B) -> bool { b.view().lit }\n",
+            "runtime::fn → core::b::Shown",
+        ),
+    ];
+    for (module, code, pair) in others {
+        let (foreign, cross) = family(module, code);
+        let read = format!("{pair} (reads)");
+        assert!(foreign.contains(&read), "{code}: {foreign:?}");
+        let across = module != "runtime";
+        assert_eq!(cross.contains(&read), across, "{code}: {cross:?}");
     }
 }
 

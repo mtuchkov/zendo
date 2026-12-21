@@ -10,23 +10,23 @@
 //! functions give different types, a type parameter of the block or of the function, an
 //! associated type (`Self::Target`), an option, a result, a tuple, a `Vec`, an `impl Trait`, a
 //! default method of a trait, a method of the unit tests, and an associated function
-//! (`T::new(..)`) give no type.
+//! (`T::new(..)`) give no type, and so does a call of a name that the function binds, a closure or
+//! a parameter, also where a function of the program has that name.
 //!
-//! A parent reads its direct child freely only through a view or a query (decision of
-//! 2026-12-18). The value of a view is not free: a read on a type of the program that it gives
-//! counts (`Pointer::view() -> Gesture`, then `.sel()`). A query of a model gives a fact
-//! (`queries.rs`): its value has no type for the graph, so a read on it adds no edge, also where
-//! the fact is a type of the child.
+//! A method call on a value whose type is the type of the parameter that its chain starts from
+//! (`p.again().m()`, `p.clone().m()`) is the use of the type that the signature names, as the
+//! method call on the parameter (`p.m()`): no read. A field read on it reads, as `p.x` does.
+//!
+//! A parent reads its direct child freely through a view or a query (decision of 2026-12-18): a
+//! read by the direct parent on the value of a view or of a query of its child, where the value
+//! is plain data of the child by the rule of a fact (`facts.rs`), is a delegation
+//! (`delegations.rs`). A copy of a type that the model holds (`Pointer::view() -> Gesture`, then
+//! `.sel()`) and a read by anyone else count.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use super::Graph;
-use super::edges::{Edge, EdgeKind};
 use super::nodes::{Index, Kind, Source, inner_path, walk};
-use super::queries::{methods, queries};
 use super::reads::Reads;
-use super::tea::is_view;
-use super::type_marks::Has;
 use crate::core_update::of_tests;
 
 /// The node of the type that each method gives, under the node of its type and its name, and that
@@ -100,13 +100,6 @@ impl Returns {
         }
     }
 
-    /// The queries of the models give a fact (`queries.rs`), which the parent reads freely
-    /// (decision of 2026-12-18): their value has no type for the graph.
-    pub fn forget(&mut self, queries: &BTreeSet<(usize, String)>) {
-        let facts = queries.iter().map(|query| (query.clone(), None));
-        self.methods.extend(facts);
-    }
-
     /// The node of the type that the method `name` of the type `node` gives.
     pub fn method(&self, node: usize, name: &str) -> Option<usize> {
         self.methods.get(&(node, name.to_string())).copied()?
@@ -136,27 +129,6 @@ impl Function<'_> {
         let node = index.resolve(self.module, &path, self.this)?;
         (!unknown && !associated && index.nodes[node].kind != Kind::Free).then_some(node)
     }
-}
-
-/// The queries of the models (`queries.rs`), with the edges `has` of `edges`, but the views: a
-/// view gives what the screen draws, and a read on its value counts (decision of 2026-12-18).
-pub fn queries_of(
-    index: &Index,
-    models: &BTreeSet<usize>,
-    sources: &[Source],
-    edges: &BTreeMap<Edge, (String, usize)>,
-) -> BTreeSet<(usize, String)> {
-    let mut has: Has = BTreeMap::new();
-    let held = edges.keys().filter(|e| e.kind == EdgeKind::Has);
-    held.for_each(|e| has.entry(e.from).or_default().push(e.to));
-    let graph = Graph {
-        nodes: index.nodes.clone(),
-        models: models.clone(),
-        ..Graph::default()
-    };
-    let views = methods(index, sources, &|_, sig| is_view(sig));
-    let queries = queries(&graph, index, sources, &has);
-    queries.difference(&views).cloned().collect()
 }
 
 /// Puts `given` under `key`; two values that differ give none.
@@ -191,10 +163,29 @@ impl Reads<'_> {
             .iter()
             .map(|s| s.ident.to_string())
             .collect();
+        // A name that the function binds is a closure or a parameter, not a function.
+        let local = matches!(&path[..], [name] if self.locals.contains(name));
         // A `use … as b` renames the function: its name is the last name of the path it brings.
-        let path = self.index.expand(self.module, &path);
+        let path = (!local).then(|| self.index.expand(self.module, &path))?;
         let free = self.index.resolve(self.module, &path, self.this)?;
         let free = (self.index.nodes[free].kind == Kind::Free).then_some(free)?;
         self.returns.function(free, path.last()?)
+    }
+
+    /// True if `expr` is a chain of method calls that starts at a parameter whose type is `node`
+    /// and that is no model of another component: a method call on its value is the use of the
+    /// type that the signature names, as on the parameter.
+    pub(super) fn back_to_param(&self, expr: &syn::Expr, node: usize) -> bool {
+        match expr {
+            syn::Expr::MethodCall(m) => self.back_to_param(&m.receiver, node),
+            syn::Expr::Paren(p) => self.back_to_param(&p.expr, node),
+            syn::Expr::Reference(r) => self.back_to_param(&r.expr, node),
+            syn::Expr::Path(p) => p.path.get_ident().is_some_and(|name| {
+                let name = name.to_string();
+                let own = !self.bound.contains_key(&name) && !self.foreign.contains(&name);
+                own && self.params.get(&name) == Some(&node)
+            }),
+            _ => false,
+        }
     }
 }
