@@ -6,7 +6,7 @@ use crate::testing;
 use std::ptr;
 
 // FLOAT-8, VIEW-1: with a float open, the screen sees the note pane as its editor, with its
-// mode, its view and its file, and no float; in front, the float is the editor. Reading a pass
+// mode, its reader and its file, and no float; in front, the float is the editor. Reading a pass
 // changes nothing: the writer is borrowed.
 #[test]
 fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
@@ -20,6 +20,6 @@ fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
     assert_eq!((screen.mode(), front.mode()), (Mode::Read, Mode::Write));
     assert_eq!((screen.path(), front.path()), (Some(&PathBuf::from("/r/a.md")), None));
     assert_eq!((screen.editor().text().as_str(), front.editor().text().as_str()), ("# A\n\ntext", NEW_NOTE));
-    assert!(!ptr::eq(screen.view(), front.view()), "each editor has its view");
+    assert!(!ptr::eq(screen.reader(), front.reader()), "each editor has its reader");
     assert_eq!((w.mode(), w.path()), (front.mode(), front.path()), "the writer itself is the front");
 }

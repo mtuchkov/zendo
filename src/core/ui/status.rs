@@ -11,7 +11,6 @@ use crate::core::app::{
     SESSIONS, files_apply, info, overlays, selection as app_selection, terminal, write_large,
 };
 use crate::core::shared::structure::Structure;
-use crate::text::editor::Editor;
 use std::path::Path;
 use std::time::Duration;
 
@@ -143,17 +142,14 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
     let pass = fr.pass;
     let claude = claude(app);
     let none_open = query::picker(app).view().list.is_none();
-    let writer = query::docs(app).writer().seen(pass);
-    let note = match writer.mode() {
-        Mode::Read if writer.view().anchor().is_some() => NoteKeys::Select,
+    let editor = query::docs(app).writer().view(pass);
+    let note = match editor.mode {
+        Mode::Read if editor.anchor.is_some() => NoteKeys::Select,
         Mode::Read if write_large::writes(app) => NoteKeys::WriteLarge,
         Mode::Read => NoteKeys::Read,
-        Mode::Write => {
-            let editor: &Editor = writer.editor();
-            NoteKeys::Write {
-                selected: editor.selection().is_some(),
-            }
-        }
+        Mode::Write => NoteKeys::Write {
+            selected: editor.text_selected,
+        },
     };
     let shell = claude && terminal::pane_terminal(app, pass).is_some_and(|n| n >= SESSIONS);
     let view = query::agent(app).view();
@@ -203,19 +199,16 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
     if query::overlays(app).has(overlays::Overlay::Find) {
         return format!("{} files", query::docs(app).find_view().rows.len());
     }
-    match query::docs(app).writer().seen(pass).mode() {
+    let editor = query::docs(app).writer().view(pass);
+    match editor.mode {
         Mode::Write => {
             // The words of prose, as the word limit counts them.
             let words = fr.word_count;
-            let saved = match (
-                query::docs(app).writer().seen(pass).editor().dirty,
-                query::docs(app).writer().seen(pass).saved_at(),
-                query::docs(app).writer().seen(pass).path(),
-            ) {
+            let saved = match (editor.dirty, editor.saved_at, editor.file) {
                 (true, _, _) => "editing".to_string(),
                 (false, Some(at), _) => format!("saved {}", at.format("%H:%M")),
-                (false, None, Some(_)) => "saved".into(),
-                (false, None, None) => "not saved yet".into(),
+                (false, None, true) => "saved".into(),
+                (false, None, false) => "not saved yet".into(),
             };
             format!("{words} words · {saved}")
         }

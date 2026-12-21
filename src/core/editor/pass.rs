@@ -53,9 +53,9 @@ impl<'a> Seen<'a> {
         if self.float().is_some() { Mode::Write } else { self.writer.mode }
     }
 
-    /// The view of the editor: the cursor, the selection and the scroll.
-    pub fn view(&self) -> &'a Reader {
-        self.float().map_or(&self.writer.view, |float| &float.view)
+    /// The reader of the editor: the cursor, the selection and the scroll.
+    pub fn reader(&self) -> &'a Reader {
+        self.float().map_or(&self.writer.reader, |float| &float.reader)
     }
 
     pub fn editor(&self) -> &'a Editor {

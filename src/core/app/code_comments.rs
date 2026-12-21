@@ -196,7 +196,7 @@ pub(crate) fn screen_source(app: &App, cells: ScreenCells) -> Option<String> {
     let reads = note && info::reads(app, Pass::Front);
     let shown = fit::shown(app, Pass::Front);
     let at = |(x, y): (u16, u16)| {
-        let row = app.docs.writer().view().scroll() + usize::from(y.saturating_sub(origin.1));
+        let row = app.docs.writer().reader().scroll() + usize::from(y.saturating_sub(origin.1));
         (
             row,
             select::col_at(
@@ -215,7 +215,7 @@ fn window(app: &App) -> Range<usize> {
     let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     let height = usize::from(ui::read_area(app, area).1.height);
-    let scroll = app.docs.writer().view().scroll();
+    let scroll = app.docs.writer().reader().scroll();
     scroll.saturating_sub(height)..scroll + height + fit::margin(height)
 }
 

@@ -407,10 +407,10 @@ async fn the_preview_shows_the_match_and_enter_opens_at_it() {
     );
     draw(&mut a, 140, 40);
     assert!(
-        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()]
+        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
             .contains("coffee"),
         "the cursor on the match: {}",
-        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()]
+        fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
     );
     let _ = fs::remove_dir_all(&root);
 }

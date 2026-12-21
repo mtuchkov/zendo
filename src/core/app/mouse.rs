@@ -250,7 +250,7 @@ fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     work::interact(app, cmds, 1);
-    let at = app.docs.writer().view().scroll() + dy;
+    let at = app.docs.writer().reader().scroll() + dy;
     if app_read::click_annotation(app, cmds, at) {
         return;
     }

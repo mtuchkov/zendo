@@ -441,7 +441,7 @@ fn place(a: &mut App, text: &str, at: usize) {
 /// The text of the read cursor row and its char.
 fn at_cursor(a: &mut App) -> (String, usize) {
     draw(a, 120, 30);
-    let view = query::docs(a).writer().view();
+    let view = query::docs(a).writer().reader();
     (
         fit::shown(a, editor::Pass::Front).text[view.row()]
             .trim()
@@ -468,7 +468,10 @@ async fn each_tab_keeps_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     place(&mut a, "bee line ", 4);
-    let (b_place, b_scroll) = (at_cursor(&mut a), query::docs(&a).writer().view().scroll());
+    let (b_place, b_scroll) = (
+        at_cursor(&mut a),
+        query::docs(&a).writer().reader().scroll(),
+    );
     alt(&mut a, ',');
     for _ in 0..20 {
         key(&mut a, KeyCode::Char('j'));
@@ -478,7 +481,10 @@ async fn each_tab_keeps_its_place() {
     alt(&mut a, '.');
     assert!(current(&a).ends_with("docs/b.md"));
     assert_eq!(
-        (at_cursor(&mut a), query::docs(&a).writer().view().scroll()),
+        (
+            at_cursor(&mut a),
+            query::docs(&a).writer().reader().scroll()
+        ),
         (b_place.clone(), b_scroll),
         "b keeps its place"
     );
@@ -738,8 +744,8 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     }
     a.tick();
     let (row, scroll) = (
-        query::docs(&a).writer().view().row(),
-        query::docs(&a).writer().view().scroll(),
+        query::docs(&a).writer().reader().row(),
+        query::docs(&a).writer().reader().scroll(),
     );
     assert!(row > 0);
     alt(&mut a, ',');
@@ -749,8 +755,8 @@ async fn the_tree_shows_the_tab_that_holds_the_document_at_its_place() {
     assert_eq!(tabs(&a), (vec!["docs/a.md".into(), "docs/b.md".into()], 1));
     assert_eq!(
         (
-            query::docs(&a).writer().view().row(),
-            query::docs(&a).writer().view().scroll()
+            query::docs(&a).writer().reader().row(),
+            query::docs(&a).writer().reader().scroll()
         ),
         (row, scroll),
         "the place of the tab"
@@ -778,7 +784,7 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     a.tick();
     assert_eq!(tabs(&a).1, 1);
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         60,
         "the line of find"
     );
@@ -788,7 +794,7 @@ async fn find_keeps_its_line_in_the_tab_that_holds_the_document() {
     a.reader(read::Msg::Jump(0));
     a.tick();
     assert_eq!(
-        (tabs(&a).1, query::docs(&a).writer().view().row()),
+        (tabs(&a).1, query::docs(&a).writer().reader().row()),
         (1, 0),
         "the first line of find"
     );
@@ -818,7 +824,7 @@ async fn an_active_index_past_the_end_lets_the_cursor_move() {
         a.tick();
     }
     assert!(
-        query::docs(&a).writer().view().row() > 0,
+        query::docs(&a).writer().reader().row() > 0,
         "the cursor moved"
     );
     let _ = fs::remove_dir_all(&d);
@@ -850,7 +856,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
         key(&mut a, KeyCode::Char('j'));
     }
     a.tick();
-    let row = query::docs(&a).writer().view().row();
+    let row = query::docs(&a).writer().reader().row();
     assert!(row > 0, "the cursor moved in one.md");
     alt(&mut a, ',');
     assert!(current(&a).ends_with("two.md"), "{}", current(&a));
@@ -867,7 +873,7 @@ async fn the_next_note_shows_the_tab_that_holds_it_at_its_place() {
     }
     assert!(current(&a).ends_with("one.md"), "{}", current(&a));
     assert_eq!(
-        (tabs(&a).1, query::docs(&a).writer().view().row()),
+        (tabs(&a).1, query::docs(&a).writer().reader().row()),
         (1, row),
         "the tab of one.md, at its place"
     );

@@ -327,8 +327,8 @@ fn write_mode_keeps_the_char_and_shows_only_the_cursor_line_as_source() {
     key(&mut a, KeyCode::Esc);
     draw(&mut a, 120, 30);
     assert_eq!(
-        &fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().view().row()]
-            [query::docs(&a).writer().view().col()..query::docs(&a).writer().view().col() + 4],
+        &fit::shown(&a, editor::Pass::Front).text[query::docs(&a).writer().reader().row()]
+            [query::docs(&a).writer().reader().col()..query::docs(&a).writer().reader().col() + 4],
         "bold"
     );
     let _ = fs::remove_dir_all(&root);
@@ -531,7 +531,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     a.on_key(KeyEvent::new(KeyCode::Char('L'), alt_shift));
     assert_eq!(
-        query::docs(&a).writer().view().col(),
+        query::docs(&a).writer().reader().col(),
         "The first ".len(),
         "two words to the right"
     );

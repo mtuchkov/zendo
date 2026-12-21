@@ -50,7 +50,7 @@ impl Writer {
     /// selection to their lines (FILES-124, DOC-21).
     pub(in crate::core::editor) fn commented(&mut self, comments: Comments) {
         let Some(d) = self.document.as_mut().filter(|d| d.path() == comments.path && (comments.version.is_none() || d.version() == comments.version)) else { return };
-        let (head, v) = (d.head_rows(), &self.view);
+        let (head, v) = (d.head_rows(), &self.reader);
         let places = {
             let place = |r: usize| r.checked_sub(head).and_then(|r| d.kept().place_of_row(r));
             (place(v.scroll()), place(v.row()), v.anchor().map(|a| (place(a.0), a.0)))
@@ -60,8 +60,8 @@ impl Writer {
         let row = |place: Option<(usize, isize)>, old: usize| place.and_then(|p| kept.row_of_place(p)).map_or(old, |r| head + r);
         let (top, cursor, anchor) = places;
         let (scroll, now, other) = (row(top, v.scroll()), row(cursor, v.row()), anchor.map(|(p, old)| row(p, old)));
-        self.view.rows_moved(scroll, now, other);
-        self.view.rekey(from, to);
+        self.reader.rows_moved(scroll, now, other);
+        self.reader.rekey(from, to);
     }
 
     /// The document of the note pane goes, or is another one: the ask for it ends (TICKET-7).
@@ -75,7 +75,7 @@ impl Writer {
     fn annotations_moved(&mut self, moved: &Moved) {
         let Some(head) = self.document.as_ref().map(super::super::Document::head_rows) else { return };
         let row = |r: usize| if r < head { r } else { head + moved.row(r - head) };
-        let v = &mut self.view;
+        let v = &mut self.reader;
         let (scroll, cursor, anchor) = (row(v.scroll()), row(v.row()), v.anchor().map(|a| row(a.0)));
         v.rows_moved(scroll, cursor, anchor);
         if let Some((from, to)) = moved.keys {

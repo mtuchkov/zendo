@@ -228,7 +228,7 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   where the graph knows the type of the receiver and the methods of that name in the `impl` blocks
   of that type agree on one type of the code (a plain path, through `&`, `&mut`, `Box`, `Rc` and
   `Arc`, or `Self`): a field read or a method call on it reads that type, as through a field chain,
-  also along a chain of calls (`seen(pass).view().scroll()`, `app.docs.writer().mode()`). The graph
+  also along a chain of calls (`seen(pass).reader().scroll()`, `app.docs.writer().mode()`). The graph
   does not type a call through a type parameter, an associated type, a method of a trait that the
   type does not implement in the code, a name that two blocks give different types, an option, a
   result, a tuple or a `Vec`, an associated function (`T::new(..)`), nor a call of a closure or a

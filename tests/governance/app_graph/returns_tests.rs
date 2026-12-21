@@ -179,7 +179,7 @@ fn a_call_of_a_local_name_has_no_type() {
 }
 
 // COMP-2 (issue #254, decision of 2026-12-18): the value of a call of a free function of the
-// program has the type that the function gives (`seen(pass).view().scroll()`), also through a
+// program has the type that the function gives (`seen(pass).reader().scroll()`), also through a
 // name that a `use` gives the function and through a name that a `let` binds to the value. A
 // function that gives a `Vec`, an option or a type of another crate gives no type.
 #[test]

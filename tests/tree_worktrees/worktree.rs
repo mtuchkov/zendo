@@ -1030,8 +1030,8 @@ fn long_doc(root: &Path) {
 /// The place of the read cursor and the view: (scroll, row).
 fn place(a: &App) -> (usize, usize) {
     (
-        query::docs(a).writer().view().scroll(),
-        query::docs(a).writer().view().row(),
+        query::docs(a).writer().reader().scroll(),
+        query::docs(a).writer().reader().row(),
     )
 }
 

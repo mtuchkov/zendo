@@ -116,7 +116,7 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
     let note = info::note_facts(app)?;
     let src = ui::doc_lines(app, Pass::Front, &note);
     let shown = fit::shown(app, Pass::Front);
-    let cursor = app.docs.writer().view().cursor();
+    let cursor = app.docs.writer().reader().cursor();
     Some(shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), &src[..], cursor))
 }
 
@@ -125,7 +125,7 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
 pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let shown = fit::shown(app, Pass::Front);
     let src = &app.docs.writer().editor().lines;
-    let (line, col) = shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), src, app.docs.writer().view().cursor());
+    let (line, col) = shown_to_source_in(&shown.text, &shown.rows, (&shown.code, &shown.note), src, app.docs.writer().reader().cursor());
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Cursor { row: line, col }));
 }
 

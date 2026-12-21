@@ -72,9 +72,9 @@ pub fn update(writer: &mut Writer, msg: Msg, now: Instant) -> Vec<Out> {
         Msg::Click(row) => return click(writer, row),
         msg => msg,
     };
-    let Some(msg) = corrected(writer.view_mut(), msg) else { return Vec::new() };
+    let Some(msg) = corrected(writer.reader_mut(), msg) else { return Vec::new() };
     let rows = writer.document().map(|d| Rc::clone(d.geometry())).unwrap_or_default();
-    let v = writer.view_mut();
+    let v = writer.reader_mut();
     let before = v.cursor();
     let keeps = matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow);
     let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
@@ -143,4 +143,4 @@ pub use plain::PlainMsg;
 
 #[cfg(test)]
 #[path = "read_tests.rs"]
-mod tests;
+pub(super) mod tests;

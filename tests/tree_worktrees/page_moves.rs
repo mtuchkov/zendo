@@ -61,7 +61,7 @@ fn every_line_shows(a: &mut Driver, when: &str) {
 
 fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
     let mut seen = vec![false; 300];
-    let mut scroll = query::docs(a).writer().view().scroll();
+    let mut scroll = query::docs(a).writer().reader().scroll();
     for _ in 0..80 {
         let screen = draw(a, 120, 30);
         for row in &screen {
@@ -79,7 +79,7 @@ fn every_line_shows_by(a: &mut Driver, when: &str, page: KeyCode) {
         key(a, page);
         draw(a, 120, 30);
         let (now, screen) = (
-            query::docs(a).writer().view().scroll(),
+            query::docs(a).writer().reader().scroll(),
             usize::from(ui::layout(a, editor::Pass::Front).main().height),
         );
         assert!(
@@ -228,7 +228,7 @@ fn read_pages(name: &str, whole: bool, down: usize) -> (Vec<(usize, usize)>, boo
     for _ in 0..40 {
         key(&mut a, KeyCode::PageDown);
         draw(&mut a, 100, 40);
-        let cursor = query::docs(&a).writer().view().cursor();
+        let cursor = query::docs(&a).writer().reader().cursor();
         label |= fit::shown(&a, editor::Pass::Front).text[cursor.0].trim() == "rust";
         places.push(cursor);
     }
@@ -282,7 +282,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
     for (k, (row, col)) in places.enumerate() {
         a.reader(read::Msg::Place { row, col });
         draw(&mut a, 100, 40);
-        let before = query::docs(&a).writer().view().cursor();
+        let before = query::docs(&a).writer().reader().cursor();
         // A render of rows below the screen with the same key, as a page down makes it.
         let note = info::note_facts(&a).expect("the note");
         let area = ui::layout(&a, editor::Pass::Front)
@@ -304,7 +304,7 @@ async fn a_render_below_keeps_the_place_of_the_cursor() {
         })));
         draw(&mut a, 100, 40);
         assert_eq!(
-            query::docs(&a).writer().view().cursor(),
+            query::docs(&a).writer().reader().cursor(),
             before,
             "the cursor keeps its place"
         );
@@ -364,7 +364,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
     draw(&mut a, 120, 40);
     a.reader(read::Msg::Place { row: 600, col: 0 });
     draw(&mut a, 120, 40);
-    let scroll = query::docs(&a).writer().view().scroll();
+    let scroll = query::docs(&a).writer().reader().scroll();
     render_rows(&mut a, scroll.saturating_sub(40)..scroll + 160);
     // Narrow again: the window wraps narrow from the store; the rows after it stay wide.
     a.send(Msg::Resize {
@@ -372,7 +372,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         height: 40,
     });
     draw(&mut a, 60, 40);
-    let scroll = query::docs(&a).writer().view().scroll();
+    let scroll = query::docs(&a).writer().reader().scroll();
     let model = query::docs(&a).writer().document().expect("the model");
     let (renders, stale) = (model.renders(), model.kept().stale());
     assert!(
@@ -386,7 +386,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
         (
             model.renders(),
             model.kept().stale(),
-            query::docs(&a).writer().view().scroll()
+            query::docs(&a).writer().reader().scroll()
         ),
         (renders, stale, scroll),
         "no render, the same first row that is not current, the same scroll"
@@ -407,7 +407,7 @@ async fn a_window_rendered_from_the_spare_store_draws_its_new_rows() {
 /// the cursor on the screen.
 fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     draw(a, 120, 30);
-    let scroll = query::docs(a).writer().view().scroll();
+    let scroll = query::docs(a).writer().reader().scroll();
     let lay = ui::layout(a, editor::Pass::Front);
     if query::docs(a).writer().mode() == Mode::Write {
         let plan = ui::write_plan(
@@ -435,7 +435,7 @@ fn text_on_screen(a: &mut Driver) -> (Vec<String>, usize) {
     let text = fit::shown(a, editor::Pass::Front).text.to_vec();
     (
         text[scroll..(scroll + height).min(text.len())].to_vec(),
-        query::docs(a).writer().view().row() - scroll,
+        query::docs(a).writer().reader().row() - scroll,
     )
 }
 
@@ -695,7 +695,7 @@ fn documents_pages_up(
         if write {
             query::docs(a).writer().editor().row
         } else {
-            query::docs(a).writer().view().row()
+            query::docs(a).writer().reader().row()
         }
     };
     let mut pages = Vec::new();
@@ -735,7 +735,7 @@ fn landed(a: &mut Driver) -> Landed {
     let (rows, y) = text_on_screen(a);
     let e = query::docs(a).writer().editor();
     let write = (query::docs(a).writer().mode() == Mode::Write).then_some((e.row, e.col));
-    (rows, y, query::docs(a).writer().view().cursor().1, write)
+    (rows, y, query::docs(a).writer().reader().cursor().1, write)
 }
 
 /// The places of `G` in the note `documents_note` with the last lines `tail`, in read mode and
@@ -753,8 +753,8 @@ fn bottom(name: &str, tail: &str, paged: bool) -> Vec<Landed> {
     draw(&mut a, 120, 30);
     if paged {
         let mut before = usize::MAX;
-        while query::docs(&a).writer().view().row() != before {
-            before = query::docs(&a).writer().view().row();
+        while query::docs(&a).writer().reader().row() != before {
+            before = query::docs(&a).writer().reader().row();
             key(&mut a, KeyCode::PageDown);
             draw(&mut a, 120, 30);
         }
@@ -818,8 +818,8 @@ fn top(name: &str, line: u32, paged: bool) -> (Vec<Landed>, usize) {
     draw(&mut a, 120, 30);
     if paged {
         let mut before = usize::MAX;
-        while query::docs(&a).writer().view().row() != before {
-            before = query::docs(&a).writer().view().row();
+        while query::docs(&a).writer().reader().row() != before {
+            before = query::docs(&a).writer().reader().row();
             key(&mut a, KeyCode::PageUp);
             draw(&mut a, 120, 30);
         }

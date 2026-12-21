@@ -203,17 +203,17 @@ async fn the_cursor_row_keeps_its_words() {
         read[row].trim(),
         "the same words on the row"
     );
-    let y = query::docs(&a).writer().view().cursor_y();
+    let y = query::docs(&a).writer().reader().cursor_y();
     key(&mut a, KeyCode::Down);
     draw(&mut a, 100, 30);
     assert_eq!(
-        query::docs(&a).writer().view().cursor_y(),
+        query::docs(&a).writer().reader().cursor_y(),
         y + 1,
         "down goes to the next row of the paragraph"
     );
     key(&mut a, KeyCode::Up);
     draw(&mut a, 100, 30);
-    assert_eq!(query::docs(&a).writer().view().cursor_y(), y);
+    assert_eq!(query::docs(&a).writer().reader().cursor_y(), y);
     let _ = fs::remove_dir_all(&root);
 }
 

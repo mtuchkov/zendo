@@ -690,7 +690,7 @@ fn table_presses(d: &mut Docs, first: core_shared::At, second: core_shared::At) 
         d.update(Msg::Reader(read::Msg::MoveCol { right: true }), at);
         d.update(Msg::Reader(read::Msg::SoftStop { act: "select_right", before: (4, 8) }), at);
     }
-    d.writer().view().cursor()
+    d.writer().reader().cursor()
 }
 
 // COMP-6, DOC-9: the group gives the news of the library to it: the answer of the open of now goes

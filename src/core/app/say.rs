@@ -173,7 +173,7 @@ fn say_in_read(app: &App) -> Place {
     let (start, end) = match selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {
-            let p = to_src(app.docs.writer().view().cursor());
+            let p = to_src(app.docs.writer().reader().cursor());
             (p, p)
         }
     };

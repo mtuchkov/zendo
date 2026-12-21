@@ -113,7 +113,7 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
             lo.saturating_sub(h)..hi.saturating_add(margin(h)),
         )
     };
-    let scroll = app.docs.writer().view().scroll();
+    let scroll = app.docs.writer().reader().scroll();
     if app.docs.writer().mode() == Mode::Write {
         let h = usize::from(written_column(app, Pass::Front).height);
         let (check, rows) = rows(
@@ -152,7 +152,7 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
 /// reaches the end of the rows as they render, so that `G` and `g` make the last or the first
 /// screen current before they move, as page keys to the end do (C5).
 fn reached(app: &App, by: isize, height: usize) -> (usize, usize) {
-    let to = app.docs.writer().view().row().saturating_add_signed(by);
+    let to = app.docs.writer().reader().row().saturating_add_signed(by);
     let last = app.docs.writer().document().map_or(usize::MAX, |d| {
         (d.head_rows() + d.kept().totals().0).saturating_sub(1)
     });

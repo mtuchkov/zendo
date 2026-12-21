@@ -38,7 +38,7 @@ pub(crate) fn draw_write(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     (fr.word_limit, fr.word_count, fr.over_limit) =
         (plan.word_limit, plan.word_count, plan.over_limit);
     let h = col.height as usize;
-    let scroll = query::docs(app).writer().seen(pass).view().scroll();
+    let scroll = query::docs(app).writer().view(pass).scroll;
     // `update` moved the view to the cursor (LAYOUT-3).
     if let Some(row) = fr.over_limit {
         let y0 = col.y as i64 + row as i64 - scroll as i64;
@@ -159,7 +159,7 @@ fn draw_spec_buttons(
         })
         .map(|fl| float_date_label(fl.opened))
     {
-        let scroll = query::docs(app).writer().seen(pass).view().scroll();
+        let scroll = query::docs(app).writer().view(pass).scroll;
         spec_button_on(f, fr, t, col, (&date, head_rows), scroll);
     }
 }

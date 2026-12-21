@@ -319,10 +319,10 @@ async fn a_move_key_that_ends_a_peek_moves_in_the_session_text() {
     a.reader(read::Msg::Place { row: 10, col: 0 });
     a.tick();
     key(&mut a, KeyCode::Char('m'));
-    let peeked = query::docs(&a).writer().view().row();
+    let peeked = query::docs(&a).writer().reader().row();
     key(&mut a, KeyCode::Down);
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         peeked + 1,
         "the key moved the cursor"
     );
@@ -355,7 +355,7 @@ async fn no_rows_while_the_document_has_no_version() {
     a.reader(read::Msg::ToTop);
     (0..15).for_each(|_| key(&mut a, KeyCode::Down));
     assert_eq!(
-        query::docs(&a).writer().view().row(),
+        query::docs(&a).writer().reader().row(),
         0,
         "no rows to move in"
     );

@@ -71,7 +71,7 @@ fn ctrl_click(a: &mut App, text: &str, at: usize) {
 /// The text of the row of the read cursor.
 fn cursor_row(a: &mut App) -> String {
     draw(a, 120, 30);
-    fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().view().row()]
+    fit::shown(a, editor::Pass::Front).text[query::docs(a).writer().reader().row()]
         .trim()
         .to_string()
 }

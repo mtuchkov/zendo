@@ -1,6 +1,6 @@
 //! The values of the calls (issue #254, second shape): the type that a method or a free function
 //! of the program gives, so that a field read or a method call on the value of a call reads that
-//! type, as through a field chain (`seen(pass).view().scroll()`, `app.pointer.view().sel()`).
+//! type, as through a field chain (`seen(pass).reader().scroll()`, `app.pointer.view().sel()`).
 //!
 //! The value of a method call has a type where the graph knows the type of the receiver and the
 //! methods of that name in the `impl` blocks of that type, also of a trait, agree on one type of

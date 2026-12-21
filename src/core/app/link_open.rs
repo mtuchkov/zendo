@@ -160,7 +160,7 @@ pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
         &shown.rows,
         (&shown.code, &shown.note),
         &src[..],
-        app.docs.writer().view().cursor(),
+        app.docs.writer().reader().cursor(),
     );
     Some((
         note.path.to_path_buf(),

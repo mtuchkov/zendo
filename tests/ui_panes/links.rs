@@ -85,7 +85,7 @@ fn line(a: &App) -> usize {
     shown
         .rows
         .iter()
-        .rposition(|r| *r <= query::docs(a).writer().view().row())
+        .rposition(|r| *r <= query::docs(a).writer().reader().row())
         .map_or(0, |l| l + 1)
 }
 
@@ -138,7 +138,7 @@ async fn a_plain_click_places_the_cursor() {
     let at = spot(&mut a, "src/a.rs:30", 3);
     click(&mut a, at, KeyModifiers::NONE);
     assert!(current(&a).ends_with("docs/notes/n.md"));
-    assert_eq!(query::docs(&a).writer().view().col(), "see src".len());
+    assert_eq!(query::docs(&a).writer().reader().col(), "see src".len());
     let _ = fs::remove_dir_all(&root);
 }
 

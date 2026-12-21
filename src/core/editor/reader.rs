@@ -1,4 +1,4 @@
-//! The view of the note: the read cursor, the selection, and the scroll (ADR 0008). The reader does
+//! The reader of the note: the read cursor, the selection, and the scroll (ADR 0008). The reader does
 //! not see the app: its methods take the rows of the document that the model keeps (DOC-2).
 use super::{Flags, Texts};
 use crate::core::shared::JUMP_LEAD;

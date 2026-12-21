@@ -48,7 +48,7 @@ fn area(app: &App, col: Rect, pane: Rect) -> Option<Rect> {
     let h = hover::shown(app)?;
     let y = h
         .row
-        .checked_sub(query::docs(app).writer().view().scroll())
+        .checked_sub(query::docs(app).writer().reader().scroll())
         .filter(|y| *y < usize::from(col.height))?;
     place(
         col,

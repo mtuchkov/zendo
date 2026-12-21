@@ -12,20 +12,20 @@ use std::path::PathBuf;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
 pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
-    app.docs.writer().view().selection()
+    app.docs.writer().reader().selection()
 }
 
 /// The selected rows; without a selection, the paragraph under the cursor.
 pub fn selection_rows(app: &App) -> (usize, usize) {
     let shown = fit::shown(app, Pass::Front);
-    app.docs.writer().view().selection_rows(&shown.text, &shown.note)
+    app.docs.writer().reader().selection_rows(&shown.text, &shown.note)
 }
 
 /// The text of the selection, or of the paragraph under the cursor, with no text of an
 /// annotation (DOC-19).
 pub(crate) fn selection_text(app: &App) -> String {
     let shown = fit::shown(app, Pass::Front);
-    app.docs.writer().view().selection_text(&shown.text, &shown.note)
+    app.docs.writer().reader().selection_text(&shown.text, &shown.note)
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
@@ -34,7 +34,7 @@ pub(crate) fn find_seed(app: &App) -> String {
     let text = match app.docs.writer().mode() {
         _ if app.picker.open() => String::new(),
         Mode::Write => app.docs.writer().editor().selected_text().unwrap_or_default(),
-        Mode::Read if app.docs.writer().view().table(&fit::shown(app, Pass::Front).text).is_some() => selection_text(app),
+        Mode::Read if app.docs.writer().reader().table(&fit::shown(app, Pass::Front).text).is_some() => selection_text(app),
         Mode::Read => read_seed(app),
     };
     text.trim().replace('\n', &NEW_LINE.to_string())
@@ -144,7 +144,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     let rel = |a: &App, p: Option<&PathBuf>| p.map(|p| info::rel(a, p)).unwrap_or_default();
     let ctx = match s.region {
         Region::Note if super::info::reads(app, Pass::Front) => {
-            let row = |y: u16| app.docs.writer().view().scroll() + y.saturating_sub(s.rect.y) as usize;
+            let row = |y: u16| app.docs.writer().reader().scroll() + y.saturating_sub(s.rect.y) as usize;
             read_context(app, &text, row(s.anchor.1.min(s.head.1)), row(s.anchor.1.max(s.head.1)))
         }
         Region::Note => format!("Selected text from {}:\n{quoted}", rel(app, app.docs.writer().path())),
@@ -194,7 +194,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
 pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
     // A selection in a rendered comment, or its line under the cursor, copies its source, with its
     // marks (FILES-123).
-    let cursor = app.docs.writer().view().cursor();
+    let cursor = app.docs.writer().reader().cursor();
     let (a, b) = read_selection(app).unwrap_or((cursor, cursor));
     let source = comments::source_of(app, a, b);
     let text = source.unwrap_or_else(|| selection_text(app));
@@ -251,7 +251,7 @@ pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane
 /// The selected rows of read mode: a new line before a row that starts a source line.
 fn read_seed(app: &App) -> String {
     let shown = fit::shown(app, Pass::Front);
-    let Some(parts) = app.docs.writer().view().selected_text(&shown.text, &shown.note) else { return String::new() };
+    let Some(parts) = app.docs.writer().reader().selected_text(&shown.text, &shown.note) else { return String::new() };
     let starts: HashSet<usize> = shown.rows.iter().copied().collect();
     let sep = |r: usize| if starts.contains(&r) { "\n" } else { " " };
     parts.into_iter().enumerate().fold(String::new(), |s, (i, (r, p))| if i == 0 { p } else { s + sep(r) + &p })

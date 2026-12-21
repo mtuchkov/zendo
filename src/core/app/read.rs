@@ -40,7 +40,7 @@ pub(crate) fn key_read(app: &mut App, cmds: &mut Commands, act: Option<ReadAct>)
     if act.name().starts_with("select_") {
         files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Select));
     }
-    let before = app.docs.writer().view().cursor();
+    let before = app.docs.writer().reader().cursor();
     read_action(app, cmds, act, page);
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::SoftStop { act: act.name(), before }));
 }
@@ -66,7 +66,7 @@ pub(crate) fn move_word(app: &mut App, cmds: &mut Commands, right: bool) {
 fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
     match act {
         ReadAct::Back if app.docs.writer().say().is_some() => files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay)),
-        ReadAct::Back if app.docs.writer().view().anchor().is_some() => files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect)),
+        ReadAct::Back if app.docs.writer().reader().anchor().is_some() => files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect)),
         ReadAct::Back if app.agent.view().shown() => {
             steps::drop_step_read(app, cmds);
             events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Hide));

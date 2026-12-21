@@ -1057,6 +1057,10 @@ digraph app {
     "core::editor::reader_place::TextPlace" [label="TextPlace"];
     "core::editor::reader_place::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::editor::screen" {
+    label="core::editor::screen";
+    "core::editor::screen::Screen" [label="Screen"];
+  }
   subgraph "cluster_core::editor::writer" {
     label="core::editor::writer";
     "core::editor::writer::Draft" [label="Draft"];
@@ -8462,6 +8466,7 @@ digraph app {
   "core::editor::reader::fn" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::select::fn" -> "core::editor::geometry::column::lines::Texts" [label="uses"];
   "core::editor::reader::select::fn" -> "text::boxtable::fn" [label="uses"];
+  "core::editor::screen::Screen" -> "core::editor::kinds::Mode" [label="has"];
   "core::editor::writer::Draft" -> "core::editor::writer::fn" [label="uses"];
   "core::editor::writer::Draft" -> "text::editor::Editor" [label="has"];
   "core::editor::writer::fn" -> "text::editor::Editor" [label="uses"];
@@ -8487,6 +8492,7 @@ digraph app {
   "core::editor::writer::Writer" -> "core::editor::reader::Reader" [label="has"];
   "core::editor::writer::Writer" -> "core::editor::reader::Reader" [label="reads"];
   "core::editor::writer::Writer" -> "core::editor::reader::Reader" [label="uses"];
+  "core::editor::writer::Writer" -> "core::editor::screen::Screen" [label="uses"];
   "core::editor::writer::Writer" -> "core::editor::writer::Draft" [label="has"];
   "core::editor::writer::Writer" -> "core::editor::writer::Draft" [label="reads"];
   "core::editor::writer::Writer" -> "core::editor::writer::Draft" [label="uses"];
@@ -10018,8 +10024,7 @@ digraph app {
   "core::ui::back_button::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::back_button::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::back_button::fn" -> "core::editor::kinds::Mode" [label="uses"];
-  "core::ui::back_button::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::back_button::fn" -> "core::editor::reader::Reader" [label="reads"];
+  "core::ui::back_button::fn" -> "core::editor::screen::Screen" [label="reads"];
   "core::ui::back_button::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::back_button::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::back_button::fn" -> "core::ui::frame::Frame" [label="reads"];
@@ -10520,7 +10525,8 @@ digraph app {
   "core::ui::read::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::read::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::read::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::read::fn" -> "core::editor::reader::Reader" [label="reads"];
+  "core::ui::read::fn" -> "core::editor::screen::Screen" [label="reads"];
+  "core::ui::read::fn" -> "core::editor::screen::Screen" [label="uses"];
   "core::ui::read::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::read::fn" -> "core::library::view::View" [label="reads"];
   "core::ui::read::fn" -> "core::shared::note::sums::Facts" [label="reads"];
@@ -10577,7 +10583,8 @@ digraph app {
   "core::ui::read_large::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::read_large::fn" -> "text::select::Region" [label="uses"];
   "core::ui::read_marks::fn" -> "core::app::spec::fn" [label="uses"];
-  "core::ui::read_marks::fn" -> "core::editor::reader::Reader" [label="uses"];
+  "core::ui::read_marks::fn" -> "core::editor::screen::Screen" [label="reads"];
+  "core::ui::read_marks::fn" -> "core::editor::screen::Screen" [label="uses"];
   "core::ui::read_marks::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::read_marks::fn" -> "core::ui::frame::Frame" [label="uses"];
   "core::ui::read_marks::fn" -> "core::ui::paint::fn" [label="uses"];
@@ -10595,7 +10602,7 @@ digraph app {
   "core::ui::read_plan::fn" -> "core::editor::geometry::Geometry" [label="uses"];
   "core::ui::read_plan::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::read_plan::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::read_plan::fn" -> "core::editor::reader::Reader" [label="reads"];
+  "core::ui::read_plan::fn" -> "core::editor::screen::Screen" [label="reads"];
   "core::ui::read_plan::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::read_plan::fn" -> "core::library::view::View" [label="reads"];
   "core::ui::read_plan::fn" -> "core::shared::note::sums::Facts" [label="reads"];
@@ -10714,8 +10721,7 @@ digraph app {
   "core::ui::status::fn" -> "core::app::write_large::fn" [label="uses"];
   "core::ui::status::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::status::fn" -> "core::editor::kinds::Mode" [label="uses"];
-  "core::ui::status::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::status::fn" -> "core::editor::reader::Reader" [label="reads"];
+  "core::ui::status::fn" -> "core::editor::screen::Screen" [label="reads"];
   "core::ui::status::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::status::fn" -> "core::library::prompt::FilePrompt" [label="uses"];
   "core::ui::status::fn" -> "core::library::view::View" [label="reads"];
@@ -10744,8 +10750,6 @@ digraph app {
   "core::ui::status::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::status::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::ui::status::fn" -> "core::work::view::View" [label="reads"];
-  "core::ui::status::fn" -> "text::editor::Editor" [label="reads"];
-  "core::ui::status::fn" -> "text::editor::Editor" [label="uses"];
   "core::ui::status_keys::KeysOf" -> "core::ui::status_keys::NoteKeys" [label="has"];
   "core::ui::status_keys::fn" -> "core::app::info::fn" [label="uses"];
   "core::ui::status_keys::fn" -> "core::app::App" [label="reads"];
@@ -10900,7 +10904,7 @@ digraph app {
   "core::ui::write::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::write::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::write::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::write::fn" -> "core::editor::reader::Reader" [label="reads"];
+  "core::ui::write::fn" -> "core::editor::screen::Screen" [label="reads"];
   "core::ui::write::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::write::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::write::fn" -> "core::ui::code_pane::fn" [label="uses"];
@@ -10936,7 +10940,7 @@ digraph app {
   "core::ui::write::write_shown::fn" -> "core::docs::Docs" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
-  "core::ui::write::write_shown::fn" -> "core::editor::reader::Reader" [label="reads"];
+  "core::ui::write::write_shown::fn" -> "core::editor::screen::Screen" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::ui::write::write_shown::fn" -> "core::ui::float::fn" [label="uses"];
   "core::ui::write::write_shown::fn" -> "core::ui::read::fn" [label="uses"];

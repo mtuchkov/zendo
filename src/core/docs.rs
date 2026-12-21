@@ -28,7 +28,7 @@ pub struct Docs {
     notes_given: u64,
     /// `alt-/`: the find panel and the recent files (FIND-1).
     find: Find,
-    /// The note pane and the float: the draft in the editor and its view (the read cursor, the
+    /// The note pane and the float: the draft in the editor and its reader (the read cursor, the
     /// selection, the scroll), the float, the mark of "say it here".
     writer: Writer,
     /// The writes of documents that the runtime has not confirmed (WRITE-13).

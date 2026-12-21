@@ -43,7 +43,7 @@ fn here(app: &App) -> Here {
     };
     Here {
         spot,
-        scroll: app.docs.writer().view().scroll(),
+        scroll: app.docs.writer().reader().scroll(),
         width: fit::text_width(app),
     }
 }
@@ -145,7 +145,7 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
         return None;
     };
     let (x, y) = (usize::from(at.x), usize::from(at.y));
-    let row = app.docs.writer().view().scroll() + y;
+    let row = app.docs.writer().reader().scroll() + y;
     let (line, column, text) = if writes_code(app) {
         write_place(app, x, y).map(|(line, column)| {
             (
@@ -201,7 +201,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
 /// The name under the read cursor, and the line and the char of the cursor.
 fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (_, text, line, column) = reader_at(app)?;
-    let (row, i) = app.docs.writer().view().cursor();
+    let (row, i) = app.docs.writer().reader().cursor();
     let shown = fit::shown(app, Pass::Front);
     let x: usize = shown
         .text
