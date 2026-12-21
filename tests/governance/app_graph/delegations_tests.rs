@@ -16,7 +16,9 @@ fn model(name: &str, holds: &str) -> String {
 
 /// A component `c`, the child of `a`. Its view takes a `Screen`, which holds a `Row`, a `Lens`
 /// that holds a borrow, a `Wrap` that holds a part of the model, and a `Far` behind a reference;
-/// its query `rows` takes a `Cell`.
+/// its query `rows` takes a `Cell`. Its method `put`, which changes it, takes an `Input`; its view
+/// `draw` of the unit tests takes a `Mode`; and its method `view` of the trait `Show`, which is no
+/// view, takes an `Odd`: each of the three is plain data of `c`.
 const CHILD: &str = "pub struct C { kept: Kept }\n\
                      pub struct Kept { pub n: usize }\n\
                      pub enum Msg { Go }\n\
@@ -27,10 +29,17 @@ const CHILD: &str = "pub struct C { kept: Kept }\n\
                      pub struct Lens<'a> { pub s: &'a str }\n\
                      pub struct Wrap { pub k: Kept }\n\
                      pub struct Far { pub n: u16 }\n\
+                     pub struct Input { pub n: u16 }\n\
+                     pub struct Mode { pub n: u16 }\n\
+                     pub struct Odd { pub n: u16 }\n\
+                     pub trait Show { fn view(&self, o: Odd); }\n\
                      impl C { pub fn update(&mut self, m: Msg) {}\n\
                      pub fn view(&self, s: Screen, l: Lens<'_>, w: Wrap, f: &Far) \
                      -> crate::view::Ui { todo!() }\n\
-                     pub fn rows(&self, at: Cell) -> usize { 0 } }\n";
+                     pub fn rows(&self, at: Cell) -> usize { 0 }\n\
+                     pub fn put(&mut self, i: Input) {}\n\
+                     #[cfg(test)] pub fn draw(&self, m: Mode) -> crate::view::Ui { todo!() } }\n\
+                     impl Show for C { fn view(&self, o: Odd) {} }\n";
 
 /// The pairs of `graph_core_cross_edges` and of `graph_foreign_reads` of the tree where the root
 /// holds `a` and `b`, and `a` holds `c`, with `code` added to `module`.
@@ -87,7 +96,9 @@ fn a_parent_builds_the_plain_parameters_of_the_view_and_the_query_of_its_child_f
 // of a child are free only for its direct parent and only where they are plain values. A
 // grandparent, a sibling or the runtime that names them counts; so does the parent that names a
 // parameter type that holds a borrow (`Lens`), a part of the model (`Wrap` that holds `Kept`), or
-// that the view takes only behind a reference (`Far`).
+// that the view takes only behind a reference (`Far`), and a plain parameter type of a method that
+// is no view and no query: a method that changes the child (`Input`), a view of the unit tests
+// (`Mode`), and a method of a trait with the name of the view that is no view itself (`Odd`).
 #[test]
 fn a_parameter_type_of_a_view_counts_past_the_parent_and_when_it_is_no_plain_value() {
     let others = [
@@ -121,6 +132,9 @@ fn a_parameter_type_of_a_view_counts_past_the_parent_and_when_it_is_no_plain_val
             "crate::core::c::Wrap { k: crate::core::c::Kept { n: 1 } }",
         ),
         ("Far", "crate::core::c::Far { n: 1 }"),
+        ("Input", "crate::core::c::Input { n: 1 }"),
+        ("Odd", "crate::core::c::Odd { n: 1 }"),
+        ("Mode", "crate::core::c::Mode { n: 1 }"),
     ];
     for (name, value) in plain_not {
         let code = passes("view(todo!(), todo!(), todo!(), todo!())", value);

@@ -51,7 +51,7 @@ pub fn methods(
 
 /// True if `sig` is the signature of a query: it takes `&self` and facts, has no type parameter,
 /// changes nothing that it gets, and gives a fact.
-fn signature(facts: &Facts, sig: &syn::Signature) -> bool {
+pub fn signature(facts: &Facts, sig: &syn::Signature) -> bool {
     let by_ref = sig
         .receiver()
         .is_some_and(|r| r.reference.is_some() && r.mutability.is_none());

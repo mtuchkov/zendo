@@ -16,11 +16,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::{self, Visit};
 
+use crate::core_update::of_tests;
+
 use super::Graph;
 use super::edges::{Edge, EdgeKind};
 use super::facts::Facts;
 use super::nodes::{Index, Source, inner_path, walk};
-use super::queries::{methods, queries};
+use super::queries::{methods, queries, signature};
 use super::returns::Returns;
 use super::tea::{enum_of, is_view, owner, parents};
 use super::type_marks::{Has, Types, reach};
@@ -82,7 +84,8 @@ fn plain_values(
 /// (`Facts::fact`): a value of the component of the model or of `shared`, not behind a reference,
 /// that holds no borrow, no trait and no function, and reaches no model and no type that a model of
 /// the component holds but an enum with no field; with each type that they hold. A parameter that
-/// is no fact gives none of its types.
+/// is no fact gives none of its types, and neither does a method of the unit tests or another
+/// method with the name of a view or a query that is no view and no query itself.
 fn parameters(
     graph: &Graph,
     index: &Index,
@@ -108,10 +111,15 @@ fn parameters(
                 part: &part,
             };
             let signatures = block.items.iter().filter_map(|inner| match inner {
-                syn::ImplItem::Fn(f) => Some(&f.sig),
+                syn::ImplItem::Fn(f) if !of_tests(&f.attrs) => Some(&f.sig),
                 _ => None,
             });
-            let doors = signatures.filter(|sig| doors.contains(&(model, sig.ident.to_string())));
+            // The view or the query itself, not another method of its name.
+            let door = |sig: &&syn::Signature| {
+                let named = doors.contains(&(model, sig.ident.to_string()));
+                named && (is_view(sig) || signature(&facts, sig))
+            };
+            let doors = signatures.filter(door);
             let typed = doors
                 .flat_map(|sig| &sig.inputs)
                 .filter_map(|input| match input {
