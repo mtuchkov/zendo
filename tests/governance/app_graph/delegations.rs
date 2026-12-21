@@ -3,11 +3,12 @@
 //! `graph_foreign_reads` do not count. A parent holds and names the model of its child, names the
 //! `Msg`, the `Cmd` and the `Out` of the child and what they carry (COMP-3, COMP-5), calls the
 //! view of the child, and reads the child through its queries (pattern 1 and pattern 4 of
-//! docs/guides/elm-refactoring.md, `queries.rs`), also the value that a view or a query of the
+//! docs/guides/elm-refactoring.md, `queries.rs`), also on the value that a view or a query of the
 //! model of the child gives where that value is plain data of the child by the rule of a fact
-//! (`facts.rs`, issue #254). Any other edge from a parent into its child counts: a read of a field,
-//! a call that changes the child, a call that gives no fact, or a read of a copy of a type that the
-//! model holds that a view gives.
+//! (`facts.rs`, issue #254): each read of the edge reads the value of such a call (`origins.rs`).
+//! Any other edge from a parent into its child counts: a read of a field, a call that changes the
+//! child, a call that gives no fact, a read of a copy of a type that a model of the child holds
+//! that a view gives, or a read of a plain value of the child that another method gives.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,22 +46,21 @@ fn interface(graph: &Graph, index: &Index, has: &Has, c: &str) -> Vec<usize> {
     found.into_iter().collect()
 }
 
-/// The types that a view or a query of a model gives where the type is plain data of the component
-/// of the model by the rule of a fact (`Facts::value`): a value of the component or of `shared`
-/// that holds no borrow, no trait and no function, and reaches no model and no type that the model
-/// holds but an enum with no field. A copy of the state of the model (`Gesture`) is none.
+/// The views and the queries of the models whose value is plain data of the component of the
+/// model by the rule of a fact (`Facts::value`): a value of the component or of `shared` that holds
+/// no borrow, no trait and no function, and reaches no model and no type that a model of the
+/// component holds but an enum with no field. A copy of the state of a model (`Gesture`) is none.
 fn plain_values(
     graph: &Graph,
     index: &Index,
     sources: &[Source],
     has: &Has,
     doors: &BTreeSet<(usize, String)>,
-) -> BTreeSet<usize> {
+) -> BTreeSet<(usize, String)> {
     let returns = Returns::of(index, sources);
     let types = Types::of(index, sources, has);
-    let value = |&(model, ref name): &(usize, String)| {
-        let given = returns.method(model, name)?;
-        let part = reach(has, model);
+    let plain = |&&(model, ref name): &&(usize, String)| {
+        let part = parts(graph, has, model);
         let facts = Facts {
             graph,
             index,
@@ -69,10 +69,18 @@ fn plain_values(
             model,
             part: &part,
         };
-        facts.value(given).then_some(given)
+        let given = returns.method(model, name);
+        graph.models.contains(&model) && given.is_some_and(|node| facts.value(node))
     };
-    let of_models = doors.iter().filter(|(m, _)| graph.models.contains(m));
-    of_models.filter_map(value).collect()
+    doors.iter().filter(plain).cloned().collect()
+}
+
+/// The models of the component of `model` and each type that they hold.
+fn parts(graph: &Graph, has: &Has, model: usize) -> BTreeSet<usize> {
+    let of = owner(&graph.nodes[model].module);
+    let models = graph.models.iter();
+    let kin = models.filter(|&&m| owner(&graph.nodes[m].module) == of);
+    kin.flat_map(|&m| reach(has, m)).collect()
 }
 
 /// The edges by which a parent delegates to a child: an edge `has` or `uses` into the interface
@@ -87,6 +95,14 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
     let queries = queries(graph, index, sources, &has);
     let doors: BTreeSet<(usize, String)> = views.union(&queries).cloned().collect();
     let plain = plain_values(graph, index, sources, &has, &doors);
+    // Each read of the edge reads the plain value of a view or of a query.
+    let plain_origin = |o: &Option<(usize, String)>| o.as_ref().is_some_and(|d| plain.contains(d));
+    let through = |e: &Edge| {
+        graph
+            .origins
+            .get(e)
+            .is_some_and(|o| o.iter().all(plain_origin))
+    };
     let interfaces: BTreeMap<&String, Vec<usize>> = parents
         .keys()
         .map(|c| (c, interface(graph, index, &has, c)))
@@ -100,7 +116,7 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
         let delegated = match e.kind {
             EdgeKind::Reads => {
                 let method = (e.to, e.via.clone());
-                doors.contains(&method) || plain.contains(&e.to)
+                doors.contains(&method) || through(e)
             }
             _ => interfaces
                 .get(&y.to_string())

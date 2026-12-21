@@ -27,11 +27,12 @@ graph_cross_edges = 1039
 # function, and reaches no model, no type that the model holds but an enum with no field, and no
 # type of another component through its fields. A read of a public field of the child counts, and so
 # does a method that gives a reference to a type of the child, a copy of a type that the model
-# holds, a type of another component, or a trait. A read by the parent on the value that a view or a
-# query of the child gives is a delegation where that value is a fact as above; a read of a borrow,
-# of a copy of a type that the model holds, or by any other component counts (#254). A known limit:
-# the graph does not expand macros (#251), so a type that a macro declares with the name of a fact
-# of std passes as that fact.
+# holds, a type of another component, or a trait. A read by the parent on the value of a call of a
+# view or a query of the child, also through a name bound to it, is a delegation where that value is
+# a fact as above; a read of a borrow, of a copy of a type that a model of the child holds, of a
+# plain value that another method gives, or by any other component counts (#254). A known limit: the
+# graph does not expand macros (#251), so a type that a macro declares with the name of a fact of
+# std passes as that fact.
 graph_core_cross_edges = 903
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
@@ -47,14 +48,15 @@ graph_split_structs = 61
 # `app.docs.writer().mode()`), reads the type that the method or the function gives, as the read
 # through a field does, where the graph knows the type of the receiver and one type of the code that
 # the methods of that name give: no type parameter, associated type, option, result, tuple, `Vec`,
-# default method of a trait, associated function, or call of a closure or a parameter; a method call
-# on a value of the type of the parameter that the chain starts from reads nothing (#254). A name
-# that a pattern of a known variant or struct binds has the type of its field, and a field read or a
-# method call through the name reads that type, as through a field chain. A pattern of a struct
-# reads each field that it binds, as `x.field` does; a pattern of a variant reads nothing of its
-# enum (#254). A read of a parent through a view or a query of its child, or on the plain value that
-# it gives, as graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past
-# the child, of a sibling or of the parent counts.
+# default method of a trait, associated function, or call of a closure or a parameter that is bound
+# in its scope; a method call on a value of the type of the parameter that the chain starts from,
+# also through a name bound to it, reads nothing (#254). A name that a pattern of a known variant or
+# struct binds has the type of its field, and a field read or a method call through the name reads
+# that type, as through a field chain. A pattern of a struct reads each field that it binds, as
+# `x.field` does; a pattern of a variant reads nothing of its enum (#254). A read of a parent
+# through a view or a query of its child, or on the plain value of that call, as
+# graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
+# sibling or of the parent counts.
 graph_foreign_reads = 747
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,

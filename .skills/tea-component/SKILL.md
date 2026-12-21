@@ -225,17 +225,19 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   does not type a call through a type parameter, an associated type, a method of a trait that the
   type does not implement in the code, a name that two blocks give different types, an option, a
   result, a tuple or a `Vec`, an associated function (`T::new(..)`), nor a call of a closure or a
-  parameter. A method call on a value of the type of the parameter that its chain starts from
-  (`p.again().m()`) reads nothing, as `p.m()` does (#254). The direct parent reads freely the call
-  of a view or of a query of its child (step 4), and the value that it gives where that value is
+  parameter that is bound in its scope. A method call on a value of the type of the parameter that
+  its chain starts from (`p.again().m()`, also `let q = p.again(); q.m()`) reads nothing, as `p.m()`
+  does (#254). The direct parent reads freely the call of a view or of a query of its child (step
+  4), and each read on the value of that call, also through a name bound to it, where that value is
   plain data of the child by the rule of a fact: a value of the child or of `shared` with no borrow,
-  no trait and no function, that reaches no model, no type that the model holds and no type outside
-  the child and `shared`. A view that gives a borrow (`View<'_>`), a type of another module, or a
-  copy of the state of the model (`Pointer::view() -> Gesture` with its getters) gives the parent a
-  read for each field or getter that it reads; the value of any view or query gives one to a
-  grandparent, a sibling or the runtime. The view gives only what the screen draws, as plain data;
-  each decision that the parent took from a getter becomes a message of the child and an `Out`
-  (`Release` → `Out::Released`).
+  no trait and no function, that reaches no model, no type that a model of the child holds and no
+  type outside the child and `shared`. A view that gives a borrow (`View<'_>`), a type of another
+  component, or a copy of the state of the model (`Pointer::view() -> Gesture` with its getters)
+  gives the parent a read for each field or getter that it reads; the value of any view or query
+  gives one to a grandparent, a sibling or the runtime, and so does a plain value of the child that
+  another method gives. The view gives only what the screen draws, as plain data; each decision that
+  the parent took from a getter becomes a message of the child and an `Out` (`Release` →
+  `Out::Released`).
 - A typed parameter that becomes a tuple of numbers drops an edge and keeps the reads. A struct of
   the callee with only the values that it needs (`ScreenCells` of `code_comments`) drops the edge
   alike; it is the real change because it names what the callee needs. Say in the pull request why

@@ -16,6 +16,7 @@ impl Reads<'_> {
     /// and holds its type when the graph knows it.
     pub(super) fn hide(&mut self, names: Vec<Name>) {
         for (name, node) in names {
+            self.values.bind(&name);
             self.params.remove(&name);
             self.foreign.remove(&name);
             put(&mut self.bound, &name, node);
@@ -88,6 +89,7 @@ impl Reads<'_> {
 
     /// Gives the name `name` what the graph knows of it.
     fn set(&mut self, name: String, (param, foreign, bound): Known) {
+        self.values.bind(&name);
         put(&mut self.params, &name, param);
         put(&mut self.bound, &name, bound);
         if foreign {
@@ -110,9 +112,10 @@ impl Reads<'_> {
             self.bound.clone(),
             self.params.clone(),
             self.foreign.clone(),
+            self.values.clone(),
         );
         visit(self);
-        (self.bound, self.params, self.foreign) = outer;
+        (self.bound, self.params, self.foreign, self.values) = outer;
     }
 }
 

@@ -9,6 +9,7 @@ use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
 use super::nodes::Index;
+use super::origins::{Method, Read, Values};
 use super::returns::Returns;
 use super::shapes::Shapes;
 
@@ -30,9 +31,9 @@ pub struct Reads<'f> {
     /// known variant or struct binds, while their scope lasts.
     pub bound: BTreeMap<String, usize>,
     pub this: Option<usize>,
-    /// The names that the patterns of the function bind, its parameters too.
-    pub locals: BTreeSet<String>,
-    pub found: Vec<(usize, String, usize)>,
+    /// Where the values of the names in scope come from (`origins.rs`).
+    pub values: Values,
+    pub found: Vec<Read>,
 }
 
 fn member(member: &syn::Member) -> String {
@@ -99,13 +100,17 @@ impl Reads<'_> {
         };
         let named = |e: &syn::Expr, scope: &[Name]| self.named(e, scope);
         let value = expr.map_or(Value::Unknown, |e| patterns.value(e, &[], &named));
-        self.take(&patterns, pat, &value);
+        let origin = expr.and_then(|e| self.origin(e));
+        self.take(&patterns, pat, &value, origin);
+        self.remember(pat, expr);
     }
 
-    fn take(&mut self, patterns: &Patterns, pat: &syn::Pat, value: &Value) {
+    fn take(&mut self, patterns: &Patterns, pat: &syn::Pat, value: &Value, origin: Option<Method>) {
         let mut bound = Bound::default();
         patterns.bind(pat, value, &mut bound);
-        self.found.extend(bound.reads);
+        let reads = bound.reads.into_iter();
+        self.found
+            .extend(reads.map(|(to, via, line)| (to, via, line, origin.clone())));
         self.hide(bound.names);
     }
 }
@@ -184,7 +189,8 @@ impl<'ast> Visit<'ast> for Reads<'_> {
                 syn::Member::Named(name) => name.span().start().line,
                 syn::Member::Unnamed(index) => index.span.start().line,
             };
-            self.found.push((to, member(&field.member), line));
+            let origin = self.origin(&field.base);
+            self.found.push((to, member(&field.member), line, origin));
         }
         visit::visit_expr_field(self, field);
     }
@@ -215,8 +221,9 @@ impl<'ast> Visit<'ast> for Reads<'_> {
             .chain(&call.receiver)
             .filter(|to| (of_a_field && !delegates(to) && !own(to)) || of_a_param);
         if let Some(to) = read {
+            let (via, line) = (call.method.to_string(), call.method.span().start().line);
             self.found
-                .push((to, call.method.to_string(), call.method.span().start().line));
+                .push((to, via, line, self.origin(&call.receiver)));
         }
         visit::visit_expr_method_call(self, call);
     }

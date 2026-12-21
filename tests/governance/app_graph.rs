@@ -30,6 +30,8 @@ mod failure;
 mod lcom;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
+#[path = "app_graph/origins.rs"]
+mod origins;
 #[path = "app_graph/queries.rs"]
 mod queries;
 #[path = "app_graph/reads.rs"]
@@ -117,6 +119,8 @@ pub struct Graph {
     pub seam: BTreeSet<usize>,
     /// The items of `core::app::query` that close the door of the seam (CORE-3), by name.
     pub closers: Vec<String>,
+    /// The view or the query whose value each read reads, none for a read on another value.
+    pub origins: BTreeMap<Edge, BTreeSet<Option<origins::Method>>>,
 }
 
 /// The graph of `sources`, with `tests`, the unit tests of the core and of the runtime and the
@@ -133,6 +137,7 @@ pub fn graph(sources: &[Source], tests: &[Source]) -> Graph {
     let mut graph = Graph {
         nodes: index.nodes.clone(),
         edges: found.edges,
+        origins: found.origins,
         split,
         models,
         ..Graph::default()

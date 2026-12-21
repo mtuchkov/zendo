@@ -58,11 +58,13 @@ fn the_value_of_a_method_call_has_the_type_that_the_method_gives() {
 // COMP-2 (issue #254, finding 5 of critic round 1): a method call on the value of a call whose
 // type is the type of the parameter that the chain starts from is the use of that type, as the
 // method call on the parameter: `r.again().page()` reads nothing of `Reader`, as `r.page()`
-// does not. A field read on it reads, as `r.top` does.
+// does not, also through a name that a `let` binds to such a value (N4 of critic round 2). A field
+// read on it reads, as `r.top` does.
 #[test]
 fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
     let code = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
-                r.again().page().n + r.again().again().top }\n";
+                r.again().page().n + r.again().again().top\n\
+                + { let q = r.again(); q.page(); q.again().top } }\n";
     assert_eq!(
         reads_of(code),
         [
@@ -72,8 +74,10 @@ fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
     );
 }
 
-// COMP-2 (issue #254, finding 3 of critic round 1): a call of a name that the function binds, a
-// closure or a parameter, gives no type, also where a function of the program has that name.
+// COMP-2 (issue #254, finding 3 of critic round 1, N1 of round 2): a call of a name that is
+// bound in its scope, a closure or a parameter, gives no type, also where a function of the
+// program has that name. A name bound only after the call (`let seen = seen(1);`, whose value
+// comes before its pattern binds) or in another scope (a closure parameter) does not hide it.
 #[test]
 fn a_call_of_a_local_name_has_no_type() {
     let codes = [
@@ -84,6 +88,17 @@ fn a_call_of_a_local_name_has_no_type() {
     ];
     for code in codes {
         assert_eq!(reads_of(code), Vec::<String>::new(), "{code}");
+    }
+    let read = ["runtime::fn → core::a::Reader.top"];
+    let later = [
+        "use crate::core::a::seen;\npub fn f() -> usize { let seen = seen(1); seen.top }\n",
+        "use crate::core::a::seen;\n\
+         pub fn f() -> usize { let n = seen(1).top; let g = |seen: usize| seen; n + g(1) }\n",
+        "use crate::core::a::seen;\n\
+         pub fn f() -> usize { { let seen = 1; } seen(1).top }\n",
+    ];
+    for code in later {
+        assert_eq!(reads_of(code), read, "{code}");
     }
 }
 
@@ -166,14 +181,21 @@ const VIEWED: &str = "pub struct A { n: usize, g: Gesture }\n\
                       pub fn size(&self) -> usize { self.n } \
                       pub fn sized(&self) -> Size { todo!() } }\n";
 
-/// A component `b` that holds the model of `c` and whose view gives `Shown`, plain data of `b`.
+/// A component `b` that holds the model of `c` and whose view gives `Shown`, plain data of `b`;
+/// `take` changes `b` and gives a `Shown`, and `kept` gives a copy of the `Kept` that the other
+/// model `B2` of `b` holds.
 const SHOWN: &str = "pub struct B { c: crate::core::c::C }\n\
                      pub enum Msg { Go }\n\
                      pub enum Out { Done }\n\
                      pub struct Shown { pub lit: bool }\n\
                      impl Shown { pub fn on(&self) -> bool { self.lit } }\n\
                      impl B { pub fn update(&mut self, m: Msg) {} \
-                     pub fn view(&self) -> Shown { todo!() } }\n";
+                     pub fn view(&self) -> Shown { todo!() } \
+                     pub fn take(&mut self) -> Shown { todo!() } \
+                     pub fn kept(&self) -> Kept { todo!() } }\n\
+                     pub struct Kept { pub k: bool }\n\
+                     pub struct B2 { kept: Kept }\n\
+                     impl B2 { pub fn update(&mut self, m: Msg) {} }\n";
 
 /// A component `c`, the child of `b`, whose view gives `Lamp`, plain data of `c`.
 const LAMP: &str = "pub struct C;\n\
@@ -250,6 +272,10 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
         ),
         (
             "core::app",
+            "impl App { pub fn g(&self) -> bool { let (n, s) = (1, self.b.view()); s.lit } }\n",
+        ),
+        (
+            "core::app",
             "pub fn g(b: &crate::core::b::B) -> bool { b.view().lit }\n",
         ),
         (
@@ -265,9 +291,11 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
 // COMP-2, COMP-7 (issue #254, decision of 2026-12-18, findings 1 and 2 of critic round 1): the
 // value that a view gives is free only for the direct parent and only where it is plain data of
 // the child. A copy of a type that the model holds (`Pointer::view() -> Gesture`, then `.sel()`)
-// counts, also through a parameter and a name that a `let` binds; and a read on the value of a
-// view or of a query by a grandparent, a sibling or the runtime counts. Each counts in
-// `graph_foreign_reads`, and between components in `graph_core_cross_edges`.
+// counts, also through a parameter and a name that a `let` binds, and so does a copy of a type
+// that another model of the child holds (N3 of critic round 2). A read on the value of a view or
+// of a query by a grandparent, a sibling or the runtime counts, and so does a read of the parent
+// on a plain value of the child that a method that is no view and no query gives (N2). Each counts
+// in `graph_foreign_reads`, and between components in `graph_core_cross_edges`.
 #[test]
 fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
     let gesture = [
@@ -313,6 +341,16 @@ fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
             "runtime",
             "pub fn g(b: &crate::core::b::B) -> bool { b.view().lit }\n",
             "runtime::fn → core::b::Shown",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&mut self) -> bool { self.b.take().lit } }\n",
+            "core::app::App → core::b::Shown",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&self) -> bool { self.b.kept().k } }\n",
+            "core::app::App → core::b::Kept",
         ),
     ];
     for (module, code, pair) in others {

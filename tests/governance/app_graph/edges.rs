@@ -9,6 +9,7 @@ use syn::visit::Visit;
 
 use super::lcom::Method;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
+use super::origins::{Method as Origin, Values};
 use super::reads::Reads;
 use super::returns::Returns;
 use super::shapes::Shapes;
@@ -49,6 +50,8 @@ pub struct Edge {
 #[derive(Default)]
 pub struct Found {
     pub edges: BTreeMap<Edge, (String, usize)>,
+    /// The method whose value each read reads, none for a read on another value (`origins.rs`).
+    pub origins: BTreeMap<Edge, BTreeSet<Option<Origin>>>,
     pub methods: BTreeMap<usize, Vec<Method>>,
 }
 
@@ -383,6 +386,8 @@ impl Builder<'_> {
             EdgeKind::Uses,
             paths,
         );
+        let mut named = Locals::default();
+        named.visit_signature(body.sig);
         let params = self.params(body);
         let foreign = params
             .iter()
@@ -398,7 +403,7 @@ impl Builder<'_> {
             params,
             bound: BTreeMap::new(),
             this: body.this,
-            locals: locals.0,
+            values: Values::of(named.0),
             found: Vec::new(),
         };
         let mut method = Method {
@@ -409,17 +414,16 @@ impl Builder<'_> {
             reads.visit_block(block);
             method.visit_block(block);
         }
-        for (to, via, line) in reads.found {
-            self.add(
-                body.file,
-                line,
-                Edge {
-                    from: body.from,
-                    to,
-                    kind: EdgeKind::Reads,
-                    via,
-                },
-            );
+        for (to, via, line, origin) in reads.found {
+            let edge = Edge {
+                from: body.from,
+                to,
+                kind: EdgeKind::Reads,
+                via,
+            };
+            let origins = self.found.origins.entry(edge.clone()).or_default();
+            origins.insert(origin);
+            self.add(body.file, line, edge);
         }
         let of_a_struct =
             self.index.nodes[body.from].kind == Kind::Struct && body.this == Some(body.from);
