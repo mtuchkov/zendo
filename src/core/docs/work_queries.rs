@@ -1,6 +1,7 @@
 //! What the root asks of the docs group about the work: plain answers, so that the root names no
 //! field of the view of the work (COMP-2, VIEW-1). The decisions are messages of the work.
 use super::Docs;
+use crate::text::ink;
 use std::path::Path;
 
 impl Docs {
@@ -36,6 +37,12 @@ impl Docs {
         worktree: Option<String>,
     ) -> (String, Option<String>) {
         self.work.base_with_text(rel, visit, worktree)
+    }
+
+    /// The rows of the recap `text` at `width`, when the work laid them, for the head of a note
+    /// (VIEW-4, S81-121). The rows are no fact: the root reads the work through this method.
+    pub fn recap_rows(&self, text: &str, width: usize) -> Option<&[ink::Row]> {
+        self.work.recap_rows(text, width)
     }
 
     /// The recaps that the work laid so far: a test sees that a key lays none (BUDGET-1).

@@ -114,7 +114,7 @@ digraph app_top {
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
-  "core/docs" -> "text" [label="7"];
+  "core/docs" -> "text" [label="8"];
   "core/editor" -> "core/root" [label="2"];
   "core/editor" -> "core/shared" [label="7"];
   "core/editor" -> "text" [label="33"];
@@ -192,7 +192,7 @@ digraph app_top {
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];
-  "core/root" -> "core/work" [label="7"];
+  "core/root" -> "core/work" [label="6"];
   "core/root" -> "core/writes" [label="9"];
   "core/root" -> "keys" [label="100"];
   "core/root" -> "responsiveness" [label="5"];

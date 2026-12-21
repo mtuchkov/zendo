@@ -70,3 +70,17 @@ fn the_group_says_how_many_recaps_the_work_laid() {
     work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
     assert_eq!(d.recaps_laid(), 1);
 }
+
+// VIEW-4 (S81-121), COMP-4: the group gives the rows of a recap at a width that the work laid, for
+// the head of a note; none before the work lays them, and none at another width.
+#[test]
+fn the_group_gives_the_rows_of_a_recap_that_the_work_laid() {
+    let mut d = Docs::default();
+    assert!(d.recap_rows("- one", 40).is_none(), "not laid yet");
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    assert!(
+        d.recap_rows("- one", 40)
+            .is_some_and(|rows| !rows.is_empty())
+    );
+    assert!(d.recap_rows("- one", 30).is_none(), "another width");
+}

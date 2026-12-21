@@ -81,10 +81,7 @@ pub(crate) fn note_head(
     let rel = info::rel(app, note.path);
     let recap_rows = |text: &str| {
         super::ink::lines(
-            query::docs(app)
-                .work()
-                .recap_rows(text, width)
-                .unwrap_or_default(),
+            query::docs(app).recap_rows(text, width).unwrap_or_default(),
             t,
         )
     };
