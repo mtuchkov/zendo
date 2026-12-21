@@ -1040,3 +1040,40 @@ fn the_group_tells_the_facts_of_the_light_model() {
     };
     assert!(Agent::of(off).naming_off());
 }
+
+// NAMES-15, NAMES-16, COMP-3 (#314): the link decides where a question for a name or a title goes:
+// to the light model while one answers; else it goes back to the root unasked, with its words, for a
+// throwaway session.
+#[test]
+fn a_question_that_no_light_model_takes_goes_back_to_the_root() {
+    let (mut g, now) = (Agent::default(), Instant::now());
+    let question = link::Question::Name {
+        n: 0,
+        id: "s".into(),
+    };
+    let ask = || {
+        Msg::Link(link::Msg::AskApi {
+            question: question.clone(),
+            prompt: "which name".into(),
+            image: None,
+        })
+    };
+    let back = g.update(ask(), testing::at(now));
+    assert!(
+        matches!(&back[..], [Out::Unasked { question: q, prompt }] if *q == question && prompt == "which name"),
+        "{back:?}"
+    );
+    g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::at(now),
+    );
+    let asked = g.update(ask(), testing::at(now));
+    assert!(
+        matches!(
+            &asked[..],
+            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { .. }))]
+        ),
+        "{asked:?}"
+    );
+    assert!(g.asks_light_model());
+}

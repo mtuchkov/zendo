@@ -3,7 +3,7 @@
 //! file (COMP-7, docs/zendo/float-title.md).
 use super::{App, Local, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, chat, events, files, files_apply, info, version};
-use crate::core::link::{self, Question};
+use crate::core::link::Question;
 use crate::core::titles::{Msg as TitlesMsg, Out as TitlesOut, TitleJob, with_title};
 use crate::core::{agent, app, docs, editor, jobs, meta};
 use crate::text::fnv;
@@ -135,8 +135,8 @@ fn ask_for_file(app: &mut App, cmds: &mut Commands, job: TitleJob, path: &Path) 
     send_title(app, cmds, job, rel, text)
 }
 
-/// The question for a title: through the API of the agent, else in a throwaway session of the
-/// name model (FLOAT-18, NAMES-15, NAMES-16).
+/// The question for a title: the link asks the light model while one answers, else a throwaway
+/// session of the name model asks (FLOAT-18, NAMES-15, NAMES-16).
 fn send_title(
     app: &mut App,
     cmds: &mut Commands,
@@ -150,19 +150,13 @@ fn send_title(
         &rel,
         &text,
     );
-    if app.agent.light_ready() {
-        let question = Question::Title {
-            opened: job.opened,
-            old: job.old,
-        };
-        let ask = link::Msg::AskApi {
-            question,
-            prompt,
-            image: None,
-        };
-        events::agent_msg(app, cmds, agent::Msg::Link(ask));
+    let question = Question::Title {
+        opened: job.opened,
+        old: job.old.clone(),
+    };
+    let Some(prompt) = events::ask_light(app, cmds, question, prompt) else {
         return true;
-    }
+    };
     let key = format!("{RECAP_PREFIX}{TITLE_KEY}");
     events::agent_msg(
         app,

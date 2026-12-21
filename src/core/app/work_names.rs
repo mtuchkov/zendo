@@ -3,7 +3,7 @@
 //! repository (COMP-7, NAMES-3).
 use super::{App, Instant, RECAP_PREFIX, RecapJob, title};
 use crate::core::app::{Commands, SESSIONS, cmd, events, session_key};
-use crate::core::link::{self, Question};
+use crate::core::link::Question;
 use crate::core::names::{Msg as NamesMsg, NAME_PROMPT, Out as NamesOut, conversation, told};
 use crate::core::{agent, app, jobs, transcript};
 
@@ -124,8 +124,8 @@ pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
         .any(|msg| app::agent_step(app, cmds, agent::Msg::Names(msg)))
 }
 
-/// Ask for the name of agent session `n` now: through the API of the agent, else in a throwaway
-/// session (NAMES-15, NAMES-16).
+/// Ask for the name of agent session `n` now: the link asks the light model while one answers,
+/// else a throwaway session asks (NAMES-15, NAMES-16).
 fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let Some(t) = app.agent.threads().get(&session_key(n)) else {
         return;
@@ -134,17 +134,10 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let prompt = NAME_PROMPT
         .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
         .replace("{{MESSAGES}}", &messages);
-    if app.agent.light_ready() {
-        return events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Link(link::Msg::AskApi {
-                question: Question::Name { n, id },
-                prompt,
-                image: None,
-            }),
-        );
-    }
+    let question = Question::Name { n, id: id.clone() };
+    let Some(prompt) = events::ask_light(app, cmds, question, prompt) else {
+        return;
+    };
     let key = format!("{RECAP_PREFIX}name {}", n + 1);
     events::agent_msg(
         app,

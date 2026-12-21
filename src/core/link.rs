@@ -98,7 +98,9 @@ pub enum Msg {
         text: String,
         attach: Vec<Attachment>,
     },
-    /// Ask the API, when there is one, with `prompt` and the image at `image`.
+    /// Ask the light model, when one answers, with `prompt` and the image at `image`; else the
+    /// question goes back to the parent (`Out::Unasked`), which asks in a throwaway session
+    /// (NAMES-15, NAMES-16).
     AskApi {
         question: Question,
         prompt: String,
@@ -161,6 +163,9 @@ pub enum Out {
     ImageAnswer { path: PathBuf, answer: String },
     /// The agent came up, running with its name told, or went down (ADR 0008).
     Up(bool),
+    /// No light model answers: the link did not ask `question`, whose words were `prompt`
+    /// (NAMES-15, NAMES-16).
+    Unasked { question: Question, prompt: String },
 }
 
 impl AgentLink {
@@ -254,7 +259,7 @@ impl AgentLink {
                 question,
                 prompt,
                 image,
-            } => self.ask_api(question, prompt, image).into_iter().collect(),
+            } => vec![self.ask_api(question, prompt, image)],
             Msg::News(news) => self.news(news),
         }
     }
@@ -282,23 +287,19 @@ impl AgentLink {
         cmds.filter_map(|cmd| self.send(cmd)).collect()
     }
 
-    fn ask_api(
-        &mut self,
-        question: Question,
-        prompt: String,
-        image: Option<PathBuf>,
-    ) -> Option<Out> {
-        let ApiState::Ready(Some(api)) = &self.api else {
-            return None;
+    /// The question goes to the light model while one answers, and is open until its answer;
+    /// else it goes back unasked.
+    fn ask_api(&mut self, question: Question, prompt: String, image: Option<PathBuf>) -> Out {
+        let Some(api) = self.api() else {
+            return Out::Unasked { question, prompt };
         };
-        let api = api.clone();
         self.open.push(question.clone());
-        Some(Out::Cmd(Cmd::AskApi {
+        Out::Cmd(Cmd::AskApi {
             api,
             question,
             prompt,
             image,
-        }))
+        })
     }
 
     /// What the runtime tells. The light model of the names counts after the check of the

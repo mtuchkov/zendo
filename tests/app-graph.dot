@@ -4525,6 +4525,7 @@ digraph app {
   "core::agent::Out" -> "core::app::chat_view::msg::Out" [label="has"];
   "core::agent::Out" -> "core::board_link::msg::Out" [label="has"];
   "core::agent::Out" -> "core::jobs::Out" [label="has"];
+  "core::agent::Out" -> "core::link::cmd::Question" [label="has"];
   "core::agent::Out" -> "core::names::Out" [label="has"];
   "core::agent::Out" -> "core::shared::agent::api::Api" [label="has"];
   "core::agent::Out" -> "core::shared::latest::Ticket" [label="has"];
@@ -5483,6 +5484,7 @@ digraph app {
   "core::app::events::fn" -> "core::hold::Msg" [label="uses"];
   "core::app::events::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::events::fn" -> "core::jobs::Out" [label="uses"];
+  "core::app::events::fn" -> "core::link::cmd::Question" [label="uses"];
   "core::app::events::fn" -> "core::link::Msg" [label="uses"];
   "core::app::events::fn" -> "core::shared::agent::Event" [label="uses"];
   "core::app::events::fn" -> "core::shared::profile::Names" [label="reads"];
@@ -7641,7 +7643,6 @@ digraph app {
   "core::app::work::names::fn" -> "core::app::work::title::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::work::names::fn" -> "core::link::cmd::Question" [label="uses"];
-  "core::app::work::names::fn" -> "core::link::Msg" [label="uses"];
   "core::app::work::names::fn" -> "core::names::fn" [label="uses"];
   "core::app::work::names::fn" -> "core::names::Names" [label="reads"];
   "core::app::work::names::fn" -> "core::names::Msg" [label="uses"];
@@ -7726,7 +7727,6 @@ digraph app {
   "core::app::work::title::fn" -> "core::jobs::Jobs" [label="reads"];
   "core::app::work::title::fn" -> "core::jobs::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::link::cmd::Question" [label="uses"];
-  "core::app::work::title::fn" -> "core::link::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::meta::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::shared::At" [label="reads"];
   "core::app::work::title::fn" -> "core::titles::fn" [label="uses"];
@@ -9012,6 +9012,7 @@ digraph app {
   "core::link::Msg" -> "core::shared::profile::Kind" [label="has"];
   "core::link::Out" -> "core::link::cmd::Cmd" [label="has"];
   "core::link::Out" -> "core::link::cmd::Find" [label="has"];
+  "core::link::Out" -> "core::link::cmd::Question" [label="has"];
   "core::link::Out" -> "core::shared::agent::api::Api" [label="has"];
   "core::link_open::LinkAsk" -> "text::link_ref::Target" [label="uses"];
   "core::link_open::LinkAsk" -> "text::link_ref::Found" [label="has"];

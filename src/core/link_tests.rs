@@ -138,9 +138,10 @@ fn the_search_for_the_light_models_names_the_name_model() {
     );
 }
 
-// COMP-4, NAMES-15, NAMES-19, NAMES-21, REKEY-6: the light model of the names counts after the
-// runtime checked its login, and the one of the key hints goes up; a question to the light model
-// is open until its answer comes, and the answer for a name goes up.
+// COMP-4, NAMES-15, NAMES-16, NAMES-19, NAMES-21, REKEY-6: the light model of the names counts
+// after the runtime checked its login, and the one of the key hints goes up; before, a question
+// goes back unasked. A question to the light model is open until its answer comes, and the answer
+// for a name goes up.
 #[test]
 fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
     let (mut l, now) = (AgentLink::default(), Instant::now());
@@ -153,8 +154,12 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
         prompt: prompt.into(),
         image: None,
     };
-    let none = asks(l.update(ask("no api yet"), now));
-    assert!(none.is_empty() && !l.asks());
+    let none = l.update(ask("no api yet"), now);
+    assert!(
+        matches!(&none[..], [Out::Unasked { question, prompt }] if *question == name() && prompt == "no api yet"),
+        "the question goes back unasked: {none:?}"
+    );
+    assert!(!l.asks());
     let found = News::ApiFound {
         names: Some(api("haiku")),
         hints: Some(api("hint")),

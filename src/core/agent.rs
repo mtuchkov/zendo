@@ -209,6 +209,9 @@ pub enum Out {
     /// The light model of the names changed: the model once zendo checked it, else whether zendo
     /// checks its login (NAMES-15, NAMES-21); the backups ask it (WRITE-20).
     Light { api: Option<Api>, checking: bool },
+    /// No light model answers: the link did not ask `question`, whose words were `prompt`; the
+    /// root asks in a throwaway session (NAMES-15, NAMES-16).
+    Unasked { question: link::Question, prompt: String },
     /// The answer of the light model for the name of agent session `n`, whose Claude session is
     /// `id`; empty after an error (NAMES-10).
     Named { n: usize, id: String, answer: String },
@@ -360,6 +363,7 @@ impl Agent {
             link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
             link::Out::Hints(api) => out.push(Out::Hints(api)),
             link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
+            link::Out::Unasked { question, prompt } => out.push(Out::Unasked { question, prompt }),
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
             link::Out::ImageAnswer { path, answer } => self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out),

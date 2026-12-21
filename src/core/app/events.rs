@@ -22,6 +22,16 @@ pub(crate) fn ask_throwaway(app: &mut App, cmds: &mut Commands, key: String, tex
     agent_msg(app, cmds, core_agent::Msg::Link(link::Msg::Throwaway { key, text, attach: Vec::new() }));
 }
 
+/// Ask the light model `question` with `prompt`: the link asks it while a light model answers,
+/// else it gives the prompt back, for a throwaway session (NAMES-15, NAMES-16).
+pub(crate) fn ask_light(app: &mut App, cmds: &mut Commands, question: link::Question, prompt: String) -> Option<String> {
+    let ask = link::Msg::AskApi { question, prompt, image: None };
+    let outs = agent_update(app, cmds, core_agent::Msg::Link(ask));
+    let (unasked, rest): (Vec<_>, Vec<_>) = outs.into_iter().partition(|o| matches!(o, AgentOut::Unasked { .. }));
+    agent_said(app, cmds, rest);
+    unasked.into_iter().find_map(|o| if let AgentOut::Unasked { prompt, .. } = o { Some(prompt) } else { None })
+}
+
 /// A message of the agent group, and whether a question for a name or a title went: the ticks of
 /// the names and the titles ask one at a time.
 pub(crate) fn agent_step(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) -> bool {
@@ -103,6 +113,9 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             // of the light model for a name and a title go where the answers of a throwaway session
             // go (NAMES-10, FLOAT-19).
             AgentOut::Hints(api) => super::new::hints_found(app, cmds, api),
+            // `ask_light` takes the question that the link did not ask; an image that it did not
+            // ask gets no name (CLAUDE-37).
+            AgentOut::Unasked { .. } => {}
             // The backups keep the light model that explains lost changes (WRITE-20).
             AgentOut::Light { api, checking } => super::conflict::light(app, cmds, api, checking),
             AgentOut::Named { n, id, answer } => work::named(app, cmds, n, id, &answer),
