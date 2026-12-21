@@ -21,15 +21,15 @@
 # empty: the checkout keeps its header or one of its names.
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
-# or `by_design = "<date>"`), passes only when the body of the pull request has the line, or the
-# item of a list, `Exception approved: <table>.<name>` outside a block of code, which the user
-# reviews, and its end is new: an issue that no exception of the base names, or a date of
-# approval from the date of the base to the day after the head. Once the base has the check of the
-# exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a new number
-# are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
-# approved new exceptions. A pull request that closes an issue that an exception still names
-# fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the approved
-# names; by hand, `--body <file>` gives it.
+# or `by_design = "<date>"`) or, in [external_programs], other programs, passes only when the
+# body of the pull request has the line, or the item of a list, `Exception approved:
+# <table>.<name>` outside a block of code, which the user reviews, and its end is new: an issue
+# that no exception of the base names, or a date of approval from the date of the base to the day
+# after the head. Once the base has the check of the exceptions (tests/governance/exceptions.rs),
+# a name of a new table and the item of a new number are new exceptions too. The count of the
+# exceptions, `governance_exceptions`, may rise by the approved new exceptions. A pull request
+# that closes an issue that an exception still names fails. CI gives the body in the variable
+# PR_BODY, and the summary of its job lists the approved names; by hand, `--body <file>` gives it.
 #
 # AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception.
 # It passes with no line when git sees the file of an item of the base renamed to its name, from
@@ -363,14 +363,20 @@ end_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$work/ends"
 }
 
-# The end of the exception $1 at the base: of the same table and name, else of the same name in
-# the table that its table takes the place of.
-base_end() {
+# The value of the exception $1 at the base in the file $2, whose lines are
+# `table.name<TAB>value`: of the same table and name, else of the same name in the table that its
+# table takes the place of.
+base_of() {
 	awk -F "$tab" -v n="$1" '
 		$1 == n { print $2; found = 1; exit }
 		substr($1, index($1, ".") + 1) == substr(n, index(n, ".") + 1) && !seen { any = $2; seen = 1 }
 		END { if (!found && seen) print any }
-	' "$work/base-ends"
+	' "$2"
+}
+
+# The end of the exception $1 at the base.
+base_end() {
+	base_of "$1" "$work/base-ends"
 }
 
 # Why the end $1 of an approved exception is not new, or nothing: a new end is an issue that no
@@ -410,15 +416,22 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
-# The check of the exception $1 of the file $2 that the base held: another end passes only
-# approved.
+# The check of the exception $1 of the file $2 that the base held: another end, or in
+# [external_programs] other programs, passes only approved (AGENTS.md, Code: a new program needs
+# the approval of the user).
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
-	if [ "$now" = "$before" ]; then
-		return 0
+	if [ "$now" != "$before" ]; then
+		admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
+		return
 	fi
-	admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
+	[ "${1%%.*}" = external_programs ] || return 0
+	now=$(value_of "$1" "$work/programs")
+	before=$(base_of "$1" "$work/base-programs")
+	if [ "$now" != "$before" ]; then
+		admit "$1" "$2" "has the programs ${now:-none}, and the base has ${before:-none}"
+	fi
 }
 
 # The value of the item $1 in the file $2, whose lines are `table.name<TAB>value`.

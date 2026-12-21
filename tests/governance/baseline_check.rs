@@ -1074,3 +1074,33 @@ fn a_moved_file_whose_old_item_stays_or_whose_end_changes_needs_its_approval() {
     move_out(&dir, &list);
     fails_with(&check_with_body(&dir, ""), named);
 }
+
+#[test]
+fn a_file_of_external_programs_with_a_new_program_in_place_needs_its_approval() {
+    // AGENTS.md, Code: a program that the item of a file does not name needs the approval of the
+    // user, also when the item stays in its place; the same programs, written with other blanks,
+    // need none.
+    let dir = repo_programs("widened");
+    let widened = PROGRAMS.replace("\"aplay\"]", "\"aplay\", \"pw-cat\"]");
+    write(&dir, "tests/lists-baseline.toml", &widened);
+    let named = "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs [\"paplay\",\"aplay\",\"pw-cat\"], and the base has [\"paplay\",\"aplay\"]";
+    fails_with(&check_with_body(&dir, ""), named);
+    let body = "Exception approved: external_programs.src/a/out.rs";
+    fails_with(
+        &check_with_body(&dir, body),
+        "its end, by_design 2026-11-20, is not new",
+    );
+    let today = date_of(&dir, "HEAD");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &widened.replace("2026-11-20", &today),
+    );
+    passes(&check_with_body(&dir, body));
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &PROGRAMS.replace("[\"paplay\", \"aplay\"]", "[ \"paplay\",\"aplay\" ]"),
+    );
+    passes(&check_with_body(&dir, ""));
+}
