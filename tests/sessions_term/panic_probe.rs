@@ -1,7 +1,7 @@
-//! The program of the tests of FAIL-9 that needs the executor of zendo and `zendo::atomic`: this
-//! test binary, started again by a test with the name of `probe` and a variable that only `probe`
-//! reads. Without the variable `probe` does nothing. The program holds the terminal as zendo
-//! holds it (FAIL-8), and its panic ends it in the hook (ADR 0044).
+//! The program of the tests of FAIL-9 and FAIL-10 that needs the executor of zendo and
+//! `zendo::atomic`: this test binary, started again by a test of `program_terminal.rs` with the
+//! ignored test `probe` only and a variable that only `probe` reads. The program holds the
+//! terminal as zendo holds it (FAIL-8), and its panic ends it in the hook (ADR 0044).
 use portable_pty::CommandBuilder;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -36,7 +36,7 @@ pub fn env_of(mode: &str, log: &Path, place: &Path) -> [(&'static str, String); 
 /// The program with `mode` for a terminal: this binary with `probe` only.
 pub fn on_a_terminal(mode: &str, log: &Path) -> CommandBuilder {
     let mut command = CommandBuilder::new(env::current_exe().expect("this test binary"));
-    command.args(["--exact", NAME, "--nocapture"]);
+    command.args(["--ignored", "--exact", NAME, "--nocapture"]);
     for (name, value) in env_of(mode, log, Path::new("")) {
         command.env(name, value);
     }
@@ -46,20 +46,23 @@ pub fn on_a_terminal(mode: &str, log: &Path) -> CommandBuilder {
 /// The program with `mode` as a process, for the tests that read its files.
 pub fn as_a_process(mode: &str, log: &Path, place: &Path) -> Command {
     let mut command = Command::new(env::current_exe().expect("this test binary"));
-    command.args(["--exact", NAME, "--nocapture"]);
+    command.args(["--ignored", "--exact", NAME, "--nocapture"]);
     command.envs(env_of(mode, log, place));
     command
 }
 
+// FAIL-9, FAIL-10: the program of the tests of `program_terminal.rs`, which start it with its
+// mode; it checks nothing on its own.
 #[test]
+#[ignore = "a program that the tests of FAIL-9 in program_terminal.rs start with its mode"]
 fn probe() {
-    let Ok(mode) = env::var(MODE) else { return };
+    let mode = env::var(MODE).expect("the mode of the probe, from the test that starts it");
     let (log, place) = (
         PathBuf::from(env::var(LOG).unwrap_or_default()),
         PathBuf::from(env::var(PLACE).unwrap_or_default()),
     );
     match mode.as_str() {
-        "ordered" | "plain" => command_panics(&mode, log),
+        "ordered" | "plain" | "worker" | "loop-probe" => panics_in(&mode, log),
         "stopped" => after_the_stop(&place),
         other => panic!("no probe {other}"),
     }
@@ -105,18 +108,28 @@ fn command_of(mode: &str) -> Cmd {
     }
 }
 
-/// The executor of zendo performs a command that panics. The loop waits and would go on (FAIL-9).
-fn command_panics(mode: &str, log: PathBuf) {
+/// The program holds the terminal as zendo does, and panics by `mode`: the executor of zendo
+/// performs a command that panics, another thread panics while the loop waits for it, or the loop
+/// itself panics. The loop waits and would go on (FAIL-9).
+fn panics_in(mode: &str, log: PathBuf) {
     terminal::Restore::ends_by_panic();
     terminal::Restore::reports_in(log, add_report);
     let _terminal = ratatui::init();
     let _restore = terminal::Restore::arm();
     terminal::terminal_on();
-    let (results, _answers) = mpsc::unbounded_channel();
-    let executor = Executor::start_with(bomb, Context::new(PathBuf::new()), results);
-    executor.run(command_of(mode));
-    // The loop of zendo waits for its next message here; the panic ends the program first.
-    thread::park_timeout(Duration::from_secs(30));
+    match mode {
+        "worker" => thread::spawn(|| panic!("a panic of a thread for the test of the terminal"))
+            .join()
+            .expect("the panic ends the program first"),
+        "loop-probe" => panic!("a panic of the loop for the test of the terminal"),
+        _ => {
+            let (results, _answers) = mpsc::unbounded_channel();
+            let executor = Executor::start_with(bomb, Context::new(PathBuf::new()), results);
+            executor.run(command_of(mode));
+            // The loop of zendo waits for its next message here; the panic ends the program first.
+            thread::park_timeout(Duration::from_secs(30));
+        }
+    }
 }
 
 /// The file that `marks` makes: a command was performed.

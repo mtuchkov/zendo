@@ -106,20 +106,29 @@ fn append(log: &Path, text: &str) -> io::Result<()> {
 /// A thread is in the hook of its panic.
 static IN_THE_HOOK: AtomicBool = AtomicBool::new(false);
 
-/// The loop went on behind the drop of the guard of the terminal.
+/// The loop went on behind the drop of the guard of the terminal: it drew and made its file.
 static WENT_ON: AtomicBool = AtomicBool::new(false);
 
-/// Adds the report, tells the loop that the hook runs, and gives the loop half a second to go on
-/// behind the drop of its guard: a loop that waits for the end, as it shall, does not. The wait
-/// never fails a good run; on a very busy machine it can miss a loop that goes on.
+/// Adds the report, tells the loop that the hook runs, and holds the hook until the loop waits for
+/// the end in the drop of its guard, as it shall, or went on behind it; the file of the reports
+/// gets which (FAIL-13). The wait for the loop has a limit of 30 s.
 fn add_report_and_hold(log: &Path, report: &str) -> io::Result<()> {
     let added = append(log, report);
     IN_THE_HOOK.store(true, Ordering::SeqCst);
-    let until = Instant::now() + Duration::from_millis(500);
-    while !WENT_ON.load(Ordering::SeqCst) && Instant::now() < until {
+    let until = Instant::now() + Duration::from_secs(30);
+    let the_loop = loop {
+        if terminal::Restore::waits_for_the_end() {
+            break "waits for the end";
+        }
+        if WENT_ON.load(Ordering::SeqCst) {
+            break "went on";
+        }
+        if Instant::now() >= until {
+            break "neither waits for the end nor went on within 30 s";
+        }
         thread::sleep(Duration::from_millis(5));
-    }
-    added
+    };
+    added.and_then(|()| append(log, &format!("the loop: {the_loop}\n")))
 }
 
 /// A thread panics, and the loop waits until the hook of that panic runs: it then drops the
@@ -184,10 +193,10 @@ fn main() {
     // The panic ended the program, or ends it now and the drop of the guard waits for that: the
     // loop never comes behind the drop (FAIL-9, FAIL-13).
     drop(restore);
-    WENT_ON.store(true, Ordering::SeqCst);
     print!("the loop draws on");
     let _ = io::stdout().flush();
     if let Some(after) = env::args().nth(3) {
         let _ = std_fs::write(after, "written after the panic");
     }
+    WENT_ON.store(true, Ordering::SeqCst);
 }

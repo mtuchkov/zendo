@@ -25,6 +25,7 @@ use std::{mem, thread};
 use tokio::sync::mpsc;
 
 /// Does one command; the executor of the program uses `perform`, a test a function of its own.
+#[doc(hidden)]
 pub type Perform = fn(Cmd, &Context) -> Vec<Msg>;
 
 /// The time that the exit gives to the commands in order that wait (WRITE-7).

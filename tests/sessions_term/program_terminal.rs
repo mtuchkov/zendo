@@ -586,7 +586,9 @@ fn ends_by_a_panic(mode: &str, name: &str, said: &str) -> String {
         read_all,
         ..
     } = match mode {
-        "ordered" | "plain" => in_terminal(panic_probe::on_a_terminal(mode, &log), true),
+        "ordered" | "plain" | "worker" | "loop-probe" => {
+            in_terminal(panic_probe::on_a_terminal(mode, &log), true)
+        }
         _ => panics_with(&[mode, &log_arg, &after_arg], true),
     };
     until("the program ends", &screen, || {
@@ -631,11 +633,15 @@ fn a_panic_of_a_command_in_order_ends_the_program() {
     let said = "a panic of a command for the test of the terminal";
     let reports = ends_by_a_panic("ordered", "panic-ordered", said);
     assert!(reports.contains("thread: zendo-ordered"), "{reports}");
-    // The hook of the panic stops the writes first: the write that the program tries in the hook,
-    // as a thread that still runs would, does not start.
+    no_write_after_the_panic("ordered", &reports);
+}
+
+/// The hook of the panic stops the writes first: the write that the program of `mode` tries in
+/// the hook, as a thread that still runs would, does not start (FAIL-9).
+fn no_write_after_the_panic(mode: &str, reports: &str) {
     assert!(
         reports.contains("a write after the panic: Err(") && reports.contains("no write starts"),
-        "{reports}"
+        "{mode}: {reports}"
     );
 }
 
@@ -646,6 +652,24 @@ fn a_panic_of_a_command_on_its_own_thread_ends_the_program() {
     let said = "a panic of a command for the test of the terminal";
     let reports = ends_by_a_panic("plain", "panic-plain", said);
     assert_eq!(reports.matches("\npanic: ").count(), 1, "{reports}");
+    no_write_after_the_panic("plain", &reports);
+}
+
+// FAIL-9 (ADR 0044, Verification): the hook of a panic of the loop, and of any other thread,
+// which stands for a worker, stops the writes first, as the hook of a panic of a command does.
+#[test]
+fn the_hook_of_any_thread_stops_the_writes_first() {
+    for (mode, said) in [
+        ("worker", "a panic of a thread for the test of the terminal"),
+        (
+            "loop-probe",
+            "a panic of the loop for the test of the terminal",
+        ),
+    ] {
+        let reports = ends_by_a_panic(mode, &format!("panic-{mode}"), said);
+        assert_eq!(reports.matches("\npanic: ").count(), 1, "{mode}: {reports}");
+        no_write_after_the_panic(mode, &reports);
+    }
 }
 
 // FAIL-13: the loop that ends while the hook of a panic of another thread runs waits for the end
@@ -655,6 +679,9 @@ fn the_loop_that_ends_during_a_panic_waits_for_its_end() {
     let said = "a panic of a thread for the test of the terminal";
     let reports = ends_by_a_panic("drop", "panic-drop", said);
     assert_eq!(reports.matches("\npanic: ").count(), 1, "{reports}");
+    // The hook of the program returned only when the loop waited in the drop of its guard, at the
+    // point that holds it back, or went on behind it.
+    assert!(reports.contains("the loop: waits for the end"), "{reports}");
 }
 
 // FAIL-9 (ADR 0044): after the stop of a panic, each way of `zendo::atomic` to change a file of

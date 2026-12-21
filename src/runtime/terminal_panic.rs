@@ -38,6 +38,9 @@ static GAVE_BACK: AtomicBool = AtomicBool::new(false);
 /// A panic ends the program now: a second panic, of another thread, waits for that end.
 static ENDS: AtomicBool = AtomicBool::new(false);
 
+/// A thread waits for the end by a panic: `ENDS` holds it, and `ENDS` never goes back.
+static WAITS: AtomicBool = AtomicBool::new(false);
+
 /// Adds a report to the file of the reports.
 pub type AddReport = fn(&Path, &str) -> io::Result<()>;
 
@@ -118,8 +121,16 @@ impl Restore {
     /// to the end of `main` with the status of a success (FAIL-13).
     pub fn wait_for_the_end() {
         while ENDS.load(Ordering::SeqCst) {
+            WAITS.store(true, Ordering::SeqCst);
             thread::park();
         }
+    }
+
+    /// A thread waits in `wait_for_the_end`, where it stays until the end: the hook of a test
+    /// program asks it in place of a time (FAIL-13).
+    #[doc(hidden)]
+    pub fn waits_for_the_end() -> bool {
+        WAITS.load(Ordering::SeqCst)
     }
 
     /// From now on a panic of any thread ends the program (FAIL-9). A program calls it first,
