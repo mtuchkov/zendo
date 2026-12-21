@@ -66,12 +66,11 @@ fn row_line(row: &Row, failed: &str, width: usize, t: &Theme) -> Line<'static> {
 fn caret_line(text: &str, col: usize, width: usize, t: &Theme) -> Line<'static> {
     let chars: Vec<char> = text.chars().collect();
     let col = col.min(chars.len());
-    let wide = |c: &char| {
-        if *c == '\t' {
-            4
-        } else {
-            unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0)
-        }
+    // The columns of a char as `cut` draws it: a tab four, another control char one (a space).
+    let wide = |c: &char| match c {
+        '\t' => 4,
+        c if c.is_control() => 1,
+        c => unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0),
     };
     let mut used: usize = chars[..col].iter().map(wide).sum();
     let mut left = 0;
@@ -121,3 +120,7 @@ fn cut(text: &str, width: usize) -> String {
     }
     out
 }
+
+#[cfg(test)]
+#[path = "read_large_tests.rs"]
+mod tests;
