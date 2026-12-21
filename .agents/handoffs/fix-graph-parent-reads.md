@@ -6,17 +6,35 @@ This file is the one entry point of the work. Everything that the next session n
 
 ## Start
 
-1. Work in `.worktrees/4`, branch `fix/graph-parent-reads` (the top of the stack, draft PR #391).
+1. Work in `.worktrees/4`, branch `refactor/large-module-move` (the top of the stack, draft PR #394).
    Run `git status` first: an agent that stops with the session can leave work in the tree.
 2. Read AGENTS.md (it loads anyway) and the memory index (it loads anyway); this file replaces all
    working notes of `/data0/tmp`.
 3. Build the status from GitHub, not from a file: `gh pr list --state open --limit 300 --json
    number,baseRefName,headRefName,body` (there are over 140 open PRs) and the issues of #177.
 
-Counter: closed 6/84, done 65/84. The total is every issue of the epic: the sub-issues of #177, the
+Counter: closed 6/84, done 67/84. The total is every issue of the epic: the sub-issues of #177, the
 side issues and the Bugs found during the work (memory `epic-status-report-format`). Report every 5
 minutes as "closed/total, done/total", then the table issue → the PR that closes it (`Closes`, or
 `Refs` for a part) → state, one line per issue, no ranges.
+
+## Done in the session of 2026-12-20 to 2026-12-21
+
+- The user, 2026-12-21: "drive #177 to zero"; a gate (baseline-check, approval lines) does not
+  block the work until the user tries the rules; record a gate failure in the PR body and go on;
+  pushing is optional (memory `drive-177-no-gate-questions`). Never write an `Exception approved`
+  line the user did not give.
+- **#391**: N1/N2 of round 5 fixed (3303defa), wrap-up accepted; pushed.
+- **#392** (`fix/graph-pattern-reads`, closes #254): the graph types pattern bindings, the values
+  of calls, the parameter types of a view, and paths that end at a module. `graph_cross_edges`
+  979 → 1053, `graph_core_cross_edges` 577 → 903, `graph_foreign_reads` 308 → 748,
+  `tea_edges_past_the_parent` 171 → 469 (true values; baseline-check fails on three keys, recorded).
+- **#393** (`fix/panic-stops-zendo-top`, refs #319): ADR 0044 merged on the top; given_paths
+  poison and a timed exit test fixed; the honest form (+3 `graph_cross_edges`, approved); lows
+  4–10 fixed; finding 9 (failures.md at 1,000 words) needs no change.
+- **#394** (`refactor/large-module-move`, closes #278): the large documents are the child
+  `core::large` of `docs`; step 2 opens them in the docs group; step 3 needs no change (BUDGET-2,
+  -3, -5, -6). Four old caret defects fixed. `graph_core_cross_edges` +1 (not approved, recorded).
 
 ## Done in the last session (2026-12-18 to 2026-12-20)
 
@@ -74,7 +92,7 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 From `main` up: #195 … #198, #212, #213, #218 … #224, #230, #232, #234 … #236, #239, #241 …
 #249, #253, #256 … #318 (#187), #322, #323, #324 … #353 (#210, #335), #357 (closes #354, refs
 #319), #358 (#233), #359, #361 (#302), `docs/pillars` (ADR 0045, no PR), #365, #367, #368, #370
-(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix). Beside, on
+(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278). Beside, on
 `main`: #199, #200. Beside, on `format/src-18`: #366 (#293); merge it into `main` before #294.
 `gh pr list` gives each base and head.
 
@@ -93,30 +111,8 @@ From `main` up: #195 … #198, #212, #213, #218 … #224, #230, #232, #234 … #
 
 ## Next, in order
 
-1. **#391, findings N1 and N2** of round 5
-   ([critic-counter5.md](fix-graph-parent-reads/critic-counter5.md)).
-   N1: the name-clash rule must also see a default method of a trait that the model implements and
-   a method of a blanket impl whose bound names the model; else record the exact case as a known
-   limit beside #251. N2: drop the double negatives in the comment of `graph_core_cross_edges` and
-   in `.skills/tea-component/SKILL.md`. Unchecked partial work of N1:
-   [n1-partial.patch](fix-graph-parent-reads/n1-partial.patch) (`queries.rs`, `type_marks.rs`, two
-   probes in `tea_tests.rs`; N2 not started): `git apply` it, or start over. Rounds 1–5 are spent:
-   then the full check, the wrap-up critic only, push, and the section Reviews of the PR body. The
-   same name clash between a view and a trait method is older than c47ecdac: record it beside #251.
-2. **#254, #251, #307**: the graph check. #254 item 2 cites "a getter of the child does count":
-   the skill now defines a query; keep them consistent. The view of the editor (#290) waits for
-   #254 item 2.
-3. **ADR 0044** on the top: merge the 12 commits of the local, unpushed branch
-   `fix/panic-stops-zendo` (23fb21bf, on 1a372e9d of #370) onto the top, then apply the honest form
-   [adr44-honest.patch](fix-graph-parent-reads/adr44-honest.patch). PR body:
-   `Exception approved: numbers.graph_cross_edges` (+3, user 2026-12-18). Fix the open lows 4–10 of
-   its review [critic-adr44.md](fix-graph-parent-reads/critic-adr44.md) (the patch fixes none).
-   FAIL-9 … FAIL-13 wait for the review of the user. The PR closes no ticket of its own: it is
-   `Refs #319` and names ADR 0044 and COMMAND-10.
-4. **#278 step 1b**: the move of `src/core/docs/large*`; trial
-   [278-move-trial.patch](fix-graph-parent-reads/278-move-trial.patch), made on 7ffe3925: apply it
-   with `git apply -3` or redo it; the fixes of the keys that it raises are in the body of #379.
-   It changes `guard.rs`, which ADR 0044 deletes: re-measure on the top.
+Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
+
 5. **The rest of the part tickets** (each stays `Refs` until its last part):
    - #280: `name_known` (`Docs::has_log`) and the history file `Out::Logs` raise keys; move them
      with the reads of their pair.
