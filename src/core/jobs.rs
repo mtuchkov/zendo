@@ -86,7 +86,7 @@ pub enum Out {
         auto: bool,
     },
     RecapFlash(String),
-    /// A review or a file waits for its metadata: the agent has to run (COMP-3).
+    /// A review waits, or a file waits for its metadata: the agent has to run (COMP-3).
     Waits,
     /// The second press of the review key: ask for the review of the open file now.
     ReviewNow,

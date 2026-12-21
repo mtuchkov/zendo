@@ -335,14 +335,14 @@ fn the_jobs_tell_whether_their_job_is_of_a_file() {
     assert!(!j.works_on("a.md"), "the job went");
 }
 
-// WORK-9, COMP-4 (#316): the jobs tell the recaps which file their job is of, so an ask for the
-// recap of that file waits for the job, with no fact from the root.
+// WORK-9, COMP-4 (#316): the jobs tell the recaps which file their recap job is of, so an ask for
+// the recap of that file hears that it is on its way, with no fact from the root.
 #[test]
-fn an_ask_for_the_recap_of_the_file_of_the_job_waits_for_it() {
+fn an_ask_for_the_recap_of_the_file_of_the_job_is_on_its_way() {
     let (mut j, now) = (Jobs::default(), testing::now());
     j.update(
         Msg::Start {
-            key: "(review) a.md".into(),
+            key: "(recap) a.md".into(),
             job: Box::new(job("a.md")),
         },
         now,
