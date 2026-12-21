@@ -64,12 +64,7 @@ fn row_line(row: &Row, failed: &str, width: usize, t: &Theme) -> Line<'static> {
 fn caret_line(text: &str, col: usize, width: usize, t: &Theme) -> Line<'static> {
     let chars: Vec<char> = text.chars().collect();
     let col = col.min(chars.len());
-    // The columns of a char as `cut` draws it: a tab four, another control char one (a space).
-    let wide = |c: &char| match c {
-        '\t' => 4,
-        c if c.is_control() => 1,
-        c => unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0),
-    };
+    let wide = |c: &char| columns(*c);
     // The caret fills the columns of its char, at least one: a wide char fills two.
     let caret = chars
         .get(col)
@@ -101,22 +96,28 @@ fn cut(text: &str, width: usize) -> String {
     let mut out = String::new();
     let mut used = 0;
     for c in text.chars() {
-        let (shown, w) = match c {
-            '\t' => ("    ", 4),
-            c if c.is_control() => (" ", 1),
-            c => ("", unicode_width::UnicodeWidthChar::width(c).unwrap_or(0)),
-        };
+        let w = columns(c);
         if used + w > width {
             break;
         }
         used += w;
-        if shown.is_empty() {
-            out.push(c)
-        } else {
-            out.push_str(shown)
+        match c {
+            '\t' => out.push_str("    "),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
         }
     }
     out
+}
+
+/// The columns of a char as the view draws it: a tab four, another control char one (a space),
+/// and any other char its width; `cut` and `caret_line` count by it alike.
+fn columns(c: char) -> usize {
+    match c {
+        '\t' => 4,
+        c if c.is_control() => 1,
+        c => unicode_width::UnicodeWidthChar::width(c).unwrap_or(0),
+    }
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@ fn shown(text: &str, col: usize, width: usize) -> String {
         .collect()
 }
 
-// DOC-32, DOC-34: the caret line of write mode shows each char before the caret: a control char
+// DOC-32: the caret line of write mode shows each char before the caret: a control char
 // fills one column as a space, as in the other rows, so an escape or a bare carriage return takes
 // no char before the caret away.
 #[test]
