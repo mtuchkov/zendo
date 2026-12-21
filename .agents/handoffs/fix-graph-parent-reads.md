@@ -120,6 +120,7 @@ Then boyscout reports bottom up and one perf check on the top. Merging into `mai
 ### Watch
 
 - **The baseline body of the stack** is `/data0/tmp/body-188.md`: it holds the approval lines that the stack inherits from #370. `baseline-check.sh --body` with the body of a single PR fails on `numbers.parent_doors`.
-- **Critic rounds of a doc-only change** each found new low wording; the user asked why work is slow (2026-12-18). The question whether a doc-only commit may skip the full check is open with the user.
+- **A doc-only commit** (Markdown and notes; no `.rs`, no `.toml`) runs only `CARGO_INCREMENTAL=0 cargo nextest run --test governance --test project_structure` and `baseline-check.sh`, not the full check (user, 2026-12-20; memory `zendo-doc-only-check`). A critic per commit still applies.
+- PR of the counter fix: #391.
 - **An agent dies with the session.** On 2026-12-18 an implementer stopped on an expired login and again at the restart; check `git status` of the worktree before anything else.
 
