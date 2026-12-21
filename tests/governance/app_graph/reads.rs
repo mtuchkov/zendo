@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::{self, Visit};
 
-use super::bindings::{Bound, Name, Patterns, Shapes, Value};
+use super::bindings::{Bound, Name, Patterns, Value};
 use super::edges::Queries;
 use super::nodes::Index;
+use super::shapes::Shapes;
 
 /// The field chains of a function: `self.x.y` reads the type of `x`, `app.x.y` reads `App` and
 /// the type of `x`, and `query::x(app).y` the type that the query of the root gives; `y` is a
@@ -117,8 +118,15 @@ impl Reads<'_> {
         let mut bound = Bound::default();
         patterns.bind(pat, value, &mut bound);
         self.found.extend(bound.reads);
-        // A name that the graph cannot type hides the name of an outer scope.
-        for (name, node) in bound.names {
+        self.hide(bound.names);
+    }
+
+    /// The names of a new scope: each hides a parameter and a bound name of the same spelling,
+    /// and holds its type when the graph knows it.
+    fn hide(&mut self, names: Vec<Name>) {
+        for (name, node) in names {
+            self.params.remove(&name);
+            self.foreign.remove(&name);
             match node {
                 Some(node) => self.bound.insert(name, node),
                 None => self.bound.remove(&name),
@@ -126,11 +134,15 @@ impl Reads<'_> {
         }
     }
 
-    /// Runs `visit` in a scope of its own: the names that it binds end with it.
+    /// Runs `visit` in a scope of its own: the names that it binds or hides end with it.
     fn scoped(&mut self, visit: impl FnOnce(&mut Self)) {
-        let outer = self.bound.clone();
+        let outer = (
+            self.bound.clone(),
+            self.params.clone(),
+            self.foreign.clone(),
+        );
         visit(self);
-        self.bound = outer;
+        (self.bound, self.params, self.foreign) = outer;
     }
 }
 
@@ -172,6 +184,23 @@ impl<'ast> Visit<'ast> for Reads<'_> {
 
     fn visit_expr_while(&mut self, expr: &'ast syn::ExprWhile) {
         self.scoped(|reads| visit::visit_expr_while(reads, expr));
+    }
+
+    // A closure parameter and the pattern of a `for` loop bind a value that the graph does not
+    // know: only a pattern of a known variant or struct types their names.
+    fn visit_expr_closure(&mut self, expr: &'ast syn::ExprClosure) {
+        self.scoped(|reads| {
+            expr.inputs.iter().for_each(|pat| reads.bind(pat, None));
+            reads.visit_expr(&expr.body);
+        });
+    }
+
+    fn visit_expr_for_loop(&mut self, expr: &'ast syn::ExprForLoop) {
+        self.visit_expr(&expr.expr);
+        self.scoped(|reads| {
+            reads.bind(&expr.pat, None);
+            reads.visit_block(&expr.body);
+        });
     }
 
     fn visit_expr_match(&mut self, expr: &'ast syn::ExprMatch) {

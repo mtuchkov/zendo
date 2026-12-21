@@ -1,61 +1,20 @@
 //! The names that a pattern binds (issue #254, first shape): a pattern of a known variant or
-//! struct gives each name that it binds the type of its field, a struct pattern reads each field
-//! that it binds, as `x.field` does, and a tuple pattern takes the types of the tuple of its value.
+//! struct gives each name that it binds the type of its field, a pattern of a struct reads each
+//! field that it binds, as `x.field` does, a pattern of a variant reads nothing of its enum, and a
+//! tuple pattern takes the types of the tuple of its value.
 //! The value of an expression is known for a name, a field chain and the value of a query of the
 //! root (`Reads::chain`), for a tuple of them, and for a `match` whose arms agree on it.
 //!
-//! The graph does not see: a variant that a `use Enum::*` brings without its enum, a name that a
-//! closure, a `for` loop or a parameter binds by a pattern, the type that a `let x: T` annotates,
-//! the value of a method call or of an `if`, and a block that does more than give a value.
+//! A closure parameter and the pattern of a `for` loop bind a value that the graph does not know:
+//! only a pattern of a known variant or struct types their names. The graph does not see: a
+//! variant that a `use Enum::*` brings without its enum, a name that a parameter of a function
+//! binds by a pattern, the type that a `let x: T` annotates, the value of a method call or of an
+//! `if`, and a block that does more than give a value.
 
 use std::collections::BTreeMap;
 
-use super::nodes::{Index, Kind, Source, inner_path, walk};
-
-/// The fields of a struct or of a variant, in their order: the name, or the number of a tuple
-/// field, with the node of its type.
-type Fields = Vec<(String, Option<usize>)>;
-
-/// The fields of each struct, under its node and an empty name, and of each variant of an enum,
-/// under its node and the name of the variant.
-#[derive(Default)]
-pub struct Shapes(BTreeMap<(usize, String), Fields>);
-
-impl Shapes {
-    pub fn of(index: &Index, sources: &[Source]) -> Self {
-        let mut shapes = Self::default();
-        for source in sources {
-            walk(&source.tree.items, &source.module, &mut |item, module| {
-                let place = |ident: &syn::Ident| index.place(module, &ident.to_string());
-                let typed = |node: Option<usize>, name: String, fields: &syn::Fields| {
-                    node.map(|n| ((n, name), fields_of(index, module, fields)))
-                };
-                let found: Vec<_> = match item {
-                    syn::Item::Struct(s) => typed(place(&s.ident), String::new(), &s.fields)
-                        .into_iter()
-                        .collect(),
-                    syn::Item::Enum(e) => e
-                        .variants
-                        .iter()
-                        .filter_map(|v| typed(place(&e.ident), v.ident.to_string(), &v.fields))
-                        .collect(),
-                    _ => Vec::new(),
-                };
-                shapes.0.extend(found);
-            });
-        }
-        shapes
-    }
-}
-
-fn fields_of(index: &Index, module: &[String], fields: &syn::Fields) -> Fields {
-    let field = |(n, f): (usize, &syn::Field)| {
-        let name = f.ident.as_ref().map(ToString::to_string);
-        let node = inner_path(&f.ty).and_then(|path| index.resolve(module, &path, None));
-        (name.unwrap_or_else(|| n.to_string()), node)
-    };
-    fields.iter().enumerate().map(field).collect()
-}
+use super::nodes::{Index, Kind};
+use super::shapes::{Fields, Shapes};
 
 /// What the graph knows of the value of an expression.
 #[derive(Clone, PartialEq, Debug)]
@@ -201,7 +160,7 @@ impl Patterns<'_> {
             Kind::Enum => (None, names.last()?.clone()),
             _ => return None,
         };
-        Some((owner, self.shapes.0.get(&(node, variant))?))
+        Some((owner, self.shapes.fields(node, variant)?))
     }
 
     fn tuple_struct(&self, t: &syn::PatTupleStruct, out: &mut Bound) {

@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::Visit;
 
-use super::bindings::Shapes;
 use super::lcom::Method;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::reads::Reads;
+use super::shapes::Shapes;
 use crate::core_update::of_tests;
 use syn::visit;
 
@@ -228,7 +228,7 @@ impl Builder<'_> {
     }
 
     /// The fields of a struct or of the variants of an enum: an edge `has` to each type that they
-    /// name; the type of each field of a struct for the reads.
+    /// name. `Shapes` gives the type of each field for the reads.
     fn fields(
         &mut self,
         file: &str,
@@ -236,19 +236,10 @@ impl Builder<'_> {
         from: usize,
         fields: &mut dyn Iterator<Item = &syn::Field>,
     ) {
-        for (n, field) in fields.enumerate() {
+        for field in fields {
             let mut paths = Paths::default();
             paths.visit_type(&field.ty);
             self.named(file, module, from, None, EdgeKind::Has, paths);
-            let name = field
-                .ident
-                .as_ref()
-                .map_or_else(|| n.to_string(), ToString::to_string);
-            let held =
-                inner_path(&field.ty).and_then(|path| self.index.resolve(module, &path, None));
-            if let Some(to) = held.filter(|_| self.index.nodes[from].kind == Kind::Struct) {
-                self.fields.entry(from).or_default().insert(name, to);
-            }
         }
     }
 
@@ -491,11 +482,12 @@ fn of(module: &[String]) -> Option<&str> {
 /// The edges of `sources` and the methods of their structs; `models` are the models of the
 /// components (COMP-1).
 pub fn edges(index: &Index, models: &BTreeSet<usize>, sources: &[Source]) -> Found {
+    let shapes = Shapes::of(index, sources);
     let mut builder = Builder {
         index,
         models,
-        fields: BTreeMap::new(),
-        shapes: Shapes::of(index, sources),
+        fields: shapes.of_structs(),
+        shapes,
         queries: Queries::of(index, sources),
         found: Found::default(),
     };

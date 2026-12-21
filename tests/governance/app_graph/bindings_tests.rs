@@ -1,6 +1,6 @@
 //! The tests of the names that a pattern binds (issue #254, first shape) on small fixtures: a
 //! name that a pattern of a known variant or struct binds has the type of its field, so a read
-//! through it is an edge `reads`, as the same read through a typed parameter is.
+//! through it is an edge `reads`, as the same read through a field chain is.
 
 use super::tea_tests::reads_in;
 use super::{EdgeKind, edges_of, fixture};
@@ -65,10 +65,93 @@ fn a_bound_name_holds_its_type_only_in_its_scope() {
     }
 }
 
+// COMP-2 (issue #254, finding 1 and 2 of the critic of a5345282): a name that a pattern binds
+// with no type, that a closure takes or that a `for` loop binds hides a bound name and a
+// parameter of the same spelling in its scope, and the outer name is back after the scope.
+#[test]
+fn an_untyped_name_hides_an_outer_name_and_a_parameter() {
+    let hidden = [
+        "pub fn f(s: crate::text::Selection, o: Option<usize>) -> usize {\n\
+         if let Some(s) = o { s.region } else { 0 } }\n",
+        "pub fn f(s: crate::text::Selection, o: Option<usize>) -> usize {\n\
+         match o { Some(s) => s.region, None => 0 } }\n",
+        "pub fn f(s: crate::text::Selection, v: Vec<usize>) -> usize {\n\
+         for s in &v { s.region; } v.iter().map(|s| s.region).sum() }\n",
+        "pub fn f(ask: crate::core::a::Cmd, v: Vec<usize>) -> usize {\n\
+         let crate::core::a::Cmd::Read(s) = ask else { return 0 };\n\
+         for s in &v { s.len(); } v.iter().map(|s| s.len()).sum() }\n",
+    ];
+    for code in hidden {
+        assert_eq!(reads_of(code), Vec::<String>::new(), "{code}");
+    }
+    let back = "pub fn f(s: crate::text::Selection, o: Option<usize>) -> usize {\n\
+                if let Some(s) = o { s; } for s in 0..1 { s; } s.region }\n";
+    assert_eq!(reads_of(back), ["runtime::fn → text::Selection.region"]);
+    let foreign = "pub fn f(b: &mut crate::core::b::B, o: Option<usize>) -> bool {\n\
+                   match o { Some(b) => b.set(), None => false } }\n";
+    let (foreign, _) = reads_in(&[("core::app", foreign)]);
+    assert_eq!(foreign, Vec::<String>::new(), "a model of a parameter");
+}
+
+/// A command and a wrapper of `core::a`, with a selection and a look-alike of `text`.
+const WRAP: &str = "pub enum Cmd { Read(crate::text::Selection), Other }\n\
+                    impl Cmd { pub fn size(&self) -> usize { 0 } }\n\
+                    pub enum Wrap { In(Cmd), Also(crate::text::Selection), \
+                    Far(crate::text::Far), Pair(usize, crate::text::Selection) }\n";
+const FAR: &str =
+    "pub struct Selection { pub region: usize }\npub struct Far { pub region: usize }\n";
+
+// COMP-2 (issue #254, finding 9 of the critic of a5345282): a name of `x @ pat` has the type of
+// the place of the pattern; a name of an or-pattern has a type when its cases agree; `(x, .., y)`
+// takes the places of a tuple of a known length from both ends; a match guard sees the names of
+// its arm.
+#[test]
+fn subpatterns_or_patterns_rests_and_guards_type_their_names() {
+    let reads = |code: &str| {
+        let graph = fixture(&[("core::a", WRAP), ("text", FAR), ("runtime", code)]);
+        edges_of(&graph, EdgeKind::Reads)
+    };
+    let cases = [
+        (
+            "use crate::core::a::{Cmd, Wrap};\npub fn f(w: Wrap) -> usize {\n\
+             match w { Wrap::In(c @ Cmd::Read(s)) => c.size() + s.region, _ => 0 } }\n",
+            vec![
+                "runtime::fn → core::a::Cmd.size",
+                "runtime::fn → text::Selection.region",
+            ],
+        ),
+        (
+            "use crate::core::a::{Cmd, Wrap};\npub fn f(w: Wrap) -> usize {\n\
+             match w { Wrap::In(Cmd::Read(s)) | Wrap::Also(s) => s.region, _ => 0 } }\n",
+            vec!["runtime::fn → text::Selection.region"],
+        ),
+        (
+            "use crate::core::a::Wrap;\npub fn f(w: Wrap) -> usize {\n\
+             match w { Wrap::Also(s) | Wrap::Far(s) => s.region, _ => 0 } }\n",
+            vec![],
+        ),
+        (
+            "use crate::core::a::Wrap;\npub fn f(w: Wrap) -> usize {\n\
+             let (first, .., last) = match w { Wrap::Pair(n, s) => (n, 0, s), _ => return 0 };\n\
+             first + last.region }\n",
+            vec!["runtime::fn → text::Selection.region"],
+        ),
+        (
+            "use crate::core::a::Wrap;\npub fn f(w: Wrap) -> usize {\n\
+             match w { Wrap::Also(s) if s.region > 0 => 1, _ => 0 } }\n",
+            vec!["runtime::fn → text::Selection.region"],
+        ),
+    ];
+    for (code, read) in cases {
+        assert_eq!(reads(code), read, "{code}");
+    }
+}
+
 // COMP-2, CORE-3 (issue #254, comment on `src/runtime/perform_board.rs`): a struct pattern takes
 // the fields of the struct: each field that it binds is a read of the struct, as `x.field` is,
 // and the name that it binds has the type of the field; a field that it matches with `_` is no
-// read. A tuple struct pattern reads its fields by their number.
+// read. A tuple struct pattern reads its fields by their number. A closure parameter and the
+// pattern of a `for` loop read and type the same way.
 #[test]
 fn a_struct_pattern_reads_its_fields_and_types_its_names() {
     let b = "pub struct Ask { pub dir: crate::text::Selection, pub ticket: u64, pub n: u8 }\n\
@@ -82,6 +165,18 @@ fn a_struct_pattern_reads_its_fields_and_types_its_names() {
     let read = [
         "runtime::fn → core::b::Ask.dir",
         "runtime::fn → core::b::Ask.ticket",
+        "runtime::fn → core::b::Pair.0",
+        "runtime::fn → text::Selection.at",
+        "runtime::fn → text::Selection.region",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Reads), read);
+    let looped = "use crate::core::b::{Ask, Pair};\n\
+                  pub fn f(asks: Vec<Ask>, pairs: Vec<Pair>) -> usize {\n\
+                  for Pair(s, _) in pairs { s.at(1); }\n\
+                  asks.into_iter().map(|Ask { dir, .. }| dir.region).sum() }\n";
+    let graph = fixture(&[("core::b", b), ("text", TEXT), ("runtime", looped)]);
+    let read = [
+        "runtime::fn → core::b::Ask.dir",
         "runtime::fn → core::b::Pair.0",
         "runtime::fn → text::Selection.at",
         "runtime::fn → text::Selection.region",

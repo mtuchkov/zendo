@@ -41,9 +41,12 @@ graph_split_structs = 61
 # call of a method on a parameter whose type is a model of another component reads it, but for
 # `update`, `view` and `draw`. A method call or a field on the value of a query of the root
 # (`query::bg(app).list()`) reads the type of that value, as the read through the field does. A
-# name that a pattern of a known variant or struct binds has the type of its field, and a struct
-# pattern reads each field that it binds, as `x.field` does (#254). A read of a parent through a query of its child, as graph_core_cross_edges defines it, is no
-# foreign read; a read of a grandchild past the child, of a sibling or of the parent counts.
+# name that a pattern of a known variant or struct binds has the type of its field, and a field
+# read or a method call through the name reads that type, as through a field chain. A pattern of a
+# struct reads each field that it binds, as `x.field` does; a pattern of a variant reads nothing of
+# its enum (#254). A read of a parent through a query of its child, as graph_core_cross_edges
+# defines it, is no foreign read; a read of a grandchild past the child, of a sibling or of the
+# parent counts.
 graph_foreign_reads = 349
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,

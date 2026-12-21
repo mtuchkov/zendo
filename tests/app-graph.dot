@@ -7709,6 +7709,7 @@ digraph app {
   "core::codex_trust::Msg" -> "core::codex_trust::Answer" [label="has"];
   "core::codex_trust::Out" -> "core::codex_trust::Cmd" [label="has"];
   "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="has"];
+  "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="reads"];
   "core::codex_trust::CodexTrust" -> "core::codex_trust::Start" [label="uses"];
   "core::codex_trust::CodexTrust" -> "core::codex_trust::Cmd" [label="uses"];
   "core::codex_trust::CodexTrust" -> "core::codex_trust::Question" [label="uses"];
@@ -9225,6 +9226,7 @@ digraph app {
   "core::shared::tree::Tree" -> "core::shared::tree::sections::fn" [label="uses"];
   "core::shared::tree::Tree" -> "core::shared::tree::shown::Inputs" [label="uses"];
   "core::shared::tree::Tree" -> "core::shared::tree::worktree::ChangeKind" [label="uses"];
+  "core::shared::tree::Tree" -> "core::shared::tree::worktree::Change" [label="reads"];
   "core::shared::tree::Tree" -> "core::shared::tree::worktree::Change" [label="uses"];
   "core::shared::tree::Tree" -> "text::field::Field" [label="has"];
   "core::shared::tree::Tree" -> "text::git_ref::fn" [label="uses"];
@@ -10030,6 +10032,7 @@ digraph app {
   "core::ui::overlays::fn" -> "core::ui::find::fn" [label="uses"];
   "core::ui::overlays::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::overlays::fn" -> "core::ui::frame::Frame" [label="uses"];
+  "core::ui::overlays::fn" -> "core::ui::layers::Layer" [label="reads"];
   "core::ui::overlays::fn" -> "core::ui::layers::Layer" [label="uses"];
   "core::ui::overlays::fn" -> "core::ui::layers::fn" [label="uses"];
   "core::ui::overlays::fn" -> "core::ui::overlay_keys::fn" [label="uses"];
@@ -12647,7 +12650,6 @@ digraph app {
   "setup::doctor::off::fn" -> "setup::config::trust::Terminal" [label="uses"];
   "setup::doctor::off::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::off::fn" -> "setup::doctor::Paths" [label="uses"];
-  "setup::doctor::off::fn" -> "setup::doctor::Out" [label="reads"];
   "setup::doctor::off::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::off::fn" -> "text::answers::fn" [label="uses"];
   "setup::doctor::project::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
@@ -12686,7 +12688,6 @@ digraph app {
   "setup::doctor::setup::fn" -> "setup::sync::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::fn" [label="uses"];
-  "setup::doctor::upgrade::fn" -> "setup::doctor::Out" [label="reads"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::release::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::exe::fn" [label="uses"];

@@ -198,11 +198,17 @@ checks that this skill names each key `tea_*` and no key that the baseline does 
 The graph reads the source with no types of its own, so some code hides an edge from it. A critic
 rejects a lower count that comes from such code. Each of these came up in a review of #187:
 
-- A name that a closure, a `for` loop or a parameter binds by a pattern has no type for the graph,
-  nor a variant that a `use Enum::*` brings alone: the reads through the name give no edge. Give
-  the value to a function with a typed parameter, and read it there. A name that a `let`, a
-  `match` arm, an `if let` or a `while let` binds by a pattern of a known variant or struct has the
-  type of its field, and a struct pattern reads each field that it binds (#254).
+- A name that a pattern binds has a type for the graph only where the pattern names a known variant
+  or struct: in a `let`, a `match` arm, an `if let`, a `while let`, a closure parameter or a `for`
+  loop, the name has the type of its field, and a field read or a method call through it reads
+  that type, as through a field chain. A pattern of a struct reads each field that it binds, as
+  `x.field` does; a pattern of a variant reads nothing of its enum. The graph does not see a
+  variant that a `use Enum::*` brings alone, a pattern in a parameter of a function, the type that
+  `let x: T` annotates, the value of a method call or of an `if`, and a block that does more than
+  give a value: the reads through such a name give no edge. Bind the value with a `let`, a `match`
+  or an `if let` and a pattern of a known variant or struct, where the graph sees each read. A
+  typed parameter makes only its field reads visible: a method call on it reads nothing unless its
+  type is a model of another component (#254).
 - A method call on the value that a view of a child returns is not followed. A view that gives a
   copy of the state of the model (`Pointer::view() -> Gesture` with its getters) hides each read
   of the parent. The view gives only what the screen draws, as plain data; each decision that the
