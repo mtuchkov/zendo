@@ -1083,7 +1083,7 @@ fn a_file_of_external_programs_with_a_new_program_in_place_needs_its_approval() 
     let dir = repo_programs("widened");
     let widened = PROGRAMS.replace("\"aplay\"]", "\"aplay\", \"pw-cat\"]");
     write(&dir, "tests/lists-baseline.toml", &widened);
-    let named = "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs [\"paplay\",\"aplay\",\"pw-cat\"], and the base has [\"paplay\",\"aplay\"]";
+    let named = "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs [\"paplay\", \"aplay\", \"pw-cat\"], and the base has [\"paplay\", \"aplay\"]";
     fails_with(&check_with_body(&dir, ""), named);
     let body = "Exception approved: external_programs.src/a/out.rs";
     fails_with(
@@ -1126,6 +1126,70 @@ fn a_string_of_many_lines_in_a_baseline_cannot_be_read() {
             "line 3 of tests/lists-baseline.toml: the check cannot read it",
         );
     }
+}
+
+#[test]
+fn a_quoted_key_in_an_item_cannot_be_read() {
+    // The check finds the programs, the reason and the end of an item by their bare keys: a key in
+    // quotes, which TOML reads as the same key, would hide a new program from the check.
+    let widened = "programs = [\"paplay\", \"aplay\", \"curl\"]";
+    for (name, key) in [
+        ("quoted-in-place", "\"programs\""),
+        ("literal-in-place", "'programs'"),
+    ] {
+        let dir = repo_programs(name);
+        let text = PROGRAMS.replace(
+            "programs = [\"paplay\", \"aplay\"]",
+            &widened.replace("programs", key),
+        );
+        write(&dir, "tests/lists-baseline.toml", &text);
+        fails_with(
+            &check_with_body(&dir, ""),
+            "line 3 of tests/lists-baseline.toml: the check cannot read it",
+        );
+    }
+    let dir = repo_programs("quoted-moved");
+    let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs").replace(
+        "programs = [\"paplay\", \"aplay\"]",
+        &widened.replace("programs", "\"programs\""),
+    );
+    move_out(&dir, &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "line 3 of tests/lists-baseline.toml: the check cannot read it",
+    );
+}
+
+#[test]
+fn a_program_with_a_blank_a_quote_or_a_comma_in_its_name_is_new() {
+    // AGENTS.md, Code: each program is one string of the list; a name that differs from the names
+    // of the base only in a blank, a quote or a comma, or an empty name, is a new program, which
+    // the user approves.
+    let named = "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs";
+    for (name, programs) in [
+        ("name-blank", "[\"paplay\", \"pa play\"]"),
+        ("name-quote", "[\"paplay\", \"pa'play\"]"),
+        ("name-escape", "[\"paplay\", \"pa\\\"play\"]"),
+        ("name-comma", "[\"paplay,aplay\"]"),
+        ("name-empty", "[\"paplay\", \"\"]"),
+    ] {
+        let dir = repo_programs(name);
+        write(
+            &dir,
+            "tests/lists-baseline.toml",
+            &PROGRAMS.replace("[\"paplay\", \"aplay\"]", programs),
+        );
+        fails_with(&check_with_body(&dir, ""), named);
+    }
+    let dir = repo_programs("name-moved");
+    let moved = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace("[\"paplay\", \"aplay\"]", "[\"pa play\"]");
+    move_out(&dir, &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
 }
 
 #[test]

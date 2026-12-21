@@ -38,8 +38,9 @@
 # 50% by default), no baseline of the checkout keeps the old item, the item names no program that
 # the old item did not name, and it has the same reason and the same end: only its key follows the
 # file. Any other new item of the list needs its line, also a move with less of the file alike.
-# The programs of an item are a set: their order, quotes and blanks, and a program that leaves,
-# need no line.
+# The programs of an item are a set of strings: their order, the kind of their quotes, the blanks
+# between them, and a program that leaves need no line; a name with a character other than a
+# letter, a digit, `.`, `_`, `+` or `-` is always new.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -88,7 +89,7 @@ keys() {
 # The functions of awk that read an item of a table: `item` gives its name, and `blank` gives the
 # line with the text of each string blanked, basic ("...") and literal ('...'), so that a text in
 # a reason is no field of the item.
-ITEM='
+FUNCS='
 	function item(line,    name) {
 		name = line
 		sub(/[ \t]*=.*/, "", name)
@@ -108,6 +109,10 @@ ITEM='
 		}
 		return out
 	}
+'
+
+# The functions of FUNCS, and the rule that keeps the name of each table in `table`.
+ITEM="$FUNCS"'
 	/^\[[^]]+\][ \t]*$/ { table = $0; gsub(/[][ \t]/, "", table); next }
 '
 
@@ -142,7 +147,7 @@ ends() {
 }
 
 # The programs of each named exception of the TOML file $1, one `table.name<TAB>programs` on each
-# line: its list `programs = [...]` without blanks, or empty. The list is read on the line with
+# line: its list `programs = [...]` as it is written, or empty. The list is read on the line with
 # the text of each string blanked, so that a text in a reason is no list.
 programs() {
 	awk "$ITEM"'
@@ -150,8 +155,7 @@ programs() {
 			list = ""
 			if (match(blank($0), /[{,][ \t]*programs[ \t]*=[ \t]*\[[^]]*\]/)) {
 				list = substr($0, RSTART, RLENGTH)
-				sub(/^[^=]*=/, "", list)
-				gsub(/[ \t]/, "", list)
+				sub(/^[^=]*=[ \t]*/, "", list)
 			}
 			print table "." item($0) "\t" list
 		}
@@ -176,12 +180,14 @@ reasons() {
 
 # The numbers of the lines of the TOML file $1 that the check cannot read: each line shall be
 # blank, a comment, a key before the first table, a table header, or a name in a table, with no
-# string in triple quotes, which could run over many lines.
+# string in triple quotes, which could run over many lines, and with each key of its item bare: a
+# key in quotes, as `"programs" = [...]`, is a key that the check would not find.
 unread() {
-	awk '
+	awk "$FUNCS"'
 		/^[ \t]*(#.*)?$/ { next }
 		/"""|\047\047\047/ { print NR; next }
 		/^\[[A-Za-z0-9_]+\][ \t]*$/ { table = 1; next }
+		table && match(blank($0), /[{,][ \t]*("[^"]*"|\047[^\047]*\047)[ \t]*=/) { print NR; next }
 		!table && /^[A-Za-z0-9_]+[ \t]*=[ \t]*[0-9]+[ \t]*(#.*)?$/ { next }
 		table && /^[ \t]*("[^"]+"|[A-Za-z0-9_]+)[ \t]*=[ \t]*\{.*\}[ \t]*(#.*)?$/ { next }
 		{ print NR }
@@ -441,22 +447,27 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
-# The programs of the list $1 that the list $2 does not name, one on each line. Each list is
-# `[...]` of strings, or empty; a program is read without its quotes and blanks.
+# The programs of the list $1 that the list $2 does not name, one on each line as `new: <name>`. Each list is
+# `[...]` of strings, or empty; each program is the text of one string. A name with a character
+# other than a letter, a digit, `.`, `_`, `+` or `-` is new, and so is a part of the list that is
+# no string, as an escaped quote leaves it: what the check cannot read needs the approval line.
 beyond() {
-	awk -v now="$1" -v before="$2" '
-		function names(list, set,    n, part, i) {
-			gsub(/^\[|\]$/, "", list)
-			n = split(list, part, ",")
-			for (i = 1; i <= n; i++) {
-				gsub(/["\047 \t]/, "", part[i])
-				if (part[i] != "") set[part[i]] = 1
+	now="$1" before="$2" awk '
+		function names(list, set,    rest) {
+			rest = list
+			sub(/^[ \t]*\[/, "", rest)
+			sub(/\][ \t]*$/, "", rest)
+			while (match(rest, /"[^"]*"|\047[^\047]*\047/)) {
+				set[substr(rest, RSTART + 1, RLENGTH - 2)] = 1
+				rest = substr(rest, 1, RSTART - 1) substr(rest, RSTART + RLENGTH)
 			}
+			gsub(/[ \t,]/, "", rest)
+			if (rest != "") set["(no string: " rest ")"] = 1
 		}
 		BEGIN {
-			names(before, old)
-			names(now, new)
-			for (p in new) if (!(p in old)) print p
+			names(ENVIRON["before"], old)
+			names(ENVIRON["now"], new)
+			for (p in new) if (!(p in old) || p !~ /^[A-Za-z0-9._+-]+$/) print "new: " p
 		}
 	'
 }
