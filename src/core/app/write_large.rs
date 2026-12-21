@@ -7,10 +7,11 @@
 //! texts. Esc twice drops such edits; the quit leaves without them the second time (A6W-102,
 //! WRITE-7). A backup that waits shows its question with the bytes and the hashes of the two files
 //! (WRITE-26, A6W-110).
-use super::{App, Cmd, Commands, Duration, Focus, Instant, KeyEvent, SafeCmd, Task};
+use super::{App, Commands, Duration, Focus, Instant, KeyEvent};
 use crate::core::app::read::large as read_large;
-use crate::core::app::{chat, files_apply, files_open, info, modes, work};
-use crate::core::docs::large::{self, Edit, Move, News, Step};
+use crate::core::app::{chat, files_apply, info, modes, work};
+use crate::core::large;
+use crate::core::shared::large_doc::{Edit, Move, Step};
 use crate::core::{docs, status};
 use crate::keys;
 use crate::keys::WriteAct;
@@ -141,7 +142,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) -> bool {
 fn docs_stays(app: &mut App, cmds: &mut Commands, msg: docs::Msg) -> bool {
     let mut stays = false;
     for out in app.docs.update(msg, app.now) {
-        stays |= matches!(out, docs::Out::Large(large::Out::Stays));
+        stays |= matches!(out, docs::Out::Stays);
         files_apply::docs_said(app, cmds, out);
     }
     stays
@@ -163,27 +164,10 @@ pub(crate) fn autosave(app: &mut App, cmds: &mut Commands, after: Duration) {
     }
 }
 
-/// What the large documents tell through the docs group: a command and a cancel go to the runtime
-/// after the commands of the root, words to the status line (COMP-3, TICKET-7).
-pub(crate) fn told(app: &mut App, cmds: &mut Commands, out: large::Out) {
-    match out {
-        large::Out::Do(cmd) => cmds.files.push(Cmd::Large(cmd)),
-        large::Out::Cancel { doc, part, ticket } => cmds
-            .files
-            .push(Cmd::Safe(SafeCmd::Cancel(Task::Large(doc, part), ticket))),
-        large::Out::Flash(words) => info::flash(app, words),
-        // The place of an open that a scan counted: the words that the file has no such line go.
-        large::Out::Reached(line) => files_open::unsay_no_line(app, line),
-        // The docs group gives it to the question of the backups (`docs::backups::large_said`);
-        // `Stays` is read by the sender of the message (`quit`, `answer`).
-        large::Out::Backup(_) | large::Out::Stays => {}
-    }
-}
-
 /// An answer of the runtime for a large document. A save that a quit waits for and that did not
 /// write keeps zendo open once (WRITE-7).
-pub(crate) fn answer(app: &mut App, cmds: &mut Commands, msg: News) {
-    let stays = docs_stays(app, cmds, docs::Msg::News(docs::News::Large(msg)));
+pub(crate) fn answer(app: &mut App, cmds: &mut Commands, news: docs::News) {
+    let stays = docs_stays(app, cmds, docs::Msg::News(news));
     // A quit that waited for the answer stays once; the second quit leaves (WRITE-7, WRITE-34).
     if app.quit && stays {
         app.quit = false;

@@ -11,17 +11,30 @@ use std::mem;
 
 impl super::Large {
     /// An answer of the runtime for this document; an answer for another one is dropped.
-    pub fn update(&mut self, msg: News) -> Vec<Out> {
+    pub(super) fn update(&mut self, msg: News) -> Vec<Out> {
         if msg.doc() != self.doc {
             return Vec::new();
         }
         match msg {
-            News::Indexed { ticket, answer, grown, more, .. } => {
+            News::Indexed {
+                ticket,
+                answer,
+                grown,
+                more,
+                ..
+            } => {
                 let mut cmds = self.indexed(ticket, answer, (grown, more));
                 cmds.extend(self.save_due());
                 cmds
             }
-            News::Read { part, ticket, read, answer, grown, .. } => self.read((part, ticket), &read, answer, grown),
+            News::Read {
+                part,
+                ticket,
+                read,
+                answer,
+                grown,
+                ..
+            } => self.read((part, ticket), &read, answer, grown),
             // The registry gives the answer of a save with the view (`saved`).
             News::Saved { .. } => Vec::new(),
         }
@@ -29,7 +42,12 @@ impl super::Large {
 
     /// `grown`: the scan extended the one before; `more`: the file grew while the scan ran, and
     /// a first scan goes on at once from where it ended (A6W-31).
-    fn indexed(&mut self, ticket: Ticket, answer: Result<Box<Scan>, Failure>, (grown, more): (bool, bool)) -> Vec<Out> {
+    fn indexed(
+        &mut self,
+        ticket: Ticket,
+        answer: Result<Box<Scan>, Failure>,
+        (grown, more): (bool, bool),
+    ) -> Vec<Out> {
         // The windows of the scan before, which an append keeps; a late answer leaves them.
         let old = self.scanned.edit().take();
         if !self.scanned.resolve(ticket, None) {
@@ -62,17 +80,30 @@ impl super::Large {
         // each block: a new round starts after it, also when the file shrank (A6W-70).
         (self.spot, self.round) = match old.as_ref().filter(|_| grown) {
             Some(old) => {
-                let round = if self.round == 0 { old.stamp.len } else { self.round };
+                let round = if self.round == 0 {
+                    old.stamp.len
+                } else {
+                    self.round
+                };
                 let end = self.spot(old.stamp.len).end;
-                if end < round { (end, round) } else { (0, scan.stamp.len) }
+                if end < round {
+                    (end, round)
+                } else {
+                    (0, scan.stamp.len)
+                }
             }
             None => (0, 0),
         };
         let kept = old.map(|old| old.windows).filter(|_| grown);
-        let windows = kept.and_then(|mut windows| windows.grow(scan.index.clone()).then_some(windows));
+        let windows =
+            kept.and_then(|mut windows| windows.grow(scan.index.clone()).then_some(windows));
         let windows = windows.unwrap_or_else(|| Windows::new(scan.index, self.shape));
         let first = windows.first_reads();
-        *self.scanned.edit() = Some(Scanned { windows, sums: scan.sums, stamp: scan.stamp });
+        *self.scanned.edit() = Some(Scanned {
+            windows,
+            sums: scan.sums,
+            stamp: scan.stamp,
+        });
         (self.failed, self.doubt, self.ended) = (None, None, self.scans);
         if again {
             return self.touched();
@@ -80,14 +111,23 @@ impl super::Large {
         if more && !grown {
             return self.scan();
         }
-        let mut cmds: Vec<Out> = first.into_iter().flat_map(|read| self.ask(read.kind.into(), read)).collect();
+        let mut cmds: Vec<Out> = first
+            .into_iter()
+            .flat_map(|read| self.ask(read.kind.into(), read))
+            .collect();
         cmds.extend(self.want());
         cmds
     }
 
     /// The answer of a read; a file that grew since the scan is scanned for its new part, once
     /// for each view (A6W-31).
-    fn read(&mut self, (part, ticket): (Part, Ticket), read: &Read, answer: Result<Vec<u8>, Failure>, grown: bool) -> Vec<Out> {
+    fn read(
+        &mut self,
+        (part, ticket): (Part, Ticket),
+        read: &Read,
+        answer: Result<Vec<u8>, Failure>,
+        grown: bool,
+    ) -> Vec<Out> {
         if !self.reads[slot(part)].resolve(ticket, ()) {
             return Vec::new();
         }
@@ -96,7 +136,9 @@ impl super::Large {
         if answer == Err(Failure::Changed) {
             (self.changed, self.doubt) = (Some(part), Some(read.bytes.clone()));
         }
-        let Err(failure) = answer else { return self.good(part, grown) };
+        let Err(failure) = answer else {
+            return self.good(part, grown);
+        };
         self.fail(failure)
     }
 
@@ -121,16 +163,25 @@ impl super::Large {
     fn take(&mut self, part: Part, read: &Read, text: Vec<u8>) -> Result<(), Failure> {
         let view = self.view.as_ref().and_then(|view| self.reach(view));
         let own = part == Part::Place && self.placed.is_some() && self.placed == self.view;
-        let Some(scanned) = self.scanned.edit().as_mut() else { return Ok(()) };
-        let covers = view.as_ref().is_none_or(|view| read.bytes.start <= view.start && view.end <= read.bytes.end);
-        let keep = read.kind != Kind::Place || ((own || covers) && part == Part::Place) || keeps(&scanned.windows, read, view.as_ref());
+        let Some(scanned) = self.scanned.edit().as_mut() else {
+            return Ok(());
+        };
+        let covers = view
+            .as_ref()
+            .is_none_or(|view| read.bytes.start <= view.start && view.end <= read.bytes.end);
+        let keep = read.kind != Kind::Place
+            || ((own || covers) && part == Part::Place)
+            || keeps(&scanned.windows, read, view.as_ref());
         if !keep {
             return Ok(());
         }
         match scanned.windows.take(read, text) {
             Ok(()) => Ok(()),
             Err(Refused::Length { .. }) => Err(Failure::Changed),
-            Err(refused) => Err(Failure::Failed(format!("the read of the bytes {:?} does not fit the windows: {refused:?}", read.bytes))),
+            Err(refused) => Err(Failure::Failed(format!(
+                "the read of the bytes {:?} does not fit the windows: {refused:?}",
+                read.bytes
+            ))),
         }
     }
 
@@ -163,14 +214,22 @@ impl super::Large {
 fn keeps(windows: &Windows, read: &Read, view: Option<&Range<u64>>) -> bool {
     let Some(view) = view else { return true };
     let need = (read.bytes.end - read.bytes.start).saturating_sub(windows.room());
-    let places: Vec<Range<u64>> = windows.held().into_iter().filter(|held| held.kind == Kind::Place).map(|held| held.bytes).collect();
+    let places: Vec<Range<u64>> = windows
+        .held()
+        .into_iter()
+        .filter(|held| held.kind == Kind::Place)
+        .map(|held| held.bytes)
+        .collect();
     let mut freed = 0;
-    places.iter().rev().take_while(|bytes| {
-        let more = freed < need;
-        freed += bytes.end - bytes.start;
-        more
-    })
-    .all(|bytes| bytes.end <= view.start || view.end <= bytes.start)
+    places
+        .iter()
+        .rev()
+        .take_while(|bytes| {
+            let more = freed < need;
+            freed += bytes.end - bytes.start;
+            more
+        })
+        .all(|bytes| bytes.end <= view.start || view.end <= bytes.start)
 }
 
 #[cfg(test)]

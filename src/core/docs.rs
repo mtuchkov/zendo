@@ -5,7 +5,7 @@
 //! below the root.
 use crate::core::app::Writer;
 use crate::core::library::Library;
-use crate::core::{app, conflicts, editor, find, library, logs, shared as core_shared, tabs, tree, work, writes};
+use crate::core::{app, conflicts, editor, find, large, library, logs, shared as core_shared, tabs, tree, work, writes};
 use crate::core::conflicts::Conflicts;
 use crate::core::editor::read;
 use crate::core::find::Find;
@@ -157,9 +157,14 @@ pub enum Out {
     /// A command that the library asks for: a load of the documents, a hash, a move. It goes to the
     /// runtime after the commands of the root.
     Cmd(app::Cmd),
-    /// What the large documents tell: a command, a cancel or words, which the root turns into its
-    /// own (COMP-3).
-    Large(large::Out),
+    /// Words of the large documents for the status line (COMP-3).
+    Flash(String),
+    /// The view of a large document went to the line `0` of a place of an open that a later scan
+    /// counted: the words that the file has no such line go (A6W-120).
+    Reached(usize),
+    /// Edits of a large document are in no file, or its save did not write, so zendo may not leave
+    /// with them: a quit that waits stays open once (WRITE-7, WRITE-34).
+    Stays,
     /// A command of a child, which goes to the runtime after the commands of the root; the root
     /// may send one with its own commands, as `colors::whose_said` sends the question of the tabs
     /// right after the cancel of the old one.
@@ -174,6 +179,14 @@ pub enum Out {
     /// A command of the backup of `path` failed: a quit that waits for its text keeps its words
     /// (WRITE-7, S74-26).
     BackupFailed(PathBuf),
+}
+
+impl Out {
+    /// The cancel of the request `ticket` of `part` of the large document `doc`: the root wraps it
+    /// in its own safe command, as the task of the command names it (`Cmd::task`, TICKET-7).
+    fn large_cancel(doc: u64, part: core_shared::large_doc::Part, ticket: core_shared::Ticket) -> Out {
+        Out::Cancel { task: app::Task::Large(doc, part), ticket }
+    }
 }
 
 /// What the tabs of agent session `session` tell: a question goes on as a command of the group,
@@ -306,13 +319,16 @@ impl Docs {
         self.tabs.all()
     }
 
-    /// The large documents, and the read view of the one that the note pane shows (A6b draft).
+    /// The large documents, and the read view of the one that the note pane shows (A6b draft): the
+    /// unit tests read them.
+    #[cfg(test)]
     pub fn large(&self) -> &large::LargeDocs {
         &self.large
     }
 
     /// The read view of the large document that the note pane shows, while it is the current
-    /// document.
+    /// document: the unit tests read it.
+    #[cfg(test)]
     pub fn large_view(&self) -> Option<&large::View> {
         self.large.shown().filter(|view| self.library.current().map(PathBuf::as_path) == Some(view.path()))
     }
@@ -435,7 +451,6 @@ impl Docs {
 }
 
 mod backups;
-pub mod large;
 mod large_queries;
 mod work_queries;
 mod library_feed;

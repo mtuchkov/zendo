@@ -7,7 +7,7 @@ use crate::core::app::{
     App, Cmd, Commands, Focus, Msg, files, info, note_tabs, read as app_read, step as app_step,
     write_large,
 };
-use crate::core::docs::large::{self, Scan, Stamp};
+use crate::core::large::{self, Scan, Stamp};
 use crate::core::{docs, editor, library, shared, ui};
 use crate::testing;
 use crate::text::decor::Decor;
@@ -40,13 +40,13 @@ fn key(app: &mut App, code: KeyCode) -> Vec<Cmd> {
 }
 
 /// The scans and the reads among `cmds`, without the ones that a cancel among them ends.
-fn asks(cmds: &[Cmd]) -> Vec<large::LargeCmd> {
-    let cancelled = |ask: &large::LargeCmd| {
-        cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::Large(ask.clone()).task() == Some((*task, *ticket))))
+fn asks(cmds: &[Cmd]) -> Vec<large::Cmd> {
+    let cancelled = |ask: &large::Cmd| {
+        cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::docs(ask.clone()).task() == Some((*task, *ticket))))
     };
     cmds.iter()
         .filter_map(|cmd| {
-            if let Cmd::Large(ask) = cmd {
+            if let Cmd::Docs(docs::Cmd::Large(ask)) = cmd {
                 Some(ask.clone())
             } else {
                 None
@@ -57,9 +57,9 @@ fn asks(cmds: &[Cmd]) -> Vec<large::LargeCmd> {
 }
 
 /// The answer of the runtime to `ask` for the file that holds `text`.
-fn answer(ask: &large::LargeCmd, text: &str) -> Msg {
+fn answer(ask: &large::Cmd, text: &str) -> Msg {
     told(match ask.clone() {
-        large::LargeCmd::Index { doc, ticket, .. } => {
+        large::Cmd::Index { doc, ticket, .. } => {
             let mut index = LineIndex::new(1024);
             index.push(text.as_bytes());
             let sums = (0..(text.len() as u64).div_ceil(1024)).collect();
@@ -79,7 +79,7 @@ fn answer(ask: &large::LargeCmd, text: &str) -> Msg {
                 more: false,
             }
         }
-        large::LargeCmd::Read {
+        large::Cmd::Read {
             doc,
             part,
             ticket,
@@ -98,12 +98,12 @@ fn answer(ask: &large::LargeCmd, text: &str) -> Msg {
                 grown: false,
             }
         }
-        large::LargeCmd::Save { .. } => panic!("no save in read mode"),
+        large::Cmd::Save { .. } => panic!("no save in read mode"),
     })
 }
 
 /// Answers each of `asks`, and each ask of the answers, until none is left.
-fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large::LargeCmd>) {
+fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large::Cmd>) {
     while let Some(ask) = asks_now.pop() {
         let more = step(app, answer(&ask, text));
         asks_now.extend(asks(&more));
@@ -138,11 +138,16 @@ fn opened_by(
     let path = PathBuf::from("/r/big.log");
     open(app, &mut cmds, path.clone());
     let out = app_step::finish(app, cmds);
-    let ticket = out
+    let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-                Some(*ticket)
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                ticket,
+                visible,
+                ..
+            })) = cmd
+            {
+                Some((*ticket, visible.height))
             } else {
                 None
             }
@@ -155,6 +160,7 @@ fn opened_by(
             ticket,
             path,
             budget,
+            height,
         }),
     )
 }
@@ -195,7 +201,7 @@ fn a_large_document_shows_loading_rows_then_its_text() {
     let text = text(20_000);
     let scan = asks(&opened(&mut app));
     assert!(
-        matches!(&scan[..], [large::LargeCmd::Index { known: None, .. }]),
+        matches!(&scan[..], [large::Cmd::Index { known: None, .. }]),
         "one scan: {scan:?}"
     );
     assert!(info::note_facts(&app).is_none(), "no note holds the text");
@@ -245,7 +251,7 @@ fn a_page_down_reads_the_place_and_shows_loading_then_text() {
             continue;
         }
         assert!(
-            matches!(&reads[..], [large::LargeCmd::Read { .. }]),
+            matches!(&reads[..], [large::Cmd::Read { .. }]),
             "one read: {reads:?}"
         );
         assert!(
@@ -295,7 +301,7 @@ fn work_of_keys(lines: usize, keys: &[KeyCode]) -> (u64, usize, u64) {
         bytes += asked
             .iter()
             .map(|ask| {
-                if let large::LargeCmd::Read { read, .. } = ask {
+                if let large::Cmd::Read { read, .. } = ask {
                     read.bytes.end - read.bytes.start
                 } else {
                     0
@@ -344,7 +350,7 @@ fn the_wheel_moves_the_view() {
     assert!(
         app_step::finish(&mut app, cmds)
             .iter()
-            .all(|cmd| !matches!(cmd, Cmd::Large(_))),
+            .all(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Large(_)))),
         "the head holds the view"
     );
     assert_eq!(
@@ -363,12 +369,7 @@ fn long_text(lines: usize, width: usize) -> String {
 
 /// Answers each of `asks`, and each ask of the answers, until none is left or `most` asks were
 /// answered: the asks answered.
-fn answer_some(
-    app: &mut App,
-    text: &str,
-    mut asks_now: Vec<large::LargeCmd>,
-    most: usize,
-) -> usize {
+fn answer_some(app: &mut App, text: &str, mut asks_now: Vec<large::Cmd>, most: usize) -> usize {
     let mut answered = 0;
     while let Some(ask) = asks_now.pop().filter(|_| answered < most) {
         answered += 1;
@@ -513,18 +514,18 @@ fn said(app: &App) -> String {
 
 /// The large document of `app` opens again by `open`: the scans and the reads that the open and
 /// its answer ask.
-fn reopen(
-    app: &mut App,
-    open: impl FnOnce(&mut App, &mut Commands, PathBuf),
-) -> Vec<large::LargeCmd> {
+fn reopen(app: &mut App, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) -> Vec<large::Cmd> {
     let mut cmds = Commands::default();
     let path = PathBuf::from("/r/big.log");
     open(app, &mut cmds, path.clone());
     let out = app_step::finish(app, cmds);
     let mut asks_now = asks(&out);
-    if let Some(ticket) = out.iter().find_map(|cmd| {
-        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-            Some(*ticket)
+    if let Some((ticket, height)) = out.iter().find_map(|cmd| {
+        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+            ticket, visible, ..
+        })) = cmd
+        {
+            Some((*ticket, visible.height))
         } else {
             None
         }
@@ -535,6 +536,7 @@ fn reopen(
                 ticket,
                 path,
                 budget: BUDGET,
+                height,
             }),
         )));
     }
@@ -542,7 +544,7 @@ fn reopen(
 }
 
 /// The scans and the reads that a look at the disk asks for the large document of `app`.
-fn look(app: &mut App) -> Vec<large::LargeCmd> {
+fn look(app: &mut App) -> Vec<large::Cmd> {
     let mut cmds = Commands::default();
     read_large::touched(app, &mut cmds);
     asks(&app_step::finish(app, cmds))
@@ -687,7 +689,7 @@ fn an_answer_goes_through_the_step_to_its_owner() {
     let scan = open
         .into_iter()
         .find_map(|out| match out {
-            docs::Out::Large(large::Out::Do(ask @ large::LargeCmd::Index { .. })) => Some(ask),
+            docs::Out::Do(docs::Cmd::Large(ask @ large::Cmd::Index { .. })) => Some(ask),
             _ => None,
         })
         .expect("the scan");
@@ -695,7 +697,7 @@ fn an_answer_goes_through_the_step_to_its_owner() {
     assert!(
         asks(&cmds).iter().any(|ask| matches!(
             ask,
-            large::LargeCmd::Read {
+            large::Cmd::Read {
                 part: large::Part::Head,
                 ..
             }

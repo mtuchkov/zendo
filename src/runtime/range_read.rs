@@ -12,7 +12,7 @@ use std::path::Path;
 
 use super::block_sum::Sum;
 use super::range_scan::scan;
-use crate::core::docs::large::{self, Check, Failure, News, Stamp};
+use crate::core::large::{self, Check, Failure, News, Stamp};
 use crate::core::app;
 use std::{fs, io};
 
@@ -20,14 +20,14 @@ use std::{fs, io};
 pub const MAX_READ: u64 = 256 << 20;
 
 /// Does one command of a large document; a save takes the lock of the file in `locks` (DOC-31).
-pub fn perform(command: large::LargeCmd, locks: &Path) -> News {
+pub fn perform(command: large::Cmd, locks: &Path) -> News {
     match command {
-        large::LargeCmd::Save { doc, ticket, path, draft } => News::Saved { doc, ticket, answer: super::large_save::save(locks, &path, &draft).map_err(|error| error.to_string()), path },
-        large::LargeCmd::Index { doc, ticket, path, known, held } => match scan(&path, known.map(|known| *known), &held) {
+        large::Cmd::Save { doc, ticket, path, draft } => News::Saved { doc, ticket, answer: super::large_save::save(locks, &path, &draft).map_err(|error| error.to_string()), path },
+        large::Cmd::Index { doc, ticket, path, known, held } => match scan(&path, known.map(|known| *known), &held) {
             Ok(found) => News::Indexed { doc, ticket, answer: Ok(Box::new(found.scan)), grown: found.grown, more: found.more },
             Err(failure) => News::Indexed { doc, ticket, answer: Err(failure), grown: false, more: false },
         },
-        large::LargeCmd::Read { doc, part, ticket, path, read, check } => match read_range(&path, read.bytes.clone(), &check) {
+        large::Cmd::Read { doc, part, ticket, path, read, check } => match read_range(&path, read.bytes.clone(), &check) {
             Ok((text, grown)) => News::Read { doc, part, ticket, read, answer: Ok(text), grown },
             Err(failure) => News::Read { doc, part, ticket, read, answer: Err(failure), grown: false },
         },

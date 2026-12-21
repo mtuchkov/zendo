@@ -36,7 +36,11 @@ fn the_view_follows_the_cursor() {
 fn the_wheel_and_a_new_size_keep_the_view_in_the_document() {
     let mut v = view(30);
     v.moved(Some(Move::Wheel { up: false, n: 5 }), 30, 1000);
-    assert_eq!((v.top(), v.row()), (5, 8), "the cursor stays on the screen, with its margin");
+    assert_eq!(
+        (v.top(), v.row()),
+        (5, 8),
+        "the cursor stays on the screen, with its margin"
+    );
     v.moved(Some(Move::Wheel { up: false, n: 5000 }), 30, 1000);
     assert_eq!((v.top(), v.row()), (970, 973));
     v.moved(Some(Move::Wheel { up: true, n: 9 }), 30, 1000);
@@ -57,15 +61,36 @@ fn the_wheel_and_a_new_size_keep_the_view_in_the_document() {
 #[test]
 fn a_line_past_the_end_waits_until_a_move() {
     let mut v = view(30);
-    v.moved(Some(Move::To { top: None, row: 2_500 }), 30, 2_000);
+    v.moved(
+        Some(Move::To {
+            top: None,
+            row: 2_500,
+        }),
+        30,
+        2_000,
+    );
     assert_eq!((v.row(), v.missed()), (1_999, Some(2_500)));
     v.moved(None, 30, 2_400);
-    assert_eq!((v.row(), v.missed()), (1_999, Some(2_500)), "the count does not reach it yet");
+    assert_eq!(
+        (v.row(), v.missed()),
+        (1_999, Some(2_500)),
+        "the count does not reach it yet"
+    );
     v.moved(None, 30, 3_000);
     assert_eq!((v.top(), v.row(), v.missed()), (2_497, 2_500, None));
-    for drop in [|v: &mut View| v.moved(Some(Move::Lines(1)), 30, 2_000), View::forget] {
+    for drop in [
+        |v: &mut View| v.moved(Some(Move::Lines(1)), 30, 2_000),
+        View::forget,
+    ] {
         let mut v = view(30);
-        v.moved(Some(Move::To { top: None, row: 2_500 }), 30, 2_000);
+        v.moved(
+            Some(Move::To {
+                top: None,
+                row: 2_500,
+            }),
+            30,
+            2_000,
+        );
         drop(&mut v);
         v.moved(None, 30, 3_000);
         assert_eq!(v.missed(), None);

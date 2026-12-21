@@ -8,8 +8,20 @@ use crate::text::windows::LineIndex;
 fn scan_of(text: &str) -> Scan {
     let mut index = LineIndex::new(64);
     index.push(text.as_bytes());
-    let sums = text.as_bytes().chunks(64).map(|block| block.iter().map(|byte| u64::from(*byte)).sum()).collect();
-    Scan { index, sums, stamp: Stamp { len: text.len() as u64, modified: Some(SystemTime::UNIX_EPOCH), ..Stamp::default() } }
+    let sums = text
+        .as_bytes()
+        .chunks(64)
+        .map(|block| block.iter().map(|byte| u64::from(*byte)).sum())
+        .collect();
+    Scan {
+        index,
+        sums,
+        stamp: Stamp {
+            len: text.len() as u64,
+            modified: Some(SystemTime::UNIX_EPOCH),
+            ..Stamp::default()
+        },
+    }
 }
 
 fn text() -> String {
@@ -22,10 +34,20 @@ fn text() -> String {
 fn a_draft_keeps_the_scan_of_its_edits() {
     let scan = scan_of(&text());
     let mut draft = Draft::new(&scan);
-    assert_eq!((draft.edits().file_lines(), draft.base().stamp().len, draft.base().block()), (100, scan.stamp.len, 64));
+    assert_eq!(
+        (
+            draft.edits().file_lines(),
+            draft.base().stamp().len,
+            draft.base().block()
+        ),
+        (100, scan.stamp.len, 64)
+    );
     assert_eq!(draft.base().sums(), scan.sums.as_slice());
     draft.edits_mut().replace(0..10, Vec::new());
-    assert_eq!((draft.edits().lines(), draft.edits().file_lines()), (90, 100));
+    assert_eq!(
+        (draft.edits().lines(), draft.edits().file_lines()),
+        (90, 100)
+    );
     assert!(draft.memory() >= scan.sums.len() * 8);
 }
 
@@ -37,10 +59,19 @@ fn a_draft_is_over_its_scan_only() {
     let scan = scan_of(&text());
     let draft = Draft::new(&scan);
     assert!(draft.is_over(&scan));
-    let touched = Scan { stamp: Stamp { modified: Some(SystemTime::UNIX_EPOCH + Duration::from_secs(5)), ..scan.stamp }, ..scan.clone() };
+    let touched = Scan {
+        stamp: Stamp {
+            modified: Some(SystemTime::UNIX_EPOCH + Duration::from_secs(5)),
+            ..scan.stamp
+        },
+        ..scan.clone()
+    };
     assert!(draft.is_over(&touched), "a touch changes no byte");
     let changed = scan_of(&text().replace("line 50\n", "line 5x\n"));
-    assert_eq!((changed.index.lines(), changed.stamp.len), (scan.index.lines(), scan.stamp.len));
+    assert_eq!(
+        (changed.index.lines(), changed.stamp.len),
+        (scan.index.lines(), scan.stamp.len)
+    );
     assert!(!draft.is_over(&changed), "the same lines, other bytes");
     let grown = scan_of(&(text() + "line 100\n"));
     assert!(!draft.is_over(&grown));

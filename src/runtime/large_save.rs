@@ -24,10 +24,10 @@ use super::perform_files::not_utf8;
 use super::write_locked::{Over, under_lock};
 use crate::atomic::Step;
 use crate::core::app::BaseHash;
-pub use crate::core::docs::large::{Saved, Sized, Waiting};
-use crate::core::docs::large::{Base, Draft};
+pub use crate::core::large::{Saved, Sized, Waiting};
+use crate::core::large::{Base, Draft};
 use crate::atomic;
-use crate::core::docs::large;
+use crate::core::large;
 
 /// Saves the edits of `draft` over the file `path`, under its lock in `locks`, if the file still
 /// has the bytes of the base of the draft.

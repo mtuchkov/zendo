@@ -2,24 +2,10 @@
 //! at the top of the screen and the line of the cursor, over the line index of the owner. A move
 //! changes these two numbers with the number of lines of the index, so that a key does no work in
 //! the size of the file; the owner then reads what no window holds, off the loop.
+use super::Move;
+use crate::core::shared::JUMP_LEAD;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use crate::core::shared::JUMP_LEAD;
-
-/// A move of the view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Move {
-    /// The cursor `by` lines down, up when negative; the view follows it.
-    Lines(isize),
-    /// A turn of the wheel: the view and the cursor `n` lines.
-    Wheel { up: bool, n: usize },
-    /// The first line; the last line, in the view of the last lines.
-    Home,
-    End,
-    /// The cursor on the line `row`, the view from the line `top`, else with the cursor
-    /// `JUMP_LEAD` lines under its top, as a jump of the reader: the place of an open (A6W-92).
-    To { top: Option<usize>, row: usize },
-}
 
 /// The view of one large document: one row of the screen for each line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,7 +23,14 @@ pub struct View {
 impl View {
     /// The view of the document `doc` at `path` at its top, `height` lines high.
     pub(super) fn new(doc: u64, path: PathBuf, height: usize) -> Self {
-        Self { doc, path, top: 0, row: 0, height, missed: None }
+        Self {
+            doc,
+            path,
+            top: 0,
+            row: 0,
+            height,
+            missed: None,
+        }
     }
 
     /// The number of the document in the registry.
@@ -92,7 +85,16 @@ impl View {
         };
         match by {
             Some(Move::Lines(by)) => self.row = self.row.saturating_add_signed(by),
-            Some(Move::Wheel { up, n }) => return self.wheel(if up { self.top.saturating_sub(n) } else { self.top.saturating_add(n) }, lines),
+            Some(Move::Wheel { up, n }) => {
+                return self.wheel(
+                    if up {
+                        self.top.saturating_sub(n)
+                    } else {
+                        self.top.saturating_add(n)
+                    },
+                    lines,
+                );
+            }
             Some(Move::Home) => self.row = 0,
             Some(Move::End) => self.row = last,
             Some(Move::To { top, row }) => {
@@ -111,7 +113,11 @@ impl View {
         let (margin, last) = (3.min(self.height / 4), lines.saturating_sub(1));
         self.top = top.min(lines.saturating_sub(self.height));
         let low = if self.top == 0 { 0 } else { self.top + margin };
-        let high = if self.top + self.height >= lines { last } else { (self.top + self.height).saturating_sub(margin + 1) };
+        let high = if self.top + self.height >= lines {
+            last
+        } else {
+            (self.top + self.height).saturating_sub(margin + 1)
+        };
         self.row = self.row.max(low).min(high).min(last);
     }
 

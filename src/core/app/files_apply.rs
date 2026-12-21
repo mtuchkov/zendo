@@ -2,7 +2,7 @@
 //! sessions, the tree and the focus (ADR 0008).
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, Path, PathBuf, Refusal, SafeCmd};
 use crate::core::{agent, docs, editor, logs, titles, transcript, writes};
-use crate::core::app::{Task, cmd, events, field_keys, files, files_open, find, info, library, library_said, new, version, work, write_large};
+use crate::core::app::{Task, cmd, events, field_keys, files, files_open, find, info, library, library_said, new, version, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cmd::own_text::OwnText;
 use crate::core::docs::FieldAt;
@@ -49,7 +49,12 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         docs::Out::Cmd(cmd) => cmds.files.push(cmd),
         docs::Out::Cancel { task, ticket } => cmds.files.push(Cmd::Safe(SafeCmd::Cancel(task, ticket))),
-        docs::Out::Large(out) => write_large::told(app, cmds, out),
+        // What the large documents tell through the group: words for the status line, and the
+        // place of an open that a scan counted, whose words that the file has no such line go
+        // (A6W-120); `Stays` is read by the sender of the message (`write_large::quit`, `answer`).
+        docs::Out::Flash(words) => info::flash(app, words),
+        docs::Out::Reached(line) => files_open::unsay_no_line(app, line),
+        docs::Out::Stays => {}
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.

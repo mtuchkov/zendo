@@ -101,6 +101,12 @@ impl From<library::Cmd> for Cmd {
     }
 }
 
+impl From<large::Cmd> for Cmd {
+    fn from(cmd: large::Cmd) -> Self {
+        Cmd::Large(cmd)
+    }
+}
+
 #[cfg(test)]
 #[path = "wrap_tests.rs"]
 mod tests;

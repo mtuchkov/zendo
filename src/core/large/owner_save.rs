@@ -1,0 +1,105 @@
+//! The save of the edits of the owner of a large document (DOC-31, WRITE-7, WRITE-34): the save
+//! off the loop, its answer, the save that waited for a scan, and why the edits are in no file.
+use std::mem;
+use std::ops::Range;
+
+use super::{Cmd, Large, Out, Saved, Writing};
+use crate::core::shared;
+
+/// What the save of the draft did, as the write mode takes it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Told {
+    /// The file holds these bytes.
+    Written(super::Written),
+    /// The file changed: nothing is written.
+    Changed,
+    /// A backup waits for the choice of the user: nothing is written (WRITE-26).
+    Waits,
+    /// The save failed: nothing is written, and one more try may write (WRITE-7).
+    Failed,
+}
+
+impl Large {
+    /// The save of the edits, off the loop, unless one runs, none is there, or they are a conflict.
+    pub(super) fn save(&mut self) -> Vec<Out> {
+        let (doc, path) = (self.doc, self.path.clone());
+        let Some((ticket, draft)) = self.writing.as_mut().and_then(Writing::start_save) else {
+            return Vec::new();
+        };
+        vec![Out::Do(Cmd::Save {
+            doc,
+            ticket,
+            path,
+            draft,
+        })]
+    }
+
+    /// The answer of a save; `view`: the lines of the document that the view shows. A save that
+    /// wrote the file, or that met a change of it, scans the file again: the draft starts over the
+    /// file that it wrote, keeping the lines of the view until they are read; or the view shows
+    /// the file on the disk, and the edits are a conflict (A6W-102).
+    pub(super) fn saved(
+        &mut self,
+        ticket: shared::Ticket,
+        answer: &Result<Saved, String>,
+        view: Range<usize>,
+    ) -> Vec<Out> {
+        let told = match answer {
+            Ok(Saved::Written(written)) => Told::Written(written.clone()),
+            Ok(Saved::Changed) => Told::Changed,
+            Ok(Saved::Waits(_)) => Told::Waits,
+            Err(_) => Told::Failed,
+        };
+        let changed = told == Told::Changed;
+        let snapshot: Vec<String> = self
+            .rows(view.clone())
+            .into_iter()
+            .map_while(|row| match row {
+                super::Row::Text(text) | super::Row::Cut(text) => Some(text),
+                _ => None,
+            })
+            .collect();
+        let Some(writing) = self.writing.as_mut() else {
+            return Vec::new();
+        };
+        if !writing.saved(ticket, told, (view.start, snapshot)) && !changed {
+            return Vec::new();
+        }
+        self.scan()
+    }
+
+    /// Why the edits are in no file, when they are: they cannot be saved over the file on the
+    /// disk, the scan after their save failed, or their last save did not write (WRITE-34,
+    /// A6W-180, A6W-190).
+    pub fn in_no_file(&self) -> Option<&'static str> {
+        let writing = self.writing.as_ref()?;
+        if writing.waits_for_scan() && !self.scanning() && writing.lost_on_close() {
+            return Some("zendo could not read the saved file again");
+        }
+        let edited = !writing.saving() && writing.draft().edits().edited();
+        match (edited, writing.conflict(), writing.refused) {
+            (true, true, _) => Some("the file changed on the disk"),
+            (true, false, Some(_)) => Some("their last save did not write"),
+            _ => None,
+        }
+    }
+
+    /// The last save failed, and one more try may write the edits (WRITE-7, A6W-202).
+    pub fn retries(&self) -> bool {
+        self.writing.as_ref().is_some_and(|writing| {
+            writing.refused == Some(true)
+                && !writing.saving()
+                && !writing.conflict()
+                && writing.draft().edits().edited()
+        })
+    }
+
+    /// After a scan ended: a save that was asked while one ran goes now.
+    pub(super) fn save_due(&mut self) -> Vec<Out> {
+        let due = self
+            .writing
+            .as_mut()
+            .is_some_and(|writing| mem::take(&mut writing.due));
+        if due { self.save() } else { Vec::new() }
+    }
+}

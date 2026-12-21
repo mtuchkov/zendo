@@ -1,5 +1,6 @@
-use super::super::registry::{LargeDocs, Msg, Step};
-use super::super::{LargeCmd, Move, News, Op, Out, Row, Scan, Stamp, View};
+use super::super::Step;
+use super::super::registry::{LargeDocs, Msg};
+use super::super::{Cmd, Move, News, Op, Out, Row, Scan, Stamp, View};
 use crate::core::shared::{BaseHash, Latest};
 use crate::text::windows::{LineIndex, Shape};
 
@@ -31,10 +32,10 @@ fn scan_of(text: &str) -> Scan {
     }
 }
 
-fn scan_in(outs: &[Out]) -> LargeCmd {
+fn scan_in(outs: &[Out]) -> Cmd {
     outs.iter()
         .find_map(|out| {
-            if let Out::Do(ask @ LargeCmd::Index { .. }) = out {
+            if let Out::Do(ask @ Cmd::Index { .. }) = out {
                 Some(ask.clone())
             } else {
                 None
@@ -43,8 +44,8 @@ fn scan_in(outs: &[Out]) -> LargeCmd {
         .expect("a scan")
 }
 
-fn answer(ask: &LargeCmd, text: &str) -> Msg {
-    let LargeCmd::Index { doc, ticket, .. } = ask.clone() else {
+fn answer(ask: &Cmd, text: &str) -> Msg {
+    let Cmd::Index { doc, ticket, .. } = ask.clone() else {
         panic!("not a scan: {ask:?}")
     };
     Msg::News(News::Indexed {
@@ -58,10 +59,10 @@ fn answer(ask: &LargeCmd, text: &str) -> Msg {
 
 /// A view of the file `a.md` of the text, scanned, `height` lines high.
 fn shown() -> (LargeDocs, u64) {
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(SHAPE.margin);
     let outs = docs.update(Msg::View {
         path: "/docs/a.md".into(),
-        shape: SHAPE,
+        budget: SHAPE.budget,
         height: 10,
     });
     docs.update(answer(&scan_in(&outs), &text()));
@@ -163,7 +164,7 @@ fn a_save_that_failed_is_told_and_the_exit_tries_it_again() {
         added: vec!["zero".into()]
     }));
     let saves = step(&mut docs, Step::Save);
-    let [Out::Do(LargeCmd::Save { ticket, path, .. })] = &saves[..] else {
+    let [Out::Do(Cmd::Save { ticket, path, .. })] = &saves[..] else {
         panic!("one save: {saves:?}")
     };
     let failed = News::Saved {
@@ -180,7 +181,7 @@ fn a_save_that_failed_is_told_and_the_exit_tries_it_again() {
     assert!(told.iter().any(|out| matches!(out, Out::Stays)), "{told:?}");
     let quit = docs.update(Msg::Quit);
     assert!(
-        matches!(&quit[..], [Out::Do(LargeCmd::Save { .. })]),
+        matches!(&quit[..], [Out::Do(Cmd::Save { .. })]),
         "one more try, and zendo may leave: {quit:?}"
     );
 }
@@ -250,9 +251,14 @@ fn the_view_gives_what_the_screen_draws() {
         by: Move::Lines(3),
         height: 10,
     });
-    let draw = docs.draw(10).expect("a view");
+    let draw = docs.draw(10, 80);
     assert_eq!(
-        (draw.rows.len(), draw.cursor, draw.failed, draw.caret),
+        (
+            draw.rows.len(),
+            draw.cursor,
+            draw.failed.as_str(),
+            draw.caret
+        ),
         (10, Some(3), "", None)
     );
     assert!(
@@ -260,10 +266,11 @@ fn the_view_gives_what_the_screen_draws() {
         "no window holds a line yet"
     );
     step(&mut docs, Step::Start);
-    assert_eq!(docs.draw(10).map(|draw| draw.caret), Some(Some(0)));
+    assert_eq!(docs.draw(10, 80).caret, Some(0));
+    let draw = docs.draw(25, 80);
     assert_eq!(
-        docs.draw(25).map(|draw| (draw.rows.len(), draw.cursor)),
-        Some((20, Some(3))),
+        (draw.rows.len(), draw.cursor),
+        (20, Some(3)),
         "no row past the end"
     );
 }
@@ -271,13 +278,13 @@ fn the_view_gives_what_the_screen_draws() {
 // COMP-3, DOC-34: the view gives the words of a failed scan, and a row that failed for each line.
 #[test]
 fn the_view_gives_the_words_of_a_failure() {
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(SHAPE.margin);
     let outs = docs.update(Msg::View {
         path: "/docs/a.md".into(),
-        shape: SHAPE,
+        budget: SHAPE.budget,
         height: 10,
     });
-    let LargeCmd::Index { doc, ticket, .. } = scan_in(&outs) else {
+    let Cmd::Index { doc, ticket, .. } = scan_in(&outs) else {
         panic!("a scan")
     };
     docs.update(Msg::News(News::Indexed {
@@ -287,7 +294,7 @@ fn the_view_gives_the_words_of_a_failure() {
         grown: false,
         more: false,
     }));
-    let draw = docs.draw(10).expect("a view");
+    let draw = docs.draw(10, 80);
     assert_eq!(draw.failed, "the disk is gone");
     assert!(draw.rows.iter().all(|row| *row == Row::Failed), "{draw:?}");
 }
@@ -351,7 +358,7 @@ fn edits_of_a_left_document_that_could_not_be_saved_are_dropped_and_counted() {
         added: vec!["zero".into()]
     }));
     let saves = step(&mut docs, Step::Save);
-    let [Out::Do(LargeCmd::Save { ticket, path, .. })] = &saves[..] else {
+    let [Out::Do(Cmd::Save { ticket, path, .. })] = &saves[..] else {
         panic!("one save: {saves:?}")
     };
     docs.update(Msg::Hide);

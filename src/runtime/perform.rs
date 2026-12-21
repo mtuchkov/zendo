@@ -94,7 +94,6 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Base(cmd) => vec![Msg::Base(super::tree_git_base::perform(cmd))],
         Cmd::Codex(ask) => super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told).map(Msg::Codex).into_iter().collect(),
         Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
-        Cmd::Large(command) => vec![Msg::docs(super::range_read::perform(command, &context.locks))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
@@ -178,6 +177,7 @@ fn docs_group(command: docs::Cmd, context: &Context) -> Vec<docs::News> {
         docs::Cmd::Find(ask) => find(ask, context).map(docs::News::from).into_iter().collect(),
         docs::Cmd::Tree(ask) => vec![tree(ask).into()],
         docs::Cmd::Library(ask) => vec![library(ask, context).into()],
+        docs::Cmd::Large(command) => vec![super::range_read::perform(command, &context.locks).into()],
     }
 }
 

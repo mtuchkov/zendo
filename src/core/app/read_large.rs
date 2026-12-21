@@ -5,11 +5,11 @@
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
 use crate::core::app::{App, Commands, Mode, Pass, files_apply, files_open, info, library, work};
-use crate::core::docs::large::{self, Move};
+use crate::core::large;
+use crate::core::shared::large_doc::Move;
 use crate::core::{docs, ui};
 use crate::keys::ReadAct;
-use crate::text::windows;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn send(app: &mut App, cmds: &mut Commands, msg: large::Msg) {
     files_apply::docs_msg(app, cmds, docs::Msg::Large(msg));
@@ -20,36 +20,6 @@ pub(crate) fn height(app: &App) -> usize {
     let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
     usize::from(ui::read_area(app, area).1.height)
-}
-
-/// Why the actions that need the whole text do not run on a large document of the budget `budget`.
-fn refused(budget: u64) -> String {
-    let size = if budget >= 1 << 20 {
-        format!("{} MB", budget >> 20)
-    } else {
-        format!("{} KB", budget >> 10)
-    };
-    format!("the file is larger than {size}: zendo shows it from the disk")
-}
-
-/// The open of `path`, a file longer than `budget`, shows: it shows from the windows of its owner,
-/// with no text in the library; the actions that need the whole text are refused.
-pub(crate) fn opened(app: &mut App, cmds: &mut Commands, path: PathBuf, budget: u64) {
-    library::refused(app, cmds, path.clone(), refused(budget));
-    let shape = windows::Shape {
-        budget,
-        margin: windows::MARGIN,
-    };
-    let height = height(app);
-    send(
-        app,
-        cmds,
-        large::Msg::View {
-            path,
-            shape,
-            height,
-        },
-    );
 }
 
 /// The read view of a large document takes the keys of the note pane.

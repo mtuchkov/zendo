@@ -2,7 +2,8 @@
 //! that meets the text of zendo keeps both (WRITE-18, WRITE-19), the writes of a file whose backup
 //! waits wait too (WRITE-26), and the choice of the user goes to the editors, the library and the
 //! writes (WRITE-29).
-use super::large::{Out as LargeOut, Sized, Waiting};
+use crate::core::large::Out as LargeOut;
+use crate::core::shared::large_doc::{Sized, Waiting};
 use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;
@@ -37,14 +38,20 @@ pub(super) fn writes_told(docs: &mut Docs, news: WritesNews, at: core_shared::At
 }
 
 /// What the large documents tell: a backup that waits goes to the backups, the group being their
-/// nearest common parent (COMP-3, COMP-9, WRITE-26); the rest goes to the root.
+/// nearest common parent (COMP-3, COMP-9, WRITE-26); the rest goes to the root as the group's own.
 pub(super) fn large_said(docs: &mut Docs, out: LargeOut, at: core_shared::At) -> Vec<Out> {
     match out {
         LargeOut::Backup(waiting) => {
             let (path, versions) = (waiting.path.clone(), versions_of(&waiting));
             docs.conflicts_msg(ConflictsMsg::Waits { path, versions }, at)
         }
-        out => vec![Out::Large(out)],
+        // A command and a cancel go to the runtime after the commands of the root, as the group
+        // sends the commands of its other children (COMP-3, TICKET-7).
+        LargeOut::Do(cmd) => vec![Out::Do(Cmd::Large(cmd))],
+        LargeOut::Cancel { doc, part, ticket } => vec![Out::large_cancel(doc, part, ticket)],
+        LargeOut::Flash(words) => vec![Out::Flash(words)],
+        LargeOut::Reached(line) => vec![Out::Reached(line)],
+        LargeOut::Stays => vec![Out::Stays],
     }
 }
 

@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
-use super::{Check, LargeCmd, Out, Part, Row, Scan, Stamp};
+use super::{Out, Part, Row, Stamp};
 use crate::core::shared::Latest;
 use crate::text::windows::{Line, Read, Shape, Windows};
 
@@ -84,7 +84,30 @@ impl Large {
     /// opens one: it never gives a number twice (A6W-25).
     pub(super) fn open(doc: u64, path: PathBuf, shape: Shape) -> (Self, Vec<Out>) {
         let reads = [(); 4].map(|()| Latest::new(()));
-        let mut large = Self { doc, path, shape, scanned: Latest::new(None), reads, asked: [None, None, None, None], placed: None, view: None, failed: None, changes: 0, changed: None, doubt: None, spot: 0, round: 0, again: false, stopped: false, extended: false, pending: false, writing: None, scans: 0, ended: 0, wanted: 0 };
+        let mut large = Self {
+            doc,
+            path,
+            shape,
+            scanned: Latest::new(None),
+            reads,
+            asked: [None, None, None, None],
+            placed: None,
+            view: None,
+            failed: None,
+            changes: 0,
+            changed: None,
+            doubt: None,
+            spot: 0,
+            round: 0,
+            again: false,
+            stopped: false,
+            extended: false,
+            pending: false,
+            writing: None,
+            scans: 0,
+            ended: 0,
+            wanted: 0,
+        };
         let cmds = large.scan();
         (large, cmds)
     }
@@ -95,7 +118,10 @@ impl Large {
 
     /// The windows of the last scan, unless a scan waits or the owner stopped.
     pub(super) fn ready(&self) -> Option<&Scanned> {
-        self.scanned.value().as_ref().filter(|_| !self.scanned.is_waiting() && !self.stopped)
+        self.scanned
+            .value()
+            .as_ref()
+            .filter(|_| !self.scanned.is_waiting() && !self.stopped)
     }
 
     /// The windows that the view shows: of the last scan, also while a new scan runs, which may
@@ -107,8 +133,13 @@ impl Large {
     /// The lines of the document, once its scan ended; while a new scan runs, the lines of the
     /// scan before; with the edits of write mode over the windows, the lines of the edited text.
     pub fn lines(&self) -> Option<usize> {
-        let edited = self.writing.as_ref().filter(|writing| writing.over).map(|writing| writing.draft().edits().lines());
-        self.kept().map(|scanned| edited.unwrap_or_else(|| scanned.windows.index().lines()))
+        let edited = self
+            .writing
+            .as_ref()
+            .filter(|writing| writing.over)
+            .map(|writing| writing.draft().edits().lines());
+        self.kept()
+            .map(|scanned| edited.unwrap_or_else(|| scanned.windows.index().lines()))
     }
 
     /// A scan of the file runs.
@@ -126,7 +157,7 @@ impl Large {
     /// after a failure, `touched` does (A6W-31). A new view keeps the row of changes, and lets a
     /// good read of any part end it, as the read that saw the last change may not be asked again
     /// (A6W-40): a file that changes at each read stops also while the view moves (A6W-52).
-    pub fn show(&mut self, view: Range<usize>) -> Vec<Out> {
+    pub(super) fn show(&mut self, view: Range<usize>) -> Vec<Out> {
         let view = self.file_view(view);
         if !self.stopped && self.view.as_ref() != Some(&view) {
             self.changed = None;
@@ -143,7 +174,7 @@ impl Large {
     /// the watch tells of the file faster than a scan ends (A6W-51). The reads that wait are
     /// cancelled by the scan, as it may give another index, whose windows a read of the old sums
     /// must not fill.
-    pub fn touched(&mut self) -> Vec<Out> {
+    pub(super) fn touched(&mut self) -> Vec<Out> {
         if self.scanned.is_waiting() {
             self.again = true;
             return Vec::new();
@@ -153,8 +184,14 @@ impl Large {
             return self.scan();
         }
         self.pending = true;
-        let first = self.ready().map(|scanned| scanned.windows.first_reads()).unwrap_or_default();
-        let mut cmds: Vec<Out> = first.into_iter().flat_map(|read| self.ask(read.kind.into(), read)).collect();
+        let first = self
+            .ready()
+            .map(|scanned| scanned.windows.first_reads())
+            .unwrap_or_default();
+        let mut cmds: Vec<Out> = first
+            .into_iter()
+            .flat_map(|read| self.ask(read.kind.into(), read))
+            .collect();
         cmds.extend(self.want());
         cmds
     }
@@ -162,8 +199,13 @@ impl Large {
     /// A view shows, no read waits, and the windows of a scan that ended well hold nothing of a
     /// document that has lines (A6W-51).
     fn blank(&self) -> bool {
-        let empty = |scanned: &Scanned| scanned.windows.held().is_empty() && !scanned.windows.first_reads().is_empty();
-        self.view.is_some() && self.failed.is_none() && self.idle() && self.ready().is_some_and(empty)
+        let empty = |scanned: &Scanned| {
+            scanned.windows.held().is_empty() && !scanned.windows.first_reads().is_empty()
+        };
+        self.view.is_some()
+            && self.failed.is_none()
+            && self.idle()
+            && self.ready().is_some_and(empty)
     }
 
     /// No read of the owner waits.
@@ -173,9 +215,15 @@ impl Large {
 
     /// The read of the lines `lines` ahead of the view, when no read ahead waits: its text goes
     /// into the ring only when it pushes out no window of the view (A6W-26).
-    pub fn ahead(&mut self, lines: Range<usize>) -> Vec<Out> {
+    pub(super) fn ahead(&mut self, lines: Range<usize>) -> Vec<Out> {
         let waits = self.reads[slot(Part::Ahead)].is_waiting();
-        let Some(read) = self.ready().filter(|_| !waits).and_then(|scanned| scanned.windows.want(lines)) else { return Vec::new() };
+        let Some(read) = self
+            .ready()
+            .filter(|_| !waits)
+            .and_then(|scanned| scanned.windows.want(lines))
+        else {
+            return Vec::new();
+        };
         self.ask(Part::Ahead, read)
     }
 
@@ -183,18 +231,44 @@ impl Large {
     /// loading, or failed after a failure, and a line past the end has no row. With the edits of
     /// write mode over the windows, the lines of the edited text; a line that the windows of the
     /// scan after a save do not hold yet shows as before the save.
-    pub fn rows(&self, view: Range<usize>) -> Vec<Row<'_>> {
-        let missing = if self.failed.is_some() { Row::Failed } else { Row::Loading };
-        let Some(scanned) = self.kept() else { return view.map(|_| missing.clone()).collect() };
+    pub fn rows(&self, view: Range<usize>) -> Vec<Row> {
+        self.rows_cut(view, str::to_string)
+    }
+
+    /// The rows of `view` as `rows` gives them, with the part `copy` of the text of each line.
+    pub(super) fn rows_cut(&self, view: Range<usize>, copy: impl Fn(&str) -> String) -> Vec<Row> {
+        let missing = if self.failed.is_some() {
+            Row::Failed
+        } else {
+            Row::Loading
+        };
+        let Some(scanned) = self.kept() else {
+            return view.map(|_| missing.clone()).collect();
+        };
         let row = |line| match line {
-            Line::Held(text) => Some(Row::Text(text)),
-            Line::Cut(text) => Some(Row::Cut(text)),
+            Line::Held(text) => Some(Row::Text(copy(&text))),
+            Line::Cut(text) => Some(Row::Cut(copy(&text))),
             Line::NotRead => Some(missing.clone()),
             Line::Past => None,
         };
-        let Some(writing) = self.writing.as_ref().filter(|writing| writing.over) else { return scanned.windows.lines(view).map_while(row).collect() };
-        let lines = writing.draft().edits().lines_of(&scanned.windows, view.clone()).zip(view);
-        lines.map(|(line, n)| if let (Line::NotRead, Some(text)) = (&line, writing.snapshot(n)) { Line::Held(text.into()) } else { line }).map_while(row).collect()
+        let Some(writing) = self.writing.as_ref().filter(|writing| writing.over) else {
+            return scanned.windows.lines(view).map_while(row).collect();
+        };
+        let lines = writing
+            .draft()
+            .edits()
+            .lines_of(&scanned.windows, view.clone())
+            .zip(view);
+        lines
+            .map(|(line, n)| {
+                if let (Line::NotRead, Some(text)) = (&line, writing.snapshot(n)) {
+                    Line::Held(text.into())
+                } else {
+                    line
+                }
+            })
+            .map_while(row)
+            .collect()
     }
 
     /// The bytes of `line` as the index guesses them, for the height of a line not read yet
@@ -204,7 +278,9 @@ impl Large {
     pub fn estimated_bytes(&self, line: usize) -> Option<u64> {
         let index = self.ready()?.windows.index();
         let block = index.newline_block(line).unwrap_or(0);
-        let end = index.newline_block(line + 1).map_or(index.bytes(), |end| end * index.block());
+        let end = index
+            .newline_block(line + 1)
+            .map_or(index.bytes(), |end| end * index.block());
         if end > (block + 1) * index.block() {
             return Some(end - block * index.block());
         }
@@ -215,83 +291,9 @@ impl Large {
     }
 
     /// The document closes: the tasks of its requests that wait are cancelled (TICKET-7).
-    pub fn close(&mut self) -> Vec<Out> {
+    pub(super) fn close(&mut self) -> Vec<Out> {
         let mut cmds = self.cancel_reads();
         cmds.extend(Out::cancel(self.doc, Part::Index, self.scanned.cancel()));
         cmds
-    }
-
-    /// A new scan of the file, which knows the scan before; the reads that wait are cancelled.
-    /// The scan checks the bytes of the windows, of the read that saw the last change (A6W-40), and
-    /// the spot (A6W-41) before it extends the scan before.
-    pub(super) fn scan(&mut self) -> Vec<Out> {
-        let mut cmds = self.cancel_reads();
-        (self.again, self.pending) = (false, false);
-        let known = self.scanned.value().as_ref().map(|scanned| Box::new(Scan { index: scanned.windows.index().clone(), sums: scanned.sums.clone(), stamp: scanned.stamp }));
-        let windows = self.scanned.value().as_ref().map(|scanned| scanned.windows.held().into_iter().map(|held| held.bytes).collect::<Vec<_>>()).unwrap_or_default();
-        let spot = known.as_ref().map(|known| self.spot(known.stamp.len));
-        let held = windows.into_iter().chain(self.doubt.clone()).chain(spot).collect();
-        let (ticket, old) = self.scanned.start();
-        self.scans += 1;
-        cmds.extend(Out::cancel(self.doc, Part::Index, old));
-        cmds.push(Out::Do(LargeCmd::Index { doc: self.doc, ticket, path: self.path.clone(), known, held }));
-        cmds
-    }
-
-    /// The bytes besides the windows that the next scan of a file of `len` bytes checks: the
-    /// budget of the windows from `spot`, from the start again once `spot` reaches the end.
-    pub(super) fn spot(&self, len: u64) -> Range<u64> {
-        let start = if self.spot < len { self.spot } else { 0 };
-        start..start.saturating_add(self.shape.budget).min(len)
-    }
-
-    pub(super) fn cancel_reads(&mut self) -> Vec<Out> {
-        self.asked = [None, None, None, None];
-        let doc = self.doc;
-        READS.into_iter().filter_map(|part| Out::cancel(doc, part, self.reads[slot(part)].cancel())).collect()
-    }
-
-    /// The command of `read` for `part`, with the stamp and the sums of its blocks.
-    pub(super) fn ask(&mut self, part: Part, read: Read) -> Vec<Out> {
-        let Some(scanned) = self.ready() else { return Vec::new() };
-        let block = scanned.windows.index().block();
-        let (first, last) = (read.bytes.start / block, read.bytes.end.div_ceil(block));
-        let sums = scanned.sums.iter().skip(first as usize).take((last - first) as usize).copied().collect();
-        let check = Box::new(Check { stamp: scanned.stamp, block, first, sums });
-        let (ticket, old) = self.reads[slot(part)].start();
-        self.asked[slot(part)] = Some(read.clone());
-        let cancel = Out::cancel(self.doc, part, old);
-        cancel.into_iter().chain([Out::Do(LargeCmd::Read { doc: self.doc, part, ticket, path: self.path.clone(), read, check })]).collect()
-    }
-
-    /// The read of the place for the view; once no read waits, the scan of a touch that waited
-    /// for the reads (A6W-51).
-    pub(super) fn want(&mut self) -> Vec<Out> {
-        let cmds = self.place();
-        if self.pending && cmds.is_empty() && self.idle() {
-            return self.scan();
-        }
-        cmds
-    }
-
-    /// The read of the place for the view, unless a read of the place waits, or a read of the head
-    /// or the tail that waits holds the whole view.
-    fn place(&mut self) -> Vec<Out> {
-        let (Some(view), false) = (self.view.clone(), self.reads[slot(Part::Place)].is_waiting()) else { return Vec::new() };
-        let Some(scanned) = self.ready() else { return Vec::new() };
-        let Some(read) = scanned.windows.want(view.clone()) else { return Vec::new() };
-        let reach = self.reach(&view);
-        let pinned = self.asked[..2].iter().flatten().any(|asked| reach.as_ref().is_some_and(|reach| asked.bytes.start <= reach.start && reach.end <= asked.bytes.end));
-        if pinned {
-            return Vec::new();
-        }
-        self.placed = Some(view);
-        self.ask(Part::Place, read)
-    }
-
-    /// The bytes of the blocks that hold the lines of `view` in the document.
-    pub(super) fn reach(&self, view: &Range<usize>) -> Option<Range<u64>> {
-        let index = self.ready()?.windows.index();
-        index.reach(view.start.min(index.lines())..view.end.min(index.lines()))
     }
 }

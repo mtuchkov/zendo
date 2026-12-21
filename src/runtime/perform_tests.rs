@@ -637,6 +637,36 @@ fn open(dir: &Path, path: &Path) -> Msg {
 }
 
 #[test]
+fn an_open_of_a_large_file_brings_the_height_of_its_screen() {
+    // DOC-27, COMP-6: the open of a file longer than the budget of its windows answers that it
+    // opens from them, with the height of the screen that the command of the open gave: the docs
+    // group opens its view with no read of the layout by the root.
+    let dir = folder("open-large-height");
+    let path = dir.join("big.log");
+    fs::write(&path, "line\n".repeat(100)).unwrap();
+    let mut context = context(&dir);
+    context.large = 64;
+    let visible = Visible {
+        line: 0,
+        lead: 0,
+        height: 17,
+        margin: 2,
+    };
+    let open = Cmd::docs(library::Cmd::OpenDocument {
+        ticket: 3,
+        path: path.clone(),
+        text: None,
+        wrap: app::Wrap::Prose(80),
+        visible,
+    });
+    let answers = perform(open, &context);
+    assert!(
+        matches!(&answers[..], [Msg::Docs(docs::News::Library(library::News::LargeOpened { ticket: 3, path: p, budget: 64, height: 17 }))] if *p == path),
+        "{answers:?}"
+    );
+}
+
+#[test]
 fn an_open_of_a_file_that_is_not_utf8_gives_its_reason() {
     // FAIL-6, FAIL-5 (S71-21): the open of a file that is not UTF-8 text says why it shows no
     // text, with the words of the refused write; a file that is not there is no failure.

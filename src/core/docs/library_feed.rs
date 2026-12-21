@@ -7,7 +7,7 @@ use crate::core::conflicts::Msg as ConflictsMsg;
 use crate::core::library::{Msg, News, Out as LibraryOut};
 use crate::core::shared::At;
 use crate::core::shared::note::{Facts, Note};
-use crate::core::{editor, library, shared};
+use crate::core::{editor, large, library, shared};
 use crate::text::markdown;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
@@ -31,6 +31,21 @@ impl Docs {
                 // A look that the library took gives the backups (COMP-3, TICKET-1).
                 LibraryOut::Backups(seen) => {
                     super::backups::conflicts_msg(self, ConflictsMsg::Seen(seen), at)
+                }
+                // A large document that shows opens in its view, with the height of the screen
+                // that the answer of its open brought; the view of another document closes
+                // (COMP-7, DOC-27, A6W-130).
+                LibraryOut::Large {
+                    path,
+                    budget,
+                    height,
+                } => {
+                    let view = large::Msg::View {
+                        path,
+                        budget,
+                        height,
+                    };
+                    self.update(super::Msg::Large(view), at)
                 }
                 out => super::moves::library_said(self, out, at),
             })
@@ -105,11 +120,12 @@ impl Docs {
                 ticket,
                 path,
                 budget,
+                height,
             } => Msg::Opened {
                 ticket,
                 path,
                 read: None,
-                answer: Answer::Large(budget),
+                answer: Answer::Large { budget, height },
             },
             News::LoadFailed { ticket, error } => Msg::LoadFailed { ticket, error },
             News::Hashed { body, hash } => Msg::Hashed { body, hash },

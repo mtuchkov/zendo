@@ -32,6 +32,7 @@ pub mod codex_home;
 pub mod disk;
 pub mod history;
 pub mod items;
+pub mod large_doc;
 pub mod large_draw;
 pub mod note;
 pub mod notes_repo;

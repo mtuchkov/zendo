@@ -170,7 +170,9 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
             | docs::Out::Typed(_)
             | docs::Out::Write(_)
             | docs::Out::Cmd(_)
-            | docs::Out::Large(_)
+            | docs::Out::Flash(_)
+            | docs::Out::Reached(_)
+            | docs::Out::Stays
             | docs::Out::TabsCancel { .. }
             | docs::Out::Cancel { .. }
             | docs::Out::BackupFailed(_)) => files_apply::docs_said(app, cmds, out),
