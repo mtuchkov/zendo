@@ -374,10 +374,6 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
          let s: crate::core::b::Shown = self.b.view(); s.lit } }\n",
         "impl App { pub fn g(&self) -> bool {\n\
          let s = self.b.view(); let mut n = 0; let m = &mut n; *m = 1; s.lit } }\n",
-        "impl App { pub fn g(&self) -> bool {\n\
-         let mut s = self.b.view(); if true { s = self.b.view(); } s.lit } }\n",
-        "impl App { pub fn g(&self) -> bool {\n\
-         let mut s = self.b.view(); (s, _) = (self.b.view(), 1); s.lit } }\n",
         "impl App { pub fn g(&self) -> bool { let s = self.b.view(); let t = s; t.lit } }\n",
         "impl App { pub fn g(&self) -> bool { let s = self.b.view(); let s = s; s.lit } }\n",
         "impl App { pub fn g(&self) -> bool { let (.., s) = (self.b.view(),); s.lit } }\n",
@@ -470,7 +466,9 @@ fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
 // a name that held the value of a view counts where the code may change it: an assignment to it,
 // also in a nested scope, a closure or a destructuring assignment of a tuple, an array, a tuple
 // struct or a struct, a `&mut` of it (`*p = …`, `mem::replace`), an assignment to a field of it,
-// and a loop or a closure that assigns it after the read.
+// and a loop or a closure that assigns it after the read. An assignment in a nested scope or to
+// a tuple forgets the origin also where the new value has the same origin (the wrap-up critic:
+// a swap of a tuple, a labeled block with an early exit), so the read counts.
 #[test]
 fn a_read_on_a_name_that_an_assignment_changed_counts() {
     let assigned = [
@@ -483,28 +481,35 @@ fn a_read_on_a_name_that_an_assignment_changed_counts() {
         "W(s) = W(self.b.take());",
         "W2 { s: s, .. } = W2 { s: self.b.take() };",
         "std::mem::replace(&mut s, self.b.take());",
+        "if true { s = self.b.view(); }",
+        "(s, _) = (self.b.view(), 1);",
+        "'a: { s = self.b.take(); if true { break 'a; } s = self.b.view(); }",
     ];
     let read = "core::app::App → core::b::Shown (reads)".to_string();
-    for code in assigned {
-        let code = format!(
-            "impl App {{ pub fn g(&mut self) -> bool {{\n\
-             let mut s = self.b.view(); {code} s.lit }} }}\n"
-        );
-        let (foreign, _) = family("core::app", &code);
-        assert!(foreign.contains(&read), "{code}: {foreign:?}");
-    }
     let later = [
         "let mut n = false; for _ in 0..2 { n = s.lit; s = self.b.take(); } n",
         "let mut f = || { let n = s.lit; s = self.b.take(); n }; f()",
     ];
-    for code in later {
-        let code = format!(
-            "impl App {{ pub fn g(&mut self) -> bool {{\n\
-             let mut s = self.b.view(); {code} }} }}\n"
-        );
-        let (foreign, _) = family("core::app", &code);
-        assert!(foreign.contains(&read), "{code}: {foreign:?}");
-    }
+    let assigned = assigned.iter().map(|code| format!("{code} s.lit"));
+    let codes = assigned.chain(later.iter().map(ToString::to_string));
+    let mut codes: Vec<String> = codes
+        .map(|code| {
+            format!(
+                "impl App {{ pub fn g(&mut self) -> bool {{\n\
+                 let mut s = self.b.view(); {code} }} }}\n"
+            )
+        })
+        .collect();
+    codes.push(
+        "impl App { pub fn g(&mut self) -> bool {\n\
+         let mut s = self.b.take(); let mut t = self.b.view(); (s, t) = (t, s); t.lit } }\n"
+            .to_string(),
+    );
+    let hidden: Vec<&String> = codes
+        .iter()
+        .filter(|code| !family("core::app", code).0.contains(&read))
+        .collect();
+    assert!(hidden.is_empty(), "hidden reads: {hidden:#?}");
     let field = "impl App { pub fn g(&mut self) -> bool {\n\
                  let mut d = self.b.deep(); d.inner = self.b.take_inner(); d.inner.x } }\n";
     let (foreign, _) = family("core::app", field);

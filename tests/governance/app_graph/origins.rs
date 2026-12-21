@@ -7,18 +7,19 @@
 //! A read on the value of a method call, on a part of it (a field chain or a pattern), or on a name
 //! that holds one keeps that method as its origin. A name keeps the value of a call through `let`,
 //! a type annotation, an alias (`let t = s;`) and a tuple of a tuple, also with a rest. An
-//! assignment to a bare name gives it the new value, and a tuple on the left takes the parts of a
-//! tuple on the right. Wherever else the code may change a name, the name keeps no origin and no
-//! parameter chain: an assignment to a part of it (`d.inner = …`, `*p = …`, `a[i] = …`), a
-//! destructuring assignment that names it (`[s] = …`, `W(s) = …`, `W { s, .. } = …`), a compound
-//! assignment, and a `&mut` of it or of a part of it (`mem::replace(&mut s, …)`). A loop or a
-//! closure forgets, before its body, each name that the body may change; a nested scope that
-//! changes a name of an outer scope forgets it there too, unless the name ends the scope with the
-//! value that it had. A function, or a method of an `impl` block or of a trait, declared in a
-//! function is a scope of its own, whose parameters are its locals with their types. The direct
-//! parent reads the value of a view or of a query of its child freely only where each read of the
-//! edge has such an origin and the value is plain data of the child, each type that it holds too
-//! (`delegations.rs`).
+//! assignment to a bare name gives it the new value. Wherever else the code may change a name, the
+//! name keeps no origin and no parameter chain: an assignment to a part of it (`d.inner = …`,
+//! `*p = …`, `a[i] = …`), a destructuring assignment that names it (`[s] = …`, `W(s) = …`,
+//! `W { s, .. } = …`), a compound assignment, and a `&mut` of it or of a part of it
+//! (`mem::replace(&mut s, …)`). A loop or a closure forgets, before its body, each name that the
+//! body may change; a nested scope that changes a name of an outer scope forgets it there too. A
+//! known limit, on the safe side: an assignment in a nested scope or to a tuple forgets the origin
+//! also where the new value has the same origin (`if c { s = self.b.view(); }`,
+//! `(s, _) = (self.b.view(), 1)`), so a later read on the name counts. A function, or a method of
+//! an `impl` block or of a trait, declared in a function is a scope of its own, whose parameters
+//! are its locals with their types. The direct parent reads the value of a view or of a query of
+//! its child freely only where each read of the edge has such an origin and the value is plain data
+//! of the child, each type that it holds too (`delegations.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -162,14 +163,7 @@ impl Values {
     /// The values of the outer scope `outer` after this scope in it: each name of the outer scopes
     /// that this scope changed holds nothing that the graph follows there either.
     pub fn back(self, mut outer: Self) -> Self {
-        // A name that ends the scope with the value that it had before keeps it.
-        let same = |name: &String| {
-            let given = self.given.get(name) == outer.given.get(name);
-            let own = self.own.contains(name) == outer.own.contains(name);
-            !self.fresh.contains(name) && given && own
-        };
-        let changed: Vec<&String> = self.changed.iter().filter(|name| !same(name)).collect();
-        changed.into_iter().for_each(|name| outer.change(name));
+        self.changed.iter().for_each(|name| outer.change(name));
         outer
     }
 
@@ -242,8 +236,8 @@ impl Reads<'_> {
     }
 
     /// An assignment to a bare name gives it what it keeps of the new value `right`, and nothing
-    /// of the old one, also in the outer scopes; a tuple on the left takes the parts of a tuple on
-    /// the right. Any other place on the left changes each name that it names (`mutate`).
+    /// of the old one, also in the outer scopes. Any other place on the left, a tuple too, changes
+    /// each name that it names (`mutate`).
     pub(super) fn assign(&mut self, left: &syn::Expr, right: Option<&syn::Expr>) {
         match (left, right) {
             (syn::Expr::Path(p), Some(right)) if p.path.get_ident().is_some() => {
@@ -251,10 +245,6 @@ impl Reads<'_> {
                 let kept = self.kept_by(name.clone(), right);
                 self.values.change(&name);
                 self.keep(vec![kept]);
-            }
-            (syn::Expr::Tuple(l), Some(syn::Expr::Tuple(r))) if l.elems.len() == r.elems.len() => {
-                let pairs = l.elems.iter().zip(&r.elems);
-                pairs.for_each(|(l, r)| self.assign(l, Some(r)));
             }
             (syn::Expr::Paren(p), _) => self.assign(&p.expr, right),
             _ => self.mutate(left),
