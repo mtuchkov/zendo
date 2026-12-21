@@ -1,13 +1,14 @@
 //! The scopes of the names of a function (issue #254): a name that a pattern, a closure or a
 //! `for` loop binds hides a parameter and a bound name of the same spelling until its scope ends,
-//! and a name that a `let`, an arm or an `if let` binds to another name or to a struct expression
-//! takes what the graph knows of it.
+//! and a name that a `let`, an arm, an `if let` or a `while let` binds to another name or to a
+//! struct expression takes what the graph knows of it; a name under a type annotation holds the
+//! annotated type.
 
 use std::collections::BTreeMap;
 
 use super::bindings::Name;
 use super::edges::foreign;
-use super::nodes::Kind;
+use super::nodes::{Kind, inner_path};
 use super::reads::{Reads, bare};
 
 impl Reads<'_> {
@@ -31,24 +32,61 @@ impl Reads<'_> {
         )
     }
 
-    /// A name that a `let`, an arm or an `if let` binds to another name (`let b = &mut *b;`), also
-    /// under a type annotation, takes what the graph knows of that name; a name bound to a struct
-    /// expression takes its struct, as a parameter of that type does (#254). False when `pat` and
-    /// `expr` are no such pair.
+    /// A name that a `let`, an arm, an `if let` or a `while let` binds to another name
+    /// (`let b = &mut *b;`) takes what the graph knows of that name; a name bound to a struct
+    /// expression takes its struct, as a parameter of that type does (#254). A name under a type
+    /// annotation holds the annotated type (`annotated`). False when `pat` and `expr` are no such
+    /// pair.
     pub(super) fn alias(&mut self, pat: &syn::Pat, expr: Option<&syn::Expr>) -> bool {
-        let (Some(p), Some(expr)) = (ident(pat), expr) else {
-            return false;
-        };
-        let foreign = |n: usize| foreign(self.index, self.models, self.module, n);
-        let known = match bare(expr) {
+        match pat {
+            syn::Pat::Ident(p) if p.subpat.is_none() => {
+                let known = expr.and_then(|e| self.known_of(e));
+                known.map(|k| self.set(p.ident.to_string(), k)).is_some()
+            }
+            syn::Pat::Type(t) => match &*t.pat {
+                syn::Pat::Ident(p) if p.subpat.is_none() => {
+                    self.annotated(p.ident.to_string(), &t.ty, expr);
+                    true
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// What the graph knows of the value of another name or of a struct expression.
+    fn known_of(&self, expr: &syn::Expr) -> Option<Known> {
+        match bare(expr) {
             syn::Expr::Path(path) => path.path.get_ident().map(|n| self.known(&n.to_string())),
-            syn::Expr::Struct(s) => self.structure(&s.path).map(|n| (Some(n), foreign(n), None)),
+            syn::Expr::Struct(s) => self.structure(&s.path).map(|n| self.typed(n)),
             _ => None,
+        }
+    }
+
+    /// A name of the type `node`, as a parameter of that type is.
+    fn typed(&self, node: usize) -> Known {
+        let foreign = foreign(self.index, self.models, self.module, node);
+        (Some(node), foreign, None)
+    }
+
+    /// A name under a type annotation holds the annotated type, also where a deref coercion gives
+    /// it a value of another type (`let t: &Target = outer;`). An annotation of the type of the
+    /// value keeps what the graph knows of the value; an annotation that names no type of the
+    /// code hides the name.
+    fn annotated(&mut self, name: String, ty: &syn::Type, expr: Option<&syn::Expr>) {
+        let node = inner_path(ty).and_then(|p| self.index.resolve(self.module, &p, self.this));
+        let bound = |e: &syn::Expr| self.named(e, &[]).map(|n| (None, false, Some(n)));
+        let value = expr.and_then(|e| self.known_of(e).or_else(|| bound(e)));
+        let known = match (node, value) {
+            (None, _) => (None, false, None),
+            (Some(n), Some(k)) if k.0 == Some(n) || k.2 == Some(n) => k,
+            (Some(n), _) => self.typed(n),
         };
-        let Some((param, foreign, bound)) = known.filter(|_| p.subpat.is_none()) else {
-            return false;
-        };
-        let name = p.ident.to_string();
+        self.set(name, known);
+    }
+
+    /// Gives the name `name` what the graph knows of it.
+    fn set(&mut self, name: String, (param, foreign, bound): Known) {
         put(&mut self.params, &name, param);
         put(&mut self.bound, &name, bound);
         if foreign {
@@ -56,7 +94,6 @@ impl Reads<'_> {
         } else {
             self.foreign.remove(&name);
         }
-        true
     }
 
     /// The struct that the path of a struct expression names.
@@ -75,15 +112,6 @@ impl Reads<'_> {
         );
         visit(self);
         (self.bound, self.params, self.foreign) = outer;
-    }
-}
-
-/// The name of a pattern that is a name, also under a type annotation (`let b: &mut B = b;`).
-fn ident(pat: &syn::Pat) -> Option<&syn::PatIdent> {
-    match pat {
-        syn::Pat::Ident(p) => Some(p),
-        syn::Pat::Type(t) => ident(&t.pat),
-        _ => None,
     }
 }
 

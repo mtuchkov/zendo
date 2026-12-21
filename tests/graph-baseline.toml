@@ -47,7 +47,7 @@ graph_split_structs = 61
 # its enum (#254). A read of a parent through a query of its child, as graph_core_cross_edges
 # defines it, is no foreign read; a read of a grandchild past the child, of a sibling or of the
 # parent counts.
-graph_foreign_reads = 353
+graph_foreign_reads = 360
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,

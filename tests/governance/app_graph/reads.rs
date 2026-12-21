@@ -89,7 +89,7 @@ impl Reads<'_> {
     /// that a `let` or a pattern bound before, a field of a chain, or the value of a query of the
     /// root. A parameter alone gives none: a method call on a bound name is a read, and on a
     /// parameter the use of a type that the signature names.
-    fn named(&self, expr: &syn::Expr, scope: &[Name]) -> Option<usize> {
+    pub(super) fn named(&self, expr: &syn::Expr, scope: &[Name]) -> Option<usize> {
         match bare(expr) {
             syn::Expr::Path(p) => {
                 let name = p.path.get_ident()?.to_string();

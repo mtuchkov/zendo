@@ -6,16 +6,16 @@
 //! root (`Reads::chain`), for a tuple of them, and for a `match` whose arms agree on it.
 //!
 //! A closure parameter and the pattern of a `for` loop bind a value that the graph does not know:
-//! only a pattern of a known variant or struct types their names. The graph does not see: a
-//! variant that a `use Enum::*` brings without its enum, a name that a parameter of a function
-//! binds by a pattern, the type that a `let x: T` annotates, the value of a function call, of a
-//! method call or of an `if`, and a block that does more than give a value. A name that a `let`
-//! binds again to such a value hides the outer name, a parameter too, and the reads through it
-//! give no edge (`let out = numbered(threads, out);`). A `let`, an arm or an `if let` whose
-//! pattern is a bare name, also under a type annotation, gives the name what the graph knows of
+//! only a pattern of a known variant or struct, or a type annotation, types their names. The graph
+//! does not see: a variant that a `use Enum::*` brings without its enum, a name that a parameter
+//! of a function binds by a pattern, the type that annotates a pattern that is no bare name, the
+//! value of a function call, of a method call or of an `if`, and a block that does more than give
+//! a value. A name that a `let` binds again to such a value hides the outer name, a parameter too,
+//! and the reads through it give no edge (`let out = numbered(threads, out);`). A `let`, an arm,
+//! an `if let` or a `while let` whose pattern is a bare name gives the name what the graph knows of
 //! another name that it binds, through `&`, `&mut`, `*` or parentheses, and the struct of a struct
-//! expression, as a parameter of that type does (`scopes.rs`). The value of `*d` is the value of
-//! `d`.
+//! expression, as a parameter of that type does; under a type annotation, the name holds the
+//! annotated type (`scopes.rs`). The value of `*d` is the value of `d`.
 
 use std::collections::BTreeMap;
 

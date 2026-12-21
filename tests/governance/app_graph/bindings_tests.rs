@@ -134,6 +134,54 @@ fn a_name_bound_to_a_known_name_keeps_its_type() {
     }
 }
 
+// COMP-2 (issue #254, finding F1 of the critic of 7425d368): a name that a `let` binds under a
+// type annotation holds the annotated type, also where a deref coercion gives it a value of
+// another type: a field read reads the annotated type, as through a parameter of that type, and a
+// method call reads a model of another component. An annotation of the type of the value keeps
+// what the graph knows of the value; an annotation that names no type of the code hides the name.
+// A closure parameter under a type annotation holds its type in the same way.
+#[test]
+fn an_annotation_gives_the_name_its_type() {
+    let reads = |code: &str| {
+        let graph = fixture(&[("core::a", A), ("text", FAR), ("runtime", code)]);
+        edges_of(&graph, EdgeKind::Reads)
+    };
+    let cases = [
+        (
+            "pub fn f(s: &crate::text::Selection) -> usize {\n\
+             let c: &crate::text::Far = s; c.region }\n",
+            vec!["runtime::fn → text::Far.region"],
+        ),
+        (
+            "pub fn f(ask: crate::core::a::Cmd) -> usize {\n\
+             let crate::core::a::Cmd::Read(s) = ask else { return 0 };\n\
+             let c: &crate::text::Far = &s; c.region }\n",
+            vec!["runtime::fn → text::Far.region"],
+        ),
+        (
+            "pub fn f(s: &crate::text::Selection) -> usize {\n\
+             let c: &crate::text::Selection = s; c.region }\n",
+            vec!["runtime::fn → text::Selection.region"],
+        ),
+        (
+            "pub fn f(s: &crate::text::Selection) -> usize {\n\
+             let c: &dyn std::any::Any = s; c.region }\n",
+            vec![],
+        ),
+        (
+            "pub fn f(v: Vec<crate::text::Far>) -> usize {\n\
+             v.iter().map(|f: &crate::text::Far| f.region).sum() }\n",
+            vec!["runtime::fn → text::Far.region"],
+        ),
+    ];
+    for (code, read) in cases {
+        assert_eq!(reads(code), read, "{code}");
+    }
+    let model = "pub fn f() -> bool { let b: &mut crate::core::b::B = todo!(); b.set() }\n";
+    let (foreign, _) = reads_in(&[("core::app", model)]);
+    assert_eq!(foreign, ["core::app::fn → core::b::B (reads)"], "{model}");
+}
+
 /// A command and a wrapper of `core::a`, with a selection and a look-alike of `text`.
 const WRAP: &str = "pub enum Cmd { Read(crate::text::Selection), Other }\n\
                     impl Cmd { pub fn size(&self) -> usize { 0 } }\n\
