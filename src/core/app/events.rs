@@ -112,7 +112,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
 }
 
 /// What the jobs tell the root. True when a review started or a file took its question.
-pub(crate) fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
+pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
     use crate::core::jobs::Out;
     match out {
         // The group told the agent to forget the throwaway session already.

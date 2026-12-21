@@ -86,21 +86,23 @@ pub enum Out {
         auto: bool,
     },
     RecapFlash(String),
-    /// What the reviews and the metadata tell (COMP-3): a review or a file waits, and the agent
-    /// has to run; the second press of the review key asks for the review of the open file now,
-    /// the first one hints at the second; start the review of `rel`; ask the agent for what the
-    /// file `rel` lacks; write `text` into the file `rel`, where `what` went in; a line for the
-    /// status bar, as it is.
+    /// A review or a file waits for its metadata: the agent has to run (COMP-3).
     Waits,
+    /// The second press of the review key: ask for the review of the open file now.
     ReviewNow,
+    /// The first press of the review key: say that a second one asks.
     ReviewHint,
+    /// Start the review of the file `rel`.
     ReviewStart(String),
+    /// Ask the agent for what the file `rel` lacks.
     MetaAsk(String),
+    /// Write `text` into the file `rel`; `what` went in.
     MetaWrite {
         rel: String,
         text: String,
         what: &'static str,
     },
+    /// A line of the reviews or the metadata for the status bar, as it is.
     Flash(String),
     /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
     Do(Cmd),
@@ -256,14 +258,14 @@ impl Jobs {
     }
 
     /// The agent has no job in the background, and no input of a recap is read.
-    pub fn free(&self) -> bool {
+    pub fn has_no_job(&self) -> bool {
         self.job.is_none() && !self.recaps.reads()
     }
 
     /// The agent runs, told its name, has no job in the background, and no input of a recap is
     /// read: the next job can start. The one place that knows that the agent is up (ADR 0008).
-    pub fn idle(&self) -> bool {
-        self.agent_up && self.free()
+    pub fn takes_job(&self) -> bool {
+        self.agent_up && self.has_no_job()
     }
 
     /// The time at which an automatic recap can start, from the settings and the idle user; none

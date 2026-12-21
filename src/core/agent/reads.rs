@@ -27,13 +27,13 @@ impl Agent {
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
     /// input of a recap is read; the jobs know it (WORK-9, ADR 0008).
     pub fn takes_job(&self) -> bool {
-        self.jobs.idle()
+        self.jobs.takes_job()
     }
 
     /// The agent has no job in the background, and no input of a recap is read; it may be down
     /// (FILES-29).
     pub fn has_no_job(&self) -> bool {
-        self.jobs.free()
+        self.jobs.has_no_job()
     }
 
     /// The agent can take a job, and answers in no chat thread (WORK-2).
