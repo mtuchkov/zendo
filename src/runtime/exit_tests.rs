@@ -1165,13 +1165,16 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
             // The answer of the first move: the held move goes to the runtime.
             held_moves_answered(&mut app, &executor, &mut answers, 0).await;
             let mut given = None;
+            let start = Instant::now();
             let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            let took = start.elapsed();
             drop(executor);
             let found = texts(&root, &["a.md", "b.md", "c.md"]);
             let _ = fs::remove_dir_all(&root);
-            // Words come only from a run over the limit: they name the save that did not end, whose
-            // backup stays, or claim no backup.
+            // Words come only from a run over the limit: it took the limit, and the words name the
+            // save that did not end, whose backup stays, or claim no backup.
             if let Some(said) = given {
+                assert!(took >= runtime::EXIT_LIMIT, "words within the limit of the way out ({took:?}): {said}");
                 assert!(said.contains("zendo ended before the write of") || !said.contains("backup"), "{said}");
                 return Err(format!("the limit of the way out ran out: {said}"));
             }
@@ -1231,11 +1234,14 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
             let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
             held_moves_answered(&mut app, &executor, &mut answers, 1).await;
             let mut given = None;
+            let start = Instant::now();
             let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            let took = start.elapsed();
             drop(executor);
             let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
             let _ = fs::remove_dir_all(&root);
             if let Some(said) = given {
+                assert!(took >= runtime::EXIT_LIMIT, "words within the limit of the way out ({took:?}): {said}");
                 return Err(format!("the limit of the way out ran out: {said}"));
             }
             assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);

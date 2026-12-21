@@ -109,13 +109,17 @@ static IN_THE_HOOK: AtomicBool = AtomicBool::new(false);
 /// The loop went on behind the drop of the guard of the terminal: it drew and made its file.
 static WENT_ON: AtomicBool = AtomicBool::new(false);
 
+/// The longest hold of the hook of the mode `drop`; the test of the mode waits for the end for
+/// this hold and its own wait (tests/sessions_term/program_terminal.rs, `MOCK_HOLD`).
+const HOLD: Duration = Duration::from_secs(30);
+
 /// Adds the report, tells the loop that the hook runs, and holds the hook until the loop waits for
 /// the end in the drop of its guard, as it shall, or went on behind it; the file of the reports
-/// gets which (FAIL-13). The wait for the loop has a limit of 30 s.
+/// gets which (FAIL-13). The wait for the loop has the limit `HOLD`.
 fn add_report_and_hold(log: &Path, report: &str) -> io::Result<()> {
     let added = append(log, report);
     IN_THE_HOOK.store(true, Ordering::SeqCst);
-    let until = Instant::now() + Duration::from_secs(30);
+    let until = Instant::now() + HOLD;
     let the_loop = loop {
         if terminal::Restore::waits_for_the_end() {
             break "waits for the end";
@@ -124,7 +128,7 @@ fn add_report_and_hold(log: &Path, report: &str) -> io::Result<()> {
             break "went on";
         }
         if Instant::now() >= until {
-            break "neither waits for the end nor went on within 30 s";
+            break "neither waits for the end nor went on within its hold";
         }
         thread::sleep(Duration::from_millis(5));
     };
@@ -177,11 +181,11 @@ fn main() {
             terminal::Restore::ends_within(Duration::from_millis(300));
         }
         ("writer", ..) | (_, None, _) => {}
-        // The hook holds for up to 30 s: the end gets a limit above it, so the wait and its
+        // The hook holds for up to `HOLD`: the end gets a limit above it, so the wait and its
         // words apply.
         ("drop", Some(log), _) => {
             terminal::Restore::reports_in(PathBuf::from(log), add_report_and_hold);
-            terminal::Restore::ends_within(Duration::from_secs(60));
+            terminal::Restore::ends_within(2 * HOLD);
         }
         (_, Some(log), _) => terminal::Restore::reports_in(PathBuf::from(log), append),
     }

@@ -583,6 +583,23 @@ fn a_panic_ends_zendo_and_touches_no_file() {
     let _ = fs::remove_dir_all(dir);
 }
 
+/// `HOLD` of `zendo-mock-panic`: the longest hold of the hook of its mode `drop`.
+const MOCK_HOLD: Duration = Duration::from_secs(30);
+
+// FAIL-13: the wait of `ends_by_a_panic` rests on the hold of the mock program: both name the
+// same time.
+#[test]
+fn the_wait_for_the_end_knows_the_hold_of_the_mock() {
+    let line = format!(
+        "const HOLD: Duration = Duration::from_secs({});",
+        MOCK_HOLD.as_secs()
+    );
+    assert!(
+        include_str!("../../src/bin/zendo-mock-panic/main.rs").contains(&line),
+        "the mock program has no {line:?}"
+    );
+}
+
 /// The test program with `mode` and the folder of `name`: it ends by a panic that says `said`,
 /// with a failure, after the terminal went back, and the folder is as it was. Gives the report.
 fn ends_by_a_panic(mode: &str, name: &str, said: &str) -> String {
@@ -601,11 +618,12 @@ fn ends_by_a_panic(mode: &str, name: &str, said: &str) -> String {
         }
         _ => panics_with(&[mode, &log_arg, &after_arg], true),
     };
-    // The hook of the mode `drop` holds for up to `WITHIN` after the panic and then names what the
-    // loop did: the wait for the end is well above it, so those words reach the test.
+    // The hook of the mode `drop` holds for up to `HOLD` of the program after the panic and then
+    // names what the loop did: the wait for the end is that hold and `WITHIN`, so those words
+    // reach the test.
     until_within(
         "the program ends",
-        2 * common::waits::WITHIN,
+        MOCK_HOLD + common::waits::WITHIN,
         &screen,
         || child.try_wait().unwrap().is_some(),
     );
