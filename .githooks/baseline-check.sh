@@ -39,8 +39,8 @@
 # the old item did not name, and it has the same reason and the same end: only its key follows the
 # file. Any other new item of the list needs its line, also a move with less of the file alike.
 # The programs of an item are a set of strings: their order, the kind of their quotes, the blanks
-# between them, and a program that leaves need no line; a name with a character other than a
-# letter, a digit, `.`, `_`, `+` or `-` is always new.
+# between them, and a program that leaves need no line; a name that the base does not name, also
+# one that differs only in a blank, a quote or a comma, is new.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -180,14 +180,17 @@ reasons() {
 
 # The numbers of the lines of the TOML file $1 that the check cannot read: each line shall be
 # blank, a comment, a key before the first table, a table header, or a name in a table, with no
-# string in triple quotes, which could run over many lines, and with each key of its item bare: a
-# key in quotes, as `"programs" = [...]`, is a key that the check would not find.
+# string in triple quotes, which could run over many lines, with each key of its item bare, and
+# with no table inside the item: the check takes the first field of a key on the line, so a key
+# in quotes, as `"programs" = [...]`, or a field of a table inside the item would hide its field.
 unread() {
 	awk "$FUNCS"'
 		/^[ \t]*(#.*)?$/ { next }
 		/"""|\047\047\047/ { print NR; next }
 		/^\[[A-Za-z0-9_]+\][ \t]*$/ { table = 1; next }
 		table && match(blank($0), /[{,][ \t]*("[^"]*"|\047[^\047]*\047)[ \t]*=/) { print NR; next }
+		table { b = blank($0) }
+		table && (gsub(/\{/, "{", b) > 1 || gsub(/\}/, "}", b) > 1) { print NR; next }
 		!table && /^[A-Za-z0-9_]+[ \t]*=[ \t]*[0-9]+[ \t]*(#.*)?$/ { next }
 		table && /^[ \t]*("[^"]+"|[A-Za-z0-9_]+)[ \t]*=[ \t]*\{.*\}[ \t]*(#.*)?$/ { next }
 		{ print NR }
@@ -447,10 +450,11 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
-# The programs of the list $1 that the list $2 does not name, one on each line as `new: <name>`. Each list is
-# `[...]` of strings, or empty; each program is the text of one string. A name with a character
-# other than a letter, a digit, `.`, `_`, `+` or `-` is new, and so is a part of the list that is
-# no string, as an escaped quote leaves it: what the check cannot read needs the approval line.
+# The programs of the list $1 that the list $2 does not name, one on each line as `new: <name>`.
+# Each list is `[...]` of strings, or empty; each program is the text of one string, also with a
+# blank, a quote or a comma, so a name that differs from a name of the base in such a character
+# is new. A part of the list that is no string, as an escaped quote leaves it, is new as well,
+# unless the base has the same part: what the check cannot read needs the approval line once.
 beyond() {
 	now="$1" before="$2" awk '
 		function names(list, set,    rest) {
@@ -467,7 +471,7 @@ beyond() {
 		BEGIN {
 			names(ENVIRON["before"], old)
 			names(ENVIRON["now"], new)
-			for (p in new) if (!(p in old) || p !~ /^[A-Za-z0-9._+-]+$/) print "new: " p
+			for (p in new) if (!(p in old)) print "new: " p
 		}
 	'
 }

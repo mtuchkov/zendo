@@ -1161,6 +1161,64 @@ fn a_quoted_key_in_an_item_cannot_be_read() {
 }
 
 #[test]
+fn a_nested_table_in_an_item_cannot_be_read() {
+    // The check takes the first field of each key on the line: a table inside the item, before
+    // the field of the item, would hide its programs from the check.
+    let line = "programs = [\"paplay\", \"aplay\"]";
+    let wider = "programs = [\"paplay\", \"aplay\", \"curl\"]";
+    for (name, nested) in [
+        ("nested-table", format!("x = {{ {line} }}, {wider}")),
+        ("nested-array", format!("x = [{{ {line} }}], {wider}")),
+    ] {
+        let dir = repo_programs(name);
+        write(
+            &dir,
+            "tests/lists-baseline.toml",
+            &PROGRAMS.replace(line, &nested),
+        );
+        fails_with(
+            &check_with_body(&dir, ""),
+            "line 3 of tests/lists-baseline.toml: the check cannot read it",
+        );
+    }
+    let dir = repo_programs("nested-moved");
+    let moved = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace(line, &format!("x = {{ {line} }}, {wider}"));
+    move_out(&dir, &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "line 3 of tests/lists-baseline.toml: the check cannot read it",
+    );
+}
+
+#[test]
+fn a_program_by_its_path_that_the_base_holds_needs_no_line_again() {
+    // AGENTS.md, Code: tests/governance/external_programs.rs takes a program by its path too; an
+    // item of the base that names one passes unchanged, and only a new path needs the line.
+    let open = PROGRAMS.replace("[\"paplay\", \"aplay\"]", "[\"/usr/bin/open\"]");
+    let dir = repo_with(
+        "path-held",
+        &[
+            ("tests/lists-baseline.toml", &open),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(&dir, "src/a/other.rs", "fn other() {}\n");
+    passes(&check_with_body(&dir, ""));
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &open.replace("\"/usr/bin/open\"]", "\"/usr/bin/open\", \"/usr/bin/x\"]"),
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs [\"/usr/bin/open\", \"/usr/bin/x\"]",
+    );
+}
+
+#[test]
 fn a_program_with_a_blank_a_quote_or_a_comma_in_its_name_is_new() {
     // AGENTS.md, Code: each program is one string of the list; a name that differs from the names
     // of the base only in a blank, a quote or a comma, or an empty name, is a new program, which
