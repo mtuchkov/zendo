@@ -113,8 +113,8 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             // of the light model for a name and a title go where the answers of a throwaway session
             // go (NAMES-10, FLOAT-19).
             AgentOut::Hints(api) => super::new::hints_found(app, cmds, api),
-            // `ask_light` takes the question that the link did not ask; an image that it did not
-            // ask gets no name (CLAUDE-37).
+            // Cannot be reached: only `ask_light` asks the light model from the root, and it takes
+            // the question that the link did not ask; the group keeps that of an image.
             AgentOut::Unasked { .. } => {}
             // The backups keep the light model that explains lost changes (WRITE-20).
             AgentOut::Light { api, checking } => super::conflict::light(app, cmds, api, checking),
@@ -269,3 +269,7 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     }
     chat_keys::queue_to_input(app, cmds, &key);
 }
+
+#[cfg(test)]
+#[path = "events_tests.rs"]
+mod tests;

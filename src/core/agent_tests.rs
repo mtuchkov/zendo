@@ -1077,3 +1077,17 @@ fn a_question_that_no_light_model_takes_goes_back_to_the_root() {
     );
     assert!(g.asks_light_model());
 }
+
+// CLAUDE-37, COMP-7 (#314): a question for the name of an image that no light model takes stays in
+// the group: the image gets no name, and the root hears nothing.
+#[test]
+fn an_image_that_no_light_model_takes_stays_in_the_group() {
+    let mut g = Agent::default();
+    let ask = link::Msg::AskApi {
+        question: link::Question::Image("/tmp/a.png".into()),
+        prompt: images::IMAGE_PROMPT.into(),
+        image: Some("/tmp/a.png".into()),
+    };
+    let out = g.update(Msg::Link(ask), testing::now());
+    assert!(out.is_empty(), "{out:?}");
+}

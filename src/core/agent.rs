@@ -363,6 +363,9 @@ impl Agent {
             link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
             link::Out::Hints(api) => out.push(Out::Hints(api)),
             link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
+            // The image names ask the light model only while one answers: an image that it did
+            // not ask gets no name, as with no way to ask (CLAUDE-37).
+            link::Out::Unasked { question: link::Question::Image(_), .. } => {}
             link::Out::Unasked { question, prompt } => out.push(Out::Unasked { question, prompt }),
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
