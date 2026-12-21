@@ -69,7 +69,7 @@ pub fn new_note_path(app: &App, title: &str) -> PathBuf {
 pub(crate) fn name_known(app: &App, path: &Path) -> bool {
     let (rel, state) = (info::rel(app, path), &app.state);
     app.docs.moves_from(path)
-        || app.docs.logs().get(&rel).is_some()
+        || app.docs.has_log(&rel)
         || state.files.contains_key(&rel)
         || state.recent.iter().any(|r| r.path == rel)
         || state.session(&app.cfg.threads_key(), &rel).is_some()

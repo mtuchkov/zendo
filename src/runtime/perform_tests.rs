@@ -475,7 +475,7 @@ fn a_write_of_the_loglets_goes_to_their_file_that_git_does_not_see() {
     // UNDO-4: the loglets that the core gives go to `.zendo/db.log.json` as their text, and
     // `.zendo/.gitignore` names that file, so git does not see it.
     use crate::core::app::Own;
-    use crate::core::app::cmd::own_text::OwnText;
+    use crate::core::shared::own_text::OwnText;
     use crate::text::loglets::{DocLog, Loglets, SharedLog};
     let dir = folder("write-loglets");
     let mut log = Loglet::default();

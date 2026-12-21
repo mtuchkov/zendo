@@ -4,6 +4,7 @@ use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
 use crate::core::lsp::LspCmd;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
+use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
     agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
@@ -16,7 +17,7 @@ use crate::text::decor::Highlight;
 #[derive(Debug)]
 pub enum Cmd {
     /// Write the text of a file of zendo itself in `.zendo`.
-    Write { file: Own, text: own_text::OwnText },
+    Write { file: Own, text: OwnText },
     /// A command that gets no answer (COMMAND-9): it keeps its place in the order of a step.
     Safe(SafeCmd),
     /// A command of a child of the docs group: a command of a backup `name~~` that waits goes in
@@ -178,9 +179,6 @@ impl Cmd {
         Cmd::Agent(cmd.into())
     }
 }
-
-#[path = "own_text.rs"]
-pub(crate) mod own_text;
 
 #[path = "cmd_order.rs"]
 mod order;

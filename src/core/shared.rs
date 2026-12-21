@@ -36,6 +36,7 @@ pub mod large_doc;
 pub mod large_draw;
 pub mod note;
 pub mod notes_repo;
+pub mod own_text;
 pub mod saved_tabs;
 pub mod session;
 pub mod settings;
