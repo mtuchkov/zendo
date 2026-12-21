@@ -2,8 +2,9 @@
 //! runtime (COMP-5, COMP-6), and the lane and the part of the step where it goes.
 use super::loads;
 use crate::core::shared::Visible;
+use crate::core::shared::large_doc::Part;
 use crate::core::{
-    app, conflicts, editor, find, library, shared as core_shared, tabs, tree, work, writes,
+    app, conflicts, editor, find, large, library, shared as core_shared, tabs, tree, work, writes,
 };
 use std::path::Path;
 
@@ -30,6 +31,8 @@ pub enum Cmd {
     /// A command of the library: a load, an open, a look, a hash, the folders of a question, the
     /// changes of a worktree (ADR 0008).
     Library(library::Cmd),
+    /// A scan, a read or a save of a large document, off the loop (A6b draft, DOC-28, DOC-31).
+    Large(large::Cmd),
 }
 
 impl Cmd {
@@ -58,6 +61,12 @@ impl Cmd {
         matches!(self, Cmd::Conflicts(cmd) if cmd.path().is_some())
     }
 
+    /// The order of a command of the large documents among the commands of its kind counts: the
+    /// save of the edits goes in order with the writes of the documents (WRITE-1).
+    pub fn large_in_order(&self) -> bool {
+        matches!(self, Cmd::Large(large::Cmd::Save { .. }))
+    }
+
     /// The order of a command of the library among the commands of its kind counts: a load of
     /// the documents (ADR 0009).
     pub fn library_in_order(&self) -> bool {
@@ -66,13 +75,23 @@ impl Cmd {
 
     /// The task and the ticket of a command of a child that a cancel names (TICKET-6, TICKET-7):
     /// the documents of a load and the marks of the tree, the file of the preview of find, the text
-    /// of the base of the delta, whose files the tabs of a session show.
+    /// of the base of the delta, whose files the tabs of a session show, the scan, a read or the
+    /// save of a large document.
     pub fn task(&self) -> Option<(app::Task, core_shared::Ticket)> {
         use crate::core::app::Task;
         match self {
             Cmd::Library(cmd) => cmd
                 .ticket()
                 .map(|(asked, ticket)| (loads::task_of(asked), ticket)),
+            Cmd::Large(large::Cmd::Index { doc, ticket, .. }) => {
+                Some((Task::Large(*doc, Part::Index), *ticket))
+            }
+            Cmd::Large(large::Cmd::Read {
+                doc, part, ticket, ..
+            }) => Some((Task::Large(*doc, *part), *ticket)),
+            Cmd::Large(large::Cmd::Save { doc, ticket, .. }) => {
+                Some((Task::Large(*doc, Part::Save), *ticket))
+            }
             Cmd::Find(find::Cmd::Preview { ticket, .. }) => Some((Task::Preview, *ticket)),
             Cmd::Work(work::Cmd::Read { ticket, .. }) => Some((Task::Head, *ticket)),
             Cmd::Tabs {

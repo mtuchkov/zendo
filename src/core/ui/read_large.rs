@@ -25,7 +25,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
         usize::from(col.width),
         query::focus(app) == Focus::Note && query::docs(app).writer().mode() != Mode::Write,
     );
-    let (rows, failed) = (&draw.rows, draw.failed);
+    let (rows, failed) = (&draw.rows, draw.failed.as_str());
     let writing = draw.caret.filter(|_| query::focus(app) == Focus::Note);
     let lines: Vec<Line> = rows
         .iter()
@@ -48,7 +48,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
 }
 
 /// The line of the screen for `row`, at most `width` columns wide.
-fn row_line(row: &Row<'_>, failed: &str, width: usize, t: &Theme) -> Line<'static> {
+fn row_line(row: &Row, failed: &str, width: usize, t: &Theme) -> Line<'static> {
     match row {
         Row::Text(text) => Line::raw(cut(text, width)),
         Row::Cut(text) => Line::from(vec![

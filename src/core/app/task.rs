@@ -53,10 +53,6 @@ impl Cmd {
                 ticket,
                 ..
             })) => Some((Task::Chip(*session), *ticket)),
-            Cmd::Large(command) => {
-                let (doc, part, ticket) = command.cancel_key();
-                Some((Task::Large(doc, part), ticket))
-            }
             _ => None,
         }
     }

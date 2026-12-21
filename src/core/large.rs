@@ -30,6 +30,7 @@ mod draft;
 mod editing;
 mod owner;
 mod place;
+mod queries;
 mod registry;
 mod steps;
 mod view;
@@ -115,7 +116,7 @@ impl Failure {
 
 /// What the owner of a large document asks the runtime: it answers with a `News`.
 #[derive(Clone, Debug)]
-pub enum LargeCmd {
+pub enum Cmd {
     /// Scan the file `path` once, as a stream, for its line index, its sums and its stamp; a file
     /// that only grew since the scan `known` is read from its old end, once the bytes `held` (of the
     /// windows, of the read that saw the last change, and of the spot) have their sums (A6W-20,
@@ -129,7 +130,7 @@ pub enum LargeCmd {
     Save { doc: u64, ticket: Ticket, path: PathBuf, draft: Box<Draft> },
 }
 
-/// The answer of a `LargeCmd`, with its document and ticket.
+/// The answer of a `Cmd`, with its document and ticket.
 #[derive(Debug)]
 pub enum News {
     /// `grown`: the scan extended the index of its `known` scan; `more`: the file grew while the
@@ -141,23 +142,13 @@ pub enum News {
     Saved { doc: u64, ticket: Ticket, path: PathBuf, answer: Result<Saved, String> },
 }
 
-impl LargeCmd {
-    /// The key of the command that a cancel names: the document, the part and the ticket; the
-    /// root makes the `Task` of it.
-    pub fn cancel_key(&self) -> (u64, Part, Ticket) {
-        match self {
-            LargeCmd::Index { doc, ticket, .. } => (*doc, Part::Index, *ticket),
-            LargeCmd::Read { doc, part, ticket, .. } => (*doc, *part, *ticket),
-            LargeCmd::Save { doc, ticket, .. } => (*doc, Part::Save, *ticket),
-        }
-    }
-
+impl Cmd {
     /// The answer of the command when it did not run to its end, with the words `error`.
     pub fn failed(self, error: String) -> News {
         match self {
-            LargeCmd::Index { doc, ticket, .. } => News::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
-            LargeCmd::Read { doc, part, ticket, read, .. } => News::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
-            LargeCmd::Save { doc, ticket, path, .. } => News::Saved { doc, ticket, path, answer: Err(error) },
+            Cmd::Index { doc, ticket, .. } => News::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
+            Cmd::Read { doc, part, ticket, read, .. } => News::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
+            Cmd::Save { doc, ticket, path, .. } => News::Saved { doc, ticket, path, answer: Err(error) },
         }
     }
 }
@@ -176,7 +167,7 @@ impl News {
 #[derive(Debug)]
 pub enum Out {
     /// A scan, a read or a save for the runtime.
-    Do(LargeCmd),
+    Do(Cmd),
     /// The request `ticket` of `part` of the document `doc` waits no more (TICKET-7).
     Cancel { doc: u64, part: Part, ticket: Ticket },
     /// Words for the status line.

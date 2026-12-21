@@ -7,7 +7,7 @@ use crate::core::app::{
     App, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, step as app_step, wake,
     write_large,
 };
-use crate::core::docs::large::{self, Failure, Saved, Scan, Stamp, Step};
+use crate::core::large::{self, Failure, Saved, Scan, Stamp, Step};
 use crate::core::{docs, editor, library, ui};
 use crate::testing;
 use crate::text::decor::Decor;
@@ -47,13 +47,13 @@ fn typed(app: &mut App, words: &str) -> Vec<Cmd> {
 }
 
 /// The commands of large documents among `cmds`, without the ones that a cancel among them ends.
-fn asks(cmds: &[Cmd]) -> Vec<large::LargeCmd> {
-    let cancelled = |ask: &large::LargeCmd| {
-        cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::Large(ask.clone()).task() == Some((*task, *ticket))))
+fn asks(cmds: &[Cmd]) -> Vec<large::Cmd> {
+    let cancelled = |ask: &large::Cmd| {
+        cmds.iter().any(|cmd| matches!(cmd, Cmd::Safe(SafeCmd::Cancel(task, ticket)) if Cmd::docs(ask.clone()).task() == Some((*task, *ticket))))
     };
     cmds.iter()
         .filter_map(|cmd| {
-            if let Cmd::Large(ask) = cmd {
+            if let Cmd::Docs(docs::Cmd::Large(ask)) = cmd {
                 Some(ask.clone())
             } else {
                 None
@@ -85,16 +85,16 @@ fn scan_of(text: &str) -> Scan {
 
 /// The answer of the runtime to the scan or the read `ask` for the file that holds `text`; none
 /// for a save.
-fn answer(ask: &large::LargeCmd, text: &str) -> Option<Msg> {
+fn answer(ask: &large::Cmd, text: &str) -> Option<Msg> {
     Some(to_docs(match ask.clone() {
-        large::LargeCmd::Index { doc, ticket, .. } => large::News::Indexed {
+        large::Cmd::Index { doc, ticket, .. } => large::News::Indexed {
             doc,
             ticket,
             answer: Ok(Box::new(scan_of(text))),
             grown: false,
             more: false,
         },
-        large::LargeCmd::Read {
+        large::Cmd::Read {
             doc,
             part,
             ticket,
@@ -113,12 +113,12 @@ fn answer(ask: &large::LargeCmd, text: &str) -> Option<Msg> {
                 grown: false,
             }
         }
-        large::LargeCmd::Save { .. } => return None,
+        large::Cmd::Save { .. } => return None,
     }))
 }
 
 /// Answers each scan and read of `asks`, and of the answers, until none is left.
-fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large::LargeCmd>) {
+fn answer_all(app: &mut App, text: &str, mut asks_now: Vec<large::Cmd>) {
     while let Some(ask) = asks_now.pop() {
         if let Some(msg) = answer(&ask, text) {
             asks_now.extend(asks(&step(app, msg)));
@@ -192,12 +192,12 @@ fn flash(app: &App) -> String {
 
 /// The one save among `cmds`: its draft applied to `text`, and the answer that it wrote.
 fn save_of(cmds: &[Cmd], text: &str) -> (String, large::News) {
-    let saves: Vec<large::LargeCmd> = asks(cmds)
+    let saves: Vec<large::Cmd> = asks(cmds)
         .into_iter()
-        .filter(|ask| matches!(ask, large::LargeCmd::Save { .. }))
+        .filter(|ask| matches!(ask, large::Cmd::Save { .. }))
         .collect();
     let [
-        large::LargeCmd::Save {
+        large::Cmd::Save {
             doc,
             ticket,
             path,
@@ -288,7 +288,7 @@ fn a_written_save_scans_the_file_again_and_the_view_keeps_its_lines() {
     let (saved, written) = save_of(&key(&mut app, KeyCode::Esc), &text);
     let scan = asks(&step(&mut app, to_docs(written)));
     assert!(
-        matches!(&scan[..], [large::LargeCmd::Index { .. }]),
+        matches!(&scan[..], [large::Cmd::Index { .. }]),
         "a scan: {scan:?}"
     );
     let reads = asks(&step(&mut app, answer(&scan[0], &saved).unwrap()));
@@ -434,7 +434,7 @@ fn undo_and_redo_work_on_the_edits() {
 // backup shows with the bytes of the two files, not their text.
 #[test]
 fn a_waiting_backup_asks_its_question_without_the_texts() {
-    use crate::core::docs::large::{Sized, Waiting};
+    use crate::core::large::{Sized, Waiting};
     let text = text(20_000);
     let mut app = writing(&text);
     typed(&mut app, "x");
@@ -522,7 +522,7 @@ fn the_autosave_saves_the_edits_after_a_pause() {
     assert!(
         app_step::update(&mut app, Msg::Tick, later)
             .iter()
-            .all(|cmd| !matches!(cmd, Cmd::Large(large::LargeCmd::Save { .. })))
+            .all(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Large(large::Cmd::Save { .. }))))
     );
 }
 
@@ -552,21 +552,28 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
     cmds
 }
 
+/// The document of the ask `ask`.
+pub(super) fn doc_of(ask: &large::Cmd) -> u64 {
+    match ask {
+        large::Cmd::Index { doc, .. }
+        | large::Cmd::Read { doc, .. }
+        | large::Cmd::Save { doc, .. } => *doc,
+    }
+}
+
 /// The asks among `asks` for the document `doc`.
-fn of(doc: u64, asks: Vec<large::LargeCmd>) -> Vec<large::LargeCmd> {
-    asks.into_iter()
-        .filter(|ask| ask.cancel_key().0 == doc)
-        .collect()
+fn of(doc: u64, asks: Vec<large::Cmd>) -> Vec<large::Cmd> {
+    asks.into_iter().filter(|ask| doc_of(ask) == doc).collect()
 }
 
 /// Answers the scans and reads of the document `doc` among `asks`, and of their answers, with
 /// `text`; the commands of the saves that they ask for.
-fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<large::LargeCmd>) -> Vec<Cmd> {
+fn answer_doc(app: &mut App, doc: u64, text: &str, asks_now: Vec<large::Cmd>) -> Vec<Cmd> {
     let (mut queue, mut saves) = (of(doc, asks_now), Vec::new());
     while let Some(ask) = queue.pop() {
         match answer(&ask, text) {
             Some(msg) => queue.extend(of(doc, asks(&step(app, msg)))),
-            None => saves.push(Cmd::Large(ask)),
+            None => saves.push(Cmd::docs(ask)),
         }
     }
     saves
@@ -601,7 +608,7 @@ fn the_edits_typed_during_a_save_are_saved_after_the_document_closes() {
     assert!(
         of(doc, asks(&open_other(&mut app)))
             .iter()
-            .all(|ask| !matches!(ask, large::LargeCmd::Save { .. })),
+            .all(|ask| !matches!(ask, large::Cmd::Save { .. })),
         "one save runs"
     );
     assert!(
@@ -648,15 +655,10 @@ fn a_change_after_the_write_is_a_conflict_with_its_message() {
 
 /// Answers each scan of the document `doc` among `asks`, and among the asks of the answers, with
 /// `failure`; the commands of the answers.
-fn fail_scans(
-    app: &mut App,
-    doc: u64,
-    failure: &Failure,
-    asks_now: Vec<large::LargeCmd>,
-) -> Vec<Cmd> {
+fn fail_scans(app: &mut App, doc: u64, failure: &Failure, asks_now: Vec<large::Cmd>) -> Vec<Cmd> {
     let (mut queue, mut all) = (of(doc, asks_now), Vec::new());
     while let Some(ask) = queue.pop() {
-        let large::LargeCmd::Index { doc, ticket, .. } = ask else {
+        let large::Cmd::Index { doc, ticket, .. } = ask else {
             continue;
         };
         let cmds = step(
@@ -974,7 +976,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
         }),
     ));
     let [
-        large::LargeCmd::Index {
+        large::Cmd::Index {
             doc,
             ticket: scanning,
             ..

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 
 use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
-use crate::core::docs::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
+use crate::core::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
 use crate::text::windows::LineIndex;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::testing;
@@ -75,7 +75,7 @@ struct World {
     app: App,
     clock: Instant,
     disk: BTreeMap<PathBuf, String>,
-    pending: Vec<large::LargeCmd>,
+    pending: Vec<large::Cmd>,
     /// The messages of the status line, with the number of the event when each showed, and
     /// whether zendo stayed open after it, so that the user saw it.
     said: Vec<(usize, String, bool)>,
@@ -123,8 +123,8 @@ impl World {
     fn take(&mut self, cmds: Vec<Cmd>) {
         for cmd in cmds {
             match cmd {
-                Cmd::Safe(SafeCmd::Cancel(task, ticket)) => self.pending.retain(|ask| Cmd::Large(ask.clone()).task() != Some((task, ticket))),
-                Cmd::Large(ask) => self.pending.push(ask),
+                Cmd::Safe(SafeCmd::Cancel(task, ticket)) => self.pending.retain(|ask| Cmd::docs(ask.clone()).task() != Some((task, ticket))),
+                Cmd::Docs(docs::Cmd::Large(ask)) => self.pending.push(ask),
                 Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, .. })) => self.msg(Msg::docs(library::News::LargeOpened { ticket, path, budget: BUDGET })),
                 _ => {}
             }
@@ -146,7 +146,7 @@ impl World {
         self.app.focus = Focus::Note;
         let Some(doc) = self.app.docs.large_view().map(large::View::doc) else { return };
         let mut answers = 0;
-        while let Some(at) = self.pending.iter().position(|ask| ask.cancel_key().0 == doc).filter(|_| answers < 100) {
+        while let Some(at) = self.pending.iter().position(|ask| super::tests::doc_of(ask) == doc).filter(|_| answers < 100) {
             self.answer(at, 0);
             answers += 1;
         }
@@ -231,7 +231,7 @@ impl World {
         }
         let ask = self.pending.remove(at % self.pending.len());
         let msg = match ask {
-            large::LargeCmd::Index { doc, ticket, path, .. } => {
+            large::Cmd::Index { doc, ticket, path, .. } => {
                 let answer = match how {
                     1 => Err(Failure::Failed("no file".into())),
                     2 => Err(Failure::Changed),
@@ -239,7 +239,7 @@ impl World {
                 };
                 large::News::Indexed { doc, ticket, answer, grown: false, more: false }
             }
-            large::LargeCmd::Read { doc, part, ticket, path, read, check } => {
+            large::Cmd::Read { doc, part, ticket, path, read, check } => {
                 let text = &self.disk[&path];
                 let sums = scan_of(text).sums;
                 let same = check.stamp.len == text.len() as u64 && check.sums.iter().enumerate().all(|(n, sum)| sums.get(check.first as usize + n) == Some(sum));
@@ -247,7 +247,7 @@ impl World {
                 let answer = if how == 1 { Err(Failure::Failed("no read".into())) } else if same { Ok(bytes()) } else { Err(Failure::Changed) };
                 large::News::Read { doc, part, ticket, read, answer, grown: false }
             }
-            large::LargeCmd::Save { doc, ticket, path, draft } => {
+            large::Cmd::Save { doc, ticket, path, draft } => {
                 let answer = self.save(&path, &draft, how);
                 large::News::Saved { doc, ticket, path, answer }
             }
@@ -286,7 +286,7 @@ impl World {
             return;
         }
         let done = cli::writes_done(&self.app);
-        let open = self.pending.iter().any(|ask| matches!(ask, large::LargeCmd::Save { .. } | large::LargeCmd::Index { .. }));
+        let open = self.pending.iter().any(|ask| matches!(ask, large::Cmd::Save { .. } | large::Cmd::Index { .. }));
         assert!(done || open, "the exit waits for no request: {:?}", self.pending);
         if done {
             self.exited = true;

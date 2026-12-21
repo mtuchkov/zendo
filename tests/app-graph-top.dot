@@ -25,6 +25,7 @@ digraph app_top {
   "core/images" [label="core/images"];
   "core/jobs" [label="core/jobs"];
   "core/key_seq" [label="core/key_seq"];
+  "core/large" [label="core/large"];
   "core/library" [label="core/library"];
   "core/link" [label="core/link"];
   "core/link_open" [label="core/link_open"];
@@ -104,15 +105,16 @@ digraph app_top {
   "core/docs" -> "core/conflicts" [label="12"];
   "core/docs" -> "core/editor" [label="17"];
   "core/docs" -> "core/find" [label="10"];
+  "core/docs" -> "core/large" [label="6"];
   "core/docs" -> "core/library" [label="20"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="45"];
+  "core/docs" -> "core/shared" [label="22"];
   "core/docs" -> "core/tabs" [label="8"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
-  "core/docs" -> "text" [label="28"];
+  "core/docs" -> "text" [label="7"];
   "core/editor" -> "core/root" [label="2"];
   "core/editor" -> "core/shared" [label="7"];
   "core/editor" -> "text" [label="33"];
@@ -125,6 +127,8 @@ digraph app_top {
   "core/jobs" -> "core/root" [label="3"];
   "core/jobs" -> "core/shared" [label="2"];
   "core/key_seq" -> "keys" [label="10"];
+  "core/large" -> "core/shared" [label="25"];
+  "core/large" -> "text" [label="21"];
   "core/library" -> "core/shared" [label="56"];
   "core/library" -> "text" [label="11"];
   "core/link" -> "core/shared" [label="12"];
@@ -151,7 +155,7 @@ digraph app_top {
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="160"];
+  "core/root" -> "core/docs" [label="155"];
   "core/root" -> "core/editor" [label="276"];
   "core/root" -> "core/ending" [label="7"];
   "core/root" -> "core/find" [label="11"];
@@ -160,6 +164,7 @@ digraph app_top {
   "core/root" -> "core/hold" [label="7"];
   "core/root" -> "core/jobs" [label="20"];
   "core/root" -> "core/key_seq" [label="6"];
+  "core/root" -> "core/large" [label="2"];
   "core/root" -> "core/library" [label="48"];
   "core/root" -> "core/link" [label="18"];
   "core/root" -> "core/link_open" [label="11"];
@@ -249,12 +254,13 @@ digraph app_top {
   "runtime" -> "core/codex_trust" [label="4"];
   "runtime" -> "core/conflicts" [label="9"];
   "runtime" -> "core/copies" [label="6"];
-  "runtime" -> "core/docs" [label="32"];
+  "runtime" -> "core/docs" [label="16"];
   "runtime" -> "core/editor" [label="5"];
   "runtime" -> "core/ending" [label="3"];
   "runtime" -> "core/find" [label="7"];
   "runtime" -> "core/fonts" [label="4"];
   "runtime" -> "core/jobs" [label="2"];
+  "runtime" -> "core/large" [label="16"];
   "runtime" -> "core/library" [label="10"];
   "runtime" -> "core/link" [label="8"];
   "runtime" -> "core/link_open" [label="6"];

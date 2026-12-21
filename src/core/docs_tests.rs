@@ -331,27 +331,27 @@ fn a_new_load_cancels_the_load_that_waits() {
 // turns it into its commands.
 #[test]
 fn the_group_passes_up_what_the_large_documents_tell() {
-    use crate::core::docs::large;
+    use crate::core::large;
     let shape = windows::Shape { budget: 1024, margin: 4 };
     let mut d = Docs::default();
     let open = d.update(Msg::Large(large::Msg::Open { path: "/r/big.md".into(), shape }), testing::now());
-    let [Out::Large(large::Out::Do(large::LargeCmd::Index { doc, ticket, .. }))] = &open[..] else { panic!("one scan: {open:?}") };
+    let [Out::Do(super::Cmd::Large(large::Cmd::Index { doc, ticket, .. }))] = &open[..] else { panic!("one scan: {open:?}") };
     let mut index = LineIndex::new(64);
     index.push("line\n".repeat(7).as_bytes());
     let answer = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
     let reads = d.update(Msg::News(News::Large(answer)), testing::now());
-    assert!(reads.iter().any(|out| matches!(out, Out::Large(large::Out::Do(large::LargeCmd::Read { .. })))), "the news reaches the owner of the document: {reads:?}");
+    assert!(reads.iter().any(|out| matches!(out, Out::Do(super::Cmd::Large(large::Cmd::Read { .. })))), "the news reaches the owner of the document: {reads:?}");
     let closed = d.update(Msg::Large(large::Msg::Close(*doc)), testing::now());
-    assert!(closed.iter().all(|out| matches!(out, Out::Large(large::Out::Cancel { doc: at, .. }) if at == doc)) && !closed.is_empty(), "{closed:?}");
+    assert!(closed.iter().all(|out| matches!(out, Out::Cancel { task: app::Task::Large(at, _), .. } if at == doc)) && !closed.is_empty(), "{closed:?}");
 }
 
 /// A group with a large document that a save runs for: the document, its save and its path.
 fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf) {
-    use crate::core::docs::large::{self, LargeCmd};
+    use crate::core::large;
     let (mut d, path) = (Docs::default(), PathBuf::from("/r/big.md"));
     let shape = windows::Shape { budget: 1024, margin: 4 };
     let view = d.update(Msg::Large(large::Msg::View { path: path.clone(), shape, height: 10 }), at);
-    let [Out::Large(large::Out::Do(LargeCmd::Index { doc, ticket, .. }))] = &view[..] else { panic!("one scan: {view:?}") };
+    let [Out::Do(super::Cmd::Large(large::Cmd::Index { doc, ticket, .. }))] = &view[..] else { panic!("one scan: {view:?}") };
     let mut index = LineIndex::new(64);
     index.push("line\n".repeat(7).as_bytes());
     let scanned = large::News::Indexed { doc: *doc, ticket: *ticket, answer: Ok(Box::new(large::Scan { index, ..large::Scan::default() })), grown: false, more: false };
@@ -359,7 +359,7 @@ fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf
     // The runtime reads each window from the file that the scan saw.
     let file = "line\n".repeat(7);
     for out in reads {
-        if let Out::Large(large::Out::Do(LargeCmd::Read { doc, part, ticket, read, .. })) = out {
+        if let Out::Do(super::Cmd::Large(large::Cmd::Read { doc, part, ticket, read, .. })) = out {
             let bytes = file.as_bytes()[read.bytes.start as usize..(read.bytes.end as usize).min(file.len())].to_vec();
             d.update(Msg::News(News::Large(large::News::Read { doc, part, ticket, read, answer: Ok(bytes), grown: false })), at);
         }
@@ -368,13 +368,13 @@ fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf
     write(&mut d, large::Step::Start);
     write(&mut d, large::Step::Edit(large::Edit::Type('x')));
     let saving = write(&mut d, large::Step::Save);
-    let [Out::Large(large::Out::Do(LargeCmd::Save { doc, ticket, .. }))] = &saving[..] else { panic!("one save: {saving:?}") };
+    let [Out::Do(super::Cmd::Large(large::Cmd::Save { doc, ticket, .. }))] = &saving[..] else { panic!("one save: {saving:?}") };
     (d, *doc, *ticket, path)
 }
 
 /// The answer of the save `ticket` of `doc` that met a backup that waits.
 fn backup_waits_answer(doc: u64, ticket: core_shared::Ticket, path: &Path) -> Msg {
-    use crate::core::docs::large::{self, Saved, Sized, Waiting};
+    use crate::core::large::{self, Saved, Sized, Waiting};
     let sized = |len| Some(Sized { len, hash: BaseHash::of("x") });
     let waiting = Waiting { path: path.into(), backup: "/r/big.md~~".into(), file: sized(35), kept: sized(40) };
     Msg::News(News::Large(large::News::Saved { doc, ticket, path: path.into(), answer: Ok(Saved::Waits(waiting)) }))
@@ -382,15 +382,13 @@ fn backup_waits_answer(doc: u64, ticket: core_shared::Ticket, path: &Path) -> Ms
 
 // COMP-3, COMP-9, WRITE-26: a save of a large document that meets a backup that waits is told by
 // the large documents as their out-message; the group, the nearest common parent of the large
-// documents and of the backups, gives it to the backups, which show its question. The group tells
-// the root nothing of the backup, and no step of the root is needed.
+// documents and of the backups, gives it to the backups, which show its question. The group has
+// no out-message that carries the backup to the root, and no step of the root is needed.
 #[test]
 fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() {
-    use crate::core::docs::large;
     let at = testing::now();
     let (mut d, doc, ticket, path) = saving_large(at);
     let outs = d.update(backup_waits_answer(doc, ticket, &path), at);
-    assert!(outs.iter().all(|out| !matches!(out, Out::Large(large::Out::Backup(_)))), "the group keeps the backup: {outs:?}");
     assert!(d.backup_holds(&path), "the backups wait for the choice of the user: {outs:?}");
 }
 
@@ -399,7 +397,7 @@ fn a_backup_that_a_large_document_found_goes_to_the_backups_through_the_group() 
 // show too (the same as when the root gave the backup).
 #[test]
 fn a_backup_of_a_save_that_answers_after_its_document_closed_still_goes_to_the_backups() {
-    use crate::core::docs::large;
+    use crate::core::large;
     let at = testing::now();
     let (mut d, doc, ticket, path) = saving_large(at);
     d.update(Msg::Large(large::Msg::Close(doc)), at);
@@ -787,7 +785,7 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
 // document) closes with its owner at the next fit, by the group, not by the root.
 #[test]
 fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
-    use crate::core::docs::large;
+    use crate::core::large;
     let shape = windows::Shape { budget: 1024, margin: 4 };
     let mut d = Docs::default();
     d.update(Msg::Large(large::Msg::View { path: "/r/big.md".into(), shape, height: 10 }), testing::now());

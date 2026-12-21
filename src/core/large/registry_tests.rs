@@ -1,5 +1,5 @@
 use super::{LargeDocs, Msg, News, Out, Shape, Step};
-use crate::core::docs::large::{LargeCmd, Part, Scan};
+use crate::core::large::{Cmd, Part, Scan};
 use crate::text::windows::LineIndex;
 
 const SHAPE: Shape = Shape {
@@ -8,10 +8,10 @@ const SHAPE: Shape = Shape {
 };
 
 /// The scan that `outs` asks for.
-fn scan_in(outs: &[Out]) -> LargeCmd {
+fn scan_in(outs: &[Out]) -> Cmd {
     outs.iter()
         .find_map(|out| {
-            if let Out::Do(ask @ LargeCmd::Index { .. }) = out {
+            if let Out::Do(ask @ Cmd::Index { .. }) = out {
                 Some(ask.clone())
             } else {
                 None
@@ -21,8 +21,8 @@ fn scan_in(outs: &[Out]) -> LargeCmd {
 }
 
 /// The good answer to the scan `ask` of a file of `lines` lines.
-fn indexed(ask: &LargeCmd, lines: usize) -> News {
-    let LargeCmd::Index { doc, ticket, .. } = ask.clone() else {
+fn indexed(ask: &Cmd, lines: usize) -> News {
+    let Cmd::Index { doc, ticket, .. } = ask.clone() else {
         panic!("not a scan: {ask:?}")
     };
     let mut index = LineIndex::new(64);
@@ -90,7 +90,7 @@ fn the_large_documents_ask_with_their_own_out_messages() {
         path: "/docs/a.md".into(),
         shape: SHAPE,
     });
-    let [Out::Do(LargeCmd::Index { doc, ticket, .. })] = &open[..] else {
+    let [Out::Do(Cmd::Index { doc, ticket, .. })] = &open[..] else {
         panic!("one scan: {open:?}")
     };
     let closed = docs.update(Msg::Close(*doc));

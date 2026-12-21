@@ -1,5 +1,5 @@
 use super::{Op, Scan, Told, Writing, Written};
-use crate::core::docs::large::Stamp;
+use crate::core::large::Stamp;
 use crate::text::windows::LineIndex;
 
 fn scan_of(text: &str) -> Scan {

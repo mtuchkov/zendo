@@ -62,7 +62,7 @@ pub struct LargeDocs {
 
 impl LargeDocs {
     /// Opens the document at `path`: its number, and the command of its scan.
-    pub fn open(&mut self, path: PathBuf, shape: Shape) -> (u64, Vec<Out>) {
+    pub(super) fn open(&mut self, path: PathBuf, shape: Shape) -> (u64, Vec<Out>) {
         let doc = self.next;
         self.next += 1;
         let (owner, cmds) = Large::open(doc, path, shape);
@@ -75,22 +75,22 @@ impl LargeDocs {
     }
 
     /// The view of the document `doc` shows `view`.
-    pub fn show(&mut self, doc: u64, view: Range<usize>) -> Vec<Out> {
+    pub(super) fn show(&mut self, doc: u64, view: Range<usize>) -> Vec<Out> {
         self.owners.get_mut(&doc).map(|owner| owner.show(view)).unwrap_or_default()
     }
 
     /// The view of the document `doc` will show `lines` soon: read them ahead.
-    pub fn ahead(&mut self, doc: u64, lines: Range<usize>) -> Vec<Out> {
+    pub(super) fn ahead(&mut self, doc: u64, lines: Range<usize>) -> Vec<Out> {
         self.owners.get_mut(&doc).map(|owner| owner.ahead(lines)).unwrap_or_default()
     }
 
     /// The document `doc` closes: its owner goes, and the requests that wait are cancelled.
-    pub fn close(&mut self, doc: u64) -> Vec<Out> {
+    pub(super) fn close(&mut self, doc: u64) -> Vec<Out> {
         self.owners.remove(&doc).map(|mut owner| owner.close()).unwrap_or_default()
     }
 
     /// The file of the document `doc` changed on disk: it is scanned again (A6W-31).
-    pub fn touched(&mut self, doc: u64) -> Vec<Out> {
+    pub(super) fn touched(&mut self, doc: u64) -> Vec<Out> {
         self.owners.get_mut(&doc).map(Large::touched).unwrap_or_default()
     }
 
@@ -125,19 +125,19 @@ impl LargeDocs {
         self.view.as_ref()
     }
 
-    /// What the screen draws of the view in `height` lines: the rows from its top, the line of its
-    /// cursor, the words of the last failure of its owner, and the caret of write mode.
-    pub fn draw(&self, height: usize) -> Option<Draw<'_>> {
-        let view = self.view.as_ref()?;
-        let owner = self.owners.get(&view.doc())?;
+    /// What the screen draws of the view in `height` lines, as plain data (VIEW-1): the rows from
+    /// its top, the line of its cursor, the words of the last failure of its owner, and the caret
+    /// of write mode; no rows while no view shows.
+    pub fn draw(&self, height: usize) -> Draw {
+        let Some((view, owner)) = self.view.as_ref().and_then(|view| Some((view, self.owners.get(&view.doc())?))) else { return Draw::default() };
         let rows = owner.rows(view.top()..view.top() + height);
         let caret = owner.writing().filter(|writing| writing.on()).map(Writing::col);
-        Some(Draw { cursor: view.row().checked_sub(view.top()).filter(|at| *at < rows.len()), rows, failed: owner.failed().unwrap_or_default(), caret })
+        Draw { cursor: view.row().checked_sub(view.top()).filter(|at| *at < rows.len()), rows, failed: owner.failed().unwrap_or_default().to_string(), caret }
     }
 
     /// The rows of the `height` lines of the view from its top, with the words of the last
     /// failure of its owner.
-    pub fn rows(&self, height: usize) -> Option<(Vec<Row<'_>>, Option<&str>)> {
+    pub fn rows(&self, height: usize) -> Option<(Vec<Row>, Option<&str>)> {
         let view = self.view.as_ref()?;
         let owner = self.owners.get(&view.doc())?;
         Some((owner.rows(view.top()..view.top() + height), owner.failed()))

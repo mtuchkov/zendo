@@ -1,4 +1,4 @@
-use super::super::{Large, LargeCmd, News, Out, Scan, Stamp};
+use super::super::{Large, Cmd, News, Out, Scan, Stamp};
 use crate::text::windows::{LineIndex, Shape};
 use std::ops::Range;
 
@@ -19,15 +19,15 @@ fn scan_of(text: &str) -> Box<Scan> {
 }
 
 /// The one scan among `cmds`.
-fn scan_in(cmds: &[Out]) -> LargeCmd {
-    let found: Vec<LargeCmd> = cmds.iter().filter_map(|cmd| if let Out::Do(ask @ LargeCmd::Index { .. }) = cmd { Some(ask.clone()) } else { None }).collect();
+fn scan_in(cmds: &[Out]) -> Cmd {
+    let found: Vec<Cmd> = cmds.iter().filter_map(|cmd| if let Out::Do(ask @ Cmd::Index { .. }) = cmd { Some(ask.clone()) } else { None }).collect();
     assert_eq!(found.len(), 1, "one scan in {cmds:?}");
     found[0].clone()
 }
 
 /// The answer of `ask` for a file of `len` bytes; `grown` when it extends the scan before.
-fn indexed(ask: &LargeCmd, len: u64, grown: bool) -> News {
-    let LargeCmd::Index { doc, ticket, .. } = ask.clone() else { unreachable!() };
+fn indexed(ask: &Cmd, len: u64, grown: bool) -> News {
+    let Cmd::Index { doc, ticket, .. } = ask.clone() else { unreachable!() };
     News::Indexed { doc, ticket, answer: Ok(scan_of(&text(len))), grown, more: false }
 }
 
@@ -42,7 +42,7 @@ fn spots_of(start: u64, answers: &[(u64, bool)]) -> Vec<(u64, Range<u64>)> {
         .iter()
         .map(|&(next, grown)| {
             let scan = scan_in(&large.touched());
-            let LargeCmd::Index { held, known: Some(known), .. } = &scan else { panic!("a scan with the scan before: {scan:?}") };
+            let Cmd::Index { held, known: Some(known), .. } = &scan else { panic!("a scan with the scan before: {scan:?}") };
             assert_eq!((held.len(), known.stamp.len), (1, len), "{held:?}");
             let spot = (len, held[0].clone());
             len = next;

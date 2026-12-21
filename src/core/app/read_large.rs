@@ -5,7 +5,7 @@
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
 use crate::core::app::{App, Commands, Mode, Pass, files_apply, files_open, info, library, work};
-use crate::core::docs::large;
+use crate::core::large;
 use crate::core::shared::large_doc::Move;
 use crate::core::{docs, ui};
 use crate::keys::ReadAct;

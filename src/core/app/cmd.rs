@@ -1,7 +1,6 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
-use crate::core::docs::large::LargeCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
@@ -85,8 +84,6 @@ pub enum Cmd {
     Pointer(pointer::Cmd),
     /// Read the clipboard of the system for a paste into `into`.
     ReadClipboard { into: PasteInto },
-    /// A scan or a read of a byte range of a large document, off the loop (A6b draft).
-    Large(LargeCmd),
     /// One operation on a file of the repository; the answer gives the operation back.
     File(FileOp),
     /// Change one setting in the config file of the user; only its line changes (CMD-19).

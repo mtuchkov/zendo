@@ -12,8 +12,8 @@ use crate::atomic::{backup_of, disk};
 use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Focus, Msg, PointerMsg, step};
 use crate::core::conflicts::{Cmd as BackupCmd, Found, Side};
-use crate::core::docs::large::Scan;
 use crate::core::docs::{LibraryPlain, PlainMsg};
+use crate::core::large::Scan;
 use crate::core::shared::FileRequest;
 use crate::core::{conflicts, docs, library};
 use crate::runtime::perform::{Context, perform};
@@ -304,9 +304,10 @@ fn drive(app: &mut App, context: &Context, cmds: Vec<Cmd>) {
     let mut queue: VecDeque<Cmd> = cmds.into();
     while let Some(cmd) = queue.pop_front() {
         match cmd {
-            Cmd::Safe(SafeCmd::Cancel(task, ticket)) => queue
-                .retain(|cmd| !matches!(cmd, Cmd::Large(_)) || cmd.task() != Some((task, ticket))),
-            cmd @ (Cmd::Large(_)
+            Cmd::Safe(SafeCmd::Cancel(task, ticket)) => queue.retain(|cmd| {
+                !matches!(cmd, Cmd::Docs(docs::Cmd::Large(_))) || cmd.task() != Some((task, ticket))
+            }),
+            cmd @ (Cmd::Docs(docs::Cmd::Large(_))
             | Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { .. }))) => {
                 for msg in perform(cmd, context) {
                     queue.extend(step::update(app, msg, testing::now()));

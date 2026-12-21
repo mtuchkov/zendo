@@ -200,7 +200,7 @@ fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
 /// A6b draft: the answers of the docs group go to their owners (A6W-26).
 fn docs_news(app: &mut App, cmds: &mut Commands, news: docs::News) {
     match news {
-        docs::News::Large(news) => write_large::answer(app, cmds, news),
+        news @ docs::News::Large(_) => write_large::answer(app, cmds, news),
         news @ docs::News::Tabs(_) => colors::whose_found(app, cmds, news),
         news @ docs::News::Writes(_) => files::writes_news(app, cmds, news),
         docs::News::Library(news) => files::library_news(app, cmds, news),

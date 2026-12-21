@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use super::write::{Op, Writing};
-use super::{LargeCmd, Edit, Out, Saved, Scan};
+use super::{Cmd, Edit, Out, Saved, Scan};
 use crate::text::windows::{Edits, Line, Piece};
 use crate::core::shared;
 use std::mem;
@@ -133,7 +133,7 @@ impl super::Large {
     pub(super) fn save(&mut self) -> Vec<Out> {
         let (doc, path) = (self.doc, self.path.clone());
         let Some((ticket, draft)) = self.writing.as_mut().and_then(Writing::start_save) else { return Vec::new() };
-        vec![Out::Do(LargeCmd::Save { doc, ticket, path, draft })]
+        vec![Out::Do(Cmd::Save { doc, ticket, path, draft })]
     }
 
     /// The answer of a save; `view`: the lines of the document that the view shows. A save that
@@ -149,7 +149,7 @@ impl super::Large {
         };
         let changed = told == Told::Changed;
         let snapshot: Vec<String> = self.rows(view.clone()).into_iter().map_while(|row| match row {
-            super::Row::Text(text) | super::Row::Cut(text) => Some(text.into_owned()),
+            super::Row::Text(text) | super::Row::Cut(text) => Some(text),
             _ => None,
         }).collect();
         let Some(writing) = self.writing.as_mut() else { return Vec::new() };

@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
-use super::{Check, LargeCmd, Out, Part, Row, Scan, Stamp};
+use super::{Check, Cmd, Out, Part, Row, Scan, Stamp};
 use crate::core::shared::Latest;
 use crate::text::windows::{Line, Read, Shape, Windows};
 
@@ -126,7 +126,7 @@ impl Large {
     /// after a failure, `touched` does (A6W-31). A new view keeps the row of changes, and lets a
     /// good read of any part end it, as the read that saw the last change may not be asked again
     /// (A6W-40): a file that changes at each read stops also while the view moves (A6W-52).
-    pub fn show(&mut self, view: Range<usize>) -> Vec<Out> {
+    pub(super) fn show(&mut self, view: Range<usize>) -> Vec<Out> {
         let view = self.file_view(view);
         if !self.stopped && self.view.as_ref() != Some(&view) {
             self.changed = None;
@@ -143,7 +143,7 @@ impl Large {
     /// the watch tells of the file faster than a scan ends (A6W-51). The reads that wait are
     /// cancelled by the scan, as it may give another index, whose windows a read of the old sums
     /// must not fill.
-    pub fn touched(&mut self) -> Vec<Out> {
+    pub(super) fn touched(&mut self) -> Vec<Out> {
         if self.scanned.is_waiting() {
             self.again = true;
             return Vec::new();
@@ -173,7 +173,7 @@ impl Large {
 
     /// The read of the lines `lines` ahead of the view, when no read ahead waits: its text goes
     /// into the ring only when it pushes out no window of the view (A6W-26).
-    pub fn ahead(&mut self, lines: Range<usize>) -> Vec<Out> {
+    pub(super) fn ahead(&mut self, lines: Range<usize>) -> Vec<Out> {
         let waits = self.reads[slot(Part::Ahead)].is_waiting();
         let Some(read) = self.ready().filter(|_| !waits).and_then(|scanned| scanned.windows.want(lines)) else { return Vec::new() };
         self.ask(Part::Ahead, read)
@@ -183,12 +183,12 @@ impl Large {
     /// loading, or failed after a failure, and a line past the end has no row. With the edits of
     /// write mode over the windows, the lines of the edited text; a line that the windows of the
     /// scan after a save do not hold yet shows as before the save.
-    pub fn rows(&self, view: Range<usize>) -> Vec<Row<'_>> {
+    pub fn rows(&self, view: Range<usize>) -> Vec<Row> {
         let missing = if self.failed.is_some() { Row::Failed } else { Row::Loading };
         let Some(scanned) = self.kept() else { return view.map(|_| missing.clone()).collect() };
         let row = |line| match line {
-            Line::Held(text) => Some(Row::Text(text)),
-            Line::Cut(text) => Some(Row::Cut(text)),
+            Line::Held(text) => Some(Row::Text(text.into_owned())),
+            Line::Cut(text) => Some(Row::Cut(text.into_owned())),
             Line::NotRead => Some(missing.clone()),
             Line::Past => None,
         };
@@ -215,7 +215,7 @@ impl Large {
     }
 
     /// The document closes: the tasks of its requests that wait are cancelled (TICKET-7).
-    pub fn close(&mut self) -> Vec<Out> {
+    pub(super) fn close(&mut self) -> Vec<Out> {
         let mut cmds = self.cancel_reads();
         cmds.extend(Out::cancel(self.doc, Part::Index, self.scanned.cancel()));
         cmds
@@ -234,7 +234,7 @@ impl Large {
         let (ticket, old) = self.scanned.start();
         self.scans += 1;
         cmds.extend(Out::cancel(self.doc, Part::Index, old));
-        cmds.push(Out::Do(LargeCmd::Index { doc: self.doc, ticket, path: self.path.clone(), known, held }));
+        cmds.push(Out::Do(Cmd::Index { doc: self.doc, ticket, path: self.path.clone(), known, held }));
         cmds
     }
 
@@ -261,7 +261,7 @@ impl Large {
         let (ticket, old) = self.reads[slot(part)].start();
         self.asked[slot(part)] = Some(read.clone());
         let cancel = Out::cancel(self.doc, part, old);
-        cancel.into_iter().chain([Out::Do(LargeCmd::Read { doc: self.doc, part, ticket, path: self.path.clone(), read, check })]).collect()
+        cancel.into_iter().chain([Out::Do(Cmd::Read { doc: self.doc, part, ticket, path: self.path.clone(), read, check })]).collect()
     }
 
     /// The read of the place for the view; once no read waits, the scan of a touch that waited

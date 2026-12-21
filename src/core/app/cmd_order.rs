@@ -1,6 +1,5 @@
 //! Which commands keep their order among the commands of their kind.
 use super::{Cmd, SafeCmd};
-use crate::core::docs::large::LargeCmd;
 use crate::core::{agent, chat_input, docs, fonts, link_open, rekey};
 
 impl Cmd {
@@ -21,14 +20,13 @@ impl Cmd {
             | Cmd::Rekey {
                 ask: rekey::Cmd::Write { .. },
                 ..
-            }
-            | Cmd::Large(LargeCmd::Save { .. }) => true,
+            } => true,
+            Cmd::Docs(cmd @ docs::Cmd::Large(_)) => cmd.large_in_order(),
             // A walk of a large repository or git must not hold a write (ADR 0009).
             Cmd::Docs(docs::Cmd::Editor(_))
             | Cmd::Read { .. }
             | Cmd::Agent(agent::Cmd::Jobs(_))
             | Cmd::Agent(agent::Cmd::ChatInput(chat_input::Cmd::OpenChip { .. }))
-            | Cmd::Large(_)
             | Cmd::Docs(docs::Cmd::Tabs { .. }) => false,
             Cmd::Docs(docs::Cmd::Find(_))
             | Cmd::Highlight(_)

@@ -7,7 +7,7 @@ impl super::Large {
     /// The document opens again while it shows: the file is scanned again, from the windows that
     /// the owner keeps, and the place of the open waits for that scan, also when a scan that
     /// started before the open still runs.
-    pub fn reopen(&mut self) -> Vec<Out> {
+    pub(super) fn reopen(&mut self) -> Vec<Out> {
         self.wanted = self.scans + 1;
         self.touched()
     }
