@@ -1,11 +1,12 @@
 //! The scopes of the names of a function (issue #254): a name that a pattern, a closure or a
 //! `for` loop binds hides a parameter and a bound name of the same spelling until its scope ends,
-//! and a name that a `let` binds to another name or to a struct expression takes what the graph
-//! knows of it.
+//! and a name that a `let`, an arm or an `if let` binds to another name or to a struct expression
+//! takes what the graph knows of it.
 
 use std::collections::BTreeMap;
 
 use super::bindings::Name;
+use super::edges::foreign;
 use super::nodes::Kind;
 use super::reads::{Reads, bare};
 
@@ -30,16 +31,18 @@ impl Reads<'_> {
         )
     }
 
-    /// A name that a `let` binds to another name (`let b = &mut *b;`) takes what the graph knows
-    /// of that name; a name bound to a struct expression takes its struct, as a parameter of that
-    /// type does (#254). False when `pat` and `expr` are no such pair.
+    /// A name that a `let`, an arm or an `if let` binds to another name (`let b = &mut *b;`), also
+    /// under a type annotation, takes what the graph knows of that name; a name bound to a struct
+    /// expression takes its struct, as a parameter of that type does (#254). False when `pat` and
+    /// `expr` are no such pair.
     pub(super) fn alias(&mut self, pat: &syn::Pat, expr: Option<&syn::Expr>) -> bool {
-        let (syn::Pat::Ident(p), Some(expr)) = (pat, expr) else {
+        let (Some(p), Some(expr)) = (ident(pat), expr) else {
             return false;
         };
+        let foreign = |n: usize| foreign(self.index, self.models, self.module, n);
         let known = match bare(expr) {
             syn::Expr::Path(path) => path.path.get_ident().map(|n| self.known(&n.to_string())),
-            syn::Expr::Struct(s) => self.structure(&s.path).map(|n| (Some(n), false, None)),
+            syn::Expr::Struct(s) => self.structure(&s.path).map(|n| (Some(n), foreign(n), None)),
             _ => None,
         };
         let Some((param, foreign, bound)) = known.filter(|_| p.subpat.is_none()) else {
@@ -72,6 +75,15 @@ impl Reads<'_> {
         );
         visit(self);
         (self.bound, self.params, self.foreign) = outer;
+    }
+}
+
+/// The name of a pattern that is a name, also under a type annotation (`let b: &mut B = b;`).
+fn ident(pat: &syn::Pat) -> Option<&syn::PatIdent> {
+    match pat {
+        syn::Pat::Ident(p) => Some(p),
+        syn::Pat::Type(t) => ident(&t.pat),
+        _ => None,
     }
 }
 

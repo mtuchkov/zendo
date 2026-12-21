@@ -369,8 +369,7 @@ impl Builder<'_> {
 
     /// True if `node` is a model of a component of the core other than the one of `module`.
     fn foreign(&self, module: &[String], node: usize) -> bool {
-        let (here, there) = (of(module), of(&self.index.nodes[node].module));
-        self.models.contains(&node) && here.is_some() && there.is_some() && here != there
+        foreign(self.index, self.models, module, node)
     }
 
     /// The parameters of a function that are a name, each with the node of its type.
@@ -472,6 +471,13 @@ impl<'ast> Visit<'ast> for Locals {
         self.0.insert(pat.ident.to_string());
         visit::visit_pat_ident(self, pat);
     }
+}
+
+/// True if `node` is one of the `models` of a component of the core other than the one of
+/// `module`.
+pub fn foreign(index: &Index, models: &BTreeSet<usize>, module: &[String], node: usize) -> bool {
+    let (here, there) = (of(module), of(&index.nodes[node].module));
+    models.contains(&node) && here.is_some() && there.is_some() && here != there
 }
 
 /// The component of the core of `module`, without `shared`.

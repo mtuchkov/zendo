@@ -207,8 +207,9 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   `let x: T` annotates, the value of a function call, of a method call or of an `if`, and a block
   that does more than give a value: the reads through such a name give no edge. A `let` that binds
   the name of a parameter again to such a value hides the parameter
-  (`let out = numbered(threads, out);`); a `let` of another name or of a struct expression keeps
-  the type (`let b = &mut *b;`, `let v = T { ..*v };`). Bind the value with a `let`, a `match`
+  (`let out = numbered(threads, out);`). A `let`, an arm or an `if let` whose pattern is a bare
+  name keeps the type of another name or of a struct expression that it binds, also under a type
+  annotation (`let b = &mut *b;`, `let v = T { ..*v };`). Bind the value with a `let`, a `match`
   or an `if let` and a pattern of a known variant or struct, where the graph sees each read. A
   typed parameter makes only its field reads visible: a method call on it reads nothing unless its
   type is a model of another component (#254).

@@ -11,9 +11,11 @@
 //! binds by a pattern, the type that a `let x: T` annotates, the value of a function call, of a
 //! method call or of an `if`, and a block that does more than give a value. A name that a `let`
 //! binds again to such a value hides the outer name, a parameter too, and the reads through it
-//! give no edge (`let out = numbered(threads, out);`). A name that a `let` binds to another name
-//! takes what the graph knows of it, and a name bound to a struct expression has its struct, as a
-//! parameter of that type does (`scopes.rs`).
+//! give no edge (`let out = numbered(threads, out);`). A `let`, an arm or an `if let` whose
+//! pattern is a bare name, also under a type annotation, gives the name what the graph knows of
+//! another name that it binds, through `&`, `&mut`, `*` or parentheses, and the struct of a struct
+//! expression, as a parameter of that type does (`scopes.rs`). The value of `*d` is the value of
+//! `d`.
 
 use std::collections::BTreeMap;
 

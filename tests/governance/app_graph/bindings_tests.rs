@@ -97,7 +97,8 @@ fn an_untyped_name_hides_an_outer_name_and_a_parameter() {
 // name, also through `&`, `&mut`, `*` or parentheses, gives it what the graph knows of that name:
 // a model of another component that a parameter holds still reads. A `let` of a struct expression
 // gives the name its struct, as a parameter of that type does: a field read reads it, a method
-// call does not.
+// call does not, but on a model of another component. A type annotation changes neither, and a
+// tuple takes the type behind `*` of a bound name.
 #[test]
 fn a_name_bound_to_a_known_name_keeps_its_type() {
     let read = ["core::app::fn → core::b::B (reads)"];
@@ -105,6 +106,10 @@ fn a_name_bound_to_a_known_name_keeps_its_type() {
         "pub fn f(b: &mut crate::core::b::B) -> bool { let b = &mut *b; b.set() }\n",
         "pub fn f(b: &mut crate::core::b::B) -> bool { let b = b; b.set() }\n",
         "pub fn f(b: &mut crate::core::b::B) -> bool { let c = (b); c.set() }\n",
+        "pub fn f(b: &mut crate::core::b::B) -> bool {\n\
+         let b: &mut crate::core::b::B = &mut *b; b.set() }\n",
+        "pub fn f(b: &mut crate::core::b::B) -> bool {\n\
+         let mut b = crate::core::b::B { ..*b }; b.set() }\n",
     ];
     for code in aliases {
         let (foreign, _) = reads_in(&[("core::app", code)]);
@@ -114,6 +119,11 @@ fn a_name_bound_to_a_known_name_keeps_its_type() {
         "pub fn f(s: crate::text::Selection) -> usize { let t = &s; t.region + t.at(1) }\n",
         "pub fn f(s: crate::text::Selection) -> usize {\n\
          let s = &crate::text::Selection { ..s }; s.region + s.at(1) }\n",
+        "pub fn f(s: &crate::text::Selection) -> usize {\n\
+         let s: &crate::text::Selection = s; s.region + s.at(1) }\n",
+        "pub fn f(ask: crate::core::a::Cmd) -> usize {\n\
+         let crate::core::a::Cmd::Read(d) = &ask else { return 0 };\n\
+         let (s, _) = (*d, 0); s.region }\n",
     ];
     for code in codes {
         assert_eq!(
