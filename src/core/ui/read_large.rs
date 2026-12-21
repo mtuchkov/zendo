@@ -70,9 +70,14 @@ fn caret_line(text: &str, col: usize, width: usize, t: &Theme) -> Line<'static> 
         c if c.is_control() => 1,
         c => unicode_width::UnicodeWidthChar::width(*c).unwrap_or(0),
     };
+    // The caret fills the columns of its char, at least one: a wide char fills two.
+    let caret = chars
+        .get(col)
+        .filter(|c| !c.is_control())
+        .map_or(1, |c| wide(c).max(1));
     let mut used: usize = chars[..col].iter().map(wide).sum();
     let mut left = 0;
-    while used + 1 > width.max(1) && left < col {
+    while used + caret > width.max(1) && left < col {
         used -= wide(&chars[left]);
         left += 1;
     }
@@ -82,12 +87,7 @@ fn caret_line(text: &str, col: usize, width: usize, t: &Theme) -> Line<'static> 
         .map_or_else(|| " ".to_string(), char::to_string);
     let before: String = chars[left..col].iter().collect();
     let after: String = chars.get(col + 1..).unwrap_or_default().iter().collect();
-    let rest = width.saturating_sub(
-        used + chars
-            .get(col)
-            .filter(|c| !c.is_control())
-            .map_or(1, |c| wide(c).max(1)),
-    );
+    let rest = width.saturating_sub(used + caret);
     Line::from(vec![
         Span::raw(cut(&before, used)),
         Span::styled(at, Style::new().fg(t.bg).bg(t.fg)),

@@ -25,3 +25,11 @@ fn a_control_char_before_the_caret_fills_one_column() {
 fn a_caret_line_with_control_chars_scrolls_by_their_columns() {
     assert_eq!(shown("ab\x1bcd", 5, 4), " cd ");
 }
+
+// DOC-32: a wide char under the caret fills two columns: the caret line starts far enough to the
+// right that the caret and the chars before it fit, so the caret shows.
+#[test]
+fn a_wide_char_under_the_caret_fits_in_the_line() {
+    assert_eq!(shown("abc日", 3, 4), "bc日");
+    assert_eq!(shown("ab日", 2, 2), "日");
+}
