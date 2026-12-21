@@ -233,6 +233,27 @@ fn the_model_lays_the_rows_of_a_recap() {
     );
 }
 
+// VIEW-4 (S81-121), COMP-4: with the cache full, a batch whose earlier recap the model laid long ago
+// and whose later recap is new keeps the rows of both: the heads show each recap of the batch now.
+#[test]
+fn a_batch_keeps_the_rows_of_each_of_its_recaps() {
+    let mut w = Work::default();
+    let full = (0..super::RECAPS).map(|i| (format!("- {i}"), 40)).collect();
+    w.update(Msg::LayRecaps(full));
+    w.update(Msg::LayRecaps(vec![
+        ("- 0".into(), 40),
+        ("- new".into(), 40),
+    ]));
+    assert!(
+        w.recap_rows("- 0", 40).is_some() && w.recap_rows("- new", 40).is_some(),
+        "the rows of each recap of the batch are there"
+    );
+    assert!(
+        w.recap_rows("- 1", 40).is_none(),
+        "the oldest of the others goes"
+    );
+}
+
 // ASYNC-4, VIEW-4 (B4C-13): the lay of a recap in `update` highlights no line of its fences: its code
 // shows plain.
 #[test]

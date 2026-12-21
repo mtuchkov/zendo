@@ -246,9 +246,7 @@ impl Work {
             Msg::Follow(here) => return self.follow(here).map(Out::from),
             Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
             Msg::SyncVisit => return Some(Out::SyncVisit),
-            Msg::LayRecaps(recaps) => recaps
-                .iter()
-                .for_each(|(text, width)| self.lay_recap(text, *width)),
+            Msg::LayRecaps(recaps) => self.lay_recaps(&recaps),
             // The other messages are taken in `update` and `pane_update`.
             _ => {}
         }

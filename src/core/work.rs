@@ -120,9 +120,24 @@ impl Work {
         let rows = markdown::inked_light(&markdown::plain(text), width.saturating_sub(2)).lines;
         self.recaps.push((recap_key(text, width), rows));
         self.recaps_laid += 1;
-        if self.recaps.len() > RECAPS {
-            self.recaps.remove(0);
-        }
+    }
+
+    /// Lay the rows of each recap of `batch` that the model has none of, and then push out the
+    /// oldest rows past `RECAPS`, but none of the batch: the heads show each of them now (S81-121).
+    fn lay_recaps(&mut self, batch: &[(String, usize)]) {
+        batch
+            .iter()
+            .for_each(|(text, width)| self.lay_recap(text, *width));
+        let shown: Vec<u64> = batch
+            .iter()
+            .map(|(text, width)| recap_key(text, *width))
+            .collect();
+        let mut over = self.recaps.len().saturating_sub(RECAPS);
+        self.recaps.retain(|(key, _)| {
+            let goes = over > 0 && !shown.contains(key);
+            over -= usize::from(goes);
+            !goes
+        });
     }
 
     /// The recaps that the model laid so far.
