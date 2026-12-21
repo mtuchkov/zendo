@@ -4281,6 +4281,7 @@ digraph app {
   "atomic::lock::fn" -> "atomic::lock::ReadStep" [label="uses"];
   "atomic::lock::fn" -> "atomic::fn" [label="uses"];
   "atomic::lock::fn" -> "setup::config::paths::fn" [label="uses"];
+  "atomic::update::fn" -> "atomic::lock::fn" [label="uses"];
   "bin::zendo-mock-agent::tasks::fn" -> "bin::zendo-mock-agent::tasks::Script" [label="uses"];
   "bin::zendo-mock-agent::turn::fn" -> "bin::zendo-mock-agent::tasks::fn" [label="uses"];
   "bin::zendo-mock-lsp::main::fn" -> "bin::zendo-mock-lsp::main::Log" [label="uses"];
@@ -5082,6 +5083,8 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "core::nav::Out" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::read_plan::fn" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::code_nav::comments::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::code::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::link_ref::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "text::select::fn" [label="uses"];
@@ -5383,7 +5386,9 @@ digraph app {
   "core::app::decor_ask::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::decor_ask::fn" -> "core::find::view::View" [label="reads"];
   "core::app::decor_ask::fn" -> "core::shared::Focus" [label="uses"];
+  "core::app::decor_ask::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::decor_ask::fn" -> "core::ui::screen::Base" [label="uses"];
+  "core::app::decor_ask::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::decor_ask::fn" -> "text::decor::fn" [label="uses"];
   "core::app::decor_ask::fn" -> "text::decor::run::Highlight" [label="uses"];
   "core::app::delta::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -5405,6 +5410,8 @@ digraph app {
   "core::app::delta::fn" -> "core::ui::delta_pane::DeltaPlan" [label="reads"];
   "core::app::delta::fn" -> "core::ui::delta_pane::fn" [label="uses"];
   "core::app::delta::fn" -> "core::ui::memo::fn" [label="uses"];
+  "core::app::delta::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::delta::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::delta::fn" -> "core::work::msg::Msg" [label="uses"];
   "core::app::delta::fn" -> "text::decor::delta::DiffAsk" [label="uses"];
   "core::app::delta::fn" -> "text::editor::Editor" [label="reads"];
@@ -5662,6 +5669,8 @@ digraph app {
   "core::app::files_open::fn" -> "core::ui::layout::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::ui::read::fn" [label="uses"];
   "core::app::files_open::fn" -> "core::ui::read_plan::fn" [label="uses"];
+  "core::app::files_open::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::files_open::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::find::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::find::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::find::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -5712,6 +5721,7 @@ digraph app {
   "core::app::find::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "core::app::find::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::find::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::find::fn" -> "core::shared::renamed::fn" [label="uses"];
   "core::app::find::fn" -> "core::shared::settings::Settings" [label="reads"];
   "core::app::find::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::find::fn" -> "core::shared::state::State" [label="reads"];
@@ -5767,7 +5777,9 @@ digraph app {
   "core::app::fit::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::app::fit::fn" -> "core::ui::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::read_plan::fn" [label="uses"];
+  "core::app::fit::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::fit::fn" -> "core::ui::screen::ScreenLayout" [label="uses"];
+  "core::app::fit::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::tree::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::write::fn" [label="uses"];
   "core::app::fit::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -5794,6 +5806,7 @@ digraph app {
   "core::app::fit::chat::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::fit::chat::fn" -> "core::ui::screen::ScreenLayout" [label="uses"];
   "core::app::fit::chat::fn" -> "core::ui::screen::Base" [label="uses"];
+  "core::app::fit::chat::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::fit::model::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::fit::model::fn" -> "core::app::fit::fn" [label="uses"];
@@ -6059,6 +6072,10 @@ digraph app {
   "core::app::info::fn" -> "core::status::Msg" [label="uses"];
   "core::app::info::fn" -> "core::terms_io::terminals::Terminals" [label="reads"];
   "core::app::info::fn" -> "core::transcript::thread::fn" [label="uses"];
+  "core::app::info::fn" -> "core::ui::read_plan::ReadPlan" [label="reads"];
+  "core::app::info::fn" -> "core::ui::read_plan::fn" [label="uses"];
+  "core::app::info::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::info::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::app::info::fn" -> "core::ui::theme::fn" [label="uses"];
   "core::app::info::fn" -> "core::ui::write::WritePlan" [label="reads"];
@@ -6406,6 +6423,8 @@ digraph app {
   "core::app::mouse::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::mouse::fn" -> "core::terms_io::terminals::Terminals" [label="reads"];
   "core::app::mouse::fn" -> "core::terms_io::Msg" [label="uses"];
+  "core::app::mouse::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::mouse::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::mouse::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::mouse::fn" -> "text::select::Region" [label="uses"];
   "core::app::mouse::fn" -> "text::select::fn" [label="uses"];
@@ -6786,6 +6805,8 @@ digraph app {
   "core::app::read::large::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::read::large::fn" -> "core::library::view::View" [label="reads"];
   "core::app::read::large::fn" -> "core::ui::read_plan::fn" [label="uses"];
+  "core::app::read::large::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::read::large::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::read::large::fn" -> "text::windows::fn" [label="uses"];
   "core::app::read::large::fn" -> "text::windows::Shape" [label="uses"];
   "core::app::rekey::fn" -> "core::app::app_config::Config" [label="reads"];
@@ -7066,6 +7087,7 @@ digraph app {
   "core::app::step::fn" -> "core::shared::At" [label="reads"];
   "core::app::step::fn" -> "core::shared::At" [label="uses"];
   "core::app::step::fn" -> "core::side::Msg" [label="uses"];
+  "core::app::step::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::step::fn" -> "keys::Keymap" [label="reads"];
   "core::app::steps::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::steps::fn" -> "core::agent::Msg" [label="uses"];
@@ -7459,6 +7481,7 @@ digraph app {
   "core::app::version::fn" -> "core::shared::latest::Ticket" [label="uses"];
   "core::app::version::fn" -> "core::shared::other::Other" [label="uses"];
   "core::app::version::fn" -> "core::shared::place::Place" [label="uses"];
+  "core::app::version::fn" -> "core::shared::renamed::fn" [label="uses"];
   "core::app::version::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::version::fn" -> "core::shared::state::LastDoc" [label="uses"];
   "core::app::version::fn" -> "core::shared::At" [label="reads"];
@@ -7574,6 +7597,8 @@ digraph app {
   "core::app::work::fn" -> "core::tree::view::View" [label="reads"];
   "core::app::work::fn" -> "core::ui::memo::fn" [label="uses"];
   "core::app::work::fn" -> "core::ui::read_plan::fn" [label="uses"];
+  "core::app::work::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::app::work::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::work::fn" -> "core::work::msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::work::msg::Out" [label="uses"];
   "core::app::work::fn" -> "core::work::Work" [label="reads"];
@@ -10133,6 +10158,8 @@ digraph app {
   "core::ui::chip_view::fn" -> "core::ui::chat_plan::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::frame::Frame" [label="reads"];
   "core::ui::chip_view::fn" -> "core::ui::frame::Frame" [label="uses"];
+  "core::ui::chip_view::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
+  "core::ui::chip_view::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::chip_view::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::chip_view::fn" -> "core::ui::thread_chips::themed::fn" [label="uses"];
@@ -10249,6 +10276,7 @@ digraph app {
   "core::ui::find::fn" -> "core::ui::read_window::ReadShown" [label="reads"];
   "core::ui::find::fn" -> "core::ui::read_window::ReadOf" [label="uses"];
   "core::ui::find::fn" -> "core::ui::read_window::fn" [label="uses"];
+  "core::ui::find::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::ui::find::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::ui::find::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::find::fn" -> "core::ui::theme::Theme" [label="uses"];
@@ -11324,8 +11352,10 @@ digraph app {
   "main::fn" -> "setup::doctor::checks::DoctorFlags" [label="uses"];
   "main::fn" -> "setup::doctor::fonts::fn" [label="uses"];
   "main::fn" -> "setup::doctor::Paths" [label="uses"];
+  "main::fn" -> "setup::doctor::notes::fn" [label="uses"];
   "main::fn" -> "setup::doctor::off::fn" [label="uses"];
   "main::fn" -> "setup::doctor::project::fn" [label="uses"];
+  "main::fn" -> "setup::doctor::setup::fn" [label="uses"];
   "main::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
   "main::fn" -> "setup::exe::fn" [label="uses"];
   "main::fn" -> "setup::fonts::fn" [label="uses"];
@@ -12058,6 +12088,7 @@ digraph app {
   "runtime::perform::Context" -> "text::decor::Decor" [label="has"];
   "runtime::perform::Context" -> "text::windows::fn" [label="uses"];
   "runtime::perform::fn" -> "agent::api::ask::LightAsk" [label="uses"];
+  "runtime::perform::fn" -> "agent::api::ask::fn" [label="uses"];
   "runtime::perform::fn" -> "agent::api::fn" [label="uses"];
   "runtime::perform::fn" -> "core::agent::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::agent::Msg" [label="uses"];
@@ -12663,6 +12694,7 @@ digraph app {
   "runtime::uncovered::fn" -> "text::highlight::fn" [label="uses"];
   "runtime::write_locked::fn" -> "atomic::in_place::Locked" [label="uses"];
   "runtime::write_locked::fn" -> "atomic::in_place::Step" [label="uses"];
+  "runtime::write_locked::fn" -> "atomic::lock::fn" [label="uses"];
   "runtime::write_locked::fn" -> "runtime::write_locked::Over" [label="uses"];
   "runtime::writer::Queue" -> "core::app::cmd::Cmd" [label="has"];
   "runtime::writer::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -12796,9 +12828,11 @@ digraph app {
   "session::watch::Watch" -> "session::watch::Look" [label="reads"];
   "session::watch::Watch" -> "session::watch::Look" [label="uses"];
   "setup::answers::Answers" -> "atomic::lock::fn" [label="uses"];
+  "setup::answers::Answers" -> "atomic::update::fn" [label="uses"];
   "setup::answers::Answers" -> "setup::answers::fn" [label="uses"];
   "setup::answers::Answers" -> "setup::config::paths::fn" [label="uses"];
   "setup::answers::fn" -> "atomic::fn" [label="uses"];
+  "setup::codex_trust::fn" -> "atomic::update::fn" [label="uses"];
   "setup::codex_trust::fn" -> "text::answers::fn" [label="uses"];
   "setup::codex_trust::fn" -> "text::codex_hooks::fn" [label="uses"];
   "setup::config::agent_env::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
@@ -12810,6 +12844,7 @@ digraph app {
   "setup::config::agent_env::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::agent_env::fn" -> "setup::config::trust::fn" [label="uses"];
   "setup::config::change::fn" -> "atomic::lock::fn" [label="uses"];
+  "setup::config::change::fn" -> "atomic::update::fn" [label="uses"];
   "setup::config::change::fn" -> "setup::config::fn" [label="uses"];
   "setup::config::change::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::change::fn" -> "setup::config::repo_file::fn" [label="uses"];
@@ -12918,6 +12953,7 @@ digraph app {
   "setup::config::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::fn" -> "setup::config::Source" [label="uses"];
   "setup::config::fn" -> "setup::config::profile::fn" [label="uses"];
+  "setup::config::UserConfig" -> "atomic::in_place::fn" [label="uses"];
   "setup::config::UserConfig" -> "atomic::lock::fn" [label="uses"];
   "setup::config::UserConfig" -> "core::shared::find_rules::FindConfig" [label="has"];
   "setup::config::UserConfig" -> "core::shared::lsp::entry::Entry" [label="has"];
@@ -12960,6 +12996,7 @@ digraph app {
   "setup::config::notes::fn" -> "setup::sync::Location" [label="uses"];
   "setup::config::parts::Parts" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::parts::Parts" -> "setup::config::read::Problem" [label="has"];
+  "setup::config::parts::fn" -> "core::shared::find_rules::problems::fn" [label="uses"];
   "setup::config::parts::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::parts::Origin" [label="uses"];
@@ -13135,6 +13172,7 @@ digraph app {
   "setup::doctor::codex_hooks::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "text::answers::fn" [label="uses"];
+  "setup::doctor::fix::fn" -> "atomic::update::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "atomic::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "setup::doctor::fix::fn" -> "core::shared::agent::Event" [label="uses"];
@@ -13142,6 +13180,7 @@ digraph app {
   "setup::doctor::fix::fn" -> "core::shared::structure::Structure" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::delta::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::structure::check::fn" [label="uses"];
+  "setup::doctor::fix::fn" -> "docs::structure::check::Report" [label="reads"];
   "setup::doctor::fix::fn" -> "docs::structure::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::doctor::fix::Problem" [label="uses"];
@@ -13163,6 +13202,7 @@ digraph app {
   "setup::doctor::fonts::fn" -> "setup::doctor::off::fn" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::fonts::catalog::fn" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::fonts::install::Outcome" [label="uses"];
+  "setup::doctor::fonts::fn" -> "setup::fonts::install::fn" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::fonts::fn" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::fonts::remote::Curl" [label="uses"];
@@ -13224,6 +13264,7 @@ digraph app {
   "setup::doctor::off::fn" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::off::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::off::fn" -> "text::answers::fn" [label="uses"];
+  "setup::doctor::project::fn" -> "atomic::update::fn" [label="uses"];
   "setup::doctor::project::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::project::fn" -> "core::shared::structure::Structure" [label="uses"];
   "setup::doctor::project::fn" -> "lsp::programs::System" [label="uses"];
@@ -13286,6 +13327,7 @@ digraph app {
   "setup::fonts::recipe::Recipes" -> "setup::fonts::recipe::Recipe" [label="has"];
   "setup::fonts::recipe::Recipes" -> "setup::fonts::recipe::Recipe" [label="uses"];
   "setup::fonts::recipe::Recipes" -> "setup::fonts::recipe::fn" [label="uses"];
+  "setup::fonts::recipe::fn" -> "atomic::in_place::fn" [label="uses"];
   "setup::fonts::recipe::fn" -> "setup::config::change::fn" [label="uses"];
   "setup::fonts::recipe::fn" -> "setup::config::paths::fn" [label="uses"];
   "setup::fonts::recipe::fn" -> "setup::fonts::recipe::Recipes" [label="uses"];
@@ -13316,6 +13358,7 @@ digraph app {
   "setup::sync::git::fn" -> "setup::sync::pull::fn" [label="uses"];
   "setup::sync::killed::fn" -> "atomic::fn" [label="uses"];
   "setup::sync::land::fn" -> "atomic::in_place::Locked" [label="uses"];
+  "setup::sync::land::fn" -> "atomic::lock::fn" [label="uses"];
   "setup::sync::land::fn" -> "atomic::fn" [label="uses"];
   "setup::sync::land::fn" -> "setup::sync::git::fn" [label="uses"];
   "setup::sync::land::fn" -> "setup::sync::land::Change" [label="reads"];
@@ -13472,11 +13515,14 @@ digraph app {
   "tea_demo::core::app::view::fn" -> "tea_demo::core::app::Overlay" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::app::Msg" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::board::Board" [label="reads"];
+  "tea_demo::core::app::view::fn" -> "tea_demo::core::board::view::fn" [label="uses"];
+  "tea_demo::core::app::view::fn" -> "tea_demo::core::conflict_dialog::view::fn" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::conflict_dialog::view::Labels" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::keymap::Action" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::keymap::Panel" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::status_bar::view::Line" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::status_bar::view::SaveState" [label="uses"];
+  "tea_demo::core::app::view::fn" -> "tea_demo::core::status_bar::view::fn" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::store::State" [label="uses"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::store::Store" [label="reads"];
   "tea_demo::core::app::view::fn" -> "tea_demo::core::ui::Ui" [label="uses"];
@@ -13558,6 +13604,7 @@ digraph app {
   "tea_demo::core::board::view::fn" -> "tea_demo::core::board::layout::Areas" [label="uses"];
   "tea_demo::core::board::view::fn" -> "tea_demo::core::board::Msg" [label="uses"];
   "tea_demo::core::board::view::fn" -> "tea_demo::core::board::Board" [label="uses"];
+  "tea_demo::core::board::view::fn" -> "tea_demo::core::board::tile::view::fn" [label="uses"];
   "tea_demo::core::board::view::fn" -> "tea_demo::core::ui::Ui" [label="reads"];
   "tea_demo::core::board::view::fn" -> "tea_demo::core::ui::Ui" [label="uses"];
   "tea_demo::core::conflict_dialog::layout::fn" -> "tea_demo::core::conflict_dialog::layout::Areas" [label="uses"];
@@ -13725,6 +13772,8 @@ digraph app {
   "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::core::app::Cmd" [label="uses"];
   "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::core::app::fn" [label="uses"];
   "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::core::app::save::fn" [label="uses"];
+  "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::core::app::view::fn" [label="uses"];
+  "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::core::ui::Ui" [label="reads"];
   "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::runtime::budget::Cycle" [label="uses"];
   "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::runtime::executor::Executor" [label="has"];
   "tea_demo::runtime::run_loop::Runtime" -> "tea_demo::runtime::executor::Executor" [label="reads"];
@@ -13936,6 +13985,7 @@ digraph app {
   "text::editor::Editor" -> "text::shared::Shared" [label="reads"];
   "text::editor::Editor" -> "text::shared::Shared" [label="uses"];
   "text::editor::touched::Touched" -> "text::editor::touched::Step" [label="has"];
+  "text::editor::wrap::fn" -> "text::markdown::table_line::fn" [label="uses"];
   "text::field::Field" -> "text::editor::fn" [label="uses"];
   "text::field::Field" -> "text::editor::Editor" [label="has"];
   "text::field::Field" -> "text::editor::Editor" [label="reads"];

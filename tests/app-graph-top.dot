@@ -174,7 +174,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="6"];
-  "core/root" -> "core/shared" [label="393"];
+  "core/root" -> "core/shared" [label="395"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];
   "core/root" -> "core/status" [label="7"];
@@ -223,7 +223,7 @@ digraph app_top {
   "main" -> "mcp" [label="1"];
   "main" -> "repo" [label="2"];
   "main" -> "runtime" [label="10"];
-  "main" -> "setup" [label="30"];
+  "main" -> "setup" [label="32"];
   "main" -> "tea_demo" [label="1"];
   "main" -> "telemetry" [label="1"];
   "main" -> "text" [label="2"];
@@ -236,8 +236,8 @@ digraph app_top {
   "procs" -> "core/shared" [label="3"];
   "responsiveness" -> "core/shared" [label="4"];
   "responsiveness" -> "keys" [label="3"];
-  "runtime" -> "agent" [label="4"];
-  "runtime" -> "atomic" [label="17"];
+  "runtime" -> "agent" [label="5"];
+  "runtime" -> "atomic" [label="18"];
   "runtime" -> "board" [label="4"];
   "runtime" -> "core/agent" [label="11"];
   "runtime" -> "core/agent_log" [label="2"];
@@ -291,11 +291,11 @@ digraph app_top {
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];
   "session" -> "text" [label="4"];
-  "setup" -> "atomic" [label="20"];
+  "setup" -> "atomic" [label="28"];
   "setup" -> "core/root" [label="1"];
-  "setup" -> "core/shared" [label="51"];
+  "setup" -> "core/shared" [label="52"];
   "setup" -> "core/version" [label="1"];
-  "setup" -> "docs" [label="5"];
+  "setup" -> "docs" [label="6"];
   "setup" -> "keys" [label="6"];
   "setup" -> "lsp" [label="5"];
   "setup" -> "music" [label="1"];
