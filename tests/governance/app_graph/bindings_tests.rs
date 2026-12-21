@@ -138,8 +138,9 @@ fn a_name_bound_to_a_known_name_keeps_its_type() {
 // type annotation holds the annotated type, also where a deref coercion gives it a value of
 // another type: a field read reads the annotated type, as through a parameter of that type, and a
 // method call reads a model of another component. An annotation of the type of the value keeps
-// what the graph knows of the value; an annotation that names no type of the code hides the name.
-// A closure parameter under a type annotation holds its type in the same way.
+// what the graph knows of the value, and so does an inferred type (`_`, `&_`); an annotation that
+// names no type of the code hides the name. A closure parameter under a type annotation holds its
+// type in the same way. A pattern that is no bare name under an annotation binds no type.
 #[test]
 fn an_annotation_gives_the_name_its_type() {
     let reads = |code: &str| {
@@ -173,13 +174,34 @@ fn an_annotation_gives_the_name_its_type() {
              v.iter().map(|f: &crate::text::Far| f.region).sum() }\n",
             vec!["runtime::fn → text::Far.region"],
         ),
+        (
+            "pub fn f(ask: crate::core::a::Cmd) -> usize {\n\
+             let crate::core::a::Cmd::Read(s) = ask else { return 0 };\n\
+             let c: &crate::text::Selection = &s; c.at(1) }\n",
+            vec!["runtime::fn → text::Selection.at"],
+        ),
+        (
+            "pub fn f(s: &crate::text::Selection) -> usize { let c: &_ = &s; c.region }\n",
+            vec!["runtime::fn → text::Selection.region"],
+        ),
+        (
+            "pub fn f(ask: crate::core::a::Cmd) -> usize {\n\
+             let crate::core::a::Cmd::Read(s) = ask else { return 0 };\n\
+             let (c, _): (&crate::text::Far, u8) = (&s, 0); c.region }\n",
+            vec![],
+        ),
     ];
     for (code, read) in cases {
         assert_eq!(reads(code), read, "{code}");
     }
-    let model = "pub fn f() -> bool { let b: &mut crate::core::b::B = todo!(); b.set() }\n";
-    let (foreign, _) = reads_in(&[("core::app", model)]);
-    assert_eq!(foreign, ["core::app::fn → core::b::B (reads)"], "{model}");
+    let models = [
+        "pub fn f() -> bool { let b: &mut crate::core::b::B = todo!(); b.set() }\n",
+        "pub fn f(b: &mut crate::core::b::B) -> bool { let c: &mut _ = b; c.set() }\n",
+    ];
+    for model in models {
+        let (foreign, _) = reads_in(&[("core::app", model)]);
+        assert_eq!(foreign, ["core::app::fn → core::b::B (reads)"], "{model}");
+    }
 }
 
 /// A command and a wrapper of `core::a`, with a selection and a look-alike of `text`.

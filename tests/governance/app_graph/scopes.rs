@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use super::bindings::Name;
+use super::bindings::{Name, inferred};
 use super::edges::foreign;
 use super::nodes::{Kind, inner_path};
 use super::reads::{Reads, bare};
@@ -71,13 +71,14 @@ impl Reads<'_> {
 
     /// A name under a type annotation holds the annotated type, also where a deref coercion gives
     /// it a value of another type (`let t: &Target = outer;`). An annotation of the type of the
-    /// value keeps what the graph knows of the value; an annotation that names no type of the
-    /// code hides the name.
+    /// value, or an inferred type (`&_`), keeps what the graph knows of the value; an annotation
+    /// that names no type of the code hides the name.
     fn annotated(&mut self, name: String, ty: &syn::Type, expr: Option<&syn::Expr>) {
         let node = inner_path(ty).and_then(|p| self.index.resolve(self.module, &p, self.this));
         let bound = |e: &syn::Expr| self.named(e, &[]).map(|n| (None, false, Some(n)));
         let value = expr.and_then(|e| self.known_of(e).or_else(|| bound(e)));
         let known = match (node, value) {
+            (None, value) if inferred(ty) => value.unwrap_or((None, false, None)),
             (None, _) => (None, false, None),
             (Some(n), Some(k)) if k.0 == Some(n) || k.2 == Some(n) => k,
             (Some(n), _) => self.typed(n),

@@ -203,15 +203,17 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   loop, the name has the type of its field, and a field read or a method call through it reads
   that type, as through a field chain. A pattern of a struct reads each field that it binds, as
   `x.field` does; a pattern of a variant reads nothing of its enum. The graph does not see a
-  variant that a `use Enum::*` brings alone, a pattern in a parameter of a function, the type that
-  annotates a pattern that is no bare name, the value of a function call, of a method call or of
-  an `if`, and a block that does more than give a value: the reads through such a name give no
-  edge. A `let` that binds the name of a parameter again to such a value hides the parameter
-  (`let out = numbered(threads, out);`). A `let`, an arm, an `if let` or a `while let` whose
-  pattern is a bare name keeps the type of another name or of a struct expression that it binds
-  (`let b = &mut *b;`, `let v = T { ..*v };`); under a type annotation, also of a closure
-  parameter, the name holds the annotated type, as a parameter does. Bind the value with a `let`, a `match`
-  or an `if let` and a pattern of a known variant or struct, where the graph sees each read. A
+  variant that a `use Enum::*` brings alone, a pattern in a parameter of a function, a name of a
+  pattern that is no bare name under a type annotation, the value of a function call, of a method
+  call or of an `if`, and a block that does more than give a value: the reads through such a name
+  give no edge. A `let` that binds the name of a parameter again to such a value hides the
+  parameter (`let out = numbered(threads, out);`). A `let`, an arm, an `if let` or a `while let`
+  whose pattern is a bare name keeps the type of another name or of a struct expression that it
+  binds (`let b = &mut *b;`, `let v = T { ..*v };`). Under a type annotation, also of a closure
+  parameter, the name holds the annotated type, as a parameter does, or keeps what the graph knows
+  of a value of that type or under an inferred type (`&_`); an annotation that names no type of
+  the code (`&str`, `&dyn T`) hides the name. Bind the value with a `let`, a `match` or an
+  `if let` and a pattern of a known variant or struct, where the graph sees each read. A
   typed parameter makes only its field reads visible: a method call on it reads nothing unless its
   type is a model of another component (#254).
 - A method call on the value that a view of a child returns is not followed. A view that gives a

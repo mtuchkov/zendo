@@ -8,14 +8,16 @@
 //! A closure parameter and the pattern of a `for` loop bind a value that the graph does not know:
 //! only a pattern of a known variant or struct, or a type annotation, types their names. The graph
 //! does not see: a variant that a `use Enum::*` brings without its enum, a name that a parameter
-//! of a function binds by a pattern, the type that annotates a pattern that is no bare name, the
-//! value of a function call, of a method call or of an `if`, and a block that does more than give
-//! a value. A name that a `let` binds again to such a value hides the outer name, a parameter too,
+//! of a function binds by a pattern, a name of a pattern that is no bare name under a type
+//! annotation (it binds no type), the value of a function call, of a method call or of an `if`,
+//! and a block that does more than give a value. A name that a `let` binds again to such a value hides the outer name, a parameter too,
 //! and the reads through it give no edge (`let out = numbered(threads, out);`). A `let`, an arm,
 //! an `if let` or a `while let` whose pattern is a bare name gives the name what the graph knows of
 //! another name that it binds, through `&`, `&mut`, `*` or parentheses, and the struct of a struct
-//! expression, as a parameter of that type does; under a type annotation, the name holds the
-//! annotated type (`scopes.rs`). The value of `*d` is the value of `d`.
+//! expression, as a parameter of that type does. Under a type annotation, the name holds the
+//! annotated type, or keeps what the graph knows of a value of that type or under an inferred
+//! type (`&_`); an annotation that names no type of the code hides the name (`scopes.rs`). The
+//! value of `*d` is the value of `d`.
 
 use std::collections::BTreeMap;
 
@@ -119,6 +121,16 @@ fn read(owner: Option<usize>, name: Option<&String>, pat: &syn::Pat) -> Option<(
     owner.filter(|_| taken).zip(name.cloned())
 }
 
+/// True for an inferred type, also behind references: `_`, `&_`, `&mut _`.
+pub fn inferred(ty: &syn::Type) -> bool {
+    match ty {
+        syn::Type::Infer(_) => true,
+        syn::Type::Reference(r) => inferred(&r.elem),
+        syn::Type::Paren(p) => inferred(&p.elem),
+        _ => false,
+    }
+}
+
 /// True for a macro that gives no value.
 fn diverges(mac: &syn::Macro) -> bool {
     let name = mac.path.segments.last().map(|s| s.ident.to_string());
@@ -138,7 +150,9 @@ impl Patterns<'_> {
             }
             syn::Pat::Reference(r) => self.bind(&r.pat, value, out),
             syn::Pat::Paren(p) => self.bind(&p.pat, value, out),
-            syn::Pat::Type(t) => self.bind(&t.pat, value, out),
+            // A pattern that is no bare name gets no type from its annotation (#254).
+            syn::Pat::Type(t) if inferred(&t.ty) => self.bind(&t.pat, value, out),
+            syn::Pat::Type(t) => self.bind(&t.pat, &Value::Unknown, out),
             syn::Pat::Tuple(t) => {
                 let at = positions(t.elems.iter(), value.len());
                 for (elem, n) in t.elems.iter().zip(at) {
