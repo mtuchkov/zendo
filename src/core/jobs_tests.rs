@@ -317,8 +317,8 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
     assert!(j.has_no_job());
 }
 
-// WORK-9, ADR 0008, COMP-4 (#316): the jobs tell whether their job is the recap of a file, so a
-// second ask for it waits for that answer.
+// WORK-9, ADR 0008, COMP-4 (#316): the jobs tell whether their job, of any kind, is of a file:
+// none with no job, the file of the job while it runs, and none after it went.
 #[test]
 fn the_jobs_tell_whether_their_job_is_of_a_file() {
     let (mut j, now) = (Jobs::default(), testing::now());
@@ -377,13 +377,27 @@ fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
     let out = j.update(ask("a.md"), now);
     assert!(matches!(&out[..], [Out::RecapAsked]), "{out:?}");
     assert!(j.recaps.waits("a.md"));
+    let again = j.update(ask("a.md"), now);
+    assert!(
+        matches!(&again[..], [Out::RecapFlash(text)] if text == "the recap is on its way"),
+        "a second ask does not queue twice: {again:?}"
+    );
     j.update(Msg::Drop, now);
     let next = j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(
         matches!(
             &next[..],
-            [Out::Do(Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))]
+            [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))]
+                if candidates[..] == [("a.md".to_string(), None)]
         ),
         "{next:?}"
+    );
+    let more = j.update(Msg::Recaps(recaps::Msg::Next), now);
+    assert!(
+        !more.iter().any(|o| matches!(
+            o,
+            Out::Do(Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
+        )),
+        "one recap of the file on request: {more:?}"
     );
 }

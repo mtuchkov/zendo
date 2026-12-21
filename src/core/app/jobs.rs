@@ -29,3 +29,7 @@ impl RecapJob {
         !self.review && self.meta.is_none() && self.name.is_none() && self.title.is_none()
     }
 }
+
+#[cfg(test)]
+#[path = "jobs_tests.rs"]
+mod tests;
