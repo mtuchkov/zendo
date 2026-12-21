@@ -6,7 +6,7 @@ use crate::testing;
 use std::ptr;
 
 // FLOAT-8, VIEW-1: with a float open, the screen sees the note pane as its editor, with its
-// mode, its view and its file, and no float; in front, the float is the editor. Reading a pass
+// mode, its reader and its file, and no float; in front, the float is the editor. Reading a pass
 // changes nothing: the writer is borrowed.
 #[test]
 fn the_screen_sees_the_note_pane_and_the_front_sees_the_float() {
