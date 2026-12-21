@@ -22,13 +22,11 @@ pub fn recap_now(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let rel = info::rel(app, &path);
-    let in_work = app.agent.works_on(&rel);
     events::agent_msg(
         app,
         cmds,
         agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Ask {
             rel,
-            in_work,
             offline: app.cfg.offline,
         })),
     );

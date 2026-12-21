@@ -6,7 +6,6 @@ use crate::testing;
 fn ask(rel: &str) -> Msg {
     Msg::Recaps(recaps::Msg::Ask {
         rel: rel.into(),
-        in_work: false,
         offline: false,
     })
 }
@@ -334,4 +333,25 @@ fn the_jobs_tell_whether_their_job_is_of_a_file() {
     assert!(j.works_on("a.md") && !j.works_on("b.md"));
     j.update(Msg::Drop, now);
     assert!(!j.works_on("a.md"), "the job went");
+}
+
+// WORK-9, COMP-4 (#316): the jobs tell the recaps which file their job is of, so an ask for the
+// recap of that file waits for the job, with no fact from the root.
+#[test]
+fn an_ask_for_the_recap_of_the_file_of_the_job_waits_for_it() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    j.update(
+        Msg::Start {
+            key: "(review) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
+    let out = j.update(ask("a.md"), now);
+    assert!(
+        matches!(&out[..], [Out::RecapFlash(text)] if text == "the recap is on its way"),
+        "{out:?}"
+    );
+    assert!(!j.recaps.waits("a.md"));
+    assert!(matches!(&j.update(ask("b.md"), now)[..], [Out::RecapAsked]));
 }

@@ -239,9 +239,11 @@ impl Jobs {
             .collect()
     }
 
+    /// A message of the recaps, with the file of the job (WORK-9).
     fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {
+        let job = self.job.as_ref().map(|(_, job)| job.rel.as_str());
         self.recaps
-            .update(msg, now)
+            .update(msg, now, job)
             .into_iter()
             .map(recap_said)
             .collect()

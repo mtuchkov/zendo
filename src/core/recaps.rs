@@ -37,12 +37,8 @@ pub struct Recaps {
 /// A message of the recaps.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
-    /// The user asked for a recap of `rel`. `in_work`: the job of the agent is its recap.
-    Ask {
-        rel: String,
-        in_work: bool,
-        offline: bool,
-    },
+    /// The user asked for a recap of `rel`.
+    Ask { rel: String, offline: bool },
     /// A key or a click came.
     Input,
     /// The settings turn the automatic recaps off: a recap comes only on request (WORK-18).
@@ -114,10 +110,11 @@ pub enum News {
 }
 
 impl Recaps {
-    /// The message changes the recaps; `now`: the time of the message (MSG-3).
-    pub fn update(&mut self, msg: Msg, now: Instant) -> Vec<Out> {
+    /// The message changes the recaps; `now`: the time of the message (MSG-3); `job`: the file of
+    /// the job of the agent in the background, which the parent knows: its recap is on its way.
+    pub fn update(&mut self, msg: Msg, now: Instant, job: Option<&str>) -> Vec<Out> {
         let out = match msg {
-            Msg::Ask { rel, in_work, .. } if in_work || self.waits(&rel) => {
+            Msg::Ask { rel, .. } if job == Some(rel.as_str()) || self.waits(&rel) => {
                 Some(Out::Flash("the recap is on its way".into()))
             }
             Msg::Ask { offline: true, .. } => Some(Out::Flash(
