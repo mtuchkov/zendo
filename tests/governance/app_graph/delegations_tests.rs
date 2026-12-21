@@ -20,7 +20,7 @@ fn model(name: &str, holds: &str) -> String {
 /// `draw` of the unit tests takes a `Mode`; its method `view` of the trait `Show`, which is no
 /// view, takes an `Odd`; and its method `view` of the trait `Count`, which is no view and has the
 /// signature of a query, takes a `Pin`: each of the four is plain data of `c`. A second model `C2`
-/// holds a `Held`, which the query `peek` gives for a `Peg`.
+/// holds a `Held`, which the query `peek` gives for a `Peg` and the query `hq` takes.
 const CHILD: &str = "pub struct C { kept: Kept }\n\
                      pub struct Kept { pub n: usize }\n\
                      pub enum Msg { Go }\n\
@@ -46,6 +46,7 @@ const CHILD: &str = "pub struct C { kept: Kept }\n\
                      -> crate::view::Ui { todo!() }\n\
                      pub fn rows(&self, at: Cell) -> usize { 0 }\n\
                      pub fn peek(&self, p: Peg) -> Held { todo!() }\n\
+                     pub fn hq(&self, h: Held) -> usize { 0 }\n\
                      pub fn put(&mut self, i: Input) {}\n\
                      #[cfg(test)] pub fn draw(&self, m: Mode) -> crate::view::Ui { todo!() } }\n\
                      impl Show for C { fn view(&self, o: Odd) {} }\n\
@@ -111,7 +112,8 @@ fn a_parent_builds_the_plain_parameters_of_the_view_and_the_query_of_its_child_f
 // that the view takes only behind a reference (`Far`), and a plain parameter type of a method that
 // is no view and no query: a method that changes the child (`Input`), a view of the unit tests
 // (`Mode`), and a method of a trait with the name of the view that is no view itself, also where
-// its signature is that of a query (`Odd`, `Pin`).
+// its signature is that of a query (`Odd`, `Pin`). A parameter of a query that another model of
+// the child holds (`hq` takes `Held` of `C2`) counts too.
 #[test]
 fn a_parameter_type_of_a_view_counts_past_the_parent_and_when_it_is_no_plain_value() {
     let others = [
@@ -148,6 +150,7 @@ fn a_parameter_type_of_a_view_counts_past_the_parent_and_when_it_is_no_plain_val
         ("Input", "crate::core::c::Input { n: 1 }"),
         ("Odd", "crate::core::c::Odd { n: 1 }"),
         ("Pin", "crate::core::c::Pin { n: 1 }"),
+        ("Held", "crate::core::c::Held { n: 1 }"),
         ("Mode", "crate::core::c::Mode { n: 1 }"),
     ];
     for (name, value) in plain_not {

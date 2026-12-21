@@ -64,8 +64,8 @@ fn plain_values(
     index: &Index,
     sources: &[Source],
     types: &Types,
-    doors: &BTreeSet<(usize, String)>,
-) -> BTreeSet<(usize, String)> {
+    doors: &Methods,
+) -> Methods {
     let returns = Returns::of(index, sources);
     let plain = |&&(model, ref name): &&(usize, String)| {
         let part = parts(graph, types.has, model);
@@ -87,15 +87,13 @@ fn plain_values(
 /// (`Facts::fact`): a value of the component of the model or of `shared`, not behind a reference,
 /// that holds no borrow, no trait and no function, and reaches no model and no type that a model of
 /// the component holds but an enum with no field; with each type that they hold. A parameter that
-/// is no fact gives none of its types, and neither does a method of the unit tests or another
-/// method with the name of a view that is no view itself. Each method with the name of a query is
-/// a query (`queries`).
+/// is no fact gives none of its types, and neither does a method of the unit tests or a method
+/// that is no view and no query. Each method with the name of a query is a query (`queries`).
 fn parameters(
     graph: &Graph,
     index: &Index,
     sources: &[Source],
     types: &Types,
-    views: &Methods,
     queries: &Methods,
 ) -> BTreeSet<usize> {
     let mut found = BTreeSet::new();
@@ -119,10 +117,10 @@ fn parameters(
                 syn::ImplItem::Fn(f) if !of_tests(&f.attrs) => Some(&f.sig),
                 _ => None,
             });
-            // The view or the query itself, not another method of the name of a view.
+            // A view, or a method with the name of a query.
             let door = |sig: &&syn::Signature| {
                 let key = (model, sig.ident.to_string());
-                (views.contains(&key) && is_view(sig)) || queries.contains(&key)
+                is_view(sig) || queries.contains(&key)
             };
             let doors = signatures.filter(door);
             let typed = doors
@@ -176,10 +174,10 @@ pub fn delegations(graph: &Graph, index: &Index, sources: &[Source]) -> BTreeSet
     let held = graph.edges.keys().filter(|e| e.kind == EdgeKind::Has);
     held.for_each(|e| has.entry(e.from).or_default().push(e.to));
     let queries = queries(graph, index, sources, &has);
-    let doors: BTreeSet<(usize, String)> = views.union(&queries).cloned().collect();
+    let doors: Methods = views.union(&queries).cloned().collect();
     let types = Types::of(index, sources, &has);
     let plain = plain_values(graph, index, sources, &types, &doors);
-    let taken = parameters(graph, index, sources, &types, &views, &queries);
+    let taken = parameters(graph, index, sources, &types, &queries);
     // Each read of the edge reads the plain value of a view or of a query.
     let plain_origin = |o: &Option<(usize, String)>| o.as_ref().is_some_and(|d| plain.contains(d));
     let through = |e: &Edge| {
