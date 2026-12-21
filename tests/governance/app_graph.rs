@@ -38,6 +38,8 @@ mod reads;
 mod report;
 #[path = "app_graph/report_top.rs"]
 mod report_top;
+#[path = "app_graph/scopes.rs"]
+mod scopes;
 #[path = "app_graph/shapes.rs"]
 mod shapes;
 #[path = "app_graph/skill_tests.rs"]

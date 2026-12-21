@@ -10662,6 +10662,7 @@ digraph app {
   "keys::pane::Action" -> "keys::pane::Group" [label="has"];
   "keys::seq::fn" -> "keys::key::Key" [label="uses"];
   "keys::seq::fn" -> "keys::pane::Pane" [label="uses"];
+  "keys::seq::fn" -> "keys::seq::KeySeq" [label="reads"];
   "keys::seq::fn" -> "keys::seq::KeySeq" [label="uses"];
   "keys::seq::KeySeq" -> "keys::key::Key" [label="has"];
   "keys::seq::KeySeq" -> "keys::key::Key" [label="uses"];
@@ -10827,6 +10828,7 @@ digraph app {
   "main::fn" -> "telemetry::Telemetry" [label="uses"];
   "main::fn" -> "text::session_ids::fn" [label="uses"];
   "main::fn" -> "text::zendo_dir::fn" [label="uses"];
+  "main::args::fn" -> "main::args::Args" [label="reads"];
   "main::args::fn" -> "main::args::Args" [label="uses"];
   "main::args::fn" -> "setup::config::paths::fn" [label="uses"];
   "mcp::fn" -> "board::journal::Journal" [label="uses"];
@@ -11229,6 +11231,7 @@ digraph app {
   "runtime::exit::fn" -> "runtime::exit::Exit" [label="uses"];
   "runtime::exit::fn" -> "runtime::writer::fn" [label="uses"];
   "runtime::find::file::fn" -> "core::shared::find_grep::Snippet" [label="uses"];
+  "runtime::find::file::fn" -> "core::shared::find_grep::Hit" [label="reads"];
   "runtime::find::file::fn" -> "core::shared::find_grep::Hit" [label="uses"];
   "runtime::find::file::fn" -> "core::shared::find_grep::Ask" [label="uses"];
   "runtime::find::file::fn" -> "docs::notes::fn" [label="uses"];
@@ -11283,6 +11286,7 @@ digraph app {
   "runtime::find::read::fn" -> "runtime::find::read::Compiled" [label="reads"];
   "runtime::find::read::fn" -> "runtime::find::read::Compiled" [label="uses"];
   "runtime::find::read::fn" -> "runtime::find::read::Readers" [label="uses"];
+  "runtime::find::read::fn" -> "runtime::find::read::Answer" [label="reads"];
   "runtime::find::read::fn" -> "runtime::find::read::Answer" [label="uses"];
   "runtime::find::read::fn" -> "text::find_member::fn" [label="uses"];
   "runtime::find::read::Readers" -> "core::shared::find_grep::Hit" [label="has"];
@@ -11328,6 +11332,7 @@ digraph app {
   "runtime::folder_watch::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Told" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Heard" [label="uses"];
+  "runtime::folder_watch::fn" -> "runtime::folder_watch::Wake" [label="reads"];
   "runtime::folder_watch::fn" -> "runtime::folder_watch::Wake" [label="uses"];
   "runtime::folder_watch::fn" -> "runtime::given_paths::Given" [label="uses"];
   "runtime::folder_watch::FolderWatch" -> "runtime::folder_watch::fn" [label="uses"];
@@ -11737,6 +11742,7 @@ digraph app {
   "runtime::range_scan::fn" -> "runtime::abort::fn" [label="uses"];
   "runtime::range_scan::fn" -> "runtime::block_sum::Sum" [label="uses"];
   "runtime::range_scan::fn" -> "runtime::range_read::fn" [label="uses"];
+  "runtime::range_scan::fn" -> "runtime::range_scan::Going" [label="reads"];
   "runtime::range_scan::fn" -> "runtime::range_scan::Going" [label="uses"];
   "runtime::range_scan::fn" -> "runtime::range_scan::Found" [label="uses"];
   "runtime::range_scan::fn" -> "text::windows::index::LineIndex" [label="reads"];
@@ -11994,8 +12000,10 @@ digraph app {
   "runtime::terminal::start::Start" -> "telemetry::Telemetry" [label="has"];
   "runtime::tree_git::fn" -> "atomic::in_place::fn" [label="uses"];
   "runtime::tree_git::fn" -> "core::shared::tree::listing::Made" [label="uses"];
+  "runtime::tree_git::fn" -> "core::shared::tree::scan::Scan" [label="reads"];
   "runtime::tree_git::fn" -> "core::shared::tree::scan::Scan" [label="uses"];
   "runtime::tree_git::fn" -> "core::shared::tree::scan::Want" [label="uses"];
+  "runtime::tree_git::fn" -> "core::shared::tree::scan::Scanned" [label="reads"];
   "runtime::tree_git::fn" -> "core::shared::tree::scan::Scanned" [label="uses"];
   "runtime::tree_git::fn" -> "core::shared::tree::worktree::ChangeKind" [label="uses"];
   "runtime::tree_git::fn" -> "core::shared::tree::worktree::Change" [label="uses"];
@@ -12346,6 +12354,7 @@ digraph app {
   "setup::config::lsp_write::fn" -> "setup::config::file_choice::fn" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::lsp_choice::fn" [label="uses"];
+  "setup::config::lsp_write::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::config::lsp_write::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::lsp_write::fn" -> "setup::config::settings_read::fn" [label="uses"];
@@ -12402,6 +12411,7 @@ digraph app {
   "setup::config::parts::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::parts::Origin" [label="uses"];
+  "setup::config::parts::fn" -> "setup::config::parts::Parts" [label="reads"];
   "setup::config::parts::fn" -> "setup::config::parts::Parts" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::read::Problem" [label="uses"];
   "setup::config::parts::fn" -> "setup::config::read::Raw" [label="reads"];
@@ -12419,6 +12429,7 @@ digraph app {
   "setup::config::read::fn" -> "setup::config::parts::fn" [label="uses"];
   "setup::config::read::fn" -> "setup::config::read::Problem" [label="uses"];
   "setup::config::read::fn" -> "setup::config::read::Block" [label="uses"];
+  "setup::config::read::fn" -> "setup::config::read::Reader" [label="reads"];
   "setup::config::read::fn" -> "setup::config::read::Reader" [label="uses"];
   "setup::config::read::fn" -> "setup::config::read::Raw" [label="uses"];
   "setup::config::read::fn" -> "setup::config::scan::fn" [label="uses"];
@@ -12479,6 +12490,7 @@ digraph app {
   "setup::config::stack::Stack" -> "setup::config::read::Raw" [label="uses"];
   "setup::config::stack::Stack" -> "setup::config::stack::fn" [label="uses"];
   "setup::config::trust::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
+  "setup::config::trust::fn" -> "core::shared::agent_env::Sources" [label="reads"];
   "setup::config::trust::fn" -> "core::shared::agent_env::Sources" [label="uses"];
   "setup::config::trust::fn" -> "core::shared::agent_env::RepoFile" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::agent_env::fn" [label="uses"];
@@ -13224,6 +13236,7 @@ digraph app {
   "text::code::fn" -> "text::ink::Ink" [label="uses"];
   "text::code::fn" -> "text::ink::Tone" [label="uses"];
   "text::code::fn" -> "text::ink::Row" [label="uses"];
+  "text::code::fn" -> "text::markdown::Rendered" [label="reads"];
   "text::code::fn" -> "text::markdown::Rendered" [label="uses"];
   "text::code_kinds::CodeKinds" -> "text::code_kinds::fn" [label="uses"];
   "text::code_kinds::CodeKinds" -> "text::syntaxes::fn" [label="uses"];
@@ -13458,6 +13471,7 @@ digraph app {
   "text::markdown::doc_comment::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Rendered" [label="reads"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Rendered" [label="uses"];
+  "text::markdown::doc_comment::fn" -> "text::markdown::Renderer" [label="reads"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Renderer" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::split::fn" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::split::Parse" [label="reads"];
@@ -13467,6 +13481,7 @@ digraph app {
   "text::markdown::doc_comment::md::Scan" -> "text::markdown::fence::fn" [label="uses"];
   "text::markdown::doc_comment::md::fn" -> "text::markdown::doc_comment::fn" [label="uses"];
   "text::markdown::doc_comment::md::fn" -> "text::markdown::doc_comment::md::Md" [label="uses"];
+  "text::markdown::doc_comment::md::fn" -> "text::markdown::doc_comment::md::Scan" [label="reads"];
   "text::markdown::doc_comment::md::fn" -> "text::markdown::doc_comment::md::Scan" [label="uses"];
   "text::markdown::doc_comment::md::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::doc_comment::md::fn" -> "text::markdown::table_find::Finder" [label="uses"];
@@ -13619,8 +13634,10 @@ digraph app {
   "text::markdown::split::fn" -> "text::markdown::code::fn" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::fence::Fence" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::Mark" [label="uses"];
+  "text::markdown::split::fn" -> "text::markdown::Rendered" [label="reads"];
   "text::markdown::split::fn" -> "text::markdown::Rendered" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::fn" [label="uses"];
+  "text::markdown::split::fn" -> "text::markdown::Renderer" [label="reads"];
   "text::markdown::split::fn" -> "text::markdown::Renderer" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::split::Splits" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::split::Parse" [label="reads"];
@@ -13652,6 +13669,7 @@ digraph app {
   "text::markdown::table::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::split::fn" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::split::Parse" [label="uses"];
+  "text::markdown::table::fn" -> "text::markdown::table::Table" [label="reads"];
   "text::markdown::table::fn" -> "text::markdown::table::Table" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::table_draw::Canvas" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::table_find::Part" [label="uses"];
@@ -13740,6 +13758,7 @@ digraph app {
   "text::markdown::wrap::fn" -> "text::ink::Ink" [label="uses"];
   "text::markdown::wrap::fn" -> "text::ink::fn" [label="uses"];
   "text::markdown::wrap::fn" -> "text::ink::Row" [label="uses"];
+  "text::markdown::wrap::fn" -> "text::markdown::wrap::Rows" [label="reads"];
   "text::markdown::wrap::fn" -> "text::markdown::wrap::Rows" [label="uses"];
   "text::markdown::wrap::Rows" -> "text::markdown::wrap::fn" [label="uses"];
   "text::merge3::fn" -> "text::merge3::Hunk" [label="uses"];

@@ -103,6 +103,9 @@ impl Reads<'_> {
 
     /// Binds the names of `pat` from the value of `expr`, and takes the reads of its fields.
     fn bind(&mut self, pat: &syn::Pat, expr: Option<&syn::Expr>) {
+        if self.alias(pat, expr) {
+            return;
+        }
         let patterns = Patterns {
             index: self.index,
             module: self.module,
@@ -120,37 +123,14 @@ impl Reads<'_> {
         self.found.extend(bound.reads);
         self.hide(bound.names);
     }
-
-    /// The names of a new scope: each hides a parameter and a bound name of the same spelling,
-    /// and holds its type when the graph knows it.
-    fn hide(&mut self, names: Vec<Name>) {
-        for (name, node) in names {
-            self.params.remove(&name);
-            self.foreign.remove(&name);
-            match node {
-                Some(node) => self.bound.insert(name, node),
-                None => self.bound.remove(&name),
-            };
-        }
-    }
-
-    /// Runs `visit` in a scope of its own: the names that it binds or hides end with it.
-    fn scoped(&mut self, visit: impl FnOnce(&mut Self)) {
-        let outer = (
-            self.bound.clone(),
-            self.params.clone(),
-            self.foreign.clone(),
-        );
-        visit(self);
-        (self.bound, self.params, self.foreign) = outer;
-    }
 }
 
-/// The expression under references and parentheses.
-fn bare(expr: &syn::Expr) -> &syn::Expr {
+/// The expression under references, dereferences and parentheses.
+pub(super) fn bare(expr: &syn::Expr) -> &syn::Expr {
     match expr {
         syn::Expr::Reference(r) => bare(&r.expr),
         syn::Expr::Paren(p) => bare(&p.expr),
+        syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => bare(&u.expr),
         other => other,
     }
 }

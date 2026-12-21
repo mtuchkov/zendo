@@ -93,6 +93,37 @@ fn an_untyped_name_hides_an_outer_name_and_a_parameter() {
     assert_eq!(foreign, Vec::<String>::new(), "a model of a parameter");
 }
 
+// COMP-2 (issue #254, finding N1 of the critic of 5f73738b): a `let` that binds a name to another
+// name, also through `&`, `&mut`, `*` or parentheses, gives it what the graph knows of that name:
+// a model of another component that a parameter holds still reads. A `let` of a struct expression
+// gives the name its struct, as a parameter of that type does: a field read reads it, a method
+// call does not.
+#[test]
+fn a_name_bound_to_a_known_name_keeps_its_type() {
+    let read = ["core::app::fn → core::b::B (reads)"];
+    let aliases = [
+        "pub fn f(b: &mut crate::core::b::B) -> bool { let b = &mut *b; b.set() }\n",
+        "pub fn f(b: &mut crate::core::b::B) -> bool { let b = b; b.set() }\n",
+        "pub fn f(b: &mut crate::core::b::B) -> bool { let c = (b); c.set() }\n",
+    ];
+    for code in aliases {
+        let (foreign, _) = reads_in(&[("core::app", code)]);
+        assert_eq!(foreign, read, "{code}");
+    }
+    let codes = [
+        "pub fn f(s: crate::text::Selection) -> usize { let t = &s; t.region + t.at(1) }\n",
+        "pub fn f(s: crate::text::Selection) -> usize {\n\
+         let s = &crate::text::Selection { ..s }; s.region + s.at(1) }\n",
+    ];
+    for code in codes {
+        assert_eq!(
+            reads_of(code),
+            ["runtime::fn → text::Selection.region"],
+            "{code}"
+        );
+    }
+}
+
 /// A command and a wrapper of `core::a`, with a selection and a look-alike of `text`.
 const WRAP: &str = "pub enum Cmd { Read(crate::text::Selection), Other }\n\
                     impl Cmd { pub fn size(&self) -> usize { 0 } }\n\
