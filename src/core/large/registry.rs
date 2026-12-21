@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use super::view::View;
 use super::{Large, News, Out, Writing};
 use super::{Move, Step};
-use crate::text::windows::Shape;
+use crate::text::windows::{self, Shape};
 
 /// A message of the large documents (COMP-5): an answer of the runtime, or what a view asks.
 #[derive(Debug)]
@@ -90,7 +90,7 @@ impl Default for LargeDocs {
             view: None,
             leaving: BTreeSet::new(),
             drops: 0,
-            margin: Shape::default().margin,
+            margin: windows::MARGIN,
         }
     }
 }
