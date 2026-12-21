@@ -30,10 +30,10 @@ impl Agent {
         self.jobs.takes_job()
     }
 
-    /// The agent has no job in the background, and no input of a recap is read; it may be down
-    /// (FILES-29).
-    pub fn has_no_job(&self) -> bool {
-        self.jobs.has_no_job()
+    /// The agent can take the recap of a worktree: it told its name, as the link knows, and has no
+    /// job in the background, and no input of a recap is read. It need not be idle (FILES-29).
+    pub fn takes_worktree_recap(&self) -> bool {
+        self.jobs.has_no_job() && self.link.view().ready
     }
 
     /// The agent can take a job, and answers in no chat thread (WORK-2).

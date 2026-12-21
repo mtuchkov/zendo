@@ -916,12 +916,21 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
     assert_eq!(g.recap_at(now), None, "the automatic recaps are off");
 }
 
-// FILES-29, ADR 0008, COMP-4 (#316): the group tells the root whether the agent has no job in the
-// background, also before its name is told: the recap of a worktree needs no idle agent.
+// FILES-29, ADR 0008, COMP-4 (#316): the group tells the root whether the agent can take the recap
+// of a worktree: it told its name and has no job in the background. It need not be idle, and the
+// name that it told stays after the agent went down.
 #[test]
-fn the_group_tells_whether_the_agent_has_no_job() {
+fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
     let (mut g, now) = (running(), Instant::now());
-    assert!(g.has_no_job() && !g.takes_job(), "no name told yet");
+    assert!(!g.takes_worktree_recap(), "no name told yet");
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: false,
+        fork: false,
+    };
+    g.update(Msg::Link(ready), testing::at(now));
+    g.threads_mut().entry_in_test(&app::session_key(0)).busy = Some(now);
+    assert!(g.takes_worktree_recap(), "the chat answers: no matter");
     let job = RecapJob {
         rel: "a.md".into(),
         ..Default::default()
@@ -931,7 +940,12 @@ fn the_group_tells_whether_the_agent_has_no_job() {
         job: Box::new(job),
     };
     g.update(Msg::Jobs(start), testing::at(now));
-    assert!(!g.has_no_job(), "a job runs");
+    assert!(!g.takes_worktree_recap(), "a job runs");
     g.update(Msg::Jobs(jobs::Msg::Drop), testing::at(now));
-    assert!(g.has_no_job());
+    assert!(g.takes_worktree_recap());
+    g.update(Msg::Link(link::Msg::Down("gone".into())), testing::at(now));
+    assert!(
+        g.takes_worktree_recap() && !g.takes_job(),
+        "the told name stays after the agent went down"
+    );
 }

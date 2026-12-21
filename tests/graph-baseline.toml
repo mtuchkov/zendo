@@ -37,7 +37,7 @@ graph_cross_edges = 1056
 # child holds, of a plain value that another method gives, or by any other component counts (#254).
 # A known limit: the graph does not expand macros (#251), so a type that a macro declares with the
 # name of a fact of std passes as that fact.
-graph_core_cross_edges = 888
+graph_core_cross_edges = 887
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -61,7 +61,7 @@ graph_split_structs = 61
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 724
+graph_foreign_reads = 723
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
@@ -86,7 +86,7 @@ tea_components_without_shape = 22
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 456
+tea_edges_past_the_parent = 455
 
 # Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
 # the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,

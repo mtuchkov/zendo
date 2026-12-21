@@ -7760,7 +7760,6 @@ digraph app {
   "core::app::worktree::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::worktree::fn" -> "core::jobs::Msg" [label="uses"];
-  "core::app::worktree::fn" -> "core::link::view::View" [label="reads"];
   "core::app::worktree::fn" -> "core::shared::session::State" [label="uses"];
   "core::app::worktree::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::worktree::fn" -> "core::shared::tree::View" [label="reads"];
