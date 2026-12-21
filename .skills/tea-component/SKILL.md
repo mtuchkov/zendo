@@ -55,19 +55,27 @@ root, and reads no model but its own (COMP-2).
 
 Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
 `graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`, `Cmd`
-and `Out` and what they carry, calls its `update` and its view, and reads it through its queries
-adds to none of them. A query is a method of the model of the child, in the code of the child, that
-takes `&self` and facts, no `&mut`, no callback and no type parameter, and gives a fact, not a
-model: a value of std (a flag, a number, a text, a path, a time, a date, and an option, a result, a
-tuple, a slice, a `Vec`, a set or a map of them), or a type of the child or of `shared` by value
-that holds no borrow, no trait and no function, and reaches no model, no type that the model holds
-but an enum with no field, and no other component. A model that implements `Deref` and a generic
-`impl` block give no query. A name gives a query only if each method of the model with that name is
-a query, also a default method of a trait and a method of a blanket impl. A read
-of a public field of the child, a call that changes it or gives a part of it (`&Inner`, `View<'_>`,
+and `Out` and what they carry, calls its `update` and its view, reads it through its queries, and
+reads the value of its view or of a query where that value is a fact (section 11) adds to none of
+them. The types that a view or a query of the child takes as a parameter that is a fact and where no
+type that it reaches is held by a model of the child, but an enum with no field, with what they
+hold, are a part of the same interface as the payloads of `Msg`: the parent names, holds and builds
+them freely, also by a call of an associated function of such a type by its path
+(`c::Screen::of(1)`, `side::Screen`, #254). A query is a method of the model of the child, in the
+code of the child, that takes `&self` and facts, no `&mut`, no callback and no type parameter, and
+gives a fact, not a model: a value of std (a flag, a number, a text, a path, a time, a date, and an
+option, a result, a tuple, a slice, a `Vec`, a set or a map of them), or a type of the child or of
+`shared` by value that holds no borrow, no trait and no function, and reaches no model, no type that
+the model holds but an enum with no field, and no other component. A model that implements `Deref`
+and a generic `impl` block give no query. A name gives a query only if each method of the model with
+that name is a query, also a default method of a trait and a method of a blanket impl. A read of a
+public field of the child, a call that changes it or gives a part of it (`&Inner`, `View<'_>`,
 `&Vec<Item>`, a copy of a field, an iterator), a call that takes a callback, the view of a
 grandchild that the child forwards, and a read of a grandchild past the child or of a sibling still
-count, also through a parameter.
+count, also through a parameter. So does a parameter type of a view that is no fact (a borrow, a
+part of a model of the child, a type behind a reference), a parameter type of a method that is no
+view and no query (one that changes the child, a view of the unit tests), and a parameter type that
+a grandparent, a sibling or the runtime names.
 
 A model that the root changes through its methods and public fields, with no `update` of its own,
 gives the root an edge into each of them. WHEN the model gets its own `update`, each of those
@@ -198,18 +206,53 @@ checks that this skill names each key `tea_*` and no key that the baseline does 
 The graph reads the source with no types of its own, so some code hides an edge from it. A critic
 rejects a lower count that comes from such code. Each of these came up in a review of #187:
 
-- A name that a pattern binds has no type for the graph: after
-  `let pointer::Cmd::ReadScreen(selection) = ask;`, the reads of `selection.chat` give no edge.
-  Give the value to a function with a typed parameter, and read it there (#254).
-- A method call on the value that a view of a child returns is not followed. A view that gives a
-  copy of the state of the model (`Pointer::view() -> Gesture` with its getters) hides each read
-  of the parent. The view gives only what the screen draws, as plain data; each decision that the
-  parent took from a getter becomes a message of the child and an `Out` (`Release` →
-  `Out::Released`).
+- A name that a pattern binds has a type for the graph only where the pattern names a known variant
+  or struct: in a `let`, a `match` arm, an `if let`, a `while let`, a closure parameter or a `for`
+  loop, the name has the type of its field, and a field read or a method call through it reads that
+  type, as through a field chain. A pattern of a struct reads each field that it binds, as `x.field`
+  does; a pattern of a variant reads nothing of its enum. The graph does not see a variant that a
+  `use Enum::*` brings alone, a pattern in a parameter of a function, a name of a pattern that is no
+  bare name under a type annotation other than `_`, the value of a call whose type the graph cannot
+  know (the next item) or of an `if`, and a block that does more than give a value: the reads
+  through such a name give no edge. A `let` that binds the name of a parameter again to such a value
+  hides the parameter (`let out = if done { a } else { out };`). A `let`, an arm, an `if let` or a
+  `while let` whose pattern is a bare name keeps the type of another name or of a struct expression
+  that it binds (`let b = &mut *b;`, `let v = T { ..*v };`). Under a type annotation, also of a
+  closure parameter, the name holds the annotated type, as a parameter does, or keeps what the graph
+  knows of a value of that type or under an inferred type (`&_`); an annotation that names no type
+  of the code (`&str`, `&dyn T`) hides the name. Bind the value with a `let`, a `match` or an `if
+  let` and a pattern of a known variant or struct, where the graph sees each read. A typed parameter
+  makes only its field reads visible: a method call on it reads nothing unless its type is a model
+  of another component (#254).
+- The value of a call of a method or of a free function of the program has the type that it gives
+  where the graph knows the type of the receiver and the methods of that name in the `impl` blocks
+  of that type agree on one type of the code (a plain path, through `&`, `&mut`, `Box`, `Rc` and
+  `Arc`, or `Self`): a field read or a method call on it reads that type, as through a field chain,
+  also along a chain of calls (`seen(pass).view().scroll()`, `app.docs.writer().mode()`). The graph
+  does not type a call through a type parameter, an associated type, a method of a trait that the
+  type does not implement in the code, a name that two blocks give different types, an option, a
+  result, a tuple or a `Vec`, an associated function (`T::new(..)`), nor a call of a closure or a
+  parameter that is bound in its scope. A method call on a value of the type of the parameter that
+  its chain starts from (`p.again().m()`, also `let q = p.again(); q.m()`) reads nothing, as `p.m()`
+  does (#254). The direct parent reads freely the call of a view or of a query of its child (step
+  4), and each read on the value of that call or on a part of it (a field chain or a pattern), also
+  through a name bound to it by a `let`, a type annotation, an alias or a tuple, where that value is
+  plain data of the child by the rule of a fact: a value of the child or of `shared` with no borrow,
+  no trait and no function, that reaches no model, no type that a model of the child holds and no
+  type outside the child and `shared`. A view that gives a borrow (`View<'_>`), a type of another
+  component, or a copy of the state of the model (`Pointer::view() -> Gesture` with its getters)
+  gives the parent a read for each field or getter that it reads; the value of any view or query
+  gives one to a grandparent, a sibling or the runtime, and so does a plain value of the child that
+  another method gives, also where the code may change a name that held the value of a view: an
+  assignment to it or to a part of it, or a `&mut` of it. The view gives only what the screen draws,
+  as plain data; each decision that the parent took from a getter becomes a message of the child and
+  an `Out` (`Release` → `Out::Released`).
 - A typed parameter that becomes a tuple of numbers drops an edge and keeps the reads. A struct of
   the callee with only the values that it needs (`ScreenCells` of `code_comments`) drops the edge
   alike; it is the real change because it names what the callee needs. Say in the pull request why
-  the callee needs no more.
+  the callee needs no more. A struct of the child that its view or its query takes as a fact is a
+  part of the delegation interface (step 4), so the view needs no loose plain parameters in its
+  place to drop the edge of its parent.
 - `graph_split_structs` does not see a read inside a macro (`vec![self.a]`): a read that moves out
   of a macro changes the count with no change of the design. Say so in the pull request (#251).
 

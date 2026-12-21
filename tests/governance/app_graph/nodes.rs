@@ -322,6 +322,10 @@ impl Index {
         seen: &mut BTreeSet<Place>,
     ) -> Option<usize> {
         let first = path.first()?;
+        // `self` or `super` at the end names a module, which no node is.
+        if matches!(path.last()?.as_str(), "self" | "super") {
+            return None;
+        }
         match first.as_str() {
             "Self" => this,
             "crate" | "zendo" => self.absolute(&path[1..], seen),
@@ -384,18 +388,7 @@ impl Index {
             .iter()
             .find(|(name, _)| *name == path[0])
         {
-            let full = full.as_deref()?;
-            // A `use` of a name that is a module and a free item of the same parent
-            // (`use super::layout;`) names the free item where the code writes the name alone
-            // (issue #304).
-            if let [parent @ .., last] = full
-                && path.len() == 1
-                && !parent.is_empty()
-                && self.modules.contains(full)
-            {
-                return self.lookup(parent, last, true, seen);
-            }
-            return self.absolute(&[full, &path[1..]].concat(), seen);
+            return self.absolute(&[full.as_deref()?, &path[1..]].concat(), seen);
         }
         if self.modules.contains(&child(module, &path[0])) {
             return self.absolute(&[module, path].concat(), seen);
@@ -411,12 +404,15 @@ impl Index {
     }
 
     /// A path from `crate`: its modules, then the name of a type or of a free item; what follows
-    /// it (a variant, a method) does not matter. A name that a `use` brings from another crate
-    /// names no type below (issue #304).
+    /// it (a variant, a method) does not matter. A path that ends at a module names the item of
+    /// its parent with that name, as a module is no value and no type: `atomic::update(..)` and
+    /// `use super::layout;` name a function (issues #254 and #304). A name that a `use` brings
+    /// from another crate names no type below (issue #304).
     fn absolute(&self, path: &[String], seen: &mut BTreeSet<Place>) -> Option<usize> {
         let depth = (0..path.len())
             .take_while(|&n| self.modules.contains(&path[..=n]))
-            .count();
+            .count()
+            .min(path.len().saturating_sub(1));
         let (module, name) = (&path[..depth], path.get(depth)?);
         let foreign = self
             .uses_of(module)

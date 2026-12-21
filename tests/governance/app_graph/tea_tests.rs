@@ -10,7 +10,7 @@ use crate::exceptions;
 use std::{fs, slice};
 
 /// The root: it holds the models of `a` and `b`, and its message wraps theirs.
-const APP: &str = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
+pub(super) const APP: &str = "pub struct App { a: crate::core::a::A, b: crate::core::b::B }\n\
                    pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg) }\n\
                    impl App { pub fn update(&mut self, m: Msg) {} pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
 
@@ -43,7 +43,7 @@ fn source(module: &str, text: &str) -> Source {
 
 /// The graph of the root, `a` and `b`, with `changed` in place of a module of the same name and
 /// the modules that it adds, and the unit tests of the three but those that `tests` replaces.
-fn tree(changed: &[(&str, &str)], tests: &[(&str, &str)]) -> Graph {
+pub(super) fn tree(changed: &[(&str, &str)], tests: &[(&str, &str)]) -> Graph {
     let (a, b) = (part("A"), part("B"));
     let base = [
         ("core::app", APP),
@@ -735,7 +735,7 @@ fn the_report_lists_the_tea_items_and_the_parents() {
 }
 
 /// The pairs of `key` as `A → B (kinds)`, with no place.
-fn pairs_of(graph: &Graph, key: &str) -> Vec<String> {
+pub(super) fn pairs_of(graph: &Graph, key: &str) -> Vec<String> {
     let items = items_of(graph, key);
     items.iter().map(failure::reported).collect()
 }
@@ -1025,7 +1025,7 @@ fn queried(name: &str, holds: &str) -> String {
 /// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of a tree where the root
 /// holds `a` and `b`, `a` holds `c`, and `b` holds a `Held` that a code can declare, with each
 /// code of `code` added to its module, or as a new module.
-fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
+pub(super) fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
     let modules = [
         ("core::app", APP.to_string()),
         ("core::a", queried("A", ", c: crate::core::c::C")),
@@ -1182,7 +1182,8 @@ fn a_query_takes_and_gives_facts() {
 // its model is no query: a reference to a type of the child, a type that holds the model or a
 // borrow, a copy of a type that the model holds (but an enum with no field), a type of another
 // component (the view of a grandchild that the child forwards), a type of `shared` that holds a
-// model or another component, a trait object, or a method that changes what it gets.
+// model or another component, a trait object, or a method that changes what it gets. A read on
+// the value of such a method reads the type of that value too (#254).
 #[test]
 fn a_method_that_gives_a_part_of_the_model_is_no_query() {
     counted(&[
@@ -1213,8 +1214,12 @@ fn a_method_that_gives_a_part_of_the_model_is_no_query() {
             "pub fn r(a: &crate::core::a::A) -> usize { a.part().y }\n",
         ),
     ];
+    // The field read on the value of the method reads the type of the grandchild (#254).
     let (foreign, _) = reads_in(&forward);
-    let read = ["core::app::fn → core::a::A (reads)"];
+    let read = [
+        "core::app::fn → core::a::A (reads)",
+        "core::app::fn → core::c::Part (reads)",
+    ];
     assert_eq!(foreign, read, "a type of a grandchild");
 }
 
