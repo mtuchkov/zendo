@@ -170,7 +170,7 @@ digraph app_top {
   "core/root" -> "core/link_open" [label="11"];
   "core/root" -> "core/logs" [label="2"];
   "core/root" -> "core/lsp" [label="27"];
-  "core/root" -> "core/meta" [label="7"];
+  "core/root" -> "core/meta" [label="6"];
   "core/root" -> "core/music" [label="12"];
   "core/root" -> "core/names" [label="4"];
   "core/root" -> "core/nav" [label="31"];
@@ -178,7 +178,7 @@ digraph app_top {
   "core/root" -> "core/pointer" [label="19"];
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
-  "core/root" -> "core/reviews" [label="6"];
+  "core/root" -> "core/reviews" [label="5"];
   "core/root" -> "core/shared" [label="401"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];

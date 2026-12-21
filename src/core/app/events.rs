@@ -112,7 +112,7 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
 }
 
 /// What the jobs tell the root. True when a review started or a file took its question.
-fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
+pub(crate) fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
     use crate::core::jobs::Out;
     match out {
         // The group told the agent to forget the throwaway session already.
@@ -125,8 +125,17 @@ fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
         Out::RecapStart { input, auto } => work::start_recap(app, cmds, input, auto),
         Out::RecapKeep { rel, text, of_hash, of_text, auto } => work::keep_recap(app, cmds, rel, text, of_hash, of_text, auto),
         Out::RecapFlash(text) => info::flash(app, info::names(app).fill(&text)),
-        Out::Reviews(out) => return work::reviews_said(app, cmds, out),
-        Out::Meta(out) => return work::meta_said(app, cmds, out),
+        // A review or a file waits for the agent.
+        Out::Waits => chat::ensure_agent(app, cmds),
+        Out::ReviewNow => work::review_now(app, cmds),
+        Out::ReviewHint => work::review_hint(app),
+        Out::ReviewStart(rel) => return work::start_review(app, cmds, rel),
+        Out::MetaAsk(rel) => {
+            work::ask_meta(app, cmds, rel);
+            return true;
+        }
+        Out::MetaWrite { rel, text, what } => work::meta_write(app, cmds, rel, text, what),
+        Out::Flash(text) => info::flash(app, text),
         // The runtime reads the file and git; the recap starts when the input comes.
         Out::Do(cmd) => cmds.push(Cmd::agent(cmd)),
     }

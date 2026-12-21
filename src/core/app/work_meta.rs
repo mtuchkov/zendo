@@ -2,29 +2,23 @@
 //! parent of the metadata component (`crate::core::meta`) reads the file, asks the agent and
 //! writes the text (COMP-7).
 use super::{App, Cmd, RECAP_PREFIX, RecapJob};
-use crate::core::app::{Commands, chat, events, files, info};
-use crate::core::meta::{Meta, Msg as MetaMsg, Out as MetaOut, needs, prompt};
+use crate::core::app::{Commands, events, files, info};
+use crate::core::meta::{Meta, Msg as MetaMsg, needs, prompt};
 use crate::core::{agent, jobs};
 use crate::text::fnv;
 use std::path::Path;
 
-/// What the metadata tell the root: ask the agent, or write the text (COMP-3). True when it took
-/// a file that waited.
-pub(crate) fn meta_said(app: &mut App, cmds: &mut Commands, out: MetaOut) -> bool {
-    match out {
-        MetaOut::Waits => chat::ensure_agent(app, cmds),
-        MetaOut::Ask(rel) => {
-            ask_meta(app, cmds, rel);
-            return true;
-        }
-        MetaOut::Write { rel, text, what } => {
-            // The model has the text at once; a write that fails says so by itself (WRITE-3).
-            files::change_doc(app, cmds, app.cfg.root.join(&rel), text);
-            info::flash(app, format!("added {what} to {rel}"));
-        }
-        MetaOut::Flash(text) => info::flash(app, text),
-    }
-    false
+/// Write `text`, which the agent gave, into the file `rel`: `what` went in. The model has the
+/// text at once; a write that fails says so by itself (WRITE-3).
+pub(crate) fn meta_write(
+    app: &mut App,
+    cmds: &mut Commands,
+    rel: String,
+    text: String,
+    what: &str,
+) {
+    files::change_doc(app, cmds, app.cfg.root.join(&rel), text);
+    info::flash(app, format!("added {what} to {rel}"));
 }
 
 /// What a document needs from the agent: a title, front matter. Notes get no front matter. The
@@ -60,7 +54,7 @@ pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Ask the agent for what the file `rel` lacks, when it still lacks something.
-fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
+pub(crate) fn ask_meta(app: &mut App, cmds: &mut Commands, rel: String) {
     let path = app.cfg.root.join(&rel);
     let Some(meta) = meta_needs(app, &path) else {
         return;

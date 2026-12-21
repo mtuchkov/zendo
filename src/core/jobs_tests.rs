@@ -150,25 +150,46 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
     assert!(j.recaps.waits("c.md"));
 }
 
-// COMP-5, NOTE-22, WORK-9: the jobs give the messages of the reviews and the metadata to them, and
-// their outs back.
+// COMP-3, COMP-5, NOTE-22, WORK-9, WORK-13 (#316): the jobs give the messages of the reviews and
+// the metadata to them, and lift their outs into outs of their own, so the root names no child of
+// the jobs.
 #[test]
 fn the_jobs_route_the_reviews_and_the_metadata() {
     let (mut j, now) = (Jobs::default(), testing::now());
     let review = j.update(Msg::Reviews(reviews::Msg::Ask("a.md".into())), now);
+    assert!(matches!(&review[..], [Out::Waits]), "{review:?}");
     assert!(
-        matches!(&review[..], [Out::Reviews(reviews::Out::Asked)]),
-        "{review:?}"
-    );
-    assert!(
-        matches!(&j.update(Msg::Reviews(reviews::Msg::Next), now)[..], [Out::Reviews(reviews::Out::Start(rel))] if rel == "a.md")
+        matches!(&j.update(Msg::Reviews(reviews::Msg::Next), now)[..], [Out::ReviewStart(rel)] if rel == "a.md")
     );
     assert!(matches!(
+        &j.update(Msg::Reviews(reviews::Msg::Key), now)[..],
+        [Out::ReviewHint]
+    ));
+    assert!(matches!(
+        &j.update(Msg::Reviews(reviews::Msg::Key), now)[..],
+        [Out::ReviewNow]
+    ));
+    assert!(matches!(
         &j.update(Msg::Meta(meta::Msg::Ask("b.md".into())), now)[..],
-        [Out::Meta(meta::Out::Waits)]
+        [Out::Waits]
     ));
     assert!(
-        matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::Meta(meta::Out::Ask(rel))] if rel == "b.md")
+        matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::MetaAsk(rel)] if rel == "b.md")
+    );
+    let done = meta::Msg::Done {
+        rel: "b.md".into(),
+        meta: meta::Meta {
+            title: true,
+            front: false,
+        },
+        now: "text\n".into(),
+        answer: "TITLE: Bee\n".into(),
+        failed: None,
+    };
+    let write = j.update(Msg::Meta(done), now);
+    assert!(
+        matches!(&write[..], [Out::MetaWrite { rel, what, .. }] if rel == "b.md" && !what.is_empty()),
+        "{write:?}"
     );
 }
 
@@ -214,7 +235,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     };
     let out = ended(&mut j, review, "k2", "SUMMARY: s\nLINE 2: why");
     assert!(
-        matches!(&out[..], [Out::Reviews(reviews::Out::Flash(text))] if text == "review ready: 1 confusing line"),
+        matches!(&out[..], [Out::Flash(text)] if text == "review ready: 1 confusing line"),
         "{out:?}"
     );
     let name = RecapJob {

@@ -86,10 +86,45 @@ pub enum Out {
         auto: bool,
     },
     RecapFlash(String),
-    Reviews(reviews::Out),
-    Meta(meta::Out),
+    /// What the reviews and the metadata tell (COMP-3): a review or a file waits, and the agent
+    /// has to run; the second press of the review key asks for the review of the open file now,
+    /// the first one hints at the second; start the review of `rel`; ask the agent for what the
+    /// file `rel` lacks; write `text` into the file `rel`, where `what` went in; a line for the
+    /// status bar, as it is.
+    Waits,
+    ReviewNow,
+    ReviewHint,
+    ReviewStart(String),
+    MetaAsk(String),
+    MetaWrite {
+        rel: String,
+        text: String,
+        what: &'static str,
+    },
+    Flash(String),
     /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
     Do(Cmd),
+}
+
+/// What the reviews tell goes up as an out of the jobs.
+fn review_said(o: reviews::Out) -> Out {
+    match o {
+        reviews::Out::Now => Out::ReviewNow,
+        reviews::Out::Hint => Out::ReviewHint,
+        reviews::Out::Asked => Out::Waits,
+        reviews::Out::Start(rel) => Out::ReviewStart(rel),
+        reviews::Out::Flash(text) => Out::Flash(text),
+    }
+}
+
+/// What the metadata tell goes up as an out of the jobs.
+fn meta_said(o: meta::Out) -> Out {
+    match o {
+        meta::Out::Waits => Out::Waits,
+        meta::Out::Ask(rel) => Out::MetaAsk(rel),
+        meta::Out::Write { rel, text, what } => Out::MetaWrite { rel, text, what },
+        meta::Out::Flash(text) => Out::Flash(text),
+    }
 }
 
 /// What the recaps tell goes up, and their command goes up as a command of the jobs.
@@ -130,15 +165,8 @@ impl Jobs {
             Msg::Drop => self.job = None,
             Msg::AgentUp(up) => self.agent_up = up,
             Msg::Recaps(msg) => return self.recap_msg(msg, at.instant),
-            Msg::Reviews(msg) => {
-                return self
-                    .reviews
-                    .update(msg, at)
-                    .into_iter()
-                    .map(Out::Reviews)
-                    .collect();
-            }
-            Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(Out::Meta).collect(),
+            Msg::Reviews(msg) => return self.review_msg(msg, at),
+            Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(meta_said).collect(),
             Msg::Read(news) => {
                 // The input that comes ends the read: the agent is free when it runs and has no
                 // job.
@@ -188,13 +216,7 @@ impl Jobs {
             ..
         } = job;
         if review {
-            let done = reviews::Msg::Done { rel, buf, failed };
-            return self
-                .reviews
-                .update(done, at)
-                .into_iter()
-                .map(Out::Reviews)
-                .collect();
+            return self.review_msg(reviews::Msg::Done { rel, buf, failed }, at);
         }
         let done = recaps::Msg::Done {
             rel,
@@ -205,6 +227,14 @@ impl Jobs {
             auto,
         };
         self.recap_msg(done, at.instant)
+    }
+
+    fn review_msg(&mut self, msg: reviews::Msg, at: At) -> Vec<Out> {
+        self.reviews
+            .update(msg, at)
+            .into_iter()
+            .map(review_said)
+            .collect()
     }
 
     fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {
