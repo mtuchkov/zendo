@@ -283,7 +283,7 @@ fn a_large_document_opens_in_write_mode() {
     assert!(!write_large::writes(&app) && shows(&mut app, "new line 000000"));
 }
 
-// DOC-32, FILES-19: a new file that is already larger than the budget of its windows when its open
+// DOC-32: a new file that is already larger than the budget of its windows when its open
 // answers (another program wrote it in the meantime) asks for write mode over its windows, as `i`
 // on a large document does: before its scan the words say that write mode waits for its lines, and
 // no editor of a new note starts over an empty text; once the lines show, `i` starts write mode and
