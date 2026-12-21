@@ -145,7 +145,7 @@ fn panic_while_the_loop_ends() {
     while !IN_THE_HOOK.load(Ordering::SeqCst) {
         assert!(
             Instant::now() < until,
-            "the hook of the panic of the thread does not run within its limit"
+            "the hook of the panic of the thread does not run within {HOLD:?}"
         );
         thread::sleep(Duration::from_millis(5));
     }
