@@ -1,4 +1,5 @@
-use super::super::registry::{LargeDocs, Msg, Step};
+use super::super::Step;
+use super::super::registry::{LargeDocs, Msg};
 use super::super::{LargeCmd, Move, News, Op, Out, Row, Scan, Stamp, View};
 use crate::core::shared::{BaseHash, Latest};
 use crate::text::windows::{LineIndex, Shape};

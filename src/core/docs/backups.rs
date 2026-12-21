@@ -2,7 +2,8 @@
 //! that meets the text of zendo keeps both (WRITE-18, WRITE-19), the writes of a file whose backup
 //! waits wait too (WRITE-26), and the choice of the user goes to the editors, the library and the
 //! writes (WRITE-29).
-use super::large::{Out as LargeOut, Sized, Waiting};
+use super::large::Out as LargeOut;
+use crate::core::shared::large_doc::{Sized, Waiting};
 use super::loads::said;
 use super::{Docs, Out};
 use super::Cmd;

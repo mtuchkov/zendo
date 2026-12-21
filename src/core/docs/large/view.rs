@@ -5,21 +5,7 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use crate::core::shared::JUMP_LEAD;
-
-/// A move of the view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Move {
-    /// The cursor `by` lines down, up when negative; the view follows it.
-    Lines(isize),
-    /// A turn of the wheel: the view and the cursor `n` lines.
-    Wheel { up: bool, n: usize },
-    /// The first line; the last line, in the view of the last lines.
-    Home,
-    End,
-    /// The cursor on the line `row`, the view from the line `top`, else with the cursor
-    /// `JUMP_LEAD` lines under its top, as a jump of the reader: the place of an open (A6W-92).
-    To { top: Option<usize>, row: usize },
-}
+use super::Move;
 
 /// The view of one large document: one row of the screen for each line.
 #[derive(Clone, Debug, PartialEq, Eq)]

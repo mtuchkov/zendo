@@ -107,12 +107,12 @@ digraph app_top {
   "core/docs" -> "core/library" [label="20"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="30"];
+  "core/docs" -> "core/shared" [label="45"];
   "core/docs" -> "core/tabs" [label="8"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];
   "core/docs" -> "core/writes" [label="18"];
-  "core/docs" -> "text" [label="29"];
+  "core/docs" -> "text" [label="28"];
   "core/editor" -> "core/root" [label="2"];
   "core/editor" -> "core/shared" [label="7"];
   "core/editor" -> "text" [label="33"];
@@ -151,7 +151,7 @@ digraph app_top {
   "core/root" -> "core/codex_trust" [label="12"];
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
-  "core/root" -> "core/docs" [label="165"];
+  "core/root" -> "core/docs" [label="160"];
   "core/root" -> "core/editor" [label="276"];
   "core/root" -> "core/ending" [label="7"];
   "core/root" -> "core/find" [label="11"];
@@ -174,7 +174,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="6"];
-  "core/root" -> "core/shared" [label="395"];
+  "core/root" -> "core/shared" [label="400"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];
   "core/root" -> "core/status" [label="7"];
@@ -193,7 +193,7 @@ digraph app_top {
   "core/root" -> "responsiveness" [label="5"];
   "core/root" -> "text" [label="179"];
   "core/shared" -> "keys" [label="2"];
-  "core/shared" -> "text" [label="15"];
+  "core/shared" -> "text" [label="16"];
   "core/side_chats" -> "core/shared" [label="8"];
   "core/side_chats" -> "text" [label="3"];
   "core/tabs" -> "core/shared" [label="16"];
@@ -249,7 +249,7 @@ digraph app_top {
   "runtime" -> "core/codex_trust" [label="4"];
   "runtime" -> "core/conflicts" [label="9"];
   "runtime" -> "core/copies" [label="6"];
-  "runtime" -> "core/docs" [label="34"];
+  "runtime" -> "core/docs" [label="32"];
   "runtime" -> "core/editor" [label="5"];
   "runtime" -> "core/ending" [label="3"];
   "runtime" -> "core/find" [label="7"];
@@ -263,7 +263,7 @@ digraph app_top {
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
   "runtime" -> "core/root" [label="104"];
-  "runtime" -> "core/shared" [label="93"];
+  "runtime" -> "core/shared" [label="95"];
   "runtime" -> "core/side_chats" [label="3"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];

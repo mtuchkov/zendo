@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::PathBuf;
 
-use super::editing::Edit;
-use super::view::{Move, View};
+use super::view::View;
+use super::{Move, Step};
 use super::steps::{dropped, saved_words, settled};
 use super::{Large, News, Out, Row, Saved, Writing};
 use crate::core::shared::large_draw::Draw;
@@ -45,23 +45,6 @@ pub enum Msg {
     Hide,
     /// A step of write mode on the document of the view; the screen has `height` lines.
     Write { step: Step, height: usize },
-}
-
-/// A step of write mode on a large document (DOC-32).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Step {
-    Start,
-    /// Write mode ends; the edits stay until their save ends.
-    Stop,
-    Edit(Edit),
-    Save,
-    /// The edits that cannot be saved go (A6W-102).
-    Drop,
-    /// The user was told that a second esc or quit drops the edits that are not saved.
-    Warn,
-    /// Esc: the edits go to the save and write mode ends; edits that cannot be saved stay once,
-    /// with the words that say so, and a second esc drops them (A6W-102).
-    Done,
 }
 
 #[derive(Debug, Default)]

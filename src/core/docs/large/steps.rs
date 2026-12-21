@@ -1,8 +1,9 @@
 //! The steps of write mode on the document of the view, the leave of the view and the exit: what
 //! the registry does with the owner of the document that the note pane shows (DOC-32, WRITE-7).
+use super::Move;
+use super::Step;
 use super::editing::CONFLICT;
-use super::registry::{LargeDocs, Step};
-use super::view::Move;
+use super::registry::LargeDocs;
 use super::{Large, News, Out, Saved, Writing};
 
 impl LargeDocs {

@@ -35,12 +35,13 @@ mod steps;
 mod view;
 mod write;
 
-pub use draft::{Base, Draft, Saved, Sized, Waiting, Written};
-pub use editing::{CONFLICT, Edit};
+pub use crate::core::shared::large_doc::{Edit, Move, Part, Sized, Step, Waiting};
+pub use draft::{Base, Draft, Saved, Written};
+pub use editing::CONFLICT;
 pub use owner::Large;
 pub use write::{Op, Writing};
-pub use registry::{LargeDocs, Msg, Step};
-pub use view::{Move, View};
+pub use registry::{LargeDocs, Msg};
+pub use view::View;
 
 /// The changes of the file in a row, with no good read of the part whose read saw the last change
 /// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).
@@ -48,19 +49,6 @@ pub const RETRIES: u32 = 3;
 
 /// The failure of a file that changes while zendo reads it.
 pub const CHANGING: &str = "the file changes while zendo reads it";
-
-/// The request of a document whose task a cancel names: the scan, the read of a window kind, or
-/// the read ahead of the view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Part {
-    Index,
-    Head,
-    Tail,
-    Place,
-    Ahead,
-    /// The save of the edits (DOC-31).
-    Save,
-}
 
 impl From<Kind> for Part {
     fn from(kind: Kind) -> Self {

@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use super::write::{Op, Writing};
-use super::{LargeCmd, Out, Saved, Scan};
+use super::{LargeCmd, Edit, Out, Saved, Scan};
 use crate::text::windows::{Edits, Line, Piece};
 use crate::core::shared;
 use std::mem;
@@ -28,21 +28,6 @@ pub(super) enum Told {
     Waits,
     /// The save failed: nothing is written, and one more try may write (WRITE-7).
     Failed,
-}
-
-/// What a key does in write mode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Edit {
-    Type(char),
-    Newline,
-    Backspace,
-    Delete,
-    Left,
-    Right,
-    Home,
-    End,
-    Undo,
-    Redo,
 }
 
 impl super::Large {
