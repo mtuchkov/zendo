@@ -225,8 +225,14 @@ impl Work {
     }
 
     /// The last diff of the document `path` that came.
-    pub fn diffed(&self, path: &Path) -> Option<&Diffed> {
+    fn diffed(&self, path: &Path) -> Option<&Diffed> {
         self.diffs.iter().rev().find(|d| d.path == path)
+    }
+
+    /// The key of the input and the rows of the last diff of the document `path` that came, which
+    /// the pane shows; no rows: no change (VIEW-7).
+    pub fn diff_of(&self, path: &Path) -> Option<(u64, Option<usize>)> {
+        self.diffed(path).map(|d| (d.key, d.rows))
     }
 
     /// Whether the diff of the document `path` with the input `key` needs an ask.

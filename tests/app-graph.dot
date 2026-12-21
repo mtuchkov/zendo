@@ -10249,7 +10249,6 @@ digraph app {
   "core::ui::delta_pane::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::delta_pane::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::delta_pane::fn" -> "core::work::view::View" [label="reads"];
-  "core::ui::delta_pane::fn" -> "core::work::Work" [label="reads"];
   "core::ui::delta_pane::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::delta_pane::fn" -> "text::decor::Decor" [label="reads"];
   "core::ui::delta_pane::fn" -> "text::select::Region" [label="uses"];

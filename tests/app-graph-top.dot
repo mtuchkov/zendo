@@ -192,7 +192,7 @@ digraph app_top {
   "core/root" -> "core/tree" [label="12"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];
-  "core/root" -> "core/work" [label="9"];
+  "core/root" -> "core/work" [label="8"];
   "core/root" -> "core/writes" [label="9"];
   "core/root" -> "keys" [label="100"];
   "core/root" -> "responsiveness" [label="5"];

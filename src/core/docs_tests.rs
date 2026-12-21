@@ -548,8 +548,8 @@ fn the_news_of_the_work_go_to_the_work() {
     let told = d.update(Msg::News(super::News::Work(News::Told { label: "vs git HEAD".into(), diff: "+a\n".into() })), news_at(at));
     assert!(matches!(&told[..], [Out::Work(WorkOut::Changes { label, .. })] if label == "vs git HEAD"), "{told:?}");
     let diffed = Diffed { key: 3, path: "/r/a.md".into(), rows: None };
-    assert!(d.update(Msg::News(super::News::Work(News::Diffed(Box::new(diffed.clone()), vec![3]))), news_at(at)).is_empty());
-    assert_eq!(d.work().diffed(Path::new("/r/a.md")), Some(&diffed));
+    assert!(d.update(Msg::News(super::News::Work(News::Diffed(Box::new(diffed), vec![3]))), news_at(at)).is_empty());
+    assert_eq!(d.delta_diff(Path::new("/r/a.md")), Some((3, None)), "the pane shows the diff that came");
 }
 
 // COMP-6, BUDGET-1, DOC-23: what the editor asks the runtime for, the room of a first save, goes up

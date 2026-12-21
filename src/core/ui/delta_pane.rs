@@ -50,14 +50,14 @@ pub fn delta_plan(app: &App, area: Rect) -> DeltaPlan {
         .library_view()
         .current
         .map_or(Path::new(""), |p| p.as_path());
-    let diffed = query::docs(app).work().diffed(path);
+    let diffed = query::docs(app).delta_diff(path);
     DeltaPlan {
         inner,
         head,
         sub,
         body,
-        key: diffed.map(|d| d.key),
-        rows: diffed.and_then(|d| d.rows),
+        key: diffed.map(|(key, _)| key),
+        rows: diffed.and_then(|(_, rows)| rows),
     }
 }
 

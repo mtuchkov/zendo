@@ -319,12 +319,12 @@ fn a_diff_is_asked_once_until_its_answer() {
         rows: Some(3),
     };
     assert!(
-        w.update(Msg::News(News::Diffed(Box::new(diffed.clone()), vec![7])))
+        w.update(Msg::News(News::Diffed(Box::new(diffed), vec![7])))
             .is_empty()
     );
     assert_eq!(
-        w.diffed(Path::new("/r/a.md")),
-        Some(&diffed),
+        w.diff_of(Path::new("/r/a.md")),
+        Some((7, Some(3))),
         "the pane shows the diff that came"
     );
     assert!(!w.diff_waits(8), "the next diff can be asked for");
@@ -335,8 +335,8 @@ fn a_diff_is_asked_once_until_its_answer() {
         "the input that failed waits; another one is asked for"
     );
     assert_eq!(
-        w.diffed(Path::new("/r/a.md")),
-        Some(&diffed),
+        w.diff_of(Path::new("/r/a.md")),
+        Some((7, Some(3))),
         "the pane keeps what it shows"
     );
 }
