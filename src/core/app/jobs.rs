@@ -21,3 +21,11 @@ pub struct RecapJob {
     /// Not a recap: the title of the note of a float (FLOAT-18, FLOAT-19).
     pub title: Option<TitleJob>,
 }
+
+impl RecapJob {
+    /// The job writes a recap: not a review, a title and front matter, a name or a title of a
+    /// float.
+    pub fn is_recap(&self) -> bool {
+        !self.review && self.meta.is_none() && self.name.is_none() && self.title.is_none()
+    }
+}

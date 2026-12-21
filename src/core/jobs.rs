@@ -239,9 +239,11 @@ impl Jobs {
             .collect()
     }
 
-    /// A message of the recaps, with the file of the job (WORK-9).
+    /// A message of the recaps, with the file of the recap job (WORK-9). Another job of the file
+    /// ends in no recap, so an ask for its recap waits for its turn.
     fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {
-        let job = self.job.as_ref().map(|(_, job)| job.rel.as_str());
+        let recap = self.job.as_ref().filter(|(_, job)| job.is_recap());
+        let job = recap.map(|(_, job)| job.rel.as_str());
         self.recaps
             .update(msg, now, job)
             .into_iter()

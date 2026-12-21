@@ -111,7 +111,7 @@ pub enum News {
 
 impl Recaps {
     /// The message changes the recaps; `now`: the time of the message (MSG-3); `job`: the file of
-    /// the job of the agent in the background, which the parent knows: its recap is on its way.
+    /// the recap that the agent writes now, which the parent knows: an ask for it is on its way.
     pub fn update(&mut self, msg: Msg, now: Instant, job: Option<&str>) -> Vec<Out> {
         let out = match msg {
             Msg::Ask { rel, .. } if job == Some(rel.as_str()) || self.waits(&rel) => {

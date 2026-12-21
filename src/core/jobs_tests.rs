@@ -355,3 +355,35 @@ fn an_ask_for_the_recap_of_the_file_of_the_job_is_on_its_way() {
     assert!(!j.recaps.waits("a.md"));
     assert!(matches!(&j.update(ask("b.md"), now)[..], [Out::RecapAsked]));
 }
+
+// WORK-9, COMP-4: an ask for the recap of a file while another job of that file runs (a review, a
+// title and front matter) is kept, and the recap starts when the agent is free: that job ends in
+// no recap.
+#[test]
+fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    j.update(Msg::AgentUp(true), now);
+    let review = RecapJob {
+        review: true,
+        ..job("a.md")
+    };
+    j.update(
+        Msg::Start {
+            key: "(recap) review a.md".into(),
+            job: Box::new(review),
+        },
+        now,
+    );
+    let out = j.update(ask("a.md"), now);
+    assert!(matches!(&out[..], [Out::RecapAsked]), "{out:?}");
+    assert!(j.recaps.waits("a.md"));
+    j.update(Msg::Drop, now);
+    let next = j.update(Msg::Recaps(recaps::Msg::Next), now);
+    assert!(
+        matches!(
+            &next[..],
+            [Out::Do(Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))]
+        ),
+        "{next:?}"
+    );
+}
