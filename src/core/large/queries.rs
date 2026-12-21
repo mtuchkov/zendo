@@ -2,7 +2,8 @@
 //! (pattern 4 of the TEA guide, COMP-2), so that the parent reads no part of their model.
 use std::path::Path;
 
-use super::LargeDocs;
+use super::steps::settled;
+use super::{LargeDocs, Writing};
 
 impl LargeDocs {
     /// A read view is open.
@@ -19,6 +20,22 @@ impl LargeDocs {
     /// counted them (A6W-120).
     pub fn counted(&self) -> Option<usize> {
         self.shown_owner()?.counted()
+    }
+
+    /// Write mode is on in the document of the view.
+    pub fn writes(&self) -> bool {
+        self.writing().is_some_and(Writing::on)
+    }
+
+    /// A save of a large document runs, or waits for a scan that runs: the exit waits for it
+    /// (WRITE-7). A draft whose scan after its save failed waits for nothing (A6W-180).
+    pub fn saving(&self) -> bool {
+        self.owners.values().any(|owner| !settled(owner))
+    }
+
+    /// The times that edits of a document that closed were dropped, each with its words.
+    pub fn drops(&self) -> u64 {
+        self.drops
     }
 
     /// Edits of the document of the view wait for their autosave (WRITE-9).

@@ -1212,13 +1212,16 @@ digraph app {
   subgraph "cluster_core::large::editing" {
     label="core::large::editing";
     "core::large::editing::fn" [label="fn", shape=note];
-    "core::large::editing::Told" [label="Told"];
   }
   subgraph "cluster_core::large::owner" {
     label="core::large::owner";
     "core::large::owner::Scanned" [label="Scanned"];
     "core::large::owner::fn" [label="fn", shape=note];
     "core::large::owner::Large" [label="Large"];
+  }
+  subgraph "cluster_core::large::owner_save" {
+    label="core::large::owner_save";
+    "core::large::owner_save::Told" [label="Told"];
   }
   subgraph "cluster_core::large::registry" {
     label="core::large::registry";
@@ -8757,9 +8760,10 @@ digraph app {
   "core::large::draft::Draft" -> "text::windows::edits::Edits" [label="reads"];
   "core::large::draft::Draft" -> "text::windows::edits::Edits" [label="uses"];
   "core::large::draft::Draft" -> "text::windows::index::LineIndex" [label="reads"];
+  "core::large::editing::fn" -> "core::large::write::Op" [label="uses"];
+  "core::large::editing::fn" -> "core::shared::large_doc::Edit" [label="uses"];
   "core::large::editing::fn" -> "text::windows::edits::Piece" [label="uses"];
   "core::large::editing::fn" -> "text::windows::edits::Edits" [label="uses"];
-  "core::large::editing::Told" -> "core::large::draft::Written" [label="has"];
   "core::large::owner::Scanned" -> "core::large::Stamp" [label="has"];
   "core::large::owner::Scanned" -> "text::windows::Windows" [label="has"];
   "core::large::owner::fn" -> "core::shared::large_doc::Part" [label="uses"];
@@ -8767,11 +8771,11 @@ digraph app {
   "core::large::owner::Large" -> "core::large::draft::Saved" [label="uses"];
   "core::large::owner::Large" -> "core::large::draft::Written" [label="reads"];
   "core::large::owner::Large" -> "core::large::editing::fn" [label="uses"];
-  "core::large::owner::Large" -> "core::large::editing::Told" [label="uses"];
   "core::large::owner::Large" -> "core::large::owner::Scanned" [label="has"];
   "core::large::owner::Large" -> "core::large::owner::Scanned" [label="reads"];
   "core::large::owner::Large" -> "core::large::owner::Scanned" [label="uses"];
   "core::large::owner::Large" -> "core::large::owner::fn" [label="uses"];
+  "core::large::owner::Large" -> "core::large::owner_save::Told" [label="uses"];
   "core::large::owner::Large" -> "core::large::write::Op" [label="uses"];
   "core::large::owner::Large" -> "core::large::write::Writing" [label="has"];
   "core::large::owner::Large" -> "core::large::write::Writing" [label="uses"];
@@ -8801,6 +8805,7 @@ digraph app {
   "core::large::owner::Large" -> "text::windows::Refused" [label="uses"];
   "core::large::owner::Large" -> "text::windows::Windows" [label="reads"];
   "core::large::owner::Large" -> "text::windows::Windows" [label="uses"];
+  "core::large::owner_save::Told" -> "core::large::draft::Written" [label="has"];
   "core::large::registry::Msg" -> "core::large::News" [label="has"];
   "core::large::registry::Msg" -> "core::shared::large_doc::Move" [label="has"];
   "core::large::registry::Msg" -> "core::shared::large_doc::Step" [label="has"];
@@ -8833,7 +8838,7 @@ digraph app {
   "core::large::write::Writing" -> "core::large::draft::Draft" [label="has"];
   "core::large::write::Writing" -> "core::large::draft::Draft" [label="reads"];
   "core::large::write::Writing" -> "core::large::draft::Draft" [label="uses"];
-  "core::large::write::Writing" -> "core::large::editing::Told" [label="uses"];
+  "core::large::write::Writing" -> "core::large::owner_save::Told" [label="uses"];
   "core::large::write::Writing" -> "core::large::write::Op" [label="has"];
   "core::large::write::Writing" -> "core::large::write::Op" [label="reads"];
   "core::large::write::Writing" -> "core::large::write::Op" [label="uses"];

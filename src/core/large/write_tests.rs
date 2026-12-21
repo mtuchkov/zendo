@@ -5,18 +5,37 @@ use crate::text::windows::LineIndex;
 fn scan_of(text: &str) -> Scan {
     let mut index = LineIndex::new(64);
     index.push(text.as_bytes());
-    let sums = text.as_bytes().chunks(64).map(|block| block.iter().map(|byte| u64::from(*byte)).sum()).collect();
-    Scan { index, sums, stamp: Stamp { len: text.len() as u64, ..Stamp::default() } }
+    let sums = text
+        .as_bytes()
+        .chunks(64)
+        .map(|block| block.iter().map(|byte| u64::from(*byte)).sum())
+        .collect();
+    Scan {
+        index,
+        sums,
+        stamp: Stamp {
+            len: text.len() as u64,
+            ..Stamp::default()
+        },
+    }
 }
 
 /// The bytes `text` as the answer of a save that wrote them names them.
 fn written(text: &str) -> Written {
     let scan = scan_of(text);
-    Written { len: scan.stamp.len, block: scan.index.block(), sums: scan.sums }
+    Written {
+        len: scan.stamp.len,
+        block: scan.index.block(),
+        sums: scan.sums,
+    }
 }
 
 fn op(at: usize, removed: &[&str], added: &[&str]) -> Op {
-    Op { at, removed: removed.iter().map(ToString::to_string).collect(), added: added.iter().map(ToString::to_string).collect() }
+    Op {
+        at,
+        removed: removed.iter().map(ToString::to_string).collect(),
+        added: added.iter().map(ToString::to_string).collect(),
+    }
 }
 
 // DOC-32: the typing in one line is one step of the undo; undo and redo apply the ops back and
@@ -32,9 +51,16 @@ fn typing_in_a_line_is_one_step_of_the_undo() {
     assert_eq!(writing.undo(), Some(3));
     assert_eq!(writing.draft.edits().lines(), 20);
     assert_eq!(writing.undo(), Some(3));
-    assert_eq!(String::from_utf8(writing.draft.edits().apply(text.as_bytes()).unwrap()).unwrap(), text);
+    assert_eq!(
+        String::from_utf8(writing.draft.edits().apply(text.as_bytes()).unwrap()).unwrap(),
+        text
+    );
     assert_eq!(writing.redo(), Some(3));
-    assert!(String::from_utf8(writing.draft.edits().apply(text.as_bytes()).unwrap()).unwrap().contains("\nabline 3\n"));
+    assert!(
+        String::from_utf8(writing.draft.edits().apply(text.as_bytes()).unwrap())
+            .unwrap()
+            .contains("\nabline 3\n")
+    );
 }
 
 // DOC-31, A6W-102: a save copies the draft; a second save waits for the first; a scan of the
@@ -48,14 +74,28 @@ fn a_save_and_the_scans_after_it() {
     writing.apply(op(0, &["line 0"], &["zero"]));
     let (ticket, draft) = writing.start_save().expect("a save");
     writing.apply(op(1, &["line 1"], &["one"]));
-    assert!(writing.start_save().is_none() && writing.saving(), "the second save waits for the first");
+    assert!(
+        writing.start_save().is_none() && writing.saving(),
+        "the second save waits for the first"
+    );
     let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).unwrap()).unwrap();
-    assert!(writing.saved(ticket, Told::Written(written(&saved)), (0, vec!["zero".into()])));
+    assert!(writing.saved(
+        ticket,
+        Told::Written(written(&saved)),
+        (0, vec!["zero".into()])
+    ));
     assert_eq!(writing.snapshot(0), Some("zero"));
     writing.scanned(&scan_of(&saved));
-    assert!(writing.over && !writing.saving() && writing.due, "the change made during the save is due");
+    assert!(
+        writing.over && !writing.saving() && writing.due,
+        "the change made during the save is due"
+    );
     assert_eq!(writing.draft.edits().file_lines(), 20);
-    assert!(String::from_utf8(writing.draft.edits().apply(saved.as_bytes()).unwrap()).unwrap().starts_with("zero\none\n"));
+    assert!(
+        String::from_utf8(writing.draft.edits().apply(saved.as_bytes()).unwrap())
+            .unwrap()
+            .starts_with("zero\none\n")
+    );
     writing.scanned(&scan_of(&saved.replace("line 9", "LINE 9")));
     assert!(writing.conflict() && !writing.over && writing.start_save().is_none());
 }
@@ -80,19 +120,28 @@ fn the_scan_after_a_save_must_see_the_written_bytes() {
     };
     let (mut writing, saved) = saved_with(true);
     writing.scanned(&scan_of(&saved.replace("line 1\n", "THEIR\n")));
-    assert!(writing.conflict() && !writing.over && writing.start_save().is_none(), "their line is not overwritten");
+    assert!(
+        writing.conflict() && !writing.over && writing.start_save().is_none(),
+        "their line is not overwritten"
+    );
     let (mut writing, saved) = saved_with(false);
     let theirs = saved.replace("line 1\n", "THEIR\n");
     writing.scanned(&scan_of(&theirs));
     assert!(!writing.conflict() && writing.over && !writing.unsaved());
-    assert_eq!(writing.draft.edits().apply(theirs.as_bytes()).unwrap(), theirs.as_bytes());
+    assert_eq!(
+        writing.draft.edits().apply(theirs.as_bytes()).unwrap(),
+        theirs.as_bytes()
+    );
 }
 
 // A6W-133: in a file with no newline at its end, the edits typed during a save that wrote an
 // empty last line go over the scan of the saved file, with no conflict.
 #[test]
 fn an_empty_last_line_saved_keeps_the_edits_made_during_the_save() {
-    let text: String = (0..20).map(|n| format!("line {n}")).collect::<Vec<_>>().join("\n");
+    let text: String = (0..20)
+        .map(|n| format!("line {n}"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let mut writing = Writing::new(&scan_of(&text));
     writing.apply(op(20, &[], &[""]));
     let (ticket, draft) = writing.start_save().expect("a save");
@@ -101,5 +150,9 @@ fn an_empty_last_line_saved_keeps_the_edits_made_during_the_save() {
     assert!(writing.saved(ticket, Told::Written(written(&saved)), (0, Vec::new())));
     writing.scanned(&scan_of(&saved));
     assert!(!writing.conflict() && writing.over && writing.unsaved());
-    assert!(String::from_utf8(writing.draft.edits().apply(saved.as_bytes()).unwrap()).unwrap().starts_with("zero\nline 1\n"));
+    assert!(
+        String::from_utf8(writing.draft.edits().apply(saved.as_bytes()).unwrap())
+            .unwrap()
+            .starts_with("zero\nline 1\n")
+    );
 }

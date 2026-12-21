@@ -73,8 +73,15 @@ pub struct Draft {
 impl Draft {
     /// No edit yet over the file of `scan`.
     pub fn new(scan: &Scan) -> Self {
-        let base = Base { stamp: scan.stamp, block: scan.index.block(), sums: scan.sums.clone() };
-        Self { base, edits: Edits::new(scan.index.lines()) }
+        let base = Base {
+            stamp: scan.stamp,
+            block: scan.index.block(),
+            sums: scan.sums.clone(),
+        };
+        Self {
+            base,
+            edits: Edits::new(scan.index.lines()),
+        }
     }
 
     pub fn base(&self) -> &Base {
@@ -95,7 +102,9 @@ impl Draft {
     /// change (WRITE-10). A scan that saw other bytes, also with as many lines, makes the edits a
     /// conflict.
     pub fn is_over(&self, scan: &Scan) -> bool {
-        scan.stamp.len == self.base.stamp.len && scan.index.block() == self.base.block && scan.sums == self.base.sums
+        scan.stamp.len == self.base.stamp.len
+            && scan.index.block() == self.base.block
+            && scan.sums == self.base.sums
     }
 
     /// The memory that the draft holds: the edits and the sums of the base.

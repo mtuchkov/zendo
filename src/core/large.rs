@@ -21,17 +21,20 @@ use std::ops::Range;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-pub use crate::core::shared::large_draw::Row;
 use crate::core::shared::Ticket;
+pub use crate::core::shared::large_draw::Row;
 use crate::text::windows::{Kind, LineIndex, Read};
 
 mod answer;
+mod asks;
 mod draft;
 mod editing;
 mod owner;
+mod owner_save;
 mod place;
 mod queries;
 mod registry;
+mod routes;
 mod steps;
 mod view;
 mod write;
@@ -40,9 +43,9 @@ pub use crate::core::shared::large_doc::{Edit, Move, Part, Sized, Step, Waiting}
 pub use draft::{Base, Draft, Saved, Written};
 pub use editing::CONFLICT;
 pub use owner::Large;
-pub use write::{Op, Writing};
 pub use registry::{LargeDocs, Msg};
 pub use view::View;
+pub use write::{Op, Writing};
 
 /// The changes of the file in a row, with no good read of the part whose read saw the last change
 /// between them, after which the owner stops and tells `CHANGING` (A6W-20, A6W-40).
@@ -108,7 +111,9 @@ impl Failure {
     pub fn words(&self) -> String {
         match self {
             Failure::Changed => CHANGING.into(),
-            Failure::Past { end, len } => format!("a read to byte {end} is past the end of the file, {len} bytes"),
+            Failure::Past { end, len } => {
+                format!("a read to byte {end} is past the end of the file, {len} bytes")
+            }
             Failure::Failed(words) => words.clone(),
         }
     }
@@ -121,13 +126,31 @@ pub enum Cmd {
     /// that only grew since the scan `known` is read from its old end, once the bytes `held` (of the
     /// windows, of the read that saw the last change, and of the spot) have their sums (A6W-20,
     /// A6W-30, A6W-40, A6W-41).
-    Index { doc: u64, ticket: Ticket, path: PathBuf, known: Option<Box<Scan>>, held: Vec<Range<u64>> },
+    Index {
+        doc: u64,
+        ticket: Ticket,
+        path: PathBuf,
+        known: Option<Box<Scan>>,
+        held: Vec<Range<u64>>,
+    },
     /// Read the bytes of `read` of the file `path`, and only them, for `part`, if the file is
     /// still the file that `check` names.
-    Read { doc: u64, part: Part, ticket: Ticket, path: PathBuf, read: Read, check: Box<Check> },
+    Read {
+        doc: u64,
+        part: Part,
+        ticket: Ticket,
+        path: PathBuf,
+        read: Read,
+        check: Box<Check>,
+    },
     /// Save the edits of `draft` over the file `path` if it still has the bytes of the base of the
     /// draft (DOC-31, A6W-102). It goes in order with the writes of the documents (WRITE-1).
-    Save { doc: u64, ticket: Ticket, path: PathBuf, draft: Box<Draft> },
+    Save {
+        doc: u64,
+        ticket: Ticket,
+        path: PathBuf,
+        draft: Box<Draft>,
+    },
 }
 
 /// The answer of a `Cmd`, with its document and ticket.
@@ -135,20 +158,64 @@ pub enum Cmd {
 pub enum News {
     /// `grown`: the scan extended the index of its `known` scan; `more`: the file grew while the
     /// scan read it, and the scan holds the bytes up to the length at its start (A6W-31).
-    Indexed { doc: u64, ticket: Ticket, answer: Result<Box<Scan>, Failure>, grown: bool, more: bool },
+    Indexed {
+        doc: u64,
+        ticket: Ticket,
+        answer: Result<Box<Scan>, Failure>,
+        grown: bool,
+        more: bool,
+    },
     /// `grown`: the file grew since the scan; the text of the read is right all the same.
-    Read { doc: u64, part: Part, ticket: Ticket, read: Read, answer: Result<Vec<u8>, Failure>, grown: bool },
+    Read {
+        doc: u64,
+        part: Part,
+        ticket: Ticket,
+        read: Read,
+        answer: Result<Vec<u8>, Failure>,
+        grown: bool,
+    },
     /// What the save of `path` did, or the words of its failure.
-    Saved { doc: u64, ticket: Ticket, path: PathBuf, answer: Result<Saved, String> },
+    Saved {
+        doc: u64,
+        ticket: Ticket,
+        path: PathBuf,
+        answer: Result<Saved, String>,
+    },
 }
 
 impl Cmd {
     /// The answer of the command when it did not run to its end, with the words `error`.
     pub fn failed(self, error: String) -> News {
         match self {
-            Cmd::Index { doc, ticket, .. } => News::Indexed { doc, ticket, answer: Err(Failure::Failed(error)), grown: false, more: false },
-            Cmd::Read { doc, part, ticket, read, .. } => News::Read { doc, part, ticket, read, answer: Err(Failure::Failed(error)), grown: false },
-            Cmd::Save { doc, ticket, path, .. } => News::Saved { doc, ticket, path, answer: Err(error) },
+            Cmd::Index { doc, ticket, .. } => News::Indexed {
+                doc,
+                ticket,
+                answer: Err(Failure::Failed(error)),
+                grown: false,
+                more: false,
+            },
+            Cmd::Read {
+                doc,
+                part,
+                ticket,
+                read,
+                ..
+            } => News::Read {
+                doc,
+                part,
+                ticket,
+                read,
+                answer: Err(Failure::Failed(error)),
+                grown: false,
+            },
+            Cmd::Save {
+                doc, ticket, path, ..
+            } => News::Saved {
+                doc,
+                ticket,
+                path,
+                answer: Err(error),
+            },
         }
     }
 }
@@ -169,7 +236,11 @@ pub enum Out {
     /// A scan, a read or a save for the runtime.
     Do(Cmd),
     /// The request `ticket` of `part` of the document `doc` waits no more (TICKET-7).
-    Cancel { doc: u64, part: Part, ticket: Ticket },
+    Cancel {
+        doc: u64,
+        part: Part,
+        ticket: Ticket,
+    },
     /// Words for the status line.
     Flash(String),
     /// A save met a backup that waits for the choice of the user: the docs group, the parent of
