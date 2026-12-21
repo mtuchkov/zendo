@@ -1,9 +1,7 @@
 # Handoff: epic #177, structural refactor (session 4)
 
-The work of epic #177 runs as one stack of draft pull requests. Each pull request is based on the one before it. The top of the pushed stack is `format/src-18` (#353). Above it are local branches, none of them pushed:
+The work of epic #177 runs as one stack of draft pull requests, each based on the one before it. The top of the stack is `fix/graph-parent-reads` (the counter fix, Refs #223), on #390 (`docs/elm-guide-principles`), on #389. Start with the section "State of 2026-12-20" at the end. The notes are in [fix-graph-parent-reads/](fix-graph-parent-reads/). This file was `fix-answers-to-owner.md` on the branches below; the older sections stay for their records.
 
-- `fix/answers-to-owner` (#319, #226): this handoff. `/` in the name is replaced by `-`. The notes are in [fix-answers-to-owner/](fix-answers-to-owner/).
-- `fix/quit-fresh-look` (#233): it waits to be rebased onto `fix/answers-to-owner`. It still holds the older handoff `fix-quit-fresh-look.md` in commits 5fdc18bd and e5f80a95. Skip those two commits in the rebase: this file replaces them.
 - `test/answers-check` (a8cdfb3c): the graph check of #226. It is for measurement only. Never land it.
 
 ## Rules of the user for this work
@@ -23,7 +21,7 @@ The work of epic #177 runs as one stack of draft pull requests. Each pull reques
 
 ## How each change goes
 
-As before (see [briefs.md](fix-answers-to-owner/briefs.md)): an implementer with TDD; then my full check on the exact tree, never during another build:
+As before (see [briefs.md](fix-graph-parent-reads/briefs.md)): an implementer with TDD; then my full check on the exact tree, never during another build:
 `CARGO_INCREMENTAL=0 cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc && .githooks/format-check.sh && .githooks/baseline-check.sh --base 5faa5228 --body /data0/tmp/body-237.md`;
 then a critic with a fresh context. Fix every finding, low ones too. Then push and open a draft pull request.
 
@@ -101,3 +99,27 @@ Then: boyscout reports for each PR of the stack, bottom up (none exists yet; `.s
 - **The stall watch.** `find` here is `bfs`, which rejects `-newermt '-60 seconds'`. Use a stamp file with `-newer`. `grep` here is `ugrep`.
 - **Word count of a spec.** `tests/doc_limits.rs` counts the tokens with a letter or a digit after the front matter. `wc -w` counts more.
 - **The bodies of the pull requests** are drafts in `/data0/tmp/pr-*.md` and `/data0/tmp/pr210/`. They are not in git.
+
+## State of 2026-12-20 (end of the session; resume in a new one)
+
+Counter: closed 6/84, done 65/84 (no ticket moved: #390 records decisions with no ticket; the counter fix refs #223, already done in #232).
+
+### Done in this session
+
+- **#390** (draft, base `fix/watch-linked-folder`, head c47ecdac): the Elm guide `docs/guides/elm-refactoring.md`, ADR 0046 (draft), AGENTS.md (the rule on programs, Auto approve, the identical-entities rule). Six critic rounds, the wrap-up critic accepted; body `/data0/tmp/pr-elm-guide.md`. Two points wait for the review of the user in #390: whether a question of a fork also rings (open point in the `note` of ADR 0046), and the term "identical entities" that still have a difference.
+- **The counter fix** on `fix/graph-parent-reads` (fb1a531d, fa203f52, 3b164fb8, e706b819, e2419e88): a parent's read of its direct child through a *query* is no foreign read. A query takes `&self`, takes and gives only *facts* (std values, collections of facts, fieldless enums, own or `shared` types that reach no model, no part of the model and no other component), comes from no generic impl and no model with `Deref`, and shares its name with no failing method. Rules in `tests/governance/app_graph/{queries,facts,type_marks}.rs`. Numbers against c47ecdac: `graph_core_cross_edges` 606 → 577, `graph_foreign_reads` 337 → 308, `tea_edges_past_the_parent` 171 (it never counted a parent into its child). The 29 pairs that leave: [counter-left-pairs.txt](fix-graph-parent-reads/counter-left-pairs.txt). Five critic rounds; round 5 ACCEPTED e2419e88 with two lows ([critic-counter5.md](fix-graph-parent-reads/critic-counter5.md)). My full check passed on each commit (e2419e88: 4913 tests) and the CI clippy (1.100.1) on e2419e88. Pushed, draft PR on #390 (body `/data0/tmp/pr-counter.md`).
+
+### Next, in order
+
+1. **Counter fix, findings N1 and N2 of round 5.** N1: the name-clash rule must also see a default method of a trait that the model implements and a method of a blanket impl whose bound names the model (stricter side; else record the exact case as a known limit beside #251). N2: drop the double negatives in the comment of `graph_core_cross_edges` and in `.skills/tea-component/SKILL.md`. An implementer had started N1 when the session ended: its unchecked partial work is [n1-partial.patch](fix-graph-parent-reads/n1-partial.patch) (`queries.rs`, `type_marks.rs`, two probes in `tea_tests.rs`; N2 not started). Apply it with `git apply`, or start over. Then the full check, a **wrap-up critic only** (rounds 1–5 are spent; template `/data0/tmp/s4-wrapup-template.md`), commit, CI clippy, push, and fill the section Reviews of the PR body.
+2. #254, #251, #307 (graph check fixes; the rises are approved, approval lines in each PR body). #254 item 2 cites "a getter of the child does [count]" of the skill: the skill now says what a query is; keep #254 consistent with it.
+3. ADR 0044 on the top (`fix/panic-stops-zendo` 23fb21bf, honest patch `/data0/tmp/s4-adr44-honest.patch`, `Exception approved: numbers.graph_cross_edges`).
+4. #278 step 1b; 5. the rest of #280, #287, #314, #316, #312, #310, #290; 6. #320 (and teach `baseline-check.sh` a rename, the Known gap of #390); 7. #295; 8. the #216 echo requirement next to TERM-27.
+Then boyscout reports bottom up and one perf check on the top. Merging into `main` is the user's.
+
+### Watch
+
+- **The baseline body of the stack** is `/data0/tmp/body-188.md`: it holds the approval lines that the stack inherits from #370. `baseline-check.sh --body` with the body of a single PR fails on `numbers.parent_doors`.
+- **Critic rounds of a doc-only change** each found new low wording; the user asked why work is slow (2026-12-18). The question whether a doc-only commit may skip the full check is open with the user.
+- **An agent dies with the session.** On 2026-12-18 an implementer stopped on an expired login and again at the restart; check `git status` of the worktree before anything else.
+
