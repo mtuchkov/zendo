@@ -12,7 +12,6 @@ use std::path::PathBuf;
 use super::view::View;
 use super::{Large, News, Out, Writing};
 use super::{Move, Step};
-use crate::core::shared::large_draw::Draw;
 use crate::text::windows::Shape;
 
 /// A message of the large documents (COMP-5): an answer of the runtime, or what a view asks.
@@ -179,35 +178,6 @@ impl LargeDocs {
     #[cfg(test)]
     pub(crate) fn shown(&self) -> Option<&View> {
         self.view.as_ref()
-    }
-
-    /// What the screen draws of the view in `height` lines, as plain data (VIEW-1): the rows from
-    /// its top, the line of its cursor, the words of the last failure of its owner, and the caret
-    /// of write mode; no rows while no view shows. A view always has its owner: `view` opens them
-    /// together and `hide` closes them together, and only the unit tests send `Msg::Close` for the
-    /// document of the view.
-    pub fn draw(&self, height: usize) -> Draw {
-        let Some((view, owner)) = self
-            .view
-            .as_ref()
-            .and_then(|view| Some((view, self.owners.get(&view.doc())?)))
-        else {
-            return Draw::default();
-        };
-        let rows = owner.rows(view.top()..view.top() + height);
-        let caret = owner
-            .writing()
-            .filter(|writing| writing.on())
-            .map(Writing::col);
-        Draw {
-            cursor: view
-                .row()
-                .checked_sub(view.top())
-                .filter(|at| *at < rows.len()),
-            rows,
-            failed: owner.failed().unwrap_or_default().to_string(),
-            caret,
-        }
     }
 
     /// The rows of the `height` lines of the view from its top, with the words of the last

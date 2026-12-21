@@ -127,7 +127,7 @@ digraph app_top {
   "core/jobs" -> "core/root" [label="3"];
   "core/jobs" -> "core/shared" [label="2"];
   "core/key_seq" -> "keys" [label="10"];
-  "core/large" -> "core/shared" [label="25"];
+  "core/large" -> "core/shared" [label="26"];
   "core/large" -> "text" [label="21"];
   "core/library" -> "core/shared" [label="56"];
   "core/library" -> "text" [label="11"];

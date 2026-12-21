@@ -251,7 +251,7 @@ fn the_view_gives_what_the_screen_draws() {
         by: Move::Lines(3),
         height: 10,
     });
-    let draw = docs.draw(10);
+    let draw = docs.draw(10, 80);
     assert_eq!(
         (
             draw.rows.len(),
@@ -266,8 +266,8 @@ fn the_view_gives_what_the_screen_draws() {
         "no window holds a line yet"
     );
     step(&mut docs, Step::Start);
-    assert_eq!(docs.draw(10).caret, Some(0));
-    let draw = docs.draw(25);
+    assert_eq!(docs.draw(10, 80).caret, Some(0));
+    let draw = docs.draw(25, 80);
     assert_eq!(
         (draw.rows.len(), draw.cursor),
         (20, Some(3)),
@@ -294,7 +294,7 @@ fn the_view_gives_the_words_of_a_failure() {
         grown: false,
         more: false,
     }));
-    let draw = docs.draw(10);
+    let draw = docs.draw(10, 80);
     assert_eq!(draw.failed, "the disk is gone");
     assert!(draw.rows.iter().all(|row| *row == Row::Failed), "{draw:?}");
 }

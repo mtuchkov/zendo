@@ -17,7 +17,8 @@ const LOADING: &str = "loading…";
 /// Draws the read view of the large document that the note pane shows, in `col`: false when the
 /// note pane shows no large document.
 pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rect) -> bool {
-    let Some(draw) = query::docs(app).large_draw(usize::from(col.height)) else {
+    let size = (usize::from(col.height), usize::from(col.width));
+    let Some(draw) = query::docs(app).large_draw(size.0, size.1) else {
         return false;
     };
     fr.regions.push((Region::Note, col));
@@ -33,7 +34,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
         .map(|(i, row)| {
             let on_row = draw.cursor == Some(i);
             let line = match (row, writing) {
-                (Row::Text(text), Some(col)) if on_row => caret_line(text, col, width, t),
+                (Row::Text(_), Some(col)) if on_row => caret_line(&draw.around, col, width, t),
                 _ => row_line(row, failed, width, t),
             };
             if (active || writing.is_some()) && on_row {

@@ -45,8 +45,9 @@ impl Docs {
         self.large.autosave_waits()
     }
 
-    /// What the screen draws of the large document that the note pane shows, in `height` lines.
-    pub fn large_draw(&self, height: usize) -> Option<Draw> {
-        self.large_shows().then(|| self.large.draw(height))
+    /// What the screen draws of the large document that the note pane shows, in `height` lines
+    /// `width` columns wide.
+    pub fn large_draw(&self, height: usize, width: usize) -> Option<Draw> {
+        self.large_shows().then(|| self.large.draw(height, width))
     }
 }

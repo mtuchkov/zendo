@@ -28,6 +28,7 @@ use crate::text::windows::{Kind, LineIndex, Read};
 mod answer;
 mod asks;
 mod draft;
+mod draw;
 mod editing;
 mod owner;
 mod owner_save;

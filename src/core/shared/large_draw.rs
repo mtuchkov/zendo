@@ -4,9 +4,9 @@
 /// A line of the view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
-    /// The whole line, without its terminator.
+    /// The line, without its terminator, as far as the screen can show it.
     Text(String),
-    /// The start of a line that is longer than its window.
+    /// The start of a line that is longer than its window, as far as the screen can show it.
     Cut(String),
     /// No window holds the line yet: its read waits or is still to ask.
     Loading,
@@ -25,6 +25,10 @@ pub struct Draw {
     pub cursor: Option<usize>,
     /// The words of the last failure of the document, none while it has none.
     pub failed: String,
-    /// The char of the cursor in its line while write mode is on.
+    /// The char of the caret while write mode is on: in `around` when the line of the cursor is
+    /// text, else in that line.
     pub caret: Option<usize>,
+    /// The text of the line of the cursor round the caret, while write mode is on and the line
+    /// is text: the screen draws the caret line from it.
+    pub around: String,
 }

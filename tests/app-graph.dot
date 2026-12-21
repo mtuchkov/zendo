@@ -1209,6 +1209,10 @@ digraph app {
     "core::large::draft::Base" [label="Base"];
     "core::large::draft::Draft" [label="Draft"];
   }
+  subgraph "cluster_core::large::draw" {
+    label="core::large::draw";
+    "core::large::draw::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::large::editing" {
     label="core::large::editing";
     "core::large::editing::fn" [label="fn", shape=note];
@@ -8811,6 +8815,7 @@ digraph app {
   "core::large::registry::Msg" -> "core::shared::large_doc::Step" [label="has"];
   "core::large::registry::Msg" -> "text::windows::Shape" [label="has"];
   "core::large::registry::LargeDocs" -> "core::large::draft::Saved" [label="uses"];
+  "core::large::registry::LargeDocs" -> "core::large::draw::fn" [label="uses"];
   "core::large::registry::LargeDocs" -> "core::large::editing::fn" [label="uses"];
   "core::large::registry::LargeDocs" -> "core::large::owner::Large" [label="has"];
   "core::large::registry::LargeDocs" -> "core::large::owner::Large" [label="uses"];
@@ -8824,6 +8829,7 @@ digraph app {
   "core::large::registry::LargeDocs" -> "core::shared::large_doc::Move" [label="uses"];
   "core::large::registry::LargeDocs" -> "core::shared::large_doc::Step" [label="uses"];
   "core::large::registry::LargeDocs" -> "core::shared::large_doc::Waiting" [label="reads"];
+  "core::large::registry::LargeDocs" -> "core::shared::large_draw::Row" [label="uses"];
   "core::large::registry::LargeDocs" -> "core::shared::large_draw::Draw" [label="uses"];
   "core::large::registry::LargeDocs" -> "text::windows::Shape" [label="uses"];
   "core::large::steps::fn" -> "core::large::draft::Saved" [label="uses"];

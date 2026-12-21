@@ -232,6 +232,11 @@ impl Large {
     /// write mode over the windows, the lines of the edited text; a line that the windows of the
     /// scan after a save do not hold yet shows as before the save.
     pub fn rows(&self, view: Range<usize>) -> Vec<Row> {
+        self.rows_cut(view, str::to_string)
+    }
+
+    /// The rows of `view` as `rows` gives them, with the part `copy` of the text of each line.
+    pub(super) fn rows_cut(&self, view: Range<usize>, copy: impl Fn(&str) -> String) -> Vec<Row> {
         let missing = if self.failed.is_some() {
             Row::Failed
         } else {
@@ -241,8 +246,8 @@ impl Large {
             return view.map(|_| missing.clone()).collect();
         };
         let row = |line| match line {
-            Line::Held(text) => Some(Row::Text(text.into_owned())),
-            Line::Cut(text) => Some(Row::Cut(text.into_owned())),
+            Line::Held(text) => Some(Row::Text(copy(&text))),
+            Line::Cut(text) => Some(Row::Cut(copy(&text))),
             Line::NotRead => Some(missing.clone()),
             Line::Past => None,
         };
