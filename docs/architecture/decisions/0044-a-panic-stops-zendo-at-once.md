@@ -75,10 +75,12 @@ specification of the failures gets the requirements above with new identifiers.
   is not a test.
 - The messages of the core for a command or an ask of the board that ended by a panic go.
 - The tests of the failure of a command after a panic go. The end is tested through the program
-  `zendo-mock-panic`.
+  `zendo-mock-panic` and `tests/sessions_term/panic_probe.rs`.
 
 The stop covers the commands of the executor and the writes of `zendo::atomic`. Work that a
-service or the sync of the notes has in hand, such as a push, goes on until the end. Only the
+service or the sync of the notes has in hand, such as a push, goes on until the end. So does a
+copy, a board batch or a telemetry record in the queue of its worker: none writes user data or
+backups. Only the
 TUI waits for the end by a panic of another thread before it gives its own exit status.
 
 Open, for the user: the time limit of the end is 5 seconds in the code, and an end at the limit

@@ -57,6 +57,7 @@ Option C, in phase 3 (#188), which already rewrites the calls of the runtime pas
 - Where one worker answers several children of a group, its channel shall be typed by the group,
   and the group shall route by its own `update` (COMP-3).
 - The guard shall stay one path for the failure of a panic (COMMAND-10), outside the typed return.
+  Replaced by [ADR 0044](0044-a-panic-stops-zendo-at-once.md).
 
 ## Consequences
 

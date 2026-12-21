@@ -58,7 +58,8 @@ Option C, with the split of COMMAND-2 that the user approved on 2026-12-15.
 - The first safe commands shall be `app::SafeCmd::{Cancel, NoteFollowed, Record}`,
   `attention::SafeCmd::Ring` and `fonts::SafeCmd::Escape`.
 - The work of a safe command shall run under the guard, also where the loop takes it before
-  `perform`, so that a panic sends its failure (COMMAND-10).
+  `perform`, so that a panic sends its failure (COMMAND-10). Replaced by
+  [ADR 0044](0044-a-panic-stops-zendo-at-once.md).
 - A command shall hand its work to a worker with no answer only where no state of the model depends
   on the outcome of the work.
 
@@ -79,7 +80,8 @@ outcome of the player comes back through the subscription of its owner.
 - The entries of `[tea_flat_messages_kept]` for `Cancel` and `Record` go, and
   `governance_exceptions` drops by 2; `Cmd::Safe` is a new flat variant and `NoteFollowed` leaves,
   so `tea_flat_messages` stays.
-- The comments that cite COMMAND-2 for a panic of a safe command cite COMMAND-10.
+- The comments that cite COMMAND-2 for a panic of a safe command cite COMMAND-10. Replaced by
+  [ADR 0044](0044-a-panic-stops-zendo-at-once.md).
 - A new command must choose: a result (COMMAND-2), a failure answer (COMMAND-8), or `SafeCmd`
   (COMMAND-9).
 - The check of #226 does not run in #177. The typed answers of phase 3 (#188, ADR 0043) make the

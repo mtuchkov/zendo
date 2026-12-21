@@ -41,7 +41,7 @@ In scope:
 
 Out of scope:
 
-- `src/runtime/guard.rs` and the panic hook of the terminal.
+- The panic hook of the terminal.
 - `Agent::board_mut`, the last door of a parent, which the fuse test of the board uses: issue #160
   removes it (decision D2).
 - The Cargo workspace of phase 6 (decision D2).
