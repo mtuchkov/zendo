@@ -33,8 +33,10 @@
 #
 # AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception.
 # It passes with no line when git sees the file of an item of the base renamed to its name, from
-# the base to the checkout, no baseline of the checkout keeps the old item, and the item names the
-# same programs with the same end. Any other new item of the list needs its line.
+# the base to the checkout, with at least 90% of the file alike (`git diff -M90%`, where git takes
+# 50% by default), no baseline of the checkout keeps the old item, and the item has the same
+# programs, the same reason and the same end: only its key follows the file. Any other new item of
+# the list needs its line.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -153,6 +155,22 @@ programs() {
 	' "$1"
 }
 
+# The reason of each named exception of the TOML file $1, one `table.name<TAB>reason` on each line:
+# its string `reason = "..."` or `reason = '...'` with its quotes, or empty. The string is found on
+# the line with the text of each string blanked, so that a text in another string is no reason.
+reasons() {
+	awk "$ITEM"'
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
+			text = ""
+			if (match(blank($0), /[{,][ \t]*reason[ \t]*=[ \t]*("[^"]*"|\047[^\047]*\047)/)) {
+				text = substr($0, RSTART, RLENGTH)
+				sub(/^[^=]*=[ \t]*/, "", text)
+			}
+			print table "." item($0) "\t" text
+		}
+	' "$1"
+}
+
 # The numbers of the lines of the TOML file $1 that the check cannot read: each line shall be
 # blank, a comment, a key before the first table, a table header, or a name in a table.
 unread() {
@@ -188,6 +206,7 @@ gather() {
 	: >"$work/base-tables"
 	: >"$work/base-ends"
 	: >"$work/base-programs"
+	: >"$work/base-reasons"
 	while IFS= read -r file; do
 		[ "$(git cat-file -t "$base:$file")" = blob ] || continue
 		git show "$base:$file" >"$work/base"
@@ -195,10 +214,11 @@ gather() {
 		names "$work/base" >>"$work/base-names"
 		ends "$work/base" >>"$work/base-ends"
 		programs "$work/base" >>"$work/base-programs"
+		reasons "$work/base" >>"$work/base-reasons"
 		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
 	done <"$work/base-files"
 	cut -d . -f 2- "$work/base-names" >"$work/base-held"
-	git -c core.quotePath=false diff -M -l0 --name-status --diff-filter=R "$base" >"$work/renames"
+	git -c core.quotePath=false diff -M90% -l0 --name-status --diff-filter=R "$base" >"$work/renames"
 	: >"$work/head-keys"
 	: >"$work/head-names"
 	: >"$work/head-headers"
@@ -439,16 +459,17 @@ value_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$2"
 }
 
-# True when the item $1 of [external_programs] of the baseline file whose programs are in
-# $work/programs follows the move of its file (AGENTS.md, Auto approve): git sees the file of the
-# item $old of the base renamed to its name, no baseline of the checkout keeps $old, and the item
-# names the same programs with the same end.
+# True when the item $1 of [external_programs] of the baseline file whose programs and reasons are
+# in $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve): git
+# sees the file of the item $old of the base renamed to its name, no baseline of the checkout
+# keeps $old, and the item has the same programs, reason and end.
 moved() {
 	[ "${1%%.*}" = external_programs ] || return 1
 	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
 	old=external_programs.$path
 	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" &&
 		[ "$(value_of "$1" "$work/programs")" = "$(value_of "$old" "$work/base-programs")" ] &&
+		[ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
 		[ "$(end_of "$1")" = "$(value_of "$old" "$work/base-ends")" ]
 }
 
@@ -482,6 +503,7 @@ check_file() {
 	names "$file" >"$work/names"
 	ends "$file" >"$work/ends"
 	programs "$file" >"$work/programs"
+	reasons "$file" >"$work/reasons"
 	while read -r key value; do
 		was=$(was "$file" "$key")
 		if [ -n "$was" ] && [ "$key" = governance_exceptions ]; then

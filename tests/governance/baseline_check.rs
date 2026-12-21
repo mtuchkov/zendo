@@ -1104,3 +1104,76 @@ fn a_file_of_external_programs_with_a_new_program_in_place_needs_its_approval() 
     );
     passes(&check_with_body(&dir, ""));
 }
+
+#[test]
+fn a_moved_file_of_external_programs_with_other_programs_or_reason_needs_its_approval() {
+    // AGENTS.md, Auto approve: only the key follows the file; programs in another order or another
+    // reason are a change of the item, which the user approves.
+    let named = "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have";
+    let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs");
+    let dir = repo_programs("moved-reordered");
+    move_out(
+        &dir,
+        &moved.replace("[\"paplay\", \"aplay\"]", "[\"aplay\", \"paplay\"]"),
+    );
+    fails_with(&check_with_body(&dir, ""), named);
+    let dir = repo_programs("moved-reason");
+    move_out(&dir, &moved.replace("the sound", "the sound and more"));
+    fails_with(&check_with_body(&dir, ""), named);
+}
+
+#[test]
+fn a_moved_file_of_own_writes_needs_its_approval() {
+    // AGENTS.md, Auto approve: the rule covers [external_programs] only; a moved file of another
+    // list is a new exception of #229.
+    let list = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "moved-own-writes",
+        &[
+            ("tests/lists-baseline.toml", list),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    move_out(&dir, &list.replace("src/a/out.rs", "src/b/out.rs"));
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_file_that_git_sees_less_than_90_percent_alike_needs_its_approval() {
+    // AGENTS.md, Auto approve: a move keeps the file; git sees a rename at 90% of the file alike,
+    // and a file that changed more with its move is a new file.
+    let dir = repo_programs("moved-rewritten");
+    fs::create_dir_all(dir.join("src/b")).unwrap();
+    git(&dir, &["mv", "src/a/out.rs", "src/b/out.rs"]);
+    write(
+        &dir,
+        "src/b/out.rs",
+        &OUT.replace(
+            "let a = 1;\n    let b = 2;\n    let c = a + b;",
+            "let d = 4;\n    let e = 5;\n    let f = d * e;",
+        ),
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &PROGRAMS.replace("src/a/out.rs", "src/b/out.rs"),
+    );
+    commit(&dir, "move and rewrite");
+    let base = git(&dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    let status = git(
+        &dir,
+        &["diff", "-M", "--name-status", &base, "HEAD", "--", "src"],
+    );
+    assert!(
+        status.starts_with('R'),
+        "git sees the rename at its default of 50%: {status}"
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
