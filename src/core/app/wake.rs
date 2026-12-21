@@ -242,7 +242,7 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
         || app.agent.hold().is_some()
         || !app.bg.list().is_empty()
         || app.overlays.has(overlays::Overlay::KeyFloat)
-        || app.agent.threads().values().any(|t| t.busy.is_some())
+        || app.agent.answers()
         || lsp::animates(app);
     moves.then_some(Duration::from_millis(250))
 }

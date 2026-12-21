@@ -36,9 +36,14 @@ impl Agent {
         self.jobs.has_no_job() && self.link.view().ready
     }
 
+    /// The agent answers in a chat thread.
+    pub fn answers(&self) -> bool {
+        self.threads.any_busy()
+    }
+
     /// The agent can take a job, and answers in no chat thread (WORK-2).
     pub fn idle(&self) -> bool {
-        self.takes_job() && !self.threads.any_busy()
+        self.takes_job() && !self.answers()
     }
 
     /// The job of the agent in the background is about the file `rel` (WORK-9).

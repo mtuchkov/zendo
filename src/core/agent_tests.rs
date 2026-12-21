@@ -893,10 +893,14 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
         fork: false,
     };
     g.update(Msg::Link(ready), testing::at(now));
-    assert!(g.takes_job() && g.idle());
+    assert!(g.takes_job() && g.idle() && !g.answers());
     g.threads_mut().entry_in_test(&app::session_key(0)).busy = Some(now);
-    assert!(g.takes_job() && !g.idle(), "the chat answers");
+    assert!(
+        g.takes_job() && !g.idle() && g.answers(),
+        "the chat answers"
+    );
     g.threads_mut().entry_in_test(&app::session_key(0)).busy = None;
+    assert!(!g.answers());
     let job = RecapJob {
         rel: "a.md".into(),
         ..Default::default()
