@@ -109,8 +109,9 @@ static IN_THE_HOOK: AtomicBool = AtomicBool::new(false);
 /// The loop went on behind the drop of the guard of the terminal: it drew and made its file.
 static WENT_ON: AtomicBool = AtomicBool::new(false);
 
-/// The longest hold of the hook of the mode `drop`; the test of the mode waits for the end for
-/// this hold and its own wait (tests/sessions_term/program_terminal.rs, `MOCK_HOLD`).
+/// The longest hold of the hook of the mode `drop`, and the longest wait of its loop for that
+/// hook; the test of the mode waits for the end for both and its own wait
+/// (tests/sessions_term/program_terminal.rs, `MOCK_HOLD`).
 const HOLD: Duration = Duration::from_secs(30);
 
 /// Adds the report, tells the loop that the hook runs, and holds the hook until the loop waits for
@@ -137,13 +138,14 @@ fn add_report_and_hold(log: &Path, report: &str) -> io::Result<()> {
 
 /// A thread panics, and the loop waits until the hook of that panic runs: it then drops the
 /// guard of the terminal, as the loop of zendo does when it ends at the same moment (FAIL-13).
+/// The wait has the limit `HOLD`, as the hold of the hook after it: the test waits for both.
 fn panic_while_the_loop_ends() {
     thread::spawn(|| panic!("a panic of a thread for the test of the terminal"));
-    let until = Instant::now() + Duration::from_secs(30);
+    let until = Instant::now() + HOLD;
     while !IN_THE_HOOK.load(Ordering::SeqCst) {
         assert!(
             Instant::now() < until,
-            "the hook of the panic of the thread does not run within 30 s"
+            "the hook of the panic of the thread does not run within its limit"
         );
         thread::sleep(Duration::from_millis(5));
     }
