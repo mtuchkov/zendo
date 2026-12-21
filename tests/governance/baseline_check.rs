@@ -972,3 +972,105 @@ fn an_end_in_a_literal_string_of_a_reason_is_no_end() {
         "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end by_design 2026-01-02, and the base has by_design 2026-01-01",
     );
 }
+
+/// The list of the files that start a program at the base, as `tests/lists-baseline.toml` keeps
+/// it (AGENTS.md, Auto approve).
+const PROGRAMS: &str = "# The lists.\n[external_programs]\n\"src/a/out.rs\" = { programs = [\"paplay\", \"aplay\"], reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+
+/// The file of the base that starts the programs of `PROGRAMS`.
+const OUT: &str = "//! The output.\nfn start() {\n    Command::new(\"paplay\");\n    Command::new(\"aplay\");\n}\n\nfn other() {\n    let a = 1;\n    let b = 2;\n    let c = a + b;\n}\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `PROGRAMS` with its file.
+fn repo_programs(name: &str) -> PathBuf {
+    repo_with(
+        name,
+        &[
+            ("tests/lists-baseline.toml", PROGRAMS),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    )
+}
+
+/// Moves `src/a/out.rs` of `dir` to `src/b/out.rs` with git, writes the list `list`, and commits.
+fn move_out(dir: &Path, list: &str) {
+    fs::create_dir_all(dir.join("src/b")).unwrap();
+    git(dir, &["mv", "src/a/out.rs", "src/b/out.rs"]);
+    write(dir, "tests/lists-baseline.toml", list);
+    commit(dir, "move");
+}
+
+#[test]
+fn a_moved_file_of_external_programs_keeps_its_item_with_no_approval() {
+    // AGENTS.md, Auto approve: a rename or a move of a file of [external_programs] that starts the
+    // same programs needs no question; its key follows the file, which git sees renamed.
+    let dir = repo_programs("moved");
+    move_out(&dir, &PROGRAMS.replace("src/a/out.rs", "src/b/out.rs"));
+    let out = check_with_body(&dir, "");
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_moved_file_of_external_programs_with_a_new_program_needs_its_approval() {
+    // AGENTS.md, Code: a new program needs the approval of the user, also in a moved file.
+    let dir = repo_programs("moved-new-program");
+    let list = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace("\"aplay\"]", "\"aplay\", \"pw-cat\"]");
+    move_out(&dir, &list);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_new_file_of_external_programs_in_place_of_an_old_one_needs_its_approval() {
+    // #229: a file that git does not see renamed from the file of an item is a new exception,
+    // also with the programs of the item that it replaces.
+    let dir = repo_programs("replaced");
+    fs::remove_file(dir.join("src/a/out.rs")).unwrap();
+    write(
+        &dir,
+        "src/b/out.rs",
+        "fn play() {\n    Command::new(\"paplay\").spawn();\n}\n",
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &PROGRAMS.replace("src/a/out.rs", "src/b/out.rs"),
+    );
+    commit(&dir, "replace");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_file_whose_old_item_stays_or_whose_end_changes_needs_its_approval() {
+    // AGENTS.md, Auto approve: only the key follows the file; a second item or another end is
+    // a new exception of #229.
+    let named = "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have";
+    let dir = repo_programs("moved-kept");
+    let both = PROGRAMS.to_string()
+        + &PROGRAMS
+            .lines()
+            .last()
+            .unwrap()
+            .replace("src/a/out.rs", "src/b/out.rs")
+        + "\n";
+    move_out(&dir, &both);
+    fails_with(&check_with_body(&dir, ""), named);
+    let dir = repo_programs("moved-end");
+    let list = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace("2026-11-20", "2026-11-21");
+    move_out(&dir, &list);
+    fails_with(&check_with_body(&dir, ""), named);
+}
