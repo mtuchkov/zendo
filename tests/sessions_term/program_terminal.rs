@@ -155,8 +155,18 @@ fn read(program: &Program, on: bool) {
 }
 
 /// Wait at most `WITHIN` until `done` holds; the timeout shows the screen.
-fn until(what: &str, screen: &Mutex<vt100::Parser>, mut done: impl FnMut() -> bool) {
-    let end = Instant::now() + common::waits::WITHIN;
+fn until(what: &str, screen: &Mutex<vt100::Parser>, done: impl FnMut() -> bool) {
+    until_within(what, common::waits::WITHIN, screen, done);
+}
+
+/// Wait at most `within` until `done` holds; the timeout shows the screen.
+fn until_within(
+    what: &str,
+    within: Duration,
+    screen: &Mutex<vt100::Parser>,
+    mut done: impl FnMut() -> bool,
+) {
+    let end = Instant::now() + within;
     while !done() {
         assert!(
             Instant::now() < end,
@@ -591,9 +601,14 @@ fn ends_by_a_panic(mode: &str, name: &str, said: &str) -> String {
         }
         _ => panics_with(&[mode, &log_arg, &after_arg], true),
     };
-    until("the program ends", &screen, || {
-        child.try_wait().unwrap().is_some()
-    });
+    // The hook of the mode `drop` holds for up to `WITHIN` after the panic and then names what the
+    // loop did: the wait for the end is well above it, so those words reach the test.
+    until_within(
+        "the program ends",
+        2 * common::waits::WITHIN,
+        &screen,
+        || child.try_wait().unwrap().is_some(),
+    );
     assert!(
         !child.wait().unwrap().success(),
         "{mode}: the panic did not end the program with a failure"

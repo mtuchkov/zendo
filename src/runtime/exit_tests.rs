@@ -1169,8 +1169,10 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
             drop(executor);
             let found = texts(&root, &["a.md", "b.md", "c.md"]);
             let _ = fs::remove_dir_all(&root);
-            assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+            // Words come only from a run over the limit: they name the save that did not end, whose
+            // backup stays, or claim no backup.
             if let Some(said) = given {
+                assert!(said.contains("zendo ended before the write of") || !said.contains("backup"), "{said}");
                 return Err(format!("the limit of the way out ran out: {said}"));
             }
             assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
