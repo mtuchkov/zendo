@@ -6,9 +6,9 @@
 //! app.
 mod cmd;
 mod need;
-mod view;
+mod reads;
 pub use cmd::{Cmd, Find, News, Question};
-pub use view::View;
+pub use reads::View;
 
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
@@ -139,6 +139,10 @@ pub enum Out {
     Find(Find),
     /// The light model of the key hints that the runtime found (REKEY-6).
     Hints(Option<Api>),
+    /// The light model of the names changed: the model once zendo checked it, else whether zendo
+    /// checks its login (NAMES-15, NAMES-21). The backups ask it to explain lost changes
+    /// (WRITE-20).
+    Light { api: Option<Api>, checking: bool },
     /// The answer for the name of agent session `n`, whose Claude session is `id`; empty after an
     /// error (NAMES-10).
     Named {
@@ -309,13 +313,25 @@ impl AgentLink {
                     Some(_) => ApiState::Pending,
                     None => ApiState::Ready(None),
                 };
-                check.into_iter().chain([Out::Hints(hints)]).collect()
+                let light = self.light();
+                check
+                    .into_iter()
+                    .chain([Out::Hints(hints), light])
+                    .collect()
             }
             News::ApiChecked(api) => {
                 self.api = ApiState::Ready(api);
-                vec![]
+                vec![self.light()]
             }
             News::Answer { question, result } => self.answered(question, result),
+        }
+    }
+
+    /// The light model of the names as the link knows it now.
+    fn light(&self) -> Out {
+        Out::Light {
+            api: self.api(),
+            checking: self.api_pending(),
         }
     }
 

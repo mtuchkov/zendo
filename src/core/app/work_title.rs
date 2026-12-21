@@ -47,7 +47,7 @@ pub(super) fn wants_title(app: &App) -> bool {
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
 pub(super) fn title_tick(app: &mut App, cmds: &mut Commands) -> bool {
     // PROFILE-14: with the naming off, no title is asked.
-    if app.agent.link_view().naming_off {
+    if app.agent.naming_off() {
         return false;
     }
     let typed = app.docs.writer().float().map(|fl| TitlesMsg::Typed {
@@ -150,7 +150,7 @@ fn send_title(
         &rel,
         &text,
     );
-    if app.agent.link_view().api.is_some() {
+    if app.agent.light_ready() {
         let question = Question::Title {
             opened: job.opened,
             old: job.old,

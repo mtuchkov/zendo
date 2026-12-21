@@ -255,7 +255,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     // a fork (TOOLS-3).
     let with_doc = tools::chosen(app);
     let Some(q) = input(app, cmds, ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let agent::Out::Chat(agent::InputOut::Question(v)) = o { Some(Question { with_doc, ..v }) } else { None }) else { return };
-    if !app.agent.link_view().images && info::composer(app).sends_image() {
+    if !app.agent.takes_images() && info::composer(app).sends_image() {
         info::flash(app, format!("{} takes no images here: they go as file links", info::agent_label(app)));
     }
     let scope = info::scope(app, Pass::Front);

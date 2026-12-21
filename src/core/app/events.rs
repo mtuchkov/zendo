@@ -103,6 +103,8 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             // of the light model for a name and a title go where the answers of a throwaway session
             // go (NAMES-10, FLOAT-19).
             AgentOut::Hints(api) => super::new::hints_found(app, cmds, api),
+            // The backups keep the light model that explains lost changes (WRITE-20).
+            AgentOut::Light { api, checking } => super::conflict::light(app, cmds, api, checking),
             AgentOut::Named { n, id, answer } => work::named(app, cmds, n, id, &answer),
             AgentOut::Titled { opened, old, answer } => work::title_answered(app, cmds, opened, old, &answer),
             AgentOut::Heard(h) => heard(app, cmds, h),

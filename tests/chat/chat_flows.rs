@@ -638,7 +638,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     until(&mut a, "the images of the agent", |a| {
-        query::agent(a).link_view().images
+        query::agent(a).takes_images()
     })
     .await;
     let png = root.join("docs/paste.png");
@@ -673,11 +673,7 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
             .all(|t| t.items.is_empty()),
         "no message in a thread"
     );
-    let name = query::agent(&a)
-        .link_view()
-        .name
-        .unwrap_or_default()
-        .to_string();
+    let name = query::agent(&a).agent_name().unwrap_or_default();
     a.agent_msg(agent::Msg::Link(link::Msg::Ready {
         name,
         images: false,

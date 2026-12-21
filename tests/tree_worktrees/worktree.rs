@@ -432,7 +432,7 @@ async fn the_worktree_recap_refreshes_every_10_minutes_when_it_changed() {
     let mut a = tree_in(&root, View::WorktreeChanged);
     common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| {
-        query::agent(a).link_view().ready
+        query::agent(a).agent_ready()
     })
     .await;
     let recap = |a: &App| {

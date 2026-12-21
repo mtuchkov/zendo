@@ -15,7 +15,7 @@ pub fn session_name(app: &App, n: usize) -> Option<String> {
 /// Called on every tick: take the answers of the API, and ask it for a title or a name that is
 /// due. A question through the API waits neither for the agent nor for the recaps (ADR 0010).
 pub(crate) fn api_tick(app: &mut App, cmds: &mut Commands) {
-    if app.agent.link_view().api.is_some() && !title::title_tick(app, cmds) {
+    if app.agent.light_ready() && !title::title_tick(app, cmds) {
         name_tick(app, cmds);
     }
 }
@@ -98,8 +98,7 @@ pub(crate) fn name_at(app: &App) -> Option<Instant> {
 /// Ask for the name of the first agent session that is due: it has none, and its conversation
 /// has a question and an agent message (NAMES-1, NAMES-10, NAMES-17). True when it asked.
 pub(super) fn name_tick(app: &mut App, cmds: &mut Commands) -> bool {
-    let link = app.agent.link_view();
-    if link.api_pending || link.naming_off {
+    if app.agent.light_pending() || app.agent.naming_off() {
         return false;
     }
     let check = |n: usize| {
@@ -135,7 +134,7 @@ fn ask_name(app: &mut App, cmds: &mut Commands, n: usize, id: String) {
     let prompt = NAME_PROMPT
         .replace("{{TAKEN}}", &taken_names(app, n).join(", "))
         .replace("{{MESSAGES}}", &messages);
-    if app.agent.link_view().api.is_some() {
+    if app.agent.light_ready() {
         return events::agent_msg(
             app,
             cmds,

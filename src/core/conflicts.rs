@@ -177,6 +177,8 @@ pub struct Conflicts {
     explains: u64,
     /// The name of the agent that explains the lost changes, from the last click (CODEXCLI-4).
     agent: String,
+    /// The light model that explains the lost changes (WRITE-20).
+    light: Light,
 }
 
 /// A message of the backups that wait.
@@ -210,9 +212,12 @@ pub enum Msg {
     Scroll { by: isize, room: usize },
     /// The list moves by a page, `up` or down, in `room` rows of the screen (S77-3, S77-9).
     Page { up: bool, room: usize },
-    /// The user asks the agent `agent` to explain the lost changes of the question that shows;
-    /// `light`: the light model that asks (WRITE-20).
-    Explain { light: Light, agent: String },
+    /// The user asks the agent `agent` to explain the lost changes of the question that shows
+    /// (WRITE-20).
+    Explain { agent: String },
+    /// The light model that asks for the explanations changed, as the root knows it (WRITE-20,
+    /// NAMES-21).
+    Light(Light),
 }
 
 /// What the runtime tells the backups: the answer of a command of theirs, which the root gives on
@@ -286,7 +291,11 @@ impl Conflicts {
             Msg::Again { path, text } => self.again(path, text),
             Msg::Scroll { by, room } => self.scroll(by, room),
             Msg::Page { up, room } => self.page(up, room),
-            Msg::Explain { light, agent } => self.explain(light, agent),
+            Msg::Explain { agent } => self.explain(agent),
+            Msg::Light(light) => {
+                self.light = light;
+                Vec::new()
+            }
             Msg::News(News::Explained { ticket, answer }) => self.explained(ticket, answer),
             Msg::Show(path) => {
                 self.waiting

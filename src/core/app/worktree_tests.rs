@@ -65,7 +65,7 @@ fn an_old_or_busy_recap_diff_starts_no_recap() {
     );
     assert!(app.agent.jobs().has_no_job(), "no recap");
     assert!(
-        !app.agent.link_view().ready,
+        !app.agent.agent_ready(),
         "the agent of the test app is not ready"
     );
     worktree_diff(

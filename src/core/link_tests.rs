@@ -56,12 +56,13 @@ fn with_api() -> AgentLink {
 fn a_link_without_an_agent_sends_nothing() {
     let (mut l, asked) = (AgentLink::default(), Instant::now());
     let cancel = || Msg::Send(agent::Cmd::Cancel { key: "k".into() });
-    assert!(!l.view().running && !l.view().ready);
+    assert!(!l.running() && !l.ready());
     assert!(asks(l.update(cancel(), asked)).is_empty());
     let mut sent = asks(l.update(start(), asked));
     assert_eq!(l.view().waits_since, Some(asked));
+    assert!(l.view().starting);
     sent.extend(asks(l.update(cancel(), asked)));
-    assert!(l.view().running);
+    assert!(l.running());
     assert!(matches!(
         sent[..],
         [
@@ -71,7 +72,7 @@ fn a_link_without_an_agent_sends_nothing() {
     ));
     l.update(Msg::Down("the agent ended".into()), asked);
     let after = asks(l.update(cancel(), asked));
-    assert!(!l.view().running && after.is_empty() && l.view().waits_since.is_none());
+    assert!(!l.running() && after.is_empty() && l.view().waits_since.is_none());
 }
 
 // ADR 0008, COMP-4, CLAUDE-1, CLAUDE-37, ASIDE-6, ZENDO-2: the agent is ready from the time it
@@ -86,12 +87,14 @@ fn the_agent_is_ready_with_its_name_and_leaves_a_reason_when_it_goes() {
         fork: true,
     };
     l.update(ready, now);
-    let view = l.view();
-    assert!(view.ready && view.images && view.down.is_none() && view.waits_since.is_none());
-    assert_eq!((view.name, view.fork), (Some("claude"), Some(true)));
+    assert!(
+        l.ready() && l.takes_images() && l.view().down.is_none() && l.view().waits_since.is_none()
+    );
+    assert_eq!(l.view().name.as_deref(), Some("claude"));
+    assert!(!l.cannot_fork() && !l.view().starting);
     l.update(Msg::Down("the agent ended".into()), now);
-    assert_eq!(l.view().down, Some("the agent ended"));
-    assert!(!l.view().running);
+    assert_eq!(l.view().down.as_deref(), Some("the agent ended"));
+    assert!(!l.running());
 }
 
 // ADR 0008, COMP-3, WORK-9: the link tells its parent when the agent comes up, running with its
@@ -151,20 +154,21 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
         image: None,
     };
     let none = asks(l.update(ask("no api yet"), now));
-    assert!(none.is_empty() && l.view().asks.is_empty());
+    assert!(none.is_empty() && !l.asks());
     let found = News::ApiFound {
         names: Some(api("haiku")),
         hints: Some(api("hint")),
     };
     let found = l.update(Msg::News(found), now);
-    assert!(l.view().api_pending && l.view().api.is_none());
+    assert!(l.api_pending() && l.api().is_none());
     assert!(
-        matches!(&found[..], [Out::Cmd(Cmd::CheckApi(_)), Out::Hints(Some(h))] if h.model == "hint"),
+        matches!(&found[..], [Out::Cmd(Cmd::CheckApi(_)), Out::Hints(Some(h)), Out::Light { api: None, checking: true }] if h.model == "hint"),
         "{found:?}"
     );
     l.update(Msg::News(News::ApiChecked(Some(api("haiku")))), now);
+    assert!(l.api_ready() && !l.api_pending());
     let asked = asks(l.update(ask("which name"), now));
-    assert_eq!(l.view().asks, [name()]);
+    assert_eq!(l.open, [name()]);
     assert!(matches!(&asked[..], [Cmd::AskApi { question, .. }] if *question == name()));
     let answer = News::Answer {
         question: name(),
@@ -175,7 +179,7 @@ fn the_api_counts_after_its_check_and_keeps_the_open_questions() {
         matches!(&named[..], [Out::Named { n: 1, id, answer }] if id == "s" && answer == "otter"),
         "{named:?}"
     );
-    assert!(l.view().asks.is_empty());
+    assert!(!l.asks());
 }
 
 // NAMES-19, NAMES-10, FLOAT-19: an error of the API shows once; the answer for a name or a title
@@ -214,8 +218,20 @@ fn with_the_naming_off_no_light_model_names() {
         hints: Some(api("hint")),
     };
     let out = l.update(Msg::News(found), Instant::now());
-    assert!(matches!(&out[..], [Out::Hints(Some(_))]), "{out:?}");
-    assert!(l.view().naming_off && !l.view().api_pending && l.view().api.is_none());
+    assert!(
+        matches!(
+            &out[..],
+            [
+                Out::Hints(Some(_)),
+                Out::Light {
+                    api: None,
+                    checking: false
+                }
+            ]
+        ),
+        "{out:?}"
+    );
+    assert!(l.naming_off() && !l.api_pending() && l.api().is_none());
 }
 
 // CLAUDE-37, NAMES-15: the question for the name of a pasted image goes to the light model with
@@ -332,4 +348,28 @@ fn the_link_starts_the_agent_for_a_job_that_needs_it() {
         "checking"
     );
     assert_eq!(asks(pending.update(start_for(Need::NoApi), now)).len(), 1);
+}
+
+// NAMES-15, NAMES-21, WRITE-20, COMP-3 (#314): the link tells its parent each change of the light
+// model of the names: zendo checks its login, then the model that the check gave, or none.
+#[test]
+fn the_link_tells_each_change_of_the_light_model() {
+    let (mut l, now) = (AgentLink::default(), Instant::now());
+    let lights = |outs: Vec<Out>| -> Vec<(Option<Api>, bool)> {
+        outs.into_iter()
+            .filter_map(|o| match o {
+                Out::Light { api, checking } => Some((api, checking)),
+                _ => None,
+            })
+            .collect()
+    };
+    let found = News::ApiFound {
+        names: Some(api("haiku")),
+        hints: None,
+    };
+    assert_eq!(lights(l.update(Msg::News(found), now)), [(None, true)]);
+    let checked = l.update(Msg::News(News::ApiChecked(Some(api("haiku")))), now);
+    assert_eq!(lights(checked), [(Some(api("haiku")), false)]);
+    let failed = l.update(Msg::News(News::ApiChecked(None)), now);
+    assert_eq!(lights(failed), [(None, false)]);
 }

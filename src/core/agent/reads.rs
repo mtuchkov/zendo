@@ -4,24 +4,77 @@ use super::Agent;
 use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads};
 use crate::core::chat_input::ChatPane;
 use crate::core::jobs::Jobs;
-use crate::core::link;
 use crate::core::names;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
 use std::time::Instant;
 
 impl Agent {
-    /// What the root and the screen read of the link to the agent (VIEW-1).
-    pub fn link_view(&self) -> link::View<'_> {
-        self.link.view()
+    /// The agent process runs, as far as the link knows (ADR 0008).
+    pub fn agent_running(&self) -> bool {
+        self.link.running()
+    }
+
+    /// The agent told its name; the name stays after the agent goes down (ADR 0008).
+    pub fn agent_ready(&self) -> bool {
+        self.link.ready()
+    }
+
+    /// The agent process runs and has not told its name yet: it starts (ZENDO-2).
+    pub fn agent_starts(&self) -> bool {
+        self.link.view().starting
+    }
+
+    /// The name that the agent told.
+    pub fn agent_name(&self) -> Option<String> {
+        self.link.view().name
+    }
+
+    /// Why the agent went down.
+    pub fn agent_down(&self) -> Option<String> {
+        self.link.view().down
+    }
+
+    /// When zendo asked for the agent process, while it runs and has not told its name (ZENDO-2).
+    pub fn agent_waits_since(&self) -> Option<Instant> {
+        self.link.view().waits_since
+    }
+
+    /// The agent takes images in a prompt (CLAUDE-37).
+    pub fn takes_images(&self) -> bool {
+        self.link.takes_images()
+    }
+
+    /// The agent told that it copies no session, so it has no side chats and no forks (ASIDE-6).
+    pub fn cannot_fork(&self) -> bool {
+        self.link.cannot_fork()
+    }
+
+    /// A light model of the names answers (NAMES-15, NAMES-21).
+    pub fn light_ready(&self) -> bool {
+        self.link.api_ready()
+    }
+
+    /// zendo checks the login of the light model, so it does not know yet whether there is one
+    /// (NAMES-21).
+    pub fn light_pending(&self) -> bool {
+        self.link.api_pending()
+    }
+
+    /// A question to the light model has no answer yet.
+    pub fn asks_light_model(&self) -> bool {
+        self.link.asks()
+    }
+
+    /// Nothing names a session, a note or an image in this run (PROFILE-14).
+    pub fn naming_off(&self) -> bool {
+        self.link.naming_off()
     }
 
     /// A question to the light model for the title of the float that opened at `opened` has no
     /// answer yet (FLOAT-19).
     pub fn title_asked(&self, opened: chrono::DateTime<chrono::Local>) -> bool {
-        let asks = self.link.view().asks;
-        asks.iter()
-            .any(|q| matches!(q, link::Question::Title { opened: o, .. } if *o == opened))
+        self.link.asks_title(opened)
     }
 
     /// The agent can take a job in the background: it runs, told its name, has no job, and no
@@ -33,7 +86,7 @@ impl Agent {
     /// The agent can take the recap of a worktree: it told its name, as the link knows, and has no
     /// job in the background, and no input of a recap is read. It need not be idle (FILES-29).
     pub fn takes_worktree_recap(&self) -> bool {
-        self.jobs.has_no_job() && self.link.view().ready
+        self.jobs.has_no_job() && self.link.ready()
     }
 
     /// The agent answers in a chat thread.
