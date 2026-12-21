@@ -198,9 +198,11 @@ checks that this skill names each key `tea_*` and no key that the baseline does 
 The graph reads the source with no types of its own, so some code hides an edge from it. A critic
 rejects a lower count that comes from such code. Each of these came up in a review of #187:
 
-- A name that a pattern binds has no type for the graph: after
-  `let pointer::Cmd::ReadScreen(selection) = ask;`, the reads of `selection.chat` give no edge.
-  Give the value to a function with a typed parameter, and read it there (#254).
+- A name that a closure, a `for` loop or a parameter binds by a pattern has no type for the graph,
+  nor a variant that a `use Enum::*` brings alone: the reads through the name give no edge. Give
+  the value to a function with a typed parameter, and read it there. A name that a `let`, a
+  `match` arm, an `if let` or a `while let` binds by a pattern of a known variant or struct has the
+  type of its field, and a struct pattern reads each field that it binds (#254).
 - A method call on the value that a view of a child returns is not followed. A view that gives a
   copy of the state of the model (`Pointer::view() -> Gesture` with its getters) hides each read
   of the parent. The view gives only what the screen draws, as plain data; each decision that the

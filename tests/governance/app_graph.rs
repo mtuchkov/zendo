@@ -14,6 +14,10 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 use syn::visit;
 
+#[path = "app_graph/bindings.rs"]
+mod bindings;
+#[path = "app_graph/bindings_tests.rs"]
+mod bindings_tests;
 #[path = "app_graph/delegations.rs"]
 mod delegations;
 #[path = "app_graph/edges.rs"]
@@ -28,6 +32,8 @@ mod lcom;
 mod nodes;
 #[path = "app_graph/queries.rs"]
 mod queries;
+#[path = "app_graph/reads.rs"]
+mod reads;
 #[path = "app_graph/report.rs"]
 mod report;
 #[path = "app_graph/report_top.rs"]

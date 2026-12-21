@@ -1025,7 +1025,7 @@ fn queried(name: &str, holds: &str) -> String {
 /// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of a tree where the root
 /// holds `a` and `b`, `a` holds `c`, and `b` holds a `Held` that a code can declare, with each
 /// code of `code` added to its module, or as a new module.
-fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
+pub(super) fn reads_in(code: &[(&str, &str)]) -> (Vec<String>, Vec<String>) {
     let modules = [
         ("core::app", APP.to_string()),
         ("core::a", queried("A", ", c: crate::core::c::C")),

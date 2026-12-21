@@ -1,0 +1,159 @@
+//! The tests of the names that a pattern binds (issue #254, first shape) on small fixtures: a
+//! name that a pattern of a known variant or struct binds has the type of its field, so a read
+//! through it is an edge `reads`, as the same read through a typed parameter is.
+
+use super::tea_tests::reads_in;
+use super::{EdgeKind, edges_of, fixture};
+
+/// A command of `core::a` that carries a selection of `text`, and the selection with a field and
+/// a method.
+const A: &str = "pub enum Cmd { Read(crate::text::Selection), Other }\n";
+const TEXT: &str = "pub struct Selection { pub region: usize }\n\
+                    impl Selection { pub fn at(&self, n: usize) -> usize { n } }\n";
+
+/// The reads of a graph where `runtime` holds `code`, beside `A` and `TEXT`.
+fn reads_of(code: &str) -> Vec<String> {
+    let graph = fixture(&[("core::a", A), ("text", TEXT), ("runtime", code)]);
+    edges_of(&graph, EdgeKind::Reads)
+}
+
+// COMP-2, CORE-3 (issue #254, decision of 2026-12-18): a name that a `let`, a `match` arm, an
+// `if let` or a `while let` binds by a pattern of a known variant has the type of the field of
+// the variant: a field read and a method call through it read that type. The pattern names the
+// enum and reads nothing of it.
+#[test]
+fn a_name_bound_by_a_variant_pattern_has_the_type_of_its_field() {
+    let read = [
+        "runtime::fn → text::Selection.at",
+        "runtime::fn → text::Selection.region",
+    ];
+    let codes = [
+        "pub fn f(ask: crate::core::a::Cmd) -> usize {\n\
+         let crate::core::a::Cmd::Read(selection) = ask else { return 0 };\n\
+         selection.region + selection.at(1) }\n",
+        "use crate::core::a::Cmd;\npub fn f(ask: Cmd) -> usize {\n\
+         match ask { Cmd::Read(s) => s.region + s.at(1), Cmd::Other => 0 } }\n",
+        "use crate::core::a as a;\npub fn f(ask: a::Cmd) -> usize {\n\
+         if let a::Cmd::Read(ref s) = ask { s.region + s.at(1) } else { 0 } }\n",
+        "pub fn f(mut asks: Vec<crate::core::a::Cmd>) {\n\
+         while let Some(crate::core::a::Cmd::Read(s)) = asks.pop() { s.at(s.region); } }\n",
+    ];
+    for code in codes {
+        assert_eq!(reads_of(code), read, "{code}");
+    }
+}
+
+// COMP-2 (issue #254): a name is typed only where its pattern binds it: a name of the same
+// spelling outside the arm, or bound again by a pattern that the graph cannot type, reads
+// nothing.
+#[test]
+fn a_bound_name_holds_its_type_only_in_its_scope() {
+    let codes = [
+        "pub fn f(ask: crate::core::a::Cmd, s: Vec<usize>) -> usize {\n\
+         match ask { crate::core::a::Cmd::Read(s) => { s.region; } _ => {} }\n\
+         s.len() }\n",
+        "pub fn f(ask: crate::core::a::Cmd, n: Vec<usize>) -> usize {\n\
+         let crate::core::a::Cmd::Read(s) = ask else { return 0 };\n\
+         s.region; let s = n; s.len() }\n",
+    ];
+    for code in codes {
+        assert_eq!(
+            reads_of(code),
+            ["runtime::fn → text::Selection.region"],
+            "{code}"
+        );
+    }
+}
+
+// COMP-2, CORE-3 (issue #254, comment on `src/runtime/perform_board.rs`): a struct pattern takes
+// the fields of the struct: each field that it binds is a read of the struct, as `x.field` is,
+// and the name that it binds has the type of the field; a field that it matches with `_` is no
+// read. A tuple struct pattern reads its fields by their number.
+#[test]
+fn a_struct_pattern_reads_its_fields_and_types_its_names() {
+    let b = "pub struct Ask { pub dir: crate::text::Selection, pub ticket: u64, pub n: u8 }\n\
+             pub struct Pair(pub crate::text::Selection, pub u64);\n";
+    let runtime = "use crate::core::b::{Ask, Pair};\n\
+                   pub fn f(ask: Ask, pair: Pair) -> usize {\n\
+                   let Ask { dir, ticket: t, n: _, .. } = ask;\n\
+                   let Pair(s, _) = pair;\n\
+                   dir.region + s.at(1) }\n";
+    let graph = fixture(&[("core::b", b), ("text", TEXT), ("runtime", runtime)]);
+    let read = [
+        "runtime::fn → core::b::Ask.dir",
+        "runtime::fn → core::b::Ask.ticket",
+        "runtime::fn → core::b::Pair.0",
+        "runtime::fn → text::Selection.at",
+        "runtime::fn → text::Selection.region",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Reads), read);
+}
+
+/// The command of `core::a` that carries a target of keys or a question, the target with a pane
+/// and an action, and the pane of `keys` with a method.
+const REKEY: &str = "pub enum Cmd { Write { target: KeyTarget, word: u8 }, Ask { n: u8 }, \
+                     Other(crate::keys::Pane, u8) }\n\
+                     pub struct KeyTarget { pub pane: crate::keys::Pane, pub action: u8 }\n";
+const KEYS: &str = "pub struct Pane;\nimpl Pane { pub fn name(&self) -> u8 { 0 } }\n";
+
+// COMP-2, CORE-3 (issue #254, comment on `src/runtime/perform.rs`): a tuple of names bound from
+// a `match` whose arms give tuples of names that the arms bind has, at each place, the type that
+// every arm that gives a value agrees on; an arm that returns gives none. A place where two arms
+// give different types has no type.
+#[test]
+fn a_tuple_bound_from_a_match_takes_the_types_of_its_arms() {
+    let runtime = "use crate::core::a::Cmd;\npub fn f(ask: Cmd) -> u8 {\n\
+                   let (target, word) = match ask {\n\
+                   Cmd::Write { target, word } => (target, word),\n\
+                   Cmd::Ask { n } => return n,\n\
+                   Cmd::Other(..) => panic!(\"no\"), };\n\
+                   target.pane.name() + target.action + word }\n";
+    let graph = fixture(&[("core::a", REKEY), ("keys", KEYS), ("runtime", runtime)]);
+    let read = [
+        "runtime::fn → core::a::KeyTarget.action",
+        "runtime::fn → core::a::KeyTarget.pane",
+        "runtime::fn → keys::Pane.name",
+    ];
+    assert_eq!(edges_of(&graph, EdgeKind::Reads), read);
+    let mixed = "use crate::core::a::Cmd;\npub fn f(ask: Cmd) -> u8 {\n\
+                 let (target, word) = match ask {\n\
+                 Cmd::Write { target, word } => (target, word),\n\
+                 Cmd::Other(pane, word) => (pane, word),\n\
+                 Cmd::Ask { n } => return n, };\n\
+                 target.action + word }\n";
+    let graph = fixture(&[("core::a", REKEY), ("keys", KEYS), ("runtime", mixed)]);
+    assert_eq!(edges_of(&graph, EdgeKind::Reads), Vec::<String>::new());
+}
+
+// COMP-2, COMP-5, COMP-7 (issue #254, decision of 2026-12-18): what stays free stays free. A
+// component that matches a payload of its own `Msg` reads its own type; a parent that matches a
+// variant of an enum of its child, also with fields, reads nothing of the enum; a parent that
+// reads its direct child through a query, where a pattern binds the child, adds no pair. A read
+// of a public field of the child through the bound name still counts.
+#[test]
+fn a_pattern_keeps_the_free_reads_free() {
+    let none = (vec![], vec![]);
+    let own = "pub struct Inner { pub count: usize }\npub enum Note { Go(Inner) }\n\
+               impl A { pub fn note(&mut self, m: Note) -> usize { match m { Note::Go(i) => i.count } } }\n";
+    assert_eq!(reads_in(&[("core::a", own)]), none, "its own payload");
+    let said = "pub enum Said { Moved(usize), Held { at: usize } }\n";
+    let root = "pub fn back(s: crate::core::a::Said) -> usize {\n\
+                match s { crate::core::a::Said::Moved(n) => n, crate::core::a::Said::Held { at } => at } }\n";
+    let (foreign, _) = reads_in(&[("core::a", said), ("core::app", root)]);
+    assert_eq!(foreign, Vec::<String>::new(), "a variant of the child");
+    let pick = "pub enum Pick { B(crate::core::b::B), No }\n\
+                pub fn ready(p: Pick) -> bool { match p { Pick::B(b) => b.ready(), Pick::No => false } }\n";
+    assert_eq!(
+        reads_in(&[("core::app", pick)]),
+        none,
+        "a query of the child"
+    );
+    let field = "pub enum Pick { B(crate::core::b::B), No }\n\
+                 pub fn n(p: Pick) -> usize { if let Pick::B(b) = p { b.n } else { 0 } }\n";
+    let (foreign, _) = reads_in(&[("core::app", field)]);
+    assert_eq!(
+        foreign,
+        ["core::app::fn → core::b::B (reads)"],
+        "a public field"
+    );
+}
