@@ -10,6 +10,7 @@ use crate::core::conflicts::Conflicts;
 use crate::core::editor::read;
 use crate::core::find::Find;
 use crate::core::logs::Logs;
+use crate::core::shared::own_text::OwnText;
 use crate::core::tabs::{Tabs, sessions};
 use crate::core::tree::FileTree;
 use crate::text::shared as text_shared;
@@ -147,8 +148,8 @@ pub enum Out {
     Work(work::Out),
     Writes(writes::Out),
     Tabs(tabs::Out),
-    /// The undo history changed: the history file is written again.
-    Logs,
+    /// The undo history changed: the history file is written again, with this text.
+    Logs(OwnText),
     /// What a key did in a field.
     Typed(Typed),
     /// A write of a document that the writes ask for: the root sends it with its own commands, in
@@ -299,7 +300,8 @@ impl Docs {
         self.logs.has(rel)
     }
 
-    /// The loglets of the documents (UNDO-4).
+    /// The loglets of the documents (UNDO-4): the unit tests read them.
+    #[cfg(test)]
     pub fn logs(&self) -> &Logs {
         &self.logs
     }
@@ -376,7 +378,7 @@ impl Docs {
     /// history of a document goes on in the editor (UNDO-4).
     fn logs_said(&mut self, out: logs::Out, at: core_shared::At) -> Vec<Out> {
         match out {
-            logs::Out::Changed => vec![Out::Logs],
+            logs::Out::Changed => vec![Out::Logs(OwnText::Logs(Box::new(self.logs.view())))],
             logs::Out::Resume(logs::Kept { log, text }) => self.update(Msg::Editor(editor::Msg::Resume { log, text }), at),
         }
     }

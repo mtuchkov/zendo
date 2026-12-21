@@ -166,7 +166,7 @@ fn edit(app: &mut App, cmds: &mut Commands, msg: editor::Msg) -> Option<bool> {
             | docs::Out::Work(_)
             | docs::Out::Writes(_)
             | docs::Out::Tabs(_)
-            | docs::Out::Logs
+            | docs::Out::Logs(_)
             | docs::Out::Typed(_)
             | docs::Out::Write(_)
             | docs::Out::Cmd(_)

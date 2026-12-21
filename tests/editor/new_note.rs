@@ -135,7 +135,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.tick();
         draw(&mut a, 120, 30);
         assert!(
-            query::docs(&a).logs().get(&plan).is_some(),
+            query::docs(&a).has_log(&plan),
             "the note of this morning has its undo history"
         );
         // The user goes on with another document, and quits.
@@ -153,8 +153,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
         a.tick();
     }
     assert!(
-        query::docs(&a).logs().get(&plan).is_some()
-            && query::state(&a).recent.iter().any(|r| r.path == plan),
+        query::docs(&a).has_log(&plan) && query::state(&a).recent.iter().any(|r| r.path == plan),
         "the second run knows the note of this morning"
     );
     new_note(&mut a, "Plan", "of the afternoon");
@@ -168,7 +167,7 @@ async fn the_note_that_is_there_keeps_its_undo_history_and_its_recent_place() {
     );
     assert_eq!(query::docs(&a).writer().path(), Some(&root.join(&second)));
     assert!(
-        query::docs(&a).logs().get(&plan).is_some(),
+        query::docs(&a).has_log(&plan),
         "the note of this morning keeps its undo history"
     );
     assert!(

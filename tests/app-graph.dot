@@ -318,10 +318,6 @@ digraph app {
     "core::app::cmd::Own" [label="Own"];
     "core::app::cmd::fn" [label="fn", shape=note];
   }
-  subgraph "cluster_core::app::cmd::own_text" {
-    label="core::app::cmd::own_text";
-    "core::app::cmd::own_text::OwnText" [label="OwnText"];
-  }
   subgraph "cluster_core::app::cmd::setting" {
     label="core::app::cmd::setting";
     "core::app::cmd::setting::Setting" [label="Setting"];
@@ -1749,6 +1745,10 @@ digraph app {
   subgraph "cluster_core::shared::other" {
     label="core::shared::other";
     "core::shared::other::Other" [label="Other"];
+  }
+  subgraph "cluster_core::shared::own_text" {
+    label="core::shared::own_text";
+    "core::shared::own_text::OwnText" [label="OwnText"];
   }
   subgraph "cluster_core::shared::place" {
     label="core::shared::place";
@@ -5026,7 +5026,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::cmd::Why" [label="uses"];
   "core::app::cmd::Cmd" -> "core::app::cmd::Own" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::cmd::setting::Setting" [label="has"];
-  "core::app::cmd::Cmd" -> "core::app::cmd::own_text::OwnText" [label="has"];
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::background::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
@@ -5049,6 +5048,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::shared::disk::Source" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::file_op::FileOp" [label="has"];
   "core::app::cmd::Cmd" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::shared::own_text::OwnText" [label="has"];
   "core::app::cmd::Cmd" -> "core::syntax_ask::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::tips::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "text::decor::run::Highlight" [label="has"];
@@ -5618,7 +5618,6 @@ digraph app {
   "core::app::files_apply::fn" -> "core::app::App" [label="reads"];
   "core::app::files_apply::fn" -> "core::app::App" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::new::fn" [label="uses"];
-  "core::app::files_apply::fn" -> "core::app::cmd::own_text::OwnText" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::task::Task" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::chip_keys::tools::fn" [label="uses"];
   "core::app::files_apply::fn" -> "core::app::tree::fn" [label="uses"];
@@ -5632,7 +5631,6 @@ digraph app {
   "core::app::files_apply::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::files_apply::fn" -> "core::docs::Out" [label="uses"];
   "core::app::files_apply::fn" -> "core::editor::Out" [label="uses"];
-  "core::app::files_apply::fn" -> "core::logs::Logs" [label="reads"];
   "core::app::files_apply::fn" -> "core::logs::Msg" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::file_op::FileOp" [label="uses"];
   "core::app::files_apply::fn" -> "core::shared::file_op::Refusal" [label="uses"];
@@ -6681,8 +6679,6 @@ digraph app {
   "core::app::overlays::Overlays" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::overlays::Overlays" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::overlays::Msg" -> "core::app::overlays::Overlay" [label="has"];
-  "core::app::cmd::own_text::OwnText" -> "text::loglets::Loglets" [label="has"];
-  "core::app::cmd::own_text::OwnText" -> "text::loglets::Loglets" [label="reads"];
   "core::app::pointer::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::app::chat_view::msg::Msg" [label="uses"];
   "core::app::pointer::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -8295,7 +8291,6 @@ digraph app {
   "core::docs::Docs" -> "core::library::Library" [label="uses"];
   "core::docs::Docs" -> "core::logs::Logs" [label="has"];
   "core::docs::Docs" -> "core::logs::Logs" [label="reads"];
-  "core::docs::Docs" -> "core::logs::Logs" [label="uses"];
   "core::docs::Docs" -> "core::logs::Kept" [label="reads"];
   "core::docs::Docs" -> "core::logs::Kept" [label="uses"];
   "core::docs::Docs" -> "core::logs::Msg" [label="uses"];
@@ -8305,6 +8300,7 @@ digraph app {
   "core::docs::Docs" -> "core::shared::latest::Ticket" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::sums::Facts" [label="uses"];
   "core::docs::Docs" -> "core::shared::note::Note" [label="uses"];
+  "core::docs::Docs" -> "core::shared::own_text::OwnText" [label="uses"];
   "core::docs::Docs" -> "core::shared::At" [label="reads"];
   "core::docs::Docs" -> "core::shared::At" [label="uses"];
   "core::docs::Docs" -> "core::tabs::Tabs" [label="uses"];
@@ -8384,6 +8380,7 @@ digraph app {
   "core::docs::Out" -> "core::shared::large_doc::Part" [label="uses"];
   "core::docs::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::docs::Out" -> "core::shared::latest::Ticket" [label="uses"];
+  "core::docs::Out" -> "core::shared::own_text::OwnText" [label="has"];
   "core::docs::Out" -> "core::tabs::Out" [label="has"];
   "core::docs::Out" -> "core::tree::msg::Out" [label="has"];
   "core::docs::Out" -> "core::work::msg::Out" [label="has"];
@@ -9524,6 +9521,8 @@ digraph app {
   "core::shared::note::Note" -> "text::shared::Shared" [label="reads"];
   "core::shared::note::Note" -> "text::shared::Shared" [label="uses"];
   "core::shared::notes_repo::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
+  "core::shared::own_text::OwnText" -> "text::loglets::Loglets" [label="has"];
+  "core::shared::own_text::OwnText" -> "text::loglets::Loglets" [label="reads"];
   "core::shared::place::Place" -> "core::shared::place::StepOutput" [label="has"];
   "core::shared::procs::fn" -> "core::shared::procs::Proc" [label="reads"];
   "core::shared::procs::fn" -> "core::shared::procs::Proc" [label="uses"];

@@ -4,7 +4,6 @@ use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, Path, PathBuf, Ref
 use crate::core::{agent, docs, editor, logs, titles, transcript, writes};
 use crate::core::app::{Task, cmd, events, field_keys, files, files_open, find, info, library, library_said, new, version, work};
 use crate::core::app::chip_keys::tools;
-use crate::core::app::cmd::own_text::OwnText;
 use crate::core::docs::FieldAt;
 use crate::keys::QuestionAct;
 
@@ -35,7 +34,7 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         docs::Out::Work(out) => work::work_said(app, cmds, out),
-        docs::Out::Logs => cmds.push(Cmd::Write { file: Own::Logs, text: OwnText::Logs(Box::new(app.docs.logs().view())) }),
+        docs::Out::Logs(text) => cmds.push(Cmd::Write { file: Own::Logs, text }),
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
         // the writes tell; a step that waits for a write reads it in `undo::when_written`; the
         // callers of the fields read what a key did (`field_key`).
