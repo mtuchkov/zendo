@@ -84,6 +84,8 @@ fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
         "let mut g = || q = crate::core::a::seen(1); g();",
         "(q, _) = (crate::core::a::seen(1), 1);",
         "let p = &mut q; *p = crate::core::a::seen(1);",
+        "[q] = [crate::core::a::seen(1)];",
+        "std::mem::replace(&mut q, crate::core::a::seen(1));",
     ];
     for code in assigned {
         let code = format!(
@@ -95,6 +97,23 @@ fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
             "runtime::fn → core::a::Reader.page",
         ];
         assert_eq!(reads_of(&code), read, "{code}");
+    }
+    // A loop or a closure that assigns the name later reads the new value on its next run (N3 of
+    // round 5).
+    let later = [
+        "for _ in 0..2 { q.page(); q = crate::core::a::seen(1); }",
+        "let mut g = || { q.page(); q = crate::core::a::seen(1); }; g();",
+    ];
+    for code in later {
+        let code = format!(
+            "pub fn f(r: &mut crate::core::a::Reader) -> usize {{\n\
+             let mut q = r.again(); {code} 0 }}\n"
+        );
+        assert_eq!(
+            reads_of(&code),
+            ["runtime::fn → core::a::Reader.page"],
+            "{code}"
+        );
     }
     let shadowed = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
                     let mut q = r.again();\n\
@@ -250,7 +269,8 @@ const SHOWN: &str = "pub struct B { c: crate::core::c::C }\n\
                      pub fn view(&self) -> Shown { todo!() } \
                      pub fn take(&mut self) -> Shown { todo!() } \
                      pub fn kept(&self) -> Kept { todo!() } \
-                     pub fn deep(&self) -> Deep { todo!() } }\n\
+                     pub fn deep(&self) -> Deep { todo!() } \
+                     pub fn take_inner(&mut self) -> Inner { todo!() } }\n\
                      pub struct Deep { pub inner: Inner }\n\
                      pub struct Inner { pub x: bool }\n\
                      pub struct Kept { pub k: bool }\n\
@@ -352,6 +372,12 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
     let named = [
         "impl App { pub fn g(&self) -> bool {\n\
          let s: crate::core::b::Shown = self.b.view(); s.lit } }\n",
+        "impl App { pub fn g(&self) -> bool {\n\
+         let s = self.b.view(); let mut n = 0; let m = &mut n; *m = 1; s.lit } }\n",
+        "impl App { pub fn g(&self) -> bool {\n\
+         let mut s = self.b.view(); if true { s = self.b.view(); } s.lit } }\n",
+        "impl App { pub fn g(&self) -> bool {\n\
+         let mut s = self.b.view(); (s, _) = (self.b.view(), 1); s.lit } }\n",
         "impl App { pub fn g(&self) -> bool { let s = self.b.view(); let t = s; t.lit } }\n",
         "impl App { pub fn g(&self) -> bool { let s = self.b.view(); let s = s; s.lit } }\n",
         "impl App { pub fn g(&self) -> bool { let (.., s) = (self.b.view(),); s.lit } }\n",
@@ -440,9 +466,11 @@ fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
     }
 }
 
-// COMP-2, COMP-7 (issue #254, L2 of critic round 3, R1 and R3 of round 4): a name that held the
-// value of a view and that an assignment gives the plain value of another method counts, also
-// where the assignment is in a nested scope or a closure, of a tuple, or through `*`.
+// COMP-2, COMP-7 (issue #254, L2 of critic round 3, R1 and R3 of round 4, N2 to N5 of round 5):
+// a name that held the value of a view counts where the code may change it: an assignment to it,
+// also in a nested scope, a closure or a destructuring assignment of a tuple, an array, a tuple
+// struct or a struct, a `&mut` of it (`*p = …`, `mem::replace`), an assignment to a field of it,
+// and a loop or a closure that assigns it after the read.
 #[test]
 fn a_read_on_a_name_that_an_assignment_changed_counts() {
     let assigned = [
@@ -451,16 +479,37 @@ fn a_read_on_a_name_that_an_assignment_changed_counts() {
         "let mut f = || s = self.b.take(); f();",
         "(s, _) = (self.b.take(), 1);",
         "let p = &mut s; *p = self.b.take();",
+        "[s] = [self.b.take()];",
+        "W(s) = W(self.b.take());",
+        "W2 { s: s, .. } = W2 { s: self.b.take() };",
+        "std::mem::replace(&mut s, self.b.take());",
     ];
+    let read = "core::app::App → core::b::Shown (reads)".to_string();
     for code in assigned {
         let code = format!(
             "impl App {{ pub fn g(&mut self) -> bool {{\n\
              let mut s = self.b.view(); {code} s.lit }} }}\n"
         );
         let (foreign, _) = family("core::app", &code);
-        let read = "core::app::App → core::b::Shown (reads)".to_string();
         assert!(foreign.contains(&read), "{code}: {foreign:?}");
     }
+    let later = [
+        "let mut n = false; for _ in 0..2 { n = s.lit; s = self.b.take(); } n",
+        "let mut f = || { let n = s.lit; s = self.b.take(); n }; f()",
+    ];
+    for code in later {
+        let code = format!(
+            "impl App {{ pub fn g(&mut self) -> bool {{\n\
+             let mut s = self.b.view(); {code} }} }}\n"
+        );
+        let (foreign, _) = family("core::app", &code);
+        assert!(foreign.contains(&read), "{code}: {foreign:?}");
+    }
+    let field = "impl App { pub fn g(&mut self) -> bool {\n\
+                 let mut d = self.b.deep(); d.inner = self.b.take_inner(); d.inner.x } }\n";
+    let (foreign, _) = family("core::app", field);
+    let inner = "core::app::App → core::b::Inner (reads)".to_string();
+    assert!(foreign.contains(&inner), "{field}: {foreign:?}");
 }
 
 // COMP-2 (issue #254, decision of 2026-12-18): a chain of three method calls through the types of

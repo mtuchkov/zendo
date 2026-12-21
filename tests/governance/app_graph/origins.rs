@@ -1,24 +1,101 @@
 //! Where the values of the names in scope come from (issue #254, critic round 2 of its second
 //! part): the names that are bound in scope, so that a call of one is a closure or a parameter and
-//! no function of the program; the names whose value is a chain of calls back to a parameter of
-//! its type, so that a method call on one reads nothing, as on the parameter; and the view or the
-//! query whose value a name holds, so that a read on it is a read on that value.
+//! no function of the program; the names whose value is a chain of calls back to a parameter of its
+//! type, so that a method call on one reads nothing, as on the parameter; and the view or the query
+//! whose value a name holds, so that a read on it is a read on that value.
 //!
 //! A read on the value of a method call, on a part of it (a field chain or a pattern), or on a name
 //! that holds one keeps that method as its origin. A name keeps the value of a call through `let`,
-//! a type annotation, an alias (`let t = s;`) and a tuple of a tuple, also with a rest; an
-//! assignment gives it the new value, and after a nested scope that assigns it, it keeps nothing.
-//! A name in a tuple on the left of an assignment keeps nothing, and an assignment through `*`
-//! leaves no name a value that the graph follows. A function, or a method of an `impl` block or of
-//! a trait, declared in a function is a scope of its own, whose parameters are its locals with
-//! their types. The direct parent reads the value of a view or of a query of its child freely only
-//! where each read of the edge has such an origin and the value is plain data of the child, each
-//! type that it holds too (`delegations.rs`).
+//! a type annotation, an alias (`let t = s;`) and a tuple of a tuple, also with a rest. An
+//! assignment to a bare name gives it the new value, and a tuple on the left takes the parts of a
+//! tuple on the right. Wherever else the code may change a name, the name keeps no origin and no
+//! parameter chain: an assignment to a part of it (`d.inner = …`, `*p = …`, `a[i] = …`), a
+//! destructuring assignment that names it (`[s] = …`, `W(s) = …`, `W { s, .. } = …`), a compound
+//! assignment, and a `&mut` of it or of a part of it (`mem::replace(&mut s, …)`). A loop or a
+//! closure forgets, before its body, each name that the body may change; a nested scope that
+//! changes a name of an outer scope forgets it there too, unless the name ends the scope with the
+//! value that it had. A function, or a method of an `impl` block or of a trait, declared in a
+//! function is a scope of its own, whose parameters are its locals with their types. The direct
+//! parent reads the value of a view or of a query of its child freely only where each read of the
+//! edge has such an origin and the value is plain data of the child, each type that it holds too
+//! (`delegations.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use syn::visit::{self, Visit};
+
 use super::bindings::positions;
 use super::reads::Reads;
+
+/// The names that an assignment to `place`, or a `&mut` of it, may change: the name of the
+/// place, the name under a field, an index, `*` or a method call, and each name of a tuple, an
+/// array, a tuple struct or a struct on the left of a destructuring assignment.
+fn changed_by(place: &syn::Expr, names: &mut BTreeSet<String>) {
+    let parts: Vec<&syn::Expr> = match place {
+        syn::Expr::Path(p) => {
+            names.extend(p.path.get_ident().map(ToString::to_string));
+            Vec::new()
+        }
+        syn::Expr::Field(f) => vec![&f.base],
+        syn::Expr::Index(i) => vec![&i.expr],
+        syn::Expr::Unary(u) => vec![&u.expr],
+        syn::Expr::Paren(p) => vec![&p.expr],
+        syn::Expr::MethodCall(m) => vec![&m.receiver],
+        syn::Expr::Tuple(t) => t.elems.iter().collect(),
+        syn::Expr::Array(a) => a.elems.iter().collect(),
+        syn::Expr::Call(c) => c.args.iter().collect(),
+        syn::Expr::Struct(s) => s.fields.iter().map(|f| &f.expr).collect(),
+        _ => Vec::new(),
+    };
+    parts.into_iter().for_each(|e| changed_by(e, names));
+}
+
+/// The names that a part of the code may change: by an assignment, a compound assignment
+/// (`+=`) or a `&mut`.
+#[derive(Default)]
+pub struct Changes(BTreeSet<String>);
+
+impl<'ast> Visit<'ast> for Changes {
+    fn visit_expr_assign(&mut self, expr: &'ast syn::ExprAssign) {
+        changed_by(&expr.left, &mut self.0);
+        visit::visit_expr_assign(self, expr);
+    }
+
+    fn visit_expr_binary(&mut self, expr: &'ast syn::ExprBinary) {
+        if compound(&expr.op) {
+            changed_by(&expr.left, &mut self.0);
+        }
+        visit::visit_expr_binary(self, expr);
+    }
+
+    fn visit_expr_reference(&mut self, expr: &'ast syn::ExprReference) {
+        if expr.mutability.is_some() {
+            changed_by(&expr.expr, &mut self.0);
+        }
+        visit::visit_expr_reference(self, expr);
+    }
+}
+
+/// True for a compound assignment: `+=`, `-=`, `|=` and the others.
+pub fn compound(op: &syn::BinOp) -> bool {
+    use syn::BinOp::{
+        AddAssign, BitAndAssign, BitOrAssign, BitXorAssign, DivAssign, MulAssign, RemAssign,
+        ShlAssign, ShrAssign, SubAssign,
+    };
+    matches!(
+        op,
+        AddAssign(_)
+            | SubAssign(_)
+            | MulAssign(_)
+            | DivAssign(_)
+            | RemAssign(_)
+            | BitXorAssign(_)
+            | BitAndAssign(_)
+            | BitOrAssign(_)
+            | ShlAssign(_)
+            | ShrAssign(_)
+    )
+}
 
 /// A method by the node of its type and its name.
 pub type Method = (usize, String);
@@ -85,7 +162,14 @@ impl Values {
     /// The values of the outer scope `outer` after this scope in it: each name of the outer scopes
     /// that this scope changed holds nothing that the graph follows there either.
     pub fn back(self, mut outer: Self) -> Self {
-        self.changed.iter().for_each(|name| outer.change(name));
+        // A name that ends the scope with the value that it had before keeps it.
+        let same = |name: &String| {
+            let given = self.given.get(name) == outer.given.get(name);
+            let own = self.own.contains(name) == outer.own.contains(name);
+            !self.fresh.contains(name) && given && own
+        };
+        let changed: Vec<&String> = self.changed.iter().filter(|name| !same(name)).collect();
+        changed.into_iter().for_each(|name| outer.change(name));
         outer
     }
 
@@ -158,28 +242,39 @@ impl Reads<'_> {
     }
 
     /// An assignment to a bare name gives it what it keeps of the new value `right`, and nothing
-    /// of the old one, also in the outer scopes. A name in a tuple on the left keeps nothing, and
-    /// an assignment through `*` leaves no name a value that the graph follows.
+    /// of the old one, also in the outer scopes; a tuple on the left takes the parts of a tuple on
+    /// the right. Any other place on the left changes each name that it names (`mutate`).
     pub(super) fn assign(&mut self, left: &syn::Expr, right: Option<&syn::Expr>) {
-        match left {
-            syn::Expr::Path(p) => {
-                let Some(name) = p.path.get_ident().map(ToString::to_string) else {
-                    return;
-                };
-                let kept = right.map(|right| self.kept_by(name.clone(), right));
+        match (left, right) {
+            (syn::Expr::Path(p), Some(right)) if p.path.get_ident().is_some() => {
+                let name = p.path.segments[0].ident.to_string();
+                let kept = self.kept_by(name.clone(), right);
                 self.values.change(&name);
-                self.keep(kept.into_iter().collect());
+                self.keep(vec![kept]);
             }
-            syn::Expr::Tuple(t) => t.elems.iter().for_each(|e| self.assign(e, None)),
-            syn::Expr::Paren(p) => self.assign(&p.expr, right),
-            syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => {
-                let values = &self.values;
-                let names: BTreeSet<String> =
-                    values.given.keys().chain(&values.own).cloned().collect();
-                names.iter().for_each(|name| self.values.change(name));
+            (syn::Expr::Tuple(l), Some(syn::Expr::Tuple(r))) if l.elems.len() == r.elems.len() => {
+                let pairs = l.elems.iter().zip(&r.elems);
+                pairs.for_each(|(l, r)| self.assign(l, Some(r)));
             }
-            _ => {}
+            (syn::Expr::Paren(p), _) => self.assign(&p.expr, right),
+            _ => self.mutate(left),
         }
+    }
+
+    /// The code may change each name that `place` names: it keeps no origin and no parameter
+    /// chain, also in the outer scopes.
+    pub(super) fn mutate(&mut self, place: &syn::Expr) {
+        let mut names = BTreeSet::new();
+        changed_by(place, &mut names);
+        names.iter().for_each(|name| self.values.change(name));
+    }
+
+    /// Before a loop or a closure runs: each name that it may change keeps nothing, since a read
+    /// in an earlier part sees the change on the next run.
+    pub(super) fn before_runs(&mut self, visit: impl FnOnce(&mut Changes)) {
+        let mut changes = Changes::default();
+        visit(&mut changes);
+        changes.0.iter().for_each(|name| self.values.change(name));
     }
 
     /// True if `expr` is a chain of method calls that starts at a parameter whose type is `node`

@@ -4,12 +4,15 @@
 //! struct expression takes what the graph knows of it; a name under a type annotation holds the
 //! annotated type.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
+use syn::visit::Visit;
+
 use super::bindings::{Name, inferred};
-use super::edges::foreign;
+use super::edges::{Locals, foreign, params_of};
 use super::nodes::{Kind, inner_path};
+use super::origins::Values;
 use super::reads::{Reads, bare};
 
 impl Reads<'_> {
@@ -105,6 +108,25 @@ impl Reads<'_> {
         let names: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
         let node = self.index.resolve(self.module, &names, self.this)?;
         (self.index.nodes[node].kind == Kind::Struct).then_some(node)
+    }
+
+    /// A function declared in a function: a scope of its own, with its parameters and their
+    /// types, and `this` as its `Self`.
+    pub(super) fn nested(&mut self, sig: &syn::Signature, block: &syn::Block, this: Option<usize>) {
+        let mut names = Locals::default();
+        names.visit_signature(sig);
+        let params = params_of(self.index, self.module, this, sig);
+        let foreign = params
+            .iter()
+            .filter(|(_, n)| foreign(self.index, self.models, self.module, **n));
+        let foreign: BTreeSet<String> = foreign.map(|(name, _)| name.clone()).collect();
+        let outer = mem::replace(&mut self.this, this);
+        self.scoped(|reads| {
+            (reads.bound, reads.params, reads.foreign) = (BTreeMap::new(), params, foreign);
+            reads.values = Values::of(names.0);
+            reads.visit_block(block);
+        });
+        self.this = outer;
     }
 
     /// Runs `visit` in a scope of its own: the names that it binds or hides end with it.

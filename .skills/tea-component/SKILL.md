@@ -236,9 +236,10 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   component, or a copy of the state of the model (`Pointer::view() -> Gesture` with its getters)
   gives the parent a read for each field or getter that it reads; the value of any view or query
   gives one to a grandparent, a sibling or the runtime, and so does a plain value of the child that
-  another method gives, also after an assignment of it to a name that held the value of a view. The
-  view gives only what the screen draws, as plain data; each decision that the parent took from a
-  getter becomes a message of the child and an `Out` (`Release` → `Out::Released`).
+  another method gives, also where the code may change a name that held the value of a view: an
+  assignment to it or to a part of it, or a `&mut` of it. The view gives only what the screen draws,
+  as plain data; each decision that the parent took from a getter becomes a message of the child and
+  an `Out` (`Release` → `Out::Released`).
 - A typed parameter that becomes a tuple of numbers drops an edge and keeps the reads. A struct of
   the callee with only the values that it needs (`ScreenCells` of `code_comments`) drops the edge
   alike; it is the real change because it names what the callee needs. Say in the pull request why

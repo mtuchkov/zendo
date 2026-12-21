@@ -4,14 +4,12 @@
 //! resolved through the declared field types and the declared return types only.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::mem;
 
 use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
-use super::edges::{Locals, foreign, params_of};
 use super::nodes::{Index, inner_path};
-use super::origins::{Method, Read, Values};
+use super::origins::{Method, Read, Values, compound};
 use super::returns::Returns;
 use super::shapes::Shapes;
 
@@ -109,25 +107,6 @@ impl Reads<'_> {
         self.keep(kept);
     }
 
-    /// A function declared in a function: a scope of its own, with its parameters and their
-    /// types, and `this` as its `Self`.
-    fn nested(&mut self, sig: &syn::Signature, block: &syn::Block, this: Option<usize>) {
-        let mut names = Locals::default();
-        names.visit_signature(sig);
-        let params = params_of(self.index, self.module, this, sig);
-        let foreign = params
-            .iter()
-            .filter(|(_, n)| foreign(self.index, self.models, self.module, **n));
-        let foreign: BTreeSet<String> = foreign.map(|(name, _)| name.clone()).collect();
-        let outer = mem::replace(&mut self.this, this);
-        self.scoped(|reads| {
-            (reads.bound, reads.params, reads.foreign) = (BTreeMap::new(), params, foreign);
-            reads.values = Values::of(names.0);
-            reads.visit_block(block);
-        });
-        self.this = outer;
-    }
-
     fn take(&mut self, patterns: &Patterns, pat: &syn::Pat, value: &Value, origin: Option<Method>) {
         let mut bound = Bound::default();
         patterns.bind(pat, value, &mut bound);
@@ -178,9 +157,30 @@ impl<'ast> Visit<'ast> for Reads<'_> {
         }
     }
 
+    // The code may change a name through an assignment, a compound assignment or a `&mut`.
     fn visit_expr_assign(&mut self, expr: &'ast syn::ExprAssign) {
         visit::visit_expr_assign(self, expr);
         self.assign(&expr.left, Some(&expr.right));
+    }
+
+    fn visit_expr_binary(&mut self, expr: &'ast syn::ExprBinary) {
+        visit::visit_expr_binary(self, expr);
+        if compound(&expr.op) {
+            self.mutate(&expr.left);
+        }
+    }
+
+    fn visit_expr_reference(&mut self, expr: &'ast syn::ExprReference) {
+        visit::visit_expr_reference(self, expr);
+        if expr.mutability.is_some() {
+            self.mutate(&expr.expr);
+        }
+    }
+
+    // A loop or a closure may change a name after a read of it in an earlier part of its body.
+    fn visit_expr_loop(&mut self, expr: &'ast syn::ExprLoop) {
+        self.before_runs(|c| c.visit_expr_loop(expr));
+        visit::visit_expr_loop(self, expr);
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
@@ -206,12 +206,14 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     }
 
     fn visit_expr_while(&mut self, expr: &'ast syn::ExprWhile) {
+        self.before_runs(|c| c.visit_expr_while(expr));
         self.scoped(|reads| visit::visit_expr_while(reads, expr));
     }
 
     // A closure parameter and the pattern of a `for` loop bind a value that the graph does not
     // know: only a pattern of a known variant or struct types their names.
     fn visit_expr_closure(&mut self, expr: &'ast syn::ExprClosure) {
+        self.before_runs(|c| c.visit_expr(&expr.body));
         self.scoped(|reads| {
             expr.inputs.iter().for_each(|pat| reads.bind(pat, None));
             reads.visit_expr(&expr.body);
@@ -220,6 +222,7 @@ impl<'ast> Visit<'ast> for Reads<'_> {
 
     fn visit_expr_for_loop(&mut self, expr: &'ast syn::ExprForLoop) {
         self.visit_expr(&expr.expr);
+        self.before_runs(|c| c.visit_block(&expr.body));
         self.scoped(|reads| {
             reads.bind(&expr.pat, None);
             reads.visit_block(&expr.body);
