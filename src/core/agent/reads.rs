@@ -30,6 +30,12 @@ impl Agent {
         self.jobs.idle()
     }
 
+    /// The agent has no job in the background, and no input of a recap is read; it may be down
+    /// (FILES-29).
+    pub fn has_no_job(&self) -> bool {
+        self.jobs.free()
+    }
+
     /// The agent can take a job, and answers in no chat thread (WORK-2).
     pub fn idle(&self) -> bool {
         self.takes_job() && !self.threads.any_busy()

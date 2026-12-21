@@ -64,7 +64,7 @@ pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
     let tree = app.docs.tree_view();
     let ready = app.state.tree
         && tree.view.is_worktree()
-        && app.agent.jobs().free()
+        && app.agent.has_no_job()
         && app.agent.link_view().ready
         && !app.cfg.offline;
     (ready && tree.worktree.is_some()).then(|| app.docs.recap_next().unwrap_or(app.now.instant))
@@ -74,10 +74,8 @@ pub(crate) fn worktree_recap_at(app: &App) -> Option<Instant> {
 /// its changes differ from those of the last recap, at most every 10 minutes. The agent does not
 /// need to be idle (FILES-29); the recap goes in a separate session without tools (FILES-36).
 pub fn worktree_recap_tick(app: &mut App, cmds: &mut Commands) {
-    let ready = app.state.tree
-        && app.agent.jobs().free()
-        && app.agent.link_view().ready
-        && !app.cfg.offline;
+    let ready =
+        app.state.tree && app.agent.has_no_job() && app.agent.link_view().ready && !app.cfg.offline;
     let Some(worktree) = ready.then(|| super::tree::recap_ask(app, cmds)).flatten() else {
         return;
     };
@@ -107,7 +105,7 @@ pub(crate) fn worktree_diff(
     if old || fresh || diff.trim().is_empty() {
         return;
     }
-    if !app.agent.jobs().free() || !app.agent.link_view().ready {
+    if !app.agent.has_no_job() || !app.agent.link_view().ready {
         // The agent is busy: the next check asks for the changes again.
         return library::recap_again(app, cmds);
     }

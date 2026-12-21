@@ -162,7 +162,7 @@ digraph app_top {
   "core/root" -> "core/fonts" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
-  "core/root" -> "core/jobs" [label="17"];
+  "core/root" -> "core/jobs" [label="16"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
   "core/root" -> "core/library" [label="48"];

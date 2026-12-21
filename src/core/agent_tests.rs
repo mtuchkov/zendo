@@ -915,3 +915,23 @@ fn the_group_tells_when_the_agent_can_take_a_job() {
     );
     assert_eq!(g.recap_at(now), None, "the automatic recaps are off");
 }
+
+// FILES-29, ADR 0008, COMP-4 (#316): the group tells the root whether the agent has no job in the
+// background, also before its name is told: the recap of a worktree needs no idle agent.
+#[test]
+fn the_group_tells_whether_the_agent_has_no_job() {
+    let (mut g, now) = (running(), Instant::now());
+    assert!(g.has_no_job() && !g.takes_job(), "no name told yet");
+    let job = RecapJob {
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    let start = jobs::Msg::Start {
+        key: "(recap) a.md".into(),
+        job: Box::new(job),
+    };
+    g.update(Msg::Jobs(start), testing::at(now));
+    assert!(!g.has_no_job(), "a job runs");
+    g.update(Msg::Jobs(jobs::Msg::Drop), testing::at(now));
+    assert!(g.has_no_job());
+}
