@@ -4,8 +4,8 @@ use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::read::large as read_large;
 use crate::core::app::{
-    App, BaseHash, Cmd, Commands, Focus, Msg, Task, cli, conflict, files, step as app_step, wake,
-    write_large,
+    App, BaseHash, Cmd, Commands, Focus, Mode, Msg, Task, cli, conflict, files, files_apply,
+    step as app_step, wake, write_large,
 };
 use crate::core::large::{self, Failure, Saved, Scan, Stamp, Step};
 use crate::core::{docs, editor, library, ui};
@@ -281,6 +281,65 @@ fn a_large_document_opens_in_write_mode() {
     let (saved, _) = save_of(&key(&mut app, KeyCode::Esc), &text);
     assert_eq!(saved, format!("new {text}"));
     assert!(!write_large::writes(&app) && shows(&mut app, "new line 000000"));
+}
+
+// DOC-32, FILES-19: a new file that is already larger than the budget of its windows when its open
+// answers (another program wrote it in the meantime) asks for write mode over its windows, as `i`
+// on a large document does: before its scan the words say that write mode waits for its lines, and
+// no editor of a new note starts over an empty text; once the lines show, `i` starts write mode and
+// a typed word shows in the document.
+#[test]
+fn a_new_file_that_opens_large_writes_over_its_windows_once_its_lines_show() {
+    let text = text(20_000);
+    let mut app = tests::app();
+    step(
+        &mut app,
+        Msg::Resize {
+            width: 100,
+            height: 30,
+        },
+    );
+    let path = PathBuf::from("/r/big.log");
+    let made = path.clone();
+    let out = run(&mut app, |app, cmds| {
+        files_apply::file_made(app, cmds, made)
+    });
+    let (ticket, height) = out
+        .iter()
+        .find_map(|cmd| match cmd {
+            Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                ticket, visible, ..
+            })) => Some((*ticket, visible.height)),
+            _ => None,
+        })
+        .expect("the open");
+    let scan = asks(&step(
+        &mut app,
+        Msg::docs(library::News::LargeOpened {
+            ticket,
+            path,
+            budget: BUDGET,
+            height,
+        }),
+    ));
+    assert_eq!(
+        flash(&app),
+        "the file is still loading: write mode starts when its lines show"
+    );
+    assert_ne!(
+        app.docs.writer().mode(),
+        Mode::Write,
+        "no editor of a new note"
+    );
+    answer_all(&mut app, &text, scan);
+    key(&mut app, KeyCode::Char('i'));
+    assert!(write_large::writes(&app), "write mode over the windows");
+    typed(&mut app, "new ");
+    assert!(
+        shows(&mut app, "new line 000000"),
+        "{:?}",
+        &screen(&mut app)[..3]
+    );
 }
 
 // DOC-31, DOC-28: a save that wrote the file scans it again; the view keeps the saved lines while

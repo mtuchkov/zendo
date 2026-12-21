@@ -8,7 +8,7 @@ use crate::core::library::{Msg, News, Out as LibraryOut};
 use crate::core::shared::At;
 use crate::core::shared::note::{Facts, Note};
 use crate::core::{editor, large, library, shared};
-use crate::text::{markdown, windows};
+use crate::text::markdown;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime};
 
@@ -33,30 +33,23 @@ impl Docs {
                     super::backups::conflicts_msg(self, ConflictsMsg::Seen(seen), at)
                 }
                 // A large document that shows opens in its view, with the height of the screen
-                // that the answer of its open brought (COMP-7, DOC-27).
+                // that the answer of its open brought; the view of another document closes
+                // (COMP-7, DOC-27, A6W-130).
                 LibraryOut::Large {
                     path,
                     budget,
                     height,
-                } => self.large_opened(path, budget, height, at),
+                } => {
+                    let view = large::Msg::View {
+                        path,
+                        budget,
+                        height,
+                    };
+                    self.update(super::Msg::Large(view), at)
+                }
                 out => super::moves::library_said(self, out, at),
             })
             .collect()
-    }
-
-    /// The large document `path`, longer than `budget`, shows: its view opens at its top, on a
-    /// screen of `height` lines; the view of another document closes (A6W-130).
-    fn large_opened(&mut self, path: PathBuf, budget: u64, height: usize, at: At) -> Vec<Out> {
-        let shape = windows::Shape {
-            budget,
-            margin: windows::MARGIN,
-        };
-        let view = large::Msg::View {
-            path,
-            shape,
-            height,
-        };
-        self.update(super::Msg::Large(view), at)
     }
 
     /// The documents of the load `ticket` came. A document whose write waits has no news in a

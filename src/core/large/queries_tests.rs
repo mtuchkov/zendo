@@ -77,10 +77,10 @@ fn taken(outs: &[Out]) -> bool {
 
 /// A view of `/docs/a.md`, 10 lines high, and the scan that its open asks for.
 fn viewed() -> (LargeDocs, Cmd) {
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(SHAPE.margin);
     let outs = docs.update(Msg::View {
         path: "/docs/a.md".into(),
-        shape: SHAPE,
+        budget: SHAPE.budget,
         height: 10,
     });
     let scan = scan_in(&outs);
@@ -165,10 +165,10 @@ fn the_draw_copies_a_bounded_part_of_a_long_line() {
         budget: 1 << 20,
         margin: 4,
     };
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(shape.margin);
     let outs = docs.update(Msg::View {
         path: "/docs/long.log".into(),
-        shape,
+        budget: shape.budget,
         height: 10,
     });
     let reads = docs.update(scanned(&scan_in(&outs), &file));

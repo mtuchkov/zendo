@@ -8333,8 +8333,6 @@ digraph app {
   "core::docs::Docs" -> "text::markdown::kept::Kept" [label="uses"];
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
-  "core::docs::Docs" -> "text::windows::fn" [label="uses"];
-  "core::docs::Docs" -> "text::windows::Shape" [label="uses"];
   "core::docs::Msg" -> "core::conflicts::Msg" [label="has"];
   "core::docs::Msg" -> "core::docs::field::FieldAt" [label="has"];
   "core::docs::Msg" -> "core::docs::field::FieldMsg" [label="has"];
@@ -8830,6 +8828,7 @@ digraph app {
   "core::large::registry::LargeDocs" -> "core::shared::large_doc::Waiting" [label="reads"];
   "core::large::registry::LargeDocs" -> "core::shared::large_draw::Row" [label="uses"];
   "core::large::registry::LargeDocs" -> "core::shared::large_draw::Draw" [label="uses"];
+  "core::large::registry::LargeDocs" -> "text::windows::fn" [label="uses"];
   "core::large::registry::LargeDocs" -> "text::windows::Shape" [label="uses"];
   "core::large::steps::fn" -> "core::large::draft::Saved" [label="uses"];
   "core::large::steps::fn" -> "core::large::owner::Large" [label="reads"];

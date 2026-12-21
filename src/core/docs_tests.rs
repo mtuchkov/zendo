@@ -349,9 +349,8 @@ fn the_group_passes_up_what_the_large_documents_tell() {
 /// A group with a large document that a save runs for: the document, its save and its path.
 fn saving_large(at: core_shared::At) -> (Docs, u64, core_shared::Ticket, PathBuf) {
     use crate::core::large;
-    let (mut d, path) = (Docs::default(), PathBuf::from("/r/big.md"));
-    let shape = windows::Shape { budget: 1024, margin: 4 };
-    let view = d.update(Msg::Large(large::Msg::View { path: path.clone(), shape, height: 10 }), at);
+    let (mut d, path) = (Docs { large: large::LargeDocs::with_margin(4), ..Docs::default() }, PathBuf::from("/r/big.md"));
+    let view = d.update(Msg::Large(large::Msg::View { path: path.clone(), budget: 1024, height: 10 }), at);
     let [Out::Do(super::Cmd::Large(large::Cmd::Index { doc, ticket, .. }))] = &view[..] else { panic!("one scan: {view:?}") };
     let mut index = LineIndex::new(64);
     index.push("line\n".repeat(7).as_bytes());
@@ -829,6 +828,7 @@ fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
     assert_eq!(scans, 1, "one scan of the file: {outs:?}");
     assert!(d.large_shows(), "the note pane shows the large document");
     assert_eq!(d.large.shown().map(large::View::lines), Some(0..10), "the view has the height of the answer");
+    assert_eq!(d.large.rows(10), Some((vec![large::Row::Loading; 10], None)), "the view shows loading rows until its scan and reads end");
     assert_eq!(d.library_view().refused, Some("the file is larger than 1 KB: zendo shows it from the disk"));
 }
 
@@ -868,9 +868,8 @@ fn a_place_that_a_later_scan_counted_is_told_by_the_group() {
 #[test]
 fn a_fit_closes_the_view_of_a_document_that_the_note_pane_left() {
     use crate::core::large;
-    let shape = windows::Shape { budget: 1024, margin: 4 };
     let mut d = Docs::default();
-    d.update(Msg::Large(large::Msg::View { path: "/r/big.md".into(), shape, height: 10 }), testing::now());
+    d.update(Msg::Large(large::Msg::View { path: "/r/big.md".into(), budget: 1024, height: 10 }), testing::now());
     assert!(d.large_open() && !d.large_shows(), "the library shows no such document");
     d.update(Msg::Large(large::Msg::Fit { height: 10 }), testing::now());
     assert!(!d.large_open(), "the fit closed the view of the document that was left");

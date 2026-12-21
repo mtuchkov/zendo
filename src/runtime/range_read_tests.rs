@@ -408,7 +408,7 @@ const LOG: windows::Shape = windows::Shape {
 fn open(docs: &mut LargeDocs, path: &Path) -> (u64, Vec<large::Out>) {
     let outs = docs.update(large::Msg::View {
         path: path.to_path_buf(),
-        shape: LOG,
+        budget: LOG.budget,
         height: 10,
     });
     let doc = outs.iter().find_map(|out| match out {
@@ -494,7 +494,7 @@ fn write_at(path: &Path, at: u64, text: &[u8]) {
 /// lines, fewer than `limit`.
 fn rewrite_while_growing(name: &str, (lines, at): (usize, u64), view: Range<usize>, limit: usize) {
     let path = file_with(name, &log_lines(lines));
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     write_at(&path, at, b"\n\n\n\n");
@@ -553,7 +553,7 @@ fn a_rewritten_late_block_in_a_growing_file_ends() {
 #[test]
 fn a_rewrite_between_the_windows_is_found_by_the_next_scan() {
     let path = file_with("zendo-range-read-rewrite-between", &log_lines(1300));
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     let show = docs.update(large::Msg::Show {
@@ -596,7 +596,7 @@ fn grow_and_touch(docs: &mut LargeDocs, doc: u64, path: &Path, lines: Range<usiz
 #[test]
 fn a_rewrite_after_the_spot_passed_the_end_is_found() {
     let path = file_with("zendo-range-read-spot-round", &log_lines(1300));
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(LOG.margin);
     let (doc, cmds) = open(&mut docs, &path);
     assert!(drive(&mut docs, cmds, 50, || {}) < 50);
     grow_and_touch(&mut docs, doc, &path, 1300..1304);

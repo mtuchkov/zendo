@@ -59,10 +59,10 @@ fn answer(ask: &Cmd, text: &str) -> Msg {
 
 /// A view of the file `a.md` of the text, scanned, `height` lines high.
 fn shown() -> (LargeDocs, u64) {
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(SHAPE.margin);
     let outs = docs.update(Msg::View {
         path: "/docs/a.md".into(),
-        shape: SHAPE,
+        budget: SHAPE.budget,
         height: 10,
     });
     docs.update(answer(&scan_in(&outs), &text()));
@@ -278,10 +278,10 @@ fn the_view_gives_what_the_screen_draws() {
 // COMP-3, DOC-34: the view gives the words of a failed scan, and a row that failed for each line.
 #[test]
 fn the_view_gives_the_words_of_a_failure() {
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(SHAPE.margin);
     let outs = docs.update(Msg::View {
         path: "/docs/a.md".into(),
-        shape: SHAPE,
+        budget: SHAPE.budget,
         height: 10,
     });
     let Cmd::Index { doc, ticket, .. } = scan_in(&outs) else {

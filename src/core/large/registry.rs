@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use super::view::View;
 use super::{Large, News, Out, Writing};
 use super::{Move, Step};
-use crate::text::windows::Shape;
+use crate::text::windows::{self, Shape};
 
 /// A message of the large documents (COMP-5): an answer of the runtime, or what a view asks.
 #[derive(Debug)]
@@ -40,11 +40,12 @@ pub enum Msg {
     /// no file, the out `Stays` says that zendo stays open once (WRITE-7, WRITE-34).
     Quit,
     Close(u64),
-    /// The note pane shows the large document at `path`, `height` lines high: its owner opens
-    /// with the view at the top, unless the view shows that document already.
+    /// The note pane shows the large document at `path`, longer than `budget`, `height` lines
+    /// high: its owner opens with the view at the top, unless the view shows that document
+    /// already.
     View {
         path: PathBuf,
-        shape: Shape,
+        budget: u64,
         height: usize,
     },
     /// The view moves; the screen has `height` lines.
@@ -66,7 +67,7 @@ pub enum Msg {
     },
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct LargeDocs {
     /// The number of the next document.
     next: u64,
@@ -77,9 +78,34 @@ pub struct LargeDocs {
     /// until its saves and the scans after them end (A6W-131); the exit waits for them (WRITE-7).
     pub(super) leaving: BTreeSet<u64>,
     pub(super) drops: u64,
+    /// The margin of the windows of each document that a view opens.
+    margin: usize,
+}
+
+impl Default for LargeDocs {
+    fn default() -> Self {
+        Self {
+            next: 0,
+            owners: BTreeMap::new(),
+            view: None,
+            leaving: BTreeSet::new(),
+            drops: 0,
+            margin: windows::MARGIN,
+        }
+    }
 }
 
 impl LargeDocs {
+    /// The large documents whose views open with windows of the margin `margin`: the unit tests
+    /// keep their windows small.
+    #[cfg(test)]
+    pub(crate) fn with_margin(margin: usize) -> Self {
+        Self {
+            margin,
+            ..Self::default()
+        }
+    }
+
     /// Opens the document at `path`: its number, and the command of its scan.
     pub(super) fn open(&mut self, path: PathBuf, shape: Shape) -> (u64, Vec<Out>) {
         let doc = self.next;
@@ -147,9 +173,12 @@ impl LargeDocs {
             Msg::Hide => self.hide(),
             Msg::View {
                 path,
-                shape,
+                budget,
                 height,
-            } => self.view(path, shape, height),
+            } => {
+                let margin = self.margin;
+                self.view(path, Shape { budget, margin }, height)
+            }
             Msg::News(news) => self.answer(news),
             Msg::Open { path, shape } => self.open(path, shape).1,
             Msg::Show { doc, view } => self.show(doc, view),

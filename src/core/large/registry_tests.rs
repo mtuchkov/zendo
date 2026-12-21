@@ -85,7 +85,7 @@ fn an_answer_goes_to_the_owner_of_its_document() {
 // not go.
 #[test]
 fn the_large_documents_ask_with_their_own_out_messages() {
-    let mut docs = LargeDocs::default();
+    let mut docs = LargeDocs::with_margin(SHAPE.margin);
     let open = docs.update(Msg::Open {
         path: "/docs/a.md".into(),
         shape: SHAPE,
@@ -100,7 +100,7 @@ fn the_large_documents_ask_with_their_own_out_messages() {
     );
     docs.update(Msg::View {
         path: "/docs/b.md".into(),
-        shape: SHAPE,
+        budget: SHAPE.budget,
         height: 10,
     });
     let start = docs.update(Msg::Write {

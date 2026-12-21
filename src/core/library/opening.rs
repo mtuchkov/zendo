@@ -128,7 +128,8 @@ impl Library {
             super::Answer::Read => None,
             super::Answer::Refused(why) => Some(Out::Unreadable { path, why }),
             super::Answer::Large { budget, height } => {
-                // The actions that need the whole text say why they do not run (DOC-27).
+                // The actions that need the whole text say why they do not run; no requirement
+                // states these words.
                 self.refused = Some((path.clone(), too_large(budget)));
                 Some(Out::Large {
                     path,

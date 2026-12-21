@@ -127,7 +127,8 @@ pub(super) fn file_op_when(alive: io::Result<()>, locks: &Path, op: &FileOp) -> 
 pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text: Option<String>, (wrap, visible): (shared::Wrap, Visible)) -> library::News {
     // A file that is there and that zendo cannot read opens with its reason, not as an empty
     // note (FAIL-6, S71-21); a file that is not there is a new note.
-    // A file longer than the windows of a large document hold opens from them (A6b draft).
+    // A file longer than the windows of a large document hold opens from them, with the height of
+    // the screen that the open asked with (DOC-27).
     if text.is_none() && notes::larger_than(&path, context.large) {
         return library::News::LargeOpened { ticket, path, budget: context.large, height: visible.height };
     }
