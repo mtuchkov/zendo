@@ -1,7 +1,6 @@
 //! What the library of documents tells the root (COMP-3, ADR 0008): one router for each of its
 //! out-messages.
 use super::{App, Cmd, Commands, SafeCmd};
-use crate::core::app::read::large;
 use crate::core::app::{files, files_open, info, library, note_tabs, worktree};
 use crate::core::library::Out;
 use crate::core::shared::FileRequest as Request;
@@ -44,7 +43,6 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
             library::refused(app, cmds, path, why);
             info::flash(app, said);
         }
-        Out::Large { path, budget } => large::opened(app, cmds, path, budget),
         Out::File(op) => apply::file_op(app, cmds, op),
         // The model follows the file since it asked for the move (`move_file`).
         Out::Followed { old, target } => {
@@ -72,9 +70,15 @@ pub(crate) fn library_said(app: &mut App, cmds: &mut Commands, out: Out) {
         | Out::Stepped
         | Out::Unwritable(_) => {}
         // The docs group gives a load, a cancel and a command as commands, what a key did in
-        // the field of a question as the words of a field (`docs::loads::said`), and the backups
-        // of a look to the question of the backups (`docs::library_feed`).
-        Out::Load { .. } | Out::Cancel(..) | Out::Do(_) | Out::Typed(_) | Out::Backups(_) => {}
+        // the field of a question as the words of a field (`docs::loads::said`), the backups
+        // of a look to the question of the backups, and a large document that shows to the view
+        // of the large documents (`docs::library_feed`).
+        Out::Load { .. }
+        | Out::Cancel(..)
+        | Out::Do(_)
+        | Out::Typed(_)
+        | Out::Backups(_)
+        | Out::Large { .. } => {}
         // FILES-17: the text view shows a new folder.
         Out::MadeFolder(path) => {
             super::tree::folder_made(app, cmds);

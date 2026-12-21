@@ -138,11 +138,16 @@ fn opened_by(
     let path = PathBuf::from("/r/big.log");
     open(app, &mut cmds, path.clone());
     let out = app_step::finish(app, cmds);
-    let ticket = out
+    let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-                Some(*ticket)
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                ticket,
+                visible,
+                ..
+            })) = cmd
+            {
+                Some((*ticket, visible.height))
             } else {
                 None
             }
@@ -155,6 +160,7 @@ fn opened_by(
             ticket,
             path,
             budget,
+            height,
         }),
     )
 }
@@ -514,9 +520,12 @@ fn reopen(app: &mut App, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) ->
     open(app, &mut cmds, path.clone());
     let out = app_step::finish(app, cmds);
     let mut asks_now = asks(&out);
-    if let Some(ticket) = out.iter().find_map(|cmd| {
-        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-            Some(*ticket)
+    if let Some((ticket, height)) = out.iter().find_map(|cmd| {
+        if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+            ticket, visible, ..
+        })) = cmd
+        {
+            Some((*ticket, visible.height))
         } else {
             None
         }
@@ -527,6 +536,7 @@ fn reopen(app: &mut App, open: impl FnOnce(&mut App, &mut Commands, PathBuf)) ->
                 ticket,
                 path,
                 budget: BUDGET,
+                height,
             }),
         )));
     }

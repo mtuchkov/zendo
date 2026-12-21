@@ -39,8 +39,12 @@ pub enum Out {
     /// without its name: it is no new note (FAIL-6, S71-21).
     Unreadable { path: PathBuf, why: String },
     /// The document `path` that shows is longer than `budget`: it shows from the windows of a
-    /// large document (A6b draft).
-    Large { path: PathBuf, budget: u64 },
+    /// large document, on a screen of `height` lines (DOC-27).
+    Large {
+        path: PathBuf,
+        budget: u64,
+        height: usize,
+    },
     /// Another note shows: a step through the notes moved.
     Stepped,
     /// The open document shows again at its top: its open asked for nothing (DOC-9).

@@ -140,11 +140,16 @@ fn writing(text: &str) -> App {
     let mut cmds = Commands::default();
     files::open_file(&mut app, &mut cmds, PathBuf::from("/r/big.log"));
     let out = app_step::finish(&mut app, cmds);
-    let ticket = out
+    let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-                Some(*ticket)
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                ticket,
+                visible,
+                ..
+            })) = cmd
+            {
+                Some((*ticket, visible.height))
             } else {
                 None
             }
@@ -157,6 +162,7 @@ fn writing(text: &str) -> App {
             ticket,
             path: PathBuf::from("/r/big.log"),
             budget: BUDGET,
+            height,
         }),
     ));
     answer_all(&mut app, text, scan);
@@ -531,11 +537,16 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
     let mut cmds = run(app, |app, cmds| {
         files::open_file(app, cmds, PathBuf::from("/r/other.log"))
     });
-    let ticket = cmds
+    let (ticket, height) = cmds
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-                Some(*ticket)
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                ticket,
+                visible,
+                ..
+            })) = cmd
+            {
+                Some((*ticket, visible.height))
             } else {
                 None
             }
@@ -547,6 +558,7 @@ fn open_other(app: &mut App) -> Vec<Cmd> {
             ticket,
             path: PathBuf::from("/r/other.log"),
             budget: BUDGET,
+            height,
         }),
     ));
     cmds
@@ -956,11 +968,16 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
     let out = run(&mut app, |app, cmds| {
         files::open_file(app, cmds, PathBuf::from("/r/big.log"))
     });
-    let ticket = out
+    let (ticket, height) = out
         .iter()
         .find_map(|cmd| {
-            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, .. })) = cmd {
-                Some(*ticket)
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                ticket,
+                visible,
+                ..
+            })) = cmd
+            {
+                Some((*ticket, visible.height))
             } else {
                 None
             }
@@ -973,6 +990,7 @@ fn the_root_turns_what_the_large_documents_tell_into_its_commands() {
             ticket,
             path: PathBuf::from("/r/big.log"),
             budget: BUDGET,
+            height,
         }),
     ));
     let [

@@ -6224,7 +6224,6 @@ digraph app {
   "core::app::library_said::fn" -> "core::app::App" [label="reads"];
   "core::app::library_said::fn" -> "core::app::App" [label="uses"];
   "core::app::library_said::fn" -> "core::app::note_tabs::fn" [label="uses"];
-  "core::app::library_said::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::library_said::fn" -> "core::app::tree::fn" [label="uses"];
   "core::app::library_said::fn" -> "core::app::worktree::fn" [label="uses"];
   "core::app::library_said::fn" -> "core::library::out::Out" [label="uses"];
@@ -6820,8 +6819,6 @@ digraph app {
   "core::app::read::large::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::read::large::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::read::large::fn" -> "core::ui::screen::fn" [label="uses"];
-  "core::app::read::large::fn" -> "text::windows::fn" [label="uses"];
-  "core::app::read::large::fn" -> "text::windows::Shape" [label="uses"];
   "core::app::rekey::fn" -> "core::app::app_config::Config" [label="reads"];
   "core::app::rekey::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::rekey::fn" -> "core::app::commands::Commands" [label="uses"];
@@ -8336,6 +8333,8 @@ digraph app {
   "core::docs::Docs" -> "text::markdown::kept::Kept" [label="uses"];
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
+  "core::docs::Docs" -> "text::windows::fn" [label="uses"];
+  "core::docs::Docs" -> "text::windows::Shape" [label="uses"];
   "core::docs::Msg" -> "core::conflicts::Msg" [label="has"];
   "core::docs::Msg" -> "core::docs::field::FieldAt" [label="has"];
   "core::docs::Msg" -> "core::docs::field::FieldMsg" [label="has"];

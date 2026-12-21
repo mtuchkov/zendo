@@ -340,9 +340,9 @@ pub enum Answer {
     Read,
     /// The file is there and could not be read, for this reason, without its name (S71-21).
     Refused(String),
-    /// The file is longer than this budget: it opens from the windows of a large document (A6b
-    /// draft).
-    Large(u64),
+    /// The file is longer than `budget`: it opens from the windows of a large document, on a
+    /// screen of `height` lines (DOC-27).
+    Large { budget: u64, height: usize },
 }
 
 /// The requests of the library that a newer one makes old (TICKET-6, TICKET-7).
@@ -383,11 +383,13 @@ pub enum News {
         refused: Option<String>,
     },
     /// The answer of the open `ticket` of `path`, a file longer than `budget`: it opens from the
-    /// windows of a large document (A6b draft).
+    /// windows of a large document, on a screen of the `height` lines that the open asked with
+    /// (DOC-27).
     LargeOpened {
         ticket: u64,
         path: PathBuf,
         budget: u64,
+        height: usize,
     },
     /// The folders in a folder of the repository.
     Folders { parent: String, names: Vec<PathBuf> },

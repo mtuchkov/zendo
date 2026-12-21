@@ -127,7 +127,15 @@ impl Library {
         let then = match answer {
             super::Answer::Read => None,
             super::Answer::Refused(why) => Some(Out::Unreadable { path, why }),
-            super::Answer::Large(budget) => Some(Out::Large { path, budget }),
+            super::Answer::Large { budget, height } => {
+                // The actions that need the whole text say why they do not run (DOC-27).
+                self.refused = Some((path.clone(), too_large(budget)));
+                Some(Out::Large {
+                    path,
+                    budget,
+                    height,
+                })
+            }
         };
         load.into_iter()
             .chain([Out::Shown { write }])
@@ -248,6 +256,17 @@ impl Library {
         self.place = place;
         effect
     }
+}
+
+/// Why the actions that need the whole text do not run on a document longer than `budget`: it
+/// shows from the windows of a large document.
+fn too_large(budget: u64) -> String {
+    let size = if budget >= 1 << 20 {
+        format!("{} MB", budget >> 20)
+    } else {
+        format!("{} KB", budget >> 10)
+    };
+    format!("the file is larger than {size}: zendo shows it from the disk")
 }
 
 impl Opening {

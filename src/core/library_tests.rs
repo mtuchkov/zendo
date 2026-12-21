@@ -1517,8 +1517,10 @@ fn a_look_counts_for_the_session_that_the_root_told() {
     let _ = fs::remove_dir_all(&root);
 }
 
-// DOC-9, A6b draft: the open of a file longer than the budget shows, and then tells that it shows
-// from the windows of a large document; the command of an open has the wrap that the parent gave.
+// DOC-9, DOC-27, COMP-4: the open of a file longer than the budget shows, and then tells that it
+// shows from the windows of a large document, with the height of the screen that its answer
+// brought; the actions that need the whole text are refused with the budget. The command of an
+// open has the wrap that the parent gave.
 #[test]
 fn a_large_file_that_opens_tells_its_budget() {
     use crate::core::library::{Answer, Cmd, Msg};
@@ -1562,16 +1564,28 @@ fn a_large_file_that_opens_tells_its_budget() {
             ticket,
             path: path.clone(),
             read: None,
-            answer: Answer::Large(1024),
+            answer: Answer::Large {
+                budget: 1024,
+                height: 20,
+            },
         },
         testing::now(),
     );
     assert!(
         said.ends_with(&[
             Out::Shown { write: false },
-            Out::Large { path, budget: 1024 }
+            Out::Large {
+                path,
+                budget: 1024,
+                height: 20
+            }
         ]),
         "{said:?}"
+    );
+    assert_eq!(
+        f.refused(),
+        Some("the file is larger than 1 KB: zendo shows it from the disk"),
+        "the actions that need the whole text say why"
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -1876,7 +1890,13 @@ fn an_answer_that_refused_the_file_asks_for_no_load() {
         "a file that is not there asks for a load"
     );
     assert!(
-        load_after("open-large-load", Answer::Large(1000)),
+        load_after(
+            "open-large-load",
+            Answer::Large {
+                budget: 1000,
+                height: 10
+            }
+        ),
         "a large file asks for a load"
     );
 }

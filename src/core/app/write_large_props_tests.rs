@@ -125,7 +125,7 @@ impl World {
             match cmd {
                 Cmd::Safe(SafeCmd::Cancel(task, ticket)) => self.pending.retain(|ask| Cmd::docs(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Docs(docs::Cmd::Large(ask)) => self.pending.push(ask),
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, .. })) => self.msg(Msg::docs(library::News::LargeOpened { ticket, path, budget: BUDGET })),
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, visible, .. })) => self.msg(Msg::docs(library::News::LargeOpened { ticket, path, budget: BUDGET, height: visible.height })),
                 _ => {}
             }
         }

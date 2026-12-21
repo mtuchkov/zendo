@@ -129,7 +129,7 @@ pub(super) fn open_document(context: &Context, ticket: u64, path: PathBuf, text:
     // note (FAIL-6, S71-21); a file that is not there is a new note.
     // A file longer than the windows of a large document hold opens from them (A6b draft).
     if text.is_none() && notes::larger_than(&path, context.large) {
-        return library::News::LargeOpened { ticket, path, budget: context.large };
+        return library::News::LargeOpened { ticket, path, budget: context.large, height: visible.height };
     }
     let loaded = text.is_none().then(|| notes::load_in(&context.locks, &path));
     let refused = loaded.as_ref().and_then(|l| l.as_ref().err()).filter(|_| path.exists()).map(unreadable);

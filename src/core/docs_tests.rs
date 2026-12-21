@@ -802,12 +802,34 @@ fn large_shown() -> (Docs, LargeCmd) {
     let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), testing::now());
     let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
     let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else { panic!("an open: {asked:?}") };
-    d.update(Msg::News(News::Library(library::News::LargeOpened { ticket: *ticket, path: path.clone(), budget: 1024 })), at);
-    let shape = windows::Shape { budget: 1024, margin: 4 };
-    let view = d.update(Msg::Large(large::Msg::View { path, shape, height: 10 }), at);
-    let [Out::Do(super::Cmd::Large(scan @ large::Cmd::Index { .. }))] = &view[..] else { panic!("one scan: {view:?}") };
+    let opened = d.update(Msg::News(News::Library(library::News::LargeOpened { ticket: *ticket, path, budget: 1024, height: 10 })), at);
+    let scans: Vec<&LargeCmd> = opened.iter().filter_map(|out| match out {
+        Out::Do(super::Cmd::Large(scan @ large::Cmd::Index { .. })) => Some(scan),
+        _ => None,
+    }).collect();
+    let [scan] = scans[..] else { panic!("one scan: {opened:?}") };
     assert!(d.large_shows(), "the note pane shows the large document");
     (d, scan.clone())
+}
+
+// COMP-3, COMP-7, DOC-27, DOC-28: the answer of the open of a file longer than the budget opens
+// the large document in the group, with the height of the screen that the answer brought: the scan
+// of its view goes up as a command of the group, the library refuses the actions that need the
+// whole text, and the root gets only that the document shows, not the large document to open.
+#[test]
+fn a_large_file_that_opens_shows_in_the_view_of_the_group() {
+    use crate::core::large;
+    let (mut d, path, at) = (group(), PathBuf::from("/r/big.md"), testing::now());
+    let asked = d.update(Msg::Library(FilesMsg::Open { path: path.clone() }), at);
+    let [Out::Library(Effect::Open { ticket, .. })] = &asked[..] else { panic!("an open: {asked:?}") };
+    let outs = d.update(Msg::News(News::Library(library::News::LargeOpened { ticket: *ticket, path: path.clone(), budget: 1024, height: 10 })), at);
+    assert!(outs.iter().any(|out| matches!(out, Out::Library(Effect::Shown { write: false }))), "the document shows: {outs:?}");
+    assert!(!outs.iter().any(|out| matches!(out, Out::Library(Effect::Large { .. }))), "the group opens the large document itself: {outs:?}");
+    let scans = outs.iter().filter(|out| matches!(out, Out::Do(super::Cmd::Large(large::Cmd::Index { path: scanned, .. })) if *scanned == path)).count();
+    assert_eq!(scans, 1, "one scan of the file: {outs:?}");
+    assert!(d.large_shows(), "the note pane shows the large document");
+    assert_eq!(d.large.shown().map(large::View::lines), Some(0..10), "the view has the height of the answer");
+    assert_eq!(d.library_view().refused, Some("the file is larger than 1 KB: zendo shows it from the disk"));
 }
 
 /// The answer of the scan `ask` of a file of `lines` lines.
