@@ -1,9 +1,11 @@
 //! The queries of the models (pattern 4 of docs/guides/elm-refactoring.md): the methods through
 //! which a parent reads its direct child (decision of 2026-12-18), and the whole rule of a query
-//! (`queries`). A query takes facts and gives a fact, not a model (`facts.rs`). A read through a
+//! (`queries`). A query takes facts and gives a fact, not a model (`facts.rs`), so the value of a
+//! query has no type for the graph and a read on it adds no edge (`returns.rs`). A read through a
 //! method that gives a part of the model, a type of another component, or that takes a callback
-//! stays a read: the graph does not follow the value of a method nor the parameter of a closure,
-//! so the read of the method is the only edge that shows it.
+//! stays a read: the graph does not follow the parameter of a closure, so the read of the method
+//! is the only edge that shows what the closure reads; a read on the value of the method reads
+//! the type of that value too (#254).
 //!
 //! A known limit: the graph does not expand macros (#251), so a type that a `macro_rules!`
 //! declares with the name of a fact of std, such as `struct String`, passes as that fact. A view

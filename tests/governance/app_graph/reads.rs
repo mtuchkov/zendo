@@ -1,14 +1,15 @@
 //! The edges `reads` of a function (issue #223): a field chain through `self`, a parameter, a name
-//! that a `let` or a pattern binds (issue #254, `bindings.rs`), or the value of a query of the
-//! root, resolved through the declared field types only.
+//! that a `let` or a pattern binds (issue #254, `bindings.rs`), or the value of a call of a method
+//! or of a free function of the program, a query of the root too (issue #254, `returns.rs`),
+//! resolved through the declared field types and the declared return types only.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
-use super::edges::Queries;
 use super::nodes::Index;
+use super::returns::Returns;
 use super::shapes::Shapes;
 
 /// The field chains of a function: `self.x.y` reads the type of `x`, `app.x.y` reads `App` and
@@ -17,7 +18,7 @@ use super::shapes::Shapes;
 pub struct Reads<'f> {
     pub index: &'f Index,
     pub module: &'f [String],
-    pub queries: &'f Queries,
+    pub returns: &'f Returns,
     pub fields: &'f BTreeMap<usize, BTreeMap<String, usize>>,
     pub shapes: &'f Shapes,
     pub models: &'f BTreeSet<usize>,
@@ -40,28 +41,9 @@ fn member(member: &syn::Member) -> String {
 }
 
 impl Reads<'_> {
-    /// The node of the value that a call of a query of the root gives (`query::bg(app)`): a read
-    /// on it reads that type, as the read through the field of `App` does (COMP-2).
-    fn given(&self, call: &syn::ExprCall) -> Option<usize> {
-        let syn::Expr::Path(p) = &*call.func else {
-            return None;
-        };
-        let path: Vec<String> = p
-            .path
-            .segments
-            .iter()
-            .map(|s| s.ident.to_string())
-            .collect();
-        // A `use … as b` renames the query: its name is the last name of the path it brings.
-        let path = self.index.expand(self.module, &path);
-        let to = self.index.resolve(self.module, &path, self.this)?;
-        (Some(to) == self.queries.free)
-            .then(|| self.queries.gives.get(path.last()?).copied())
-            .flatten()
-    }
-
-    /// The node of the value of a chain: `self`, a parameter, or a field of a chain.
-    fn chain(&self, expr: &syn::Expr) -> Option<usize> {
+    /// The node of the value of a chain: `self`, a parameter, a field of a chain, or the value of
+    /// a call (`returns.rs`).
+    pub(super) fn chain(&self, expr: &syn::Expr) -> Option<usize> {
         match expr {
             syn::Expr::Path(p) if p.path.segments.len() == 1 => {
                 let name = p.path.segments[0].ident.to_string();
@@ -77,7 +59,8 @@ impl Reads<'_> {
                 .get(&self.chain(&f.base)?)?
                 .get(&member(&f.member))
                 .copied(),
-            syn::Expr::Call(c) => self.given(c),
+            syn::Expr::Call(c) => self.called(c),
+            syn::Expr::MethodCall(m) => self.returned(m),
             syn::Expr::Paren(p) => self.chain(&p.expr),
             syn::Expr::Reference(r) => self.chain(&r.expr),
             syn::Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => self.chain(&u.expr),
@@ -86,8 +69,8 @@ impl Reads<'_> {
     }
 
     /// The node of a value that a pattern binds: a name that the arms around it bind (`scope`) or
-    /// that a `let` or a pattern bound before, a field of a chain, or the value of a query of the
-    /// root. A parameter alone gives none: a method call on a bound name is a read, and on a
+    /// that a `let` or a pattern bound before, a field of a chain, or the value of a call
+    /// (`returns.rs`). A parameter alone gives none: a method call on a bound name is a read, and on a
     /// parameter the use of a type that the signature names.
     pub(super) fn named(&self, expr: &syn::Expr, scope: &[Name]) -> Option<usize> {
         match bare(expr) {
@@ -96,7 +79,7 @@ impl Reads<'_> {
                 let arm = scope.iter().rev().find(|(n, _)| *n == name);
                 arm.map_or_else(|| self.bound.get(&name).copied(), |(_, node)| *node)
             }
-            syn::Expr::Field(_) | syn::Expr::Call(_) => self.chain(expr),
+            syn::Expr::Field(_) | syn::Expr::Call(_) | syn::Expr::MethodCall(_) => self.chain(expr),
             _ => None,
         }
     }
@@ -205,9 +188,10 @@ impl<'ast> Visit<'ast> for Reads<'_> {
     }
 
     // A method call reads when its receiver is a field of a chain (`app.x.m()`) or the value of a
-    // query of the root (`query::x(app).m()`), also through a name that a `let` or a pattern
-    // binds to one, or a parameter whose type is a model of another component (COMP-2); a call on
-    // `self` or on another parameter is the use of a type that the signature names. A call of
+    // call whose type the graph knows (`query::x(app).m()`, `app.x.view().m()`, `returns.rs`),
+    // also through a name that a `let` or a pattern binds to one, or a parameter whose type is a
+    // model of another component (COMP-2); a call on `self` or on another parameter is the use of
+    // a type that the signature names. A call of
     // `update` on a model gives it a message, as the parent does in TEA (COMP-7): no read. A call
     // of a view or of a query is a read, which the delegations of a parent excuse.
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
@@ -216,7 +200,10 @@ impl<'ast> Visit<'ast> for Reads<'_> {
             _ => None,
         };
         let named = |names: &dyn Fn(&String) -> bool| name.as_ref().is_some_and(names);
-        let field = matches!(&*call.receiver, syn::Expr::Field(_) | syn::Expr::Call(_));
+        let field = matches!(
+            &*call.receiver,
+            syn::Expr::Field(_) | syn::Expr::Call(_) | syn::Expr::MethodCall(_)
+        );
         let of_a_field = field || named(&|n| self.bound.contains_key(n));
         let of_a_param = named(&|n| self.foreign.contains(n)) && call.method != "update";
         let delegates = |to: &usize| call.method == "update" && self.models.contains(to);

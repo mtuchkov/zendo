@@ -204,10 +204,10 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   type, as through a field chain. A pattern of a struct reads each field that it binds, as `x.field`
   does; a pattern of a variant reads nothing of its enum. The graph does not see a variant that a
   `use Enum::*` brings alone, a pattern in a parameter of a function, a name of a pattern that is no
-  bare name under a type annotation other than `_`, the value of a function call, of a method call
-  or of an `if`, and a block that does more than give a value: the reads through such a name give no
-  edge. A `let` that binds the name of a parameter again to such a value hides the parameter (`let
-  out = numbered(threads, out);`). A `let`, an arm, an `if let` or a `while let` whose pattern is a
+  bare name under a type annotation other than `_`, the value of a call whose type the graph cannot
+  know (the next item) or of an `if`, and a block that does more than give a value: the reads
+  through such a name give no edge. A `let` that binds the name of a parameter again to such a value
+  hides the parameter (`let out = if done { a } else { out };`). A `let`, an arm, an `if let` or a `while let` whose pattern is a
   bare name keeps the type of another name or of a struct expression that it binds (`let b = &mut
   *b;`, `let v = T { ..*v };`). Under a type annotation, also of a closure parameter, the name holds
   the annotated type, as a parameter does, or keeps what the graph knows of a value of that type or
@@ -215,9 +215,19 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   hides the name. Bind the value with a `let`, a `match` or an `if let` and a pattern of a known
   variant or struct, where the graph sees each read. A typed parameter makes only its field reads
   visible: a method call on it reads nothing unless its type is a model of another component (#254).
-- A method call on the value that a view of a child returns is not followed. A view that gives a
-  copy of the state of the model (`Pointer::view() -> Gesture` with its getters) hides each read
-  of the parent. The view gives only what the screen draws, as plain data; each decision that the
+- The value of a call of a method or of a free function of the program has the type that it gives
+  where the graph knows the type of the receiver and the methods of that name in the `impl` blocks
+  of that type agree on one type of the code (a plain path, through `&`, `&mut`, `Box`, `Rc` and
+  `Arc`, or `Self`): a field read or a method call on it reads that type, as through a field chain,
+  also along a chain of calls (`seen(pass).view().scroll()`, `app.docs.writer().mode()`). The graph
+  does not type a call through a type parameter, an associated type, a method of a trait that the
+  type does not implement in the code, a name that two blocks give different types, an option, a
+  result, a tuple or a `Vec`, nor an associated function (`T::new(..)`) (#254). The call of a view
+  or of a query of a direct child is free (step 4), and so is a read on the value of a query: a
+  query gives a fact, which has no type for the graph. The value of a view is not free: a view
+  that gives a copy of the state of the model (`Pointer::view() -> Gesture` with its getters) gives
+  the parent a read of `Gesture` for each getter that it calls, also where the view has the shape
+  of a query. The view gives only what the screen draws, as plain data; each decision that the
   parent took from a getter becomes a message of the child and an `Out` (`Release` →
   `Out::Released`).
 - A typed parameter that becomes a tuple of numbers drops an edge and keeps the reads. A struct of

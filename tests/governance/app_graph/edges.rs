@@ -1,6 +1,7 @@
 //! The edges of the app graph (issue #223): `has` (a field type), `uses` (a type that a function
-//! names in its signature or its body), `reads` (a field chain through `self`, a parameter or a
-//! bound name, resolved through the declared field types only, `reads.rs`) and `implements`.
+//! names in its signature or its body), `reads` (a field chain through `self`, a parameter, a
+//! bound name or the value of a call, resolved through the declared field types and return types
+//! only, `reads.rs` and `returns.rs`) and `implements`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,6 +10,7 @@ use syn::visit::Visit;
 use super::lcom::Method;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::reads::Reads;
+use super::returns::{self, Returns};
 use super::shapes::Shapes;
 use crate::core_update::of_tests;
 use syn::visit;
@@ -151,40 +153,8 @@ struct Builder<'i> {
     models: &'i BTreeSet<usize>,
     fields: BTreeMap<usize, BTreeMap<String, usize>>,
     shapes: Shapes,
-    queries: Queries,
+    returns: Returns,
     found: Found,
-}
-
-/// The module of the queries of the root (CORE-3).
-const QUERY_MODULE: [&str; 3] = ["core", "app", "query"];
-
-/// The queries of the root: the free node of `core::app::query`, and the node of the type that
-/// each of its functions gives, by the name of the function.
-#[derive(Default)]
-pub struct Queries {
-    pub free: Option<usize>,
-    pub gives: BTreeMap<String, usize>,
-}
-
-impl Queries {
-    fn of(index: &Index, sources: &[Source]) -> Self {
-        let mut gives = BTreeMap::new();
-        for source in sources.iter().filter(|s| s.module == QUERY_MODULE) {
-            walk(&source.tree.items, &source.module, &mut |item, module| {
-                let syn::Item::Fn(f) = item else { return };
-                let syn::ReturnType::Type(_, ty) = &f.sig.output else {
-                    return;
-                };
-                let given = inner_path(ty).and_then(|path| index.resolve(module, &path, None));
-                gives.extend(given.map(|n| (f.sig.ident.to_string(), n)));
-            });
-        }
-        let module: Vec<String> = QUERY_MODULE.iter().map(ToString::to_string).collect();
-        Queries {
-            free: index.free(&module),
-            gives,
-        }
-    }
 }
 
 impl Builder<'_> {
@@ -420,7 +390,7 @@ impl Builder<'_> {
         let mut reads = Reads {
             index: self.index,
             module: &body.module,
-            queries: &self.queries,
+            returns: &self.returns,
             fields: &self.fields,
             shapes: &self.shapes,
             models: self.models,
@@ -494,7 +464,7 @@ pub fn edges(index: &Index, models: &BTreeSet<usize>, sources: &[Source]) -> Fou
         models,
         fields: shapes.of_structs(),
         shapes,
-        queries: Queries::of(index, sources),
+        returns: Returns::of(index, sources),
         found: Found::default(),
     };
     let mut bodies = Vec::new();
@@ -503,6 +473,9 @@ pub fn edges(index: &Index, models: &BTreeSet<usize>, sources: &[Source]) -> Fou
             bodies.extend(builder.item(&source.file, item, module));
         });
     }
+    // The value of a query is a fact: the `has` edges of the items give the queries.
+    let queries = returns::queries_of(index, models, sources, &builder.found.edges);
+    builder.returns.forget(&queries);
     bodies.iter().for_each(|body| builder.body(body));
     builder.found
 }

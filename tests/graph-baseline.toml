@@ -11,7 +11,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 986
+graph_cross_edges = 1039
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -19,35 +19,40 @@ graph_cross_edges = 986
 # method of the child that is a view or a query (pattern 1 and pattern 4 of
 # docs/guides/elm-refactoring.md): a method of the model of the child, in the code of the child and
 # in a block with no type parameter, that takes `&self` and facts, no `&mut`, no callback and no
-# type parameter, and gives a fact, and each other method of the model with the same name is a
-# query too, also a default method of a trait and a method of a blanket impl; a model that
-# implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an
-# instant, a system time, a duration or a date, an option, a result, a tuple, a slice, a `Vec`, a
-# set or a map of facts, or a type of the child or of `shared` by value that holds no borrow, no
-# trait and no function, and reaches no model, no type that the model holds but an enum with no
-# field, and no type of another component through its fields. A read of a public field of the child
-# counts, and so does a method that gives a reference to a type of the child, a copy of a type that
-# the model holds, a type of another component, or a trait. A known limit: the graph does not expand
+# type parameter, and gives a fact, and each other method of the model with the same name is a query
+# too, also a default method of a trait and a method of a blanket impl; a model that implements
+# `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an instant, a system
+# time, a duration or a date, an option, a result, a tuple, a slice, a `Vec`, a set or a map of
+# facts, or a type of the child or of `shared` by value that holds no borrow, no trait and no
+# function, and reaches no model, no type that the model holds but an enum with no field, and no
+# type of another component through its fields. A read of a public field of the child counts, and so
+# does a method that gives a reference to a type of the child, a copy of a type that the model
+# holds, a type of another component, or a trait. A read on the value that a view gives counts, and
+# a read on the value of a query adds no edge (#254). A known limit: the graph does not expand
 # macros (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 585
+graph_core_cross_edges = 915
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
 graph_split_structs = 61
 
 # Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
-# src/core without `shared` (COMP-2). A call of `update` on a model of a component is the
-# delegation of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A
-# call of a method on a parameter whose type is a model of another component reads it, but for
-# `update`, `view` and `draw`. A method call or a field on the value of a query of the root
-# (`query::bg(app).list()`) reads the type of that value, as the read through the field does. A
-# name that a pattern of a known variant or struct binds has the type of its field, and a field
-# read or a method call through the name reads that type, as through a field chain. A pattern of a
-# struct reads each field that it binds, as `x.field` does; a pattern of a variant reads nothing of
-# its enum (#254). A read of a parent through a query of its child, as graph_core_cross_edges
-# defines it, is no foreign read; a read of a grandchild past the child, of a sibling or of the
-# parent counts.
-graph_foreign_reads = 360
+# src/core without `shared` (COMP-2). A call of `update` on a model of a component is the delegation
+# of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A call of a
+# method on a parameter whose type is a model of another component reads it, but for `update`,
+# `view` and `draw`. A method call or a field on the value of a call of a method or of a free
+# function of the program, a query of the root too (`query::bg(app).list()`,
+# `app.docs.writer().mode()`), reads the type that the method or the function gives, as the read
+# through a field does, where the graph knows the type of the receiver and one type of the code that
+# the methods of that name give: no type parameter, associated type, option, result, tuple, `Vec`,
+# default method of a trait or associated function (#254). The value of a view gives such a read;
+# the value of a query of a model is a fact and gives none. A name that a pattern of a known variant
+# or struct binds has the type of its field, and a field read or a method call through the name
+# reads that type, as through a field chain. A pattern of a struct reads each field that it binds,
+# as `x.field` does; a pattern of a variant reads nothing of its enum (#254). A read of a parent
+# through a query of its child, as graph_core_cross_edges defines it, is no foreign read; a read of
+# a grandchild past the child, of a sibling or of the parent counts.
+graph_foreign_reads = 760
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, music, procs, telemetry, atomic, repo, test_folder,
@@ -72,7 +77,7 @@ tea_components_without_shape = 22
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 172
+tea_edges_past_the_parent = 469
 
 # Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
 # the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,

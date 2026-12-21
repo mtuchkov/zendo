@@ -2,22 +2,24 @@
 //! struct gives each name that it binds the type of its field, a pattern of a struct reads each
 //! field that it binds, as `x.field` does, a pattern of a variant reads nothing of its enum, and a
 //! tuple pattern takes the types of the tuple of its value.
-//! The value of an expression is known for a name, a field chain and the value of a query of the
-//! root (`Reads::chain`), for a tuple of them, and for a `match` whose arms agree on it.
+//! The value of an expression is known for a name, a field chain and the value of a call whose type
+//! the graph knows (`Reads::chain`, `returns.rs`), for a tuple of them, and for a `match` whose
+//! arms agree on it.
 //!
 //! A closure parameter and the pattern of a `for` loop bind a value that the graph does not know:
 //! only a pattern of a known variant or struct, or a type annotation, types their names. The graph
 //! does not see: a variant that a `use Enum::*` brings without its enum, a name that a parameter of
 //! a function binds by a pattern, a name of a pattern that is no bare name under a type annotation
-//! other than `_` (it binds no type), the value of a function call, of a method call or of an `if`,
-//! and a block that does more than give a value. A name that a `let` binds again to such a value
-//! hides the outer name, a parameter too, and the reads through it give no edge (`let out =
-//! numbered(threads, out);`). A `let`, an arm, an `if let` or a `while let` whose pattern is a bare
-//! name gives the name what the graph knows of another name that it binds, through `&`, `&mut`, `*`
-//! or parentheses, and the struct of a struct expression, as a parameter of that type does. Under a
-//! type annotation, the name holds the annotated type, or keeps what the graph knows of a value of
-//! that type or under an inferred type (`&_`); an annotation that names no type of the code hides
-//! the name (`scopes.rs`). The value of `*d` is the value of `d`.
+//! other than `_` (it binds no type), the value of a call whose type the graph cannot know
+//! (`returns.rs`) or of an `if`, and a block that does more than give a value. A name that a `let`
+//! binds again to such a value hides the outer name, a parameter too, and the reads through it
+//! give no edge (`let out = if done { a } else { out };`). A `let`, an arm, an `if let` or a
+//! `while let` whose pattern is a bare name gives the name what the graph knows of another name
+//! that it binds, through `&`, `&mut`, `*` or parentheses, and the struct of a struct expression,
+//! as a parameter of that type does. Under a type annotation, the name holds the annotated type, or
+//! keeps what the graph knows of a value of that type or under an inferred type (`&_`); an
+//! annotation that names no type of the code hides the name (`scopes.rs`). The value of `*d` is
+//! the value of `d`.
 
 use std::collections::BTreeMap;
 
