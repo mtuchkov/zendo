@@ -102,7 +102,7 @@ pub struct Patterns<'f> {
 
 /// The number of the field that each element of a tuple pattern takes from a tuple of `len`
 /// fields: none for `..`, and for an element after it when `len` is unknown.
-fn positions<'p>(
+pub(super) fn positions<'p>(
     elems: impl ExactSizeIterator<Item = &'p syn::Pat> + Clone,
     len: Option<usize>,
 ) -> Vec<Option<usize>> {

@@ -72,11 +72,22 @@ fn a_method_call_on_a_value_of_the_type_of_its_parameter_reads_nothing() {
             "runtime::fn → core::a::Reader.top"
         ]
     );
+    // A name that an assignment gives another value keeps nothing of the first (L2 of round 3).
+    let assigned = "pub fn f(r: &mut crate::core::a::Reader) -> usize {\n\
+                    let mut q = r.again(); q = crate::core::a::seen(1); q.page().n }\n";
+    assert_eq!(
+        reads_of(assigned),
+        [
+            "runtime::fn → core::a::Page.n",
+            "runtime::fn → core::a::Reader.page"
+        ]
+    );
 }
 
 // COMP-2 (issue #254, finding 3 of critic round 1, N1 of round 2): a call of a name that is
 // bound in its scope, a closure or a parameter, gives no type, also where a function of the
-// program has that name. A name bound only after the call (`let seen = seen(1);`, whose value
+// program has that name, also a parameter of a function nested in the function (L1 of critic
+// round 3). A name bound only after the call (`let seen = seen(1);`, whose value
 // comes before its pattern binds) or in another scope (a closure parameter) does not hide it.
 #[test]
 fn a_call_of_a_local_name_has_no_type() {
@@ -85,6 +96,8 @@ fn a_call_of_a_local_name_has_no_type() {
          pub fn f() -> usize { let seen = |n: usize| n; seen(1).top }\n",
         "use crate::core::a::seen;\n\
          pub fn f(seen: &dyn Fn(usize) -> usize) -> usize { seen(1).top }\n",
+        "use crate::core::a::seen;\npub fn f() -> usize {\n\
+         fn inner(seen: fn(usize) -> crate::core::a::Reader) -> usize { seen(1).top } 0 }\n",
     ];
     for code in codes {
         assert_eq!(reads_of(code), Vec::<String>::new(), "{code}");
@@ -192,7 +205,10 @@ const SHOWN: &str = "pub struct B { c: crate::core::c::C }\n\
                      impl B { pub fn update(&mut self, m: Msg) {} \
                      pub fn view(&self) -> Shown { todo!() } \
                      pub fn take(&mut self) -> Shown { todo!() } \
-                     pub fn kept(&self) -> Kept { todo!() } }\n\
+                     pub fn kept(&self) -> Kept { todo!() } \
+                     pub fn deep(&self) -> Deep { todo!() } }\n\
+                     pub struct Deep { pub inner: Inner }\n\
+                     pub struct Inner { pub x: bool }\n\
                      pub struct Kept { pub k: bool }\n\
                      pub struct B2 { kept: Kept }\n\
                      impl B2 { pub fn update(&mut self, m: Msg) {} }\n";
@@ -286,6 +302,24 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
     for (module, code) in codes {
         assert_eq!(family(module, code), (vec![], vec![]), "{code}");
     }
+    // The value keeps its call through an annotation, an alias, a rest of a tuple (L3 of critic
+    // round 3), and in its parts, by a field chain or a pattern (L4); a code that names a type of
+    // the child adds a `uses` of it, which is no read.
+    let named = [
+        "impl App { pub fn g(&self) -> bool {\n\
+         let s: crate::core::b::Shown = self.b.view(); s.lit } }\n",
+        "impl App { pub fn g(&self) -> bool { let s = self.b.view(); let t = s; t.lit } }\n",
+        "impl App { pub fn g(&self) -> bool { let s = self.b.view(); let s = s; s.lit } }\n",
+        "impl App { pub fn g(&self) -> bool { let (.., s) = (self.b.view(),); s.lit } }\n",
+        "impl App { pub fn g(&self) -> bool { self.b.deep().inner.x } }\n",
+        "impl App { pub fn g(&self) -> bool { let i = &self.b.deep().inner; i.x } }\n",
+        "impl App { pub fn g(&self) -> bool {\n\
+         let crate::core::b::Deep { inner: crate::core::b::Inner { x } } = self.b.deep(); x } }\n",
+    ];
+    for code in named {
+        let (foreign, _) = family("core::app", code);
+        assert_eq!(foreign, Vec::<String>::new(), "{code}");
+    }
 }
 
 // COMP-2, COMP-7 (issue #254, decision of 2026-12-18, findings 1 and 2 of critic round 1): the
@@ -294,7 +328,8 @@ fn the_view_or_the_query_of_a_child_and_its_plain_value_stay_free() {
 // counts, also through a parameter and a name that a `let` binds, and so does a copy of a type
 // that another model of the child holds (N3 of critic round 2). A read on the value of a view or
 // of a query by a grandparent, a sibling or the runtime counts, and so does a read of the parent
-// on a plain value of the child that a method that is no view and no query gives (N2). Each counts
+// on a plain value of the child that a method that is no view and no query gives (N2), also
+// where an assignment gives it to a name that held the value of a view (L2 of round 3). Each counts
 // in `graph_foreign_reads`, and between components in `graph_core_cross_edges`.
 #[test]
 fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
@@ -351,6 +386,12 @@ fn a_read_on_the_value_of_a_view_or_a_query_counts_but_for_its_parent() {
             "core::app",
             "impl App { pub fn g(&self) -> bool { self.b.kept().k } }\n",
             "core::app::App → core::b::Kept",
+        ),
+        (
+            "core::app",
+            "impl App { pub fn g(&mut self) -> bool {\n\
+             let mut s = self.b.view(); s = self.b.take(); s.lit } }\n",
+            "core::app::App → core::b::Shown",
         ),
     ];
     for (module, code, pair) in others {

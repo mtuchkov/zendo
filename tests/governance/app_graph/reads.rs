@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
+use super::edges::Locals;
 use super::nodes::Index;
 use super::origins::{Method, Read, Values};
 use super::returns::Returns;
@@ -89,7 +90,9 @@ impl Reads<'_> {
 
     /// Binds the names of `pat` from the value of `expr`, and takes the reads of its fields.
     fn bind(&mut self, pat: &syn::Pat, expr: Option<&syn::Expr>) {
+        let kept = self.memo(pat, expr);
         if self.alias(pat, expr) {
+            self.keep(kept);
             return;
         }
         let patterns = Patterns {
@@ -102,7 +105,7 @@ impl Reads<'_> {
         let value = expr.map_or(Value::Unknown, |e| patterns.value(e, &[], &named));
         let origin = expr.and_then(|e| self.origin(e));
         self.take(&patterns, pat, &value, origin);
-        self.remember(pat, expr);
+        self.keep(kept);
     }
 
     fn take(&mut self, patterns: &Patterns, pat: &syn::Pat, value: &Value, origin: Option<Method>) {
@@ -128,6 +131,23 @@ pub(super) fn bare(expr: &syn::Expr) -> &syn::Expr {
 impl<'ast> Visit<'ast> for Reads<'_> {
     fn visit_block(&mut self, block: &'ast syn::Block) {
         self.scoped(|reads| visit::visit_block(reads, block));
+    }
+
+    // A function nested in a function captures nothing: its parameters are its locals.
+    fn visit_item_fn(&mut self, f: &'ast syn::ItemFn) {
+        let mut names = Locals::default();
+        names.visit_signature(&f.sig);
+        self.scoped(|reads| {
+            (reads.bound, reads.params) = (BTreeMap::new(), BTreeMap::new());
+            reads.foreign = BTreeSet::new();
+            reads.values = Values::of(names.0);
+            reads.visit_block(&f.block);
+        });
+    }
+
+    fn visit_expr_assign(&mut self, expr: &'ast syn::ExprAssign) {
+        visit::visit_expr_assign(self, expr);
+        self.assign(&expr.left, &expr.right);
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {

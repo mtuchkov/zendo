@@ -28,11 +28,11 @@ graph_cross_edges = 1039
 # type of another component through its fields. A read of a public field of the child counts, and so
 # does a method that gives a reference to a type of the child, a copy of a type that the model
 # holds, a type of another component, or a trait. A read by the parent on the value of a call of a
-# view or a query of the child, also through a name bound to it, is a delegation where that value is
-# a fact as above; a read of a borrow, of a copy of a type that a model of the child holds, of a
-# plain value that another method gives, or by any other component counts (#254). A known limit: the
-# graph does not expand macros (#251), so a type that a macro declares with the name of a fact of
-# std passes as that fact.
+# view or a query of the child or on a part of it, also through a name bound to it, is a delegation
+# where that value is a fact as above; a read of a borrow, of a copy of a type that a model of the
+# child holds, of a plain value that another method gives, or by any other component counts (#254).
+# A known limit: the graph does not expand macros (#251), so a type that a macro declares with the
+# name of a fact of std passes as that fact.
 graph_core_cross_edges = 903
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
