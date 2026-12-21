@@ -6,7 +6,6 @@ use crate::testing;
 fn ask(rel: &str) -> Msg {
     Msg::Recaps(recaps::Msg::Ask {
         rel: rel.into(),
-        in_work: false,
         offline: false,
     })
 }
@@ -31,7 +30,7 @@ fn job(rel: &str) -> RecapJob {
 #[test]
 fn the_agent_has_one_job_in_the_background() {
     let (mut j, now) = (Jobs::default(), testing::now());
-    assert!(j.free());
+    assert!(j.has_no_job());
     j.update(
         Msg::Start {
             key: "(recap) a.md".into(),
@@ -39,7 +38,7 @@ fn the_agent_has_one_job_in_the_background() {
         },
         now,
     );
-    assert!(!j.free());
+    assert!(!j.has_no_job());
     j.update(Msg::Text("re".into()), now);
     j.update(Msg::Text("cap".into()), now);
     j.update(Msg::Failed("late".into()), now);
@@ -49,7 +48,7 @@ fn the_agent_has_one_job_in_the_background() {
         "{out:?}"
     );
     assert!(
-        j.free() && j.update(Msg::Ended("k".into()), now).is_empty(),
+        j.has_no_job() && j.update(Msg::Ended("k".into()), now).is_empty(),
         "once"
     );
     j.update(
@@ -60,7 +59,7 @@ fn the_agent_has_one_job_in_the_background() {
         now,
     );
     j.update(Msg::Drop, now);
-    assert!(j.free(), "the agent went down");
+    assert!(j.has_no_job(), "the agent went down");
 }
 
 // WORK-2, WORK-9: while the runtime reads the input of a recap, no other job starts and the
@@ -70,7 +69,7 @@ fn the_input_of_a_recap_holds_the_work() {
     let (mut j, now) = (Jobs::default(), testing::now());
     j.update(ask("a.md"), now);
     j.update(Msg::Recaps(recaps::Msg::Next), now);
-    assert!(!j.free() && j.recaps.waits("a.md") && !j.recaps.waits("b.md"));
+    assert!(!j.has_no_job() && j.recaps.waits("a.md") && !j.recaps.waits("b.md"));
     j.update(ask("b.md"), now);
     let came = recaps::News::Input {
         auto: false,
@@ -81,7 +80,7 @@ fn the_input_of_a_recap_holds_the_work() {
         free: false,
     });
     assert!(j.update(read, now).is_empty());
-    assert!(j.free());
+    assert!(j.has_no_job());
     let next = j.update(Msg::Recaps(recaps::Msg::Next), now);
     assert!(
         matches!(&next[..], [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))] if *candidates == [("a.md".to_string(), None)]),
@@ -98,7 +97,7 @@ fn the_input_of_a_recap_holds_the_work() {
     j.update(none, now);
     let auto = vec![("c.md".into(), None)];
     j.update(Msg::Recaps(recaps::Msg::Auto(auto)), now);
-    assert!(!j.free(), "the input of an automatic recap");
+    assert!(!j.has_no_job(), "the input of an automatic recap");
 }
 
 // WORK-2, WORK-9, COMP-6, ADR 0008: the jobs read the input of a recap with their own command, and
@@ -121,7 +120,10 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
         "{read:?}"
     );
     assert!(j.update(came(), now).is_empty(), "the agent is not up");
-    assert!(j.free() && j.recaps.waits("a.md"), "it goes first again");
+    assert!(
+        j.has_no_job() && j.recaps.waits("a.md"),
+        "it goes first again"
+    );
     j.update(Msg::AgentUp(true), now);
     j.update(
         Msg::Start {
@@ -150,25 +152,46 @@ fn the_input_of_a_recap_starts_it_while_the_agent_is_free() {
     assert!(j.recaps.waits("c.md"));
 }
 
-// COMP-5, NOTE-22, WORK-9: the jobs give the messages of the reviews and the metadata to them, and
-// their outs back.
+// COMP-3, COMP-5, NOTE-22, WORK-9, WORK-13 (#316): the jobs give the messages of the reviews and
+// the metadata to them, and lift their outs into outs of their own, so the root names no child of
+// the jobs.
 #[test]
 fn the_jobs_route_the_reviews_and_the_metadata() {
     let (mut j, now) = (Jobs::default(), testing::now());
     let review = j.update(Msg::Reviews(reviews::Msg::Ask("a.md".into())), now);
+    assert!(matches!(&review[..], [Out::Waits]), "{review:?}");
     assert!(
-        matches!(&review[..], [Out::Reviews(reviews::Out::Asked)]),
-        "{review:?}"
-    );
-    assert!(
-        matches!(&j.update(Msg::Reviews(reviews::Msg::Next), now)[..], [Out::Reviews(reviews::Out::Start(rel))] if rel == "a.md")
+        matches!(&j.update(Msg::Reviews(reviews::Msg::Next), now)[..], [Out::ReviewStart(rel)] if rel == "a.md")
     );
     assert!(matches!(
+        &j.update(Msg::Reviews(reviews::Msg::Key), now)[..],
+        [Out::ReviewHint]
+    ));
+    assert!(matches!(
+        &j.update(Msg::Reviews(reviews::Msg::Key), now)[..],
+        [Out::ReviewNow]
+    ));
+    assert!(matches!(
         &j.update(Msg::Meta(meta::Msg::Ask("b.md".into())), now)[..],
-        [Out::Meta(meta::Out::Waits)]
+        [Out::Waits]
     ));
     assert!(
-        matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::Meta(meta::Out::Ask(rel))] if rel == "b.md")
+        matches!(&j.update(Msg::Meta(meta::Msg::Next), now)[..], [Out::MetaAsk(rel)] if rel == "b.md")
+    );
+    let done = meta::Msg::Done {
+        rel: "b.md".into(),
+        meta: meta::Meta {
+            title: true,
+            front: false,
+        },
+        now: "text\n".into(),
+        answer: "TITLE: Bee\n".into(),
+        failed: None,
+    };
+    let write = j.update(Msg::Meta(done), now);
+    assert!(
+        matches!(&write[..], [Out::MetaWrite { rel, what, .. }] if rel == "b.md" && !what.is_empty()),
+        "{write:?}"
     );
 }
 
@@ -214,7 +237,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
     };
     let out = ended(&mut j, review, "k2", "SUMMARY: s\nLINE 2: why");
     assert!(
-        matches!(&out[..], [Out::Reviews(reviews::Out::Flash(text))] if text == "review ready: 1 confusing line"),
+        matches!(&out[..], [Out::Flash(text)] if text == "review ready: 1 confusing line"),
         "{out:?}"
     );
     let name = RecapJob {
@@ -226,7 +249,7 @@ fn a_job_that_ended_answers_the_child_that_asked() {
         matches!(&out[..], [Out::NameAnswered(job)] if job.name == Some((2, "id".into())) && job.buf == "Nora"),
         "{out:?}"
     );
-    assert!(j.free(), "no job is left");
+    assert!(j.has_no_job(), "no job is left");
 }
 
 // WORK-9, ADR 0008, COMP-4 (#316): the jobs alone know when the agent can take a job: it is up, it
@@ -234,9 +257,9 @@ fn a_job_that_ended_answers_the_child_that_asked() {
 #[test]
 fn the_jobs_know_when_the_agent_can_take_a_job() {
     let (mut j, now) = (Jobs::default(), testing::now());
-    assert!(!j.idle(), "the agent is not up");
+    assert!(!j.takes_job(), "the agent is not up");
     j.update(Msg::AgentUp(true), now);
-    assert!(j.idle());
+    assert!(j.takes_job());
     j.update(
         Msg::Start {
             key: "(recap) a.md".into(),
@@ -244,15 +267,15 @@ fn the_jobs_know_when_the_agent_can_take_a_job() {
         },
         now,
     );
-    assert!(!j.idle(), "a job runs");
+    assert!(!j.takes_job(), "a job runs");
     j.update(Msg::Drop, now);
-    assert!(j.idle());
+    assert!(j.takes_job());
     j.update(ask("a.md"), now);
     j.update(Msg::Recaps(recaps::Msg::Next), now);
-    assert!(!j.idle(), "the input of a recap is read");
+    assert!(!j.takes_job(), "the input of a recap is read");
     j.update(Msg::AgentUp(false), now);
     j.update(Msg::Drop, now);
-    assert!(!j.idle(), "the agent went down");
+    assert!(!j.takes_job(), "the agent went down");
 }
 
 // COMP-4, ADR 0008 (#316): the jobs give back the job only when the turn that ended is of its
@@ -285,11 +308,110 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
     );
     let old = j.update(Msg::Ended("(recap) review a.md".into()), now);
     assert!(old.is_empty(), "{old:?}");
-    assert!(!j.free(), "the new job of the file goes on");
+    assert!(!j.has_no_job(), "the new job of the file goes on");
     let out = j.update(Msg::Ended("(recap) a.md".into()), now);
     assert!(
         matches!(&out[0], Out::Ended { key } if key == "(recap) a.md"),
         "{out:?}"
     );
-    assert!(j.free());
+    assert!(j.has_no_job());
+}
+
+// WORK-9, WORK-11, COMP-4: the jobs tell whether they write the recap of a file, which its head
+// shows: none with no job, nor during another job of the file (a review), which writes no recap;
+// the file of a recap job while it runs, and none after it went.
+#[test]
+fn the_jobs_tell_whether_they_write_the_recap_of_a_file() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    assert!(!j.writes_recap_of("a.md"), "no job");
+    let review = RecapJob {
+        review: true,
+        ..job("a.md")
+    };
+    j.update(
+        Msg::Start {
+            key: "(recap) review a.md".into(),
+            job: Box::new(review),
+        },
+        now,
+    );
+    assert!(!j.writes_recap_of("a.md"), "a review writes no recap");
+    j.update(Msg::Drop, now);
+    j.update(
+        Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
+    assert!(j.writes_recap_of("a.md") && !j.writes_recap_of("b.md"));
+    j.update(Msg::Drop, now);
+    assert!(!j.writes_recap_of("a.md"), "the job went");
+}
+
+// WORK-9, COMP-4 (#316): the jobs tell the recaps which file their recap job is of, so an ask for
+// the recap of that file hears that it is on its way, with no fact from the root.
+#[test]
+fn an_ask_for_the_recap_of_the_file_of_the_job_is_on_its_way() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    j.update(
+        Msg::Start {
+            key: "(recap) a.md".into(),
+            job: Box::new(job("a.md")),
+        },
+        now,
+    );
+    let out = j.update(ask("a.md"), now);
+    assert!(
+        matches!(&out[..], [Out::RecapFlash(text)] if text == "the recap is on its way"),
+        "{out:?}"
+    );
+    assert!(!j.recaps.waits("a.md"));
+    assert!(matches!(&j.update(ask("b.md"), now)[..], [Out::RecapAsked]));
+}
+
+// WORK-9, COMP-4: an ask for the recap of a file while another job of that file runs (a review, a
+// title and front matter) is kept, and the recap starts when the agent is free: that job ends in
+// no recap.
+#[test]
+fn an_ask_for_the_recap_during_another_job_of_the_file_is_kept() {
+    let (mut j, now) = (Jobs::default(), testing::now());
+    j.update(Msg::AgentUp(true), now);
+    let review = RecapJob {
+        review: true,
+        ..job("a.md")
+    };
+    j.update(
+        Msg::Start {
+            key: "(recap) review a.md".into(),
+            job: Box::new(review),
+        },
+        now,
+    );
+    let out = j.update(ask("a.md"), now);
+    assert!(matches!(&out[..], [Out::RecapAsked]), "{out:?}");
+    assert!(j.recaps.waits("a.md"));
+    let again = j.update(ask("a.md"), now);
+    assert!(
+        matches!(&again[..], [Out::RecapFlash(text)] if text == "the recap is on its way"),
+        "a second ask does not queue twice: {again:?}"
+    );
+    j.update(Msg::Drop, now);
+    let next = j.update(Msg::Recaps(recaps::Msg::Next), now);
+    assert!(
+        matches!(
+            &next[..],
+            [Out::Do(Cmd::Recaps(recaps::Cmd::Input { candidates, auto: false }))]
+                if candidates[..] == [("a.md".to_string(), None)]
+        ),
+        "{next:?}"
+    );
+    let more = j.update(Msg::Recaps(recaps::Msg::Next), now);
+    assert!(
+        !more.iter().any(|o| matches!(
+            o,
+            Out::Do(Cmd::Recaps(recaps::Cmd::Input { auto: false, .. }))
+        )),
+        "one recap of the file on request: {more:?}"
+    );
 }

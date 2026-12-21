@@ -1,8 +1,8 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
 use super::{App, Cmd, Mode, RECAP_PREFIX, RecapJob};
-use crate::core::app::{Commands, chat, events, files, info};
-use crate::core::reviews::{Msg as ReviewMsg, Out as ReviewOut, REVIEW_PROMPT};
+use crate::core::app::{Commands, events, files, info};
+use crate::core::reviews::{Msg as ReviewMsg, REVIEW_PROMPT};
 pub use crate::core::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
 use crate::core::{agent, app, jobs};
 use crate::keys::Pane;
@@ -20,7 +20,7 @@ pub fn review_key(app: &mut App, cmds: &mut Commands) {
 }
 
 /// Ask Claude to review the open file now.
-fn review_now(app: &mut App, cmds: &mut Commands) {
+pub(crate) fn review_now(app: &mut App, cmds: &mut Commands) {
     let Some(path) = info::active_doc(app, app::Pass::Front).cloned() else {
         return;
     };
@@ -76,37 +76,27 @@ pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
     );
 }
 
-/// The review of `rel` starts: the agent gets the file with line numbers. True also when the text
-/// What the reviews tell the root: ask now, hint, start the agent, start a review (COMP-3). True
-/// when a review started.
-pub(crate) fn reviews_said(app: &mut App, cmds: &mut Commands, out: ReviewOut) -> bool {
-    match out {
-        ReviewOut::Now => review_now(app, cmds),
-        ReviewOut::Hint => {
-            let pane = if app.docs.writer().mode() == app::Mode::Write {
-                Pane::Write
-            } else {
-                Pane::Read
-            };
-            if let Some(k) = app.keys.key(pane, "review") {
-                info::flash(
-                    app,
-                    format!(
-                        "{k} again: {} marks the confusing lines",
-                        info::names(app).agent
-                    ),
-                );
-            }
-        }
-        ReviewOut::Asked => chat::ensure_agent(app, cmds),
-        ReviewOut::Start(rel) => return start_review(app, cmds, rel),
-        ReviewOut::Flash(text) => info::flash(app, text),
+/// The first press of the review key: say that a second one asks.
+pub(crate) fn review_hint(app: &mut App) {
+    let pane = if app.docs.writer().mode() == app::Mode::Write {
+        Pane::Write
+    } else {
+        Pane::Read
+    };
+    if let Some(k) = app.keys.key(pane, "review") {
+        info::flash(
+            app,
+            format!(
+                "{k} again: {} marks the confusing lines",
+                info::names(app).agent
+            ),
+        );
     }
-    false
 }
 
+/// The review of `rel` starts: the agent gets the file with line numbers. True also when the text
 /// is gone: the review does not wait.
-fn start_review(app: &mut App, cmds: &mut Commands, rel: String) -> bool {
+pub(crate) fn start_review(app: &mut App, cmds: &mut Commands, rel: String) -> bool {
     // The text of the model: the review is of a document that was open in this run.
     let Some(text) = app
         .docs

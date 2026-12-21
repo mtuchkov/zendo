@@ -22,13 +22,11 @@ pub fn recap_now(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let rel = info::rel(app, &path);
-    let in_work = app.agent.jobs().job().is_some_and(|j| j.rel == rel);
     events::agent_msg(
         app,
         cmds,
         agent::Msg::Jobs(jobs::Msg::Recaps(RecapsMsg::Ask {
             rel,
-            in_work,
             offline: app.cfg.offline,
         })),
     );
@@ -98,10 +96,8 @@ pub(crate) fn recap_at(app: &App) -> Option<Instant> {
         .files
         .values()
         .any(|f| f.worked_at.is_some_and(|t| app.now.local - t < week));
-    let ready = !app.cfg.offline && agent_idle(app) && (worked || work::visit_counts(app));
-    ready
-        .then(|| app.agent.jobs().recap_at(app.now.instant))
-        .flatten()
+    let ready = !app.cfg.offline && app.agent.idle() && (worked || work::visit_counts(app));
+    ready.then(|| app.agent.recap_at(app.now.instant)).flatten()
 }
 
 /// Called on every tick: start a requested recap, or an automatic one when all is idle. A
@@ -112,10 +108,10 @@ pub(crate) fn recap_tick(app: &mut App, cmds: &mut Commands) {
     if title::wants_title(app) {
         chat::ensure_agent_for_titles(app, cmds);
     }
-    if !agent_free(app) {
+    if !app.agent.takes_job() {
         return;
     }
-    let idle = agent_idle(app);
+    let idle = app.agent.idle();
     if idle
         && (app::agent_step(
             app,
@@ -232,13 +228,4 @@ fn recap_prompt(path: &Path, input: &RecapInput) -> String {
         _ => prompt.push_str("--- the file is not in git yet ---\n"),
     }
     prompt
-}
-
-/// The agent is up and has no job in the background; the jobs know it alone (ADR 0008).
-fn agent_free(app: &App) -> bool {
-    app.agent.jobs().idle()
-}
-
-fn agent_idle(app: &App) -> bool {
-    agent_free(app) && app.agent.threads().values().all(|t| t.busy.is_none())
 }

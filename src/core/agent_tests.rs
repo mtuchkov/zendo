@@ -377,7 +377,6 @@ fn the_input_of_a_recap_starts_it_only_while_the_agent_is_up() {
     let next = || Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Next));
     let ask = recaps::Msg::Ask {
         rel: "a.md".into(),
-        in_work: false,
         offline: false,
     };
     g.update(Msg::Jobs(jobs::Msg::Recaps(ask)), testing::at(now));
@@ -877,5 +876,79 @@ fn the_group_lifts_the_outs_of_the_chat_input() {
     assert!(
         matches!(&text[..], [Out::Chat(InputOut::Text(t))] if t == "a"),
         "{text:?}"
+    );
+}
+
+// WORK-2, WORK-9, WORK-18, ADR 0008, COMP-4 (#316): the group tells the root, as facts, whether the
+// agent can take a job, whether it is idle in the chat too, whether its job is the recap of a file,
+// and when an automatic recap can start.
+#[test]
+fn the_group_tells_when_the_agent_can_take_a_job() {
+    let (mut g, now) = (running(), Instant::now());
+    assert!(!g.takes_job() && !g.idle(), "no name told yet");
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: false,
+        fork: false,
+    };
+    g.update(Msg::Link(ready), testing::at(now));
+    assert!(g.takes_job() && g.idle() && !g.answers());
+    g.threads_mut().entry_in_test(&app::session_key(0)).busy = Some(now);
+    assert!(
+        g.takes_job() && !g.idle() && g.answers(),
+        "the chat answers"
+    );
+    g.threads_mut().entry_in_test(&app::session_key(0)).busy = None;
+    assert!(!g.answers());
+    let job = RecapJob {
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    let start = jobs::Msg::Start {
+        key: "(recap) a.md".into(),
+        job: Box::new(job),
+    };
+    g.update(Msg::Jobs(start), testing::at(now));
+    assert!(!g.takes_job() && !g.idle(), "a job runs");
+    assert!(g.writes_recap_of("a.md") && !g.writes_recap_of("b.md"));
+    assert_eq!(g.recap_at(now), Some(now));
+    g.update(
+        Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::AutoOff)),
+        testing::at(now),
+    );
+    assert_eq!(g.recap_at(now), None, "the automatic recaps are off");
+}
+
+// FILES-29, ADR 0008, COMP-4 (#316): the group tells the root whether the agent can take the recap
+// of a worktree: it told its name and has no job in the background. It need not be idle, and the
+// name that it told stays after the agent went down.
+#[test]
+fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
+    let (mut g, now) = (running(), Instant::now());
+    assert!(!g.takes_worktree_recap(), "no name told yet");
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: false,
+        fork: false,
+    };
+    g.update(Msg::Link(ready), testing::at(now));
+    g.threads_mut().entry_in_test(&app::session_key(0)).busy = Some(now);
+    assert!(g.takes_worktree_recap(), "the chat answers: no matter");
+    let job = RecapJob {
+        rel: "a.md".into(),
+        ..Default::default()
+    };
+    let start = jobs::Msg::Start {
+        key: "(recap) a.md".into(),
+        job: Box::new(job),
+    };
+    g.update(Msg::Jobs(start), testing::at(now));
+    assert!(!g.takes_worktree_recap(), "a job runs");
+    g.update(Msg::Jobs(jobs::Msg::Drop), testing::at(now));
+    assert!(g.takes_worktree_recap());
+    g.update(Msg::Link(link::Msg::Down("gone".into())), testing::at(now));
+    assert!(
+        g.takes_worktree_recap() && !g.takes_job(),
+        "the told name stays after the agent went down"
     );
 }

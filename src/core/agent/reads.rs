@@ -8,6 +8,7 @@ use crate::core::link;
 use crate::core::names;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
+use std::time::Instant;
 
 impl Agent {
     /// What the root and the screen read of the link to the agent (VIEW-1).
@@ -21,6 +22,40 @@ impl Agent {
         let asks = self.link.view().asks;
         asks.iter()
             .any(|q| matches!(q, link::Question::Title { opened: o, .. } if *o == opened))
+    }
+
+    /// The agent can take a job in the background: it runs, told its name, has no job, and no
+    /// input of a recap is read; the jobs know it (WORK-9, ADR 0008).
+    pub fn takes_job(&self) -> bool {
+        self.jobs.takes_job()
+    }
+
+    /// The agent can take the recap of a worktree: it told its name, as the link knows, and has no
+    /// job in the background, and no input of a recap is read. It need not be idle (FILES-29).
+    pub fn takes_worktree_recap(&self) -> bool {
+        self.jobs.has_no_job() && self.link.view().ready
+    }
+
+    /// The agent answers in a chat thread.
+    pub fn answers(&self) -> bool {
+        self.threads.any_busy()
+    }
+
+    /// The agent can take a job, and answers in no chat thread (WORK-2).
+    pub fn idle(&self) -> bool {
+        self.takes_job() && !self.answers()
+    }
+
+    /// The agent writes the recap of the file `rel` now, which the heads of the recap show
+    /// (WORK-9).
+    pub fn writes_recap_of(&self, rel: &str) -> bool {
+        self.jobs.writes_recap_of(rel)
+    }
+
+    /// The time at which an automatic recap can start; none while they are off (WORK-10,
+    /// WORK-18).
+    pub fn recap_at(&self, now: Instant) -> Option<Instant> {
+        self.jobs.recap_at(now)
     }
 
     /// The chat threads: their items, turns and queues.

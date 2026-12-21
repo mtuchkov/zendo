@@ -1,5 +1,5 @@
 //! What the names and the titles tell the root, without a runtime.
-use super::{App, ask_head_of, mark_tree, meta_said, names_said, reviews_said, titles_said};
+use super::{App, ask_head_of, mark_tree, names_said, titles_said};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{Commands, Mode, Own, Task, events, files_apply, step, tree as app_tree};
@@ -47,29 +47,21 @@ fn a_question_that_goes_counts_as_asked() {
 // count as the job of the tick; a hint or a flash does not.
 #[test]
 fn a_job_that_starts_counts_as_asked() {
-    use crate::core::{meta, reviews};
+    use crate::core::jobs::Out;
     let mut app = tests::app();
     let mut cmds = Commands::default();
-    assert!(!reviews_said(
+    assert!(!events::jobs_said(
         &mut app,
         &mut cmds,
-        reviews::Out::Flash("x".into())
+        Out::Flash("x".into())
     ));
     assert!(
-        meta_said(&mut app, &mut cmds, meta::Out::Ask("a.md".into())),
+        events::jobs_said(&mut app, &mut cmds, Out::MetaAsk("a.md".into())),
         "the file took its question"
     );
-    assert!(!meta_said(
-        &mut app,
-        &mut cmds,
-        meta::Out::Flash("x".into())
-    ));
+    assert!(!events::jobs_said(&mut app, &mut cmds, Out::ReviewHint));
     assert!(
-        reviews_said(
-            &mut app,
-            &mut cmds,
-            reviews::Out::Start("missing.md".into())
-        ),
+        events::jobs_said(&mut app, &mut cmds, Out::ReviewStart("missing.md".into())),
         "the review of a file that is gone is taken"
     );
 }

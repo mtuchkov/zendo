@@ -28,7 +28,7 @@ pub(super) fn recap_lines(
     }
     let dim = Style::new().fg(t.dim);
     let mut out = Vec::new();
-    let writing = query::agent(app).jobs().job().is_some_and(|j| j.rel == rel);
+    let writing = query::agent(app).writes_recap_of(rel);
     let recap = query::state(app)
         .files
         .get(rel)

@@ -27,7 +27,6 @@ fn a_recap_on_request_waits_once_and_goes_first() {
     let (mut r, t0) = (Recaps::default(), Instant::now());
     let ask = |rel: &str| Msg::Ask {
         rel: rel.into(),
-        in_work: false,
         offline: false,
     };
     let read_a = |free| Msg::Read {
@@ -38,47 +37,42 @@ fn a_recap_on_request_waits_once_and_goes_first() {
         r.update(
             Msg::Ask {
                 rel: "a.md".into(),
-                in_work: false,
                 offline: true
             },
-            t0
+            t0,
+            None,
         ),
         [Out::Flash(
             "offline: start zendo without --offline to use {agent}".into()
         )]
     );
-    assert_eq!(r.update(ask("a.md"), t0), [Out::Asked]);
+    assert_eq!(r.update(ask("a.md"), t0, None), [Out::Asked]);
     assert_eq!(
-        r.update(ask("a.md"), t0),
+        r.update(ask("a.md"), t0, None),
         [Out::Flash("the recap is on its way".into())]
     );
-    let in_work = Msg::Ask {
-        rel: "b.md".into(),
-        in_work: true,
-        offline: false,
-    };
     assert_eq!(
-        r.update(in_work, t0),
+        r.update(ask("b.md"), t0, Some("b.md")),
         [Out::Flash("the recap is on its way".into())],
         "the job of the agent"
     );
     assert!(!r.waits("b.md"));
     assert_eq!(
-        r.update(Msg::Next, t0),
+        r.update(Msg::Next, t0, None),
         [Out::Do(Cmd::Input {
             candidates: vec![("a.md".into(), None)],
             auto: false
         })]
     );
     assert!(r.reads() && r.waits("a.md"));
-    assert_eq!(r.update(read_a(false), t0), []);
+    assert_eq!(r.update(read_a(false), t0, None), []);
     assert!(
         !r.reads() && r.waits("a.md"),
         "the agent had no time: it waits again"
     );
-    r.update(Msg::Next, t0);
+    r.update(Msg::Next, t0, None);
     assert_eq!(
-        r.update(read_a(true), t0),
+        r.update(read_a(true), t0, None),
         [Out::Start {
             input: input("a.md"),
             auto: false
@@ -91,14 +85,14 @@ fn a_recap_on_request_waits_once_and_goes_first() {
 #[test]
 fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
     let (mut r, t0) = (Recaps::default(), Instant::now());
-    r.update(Msg::Input, t0);
-    assert_eq!(r.update(Msg::Next, t0), [], "the user is active");
+    r.update(Msg::Input, t0, None);
+    assert_eq!(r.update(Msg::Next, t0, None), [], "the user is active");
     assert_eq!(r.auto_at(t0), Some(t0 + IDLE));
     let later = t0 + IDLE;
-    assert_eq!(r.update(Msg::Next, later), [Out::Auto]);
-    assert_eq!(r.update(Msg::Auto(vec![]), t0), [], "no file");
+    assert_eq!(r.update(Msg::Next, later, None), [Out::Auto]);
+    assert_eq!(r.update(Msg::Auto(vec![]), t0, None), [], "no file");
     assert_eq!(
-        r.update(Msg::Auto(vec![("a.md".into(), None)]), t0),
+        r.update(Msg::Auto(vec![("a.md".into(), None)]), t0, None),
         [Out::Do(Cmd::Input {
             candidates: vec![("a.md".into(), None)],
             auto: true
@@ -110,29 +104,35 @@ fn automatic_recaps_wait_for_an_idle_user_and_the_hour() {
                 news: news(true, None),
                 free: true,
             },
-            later
+            later,
+            None,
         ),
         [],
         "no file needs one"
     );
-    assert_eq!(r.update(Msg::Next, later), [], "the rest after no file");
     assert_eq!(
-        r.update(Msg::Next, later + AUTO_REST),
+        r.update(Msg::Next, later, None),
+        [],
+        "the rest after no file"
+    );
+    assert_eq!(
+        r.update(Msg::Next, later + AUTO_REST, None),
         [Out::Auto],
         "the rest ends"
     );
-    r.update(Msg::Stir, t0);
+    r.update(Msg::Stir, t0, None);
     for _ in 0..AUTO_PER_HOUR {
-        r.update(Msg::Auto(vec![("a.md".into(), None)]), t0);
+        r.update(Msg::Auto(vec![("a.md".into(), None)]), t0, None);
         r.update(
             Msg::Read {
                 news: news(true, Some(input("a.md"))),
                 free: true,
             },
             later,
+            None,
         );
     }
-    assert_eq!(r.update(Msg::Next, later), [], "the hour is full");
+    assert_eq!(r.update(Msg::Next, later, None), [], "the hour is full");
     assert_eq!(r.auto_at(later), Some(later + Duration::from_secs(3600)));
 }
 
@@ -149,7 +149,7 @@ fn the_answer_is_the_recap() {
         auto: true,
     };
     assert_eq!(
-        r.update(done(" - one\n", None), t0),
+        r.update(done(" - one\n", None), t0, None),
         [Out::Keep {
             rel: "a.md".into(),
             text: "- one".into(),
@@ -159,10 +159,10 @@ fn the_answer_is_the_recap() {
         }]
     );
     assert_eq!(
-        r.update(done("", Some("down\nmore")), t0),
+        r.update(done("", Some("down\nmore")), t0, None),
         [Out::Flash("recap failed: down".into())]
     );
-    assert_eq!(r.update(done("", None), t0), []);
+    assert_eq!(r.update(done("", None), t0, None), []);
 }
 
 // WORK-18, WORK-2, WORK-9: with the automatic recaps off, an idle user gets no recap and no time
@@ -170,22 +170,22 @@ fn the_answer_is_the_recap() {
 #[test]
 fn auto_recaps_off_keep_the_recap_on_request() {
     let (mut r, t0) = (Recaps::default(), Instant::now());
-    assert_eq!(r.update(Msg::AutoOff, t0), []);
-    assert_eq!(r.update(Msg::Next, t0 + IDLE), [], "idle, but off");
+    assert_eq!(r.update(Msg::AutoOff, t0, None), []);
+    assert_eq!(r.update(Msg::Next, t0 + IDLE, None), [], "idle, but off");
     assert_eq!(r.auto_at(t0), None);
     assert_eq!(
         r.update(
             Msg::Ask {
                 rel: "a.md".into(),
-                in_work: false,
                 offline: false
             },
-            t0
+            t0,
+            None,
         ),
         [Out::Asked]
     );
     assert_eq!(
-        r.update(Msg::Next, t0),
+        r.update(Msg::Next, t0, None),
         [Out::Do(Cmd::Input {
             candidates: vec![("a.md".into(), None)],
             auto: false
@@ -197,7 +197,8 @@ fn auto_recaps_off_keep_the_recap_on_request() {
                 news: news(false, Some(input("a.md"))),
                 free: true,
             },
-            t0
+            t0,
+            None,
         ),
         [Out::Start {
             input: input("a.md"),

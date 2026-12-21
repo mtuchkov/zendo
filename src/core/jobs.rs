@@ -86,10 +86,47 @@ pub enum Out {
         auto: bool,
     },
     RecapFlash(String),
-    Reviews(reviews::Out),
-    Meta(meta::Out),
+    /// A review waits, or a file waits for its metadata: the agent has to run (COMP-3).
+    Waits,
+    /// The second press of the review key: ask for the review of the open file now.
+    ReviewNow,
+    /// The first press of the review key: say that a second one asks.
+    ReviewHint,
+    /// Start the review of the file `rel`.
+    ReviewStart(String),
+    /// Ask the agent for what the file `rel` lacks.
+    MetaAsk(String),
+    /// Write `text` into the file `rel`; `what` went in.
+    MetaWrite {
+        rel: String,
+        text: String,
+        what: &'static str,
+    },
+    /// A line of the reviews or the metadata for the status bar, as it is.
+    Flash(String),
     /// A command of the jobs for the runtime, which the parent passes up (COMP-6).
     Do(Cmd),
+}
+
+/// What the reviews tell goes up as an out of the jobs.
+fn review_said(o: reviews::Out) -> Out {
+    match o {
+        reviews::Out::Now => Out::ReviewNow,
+        reviews::Out::Hint => Out::ReviewHint,
+        reviews::Out::Asked => Out::Waits,
+        reviews::Out::Start(rel) => Out::ReviewStart(rel),
+        reviews::Out::Flash(text) => Out::Flash(text),
+    }
+}
+
+/// What the metadata tell goes up as an out of the jobs.
+fn meta_said(o: meta::Out) -> Out {
+    match o {
+        meta::Out::Waits => Out::Waits,
+        meta::Out::Ask(rel) => Out::MetaAsk(rel),
+        meta::Out::Write { rel, text, what } => Out::MetaWrite { rel, text, what },
+        meta::Out::Flash(text) => Out::Flash(text),
+    }
 }
 
 /// What the recaps tell goes up, and their command goes up as a command of the jobs.
@@ -130,15 +167,8 @@ impl Jobs {
             Msg::Drop => self.job = None,
             Msg::AgentUp(up) => self.agent_up = up,
             Msg::Recaps(msg) => return self.recap_msg(msg, at.instant),
-            Msg::Reviews(msg) => {
-                return self
-                    .reviews
-                    .update(msg, at)
-                    .into_iter()
-                    .map(Out::Reviews)
-                    .collect();
-            }
-            Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(Out::Meta).collect(),
+            Msg::Reviews(msg) => return self.review_msg(msg, at),
+            Msg::Meta(msg) => return self.meta.update(msg).into_iter().map(meta_said).collect(),
             Msg::Read(news) => {
                 // The input that comes ends the read: the agent is free when it runs and has no
                 // job.
@@ -188,13 +218,7 @@ impl Jobs {
             ..
         } = job;
         if review {
-            let done = reviews::Msg::Done { rel, buf, failed };
-            return self
-                .reviews
-                .update(done, at)
-                .into_iter()
-                .map(Out::Reviews)
-                .collect();
+            return self.review_msg(reviews::Msg::Done { rel, buf, failed }, at);
         }
         let done = recaps::Msg::Done {
             rel,
@@ -207,9 +231,21 @@ impl Jobs {
         self.recap_msg(done, at.instant)
     }
 
+    fn review_msg(&mut self, msg: reviews::Msg, at: At) -> Vec<Out> {
+        self.reviews
+            .update(msg, at)
+            .into_iter()
+            .map(review_said)
+            .collect()
+    }
+
+    /// A message of the recaps, with the file of the recap job (WORK-9). Another job of the file
+    /// ends in no recap, so an ask for its recap waits for its turn.
     fn recap_msg(&mut self, msg: recaps::Msg, now: Instant) -> Vec<Out> {
+        let recap = self.job.as_ref().filter(|(_, job)| job.is_recap());
+        let job = recap.map(|(_, job)| job.rel.as_str());
         self.recaps
-            .update(msg, now)
+            .update(msg, now, job)
             .into_iter()
             .map(recap_said)
             .collect()
@@ -220,15 +256,23 @@ impl Jobs {
         self.job.as_ref().map(|(_, job)| job)
     }
 
+    /// The agent writes the recap of the file `rel` now: its job is a recap of it, no other job
+    /// of the file (WORK-9).
+    pub fn writes_recap_of(&self, rel: &str) -> bool {
+        self.job
+            .as_ref()
+            .is_some_and(|(_, job)| job.is_recap() && job.rel == rel)
+    }
+
     /// The agent has no job in the background, and no input of a recap is read.
-    pub fn free(&self) -> bool {
+    pub fn has_no_job(&self) -> bool {
         self.job.is_none() && !self.recaps.reads()
     }
 
     /// The agent runs, told its name, has no job in the background, and no input of a recap is
     /// read: the next job can start. The one place that knows that the agent is up (ADR 0008).
-    pub fn idle(&self) -> bool {
-        self.agent_up && self.free()
+    pub fn takes_job(&self) -> bool {
+        self.agent_up && self.has_no_job()
     }
 
     /// The time at which an automatic recap can start, from the settings and the idle user; none
