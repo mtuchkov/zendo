@@ -78,7 +78,7 @@ fn the_group_gives_an_event_of_a_thread_to_its_child() {
         can_fork: false,
     };
     assert!(g.update(Msg::from(ready), testing::at(now)).is_empty());
-    assert!(g.link_view().ready && g.link_view().images);
+    assert!(g.agent_ready() && g.takes_images());
 }
 
 // ADR 0008, COMP-7: the events of the throwaway session of a job stay in the group: its text goes

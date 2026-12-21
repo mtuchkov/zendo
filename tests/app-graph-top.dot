@@ -145,7 +145,7 @@ digraph app_top {
   "core/rekey" -> "core/shared" [label="4"];
   "core/rekey" -> "keys" [label="21"];
   "core/reviews" -> "core/shared" [label="1"];
-  "core/root" -> "core/agent" [label="132"];
+  "core/root" -> "core/agent" [label="131"];
   "core/root" -> "core/agent_log" [label="6"];
   "core/root" -> "core/attention" [label="14"];
   "core/root" -> "core/background" [label="16"];
@@ -166,7 +166,7 @@ digraph app_top {
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
   "core/root" -> "core/library" [label="48"];
-  "core/root" -> "core/link" [label="17"];
+  "core/root" -> "core/link" [label="5"];
   "core/root" -> "core/link_open" [label="11"];
   "core/root" -> "core/logs" [label="2"];
   "core/root" -> "core/lsp" [label="27"];
@@ -179,7 +179,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="5"];
-  "core/root" -> "core/shared" [label="401"];
+  "core/root" -> "core/shared" [label="402"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];
   "core/root" -> "core/status" [label="7"];

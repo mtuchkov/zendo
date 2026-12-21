@@ -779,7 +779,7 @@ async fn closing_the_float_starts_the_agent_for_its_title() {
     a.agent_msg(agent::Msg::Link(link::Msg::Down("gone".into())));
     key(&mut a, KeyCode::Esc);
     assert!(
-        query::agent(&a).link_view().running,
+        query::agent(&a).agent_running(),
         "the agent starts for the title"
     );
     a.stop_all();
@@ -818,7 +818,7 @@ async fn the_api_titles_the_note_after_three_lines() {
         "{prompt}"
     );
     assert!(
-        !query::agent(&a).link_view().running,
+        !query::agent(&a).agent_running(),
         "the agent does not start for a title"
     );
     let _ = fs::remove_dir_all(&root);
@@ -849,7 +849,7 @@ async fn closing_the_float_titles_the_note_through_the_api() {
     );
     assert_eq!(cli.asked().len(), 1);
     assert!(
-        !query::agent(&a).link_view().running,
+        !query::agent(&a).agent_running(),
         "the agent does not start for a title"
     );
     let _ = fs::remove_dir_all(&root);
@@ -1288,12 +1288,12 @@ async fn a_broken_strict_setting_names_no_note() {
         idle(&mut a);
         // A question would wait for its answer, which the test does not take.
         assert!(
-            query::agent(&a).link_view().asks.is_empty(),
+            !query::agent(&a).asks_light_model(),
             "{off}: no question to the light model"
         );
         assert!(cli.asked().is_empty(), "{off}: {:#?}", cli.asked());
         assert!(
-            !query::agent(&a).link_view().running,
+            !query::agent(&a).agent_running(),
             "{off}: no agent starts for a title"
         );
         assert!(note_with(&root, "leaked").is_none(), "{off}");

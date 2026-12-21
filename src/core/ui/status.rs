@@ -194,7 +194,7 @@ fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
         return format!("no {} · run zendo init", Structure::FILE);
     }
     if claude {
-        return if query::agent(app).link_view().ready {
+        return if query::agent(app).agent_ready() {
             info::agent_short(app)
         } else {
             String::new()

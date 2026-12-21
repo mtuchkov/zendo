@@ -16,14 +16,15 @@ const ANSWER_CELLS: usize = 600;
 /// The most cells of an error that the question shows (S74-9).
 const ERROR_CELLS: usize = 200;
 
-/// The light model at a click on the button, which the root knows (WRITE-20).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The light model that explains, which the root tells when it changes (WRITE-20).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Light {
     /// The model `api` is there: the question goes to it.
     Ready(Api),
     /// zendo still checks the login of the model (NAMES-21): the button waits.
     Checking,
     /// No light model is there to ask.
+    #[default]
     Missing,
 }
 
@@ -43,7 +44,7 @@ pub(super) enum Explain {
 impl Conflicts {
     /// The user asks the agent `agent` about the question that shows: once while it runs or after
     /// it told. A new question to the light model goes up as a command with its ticket.
-    pub(super) fn explain(&mut self, light: Light, agent: String) -> Vec<Out> {
+    pub(super) fn explain(&mut self, agent: String) -> Vec<Out> {
         let Some(path) = self.asking().map(|(path, _)| path.clone()) else {
             return Vec::new();
         };
@@ -57,7 +58,7 @@ impl Conflicts {
         if matches!(waiting.explain, Some(Explain::Asking(_) | Explain::Told(_))) {
             return Vec::new();
         }
-        let (explain, api) = match light {
+        let (explain, api) = match self.light.clone() {
             Light::Ready(api) => (Explain::Asking(ticket), Some(api)),
             Light::Checking => (Explain::Checking, None),
             Light::Missing => (Explain::NoModel, None),

@@ -638,7 +638,7 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     // takes the new fork of the side chat away.
     a.stop_agent();
     common::until(&mut a, "the exit of the agent", |a| {
-        query::agent(a).link_view().down.is_some()
+        query::agent(a).agent_down().is_some()
     })
     .await;
     assert_eq!(
@@ -669,9 +669,9 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
     )
     .await;
     assert!(
-        query::agent(&a).link_view().running,
+        query::agent(&a).agent_running(),
         "the new agent runs: {:?}",
-        query::agent(&a).link_view().down
+        query::agent(&a).agent_down()
     );
     assert!(
         info::composer(&a).input().is_empty(),

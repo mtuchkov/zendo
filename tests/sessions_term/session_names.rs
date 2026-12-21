@@ -549,7 +549,7 @@ async fn an_error_of_the_light_model_shows_once() {
     ask(&mut a, 0, &"more about the topic ".repeat(15)).await;
     // The second question got its answer, an error again.
     until(&mut a, "the answer of the second question", |a| {
-        cli.asked().len() >= 2 && query::agent(a).link_view().asks.is_empty()
+        cli.asked().len() >= 2 && !query::agent(a).asks_light_model()
     })
     .await;
     assert!(

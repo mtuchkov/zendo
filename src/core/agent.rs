@@ -206,6 +206,12 @@ pub enum Out {
     LinkAsk(Cmd),
     /// The light model of the key hints that the runtime found (REKEY-6).
     Hints(Option<Api>),
+    /// The light model of the names changed: the model once zendo checked it, else whether zendo
+    /// checks its login (NAMES-15, NAMES-21); the backups ask it (WRITE-20).
+    Light { api: Option<Api>, checking: bool },
+    /// No light model answers: the link did not ask `question`, whose words were `prompt`; the
+    /// root asks in a throwaway session (NAMES-15, NAMES-16).
+    Unasked { question: link::Question, prompt: String },
     /// The answer of the light model for the name of agent session `n`, whose Claude session is
     /// `id`; empty after an error (NAMES-10).
     Named { n: usize, id: String, answer: String },
@@ -356,6 +362,11 @@ impl Agent {
             link::Out::Cmd(cmd) => out.push(Out::LinkAsk(Cmd::Link(cmd))),
             link::Out::Find(find) => out.push(Out::Ask(Cmd::Link(link::Cmd::FindApi(find)))),
             link::Out::Hints(api) => out.push(Out::Hints(api)),
+            link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
+            // The image names ask the light model only while one answers: an image that it did
+            // not ask gets no name, as with no way to ask (CLAUDE-37).
+            link::Out::Unasked { question: link::Question::Image(_), .. } => {}
+            link::Out::Unasked { question, prompt } => out.push(Out::Unasked { question, prompt }),
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
             link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
             link::Out::ImageAnswer { path, answer } => self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out),

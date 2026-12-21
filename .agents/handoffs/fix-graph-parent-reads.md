@@ -6,14 +6,14 @@ This file is the one entry point of the work. Everything that the next session n
 
 ## Start
 
-1. Work in `.worktrees/4`, branch `refactor/large-module-move` (the top of the stack, draft PR #394).
+1. Work in `.worktrees/4`, branch `refactor/link-facts` (the top of the stack, draft PR #398).
    Run `git status` first: an agent that stops with the session can leave work in the tree.
 2. Read AGENTS.md (it loads anyway) and the memory index (it loads anyway); this file replaces all
    working notes of `/data0/tmp`.
 3. Build the status from GitHub, not from a file: `gh pr list --state open --limit 300 --json
    number,baseRefName,headRefName,body` (there are over 140 open PRs) and the issues of #177.
 
-Counter: closed 6/84, done 67/84. The total is every issue of the epic: the sub-issues of #177, the
+Counter: closed 6/84, done 70/84. The total is every issue of the epic: the sub-issues of #177, the
 side issues and the Bugs found during the work (memory `epic-status-report-format`). Report every 5
 minutes as "closed/total, done/total", then the table issue → the PR that closes it (`Closes`, or
 `Refs` for a part) → state, one line per issue, no ranges.
@@ -35,6 +35,18 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 - **#394** (`refactor/large-module-move`, closes #278): the large documents are the child
   `core::large` of `docs`; step 2 opens them in the docs group; step 3 needs no change (BUDGET-2,
   -3, -5, -6). Four old caret defects fixed. `graph_core_cross_edges` +1 (not approved, recorded).
+- **#395** (`refactor/logs-reads-in-docs`, closes #280): `Docs::has_log`; `docs` builds the text of
+  the history file (`OwnText` in `core::shared`). Keys −3/−3/−2.
+- **#396** (`refactor/work-caches-in-docs`, closes #287): the caches of the work through `docs`;
+  `graph_cross_edges` +1 (`Docs → text::ink::Row`, not approved, recorded); an old eviction hole of
+  the recap cache fixed.
+- **#397** (`refactor/jobs-decide-recaps`, closes #316): facts of the jobs as `Agent` queries; the
+  jobs lift the outs of reviews and meta; two old recap defects fixed. Open (in the PR): the order
+  of the jobs on the tick, reads of reviews/titles past the group; a requirement for the "writing"
+  mark of a recap waits for the user (text proposed in the PR).
+- **#398** (`refactor/link-facts`, refs #314): the 22 reads of `link_view()` are facts of `Agent`;
+  the link decides whether the light model takes an ask. #314 stays open: the throwaway job and
+  the image route stay in the root (measured rises), and the wrapped `link::Msg`/`Question`.
 
 ## Done in the last session (2026-12-18 to 2026-12-20)
 
@@ -92,7 +104,7 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 From `main` up: #195 … #198, #212, #213, #218 … #224, #230, #232, #234 … #236, #239, #241 …
 #249, #253, #256 … #318 (#187), #322, #323, #324 … #353 (#210, #335), #357 (closes #354, refs
 #319), #358 (#233), #359, #361 (#302), `docs/pillars` (ADR 0045, no PR), #365, #367, #368, #370
-(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278). Beside, on
+(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278), #395 (#280), #396 (#287), #397 (#316), #398 (#314). Beside, on
 `main`: #199, #200. Beside, on `format/src-18`: #366 (#293); merge it into `main` before #294.
 `gh pr list` gives each base and head.
 
@@ -113,12 +125,8 @@ From `main` up: #195 … #198, #212, #213, #218 … #224, #230, #232, #234 … #
 
 Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
 
-5. **The rest of the part tickets** (each stays `Refs` until its last part):
-   - #280: `name_known` (`Docs::has_log`) and the history file `Out::Logs` raise keys; move them
-     with the reads of their pair.
-   - #287: `Docs::work()` stays for four cache reads.
-   - #316: messages past the jobs; the root reads `idle`, `recap_at`, `threads`.
-   - #314: the route of the questions; 22 reads of `link_view`.
+5. **The rest of the part tickets** (each stays `Refs` until its last part); #280, #287, #316 are
+   done (#395–#397), #314 in part (#398):
    - #312: `cli()` at about 190 call sites.
    - #310: `Agent::chat()` and `info::composer` at about 245 sites.
    - #290: the view of the editor (after #254).

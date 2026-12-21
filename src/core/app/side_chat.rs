@@ -29,7 +29,7 @@ pub(crate) fn input_of_key(app: &mut App, cmds: &mut Commands, key: &str, msg: C
 /// or nothing; the question goes to the side chat (ASIDE-6, ASIDE-7, ASIDE-8, ASIDE-22).
 pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
     chat::ensure_agent(app, cmds);
-    if app.agent.link_view().fork == Some(false) {
+    if app.agent.cannot_fork() {
         keep_typed(app, cmds, &q.shown);
         let thread = thread_key(app);
         return say_in(app, cmds, &thread, Item::Error("this agent cannot copy a session, so it has no side chats".into()));

@@ -597,7 +597,7 @@ fn while_the_light_model_is_checked_the_button_waits() {
         }),
         at,
     );
-    assert!(app.agent.link_view().api_pending);
+    assert!(app.agent.light_pending());
     assert!(asked(&click(&mut app, at, &Target::ConflictExplain)).is_empty());
     let shown = question_words(&app);
     assert!(

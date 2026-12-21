@@ -3,7 +3,8 @@
 //! while it shows.
 use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
-use crate::core::conflicts::{Msg as ConflictsMsg, Side};
+use crate::core::conflicts::{Light, Msg as ConflictsMsg, Side};
+use crate::core::shared::agent::api::Api;
 use crate::core::{docs, status, ui, writes};
 
 fn conflicts_msg(app: &mut App, cmds: &mut Commands, msg: ConflictsMsg) {
@@ -112,18 +113,22 @@ pub(crate) fn click_conflict(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 
 /// The light model of the agent explains the lost changes of the question that shows: one
 /// question, a command off the loop, with the ticket of the question (WRITE-20, ASYNC-4,
-/// TICKET-1). The backups ask the model that the root gives them; with no light model, or while
+/// TICKET-1). The backups ask the light model that the link told; with no light model, or while
 /// zendo checks its login, the question says so.
 fn explain(app: &mut App, cmds: &mut Commands) {
-    use crate::core::conflicts::Light;
-    let link = app.agent.link_view();
-    let light = match (link.api, link.api_pending) {
-        (Some(api), _) => Light::Ready(api.clone()),
+    let agent = info::names(app).agent;
+    conflicts_msg(app, cmds, ConflictsMsg::Explain { agent });
+}
+
+/// The light model of the names changed, as the link told it: the backups keep it for the next
+/// explanation (WRITE-20, NAMES-21).
+pub(crate) fn light(app: &mut App, cmds: &mut Commands, api: Option<Api>, checking: bool) {
+    let light = match (api, checking) {
+        (Some(api), _) => Light::Ready(api),
         (None, true) => Light::Checking,
         (None, false) => Light::Missing,
     };
-    let agent = info::names(app).agent;
-    conflicts_msg(app, cmds, ConflictsMsg::Explain { light, agent });
+    conflicts_msg(app, cmds, ConflictsMsg::Light(light));
 }
 
 /// The answer that keeps the backup, and the words of the question that shows.

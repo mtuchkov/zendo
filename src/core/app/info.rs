@@ -58,7 +58,7 @@ pub fn file_word(app: &App) -> &'static str {
 pub fn agent_short(app: &App) -> String {
     match profile(app) {
         Some(p) => p.name.to_lowercase(),
-        None => app.agent.link_view().name.unwrap_or_default().to_string(),
+        None => app.agent.agent_name().unwrap_or_default(),
     }
 }
 
@@ -70,7 +70,7 @@ pub fn agent_late(app: &App) -> bool {
     } else {
         60
     });
-    let since = app.agent.link_view().waits_since;
+    let since = app.agent.agent_waits_since();
     since.is_some_and(|at| app.now.instant.saturating_duration_since(at) > limit)
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn agent_late_at(app: &App) -> Option<Instant> {
     } else {
         60
     });
-    let since = app.agent.link_view().waits_since;
+    let since = app.agent.agent_waits_since();
     since
         .map(|at| at + limit + Duration::from_millis(1))
         .filter(|at| *at > app.now.instant)
@@ -95,11 +95,9 @@ pub fn names(app: &App) -> Names {
     }
     let agent = app
         .agent
-        .link_view()
-        .name
+        .agent_name()
         .filter(|n| !n.is_empty())
-        .unwrap_or("the agent")
-        .to_string();
+        .unwrap_or_else(|| "the agent".to_string());
     let program = handoff_cli(app).map(|c| c.program);
     let cli = program
         .as_deref()

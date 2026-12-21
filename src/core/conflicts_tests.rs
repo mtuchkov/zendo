@@ -742,14 +742,14 @@ fn the_view_gives_what_the_question_shows() {
     );
 }
 
-// WRITE-20, TICKET-1: a click on the button asks the light model that the root gives once, with a
-// new ticket and the lost changes; a second click while it runs asks nothing, and with no model
-// the question says why and asks nothing.
+// WRITE-20, TICKET-1, NAMES-21: a click on the button asks the light model that the root told
+// once, with a new ticket and the lost changes; a second click while it runs asks nothing, and with
+// no model the question says why and asks nothing.
 #[test]
 fn a_click_on_explain_asks_the_light_model_once() {
     let mut c = kept();
+    assert!(c.update(Msg::Light(Light::Ready(api()))).is_empty());
     let outs = c.update(Msg::Explain {
-        light: Light::Ready(api()),
         agent: "claude".into(),
     });
     let [
@@ -771,7 +771,6 @@ fn a_click_on_explain_asks_the_light_model_once() {
     );
     assert_eq!(
         c.update(Msg::Explain {
-            light: Light::Ready(api()),
             agent: "claude".into()
         }),
         vec![],
@@ -782,9 +781,10 @@ fn a_click_on_explain_asks_the_light_model_once() {
         Some("claude explains the lost changes…")
     );
     let mut missing = kept();
+    missing.update(Msg::Light(Light::Ready(api())));
+    missing.update(Msg::Light(Light::Missing));
     assert_eq!(
         missing.update(Msg::Explain {
-            light: Light::Missing,
             agent: "claude".into()
         }),
         vec![]
@@ -860,8 +860,8 @@ fn a_page_moves_the_list_by_the_rows_that_show() {
 #[test]
 fn the_answer_of_the_model_is_news_of_the_backups_with_its_ticket() {
     let mut c = kept();
+    c.update(Msg::Light(Light::Ready(api())));
     let asked = c.update(Msg::Explain {
-        light: Light::Ready(api()),
         agent: "claude".into(),
     });
     let [Out::Ask(Cmd::Explain { ticket, .. })] = &asked[..] else {

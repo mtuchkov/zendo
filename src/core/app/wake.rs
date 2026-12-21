@@ -235,10 +235,8 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
         return Some(Duration::from_millis(100));
     }
     let works = (0..SLOTS).any(|n| app.agent.cli().state(n) == Some(session::State::Works));
-    let link = app.agent.link_view();
-    let waits = link.running && !link.ready;
     let moves = works
-        || waits
+        || app.agent.agent_starts()
         || app.agent.hold().is_some()
         || !app.bg.list().is_empty()
         || app.overlays.has(overlays::Overlay::KeyFloat)

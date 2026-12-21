@@ -121,7 +121,7 @@ async fn recaps_on_request_and_when_idle() {
     let mut a = app(&root);
     common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| {
-        query::agent(a).link_view().ready
+        query::agent(a).agent_ready()
     })
     .await;
 
@@ -189,7 +189,7 @@ async fn no_auto_recap_while_the_user_is_active() {
     let mut a = app(&root);
     common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| {
-        query::agent(a).link_view().ready
+        query::agent(a).agent_ready()
     })
     .await;
     interact(&mut a, ENGAGED);
@@ -214,7 +214,7 @@ async fn auto_recap_off_keeps_the_recap_on_request() {
     let mut a = app(&root);
     common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| {
-        query::agent(a).link_view().ready
+        query::agent(a).agent_ready()
     })
     .await;
     interact(&mut a, ENGAGED);
@@ -273,7 +273,7 @@ async fn ctrl_r_twice_marks_the_confusing_lines() {
     a.open_file(root.join(REL));
     common::start_agent(&mut a);
     until(&mut a, "the agent is ready", |a| {
-        query::agent(a).link_view().ready
+        query::agent(a).agent_ready()
     })
     .await;
     let ctrl_r = KeyEvent::new(KeyCode::Char('r'), KeyModifiers::CONTROL);

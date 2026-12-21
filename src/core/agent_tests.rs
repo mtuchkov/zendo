@@ -256,7 +256,11 @@ fn the_link_tells_the_root_in_the_outs_of_the_group() {
             &out[..],
             [
                 Out::LinkAsk(Cmd::Link(link::Cmd::CheckApi(_))),
-                Out::Hints(Some(_))
+                Out::Hints(Some(_)),
+                Out::Light {
+                    api: None,
+                    checking: true
+                }
             ]
         ),
         "{out:?}"
@@ -951,4 +955,139 @@ fn the_group_tells_whether_the_agent_takes_the_recap_of_a_worktree() {
         g.takes_worktree_recap() && !g.takes_job(),
         "the told name stays after the agent went down"
     );
+}
+
+// ADR 0008, COMP-4, CLAUDE-37, ASIDE-6, ZENDO-2 (#314): the group tells the root, as facts, what the
+// link knows of the agent process: it runs and starts until it tells its name, from when zendo asked
+// for it; then its name, whether it takes images and whether it copies a session. When it goes
+// down, the reason and the told name stay.
+#[test]
+fn the_group_tells_the_facts_of_the_agent_process() {
+    let (mut g, now) = (Agent::default(), Instant::now());
+    assert!(!g.agent_running() && !g.agent_ready() && !g.agent_starts());
+    assert_eq!((g.agent_name(), g.agent_down()), (None, None));
+    assert!(!g.takes_images() && !g.cannot_fork() && g.agent_waits_since().is_none());
+    let start = link::Msg::Start {
+        command: "agent".into(),
+        env: Default::default(),
+        root: "/r".into(),
+        log: "/r/log".into(),
+    };
+    g.update(Msg::Link(start), testing::at(now));
+    assert!(g.agent_running() && g.agent_starts() && !g.agent_ready());
+    assert_eq!(g.agent_waits_since(), Some(now));
+    let ready = link::Msg::Ready {
+        name: "claude".into(),
+        images: true,
+        fork: false,
+    };
+    g.update(Msg::Link(ready), testing::at(now));
+    assert!(g.agent_ready() && !g.agent_starts() && g.agent_waits_since().is_none());
+    assert!(g.takes_images() && g.cannot_fork());
+    assert_eq!(g.agent_name().as_deref(), Some("claude"));
+    g.update(Msg::Link(link::Msg::Down("gone".into())), testing::at(now));
+    assert!(!g.agent_running() && g.agent_ready(), "the told name stays");
+    assert_eq!(g.agent_down().as_deref(), Some("gone"));
+    assert_eq!(g.agent_name().as_deref(), Some("claude"));
+}
+
+// NAMES-15, NAMES-21, PROFILE-14, FLOAT-19, WRITE-20, COMP-4 (#314): the group tells the root, as
+// facts, whether the light model answers, whether zendo checks its login, whether the naming is off,
+// and whether a question for a title waits for its answer; the model itself goes up as an out.
+#[test]
+fn the_group_tells_the_facts_of_the_light_model() {
+    let (mut g, now) = (Agent::default(), Instant::now());
+    assert!(!g.light_ready() && !g.light_pending());
+    assert!(!g.naming_off() && !g.asks_light_model());
+    let found = link::News::ApiFound {
+        names: Some(api()),
+        hints: None,
+    };
+    g.update(Msg::from(found), testing::at(now));
+    assert!(g.light_pending() && !g.light_ready());
+    let checked = g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::at(now),
+    );
+    assert!(g.light_ready() && !g.light_pending());
+    assert!(
+        matches!(&checked[..], [Out::Light { api: Some(a), checking: false }] if *a == api()),
+        "the root hears the light model: {checked:?}"
+    );
+    let opened = chrono::Local::now();
+    let question = link::Question::Title { opened, old: None };
+    let ask = link::Msg::AskApi {
+        question: question.clone(),
+        prompt: "title".into(),
+        image: None,
+    };
+    g.update(Msg::Link(ask), testing::at(now));
+    assert!(g.asks_light_model() && g.title_asked(opened));
+    let answer = link::News::Answer {
+        question,
+        result: Ok("A title".into()),
+    };
+    g.update(Msg::from(answer), testing::at(now));
+    assert!(!g.asks_light_model() && !g.title_asked(opened));
+    let off = Start {
+        name_model: None,
+        naming_off: true,
+        root: PathBuf::from("/repo"),
+        at: now,
+        env: BTreeMap::new(),
+        shell_env: BTreeMap::new(),
+        programs: Programs::default(),
+    };
+    assert!(Agent::of(off).naming_off());
+}
+
+// NAMES-15, NAMES-16, COMP-3 (#314): the link decides where a question for a name or a title goes:
+// to the light model while one answers; else it goes back to the root unasked, with its words, for a
+// throwaway session.
+#[test]
+fn a_question_that_no_light_model_takes_goes_back_to_the_root() {
+    let (mut g, now) = (Agent::default(), Instant::now());
+    let question = link::Question::Name {
+        n: 0,
+        id: "s".into(),
+    };
+    let ask = || {
+        Msg::Link(link::Msg::AskApi {
+            question: question.clone(),
+            prompt: "which name".into(),
+            image: None,
+        })
+    };
+    let back = g.update(ask(), testing::at(now));
+    assert!(
+        matches!(&back[..], [Out::Unasked { question: q, prompt }] if *q == question && prompt == "which name"),
+        "{back:?}"
+    );
+    g.update(
+        Msg::from(link::News::ApiChecked(Some(api()))),
+        testing::at(now),
+    );
+    let asked = g.update(ask(), testing::at(now));
+    assert!(
+        matches!(
+            &asked[..],
+            [Out::LinkAsk(Cmd::Link(link::Cmd::AskApi { .. }))]
+        ),
+        "{asked:?}"
+    );
+    assert!(g.asks_light_model());
+}
+
+// CLAUDE-37, COMP-7 (#314): a question for the name of an image that no light model takes stays in
+// the group: the image gets no name, and the root hears nothing.
+#[test]
+fn an_image_that_no_light_model_takes_stays_in_the_group() {
+    let mut g = Agent::default();
+    let ask = link::Msg::AskApi {
+        question: link::Question::Image("/tmp/a.png".into()),
+        prompt: images::IMAGE_PROMPT.into(),
+        image: Some("/tmp/a.png".into()),
+    };
+    let out = g.update(Msg::Link(ask), testing::now());
+    assert!(out.is_empty(), "{out:?}");
 }
