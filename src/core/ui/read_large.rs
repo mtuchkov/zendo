@@ -5,7 +5,8 @@
 //! In write mode (DOC-32) the rows are the lines of the edited text, and the line of the cursor
 //! shows the cursor, its start scrolled so that the cursor fits; no row has a line number.
 use super::{
-    App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line, tint,
+    App, Cache, Focus, Frame, Line, Mode, Paragraph, Rect, Span, Style, Theme, cursor_line,
+    tint_keep,
 };
 use crate::core::app::query;
 use crate::core::shared::large_draw::Row;
@@ -36,7 +37,7 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
                 _ => row_line(row, failed, width, t),
             };
             if (active || writing.is_some()) && on_row {
-                tint(line, cursor_line(t), width)
+                on_cursor(line, width, t)
             } else {
                 line
             }
@@ -44,6 +45,12 @@ pub(crate) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, col: Rec
         .collect();
     f.render_widget(Paragraph::new(lines), col);
     true
+}
+
+/// The line of the cursor on the colour of the cursor line, `width` columns wide; the caret of
+/// write mode keeps its own colours.
+fn on_cursor(line: Line<'static>, width: usize, t: &Theme) -> Line<'static> {
+    tint_keep(line, cursor_line(t), width)
 }
 
 /// The line of the screen for `row`, at most `width` columns wide.

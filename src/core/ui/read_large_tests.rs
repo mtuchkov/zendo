@@ -1,4 +1,4 @@
-use super::caret_line;
+use super::{caret_line, on_cursor};
 use crate::core::ui::theme::THEMES;
 
 /// The text of the caret line of `text` with the caret at the char `col`, `width` columns wide.
@@ -32,4 +32,17 @@ fn a_caret_line_with_control_chars_scrolls_by_their_columns() {
 fn a_wide_char_under_the_caret_fits_in_the_line() {
     assert_eq!(shown("abc日", 3, 4), "bc日");
     assert_eq!(shown("ab日", 2, 2), "日");
+}
+
+// DOC-32: on the colour of the cursor line, the caret keeps its own colours, so it shows also past
+// the end of the line, where it is a space.
+#[test]
+fn the_caret_keeps_its_colours_on_the_cursor_line() {
+    let t = &THEMES[0];
+    let line = on_cursor(caret_line("ab", 2, 10, t), 10, t);
+    let caret = &line.spans[1];
+    assert_eq!(
+        (caret.content.as_ref(), caret.style.fg, caret.style.bg),
+        (" ", Some(t.bg), Some(t.fg))
+    );
 }
