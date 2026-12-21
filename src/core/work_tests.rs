@@ -202,31 +202,55 @@ fn the_delta_and_the_visit_change_by_their_messages() {
     assert!(!w.view().open);
 }
 
-// VIEW-4 (S81-121): the model lays the rows of a recap once for its text and width, and keeps the
-// last ones: the head of a note takes them, and the view renders none.
+// VIEW-4 (S81-121), COMP-3: the model lays the rows of a recap once for its text and width, and
+// keeps the last ones: the head of a note takes them, and the view renders none. The work decides
+// which of the recaps that the parent names it lays: a recap that it laid is not laid again.
 #[test]
 fn the_model_lays_the_rows_of_a_recap() {
     let mut w = Work::default();
     assert!(w.recap_rows("- one", 40).is_none());
-    w.update(Msg::LayRecap {
-        text: "- one".into(),
-        width: 40,
-    });
+    w.update(Msg::LayRecaps(vec![("- one".into(), 40)]));
     let rows = w.recap_rows("- one", 40).expect("the rows are laid").len();
     assert!(
         rows > 0 && w.recap_rows("- one", 30).is_none(),
         "another width has its own rows"
     );
-    (0..super::RECAPS).for_each(|i| {
-        drop(w.update(Msg::LayRecap {
-            text: format!("- {i}"),
-            width: 40,
-        }))
-    });
+    w.update(Msg::LayRecaps(vec![
+        ("- one".into(), 40),
+        ("- one".into(), 30),
+    ]));
+    assert_eq!(
+        w.recaps_laid(),
+        2,
+        "only the recap that has no rows is laid"
+    );
+    let more = (0..super::RECAPS).map(|i| (format!("- {i}"), 40)).collect();
+    w.update(Msg::LayRecaps(more));
     assert!(w.recap_rows("- one", 40).is_none(), "the oldest goes");
     assert!(
         w.recap_rows(&format!("- {}", super::RECAPS - 1), 40)
             .is_some()
+    );
+}
+
+// VIEW-4 (S81-121), COMP-4: with the cache full, a batch whose earlier recap the model laid long ago
+// and whose later recap is new keeps the rows of both: the heads show each recap of the batch now.
+#[test]
+fn a_batch_keeps_the_rows_of_each_of_its_recaps() {
+    let mut w = Work::default();
+    let full = (0..super::RECAPS).map(|i| (format!("- {i}"), 40)).collect();
+    w.update(Msg::LayRecaps(full));
+    w.update(Msg::LayRecaps(vec![
+        ("- 0".into(), 40),
+        ("- new".into(), 40),
+    ]));
+    assert!(
+        w.recap_rows("- 0", 40).is_some() && w.recap_rows("- new", 40).is_some(),
+        "the rows of each recap of the batch are there"
+    );
+    assert!(
+        w.recap_rows("- 1", 40).is_none(),
+        "the oldest of the others goes"
     );
 }
 
@@ -240,10 +264,7 @@ fn the_lay_of_a_recap_highlights_no_line() {
         .collect();
     let text = format!("- the recap\n\n```rust\n{code}```\n");
     let parsed = highlight::parsed();
-    w.update(Msg::LayRecap {
-        text: text.clone(),
-        width: 60,
-    });
+    w.update(Msg::LayRecaps(vec![(text.clone(), 60)]));
     assert_eq!(highlight::parsed(), parsed, "the lay highlights no line");
     assert!(
         w.recap_rows(&text, 60).is_some_and(|rows| rows.len() > 200),
@@ -319,12 +340,12 @@ fn a_diff_is_asked_once_until_its_answer() {
         rows: Some(3),
     };
     assert!(
-        w.update(Msg::News(News::Diffed(Box::new(diffed.clone()), vec![7])))
+        w.update(Msg::News(News::Diffed(Box::new(diffed), vec![7])))
             .is_empty()
     );
     assert_eq!(
-        w.diffed(Path::new("/r/a.md")),
-        Some(&diffed),
+        w.diff_of(Path::new("/r/a.md")),
+        Some((7, Some(3))),
         "the pane shows the diff that came"
     );
     assert!(!w.diff_waits(8), "the next diff can be asked for");
@@ -335,8 +356,8 @@ fn a_diff_is_asked_once_until_its_answer() {
         "the input that failed waits; another one is asked for"
     );
     assert_eq!(
-        w.diffed(Path::new("/r/a.md")),
-        Some(&diffed),
+        w.diff_of(Path::new("/r/a.md")),
+        Some((7, Some(3))),
         "the pane keeps what it shows"
     );
 }
@@ -536,35 +557,40 @@ fn a_visit_that_did_not_count_ends_with_nothing() {
     );
 }
 
-// WORK-4, WORK-6, WORK-15: the base of the last visit is the text that the last visit that
-// counted kept; with none kept, the label says so; the other bases name the base of the worktree.
+// WORK-4, WORK-6, WORK-15, COMP-2: the base of the last visit is the text that the last visit that
+// counted kept, with its label and its identity; with none kept, the label says so; the other bases
+// name the base of the worktree. The parent gives the visit and the name as facts, and the work
+// gives the label, the identity and the text as facts.
 #[test]
 fn the_base_of_the_last_visit_is_the_text_that_the_visit_kept() {
     let mut w = Work::default();
+    let visit = || {
+        Some((
+            "since your last visit · Tue 1 Dec 10:30".to_string(),
+            5,
+            "kept\n",
+        ))
+    };
     let main = || Some("main".to_string());
-    let base = w.base_of(
-        "a.md",
-        || Some(("since your last visit".to_string(), Some("kept\n"), 5)),
-        main,
+    assert_eq!(
+        w.base_label("a.md", visit(), main()),
+        ("vs worktree base main".to_string(), 0),
     );
     assert_eq!(
-        base,
-        ("vs worktree base main".to_string(), None, 0),
+        w.base_with_text("a.md", visit(), main()),
+        ("vs worktree base main".to_string(), None),
         "the text of the base waits"
     );
     w.update(Msg::SwitchBase);
-    let base = w.base_of(
-        "a.md",
-        || Some(("since your last visit".to_string(), Some("kept\n"), 5)),
-        main,
+    let since = "since your last visit · Tue 1 Dec 10:30".to_string();
+    assert_eq!(w.base_label("a.md", visit(), main()), (since.clone(), 5));
+    assert_eq!(
+        w.base_with_text("a.md", visit(), main()),
+        (since, Some("kept\n".to_string()))
     );
     assert_eq!(
-        base,
-        ("since your last visit".to_string(), Some("kept\n"), 5)
-    );
-    assert_eq!(
-        w.base_of("a.md", || None, main),
-        ("vs git HEAD (no visit saved yet)".to_string(), None, 0)
+        w.base_label("a.md", None, main()),
+        ("vs git HEAD (no visit saved yet)".to_string(), 0)
     );
 }
 

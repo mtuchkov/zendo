@@ -2869,7 +2869,7 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
         screen.contains("RECAP") && screen.contains("Decides 0"),
         "the recap shows: {screen}"
     );
-    let laid = query::docs(&a).work().recaps_laid();
+    let laid = query::docs(&a).recaps_laid();
     for code in [
         KeyCode::Down,
         KeyCode::Down,
@@ -2881,7 +2881,7 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
         draw(&mut a, 80, 50);
     }
     assert_eq!(
-        query::docs(&a).work().recaps_laid(),
+        query::docs(&a).recaps_laid(),
         laid,
         "no key lays the recap again"
     );
@@ -2891,7 +2891,7 @@ async fn the_recap_is_laid_once_for_its_text_and_width() {
     });
     draw(&mut a, 50, 50);
     assert!(
-        query::docs(&a).work().recaps_laid() > laid,
+        query::docs(&a).recaps_laid() > laid,
         "a new width lays it again"
     );
     let _ = fs::remove_dir_all(&root);

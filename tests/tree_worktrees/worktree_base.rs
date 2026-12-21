@@ -249,8 +249,8 @@ fn a_branch_of_origin_is_fetched_and_a_failed_fetch_keeps_the_base() {
 /// Tick until the delta has a text of its base, at most `WITHIN`.
 fn delta_text(a: &mut App) -> (String, String) {
     wait_for("the text of the base of the delta", || {
-        let (label, text, _) = work::delta_base_of(a);
-        let found = text.map(|text| (label.clone(), text.to_string()));
+        let (label, text) = work::delta_base_of(a);
+        let found = text.map(|text| (label.clone(), text));
         found.ok_or_else(|| {
             a.tick();
             label

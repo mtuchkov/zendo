@@ -70,11 +70,9 @@ pub enum Msg {
         old: PathBuf,
         new: PathBuf,
     },
-    /// The head of a note shows the recap `text` at `width`: the model lays its rows (S81-121).
-    LayRecap {
-        text: String,
-        width: usize,
-    },
+    /// The heads of the notes show these recaps, each a text at a width: the model lays the rows of
+    /// each that it has not laid (S81-121).
+    LayRecaps(Vec<(String, usize)>),
 }
 
 /// What the runtime tells the work: the root gives it on through the docs group (COMP-6).
@@ -248,7 +246,7 @@ impl Work {
             Msg::Follow(here) => return self.follow(here).map(Out::from),
             Msg::VisitMoved { old, new } => self.visit_moved(&old, &new),
             Msg::SyncVisit => return Some(Out::SyncVisit),
-            Msg::LayRecap { text, width } => self.lay_recap(&text, width),
+            Msg::LayRecaps(recaps) => self.lay_recaps(&recaps),
             // The other messages are taken in `update` and `pane_update`.
             _ => {}
         }

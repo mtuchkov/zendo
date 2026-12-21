@@ -50,10 +50,7 @@ fn each_change_of_the_text_or_the_head_gives_another_key() {
     let lay = |app: &mut App, text: &str| {
         let now = query::now(app);
         drop(tests::docs_in(app).update(
-            docs::Msg::Work(work::Msg::LayRecap {
-                text: text.into(),
-                width: 60,
-            }),
+            docs::Msg::Work(work::Msg::LayRecaps(vec![(text.into(), 60)])),
             now,
         ))
     };

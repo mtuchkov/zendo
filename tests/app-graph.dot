@@ -7599,14 +7599,12 @@ digraph app {
   "core::app::work::fn" -> "core::shared::fn" [label="uses"];
   "core::app::work::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::work::fn" -> "core::shared::At" [label="reads"];
-  "core::app::work::fn" -> "core::tree::view::View" [label="reads"];
   "core::app::work::fn" -> "core::ui::memo::fn" [label="uses"];
   "core::app::work::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::work::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::work::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::app::work::fn" -> "core::work::msg::Msg" [label="uses"];
   "core::app::work::fn" -> "core::work::msg::Out" [label="uses"];
-  "core::app::work::fn" -> "core::work::Work" [label="reads"];
   "core::app::work::fn" -> "text::decor::delta::DeltaText" [label="uses"];
   "core::app::work::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::fn" -> "text::worktree::fn" [label="uses"];
@@ -8319,13 +8317,13 @@ digraph app {
   "core::docs::Docs" -> "core::work::view::View" [label="uses"];
   "core::docs::Docs" -> "core::work::Work" [label="has"];
   "core::docs::Docs" -> "core::work::Work" [label="reads"];
-  "core::docs::Docs" -> "core::work::Work" [label="uses"];
   "core::docs::Docs" -> "core::writes::msg::News" [label="uses"];
   "core::docs::Docs" -> "core::writes::msg::Msg" [label="uses"];
   "core::docs::Docs" -> "core::writes::msg::Out" [label="uses"];
   "core::docs::Docs" -> "core::writes::Writes" [label="has"];
   "core::docs::Docs" -> "core::writes::Writes" [label="reads"];
   "core::docs::Docs" -> "core::writes::Writes" [label="uses"];
+  "core::docs::Docs" -> "text::ink::Row" [label="uses"];
   "core::docs::Docs" -> "text::markdown::kept::Kept" [label="uses"];
   "core::docs::Docs" -> "text::merge3::fn" [label="uses"];
   "core::docs::Docs" -> "text::shared::Shared" [label="uses"];
@@ -10249,7 +10247,6 @@ digraph app {
   "core::ui::delta_pane::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::delta_pane::fn" -> "core::ui::theme::Theme" [label="uses"];
   "core::ui::delta_pane::fn" -> "core::work::view::View" [label="reads"];
-  "core::ui::delta_pane::fn" -> "core::work::Work" [label="reads"];
   "core::ui::delta_pane::fn" -> "keys::pane::Pane" [label="uses"];
   "core::ui::delta_pane::fn" -> "text::decor::Decor" [label="reads"];
   "core::ui::delta_pane::fn" -> "text::select::Region" [label="uses"];
@@ -10560,7 +10557,6 @@ digraph app {
   "core::ui::read::fn" -> "core::ui::review::fn" [label="uses"];
   "core::ui::read::fn" -> "core::ui::theme::Theme" [label="reads"];
   "core::ui::read::fn" -> "core::ui::theme::Theme" [label="uses"];
-  "core::ui::read::fn" -> "core::work::Work" [label="reads"];
   "core::ui::read::fn" -> "text::boxtable::fn" [label="uses"];
   "core::ui::read::fn" -> "text::note_names::fn" [label="uses"];
   "core::ui::read::fn" -> "text::select::Region" [label="uses"];

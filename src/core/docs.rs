@@ -306,7 +306,8 @@ impl Docs {
         &self.logs
     }
 
-    /// The delta and the visit that counts.
+    /// The delta and the visit that counts: the unit tests read them.
+    #[cfg(test)]
     pub fn work(&self) -> &work::Work {
         &self.work
     }

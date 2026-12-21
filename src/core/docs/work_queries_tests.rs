@@ -3,6 +3,7 @@ use super::Docs;
 use crate::core::docs::Msg;
 use crate::core::work::{self, ENGAGED};
 use crate::testing::now;
+use std::path::Path;
 
 fn work(d: &mut Docs, msg: work::Msg) {
     d.update(Msg::Work(msg), now());
@@ -29,4 +30,57 @@ fn the_group_says_whether_the_visit_counts() {
     assert!(!d.visit_counts());
     work(&mut d, work::Msg::Interact(1));
     assert!(d.visit_counts());
+}
+
+// WORK-6, WORK-15, COMP-2: the group names the base of the delta from the facts that the root gives,
+// the last visit and the name of the base of the worktree, and gives the text of the base as a fact;
+// with no base chosen for the checkout, the tree names none.
+#[test]
+fn the_group_names_the_base_of_the_delta() {
+    let mut d = Docs::default();
+    assert_eq!(d.base_name(Path::new(".worktrees/1")), None);
+    let visit = || {
+        Some((
+            "since your last visit · Tue 1 Dec 10:30".to_string(),
+            5,
+            "kept\n",
+        ))
+    };
+    assert_eq!(
+        d.delta_base_label("a.md", visit(), Some("main".into())),
+        ("vs worktree base main".to_string(), 0)
+    );
+    work(&mut d, work::Msg::SwitchBase);
+    assert_eq!(
+        d.delta_base_text("a.md", visit(), None),
+        (
+            "since your last visit · Tue 1 Dec 10:30".to_string(),
+            Some("kept\n".to_string())
+        )
+    );
+}
+
+// VIEW-4 (S81-121), BUDGET-1: the group says how many recaps the work laid so far, and the same
+// recap again lays none.
+#[test]
+fn the_group_says_how_many_recaps_the_work_laid() {
+    let mut d = Docs::default();
+    assert_eq!(d.recaps_laid(), 0);
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    assert_eq!(d.recaps_laid(), 1);
+}
+
+// VIEW-4 (S81-121), COMP-4: the group gives the rows of a recap at a width that the work laid, for
+// the head of a note; none before the work lays them, and none at another width.
+#[test]
+fn the_group_gives_the_rows_of_a_recap_that_the_work_laid() {
+    let mut d = Docs::default();
+    assert!(d.recap_rows("- one", 40).is_none(), "not laid yet");
+    work(&mut d, work::Msg::LayRecaps(vec![("- one".into(), 40)]));
+    assert!(
+        d.recap_rows("- one", 40)
+            .is_some_and(|rows| !rows.is_empty())
+    );
+    assert!(d.recap_rows("- one", 30).is_none(), "another width");
 }
