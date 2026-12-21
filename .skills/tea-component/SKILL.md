@@ -57,24 +57,25 @@ Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_ed
 `graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`, `Cmd`
 and `Out` and what they carry, calls its `update` and its view, reads it through its queries, and
 reads the value of its view or of a query where that value is a fact (section 11) adds to none of
-them. The types that a view or a query of the child takes as a parameter that is a fact and that no
-model of the child holds but an enum with no field, with what they hold, are a part of the same
-interface as the payloads of `Msg`: the parent names, holds and builds them freely, also by a call
-of an associated function of such a type by its path (`c::Screen::of(1)`, `side::Screen`, #254). A
-query is a method of the model of the child, in the code of the child, that takes `&self` and facts,
-no `&mut`, no callback and no type parameter, and gives a fact, not a model: a value of std (a flag,
-a number, a text, a path, a time, a date, and an option, a result, a tuple, a slice, a `Vec`, a set
-or a map of them), or a type of the child or of `shared` by value that holds no borrow, no trait and
-no function, and reaches no model, no type that the model holds but an enum with no field, and no
-other component. A model that implements `Deref` and a generic `impl` block give no query. A name
-gives a query only if each method of the model with that name is a query, also a default method of a
-trait and a method of a blanket impl. A read of a public field of the child, a call that changes it
-or gives a part of it (`&Inner`, `View<'_>`, `&Vec<Item>`, a copy of a field, an iterator), a call
-that takes a callback, the view of a grandchild that the child forwards, and a read of a grandchild
-past the child or of a sibling still count, also through a parameter. So does a parameter type of a
-view that is no fact (a borrow, a part of a model of the child, a type behind a reference), a
-parameter type of a method that is no view and no query (one that changes the child, a view of the
-unit tests), and a parameter type that a grandparent, a sibling or the runtime names.
+them. The types that a view or a query of the child takes as a parameter that is a fact and where no
+type that it reaches is held by a model of the child, but an enum with no field, with what they
+hold, are a part of the same interface as the payloads of `Msg`: the parent names, holds and builds
+them freely, also by a call of an associated function of such a type by its path
+(`c::Screen::of(1)`, `side::Screen`, #254). A query is a method of the model of the child, in the
+code of the child, that takes `&self` and facts, no `&mut`, no callback and no type parameter, and
+gives a fact, not a model: a value of std (a flag, a number, a text, a path, a time, a date, and an
+option, a result, a tuple, a slice, a `Vec`, a set or a map of them), or a type of the child or of
+`shared` by value that holds no borrow, no trait and no function, and reaches no model, no type that
+the model holds but an enum with no field, and no other component. A model that implements `Deref`
+and a generic `impl` block give no query. A name gives a query only if each method of the model with
+that name is a query, also a default method of a trait and a method of a blanket impl. A read of a
+public field of the child, a call that changes it or gives a part of it (`&Inner`, `View<'_>`,
+`&Vec<Item>`, a copy of a field, an iterator), a call that takes a callback, the view of a
+grandchild that the child forwards, and a read of a grandchild past the child or of a sibling still
+count, also through a parameter. So does a parameter type of a view that is no fact (a borrow, a
+part of a model of the child, a type behind a reference), a parameter type of a method that is no
+view and no query (one that changes the child, a view of the unit tests), and a parameter type that
+a grandparent, a sibling or the runtime names.
 
 A model that the root changes through its methods and public fields, with no `update` of its own,
 gives the root an edge into each of them. WHEN the model gets its own `update`, each of those
