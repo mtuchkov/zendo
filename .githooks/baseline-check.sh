@@ -21,15 +21,26 @@
 # empty: the checkout keeps its header or one of its names.
 #
 # Issue #229: a new named exception, or an exception of the base with another end (`issue = <n>`
-# or `by_design = "<date>"`), passes only when the body of the pull request has the line, or the
-# item of a list, `Exception approved: <table>.<name>` outside a block of code, which the user
-# reviews, and its end is new: an issue that no exception of the base names, or a date of
-# approval from the date of the base to the day after the head. Once the base has the check of the
-# exceptions (tests/governance/exceptions.rs), a name of a new table and the item of a new number
-# are new exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the
-# approved new exceptions. A pull request that closes an issue that an exception still names
-# fails. CI gives the body in the variable PR_BODY, and the summary of its job lists the approved
-# names; by hand, `--body <file>` gives it.
+# or `by_design = "<date>"`) or, in [external_programs], a program that the base did not name,
+# passes only when the body of the pull request has the line, or the item of a list, `Exception
+# approved: <table>.<name>` outside a block of code, which the user reviews, and its end is new:
+# an issue that no exception of the base names, or a date of approval from the date of the base to
+# the day after the head. Once the base has the check of the exceptions
+# (tests/governance/exceptions.rs), a name of a new table and the item of a new number are new
+# exceptions too. The count of the exceptions, `governance_exceptions`, may rise by the approved
+# new exceptions. A pull request that closes an issue that an exception still names fails. CI
+# gives the body in the variable PR_BODY, and the summary of its job lists the approved names; by
+# hand, `--body <file>` gives it.
+#
+# AGENTS.md, Auto approve: an item of [external_programs] whose file moved is no new exception.
+# It passes with no line when git sees the file of an item of the base renamed to its name, from
+# the base to the checkout, with at least 90% of the file alike (`git diff -M90%`, where git takes
+# 50% by default), no baseline of the checkout keeps the old item, the item names no program that
+# the old item did not name, and it has the same reason and the same end: only its key follows the
+# file. Any other new item of the list needs its line, also a move with less of the file alike.
+# The programs of an item are a set of strings: their order, the kind of their quotes, the blanks
+# between them, and a program that leaves need no line; a name that the base does not name, also
+# one that differs only in a blank, a quote or a comma, is new.
 #
 #   .githooks/baseline-check.sh --base <rev> [--body <file>]
 #   .githooks/baseline-check.sh --list    (the files that the check reads, one on each line)
@@ -75,42 +86,49 @@ keys() {
 	' "$1"
 }
 
+# The functions of awk that read an item of a table: `item` gives its name, and `blank` gives the
+# line with the text of each string blanked, basic ("...") and literal ('...'), so that a text in
+# a reason is no field of the item.
+FUNCS='
+	function item(line,    name) {
+		name = line
+		sub(/[ \t]*=.*/, "", name)
+		gsub(/^[ \t]*"?|"?[ \t]*$/, "", name)
+		return name
+	}
+	function blank(s,    out, i, c, q, esc) {
+		out = ""
+		for (i = 1; i <= length(s); i++) {
+			c = substr(s, i, 1)
+			if (q == "\"" && esc) { esc = 0; c = "x" }
+			else if (q == "\"" && c == "\\") { esc = 1; c = "x" }
+			else if (q != "" && c != q) { c = "x" }
+			else if (q != "") { q = "" }
+			else if (c == "\"" || c == "\047") { q = c }
+			out = out c
+		}
+		return out
+	}
+'
+
+# The functions of FUNCS, and the rule that keeps the name of each table in `table`.
+ITEM="$FUNCS"'
+	/^\[[^]]+\][ \t]*$/ { table = $0; gsub(/[][ \t]/, "", table); next }
+'
+
 # The named exceptions of the TOML file $1, one `table.name` on each line.
 names() {
-	awk '
-		/^\[[^]]+\][ \t]*$/ { table = $0; gsub(/[][ \t]/, "", table); next }
-		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
-			name = $0
-			sub(/[ \t]*=.*/, "", name)
-			gsub(/^[ \t]*"?|"?[ \t]*$/, "", name)
-			print table "." name
-		}
+	awk "$ITEM"'
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ { print table "." item($0) }
 	' "$1"
 }
 
 # The end of each named exception of the TOML file $1, one `table.name<TAB>end` on each line: the
 # end is `issue <n>`, `by_design <date>`, or empty. The end is read on the line with the text of
-# each string blanked, basic ("...") and literal ('...'), so that a text in a reason is no end.
+# each string blanked, so that a text in a reason is no end.
 ends() {
-	awk '
-		function blank(s,    out, i, c, q, esc) {
-			out = ""
-			for (i = 1; i <= length(s); i++) {
-				c = substr(s, i, 1)
-				if (q == "\"" && esc) { esc = 0; c = "x" }
-				else if (q == "\"" && c == "\\") { esc = 1; c = "x" }
-				else if (q != "" && c != q) { c = "x" }
-				else if (q != "") { q = "" }
-				else if (c == "\"" || c == "\047") { q = c }
-				out = out c
-			}
-			return out
-		}
-		/^\[[^]]+\][ \t]*$/ { table = $0; gsub(/[][ \t]/, "", table); next }
+	awk "$ITEM"'
 		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
-			name = $0
-			sub(/[ \t]*=.*/, "", name)
-			gsub(/^[ \t]*"?|"?[ \t]*$/, "", name)
 			b = blank($0)
 			end = ""
 			if (match(b, /[{,][ \t]*issue[ \t]*=[ \t]*[0-9]+[ \t]*[,}]/)) {
@@ -123,17 +141,56 @@ ends() {
 				end = substr(end, 2, length(end) - 2)
 				end = "by_design " end
 			}
-			print table "." name "\t" end
+			print table "." item($0) "\t" end
+		}
+	' "$1"
+}
+
+# The programs of each named exception of the TOML file $1, one `table.name<TAB>programs` on each
+# line: its list `programs = [...]` as it is written, or empty. The list is read on the line with
+# the text of each string blanked, so that a text in a reason is no list.
+programs() {
+	awk "$ITEM"'
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
+			list = ""
+			if (match(blank($0), /[{,][ \t]*programs[ \t]*=[ \t]*\[[^]]*\]/)) {
+				list = substr($0, RSTART, RLENGTH)
+				sub(/^[^=]*=[ \t]*/, "", list)
+			}
+			print table "." item($0) "\t" list
+		}
+	' "$1"
+}
+
+# The reason of each named exception of the TOML file $1, one `table.name<TAB>reason` on each line:
+# its string `reason = "..."` or `reason = '...'` with its quotes, or empty. The string is found on
+# the line with the text of each string blanked, so that a text in another string is no reason.
+reasons() {
+	awk "$ITEM"'
+		table != "" && /^[ \t]*("[^"]+"|[A-Za-z0-9_.:-]+)[ \t]*=/ {
+			text = ""
+			if (match(blank($0), /[{,][ \t]*reason[ \t]*=[ \t]*("[^"]*"|\047[^\047]*\047)/)) {
+				text = substr($0, RSTART, RLENGTH)
+				sub(/^[^=]*=[ \t]*/, "", text)
+			}
+			print table "." item($0) "\t" text
 		}
 	' "$1"
 }
 
 # The numbers of the lines of the TOML file $1 that the check cannot read: each line shall be
-# blank, a comment, a key before the first table, a table header, or a name in a table.
+# blank, a comment, a key before the first table, a table header, or a name in a table, with no
+# string in triple quotes, which could run over many lines, with each key of its item bare, and
+# with no table inside the item: the check takes the first field of a key on the line, so a key
+# in quotes, as `"programs" = [...]`, or a field of a table inside the item would hide its field.
 unread() {
-	awk '
+	awk "$FUNCS"'
 		/^[ \t]*(#.*)?$/ { next }
+		/"""|\047\047\047/ { print NR; next }
 		/^\[[A-Za-z0-9_]+\][ \t]*$/ { table = 1; next }
+		table && match(blank($0), /[{,][ \t]*("[^"]*"|\047[^\047]*\047)[ \t]*=/) { print NR; next }
+		table { b = blank($0) }
+		table && (gsub(/\{/, "{", b) > 1 || gsub(/\}/, "}", b) > 1) { print NR; next }
 		!table && /^[A-Za-z0-9_]+[ \t]*=[ \t]*[0-9]+[ \t]*(#.*)?$/ { next }
 		table && /^[ \t]*("[^"]+"|[A-Za-z0-9_]+)[ \t]*=[ \t]*\{.*\}[ \t]*(#.*)?$/ { next }
 		{ print NR }
@@ -153,35 +210,42 @@ headers() {
 }
 
 # Into files of $work: the keys of the base as `name number file`, its named exceptions as
-# `table.name`, its tables that hold a name as `table file`, and of the checkout the keys as
-# `name number`, the names without their table, and the table headers.
+# `table.name`, with their ends and programs, its tables that hold a name as `table file`, the
+# files that git sees renamed from the base to the checkout, and of the checkout the keys as
+# `name number`, the names with and without their table, and the table headers.
 gather() {
 	base_files >"$work/base-files"
 	: >"$work/base-keys"
 	: >"$work/base-names"
 	: >"$work/base-tables"
 	: >"$work/base-ends"
+	: >"$work/base-programs"
+	: >"$work/base-reasons"
 	while IFS= read -r file; do
 		[ "$(git cat-file -t "$base:$file")" = blob ] || continue
 		git show "$base:$file" >"$work/base"
 		keys "$work/base" | f="$file" awk '{ print $0, ENVIRON["f"] }' >>"$work/base-keys"
 		names "$work/base" >>"$work/base-names"
 		ends "$work/base" >>"$work/base-ends"
+		programs "$work/base" >>"$work/base-programs"
+		reasons "$work/base" >>"$work/base-reasons"
 		names "$work/base" | f="$file" awk '{ sub(/\..*/, ""); print $0, ENVIRON["f"] }' | sort -u >>"$work/base-tables"
 	done <"$work/base-files"
 	cut -d . -f 2- "$work/base-names" >"$work/base-held"
+	git -c core.quotePath=false diff -M90% -l0 --name-status --diff-filter=R "$base" >"$work/renames"
 	: >"$work/head-keys"
-	: >"$work/head-held"
+	: >"$work/head-names"
 	: >"$work/head-headers"
 	: >"$work/head-ends"
 	for file in tests/*-baseline.toml; do
 		if [ -f "$file" ]; then
 			ends "$file" | f="$file" awk '{ print $0 "\t" ENVIRON["f"] }' >>"$work/head-ends"
 			keys "$file" >>"$work/head-keys"
-			names "$file" | cut -d . -f 2- >>"$work/head-held"
+			names "$file" >>"$work/head-names"
 			headers "$file" >>"$work/head-headers"
 		fi
 	done
+	cut -d . -f 2- "$work/head-names" >"$work/head-held"
 }
 
 # The value of the key $2 at the base: in the file $1, else in any baseline file of the base.
@@ -333,14 +397,20 @@ end_of() {
 	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$work/ends"
 }
 
-# The end of the exception $1 at the base: of the same table and name, else of the same name in
-# the table that its table takes the place of.
-base_end() {
+# The value of the exception $1 at the base in the file $2, whose lines are
+# `table.name<TAB>value`: of the same table and name, else of the same name in the table that its
+# table takes the place of.
+base_of() {
 	awk -F "$tab" -v n="$1" '
 		$1 == n { print $2; found = 1; exit }
 		substr($1, index($1, ".") + 1) == substr(n, index(n, ".") + 1) && !seen { any = $2; seen = 1 }
 		END { if (!found && seen) print any }
-	' "$work/base-ends"
+	' "$2"
+}
+
+# The end of the exception $1 at the base.
+base_end() {
+	base_of "$1" "$work/base-ends"
 }
 
 # Why the end $1 of an approved exception is not new, or nothing: a new end is an issue that no
@@ -380,15 +450,68 @@ admit() {
 	echo "✓ baseline-check: $1 of $2 is approved, with the end $end"
 }
 
-# The check of the exception $1 of the file $2 that the base held: another end passes only
-# approved.
+# The programs of the list $1 that the list $2 does not name, one on each line as `new: <name>`.
+# Each list is `[...]` of strings, or empty; each program is the text of one string, also with a
+# blank, a quote or a comma, so a name that differs from a name of the base in such a character
+# is new. A part of the list that is no string, as an escaped quote leaves it, is new as well,
+# unless the base has the same part: what the check cannot read needs the approval line once.
+beyond() {
+	now="$1" before="$2" awk '
+		function names(list, set,    rest) {
+			rest = list
+			sub(/^[ \t]*\[/, "", rest)
+			sub(/\][ \t]*$/, "", rest)
+			while (match(rest, /"[^"]*"|\047[^\047]*\047/)) {
+				set[substr(rest, RSTART + 1, RLENGTH - 2)] = 1
+				rest = substr(rest, 1, RSTART - 1) substr(rest, RSTART + RLENGTH)
+			}
+			gsub(/[ \t,]/, "", rest)
+			if (rest != "") set["(no string: " rest ")"] = 1
+		}
+		BEGIN {
+			names(ENVIRON["before"], old)
+			names(ENVIRON["now"], new)
+			for (p in new) if (!(p in old)) print "new: " p
+		}
+	'
+}
+
+# The check of the exception $1 of the file $2 that the base held: another end, or in
+# [external_programs] a program that the base did not name, passes only approved (AGENTS.md,
+# Code: a new program needs the approval of the user).
 changed() {
 	now=$(end_of "$1")
 	before=$(base_end "$1")
-	if [ "$now" = "$before" ]; then
-		return 0
+	if [ "$now" != "$before" ]; then
+		admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
+		return
 	fi
-	admit "$1" "$2" "has the end ${now:-none}, and the base has ${before:-none}"
+	[ "${1%%.*}" = external_programs ] || return 0
+	now=$(value_of "$1" "$work/programs")
+	before=$(base_of "$1" "$work/base-programs")
+	if [ -n "$(beyond "$now" "$before")" ]; then
+		admit "$1" "$2" "has the programs ${now:-none}, and the base has ${before:-none}"
+	fi
+}
+
+# The value of the item $1 in the file $2, whose lines are `table.name<TAB>value`.
+value_of() {
+	awk -F "$tab" -v n="$1" '$1 == n { print $2; exit }' "$2"
+}
+
+# True when the item $1 of [external_programs] of the baseline file whose programs and reasons are
+# in $work/programs and $work/reasons follows the move of its file (AGENTS.md, Auto approve): git
+# sees the file of the item $old of the base renamed to its name, no baseline of the checkout
+# keeps $old, the item names no program that $old did not name, and it has the same reason and
+# end.
+moved() {
+	[ "${1%%.*}" = external_programs ] || return 1
+	path=$(awk -F "$tab" -v p="${1#*.}" '$1 ~ /^R/ && $3 == p { print $2; exit }' "$work/renames")
+	old=external_programs.$path
+	[ -n "$path" ] && grep -qxF -- "$old" "$work/base-names" && ! grep -qxF -- "$old" "$work/head-names" || return 1
+	added=$(beyond "$(value_of "$1" "$work/programs")" "$(value_of "$old" "$work/base-programs")")
+	[ -z "$added" ] && [ "$(value_of "$1" "$work/reasons")" = "$(value_of "$old" "$work/base-reasons")" ] &&
+		[ "$(end_of "$1")" = "$(value_of "$old" "$work/base-ends")" ]
 }
 
 # True when the item $1 of [numbers] is the start of a new key: the base has no value of it, and
@@ -420,6 +543,8 @@ check_file() {
 	keys "$file" >"$work/keys"
 	names "$file" >"$work/names"
 	ends "$file" >"$work/ends"
+	programs "$file" >"$work/programs"
+	reasons "$file" >"$work/reasons"
 	while read -r key value; do
 		was=$(was "$file" "$key")
 		if [ -n "$was" ] && [ "$key" = governance_exceptions ]; then
@@ -444,6 +569,10 @@ check_file() {
 			continue
 		fi
 		if [ "$knows" = 0 ] && ! goes_on "$table"; then
+			continue
+		fi
+		if moved "$name"; then
+			echo "✓ baseline-check: $name of $file follows the move of ${old#*.} (AGENTS.md, Auto approve)"
 			continue
 		fi
 		if admit "$name" "$file" "is a named exception that the base does not have"; then

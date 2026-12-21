@@ -24,6 +24,7 @@ pub mod line_scan;
 mod link_resolve;
 pub mod lsp_client;
 pub mod lsp_servers;
+pub mod music;
 pub mod perform;
 mod perform_backup;
 mod perform_board;

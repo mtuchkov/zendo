@@ -10,7 +10,6 @@ pub mod procs;
 pub mod repo;
 pub mod responsiveness;
 pub mod runtime;
-pub mod music;
 pub mod session;
 pub mod setup;
 pub mod tea_demo;

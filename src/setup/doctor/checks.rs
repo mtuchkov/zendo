@@ -1,8 +1,9 @@
 //! `zendo doctor`: check each step of the setup.
 use super::{BTreeMap, Change, Fix, IsTerminal, Out, Path, Paths, Problem, Source, UserConfig, agent_var, agent_vars, apply, check_adapter, check_claude, check_node, codex_hooks, config, counts, fix_adapter, fix_structure, fonts, handoff_key, handshake, is_tls_error, live_prompt, lsp, notes_repo_check, off, project_changes, structure_problem, user_changes, user_files};
-use crate::{lsp as crate_lsp, music, repo};
+use crate::{lsp as crate_lsp, repo};
 use crate::docs::structure;
 use crate::core::shared::structure::Structure;
+use crate::runtime::music;
 use crate::runtime::syntax_load;
 use std::{fs, io};
 

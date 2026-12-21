@@ -84,7 +84,7 @@ fn only_the_loop_writes_to_the_terminal() {
     }
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut all = Vec::new();
-    ["runtime", "text", "core", "docs", "session", "music"].iter().for_each(|dir| files(&src.join(dir), &mut all));
+    ["runtime", "text", "core", "docs", "session"].iter().for_each(|dir| files(&src.join(dir), &mut all));
     // The loop of the terminal writes to it: its modes before and after the loop, and the writer
     // of the frames, which takes stdout from the loop (FRAME-1), or a terminal of its own whose
     // writes the way back stops (FAIL-8).

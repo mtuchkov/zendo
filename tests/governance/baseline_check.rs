@@ -972,3 +972,391 @@ fn an_end_in_a_literal_string_of_a_reason_is_no_end() {
         "tea_b_kept.x::Msg::Key of tests/graph-baseline.toml has the end by_design 2026-01-02, and the base has by_design 2026-01-01",
     );
 }
+
+/// The list of the files that start a program at the base, as `tests/lists-baseline.toml` keeps
+/// it (AGENTS.md, Auto approve).
+const PROGRAMS: &str = "# The lists.\n[external_programs]\n\"src/a/out.rs\" = { programs = [\"paplay\", \"aplay\"], reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+
+/// The file of the base that starts the programs of `PROGRAMS`.
+const OUT: &str = "//! The output.\nfn start() {\n    Command::new(\"paplay\");\n    Command::new(\"aplay\");\n}\n\nfn other() {\n    let a = 1;\n    let b = 2;\n    let c = a + b;\n}\n";
+
+/// A repository whose base knows the exceptions of #229 and has the list `PROGRAMS` with its file.
+fn repo_programs(name: &str) -> PathBuf {
+    repo_with(
+        name,
+        &[
+            ("tests/lists-baseline.toml", PROGRAMS),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    )
+}
+
+/// Moves `src/a/out.rs` of `dir` to `src/b/out.rs` with git, writes the list `list`, and commits.
+fn move_out(dir: &Path, list: &str) {
+    fs::create_dir_all(dir.join("src/b")).unwrap();
+    git(dir, &["mv", "src/a/out.rs", "src/b/out.rs"]);
+    write(dir, "tests/lists-baseline.toml", list);
+    commit(dir, "move");
+}
+
+#[test]
+fn a_moved_file_of_external_programs_keeps_its_item_with_no_approval() {
+    // AGENTS.md, Auto approve: a rename or a move of a file of [external_programs] that starts the
+    // same programs needs no question; its key follows the file, which git sees renamed.
+    let dir = repo_programs("moved");
+    move_out(&dir, &PROGRAMS.replace("src/a/out.rs", "src/b/out.rs"));
+    let out = check_with_body(&dir, "");
+    passes(&out);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_moved_file_of_external_programs_with_a_new_program_needs_its_approval() {
+    // AGENTS.md, Code: a new program needs the approval of the user, also in a moved file.
+    let dir = repo_programs("moved-new-program");
+    let list = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace("\"aplay\"]", "\"aplay\", \"pw-cat\"]");
+    move_out(&dir, &list);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_new_file_of_external_programs_in_place_of_an_old_one_needs_its_approval() {
+    // #229: a file that git does not see renamed from the file of an item is a new exception,
+    // also with the programs of the item that it replaces.
+    let dir = repo_programs("replaced");
+    fs::remove_file(dir.join("src/a/out.rs")).unwrap();
+    write(
+        &dir,
+        "src/b/out.rs",
+        "fn play() {\n    Command::new(\"paplay\").spawn();\n}\n",
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &PROGRAMS.replace("src/a/out.rs", "src/b/out.rs"),
+    );
+    commit(&dir, "replace");
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_file_whose_old_item_stays_or_whose_end_changes_needs_its_approval() {
+    // AGENTS.md, Auto approve: only the key follows the file; a second item or another end is
+    // a new exception of #229.
+    let named = "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have";
+    let dir = repo_programs("moved-kept");
+    let both = PROGRAMS.to_string()
+        + &PROGRAMS
+            .lines()
+            .last()
+            .unwrap()
+            .replace("src/a/out.rs", "src/b/out.rs")
+        + "\n";
+    move_out(&dir, &both);
+    fails_with(&check_with_body(&dir, ""), named);
+    let dir = repo_programs("moved-end");
+    let list = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace("2026-11-20", "2026-11-21");
+    move_out(&dir, &list);
+    fails_with(&check_with_body(&dir, ""), named);
+}
+
+#[test]
+fn a_file_of_external_programs_with_a_new_program_in_place_needs_its_approval() {
+    // AGENTS.md, Code: a program that the item of a file does not name needs the approval of the
+    // user, also when the item stays in its place; the same programs, written with other blanks,
+    // need none.
+    let dir = repo_programs("widened");
+    let widened = PROGRAMS.replace("\"aplay\"]", "\"aplay\", \"pw-cat\"]");
+    write(&dir, "tests/lists-baseline.toml", &widened);
+    let named = "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs [\"paplay\", \"aplay\", \"pw-cat\"], and the base has [\"paplay\", \"aplay\"]";
+    fails_with(&check_with_body(&dir, ""), named);
+    let body = "Exception approved: external_programs.src/a/out.rs";
+    fails_with(
+        &check_with_body(&dir, body),
+        "its end, by_design 2026-11-20, is not new",
+    );
+    let today = date_of(&dir, "HEAD");
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &widened.replace("2026-11-20", &today),
+    );
+    passes(&check_with_body(&dir, body));
+    // The programs are a set: other blanks, quotes or order, or fewer programs, need no line.
+    for programs in [
+        "[ \"paplay\",\"aplay\" ]",
+        "['aplay', \"paplay\"]",
+        "[\"paplay\"]",
+        "[]",
+    ] {
+        write(
+            &dir,
+            "tests/lists-baseline.toml",
+            &PROGRAMS.replace("[\"paplay\", \"aplay\"]", programs),
+        );
+        passes(&check_with_body(&dir, ""));
+    }
+}
+
+#[test]
+fn a_string_of_many_lines_in_a_baseline_cannot_be_read() {
+    // The check reads each item on one line: a string in triple quotes, which TOML lets run over
+    // many lines, would hide its text from the check.
+    for (name, quotes) in [("basic-triple", "\"\"\""), ("literal-triple", "'''")] {
+        let dir = repo_programs(name);
+        let text = PROGRAMS.replace("\"the sound\"", &format!("{quotes}the sound{quotes}"));
+        write(&dir, "tests/lists-baseline.toml", &text);
+        fails_with(
+            &check_with_body(&dir, ""),
+            "line 3 of tests/lists-baseline.toml: the check cannot read it",
+        );
+    }
+}
+
+#[test]
+fn a_quoted_key_in_an_item_cannot_be_read() {
+    // The check finds the programs, the reason and the end of an item by their bare keys: a key in
+    // quotes, which TOML reads as the same key, would hide a new program from the check.
+    let widened = "programs = [\"paplay\", \"aplay\", \"curl\"]";
+    for (name, key) in [
+        ("quoted-in-place", "\"programs\""),
+        ("literal-in-place", "'programs'"),
+    ] {
+        let dir = repo_programs(name);
+        let text = PROGRAMS.replace(
+            "programs = [\"paplay\", \"aplay\"]",
+            &widened.replace("programs", key),
+        );
+        write(&dir, "tests/lists-baseline.toml", &text);
+        fails_with(
+            &check_with_body(&dir, ""),
+            "line 3 of tests/lists-baseline.toml: the check cannot read it",
+        );
+    }
+    let dir = repo_programs("quoted-moved");
+    let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs").replace(
+        "programs = [\"paplay\", \"aplay\"]",
+        &widened.replace("programs", "\"programs\""),
+    );
+    move_out(&dir, &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "line 3 of tests/lists-baseline.toml: the check cannot read it",
+    );
+}
+
+#[test]
+fn a_nested_table_in_an_item_cannot_be_read() {
+    // The check takes the first field of each key on the line: a table inside the item, before
+    // the field of the item, would hide its programs from the check.
+    let line = "programs = [\"paplay\", \"aplay\"]";
+    let wider = "programs = [\"paplay\", \"aplay\", \"curl\"]";
+    for (name, nested) in [
+        ("nested-table", format!("x = {{ {line} }}, {wider}")),
+        ("nested-array", format!("x = [{{ {line} }}], {wider}")),
+    ] {
+        let dir = repo_programs(name);
+        write(
+            &dir,
+            "tests/lists-baseline.toml",
+            &PROGRAMS.replace(line, &nested),
+        );
+        fails_with(
+            &check_with_body(&dir, ""),
+            "line 3 of tests/lists-baseline.toml: the check cannot read it",
+        );
+    }
+    let dir = repo_programs("nested-moved");
+    let moved = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace(line, &format!("x = {{ {line} }}, {wider}"));
+    move_out(&dir, &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "line 3 of tests/lists-baseline.toml: the check cannot read it",
+    );
+}
+
+#[test]
+fn a_program_by_its_path_that_the_base_holds_needs_no_line_again() {
+    // AGENTS.md, Code: tests/governance/external_programs.rs takes a program by its path too; an
+    // item of the base that names one passes unchanged, and only a new path needs the line.
+    let open = PROGRAMS.replace("[\"paplay\", \"aplay\"]", "[\"/usr/bin/open\"]");
+    let dir = repo_with(
+        "path-held",
+        &[
+            ("tests/lists-baseline.toml", &open),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    write(&dir, "src/a/other.rs", "fn other() {}\n");
+    passes(&check_with_body(&dir, ""));
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &open.replace("\"/usr/bin/open\"]", "\"/usr/bin/open\", \"/usr/bin/x\"]"),
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs [\"/usr/bin/open\", \"/usr/bin/x\"]",
+    );
+}
+
+#[test]
+fn a_program_with_a_blank_a_quote_or_a_comma_in_its_name_is_new() {
+    // AGENTS.md, Code: each program is one string of the list; a name that differs from the names
+    // of the base only in a blank, a quote or a comma, or an empty name, is a new program, which
+    // the user approves.
+    let named = "external_programs.src/a/out.rs of tests/lists-baseline.toml has the programs";
+    for (name, programs) in [
+        ("name-blank", "[\"paplay\", \"pa play\"]"),
+        ("name-quote", "[\"paplay\", \"pa'play\"]"),
+        ("name-escape", "[\"paplay\", \"pa\\\"play\"]"),
+        ("name-comma", "[\"paplay,aplay\"]"),
+        ("name-empty", "[\"paplay\", \"\"]"),
+    ] {
+        let dir = repo_programs(name);
+        write(
+            &dir,
+            "tests/lists-baseline.toml",
+            &PROGRAMS.replace("[\"paplay\", \"aplay\"]", programs),
+        );
+        fails_with(&check_with_body(&dir, ""), named);
+    }
+    let dir = repo_programs("name-moved");
+    let moved = PROGRAMS
+        .replace("src/a/out.rs", "src/b/out.rs")
+        .replace("[\"paplay\", \"aplay\"]", "[\"pa play\"]");
+    move_out(&dir, &moved);
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_file_of_external_programs_keeps_its_item_with_the_same_or_fewer_programs() {
+    // AGENTS.md, Auto approve and Code: the programs are a set; a move that names them in another
+    // order or with other quotes, or that names fewer, starts no program that the user did not
+    // approve.
+    let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs");
+    let follows = "external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs";
+    for (name, programs) in [
+        ("moved-reordered", "[\"aplay\", 'paplay']"),
+        ("moved-narrower", "[\"paplay\"]"),
+    ] {
+        let dir = repo_programs(name);
+        move_out(&dir, &moved.replace("[\"paplay\", \"aplay\"]", programs));
+        let out = check_with_body(&dir, "");
+        passes(&out);
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(text.contains(follows), "{name}: {text}");
+    }
+}
+
+#[test]
+fn a_moved_file_of_external_programs_with_another_reason_needs_its_approval() {
+    // AGENTS.md, Auto approve: only the key follows the file; another reason is a change of the
+    // item, which the user approves.
+    let dir = repo_programs("moved-reason");
+    let moved = PROGRAMS.replace("src/a/out.rs", "src/b/out.rs");
+    move_out(&dir, &moved.replace("the sound", "the sound and more"));
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}
+
+#[test]
+fn a_moved_file_of_own_writes_needs_its_approval() {
+    // AGENTS.md, Auto approve: the rule covers [external_programs] only; a moved file of another
+    // list is a new exception of #229.
+    let list = "# The lists.\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "moved-own-writes",
+        &[
+            ("tests/lists-baseline.toml", list),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    move_out(&dir, &list.replace("src/a/out.rs", "src/b/out.rs"));
+    fails_with(
+        &check_with_body(&dir, ""),
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    // The file is in both lists, with no program named and the same reason and end: only the
+    // table of the item tells the two moves apart.
+    let both = "# The lists.\n[external_programs]\n\"src/a/out.rs\" = { programs = [], reason = \"the sound\", by_design = \"2026-11-20\" }\n\n[own_writes]\n\"src/a/out.rs\" = { reason = \"the sound\", by_design = \"2026-11-20\" }\n";
+    let dir = repo_with(
+        "moved-both-lists",
+        &[
+            ("tests/lists-baseline.toml", both),
+            ("src/a/out.rs", OUT),
+            ("tests/governance/exceptions.rs", "// #229\n"),
+        ],
+    );
+    move_out(&dir, &both.replace("src/a/out.rs", "src/b/out.rs"));
+    let out = check_with_body(&dir, "");
+    fails_with(
+        &out,
+        "own_writes.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("external_programs.src/b/out.rs of tests/lists-baseline.toml follows the move of src/a/out.rs"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_moved_file_that_git_sees_less_than_90_percent_alike_needs_its_approval() {
+    // AGENTS.md, Auto approve: a move keeps the file; git sees a rename at 90% of the file alike,
+    // and a file that changed more with its move is a new file.
+    let dir = repo_programs("moved-rewritten");
+    fs::create_dir_all(dir.join("src/b")).unwrap();
+    git(&dir, &["mv", "src/a/out.rs", "src/b/out.rs"]);
+    write(
+        &dir,
+        "src/b/out.rs",
+        &OUT.replace(
+            "let a = 1;\n    let b = 2;\n    let c = a + b;",
+            "let d = 4;\n    let e = 5;\n    let f = d * e;",
+        ),
+    );
+    write(
+        &dir,
+        "tests/lists-baseline.toml",
+        &PROGRAMS.replace("src/a/out.rs", "src/b/out.rs"),
+    );
+    commit(&dir, "move and rewrite");
+    let base = git(&dir, &["rev-list", "--max-parents=0", "HEAD"]);
+    let status = git(
+        &dir,
+        &["diff", "-M", "--name-status", &base, "HEAD", "--", "src"],
+    );
+    assert!(
+        status.starts_with('R'),
+        "git sees the rename at its default of 50%: {status}"
+    );
+    fails_with(
+        &check_with_body(&dir, ""),
+        "external_programs.src/b/out.rs of tests/lists-baseline.toml is a named exception that the base does not have",
+    );
+}

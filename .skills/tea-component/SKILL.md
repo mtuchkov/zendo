@@ -181,7 +181,7 @@ other component (COMP-4); it names only the component, its children and `core::s
 
 1. Run `cargo nextest run --test governance the_numbers_of_the_graph`. A failure names each new
    item with its place and its fix: fix it in the code, and run again until no item is new.
-   A type that moves between two top modules of `src/` (into the core from `src/music`, say) can
+   A type that moves between two top modules of `src/` (into the core from `src/docs`, say) can
    show new items while the count of the key goes down: the modules that use the type now name
    its new home. Move the rest that uses it as well. Or, when no key goes up, keep the change:
    name each new item in the pull request, and create an issue for the move that stays (type,

@@ -1,7 +1,7 @@
 //! The command of the music, performed with the speaker (LOFI-3, LOFI-4, LOFI-13).
 use super::music;
 use crate::core::music::{Cmd, Output};
-use crate::music::{Speaker, follow, synth::Synth};
+use crate::runtime::music::{Speaker, follow, synth::Synth};
 use std::sync::{Arc, Mutex};
 
 // LOFI-4, LOFI-13: the runtime gives what the model asked to the speaker, and the audio thread

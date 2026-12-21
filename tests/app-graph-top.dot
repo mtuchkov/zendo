@@ -61,7 +61,6 @@ digraph app_top {
   "lsp" [label="lsp"];
   "main" [label="main"];
   "mcp" [label="mcp"];
-  "music" [label="music"];
   "procs" [label="procs"];
   "repo" [label="repo"];
   "responsiveness" [label="responsiveness"];
@@ -285,7 +284,6 @@ digraph app_top {
   "runtime" -> "docs" [label="22"];
   "runtime" -> "keys" [label="1"];
   "runtime" -> "lsp" [label="4"];
-  "runtime" -> "music" [label="3"];
   "runtime" -> "procs" [label="2"];
   "runtime" -> "repo" [label="3"];
   "runtime" -> "session" [label="2"];
@@ -303,9 +301,8 @@ digraph app_top {
   "setup" -> "docs" [label="6"];
   "setup" -> "keys" [label="6"];
   "setup" -> "lsp" [label="5"];
-  "setup" -> "music" [label="1"];
   "setup" -> "repo" [label="6"];
-  "setup" -> "runtime" [label="1"];
+  "setup" -> "runtime" [label="2"];
   "setup" -> "text" [label="9"];
   "telemetry" -> "core/shared" [label="3"];
   "telemetry" -> "setup" [label="1"];
