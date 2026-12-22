@@ -22,13 +22,23 @@ impl Annotation {
     /// The annotation of a source with the rows `rows` above the line `line`, and the message
     /// `click` of a click on it (DOC-23).
     pub fn new(line: usize, rows: Vec<Row>, click: u64) -> Self {
-        Annotation { line, rows, click: Some(click), reserved: false }
+        Annotation {
+            line,
+            rows,
+            click: Some(click),
+            reserved: false,
+        }
     }
 
     /// The place of `size` rows above the line `line` that the structure knows: its rows are
     /// there, empty, until its content comes (DOC-20).
     fn place(line: usize, size: usize) -> Self {
-        Annotation { line, rows: vec![Row::default(); size], click: None, reserved: true }
+        Annotation {
+            line,
+            rows: vec![Row::default(); size],
+            click: None,
+            reserved: true,
+        }
     }
 
     /// The annotation at the line of `new` after `new` came, from `old` there before, and the rows
@@ -41,7 +51,10 @@ impl Annotation {
             Some(old) if new.reserved => return (Some(old), None),
             Some(old) if old.reserved => {
                 new.rows.resize(size, Row::default());
-                Some(Annotation { reserved: true, ..new })
+                Some(Annotation {
+                    reserved: true,
+                    ..new
+                })
             }
             None if new.rows.is_empty() => return (None, None),
             _ => Some(new).filter(|n| !n.rows.is_empty()),
@@ -63,7 +76,11 @@ pub(super) struct Notes {
 
 impl Default for Notes {
     fn default() -> Self {
-        Notes { all: Vec::new(), on: true, changed: (usize::MAX, Vec::new()) }
+        Notes {
+            all: Vec::new(),
+            on: true,
+            changed: (usize::MAX, Vec::new()),
+        }
     }
 }
 
@@ -112,7 +129,8 @@ impl Notes {
         let mut changed = Vec::new();
         for n in new {
             let line = n.line;
-            self.all.extend(iter::from_fn(|| old.next_if(|o| o.line < line)));
+            self.all
+                .extend(iter::from_fn(|| old.next_if(|o| o.line < line)));
             let (a, gained) = Annotation::settle(old.next_if(|o| o.line == line), n);
             self.all.extend(a);
             changed.extend(gained.map(|g| (line, g)));
@@ -151,10 +169,13 @@ impl Kept {
 
     /// Whether each row of the blocks `blocks` is a row of an annotation.
     pub fn note_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
-        self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(|(b, (line, _, _))| {
-            let above = self.notes_of(line, b.src.len());
-            iter::repeat_n(true, above).chain(iter::repeat_n(false, b.height()))
-        })
+        self.blocks[blocks.clone()]
+            .iter()
+            .zip(self.offsets.range(blocks))
+            .flat_map(|(b, (line, _, _))| {
+                let above = self.notes_of(line, b.src.len());
+                iter::repeat_n(true, above).chain(iter::repeat_n(false, b.height()))
+            })
     }
 
     /// The answer of a source: its annotations take the places of their lines, the last one of a
@@ -170,7 +191,13 @@ impl Kept {
     /// The places `places` of the structure, a source line and its rows, are there at once, empty,
     /// where no annotation is yet; a place of no rows is none (DOC-20). As `annotate`.
     pub fn reserve(&mut self, places: &[(usize, usize)]) -> Vec<(usize, isize)> {
-        self.put(places.iter().filter(|(_, size)| *size > 0).map(|&(line, size)| Annotation::place(line, size)).collect())
+        self.put(
+            places
+                .iter()
+                .filter(|(_, size)| *size > 0)
+                .map(|&(line, size)| Annotation::place(line, size))
+                .collect(),
+        )
     }
 
     fn put(&mut self, mut new: Vec<Annotation>) -> Vec<(usize, isize)> {
@@ -181,7 +208,11 @@ impl Kept {
         new.retain(|n| n.line < self.src.len());
         let on = isize::from(self.notes.on);
         let changed = self.notes.put(new);
-        let blocks = self.by_block(changed.into_iter().map(|(line, gained)| (line, gained * on)));
+        let blocks = self.by_block(
+            changed
+                .into_iter()
+                .map(|(line, gained)| (line, gained * on)),
+        );
         self.restack(&blocks)
     }
 
@@ -205,7 +236,12 @@ impl Kept {
         }
         self.notes.on = on;
         let sign = if on { 1 } else { -1 };
-        let blocks = self.by_block(self.notes.all.iter().map(|n| (n.line, n.rows.len() as isize * sign)));
+        let blocks = self.by_block(
+            self.notes
+                .all
+                .iter()
+                .map(|n| (n.line, n.rows.len() as isize * sign)),
+        );
         self.restack(&blocks);
     }
 
@@ -214,22 +250,42 @@ impl Kept {
     /// first to the last of them are the change of the rows (`Remade`). The old first text row of
     /// each block that gained or lost rows, and its rows.
     fn restack(&mut self, blocks: &[(usize, isize)]) -> Vec<(usize, isize)> {
-        let (Some(&(first, _)), Some(&(last, _))) = (blocks.first(), blocks.last()) else { return Vec::new() };
+        let (Some(&(first, _)), Some(&(last, _))) = (blocks.first(), blocks.last()) else {
+            return Vec::new();
+        };
         // The rows of the annotations of a block before: the rows now, less the rows gained.
         let text_row = |&(i, gained): &(usize, isize)| {
             let (line, row, _) = self.offsets.get(i);
-            (row + self.notes_of(line, self.blocks[i].src.len()).saturating_add_signed(-gained), gained)
+            (
+                row + self
+                    .notes_of(line, self.blocks[i].src.len())
+                    .saturating_add_signed(-gained),
+                gained,
+            )
         };
-        let shifts = blocks.iter().filter(|(_, gained)| *gained != 0).map(text_row).collect();
+        let shifts = blocks
+            .iter()
+            .filter(|(_, gained)| *gained != 0)
+            .map(text_row)
+            .collect();
         let mut sum = 0;
         for (k, &(i, gained)) in blocks.iter().enumerate() {
             sum += gained;
-            let end = blocks.get(k + 1).map_or(self.offsets.len(), |&(next, _)| next + 1);
+            let end = blocks
+                .get(k + 1)
+                .map_or(self.offsets.len(), |&(next, _)| next + 1);
             self.offsets.add_rows(i + 1..end, sum);
         }
         self.changed = first;
         let r = self.pass.remade;
-        self.remade_now(Remade { number: r.number + 1, from: first, to: last + 1 }, self.blocks.len());
+        self.remade_now(
+            Remade {
+                number: r.number + 1,
+                from: first,
+                to: last + 1,
+            },
+            self.blocks.len(),
+        );
         self.notes.changed = (r.number + 1, blocks.to_vec());
         shifts
     }
@@ -258,12 +314,16 @@ impl Kept {
         let narrowed = change.narrowed(&self.src, lines);
         let (same, old_end, new_end) = (narrowed.same(), narrowed.old_end, narrowed.new_end);
         let all = &mut self.notes.all;
-        let inside = all.partition_point(|n| n.line < same)..all.partition_point(|n| n.line < old_end);
+        let inside =
+            all.partition_point(|n| n.line < same)..all.partition_point(|n| n.line < old_end);
         let from = inside.start;
         let moved: Vec<Annotation> = match inside.is_empty() {
             true => Vec::new(),
             false => {
-                let (old, new) = (&self.src[same..old_end], &lines[same - change.same()..new_end - change.same()]);
+                let (old, new) = (
+                    &self.src[same..old_end],
+                    &lines[same - change.same()..new_end - change.same()],
+                );
                 let to = super::change::follow_all(old, new);
                 let follow = |mut n: Annotation| {
                     n.line = same + to[n.line - same]?;
@@ -274,7 +334,9 @@ impl Kept {
                 moved
             }
         };
-        all[from..].iter_mut().for_each(|n| n.line = n.line - old_end + new_end);
+        all[from..]
+            .iter_mut()
+            .for_each(|n| n.line = n.line - old_end + new_end);
         all.splice(from..from, moved);
     }
 

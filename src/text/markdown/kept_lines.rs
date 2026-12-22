@@ -27,12 +27,20 @@ impl Block {
     /// The rows of the block: a block that is not rendered has a row for each source line, and
     /// keeps no row of its own (DOC-17, DOC-26).
     pub(super) fn height(&self) -> usize {
-        if self.raw { self.src.len() } else { self.text.len() }
+        if self.raw {
+            self.src.len()
+        } else {
+            self.text.len()
+        }
     }
 
     /// Its source lines: its copy, else the lines of the source `src` from the line `line`, where
     /// the block is; none when the source has no such lines.
-    pub(super) fn lines<'a>(&'a self, src: &'a [(String, Mark)], line: usize) -> &'a [(String, Mark)] {
+    pub(super) fn lines<'a>(
+        &'a self,
+        src: &'a [(String, Mark)],
+        line: usize,
+    ) -> &'a [(String, Mark)] {
         match &self.src {
             Lines::Own(lines) => lines,
             Lines::At(n) => src.get(line..line + n).unwrap_or_default(),
@@ -51,8 +59,16 @@ impl Kept {
     /// Whether the old line before the change `c` and the old line after it are the lines of
     /// `lines` at their places: a change that an editor names leaves out no changed line next to it.
     pub(super) fn edges_same(&self, c: &Change, lines: &[String]) -> bool {
-        let before = c.same().checked_sub(1).is_none_or(|i| self.src[i].0 == lines[i]);
-        before && self.src.get(c.old_end).zip(lines.get(c.new_end)).is_none_or(|((a, _), b)| a == b)
+        let before = c
+            .same()
+            .checked_sub(1)
+            .is_none_or(|i| self.src[i].0 == lines[i]);
+        before
+            && self
+                .src
+                .get(c.old_end)
+                .zip(lines.get(c.new_end))
+                .is_none_or(|((a, _), b)| a == b)
     }
 
     /// Before the change `change` replaces the lines of the source: each block with a line in it,
@@ -60,10 +76,17 @@ impl Kept {
     /// The blocks that keep a copy.
     pub(super) fn own_changed(&mut self, change: &Change) -> Range<usize> {
         let (first, end) = (change.same().saturating_sub(1), change.old_end + 1);
-        let from = self.offsets.search(1..self.offsets.len(), |(line, _, _)| *line <= first);
+        let from = self
+            .offsets
+            .search(1..self.offsets.len(), |(line, _, _)| *line <= first);
         let (blocks, src) = (&mut self.blocks, &self.src);
         let mut owned = from..from;
-        for (b, (line, _, _)) in blocks.iter_mut().zip(self.offsets.range(0..self.offsets.len())).skip(from).take_while(|(_, (line, _, _))| *line < end) {
+        for (b, (line, _, _)) in blocks
+            .iter_mut()
+            .zip(self.offsets.range(0..self.offsets.len()))
+            .skip(from)
+            .take_while(|(_, (line, _, _))| *line < end)
+        {
             b.own(src, line);
             owned.end += 1;
         }
@@ -76,7 +99,13 @@ impl Kept {
     pub(super) fn share_owned(&self, blocks: &mut [Block]) {
         let p = &self.pass;
         let tail = p.count.saturating_sub(p.tail);
-        let now = |j: usize| if j < p.dirty { Some(j) } else { (j >= tail).then(|| j + blocks.len() - p.count) };
+        let now = |j: usize| {
+            if j < p.dirty {
+                Some(j)
+            } else {
+                (j >= tail).then(|| j + blocks.len() - p.count)
+            }
+        };
         let owned: Vec<usize> = p.owned.clone().filter_map(now).collect();
         for i in owned {
             if let Some(b) = blocks.get_mut(i) {

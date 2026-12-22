@@ -2,11 +2,11 @@
 use super::{Annotation, Kept, Mark, Row};
 use crate::text::ink::Ink;
 use crate::text::markdown;
-use proptest::{collection, prelude, sample, strategy};
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
-use std::{env, iter};
+use proptest::{collection, prelude, sample, strategy};
 use std::collections::BTreeSet;
+use std::{env, iter};
 
 /// A code file of `n` lines, each a block (DOC-8), at a width where no line wraps.
 fn code(n: usize) -> Kept {
@@ -16,17 +16,32 @@ fn code(n: usize) -> Kept {
 }
 
 fn lines(n: usize, first: &str) -> Vec<(String, Mark)> {
-    iter::once(first.to_string()).filter(|l| !l.is_empty()).chain((0..n).map(|i| format!("line {i}"))).map(|l| (l, Mark::None)).collect()
+    iter::once(first.to_string())
+        .filter(|l| !l.is_empty())
+        .chain((0..n).map(|i| format!("line {i}")))
+        .map(|l| (l, Mark::None))
+        .collect()
 }
 
 fn note(line: usize, texts: &[&str], click: u64) -> Annotation {
-    Annotation::new(line, texts.iter().map(|t| Row::whole(t, Ink::default())).collect(), click)
+    Annotation::new(
+        line,
+        texts
+            .iter()
+            .map(|t| Row::whole(t, Ink::default()))
+            .collect(),
+        click,
+    )
 }
 
 /// A new document of the text `src` at `width`, of the kind of `k`, with the annotations of `k`
 /// put in at once: the oracle of the rows of `k` (D28-1, D28-2).
 fn fresh(k: &Kept, src: &[(String, Mark)], width: usize) -> Kept {
-    let mut f = if k.is_code() { Kept::code("rs") } else { Kept::new(true) };
+    let mut f = if k.is_code() {
+        Kept::code("rs")
+    } else {
+        Kept::new(true)
+    };
     f.update(src, width, None);
     f.annotate(k.annotations().to_vec());
     f
@@ -35,8 +50,15 @@ fn fresh(k: &Kept, src: &[(String, Mark)], width: usize) -> Kept {
 /// The rows, the text, the totals and the row of each line of `k` are the ones of `fresh`.
 fn same_as_fresh(k: &Kept, src: &[(String, Mark)], width: usize) -> Result<(), String> {
     let f = fresh(k, src, width);
-    let (a, b) = ((k.rows(), k.text(), k.totals()), (f.rows(), f.text(), f.totals()));
-    if a == b { Ok(()) } else { Err(format!("{a:?}\n!= {b:?}")) }
+    let (a, b) = (
+        (k.rows(), k.text(), k.totals()),
+        (f.rows(), f.text(), f.totals()),
+    );
+    if a == b {
+        Ok(())
+    } else {
+        Err(format!("{a:?}\n!= {b:?}"))
+    }
 }
 
 // DOC-19: the rows of an annotation are the first rows of the block of its line: the totals, the
@@ -45,24 +67,57 @@ fn same_as_fresh(k: &Kept, src: &[(String, Mark)], width: usize) -> Result<(), S
 #[test]
 fn an_annotation_has_rows_of_its_block() {
     let mut k = code(10);
-    let shifts = k.annotate(vec![note(4, &["by Ann", "2 days ago"], 7), note(1, &["by Bob"], 8)]);
-    assert_eq!(shifts, [(1, 1), (4, 2)], "the rows of before after which the rows move, and by how many");
+    let shifts = k.annotate(vec![
+        note(4, &["by Ann", "2 days ago"], 7),
+        note(1, &["by Bob"], 8),
+    ]);
+    assert_eq!(
+        shifts,
+        [(1, 1), (4, 2)],
+        "the rows of before after which the rows move, and by how many"
+    );
     assert_eq!(k.totals().0, 13);
     let text = k.text();
-    assert_eq!(&text[..7], ["line 0", "by Bob", "line 1", "line 2", "line 3", "by Ann", "2 days ago"]);
-    assert_eq!(k.rows(), [0, 2, 3, 4, 7, 8, 9, 10, 11, 12], "the row of each source line goes over the annotations");
+    assert_eq!(
+        &text[..7],
+        [
+            "line 0",
+            "by Bob",
+            "line 1",
+            "line 2",
+            "line 3",
+            "by Ann",
+            "2 days ago"
+        ]
+    );
+    assert_eq!(
+        k.rows(),
+        [0, 2, 3, 4, 7, 8, 9, 10, 11, 12],
+        "the row of each source line goes over the annotations"
+    );
     let marks: Vec<bool> = k.note_rows_in(0..k.block_count()).collect();
     assert_eq!(marks.iter().filter(|m| **m).count(), 3);
     assert!(marks[1] && marks[5] && marks[6] && !marks[7]);
     let v = k.view(4).expect("the block of line 4");
     assert_eq!((v.row, v.above, v.rows), (5, 2, 3));
-    assert_eq!(v.row_texts(1..3).collect::<Vec<_>>(), ["2 days ago", "line 4"]);
+    assert_eq!(
+        v.row_texts(1..3).collect::<Vec<_>>(),
+        ["2 days ago", "line 4"]
+    );
     assert_eq!(k.annotation_at(6).map(|a| a.click), Some(Some(7)));
     assert_eq!(k.annotation_at(7), None, "a row of text");
     assert_eq!(k.place_of_row(7), Some((4, 0)));
     assert_eq!(k.row_of_place((4, 0)), Some(7));
-    assert_eq!(k.row_of_place((4, -2)), Some(5), "a place above the line, on its annotation");
-    assert_eq!(k.row_of_line(4), 7, "the row of a line is under its annotation (D28-10)");
+    assert_eq!(
+        k.row_of_place((4, -2)),
+        Some(5),
+        "a place above the line, on its annotation"
+    );
+    assert_eq!(
+        k.row_of_line(4),
+        7,
+        "the row of a line is under its annotation (D28-10)"
+    );
 }
 
 // DOC-19 (D28-14): the rows of one block with one search of its annotations are its rows as each
@@ -71,14 +126,33 @@ fn an_annotation_has_rows_of_its_block() {
 fn the_rows_of_a_block_are_the_rows_of_its_columns() {
     let mut k = Kept::new(true);
     k.update(&paragraphs(6), 8, None);
-    k.annotate(vec![note(2, &["by Ann", "2 days ago"], 7), note(6, &["by Bob"], 8)]);
+    k.annotate(vec![
+        note(2, &["by Ann", "2 days ago"], 7),
+        note(6, &["by Bob"], 8),
+    ]);
     for i in 0..k.block_count() {
         let (text, code, note, rows) = k.block_rows(i);
         let one = i..i + 1;
-        assert_eq!(text.collect::<Vec<_>>(), k.text_rows_in(one.clone()).collect::<Vec<_>>(), "the text of block {i}");
-        assert_eq!(code.collect::<Vec<_>>(), k.code_rows_in(one.clone()).collect::<Vec<_>>(), "the code rows of block {i}");
-        assert_eq!(note.collect::<Vec<_>>(), k.note_rows_in(one.clone()).collect::<Vec<_>>(), "the annotation rows of block {i}");
-        assert_eq!(rows.collect::<Vec<_>>(), k.rows_in(one).collect::<Vec<_>>(), "the rows of the lines of block {i}");
+        assert_eq!(
+            text.collect::<Vec<_>>(),
+            k.text_rows_in(one.clone()).collect::<Vec<_>>(),
+            "the text of block {i}"
+        );
+        assert_eq!(
+            code.collect::<Vec<_>>(),
+            k.code_rows_in(one.clone()).collect::<Vec<_>>(),
+            "the code rows of block {i}"
+        );
+        assert_eq!(
+            note.collect::<Vec<_>>(),
+            k.note_rows_in(one.clone()).collect::<Vec<_>>(),
+            "the annotation rows of block {i}"
+        );
+        assert_eq!(
+            rows.collect::<Vec<_>>(),
+            k.rows_in(one).collect::<Vec<_>>(),
+            "the rows of the lines of block {i}"
+        );
     }
 }
 
@@ -114,8 +188,16 @@ fn write_mode_hides_the_annotations() {
 fn an_answer_in_write_mode_moves_no_row() {
     let mut k = code(10);
     k.show_annotations(false);
-    assert!(k.annotate(vec![note(4, &["by Ann", "2 days ago"], 7)]).is_empty(), "no row moves");
-    assert_eq!((k.totals().0, k.rows()[5]), (10, 5), "the rows of the text only");
+    assert!(
+        k.annotate(vec![note(4, &["by Ann", "2 days ago"], 7)])
+            .is_empty(),
+        "no row moves"
+    );
+    assert_eq!(
+        (k.totals().0, k.rows()[5]),
+        (10, 5),
+        "the rows of the text only"
+    );
     k.show_annotations(true);
     assert_eq!((k.totals().0, k.rows()[5]), (12, 7));
     assert_eq!(k.text()[4], "by Ann");
@@ -127,10 +209,27 @@ fn an_answer_in_write_mode_moves_no_row() {
 fn an_ask_keeps_a_filled_place() {
     let mut k = code(10);
     k.reserve(&[(4, 2)]);
-    k.annotate(vec![note(4, &["by Ann", "2 days ago"], 7), note(6, &["by Bob"], 8)]);
+    k.annotate(vec![
+        note(4, &["by Ann", "2 days ago"], 7),
+        note(6, &["by Bob"], 8),
+    ]);
     assert!(k.reserve(&[(4, 2), (6, 3)]).is_empty(), "no row moves");
-    assert_eq!(&k.text()[4..10], ["by Ann", "2 days ago", "line 4", "line 5", "by Bob", "line 6"]);
-    assert_eq!(k.annotation_at(8).map(|a| a.click), Some(Some(8)), "the annotation keeps its message");
+    assert_eq!(
+        &k.text()[4..10],
+        [
+            "by Ann",
+            "2 days ago",
+            "line 4",
+            "line 5",
+            "by Bob",
+            "line 6"
+        ]
+    );
+    assert_eq!(
+        k.annotation_at(8).map(|a| a.click),
+        Some(Some(8)),
+        "the annotation keeps its message"
+    );
 }
 
 // DOC-19, DOC-21: an annotation in a note is above the block of its line, and new content of the
@@ -138,19 +237,33 @@ fn an_ask_keeps_a_filled_place() {
 #[test]
 fn an_annotation_of_a_note_is_above_its_block() {
     let mut k = Kept::new(true);
-    k.update(&markdown::plain("# A\n\nfirst line\nsecond line\n\nnext\n"), 40, None);
+    k.update(
+        &markdown::plain("# A\n\nfirst line\nsecond line\n\nnext\n"),
+        40,
+        None,
+    );
     let before = k.rows();
     k.annotate(vec![note(3, &[""], 0)]);
     let reserved = k.rows();
-    assert_eq!(reserved[2], before[2] + 1, "the paragraph moves under the annotation of its second line");
+    assert_eq!(
+        reserved[2],
+        before[2] + 1,
+        "the paragraph moves under the annotation of its second line"
+    );
     let shifts = k.annotate(vec![note(3, &["by Ann"], 1)]);
     assert!(shifts.is_empty(), "the same size moves no row");
     assert_eq!(k.rows(), reserved);
     assert!(k.text().contains(&"by Ann".to_string()));
     k.annotate(vec![note(2, &["by Bob"], 2), note(3, &["by Ann"], 1)]);
     let first = k.rows()[2] - 2;
-    let clicks: Vec<Option<u64>> = (first..first + 3).map(|row| k.annotation_at(row).and_then(|a| a.click)).collect();
-    assert_eq!(clicks, [Some(2), Some(1), None], "two annotations of one block, in the order of their lines");
+    let clicks: Vec<Option<u64>> = (first..first + 3)
+        .map(|row| k.annotation_at(row).and_then(|a| a.click))
+        .collect();
+    assert_eq!(
+        clicks,
+        [Some(2), Some(1), None],
+        "two annotations of one block, in the order of their lines"
+    );
 }
 
 // DOC-10, DOC-19: the walk of an edit counts the rows of the annotations up to its limit: it
@@ -165,7 +278,10 @@ fn an_edit_renders_up_to_the_rows_with_the_annotations() {
     // A fence that opens on the first line changes the state of each block after it.
     k.update(&markdown::plain(&format!("```\n{text}")), 40, Some(40));
     let rendered = k.renders() - before;
-    assert!(rendered <= 8, "the blocks of 40 rows, ten rows each with their blank line: {rendered}");
+    assert!(
+        rendered <= 8,
+        "the blocks of 40 rows, ten rows each with their blank line: {rendered}"
+    );
 }
 
 // DOC-2, DOC-19 (D28-1, D28-6): a delete of the line of an annotation takes the annotation away
@@ -178,11 +294,18 @@ fn a_delete_of_an_annotated_line_takes_its_annotation_away() {
     let mut src = lines(10, "");
     src.remove(4);
     k.update(&src, 40, None);
-    assert_eq!(k.rows(), [0, 1, 2, 3, 4, 5, 6, 7, 9], "only the annotation of the last line stays");
+    assert_eq!(
+        k.rows(),
+        [0, 1, 2, 3, 4, 5, 6, 7, 9],
+        "only the annotation of the last line stays"
+    );
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
     src.pop();
     k.update(&src, 40, None);
-    assert!(k.annotations().is_empty(), "the annotation of the last line went with it");
+    assert!(
+        k.annotations().is_empty(),
+        "the annotation of the last line went with it"
+    );
     let mut k = Kept::new(true);
     let note_src = |text: &str| markdown::plain(text);
     k.update(&note_src("a\n\nb\n\nc\n\nd\n"), 40, None);
@@ -201,7 +324,10 @@ fn an_edit_of_an_annotated_line_keeps_its_annotation() {
     let mut src = lines(10, "");
     src[4].0 = "an edited line".into();
     k.update(&src, 40, None);
-    assert_eq!(k.annotations().iter().map(|a| a.line).collect::<Vec<_>>(), [4]);
+    assert_eq!(
+        k.annotations().iter().map(|a| a.line).collect::<Vec<_>>(),
+        [4]
+    );
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
 }
 
@@ -212,11 +338,18 @@ fn an_annotation_that_was_not_reserved_takes_the_size_of_its_content() {
     let mut k = code(10);
     k.annotate(vec![note(4, &["by Ann"], 7)]);
     let shifts = k.annotate(vec![note(4, &["by Ann", "and Bob"], 7)]);
-    assert_eq!(shifts, [(5, 1)], "the old first text row of the block, under the old annotation, and the row it gained (D28-8)");
+    assert_eq!(
+        shifts,
+        [(5, 1)],
+        "the old first text row of the block, under the old annotation, and the row it gained (D28-8)"
+    );
     assert_eq!(&k.text()[4..7], ["by Ann", "and Bob", "line 4"]);
     let shifts = k.annotate(vec![note(4, &[], 7)]);
     assert_eq!(shifts, [(6, -2)]);
-    assert!(k.annotations().is_empty(), "an answer with no rows takes it away");
+    assert!(
+        k.annotations().is_empty(),
+        "an answer with no rows takes it away"
+    );
     assert_eq!(k.totals().0, 10);
 }
 
@@ -225,22 +358,48 @@ fn an_annotation_that_was_not_reserved_takes_the_size_of_its_content() {
 #[test]
 fn a_reserved_place_keeps_its_size() {
     let mut k = code(10);
-    assert_eq!(k.reserve(&[(4, 2), (6, 0)]), [(4, 2)], "a place of no rows reserves nothing");
-    assert_eq!(k.annotation_at(4).map(|a| a.click), Some(None), "no message before the answer");
-    assert!(k.reserve(&[(4, 3)]).is_empty(), "a place that is there keeps its size");
-    assert!(k.annotate(vec![note(4, &["a", "b", "c"], 1)]).is_empty(), "the answer moves no row");
+    assert_eq!(
+        k.reserve(&[(4, 2), (6, 0)]),
+        [(4, 2)],
+        "a place of no rows reserves nothing"
+    );
+    assert_eq!(
+        k.annotation_at(4).map(|a| a.click),
+        Some(None),
+        "no message before the answer"
+    );
+    assert!(
+        k.reserve(&[(4, 3)]).is_empty(),
+        "a place that is there keeps its size"
+    );
+    assert!(
+        k.annotate(vec![note(4, &["a", "b", "c"], 1)]).is_empty(),
+        "the answer moves no row"
+    );
     assert_eq!(&k.text()[4..7], ["a", "b", "line 4"]);
     assert_eq!(k.annotation_at(4).map(|a| a.click), Some(Some(1)));
     assert!(k.annotate(vec![note(4, &[], 2)]).is_empty());
-    assert_eq!((k.totals().0, k.text()[4].as_str()), (12, ""), "the place stays, empty");
+    assert_eq!(
+        (k.totals().0, k.text()[4].as_str()),
+        (12, ""),
+        "the place stays, empty"
+    );
 }
 
 // DOC-19: an answer with two annotations of one line keeps the last one.
 #[test]
 fn an_answer_keeps_the_last_annotation_of_a_line() {
     let mut k = code(10);
-    k.annotate(vec![note(4, &["one"], 1), note(4, &["two", "rows"], 2), note(40, &["after the end"], 3)]);
-    assert_eq!(k.annotations().len(), 1, "one annotation for each line, none after the end");
+    k.annotate(vec![
+        note(4, &["one"], 1),
+        note(4, &["two", "rows"], 2),
+        note(40, &["after the end"], 3),
+    ]);
+    assert_eq!(
+        k.annotations().len(),
+        1,
+        "one annotation for each line, none after the end"
+    );
     assert_eq!(&k.text()[4..6], ["two", "rows"]);
 }
 
@@ -251,7 +410,10 @@ fn text_lines(texts: &[&str]) -> Vec<(String, Mark)> {
 
 /// The text of the line under each annotation of `k` in the lines `src`, with its click.
 fn noted_lines(k: &Kept, src: &[(String, Mark)]) -> Vec<(String, Option<u64>)> {
-    k.annotations().iter().map(|n| (src[n.line].0.clone(), n.click)).collect()
+    k.annotations()
+        .iter()
+        .map(|n| (src[n.line].0.clone(), n.click))
+        .collect()
 }
 
 // DOC-19 (D28-15): one update that changes two places, a line deleted at the top and a line
@@ -259,11 +421,18 @@ fn noted_lines(k: &Kept, src: &[(String, Mark)]) -> Vec<(String, Option<u64>)> {
 #[test]
 fn an_update_with_two_changes_moves_the_annotations_between_them() {
     let mut k = Kept::code("rs");
-    k.update(&text_lines(&["a", "b", "c", "d", "e", "f", "g", "h"]), 40, None);
+    k.update(
+        &text_lines(&["a", "b", "c", "d", "e", "f", "g", "h"]),
+        40,
+        None,
+    );
     k.annotate(vec![note(2, &["on c"], 3), note(6, &["on g"], 7)]);
     let src = text_lines(&["b", "c", "d", "e", "X", "f", "g", "h"]);
     k.update(&src, 40, None);
-    assert_eq!(noted_lines(&k, &src), [("c".to_string(), Some(3)), ("g".to_string(), Some(7))]);
+    assert_eq!(
+        noted_lines(&k, &src),
+        [("c".to_string(), Some(3)), ("g".to_string(), Some(7))]
+    );
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
 }
 
@@ -274,11 +443,20 @@ fn an_update_with_two_changes_moves_the_annotations_between_them() {
 fn only_a_line_that_is_there_once_takes_its_annotation_along() {
     let mut k = Kept::code("rs");
     k.update(&text_lines(&["a", "", "c", "", "e", "f", "g"]), 40, None);
-    k.annotate(vec![note(1, &["on the first empty line"], 1), note(2, &["on c"], 2), note(4, &["on e"], 4), note(5, &["on f"], 5)]);
+    k.annotate(vec![
+        note(1, &["on the first empty line"], 1),
+        note(2, &["on c"], 2),
+        note(4, &["on e"], 4),
+        note(5, &["on f"], 5),
+    ]);
     let src = text_lines(&["X", "a", "", "c", "", "Y", "g"]);
     k.update(&src, 40, None);
     let at: Vec<(usize, Option<u64>)> = k.annotations().iter().map(|n| (n.line, n.click)).collect();
-    assert_eq!(at, [(2, Some(1)), (3, Some(2)), (5, Some(4))], "f went with its line; e is the changed line Y");
+    assert_eq!(
+        at,
+        [(2, Some(1)), (3, Some(2)), (5, Some(4))],
+        "f went with its line; e is the changed line Y"
+    );
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
 }
 
@@ -291,7 +469,10 @@ fn the_lines_that_move_take_their_annotations() {
     k.annotate(vec![note(1, &["on b"], 1), note(3, &["on d"], 3)]);
     let src = text_lines(&["Z", "c", "d", "b", "e", "Y"]);
     k.update(&src, 40, None);
-    assert_eq!(noted_lines(&k, &src), [("d".to_string(), Some(3)), ("b".to_string(), Some(1))]);
+    assert_eq!(
+        noted_lines(&k, &src),
+        [("d".to_string(), Some(3)), ("b".to_string(), Some(1))]
+    );
     assert_eq!(same_as_fresh(&k, &src, 40), Ok(()));
 }
 
@@ -299,11 +480,21 @@ fn the_lines_that_move_take_their_annotations() {
 #[test]
 fn a_swap_keeps_each_annotation_over_its_line() {
     let mut k = Kept::code("rs");
-    k.update(&text_lines(&["a", "fn b() {", "c", "d", "e", "fn f() {", "g"]), 40, None);
+    k.update(
+        &text_lines(&["a", "fn b() {", "c", "d", "e", "fn f() {", "g"]),
+        40,
+        None,
+    );
     k.annotate(vec![note(1, &["Ann"], 1), note(5, &["Bob"], 5)]);
     let src = text_lines(&["a", "fn f() {", "c", "d", "e", "fn b() {", "g"]);
     k.update(&src, 40, None);
-    assert_eq!(noted_lines(&k, &src), [("fn f() {".to_string(), Some(5)), ("fn b() {".to_string(), Some(1))]);
+    assert_eq!(
+        noted_lines(&k, &src),
+        [
+            ("fn f() {".to_string(), Some(5)),
+            ("fn b() {".to_string(), Some(1))
+        ]
+    );
 }
 
 // DOC-19 (D28-18): an editor names a change wider than the lines that changed: the new lines of
@@ -311,13 +502,20 @@ fn a_swap_keeps_each_annotation_over_its_line() {
 #[test]
 fn a_named_change_reads_its_new_lines_at_the_narrowed_start() {
     let mut k = Kept::code("rs");
-    let old: Vec<String> = ["a", "b", "c", "d", "e", "f", "g", "h"].map(String::from).to_vec();
+    let old: Vec<String> = ["a", "b", "c", "d", "e", "f", "g", "h"]
+        .map(String::from)
+        .to_vec();
     k.update_lines(&old, None, 40, None);
     k.annotate(vec![note(3, &["on d"], 3), note(5, &["on f"], 5)]);
-    let new: Vec<String> = ["a", "b", "c", "X", "d", "e", "f", "Y", "g", "h"].map(String::from).to_vec();
+    let new: Vec<String> = ["a", "b", "c", "X", "d", "e", "f", "Y", "g", "h"]
+        .map(String::from)
+        .to_vec();
     k.update_lines(&new, Some((0, 0)), 40, None);
     let src: Vec<(String, Mark)> = new.iter().map(|l| (l.clone(), Mark::None)).collect();
-    assert_eq!(noted_lines(&k, &src), [("d".to_string(), Some(3)), ("f".to_string(), Some(5))]);
+    assert_eq!(
+        noted_lines(&k, &src),
+        [("d".to_string(), Some(3)), ("f".to_string(), Some(5))]
+    );
 }
 
 /// A step of the property test of the rows of `Kept`.
@@ -363,7 +561,11 @@ fn step(k: &mut Kept, src: &mut Vec<(String, Mark)>, e: &Edit) -> bool {
         }
         Edit::Annotate(i, n) => {
             let texts: Vec<String> = (0..n).map(|r| format!("note {r}")).collect();
-            k.annotate(vec![note(at(i, src.len()), &texts.iter().map(String::as_str).collect::<Vec<_>>(), 1)]);
+            k.annotate(vec![note(
+                at(i, src.len()),
+                &texts.iter().map(String::as_str).collect::<Vec<_>>(),
+                1,
+            )]);
             return false;
         }
         Edit::Reserve(i, n) => {
@@ -407,7 +609,11 @@ proptest::proptest! {
 
 /// A note of `n` paragraphs of one line, each a block with the blank line after it.
 fn paragraphs(n: usize) -> Vec<(String, Mark)> {
-    markdown::plain(&(0..n).map(|i| format!("paragraph {i}\n\n")).collect::<String>())
+    markdown::plain(
+        &(0..n)
+            .map(|i| format!("paragraph {i}\n\n"))
+            .collect::<String>(),
+    )
 }
 
 // DOC-19, DOC-25 (D28-2): the render of a window after a new width counts the rows of the
@@ -423,7 +629,10 @@ fn a_window_renders_up_to_the_rows_with_the_annotations() {
     k.extend(0..40);
     let rendered = k.renders() - before;
     assert!(k.current_in(0..40), "the window is current");
-    assert!(rendered <= 6, "the blocks of 40 rows, ten rows each with their blank line: {rendered}");
+    assert!(
+        rendered <= 6,
+        "the blocks of 40 rows, ten rows each with their blank line: {rendered}"
+    );
 }
 
 // DOC-19, DOC-25, D16-8 (D28-2): the skim of the blocks above a window counts the rows of their
@@ -435,9 +644,13 @@ fn a_skim_above_a_window_counts_the_rows_of_the_annotations() {
     let mut k = Kept::new(false);
     k.update(&src, 40, Some(0));
     k.annotate(vec![note(398, &["a"; 30], 0)]);
-    let top = k.start_of(k.block_of_line(400).expect("the block of line 400")).1;
+    let top = k
+        .start_of(k.block_of_line(400).expect("the block of line 400"))
+        .1;
     k.extend(top..top + 40);
-    let top = k.start_of(k.block_of_line(400).expect("the block of line 400")).1;
+    let top = k
+        .start_of(k.block_of_line(400).expect("the block of line 400"))
+        .1;
     assert!(k.current_in(top..top + 40), "the whole window is current");
 }
 
@@ -445,18 +658,37 @@ fn a_skim_above_a_window_counts_the_rows_of_the_annotations() {
 /// lines `at..at + gone` go, and `new` new lines come there; or lines move (D28-16).
 #[derive(Clone, Debug)]
 enum Place {
-    Splice { at: usize, gone: usize, new: usize },
+    Splice {
+        at: usize,
+        gone: usize,
+        new: usize,
+    },
     /// The lines `at..at + len` move to the place `to` of the lines without them.
-    Move { at: usize, len: usize, to: usize },
+    Move {
+        at: usize,
+        len: usize,
+        to: usize,
+    },
     Swap(usize, usize),
-    Reverse { at: usize, len: usize },
+    Reverse {
+        at: usize,
+        len: usize,
+    },
 }
 
 fn place() -> impl strategy::Strategy<Value = Place> {
     use proptest::prelude::{Strategy, any, prop_oneof};
     prop_oneof![
-        (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place::Splice { at, gone, new }),
-        (any::<usize>(), 1usize..4, any::<usize>()).prop_map(|(at, len, to)| Place::Move { at, len, to }),
+        (any::<usize>(), 0usize..3, 0usize..3).prop_map(|(at, gone, new)| Place::Splice {
+            at,
+            gone,
+            new
+        }),
+        (any::<usize>(), 1usize..4, any::<usize>()).prop_map(|(at, len, to)| Place::Move {
+            at,
+            len,
+            to
+        }),
         (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Place::Swap(a, b)),
         (any::<usize>(), 2usize..5).prop_map(|(at, len)| Place::Reverse { at, len }),
     ]
@@ -468,7 +700,13 @@ fn change_at(src: &mut Vec<(String, Mark)>, p: &Place, fresh: &mut usize) {
     match *p {
         Place::Splice { at, gone, new } => {
             let at = at % (n + 1);
-            src.splice(at..(at + gone).min(n), (0..new).map(|_| { *fresh += 1; (format!("new {fresh}"), Mark::None) }));
+            src.splice(
+                at..(at + gone).min(n),
+                (0..new).map(|_| {
+                    *fresh += 1;
+                    (format!("new {fresh}"), Mark::None)
+                }),
+            );
         }
         Place::Move { at, len, to } if n > 0 => {
             let at = at % n;

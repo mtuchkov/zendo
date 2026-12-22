@@ -26,7 +26,10 @@ pub(super) struct Touched {
 
 impl Touched {
     pub(super) fn new(lines: usize) -> Self {
-        Touched { steps: VecDeque::new(), lines }
+        Touched {
+            steps: VecDeque::new(),
+            lines,
+        }
     }
 }
 
@@ -45,11 +48,19 @@ impl Editor {
     pub(super) fn touch_lines(&mut self, lines: Range<usize>) {
         let (old, new) = (self.touched.lines, self.lines.len());
         let step = if lines.is_empty() && old == new {
-            Step { version: self.version + 1, same: usize::MAX, after: usize::MAX }
+            Step {
+                version: self.version + 1,
+                same: usize::MAX,
+                after: usize::MAX,
+            }
         } else {
             let same = lines.start.min(old).min(new);
             let after = new.saturating_sub(lines.end.max(same)).min(old - same);
-            Step { version: self.version + 1, same, after }
+            Step {
+                version: self.version + 1,
+                same,
+                after,
+            }
         };
         self.record(step, new);
     }
@@ -57,10 +68,24 @@ impl Editor {
     /// A new version of the text whose lines were `old`: the lines that changed are found by a
     /// compare of the lines, as a new text from outside comes.
     pub(super) fn touch_compared(&mut self, old: &[String]) {
-        let same = old.iter().zip(&self.lines).take_while(|(a, b)| a == b).count();
+        let same = old
+            .iter()
+            .zip(&self.lines)
+            .take_while(|(a, b)| a == b)
+            .count();
         let room = old.len().min(self.lines.len()) - same;
-        let after = old.iter().rev().zip(self.lines.iter().rev()).take(room).take_while(|(a, b)| a == b).count();
-        let step = Step { version: self.version + 1, same, after };
+        let after = old
+            .iter()
+            .rev()
+            .zip(self.lines.iter().rev())
+            .take(room)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let step = Step {
+            version: self.version + 1,
+            same,
+            after,
+        };
         self.record(step, self.lines.len());
     }
 
@@ -78,14 +103,25 @@ impl Editor {
     /// it; none when the editor does not keep each of them (DOC-7).
     pub fn touched_since(&self, version: u64) -> Option<Since> {
         let steps = &self.touched.steps;
-        let first = steps.iter().position(|s| s.version > version).unwrap_or(steps.len());
-        let known = version == self.version || steps.get(first).is_some_and(|s| s.version == version + 1);
+        let first = steps
+            .iter()
+            .position(|s| s.version > version)
+            .unwrap_or(steps.len());
+        let known =
+            version == self.version || steps.get(first).is_some_and(|s| s.version == version + 1);
         if !known || version > self.version {
             return None;
         }
-        let (same, after) = steps.range(first..).fold((usize::MAX, usize::MAX), |(a, b), s| (a.min(s.same), b.min(s.after)));
+        let (same, after) = steps
+            .range(first..)
+            .fold((usize::MAX, usize::MAX), |(a, b), s| {
+                (a.min(s.same), b.min(s.after))
+            });
         let lines = self.lines.len();
         let same = same.min(lines);
-        Some(Since { same, after: after.min(lines - same) })
+        Some(Since {
+            same,
+            after: after.min(lines - same),
+        })
     }
 }

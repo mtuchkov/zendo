@@ -3,18 +3,22 @@
 //! once livelocked (D25-8, D26-10, D26-12) each get their colors in one run of each window.
 use super::{Ask, Decor, Filled, Highlight, Mutex, fill_while, run_with};
 use crate::text::decor::CHUNK;
-use crate::text::decor::text::Text;
-use crate::text::markdown::Kept;
-use std::sync::Arc;
 use crate::text::decor::tests::{ask_at, kept, rust};
-use std::cell::Cell;
+use crate::text::decor::text::Text;
 use crate::text::highlight;
+use crate::text::markdown::Kept;
+use std::cell::Cell;
+use std::sync::Arc;
 
 /// The frames of the loop of the UI with the asks `frame(i)` of its frame `i`: one that starts the
 /// parses, one right after it, one before each check of a parse while fewer than `busy` frames
 /// came, and one after the answers, until a frame starts no parse. The answer and the number of
 /// fills of each parse.
-fn loop_of_ui(decor: &Mutex<Decor>, frame: &dyn Fn(usize) -> Vec<Ask>, busy: usize) -> Vec<(Filled, usize)> {
+fn loop_of_ui(
+    decor: &Mutex<Decor>,
+    frame: &dyn Fn(usize) -> Vec<Ask>,
+    busy: usize,
+) -> Vec<(Filled, usize)> {
     let n = Cell::new(0);
     let next = || {
         n.set(n.get() + 1);
@@ -26,14 +30,20 @@ fn loop_of_ui(decor: &Mutex<Decor>, frame: &dyn Fn(usize) -> Vec<Ask>, busy: usi
         if runs.is_empty() {
             return answers;
         }
-        assert!(decor.lock().unwrap().begin(&next()).is_empty(), "the frame right after the ask joins the parse");
+        assert!(
+            decor.lock().unwrap().begin(&next()).is_empty(),
+            "the frame right after the ask joins the parse"
+        );
         for (id, ask) in runs {
             let fills = Cell::new(0);
             let filled = run_with(decor, id, ask, |d, a, wanted| {
                 fills.set(fills.get() + 1);
                 fill_while(d, a, &mut || {
                     if n.get() < busy {
-                        assert!(d.lock().unwrap().begin(&next()).is_empty(), "a frame while the parse runs joins it");
+                        assert!(
+                            d.lock().unwrap().begin(&next()).is_empty(),
+                            "a frame while the parse runs joins it"
+                        );
                     }
                     wanted()
                 })
@@ -64,7 +74,11 @@ fn windows(rows: &[usize]) -> (Vec<(Filled, usize)>, usize, bool) {
 fn one_window_gets_its_colors_in_one_run_while_frames_come() {
     let (answers, parsed, covered) = windows(&[39 * CHUNK]);
     assert_eq!(answers, vec![(Filled::New, 1)]);
-    assert_eq!((parsed, covered), (40 * CHUNK, true), "each line once, the window in the cache");
+    assert_eq!(
+        (parsed, covered),
+        (40 * CHUNK, true),
+        "each line once, the window in the cache"
+    );
 }
 
 // TICKET-10, DOC-3, BUDGET-1 (D26-12): two windows of one run, the end first and the middle last,
@@ -73,8 +87,15 @@ fn one_window_gets_its_colors_in_one_run_while_frames_come() {
 #[test]
 fn two_windows_end_then_middle_get_their_colors_while_frames_come() {
     let (answers, parsed, covered) = windows(&[39 * CHUNK, 20 * CHUNK]);
-    assert!(answers.len() <= 2 && answers.iter().all(|a| *a == (Filled::New, 1)), "{answers:?}");
-    assert_eq!((parsed, covered), (40 * CHUNK, true), "each line once, both windows in the cache");
+    assert!(
+        answers.len() <= 2 && answers.iter().all(|a| *a == (Filled::New, 1)),
+        "{answers:?}"
+    );
+    assert_eq!(
+        (parsed, covered),
+        (40 * CHUNK, true),
+        "each line once, both windows in the cache"
+    );
 }
 
 // TICKET-10, DOC-3, BUDGET-1 (D26-12): the order of the review that livelocked, the middle first and
@@ -83,7 +104,11 @@ fn two_windows_end_then_middle_get_their_colors_while_frames_come() {
 fn two_windows_middle_then_end_get_their_colors_while_frames_come() {
     let (answers, parsed, covered) = windows(&[20 * CHUNK, 39 * CHUNK]);
     assert_eq!(answers, vec![(Filled::New, 1)]);
-    assert_eq!((parsed, covered), (40 * CHUNK, true), "each line once, both windows in the cache");
+    assert_eq!(
+        (parsed, covered),
+        (40 * CHUNK, true),
+        "each line once, both windows in the cache"
+    );
 }
 
 // TICKET-10, DOC-3, BUDGET-1 (D26-10): a window that scrolls up while the parse of its run runs,
@@ -97,9 +122,18 @@ fn a_scroll_while_the_parse_runs_gets_its_colors() {
     let at = |i: usize| ask_at(&k, 39 * CHUNK - 8 * i.min(100));
     let parsed = highlight::parsed();
     let answers = loop_of_ui(&decor, &|i| vec![at(i)], 100);
-    assert!(!answers.is_empty() && answers.iter().all(|(filled, fills)| *filled == Filled::New && *fills <= 14), "{answers:?}");
+    assert!(
+        !answers.is_empty()
+            && answers
+                .iter()
+                .all(|(filled, fills)| *filled == Filled::New && *fills <= 14),
+        "{answers:?}"
+    );
     assert!(highlight::parsed() - parsed <= 40 * CHUNK, "no line twice");
-    assert!(decor.lock().unwrap().covers(&at(100)), "the window where the scroll stops has its colors");
+    assert!(
+        decor.lock().unwrap().covers(&at(100)),
+        "the window where the scroll stops has its colors"
+    );
 }
 
 // TICKET-10, BUDGET-1, ASYNC-4 (D26-14): the asks of a frame copy no line: two asks of one model
@@ -110,11 +144,31 @@ fn begin_copies_no_line_of_the_text() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(40 * CHUNK));
     let (end, middle) = (ask_at(&k, 39 * CHUNK), ask_at(&k, 20 * CHUNK));
-    assert!(Arc::ptr_eq(&end.text, &middle.text), "one text for both asks");
-    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![end.clone()])).pop().expect("a parse");
-    assert!(Arc::ptr_eq(&ask.text, &end.text), "the parse holds the text of the model");
-    assert!(decor.lock().unwrap().begin(&Highlight::Frame(vec![middle.clone()])).is_empty());
-    assert!(Arc::ptr_eq(&decor.lock().unwrap().runs[&id].ask.text, &k_text(&k)), "the newer ask too");
+    assert!(
+        Arc::ptr_eq(&end.text, &middle.text),
+        "one text for both asks"
+    );
+    let (id, ask) = decor
+        .lock()
+        .unwrap()
+        .begin(&Highlight::Frame(vec![end.clone()]))
+        .pop()
+        .expect("a parse");
+    assert!(
+        Arc::ptr_eq(&ask.text, &end.text),
+        "the parse holds the text of the model"
+    );
+    assert!(
+        decor
+            .lock()
+            .unwrap()
+            .begin(&Highlight::Frame(vec![middle.clone()]))
+            .is_empty()
+    );
+    assert!(
+        Arc::ptr_eq(&decor.lock().unwrap().runs[&id].ask.text, &k_text(&k)),
+        "the newer ask too"
+    );
 }
 
 /// The text that the model `k` keeps.
@@ -132,18 +186,42 @@ fn a_parse_that_stopped_goes_on_when_a_frame_wants_it_again() {
     let decor = Mutex::new(Decor::default());
     let k = kept(&rust(3 * CHUNK));
     let window = ask_at(&k, 2 * CHUNK);
-    let (id, ask) = decor.lock().unwrap().begin(&Highlight::Frame(vec![window.clone()])).pop().expect("a parse");
+    let (id, ask) = decor
+        .lock()
+        .unwrap()
+        .begin(&Highlight::Frame(vec![window.clone()]))
+        .pop()
+        .expect("a parse");
     let fills = Cell::new(0);
     let filled = run_with(&decor, id, ask, |d, a, wanted| {
         fills.set(fills.get() + 1);
         if fills.get() > 1 {
             return fill_while(d, a, wanted);
         }
-        assert!(d.lock().unwrap().begin(&Highlight::Frame(Vec::new())).is_empty(), "a frame with no window");
+        assert!(
+            d.lock()
+                .unwrap()
+                .begin(&Highlight::Frame(Vec::new()))
+                .is_empty(),
+            "a frame with no window"
+        );
         assert!(!wanted(), "no window wants the run: the parse stops");
-        assert!(d.lock().unwrap().begin(&Highlight::Frame(vec![window.clone()])).is_empty(), "the window joins the run");
+        assert!(
+            d.lock()
+                .unwrap()
+                .begin(&Highlight::Frame(vec![window.clone()]))
+                .is_empty(),
+            "the window joins the run"
+        );
         Filled::Nothing
     });
-    assert_eq!((filled, fills.get()), (Filled::New, 2), "the parse went on and answers New");
-    assert!(decor.lock().unwrap().covers(&window), "the window has its colors");
+    assert_eq!(
+        (filled, fills.get()),
+        (Filled::New, 2),
+        "the parse went on and answers New"
+    );
+    assert!(
+        decor.lock().unwrap().covers(&window),
+        "the window has its colors"
+    );
 }

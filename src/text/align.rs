@@ -10,7 +10,12 @@ const LOOK: usize = 12;
 /// (a border, a bullet, a pad space).
 pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
     let mut j = 0;
-    let mut far = Far { source, read: 0, index: None, absent: Vec::new() };
+    let mut far = Far {
+        source,
+        read: 0,
+        index: None,
+        absent: Vec::new(),
+    };
     (0..shown.len())
         .map(|i| {
             let c = shown[i];
@@ -20,7 +25,11 @@ pub fn align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
             let look = if c.is_whitespace() { 1 } else { LOOK };
             let near = (j..source.len().min(j + look)).find(|k| source[*k] == c);
             let word = &shown[i..shown.len().min(i + 4)];
-            let hit = near.or_else(|| (word.len() == 4 && !c.is_whitespace()).then(|| far.find(word, j)).flatten());
+            let hit = near.or_else(|| {
+                (word.len() == 4 && !c.is_whitespace())
+                    .then(|| far.find(word, j))
+                    .flatten()
+            });
             if let Some(k) = hit {
                 j = k + 1;
             }
@@ -50,11 +59,16 @@ impl<'a> Far<'a> {
         }
         if self.index.is_none() && self.read > 16 * self.source.len() {
             let mut map: HashMap<&'a [char], Vec<usize>> = Default::default();
-            self.source.windows(4).enumerate().for_each(|(k, w)| map.entry(w).or_default().push(k));
+            self.source
+                .windows(4)
+                .enumerate()
+                .for_each(|(k, w)| map.entry(w).or_default().push(k));
             self.index = Some(map);
         }
         if let Some(index) = &self.index {
-            return index.get(word).and_then(|places| first_at_or_after(places, j));
+            return index
+                .get(word)
+                .and_then(|places| first_at_or_after(places, j));
         }
         let rest = &self.source[j.min(self.source.len())..];
         let at = rest.windows(4).position(|w| w == word);
@@ -73,7 +87,12 @@ fn first_at_or_after(places: &[usize], j: usize) -> Option<usize> {
 
 /// The source index of the shown char `i`: its own, or the next one that has one.
 pub fn to_source(map: &[Option<usize>], i: usize, source_len: usize) -> usize {
-    map.iter().skip(i).find_map(|m| *m).or_else(|| map.iter().take(i).rev().find_map(|m| m.map(|k| k + 1))).unwrap_or(0).min(source_len)
+    map.iter()
+        .skip(i)
+        .find_map(|m| *m)
+        .or_else(|| map.iter().take(i).rev().find_map(|m| m.map(|k| k + 1)))
+        .unwrap_or(0)
+        .min(source_len)
 }
 
 /// `to_source` of shown chars at places that only grow, with two pointers that only move forward:
@@ -90,7 +109,13 @@ pub struct ToSource<'a> {
 
 impl<'a> ToSource<'a> {
     pub fn new(map: &'a [Option<usize>], source_len: usize) -> Self {
-        ToSource { map, source_len, next: 0, before: None, passed: 0 }
+        ToSource {
+            map,
+            source_len,
+            next: 0,
+            before: None,
+            passed: 0,
+        }
     }
 
     /// `to_source` of the shown char `i`, not before the last one asked.
@@ -105,13 +130,21 @@ impl<'a> ToSource<'a> {
         while self.next < self.map.len() && self.map[self.next].is_none() {
             self.next += 1;
         }
-        self.map.get(self.next).copied().flatten().or(self.before).unwrap_or(0).min(self.source_len)
+        self.map
+            .get(self.next)
+            .copied()
+            .flatten()
+            .or(self.before)
+            .unwrap_or(0)
+            .min(self.source_len)
     }
 }
 
 /// The shown index of the source char `j`: the shown char at it, or the first one after it.
 pub fn to_shown(map: &[Option<usize>], j: usize) -> usize {
-    map.iter().position(|m| m.is_some_and(|k| k >= j)).unwrap_or(map.len())
+    map.iter()
+        .position(|m| m.is_some_and(|k| k >= j))
+        .unwrap_or(map.len())
 }
 
 /// The rows of one logical line joined with a space, where each starts in the joined chars, and the
@@ -125,7 +158,11 @@ pub fn joined_view<S: AsRef<str>>(rows: &[S], prose: bool) -> (Vec<char>, Vec<us
             chars.push(' ');
         }
         let row = row.as_ref().trim_end();
-        let skip = if k == 0 || !prose { 0 } else { row.chars().take_while(|c| *c == ' ' || *c == '│').count() };
+        let skip = if k == 0 || !prose {
+            0
+        } else {
+            row.chars().take_while(|c| *c == ' ' || *c == '│').count()
+        };
         starts.push(chars.len());
         skips.push(skip);
         chars.extend(row.chars().skip(skip));
@@ -144,7 +181,11 @@ pub fn joined_source<S: AsRef<str>>(lines: &[S]) -> (Vec<char>, Vec<usize>, Vec<
         }
         let l = l.as_ref().trim_end();
         let kept = l.trim_start().trim_start_matches('>').trim_start();
-        let skip = if k == 0 { 0 } else { l.chars().count() - kept.chars().count() };
+        let skip = if k == 0 {
+            0
+        } else {
+            l.chars().count() - kept.chars().count()
+        };
         starts.push(chars.len());
         skips.push(skip);
         chars.extend(l.chars().skip(skip));

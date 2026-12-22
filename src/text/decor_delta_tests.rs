@@ -5,7 +5,12 @@ use crate::text::ink;
 /// A diff of `rows` rows of `width` chars.
 fn diff(rows: usize, width: usize) -> Diff {
     let row = Row::of(vec![ink::piece("x".repeat(width), Default::default())]);
-    Diff { label: String::new(), added: rows, removed: 0, rows: Some(vec![row; rows]) }
+    Diff {
+        label: String::new(),
+        added: rows,
+        removed: 0,
+        rows: Some(vec![row; rows]),
+    }
 }
 
 // VIEW-7: the diff that the model shows stays beside a newer one of the same document and the last
@@ -29,7 +34,11 @@ fn a_diff_of_the_cache_comes_again_as_the_newest() {
     }
     assert_eq!(d.reuse_diff(1), Some((Some(2), vec![2, 3, 1])));
     assert_eq!(d.reuse_diff(9), None, "a key that the cache does not have");
-    assert_eq!(d.keep_diff(4, diff(2, 10)), [3, 1, 4], "the one used the longest time ago goes");
+    assert_eq!(
+        d.keep_diff(4, diff(2, 10)),
+        [3, 1, 4],
+        "the one used the longest time ago goes"
+    );
 }
 
 // D26-6, VIEW-7 (D26-11): the diffs of the cache are bound by their bytes: the older ones go while
@@ -41,7 +50,19 @@ fn the_diffs_are_bound_by_their_bytes() {
     let bound = 3 * weight(&diff(100, 100));
     assert_eq!(d.keep_within(1, diff(100, 100), bound), [1]);
     assert_eq!(d.keep_within(2, diff(100, 100), bound), [1, 2]);
-    assert_eq!(d.keep_within(3, diff(200, 100), bound), [2, 3], "the oldest goes");
-    assert_eq!(d.keep_within(4, diff(400, 100), bound), [3, 4], "the two newest stay");
-    assert_eq!(d.keep_within(5, diff(400, 100), bound), [4, 5], "the two newest stay");
+    assert_eq!(
+        d.keep_within(3, diff(200, 100), bound),
+        [2, 3],
+        "the oldest goes"
+    );
+    assert_eq!(
+        d.keep_within(4, diff(400, 100), bound),
+        [3, 4],
+        "the two newest stay"
+    );
+    assert_eq!(
+        d.keep_within(5, diff(400, 100), bound),
+        [4, 5],
+        "the two newest stay"
+    );
 }

@@ -24,7 +24,9 @@ const MIDDLE: &str = "├┝┞┟┠┡┢┣┤┥┦┧┨┩┪┫┼┽┾�
 
 /// A char of the lines of a table, of any class.
 fn is_box(c: char) -> bool {
-    [VERTICAL, HORIZONTAL, TOP, BOTTOM, MIDDLE].iter().any(|class| class.contains(c))
+    [VERTICAL, HORIZONTAL, TOP, BOTTOM, MIDDLE]
+        .iter()
+        .any(|class| class.contains(c))
 }
 
 fn is_vertical(c: char) -> bool {
@@ -98,11 +100,14 @@ pub fn table_at<S: AsRef<str>>(rows: &[S], r: usize, col: usize) -> Option<Table
         return None;
     }
     let mut x = 0;
-    let lines: Vec<usize> = row.chars().filter_map(|c| {
-        let at = x;
-        x += width(c);
-        is_vertical(c).then_some(at)
-    }).collect();
+    let lines: Vec<usize> = row
+        .chars()
+        .filter_map(|c| {
+            let at = x;
+            x += width(c);
+            is_vertical(c).then_some(at)
+        })
+        .collect();
     let left = *lines.iter().rev().find(|l| **l < col)?;
     lines.iter().find(|l| **l > col)?;
     let (top, top_border) = edge(rows, r, left, true)?;
@@ -112,7 +117,9 @@ pub fn table_at<S: AsRef<str>>(rows: &[S], r: usize, col: usize) -> Option<Table
 
 /// Row `r` is a rule inside table `t`, such as `├───┼───┤`.
 pub(crate) fn is_rule<S: AsRef<str>>(rows: &[S], r: usize, t: &Table) -> bool {
-    rows.get(r).and_then(|row| char_at(row.as_ref(), t.lines[0])).is_some_and(is_middle)
+    rows.get(r)
+        .and_then(|row| char_at(row.as_ref(), t.lines[0]))
+        .is_some_and(is_middle)
 }
 
 /// From row `r` along the vertical line at `col`, up or down: the last row inside the table, and
@@ -121,10 +128,19 @@ fn edge<S: AsRef<str>>(rows: &[S], r: usize, col: usize, up: bool) -> Option<(us
     let end = if up { TOP } else { BOTTOM };
     let mut last = r;
     for step in 1..=REACH {
-        let Some(row) = (if up { r.checked_sub(step) } else { Some(r + step) }).and_then(|i| rows.get(i)) else { break };
+        let Some(row) = (if up {
+            r.checked_sub(step)
+        } else {
+            Some(r + step)
+        })
+        .and_then(|i| rows.get(i)) else {
+            break;
+        };
         match char_at(row.as_ref(), col) {
             Some(c) if end.contains(c) => return Some((last, true)),
-            Some(c) if is_vertical(c) || is_middle(c) => last = if up { r - step } else { r + step },
+            Some(c) if is_vertical(c) || is_middle(c) => {
+                last = if up { r - step } else { r + step }
+            }
             _ => return None,
         }
     }
@@ -157,8 +173,16 @@ impl Range {
             return None;
         }
         let (left, right) = self.cols.unwrap_or((0, len));
-        let from = if r == self.start.0 { self.start.1 } else { left };
-        let to = if r == self.end.0 { self.end.1 + 1 } else { right };
+        let from = if r == self.start.0 {
+            self.start.1
+        } else {
+            left
+        };
+        let to = if r == self.end.0 {
+            self.end.1 + 1
+        } else {
+            right
+        };
         Some((from, to.min(right).max(from)))
     }
 
@@ -181,7 +205,10 @@ impl Range {
                     return Some(part.trim_end().to_string());
                 }
                 let cells: Vec<&str> = part.split(is_vertical).map(str::trim).collect();
-                cells.iter().any(|c| !c.is_empty()).then(|| cells.join("\t"))
+                cells
+                    .iter()
+                    .any(|c| !c.is_empty())
+                    .then(|| cells.join("\t"))
             })
             .collect();
         out.join("\n")
@@ -195,24 +222,51 @@ pub fn resolve<S: AsRef<str>>(rows: &[S], anchor: (usize, usize), head: (usize, 
     match table_at(rows, anchor.0, anchor.1) {
         Some(t) => within(rows, &t, anchor, head),
         None => {
-            let (start, end) = if (anchor.0, anchor.1) <= (head.0, head.1) { (anchor, head) } else { (head, anchor) };
-            Range { start, end, cols: None, rules: Vec::new() }
+            let (start, end) = if (anchor.0, anchor.1) <= (head.0, head.1) {
+                (anchor, head)
+            } else {
+                (head, anchor)
+            };
+            Range {
+                start,
+                end,
+                cols: None,
+                rules: Vec::new(),
+            }
         }
     }
 }
 
 /// The selection from `anchor` to `head` in chars (row, char index), when the anchor is in a table.
-pub fn in_table<S: AsRef<str>>(rows: &[S], anchor: (usize, usize), head: (usize, usize)) -> Option<Range> {
+pub fn in_table<S: AsRef<str>>(
+    rows: &[S],
+    anchor: (usize, usize),
+    head: (usize, usize),
+) -> Option<Range> {
     let col = |(r, i): (usize, usize)| (r, rows.get(r).map_or(i, |row| col_of(row.as_ref(), i)));
     let (anchor, head) = (col(anchor), col(head));
     table_at(rows, anchor.0, anchor.1).map(|t| within(rows, &t, anchor, head))
 }
 
-fn within<S: AsRef<str>>(rows: &[S], t: &Table, anchor: (usize, usize), head: (usize, usize)) -> Range {
+fn within<S: AsRef<str>>(
+    rows: &[S],
+    t: &Table,
+    anchor: (usize, usize),
+    head: (usize, usize),
+) -> Range {
     let (first, last) = (t.lines[0], t.lines[t.lines.len() - 1]);
     let cell = |c: usize| {
-        let left = t.lines.iter().rev().find(|l| **l < c).copied().unwrap_or(first);
-        (left, t.lines.iter().find(|l| **l >= c).copied().unwrap_or(last))
+        let left = t
+            .lines
+            .iter()
+            .rev()
+            .find(|l| **l < c)
+            .copied()
+            .unwrap_or(first);
+        (
+            left,
+            t.lines.iter().find(|l| **l >= c).copied().unwrap_or(last),
+        )
     };
     let (al, ar) = cell(anchor.1);
     // Above or below the table, the selection goes to the end of the column of the anchor.
@@ -223,10 +277,19 @@ fn within<S: AsRef<str>>(rows: &[S], t: &Table, anchor: (usize, usize), head: (u
     };
     let (hl, hr) = cell(head.1);
     let (from, to) = (al.min(hl) + 1, ar.max(hr));
-    let (start, end) = if anchor <= head { (anchor, head) } else { (head, anchor) };
+    let (start, end) = if anchor <= head {
+        (anchor, head)
+    } else {
+        (head, anchor)
+    };
     let fit = |(r, c): (usize, usize)| (r, c.clamp(from, to - 1));
     let rules = (start.0..=end.0).filter(|r| is_rule(rows, *r, t)).collect();
-    Range { start: fit(start), end: fit(end), cols: Some((from, to)), rules }
+    Range {
+        start: fit(start),
+        end: fit(end),
+        cols: Some((from, to)),
+        rules,
+    }
 }
 
 #[cfg(test)]

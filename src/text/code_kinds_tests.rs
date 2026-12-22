@@ -35,9 +35,16 @@ fn the_whole_name_counts() {
 fn markdown_and_plain_text_are_no_code() {
     assert!(!kinds().is_code(Path::new("a.txt")));
     assert!(!kinds().is_code(Path::new("a.markdown")));
-    let syntaxes: Vec<(&str, Vec<String>)> = vec![("Markdown", vec!["md".into()]), ("Plain Text", vec!["txt".into()]), ("Plugin", vec!["md".into(), "txt".into()])];
+    let syntaxes: Vec<(&str, Vec<String>)> = vec![
+        ("Markdown", vec!["md".into()]),
+        ("Plain Text", vec!["txt".into()]),
+        ("Plugin", vec!["md".into(), "txt".into()]),
+    ];
     let k = CodeKinds::of(syntaxes.iter().map(|(n, e)| (*n, e.as_slice())));
-    assert!(!k.is_code(Path::new("a.md")), "a markdown file is never code");
+    assert!(
+        !k.is_code(Path::new("a.md")),
+        "a markdown file is never code"
+    );
     assert!(k.is_code(Path::new("a.txt")), "a plugin of code names txt");
 }
 

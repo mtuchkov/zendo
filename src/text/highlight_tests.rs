@@ -2,7 +2,11 @@ use super::{Kind, file_pieces, pieces};
 
 fn kinds(lang: &str, code: &str) -> Vec<(Kind, String)> {
     let lines: Vec<String> = code.lines().map(str::to_string).collect();
-    pieces(lang, &lines).unwrap_or_default().into_iter().flatten().collect()
+    pieces(lang, &lines)
+        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 #[test]
@@ -18,9 +22,16 @@ fn the_default_languages_are_on() {
     ] {
         let k = kinds(lang, code);
         assert!(k.iter().any(|(kind, _)| *kind == want), "{lang}: {k:?}");
-        assert_eq!(k.iter().map(|(_, s)| s.as_str()).collect::<String>(), code.replace('\n', ""), "{lang}: no text lost");
+        assert_eq!(
+            k.iter().map(|(_, s)| s.as_str()).collect::<String>(),
+            code.replace('\n', ""),
+            "{lang}: no text lost"
+        );
     }
-    assert!(pieces("ruby", &["puts 1".into()]).is_none(), "ruby is not on by default");
+    assert!(
+        pieces("ruby", &["puts 1".into()]).is_none(),
+        "ruby is not on by default"
+    );
     assert!(pieces("nonsense", &["x".into()]).is_none());
 }
 
@@ -30,7 +41,11 @@ fn the_default_languages_are_on() {
 fn a_whole_file_uses_every_language_that_zendo_knows() {
     let flat = |lang: &str, code: &str| -> Vec<(Kind, String)> {
         let lines: Vec<String> = code.lines().map(str::to_string).collect();
-        file_pieces(lang, &lines).unwrap_or_default().into_iter().flatten().collect()
+        file_pieces(lang, &lines)
+            .unwrap_or_default()
+            .into_iter()
+            .flatten()
+            .collect()
     };
     for (lang, code, want) in [
         ("rb", "def f; end", Kind::Keyword),
@@ -41,7 +56,14 @@ fn a_whole_file_uses_every_language_that_zendo_knows() {
     ] {
         let k = flat(lang, code);
         assert!(k.iter().any(|(kind, _)| *kind == want), "{lang}: {k:?}");
-        assert_eq!(k.iter().map(|(_, s)| s.as_str()).collect::<String>(), code.replace('\n', ""), "{lang}: no text lost");
+        assert_eq!(
+            k.iter().map(|(_, s)| s.as_str()).collect::<String>(),
+            code.replace('\n', ""),
+            "{lang}: no text lost"
+        );
     }
-    assert!(pieces("rb", &["def f; end".into()]).is_none(), "a fence in a note still uses only the languages that are on");
+    assert!(
+        pieces("rb", &["def f; end".into()]).is_none(),
+        "a fence in a note still uses only the languages that are on"
+    );
 }

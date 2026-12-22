@@ -1,8 +1,8 @@
 use super::{Buffer, Color, Rect, Region, Selection, base64, char_at, col_at, dropped_files};
-use ratatui::text::Line;
-use ratatui::crossterm::event::KeyModifiers;
-use ratatui::widgets::{Paragraph, Widget};
 use crate::runtime::test_folder;
+use ratatui::crossterm::event::KeyModifiers;
+use ratatui::text::Line;
+use ratatui::widgets::{Paragraph, Widget};
 use std::{env, fs, iter};
 
 #[test]
@@ -13,12 +13,35 @@ fn dropped_files_are_paths_and_nothing_else() {
     fs::write(&a, b"png").unwrap();
     fs::write(&b, b"# n").unwrap();
     let (sa, sb) = (a.display().to_string(), b.display().to_string());
-    assert_eq!(dropped_files(&sa), Some(vec![a.clone()]), "one path with a space");
-    assert_eq!(dropped_files(&format!("{} {sb}", sa.replace(' ', "\\ "))), Some(vec![a.clone(), b.clone()]), "escaped space, two files");
-    assert_eq!(dropped_files(&format!("'{sa}' '{sb}' ")), Some(vec![a.clone(), b.clone()]), "quoted");
-    assert_eq!(dropped_files(&format!("file://{}", sa.replace(' ', "%20"))), Some(vec![a.clone()]));
-    assert_eq!(dropped_files("look at notes.md please"), None, "text stays text");
-    assert_eq!(dropped_files(&format!("{sb} and more")), None, "a path and words is text");
+    assert_eq!(
+        dropped_files(&sa),
+        Some(vec![a.clone()]),
+        "one path with a space"
+    );
+    assert_eq!(
+        dropped_files(&format!("{} {sb}", sa.replace(' ', "\\ "))),
+        Some(vec![a.clone(), b.clone()]),
+        "escaped space, two files"
+    );
+    assert_eq!(
+        dropped_files(&format!("'{sa}' '{sb}' ")),
+        Some(vec![a.clone(), b.clone()]),
+        "quoted"
+    );
+    assert_eq!(
+        dropped_files(&format!("file://{}", sa.replace(' ', "%20"))),
+        Some(vec![a.clone()])
+    );
+    assert_eq!(
+        dropped_files("look at notes.md please"),
+        None,
+        "text stays text"
+    );
+    assert_eq!(
+        dropped_files(&format!("{sb} and more")),
+        None,
+        "a path and words is text"
+    );
     assert_eq!(dropped_files("/no/such/file.png"), None);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -27,14 +50,23 @@ fn dropped_files_are_paths_and_nothing_else() {
 // the spaces of a dropped path but not the narrow no-break space, so it is part of the name.
 #[test]
 fn a_dropped_macos_screenshot_is_one_file() {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-drop-nbsp-{}", test_folder::tag())));
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-drop-nbsp-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let shot = dir.join("Screenshot 2026-11-14 at 9.12.18\u{202f}PM.png");
     fs::write(&shot, b"png").unwrap();
     let escaped = shot.display().to_string().replace(' ', "\\ ");
-    assert_eq!(dropped_files(&escaped), Some(vec![shot.clone()]), "escaped spaces, a narrow no-break space");
-    assert_eq!(dropped_files(&format!("{escaped} ")), Some(vec![shot.clone()]), "with the space a terminal adds");
+    assert_eq!(
+        dropped_files(&escaped),
+        Some(vec![shot.clone()]),
+        "escaped spaces, a narrow no-break space"
+    );
+    assert_eq!(
+        dropped_files(&format!("{escaped} ")),
+        Some(vec![shot.clone()]),
+        "with the space a terminal adds"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -50,7 +82,11 @@ fn base64_matches_known_values() {
 fn selection_stays_inside_its_panel() {
     let area = Rect::new(0, 0, 40, 3);
     let mut buf = Buffer::empty(area);
-    let lines = vec![Line::raw("left text one       right side A"), Line::raw("left text two       right side B"), Line::raw("left three          right side C")];
+    let lines = vec![
+        Line::raw("left text one       right side A"),
+        Line::raw("left text two       right side B"),
+        Line::raw("left three          right side C"),
+    ];
     Paragraph::new(lines).render(area, &mut buf);
     // The left panel is columns 0..20.
     let left = Rect::new(0, 0, 20, 3);
@@ -71,7 +107,10 @@ const TABLE: [&str; 6] = [
 fn table_buffer() -> (Rect, Buffer) {
     let area = Rect::new(0, 0, 30, 7);
     let mut buf = Buffer::empty(area);
-    let lines: Vec<Line> = iter::once("text before").chain(TABLE).map(Line::raw).collect();
+    let lines: Vec<Line> = iter::once("text before")
+        .chain(TABLE)
+        .map(Line::raw)
+        .collect();
     Paragraph::new(lines).render(area, &mut buf);
     (area, buf)
 }
@@ -85,8 +124,16 @@ fn a_mouse_selection_in_a_table_keeps_to_the_column() {
     assert_eq!(s.text(&buf), "first\nwrapped");
     s.paint(&mut buf, Color::Red, Color::Black);
     assert_eq!(buf[(9, 4)].bg, Color::Red);
-    assert_ne!(buf[(2, 5)].bg, Color::Red, "the other column is not selected");
-    assert_ne!(buf[(19, 5)].bg, Color::Red, "past the table is not selected");
+    assert_ne!(
+        buf[(2, 5)].bg,
+        Color::Red,
+        "the other column is not selected"
+    );
+    assert_ne!(
+        buf[(19, 5)].bg,
+        Color::Red,
+        "past the table is not selected"
+    );
 }
 
 #[test]
@@ -132,8 +179,16 @@ fn col_at_finds_the_char_under_the_pointer() {
 #[test]
 fn the_char_at_a_column_is_none_past_the_end() {
     assert_eq!(char_at("ab 漢c  ", 0), Some(0));
-    assert_eq!(char_at("ab 漢c  ", 4), Some(3), "a wide char takes two columns");
+    assert_eq!(
+        char_at("ab 漢c  ", 4),
+        Some(3),
+        "a wide char takes two columns"
+    );
     assert_eq!(char_at("ab 漢c  ", 5), Some(4));
-    assert_eq!(char_at("ab 漢c  ", 6), None, "the spaces at the end are no text");
+    assert_eq!(
+        char_at("ab 漢c  ", 6),
+        None,
+        "the spaces at the end are no text"
+    );
     assert_eq!(col_at("ab 漢c  ", 9), 4, "`col_at` clamps to the last char");
 }

@@ -2,11 +2,11 @@
 //! after a `.`, names a syntax that zendo knows, with the plugins, other than Markdown and Plain
 //! Text; as the colors of zendo, without regard to letter case and with the near syntaxes of
 //! `syntaxes::ALIASES` (FIND-50).
+use crate::text::syntaxes;
 use std::collections::HashMap;
+use std::iter;
 use std::path::{Path, PathBuf};
 use syntect::parsing::{SyntaxDefinition, SyntaxSet};
-use crate::text::syntaxes;
-use std::iter;
 
 /// The syntaxes whose files are not code: markdown and plain text.
 const NOT_CODE: [&str; 3] = ["Markdown", "MultiMarkdown", "Plain Text"];
@@ -23,8 +23,14 @@ impl CodeKinds {
     pub fn known(plugins: &[(PathBuf, SyntaxDefinition)]) -> Self {
         let defaults = SyntaxSet::load_defaults_newlines();
         let toml = syntaxes::toml();
-        let extra = toml.iter().chain(plugins.iter().map(|(_, def)| def)).map(|d| (d.name.as_str(), d.file_extensions.as_slice()));
-        let known = defaults.syntaxes().iter().map(|s| (s.name.as_str(), s.file_extensions.as_slice()));
+        let extra = toml
+            .iter()
+            .chain(plugins.iter().map(|(_, def)| def))
+            .map(|d| (d.name.as_str(), d.file_extensions.as_slice()));
+        let known = defaults
+            .syntaxes()
+            .iter()
+            .map(|s| (s.name.as_str(), s.file_extensions.as_slice()));
         let mut kinds = Self::of(known.chain(extra));
         for (alias, _) in syntaxes::ALIASES {
             kinds.0.entry(alias.to_string()).or_insert(true);
@@ -50,9 +56,18 @@ impl CodeKinds {
         if path.extension().is_some_and(|e| e == "md") {
             return false;
         }
-        let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_lowercase) else { return false };
+        let Some(name) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::to_lowercase)
+        else {
+            return false;
+        };
         let ends = name.match_indices('.').map(|(i, _)| &name[i + 1..]);
-        iter::once(name.as_str()).chain(ends).find_map(|end| self.0.get(end).copied()).unwrap_or(false)
+        iter::once(name.as_str())
+            .chain(ends)
+            .find_map(|end| self.0.get(end).copied())
+            .unwrap_or(false)
     }
 }
 

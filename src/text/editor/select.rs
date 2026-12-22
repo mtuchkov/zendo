@@ -18,10 +18,21 @@ impl Editor {
             let r = r1 + i;
             let chars: Vec<char> = line.chars().collect();
             let from = if r == r1 { c1 } else { 0 };
-            let to = if r == r2 { c2.min(chars.len()) } else { chars.len() };
+            let to = if r == r2 {
+                c2.min(chars.len())
+            } else {
+                chars.len()
+            };
             chars[from.min(to)..to].iter().collect::<String>()
         };
-        Some(self.lines[r1..=r2].iter().enumerate().map(part).collect::<Vec<_>>().join("\n"))
+        Some(
+            self.lines[r1..=r2]
+                .iter()
+                .enumerate()
+                .map(part)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
     }
 
     /// A delete key: delete the selected text, or, when there is none, do `delete`.
@@ -104,7 +115,9 @@ impl Editor {
         };
         let inside = self.text_between(start, end);
         // A bold mark is not an italic one: "**x**" is not "*x*" around "*x*".
-        let marks_around = before(self) && after(self) && !(open == "*" && (self.char_at(start.0, start.1.wrapping_sub(2)) == Some('*')));
+        let marks_around = before(self)
+            && after(self)
+            && !(open == "*" && (self.char_at(start.0, start.1.wrapping_sub(2)) == Some('*')));
         if marks_around {
             let b = self.byte(end.0, end.1);
             let e = self.byte(end.0, end.1 + cn);
@@ -114,8 +127,16 @@ impl Editor {
             self.lines[start.0].replace_range(b..e, "");
             self.row = end.0;
             self.col = if start.0 == end.0 { end.1 - on } else { end.1 };
-        } else if inside.starts_with(open) && inside.ends_with(close) && inside.chars().count() >= on + cn && !(open == "*" && inside.starts_with("**") && !inside.starts_with("***")) {
-            let inner: String = inside.chars().skip(on).take(inside.chars().count() - on - cn).collect();
+        } else if inside.starts_with(open)
+            && inside.ends_with(close)
+            && inside.chars().count() >= on + cn
+            && !(open == "*" && inside.starts_with("**") && !inside.starts_with("***"))
+        {
+            let inner: String = inside
+                .chars()
+                .skip(on)
+                .take(inside.chars().count() - on - cn)
+                .collect();
             self.anchor = Some(start);
             self.row = end.0;
             self.col = end.1;
@@ -134,13 +155,24 @@ impl Editor {
     }
 
     /// The range without the spaces at its ends: marks must touch the text. None: only spaces.
-    pub(super) fn trim_range(&self, (mut a, mut b): ((usize, usize), (usize, usize))) -> Option<((usize, usize), (usize, usize))> {
+    pub(super) fn trim_range(
+        &self,
+        (mut a, mut b): ((usize, usize), (usize, usize)),
+    ) -> Option<((usize, usize), (usize, usize))> {
         let at = |p: (usize, usize)| self.char_at(p.0, p.1);
         while a < b && at(a).is_none_or(char::is_whitespace) {
-            a = if at(a).is_none() { (a.0 + 1, 0) } else { (a.0, a.1 + 1) };
+            a = if at(a).is_none() {
+                (a.0 + 1, 0)
+            } else {
+                (a.0, a.1 + 1)
+            };
         }
         while a < b && (b.1 == 0 || at((b.0, b.1 - 1)).is_some_and(char::is_whitespace)) {
-            b = if b.1 == 0 { (b.0 - 1, self.len(b.0 - 1)) } else { (b.0, b.1 - 1) };
+            b = if b.1 == 0 {
+                (b.0 - 1, self.len(b.0 - 1))
+            } else {
+                (b.0, b.1 - 1)
+            };
         }
         (a < b).then_some((a, b))
     }

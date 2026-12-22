@@ -9,10 +9,20 @@ fn at_end(text: &str) -> Editor {
 // TEXT-7: Enter after an opening fence puts the cursor on a new line and closes the fence under it.
 #[test]
 fn enter_after_an_opening_fence_closes_it() {
-    for (open, close) in [("```", "```"), ("```rust", "```"), ("  ```sh", "  ```"), ("~~~", "~~~"), ("````md", "````")] {
+    for (open, close) in [
+        ("```", "```"),
+        ("```rust", "```"),
+        ("  ```sh", "  ```"),
+        ("~~~", "~~~"),
+        ("````md", "````"),
+    ] {
         let mut e = at_end(&format!("text\n{open}"));
         e.enter(true);
-        assert_eq!(e.text(), format!("text\n{open}\n{}\n{close}", indent_of(open)), "{open:?}");
+        assert_eq!(
+            e.text(),
+            format!("text\n{open}\n{}\n{close}", indent_of(open)),
+            "{open:?}"
+        );
         assert_eq!((e.row, e.col), (2, indent_of(open).len()), "{open:?}");
     }
 }
@@ -77,10 +87,18 @@ fn code_on_two_fences_with_nothing_between_takes_them_away() {
         let (old, v) = (e.lines.clone(), e.version());
         e.wrap_code();
         assert_eq!(e.text(), after, "{text:?}");
-        assert_eq!(e.lines.len(), after.split('\n').count(), "{text:?}: a line for each line of the text");
+        assert_eq!(
+            e.lines.len(),
+            after.split('\n').count(),
+            "{text:?}: a line for each line of the text"
+        );
         // DOC-7: the lines that the change names as the same are the same.
         let Since { same, after } = e.touched_since(v).expect("the change is known");
-        assert!(old[..same] == e.lines[..same] && old[old.len() - after..] == e.lines[e.lines.len() - after..], "{text:?}: {same} {after}");
+        assert!(
+            old[..same] == e.lines[..same]
+                && old[old.len() - after..] == e.lines[e.lines.len() - after..],
+            "{text:?}: {same} {after}"
+        );
         assert_eq!((e.row, e.col), cursor, "{text:?}");
         assert!(e.anchor.is_none(), "{text:?}: no selection");
     }
@@ -103,14 +121,25 @@ fn code_in_a_line_marks_backticks() {
 // cursor. The same holds in a code block of prose, whose rule has no ID yet.
 #[test]
 fn enter_in_the_indent_of_code_keeps_the_indent_once() {
-    for (prose, text, row) in [(false, "fn one() {}\n    fn two() {", 1), (true, "```\n    fn two() {\n```", 1)] {
+    for (prose, text, row) in [
+        (false, "fn one() {}\n    fn two() {", 1),
+        (true, "```\n    fn two() {\n```", 1),
+    ] {
         for col in [0, 2, 4] {
             let mut e = Editor::new(text);
             (e.row, e.col) = (row, col);
             e.enter(prose);
             let lines: Vec<String> = e.text().lines().map(str::to_string).collect();
-            assert_eq!((lines[row].as_str(), lines[row + 1].as_str()), (&"    "[..col], "    fn two() {"), "Enter at column {col}, prose {prose}");
-            assert_eq!((e.row, e.col), (row + 1, col), "the cursor before the text of the line");
+            assert_eq!(
+                (lines[row].as_str(), lines[row + 1].as_str()),
+                (&"    "[..col], "    fn two() {"),
+                "Enter at column {col}, prose {prose}"
+            );
+            assert_eq!(
+                (e.row, e.col),
+                (row + 1, col),
+                "the cursor before the text of the line"
+            );
         }
     }
 }
@@ -127,5 +156,9 @@ fn enter_keeps_a_tab_indent() {
     let mut inside = Editor::new("\t\tfn two() {");
     (inside.row, inside.col) = (0, 1);
     inside.enter(false);
-    assert_eq!(inside.text(), "\t\n\t\tfn two() {", "Enter inside a tab indent");
+    assert_eq!(
+        inside.text(),
+        "\t\n\t\tfn two() {",
+        "Enter inside a tab indent"
+    );
 }

@@ -3,12 +3,12 @@
 //! definitions and holds the ones of now; a load of the runtime puts new ones in (SYNTAX-5).
 
 use crate::text::highlight::{Cache, Config, DEFAULT_LANGUAGES};
+use crate::text::syntax_refs;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use syntect::parsing::{SyntaxDefinition, SyntaxReference, SyntaxSet};
-use crate::text::syntax_refs;
 
 pub(crate) struct Engine {
     pub(crate) set: SyntaxSet,
@@ -22,7 +22,10 @@ pub(crate) struct Engine {
     plain: bool,
 }
 
-const TOML_SYNTAX: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/resources/toml.sublime-syntax"));
+const TOML_SYNTAX: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/resources/toml.sublime-syntax"
+));
 
 /// The syntaxes of the process: those that the highlight of the app uses. A test that loads
 /// syntaxes uses syntaxes of its own, so the syntaxes of the other tests stay.
@@ -46,7 +49,11 @@ pub(crate) fn toml() -> Option<SyntaxDefinition> {
 
 /// The syntaxes of syntect, TOML and the plugin definitions `defs`, each with its file, with the
 /// languages of `cfg` on; `problems` are those of the files that did not load.
-pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinition)], mut problems: Vec<String>) -> Engine {
+pub(crate) fn build_from(
+    cfg: Option<&Config>,
+    defs: &[(PathBuf, SyntaxDefinition)],
+    mut problems: Vec<String>,
+) -> Engine {
     let mut builder = SyntaxSet::load_defaults_newlines().into_builder();
     toml().into_iter().for_each(|def| builder.add(def));
     defs.iter().for_each(|(_, def)| builder.add(def.clone()));
@@ -54,9 +61,16 @@ pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinitio
     let set = builder.build();
     for (path, def) in defs {
         let missing = syntax_refs::missing(def, &set);
-        problems.extend(missing.into_iter().map(|m| format!("{}: refers to {m}, which zendo does not have", path.display())));
+        problems.extend(missing.into_iter().map(|m| {
+            format!(
+                "{}: refers to {m}, which zendo does not have",
+                path.display()
+            )
+        }));
     }
-    let wanted: Vec<String> = cfg.and_then(|c| c.languages.clone()).unwrap_or_else(|| DEFAULT_LANGUAGES.iter().map(|s| s.to_string()).collect());
+    let wanted: Vec<String> = cfg
+        .and_then(|c| c.languages.clone())
+        .unwrap_or_else(|| DEFAULT_LANGUAGES.iter().map(|s| s.to_string()).collect());
     let wanted_default = wanted == DEFAULT_LANGUAGES;
     let mut on: BTreeSet<String> = plugin_names.into_iter().collect();
     for w in wanted {
@@ -68,28 +82,60 @@ pub(crate) fn build_from(cfg: Option<&Config>, defs: &[(PathBuf, SyntaxDefinitio
         }
     }
     let plain = defs.is_empty() && problems.is_empty() && wanted_default;
-    Engine { set, on, problems, generation: 0, plain }
+    Engine {
+        set,
+        on,
+        problems,
+        generation: 0,
+        plain,
+    }
 }
 
 /// The words that zendo reads as another word of a syntax: a name of a language, or a file
 /// extension whose files read better in the colors of a near syntax. The find panel counts their
 /// files as code too (FIND-50).
 pub(crate) const ALIASES: [(&str, &str); 20] = [
-    ("shell", "sh"), ("bash", "sh"), ("zsh", "sh"), ("console", "sh"), ("yml", "yaml"), ("py", "python"), ("rs", "rust"), ("golang", "go"),
-    ("ts", "js"), ("tsx", "js"), ("jsx", "js"), ("mjs", "js"), ("cjs", "js"), ("typescript", "js"),
-    ("ini", "properties"), ("cfg", "properties"), ("conf", "properties"), ("dockerfile", "sh"), ("containerfile", "sh"), ("env", "sh"),
+    ("shell", "sh"),
+    ("bash", "sh"),
+    ("zsh", "sh"),
+    ("console", "sh"),
+    ("yml", "yaml"),
+    ("py", "python"),
+    ("rs", "rust"),
+    ("golang", "go"),
+    ("ts", "js"),
+    ("tsx", "js"),
+    ("jsx", "js"),
+    ("mjs", "js"),
+    ("cjs", "js"),
+    ("typescript", "js"),
+    ("ini", "properties"),
+    ("cfg", "properties"),
+    ("conf", "properties"),
+    ("dockerfile", "sh"),
+    ("containerfile", "sh"),
+    ("env", "sh"),
 ];
 
 pub(crate) fn find<'a>(set: &'a SyntaxSet, lang: &str) -> Option<&'a SyntaxReference> {
     let l = lang.trim().to_lowercase();
-    let l = ALIASES.iter().find(|(a, _)| *a == l).map_or(l.as_str(), |(_, t)| t);
-    set.find_syntax_by_token(l).or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
+    let l = ALIASES
+        .iter()
+        .find(|(a, _)| *a == l)
+        .map_or(l.as_str(), |(_, t)| t);
+    set.find_syntax_by_token(l)
+        .or_else(|| set.syntaxes().iter().find(|s| s.name.to_lowercase() == l))
 }
 
 impl Syntaxes {
     /// Syntaxes with no load yet: the first look builds the syntaxes of zendo.
     pub(crate) const fn new() -> Self {
-        Self { engine: RwLock::new(None), generation: AtomicU64::new(0), installed: AtomicU64::new(0), cache: OnceLock::new() }
+        Self {
+            engine: RwLock::new(None),
+            generation: AtomicU64::new(0),
+            installed: AtomicU64::new(0),
+            cache: OnceLock::new(),
+        }
     }
 
     /// The syntaxes of now become `engine`, the result of the load `load`, with the next number of

@@ -2,8 +2,8 @@
 //! (DOC-25): the blocks of another width wrap again from the state at their start, and the walk
 //! goes on from the first block whose state is not current.
 use super::{Block, BlockState, Change, Kept, Mark};
-use std::ops::Range;
 use std::mem;
+use std::ops::Range;
 
 impl Kept {
     /// The first row that the last update or render of a window changed: the rows before it are
@@ -14,7 +14,8 @@ impl Kept {
 
     /// Whether each block whose rows meet the rows `rows` is current (DOC-25).
     pub fn current_in(&self, rows: Range<usize>) -> bool {
-        self.blocks_in(rows).all(|i| self.view(i).is_some_and(|v| v.state == BlockState::Current))
+        self.blocks_in(rows)
+            .all(|i| self.view(i).is_some_and(|v| v.state == BlockState::Current))
     }
 
     /// The same text, with the blocks of the rows `rows` current: a block of another width wraps
@@ -49,8 +50,14 @@ impl Kept {
     /// BUDGET-1). False when the text changed or no window is named: the update walks.
     pub(super) fn rekeyed(&mut self, change: &Change, width: usize, limit: Option<usize>) -> bool {
         let n = self.src.len();
-        let same = (change.same(), change.old_end, change.new_end) == (n, n, n) && !self.blocks.is_empty();
-        let Some((top, end)) = limit.filter(|_| same).and_then(|end| Some((self.skim_row.take()?, end))) else { return false };
+        let same =
+            (change.same(), change.old_end, change.new_end) == (n, n, n) && !self.blocks.is_empty();
+        let Some((top, end)) = limit
+            .filter(|_| same)
+            .and_then(|end| Some((self.skim_row.take()?, end)))
+        else {
+            return false;
+        };
         self.window_at(top..end, true, width);
         true
     }
@@ -59,7 +66,11 @@ impl Kept {
     /// of the blocks out of the rows, not current (DOC-17).
     fn window_at(&mut self, rows: Range<usize>, lit: bool, width: usize) {
         // Rows up to the end take the blocks of no rows at the end too (DOC-25).
-        let rows = if rows.end >= self.totals().0 { rows.start..usize::MAX } else { rows };
+        let rows = if rows.end >= self.totals().0 {
+            rows.start..usize::MAX
+        } else {
+            rows
+        };
         // The blocks of no rows just before the rows, as the title, wrap too.
         let mut first = self.blocks_in(rows.clone()).start;
         while first > 0 && self.offsets.get(first - 1).1 == self.offsets.get(first).1 {
@@ -77,9 +88,14 @@ impl Kept {
             // The walk keeps the blocks whose state is the same, also of another width: they wrap
             // again after it.
             let mut end = rows.end;
-            while self.rewrap(&src, &mut out, first, end) < end && self.stale.is_some_and(|s| s < out.len()) {
+            while self.rewrap(&src, &mut out, first, end) < end
+                && self.stale.is_some_and(|s| s < out.len())
+            {
                 self.render_stale(&src, &mut out, Some(rows.end));
-                (first, end) = (self.pass.window.unwrap_or(first), self.limit_now(Some(rows.end)).unwrap_or(end));
+                (first, end) = (
+                    self.pass.window.unwrap_or(first),
+                    self.limit_now(Some(rows.end)).unwrap_or(end),
+                );
             }
         }
         self.finish(&src, out);
@@ -91,7 +107,13 @@ impl Kept {
     /// words found renders in place from that state (D16-8, BUDGET-1). False when the first block
     /// that would render has no such state, or is not one part of the text: a walk renders them.
     /// A block after it with none ends the renders: the next render of the window walks to it.
-    fn render_lit(&mut self, src: &[(String, Mark)], out: &mut [Block], first: usize, end: usize) -> bool {
+    fn render_lit(
+        &mut self,
+        src: &[(String, Mark)],
+        out: &mut [Block],
+        first: usize,
+        end: usize,
+    ) -> bool {
         if self.stale.is_none_or(|s| s >= first) || self.is_code() {
             return false;
         }
@@ -100,7 +122,9 @@ impl Kept {
         let mut i = first;
         while i < count && row < end {
             if !out[i].lit(self.width) {
-                let Some(block) = self.lit_block(src, &out[i], line) else { return rendered };
+                let Some(block) = self.lit_block(src, &out[i], line) else {
+                    return rendered;
+                };
                 self.changed = self.changed.min(i);
                 self.touch(i, count);
                 let old = mem::replace(&mut out[i], block);
@@ -108,7 +132,11 @@ impl Kept {
                 rendered = true;
             }
             let n = out[i].src.len();
-            (line, row, i) = (line + n, row + out[i].height() + self.notes_of(line, n), i + 1);
+            (line, row, i) = (
+                line + n,
+                row + out[i].height() + self.notes_of(line, n),
+                i + 1,
+            );
         }
         true
     }
@@ -130,7 +158,13 @@ impl Kept {
     /// The blocks of another width or skimmed from the block `first`, before the first block whose
     /// state is not current, wrapped again up to the row `end`; the row where the blocks wrapped
     /// end.
-    pub(super) fn rewrap(&mut self, src: &[(String, Mark)], out: &mut [Block], first: usize, end: usize) -> usize {
+    pub(super) fn rewrap(
+        &mut self,
+        src: &[(String, Mark)],
+        out: &mut [Block],
+        first: usize,
+        end: usize,
+    ) -> usize {
         let (chain, count) = (self.stale.unwrap_or(out.len()).min(out.len()), out.len());
         let (mut line, mut row) = self.prefix(out, first.min(chain));
         for (i, slot) in out.iter_mut().enumerate().take(chain).skip(first) {
@@ -143,7 +177,10 @@ impl Kept {
                 self.touch(i, count);
             }
             let same = current || self.wrap(slot, (src, line));
-            (line, row) = (line + slot.src.len(), row + slot.height() + self.notes_of(line, slot.src.len()));
+            (line, row) = (
+                line + slot.src.len(),
+                row + slot.height() + self.notes_of(line, slot.src.len()),
+            );
             if !same {
                 self.stale = Some(i + 1);
                 break;
@@ -165,8 +202,16 @@ impl Kept {
     }
 
     /// A block whose state is not current above the limit renders, with the blocks after it.
-    pub(super) fn render_stale(&mut self, src: &[(String, Mark)], out: &mut Vec<Block>, limit: Option<usize>) {
-        while let Some(s) = self.stale.filter(|&s| self.limit_now(limit).is_none_or(|l| self.prefix(out, s).1 < l)) {
+    pub(super) fn render_stale(
+        &mut self,
+        src: &[(String, Mark)],
+        out: &mut Vec<Block>,
+        limit: Option<usize>,
+    ) {
+        while let Some(s) = self.stale.filter(|&s| {
+            self.limit_now(limit)
+                .is_none_or(|l| self.prefix(out, s).1 < l)
+        }) {
             self.stale = self.resume(src, &Change::none(), out, s, limit);
         }
     }

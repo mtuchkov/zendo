@@ -35,8 +35,14 @@ impl DateFormat {
         let f = |order, sep| Self { order, sep };
         match (lang, name) {
             ("en", "en_US" | "en_PH" | "en") => f([Month, Day, Year], '/'),
-            ("en" | "fr" | "es" | "it" | "pt" | "el" | "ga" | "vi", _) => f([Day, Month, Year], '/'),
-            ("ru" | "de" | "uk" | "be" | "pl" | "cs" | "sk" | "fi" | "nb" | "nn" | "no" | "da" | "tr" | "ro" | "bg" | "sr" | "hr" | "sl" | "et" | "lv" | "kk" | "az" | "is", _) => f([Day, Month, Year], '.'),
+            ("en" | "fr" | "es" | "it" | "pt" | "el" | "ga" | "vi", _) => {
+                f([Day, Month, Year], '/')
+            }
+            (
+                "ru" | "de" | "uk" | "be" | "pl" | "cs" | "sk" | "fi" | "nb" | "nn" | "no" | "da"
+                | "tr" | "ro" | "bg" | "sr" | "hr" | "sl" | "et" | "lv" | "kk" | "az" | "is",
+                _,
+            ) => f([Day, Month, Year], '.'),
             ("nl", _) => f([Day, Month, Year], '-'),
             ("ja" | "zh", _) => f([Year, Month, Day], '/'),
             ("hu" | "ko", _) => f([Year, Month, Day], '.'),
@@ -100,7 +106,13 @@ impl Editor {
         self.backspace();
         let col = self.col;
         self.insert_str(&fmt.format(today));
-        self.date = Some(DatePick { row: self.row, col, date: today, part: 0, fmt });
+        self.date = Some(DatePick {
+            row: self.row,
+            col,
+            date: today,
+            part: 0,
+            fmt,
+        });
         self.select_part();
         true
     }
@@ -108,7 +120,9 @@ impl Editor {
     /// A key in the date selector. True when the selector took it; false when the selector ended
     /// and the key goes on to the editor.
     pub fn date_key(&mut self, key: DateKey) -> bool {
-        let Some(mut p) = self.date.take().filter(|p| self.date_is_there(p)) else { return false };
+        let Some(mut p) = self.date.take().filter(|p| self.date_is_there(p)) else {
+            return false;
+        };
         match key {
             DateKey::Up | DateKey::Down => {
                 p.date = step(p.date, p.fmt.order[p.part], key == DateKey::Up);
@@ -128,7 +142,11 @@ impl Editor {
 
     /// The date of the selector is still in the text where it was put.
     fn date_is_there(&self, p: &DatePick) -> bool {
-        let line: String = self.lines.get(p.row).map(|l| l.chars().skip(p.col).take(LEN).collect()).unwrap_or_default();
+        let line: String = self
+            .lines
+            .get(p.row)
+            .map(|l| l.chars().skip(p.col).take(LEN).collect())
+            .unwrap_or_default();
         line == p.fmt.format(p.date)
     }
 

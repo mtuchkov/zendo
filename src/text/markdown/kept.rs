@@ -7,18 +7,20 @@
 use super::change::Change;
 use super::spare::{Spare, Spared, hash_of};
 use super::split::{Parse, render_from};
-use super::{Inked, Mark, change, count_words, doc_comment, fence_info, split, table_dash, table_find};
+use super::{
+    Inked, Mark, change, count_words, doc_comment, fence_info, split, table_dash, table_find,
+};
+use crate::text::decor;
 use crate::text::ink::Row;
 use lines::Lines;
-pub use sums::Remade;
+pub use live::Live;
+use std::mem;
 use sums::Pass;
+pub use sums::Remade;
 use tags::BlockTags;
+pub use view::{BlockState, BlockView};
 use walk::Stop;
 use words::Light;
-pub use live::Live;
-pub use view::{BlockState, BlockView};
-use crate::text::decor;
-use std::mem;
 
 #[path = "kept_walk.rs"]
 mod walk;
@@ -66,7 +68,6 @@ mod offsets;
 use offsets::worked;
 use offsets::{Offsets, work};
 
-
 /// One block with its rows: the geometry, with no style of the theme (DOC-3).
 #[derive(Clone, Debug)]
 struct Block {
@@ -106,12 +107,21 @@ impl Block {
     fn follows(&self, before: &Block) -> bool {
         // A block of a code file has the state of its kind (DOC-8).
         let carried = !self.at.is_code();
-        self.known() && before.known() && (!carried || self.at == before.end) && self.fenced == before.fenced_end
+        self.known()
+            && before.known()
+            && (!carried || self.at == before.end)
+            && self.fenced == before.fenced_end
     }
 
     /// Whether the block, at the line `line` of `src`, is the part `part` with the state `at` and
     /// the split state `fenced` at its start, at any width (DOC-16).
-    fn same(&self, (src, line): (&[(String, Mark)], usize), part: &[(String, Mark)], at: &Parse, fenced: bool) -> bool {
+    fn same(
+        &self,
+        (src, line): (&[(String, Mark)], usize),
+        part: &[(String, Mark)],
+        at: &Parse,
+        fenced: bool,
+    ) -> bool {
         self.known() && self.lines(src, line) == part && self.at == *at && self.fenced == fenced
     }
 
@@ -121,10 +131,30 @@ impl Block {
         let n = src.len();
         let starts = (0..n).map(|i| Some((i, 0))).collect();
         // A code file has no words (DOC-8).
-        let words: Vec<usize> = src.iter().map(|(l, _)| if at.is_code() { 0 } else { count_words(l) }).collect();
+        let words: Vec<usize> = src
+            .iter()
+            .map(|(l, _)| if at.is_code() { 0 } else { count_words(l) })
+            .collect();
         let word_sum = words.iter().sum();
         let tags = BlockTags::of(src);
-        Block { src: Lines::At(n), at: at.clone(), end: at.clone(), fenced: false, fenced_end: false, raw: true, skimmed: false, width, text: Vec::new(), rows: (0..n).collect(), words, word_sum, starts, code: vec![at.is_code(); n], light: None, tags }
+        Block {
+            src: Lines::At(n),
+            at: at.clone(),
+            end: at.clone(),
+            fenced: false,
+            fenced_end: false,
+            raw: true,
+            skimmed: false,
+            width,
+            text: Vec::new(),
+            rows: (0..n).collect(),
+            words,
+            word_sum,
+            starts,
+            code: vec![at.is_code(); n],
+            light: None,
+            tags,
+        }
     }
 
     /// The hash of its identity: its lines `lines`, its state at its start and its width (DOC-16).
@@ -189,7 +219,30 @@ pub struct Kept {
 impl Kept {
     pub fn new(skip_title: bool) -> Self {
         let first = Parse::start(skip_title).light();
-        Kept { first, lang: String::new(), text: Default::default(), id: 0, width: 0, blocks: Vec::new(), src: Vec::new(), fences: Vec::new(), offsets: Offsets::new(), pass: Pass::default(), renders: 0, counted: 0, stale: None, wrapped: None, changed: 0, skim_row: None, spare: Spare::default(), tags: Vec::new(), tags_stale: false, notes: notes::Notes::default(), edits: 0, docs: docs::Docs::default() }
+        Kept {
+            first,
+            lang: String::new(),
+            text: Default::default(),
+            id: 0,
+            width: 0,
+            blocks: Vec::new(),
+            src: Vec::new(),
+            fences: Vec::new(),
+            offsets: Offsets::new(),
+            pass: Pass::default(),
+            renders: 0,
+            counted: 0,
+            stale: None,
+            wrapped: None,
+            changed: 0,
+            skim_row: None,
+            spare: Spare::default(),
+            tags: Vec::new(),
+            tags_stale: false,
+            notes: notes::Notes::default(),
+            edits: 0,
+            docs: docs::Docs::default(),
+        }
     }
 
     /// The document `src` at `width`, rendered from the first block that changed up to the first
@@ -210,8 +263,15 @@ impl Kept {
     /// before them and the line after them, which are the old ones unless the range is wrong; then
     /// it compares all lines (D21-1). A debug build, also of the tests of the app, compares all lines
     /// before and after the range too.
-    pub fn update_lines(&mut self, lines: &[String], since: Option<(usize, usize)>, width: usize, limit: Option<usize>) {
-        let named = since.map(|(same, after)| Change::known(self.src.len(), lines.len(), same, after));
+    pub fn update_lines(
+        &mut self,
+        lines: &[String],
+        since: Option<(usize, usize)>,
+        width: usize,
+        limit: Option<usize>,
+    ) {
+        let named =
+            since.map(|(same, after)| Change::known(self.src.len(), lines.len(), same, after));
         let change = match named.filter(|c| self.edges_same(c, lines)) {
             Some(change) => change,
             None => Change::of(&self.src, lines, |(a, _), b| a == b),
@@ -219,15 +279,36 @@ impl Kept {
         #[cfg(debug_assertions)]
         {
             let after = lines.len() - change.new_end;
-            assert!(self.src[..change.same()].iter().zip(lines).all(|((a, _), b)| a == b), "the lines before the change are the same");
-            assert!(self.src[change.old_end..].iter().zip(&lines[lines.len() - after..]).all(|((a, _), b)| a == b), "the lines after the change are the same");
+            assert!(
+                self.src[..change.same()]
+                    .iter()
+                    .zip(lines)
+                    .all(|((a, _), b)| a == b),
+                "the lines before the change are the same"
+            );
+            assert!(
+                self.src[change.old_end..]
+                    .iter()
+                    .zip(&lines[lines.len() - after..])
+                    .all(|((a, _), b)| a == b),
+                "the lines after the change are the same"
+            );
         }
-        let new = lines[change.same()..change.new_end].iter().map(|l| (l.clone(), Mark::None)).collect();
+        let new = lines[change.same()..change.new_end]
+            .iter()
+            .map(|l| (l.clone(), Mark::None))
+            .collect();
         self.apply(change, new, width, limit);
     }
 
     /// The change `change` with its new lines `lines`, at `width` up to `limit`.
-    fn apply(&mut self, change: Change, lines: Vec<(String, Mark)>, width: usize, limit: Option<usize>) {
+    fn apply(
+        &mut self,
+        change: Change,
+        lines: Vec<(String, Mark)>,
+        width: usize,
+        limit: Option<usize>,
+    ) {
         change::read(lines.len());
         if self.rekeyed(&change, width, limit) {
             return;
@@ -267,7 +348,14 @@ impl Kept {
     }
 
     /// The walk from the block `from` of `out`, and the first block that is not current after it.
-    fn resume(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, from: usize, limit: Option<usize>) -> Option<usize> {
+    fn resume(
+        &mut self,
+        src: &[(String, Mark)],
+        change: &Change,
+        out: &mut Vec<Block>,
+        from: usize,
+        limit: Option<usize>,
+    ) -> Option<usize> {
         let stale = self.stale;
         let from = self.comment_head(out, from);
         self.changed = self.changed.min(from);

@@ -2,8 +2,8 @@
 //! waits until a read: a render of a window moves the sums of the blocks after it with no write of
 //! each of them, so that the work of a key follows the window, not the length of the document.
 use super::sums::Sums;
-use std::ops::Range;
 use std::cell;
+use std::ops::Range;
 
 /// The sums before each block and after the last one.
 #[derive(Clone, Debug)]
@@ -16,11 +16,19 @@ pub(super) struct Offsets {
 }
 
 fn add(a: Sums, b: Sums) -> Sums {
-    (a.0.wrapping_add(b.0), a.1.wrapping_add(b.1), a.2.wrapping_add(b.2))
+    (
+        a.0.wrapping_add(b.0),
+        a.1.wrapping_add(b.1),
+        a.2.wrapping_add(b.2),
+    )
 }
 
 fn sub(a: Sums, b: Sums) -> Sums {
-    (a.0.wrapping_sub(b.0), a.1.wrapping_sub(b.1), a.2.wrapping_sub(b.2))
+    (
+        a.0.wrapping_sub(b.0),
+        a.1.wrapping_sub(b.1),
+        a.2.wrapping_sub(b.2),
+    )
 }
 
 const ZERO: Sums = (0, 0, 0);
@@ -45,7 +53,11 @@ pub(super) fn worked() -> usize {
 impl Offsets {
     /// The sums of a document with no block.
     pub(super) fn new() -> Self {
-        Offsets { v: vec![ZERO], from: 1, by: ZERO }
+        Offsets {
+            v: vec![ZERO],
+            from: 1,
+            by: ZERO,
+        }
     }
 
     pub(super) fn len(&self) -> usize {
@@ -54,7 +66,11 @@ impl Offsets {
 
     /// The sums before the block `i`, or after the last block.
     pub(super) fn get(&self, i: usize) -> Sums {
-        if i >= self.from { add(self.v[i], self.by) } else { self.v[i] }
+        if i >= self.from {
+            add(self.v[i], self.by)
+        } else {
+            self.v[i]
+        }
     }
 
     pub(super) fn last(&self) -> Option<Sums> {
@@ -62,7 +78,10 @@ impl Offsets {
     }
 
     /// The sums of the entries `range`, in order.
-    pub(super) fn range(&self, range: Range<usize>) -> impl DoubleEndedIterator<Item = Sums> + ExactSizeIterator + Clone + '_ {
+    pub(super) fn range(
+        &self,
+        range: Range<usize>,
+    ) -> impl DoubleEndedIterator<Item = Sums> + ExactSizeIterator + Clone + '_ {
         range.map(|i| self.get(i))
     }
 
@@ -72,7 +91,11 @@ impl Offsets {
         let (mut lo, mut hi) = (range.start, range.end);
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            if pred(&self.get(mid)) { lo = mid + 1 } else { hi = mid }
+            if pred(&self.get(mid)) {
+                lo = mid + 1
+            } else {
+                hi = mid
+            }
         }
         lo - range.start
     }
@@ -84,7 +107,11 @@ impl Offsets {
         let made: Vec<Sums> = made.map(|s| if lazy { sub(s, by) } else { s }).collect();
         let now = made.len();
         self.v.splice(range.clone(), made);
-        self.from = if lazy { self.from.min(range.start) } else { self.from + now - len };
+        self.from = if lazy {
+            self.from.min(range.start)
+        } else {
+            self.from + now - len
+        };
     }
 
     /// The entries from `n` on go.
@@ -119,7 +146,11 @@ impl Offsets {
             self.settle(j..len, d);
         } else if between <= all {
             // The entries between keep their reads under the new place of the wait.
-            if j >= from { self.settle(from..j, by) } else { self.settle(j..from, sub(ZERO, by)) }
+            if j >= from {
+                self.settle(from..j, by)
+            } else {
+                self.settle(j..from, sub(ZERO, by))
+            }
             (self.from, self.by) = (j, add(by, d));
         } else {
             self.settle(from..len, by);
@@ -130,7 +161,9 @@ impl Offsets {
     /// The rows of the entries `range` move by `d`.
     pub(super) fn add_rows(&mut self, range: Range<usize>, d: isize) {
         work(range.len());
-        self.v[range].iter_mut().for_each(|s| s.1 = s.1.wrapping_add_signed(d));
+        self.v[range]
+            .iter_mut()
+            .for_each(|s| s.1 = s.1.wrapping_add_signed(d));
     }
 
     /// `d` added to each entry of `range`, as written.

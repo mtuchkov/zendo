@@ -75,6 +75,9 @@ impl Chunks {
 
     /// The text of the line `i` of the run; none past the chunks.
     pub fn line(&self, i: usize) -> Option<&str> {
-        self.lines.get(i / CHUNK)?.split_terminator('\n').nth(i % CHUNK)
+        self.lines
+            .get(i / CHUNK)?
+            .split_terminator('\n')
+            .nth(i % CHUNK)
     }
 }

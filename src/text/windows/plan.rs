@@ -11,11 +11,28 @@ impl Windows {
     /// document, and no tail when the head reaches the end.
     pub fn first_reads(&self) -> Vec<Read> {
         let lines = self.index.lines();
-        let Some(head) = self.index.reach(0..lines.min(2 * self.shape.margin).max(1)) else { return Vec::new() };
-        let head = Read { kind: Kind::Head, bytes: self.forward(0, head.end, self.pinned_cap()) };
-        let tail = self.index.reach(lines.saturating_sub(2 * self.shape.margin)..lines).and_then(|tail| self.back(tail.start, self.pinned_cap())).map(|bytes| Read { kind: Kind::Tail, bytes });
+        let Some(head) = self.index.reach(0..lines.min(2 * self.shape.margin).max(1)) else {
+            return Vec::new();
+        };
+        let head = Read {
+            kind: Kind::Head,
+            bytes: self.forward(0, head.end, self.pinned_cap()),
+        };
+        let tail = self
+            .index
+            .reach(lines.saturating_sub(2 * self.shape.margin)..lines)
+            .and_then(|tail| self.back(tail.start, self.pinned_cap()))
+            .map(|bytes| Read {
+                kind: Kind::Tail,
+                bytes,
+            });
         let tail = tail.filter(|tail| tail.bytes.end > head.bytes.end && self.tail.is_none());
-        self.head.is_none().then_some(head).into_iter().chain(tail).collect()
+        self.head
+            .is_none()
+            .then_some(head)
+            .into_iter()
+            .chain(tail)
+            .collect()
     }
 
     /// The read of the place for `view`, a span of lines, when the windows do not hold all its
@@ -30,18 +47,38 @@ impl Windows {
     pub fn want(&self, view: Range<usize>) -> Option<Read> {
         let lines = self.index.lines();
         let view = view.start.min(lines)..view.end.min(lines);
-        let around = view.start.saturating_sub(self.shape.margin)..view.end.saturating_add(self.shape.margin).min(lines);
+        let around = view.start.saturating_sub(self.shape.margin)
+            ..view.end.saturating_add(self.shape.margin).min(lines);
         let pinned = self.pinned_lines();
-        let (unpinned, seen) = (around.start.max(pinned.start)..around.end.min(pinned.end), view.start.max(pinned.start)..view.end.min(pinned.end));
+        let (unpinned, seen) = (
+            around.start.max(pinned.start)..around.end.min(pinned.end),
+            view.start.max(pinned.start)..view.end.min(pinned.end),
+        );
         let reach = self.index.reach(unpinned)?;
         let cap = self.cap(Kind::Place);
-        let shares = if reach.end - reach.start > cap { self.shares(seen.clone()) } else { Vec::new() };
+        let shares = if reach.end - reach.start > cap {
+            self.shares(seen.clone())
+        } else {
+            Vec::new()
+        };
         if shares.len() > self.whole(&seen) {
             let mut shares = shares.into_iter();
-            return shares.find(|(line, bytes)| !self.got(*line, bytes.end) && !self.covered(bytes)).map(|(_, bytes)| Read { kind: Kind::Place, bytes });
+            return shares
+                .find(|(line, bytes)| !self.got(*line, bytes.end) && !self.covered(bytes))
+                .map(|(_, bytes)| Read {
+                    kind: Kind::Place,
+                    bytes,
+                });
         }
-        let start = if reach.end - reach.start <= cap { reach.start } else { self.index.reach(seen)?.start };
-        let read = Read { kind: Kind::Place, bytes: self.forward(start, reach.end, cap) };
+        let start = if reach.end - reach.start <= cap {
+            reach.start
+        } else {
+            self.index.reach(seen)?.start
+        };
+        let read = Read {
+            kind: Kind::Place,
+            bytes: self.forward(start, reach.end, cap),
+        };
         let missed = self.had(view).any(|had| had.is_none());
         (missed && !self.covered(&read.bytes)).then_some(read)
     }
@@ -54,8 +91,12 @@ impl Windows {
     /// read, so that the reads of one view never push out each other and the view settles.
     fn shares(&self, seen: Range<usize>) -> Vec<(usize, Range<u64>)> {
         let (block, cap) = (self.index.block(), self.cap(Kind::Place));
-        let Some(end) = self.index.reach(seen.clone()).map(|reach| reach.end) else { return Vec::new() };
-        let share = (cap / seen.len().max(1) as u64 / block * block).max(2 * block).min(cap);
+        let Some(end) = self.index.reach(seen.clone()).map(|reach| reach.end) else {
+            return Vec::new();
+        };
+        let share = (cap / seen.len().max(1) as u64 / block * block)
+            .max(2 * block)
+            .min(cap);
         let (mut used, mut last) = (0, None::<Range<u64>>);
         seen.map_while(|line| {
             let start = self.index.newline_block(line).map_or(0, |at| at * block);
@@ -77,21 +118,37 @@ impl Windows {
     /// start and a block after it, or its start and its end.
     fn inside(&self, line: usize, start: u64, last: &Range<u64>) -> bool {
         let block = self.index.block();
-        let ends = self.index.newline_block(line + 1).map_or(last.end == self.index.bytes(), |at| (at + 1) * block <= last.end);
+        let ends = self
+            .index
+            .newline_block(line + 1)
+            .map_or(last.end == self.index.bytes(), |at| {
+                (at + 1) * block <= last.end
+            });
         start + block < last.end && (start + 2 * block <= last.end || ends)
     }
 
     /// The lines of `seen` that one read of the ring from its first line holds whole.
     fn whole(&self, seen: &Range<usize>) -> usize {
-        let Some(reach) = self.index.reach(seen.clone()) else { return 0 };
-        let end = self.forward(reach.start, reach.end, self.cap(Kind::Place)).end;
-        let ended = if end == self.index.bytes() { self.index.lines() } else { self.index.line_at_block(end / self.index.block()).unwrap_or(0) };
+        let Some(reach) = self.index.reach(seen.clone()) else {
+            return 0;
+        };
+        let end = self
+            .forward(reach.start, reach.end, self.cap(Kind::Place))
+            .end;
+        let ended = if end == self.index.bytes() {
+            self.index.lines()
+        } else {
+            self.index
+                .line_at_block(end / self.index.block())
+                .unwrap_or(0)
+        };
         ended.saturating_sub(seen.start).min(seen.len())
     }
 
     /// Whether a window holds all of `bytes`.
     fn covered(&self, bytes: &Range<u64>) -> bool {
-        self.ranges().any(|(_, held)| held.start <= bytes.start && bytes.end <= held.end)
+        self.ranges()
+            .any(|(_, held)| held.start <= bytes.start && bytes.end <= held.end)
     }
 
     /// The lines that neither the head nor the tail holds whole: the lines after the whole lines
@@ -99,16 +156,29 @@ impl Windows {
     /// tail, a window to its end. It does not depend on the place windows.
     fn pinned_lines(&self) -> Range<usize> {
         let (lines, len, block) = (self.index.lines(), self.index.bytes(), self.index.block());
-        let head = self.head.as_ref().filter(|head| head.start == 0).map_or(0, |head| match head.bytes().end {
-            end if end == len => lines,
-            end if end.is_multiple_of(block) => self.index.line_at_block(end / block).unwrap_or(0),
-            _ => head.text.iter().filter(|byte| **byte == b'\n').count(),
-        });
+        let head = self
+            .head
+            .as_ref()
+            .filter(|head| head.start == 0)
+            .map_or(0, |head| match head.bytes().end {
+                end if end == len => lines,
+                end if end.is_multiple_of(block) => {
+                    self.index.line_at_block(end / block).unwrap_or(0)
+                }
+                _ => head.text.iter().filter(|byte| **byte == b'\n').count(),
+            });
         // The line that holds the first byte of the tail may start before it: it is not pinned.
-        let tail = self.tail.as_ref().filter(|tail| tail.bytes().end == len).map_or(lines, |tail| match tail.start {
-            0 => 0,
-            start => self.index.line_at_block(start / block).map_or(lines, |line| line + 1),
-        });
+        let tail = self
+            .tail
+            .as_ref()
+            .filter(|tail| tail.bytes().end == len)
+            .map_or(lines, |tail| match tail.start {
+                0 => 0,
+                start => self
+                    .index
+                    .line_at_block(start / block)
+                    .map_or(lines, |line| line + 1),
+            });
         head..tail.max(head)
     }
 

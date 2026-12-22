@@ -66,7 +66,17 @@ pub(super) struct Pass {
 impl Kept {
     /// An update or a render of a window of the blocks `blocks` starts.
     pub(super) fn begin(&mut self, blocks: usize, resized: bool) {
-        self.pass = Pass { dirty: blocks, tail: blocks, count: blocks, wrapped: self.wrapped, stale: self.stale, resized, remade: self.pass.remade, since: self.pass.since, ..Pass::default() };
+        self.pass = Pass {
+            dirty: blocks,
+            tail: blocks,
+            count: blocks,
+            wrapped: self.wrapped,
+            stale: self.stale,
+            resized,
+            remade: self.pass.remade,
+            since: self.pass.since,
+            ..Pass::default()
+        };
     }
 
     /// The last update or render of the `count` blocks changed what `remade` names; the change
@@ -75,14 +85,22 @@ impl Kept {
     pub(super) fn remade_now(&mut self, remade: Remade, count: usize) {
         self.pass.remade = remade;
         if remade.from < remade.to || count != self.pass.count {
-            self.pass.since = self.pass.since.map(|s| Since { from: s.from.min(remade.from), tail: s.tail.min(count - remade.to), ..s });
+            self.pass.since = self.pass.since.map(|s| Since {
+                from: s.from.min(remade.from),
+                tail: s.tail.min(count - remade.to),
+                ..s
+            });
         }
     }
 
     /// A reader took the rows of the blocks as they are now: `remade_since` names what changes
     /// from here on (BUDGET-1).
     pub fn anchor_rows(&mut self) {
-        self.pass.since = Some(Since { anchor: self.pass.remade.number, from: usize::MAX, tail: usize::MAX });
+        self.pass.since = Some(Since {
+            anchor: self.pass.remade.number,
+            from: usize::MAX,
+            tail: usize::MAX,
+        });
     }
 
     /// What the updates and renders after the update `number` changed, as one change: the last one
@@ -94,22 +112,38 @@ impl Kept {
         if number.wrapping_add(1) == r.number {
             return Some(r);
         }
-        let s = self.pass.since.filter(|s| s.anchor == number && number < r.number)?;
+        let s = self
+            .pass
+            .since
+            .filter(|s| s.anchor == number && number < r.number)?;
         let count = self.blocks.len();
         let from = s.from.min(count);
-        Some(Remade { number: r.number, from, to: count.saturating_sub(s.tail).max(from) })
+        Some(Remade {
+            number: r.number,
+            from,
+            to: count.saturating_sub(s.tail).max(from),
+        })
     }
 
     /// The source line and the row where the block `i` of `out` starts: from the sums of the blocks
     /// that are the same as before, and the blocks after them.
     pub(super) fn prefix(&self, out: &[Block], i: usize) -> (usize, usize) {
         if let Some((k, old)) = self.pass.kept.filter(|(k, _)| i > *k) {
-            let ((line, row), (l0, r0, _), (l1, r1, _)) = (self.prefix(out, k), self.offsets.get(old), self.offsets.get(i - k + old));
+            let ((line, row), (l0, r0, _), (l1, r1, _)) = (
+                self.prefix(out, k),
+                self.offsets.get(old),
+                self.offsets.get(i - k + old),
+            );
             return (line + l1 - l0, row + r1 - r0);
         }
         let v = self.pass.dirty.min(i);
         let (line, row, _) = self.offsets.get(v);
-        out[v..i].iter().fold((line, row), |(l, r), b| (l + b.src.len(), r + b.height() + self.notes_of(l, b.src.len())))
+        out[v..i].iter().fold((line, row), |(l, r), b| {
+            (
+                l + b.src.len(),
+                r + b.height() + self.notes_of(l, b.src.len()),
+            )
+        })
     }
 
     /// The block `i` of `count` blocks changed, with no change of the place of the others.
@@ -141,7 +175,11 @@ impl Kept {
 
     /// The count of the words of the block `i`, which is not current, changed.
     pub(super) fn counts_changed(&mut self, i: usize) {
-        self.pass.counted = Some(self.pass.counted.map_or((i, i), |(a, b)| (a.min(i), b.max(i))));
+        self.pass.counted = Some(
+            self.pass
+                .counted
+                .map_or((i, i), |(a, b)| (a.min(i), b.max(i))),
+        );
     }
 
     /// The blocks from `k`, the blocks from `old` of before, keep their sums, shifted: each of
@@ -162,13 +200,20 @@ impl Kept {
     /// changed, with the first block that stayed after them.
     pub(super) fn sums(&mut self, out: &[Block]) -> Range<usize> {
         let p = &self.pass;
-        let tail = (p.tail <= out.len().min(p.count)).then(|| (out.len() - p.tail, p.count - p.tail));
+        let tail =
+            (p.tail <= out.len().min(p.count)).then(|| (out.len() - p.tail, p.count - p.tail));
         let kept = p.kept.or(tail).filter(|&k| self.shifts(k));
         // The blocks between the first block that is not current before and now count their words
         // otherwise, and so do the blocks whose count changed.
-        let moved = [p.stale, self.stale].into_iter().flatten().filter(|_| p.stale != self.stale || kept.is_none());
+        let moved = [p.stale, self.stale]
+            .into_iter()
+            .flatten()
+            .filter(|_| p.stale != self.stale || kept.is_none());
         let counted = p.counted.map(|(first, _)| first);
-        let from = moved.chain(counted).fold(p.dirty, usize::min).min(out.len());
+        let from = moved
+            .chain(counted)
+            .fold(p.dirty, usize::min)
+            .min(out.len());
         let from = kept.map_or(from, |(k, _)| from.min(k));
         let stale = self.stale.unwrap_or(out.len());
         let end = kept.map_or(out.len(), |(k, _)| k);
@@ -176,7 +221,11 @@ impl Kept {
         work(end - from);
         let made = (from..end).map(|i| {
             let b = &out[i];
-            at = (at.0 + b.src.len(), at.1 + b.height() + self.notes_of(at.0, b.src.len()), at.2 + if i < stale { b.word_sum } else { b.count() });
+            at = (
+                at.0 + b.src.len(),
+                at.1 + b.height() + self.notes_of(at.0, b.src.len()),
+                at.2 + if i < stale { b.word_sum } else { b.count() },
+            );
             at
         });
         let made: Vec<Sums> = made.collect();
@@ -185,7 +234,14 @@ impl Kept {
                 let base = self.offsets.get(old);
                 self.offsets.splice(from + 1..old + 1, made.into_iter());
                 let shift = |now: usize, before: usize| now.wrapping_sub(before);
-                self.offsets.shift_from(k + 1, (shift(at.0, base.0), shift(at.1, base.1), shift(at.2, base.2)));
+                self.offsets.shift_from(
+                    k + 1,
+                    (
+                        shift(at.0, base.0),
+                        shift(at.1, base.1),
+                        shift(at.2, base.2),
+                    ),
+                );
             }
             None => {
                 self.offsets.truncate(from + 1);
@@ -194,7 +250,11 @@ impl Kept {
         }
         self.wrapped = self.wrapped_in(out);
         let first = from.min(end);
-        let remade = Remade { number: self.pass.remade.number + 1, from: first, to: out.len().saturating_sub(self.pass.tail).max(first) };
+        let remade = Remade {
+            number: self.pass.remade.number + 1,
+            from: first,
+            to: out.len().saturating_sub(self.pass.tail).max(first),
+        };
         self.remade_now(remade, out.len());
         let to = (end + 1).min(out.len());
         from.min(to)..to
@@ -213,7 +273,14 @@ impl Kept {
     /// only from a block that changed, or from one that was of another width or not current.
     fn wrapped_in(&self, out: &[Block]) -> Option<usize> {
         let p = &self.pass;
-        let start = [p.resized.then_some(0), p.wrapped.map(|w| self.now(w)), p.stale.map(|s| self.now(s))].into_iter().flatten().min()?;
+        let start = [
+            p.resized.then_some(0),
+            p.wrapped.map(|w| self.now(w)),
+            p.stale.map(|s| self.now(s)),
+        ]
+        .into_iter()
+        .flatten()
+        .min()?;
         let chain = self.stale.unwrap_or(out.len()).min(out.len());
         (start.min(chain)..chain).find(|&i| out[i].width != self.width || out[i].skimmed)
     }

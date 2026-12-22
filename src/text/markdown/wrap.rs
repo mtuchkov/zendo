@@ -5,7 +5,12 @@ use std::mem;
 /// Word-wrap pieces of text, each with a style, to `width` columns: the pieces of each row. The
 /// first row starts with `first`, the others with `rest`, in the default style. A token wider than
 /// the rest of a row starts on the next row.
-pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
+pub fn wrap_with<S: Copy + Default>(
+    spans: Vec<(String, S)>,
+    width: usize,
+    first: &str,
+    rest: &str,
+) -> Vec<Vec<(String, S)>> {
     wrap_rule(spans, width, (first, rest), false)
 }
 
@@ -16,7 +21,12 @@ pub fn wrap_with<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first
 /// stays whole (A7R-41, A7R-80). A word that fits a row moves whole. No row starts with a closing
 /// mark and none ends with an opening bracket (A7R-60): a token with no such break in the rest of
 /// a row moves to the next row, and only a full row with no such break cuts at any cluster.
-pub fn wrap_filled<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, first: &str, rest: &str) -> Vec<Vec<(String, S)>> {
+pub fn wrap_filled<S: Copy + Default>(
+    spans: Vec<(String, S)>,
+    width: usize,
+    first: &str,
+    rest: &str,
+) -> Vec<Vec<(String, S)>> {
     wrap_rule(spans, width, (first, rest), true)
 }
 
@@ -77,8 +87,15 @@ impl<S: Copy + Default> Rows<'_, S> {
             // A token with no break beside a wide cluster in a whole row, as a long link or a long
             // path before ideographs is, is cut on the next row too: it breaks on this one, where
             // the rest of the row has an allowed break.
-            let stuck = cut_at(&tok, width.saturating_sub(self.rest.width()), 1).is_none() && cut_at(&tok, room, 0).is_some();
-            let any = || (whole && (stuck || !moves)).then(|| cut_at(&tok, room, 0).or_else(|| fitting(&tok, room).last().map(|b| b.2))).flatten();
+            let stuck = cut_at(&tok, width.saturating_sub(self.rest.width()), 1).is_none()
+                && cut_at(&tok, room, 0).is_some();
+            let any = || {
+                (whole && (stuck || !moves))
+                    .then(|| {
+                        cut_at(&tok, room, 0).or_else(|| fitting(&tok, room).last().map(|b| b.2))
+                    })
+                    .flatten()
+            };
             match cut_at(&tok, room, if whole { 1 } else { 2 }).or_else(any) {
                 Some(at) => {
                     let tail = tok.split_off(at);
@@ -105,7 +122,8 @@ const NO_END: &str = "（「『【〈《〔［｛〘〖〚｟〝";
 /// The breaks between two clusters of `tok` that leave at most `room` cells before them: the
 /// cluster before, the cluster after, and the byte of the break.
 fn fitting(tok: &str, room: usize) -> Vec<(&str, &str, usize)> {
-    let clusters: Vec<(usize, &str)> = unicode_segmentation::UnicodeSegmentation::grapheme_indices(tok, true).collect();
+    let clusters: Vec<(usize, &str)> =
+        unicode_segmentation::UnicodeSegmentation::grapheme_indices(tok, true).collect();
     let mut used = 0;
     let fits = clusters.windows(2).take_while(|pair| {
         used += pair[0].1.width();
@@ -120,22 +138,43 @@ fn fitting(tok: &str, room: usize) -> Vec<(&str, &str, usize)> {
 fn breaks_between(before: &str, after: &str, wide: usize) -> bool {
     let opens = before.chars().last().is_some_and(|c| NO_END.contains(c));
     let closes = after.chars().next().is_some_and(|c| NO_START.contains(c));
-    [before, after].iter().filter(|cluster| cluster.width() == 2).count() >= wide && !opens && !closes
+    [before, after]
+        .iter()
+        .filter(|cluster| cluster.width() == 2)
+        .count()
+        >= wide
+        && !opens
+        && !closes
 }
 
 /// The byte where `tok` breaks so that its first part fits `room` cells: the last allowed break
 /// that leaves at most `room` cells before it, beside at least `wide` wide clusters.
 fn cut_at(tok: &str, room: usize, wide: usize) -> Option<usize> {
-    fitting(tok, room).into_iter().rfind(|(before, after, _)| breaks_between(before, after, wide)).map(|(_, _, at)| at)
+    fitting(tok, room)
+        .into_iter()
+        .rfind(|(before, after, _)| breaks_between(before, after, wide))
+        .map(|(_, _, at)| at)
 }
 
 /// The wrap of `wrap_with`; with `fill`, the wrap of `wrap_filled`.
-fn wrap_rule<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, (first, rest): (&str, &str), fill: bool) -> Vec<Vec<(String, S)>> {
-    let mut rows = Rows { lines: Vec::new(), cur: vec![(first.to_string(), S::default())], cur_w: first.width(), rest };
+fn wrap_rule<S: Copy + Default>(
+    spans: Vec<(String, S)>,
+    width: usize,
+    (first, rest): (&str, &str),
+    fill: bool,
+) -> Vec<Vec<(String, S)>> {
+    let mut rows = Rows {
+        lines: Vec::new(),
+        cur: vec![(first.to_string(), S::default())],
+        cur_w: first.width(),
+        rest,
+    };
     // Break into (text, style) tokens at spaces, keeping trailing spaces; `None` is a `\n`.
     let tokens = spans.iter().flat_map(|(content, style)| {
         content.split('\n').enumerate().flat_map(move |(i, line)| {
-            let pieces = line.split_inclusive(' ').map(move |p| Some((p.to_string(), *style)));
+            let pieces = line
+                .split_inclusive(' ')
+                .map(move |p| Some((p.to_string(), *style)));
             (i > 0).then_some(None).into_iter().chain(pieces)
         })
     });
@@ -165,7 +204,10 @@ fn wrap_rule<S: Copy + Default>(spans: Vec<(String, S)>, width: usize, (first, r
 
 /// Word-wrap pieces to `width` columns: the rows with no theme (MODEL-7).
 pub fn wrap_rows(pieces: Vec<Piece>, width: usize, first: &str, rest: &str) -> Vec<Row> {
-    wrap_with(pieces, width, first, rest).into_iter().map(Row::of).collect()
+    wrap_with(pieces, width, first, rest)
+        .into_iter()
+        .map(Row::of)
+        .collect()
 }
 
 /// Cut pieces into rows of `width` cells, at any char.
@@ -178,7 +220,9 @@ pub(super) fn hard_wrap(pieces: Vec<Piece>, width: usize) -> Vec<Vec<Piece>> {
             let cw = ch.width().unwrap_or(0);
             if w + cw > width {
                 if !buf.is_empty() {
-                    out.last_mut().expect("one row").push((mem::take(&mut buf), tone));
+                    out.last_mut()
+                        .expect("one row")
+                        .push((mem::take(&mut buf), tone));
                 }
                 out.push(vec![]);
                 w = 0;
@@ -196,7 +240,10 @@ pub(super) fn hard_wrap(pieces: Vec<Piece>, width: usize) -> Vec<Vec<Piece>> {
 /// The pieces padded with spaces to `width`, on the ink `fill`.
 pub(super) fn pad(mut pieces: Vec<Piece>, width: usize, fill: Ink) -> Row {
     let used = width_of(&pieces);
-    pieces.push(piece(" ".repeat(width.saturating_sub(used)), Ink::default()));
+    pieces.push(piece(
+        " ".repeat(width.saturating_sub(used)),
+        Ink::default(),
+    ));
     Row::of(pieces).filled(fill)
 }
 

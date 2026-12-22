@@ -9,12 +9,13 @@ mod doc_comment;
 mod fence;
 mod inline;
 mod kept;
+mod logicals;
+mod renderer;
 mod spare;
 mod split;
+use crate::text::editor;
 #[cfg(test)]
 pub(crate) use split::{rendered, renders};
-use crate::text::editor;
-use std::iter;
 mod starts;
 mod table;
 mod table_dash;
@@ -27,22 +28,22 @@ mod themed;
 mod wrap;
 
 use blocks::{Logical, bullet, heading, is_rule, join, only_tags, starts_block};
+pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 pub use change::lines_read;
+pub use code::FILE_FENCE;
+use code::{Pieces, code_lines, code_pieces};
+pub(crate) use fence::fence_info;
+use fence::{Cuts, Fence};
+pub use inline::inline;
 pub use kept::{Annotation, BlockState, BlockView, Kept, Live, Remade};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
-pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
-use code::{Pieces, code_lines, code_pieces};
-use fence::{Cuts, Fence};
-pub use code::FILE_FENCE;
-pub(crate) use fence::fence_info;
-pub use inline::inline;
-use table::{is_separator, lines_of, table_at};
 pub use table::TABLE_STRIPE;
-pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
+use table::{is_separator, lines_of, table_at};
 #[cfg(test)]
 pub(crate) use themed::render_chat;
-pub use wrap::{wrap_filled, wrap_rows, wrap_with};
+pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
 use wrap::{hard_wrap, pad};
+pub use wrap::{wrap_filled, wrap_rows, wrap_with};
 
 use crate::text::highlight::Kind;
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
@@ -76,7 +77,9 @@ pub type Inked = Rendered<Row>;
 
 /// The words of a row: pieces with a letter or a digit.
 pub fn count_words(text: &str) -> usize {
-    text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count()
+    text.split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
 }
 
 const EARS: [&str; 6] = ["WHEN", "WHILE", "IF", "THEN", "WHERE", "SHALL"];
@@ -91,7 +94,17 @@ pub fn inked(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
 /// paints from the cache of the view (DOC-3, ASYNC-4). It has no front matter, whose pieces a
 /// highlight makes: a first `---` is a rule.
 pub fn inked_light(src: &[(String, Mark)], width: usize) -> Inked {
-    split::render_from(src, width, split::Parse { front: false, ..split::Parse::start(false).light() }, None, false).0
+    split::render_from(
+        src,
+        width,
+        split::Parse {
+            front: false,
+            ..split::Parse::start(false).light()
+        },
+        None,
+        false,
+    )
+    .0
 }
 
 /// Write mode of `src` with no theme, with the line `raw` as source: the rows that `render_live`
@@ -102,7 +115,15 @@ pub fn inked_live(src: &[(String, Mark)], width: usize, raw: Option<usize>) -> I
 
 /// A source line as it is, wrapped as the editor wraps it, so the cursor stands on its char.
 pub fn raw_inked(text: &str, width: usize) -> Vec<Row> {
-    editor::wrap_line(text, width).into_iter().map(|(a, b)| Row::whole(&text.chars().skip(a).take(b - a).collect::<String>(), Ink::of(Hue::Fg))).collect()
+    editor::wrap_line(text, width)
+        .into_iter()
+        .map(|(a, b)| {
+            Row::whole(
+                &text.chars().skip(a).take(b - a).collect::<String>(),
+                Ink::of(Hue::Fg),
+            )
+        })
+        .collect()
 }
 
 /// The state of one render: the lines so far, and whether a code fence is open.
@@ -121,124 +142,6 @@ struct Renderer {
     /// count of the chars of the rows before it: a hard break of a long word can start a row with
     /// a space, which is a char of the line (B4C-30).
     front_rows: Vec<(usize, usize)>,
-}
-
-/// The ink of a diff mark on top of an ink.
-fn gutter(ink: Ink, mark: Mark) -> Ink {
-    match mark {
-        Mark::None => ink,
-        Mark::Added => ink.fg(Hue::Add),
-        Mark::Removed => ink.fg(Hue::Del).crossed(),
-    }
-}
-
-impl Renderer {
-    fn line(&mut self, i: usize, logical: &Logical) {
-        let width = self.width;
-        let (raw, mark) = (&logical.text, logical.mark);
-        let dim = Ink::of(Hue::Dim);
-        if logical.verbatim {
-            return self.front_line(i, raw, dim);
-        }
-        let trimmed = raw.trim_start();
-        if trimmed.starts_with("```") {
-            self.fence = !self.fence;
-            let label = trimmed.trim_start_matches('`').trim();
-            let label = if !self.fence || label.is_empty() { vec![] } else { vec![piece(format!(" {label}"), dim)] };
-            self.out.push(pad(label, width, Ink::default().bg(Hue::Panel)));
-            return;
-        }
-        if self.fence {
-            return self.code_line(i, raw, mark);
-        }
-        if !self.title_skipped && !trimmed.is_empty() {
-            self.title_skipped = true;
-            if trimmed.starts_with("# ") {
-                // The caller draws the title and meta line itself.
-                self.skip_blank = true;
-                return;
-            }
-        }
-        if trimmed.is_empty() {
-            if self.skip_blank {
-                self.skip_blank = false;
-            } else {
-                self.out.push(Row::default());
-            }
-            return;
-        }
-        self.skip_blank = false;
-        // In read mode the meta line shows the tags, so a line of only tags is hidden.
-        if self.skip_title && mark == Mark::None && only_tags(trimmed) {
-            self.skip_blank = true;
-            return;
-        }
-        self.prose(raw, mark);
-    }
-
-    /// A line of the front matter: wrapped by its words, with no highlight in the wrap, so that the
-    /// rows are the same with the kinds of its highlight and without them (DOC-3). A whole render
-    /// puts the kinds of its pieces on the chars of its rows.
-    fn front_line(&mut self, i: usize, raw: &str, dim: Ink) {
-        let kinds: Option<Vec<Kind>> = self.code.get(&i).map(|p| p.iter().flat_map(|(kind, s)| iter::repeat_n(*kind, s.chars().count())).collect());
-        let mut at = 0;
-        for (k, row) in wrap_rows(vec![piece(raw.to_string(), dim)], self.width, "", "  ").into_iter().enumerate() {
-            // The rows after the first start with an indent, which is no char of the line.
-            let (lead, n) = if k == 0 { (0, row.text.chars().count()) } else { (2, row.text.chars().count().saturating_sub(2)) };
-            let row = match &kinds {
-                Some(kinds) => row.with_kinds(&iter::repeat_n(Kind::Plain, lead).chain(kinds.iter().skip(at).take(n).copied()).collect::<Vec<_>>()),
-                None => row,
-            };
-            self.front_rows.push((self.out.len(), at));
-            at += n;
-            self.out.push(row);
-        }
-    }
-
-    fn code_line(&mut self, i: usize, raw: &str, mark: Mark) {
-        let width = self.width;
-        let ink = gutter(Ink::of(Hue::Fg).bg(Hue::Panel), mark);
-        let pieces: Vec<Piece> = match self.code.get(&i).filter(|_| mark == Mark::None) {
-            Some(p) => iter::once(piece("  ", ink)).chain(p.iter().map(|(kind, s)| (s.clone(), Tone { ink, kind: *kind }))).collect(),
-            None => vec![piece(format!("  {raw}"), ink)],
-        };
-        // The first row starts with the indent of the panel, which is no char of the line.
-        let mut at = 0usize;
-        for (k, row) in hard_wrap(pieces, width).into_iter().enumerate() {
-            let chars: usize = row.iter().map(|s| s.0.chars().count()).sum();
-            self.code_rows.push((self.out.len(), at));
-            at += if k == 0 { chars.saturating_sub(2) } else { chars };
-            self.out.push(pad(row, width, Ink::default().bg(Hue::Panel)));
-        }
-    }
-
-    /// A heading, a list item, a quote or a paragraph.
-    fn prose(&mut self, raw: &str, mark: Mark) {
-        let width = self.width;
-        let trimmed = raw.trim_start();
-        let base = gutter(Ink::of(Hue::Fg), mark);
-        if let Some((level, text)) = heading(trimmed) {
-            let hue = if level == 1 { Hue::Fg } else { Hue::Acc };
-            self.out.extend(wrap_rows(vec![piece(text, gutter(Ink::of(hue).bold(), mark))], width, "", ""));
-            return;
-        }
-        let indent = raw.len() - trimmed.len();
-        let pad_in = " ".repeat(indent.min(8));
-        if let Some(rest) = bullet(trimmed) {
-            // A task shows its box; a click on it checks the task (TEXT-14).
-            let first = format!("{pad_in}{} ", task_box(trimmed).unwrap_or('•'));
-            let hang = " ".repeat(first.width());
-            let rows = wrap_rows(inline(rest, base), width, &first, &hang);
-            self.out.extend(rows.into_iter().enumerate().map(|(i, row)| if i == 0 { row.lead(Ink::of(Hue::Dim)) } else { row }));
-            return;
-        }
-        if let Some(rest) = trimmed.strip_prefix("> ").or_else(|| trimmed.strip_prefix('>')) {
-            let pieces = inline(rest, gutter(Ink::of(Hue::Dim), mark));
-            self.out.extend(wrap_rows(pieces, width, "│ ", "│ ").into_iter().map(|row| row.lead(Ink::of(Hue::Line))));
-            return;
-        }
-        self.out.extend(wrap_rows(inline(trimmed, base), width, &pad_in, &pad_in));
-    }
 }
 
 pub fn plain(src: &str) -> Vec<(String, Mark)> {

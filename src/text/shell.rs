@@ -15,12 +15,18 @@ pub struct Block {
 
 /// The text after the prompt `$ `, when the line has one.
 fn after_prompt(line: &str) -> Option<&str> {
-    line.trim_start().strip_prefix("$ ").or_else(|| (line.trim() == "$").then_some(""))
+    line.trim_start()
+        .strip_prefix("$ ")
+        .or_else(|| (line.trim() == "$").then_some(""))
 }
 
 /// The command of a block of `lang`, if it is a shell block (TERM-7, TERM-9).
 fn command(lang: &str, lines: &[&str]) -> Option<String> {
-    let text: Vec<&str> = lines.iter().copied().filter(|l| !l.trim().is_empty()).collect();
+    let text: Vec<&str> = lines
+        .iter()
+        .copied()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
     let prompts: Vec<&str> = text.iter().filter_map(|l| after_prompt(l)).collect();
     let shell = LANGS.contains(&lang.to_lowercase().as_str());
     let all_prompts = !text.is_empty() && prompts.len() == text.len();
@@ -46,11 +52,29 @@ pub fn blocks(src: &str) -> Vec<Block> {
             continue;
         }
         let indent = lines[i].len() - lines[i].trim_start().len();
-        let lang = lines[i].trim_start().trim_start_matches('`').split_whitespace().next().unwrap_or("");
-        let close = (i + 1..lines.len()).find(|j| fence(lines[*j])).unwrap_or(lines.len());
-        let body: Vec<&str> = lines[i + 1..close].iter().map(|l| l.get(indent..).filter(|_| l.starts_with(&lines[i][..indent])).unwrap_or(l)).collect();
+        let lang = lines[i]
+            .trim_start()
+            .trim_start_matches('`')
+            .split_whitespace()
+            .next()
+            .unwrap_or("");
+        let close = (i + 1..lines.len())
+            .find(|j| fence(lines[*j]))
+            .unwrap_or(lines.len());
+        let body: Vec<&str> = lines[i + 1..close]
+            .iter()
+            .map(|l| {
+                l.get(indent..)
+                    .filter(|_| l.starts_with(&lines[i][..indent]))
+                    .unwrap_or(l)
+            })
+            .collect();
         if let Some(command) = command(lang, &body) {
-            out.push(Block { fence: i, close, command });
+            out.push(Block {
+                fence: i,
+                close,
+                command,
+            });
         }
         i = close + 1;
     }

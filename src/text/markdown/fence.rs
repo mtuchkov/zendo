@@ -1,14 +1,14 @@
 //! A code fence that is open at the start of a block (DOC-16), the cuts of its lines into pieces
 //! (DOC-15), and the cache of the highlight of its pieces (DOC-9, BUDGET-1).
 use super::is_separator;
-use crate::text::highlight::{Carry, Rows};
-use std::collections::HashMap;
-use std::ops::Range;
-use std::sync::{Arc, Mutex, OnceLock};
 use crate::core::ui;
 use crate::text::highlight;
-use std::iter;
+use crate::text::highlight::{Carry, Rows};
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::iter;
+use std::ops::Range;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The lines of a fence since the start of a block, at most.
 pub(super) const FENCE_RUN: usize = 32;
@@ -78,13 +78,22 @@ impl Fence {
         // The state names its load of the syntaxes too: after a reload, no key finds the old pieces
         // (SYNTAX-5).
         let hash = ui::stamp((&lang, file, carry.as_ref().map(|c| format!("{c:?}"))));
-        Fence { lang, file, carry: carry.map(Arc::new), hash }
+        Fence {
+            lang,
+            file,
+            carry: carry.map(Arc::new),
+            hash,
+        }
     }
 
     /// The fence that the line `head` opens, before its first line of code.
     pub(super) fn opened(head: &str) -> Fence {
         let (lang, file) = fence_info(head);
-        let carry = if lang.is_empty() { None } else { highlight::start(&lang, file) };
+        let carry = if lang.is_empty() {
+            None
+        } else {
+            highlight::start(&lang, file)
+        };
         Fence::new(lang, file, carry)
     }
 
@@ -117,10 +126,18 @@ impl Fence {
     /// The pieces of the lines `body` of one block of this fence, and the fence after them: from
     /// the cache when the same lines came from the same state before.
     fn piece(&self, body: &[String]) -> (Option<Rows>, Fence) {
-        let Some(carry) = &self.carry else { return (None, self.clone()) };
+        let Some(carry) = &self.carry else {
+            return (None, self.clone());
+        };
         let key = (self.hash, ui::stamp(body));
         let cache = CACHE.get_or_init(|| Mutex::new((HashMap::new(), 0)));
-        let hit = cache.lock().unwrap().0.get(&key).filter(|(at, ..)| at == self).map(|(_, rows, next)| (rows.clone(), next.clone()));
+        let hit = cache
+            .lock()
+            .unwrap()
+            .0
+            .get(&key)
+            .filter(|(at, ..)| at == self)
+            .map(|(_, rows, next)| (rows.clone(), next.clone()));
         if let Some((rows, next)) = hit {
             return (Some(rows), next);
         }
@@ -128,7 +145,11 @@ impl Fence {
             return (None, Fence::new(self.lang.clone(), self.file, None));
         };
         let next = Fence::new(self.lang.clone(), self.file, Some(carry));
-        put(&mut cache.lock().unwrap(), key, (self.clone(), rows.clone(), next.clone()));
+        put(
+            &mut cache.lock().unwrap(),
+            key,
+            (self.clone(), rows.clone(), next.clone()),
+        );
         (Some(rows), next)
     }
 }
@@ -136,7 +157,13 @@ impl Fence {
 /// The piece `piece` under `key` in the cache `c`, with the bytes that it holds: the cache starts
 /// again when it would hold more than its limit (DOC-26).
 fn put(c: &mut (Cache, usize), key: (u64, u64), piece: Piece) {
-    let weight = STATE_BYTES + piece.1.iter().flatten().map(|(_, text)| text.len() + 32).sum::<usize>();
+    let weight = STATE_BYTES
+        + piece
+            .1
+            .iter()
+            .flatten()
+            .map(|(_, text)| text.len() + 32)
+            .sum::<usize>();
     if c.1 + weight > CACHE_BYTES {
         *c = (HashMap::new(), 0);
     }
@@ -149,7 +176,11 @@ fn pieces(body: &[String]) -> Vec<Range<usize>> {
     let mut cuts = Cuts::default();
     let starts: Vec<usize> = (0..body.len()).filter(|&i| cuts.cut(&body[i])).collect();
     let ends = starts.iter().copied().chain([body.len()]);
-    iter::once(0).chain(starts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect()
+    iter::once(0)
+        .chain(starts.iter().copied())
+        .zip(ends)
+        .map(|(a, b)| a..b)
+        .collect()
 }
 
 /// Where a block starts in the lines of a code fence (DOC-15): after a blank line, and after at
@@ -171,7 +202,12 @@ impl Cuts {
         let bar = line.trim_start().starts_with('|');
         let table = self.bar && bar && (self.table || is_separator(line));
         let cut = (self.blank && !blank) || (self.len >= FENCE_RUN && !table);
-        *self = Cuts { len: if cut { 1 } else { self.len + 1 }, blank, bar, table };
+        *self = Cuts {
+            len: if cut { 1 } else { self.len + 1 },
+            blank,
+            bar,
+            table,
+        };
         cut
     }
 }

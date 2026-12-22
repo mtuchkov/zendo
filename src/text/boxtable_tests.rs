@@ -1,4 +1,7 @@
-use super::{BOTTOM, HORIZONTAL, MIDDLE, REACH, TOP, Table, VERTICAL, char_at, col_of, in_table, index_at, resolve, table_at};
+use super::{
+    BOTTOM, HORIZONTAL, MIDDLE, REACH, TOP, Table, VERTICAL, char_at, col_of, in_table, index_at,
+    resolve, table_at,
+};
 
 const TABLE: [&str; 9] = [
     "intro text",
@@ -15,8 +18,18 @@ const TABLE: [&str; 9] = [
 #[test]
 fn a_position_in_a_cell_is_in_the_table() {
     // PANES-34
-    assert_eq!(table_at(&TABLE, 4, 2), Some(Table { top: 2, bottom: 6, lines: vec![0, 7, 18] }));
-    assert_eq!(table_at(&TABLE, 2, 12).map(|t| (t.top, t.bottom)), Some((2, 6)));
+    assert_eq!(
+        table_at(&TABLE, 4, 2),
+        Some(Table {
+            top: 2,
+            bottom: 6,
+            lines: vec![0, 7, 18]
+        })
+    );
+    assert_eq!(
+        table_at(&TABLE, 2, 12).map(|t| (t.top, t.bottom)),
+        Some((2, 6))
+    );
 }
 
 #[test]
@@ -32,7 +45,13 @@ fn text_borders_and_lines_are_not_in_a_cell() {
 #[test]
 fn ascii_tables_are_plain_text() {
     // PANES-36
-    let rows = ["+---+---+", "| a | b |", "+---+---+", "| c | d |", "+---+---+"];
+    let rows = [
+        "+---+---+",
+        "| a | b |",
+        "+---+---+",
+        "| c | d |",
+        "+---+---+",
+    ];
     assert_eq!(table_at(&rows, 1, 2), None);
     let md = ["| a | b |", "|---|---|", "| c | d |"];
     assert_eq!(table_at(&md, 2, 2), None);
@@ -44,14 +63,21 @@ fn the_borders_are_found_only_within_the_reach() {
     let mut rows = vec!["┌───┐".to_string()];
     rows.extend((0..2 * REACH).map(|_| "│ x │".to_string()));
     assert!(table_at(&rows, 10, 2).is_some(), "the top border is near");
-    assert_eq!(table_at(&rows, REACH + 50, 2), None, "no border within the reach");
+    assert_eq!(
+        table_at(&rows, REACH + 50, 2),
+        None,
+        "no border within the reach"
+    );
 }
 
 #[test]
 fn a_table_cut_by_the_edge_of_the_rows_is_still_a_table() {
     // PANES-35: a pane shows only a part of a long table.
     let rows = ["│ a │ b │", "│ c │ d │", "└───┴───┘"];
-    assert_eq!(table_at(&rows, 0, 2).map(|t| (t.top, t.bottom)), Some((0, 1)));
+    assert_eq!(
+        table_at(&rows, 0, 2).map(|t| (t.top, t.bottom)),
+        Some((0, 1))
+    );
     let open = ["│ a │ b │", "│ c │ d │"];
     assert_eq!(table_at(&open, 0, 2), None, "no border at all");
 }
@@ -107,7 +133,12 @@ fn a_selection_outside_a_table_is_plain() {
 #[test]
 fn wide_chars_take_two_columns() {
     // PANES-34
-    let rows = ["┌──────┬───┐", "│ 日本 │ x │", "│ abcd │ y │", "└──────┴───┘"];
+    let rows = [
+        "┌──────┬───┐",
+        "│ 日本 │ x │",
+        "│ abcd │ y │",
+        "└──────┴───┘",
+    ];
     assert_eq!(char_at(rows[1], 3), Some('日'));
     assert_eq!(col_of(rows[1], 7), 9);
     assert_eq!(index_at(rows[1], 9), 7);
@@ -121,14 +152,54 @@ fn wide_chars_take_two_columns() {
 fn heavy_double_rounded_and_mixed_tables_are_tables() {
     // PANES-34: every char of the Box Drawing block, by its arms.
     let tables: [[&str; 6]; 4] = [
-        ["┏━━━┳━━━┓", "┃ a ┃ b ┃", "┣━━━╋━━━┫", "┃ c ┃ d ┃", "┃ e ┃ f ┃", "┗━━━┻━━━┛"],
-        ["╔═══╦═══╗", "║ a ║ b ║", "╠═══╬═══╣", "║ c ║ d ║", "║ e ║ f ║", "╚═══╩═══╝"],
-        ["╭───┬───╮", "│ a │ b │", "├───┼───┤", "│ c │ d │", "│ e │ f │", "╰───┴───╯"],
-        ["┍━━━┯━━━┑", "│ a │ b │", "┝━━━┿━━━┥", "╎ c ╎ d ╎", "┆ e ┆ f ┆", "┕━━━┷━━━┙"],
+        [
+            "┏━━━┳━━━┓",
+            "┃ a ┃ b ┃",
+            "┣━━━╋━━━┫",
+            "┃ c ┃ d ┃",
+            "┃ e ┃ f ┃",
+            "┗━━━┻━━━┛",
+        ],
+        [
+            "╔═══╦═══╗",
+            "║ a ║ b ║",
+            "╠═══╬═══╣",
+            "║ c ║ d ║",
+            "║ e ║ f ║",
+            "╚═══╩═══╝",
+        ],
+        [
+            "╭───┬───╮",
+            "│ a │ b │",
+            "├───┼───┤",
+            "│ c │ d │",
+            "│ e │ f │",
+            "╰───┴───╯",
+        ],
+        [
+            "┍━━━┯━━━┑",
+            "│ a │ b │",
+            "┝━━━┿━━━┥",
+            "╎ c ╎ d ╎",
+            "┆ e ┆ f ┆",
+            "┕━━━┷━━━┙",
+        ],
     ];
     for rows in tables {
-        assert_eq!(table_at(&rows, 3, 2), Some(Table { top: 1, bottom: 4, lines: vec![0, 4, 8] }), "{rows:?}");
-        assert_eq!(resolve(&rows, (1, 2), (4, 2)).text(&rows), "a\nc\ne", "{rows:?}");
+        assert_eq!(
+            table_at(&rows, 3, 2),
+            Some(Table {
+                top: 1,
+                bottom: 4,
+                lines: vec![0, 4, 8]
+            }),
+            "{rows:?}"
+        );
+        assert_eq!(
+            resolve(&rows, (1, 2), (4, 2)).text(&rows),
+            "a\nc\ne",
+            "{rows:?}"
+        );
     }
 }
 
@@ -136,7 +207,10 @@ fn heavy_double_rounded_and_mixed_tables_are_tables() {
 fn each_char_of_the_block_but_the_diagonals_has_one_class() {
     // PANES-34
     for c in ('\u{2500}'..='\u{257F}').filter(|c| !"╱╲╳".contains(*c)) {
-        let n = [VERTICAL, HORIZONTAL, TOP, BOTTOM, MIDDLE].iter().filter(|class| class.contains(c)).count();
+        let n = [VERTICAL, HORIZONTAL, TOP, BOTTOM, MIDDLE]
+            .iter()
+            .filter(|class| class.contains(c))
+            .count();
         assert_eq!(n, 1, "{c}");
     }
 }

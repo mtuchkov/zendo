@@ -7,16 +7,16 @@
 //! language that zendo knows. The colors come from the zendo theme.
 
 use crate::core::ui::theme::Theme;
-use ratatui::style::{Modifier, Style};
-use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
-use std::sync::Mutex;
-use syntect::parsing::{ParseState, ScopeStack, SyntaxSet};
-use std::cell;
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 #[cfg(test)]
 use crate::text::markdown;
+use ratatui::style::{Modifier, Style};
+use serde::{Deserialize, Serialize};
+use std::cell;
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{Hash, Hasher};
+use std::sync::Mutex;
+use syntect::parsing::{ParseState, ScopeStack, SyntaxSet};
 
 pub const DEFAULT_LANGUAGES: [&str; 7] = ["sh", "rust", "java", "python", "go", "yaml", "json"];
 
@@ -45,8 +45,16 @@ pub type Rows = Vec<Vec<(Kind, String)>>;
 impl Config {
     /// Add `exts` to `declined`, each once, in order (SYNTAX-4).
     pub fn decline(&mut self, exts: &[String]) {
-        let mut all: BTreeSet<String> = self.declined.take().unwrap_or_default().into_iter().collect();
-        all.extend(exts.iter().map(|e| e.trim_start_matches('.').to_lowercase()));
+        let mut all: BTreeSet<String> = self
+            .declined
+            .take()
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        all.extend(
+            exts.iter()
+                .map(|e| e.trim_start_matches('.').to_lowercase()),
+        );
         self.declined = Some(all.into_iter().collect());
     }
 }
@@ -98,11 +106,20 @@ fn classify(scope: &str) -> Kind {
         Kind::Comment
     } else if starts("string") || starts("markup.raw") {
         Kind::String
-    } else if starts("constant.numeric") || starts("constant.language") || starts("constant.character") || starts("constant.other") {
+    } else if starts("constant.numeric")
+        || starts("constant.language")
+        || starts("constant.character")
+        || starts("constant.other")
+    {
         Kind::Constant
     } else if starts("keyword") || starts("storage") {
         Kind::Keyword
-    } else if starts("entity.name") || starts("support.function") || starts("support.type") || starts("support.class") || starts("entity.other.attribute-name") {
+    } else if starts("entity.name")
+        || starts("support.function")
+        || starts("support.type")
+        || starts("support.class")
+        || starts("entity.other.attribute-name")
+    {
         Kind::Name
     } else {
         Kind::Plain
@@ -140,7 +157,11 @@ impl Syntaxes {
         if let Some(v) = cache.lock().unwrap().get(&key).cloned() {
             return Some(v);
         }
-        let mut carry = Carry { state: ParseState::new(syntax), stack: ScopeStack::new(), generation: e.generation };
+        let mut carry = Carry {
+            state: ParseState::new(syntax),
+            stack: ScopeStack::new(),
+            generation: e.generation,
+        };
         let out = carry.run(self, lines)?;
         let mut c = cache.lock().unwrap();
         if c.len() > 200 {
@@ -154,7 +175,13 @@ impl Syntaxes {
     /// `start_in` with these syntaxes.
     pub(crate) fn start(&self, lang: &str, every: bool) -> (u64, Option<Carry>) {
         let e = self.engine();
-        let carry = find(&e.set, lang).filter(|s| every || e.on.contains(&s.name)).map(|syntax| Carry { state: ParseState::new(syntax), stack: ScopeStack::new(), generation: e.generation });
+        let carry = find(&e.set, lang)
+            .filter(|s| every || e.on.contains(&s.name))
+            .map(|syntax| Carry {
+                state: ParseState::new(syntax),
+                stack: ScopeStack::new(),
+                generation: e.generation,
+            });
         (e.generation, carry)
     }
 }
@@ -190,18 +217,29 @@ impl Carry {
 
     /// The lines from this state on, cut into pieces of a kind, and the state after them. None
     /// when the parse fails.
-    pub fn pieces<S: AsRef<str>>(&self, lines: impl IntoIterator<Item = S>) -> Option<(Rows, Carry)> {
+    pub fn pieces<S: AsRef<str>>(
+        &self,
+        lines: impl IntoIterator<Item = S>,
+    ) -> Option<(Rows, Carry)> {
         self.pieces_with(&PROCESS, lines)
     }
 
     /// `pieces` with the syntaxes `syntaxes`: None also when they are not the ones of the state.
-    pub(crate) fn pieces_with<S: AsRef<str>>(&self, syntaxes: &Syntaxes, lines: impl IntoIterator<Item = S>) -> Option<(Rows, Carry)> {
+    pub(crate) fn pieces_with<S: AsRef<str>>(
+        &self,
+        syntaxes: &Syntaxes,
+        lines: impl IntoIterator<Item = S>,
+    ) -> Option<(Rows, Carry)> {
         let mut next = self.clone();
         let out = next.run(syntaxes, lines)?;
         Some((out, next))
     }
 
-    fn run<S: AsRef<str>>(&mut self, syntaxes: &Syntaxes, lines: impl IntoIterator<Item = S>) -> Option<Rows> {
+    fn run<S: AsRef<str>>(
+        &mut self,
+        syntaxes: &Syntaxes,
+        lines: impl IntoIterator<Item = S>,
+    ) -> Option<Rows> {
         let e = syntaxes.engine();
         if e.generation != self.generation {
             return None;

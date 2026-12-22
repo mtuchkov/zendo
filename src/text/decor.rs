@@ -8,46 +8,46 @@
 //! chunk of a place stay too: while the new kinds of an edited chunk are on their way, the view
 //! shows the old ones on the lines as they are now (VIEW-7); a chunk that never had kinds shows
 //! plain (DOC-6). The diffs of the delta pane are in it too (`decor_delta.rs`).
-use crate::text::highlight::{Carry, Kind};
-use crate::text::markdown::{Kept, Mark};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::ops::Range;
-use std::sync::Arc;
-use store::Lru;
 use crate::core::ui;
-use std::mem;
-use std::str::SplitTerminator;
+use crate::text::highlight::{Carry, Kind};
 #[cfg(test)]
 use crate::text::ink;
 #[cfg(test)]
 use crate::text::markdown::BlockState;
+use crate::text::markdown::{Kept, Mark};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::mem;
+use std::ops::Range;
+use std::str::SplitTerminator;
+use std::sync::Arc;
 #[cfg(test)]
 use std::sync::Mutex;
+use store::Lru;
 
-#[path = "decor_fill.rs"]
-mod fill;
-#[path = "decor_paint.rs"]
-mod paint;
-#[path = "decor_delta.rs"]
-mod delta;
-#[path = "decor_store.rs"]
-mod store;
-#[path = "decor_run.rs"]
-mod run;
-#[path = "decor_text.rs"]
-mod text;
-#[path = "decor_last.rs"]
-mod last;
 #[path = "decor_chat.rs"]
 mod chat;
 #[path = "decor_comments.rs"]
 mod comments;
+#[path = "decor_delta.rs"]
+mod delta;
+#[path = "decor_fill.rs"]
+mod fill;
+#[path = "decor_last.rs"]
+mod last;
+#[path = "decor_paint.rs"]
+mod paint;
+#[path = "decor_run.rs"]
+mod run;
+#[path = "decor_store.rs"]
+mod store;
+#[path = "decor_text.rs"]
+mod text;
+pub use chat::Code;
 pub use delta::{DeltaText, Diff, DiffAsk};
 pub use fill::{Filled, fill};
 pub use paint::{BlockRows, Lit};
 pub use run::{Highlight, run};
 pub use text::{Chunks, Text};
-pub use chat::Code;
 
 /// The lines of a chunk: the cache keeps a checkpoint of the highlight every `CHUNK` lines.
 pub const CHUNK: usize = 64;
@@ -170,13 +170,29 @@ fn weight(lines: &[Kinds]) -> usize {
 
 impl Decor {
     const fn empty() -> Decor {
-        Decor { ends: Lru::new(ENDS), carries: Lru::new(CARRIES), kinds: Lru::new(KINDS), last: Lru::new(LAST), places: Lru::new(LAST), off: BTreeSet::new(), generation: 0, runs: BTreeMap::new(), frame: 0, diffs: VecDeque::new() }
+        Decor {
+            ends: Lru::new(ENDS),
+            carries: Lru::new(CARRIES),
+            kinds: Lru::new(KINDS),
+            last: Lru::new(LAST),
+            places: Lru::new(LAST),
+            off: BTreeSet::new(),
+            generation: 0,
+            runs: BTreeMap::new(),
+            frame: 0,
+            diffs: VecDeque::new(),
+        }
     }
 
     /// The cache with the bounds `ends`, `carries` and `kinds` (in bytes): a test of the bounds.
     #[cfg(test)]
     pub(crate) fn bounded(ends: usize, carries: usize, kinds: usize) -> Decor {
-        Decor { ends: Lru::new(ends), carries: Lru::new(carries), kinds: Lru::new(kinds), ..Decor::empty() }
+        Decor {
+            ends: Lru::new(ends),
+            carries: Lru::new(carries),
+            kinds: Lru::new(kinds),
+            ..Decor::empty()
+        }
     }
 
     /// The cache with nothing in it.
@@ -193,15 +209,26 @@ impl Decor {
     /// with their keys. False for an older load: its colors are not kept.
     fn adopt(&mut self, generation: u64) -> bool {
         if generation > self.generation {
-            let (runs, frame, diffs) = (mem::take(&mut self.runs), self.frame, mem::take(&mut self.diffs));
-            *self = Decor { runs, frame, diffs, generation, ..Decor::empty() };
+            let (runs, frame, diffs) = (
+                mem::take(&mut self.runs),
+                self.frame,
+                mem::take(&mut self.diffs),
+            );
+            *self = Decor {
+                runs,
+                frame,
+                diffs,
+                generation,
+                ..Decor::empty()
+            };
         }
         generation == self.generation
     }
 
     /// Whether the language is off or unknown: no color comes for it.
     pub fn off(&self, lang: &str, every: bool) -> bool {
-        self.off.contains(&(lang.to_string(), every, self.generation))
+        self.off
+            .contains(&(lang.to_string(), every, self.generation))
     }
 
     /// The kinds of the chunks of a run in `lang` with the hashes `hashes` of its chunks, along the
@@ -211,7 +238,9 @@ impl Decor {
         let mut out = Vec::new();
         let mut at = Some(start_in(lang, every, self.generation));
         for h in hashes {
-            let Some(key) = at.map(|at| key(lang, every, at, *h)) else { break };
+            let Some(key) = at.map(|at| key(lang, every, at, *h)) else {
+                break;
+            };
             let Some(end) = self.ends.get(key) else { break };
             out.push(self.kinds.get(key));
             at = *end;
@@ -226,8 +255,12 @@ impl Decor {
     fn covers(&mut self, ask: &Ask) -> bool {
         let mut at = Some(start_in(&ask.lang, ask.every, self.generation));
         for (c, h) in ask.hashes().iter().enumerate() {
-            let Some(key) = at.map(|at| key(&ask.lang, ask.every, at, *h)) else { return true };
-            let Some(end) = self.ends.get(key).copied() else { return false };
+            let Some(key) = at.map(|at| key(&ask.lang, ask.every, at, *h)) else {
+                return true;
+            };
+            let Some(end) = self.ends.get(key).copied() else {
+                return false;
+            };
             self.ends.touch(key);
             self.carries.touch(key);
             if c >= ask.want {
@@ -265,14 +298,32 @@ pub fn hashes(lines: &[(String, Mark)], upto: usize) -> Vec<u64> {
 /// run that the model shares (DOC-3).
 pub fn ask(kept: &Kept, run: &Run) -> Ask {
     let text = kept.run_text(run, run.want.end.saturating_sub(1));
-    let end = (run.want.end.saturating_sub(1).min(run.len.saturating_sub(1)) / CHUNK + 1).min(text.hashes.len());
+    let end = (run
+        .want
+        .end
+        .saturating_sub(1)
+        .min(run.len.saturating_sub(1))
+        / CHUNK
+        + 1)
+    .min(text.hashes.len());
     let want = (run.want.start / CHUNK).min(end - 1);
-    Ask { lang: run.lang.clone(), every: run.every, doc: kept.id(), first: run.first, text, end, want }
+    Ask {
+        lang: run.lang.clone(),
+        every: run.every,
+        doc: kept.id(),
+        first: run.first,
+        text,
+        end,
+        want,
+    }
 }
 
 /// The asks for the runs of code of the rows `rows` of the document `kept`.
 pub fn asks(kept: &Kept, rows: Range<usize>) -> Vec<Ask> {
-    kept.code_runs(rows).iter().map(|run| ask(kept, run)).collect()
+    kept.code_runs(rows)
+        .iter()
+        .map(|run| ask(kept, run))
+        .collect()
 }
 
 /// The cache with the highlight of each run of code of `kept`, as the runtime makes it: a test
@@ -291,8 +342,11 @@ pub(crate) fn filled(kept: &Kept) -> Decor {
 #[cfg(test)]
 pub(crate) fn painted(kept: &Kept, decor: &Decor) -> Vec<ink::Row> {
     let lit = Lit::of(kept, decor, 0..kept.totals().0);
-    let current = (0..kept.block_count()).map_while(|i| kept.view(i).filter(|v| v.state == BlockState::Current));
-    current.flat_map(|v| lit.rows((v.text, v.starts, v.code), 0..v.rows, (v.line, v.src))).collect()
+    let current = (0..kept.block_count())
+        .map_while(|i| kept.view(i).filter(|v| v.state == BlockState::Current));
+    current
+        .flat_map(|v| lit.rows((v.text, v.starts, v.code), 0..v.rows, (v.line, v.src)))
+        .collect()
 }
 
 #[cfg(test)]

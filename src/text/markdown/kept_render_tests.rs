@@ -2,18 +2,26 @@
 //! pieces, with no theme (MODEL-7, DOC-1, VIEW-4). A step that must change no screen keeps this
 //! text; the property tests of the windows compare the rows with the old path, not with a hue.
 use super::Kept;
-use crate::text::markdown::plain;
 use crate::core::transcript::lay::look_tests::{assert_look, looks};
-use crate::text::ink::Row;
 use crate::text::decor;
+use crate::text::ink::Row;
+use crate::text::markdown::plain;
 
 /// The rows of all blocks of the model, in order.
 /// The rows of the blocks of `kept` as the views draw them: with the highlight of code that the
 /// runtime makes into the cache of the view; the model itself keeps no kind of code (DOC-3).
 fn model_rows(kept: &Kept) -> Vec<Row> {
-    let rows: Vec<Row> = (0..kept.block_count()).filter_map(|i| kept.view(i)).flat_map(|v| v.text.iter().cloned()).collect();
+    let rows: Vec<Row> = (0..kept.block_count())
+        .filter_map(|i| kept.view(i))
+        .flat_map(|v| v.text.iter().cloned())
+        .collect();
     let code: Vec<bool> = kept.code_rows();
-    assert!(rows.iter().zip(&code).all(|(row, code)| !code || row.kinds.is_empty()), "the model keeps no kind of code");
+    assert!(
+        rows.iter()
+            .zip(&code)
+            .all(|(row, code)| !code || row.kinds.is_empty()),
+        "the model keeps no kind of code"
+    );
     decor::painted(kept, &decor::filled(kept))
 }
 
@@ -74,7 +82,8 @@ const NOTE_LOOK: &str = r#"|---|
     0..3 Fg
 "#;
 
-const CODE: &str = "/// A doc.\nfn main() {\n    let s = \"a string that is long enough to wrap\"; // a note\n}\n";
+const CODE: &str =
+    "/// A doc.\nfn main() {\n    let s = \"a string that is long enough to wrap\"; // a note\n}\n";
 
 const CODE_LOOK: &str = r#"|/// A doc.|
     0..10 Fg Comment

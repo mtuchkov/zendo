@@ -33,7 +33,12 @@ pub(super) fn same_start(x: &[u8], y: &[u8]) -> usize {
     while at + BLOCK <= n && x[at..at + BLOCK] == y[at..at + BLOCK] {
         at += BLOCK;
     }
-    let same = at + x[at..n].iter().zip(&y[at..n]).take_while(|(p, q)| p == q).count();
+    let same = at
+        + x[at..n]
+            .iter()
+            .zip(&y[at..n])
+            .take_while(|(p, q)| p == q)
+            .count();
     scanned(same);
     same
 }
@@ -46,7 +51,13 @@ pub(super) fn same_end(x: &[u8], y: &[u8]) -> usize {
     while kept + BLOCK <= n && x[n - kept - BLOCK..n - kept] == y[n - kept - BLOCK..n - kept] {
         kept += BLOCK;
     }
-    let same = kept + x[..n - kept].iter().rev().zip(y[..n - kept].iter().rev()).take_while(|(p, q)| p == q).count();
+    let same = kept
+        + x[..n - kept]
+            .iter()
+            .rev()
+            .zip(y[..n - kept].iter().rev())
+            .take_while(|(p, q)| p == q)
+            .count();
     scanned(same);
     same
 }
@@ -62,7 +73,12 @@ impl Op {
     /// The operation of `diff_known`, and the chars of `b`. With `all`, the chars of `a`, the chars
     /// that the operation keeps are counted at the shorter end of `a` and between the ends, with no
     /// count of the longer end (BUDGET-1).
-    pub fn diff_counted(a: &str, b: &str, (start, end): (usize, usize), all: Option<usize>) -> (Op, usize) {
+    pub fn diff_counted(
+        a: &str,
+        b: &str,
+        (start, end): (usize, usize),
+        all: Option<usize>,
+    ) -> (Op, usize) {
         let (x, y) = (a.as_bytes(), b.as_bytes());
         let start = start.min(x.len()).min(y.len());
         debug_assert!(x[..start] == y[..start], "the known start is the same");
@@ -72,12 +88,24 @@ impl Op {
         }
         let most = x.len().min(y.len()) - pre;
         let end = end.min(most);
-        debug_assert!(x[x.len() - end..] == y[y.len() - end..], "the known end is the same");
-        let mut suf = end + same_end(&x[x.len() - most..x.len() - end], &y[y.len() - most..y.len() - end]);
+        debug_assert!(
+            x[x.len() - end..] == y[y.len() - end..],
+            "the known end is the same"
+        );
+        let mut suf = end
+            + same_end(
+                &x[x.len() - most..x.len() - end],
+                &y[y.len() - most..y.len() - end],
+            );
         while !(a.is_char_boundary(x.len() - suf) && b.is_char_boundary(y.len() - suf)) {
             suf -= 1;
         }
-        let (head, gone, tail, added) = (&a[..pre], &a[pre..x.len() - suf], &a[x.len() - suf..], &b[pre..y.len() - suf]);
+        let (head, gone, tail, added) = (
+            &a[..pre],
+            &a[pre..x.len() - suf],
+            &a[x.len() - suf..],
+            &b[pre..y.len() - suf],
+        );
         let (kept_head, kept_tail) = match all {
             Some(all) if head.len() > tail.len() => {
                 let kept_tail = chars(tail);
@@ -89,7 +117,10 @@ impl Op {
             }
             None => (chars(head), chars(tail)),
         };
-        debug_assert!(kept_head == head.chars().count() && kept_tail == tail.chars().count(), "the chars of `a` are its chars");
+        debug_assert!(
+            kept_head == head.chars().count() && kept_tail == tail.chars().count(),
+            "the chars of `a` are its chars"
+        );
         let mut op = Op::default();
         op.retain(kept_head);
         op.insert(added);

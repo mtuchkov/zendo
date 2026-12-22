@@ -30,8 +30,16 @@ pub(crate) fn table_line(lines: &[String], row: usize) -> bool {
 /// them, or a top rule whose next line has columns, as the head of a table: two spaces between
 /// words. Prose under a rule, or under the end of the front matter, has none (NOTE-29).
 fn under_rule(lines: &[String], row: usize) -> bool {
-    let run = lines.get(..row).unwrap_or_default().iter().enumerate().rev().take_while(|(_, l)| !l.trim().is_empty());
+    let run = lines
+        .get(..row)
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, l)| !l.trim().is_empty());
     let columns_under = |k: usize| lines.get(k + 1).is_some_and(|l| l.trim().contains("  "));
-    let dashes = |(k, l): (usize, &String)| columns(Some(l)).is_some() || (rule(Some(l)) && columns_under(k));
+    let dashes = |(k, l): (usize, &String)| {
+        columns(Some(l)).is_some() || (rule(Some(l)) && columns_under(k))
+    };
     { run }.any(dashes)
 }

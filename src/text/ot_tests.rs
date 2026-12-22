@@ -7,13 +7,22 @@ use std::env;
 use std::time::{Duration, Instant};
 
 fn ins(at: usize, s: &str, len: usize) -> Op {
-    Op::diff(&"x".repeat(len), &format!("{}{s}{}", "x".repeat(at), "x".repeat(len - at)))
+    Op::diff(
+        &"x".repeat(len),
+        &format!("{}{s}{}", "x".repeat(at), "x".repeat(len - at)),
+    )
 }
 
 // UNDO-2: an operation from a diff makes the new text from the old one, and its inverse the old one.
 #[test]
 fn a_diff_applies_and_its_inverse_undoes_it() {
-    for (a, b) in [("alpha", "alpha beta"), ("alpha beta", "alpha"), ("héllo wörld", "hello world"), ("", "new"), ("same", "same")] {
+    for (a, b) in [
+        ("alpha", "alpha beta"),
+        ("alpha beta", "alpha"),
+        ("héllo wörld", "hello world"),
+        ("", "new"),
+        ("same", "same"),
+    ] {
         let op = Op::diff(a, b);
         assert_eq!(op.apply(a).as_deref(), Some(b), "{a} -> {b}");
         assert_eq!(op.invert().apply(b).as_deref(), Some(a), "{b} -> {a}");
@@ -26,14 +35,24 @@ fn a_diff_applies_and_its_inverse_undoes_it() {
 fn an_operation_does_not_apply_to_another_text() {
     let op = Op::diff("alpha", "alpha beta");
     assert_eq!(op.apply("alp"), None, "too short");
-    assert_eq!(Op::diff("alpha", "al").apply("alXXa"), None, "the deleted text differs");
+    assert_eq!(
+        Op::diff("alpha", "al").apply("alXXa"),
+        None,
+        "the deleted text differs"
+    );
 }
 
 // UNDO-6: two changes at other places both stay, in either order.
 #[test]
 fn transform_keeps_both_changes() {
     let base = "one two three";
-    let pairs = [("one 2 two three", "one two three!"), ("one two three", "ONE two three"), ("e", "one tw"), ("one X two three", "one Y two three"), ("one", "three")];
+    let pairs = [
+        ("one 2 two three", "one two three!"),
+        ("one two three", "ONE two three"),
+        ("e", "one tw"),
+        ("one X two three", "one Y two three"),
+        ("one", "three"),
+    ];
     for (x, y) in pairs {
         let (a, b) = (Op::diff(base, x), Op::diff(base, y));
         let (a2, b2) = Op::transform(&a, &b);
@@ -48,7 +67,10 @@ fn transform_keeps_both_changes() {
 fn transform_puts_the_first_insert_first() {
     let (a, b) = (ins(2, "A", 4), ins(2, "B", 4));
     let (a2, _) = Op::transform(&a, &b);
-    assert_eq!(a2.apply(&b.apply("xxxx").unwrap()).as_deref(), Some("xxABxx"));
+    assert_eq!(
+        a2.apply(&b.apply("xxxx").unwrap()).as_deref(),
+        Some("xxABxx")
+    );
 }
 
 // UNDO-8: the end of the change is where the cursor goes after the operation.
@@ -72,7 +94,11 @@ fn an_operation_goes_to_json_and_back() {
 fn a_position_moves_over_a_change() {
     let op = Op::diff("abcd", "abXcd");
     assert_eq!((op.map(1), op.map(3)), (1, 4));
-    assert_eq!(Op::diff("abcdef", "af").map(3), 1, "in a deleted range: its start");
+    assert_eq!(
+        Op::diff("abcdef", "af").map(3),
+        1,
+        "in a deleted range: its start"
+    );
     assert_eq!(Op::diff("abcdef", "af").map(6), 2);
 }
 
@@ -82,7 +108,13 @@ fn char_diff(a: &str, b: &str) -> Op {
     let (ac, bc): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let pre = ac.iter().zip(&bc).take_while(|(x, y)| x == y).count();
     let most = ac.len().min(bc.len()) - pre;
-    let suf = ac.iter().rev().zip(bc.iter().rev()).take(most).take_while(|(x, y)| x == y).count();
+    let suf = ac
+        .iter()
+        .rev()
+        .zip(bc.iter().rev())
+        .take(most)
+        .take_while(|(x, y)| x == y)
+        .count();
     let text = |c: &[char]| c.iter().collect::<String>();
     let mut op = Op::default();
     op.retain(pre);
@@ -106,9 +138,13 @@ proptest::proptest! {
 // change of 100,000 lines is a scan of their bytes.
 #[test]
 fn the_diff_of_a_large_text_is_a_scan() {
-    let a: String = (0..100_000).map(|n| format!("    let value_{n} = compute({n}) + other_{n};\n")).collect();
+    let a: String = (0..100_000)
+        .map(|n| format!("    let value_{n} = compute({n}) + other_{n};\n"))
+        .collect();
     // Two changes far apart: the scan finds the first from the start and the last from the end.
-    let b = a.replacen("value_500 ", "value_50X ", 1).replacen("value_99000 ", "value_9900X ", 1);
+    let b = a
+        .replacen("value_500 ", "value_50X ", 1)
+        .replacen("value_99000 ", "value_9900X ", 1);
     // About 6 ms in a debug build, and about 450 ms with the chars of both texts. A bound on the
     // time of a run: the first of at most three runs within it counts (AGENTS.md, Tests).
     testing::within_three_runs_now(|| {
@@ -126,10 +162,18 @@ fn the_diff_of_a_large_text_is_a_scan() {
 fn a_change_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
     let a = "é".repeat(5000);
     for at in [2046, 2047, 2048, 2049, 2500, 4999] {
-        let b: String = a.chars().enumerate().map(|(n, c)| if n == at { 'x' } else { c }).collect();
+        let b: String = a
+            .chars()
+            .enumerate()
+            .map(|(n, c)| if n == at { 'x' } else { c })
+            .collect();
         assert_eq!(Op::diff(&a, &b), char_diff(&a, &b), "a change at char {at}");
         let shorter: String = a.chars().take(at).chain(a.chars().skip(at + 1)).collect();
-        assert_eq!(Op::diff(&a, &shorter), char_diff(&a, &shorter), "a delete at char {at}");
+        assert_eq!(
+            Op::diff(&a, &shorter),
+            char_diff(&a, &shorter),
+            "a delete at char {at}"
+        );
     }
 }
 
@@ -148,9 +192,15 @@ fn a_change_of_one_byte_at_the_edge_of_a_block_is_the_diff_of_the_chars() {
         assert_eq!(Op::diff(&a, &b).apply(&a).as_deref(), Some(b.as_str()));
     }
     // é to è changes only the second byte of the char: the byte 4095, the last of the first block.
-    let (a, b) = (format!("{}é{}", "x".repeat(4094), "x".repeat(5000)), format!("{}è{}", "x".repeat(4094), "x".repeat(5000)));
+    let (a, b) = (
+        format!("{}é{}", "x".repeat(4094), "x".repeat(5000)),
+        format!("{}è{}", "x".repeat(4094), "x".repeat(5000)),
+    );
     assert_eq!(Op::diff(&a, &b), char_diff(&a, &b));
-    let (a, b) = (format!("{}é{}", "x".repeat(5000), "x".repeat(4094)), format!("{}è{}", "x".repeat(5000), "x".repeat(4094)));
+    let (a, b) = (
+        format!("{}é{}", "x".repeat(5000), "x".repeat(4094)),
+        format!("{}è{}", "x".repeat(5000), "x".repeat(4094)),
+    );
     assert_eq!(Op::diff(&a, &b), char_diff(&a, &b));
 }
 
@@ -179,6 +229,13 @@ fn a_diff_with_known_ends_scans_only_the_change() {
     let b = format!("{}new{}", &a[..999_990], &a[999_990..]);
     let before = bytes_scanned();
     let (op, chars) = Op::diff_counted(&a, &b, (999_980, 5), Some(a.len()));
-    assert!(bytes_scanned() - before < 100, "{} bytes", bytes_scanned() - before);
-    assert_eq!((op.apply(&a).as_deref(), chars), (Some(b.as_str()), b.len()));
+    assert!(
+        bytes_scanned() - before < 100,
+        "{} bytes",
+        bytes_scanned() - before
+    );
+    assert_eq!(
+        (op.apply(&a).as_deref(), chars),
+        (Some(b.as_str()), b.len())
+    );
 }

@@ -1,7 +1,11 @@
 use super::{Target, links_at, name_at, slug};
 
 fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
-    Target::Path { path: p.into(), line, col }
+    Target::Path {
+        path: p.into(),
+        line,
+        col,
+    }
 }
 
 /// The targets of the candidates at `col`, best first.
@@ -15,7 +19,12 @@ fn a_path_with_a_line_gives_the_path_and_the_line() {
     let t = "see src/a.rs:3 and src/b.rs:4";
     assert_eq!(at(t, 6)[0], path("src/a.rs", Some(3), None));
     assert_eq!(at(t, 21)[0], path("src/b.rs", Some(4), None));
-    assert!(at(t, 1).iter().all(|t| *t != path("src/a.rs", Some(3), None)), "not on the link");
+    assert!(
+        at(t, 1)
+            .iter()
+            .all(|t| *t != path("src/a.rs", Some(3), None)),
+        "not on the link"
+    );
 }
 
 #[test]
@@ -42,7 +51,11 @@ fn a_python_trace_names_the_file_and_the_line() {
     // LINK-6
     let t = r#"  File "/x/y z.py", line 42, in main"#;
     assert_eq!(at(t, 10)[0], path("/x/y z.py", Some(42), None));
-    assert_eq!(at(t, 22)[0], path("/x/y z.py", Some(42), None), "on the line number");
+    assert_eq!(
+        at(t, 22)[0],
+        path("/x/y z.py", Some(42), None),
+        "on the line number"
+    );
 }
 
 #[test]
@@ -65,9 +78,15 @@ fn a_markdown_link_gives_its_target_on_the_text_and_on_the_target() {
         assert_eq!(f.target, path("docs/s.md", Some(7), None), "col {col}");
         assert!(f.explicit);
     }
-    assert_eq!(at("[x](https://e.com/a)", 1)[0], Target::Url("https://e.com/a".into()));
+    assert_eq!(
+        at("[x](https://e.com/a)", 1)[0],
+        Target::Url("https://e.com/a".into())
+    );
     assert_eq!(at("<docs/s.md>", 3)[0], path("docs/s.md", None, None));
-    assert_eq!(at("[x](file:///tmp/a.md)", 1)[0], path("/tmp/a.md", None, None));
+    assert_eq!(
+        at("[x](file:///tmp/a.md)", 1)[0],
+        path("/tmp/a.md", None, None)
+    );
 }
 
 #[test]
@@ -82,9 +101,18 @@ fn a_note_link_gives_the_name() {
 #[test]
 fn a_web_address_drops_the_mark_at_its_end() {
     // LINK-5
-    assert_eq!(at("see https://example.com/x.", 8)[0], Target::Url("https://example.com/x".into()));
-    assert_eq!(at("(http://e.com/a_(b))", 5)[0], Target::Url("http://e.com/a_(b)".into()));
-    assert_eq!(at("go http://e.com, now", 6)[0], Target::Url("http://e.com".into()));
+    assert_eq!(
+        at("see https://example.com/x.", 8)[0],
+        Target::Url("https://example.com/x".into())
+    );
+    assert_eq!(
+        at("(http://e.com/a_(b))", 5)[0],
+        Target::Url("http://e.com/a_(b)".into())
+    );
+    assert_eq!(
+        at("go http://e.com, now", 6)[0],
+        Target::Url("http://e.com".into())
+    );
 }
 
 #[test]
@@ -110,7 +138,11 @@ fn a_span_covers_the_link_in_chars() {
 #[test]
 fn an_angle_word_is_no_link() {
     // LINK-5: `<String>` or `<br>` is no autolink; `<docs/s.md>` is.
-    assert!(links_at("Vec<String>", 5).iter().all(|f| f.target != path("String", None, None) && !f.explicit));
+    assert!(
+        links_at("Vec<String>", 5)
+            .iter()
+            .all(|f| f.target != path("String", None, None) && !f.explicit)
+    );
     assert!(links_at("a <br> b", 3).is_empty());
     assert_eq!(at("<docs/s.md>", 3)[0], path("docs/s.md", None, None));
 }
@@ -118,10 +150,20 @@ fn an_angle_word_is_no_link() {
 #[test]
 fn a_link_to_a_heading_names_the_heading() {
     // JUMP-3: the heading of the same document, or of another one.
-    let heading = |p: &str, s: &str| Target::Heading { path: p.into(), slug: s.into() };
+    let heading = |p: &str, s: &str| Target::Heading {
+        path: p.into(),
+        slug: s.into(),
+    };
     assert_eq!(at("[x](#the-plan)", 1)[0], heading("", "the-plan"));
-    assert_eq!(at("[x](docs/b.md#intro)", 1)[0], heading("docs/b.md", "intro"));
-    assert_eq!(at("[x](docs/b.md#L4)", 1)[0], path("docs/b.md", Some(4), None), "a line is no heading");
+    assert_eq!(
+        at("[x](docs/b.md#intro)", 1)[0],
+        heading("docs/b.md", "intro")
+    );
+    assert_eq!(
+        at("[x](docs/b.md#L4)", 1)[0],
+        path("docs/b.md", Some(4), None),
+        "a line is no heading"
+    );
     assert!(links_at("[x](#)", 1).is_empty());
 }
 
@@ -138,7 +180,11 @@ fn a_heading_has_the_slug_of_github() {
 #[test]
 fn a_link_to_a_name_gives_the_char_of_the_name() {
     let text = "/// See [`Note`], [Store] and [the note](crate::Note), [docs](docs/notes.md).";
-    let at = |s: &str| text.find(s).map(|b| text[..b].chars().count()).expect("in the text");
+    let at = |s: &str| {
+        text.find(s)
+            .map(|b| text[..b].chars().count())
+            .expect("in the text")
+    };
     assert_eq!(name_at(text, at("[`Note`]")), Some(at("Note`]")));
     assert_eq!(name_at(text, at("Note`]") + 2), Some(at("Note`]")));
     assert_eq!(name_at(text, at("Store")), Some(at("Store")));

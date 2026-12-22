@@ -1,16 +1,20 @@
 //! The clipboard: copy with OSC 52 and the system tool, paste, dropped files, a pasted image.
 
 use crate::setup::config;
-use std::{env, fs, io, mem, path, process, thread};
 use std::path::Path;
 use std::time::{Duration, Instant};
+use std::{env, fs, io, mem, path, process, thread};
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 pub fn base64(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
         for i in 0..4 {
             if i <= chunk.len() {
@@ -67,7 +71,9 @@ fn took(text: &str, tool: &str, args: &[&str]) -> bool {
 /// stops the tool, the write ends with the pipe.
 fn took_within(text: &str, tool: &str, args: &[&str], bound: Duration) -> bool {
     use std::io::Write;
-    let Ok(mut child) = spawn(tool, args) else { return false };
+    let Ok(mut child) = spawn(tool, args) else {
+        return false;
+    };
     if let Some(mut stdin) = child.stdin.take() {
         let text = text.to_owned();
         thread::spawn(move || drop(stdin.write_all(text.as_bytes())));
@@ -104,9 +110,18 @@ fn ended_within(child: &mut process::Child, bound: Duration) -> bool {
 
 /// Read the system clipboard with the system tool. None over SSH or without a tool.
 pub fn paste() -> Option<String> {
-    let tools: [(&str, &[&str]); 4] = [("pbpaste", &[]), ("wl-paste", &["--no-newline"]), ("xclip", &["-o", "-selection", "clipboard"]), ("xsel", &["--clipboard", "--output"])];
+    let tools: [(&str, &[&str]); 4] = [
+        ("pbpaste", &[]),
+        ("wl-paste", &["--no-newline"]),
+        ("xclip", &["-o", "-selection", "clipboard"]),
+        ("xsel", &["--clipboard", "--output"]),
+    ];
     for (cmd, args) in tools {
-        let out = process::Command::new(cmd).args(args).stdin(process::Stdio::null()).stderr(process::Stdio::null()).output();
+        let out = process::Command::new(cmd)
+            .args(args)
+            .stdin(process::Stdio::null())
+            .stderr(process::Stdio::null())
+            .output();
         if let Ok(o) = out
             && o.status.success()
         {
@@ -126,7 +141,10 @@ pub fn dropped_files(s: &str) -> Option<Vec<path::PathBuf>> {
     }
     let home = env::var("HOME").unwrap_or_default();
     let clean = |w: &str| -> PathBuf {
-        let w = w.strip_prefix("file://").map(|r| r.replace("%20", " ")).unwrap_or_else(|| w.to_string());
+        let w = w
+            .strip_prefix("file://")
+            .map(|r| r.replace("%20", " "))
+            .unwrap_or_else(|| w.to_string());
         match w.strip_prefix("~/") {
             Some(r) => PathBuf::from(&home).join(r),
             None => PathBuf::from(w),
@@ -175,22 +193,52 @@ pub fn paste_image() -> Option<path::PathBuf> {
     use std::process::{Command, Stdio};
     let dir = config::data_dir().join("pastes");
     fs::create_dir_all(&dir).ok()?;
-    let file = dir.join(format!("paste-{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
-    let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok().filter(|o| o.status.success()).map(|o| o.stdout);
-    let saved = |bytes: Vec<u8>| (!bytes.is_empty() && fs::write(&file, bytes).is_ok()).then(|| file.clone());
+    let file = dir.join(format!(
+        "paste-{}.png",
+        chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")
+    ));
+    let run = |cmd: &str, args: &[&str]| {
+        Command::new(cmd)
+            .args(args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| o.stdout)
+    };
+    let saved = |bytes: Vec<u8>| {
+        (!bytes.is_empty() && fs::write(&file, bytes).is_ok()).then(|| file.clone())
+    };
     if cfg!(target_os = "macos") {
         let f = file.display().to_string();
-        let script = format!("set png to (the clipboard as «class PNGf»)\nset fh to open for access POSIX file \"{f}\" with write permission\nwrite png to fh\nclose access fh");
-        if run("osascript", &["-e", &script]).is_some() && fs::metadata(&file).is_ok_and(|m| m.len() > 0) {
+        let script = format!(
+            "set png to (the clipboard as «class PNGf»)\nset fh to open for access POSIX file \"{f}\" with write permission\nwrite png to fh\nclose access fh"
+        );
+        if run("osascript", &["-e", &script]).is_some()
+            && fs::metadata(&file).is_ok_and(|m| m.len() > 0)
+        {
             return Some(file);
         }
         return None;
     }
-    if run("wl-paste", &["--list-types"]).is_some_and(|t| String::from_utf8_lossy(&t).lines().any(|l| l == "image/png")) {
+    if run("wl-paste", &["--list-types"]).is_some_and(|t| {
+        String::from_utf8_lossy(&t)
+            .lines()
+            .any(|l| l == "image/png")
+    }) {
         return run("wl-paste", &["--type", "image/png"]).and_then(saved);
     }
-    if run("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"]).is_some_and(|t| String::from_utf8_lossy(&t).lines().any(|l| l == "image/png")) {
-        return run("xclip", &["-selection", "clipboard", "-t", "image/png", "-o"]).and_then(saved);
+    if run("xclip", &["-selection", "clipboard", "-t", "TARGETS", "-o"]).is_some_and(|t| {
+        String::from_utf8_lossy(&t)
+            .lines()
+            .any(|l| l == "image/png")
+    }) {
+        return run(
+            "xclip",
+            &["-selection", "clipboard", "-t", "image/png", "-o"],
+        )
+        .and_then(saved);
     }
     None
 }
@@ -199,8 +247,17 @@ pub fn paste_image() -> Option<path::PathBuf> {
 /// (CLAUDE-52). The program runs on its own; zendo does not wait for it.
 pub fn open_outside(path: &Path) -> io::Result<()> {
     use std::process::{Command, Stdio};
-    let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let mut child = Command::new(program).arg(path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = Command::new(program)
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
     thread::spawn(move || child.wait());
     Ok(())
 }

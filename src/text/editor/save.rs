@@ -4,8 +4,8 @@
 //! from the text of that save in one copy each, with no walk over each line, and the diff of the
 //! loglet scans only the bytes between them.
 use super::{Editor, History, Op, Shared};
-use std::{cell, mem};
 use std::ops::Range;
+use std::{cell, mem};
 
 /// The lines that changed since the text of the last save, which was the text of the editor: the
 /// lines of that text, and the lines at the start and at the end that each change since kept
@@ -42,7 +42,9 @@ pub fn lines_joined() -> usize {
 /// Each line of `lines` with a new line after it, at the end of `text`.
 fn join(text: &mut String, lines: &[String]) {
     JOINED.set(JOINED.get() + lines.len());
-    lines.iter().for_each(|line| text.extend([line.as_str(), "\n"]));
+    lines
+        .iter()
+        .for_each(|line| text.extend([line.as_str(), "\n"]));
 }
 
 /// A document from this many bytes takes its first save in room that the runtime made: the new
@@ -72,7 +74,12 @@ impl Editor {
     }
 
     fn mark_counted(&mut self, chars: Option<usize>) {
-        self.history.mark = Some(Mark { lines: self.lines.len(), same: usize::MAX, after: usize::MAX, chars });
+        self.history.mark = Some(Mark {
+            lines: self.lines.len(),
+            same: usize::MAX,
+            after: usize::MAX,
+            chars,
+        });
     }
 
     /// The room that the next save of a document of `SPARE_FROM` bytes or more takes, when the
@@ -81,7 +88,8 @@ impl Editor {
     pub fn spare_wanted(&self) -> Option<usize> {
         let h = &self.history;
         let bytes = h.logged.len() + h.logged.len() / 64 + 64;
-        (h.document && h.logged.len() >= SPARE_FROM && h.spare.capacity() <= h.logged.len()).then_some(bytes)
+        (h.document && h.logged.len() >= SPARE_FROM && h.spare.capacity() <= h.logged.len())
+            .then_some(bytes)
     }
 
     /// Room for the text of the next save, which the runtime made: the editor takes it while it keeps
@@ -100,8 +108,16 @@ impl Editor {
     pub fn flush(&mut self, saved: Shared, whole: bool) {
         let h = &mut self.history;
         let named = |text: &Shared| (text.place(), text.len());
-        let known = h.known.take().filter(|k| k.old == named(&h.logged) && k.new == named(&saved));
-        let (op, chars) = Op::diff_counted(&h.logged, &saved, known.map_or((0, 0), |k| (k.start, k.end)), h.mark.and_then(|m| m.chars));
+        let known = h
+            .known
+            .take()
+            .filter(|k| k.old == named(&h.logged) && k.new == named(&saved));
+        let (op, chars) = Op::diff_counted(
+            &h.logged,
+            &saved,
+            known.map_or((0, 0), |k| (k.start, k.end)),
+            h.mark.and_then(|m| m.chars),
+        );
         h.log.record(op);
         // A save of the same text shares the bytes of the last save: the older text stays spare.
         let old = mem::replace(&mut h.logged, saved);
@@ -121,7 +137,11 @@ impl Editor {
     pub fn logged_again(&mut self) {
         let len = self.lines.iter().map(|l| l.len() + 1).sum::<usize>() - 1;
         let h = &mut self.history;
-        if h.logged.len() == len && h.logged.split('\n').eq(self.lines.iter().map(String::as_str)) {
+        if h.logged.len() == len
+            && h.logged
+                .split('\n')
+                .eq(self.lines.iter().map(String::as_str))
+        {
             h.logged_at = Some(self.version);
             self.mark_saved();
         }
@@ -134,22 +154,41 @@ impl Editor {
         if let Some(same) = self.unchanged_text() {
             return same;
         }
-        let mut text = mem::take(&mut self.history.spare).reuse().unwrap_or_default();
-        let known = self.history.mark.map(|mark| self.copy_kept(&mut text, mark));
+        let mut text = mem::take(&mut self.history.spare)
+            .reuse()
+            .unwrap_or_default();
+        let known = self
+            .history
+            .mark
+            .map(|mark| self.copy_kept(&mut text, mark));
         if known.is_none() {
             room(&mut text, self.lines.iter().map(|l| l.len() + 1).sum());
             join(&mut text, &self.lines);
         }
-        debug_assert!(text[..text.len() - 1].split('\n').eq(self.lines.iter().map(String::as_str)), "the text of a save is the text of the editor");
+        debug_assert!(
+            text[..text.len() - 1]
+                .split('\n')
+                .eq(self.lines.iter().map(String::as_str)),
+            "the text of a save is the text of the editor"
+        );
         let kept = text[..text.len() - 1].trim_end().len();
         let whole = kept == text.len() - 1;
-        let gone = text.as_bytes()[kept..].iter().filter(|b| **b == b'\n').count() - 1;
+        let gone = text.as_bytes()[kept..]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count()
+            - 1;
         text.truncate(kept);
         text.push('\n');
         let saved = Shared::counted(text, self.lines.len() - gone);
         let old = (self.history.logged.place(), self.history.logged.len());
         let new = (saved.place(), saved.len() - 1);
-        self.history.known = known.map(|(start, end)| Known { old, new, start, end: if whole { end.saturating_sub(1) } else { 0 } });
+        self.history.known = known.map(|(start, end)| Known {
+            old,
+            new,
+            start,
+            end: if whole { end.saturating_sub(1) } else { 0 },
+        });
         (saved, whole)
     }
 
@@ -157,10 +196,23 @@ impl Editor {
     /// hold the new line after it, and the save shares them with no copy (BUDGET-1).
     fn unchanged_text(&mut self) -> Option<(Shared, bool)> {
         let h = &self.history;
-        h.mark.filter(|m| m.same == usize::MAX && m.after == usize::MAX && m.lines == self.lines.len())?;
-        let saved = h.logged.and_new_line(self.lines.len()).filter(|_| h.logged.trim_end().len() == h.logged.len())?;
-        let (old, new) = ((h.logged.place(), h.logged.len()), (saved.place(), h.logged.len()));
-        self.history.known = Some(Known { old, new, start: old.1, end: 0 });
+        h.mark.filter(|m| {
+            m.same == usize::MAX && m.after == usize::MAX && m.lines == self.lines.len()
+        })?;
+        let saved = h
+            .logged
+            .and_new_line(self.lines.len())
+            .filter(|_| h.logged.trim_end().len() == h.logged.len())?;
+        let (old, new) = (
+            (h.logged.place(), h.logged.len()),
+            (saved.place(), h.logged.len()),
+        );
+        self.history.known = Some(Known {
+            old,
+            new,
+            start: old.1,
+            end: 0,
+        });
         Some((saved, true))
     }
 
@@ -174,10 +226,17 @@ impl Editor {
         let lines = mark.lines.min(self.lines.len());
         let same = mark.same.min(lines);
         let after = mark.after.min(lines - same);
-        let start = if same <= mark.lines - same { self.lines[..same].iter().map(|l| l.len() + 1).sum() } else { after_new_lines_back(old, mark.lines - same) };
+        let start = if same <= mark.lines - same {
+            self.lines[..same].iter().map(|l| l.len() + 1).sum()
+        } else {
+            after_new_lines_back(old, mark.lines - same)
+        };
         let end = after_new_lines(old, start, mark.lines - after - same);
         let changed = &self.lines[same..self.lines.len() - after];
-        room(text, body - (end - start) + changed.iter().map(|l| l.len() + 1).sum::<usize>());
+        room(
+            text,
+            body - (end - start) + changed.iter().map(|l| l.len() + 1).sum::<usize>(),
+        );
         push_part(text, old, 0..start);
         join(text, changed);
         push_part(text, old, end..body);
@@ -197,7 +256,10 @@ fn room(text: &mut String, bytes: usize) {
 fn after_new_lines_back(old: &str, n: usize) -> usize {
     match n {
         0 => old.len() + 1,
-        n => old.rmatch_indices('\n').nth(n - 1).map_or(0, |(at, _)| at + 1),
+        n => old
+            .rmatch_indices('\n')
+            .nth(n - 1)
+            .map_or(0, |(at, _)| at + 1),
     }
 }
 
@@ -205,7 +267,10 @@ fn after_new_lines_back(old: &str, n: usize) -> usize {
 fn after_new_lines(old: &str, from: usize, n: usize) -> usize {
     match n {
         0 => from,
-        n => old[from.min(old.len())..].match_indices('\n').nth(n - 1).map_or(old.len() + 1, |(at, _)| from + at + 1),
+        n => old[from.min(old.len())..]
+            .match_indices('\n')
+            .nth(n - 1)
+            .map_or(old.len() + 1, |(at, _)| from + at + 1),
     }
 }
 

@@ -27,7 +27,11 @@ pub(super) struct Runner {
 
 impl Runner {
     fn new(frame: u64, ask: &Ask) -> Self {
-        Runner { frame, ask: ask.clone(), asked: 0 }
+        Runner {
+            frame,
+            ask: ask.clone(),
+            asked: 0,
+        }
     }
 
     /// The ask `ask` of the frame `frame` for the run of the parse: it takes the place of the ask
@@ -48,12 +52,17 @@ impl Decor {
     /// have, so that a frame of the same windows does not stop the parse. The asks of a frame leave
     /// each other run unwanted, so that its parse stops. It copies no line (BUDGET-1).
     pub fn begin(&mut self, highlight: &Highlight) -> Vec<(u64, Ask)> {
-        let Highlight::Frame(asks) = highlight else { return Vec::new() };
+        let Highlight::Frame(asks) = highlight else {
+            return Vec::new();
+        };
         self.frame += 1;
         // Only a window that the cache does not have keeps the parse of its run wanted, and the
         // parse goes on to it (D25-8).
         let mut wanted = BTreeMap::new();
-        for ask in asks.iter().filter(|ask| !self.off(&ask.lang, ask.every) && !self.covers(ask)) {
+        for ask in asks
+            .iter()
+            .filter(|ask| !self.off(&ask.lang, ask.every) && !self.covers(ask))
+        {
             wanted.insert(run_id(ask), ask);
         }
         let mut out = Vec::new();
@@ -87,7 +96,12 @@ pub fn run(decor: &Mutex<Decor>, id: u64, ask: Ask) -> Filled {
 }
 
 /// `run` with the fill `fill` of each ask, which asks before each parse whether to go on.
-pub(super) fn run_with(decor: &Mutex<Decor>, id: u64, mut ask: Ask, fill: impl Fn(&Mutex<Decor>, &Ask, &mut dyn FnMut() -> bool) -> Filled) -> Filled {
+pub(super) fn run_with(
+    decor: &Mutex<Decor>,
+    id: u64,
+    mut ask: Ask,
+    fill: impl Fn(&Mutex<Decor>, &Ask, &mut dyn FnMut() -> bool) -> Filled,
+) -> Filled {
     let lock = || decor.lock().unwrap();
     // The ask that `begin` gave the parse is the first one that the run took.
     let (mut asked, mut new) = (0, false);
@@ -104,7 +118,11 @@ pub(super) fn run_with(decor: &Mutex<Decor>, id: u64, mut ask: Ask, fill: impl F
         });
         let mut d = lock();
         new |= filled == Filled::New;
-        let next = d.runs.get(&id).filter(|r| (r.asked != asked || stopped) && d.wanted(id)).map(|r| (r.ask.clone(), r.asked));
+        let next = d
+            .runs
+            .get(&id)
+            .filter(|r| (r.asked != asked || stopped) && d.wanted(id))
+            .map(|r| (r.ask.clone(), r.asked));
         let Some(next) = next else {
             d.runs.remove(&id);
             return if new { Filled::New } else { Filled::Nothing };

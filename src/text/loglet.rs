@@ -25,7 +25,10 @@ pub struct Loglet {
 impl Loglet {
     /// A new operation of the user at the head: the undone operations go (UNDO-3).
     pub fn record(&mut self, op: Op) {
-        self.push(Entry { op, external: false });
+        self.push(Entry {
+            op,
+            external: false,
+        });
     }
 
     /// A change of another writer at the head, as one operation (UNDO-6). The undone operations go.
@@ -46,12 +49,18 @@ impl Loglet {
 
     /// The operation before the head, the last done one.
     pub fn last(&self) -> Option<&Op> {
-        self.head.checked_sub(1).and_then(|i| self.ops.get(i)).map(|e| &e.op)
+        self.head
+            .checked_sub(1)
+            .and_then(|i| self.ops.get(i))
+            .map(|e| &e.op)
     }
 
     /// The next undo takes back a change of another writer: zendo asks first (UNDO-12).
     pub fn external_next(&self) -> bool {
-        self.head.checked_sub(1).and_then(|i| self.ops.get(i)).is_some_and(|e| e.external)
+        self.head
+            .checked_sub(1)
+            .and_then(|i| self.ops.get(i))
+            .is_some_and(|e| e.external)
     }
 
     /// A larger operation takes the place of the last done one: a word that the user types goes

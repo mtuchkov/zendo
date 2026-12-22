@@ -57,7 +57,15 @@ pub struct Selection {
 impl Selection {
     pub fn start(region: Region, rect: Rect, x: u16, y: u16) -> Self {
         let p = clamp(rect, i32::from(x), i32::from(y));
-        Self { region, rect, anchor: p, head: p, done: false, chat: false, free: false }
+        Self {
+            region,
+            rect,
+            anchor: p,
+            head: p,
+            done: false,
+            chat: false,
+            free: false,
+        }
     }
 
     /// The selection with the modifier keys of the press.
@@ -76,7 +84,11 @@ impl Selection {
     pub fn drag(&mut self, x: i32, y: i32) {
         let (cx, cy) = clamp(self.rect, x, y);
         // Left of the panel on a lower row: the selection ends with the row above.
-        self.head = if x < i32::from(self.rect.x) && cy > self.anchor.1 { (self.rect.right().saturating_sub(1), cy - 1) } else { (cx, cy) };
+        self.head = if x < i32::from(self.rect.x) && cy > self.anchor.1 {
+            (self.rect.right().saturating_sub(1), cy - 1)
+        } else {
+            (cx, cy)
+        };
     }
 
     /// The same selection where its region starts at `origin`: in the cells of a frame.
@@ -94,7 +106,11 @@ impl Selection {
     /// Start and end in reading order.
     fn ordered(&self) -> ((u16, u16), (u16, u16)) {
         let (a, b) = (self.anchor, self.head);
-        if (a.1, a.0) <= (b.1, b.0) { (a, b) } else { (b, a) }
+        if (a.1, a.0) <= (b.1, b.0) {
+            (a, b)
+        } else {
+            (b, a)
+        }
     }
 
     /// The selected columns of row `y`, end exclusive.
@@ -114,7 +130,9 @@ impl Selection {
         if self.free {
             return None;
         }
-        let rows: Vec<String> = (self.rect.y..self.rect.bottom()).map(|y| screen_row(buf, self.rect, y)).collect();
+        let rows: Vec<String> = (self.rect.y..self.rect.bottom())
+            .map(|y| screen_row(buf, self.rect, y))
+            .collect();
         let at = |(x, y): (u16, u16)| ((y - self.rect.y) as usize, (x - self.rect.x) as usize);
         let range = boxtable::resolve(&rows, at(self.anchor), at(self.head));
         range.cols.is_some().then_some((rows, range))
@@ -122,7 +140,9 @@ impl Selection {
 
     pub fn paint(&self, buf: &mut Buffer, bg: Color, fg: Color) {
         if let Some((rows, range)) = self.in_table(buf) {
-            for (i, (a, b)) in (0..rows.len()).filter_map(|i| range.span(i, 0).map(|s| (i as u16, s))) {
+            for (i, (a, b)) in
+                (0..rows.len()).filter_map(|i| range.span(i, 0).map(|s| (i as u16, s)))
+            {
                 for x in a as u16..b as u16 {
                     if let Some(c) = buf.cell_mut(Position::new(self.rect.x + x, self.rect.y + i)) {
                         c.set_bg(bg).set_fg(fg);
@@ -133,7 +153,9 @@ impl Selection {
         }
         let (s, e) = self.ordered();
         for y in s.1..=e.1 {
-            let Some((from, to)) = self.cols(y) else { continue };
+            let Some((from, to)) = self.cols(y) else {
+                continue;
+            };
             for x in from..to {
                 if let Some(c) = buf.cell_mut(Position::new(x, y)) {
                     c.set_bg(bg).set_fg(fg);
@@ -150,11 +172,16 @@ impl Selection {
         let (s, e) = self.ordered();
         let mut rows = Vec::new();
         for y in s.1..=e.1 {
-            let Some((from, to)) = self.cols(y) else { continue };
+            let Some((from, to)) = self.cols(y) else {
+                continue;
+            };
             let mut row = String::new();
             let mut x = from;
             while x < to {
-                let sym = buf.cell(Position::new(x, y)).map(|c| c.symbol()).unwrap_or(" ");
+                let sym = buf
+                    .cell(Position::new(x, y))
+                    .map(|c| c.symbol())
+                    .unwrap_or(" ");
                 row.push_str(sym);
                 // A wide character covers the next cell too.
                 x += sym.width().max(1) as u16;
@@ -162,12 +189,21 @@ impl Selection {
             rows.push(row.trim_end().to_string());
         }
         // Drop the common left margin, so indented panels copy cleanly.
-        let margin = rows.iter().skip(1).filter(|r| !r.is_empty()).map(|r| r.len() - r.trim_start().len()).min().unwrap_or(0);
+        let margin = rows
+            .iter()
+            .skip(1)
+            .filter(|r| !r.is_empty())
+            .map(|r| r.len() - r.trim_start().len())
+            .min()
+            .unwrap_or(0);
         let mut out = String::new();
         for (i, r) in rows.iter().enumerate() {
             if i > 0 {
                 out.push('\n');
-                out.push_str(r.get(margin.min(r.len() - r.trim_start().len())..).unwrap_or(r));
+                out.push_str(
+                    r.get(margin.min(r.len() - r.trim_start().len())..)
+                        .unwrap_or(r),
+                );
             } else {
                 out.push_str(r);
             }
@@ -181,7 +217,11 @@ fn screen_row(buf: &Buffer, rect: Rect, y: u16) -> String {
     let mut row = String::new();
     let mut x = rect.x;
     while x < rect.right() {
-        let sym = buf.cell(Position::new(x, y)).map(|c| c.symbol()).filter(|s| !s.is_empty()).unwrap_or(" ");
+        let sym = buf
+            .cell(Position::new(x, y))
+            .map(|c| c.symbol())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(" ");
         row.push_str(sym);
         x += sym.width().max(1) as u16;
     }
@@ -189,7 +229,12 @@ fn screen_row(buf: &Buffer, rect: Rect, y: u16) -> String {
 }
 
 fn clamp(r: Rect, x: i32, y: i32) -> (u16, u16) {
-    let within = |at: i32, first: u16, end: u16| at.clamp(i32::from(first), i32::from(end.saturating_sub(1)).max(i32::from(first))) as u16;
+    let within = |at: i32, first: u16, end: u16| {
+        at.clamp(
+            i32::from(first),
+            i32::from(end.saturating_sub(1)).max(i32::from(first)),
+        ) as u16
+    };
     (within(x, r.x, r.right()), within(y, r.y, r.bottom()))
 }
 

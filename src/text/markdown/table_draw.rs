@@ -3,7 +3,9 @@
 //! NOTE-46).
 use super::table::block_rows;
 use super::table_find::{Cell, Model, Part};
-use super::{Hue, Ink, Piece, Row, UnicodeWidthStr, hard_wrap, inline, piece, width_of, wrap_rows, wrap_with};
+use super::{
+    Hue, Ink, Piece, Row, UnicodeWidthStr, hard_wrap, inline, piece, width_of, wrap_rows, wrap_with,
+};
 use std::iter;
 
 /// A table laid out at a width: the widths of its columns, the rows of each cell, the height of
@@ -23,7 +25,10 @@ impl<'a> Canvas<'a> {
     /// The layout of `m` at `width`; none when it does not fit even with narrow columns.
     pub(super) fn new(m: &'a Model, width: usize, every_line: bool) -> Option<Canvas<'a>> {
         let mut owner = vec![vec![usize::MAX; m.cols]; m.bands];
-        let units = m.cells.iter().enumerate().flat_map(|(k, c)| (c.row..c.row + c.rows).flat_map(move |r| (c.col..c.col + c.cols).map(move |x| (k, r, x))));
+        let units = m.cells.iter().enumerate().flat_map(|(k, c)| {
+            (c.row..c.row + c.rows)
+                .flat_map(move |r| (c.col..c.col + c.cols).map(move |x| (k, r, x)))
+        });
         for (k, r, x) in units {
             *owner.get_mut(r)?.get_mut(x)? = k;
         }
@@ -31,9 +36,21 @@ impl<'a> Canvas<'a> {
             return None;
         }
         let w = fit_columns(naturals(m), width)?;
-        let laid: Vec<Vec<Vec<Piece>>> = m.cells.iter().map(|c| lay(m, c, span_width(&w, c))).collect();
+        let laid: Vec<Vec<Vec<Piece>>> = m
+            .cells
+            .iter()
+            .map(|c| lay(m, c, span_width(&w, c)))
+            .collect();
         let h = heights(m, &laid, every_line);
-        Some(Canvas { m, w, laid, h, owner, width, every_line })
+        Some(Canvas {
+            m,
+            w,
+            laid,
+            h,
+            owner,
+            width,
+            every_line,
+        })
     }
 
     /// The border between the row `above` and the row `below`: the top with none above, the bottom
@@ -44,10 +61,17 @@ impl<'a> Canvas<'a> {
             (Some(a), Some(b)) => self.owner[a][c] != self.owner[b][c],
             _ => true,
         };
-        let vertical = |band: Option<usize>, j: usize| band.is_some_and(|r| j == 0 || j == cols || self.owner[r][j - 1] != self.owner[r][j]);
+        let vertical = |band: Option<usize>, j: usize| {
+            band.is_some_and(|r| j == 0 || j == cols || self.owner[r][j - 1] != self.owner[r][j])
+        };
         let text: String = (0..=cols)
             .flat_map(|j| {
-                let joint = joint(vertical(above, j), vertical(below, j), j > 0 && line(j - 1), j < cols && line(j));
+                let joint = joint(
+                    vertical(above, j),
+                    vertical(below, j),
+                    j > 0 && line(j - 1),
+                    j < cols && line(j),
+                );
                 let seg = (j < cols).then(|| if line(j) { "─" } else { " " }.repeat(self.w[j] + 2));
                 iter::once(joint.to_string()).chain(seg)
             })
@@ -64,18 +88,29 @@ impl<'a> Canvas<'a> {
     /// at the right of the last one, in the stripe of their cell.
     fn band_line(&self, b: usize, k: usize) -> Row {
         let border = Ink::of(Hue::Dim);
-        let cells: Vec<usize> = self.owner[b].chunk_by(|x, y| x == y).map(|g| g[0]).collect();
+        let cells: Vec<usize> = self.owner[b]
+            .chunk_by(|x, y| x == y)
+            .map(|g| g[0])
+            .collect();
         let mut out: Vec<Piece> = cells
             .iter()
             .flat_map(|&idx| {
                 let c = &self.m.cells[idx];
                 let line = self.h[c.row..b].iter().sum::<usize>() + k;
                 let text = self.laid[idx].get(line).cloned().unwrap_or_default();
-                let seg = iter::once(piece("│", border)).chain(align_cell(text, span_width(&self.w, c), self.m.align.get(c.col).copied())).collect();
+                let seg = iter::once(piece("│", border))
+                    .chain(align_cell(
+                        text,
+                        span_width(&self.w, c),
+                        self.m.align.get(c.col).copied(),
+                    ))
+                    .collect();
                 striped(seg, self.stripe(c))
             })
             .collect();
-        let last = cells.last().is_some_and(|&idx| self.stripe(&self.m.cells[idx]));
+        let last = cells
+            .last()
+            .is_some_and(|&idx| self.stripe(&self.m.cells[idx]));
         out.extend(striped(vec![piece("│", border)], last));
         Row::of(out)
     }
@@ -88,7 +123,11 @@ impl<'a> Canvas<'a> {
 
     /// The caption wrapped to the width, in the dim color (NOTE-49).
     pub(super) fn caption(&self) -> Vec<Row> {
-        self.m.caption.as_ref().map(|c| wrap_rows(inline(c, Ink::of(Hue::Dim)), self.width, "", "")).unwrap_or_default()
+        self.m
+            .caption
+            .as_ref()
+            .map(|c| wrap_rows(inline(c, Ink::of(Hue::Dim)), self.width, "", ""))
+            .unwrap_or_default()
     }
 }
 
@@ -123,14 +162,21 @@ fn span_width(w: &[usize], c: &Cell) -> usize {
 
 /// The width that the cell `c` takes on one row: its text, or its widest line of blocks.
 fn natural(m: &Model, c: &Cell) -> usize {
-    if c.blocks { c.text.iter().map(|l| l.width()).max().unwrap_or(0) + 2 } else { width_of(&inline(&c.text.join(" "), ink(m, c))) }
+    if c.blocks {
+        c.text.iter().map(|l| l.width()).max().unwrap_or(0) + 2
+    } else {
+        width_of(&inline(&c.text.join(" "), ink(m, c)))
+    }
 }
 
 /// The natural width of each column: of its cells, and a cell that spans columns widens the last
 /// of them when it needs more.
 fn naturals(m: &Model) -> Vec<usize> {
     let mut w = vec![1; m.cols];
-    m.cells.iter().filter(|c| c.cols == 1).for_each(|c| w[c.col] = w[c.col].max(natural(m, c)));
+    m.cells
+        .iter()
+        .filter(|c| c.cols == 1)
+        .for_each(|c| w[c.col] = w[c.col].max(natural(m, c)));
     for c in m.cells.iter().filter(|c| c.cols > 1) {
         let (have, need) = (span_width(&w, c), natural(m, c));
         w[c.col + c.cols - 1] += need.saturating_sub(have);
@@ -144,17 +190,32 @@ fn lay(m: &Model, c: &Cell, width: usize) -> Vec<Vec<Piece>> {
     if c.blocks {
         let fill = |row: &Row| -> Vec<Piece> {
             let mut pieces = row.pieces();
-            pieces.iter_mut().filter(|p| p.1.ink.bg == Hue::None).for_each(|p| p.1.ink.bg = row.fill.bg);
+            pieces
+                .iter_mut()
+                .filter(|p| p.1.ink.bg == Hue::None)
+                .for_each(|p| p.1.ink.bg = row.fill.bg);
             pieces
         };
-        return block_rows(&c.text, width).iter().map(fill).flat_map(|r| fit(r, width)).collect();
+        return block_rows(&c.text, width)
+            .iter()
+            .map(fill)
+            .flat_map(|r| fit(r, width))
+            .collect();
     }
-    wrap_with(inline(&c.text.join(" "), ink(m, c)), width, "", "").into_iter().map(trim_cell).flat_map(|r| fit(r, width)).collect()
+    wrap_with(inline(&c.text.join(" "), ink(m, c)), width, "", "")
+        .into_iter()
+        .map(trim_cell)
+        .flat_map(|r| fit(r, width))
+        .collect()
 }
 
 /// The row `r` of a cell, cut into rows of `width` when it is wider: no text of the cell is lost.
 fn fit(r: Vec<Piece>, width: usize) -> Vec<Vec<Piece>> {
-    if width_of(&r) > width { hard_wrap(r, width) } else { vec![r] }
+    if width_of(&r) > width {
+        hard_wrap(r, width)
+    } else {
+        vec![r]
+    }
 }
 
 /// The height of each row of cells: its highest cell, a cell that spans rows adds what it needs
@@ -162,10 +223,23 @@ fn fit(r: Vec<Piece>, width: usize) -> Vec<Vec<Piece>> {
 fn heights(m: &Model, laid: &[Vec<Vec<Piece>>], every_line: bool) -> Vec<usize> {
     let mut h = vec![0; m.bands];
     if every_line {
-        m.parts.iter().filter_map(|p| if let Part::Band(b) = p { Some(*b) } else { None }).for_each(|b| h[b] += 1);
+        m.parts
+            .iter()
+            .filter_map(|p| {
+                if let Part::Band(b) = p {
+                    Some(*b)
+                } else {
+                    None
+                }
+            })
+            .for_each(|b| h[b] += 1);
     }
     h.iter_mut().for_each(|n| *n = (*n).max(1));
-    m.cells.iter().zip(laid).filter(|(c, _)| c.rows == 1).for_each(|(c, l)| h[c.row] = h[c.row].max(l.len()));
+    m.cells
+        .iter()
+        .zip(laid)
+        .filter(|(c, _)| c.rows == 1)
+        .for_each(|(c, l)| h[c.row] = h[c.row].max(l.len()));
     for (c, l) in m.cells.iter().zip(laid).filter(|(c, _)| c.rows > 1) {
         let have: usize = h[c.row..c.row + c.rows].iter().sum();
         h[c.row + c.rows - 1] += l.len().saturating_sub(have);
@@ -177,7 +251,10 @@ fn heights(m: &Model, laid: &[Vec<Vec<Piece>>], every_line: bool) -> Vec<usize> 
 /// with its own background, such as inline code, keeps it.
 fn striped(mut pieces: Vec<Piece>, on: bool) -> Vec<Piece> {
     if on {
-        pieces.iter_mut().filter(|p| p.1.ink.bg == Hue::None).for_each(|p| p.1.ink.bg = Hue::Stripe);
+        pieces
+            .iter_mut()
+            .filter(|p| p.1.ink.bg == Hue::None)
+            .for_each(|p| p.1.ink.bg = Hue::Stripe);
     }
     pieces
 }
@@ -191,7 +268,11 @@ fn fit_columns(natural: Vec<usize>, width: usize) -> Option<Vec<usize>> {
     }
     let mut w = natural;
     while w.iter().sum::<usize>() + frame > width {
-        let (k, _) = w.iter().enumerate().max_by_key(|(_, v)| **v).expect("columns");
+        let (k, _) = w
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, v)| **v)
+            .expect("columns");
         if w[k] <= 3 {
             break;
         }

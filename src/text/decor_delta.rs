@@ -4,9 +4,9 @@
 //! last diffs stay, so that the view shows the old one until the model takes the new one (VIEW-7).
 use super::Decor;
 use crate::text::ink::{Ink, Row};
+use std::mem;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::mem;
 
 /// The diffs that the cache keeps: the two that the model names (the last one of the document
 /// that shows and of the one before it) and a newer one, which comes before the model takes it.
@@ -55,7 +55,10 @@ pub struct Diff {
 impl Decor {
     /// The diff of the input with the key `key`, when the cache has it.
     pub fn diff(&self, key: u64) -> Option<&Diff> {
-        self.diffs.iter().find(|(k, _)| *k == key).map(|(_, d)| &**d)
+        self.diffs
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, d)| &**d)
     }
 
     /// The diff `diff` of the input with the key `key` is in the cache, the newest one: the keys of
@@ -79,7 +82,10 @@ impl Decor {
     fn keep_within(&mut self, key: u64, diff: Diff, bytes: usize) -> Vec<u64> {
         self.diffs.retain(|(k, _)| *k != key);
         self.diffs.push_back((key, Arc::new(diff)));
-        while self.diffs.len() > KEEP || (self.diffs.len() > NEWEST && self.diffs.iter().map(|(_, d)| weight(d)).sum::<usize>() > bytes) {
+        while self.diffs.len() > KEEP
+            || (self.diffs.len() > NEWEST
+                && self.diffs.iter().map(|(_, d)| weight(d)).sum::<usize>() > bytes)
+        {
             self.diffs.pop_front();
         }
         self.diff_keys()
@@ -92,8 +98,12 @@ impl Decor {
 
 /// The bytes that a diff holds, about: each row, its text and its inks.
 fn weight(diff: &Diff) -> usize {
-    let row = |r: &Row| mem::size_of::<Row>() + r.text.len() + r.inks.len() * mem::size_of::<(usize, usize, Ink)>();
-    diff.rows.as_ref().map_or(0, |rows| rows.iter().map(row).sum())
+    let row = |r: &Row| {
+        mem::size_of::<Row>() + r.text.len() + r.inks.len() * mem::size_of::<(usize, usize, Ink)>()
+    };
+    diff.rows
+        .as_ref()
+        .map_or(0, |rows| rows.iter().map(row).sum())
 }
 
 #[cfg(test)]

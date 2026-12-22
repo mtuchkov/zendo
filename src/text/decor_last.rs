@@ -16,8 +16,17 @@ impl Decor {
     /// now `line`: what the view shows on the line that an edit changed until its new kinds come
     /// (VIEW-7). Only an edit of the line that was there: a line that came to the place, as a
     /// pasted one, has none, and the kinds of the line that moved down stay off it.
-    pub fn last_at(&self, lang: &str, every: bool, doc: u64, (at, line): (usize, &str)) -> Option<&Kinds> {
-        self.places.get(place_key(lang, every, doc, at)).filter(|(was, _)| one_edit(was, line)).map(|(_, kinds)| kinds)
+    pub fn last_at(
+        &self,
+        lang: &str,
+        every: bool,
+        doc: u64,
+        (at, line): (usize, &str),
+    ) -> Option<&Kinds> {
+        self.places
+            .get(place_key(lang, every, doc, at))
+            .filter(|(was, _)| one_edit(was, line))
+            .map(|(_, kinds)| kinds)
     }
 
     /// The kinds `kinds` of the chunk `c` of the ask are the last kinds of its lines, under their
@@ -25,8 +34,16 @@ impl Decor {
     pub(super) fn keep_last(&mut self, ask: &Ask, c: usize, kinds: ChunkKinds) {
         for (k, (line, kinds)) in ask.lines(c).zip(kinds.iter()).enumerate() {
             let weight = 24 + 16 * kinds.len();
-            self.last.put(line_key(&ask.lang, ask.every, ask.doc, line), kinds.clone(), weight);
-            self.places.put(place_key(&ask.lang, ask.every, ask.doc, ask.first + c * CHUNK + k), (line.to_string(), kinds.clone()), weight + line.len());
+            self.last.put(
+                line_key(&ask.lang, ask.every, ask.doc, line),
+                kinds.clone(),
+                weight,
+            );
+            self.places.put(
+                place_key(&ask.lang, ask.every, ask.doc, ask.first + c * CHUNK + k),
+                (line.to_string(), kinds.clone()),
+                weight + line.len(),
+            );
         }
     }
 }
@@ -46,6 +63,11 @@ fn place_key(lang: &str, every: bool, doc: u64, at: usize) -> u64 {
 fn one_edit(was: &str, now: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (was.chars().collect(), now.chars().collect());
     let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
+    let tail = a[head..]
+        .iter()
+        .rev()
+        .zip(b[head..].iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
     head + tail >= a.len().min(b.len())
 }

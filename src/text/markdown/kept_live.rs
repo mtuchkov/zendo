@@ -37,11 +37,27 @@ impl Kept {
         let v = self.view(self.block_of_line(cursor)?)?;
         let k = cursor - v.line;
         let (line, row, rows, words_before, words, src) = match v.state {
-            BlockState::Raw => (cursor, v.row + k, 1, v.words_before + v.row_words[..k].iter().sum::<usize>(), v.row_words[k], &v.src[k..=k]),
+            BlockState::Raw => (
+                cursor,
+                v.row + k,
+                1,
+                v.words_before + v.row_words[..k].iter().sum::<usize>(),
+                v.row_words[k],
+                &v.src[k..=k],
+            ),
             _ => (v.line, v.row, v.rows, v.words_before, v.words, v.src),
         };
         let raw_line = (raw && !v.at.is_code()).then_some(cursor - line);
         let (block, _) = render_from(src, self.width, v.at.clone(), raw_line, true);
-        Some(Live { cursor, raw, line, row, rows, words_before, words, block })
+        Some(Live {
+            cursor,
+            raw,
+            line,
+            row,
+            rows,
+            words_before,
+            words,
+            block,
+        })
     }
 }
