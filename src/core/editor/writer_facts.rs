@@ -5,6 +5,7 @@
 use super::Writer;
 use crate::core::editor::Mode;
 use crate::core::shared::state::LastDoc;
+use chrono::{DateTime, Local};
 use std::path::Path;
 
 impl Writer {
@@ -21,6 +22,12 @@ impl Writer {
     /// The open float shows the error that turned the notes off, in place of the note (PROFILE-16).
     pub fn float_failed(&self) -> bool {
         self.float.as_ref().is_some_and(|f| f.error.is_some())
+    }
+
+    /// When the user opened the float that is open: the float of a title is the float of that time
+    /// (FLOAT-7, FLOAT-19).
+    pub fn float_opened(&self) -> Option<DateTime<Local>> {
+        self.float.as_ref().map(|f| f.opened)
     }
 
     /// The thread that answers at the mark of "say it here", while the mark is on.
@@ -46,6 +53,13 @@ impl Writer {
     /// The selection of read mode, start before end, both ends in it.
     pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
         self.reader().selection()
+    }
+
+    /// The last row of the read view of the note pane as its blocks render now: the head rows and
+    /// the rows of the text; none before the model has the rows (DOC-2).
+    pub fn read_last_row(&self) -> Option<usize> {
+        self.document()
+            .map(|d| (d.head_rows() + d.kept().totals().0).saturating_sub(1))
     }
 
     /// The place of the read cursor as the last document `path` keeps it: the scroll, the row and

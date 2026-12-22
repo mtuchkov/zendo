@@ -12,11 +12,13 @@ fn the_editor_tells_its_mode_and_its_float() {
     let mut w = writer_of(&["one"]);
     let at = testing::now();
     assert!(!w.writing() && !w.float_open() && !w.float_failed());
+    assert_eq!(w.float_opened(), None);
     editor::update(&mut w, editor::Msg::Mode(Mode::Write), at);
     assert!(w.writing());
     editor::update(&mut w, editor::Msg::Mode(Mode::Read), at);
     editor::update(&mut w, editor::Msg::OpenFloat { error: None }, at);
     assert!(w.float_open() && w.writing() && !w.float_failed());
+    assert_eq!(w.float_opened(), Some(at.local), "the time of the update");
     editor::update(&mut w, editor::Msg::CloseFloat, at);
     let error = Some("no notes".to_string());
     editor::update(&mut w, editor::Msg::OpenFloat { error }, at);
@@ -48,6 +50,7 @@ fn the_editor_tells_the_thread_of_its_mark() {
 fn the_editor_tells_the_place_of_its_read_cursor() {
     let mut w = writer_of(&["one two", "", "three four"]);
     let at = testing::now().instant;
+    assert_eq!(w.read_last_row(), Some(2), "three rows, no head");
     let place = read::Msg::SetPlace {
         scroll: 1,
         row: 2,

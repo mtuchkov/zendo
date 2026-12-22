@@ -4,6 +4,7 @@
 //! from the view of the editor.
 use super::Docs;
 use crate::core::shared::state::LastDoc;
+use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -33,6 +34,13 @@ impl Docs {
         self.writer.asks_external()
     }
 
+    /// When the user opened the float that is open (FLOAT-7, FLOAT-19). A time is a fact by step 4
+    /// of the component skill; the graph of the app lists no `DateTime` among its facts
+    /// (`tests/governance/app_graph/facts.rs`), so it counts this relay as a read of the writer.
+    pub fn float_opened(&self) -> Option<DateTime<Local>> {
+        self.writer.float_opened()
+    }
+
     /// The thread that answers at the mark of "say it here", while the mark is on.
     pub fn say_key(&self) -> Option<&str> {
         self.writer.say_key()
@@ -56,6 +64,11 @@ impl Docs {
     /// The selection of read mode, start before end, both ends in it.
     pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
         self.writer.read_selection()
+    }
+
+    /// The last row of the read view of the note pane as its blocks render now (DOC-2).
+    pub fn read_last_row(&self) -> Option<usize> {
+        self.writer.read_last_row()
     }
 
     /// The place of the read cursor as the last document `path` keeps it, with the place in the

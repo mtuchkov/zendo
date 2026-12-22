@@ -17,6 +17,7 @@ fn edit(d: &mut Docs, msg: editor::Msg) {
 fn the_group_says_what_the_editor_in_front_writes() {
     let mut d = Docs::default();
     assert!(!d.writing() && !d.float_open() && d.edit_path().is_none());
+    assert_eq!((d.float_opened(), d.read_last_row()), (None, None));
     let start = editor::Msg::StartOn {
         text: "one\ntwo".into(),
         path: "/r/a.md".into(),
@@ -24,14 +25,20 @@ fn the_group_says_what_the_editor_in_front_writes() {
     edit(&mut d, start);
     edit(&mut d, editor::Msg::Mode(Mode::Write));
     edit(&mut d, editor::Msg::Cursor { row: 1, col: 1 });
-    assert!(d.writing());
+    assert!(d.writing() && !d.float_open() && !d.float_failed() && !d.asks_external());
     assert_eq!(d.edit_path(), Some(&PathBuf::from("/r/a.md")));
     assert_eq!(d.edit_lines(), ["one", "two"]);
     assert_eq!(d.edit_cursor(), (1, 1));
     assert!(!d.edit_dirty() && d.edit_selection().is_none());
-    edit(&mut d, editor::Msg::OpenFloat { error: None });
+    let at = now();
+    d.update(Msg::Editor(editor::Msg::OpenFloat { error: None }), at);
     assert!(d.float_open() && !d.float_failed());
+    assert_eq!(d.float_opened(), Some(at.local));
     assert_eq!(d.edit_path(), None, "the new note of the float has no file");
+    edit(&mut d, editor::Msg::CloseFloat);
+    let error = Some("no notes".to_string());
+    edit(&mut d, editor::Msg::OpenFloat { error });
+    assert!(d.float_failed() && d.float_open());
 }
 
 // COMP-2, COMP-4, DOC-4: the group answers with the read cursor, its selection and its place as
@@ -54,6 +61,7 @@ fn the_group_says_where_the_read_cursor_is() {
         live: None,
     };
     edit(&mut d, editor::Msg::Document(Box::new(change)));
+    assert_eq!(d.read_last_row(), Some(2), "three rows, no head");
     let place = read::Msg::SetPlace {
         scroll: 1,
         row: 2,

@@ -6043,7 +6043,6 @@ digraph app {
   "core::app::fit::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::fit::fn" -> "core::editor::writer::pass::Seen" [label="reads"];
   "core::app::fit::fn" -> "core::editor::read::Msg" [label="uses"];
-  "core::app::fit::fn" -> "core::editor::reader::Reader" [label="reads"];
   "core::app::fit::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::fit::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::fit::fn" -> "core::rekey::msg::Msg" [label="uses"];
@@ -7958,7 +7957,6 @@ digraph app {
   "core::app::work::title::fn" -> "core::app::version::fn" [label="uses"];
   "core::app::work::title::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::work::title::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::work::title::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::jobs::Jobs" [label="reads"];
   "core::app::work::title::fn" -> "core::jobs::Msg" [label="uses"];

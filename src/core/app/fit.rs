@@ -152,10 +152,8 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
 /// reaches the end of the rows as they render, so that `G` and `g` make the last or the first
 /// screen current before they move, as page keys to the end do (C5).
 fn reached(app: &App, by: isize, height: usize) -> (usize, usize) {
-    let to = app.docs.writer().reader().row().saturating_add_signed(by);
-    let last = app.docs.writer().document().map_or(usize::MAX, |d| {
-        (d.head_rows() + d.kept().totals().0).saturating_sub(1)
-    });
+    let to = app.docs.read_cursor().0.saturating_add_signed(by);
+    let last = app.docs.read_last_row().unwrap_or(usize::MAX);
     match to {
         0 => (0, height),
         // The rows of the blocks at the end can grow as they render: the render goes on to the end.
