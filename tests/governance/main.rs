@@ -12,6 +12,7 @@ mod doc_limits;
 mod exceptions;
 mod external_programs;
 mod format_list;
+mod graph_changes;
 mod handoffs;
 mod ink_source;
 mod message_time;
