@@ -55,9 +55,21 @@ fn the_editor_tells_the_place_of_its_read_cursor() {
     };
     read::update(&mut w, place, at);
     assert_eq!((w.read_scroll(), w.read_cursor()), (1, (2, 3)));
-    assert!(!w.read_selects());
+    assert!(!w.read_selects() && w.read_selection().is_none());
     read::update(&mut w, read::Msg::Select, at);
+    read::update(&mut w, read::Msg::MoveRows { by: -2 }, at);
     assert!(w.read_selects());
+    assert_eq!(
+        w.read_selection(),
+        Some(((0, 3), (2, 3))),
+        "the start comes first"
+    );
+    let place = read::Msg::SetPlace {
+        scroll: 1,
+        row: 2,
+        col: 3,
+    };
+    read::update(&mut w, place, at);
     let text = TextPlace::at("/r/a.md".into(), 1, (2, 1));
     read::update(&mut w, read::Msg::Remember(text), at);
     let a = Some(Path::new("/r/a.md"));
@@ -87,6 +99,8 @@ fn the_editor_tells_its_text_and_its_cursor() {
     editor::update(&mut w, start, at);
     editor::update(&mut w, editor::Msg::Cursor { row: 1, col: 2 }, at);
     assert_eq!(w.edit_lines(), ["one", "two"]);
+    assert_eq!((w.edit_line(1), w.edit_line(2)), (Some("two"), None));
+    assert_eq!(w.edit_text(), "one\ntwo");
     assert_eq!(w.edit_cursor(), (1, 2));
     assert!(!w.edit_dirty());
     assert_eq!(

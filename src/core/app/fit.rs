@@ -57,10 +57,10 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     large::fit(app, cmds);
 }
 
-/// The active panel for the key button: the pane in focus, the mode of the screen in front, and
-/// the top overlay (REKEY-30).
+/// The active panel for the key button: the pane in focus, write mode in front (a fact of the
+/// editor), and the top overlay (REKEY-30).
 pub(super) fn active(app: &App) -> rekey::Active {
-    (app.focus, app.docs.writer().mode(), app.overlays.top())
+    (app.focus, app.docs.writing(), app.overlays.top())
 }
 
 /// The rows of the main area: the keys that move by a page take them.

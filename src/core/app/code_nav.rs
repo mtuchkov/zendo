@@ -115,7 +115,7 @@ fn name_at(app: &App, line: usize, column: usize) -> String {
 /// The name at the char `column` of the line `line`, and its chars in the line.
 fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, usize))> {
     let text = if app.docs.writing() {
-        app.docs.edit_lines().get(line).cloned()
+        app.docs.edit_line(line).map(str::to_string)
     } else {
         reader_at(app)
             .filter(|(_, _, l, _)| *l == line)
@@ -309,7 +309,7 @@ pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) ->
         }),
     );
     let (text, path) = (
-        app.docs.edit_lines().get(line).cloned().unwrap_or_default(),
+        app.docs.edit_line(line).unwrap_or_default().to_string(),
         app.docs.edit_path().cloned(),
     );
     ask_link(

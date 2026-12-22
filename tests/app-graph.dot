@@ -6582,7 +6582,6 @@ digraph app {
   "core::app::App" -> "core::codenav::CodeNav" [label="has"];
   "core::app::App" -> "core::copies::Copies" [label="has"];
   "core::app::App" -> "core::docs::Docs" [label="has"];
-  "core::app::App" -> "core::editor::kinds::Mode" [label="has"];
   "core::app::App" -> "core::help::KeyHelp" [label="has"];
   "core::app::App" -> "core::key_seq::KeySeq" [label="has"];
   "core::app::App" -> "core::leaving::Leaving" [label="has"];
@@ -6738,7 +6737,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::copies::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::msg::News" [label="has"];
   "core::app::msg::Msg" -> "core::docs::msg::News" [label="uses"];
-  "core::app::msg::Msg" -> "core::editor::kinds::Mode" [label="has"];
   "core::app::msg::Msg" -> "core::leaving::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::leaving::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::link_open::News" [label="has"];
@@ -6952,7 +6950,6 @@ digraph app {
   "core::app::query::fn" -> "core::app::tab::model::TabRun" [label="uses"];
   "core::app::query::fn" -> "core::codenav::CodeNav" [label="uses"];
   "core::app::query::fn" -> "core::docs::Docs" [label="uses"];
-  "core::app::query::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::query::fn" -> "core::help::KeyHelp" [label="reads"];
   "core::app::query::fn" -> "core::help::KeyHelp" [label="uses"];
   "core::app::query::fn" -> "core::leaving::Leaving" [label="reads"];
@@ -7064,7 +7061,6 @@ digraph app {
   "core::app::rekey::fn" -> "core::app::overlays::Msg" [label="uses"];
   "core::app::rekey::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::rekey::fn" -> "core::app::target::Pointed" [label="uses"];
-  "core::app::rekey::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::rekey::fn" -> "core::help::Msg" [label="uses"];
   "core::app::rekey::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "core::app::rekey::fn" -> "core::rekey::msg::Cmd" [label="uses"];
@@ -7124,7 +7120,6 @@ digraph app {
   "core::app::selection::fn" -> "core::docs::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::selection::fn" -> "core::editor::geometry::Geometry" [label="reads"];
-  "core::app::selection::fn" -> "core::editor::kinds::Mode" [label="uses"];
   "core::app::selection::fn" -> "core::editor::writer::pass::Pass" [label="uses"];
   "core::app::selection::fn" -> "core::editor::read::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::editor::reader::Reader" [label="reads"];
@@ -7135,7 +7130,6 @@ digraph app {
   "core::app::selection::fn" -> "core::pointer::msg::Msg" [label="uses"];
   "core::app::selection::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::selection::fn" -> "core::ui::read_plan::fn" [label="uses"];
-  "core::app::selection::fn" -> "text::editor::Editor" [label="reads"];
   "core::app::selection::fn" -> "text::find_member::fn" [label="uses"];
   "core::app::selection::fn" -> "text::select::Region" [label="uses"];
   "core::app::selection::fn" -> "text::select::Selection" [label="reads"];
@@ -7386,7 +7380,6 @@ digraph app {
   "core::app::steps::fn" -> "core::app::chat_view::transcript::Transcript" [label="reads"];
   "core::app::steps::fn" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::app::steps::fn" -> "core::docs::Docs" [label="reads"];
-  "core::app::steps::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::steps::fn" -> "core::library::view::View" [label="reads"];
   "core::app::steps::fn" -> "core::shared::disk::Source" [label="uses"];
   "core::app::steps::fn" -> "core::shared::latest::Ticket" [label="uses"];
@@ -7398,7 +7391,6 @@ digraph app {
   "core::app::steps::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::steps::fn" -> "core::transcript::Msg" [label="uses"];
   "core::app::steps::View" -> "core::app::overlays::Overlay" [label="has"];
-  "core::app::steps::View" -> "core::editor::kinds::Mode" [label="has"];
   "core::app::steps::View" -> "core::shared::Focus" [label="has"];
   "core::app::steps::View" -> "core::side::Side" [label="has"];
   "core::app::steps::model::StepWait" -> "core::app::steps::View" [label="has"];
@@ -7978,7 +7970,6 @@ digraph app {
   "core::app::work::title::fn" -> "core::titles::Titles" [label="reads"];
   "core::app::work::title::fn" -> "core::titles::Msg" [label="uses"];
   "core::app::work::title::fn" -> "core::titles::Out" [label="uses"];
-  "core::app::work::title::fn" -> "text::editor::Editor" [label="reads"];
   "core::app::work::title::fn" -> "text::fnv::fn" [label="uses"];
   "core::app::work::title::fn" -> "text::note_names::fn" [label="uses"];
   "core::app::worktree::fn" -> "core::agent::Agent" [label="reads"];

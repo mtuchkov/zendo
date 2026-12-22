@@ -1,8 +1,8 @@
 //! The steps of a turn in the transcript: open a step, open its file, add its result to the
 //! question (docs/zendo/interactivity.md: INTER-2, INTER-9, INTER-10, INTER-15).
 use super::{
-    App, CHAT_MARK, Cmd, Commands, Focus, Item, Mode, Place, Refreeze, StepOutput, Ticket, ToolUse,
-    Why, chips,
+    App, CHAT_MARK, Cmd, Commands, Focus, Item, Place, Refreeze, StepOutput, Ticket, ToolUse, Why,
+    chips,
 };
 use crate::core::app::{ComposerMsg, Task, ViewMsg, events, files, info, overlays};
 use crate::core::shared::disk::Source;
@@ -220,7 +220,8 @@ fn step_file_at(
 pub(crate) struct View {
     session: usize,
     doc: Option<PathBuf>,
-    mode: Mode,
+    /// Write mode is on in the editor in front.
+    writes: bool,
     focus: Focus,
     /// The stack of the overlays: it follows the open flags of their parts before each message
     /// and after it (`step::step`), so it holds them at the click and at the answer (A5R-61).
@@ -240,7 +241,7 @@ fn view_of(app: &App) -> View {
             .opening
             .or(app.docs.library_view().current)
             .cloned(),
-        mode: app.docs.writer().mode(),
+        writes: app.docs.writing(),
         focus: app.focus,
         overlays: app.overlays.bottom_up().collect(),
         sides: overlays::sides_now(app),

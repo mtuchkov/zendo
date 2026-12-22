@@ -1,6 +1,6 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{
-    App, Commands, Focus, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region,
+    App, Commands, Focus, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region,
     Selection, ViewMsg, chips,
 };
 use crate::core::app::code_nav::comments;
@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
 pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
-    app.docs.writer().reader().selection()
+    app.docs.read_selection()
 }
 
 /// The selected rows; without a selection, the paragraph under the cursor.
@@ -37,19 +37,18 @@ pub(crate) fn selection_text(app: &App) -> String {
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
 /// mode, a row that wraps the line before joins with a space (FIND-19).
 pub(crate) fn find_seed(app: &App) -> String {
-    let writer = app.docs.writer();
-    let text = match writer.mode() {
-        _ if app.look.open() => String::new(),
-        Mode::Write => writer.editor().selected_text().unwrap_or_default(),
-        Mode::Read
-            if writer
-                .reader()
-                .table(&fit::shown(app, Pass::Front).text)
-                .is_some() =>
-        {
-            selection_text(app)
-        }
-        Mode::Read => read_seed(app),
+    let in_table = || {
+        let shown = fit::shown(app, Pass::Front);
+        app.docs.writer().reader().table(&shown.text).is_some()
+    };
+    let text = if app.look.open() {
+        String::new()
+    } else if app.docs.writing() {
+        app.docs.edit_selected_text().unwrap_or_default()
+    } else if in_table() {
+        selection_text(app)
+    } else {
+        read_seed(app)
     };
     text.trim().replace('\n', &NEW_LINE.to_string())
 }
@@ -256,16 +255,18 @@ pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
 
 /// Write mode: the selection, or the line of the cursor, goes to the chat as a chip.
 pub(crate) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
-    let e = app.docs.writer().editor();
-    let ((lo, _), (hi, _)) = e.selection().unwrap_or(((e.row, 0), (e.row, 0)));
-    let text = e.selected_text().unwrap_or_else(|| e.lines[e.row].clone());
+    let row = app.docs.edit_cursor().0;
+    let ((lo, _), (hi, _)) = app.docs.edit_selection().unwrap_or(((row, 0), (row, 0)));
+    let text = app
+        .docs
+        .edit_selected_text()
+        .unwrap_or_else(|| app.docs.edit_line(row).unwrap_or_default().to_string());
     if text.trim().is_empty() {
         return info::flash(app, "nothing to add here");
     }
     let rel = app
         .docs
-        .writer()
-        .path()
+        .edit_path()
         .map(|p| info::rel(app, p))
         .unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();

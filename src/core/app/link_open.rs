@@ -210,7 +210,7 @@ pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
     // the runtime looks for the target (JUMP-3).
     files::save(app, cmds);
     let (row, col) = app.docs.edit_cursor();
-    let text = app.docs.edit_lines().get(row).cloned().unwrap_or_default();
+    let text = app.docs.edit_line(row).unwrap_or_default().to_string();
     let doc = app.docs.edit_path().cloned();
     ask_link(
         app,

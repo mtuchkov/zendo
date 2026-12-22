@@ -166,7 +166,7 @@ digraph app_top {
   "core/root" -> "core/conflicts" [label="9"];
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="161"];
-  "core/root" -> "core/editor" [label="216"];
+  "core/root" -> "core/editor" [label="209"];
   "core/root" -> "core/find" [label="11"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
@@ -202,7 +202,7 @@ digraph app_top {
   "core/root" -> "core/writes" [label="9"];
   "core/root" -> "keys" [label="101"];
   "core/root" -> "responsiveness" [label="5"];
-  "core/root" -> "text" [label="155"];
+  "core/root" -> "text" [label="153"];
   "core/shared" -> "keys" [label="3"];
   "core/shared" -> "text" [label="18"];
   "core/side_chats" -> "core/shared" [label="8"];

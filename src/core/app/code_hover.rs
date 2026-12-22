@@ -195,7 +195,7 @@ fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let plan = fit::written(app, Pass::Front);
     let span = &plan.shown.spans[cursor_span(&plan.shown.spans, (row, col))?];
     name_of(
-        app.docs.edit_lines().get(row)?,
+        app.docs.edit_line(row)?,
         row,
         col,
         span.row,

@@ -53,6 +53,11 @@ impl Docs {
         self.writer.read_selects()
     }
 
+    /// The selection of read mode, start before end, both ends in it.
+    pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
+        self.writer.read_selection()
+    }
+
     /// The place of the read cursor as the last document `path` keeps it, with the place in the
     /// text of the document `open` (DOC-4).
     pub fn read_place(&self, path: String, open: Option<&Path>) -> LastDoc {
@@ -62,6 +67,16 @@ impl Docs {
     /// The source lines of the text of the editor in front.
     pub fn edit_lines(&self) -> &[String] {
         self.writer.edit_lines()
+    }
+
+    /// The source line `row` of the text of the editor in front.
+    pub fn edit_line(&self, row: usize) -> Option<&str> {
+        self.writer.edit_line(row)
+    }
+
+    /// The text of the editor in front.
+    pub fn edit_text(&self) -> String {
+        self.writer.edit_text()
     }
 
     /// The cursor of write mode of the editor in front: a source line and a char.

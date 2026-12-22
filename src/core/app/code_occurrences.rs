@@ -33,7 +33,7 @@ fn applies(app: &App) -> bool {
 fn cursor_name(app: &App) -> Option<Option<At>> {
     let (doc, text, line, column) = if app.docs.writing() {
         let (row, col) = app.docs.edit_cursor();
-        let text = app.docs.edit_lines().get(row)?.clone();
+        let text = app.docs.edit_line(row)?.to_string();
         (app.docs.edit_path()?.clone(), text, row, col)
     } else {
         reader_at(app)?

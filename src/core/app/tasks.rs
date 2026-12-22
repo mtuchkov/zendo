@@ -54,8 +54,11 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     let first = !spans[..k]
         .iter()
         .any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
-    let lines = app.docs.edit_lines();
-    let Some(text) = lines.get(line).filter(|l| first && task_box(l).is_some()) else {
+    let Some(text) = app
+        .docs
+        .edit_line(line)
+        .filter(|l| first && task_box(l).is_some())
+    else {
         return false;
     };
     let indent = text.len() - text.trim_start().len();
@@ -68,7 +71,7 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     if !on_box {
         return false;
     }
-    let text = toggle_task(&app.docs.edit_lines()[line]).unwrap_or_default();
+    let text = toggle_task(app.docs.edit_line(line).unwrap_or_default()).unwrap_or_default();
     files_apply::docs_msg(
         app,
         cmds,

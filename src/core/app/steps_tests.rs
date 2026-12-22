@@ -1,5 +1,5 @@
 //! The view of a click on the file of a step.
-use super::{App, Commands, Mode, view_of};
+use super::{App, Commands, view_of};
 use crate::core::app::events;
 use crate::core::app::new::tests;
 use crate::core::terms_io;
@@ -26,7 +26,11 @@ fn each_part_of_the_view_of_a_click_counts() {
             )
         }),
         ("mode", |app, cmds| {
-            docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Write)))
+            docs_msg(
+                app,
+                cmds,
+                docs::Msg::Editor(editor::Msg::Mode(editor::Mode::Write)),
+            )
         }),
         ("tree view", |app, _| app.state.tree_view = "text".into()),
         ("session view", |app, cmds| {
