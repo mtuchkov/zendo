@@ -113,9 +113,7 @@ The budget finds a slow `update`; it does not prevent it.
 - When the user opens every folder and browses.
 - Then no step exceeds its gate.
 
-The gate of a step is its longest cycle on `main`, rounded up to whole milliseconds, +20 %. The
-8 ms are printed as information: on `main`, opening the chat on a long transcript and expanding
-every folder take more.
+The gate of each step comes from `AGENTS.md`, section "Boyscout review" (part III).
 
 ## Detailed requirements
 
