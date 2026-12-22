@@ -11772,7 +11772,6 @@ digraph app {
   "main::fn" -> "core::app::new::fn" [label="uses"];
   "main::fn" -> "core::app::new::Machine" [label="uses"];
   "main::fn" -> "core::app::query::fn" [label="uses"];
-  "main::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "main::fn" -> "core::shared::codex_home::fn" [label="uses"];
   "main::fn" -> "main::run::Run" [label="uses"];
   "main::fn" -> "main::run::fn" [label="uses"];

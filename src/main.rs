@@ -153,7 +153,7 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
         let _ = fs::remove_file(zendo_dir::dir(&cfg.root).join("agent.log"));
     }
     let (syncer, old_notes) = run::notes_repo(cfg.notes_repo.as_ref(), &cfg.root);
-    let (settings, stats, held) = run::settings(&cfg.user_config, &cfg.agent_env);
+    let (settings, stats, red, problems) = run::settings(&cfg.user_config, &cfg.agent_env);
     let connect = !cfg.offline;
     let fonts = (
         fonts::search_dirs(),
@@ -172,20 +172,9 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
         connect,
     );
     let telemetry = telemetry::Telemetry::for_process(stats);
-    let said = start_notices(
-        query::key_problems(&app),
-        &query::cfg(&app).agent_env.problems,
-        old_notes,
-    );
+    let said = start_notices(query::key_problems(&app), &problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
-    let off: Vec<String> = query::cfg(&app)
-        .agent_env
-        .off
-        .values()
-        .cloned()
-        .chain(held)
-        .collect();
-    info::flash_red(&mut app, off);
+    info::flash_red(&mut app, red);
     info::flash_each(&mut app, said);
     Ok((
         app,

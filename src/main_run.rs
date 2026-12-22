@@ -267,15 +267,16 @@ pub(crate) fn notes_repo(
     (syncer, old_notes)
 }
 
-/// The settings that the first model takes, whether the run measures, and the messages of the
-/// settings files that a second zendo held while the run read them (FAIL-6, A3R-23). The config
-/// is the one read before the screen (CORE-6): the files of the run over the config `user_config`,
-/// with the sources of the agent environment `env` (PROFILE-11, REPO-1). The highlight of the code
-/// starts with it.
+/// The settings that the first model takes, whether the run measures, and what zendo says of the
+/// settings at its start: in red, the strict settings of `env` with an error (PROFILE-19) and the
+/// settings files that a second zendo held while the run read them (FAIL-6, A3R-23); then the
+/// problems of the agent environment (ENV-7). The config is the one read before the screen
+/// (CORE-6): the files of the run over the config `user_config`, with the sources of `env`
+/// (PROFILE-11, REPO-1). The highlight of the code starts with it.
 pub(crate) fn settings(
     user_config: &Path,
     env: &config::AgentEnv,
-) -> (Settings, bool, Vec<String>) {
+) -> (Settings, bool, Vec<String>, Vec<String>) {
     let user = layers::load_run(user_config, &env.sources()).cfg;
     syntax_load::init(
         user.highlight.as_ref(),
@@ -283,7 +284,8 @@ pub(crate) fn settings(
     );
     let settings = config::settings_of(&user, &start_locks());
     let stats = UserConfig::load().stats();
-    (settings, stats, config::held_notices())
+    let red = env.off.values().cloned().chain(config::held_notices());
+    (settings, stats, red.collect(), env.problems.clone())
 }
 
 /// The folder of the locks under which the program reads the keymap file at its start: the folder

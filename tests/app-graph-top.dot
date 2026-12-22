@@ -230,7 +230,7 @@ digraph app_top {
   "main" -> "atomic" [label="1"];
   "main" -> "board" [label="4"];
   "main" -> "core/root" [label="8"];
-  "main" -> "core/shared" [label="6"];
+  "main" -> "core/shared" [label="5"];
   "main" -> "keys" [label="1"];
   "main" -> "mcp" [label="1"];
   "main" -> "repo" [label="2"];
