@@ -25,7 +25,9 @@ impl Writer {
     /// `reserve` of the structure reserved at once (DOC-20). The ask that it replaces gets no
     /// answer: no source runs a task for it that a command could cancel.
     pub(in crate::core::editor) fn ask_annotations(&mut self, reserve: &[(usize, usize)]) {
-        let Some(d) = self.document.as_mut() else { return };
+        let Some(d) = self.document.as_mut() else {
+            return;
+        };
         let (ticket, _replaced) = self.asks.latest.start();
         self.asks.asked = Some((ticket, d.kept().edits()));
         let moved = d.reserve(reserve);
@@ -35,7 +37,9 @@ impl Writer {
     /// The answer of a source of annotations, which applies only to the document of the note
     /// pane, with the ticket of the latest ask and the version of the text now (DOC-24).
     pub(in crate::core::editor) fn annotated(&mut self, answer: Annotated) {
-        let Some(d) = self.document.as_mut() else { return };
+        let Some(d) = self.document.as_mut() else {
+            return;
+        };
         let current = answer.path == d.path() && answer.version == d.kept().edits();
         if !current || !self.asks.latest.resolve(answer.ticket, ()) {
             return;
@@ -49,17 +53,36 @@ impl Writer {
     /// the screen holds to the text of its top row, and the cursor and the other end of the
     /// selection to their lines (FILES-124, DOC-21).
     pub(in crate::core::editor) fn commented(&mut self, comments: Comments) {
-        let Some(d) = self.document.as_mut().filter(|d| d.path() == comments.path && (comments.version.is_none() || d.version() == comments.version)) else { return };
+        let Some(d) = self.document.as_mut().filter(|d| {
+            d.path() == comments.path
+                && (comments.version.is_none() || d.version() == comments.version)
+        }) else {
+            return;
+        };
         let (head, v) = (d.head_rows(), &self.reader);
         let places = {
             let place = |r: usize| r.checked_sub(head).and_then(|r| d.kept().place_of_row(r));
-            (place(v.scroll()), place(v.row()), v.anchor().map(|a| (place(a.0), a.0)))
+            (
+                place(v.scroll()),
+                place(v.row()),
+                v.anchor().map(|a| (place(a.0), a.0)),
+            )
         };
-        let Some((from, to)) = d.comment(comments).keys else { return };
+        let Some((from, to)) = d.comment(comments).keys else {
+            return;
+        };
         let kept = d.kept();
-        let row = |place: Option<(usize, isize)>, old: usize| place.and_then(|p| kept.row_of_place(p)).map_or(old, |r| head + r);
+        let row = |place: Option<(usize, isize)>, old: usize| {
+            place
+                .and_then(|p| kept.row_of_place(p))
+                .map_or(old, |r| head + r)
+        };
         let (top, cursor, anchor) = places;
-        let (scroll, now, other) = (row(top, v.scroll()), row(cursor, v.row()), anchor.map(|(p, old)| row(p, old)));
+        let (scroll, now, other) = (
+            row(top, v.scroll()),
+            row(cursor, v.row()),
+            anchor.map(|(p, old)| row(p, old)),
+        );
         self.reader.rows_moved(scroll, now, other);
         self.reader.rekey(from, to);
     }
@@ -73,10 +96,23 @@ impl Writer {
     /// and the cursor and the other end of the selection to their text (DOC-21); their places in
     /// the text are the places on the new rows.
     fn annotations_moved(&mut self, moved: &Moved) {
-        let Some(head) = self.document.as_ref().map(super::super::Document::head_rows) else { return };
-        let row = |r: usize| if r < head { r } else { head + moved.row(r - head) };
+        let Some(head) = self
+            .document
+            .as_ref()
+            .map(super::super::Document::head_rows)
+        else {
+            return;
+        };
+        let row = |r: usize| {
+            if r < head {
+                r
+            } else {
+                head + moved.row(r - head)
+            }
+        };
         let v = &mut self.reader;
-        let (scroll, cursor, anchor) = (row(v.scroll()), row(v.row()), v.anchor().map(|a| row(a.0)));
+        let (scroll, cursor, anchor) =
+            (row(v.scroll()), row(v.row()), v.anchor().map(|a| row(a.0)));
         v.rows_moved(scroll, cursor, anchor);
         if let Some((from, to)) = moved.keys {
             v.rekey(from, to);

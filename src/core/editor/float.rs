@@ -25,6 +25,13 @@ impl Float {
     /// line of the body (FLOAT-17).
     pub(crate) fn new(opened: chrono::DateTime<Local>, error: Option<String>) -> Self {
         let (draft, reader) = (Draft::new_note(), Reader::default());
-        Self { opened, rect: Rect::default(), error, draft, reader, document: None }
+        Self {
+            opened,
+            rect: Rect::default(),
+            error,
+            draft,
+            reader,
+            document: None,
+        }
     }
 }

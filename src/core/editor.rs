@@ -4,35 +4,45 @@
 //! The parent maps the keys, moves by the rows of the view, pastes, undoes with the history of
 //! the document, and copies to the clipboard (COMP-7).
 mod edits;
-use crate::text::{markdown, shared as text_shared};
 use crate::text::loglet::Loglet;
+use crate::text::{markdown, shared as text_shared};
 use ratatui::layout::Rect;
 use std::path::PathBuf;
 mod float;
 mod geometry;
-pub use geometry::{Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags, Geometry, LineRows, Moved, Texts};
 pub use crate::text::markdown::Annotation;
+pub use geometry::{
+    Annotated, Body as DocumentBody, Change as DocumentChange, Column, Comments, Document, Flags,
+    Geometry, LineRows, Moved, Texts,
+};
 mod kinds;
 pub mod read;
 mod reader;
 mod reader_place;
 mod screen;
 mod writer;
+use crate::text::editor::{DateFormat, DateKey};
 pub use float::Float;
 pub use kinds::{Mode, Say};
 pub use reader::{Pos, Reader, TextPlace};
 pub use screen::Screen;
 pub use writer::{Draft, Pass, Seen, Writer};
-use crate::text::editor::{DateFormat, DateKey};
 
 /// A message of the editor.
 #[derive(Clone, Debug)]
 pub enum Msg {
     /// A key with no action typed `c`. In prose, `//` at the start of a word becomes the date of the
     /// update and a line longer than `width` breaks at a word; code only wraps (TEXT-15).
-    Type { c: char, prose: bool, width: usize, dates: DateFormat },
+    Type {
+        c: char,
+        prose: bool,
+        width: usize,
+        dates: DateFormat,
+    },
     /// A new line: prose goes on with the list and closes a fence; code keeps the indent.
-    Newline { prose: bool },
+    Newline {
+        prose: bool,
+    },
     Backspace,
     Delete,
     /// The cursor one char left or right; the selection goes.
@@ -43,9 +53,16 @@ pub enum Msg {
     Unselect,
     /// The cursor `delta` lines up or down in a text `width` chars wide, where the view has no
     /// rows for it.
-    Vertical { delta: isize, width: usize },
+    Vertical {
+        delta: isize,
+        width: usize,
+    },
     /// The cursor goes to a char of a row of the view; `want_x` is the column it keeps.
-    Place { row: usize, col: usize, want_x: usize },
+    Place {
+        row: usize,
+        col: usize,
+        want_x: usize,
+    },
     /// The selection starts at `at` (a selection by rows).
     Anchor((usize, usize)),
     /// A shared action of the rich editors: copy, cut, bold, italic, underline, delete a word, a
@@ -77,35 +94,63 @@ pub enum Msg {
     NoDocument,
     /// The blocks of the document `path` that its open made (DOC-9): the rows of the model take
     /// them as they are.
-    Blocks { path: PathBuf, kept: Box<markdown::Kept> },
+    Blocks {
+        path: PathBuf,
+        kept: Box<markdown::Kept>,
+    },
     /// Read mode: the note pane holds the open document `path` with `text` (DOC-1).
-    Hold { path: PathBuf, text: String },
+    Hold {
+        path: PathBuf,
+        text: String,
+    },
     /// Read mode: zendo wrote `text` to `path`; the note pane that holds it takes it.
-    Rebase { path: PathBuf, text: text_shared::Shared },
+    Rebase {
+        path: PathBuf,
+        text: text_shared::Shared,
+    },
     /// A new note, or the document `path` with `text`, in the editor of the note pane; a large
     /// document asks for the room of its first save (BUDGET-1).
     StartNew,
-    StartOn { text: String, path: PathBuf },
+    StartOn {
+        text: String,
+        path: PathBuf,
+    },
     /// Write mode on the text that the note pane holds, in its editor (DOC-1, BUDGET-1); a large
     /// document asks for the room of its first save.
     StartHeld,
     /// The text is on disk in `path` since the time of the update.
-    Saved { path: PathBuf },
+    Saved {
+        path: PathBuf,
+    },
     /// The text as it goes to disk: the history keeps it as saved, and shares it; `whole`: the text
     /// is the text of the editor (BUDGET-1).
-    Flush { text: text_shared::Shared, whole: bool },
+    Flush {
+        text: text_shared::Shared,
+        whole: bool,
+    },
     /// The file `old` is `new` now.
-    Moved { old: PathBuf, new: PathBuf },
+    Moved {
+        old: PathBuf,
+        new: PathBuf,
+    },
     /// The document `path` changed outside: the editor that writes it takes the change.
-    External { path: PathBuf, text: String },
+    External {
+        path: PathBuf,
+        text: String,
+    },
     /// The user chose the version `text` of the document `path` over the text of zendo (WRITE-29).
-    Take { path: PathBuf, text: String },
+    Take {
+        path: PathBuf,
+        text: String,
+    },
     /// The question before the undo of an external change opens or closes (UNDO-12).
     AsksExternal(bool),
     /// The external change stays (UNDO-12).
     KeepExternal,
     /// The float opens at the time of the update, or closes (FLOAT-1, FLOAT-3).
-    OpenFloat { error: Option<String> },
+    OpenFloat {
+        error: Option<String>,
+    },
     CloseFloat,
     /// The float stands over this area of the screen (FLOAT-8).
     FloatRect(Rect),
@@ -116,20 +161,31 @@ pub enum Msg {
     StartSay(Say),
     EndSay,
     /// The cursor to line `row`, char `col`, kept in the text (the read cursor goes over).
-    Cursor { row: usize, col: usize },
+    Cursor {
+        row: usize,
+        col: usize,
+    },
     /// Line `row` is `text` now (a task box that toggles).
-    Line { row: usize, text: String },
+    Line {
+        row: usize,
+        text: String,
+    },
     /// The text with a new title line: the cursor and the selection stay on their chars
     /// (FLOAT-18, FLOAT-20); the history stays, the next save takes it (UNDO-16).
     Retitle(String),
     /// The stored history of the document goes on (UNDO-4, UNDO-6, UNDO-15).
-    Resume { log: Loglet, text: text_shared::Shared },
+    Resume {
+        log: Loglet,
+        text: text_shared::Shared,
+    },
     /// The history goes to the store: the editor gives it (UNDO-4).
     History,
     /// Write mode begins on the document `rel`, the one that the editor holds: the editor asks for
     /// its stored history, which comes back as `Resume` (UNDO-4, UNDO-6). The editor does not check
     /// `rel`: the sender names the document of the editor.
-    ResumeLog { rel: String },
+    ResumeLog {
+        rel: String,
+    },
     /// A save: the editor makes the text that goes to disk, and gives it (BUDGET-1).
     SaveText,
     /// The user saves the editor: the parent writes its text (WRITE-2). A step of a test with no
@@ -147,7 +203,9 @@ pub enum Msg {
     /// Write mode starts on a document: no save yet in this run of the editor.
     NotSaved,
     /// `c` or `x` on the selection: it is copied, and cut (PANES-37).
-    Selected { cut: bool },
+    Selected {
+        cut: bool,
+    },
     /// A key while the date selector is on (TEXT-16, TEXT-17).
     Date(DateKey),
 }
@@ -178,9 +236,14 @@ pub enum Out {
     /// The action is no shared edit: the parent may do it.
     Unused,
     /// The history of the document and the text that it ends with.
-    History { log: Loglet, text: text_shared::Shared },
+    History {
+        log: Loglet,
+        text: text_shared::Shared,
+    },
     /// The editor asks for the stored history of the document `rel`.
-    ResumeLog { rel: String },
+    ResumeLog {
+        rel: String,
+    },
     /// The text of a save and whether it is whole, as `Editor::saved_text` makes it.
     SaveText((text_shared::Shared, bool)),
     /// Save the editor (WRITE-2); write a new note.
@@ -193,7 +256,9 @@ pub enum Out {
     /// A click of the read view was on an annotation: the cursor does not go into it (DOC-22).
     /// `click`: the message of the annotation; none for a place whose content did not come yet
     /// (DOC-23).
-    OnAnnotation { click: Option<u64> },
+    OnAnnotation {
+        click: Option<u64>,
+    },
 }
 
 mod step;

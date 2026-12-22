@@ -1,12 +1,12 @@
 //! The editor of the note pane and the float without an app (COMP-4).
-use crate::text::counts;
 use super::{Cmd, DateFormat, Mode, Msg, News, Out, Writer, update};
-use crate::testing;
 use crate::core::shared as core_shared;
-use std::time::Duration;
 use crate::core::ui;
-use crate::text::shared;
+use crate::testing;
+use crate::text::counts;
 use crate::text::editor::SPARE_FROM;
+use crate::text::shared;
+use std::time::Duration;
 
 fn writer(text: &str) -> Writer {
     let mut w = Writer::default();
@@ -20,27 +20,70 @@ fn writer(text: &str) -> Writer {
 fn the_editor_types_and_moves() {
     let mut w = writer("");
     let day = testing::noon(chrono::NaiveDate::from_ymd_opt(2026, 12, 2).expect("a date"));
-    let ty = |c| Msg::Type { c, prose: true, width: 80, dates: DateFormat::default() };
-    let narrow = Msg::Type { c: 'x', prose: true, width: 4, dates: DateFormat::default() };
+    let ty = |c| Msg::Type {
+        c,
+        prose: true,
+        width: 80,
+        dates: DateFormat::default(),
+    };
+    let narrow = Msg::Type {
+        c: 'x',
+        prose: true,
+        width: 4,
+        dates: DateFormat::default(),
+    };
     assert_eq!(update(&mut w, ty('a'), day), [Out::Edited]);
     update(&mut w, ty(' '), day);
     update(&mut w, ty('/'), day);
     update(&mut w, ty('/'), day);
-    assert!(w.editor().text().starts_with("a 2026-12-02"), "the date of the update: {}", w.editor().text());
+    assert!(
+        w.editor().text().starts_with("a 2026-12-02"),
+        "the date of the update: {}",
+        w.editor().text()
+    );
     assert_eq!(update(&mut w, Msg::Left, testing::now()), []);
-    assert_eq!(update(&mut w, Msg::Newline { prose: true }, testing::now()), [Out::Edited]);
-    assert_eq!(update(&mut w, Msg::Backspace, testing::now()), [Out::Edited], "a delete is an edit");
+    assert_eq!(
+        update(&mut w, Msg::Newline { prose: true }, testing::now()),
+        [Out::Edited]
+    );
+    assert_eq!(
+        update(&mut w, Msg::Backspace, testing::now()),
+        [Out::Edited],
+        "a delete is an edit"
+    );
     update(&mut w, Msg::Newline { prose: true }, testing::now());
     for c in "one two".chars() {
         update(&mut w, ty(c), testing::now());
     }
     update(&mut w, narrow, testing::now());
-    assert!(w.editor().row >= 2, "a long line of prose breaks at a word (NOTE-29): {:?}", w.editor().lines);
+    assert!(
+        w.editor().row >= 2,
+        "a long line of prose breaks at a word (NOTE-29): {:?}",
+        w.editor().lines
+    );
     w.editor_mut().anchor = Some((0, 0));
     update(&mut w, Msg::Left, testing::now());
-    assert_eq!(w.editor().anchor, None, "a move in the line drops the selection");
-    assert_eq!(update(&mut w, Msg::Place { row: 0, col: 1, want_x: 1 }, testing::now()), []);
-    assert_eq!((w.editor().row, w.editor().col, w.editor().want_x), (0, 1, Some(1)));
+    assert_eq!(
+        w.editor().anchor,
+        None,
+        "a move in the line drops the selection"
+    );
+    assert_eq!(
+        update(
+            &mut w,
+            Msg::Place {
+                row: 0,
+                col: 1,
+                want_x: 1
+            },
+            testing::now()
+        ),
+        []
+    );
+    assert_eq!(
+        (w.editor().row, w.editor().col, w.editor().want_x),
+        (0, 1, Some(1))
+    );
 }
 
 // COMP-4, NOTE-19: a copy gives the selected text to the parent; an action that is no shared edit
@@ -50,9 +93,18 @@ fn the_editor_copies_and_gives_back_other_actions() {
     let mut w = writer("one two");
     w.editor_mut().anchor = Some((0, 0));
     w.editor_mut().col = 3;
-    assert_eq!(update(&mut w, Msg::Rich("copy"), testing::now()), [Out::Copy("one".into())]);
-    assert_eq!(update(&mut w, Msg::Rich("no_such_action"), testing::now()), [Out::Unused]);
-    assert_eq!(update(&mut w, Msg::Rich("cut"), testing::now()), [Out::Copy("one".into()), Out::Edited]);
+    assert_eq!(
+        update(&mut w, Msg::Rich("copy"), testing::now()),
+        [Out::Copy("one".into())]
+    );
+    assert_eq!(
+        update(&mut w, Msg::Rich("no_such_action"), testing::now()),
+        [Out::Unused]
+    );
+    assert_eq!(
+        update(&mut w, Msg::Rich("cut"), testing::now()),
+        [Out::Copy("one".into()), Out::Edited]
+    );
     assert_eq!(w.editor().text(), " two");
 }
 
@@ -77,10 +129,21 @@ fn a_new_title_keeps_the_cursor_on_its_char() {
     let mut w = writer("one\ntwo");
     update(&mut w, Msg::Cursor { row: 9, col: 9 }, testing::now());
     assert_eq!((w.editor().row, w.editor().col), (1, 3), "kept in the text");
-    update(&mut w, Msg::Retitle("# Title\n\none\ntwo".into()), testing::now());
+    update(
+        &mut w,
+        Msg::Retitle("# Title\n\none\ntwo".into()),
+        testing::now(),
+    );
     assert_eq!((w.editor().row, w.editor().col), (3, 3));
     w.editor_mut().dirty = false;
-    update(&mut w, Msg::Line { row: 2, text: "ONE".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::Line {
+            row: 2,
+            text: "ONE".into(),
+        },
+        testing::now(),
+    );
     assert!(w.editor().dirty && w.editor().lines[2] == "ONE");
 }
 
@@ -88,7 +151,13 @@ fn a_new_title_keeps_the_cursor_on_its_char() {
 #[test]
 fn write_mode_starts_with_no_save() {
     let mut w = writer("text");
-    update(&mut w, Msg::Saved { path: "/r/a.md".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::Saved {
+            path: "/r/a.md".into(),
+        },
+        testing::now(),
+    );
     assert!(w.saved_at().is_some());
     update(&mut w, Msg::NotSaved, testing::now());
     assert!(w.saved_at().is_none());
@@ -101,13 +170,34 @@ fn write_mode_starts_with_no_save() {
 fn the_editor_takes_the_time_of_its_update() {
     let mut w = writer("text");
     let now = testing::now();
-    let at = core_shared::At { instant: now.instant + Duration::from_secs(7), local: now.local - chrono::Duration::days(3) };
+    let at = core_shared::At {
+        instant: now.instant + Duration::from_secs(7),
+        local: now.local - chrono::Duration::days(3),
+    };
     assert_eq!(update(&mut w, Msg::Touch, at), []);
-    assert_eq!(w.last_edit(), Some(at.instant), "the touch is of the instant");
-    update(&mut w, Msg::Saved { path: "/r/a.md".into() }, at);
-    assert_eq!(w.saved_at(), Some(at.local), "the save is of the local time");
+    assert_eq!(
+        w.last_edit(),
+        Some(at.instant),
+        "the touch is of the instant"
+    );
+    update(
+        &mut w,
+        Msg::Saved {
+            path: "/r/a.md".into(),
+        },
+        at,
+    );
+    assert_eq!(
+        w.saved_at(),
+        Some(at.local),
+        "the save is of the local time"
+    );
     update(&mut w, Msg::OpenFloat { error: None }, at);
-    assert_eq!(w.float().map(|f| f.opened), Some(at.local), "the float opens at the local time");
+    assert_eq!(
+        w.float().map(|f| f.opened),
+        Some(at.local),
+        "the float opens at the local time"
+    );
 }
 
 // DOC-1, COMP-4: the editor alone: a typed char changes its text and gives it a new version, and a
@@ -115,17 +205,37 @@ fn the_editor_takes_the_time_of_its_update() {
 #[test]
 fn a_typed_char_changes_the_text_and_its_version() {
     let mut w = Writer::default();
-    update(&mut w, Msg::StartOn { text: "# A\n\nText.".into(), path: "/r/a.md".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::StartOn {
+            text: "# A\n\nText.".into(),
+            path: "/r/a.md".into(),
+        },
+        testing::now(),
+    );
     update(&mut w, Msg::Mode(Mode::Write), testing::now());
     let (text, before) = (w.editor().text(), w.editor().version());
-    let ty = Msg::Type { c: 'x', prose: true, width: 80, dates: DateFormat::default() };
+    let ty = Msg::Type {
+        c: 'x',
+        prose: true,
+        width: 80,
+        dates: DateFormat::default(),
+    };
     assert_eq!(update(&mut w, ty, testing::now()), [Out::Edited]);
-    assert!(w.editor().text().contains('x') && w.editor().version() > before, "{:?}", w.editor().text());
+    assert!(
+        w.editor().text().contains('x') && w.editor().version() > before,
+        "{:?}",
+        w.editor().text()
+    );
     let (text_after, version) = (w.editor().text(), w.editor().version());
     assert_ne!(text_after, text);
     let moved = update(&mut w, Msg::Left, testing::now());
     assert!(moved.is_empty(), "a move tells nothing: {moved:?}");
-    assert_eq!((w.editor().text(), w.editor().version()), (text_after, version), "a move changes neither");
+    assert_eq!(
+        (w.editor().text(), w.editor().version()),
+        (text_after, version),
+        "a move changes neither"
+    );
 }
 
 // DOC-1: a new text in the note pane goes on from the version of the one before, so a version names
@@ -133,11 +243,29 @@ fn a_typed_char_changes_the_text_and_its_version() {
 #[test]
 fn a_new_text_goes_on_from_the_version_before() {
     let mut w = Writer::default();
-    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::StartOn {
+            text: "# A\n\none".into(),
+            path: "/r/a.md".into(),
+        },
+        testing::now(),
+    );
     update(&mut w, Msg::TypeStr("x".into()), testing::now());
     let before = w.editor().version();
-    update(&mut w, Msg::StartOn { text: "# B".into(), path: "/r/b.md".into() }, testing::now());
-    assert!(w.editor().version() > before, "{} after {before}", w.editor().version());
+    update(
+        &mut w,
+        Msg::StartOn {
+            text: "# B".into(),
+            path: "/r/b.md".into(),
+        },
+        testing::now(),
+    );
+    assert!(
+        w.editor().version() > before,
+        "{} after {before}",
+        w.editor().version()
+    );
     let before = w.editor().version();
     update(&mut w, Msg::StartNew, testing::now());
     assert!(w.editor().version() > before);
@@ -150,7 +278,14 @@ fn a_new_text_goes_on_from_the_version_before() {
 #[test]
 fn the_end_of_write_mode_holds_the_saved_text() {
     let mut w = Writer::default();
-    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::Hold {
+            path: "/r/a.md".into(),
+            text: "# A\n\ntext".into(),
+        },
+        testing::now(),
+    );
     let held = w.held_hash().expect("the hash of the held text");
     update(&mut w, Msg::StartHeld, testing::now());
     update(&mut w, Msg::Mode(Mode::Write), testing::now());
@@ -163,9 +298,16 @@ fn the_end_of_write_mode_holds_the_saved_text() {
     let hashed = counts::lines_hashed();
     update(&mut w, Msg::Mode(Mode::Read), testing::now());
     assert_eq!(w.editor().text(), "# A\n\ntextx", "the end is trimmed");
-    assert!(w.editor().row < w.editor().lines.len(), "the cursor is in the text");
+    assert!(
+        w.editor().row < w.editor().lines.len(),
+        "the cursor is in the text"
+    );
     assert_eq!(counts::lines_hashed(), hashed, "no line is hashed");
-    assert_eq!(w.held_hash(), None, "the edited text is keyed by its version");
+    assert_eq!(
+        w.held_hash(),
+        None,
+        "the edited text is keyed by its version"
+    );
 }
 
 // DOC-2, BUDGET-1 (D27-4): a start on a text other than the held one, as after a change outside
@@ -175,13 +317,37 @@ fn the_end_of_write_mode_holds_the_saved_text() {
 #[test]
 fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
     let mut w = Writer::default();
-    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\none".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::Hold {
+            path: "/r/a.md".into(),
+            text: "# A\n\none".into(),
+        },
+        testing::now(),
+    );
     let held = w.held_hash().expect("the key of the held text");
-    update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::StartOn {
+            text: "# A\n\none".into(),
+            path: "/r/a.md".into(),
+        },
+        testing::now(),
+    );
     assert_eq!(w.held_hash(), Some(held), "the same text keeps its hash");
-    update(&mut w, Msg::StartOn { text: "# A\n\ntwo".into(), path: "/r/a.md".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::StartOn {
+            text: "# A\n\ntwo".into(),
+            path: "/r/a.md".into(),
+        },
+        testing::now(),
+    );
     let now = w.held_hash();
-    assert!(now.is_none_or(|h| h == ui::stamp_lines(&w.editor().lines)), "no hash, or the hash of the new lines");
+    assert!(
+        now.is_none_or(|h| h == ui::stamp_lines(&w.editor().lines)),
+        "no hash, or the hash of the new lines"
+    );
     assert_ne!(now, Some(held), "not the hash of the text of before");
 }
 
@@ -191,14 +357,28 @@ fn a_start_on_another_text_keeps_no_hash_of_the_held_one() {
 #[test]
 fn a_hold_of_the_same_text_hashes_nothing() {
     let mut w = Writer::default();
-    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntext".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::Hold {
+            path: "/r/a.md".into(),
+            text: "# A\n\ntext".into(),
+        },
+        testing::now(),
+    );
     update(&mut w, Msg::StartHeld, testing::now());
     update(&mut w, Msg::Mode(Mode::Write), testing::now());
     update(&mut w, Msg::Cursor { row: 2, col: 4 }, testing::now());
     update(&mut w, Msg::TypeStr("x".into()), testing::now());
     update(&mut w, Msg::Mode(Mode::Read), testing::now());
     let (version, hashed) = (w.editor().version(), counts::lines_hashed());
-    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: "# A\n\ntextx".into() }, testing::now());
+    update(
+        &mut w,
+        Msg::Hold {
+            path: "/r/a.md".into(),
+            text: "# A\n\ntextx".into(),
+        },
+        testing::now(),
+    );
     assert_eq!(counts::lines_hashed(), hashed, "no line is hashed");
     assert_eq!(w.editor().version(), version, "the version stays");
     assert_eq!(w.held_hash(), None, "the text is keyed by its version");
@@ -211,7 +391,13 @@ fn large() -> String {
 
 /// The room that the editor asks for in `outs`.
 fn room_asked(outs: &[Out]) -> Option<usize> {
-    outs.iter().find_map(|o| if let Out::Do(Cmd::Spare { bytes }) = o { Some(*bytes) } else { None })
+    outs.iter().find_map(|o| {
+        if let Out::Do(Cmd::Spare { bytes }) = o {
+            Some(*bytes)
+        } else {
+            None
+        }
+    })
 }
 
 // BUDGET-1 (A6R-42), COMP-6: write mode that starts on a large document asks for the room of its
@@ -220,11 +406,37 @@ fn room_asked(outs: &[Out]) -> Option<usize> {
 #[test]
 fn write_mode_on_a_large_document_asks_for_room() {
     let mut w = Writer::default();
-    assert_eq!(room_asked(&update(&mut w, Msg::StartOn { text: "# A\n\none".into(), path: "/r/a.md".into() }, testing::now())), None, "a small document");
+    assert_eq!(
+        room_asked(&update(
+            &mut w,
+            Msg::StartOn {
+                text: "# A\n\none".into(),
+                path: "/r/a.md".into()
+            },
+            testing::now()
+        )),
+        None,
+        "a small document"
+    );
     let text = large();
-    let bytes = room_asked(&update(&mut w, Msg::StartOn { text: text.clone(), path: "/r/b.md".into() }, testing::now())).expect("room for the first save");
+    let bytes = room_asked(&update(
+        &mut w,
+        Msg::StartOn {
+            text: text.clone(),
+            path: "/r/b.md".into(),
+        },
+        testing::now(),
+    ))
+    .expect("room for the first save");
     assert!(bytes > text.len(), "room for {bytes} bytes");
-    assert_eq!(update(&mut w, Msg::News(News::Spare(shared::spare(bytes))), testing::now()), []);
+    assert_eq!(
+        update(
+            &mut w,
+            Msg::News(News::Spare(shared::spare(bytes))),
+            testing::now()
+        ),
+        []
+    );
     assert_eq!(w.editor().spare_wanted(), None, "the editor keeps the room");
 }
 
@@ -233,8 +445,18 @@ fn write_mode_on_a_large_document_asks_for_room() {
 #[test]
 fn write_mode_on_the_held_text_asks_for_room() {
     let mut w = Writer::default();
-    update(&mut w, Msg::Hold { path: "/r/a.md".into(), text: large() }, testing::now());
-    assert!(room_asked(&update(&mut w, Msg::StartHeld, testing::now())).is_some(), "room for the first save");
+    update(
+        &mut w,
+        Msg::Hold {
+            path: "/r/a.md".into(),
+            text: large(),
+        },
+        testing::now(),
+    );
+    assert!(
+        room_asked(&update(&mut w, Msg::StartHeld, testing::now())).is_some(),
+        "room for the first save"
+    );
 }
 
 // CORE-3, COMP-3 (decision D3 of #188): the runtime asks for a save as the save key does; the
@@ -252,7 +474,10 @@ fn a_save_goes_to_the_parent() {
 #[test]
 fn a_new_note_goes_to_the_parent() {
     let mut w = writer("a note\n");
-    assert_eq!(update(&mut w, Msg::WriteNew, testing::now()), [Out::WriteNew]);
+    assert_eq!(
+        update(&mut w, Msg::WriteNew, testing::now()),
+        [Out::WriteNew]
+    );
     assert_eq!(w.editor().text(), "a note\n");
 }
 
@@ -261,7 +486,18 @@ fn a_new_note_goes_to_the_parent() {
 #[test]
 fn the_editor_asks_for_the_history_of_its_document() {
     let mut w = writer("note");
-    let out = update(&mut w, Msg::ResumeLog { rel: "docs/a.md".into() }, testing::now());
-    assert_eq!(out, [Out::ResumeLog { rel: "docs/a.md".into() }]);
+    let out = update(
+        &mut w,
+        Msg::ResumeLog {
+            rel: "docs/a.md".into(),
+        },
+        testing::now(),
+    );
+    assert_eq!(
+        out,
+        [Out::ResumeLog {
+            rel: "docs/a.md".into()
+        }]
+    );
     assert_eq!(w.editor().text(), "note");
 }

@@ -5,12 +5,35 @@ use crate::text::ink::{Ink, Row};
 use crate::text::markdown;
 
 fn read(text: &str, key: u64) -> Change {
-    let src = text.lines().map(|l| (l.to_string(), markdown::Mark::None)).collect();
-    Change { key, path: "/r/src/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None }
+    let src = text
+        .lines()
+        .map(|l| (l.to_string(), markdown::Mark::None))
+        .collect();
+    Change {
+        key,
+        path: "/r/src/a.rs".into(),
+        src,
+        body: None,
+        width: 40,
+        head: vec![],
+        limit: None,
+        live: None,
+    }
 }
 
 fn annotations(of: &[(usize, &[&str])]) -> Vec<Annotation> {
-    of.iter().map(|(line, texts)| Annotation::new(*line, texts.iter().map(|t| Row::whole(t, Ink::default())).collect(), 0)).collect()
+    of.iter()
+        .map(|(line, texts)| {
+            Annotation::new(
+                *line,
+                texts
+                    .iter()
+                    .map(|t| Row::whole(t, Ink::default()))
+                    .collect(),
+                0,
+            )
+        })
+        .collect()
 }
 
 // DOC-20: the structure gives the size of a reserved annotation: the answer fills its rows, as
@@ -21,11 +44,27 @@ fn a_reserved_annotation_keeps_its_size() {
     d.reserve(&[(1, 1), (2, 2)]);
     let rows = d.geometry().rows.clone();
     assert_eq!(rows, [0, 2, 5, 6], "the reserved rows are there at once");
-    let moved = d.annotate(annotations(&[(1, &["one", "two"]), (2, &["three"]), (3, &["four", "five"])]));
-    assert_eq!(moved.shifts, [(6, 2)], "only the place with no reserved rows moves the rows");
+    let moved = d.annotate(annotations(&[
+        (1, &["one", "two"]),
+        (2, &["three"]),
+        (3, &["four", "five"]),
+    ]));
+    assert_eq!(
+        moved.shifts,
+        [(6, 2)],
+        "only the place with no reserved rows moves the rows"
+    );
     let g = d.geometry();
-    assert_eq!(&g.rows[..3], &rows[..3], "the reserved places keep their rows");
-    assert_eq!(&g.text.to_vec()[1..6], ["one", "b", "three", "", "c"], "the answer fills them, as many rows as they have");
+    assert_eq!(
+        &g.rows[..3],
+        &rows[..3],
+        "the reserved places keep their rows"
+    );
+    assert_eq!(
+        &g.text.to_vec()[1..6],
+        ["one", "b", "three", "", "c"],
+        "the answer fills them, as many rows as they have"
+    );
     assert_eq!(&g.text.to_vec()[6..8], ["four", "five"]);
 }
 

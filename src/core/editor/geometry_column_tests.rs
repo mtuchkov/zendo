@@ -1,7 +1,7 @@
 use super::Column;
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, proptest};
-use std::{cell, env};
 use proptest::test_runner::RngSeed;
+use std::{cell, env};
 
 thread_local! {
     /// The rows that the splits of chunks on this thread moved: a test counts the work of a split.
@@ -22,7 +22,11 @@ pub(super) fn rows_moved() -> usize {
 type Op = (usize, usize, Vec<usize>);
 
 fn op() -> impl Strategy<Value = Op> {
-    (0usize..6000, 0usize..3000, prop::collection::vec(0usize..100_000, 0..3000))
+    (
+        0usize..6000,
+        0usize..3000,
+        prop::collection::vec(0usize..100_000, 0..3000),
+    )
 }
 
 proptest! {
@@ -68,7 +72,10 @@ fn a_splice_moves_no_row_after_its_chunk() {
         assert_eq!(c[n + 19], (n - 1).to_string());
         c.chunks[1].as_ptr() != at
     };
-    assert!(!moved(100_000), "the chunk after the window keeps its rows in place");
+    assert!(
+        !moved(100_000),
+        "the chunk after the window keeps its rows in place"
+    );
 }
 
 // BUDGET-1, DOC-2: a column made of many rows, as the rows of a whole note, moves each row once
@@ -79,10 +86,16 @@ fn a_long_column_moves_each_row_once() {
         let before = rows_moved();
         let c: Column<usize> = (0..n).collect();
         assert_eq!(c.len(), n);
-        assert_eq!((c[0], c[n - 1], c.get(n / 2).copied()), (0, n - 1, Some(n / 2)));
+        assert_eq!(
+            (c[0], c[n - 1], c.get(n / 2).copied()),
+            (0, n - 1, Some(n / 2))
+        );
         rows_moved() - before
     };
     let (short, long) = (work(100_000), work(1_000_000));
     assert!(short <= 100_000, "the rows of the short column: {short}");
-    assert!(long <= 10 * short, "ten times the rows, ten times the work: {short} and {long}");
+    assert!(
+        long <= 10 * short,
+        "ten times the rows, ten times the work: {short} and {long}"
+    );
 }

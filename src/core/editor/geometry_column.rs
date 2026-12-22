@@ -2,9 +2,9 @@
 //! a window that render again go in and out of their chunks only, with no move of the rows after
 //! them.
 use std::borrow::Cow;
+use std::fmt::{Debug, Formatter};
 use std::ops::{Index, Range};
 use std::{fmt, mem};
-use std::fmt::{Debug, Formatter};
 
 /// The rows of a chunk; a chunk with more than twice as many is split.
 const CHUNK: usize = 1024;
@@ -33,7 +33,11 @@ pub struct Column<T> {
 
 impl<T> Default for Column<T> {
     fn default() -> Self {
-        Column { chunks: Vec::new(), starts: Vec::new(), len: 0 }
+        Column {
+            chunks: Vec::new(),
+            starts: Vec::new(),
+            len: 0,
+        }
     }
 }
 
@@ -53,7 +57,9 @@ impl<T> Column<T> {
     }
 
     pub fn get(&self, i: usize) -> Option<&T> {
-        (i < self.len).then(|| self.locate(i)).map(|(c, k)| &self.chunks[c][k])
+        (i < self.len)
+            .then(|| self.locate(i))
+            .map(|(c, k)| &self.chunks[c][k])
     }
 
     pub fn first(&self) -> Option<&T> {
@@ -72,7 +78,13 @@ impl<T> Column<T> {
     pub fn range(&self, range: Range<usize>) -> impl Iterator<Item = &T> + Clone {
         let range = range.start.min(self.len)..range.end.min(self.len);
         let (c, k) = self.locate(range.start);
-        self.chunks.get(c..).unwrap_or_default().iter().flatten().skip(k).take(range.len())
+        self.chunks
+            .get(c..)
+            .unwrap_or_default()
+            .iter()
+            .flatten()
+            .skip(k)
+            .take(range.len())
     }
 
     /// The rows `range`: a copy only when they are in more than one chunk.
@@ -82,7 +94,11 @@ impl<T> Column<T> {
     {
         let range = range.start.min(self.len)..range.end.min(self.len);
         let (c, k) = self.locate(range.start);
-        match self.chunks.get(c).and_then(|chunk| chunk.get(k..k + range.len())) {
+        match self
+            .chunks
+            .get(c)
+            .and_then(|chunk| chunk.get(k..k + range.len()))
+        {
             Some(rows) => Cow::Borrowed(rows),
             None => Cow::Owned(self.range(range).cloned().collect()),
         }
@@ -144,7 +160,9 @@ impl<T> Column<T> {
     fn restart(&mut self, c: usize) {
         self.starts.resize(self.chunks.len(), 0);
         let c = c.min(self.chunks.len());
-        let mut at = c.checked_sub(1).map_or(0, |p| self.starts[p] + self.chunks[p].len());
+        let mut at = c
+            .checked_sub(1)
+            .map_or(0, |p| self.starts[p] + self.chunks[p].len());
         for (s, chunk) in self.starts[c..].iter_mut().zip(&self.chunks[c..]) {
             *s = at;
             at += chunk.len();
