@@ -163,8 +163,8 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
             fonts::fonts_msg(app, cmds, msg);
         }
         // What the services of the runtime tell: the check for a newer zendo (CMD-11: the
-        // message names no commit and no key; the top line has the button), the music, the
-        // scanner of the processes, the language servers.
+        // message names no commit and no key; the top line has the button), the scanner of the
+        // processes, the language servers.
         Msg::Version(msg) => upgrade::version_msg(app, cmds, msg),
         Msg::Background(msg) => {
             background::background_msg(app, cmds, msg);

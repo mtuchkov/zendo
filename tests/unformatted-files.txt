@@ -82,7 +82,6 @@ src/core/app/shown_text.rs
 src/core/app/side_chat.rs
 src/core/app/side_chat_keys.rs
 src/core/app/side_info.rs
-src/core/app/sound.rs
 src/core/app/tab.rs
 src/core/app/tab_colors_tests.rs
 src/core/app/tab_model.rs

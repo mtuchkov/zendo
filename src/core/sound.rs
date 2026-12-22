@@ -19,7 +19,7 @@ pub struct Sound {
 }
 
 /// A message of the sound group: the message of one child (COMP-5). The root builds it with the
-/// functions below and names no type of a child (COMP-2).
+/// functions below and names no type of a child of the group (COMP-2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
     Attention(attention::Msg),
