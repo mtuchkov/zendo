@@ -26,7 +26,7 @@ fn part(name: &str, holds: &str) -> String {
 }
 
 /// The items of the key, each `file:line what`, where the root adds `route` to its module.
-fn routed(route: &str) -> Vec<String> {
+pub(super) fn routed(route: &str) -> Vec<String> {
     routed_with(route, &[])
 }
 
@@ -64,7 +64,7 @@ fn routed_with(route: &str, other: &[(&str, &str)]) -> Vec<String> {
 const ARM: &str = "src/core/app.rs:6";
 
 /// The one item `a → b` at the arm.
-fn a_to_b() -> Vec<String> {
+pub(super) fn a_to_b() -> Vec<String> {
     vec![format!("{ARM} core/a → core/b")]
 }
 

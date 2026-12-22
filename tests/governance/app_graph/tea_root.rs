@@ -33,10 +33,10 @@
 //! bound to `app` or to a field (`let d = &mut app.docs`), no value of an `update` bound by `let`
 //! before the condition (`let used = fonts_msg(..)`) or given back through a `&mut` parameter, no
 //! method of a struct of the root called through a field (`app.machine.x()`), no call of a method
-//! by its path (`App::m(app)`), nothing in a macro (`matches!`), no assignment to a public field of
-//! a model of B (`app.b.x = ..`), no free function of B that takes `&mut` its model, and a helper
-//! moved into `core::app::step` with a parameter of the root `Msg` that `step::update` reaches by
-//! its calls.
+//! by its path (`App::m(app)`), nothing in a macro of the program, no assignment to a public field
+//! of a model of B (`app.b.x = ..`), no free function of B that takes `&mut` its model, and a
+//! helper moved into `core::app::step` with a parameter of the root `Msg` that `step::update`
+//! reaches by its calls.
 
 use std::collections::{BTreeMap, BTreeSet};
 

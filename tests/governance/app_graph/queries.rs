@@ -7,10 +7,10 @@
 //! is the only edge that shows what the closure reads; a read on the value of the method reads
 //! the type of that value too (#254).
 //!
-//! A known limit: the graph does not expand macros (#251), so a type that a `macro_rules!`
-//! declares with the name of a fact of std, such as `struct String`, passes as that fact. A view
-//! whose name is also the name of a method of a trait of the model that is no view passes as the
-//! view in the same way: `views` does not see a name clash (beside #251).
+//! A known limit: the graph does not expand a macro of the program (#251), so a type that a
+//! `macro_rules!` declares with the name of a fact of std, such as `struct String`, passes as that
+//! fact. A view whose name is also the name of a method of a trait of the model that is no view
+//! passes as the view in the same way: `views` does not see a name clash (beside #251).
 
 use std::collections::{BTreeMap, BTreeSet};
 

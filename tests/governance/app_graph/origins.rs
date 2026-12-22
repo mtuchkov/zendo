@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::{self, Visit};
 
 use super::bindings::positions;
+use super::macros;
 use super::reads::Reads;
 
 /// The names that an assignment to `place`, or a `&mut` of it, may change: the name of the
@@ -52,7 +53,7 @@ fn changed_by(place: &syn::Expr, names: &mut BTreeSet<String>) {
 }
 
 /// The names that a part of the code may change: by an assignment, a compound assignment
-/// (`+=`) or a `&mut`.
+/// (`+=`) or a `&mut`, also inside a common macro of std (`macros.rs`).
 #[derive(Default)]
 pub struct Changes(BTreeSet<String>);
 
@@ -74,6 +75,11 @@ impl<'ast> Visit<'ast> for Changes {
             changed_by(&expr.expr, &mut self.0);
         }
         visit::visit_expr_reference(self, expr);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        macros::visit(self, mac);
+        visit::visit_macro(self, mac);
     }
 }
 

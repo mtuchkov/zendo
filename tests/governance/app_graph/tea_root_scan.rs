@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 
+use super::macros;
 use super::tea_root_known::{Fun, Known, Route, Touch, as_let, chain, value_of};
 
 /// What a pattern names: the children of the root whose out-messages it names, and whether it
@@ -226,6 +227,13 @@ impl<'ast> Visit<'ast> for Scan<'_, '_> {
             self.touch.calls.extend(fun);
         }
         visit::visit_expr_method_call(self, call);
+    }
+
+    /// A message, a call and a change inside a common macro of std count as outside it
+    /// (`macros.rs`).
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        macros::visit(self, mac);
+        visit::visit_macro(self, mac);
     }
 
     /// The statements after a `let … else` are its branch.

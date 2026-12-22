@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::{self, Visit};
 
 use super::bindings::{Bound, Name, Patterns, Value};
+use super::macros;
 use super::nodes::{Index, inner_path};
 use super::origins::{Method, Read, Values, compound};
 use super::returns::Returns;
@@ -130,6 +131,12 @@ pub(super) fn bare(expr: &syn::Expr) -> &syn::Expr {
 impl<'ast> Visit<'ast> for Reads<'_> {
     fn visit_block(&mut self, block: &'ast syn::Block) {
         self.scoped(|reads| visit::visit_block(reads, block));
+    }
+
+    // The expressions of a common macro of std read as outside it (issue #251, `macros.rs`).
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        macros::visit(self, mac);
+        visit::visit_macro(self, mac);
     }
 
     // A function, an `impl` block or a trait declared in a function captures nothing.
