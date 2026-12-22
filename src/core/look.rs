@@ -244,8 +244,10 @@ impl Look {
             return None;
         }
         let out = |out: fonts::Out| match out {
+            // Each command of the font list gets its kind here, with no arm for the rest: a new
+            // command has to say whether it only reads or keeps its order as a write.
+            fonts::Out::Do(ask @ fonts::Cmd::Look { .. }) => Some(Out::Ask(Cmd::Look(ask))),
             fonts::Out::Do(ask @ fonts::Cmd::Set { .. }) => Some(Out::Ask(Cmd::Set(ask))),
-            fonts::Out::Do(ask) => Some(Out::Ask(Cmd::Look(ask))),
             fonts::Out::Safe(ask) => Some(Out::Safe(SafeCmd::Fonts(ask))),
             fonts::Out::Flash(text) => Some(Out::Flash(text)),
             fonts::Out::Unused => None,

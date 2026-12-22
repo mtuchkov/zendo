@@ -155,6 +155,19 @@ fn the_group_leaves_a_key_and_a_click_to_the_parent() {
     assert!(!look.open(), "esc closes the picker");
 }
 
+// COMP-8, FONT-36, PANES-48: `esc` or the action `font` while the font list is open closes only
+// the font list: the picker stays open, and the theme does not change.
+#[test]
+fn esc_or_font_in_the_open_font_list_closes_only_the_list() {
+    for msg in [Msg::key(true, None, false), key(Some(ThemeAct::Font))] {
+        let mut look = fonts_open();
+        assert_eq!(look.update(msg.clone()), [], "{msg:?}");
+        assert!(items(&look).is_empty(), "the font list closes: {msg:?}");
+        assert!(look.open(), "the picker stays open: {msg:?}");
+        assert_eq!(look.view().theme, 0, "the theme stays: {msg:?}");
+    }
+}
+
 // FONT-35, FONT-38: the answer of the runtime to a set of a font goes out of the group as a line
 // of the flash line and the escape sequence for the terminal.
 #[test]

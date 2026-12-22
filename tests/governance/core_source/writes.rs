@@ -484,7 +484,7 @@ fn each_form_of_a_write_into_the_model_counts() {
     // MODEL-3 (B4D-2, B4D-11): the allowed forms pass; a space before the parenthesis, a block, a
     // turbofish, a call as a path, a write in a step and a step in a macro are found.
     let code = r#"fn t(mut a: App, mut core: App) {
-        a.step(|app, cmds| zendo::core::app::modes::picker_msg(app, cmds, Msg::Open));
+        a.step(|app, cmds| zendo::core::app::modes::look_msg(app, cmds, look::Msg::open()));
         a.step(zendo::core::app::files::finish_write);
         zendo::core::app::step::run(&mut core, |app, cmds| zendo::core::app::tree::show(app, cmds));
         a.arrange(|app| app.state.tree = true);
