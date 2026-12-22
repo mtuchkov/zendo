@@ -3,8 +3,8 @@
 //! thread. The parent routes the events of the throwaway sessions elsewhere, answers the agent,
 //! keeps the session IDs and starts the next message of the queue (COMP-7).
 use crate::core::shared::agent::{Attachment, Pick, ToolState};
-use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use crate::core::shared::session::Message;
+use crate::core::shared::{At, Item, Outgoing, ToolUse};
 use std::ops::Range;
 use std::path::PathBuf;
 mod frozen;
@@ -13,9 +13,9 @@ pub(crate) mod lay;
 pub use frozen::{Frozen, Msg as FrozenMsg};
 mod thread;
 mod threads;
+use std::time::Instant;
 pub use thread::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
 pub use threads::Threads;
-use std::time::Instant;
 
 /// A message of the transcript: an event of the agent for the thread `key`. The time of an event
 /// is the time of the update that it comes with (MSG-3).
@@ -30,22 +30,38 @@ pub enum Msg {
     /// The agent thinks.
     Thought { key: String },
     /// An earlier message of a resumed session.
-    Replay { key: String, user: bool, text: String },
+    Replay {
+        key: String,
+        user: bool,
+        text: String,
+    },
     /// The thread has the Claude session `id`; `resumed`: an earlier one.
-    Session { key: String, id: String, resumed: bool },
+    Session {
+        key: String,
+        id: String,
+        resumed: bool,
+    },
     /// A tool call, new or an update of a known one.
     Tool { key: String, tool: ToolUse },
     /// An item that tells something: a blocked command, an error.
     Item { key: String, item: Item },
     /// The turn ended with `stop`. `held`: the hold of the turn waits for its end.
-    TurnEnd { key: String, stop: String, held: bool },
+    TurnEnd {
+        key: String,
+        stop: String,
+        held: bool,
+    },
     /// The agent process ended: no turn runs.
     Exited,
     /// The user asks `out` in the thread: it waits in the queue while a turn runs (CLAUDE-66).
     Ask { key: String, out: Outgoing },
     /// `out` goes to the agent now: the thread shows it and its turn runs. `known`: the session
     /// of the thread that the repository keeps, to resume (CLAUDE-5).
-    Send { key: String, out: Outgoing, known: Option<String> },
+    Send {
+        key: String,
+        out: Outgoing,
+        known: Option<String>,
+    },
     /// `out` shows in the thread of a tab and its turn runs, but its prompt waits for the fork of
     /// the thread (ASIDE-1, FORK-13).
     Hold { key: String, out: Outgoing },
@@ -58,7 +74,12 @@ pub enum Msg {
     Cli { key: String, message: Message },
     /// The chat sent `shown` to the Claude Code session of the thread, as `sent`; `info`: the
     /// thread says that Claude Code queues it (SESSIONS-4, BOARD-8).
-    ToCli { key: String, sent: String, shown: String, info: Option<String> },
+    ToCli {
+        key: String,
+        sent: String,
+        shown: String,
+        info: Option<String>,
+    },
     /// The thread goes: its session ended, or its file.
     Remove(String),
     /// A new thread in the place of `key`; `keep_queue`: the questions that wait go with it
@@ -72,7 +93,11 @@ pub enum Msg {
     Open(String),
     /// Claude Code started the Claude session `id` in the thread; `clear`: a new conversation
     /// (NAMES-4, NAMES-7).
-    Started { key: String, id: String, clear: bool },
+    Started {
+        key: String,
+        id: String,
+        clear: bool,
+    },
     /// The turn did not stop in time: the thread ends it, and its late messages do not show
     /// (HANDOFF-6).
     Late { key: String },
@@ -81,7 +106,11 @@ pub enum Msg {
     /// The question of the agent that waits in the thread takes `choice` (ACT-4, ACT-5).
     Choose { key: String, choice: Choice },
     /// A step of the item `item` opens or closes; none: all steps of the run (INTER-2).
-    Step { key: String, item: usize, step: Option<usize> },
+    Step {
+        key: String,
+        item: usize,
+        step: Option<usize>,
+    },
     /// The file `place` of a step opens at its `line`, as a click on it opens it (INTER-9): the
     /// parent reads it. A step of a test with no click (decision D3 of #188).
     OpenStepFile { place: String, line: Option<u32> },
@@ -113,11 +142,22 @@ pub enum Out {
     Held(String),
     /// The turn ended. `follows`: a question of the agent waits; `next`: the next message of the
     /// queue, to send now.
-    Ended { key: String, stop: String, follows: bool, next: Option<Outgoing> },
+    Ended {
+        key: String,
+        stop: String,
+        follows: bool,
+        next: Option<Outgoing>,
+    },
     /// Send `out` to the agent now.
     Dispatch { key: String, out: Outgoing },
     /// Send the prompt `text` with `attach` to the agent in the thread `key`.
-    Prompt { key: String, known: Option<String>, text: String, attach: Vec<Attachment>, reads: Vec<PathBuf> },
+    Prompt {
+        key: String,
+        known: Option<String>,
+        text: String,
+        attach: Vec<Attachment>,
+        reads: Vec<PathBuf>,
+    },
     /// The Claude Code session of the thread answered: its turn ended.
     CliAnswered(String),
     /// The questions of the queue of `key`, to put back into the chat input.
@@ -127,7 +167,10 @@ pub enum Out {
     /// Ask the agent to open the session of the thread.
     Open(String),
     /// The answer to the question `request` of the agent; none: cancelled.
-    Reply { request: u64, picks: Option<Vec<Pick>> },
+    Reply {
+        request: u64,
+        picks: Option<Vec<Pick>>,
+    },
     /// The news came for the thread `key`, whose late turn the chat ended (HANDOFF-6).
     Late(String),
     /// Open the file `place` of a step at its `line` (INTER-9).
@@ -169,14 +212,23 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
             let t = threads.entry(&key);
             t.thinking = false;
             let last = t.items.len().saturating_sub(1);
-            if !t.items.append(last, |it| matches!(it, Item::Agent(_)), &text) {
+            if !t
+                .items
+                .append(last, |it| matches!(it, Item::Agent(_)), &text)
+            {
                 t.push(Item::Agent(text.trim_start().to_string()), now);
             }
         }
         Msg::Thought { key } => threads.entry(&key).thinking = true,
         Msg::Replay { key, user, text } => replay(threads, &key, user, text),
-        Msg::Session { key, id, resumed } => return session(threads, key, id, resumed).into_iter().collect(),
-        Msg::Tool { key, tool } => return tools::tool_call(threads, &key, tool, now).into_iter().collect(),
+        Msg::Session { key, id, resumed } => {
+            return session(threads, key, id, resumed).into_iter().collect();
+        }
+        Msg::Tool { key, tool } => {
+            return tools::tool_call(threads, &key, tool, now)
+                .into_iter()
+                .collect();
+        }
         Msg::Item { key, item } => threads.entry(&key).push(item, now),
         Msg::TurnEnd { key, stop, held } => return turn_end(threads, key, stop, held, at),
         Msg::Ask { key, out } => {
@@ -190,8 +242,17 @@ fn event(threads: &mut Threads, msg: Msg, at: At) -> Vec<Out> {
         // The session of the fork is kept when it comes (CLAUDE-40).
         Msg::Hold { key, out } => drop(send(threads, key, out, None, now)),
         Msg::Unsend { key, question } => return life::unsend(threads, key, question),
-        Msg::Cli { key, message } => return cli::cli_message(threads, key, message, now).into_iter().collect(),
-        Msg::ToCli { key, sent, shown, info } => cli::to_cli(threads, &key, sent, shown, info, now),
+        Msg::Cli { key, message } => {
+            return cli::cli_message(threads, key, message, now)
+                .into_iter()
+                .collect();
+        }
+        Msg::ToCli {
+            key,
+            sent,
+            shown,
+            info,
+        } => cli::to_cli(threads, &key, sent, shown, info, now),
         Msg::Exited => {
             for t in threads.values_mut() {
                 (t.busy, t.dropped, t.primed, t.opened) = (None, false, false, false);
@@ -210,7 +271,13 @@ fn numbered(threads: &mut Threads, out: Outgoing) -> Outgoing {
 
 /// The question shows in the thread and its turn runs; the session of the thread is kept with
 /// its first question (CLAUDE-40).
-fn send(threads: &mut Threads, key: String, out: Outgoing, known: Option<String>, now: Instant) -> Vec<Out> {
+fn send(
+    threads: &mut Threads,
+    key: String,
+    out: Outgoing,
+    known: Option<String>,
+    now: Instant,
+) -> Vec<Out> {
     let out = numbered(threads, out);
     let t = threads.entry(&key);
     t.push(Item::User(out.question), now);
@@ -218,7 +285,15 @@ fn send(threads: &mut Threads, key: String, out: Outgoing, known: Option<String>
     t.primed |= !out.command;
     t.files.push(out.sent);
     let keep = t.session.is_some().then(|| Out::KeepSession(key.clone()));
-    keep.into_iter().chain([Out::Prompt { key, known, text: out.text, attach: out.attach, reads: out.reads }]).collect()
+    keep.into_iter()
+        .chain([Out::Prompt {
+            key,
+            known,
+            text: out.text,
+            attach: out.attach,
+            reads: out.reads,
+        }])
+        .collect()
 }
 
 /// A session without a question has no messages to resume: it is kept with its first one
@@ -227,7 +302,8 @@ fn session(threads: &mut Threads, key: String, id: String, resumed: bool) -> Opt
     let t = threads.entry(&key);
     t.session = Some(id);
     if resumed {
-        t.items.insert(0, Item::Info("resumed the earlier thread".into()));
+        t.items
+            .insert(0, Item::Info("resumed the earlier thread".into()));
     }
     t.busy.is_some().then_some(Out::KeepSession(key))
 }
@@ -238,8 +314,18 @@ fn replay(threads: &mut Threads, key: &str, user: bool, text: String) {
     let waiting = t.busy.and_then(|_| t.items.last_user());
     let at = waiting.unwrap_or(t.items.len());
     let joins = |it: &Item| matches!((it, user), (Item::Agent(_), false) | (Item::User(_), true));
-    if !at.checked_sub(1).is_some_and(|i| t.items.append(i, joins, &text)) {
-        t.items.insert(at, if user { Item::User(text) } else { Item::Agent(text) });
+    if !at
+        .checked_sub(1)
+        .is_some_and(|i| t.items.append(i, joins, &text))
+    {
+        t.items.insert(
+            at,
+            if user {
+                Item::User(text)
+            } else {
+                Item::Agent(text)
+            },
+        );
     }
 }
 
@@ -250,7 +336,11 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     (t.busy, t.thinking) = (None, false);
     let running = |it: &Item| matches!(it, Item::Tools { took: None, .. });
     for i in t.items.open_tools() {
-        t.items.change(i, running, |it| if let Item::Tools { took, started, .. } = it { *took = Some(now.since(*started)) });
+        t.items.change(i, running, |it| {
+            if let Item::Tools { took, started, .. } = it {
+                *took = Some(now.since(*started))
+            }
+        });
     }
     if stop == "cancelled" {
         t.push(Item::Info("stopped".into()), now.instant);
@@ -261,7 +351,12 @@ fn turn_end(threads: &mut Threads, key: String, stop: String, held: bool, now: A
     // `/new` alone sends nothing: the end of the answer rings as with an empty queue (ATTN-5).
     let follows = t.question_waits();
     let next = (!t.queue.is_empty()).then(|| t.queue.remove(0));
-    vec![Out::Ended { key, stop, follows, next }]
+    vec![Out::Ended {
+        key,
+        stop,
+        follows,
+        next,
+    }]
 }
 
 #[path = "transcript_tools.rs"]

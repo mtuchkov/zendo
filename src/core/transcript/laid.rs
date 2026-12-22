@@ -5,10 +5,10 @@
 //! corrects the sums from it, and a `RowPlace` keeps a row of an item through the correction. All
 //! of it is plain data that only the `update` of the transcript changes.
 use super::lay::ItemInks;
+use crate::core::shared::Items;
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::rc::Rc;
-use crate::core::shared::Items;
 
 /// A row as its item and the row in it: it stays when the counts of other items change, and when
 /// an item goes before the first one.
@@ -79,7 +79,18 @@ pub struct Laid {
 
 impl Default for Laid {
     fn default() -> Self {
-        Laid { width: 0, entries: VecDeque::new(), sums: VecDeque::from([0]), fronts: 0, guesses: Vec::new(), seen: 0, budget: follow::COUNT_BYTES, moves: 0, memory: memory::Memory::default(), work: Work::default() }
+        Laid {
+            width: 0,
+            entries: VecDeque::new(),
+            sums: VecDeque::from([0]),
+            fronts: 0,
+            guesses: Vec::new(),
+            seen: 0,
+            budget: follow::COUNT_BYTES,
+            moves: 0,
+            memory: memory::Memory::default(),
+            work: Work::default(),
+        }
     }
 }
 
@@ -148,7 +159,10 @@ impl Laid {
     /// of a thread for the tests of their readers.
     #[cfg(test)]
     pub(crate) fn cycled(items: &Items, w: usize, budget: usize) -> Laid {
-        let mut laid = Laid { budget, ..Laid::default() };
+        let mut laid = Laid {
+            budget,
+            ..Laid::default()
+        };
         laid.fit(w, items);
         laid
     }
@@ -185,7 +199,10 @@ impl Laid {
     /// The items with a row in `rows`.
     pub fn items_in(&self, rows: Range<usize>) -> Range<usize> {
         let end = rows.end.min(self.rows());
-        match (rows.start < end).then(|| self.item_of(rows.start)).flatten() {
+        match (rows.start < end)
+            .then(|| self.item_of(rows.start))
+            .flatten()
+        {
             Some(first) => first..self.items_while(|s| s < end),
             None => 0..0,
         }
@@ -195,14 +212,22 @@ impl Laid {
     /// texts alone, the same whatever was counted; none when that item is the last one (PANES-65).
     pub fn ahead(&self, row: usize, items: &Items) -> Option<(usize, usize)> {
         let next = self.item_of(row)? + 1;
-        let guess = (next..items.len()).filter_map(|i| items.get(i)).map(|it| follow::guessed(it, self.width)).sum();
+        let guess = (next..items.len())
+            .filter_map(|i| items.get(i))
+            .map(|it| follow::guessed(it, self.width))
+            .sum();
         (next < items.len()).then(|| (self.first(next), guess))
     }
 
     /// The place of row `row`.
     pub fn place_of(&self, row: usize) -> RowPlace {
-        let (i, first) = self.item_of(row).map_or((self.entries.len(), self.rows()), |i| (i, self.first(i)));
-        RowPlace { item: i as isize - self.fronts as isize, off: row - first }
+        let (i, first) = self
+            .item_of(row)
+            .map_or((self.entries.len(), self.rows()), |i| (i, self.first(i)));
+        RowPlace {
+            item: i as isize - self.fronts as isize,
+            off: row - first,
+        }
     }
 
     /// The row of `place` now; a place of an item that is no more is the row after the items.
@@ -216,7 +241,10 @@ impl Laid {
 
     /// The place of the first row of the last item.
     pub fn last_item(&self) -> Option<RowPlace> {
-        self.entries.len().checked_sub(1).map(|i| RowPlace { item: i as isize - self.fronts as isize, off: 0 })
+        self.entries.len().checked_sub(1).map(|i| RowPlace {
+            item: i as isize - self.fronts as isize,
+            off: 0,
+        })
     }
 
     /// The sums from item `from` follow the counts of the items.
@@ -243,7 +271,9 @@ impl Laid {
             self.sums[i + 1] += shift;
         }
         if shift != 0 {
-            self.sums.range_mut(items.end + 1..).for_each(|s| *s += shift);
+            self.sums
+                .range_mut(items.end + 1..)
+                .for_each(|s| *s += shift);
         }
         self.moves += u64::from(changed);
         changed

@@ -1,9 +1,9 @@
 //! The chips in the messages of the user in the chat with no theme: their pieces and their places
 //! in the wrapped rows (CLAUDE-62 to CLAUDE-64, MODEL-7).
 use super::MessageChips;
+use crate::core::shared::{CHAT_MARK, chip_text};
 use crate::text::ink::{Hue, Ink, Piece, Row, piece};
 use unicode_width::UnicodeWidthStr;
-use crate::core::shared::{CHAT_MARK, chip_text};
 
 /// The pieces of a message with its chips, and the text in the marks of each chip. A label keeps
 /// its words together, so that the wrap does not cut a chip between words.
@@ -16,8 +16,15 @@ pub(crate) fn message_pieces(text: &str, base: Ink, chip: [Ink; 3]) -> (Vec<Piec
         }
         let content: String = chars[a + 1..b - 1].iter().collect();
         let label = chip_text::label_of(&content);
-        let ink = if label.starts_with(CHAT_MARK) { chip[1] } else { chip[0] };
-        out.push(piece(format!(" {} ", label.replace(' ', "\u{a0}")), ink.chip(contents.len() as u32)));
+        let ink = if label.starts_with(CHAT_MARK) {
+            chip[1]
+        } else {
+            chip[0]
+        };
+        out.push(piece(
+            format!(" {} ", label.replace(' ', "\u{a0}")),
+            ink.chip(contents.len() as u32),
+        ));
         contents.push(content);
         at = b;
     }
@@ -36,7 +43,12 @@ pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
         let mut x = 0u16;
         for (text, tone) in l.pieces() {
             let w = text.width() as u16;
-            out.extend(tone.ink.chip.and_then(|k| contents.get(k as usize)).map(|c| (row, x, w, c.clone())));
+            out.extend(
+                tone.ink
+                    .chip
+                    .and_then(|k| contents.get(k as usize))
+                    .map(|c| (row, x, w, c.clone())),
+            );
             x += w;
         }
     }
@@ -46,7 +58,11 @@ pub(crate) fn chip_places(rows: &[Row], contents: &[String]) -> MessageChips {
 /// The inks of a chip: a selection or a file, text from the chat, and a chip whose file is gone
 /// (CLAUDE-46).
 pub(crate) fn chip_inks() -> [Ink; 3] {
-    [Ink::of(Hue::Bg).bg(Hue::Acc2), Ink::of(Hue::Bg).bg(Hue::Add), Ink::of(Hue::Bg).bg(Hue::Del)]
+    [
+        Ink::of(Hue::Bg).bg(Hue::Acc2),
+        Ink::of(Hue::Bg).bg(Hue::Add),
+        Ink::of(Hue::Bg).bg(Hue::Del),
+    ]
 }
 
 #[cfg(test)]

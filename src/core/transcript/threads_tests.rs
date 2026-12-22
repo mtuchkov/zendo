@@ -25,7 +25,11 @@ fn each_question_gets_a_new_number() {
     let a = t.number();
     t.entry("a");
     t.remove("a");
-    assert_eq!((a, t.number()), (1, 2), "a clear of a thread does not start the numbers again");
+    assert_eq!(
+        (a, t.number()),
+        (1, 2),
+        "a clear of a thread does not start the numbers again"
+    );
 }
 
 // WORK-2, ADR 0008: the threads tell whether the agent answers in any of them.

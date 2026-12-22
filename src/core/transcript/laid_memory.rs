@@ -41,14 +41,25 @@ pub(super) struct Memory {
 
 impl Default for Memory {
     fn default() -> Self {
-        Memory { held: 0, live: 0, tick: 1, spare: SPARE_ROWS, recent: VecDeque::new(), dropping: false }
+        Memory {
+            held: 0,
+            live: 0,
+            tick: 1,
+            spare: SPARE_ROWS,
+            recent: VecDeque::new(),
+            dropping: false,
+        }
     }
 }
 
 impl Memory {
     /// The same limit and cycle with no rows: for the rows of another width.
     pub(super) fn emptied(&self) -> Memory {
-        Memory { tick: self.tick, spare: self.spare, ..Memory::default() }
+        Memory {
+            tick: self.tick,
+            spare: self.spare,
+            ..Memory::default()
+        }
     }
 
     /// The entry `e` left the thread, or its item changed: its rows count no more.
@@ -105,17 +116,31 @@ impl Laid {
     /// longest ago first: down to the limit at once, and then down to half of it, `DROP_ROWS`
     /// rows a trim, so that the next trims have nothing to do (BUDGET-1).
     pub(super) fn trim(&mut self) {
-        let Laid { memory: m, entries, fronts, work, .. } = self;
+        let Laid {
+            memory: m,
+            entries,
+            fronts,
+            work,
+            ..
+        } = self;
         let entry = |u: &Use| usize::try_from(u.place + *fronts as isize).ok();
         m.dropping |= m.held > m.spare;
         let mut dropped = 0;
         while m.dropping && (m.held > m.spare || dropped < DROP_ROWS) {
-            let Some(u) = (m.held > m.spare / 2).then(|| m.recent.pop_front()).flatten() else {
+            let Some(u) = (m.held > m.spare / 2)
+                .then(|| m.recent.pop_front())
+                .flatten()
+            else {
                 m.dropping = false;
                 break;
             };
             work.visited += 1;
-            let Some(e) = entry(&u).and_then(|i| entries.get_mut(i)).filter(|e| e.used == u.used && e.rows.is_some()) else { continue };
+            let Some(e) = entry(&u)
+                .and_then(|i| entries.get_mut(i))
+                .filter(|e| e.used == u.used && e.rows.is_some())
+            else {
+                continue;
+            };
             if e.used + LAST_CYCLES >= m.tick {
                 // The rows of the last cycles stay, and the uses after this one are no older.
                 m.recent.push_front(u);
@@ -127,7 +152,11 @@ impl Laid {
         }
         // The old uses go when they are most of the list: the list stays within the limit.
         if m.recent.len() > 4 * m.live + 64 {
-            m.recent.retain(|u| entry(u).and_then(|i| entries.get(i)).is_some_and(|e| e.used == u.used && e.rows.is_some()));
+            m.recent.retain(|u| {
+                entry(u)
+                    .and_then(|i| entries.get(i))
+                    .is_some_and(|e| e.used == u.used && e.rows.is_some())
+            });
         }
     }
 }
