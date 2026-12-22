@@ -181,7 +181,7 @@ fn the_group_lifts_the_answers_to_the_mouse() {
 
 // COMP-1, COMP-4, VIEW-1, SESSIONS-7, TERM-37: the view of the group draws the screen of the
 // program of a slot from the snapshot that came in its message, and gives the place of the cursor;
-// a slot without a program draws nothing.
+// a slot without a program gives no cursor.
 #[test]
 fn the_view_of_the_group_draws_the_screen_of_a_slot() {
     use ratatui::Terminal;
