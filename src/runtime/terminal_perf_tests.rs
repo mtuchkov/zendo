@@ -428,7 +428,8 @@ async fn document_run(test: &str, bytes: usize) -> Vec<Numbers> {
 
 // BUDGET-1: a document of 10 MB opens, scrolls with the wheel and by pages, goes to its
 // end and its top, in read mode and in write mode, takes typed keys and saves, with the longest
-// cycle of each step within its gate.
+// cycle of each step within its gate. Serial with the loops of the other tests: one loop at a time
+// uses `RESULTS`, the wait of the loop and the shown frame of the process.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_document_of_10_mb_stays_within_its_gates() {
@@ -436,7 +437,8 @@ async fn a_document_of_10_mb_stays_within_its_gates() {
     best_of_three(test, || document_run(test, 10 << 20)).await;
 }
 
-// BUDGET-1: as for 10 MB, with a document of 50 MB.
+// BUDGET-1: as for 10 MB, with a document of 50 MB. Serial with the loops of the other tests: one
+// loop at a time uses `RESULTS`, the wait of the loop and the shown frame of the process.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_document_of_50_mb_stays_within_its_gates() {
@@ -471,7 +473,9 @@ async fn transcript_run(test: &str) -> Vec<Numbers> {
 
 // BUDGET-1: the chat opens on a transcript of the size and the shape of the largest real
 // session, takes more events of the agent, scrolls with the wheel and by pages, and goes to the top
-// and the end of the transcript, with the longest cycle of each step within its gate.
+// and the end of the transcript, with the longest cycle of each step within its gate. Serial with
+// the loops of the other tests: one loop at a time uses `RESULTS`, the wait of the loop and the
+// shown frame of the process.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn a_long_transcript_stays_within_its_gates() {
@@ -491,7 +495,9 @@ async fn tree_run(test: &str) -> Vec<Numbers> {
 }
 
 // BUDGET-1: the tree of a folder of 5,000 files opens, scans, opens each folder, and goes
-// to its end and its top, with the longest cycle of each step within its gate.
+// to its end and its top, with the longest cycle of each step within its gate. Serial with the
+// loops of the other tests: one loop at a time uses `RESULTS`, the wait of the loop and the shown
+// frame of the process.
 #[tokio::test]
 #[serial_test::serial(shown)]
 async fn the_scan_of_a_large_tree_stays_within_its_gates() {
