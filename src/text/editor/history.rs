@@ -7,9 +7,9 @@
 //! appended as one external operation (UNDO-6).
 use super::Editor;
 use crate::text::loglet::Loglet;
+use crate::text::merge3;
 use crate::text::ot::Op;
 use crate::text::shared::Shared;
-use crate::text::merge3;
 use std::mem;
 
 /// The loglet of an editor, the text at its head, and whether the last operation can grow.
@@ -39,12 +39,18 @@ pub struct History {
 
 impl History {
     pub(super) fn of(text: &str) -> Self {
-        Self { logged: text.into(), ..Default::default() }
+        Self {
+            logged: text.into(),
+            ..Default::default()
+        }
     }
 
     /// The loglet of a new editor of `text`, whose version is 0.
     pub(super) fn of_editor(text: &str) -> Self {
-        Self { logged_at: Some(0), ..Self::of(text) }
+        Self {
+            logged_at: Some(0),
+            ..Self::of(text)
+        }
     }
 
     /// The editor of the version `old` has the version `new` now.
@@ -62,9 +68,12 @@ fn small(op: &Op) -> bool {
 /// `next` goes on from `last`: the next char of a word, or the next `backspace` or `delete` of a
 /// run. A word takes the whitespace after it; a char after that whitespace starts a new word.
 fn joins(last: &Op, next: &Op) -> bool {
-    let (Some((p, ins, del)), Some((q, i2, d2))) = (last.single(), next.single()) else { return false };
+    let (Some((p, ins, del)), Some((q, i2, d2))) = (last.single(), next.single()) else {
+        return false;
+    };
     let word = ins.contains(|c: char| !c.is_whitespace());
-    let after_space = word && ins.ends_with(char::is_whitespace) && !i2.starts_with(char::is_whitespace);
+    let after_space =
+        word && ins.ends_with(char::is_whitespace) && !i2.starts_with(char::is_whitespace);
     match (ins.is_empty(), i2.is_empty()) {
         (false, false) => q == p + ins.chars().count() && !after_space,
         (true, true) => !del.is_empty() && !d2.is_empty() && (q + 1 == p || q == p),
@@ -76,17 +85,41 @@ impl Editor {
     /// The editor holds a document whose file is `file`, empty for a new note: its loglet takes
     /// only the saved text (UNDO-16).
     pub fn as_document(&mut self, file: &str) {
-        self.history = History { document: true, ..History::of(file) };
+        self.history = History {
+            document: true,
+            ..History::of(file)
+        };
     }
 
     /// The editor holds a document whose file is its own text, as `as_document` with that text:
     /// the text is copied only when the loglet does not hold it already (UNDO-16, BUDGET-1).
     pub fn as_own_document(&mut self) {
         let held = self.history.logged_at == Some(self.version);
-        debug_assert!(!held || self.history.logged.split('\n').eq(self.lines.iter().map(String::as_str)), "the loglet holds the text");
-        let logged = if held { mem::take(&mut self.history.logged) } else { self.text().into() };
-        let (spare, before) = (mem::take(&mut self.history.spare), self.history.mark.filter(|_| held));
-        self.history = History { document: true, logged, logged_at: Some(self.version), spare, ..Default::default() };
+        debug_assert!(
+            !held
+                || self
+                    .history
+                    .logged
+                    .split('\n')
+                    .eq(self.lines.iter().map(String::as_str)),
+            "the loglet holds the text"
+        );
+        let logged = if held {
+            mem::take(&mut self.history.logged)
+        } else {
+            self.text().into()
+        };
+        let (spare, before) = (
+            mem::take(&mut self.history.spare),
+            self.history.mark.filter(|_| held),
+        );
+        self.history = History {
+            document: true,
+            logged,
+            logged_at: Some(self.version),
+            spare,
+            ..Default::default()
+        };
         self.mark_again(before);
     }
 
@@ -112,7 +145,11 @@ impl Editor {
             return;
         }
         let op = Op::diff(&h.logged, &now);
-        let start = h.log.last().filter(|last| h.open && small(&op) && joins(last, &op)).and_then(|last| last.invert().apply(&h.logged));
+        let start = h
+            .log
+            .last()
+            .filter(|last| h.open && small(&op) && joins(last, &op))
+            .and_then(|last| last.invert().apply(&h.logged));
         h.open = small(&op);
         match start {
             Some(start) => h.log.replace_last(Op::diff(&start, &now)),
@@ -126,14 +163,18 @@ impl Editor {
     /// document the app saves first, so the undo starts from the saved text.
     pub fn undo(&mut self) -> bool {
         self.commit();
-        let Some(op) = self.history.log.undo() else { return false };
+        let Some(op) = self.history.log.undo() else {
+            return false;
+        };
         self.apply_logged(&op)
     }
 
     /// `ctrl-y`: do the last undone change again (UNDO-1). False when there is none (UNDO-9).
     pub fn redo(&mut self) -> bool {
         self.commit();
-        let Some(op) = self.history.log.redo() else { return false };
+        let Some(op) = self.history.log.redo() else {
+            return false;
+        };
         self.apply_logged(&op)
     }
 
@@ -141,7 +182,10 @@ impl Editor {
     /// operation that does not fit the text: the loglet goes, the text stays (UNDO-11).
     fn apply_logged(&mut self, op: &Op) -> bool {
         let Some(text) = op.apply(&self.history.logged) else {
-            self.history = History { document: self.history.document, ..History::of(&self.history.logged) };
+            self.history = History {
+                document: self.history.document,
+                ..History::of(&self.history.logged)
+            };
             return false;
         };
         self.set_lines(&text);
@@ -166,10 +210,14 @@ impl Editor {
         // The changes merge by lines where they do not meet (S74-5); else OT moves the text.
         // The editor applies the changes of the merge itself, with no second diff (S74-16).
         let over = match merge3::merge3_edits(&self.history.logged, &self.text(), disk) {
-            Some((merged, edits)) => Some(Op::of_line_edits(&self.text(), &edits)).filter(|op| op.apply(&self.text()).as_deref() == Some(merged.as_str())).unwrap_or_else(|| Op::by_lines(&self.text(), &merged)),
+            Some((merged, edits)) => Some(Op::of_line_edits(&self.text(), &edits))
+                .filter(|op| op.apply(&self.text()).as_deref() == Some(merged.as_str()))
+                .unwrap_or_else(|| Op::by_lines(&self.text(), &merged)),
             None => Op::transform(&Op::diff(&self.history.logged, &self.text()), &theirs).1,
         };
-        let Some(text) = over.apply(&self.text()) else { return false };
+        let Some(text) = over.apply(&self.text()) else {
+            return false;
+        };
         let at = over.map(self.offset());
         self.set_lines(&text);
         (self.row, self.col) = self.position(at);
@@ -203,14 +251,34 @@ impl Editor {
     /// it, the head is the text of the editor and the loglet fits it: nothing is joined, compared
     /// or copied (BUDGET-1).
     pub fn resume(&mut self, log: Loglet, head: Shared) {
-        let own = self.history.logged_at == Some(self.version) && Shared::same(&self.history.logged, &head);
-        let fits = own || log.last().is_none_or(|op| op.invert().apply(&head).is_some());
+        let own = self.history.logged_at == Some(self.version)
+            && Shared::same(&self.history.logged, &head);
+        let fits = own
+            || log
+                .last()
+                .is_none_or(|op| op.invert().apply(&head).is_some());
         let log = if fits { log } else { Loglet::default() };
-        let now = if own { None } else { Some(self.text()).filter(|now| *now != *head) };
-        let (spare, before) = (mem::take(&mut self.history.spare), self.history.mark.filter(|_| own));
-        self.history = History { log, logged: head, document: true, logged_at: Some(self.version), spare, ..Default::default() };
+        let now = if own {
+            None
+        } else {
+            Some(self.text()).filter(|now| *now != *head)
+        };
+        let (spare, before) = (
+            mem::take(&mut self.history.spare),
+            self.history.mark.filter(|_| own),
+        );
+        self.history = History {
+            log,
+            logged: head,
+            document: true,
+            logged_at: Some(self.version),
+            spare,
+            ..Default::default()
+        };
         if let Some(now) = now {
-            self.history.log.record_external(Op::diff(&self.history.logged, &now));
+            self.history
+                .log
+                .record_external(Op::diff(&self.history.logged, &now));
             self.history.logged = now.into();
         }
         self.mark_again(before);
@@ -238,13 +306,20 @@ impl Editor {
 
     /// A new text: its lines that changed are found by a compare (DOC-7).
     fn set_lines(&mut self, text: &str) {
-        let old = mem::replace(&mut self.lines, text.split('\n').map(str::to_string).collect());
+        let old = mem::replace(
+            &mut self.lines,
+            text.split('\n').map(str::to_string).collect(),
+        );
         self.touch_compared(&old);
     }
 
     /// The char index of the cursor in the text.
     fn offset(&self) -> usize {
-        self.lines[..self.row].iter().map(|l| l.chars().count() + 1).sum::<usize>() + self.col
+        self.lines[..self.row]
+            .iter()
+            .map(|l| l.chars().count() + 1)
+            .sum::<usize>()
+            + self.col
     }
 
     /// The (line, char) of the char index `at` in the text.

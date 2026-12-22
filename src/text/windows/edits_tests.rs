@@ -4,16 +4,30 @@ use proptest::prelude::{ProptestConfig, prop, prop_assert, prop_assert_eq, propt
 
 use super::{Edits, Line, Range, Windows};
 use crate::text::windows::{Kind, LineIndex, Read, Shape};
-use std::env;
 use proptest::test_runner::RngSeed;
+use std::env;
 
 /// The windows of `text` with the whole text in the head.
 fn held(text: &str) -> Windows {
     let mut index = LineIndex::new(16);
     index.push(text.as_bytes());
-    let mut windows = Windows::new(index, Shape { budget: 1 << 20, margin: 4 });
+    let mut windows = Windows::new(
+        index,
+        Shape {
+            budget: 1 << 20,
+            margin: 4,
+        },
+    );
     if !text.is_empty() {
-        windows.take(&Read { kind: Kind::Head, bytes: 0..text.len() as u64 }, text.as_bytes().to_vec()).unwrap();
+        windows
+            .take(
+                &Read {
+                    kind: Kind::Head,
+                    bytes: 0..text.len() as u64,
+                },
+                text.as_bytes().to_vec(),
+            )
+            .unwrap();
     }
     windows
 }
@@ -32,7 +46,12 @@ fn strings(lines: &[&str]) -> Vec<String> {
 }
 
 fn applied(text: &str, edits: &Edits) -> String {
-    String::from_utf8(edits.apply(text.as_bytes()).expect("the edits are over the lines of the text")).unwrap()
+    String::from_utf8(
+        edits
+            .apply(text.as_bytes())
+            .expect("the edits are over the lines of the text"),
+    )
+    .unwrap()
 }
 
 // A6b (user, 2026-12-09): a large document is editable; the edits are a piece list over the lines
@@ -47,7 +66,10 @@ fn a_replace_an_insert_and_a_delete_apply_to_the_file() {
     assert!(edits.replace(4..5, Vec::new()), "the delete of two");
     assert!(edits.edited());
     assert_eq!(edits.lines(), 5);
-    assert_eq!(applied(text, &edits), "top\nzero\nONE\none and a half\nthree\n");
+    assert_eq!(
+        applied(text, &edits),
+        "top\nzero\nONE\none and a half\nthree\n"
+    );
 }
 
 // A6b (user, 2026-12-09): an edit past the end of the edited document changes nothing.
@@ -60,7 +82,10 @@ fn an_edit_past_the_end_is_refused() {
     let backwards = 2..1;
     assert!(!edits.replace(backwards, Vec::new()));
     assert_eq!((edits.lines(), edits.edited()), (2, false));
-    assert!(edits.replace(2..2, strings(&["after"])), "an insert at the end");
+    assert!(
+        edits.replace(2..2, strings(&["after"])),
+        "an insert at the end"
+    );
 }
 
 // A6b (user, 2026-12-09): the save keeps the line ends of the file: the lines that no edit touched
@@ -73,7 +98,11 @@ fn the_save_keeps_the_line_ends_of_the_file() {
     assert_eq!(applied("a\r\nb\r\nc\r\n", &edits), "a\r\nB\r\nc\r\n");
     let mut open = Edits::new(2);
     open.replace(2..2, strings(&["c"]));
-    assert_eq!(applied("a\nb", &open), "a\nb\nc", "the last line had no newline, and the new last line has none");
+    assert_eq!(
+        applied("a\nb", &open),
+        "a\nb\nc",
+        "the last line had no newline, and the new last line has none"
+    );
     let mut cut = Edits::new(2);
     cut.replace(1..2, Vec::new());
     assert_eq!(applied("a\nb", &cut), "a");
@@ -104,11 +133,24 @@ fn a_line_comes_from_the_windows_or_from_the_edits() {
     assert_eq!(line(1), Line::Held(Cow::Borrowed("new")));
     assert_eq!(line(3), Line::Held(Cow::Borrowed("two")));
     assert_eq!(line(4), Line::Past);
-    let none = Windows::new(windows.index().clone(), Shape { budget: 1 << 20, margin: 4 });
+    let none = Windows::new(
+        windows.index().clone(),
+        Shape {
+            budget: 1 << 20,
+            margin: 4,
+        },
+    );
     assert_eq!(edits.line(&none, 0), Line::NotRead);
     assert_eq!(edits.line(&none, 1), Line::Held(Cow::Borrowed("new")));
     let rows: Vec<_> = edits.lines_of(&windows, 0..6).collect();
-    assert_eq!(rows, ["zero", "new", "one", "two"].map(|s| Line::Held(Cow::Borrowed(s))).into_iter().chain([Line::Past, Line::Past]).collect::<Vec<_>>());
+    assert_eq!(
+        rows,
+        ["zero", "new", "one", "two"]
+            .map(|s| Line::Held(Cow::Borrowed(s)))
+            .into_iter()
+            .chain([Line::Past, Line::Past])
+            .collect::<Vec<_>>()
+    );
 }
 
 // A6b (user, 2026-12-09): the edits hold the text of the added lines and little more: the typing in
@@ -143,7 +185,10 @@ fn an_empty_last_line_keeps_the_lines_of_the_document() {
 }
 
 /// An edit of a document of `n` lines: a range in it and the lines that take its place.
-fn edit_in(n: usize, (at, length, with): &(usize, usize, Vec<String>)) -> (Range<usize>, Vec<String>) {
+fn edit_in(
+    n: usize,
+    (at, length, with): &(usize, usize, Vec<String>),
+) -> (Range<usize>, Vec<String>) {
     let start = at % (n + 1);
     (start..(start + length).min(n), with.clone())
 }

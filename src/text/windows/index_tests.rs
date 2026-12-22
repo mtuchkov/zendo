@@ -7,7 +7,9 @@ use std::ops::Range;
 /// The index of `text` with blocks of `block` bytes, fed in chunks of `size` bytes.
 fn index_in_chunks(text: &str, block: u64, size: usize) -> LineIndex {
     let mut index = LineIndex::new(block);
-    text.as_bytes().chunks(size.max(1)).for_each(|chunk| index.push(chunk));
+    text.as_bytes()
+        .chunks(size.max(1))
+        .for_each(|chunk| index.push(chunk));
     index
 }
 
@@ -62,10 +64,19 @@ fn the_index_takes_a_word_a_block() {
         let mut index = LineIndex::new(1024);
         (0..400).for_each(|_| index.push(line.as_bytes()));
         index.shrink_to_fit();
-        assert_eq!(index.held() as u64, index.bytes().div_ceil(1024) * 8, "lines {:?}", line.len());
+        assert_eq!(
+            index.held() as u64,
+            index.bytes().div_ceil(1024) * 8,
+            "lines {:?}",
+            line.len()
+        );
     }
     let index = LineIndex::default();
-    assert_eq!(200_000_000u64.div_ceil(index.block()) * 8, 24_416, "the index of 200 MB");
+    assert_eq!(
+        200_000_000u64.div_ceil(index.block()) * 8,
+        24_416,
+        "the index of 200 MB"
+    );
 }
 
 proptest::proptest! {

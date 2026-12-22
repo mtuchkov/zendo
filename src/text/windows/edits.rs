@@ -30,7 +30,10 @@ impl Piece {
     /// The first `at` lines of the piece and the rest.
     fn split(self, at: usize) -> (Piece, Piece) {
         match self {
-            Piece::File(lines) => (Piece::File(lines.start..lines.start + at), Piece::File(lines.start + at..lines.end)),
+            Piece::File(lines) => (
+                Piece::File(lines.start..lines.start + at),
+                Piece::File(lines.start + at..lines.end),
+            ),
             Piece::Added(mut lines) => {
                 let rest = lines.split_off(at);
                 (Piece::Added(lines), Piece::Added(rest))
@@ -42,7 +45,10 @@ impl Piece {
     fn memory(&self) -> usize {
         match self {
             Piece::File(_) => 0,
-            Piece::Added(lines) => lines.capacity() * mem::size_of::<String>() + lines.iter().map(String::capacity).sum::<usize>(),
+            Piece::Added(lines) => {
+                lines.capacity() * mem::size_of::<String>()
+                    + lines.iter().map(String::capacity).sum::<usize>()
+            }
         }
     }
 }
@@ -71,8 +77,16 @@ pub struct Edits {
 impl Edits {
     /// No edit over a file of `lines` lines, as `LineIndex::lines` counts them.
     pub fn new(lines: usize) -> Self {
-        let pieces = if lines == 0 { Vec::new() } else { vec![Piece::File(0..lines)] };
-        Self { file: lines, ends: pieces.iter().map(Piece::len).collect(), pieces }
+        let pieces = if lines == 0 {
+            Vec::new()
+        } else {
+            vec![Piece::File(0..lines)]
+        };
+        Self {
+            file: lines,
+            ends: pieces.iter().map(Piece::len).collect(),
+            pieces,
+        }
     }
 
     /// The lines of the file that the edits are over.
@@ -104,11 +118,20 @@ impl Edits {
         }
         let (before, rest) = cut(mem::take(&mut self.pieces), lines.start);
         let (_, after) = cut(rest, lines.end - lines.start);
-        self.pieces = before.into_iter().chain([Piece::Added(with)]).chain(after).filter(|piece| piece.len() > 0).fold(Vec::new(), merge);
-        self.ends = self.pieces.iter().scan(0, |end, piece| {
-            *end += piece.len();
-            Some(*end)
-        }).collect();
+        self.pieces = before
+            .into_iter()
+            .chain([Piece::Added(with)])
+            .chain(after)
+            .filter(|piece| piece.len() > 0)
+            .fold(Vec::new(), merge);
+        self.ends = self
+            .pieces
+            .iter()
+            .scan(0, |end, piece| {
+                *end += piece.len();
+                Some(*end)
+            })
+            .collect();
         true
     }
 
@@ -134,26 +157,44 @@ impl Edits {
 
     /// The text of each line of `lines`, in a row: the lines of the file in a row of one piece are
     /// one walk of the windows.
-    pub fn lines_of<'a>(&'a self, windows: &'a Windows, lines: Range<usize>) -> impl Iterator<Item = Line<'a>> + 'a {
+    pub fn lines_of<'a>(
+        &'a self,
+        windows: &'a Windows,
+        lines: Range<usize>,
+    ) -> impl Iterator<Item = Line<'a>> + 'a {
         let past = lines.end.saturating_sub(self.lines().max(lines.start));
         let starts = iter::once(0).chain(self.ends.iter().copied());
-        let parts = self.pieces.iter().zip(starts).filter_map(move |(piece, start)| {
-            let from = lines.start.max(start) - start;
-            let to = lines.end.min(start + piece.len()).saturating_sub(start);
-            (from < to).then_some((piece, from..to))
-        });
-        parts.flat_map(move |(piece, part)| -> Box<dyn Iterator<Item = Line<'a>> + 'a> {
-            match piece {
-                Piece::File(file) => Box::new(windows.lines(file.start + part.start..file.start + part.end)),
-                Piece::Added(added) => Box::new(added[part].iter().map(|text| Line::Held(Cow::Borrowed(text.as_str())))),
-            }
-        })
-        .chain(iter::repeat_n(Line::Past, past))
+        let parts = self
+            .pieces
+            .iter()
+            .zip(starts)
+            .filter_map(move |(piece, start)| {
+                let from = lines.start.max(start) - start;
+                let to = lines.end.min(start + piece.len()).saturating_sub(start);
+                (from < to).then_some((piece, from..to))
+            });
+        parts
+            .flat_map(
+                move |(piece, part)| -> Box<dyn Iterator<Item = Line<'a>> + 'a> {
+                    match piece {
+                        Piece::File(file) => {
+                            Box::new(windows.lines(file.start + part.start..file.start + part.end))
+                        }
+                        Piece::Added(added) => Box::new(
+                            added[part]
+                                .iter()
+                                .map(|text| Line::Held(Cow::Borrowed(text.as_str()))),
+                        ),
+                    }
+                },
+            )
+            .chain(iter::repeat_n(Line::Past, past))
     }
 
     /// The memory that the edits hold: the added lines, and the list of the pieces.
     pub fn memory(&self) -> usize {
-        let list = self.pieces.capacity() * mem::size_of::<Piece>() + self.ends.capacity() * mem::size_of::<usize>();
+        let list = self.pieces.capacity() * mem::size_of::<Piece>()
+            + self.ends.capacity() * mem::size_of::<usize>();
         list + self.pieces.iter().map(Piece::memory).sum::<usize>()
     }
 
@@ -167,10 +208,32 @@ impl Edits {
             return None;
         }
         let first = file.iter().position(|byte| *byte == b'\n');
-        let newline: &[u8] = if first.is_some_and(|at| at > 0 && file[at - 1] == b'\r') { b"\r\n" } else { b"\n" };
-        let added = self.pieces.iter().map(|piece| if let Piece::Added(lines) = piece { lines.iter().map(|line| line.len() + newline.len()).sum() } else { 0 }).sum::<usize>();
-        let mut out = Out { bytes: Vec::with_capacity(file.len() + added), end: 0, newline };
-        let mut cursor = Cursor { file, line: 0, at: 0 };
+        let newline: &[u8] = if first.is_some_and(|at| at > 0 && file[at - 1] == b'\r') {
+            b"\r\n"
+        } else {
+            b"\n"
+        };
+        let added = self
+            .pieces
+            .iter()
+            .map(|piece| {
+                if let Piece::Added(lines) = piece {
+                    lines.iter().map(|line| line.len() + newline.len()).sum()
+                } else {
+                    0
+                }
+            })
+            .sum::<usize>();
+        let mut out = Out {
+            bytes: Vec::with_capacity(file.len() + added),
+            end: 0,
+            newline,
+        };
+        let mut cursor = Cursor {
+            file,
+            line: 0,
+            at: 0,
+        };
         for piece in &self.pieces {
             match piece {
                 Piece::File(lines) => {
@@ -209,7 +272,9 @@ fn cut(pieces: Vec<Piece>, at: usize) -> (Vec<Piece>, Vec<Piece>) {
 fn merge(mut pieces: Vec<Piece>, piece: Piece) -> Vec<Piece> {
     match (pieces.last_mut(), piece) {
         (Some(Piece::Added(last)), Piece::Added(more)) => last.extend(more),
-        (Some(Piece::File(last)), Piece::File(more)) if last.end == more.start => last.end = more.end,
+        (Some(Piece::File(last)), Piece::File(more)) if last.end == more.start => {
+            last.end = more.end
+        }
         (_, piece) => pieces.push(piece),
     }
     pieces
@@ -227,7 +292,10 @@ impl Cursor<'_> {
     /// goes on from there.
     fn to(&mut self, line: usize) -> usize {
         while self.line < line {
-            self.at = self.file[self.at..].iter().position(|byte| *byte == b'\n').map_or(self.file.len(), |at| self.at + at + 1);
+            self.at = self.file[self.at..]
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .map_or(self.file.len(), |at| self.at + at + 1);
             self.line += 1;
         }
         self.at
@@ -253,7 +321,11 @@ impl Out<'_> {
     fn file(&mut self, lines: &[u8]) {
         self.ends_line();
         self.bytes.extend_from_slice(lines);
-        self.end = if lines.ends_with(b"\r\n") { 2 } else { usize::from(lines.ends_with(b"\n")) };
+        self.end = if lines.ends_with(b"\r\n") {
+            2
+        } else {
+            usize::from(lines.ends_with(b"\n"))
+        };
     }
 
     fn added(&mut self, line: &str) {

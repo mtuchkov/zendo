@@ -40,7 +40,10 @@ pub struct Shape {
 
 impl Default for Shape {
     fn default() -> Self {
-        Self { budget: BUDGET, margin: MARGIN }
+        Self {
+            budget: BUDGET,
+            margin: MARGIN,
+        }
     }
 }
 
@@ -106,7 +109,13 @@ impl Windows {
     pub fn new(index: LineIndex, shape: Shape) -> Self {
         let pinned = shape.budget / 8;
         let places = Ring::new(usize::try_from(shape.budget - 2 * pinned).unwrap_or(usize::MAX));
-        Self { index, shape, head: None, tail: None, places }
+        Self {
+            index,
+            shape,
+            head: None,
+            tail: None,
+            places,
+        }
     }
 
     /// The line index of the document.
@@ -132,9 +141,14 @@ impl Windows {
     pub fn take(&mut self, read: &Read, mut text: Vec<u8>) -> Result<(), Refused> {
         let length = read.bytes.end.saturating_sub(read.bytes.start);
         if text.len() as u64 != length {
-            return Err(Refused::Length { read: length, text: text.len() as u64 });
+            return Err(Refused::Length {
+                read: length,
+                text: text.len() as u64,
+            });
         }
-        if read.bytes.end > self.index.bytes() || !read.bytes.start.is_multiple_of(self.index.block()) {
+        if read.bytes.end > self.index.bytes()
+            || !read.bytes.start.is_multiple_of(self.index.block())
+        {
             return Err(Refused::Place);
         }
         if length > self.cap(read.kind) {
@@ -147,20 +161,31 @@ impl Windows {
         }
         // A pinned window keeps the text itself: no spare room past the budget.
         text.shrink_to_fit();
-        *if read.kind == Kind::Head { &mut self.head } else { &mut self.tail } = Some(Pinned { start, text });
+        *if read.kind == Kind::Head {
+            &mut self.head
+        } else {
+            &mut self.tail
+        } = Some(Pinned { start, text });
         Ok(())
     }
 
     /// The windows of all kinds, with their bytes: the head, the tail, then the places, the newest
     /// first.
     pub(super) fn ranges(&self) -> impl Iterator<Item = (Kind, Range<u64>)> + '_ {
-        let pinned = [(Kind::Head, &self.head), (Kind::Tail, &self.tail)].into_iter().filter_map(|(kind, window)| Some((kind, window.as_ref()?.bytes())));
+        let pinned = [(Kind::Head, &self.head), (Kind::Tail, &self.tail)]
+            .into_iter()
+            .filter_map(|(kind, window)| Some((kind, window.as_ref()?.bytes())));
         pinned.chain(self.places.ranges().map(|bytes| (Kind::Place, bytes)))
     }
 
     /// The bytes that the ring takes before it pushes out its oldest window.
     pub fn room(&self) -> u64 {
-        self.places.cap().saturating_sub(self.places.ranges().map(|bytes| (bytes.end - bytes.start) as usize).sum()) as u64
+        self.places.cap().saturating_sub(
+            self.places
+                .ranges()
+                .map(|bytes| (bytes.end - bytes.start) as usize)
+                .sum(),
+        ) as u64
     }
 
     /// The index of the file after an append (A6W-20): the windows stay, as their bytes are still
@@ -176,13 +201,19 @@ impl Windows {
 
     /// The windows that the document holds.
     pub fn held(&self) -> Vec<Held> {
-        self.ranges().map(|(kind, bytes)| Held { kind, bytes }).collect()
+        self.ranges()
+            .map(|(kind, bytes)| Held { kind, bytes })
+            .collect()
     }
 
     /// The memory that the text of the windows takes: never more than the budget. The index takes
     /// its own, eight bytes a block (`LineIndex::held`).
     pub fn memory(&self) -> u64 {
-        let pinned = [&self.head, &self.tail].into_iter().flatten().map(|window| window.text.capacity() as u64).sum::<u64>();
+        let pinned = [&self.head, &self.tail]
+            .into_iter()
+            .flatten()
+            .map(|window| window.text.capacity() as u64)
+            .sum::<u64>();
         pinned + self.places.held() as u64
     }
 }

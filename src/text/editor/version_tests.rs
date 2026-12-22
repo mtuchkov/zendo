@@ -1,10 +1,12 @@
 //! The version of the text: each change of the lines makes it greater (DOC-1), so that a cache of
 //! the view keyed by the editor and its version never holds the rows of another text.
 use super::{DateFormat, DateKey, Editor, SPARE_FROM, Since};
-use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use crate::text::{edit, ot, shared};
-use std::env;
+use proptest::prelude::{
+    ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest,
+};
 use proptest::test_runner::RngSeed;
+use std::env;
 
 /// One action of a user or of the app on the editor: its kind and a number that picks its detail.
 type Action = (u8, usize);
@@ -14,7 +16,18 @@ fn action() -> impl Strategy<Value = Action> {
 }
 
 fn line() -> impl Strategy<Value = String> {
-    prop::sample::select(vec!["", "word and more words", "- item", "1. first", "```", "> quote", "a//", "**bold**", "    indented"]).prop_map(str::to_string)
+    prop::sample::select(vec![
+        "",
+        "word and more words",
+        "- item",
+        "1. first",
+        "```",
+        "> quote",
+        "a//",
+        "**bold**",
+        "    indented",
+    ])
+    .prop_map(str::to_string)
 }
 
 /// A place in the text of `e` picked by `n`.
@@ -25,8 +38,26 @@ fn place(e: &Editor, n: usize) -> (usize, usize) {
 
 fn apply(e: &mut Editor, (kind, n): Action) {
     let chars = ['a', ' ', '*', '_', '`', '>', '/', '-'];
-    let acts = ["cut", "bold", "italic", "underline", "delete_word", "undo", "redo", "left", "select_word_right", "end"];
-    let keys = [DateKey::Up, DateKey::Down, DateKey::Left, DateKey::Right, DateKey::Enter, DateKey::Other];
+    let acts = [
+        "cut",
+        "bold",
+        "italic",
+        "underline",
+        "delete_word",
+        "undo",
+        "redo",
+        "left",
+        "select_word_right",
+        "end",
+    ];
+    let keys = [
+        DateKey::Up,
+        DateKey::Down,
+        DateKey::Left,
+        DateKey::Right,
+        DateKey::Enter,
+        DateKey::Other,
+    ];
     let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).expect("a date");
     match kind {
         0 => e.type_over(chars[n % chars.len()]),
@@ -95,7 +126,9 @@ proptest! {
 /// and at the end are the same in both texts.
 fn describes(since: Since, old: &[String], new: &[String]) -> bool {
     let Since { same, after } = since;
-    same + after <= old.len().min(new.len()) && old[..same] == new[..same] && old[old.len() - after..] == new[new.len() - after..]
+    same + after <= old.len().min(new.len())
+        && old[..same] == new[..same]
+        && old[old.len() - after..] == new[new.len() - after..]
 }
 
 proptest! {
@@ -154,8 +187,15 @@ fn a_new_editor_knows_no_change_of_an_earlier_one() {
     let mut next = Editor::new("other\ntext").after(v);
     assert_eq!(next.touched_since(v), None);
     next.insert('y');
-    assert_eq!(next.touched_since(v), None, "the versions before it are not its own");
-    assert!(next.touched_since(v + 1).is_some(), "its own versions are known");
+    assert_eq!(
+        next.touched_since(v),
+        None,
+        "the versions before it are not its own"
+    );
+    assert!(
+        next.touched_since(v + 1).is_some(),
+        "its own versions are known"
+    );
 }
 
 proptest! {
@@ -187,15 +227,41 @@ proptest! {
 // as only its empty lines go: the change names only the last line that stays.
 #[test]
 fn the_end_of_the_text_is_trimmed_in_place() {
-    for text in ["", "one", "one\n", "one  \n\n  \n", "one\ntwo \n", "  \n\n", "one\n\n\n", "a\n\nb"] {
+    for text in [
+        "",
+        "one",
+        "one\n",
+        "one  \n\n  \n",
+        "one\ntwo \n",
+        "  \n\n",
+        "one\n\n\n",
+        "a\n\nb",
+    ] {
         for only_lines in [false, true] {
             let mut e = Editor::new(text);
             let v = e.version();
-            let want = if only_lines { text.trim_end_matches('\n') } else { text.trim_end() };
-            assert_eq!(e.trim_text_end(only_lines), want != text, "{text:?} {only_lines}");
+            let want = if only_lines {
+                text.trim_end_matches('\n')
+            } else {
+                text.trim_end()
+            };
+            assert_eq!(
+                e.trim_text_end(only_lines),
+                want != text,
+                "{text:?} {only_lines}"
+            );
             assert_eq!(e.text(), want, "{text:?} {only_lines}");
             let last = e.lines.len() - 1;
-            assert!(want == text || e.touched_since(v) == Some(Since { same: last, after: 0 }), "{text:?} {only_lines}: {:?}", e.touched_since(v));
+            assert!(
+                want == text
+                    || e.touched_since(v)
+                        == Some(Since {
+                            same: last,
+                            after: 0
+                        }),
+                "{text:?} {only_lines}: {:?}",
+                e.touched_since(v)
+            );
         }
     }
 }
@@ -254,13 +320,24 @@ fn a_save_takes_the_bytes_of_an_older_text() {
     e.type_str("x");
     let second = save(&mut e);
     e.type_str("y");
-    assert_eq!(save(&mut e).place(), first, "the bytes of the text before the last save");
+    assert_eq!(
+        save(&mut e).place(),
+        first,
+        "the bytes of the text before the last save"
+    );
     e.type_str("z");
     let fourth = save(&mut e);
-    assert_ne!(fourth.place(), second.place(), "a text that another part holds stays");
+    assert_ne!(
+        fourth.place(),
+        second.place(),
+        "a text that another part holds stays"
+    );
     assert_eq!((&*second, &*fourth), ("# A\n\nonex\n", "# A\n\nonexyz\n"));
     let (again, whole) = e.saved_text();
-    assert!(whole && again.place() == fourth.place() && again == fourth, "a save with no change shares the text of the last save");
+    assert!(
+        whole && again.place() == fourth.place() && again == fourth,
+        "a save with no change shares the text of the last save"
+    );
 }
 
 // BUDGET-1 (A6R-42): an editor of a document of `SPARE_FROM` bytes or more with no room for the text

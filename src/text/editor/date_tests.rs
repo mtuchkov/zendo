@@ -21,7 +21,16 @@ fn picked(text: &str, fmt: DateFormat) -> Editor {
 #[test]
 fn the_locale_gives_the_format() {
     let d = day(2026, 1, 5);
-    for (locale, text) in [("C", "2026-01-05"), ("", "2026-01-05"), ("en_US.UTF-8", "01/05/2026"), ("en_GB.UTF-8", "05/01/2026"), ("ru_RU.UTF-8", "05.01.2026"), ("de_DE", "05.01.2026"), ("ja_JP.UTF-8", "2026/01/05"), ("fr_FR.UTF-8", "05/01/2026")] {
+    for (locale, text) in [
+        ("C", "2026-01-05"),
+        ("", "2026-01-05"),
+        ("en_US.UTF-8", "01/05/2026"),
+        ("en_GB.UTF-8", "05/01/2026"),
+        ("ru_RU.UTF-8", "05.01.2026"),
+        ("de_DE", "05.01.2026"),
+        ("ja_JP.UTF-8", "2026/01/05"),
+        ("fr_FR.UTF-8", "05/01/2026"),
+    ] {
         assert_eq!(DateFormat::from_locale(locale).format(d), text, "{locale}");
     }
 }
@@ -56,14 +65,26 @@ fn the_keys_change_the_parts() {
     assert_eq!(e.selected_text().as_deref(), Some("11"));
     e.date_key(DateKey::Up);
     e.date_key(DateKey::Up);
-    assert_eq!(e.text(), "2028-01-18", "a month after December is January of the next year");
+    assert_eq!(
+        e.text(),
+        "2028-01-18",
+        "a month after December is January of the next year"
+    );
     e.date_key(DateKey::Right);
     e.date_key(DateKey::Down);
     assert_eq!(e.text(), "2028-01-17");
     let mut e = picked("//", DateFormat::from_locale("ru_RU"));
-    assert_eq!(e.selected_text().as_deref(), Some("18"), "the first part of the format");
+    assert_eq!(
+        e.selected_text().as_deref(),
+        Some("18"),
+        "the first part of the format"
+    );
     (0..13).for_each(|_| assert!(e.date_key(DateKey::Up)));
-    assert_eq!(e.text(), "01.12.2026", "a day after the end of the month is in the next month");
+    assert_eq!(
+        e.text(),
+        "01.12.2026",
+        "a day after the end of the month is in the next month"
+    );
 }
 
 // TEXT-17: left on the first part, right on the last part and enter leave the date selector.

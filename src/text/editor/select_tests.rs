@@ -52,8 +52,16 @@ fn bold_italic_underline_toggle() {
     let mut e = at("an owner.", 0, 8);
     e.anchor = Some((0, 2));
     e.wrap_marks("**", "**");
-    assert_eq!(e.text(), "an **owner**.", "the marks touch the word, not the space");
+    assert_eq!(
+        e.text(),
+        "an **owner**.",
+        "the marks touch the word, not the space"
+    );
     let mut e = at("end ", 0, 4);
     e.wrap_marks("*", "*");
-    assert_eq!((e.text().as_str(), e.col), ("end **", 5), "no word: both marks, the cursor between");
+    assert_eq!(
+        (e.text().as_str(), e.col),
+        ("end **", 5),
+        "no word: both marks, the cursor between"
+    );
 }

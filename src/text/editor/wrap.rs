@@ -11,7 +11,11 @@ fn continuation(line: &str) -> String {
         return format!("{lead}> ");
     }
     let digits = t.chars().take_while(char::is_ascii_digit).count();
-    let marker = ["- [ ] ", "- [x] ", "- ", "* ", "+ "].iter().find(|m| t.starts_with(**m)).map(|m| m.len()).or_else(|| (digits > 0 && t[digits..].starts_with(". ")).then_some(digits + 2));
+    let marker = ["- [ ] ", "- [x] ", "- ", "* ", "+ "]
+        .iter()
+        .find(|m| t.starts_with(**m))
+        .map(|m| m.len())
+        .or_else(|| (digits > 0 && t[digits..].starts_with(". ")).then_some(digits + 2));
     format!("{lead}{}", " ".repeat(marker.unwrap_or(0)))
 }
 
@@ -19,16 +23,29 @@ fn continuation(line: &str) -> String {
 fn starts_block(rest: &[char]) -> bool {
     let s: String = rest.iter().take(4).collect();
     let digits = s.chars().take_while(char::is_ascii_digit).count();
-    ["- ", "* ", "+ ", "#", ">", "|", "```"].iter().any(|m| s.starts_with(m)) || (digits > 0 && s[digits..].starts_with(". "))
+    ["- ", "* ", "+ ", "#", ">", "|", "```"]
+        .iter()
+        .any(|m| s.starts_with(m))
+        || (digits > 0 && s[digits..].starts_with(". "))
 }
 
 /// Lines that keep their length: headings, the lines of each form of table, code, front matter,
 /// HTML (NOTE-29, NOTE-47).
 fn keeps_length(lines: &[String], row: usize) -> bool {
     let t = lines[row].trim_start();
-    let fences = lines[..row].iter().filter(|l| l.trim_start().starts_with("```")).count();
-    let front = lines.first().is_some_and(|l| l.trim() == "---") && !lines[1..row.max(1)].iter().any(|l| l.trim() == "---");
-    t.starts_with('#') || t.starts_with('|') || t.starts_with("```") || t.starts_with('<') || fences % 2 == 1 || (front && row > 0) || markdown::table_line(lines, row)
+    let fences = lines[..row]
+        .iter()
+        .filter(|l| l.trim_start().starts_with("```"))
+        .count();
+    let front = lines.first().is_some_and(|l| l.trim() == "---")
+        && !lines[1..row.max(1)].iter().any(|l| l.trim() == "---");
+    t.starts_with('#')
+        || t.starts_with('|')
+        || t.starts_with("```")
+        || t.starts_with('<')
+        || fences % 2 == 1
+        || (front && row > 0)
+        || markdown::table_line(lines, row)
 }
 
 /// The char where the line breaks: the last space that keeps the line within the width.
@@ -51,12 +68,16 @@ impl Editor {
     pub fn hard_wrap(&mut self, width: usize) -> bool {
         let row = self.row;
         let line = self.lines[row].clone();
-        if unicode_width::UnicodeWidthStr::width(line.as_str()) <= width || keeps_length(&self.lines, row) {
+        if unicode_width::UnicodeWidthStr::width(line.as_str()) <= width
+            || keeps_length(&self.lines, row)
+        {
             return false;
         }
         let chars: Vec<char> = line.chars().collect();
         let prefix = continuation(&line);
-        let Some(b) = break_at(&chars, width, prefix.chars().count()) else { return false };
+        let Some(b) = break_at(&chars, width, prefix.chars().count()) else {
+            return false;
+        };
         let head: String = chars[..b].iter().collect::<String>().trim_end().to_string();
         let tail: String = chars[b + 1..].iter().collect();
         self.lines[row] = head;

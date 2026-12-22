@@ -5,8 +5,8 @@
 //! that holds its first byte: eight bytes for each block (64 KiB by default), whatever the length
 //! of the lines. The index says in which blocks the bytes of lines are; where a line starts and
 //! ends inside a block, only the text of the block says (`look`).
-use std::ops::Range;
 use std::mem;
+use std::ops::Range;
 
 /// The bytes of a block of the index by default.
 pub const BLOCK: u64 = 64 << 10;
@@ -35,7 +35,13 @@ impl Default for LineIndex {
 impl LineIndex {
     /// The index of an empty document, with blocks of `block` bytes (at least one).
     pub fn new(block: u64) -> Self {
-        Self { block: block.max(1), before: Vec::new(), newlines: 0, len: 0, open: false }
+        Self {
+            block: block.max(1),
+            before: Vec::new(),
+            newlines: 0,
+            len: 0,
+            open: false,
+        }
     }
 
     /// Adds the next bytes of the document. A chunk may end anywhere, also between `\r` and `\n`.
@@ -76,20 +82,27 @@ impl LineIndex {
         if lines.is_empty() || lines.end > self.lines() {
             return None;
         }
-        let start = self.newline_block(lines.start).map_or(0, |block| block * self.block);
-        let end = self.newline_block(lines.end).map_or(self.len, |block| ((block + 1) * self.block).min(self.len));
+        let start = self
+            .newline_block(lines.start)
+            .map_or(0, |block| block * self.block);
+        let end = self
+            .newline_block(lines.end)
+            .map_or(self.len, |block| ((block + 1) * self.block).min(self.len));
         Some(start..end)
     }
 
     /// The block that holds newline number `n`, counted from 1: the newline before line `n`.
     pub fn newline_block(&self, n: usize) -> Option<u64> {
         let n = n as u64;
-        (n > 0 && n <= self.newlines).then(|| self.before.partition_point(|&before| before < n) as u64 - 1)
+        (n > 0 && n <= self.newlines)
+            .then(|| self.before.partition_point(|&before| before < n) as u64 - 1)
     }
 
     /// The number of the line that holds the first byte of `block`: the newlines before it.
     pub fn line_at_block(&self, block: u64) -> Option<usize> {
-        self.before.get(usize::try_from(block).ok()?).map(|&before| before as usize)
+        self.before
+            .get(usize::try_from(block).ok()?)
+            .map(|&before| before as usize)
     }
 
     /// Gives back the room that the growth of the index left over, at the end of a scan.

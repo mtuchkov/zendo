@@ -6,23 +6,27 @@ mod fence;
 mod history;
 mod list;
 mod marks;
-mod wrap;
 mod motion;
 mod select;
 mod touched;
+mod wrap;
 
 pub use date::{DateFormat, DateKey, DatePick};
 pub use history::{History, SPARE_FROM, lines_joined};
+use std::ops::Range;
 pub use touched::Since;
 use unicode_width::UnicodeWidthChar;
-use std::ops::Range;
 
 /// A tab shows as this many spaces.
 pub const TAB_WIDTH: usize = 4;
 
 /// The columns of a char on the screen: a tab is TAB_WIDTH.
 pub fn char_width(c: char) -> usize {
-    if c == '\t' { TAB_WIDTH } else { c.width().unwrap_or(0) }
+    if c == '\t' {
+        TAB_WIDTH
+    } else {
+        c.width().unwrap_or(0)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -60,7 +64,12 @@ impl Editor {
         if lines.is_empty() {
             lines.push(String::new());
         }
-        Self { history: History::of_editor(text), touched: touched::Touched::new(lines.len()), lines, ..Default::default() }
+        Self {
+            history: History::of_editor(text),
+            touched: touched::Touched::new(lines.len()),
+            lines,
+            ..Default::default()
+        }
     }
 
     pub fn text(&self) -> String {
@@ -95,7 +104,11 @@ impl Editor {
     }
 
     fn byte(&self, row: usize, col: usize) -> usize {
-        self.lines[row].char_indices().nth(col).map(|(b, _)| b).unwrap_or(self.lines[row].len())
+        self.lines[row]
+            .char_indices()
+            .nth(col)
+            .map(|(b, _)| b)
+            .unwrap_or(self.lines[row].len())
     }
 
     /// A change of the text in the lines `lines` of the new text (DOC-7).
@@ -133,8 +146,18 @@ impl Editor {
     /// end taken away when `only_lines`: the lines before stay, with no copy, and the change names
     /// only the lines at the end (DOC-7, BUDGET-1). True when the text changed.
     pub fn trim_text_end(&mut self, only_lines: bool) -> bool {
-        let trimmed = |l: &str| if only_lines { l.len() } else { l.trim_end().len() };
-        let keep = self.lines.iter().rposition(|l| trimmed(l) > 0).map_or(1, |i| i + 1);
+        let trimmed = |l: &str| {
+            if only_lines {
+                l.len()
+            } else {
+                l.trim_end().len()
+            }
+        };
+        let keep = self
+            .lines
+            .iter()
+            .rposition(|l| trimmed(l) > 0)
+            .map_or(1, |i| i + 1);
         let end = trimmed(&self.lines[keep - 1]);
         if keep == self.lines.len() && end == self.lines[keep - 1].len() {
             return false;
@@ -149,19 +172,24 @@ impl Editor {
     /// and the change names that row, so that no caller names a wrong range (DOC-7, D21-1). False
     /// when there is no such row.
     pub fn set_line(&mut self, row: usize, text: String) -> bool {
-        let Some(line) = self.lines.get_mut(row) else { return false };
+        let Some(line) = self.lines.get_mut(row) else {
+            return false;
+        };
         *line = text;
         self.changed(row..row + 1);
         true
     }
-
 
     /// Soft-wrap every line into visual rows.
     pub fn segments(&self, width: usize) -> Vec<Seg> {
         let mut out = Vec::new();
         for (i, line) in self.lines.iter().enumerate() {
             for (start, end) in wrap_line(line, width) {
-                out.push(Seg { line: i, start, end });
+                out.push(Seg {
+                    line: i,
+                    start,
+                    end,
+                });
             }
         }
         out
@@ -172,7 +200,10 @@ impl Editor {
         let chars: Vec<char> = self.lines[self.row].chars().collect();
         let mut best = 0;
         for (i, s) in segs.iter().enumerate() {
-            if s.line == self.row && self.col >= s.start && (self.col < s.end || self.col == s.end && (s.end == chars.len())) {
+            if s.line == self.row
+                && self.col >= s.start
+                && (self.col < s.end || self.col == s.end && (s.end == chars.len()))
+            {
                 best = i;
                 break;
             }
@@ -181,7 +212,10 @@ impl Editor {
             }
         }
         let s = segs[best];
-        let x = chars[s.start..self.col.min(chars.len()).max(s.start)].iter().map(|c| char_width(*c)).sum();
+        let x = chars[s.start..self.col.min(chars.len()).max(s.start)]
+            .iter()
+            .map(|c| char_width(*c))
+            .sum();
         (best, x)
     }
 }
@@ -201,15 +235,20 @@ pub fn wrap_line(line: &str, width: usize) -> Vec<(usize, usize)> {
         let mut last_space = None;
         while end < chars.len() {
             let cw = char_width(chars[end]);
-            if w + cw > width { break }
-            if chars[end] == ' ' { last_space = Some(end) }
+            if w + cw > width {
+                break;
+            }
+            if chars[end] == ' ' {
+                last_space = Some(end)
+            }
             w += cw;
             end += 1;
         }
         if end < chars.len()
-            && let Some(sp) = last_space.filter(|sp| *sp > start) {
-                end = sp + 1;
-            }
+            && let Some(sp) = last_space.filter(|sp| *sp > start)
+        {
+            end = sp + 1;
+        }
         out.push((start, end));
         start = end;
     }

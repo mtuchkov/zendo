@@ -25,7 +25,10 @@ fn bullets_continue_and_end() {
 #[test]
 fn wrap_keeps_words() {
     let segs = wrap_line("one two three four", 9);
-    let parts: Vec<String> = segs.iter().map(|(a, b)| "one two three four".chars().skip(*a).take(b - a).collect()).collect();
+    let parts: Vec<String> = segs
+        .iter()
+        .map(|(a, b)| "one two three four".chars().skip(*a).take(b - a).collect())
+        .collect();
     assert_eq!(parts, vec!["one two ", "three ", "four"]);
 }
 
@@ -59,7 +62,10 @@ fn the_cursor_knows_the_first_and_the_last_visual_row() {
     assert!(e.on_edge(-1, 10) && !e.on_edge(1, 10));
     e.row = 1;
     e.col = 2;
-    assert!(!e.on_edge(-1, 10) && !e.on_edge(1, 10), "the first row of a wrapped line is not the last row");
+    assert!(
+        !e.on_edge(-1, 10) && !e.on_edge(1, 10),
+        "the first row of a wrapped line is not the last row"
+    );
     e.col = 24;
     assert!(e.on_edge(1, 10));
     assert!(Editor::new("").on_edge(-1, 10) && Editor::new("").on_edge(1, 10));

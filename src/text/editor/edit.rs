@@ -28,7 +28,13 @@ impl Editor {
 
     pub fn insert_str(&mut self, s: &str) {
         for c in s.replace("\r\n", "\n").replace('\r', "\n").chars() {
-            if c == '\n' { self.split_line(false) } else if c == '\t' { self.insert_str("    ") } else { self.insert(c) }
+            if c == '\n' {
+                self.split_line(false)
+            } else if c == '\t' {
+                self.insert_str("    ")
+            } else {
+                self.insert(c)
+            }
         }
     }
 
@@ -37,7 +43,8 @@ impl Editor {
     pub fn split_line(&mut self, continue_list: bool) {
         let b = self.byte(self.row, self.col);
         let mut prefix = String::new();
-        let item = list::marker(&self.lines[self.row]).filter(|(len, _)| continue_list && self.col >= *len);
+        let item = list::marker(&self.lines[self.row])
+            .filter(|(len, _)| continue_list && self.col >= *len);
         if let Some((len, next)) = item {
             if len == self.len(self.row) {
                 self.lines[self.row].clear();

@@ -1,12 +1,16 @@
 use super::Editor;
 use crate::text::loglet::Loglet;
-use crate::text::ot::Op;
 use crate::text::merge3;
+use crate::text::ot::Op;
 
 /// Type each char and commit after it, as the app does after each key.
 fn type_keys(e: &mut Editor, s: &str) {
     for c in s.chars() {
-        if c == '\n' { e.enter(true) } else { e.type_char(c) }
+        if c == '\n' {
+            e.enter(true)
+        } else {
+            e.type_char(c)
+        }
         e.commit();
     }
 }
@@ -147,7 +151,11 @@ fn an_external_change_is_appended() {
     assert_eq!(e.col, 24, "the cursor stays after the typed text");
     assert!(e.external_next());
     e.undo();
-    assert_eq!(e.text(), "note mine", "the unsaved text was never in the loglet");
+    assert_eq!(
+        e.text(),
+        "note mine",
+        "the unsaved text was never in the loglet"
+    );
     e.undo();
     assert_eq!(e.text(), "note");
 }
@@ -156,15 +164,24 @@ fn an_external_change_is_appended() {
 // saved merges by lines: each change stays whole, and the cursor stays in its line.
 #[test]
 fn an_external_change_around_the_unsaved_text_merges_by_lines() {
-    let base: String = (0..10).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n");
+    let base: String = (0..10)
+        .map(|i| format!("line {i}"))
+        .collect::<Vec<_>>()
+        .join("\n");
     let mut e = document(&base);
     e.flush((&base).into(), false);
     (e.row, e.col) = (5, 6);
     type_keys(&mut e, " mine");
-    let theirs = base.replace("line 1", "line 1 theirs").replace("line 8", "line 8 theirs");
+    let theirs = base
+        .replace("line 1", "line 1 theirs")
+        .replace("line 8", "line 8 theirs");
     assert!(e.external(&theirs));
     assert_eq!(e.text(), theirs.replace("line 5", "line 5 mine"));
-    assert_eq!((e.row, e.col), (5, 11), "the cursor stays after the typed text");
+    assert_eq!(
+        (e.row, e.col),
+        (5, 11),
+        "the cursor stays after the typed text"
+    );
 }
 
 // UNDO-13 (S74-16): two changes from outside around the line where the user types merge, and the
@@ -177,7 +194,10 @@ fn the_cursor_stays_after_two_changes_from_outside() {
     (e.row, e.col) = (2, 5);
     type_keys(&mut e, " MINE");
     assert!(e.external("# A\n\nfirst\n\nsecond\n\nthird theirs\n\nmore"));
-    assert_eq!(e.text(), "# A\n\nfirst MINE\n\nsecond\n\nthird theirs\n\nmore");
+    assert_eq!(
+        e.text(),
+        "# A\n\nfirst MINE\n\nsecond\n\nthird theirs\n\nmore"
+    );
     assert_eq!((e.row, e.col), (2, 10));
 }
 
@@ -191,14 +211,21 @@ fn the_cursor_stays_on_its_line_among_equal_lines_of_a_merge() {
     (e.row, e.col) = (1, 1);
     assert!(e.external("x\nx\na\nc"));
     assert_eq!(e.text(), "x\nx\na\nc");
-    assert_eq!((e.row, e.col), (2, 1), "the cursor stays at the end of its line");
+    assert_eq!(
+        (e.row, e.col),
+        (2, 1),
+        "the cursor stays at the end of its line"
+    );
 }
 
 // UNDO-13 (S74-25): a cursor at the start of a line that both sides keep, or on such an empty
 // line, stays on that line when the outside puts new lines right above it.
 #[test]
 fn the_cursor_at_the_start_of_a_kept_line_stays_on_it() {
-    for (cursor, theirs, after) in [((4, 0), "# A\n\nfirst\n\nnew\nsecond", (5, 0)), ((3, 0), "# A\n\nfirst\nnew\n\nsecond", (4, 0))] {
+    for (cursor, theirs, after) in [
+        ((4, 0), "# A\n\nfirst\n\nnew\nsecond", (5, 0)),
+        ((3, 0), "# A\n\nfirst\nnew\n\nsecond", (4, 0)),
+    ] {
         let base = "# A\n\nfirst\n\nsecond";
         let mut e = document(base);
         e.flush(base.into(), false);
@@ -219,9 +246,13 @@ fn the_cursor_at_the_start_of_a_kept_line_stays_on_it() {
 fn the_cursor_stays_on_its_line_among_equal_lines() {
     for n in 2..6usize {
         for mask in 0..(1 << n) {
-            let lines: Vec<&str> = (0..n).map(|i| if (mask >> i) & 1 == 1 { "a" } else { "" }).collect();
+            let lines: Vec<&str> = (0..n)
+                .map(|i| if (mask >> i) & 1 == 1 { "a" } else { "" })
+                .collect();
             let base = lines.join("\n");
-            for (r, k, change) in (0..n).flat_map(|r| (0..=n).flat_map(move |k| (0..5).map(move |c| (r, k, c)))) {
+            for (r, k, change) in
+                (0..n).flat_map(|r| (0..=n).flat_map(move |k| (0..5).map(move |c| (r, k, c))))
+            {
                 let mut theirs = lines.clone();
                 match change {
                     0 => theirs.insert(k, ""),
@@ -237,11 +268,24 @@ fn the_cursor_stays_on_its_line_among_equal_lines() {
                 (e.row, e.col) = (r, lines[r].chars().count());
                 type_keys(&mut e, " MINE");
                 let mine = e.text();
-                let Some(merged) = merge3::merge3(&base, &mine, &theirs) else { continue };
+                let Some(merged) = merge3::merge3(&base, &mine, &theirs) else {
+                    continue;
+                };
                 e.external(&theirs);
                 assert_eq!(e.text(), merged);
-                let row = e.text().split('\n').nth(e.row).unwrap_or_default().to_string();
-                assert!(row.ends_with(" MINE") && e.col == row.chars().count(), "{base:?} {theirs:?}: ({}, {}) in {:?}", e.row, e.col, e.text());
+                let row = e
+                    .text()
+                    .split('\n')
+                    .nth(e.row)
+                    .unwrap_or_default()
+                    .to_string();
+                assert!(
+                    row.ends_with(" MINE") && e.col == row.chars().count(),
+                    "{base:?} {theirs:?}: ({}, {}) in {:?}",
+                    e.row,
+                    e.col,
+                    e.text()
+                );
             }
         }
     }
@@ -314,7 +358,6 @@ fn take_starts_a_new_loglet_and_clear_keeps_it() {
     e.undo();
     assert_eq!(e.text(), "draft");
 }
-
 
 // UNDO-16: a new note has no file: undo of its first save empties it, and redo brings it back.
 #[test]

@@ -10,7 +10,14 @@ fn enter_at_end(text: &str) -> Editor {
 // TEXT-8: a bullet line starts the next bullet with the same indent and marker.
 #[test]
 fn bullets_go_on_with_their_marker() {
-    for (line, next) in [("- a", "- "), ("* a", "* "), ("+ a", "+ "), ("  - a", "  - "), ("- [ ] a", "- [ ] "), ("- [x] a", "- [ ] ")] {
+    for (line, next) in [
+        ("- a", "- "),
+        ("* a", "* "),
+        ("+ a", "+ "),
+        ("  - a", "  - "),
+        ("- [ ] a", "- [ ] "),
+        ("- [x] a", "- [ ] "),
+    ] {
         let e = enter_at_end(line);
         assert_eq!(e.lines[1], next, "{line:?}");
         assert_eq!(e.col, next.chars().count(), "{line:?}");
@@ -20,7 +27,15 @@ fn bullets_go_on_with_their_marker() {
 // TEXT-9: a numbered item starts the next number, from any number, with the same whitespace.
 #[test]
 fn numbered_items_count_on_from_any_number() {
-    for (line, next) in [("1. a", "2. "), ("9. a", "10. "), ("41. a", "42. "), ("  7. a", "  8. "), ("3.  a", "4.  "), ("5.\ta", "6.\t"), ("1) a", "2) ")] {
+    for (line, next) in [
+        ("1. a", "2. "),
+        ("9. a", "10. "),
+        ("41. a", "42. "),
+        ("  7. a", "  8. "),
+        ("3.  a", "4.  "),
+        ("5.\ta", "6.\t"),
+        ("1) a", "2) "),
+    ] {
         let e = enter_at_end(line);
         assert_eq!(e.lines[1], next, "{line:?}");
         assert_eq!(e.col, next.chars().count(), "{line:?}");

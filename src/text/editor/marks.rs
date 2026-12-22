@@ -22,11 +22,16 @@ impl Editor {
         let ((r1, _), (r2, c2)) = self.selection().unwrap_or(((self.row, 0), (self.row, 1)));
         // A selection that ends at the start of a line does not take that line.
         let r2 = if c2 == 0 && r2 > r1 { r2 - 1 } else { r2 };
-        let quoted = self.lines[r1..=r2].iter().all(|l| l.trim_start().starts_with('>'));
+        let quoted = self.lines[r1..=r2]
+            .iter()
+            .all(|l| l.trim_start().starts_with('>'));
         for line in &mut self.lines[r1..=r2] {
             let indent = line.len() - line.trim_start().len();
             if quoted {
-                let rest = line[indent + 1..].strip_prefix(' ').unwrap_or(&line[indent + 1..]).to_string();
+                let rest = line[indent + 1..]
+                    .strip_prefix(' ')
+                    .unwrap_or(&line[indent + 1..])
+                    .to_string();
                 line.replace_range(indent.., &rest);
             } else {
                 line.insert_str(indent, "> ");
