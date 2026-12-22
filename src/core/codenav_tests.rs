@@ -3,6 +3,7 @@
 //! has its test (COMP-8).
 use super::{Cmd, CodeNav, Msg, Out, Sub};
 use crate::core::lsp::{Looked, LspCmd, News, Run};
+use crate::core::nav;
 use crate::core::nav::hover::PAUSE;
 use crate::core::nav::occ::REST;
 use crate::core::shared::Focus;
@@ -424,4 +425,25 @@ fn the_calls_of_the_name_of_a_call_ask_the_next_level() {
         &spot(FILE),
     );
     assert_eq!(outs, [Out::NoLevel], "another name of the line");
+}
+
+// COMP-8, SKILL §11: navigation gives `Counts` and `Call` only to the answer and to the calls,
+// which the group sends itself; the same message from outside is a defect, not an out to drop.
+#[test]
+#[should_panic(expected = "only the group sends")]
+fn an_answer_of_navigation_from_outside_the_group_is_a_defect() {
+    let (mut code, t0) = ready();
+    code.update(Msg::Nav(nav::Msg::Answer), t0, &spot(FILE));
+}
+
+// NAV-33, SKILL §11: `Msg::Call` carries the calls of a name, and no other message of navigation.
+#[test]
+#[should_panic(expected = "the calls of a name")]
+fn a_call_with_another_message_of_navigation_is_a_defect() {
+    let (mut code, t0) = ready();
+    let call = Msg::Call {
+        call: nav::Msg::Follow,
+        kind: Kind::Callers,
+    };
+    code.update(call, t0, &spot(FILE));
 }

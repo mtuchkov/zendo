@@ -3,7 +3,6 @@ use super::{App, Commands, Focus, KeyCode, KeyEvent, Name, Pointed, Region, Targ
 use crate::core::app::PointerMsg;
 use crate::core::app::codenav::{Taken, code_msg};
 use crate::core::codenav::Msg;
-use crate::core::nav::{self, hover};
 use crate::core::app::{mouse, overlays};
 use crate::core::app::overlays::Overlay;
 use crate::core::app::target::Under;
@@ -25,15 +24,14 @@ fn pointed(kind: MouseEventKind, targets: &[Target]) -> Pointed {
     Pointed { kind, mods: KeyModifiers::NONE, under, moved: (0, 0) }
 }
 
-/// A message of the hover, through the code group, as the code group gives it after a request of
-/// a server.
-fn update(app: &mut App, msg: hover::Msg) -> Taken {
-    code_msg(app, &mut Commands::default(), Msg::Nav(nav::Msg::Hover(msg)))
+/// A message of the code group for the hover.
+fn update(app: &mut App, msg: Msg) -> Taken {
+    code_msg(app, &mut Commands::default(), msg)
 }
 
 /// The hover waits for something: a step would ask where the user is.
 fn step_asks_where(app: &mut App) -> bool {
-    update(app, hover::Msg::Step).locate
+    update(app, Msg::hover_step()).locate
 }
 
 /// An app whose hover shows for the cursor, or for the pointer.
@@ -41,8 +39,8 @@ fn showing(pointer: bool) -> App {
     let mut app = tests::app();
     let at = here(&app);
     let name = name_of("Store", 0, 0, 0, 0).unwrap();
-    update(&mut app, hover::Msg::Asked { name, pointer, at: at.clone() });
-    update(&mut app, hover::Msg::Answer(lay::lay("pub struct Store", "rs", 40), at));
+    update(&mut app, Msg::hover_asked(name, pointer, at.clone()));
+    update(&mut app, Msg::hovered(lay::lay("pub struct Store", "rs", 40), at));
     assert!(shown(&app).is_some());
     app
 }
@@ -82,8 +80,8 @@ fn the_wheel_scrolls_the_hover_or_closes_it() {
     let mut app = showing(false);
     let text: String = (0..20).map(|n| format!("line {n}\n\n")).collect();
     let at = here(&app);
-    update(&mut app, hover::Msg::Asked { name: name_of("Store", 0, 0, 0, 0).unwrap(), pointer: false, at: at.clone() });
-    update(&mut app, hover::Msg::Answer(lay::lay(&text, "rs", 40), at));
+    update(&mut app, Msg::hover_asked(name_of("Store", 0, 0, 0, 0).unwrap(), false, at.clone()));
+    update(&mut app, Msg::hovered(lay::lay(&text, "rs", 40), at));
     assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 3));
     assert_eq!(shown(&app).map(|h| h.scroll), Some(3));
     assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 100));
@@ -160,8 +158,8 @@ fn a_scroll_of_the_hover_ends_its_selection() {
     let mut app = showing(false);
     let text: String = (0..20).map(|n| format!("line {n}\n\n")).collect();
     let at = here(&app);
-    update(&mut app, hover::Msg::Asked { name: name_of("Store", 0, 0, 0, 0).unwrap(), pointer: false, at: at.clone() });
-    update(&mut app, hover::Msg::Answer(lay::lay(&text, "rs", 40), at));
+    update(&mut app, Msg::hover_asked(name_of("Store", 0, 0, 0, 0).unwrap(), false, at.clone()));
+    update(&mut app, Msg::hovered(lay::lay(&text, "rs", 40), at));
     app.pointer.update(PointerMsg::Press(Some(Selection::start(Region::Hover, Rect::new(0, 0, 30, 8), 1, 1))));
     assert!(wheel(&mut app, &mut cmds, &pointed(MouseEventKind::ScrollDown, &[Target::Hover]), false, 1));
     assert!(app.pointer.view(Default::default()).sel.is_none());

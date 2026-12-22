@@ -60,7 +60,10 @@ impl CodeNav {
                     to.outs.push(Out::Asked { indexing });
                 }
             }
-            Msg::News(news) => drop(self.servers(lsp::Msg::News(news, at), to)),
+            Msg::News(news) => {
+                let asked = self.servers(lsp::Msg::News(news, at), to);
+                debug_assert!(asked.is_none(), "news of the servers sends no request");
+            }
             Msg::Nav(msg) => self.nav_msg(msg, to),
             Msg::Ask { send, kind, name } => self.ask(send, nav::Msg::Ask(kind, name), to),
             Msg::Hover {
@@ -130,10 +133,15 @@ impl CodeNav {
     /// server (NAV-7, COMP-7).
     fn nav_msg(&mut self, msg: nav::Msg, to: &mut Route) {
         match self.nav.update(msg, to.here) {
-            nav::Out::Done
-            | nav::Out::Cancelled(false)
-            | nav::Out::Counts(_)
-            | nav::Out::Call(_) => {}
+            nav::Out::Done | nav::Out::Cancelled(false) => {}
+            // Only the answer of a request gives `Counts` and only the calls of a name give
+            // `Call`: the group sends both itself (`answered`, `call`), never through here.
+            nav::Out::Counts(_) | nav::Out::Call(_) => {
+                debug_assert!(
+                    false,
+                    "only the group sends the answer and the calls to navigation"
+                );
+            }
             nav::Out::Cancelled(true) => {
                 self.cancel(Want::Places, to);
                 to.outs.push(Out::Cancelled);
@@ -157,8 +165,9 @@ impl CodeNav {
     /// the calls, from the function of that call; on another name, the root asks about the name
     /// (NAV-33).
     fn call(&mut self, call: nav::Msg, kind: Kind, to: &mut Route) {
+        // `Msg::call` builds the one message of navigation that gives `Call` (NAV-33).
         let nav::Out::Call(landed) = self.nav.update(call, to.here) else {
-            return;
+            return debug_assert!(false, "`Msg::Call` carries the calls of a name");
         };
         let Some((name, item)) = landed else {
             return to.outs.push(Out::NoLevel);

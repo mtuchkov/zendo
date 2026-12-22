@@ -153,6 +153,13 @@ impl Msg {
         }
     }
 
+    /// The request of the hover of `name` went where the user is `at`, for the cursor or the
+    /// pointer: a test sets a hover up with it, with no server (NAV-12).
+    #[cfg(test)]
+    pub(crate) fn hover_asked(name: Name, pointer: bool, at: Here) -> Self {
+        hover_msg(hover::Msg::Asked { name, pointer, at })
+    }
+
     /// The pointer moved, onto the text of the note pane or onto the hover (NAV-11, BUDGET-1).
     pub fn moving(text: bool, over: bool) -> Self {
         hover_msg(hover::Msg::Moving { text, over })
