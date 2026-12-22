@@ -230,12 +230,11 @@ impl Index {
                 let place = (module.to_vec(), t.ident.to_string());
                 let mut paths = Paths::default();
                 paths.visit_type(&t.ty);
-                // A type parameter of the alias (`type W<T> = Vec<T>;`) names no type of the code.
-                let params: BTreeSet<String> = t
-                    .generics
-                    .type_params()
-                    .map(|p| p.ident.to_string())
-                    .collect();
+                // A type or constant parameter of the alias (`type W<T> = Box<T>;`,
+                // `type Q<const N: usize> = [C; N];`) names no item of the code.
+                let types = t.generics.type_params().map(|p| p.ident.to_string());
+                let consts = t.generics.const_params().map(|p| p.ident.to_string());
+                let params: BTreeSet<String> = types.chain(consts).collect();
                 let own = |path: &Vec<String>| matches!(&path[..], [one] if params.contains(one));
                 let types = paths
                     .0
@@ -244,8 +243,8 @@ impl Index {
                     .filter(|path| !own(path))
                     .collect();
                 self.alias_types.insert(place.clone(), types);
-                self.aliases
-                    .extend(inner_path(&t.ty).map(|path| (place, path)));
+                let inner = inner_path(&t.ty).filter(|path| !own(path));
+                self.aliases.extend(inner.map(|path| (place, path)));
             }
             _ => {}
         }

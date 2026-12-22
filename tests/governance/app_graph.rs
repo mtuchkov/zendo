@@ -825,8 +825,8 @@ fn a_glob_an_alias_and_a_type_below_name_the_declared_type() {
 }
 
 /// The edges `uses` of the fixture whose module `core::a` has the text `a`, beside the modules of
-/// the tests of the type aliases: the structs B, C, D, F, G::T and R::Row, the alias `e::T` of a
-/// tuple, and the alias `h::U` of a tuple that holds `e::T`.
+/// the tests of the type aliases: the structs B, C, D, F, g::T and r::Row, the constant k::N, the
+/// alias `e::T` of a tuple, and the alias `h::U` of a tuple that holds `e::T`.
 fn uses_with_aliases(a: &str) -> Vec<String> {
     let files = [
         ("core::a", a),
@@ -841,6 +841,7 @@ fn uses_with_aliases(a: &str) -> Vec<String> {
             "pub type U = (crate::core::e::T, crate::core::f::F);\n",
         ),
         ("core::r", "pub struct Row;\n"),
+        ("core::k", "pub const N: usize = 1;\n"),
     ];
     edges_of(&fixture(&files), EdgeKind::Uses)
 }
@@ -897,6 +898,20 @@ fn a_type_alias_names_no_other_type() {
         uses_with_aliases(parameter),
         ["core::a::fn → core::c::C"],
         "a type parameter of the alias"
+    );
+    let boxed = "use crate::core::r::Row;\npub type W<Row> = Box<Row>;\n\
+                 pub fn f() -> W<crate::core::c::C> { todo!() }\n";
+    assert_eq!(
+        uses_with_aliases(boxed),
+        ["core::a::fn → core::c::C"],
+        "a type parameter of the alias in a box"
+    );
+    let constant = "use crate::core::k::N;\npub type Q<const N: usize> = [crate::core::c::C; N];\n\
+                    pub fn f() -> Q<2> { todo!() }\n";
+    assert_eq!(
+        uses_with_aliases(constant),
+        ["core::a::fn → core::c::C"],
+        "a constant parameter of the alias"
     );
 }
 
