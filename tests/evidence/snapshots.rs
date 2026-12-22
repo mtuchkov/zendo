@@ -200,7 +200,8 @@ async fn fork_blink() {
 
 // EVID-27, EVID-28, EVID-30, ACT-11, ATTN-13, ASIDE-20: a question of a fork that the user does
 // not see blinks as the end of its turn does: the button `F6` of its parent, then the tab of the
-// fork, which shows `!`. The frames are those of `fork_blink`.
+// fork, which shows `!`. The steps are those of `fork_blink`; the frames add `!` on `F6` and on
+// the tab (ASIDE-20).
 #[tokio::test]
 async fn fork_question_blink() {
     let asked = |key| zendo_agent::Event::Question {

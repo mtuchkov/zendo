@@ -1,4 +1,4 @@
-use super::{board_ask, board_send};
+use super::{App, board_ask, board_held, board_send};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::side_chat::sides_msg;
@@ -95,14 +95,11 @@ fn a_board_message_waits_behind_the_first_question_of_a_fork() {
     assert!(asked[2].contains("rebase it"), "{asked:#?}");
 }
 
-// BOARD-10, ACT-11, ATTN-13, ASIDE-20: a task without a target of a fork asks the user in the chat
-// of the fork; the user does not see the fork, so the button of its parent blinks with no bell,
-// and the tab of the fork shows `!`.
-#[test]
-fn a_task_without_a_target_of_a_hidden_fork_blinks_its_parent() {
+/// The app with the chat on agent session 2, and the fork `0-0` of agent session 1 as a tab that
+/// does not show: the user does not see the fork; the fork.
+fn with_hidden_fork() -> (App, usize) {
     let mut app = tests::app();
     let fork = ids::fork(0, 0);
-    let key = side_chats::fork_key(fork);
     step::run(&mut app, |app, cmds| {
         chat::open_panel(app, cmds);
         let open = side_chats::Msg::OpenFork {
@@ -112,26 +109,77 @@ fn a_task_without_a_target_of_a_hidden_fork_blinks_its_parent() {
         };
         sides_msg(app, cmds, open);
         chat::switch_session(app, cmds, 1);
-        let m = board::Msg {
-            id: "m1".into(),
-            repo: "r".into(),
-            from: fork,
-            to: None,
-            kind: board::Kind::Task,
-            status: None,
-            in_reply_to: None,
-            reply_to: None,
-            text: "rebase it".into(),
-        };
-        board_ask(app, cmds, 1 << 40, &m);
     });
-    let waits = app.agent.threads().get(&key).and_then(|t| t.asking());
-    assert!(waits.is_some(), "the tab of the fork shows `!`");
-    assert_eq!(
-        app.attention.bells(),
-        0,
-        "a question of a fork rings nothing"
+    (app, fork)
+}
+
+/// A message of the board from `from` to `to`, a task with no target when `to` is none.
+fn task(from: usize, to: Option<usize>) -> board::Msg {
+    board::Msg {
+        id: "m1".into(),
+        repo: "r".into(),
+        from,
+        to: to.map(ids::inbox),
+        kind: board::Kind::Task,
+        status: None,
+        in_reply_to: None,
+        reply_to: None,
+        text: "rebase it".into(),
+    }
+}
+
+/// A question of the agent waits in the chat of `fork`: its tab shows `!` (ASIDE-20).
+fn fork_waits(app: &App, fork: usize) -> bool {
+    let key = side_chats::fork_key(fork);
+    let thread = app.agent.threads().get(&key);
+    thread.and_then(|t| t.asking()).is_some()
+}
+
+// BOARD-10, ACT-11, ATTN-13, ASIDE-20: a task without a target of a fork asks the user in the chat
+// of the fork; the user does not see the fork, so the button of its parent blinks, and the tab of
+// the fork shows `!`. No bell: the kept default of the open point of ADR 0046 (whether a question
+// of a fork rings), not a settled reading of ACT-11.
+#[test]
+fn a_task_without_a_target_of_a_hidden_fork_blinks_its_parent() {
+    let (mut app, fork) = with_hidden_fork();
+    step::run(&mut app, |app, cmds| {
+        board_ask(app, cmds, 1 << 40, &task(fork, None));
+    });
+    assert!(fork_waits(&app, fork), "the tab of the fork shows `!`");
+    assert_eq!(app.attention.bells(), 0, "the kept default: no bell");
+    assert!(
+        app.attention.fork_since(fork).is_some(),
+        "the fork blinks through its parent"
     );
+}
+
+// BOARD-2, ATTN-13, ASIDE-20: a message of the board to a fork that the user does not see blinks
+// the button of its parent, as a message to a session blinks its button; it calls with no bell,
+// as a question of a fork does (the kept default of the open point of ADR 0046). No question of
+// the agent waits, so the tab shows no `!`.
+#[test]
+fn a_board_message_to_a_hidden_fork_blinks_its_parent() {
+    let (mut app, fork) = with_hidden_fork();
+    step::run(&mut app, |app, cmds| {
+        board_send(app, cmds, fork, &[task(1, Some(fork))]);
+    });
+    assert!(!fork_waits(&app, fork), "no question of the agent waits");
+    assert_eq!(app.attention.bells(), 0, "the kept default: no bell");
+    assert!(
+        app.attention.fork_since(fork).is_some(),
+        "the fork blinks through its parent"
+    );
+}
+
+// BOARD-37, ATTN-13, ASIDE-20: the fuse holds the messages of a fork that the user does not see:
+// its chat tells it, and the button of its parent blinks with no bell (the kept default of the
+// open point of ADR 0046). No question of the agent waits, so the tab shows no `!`.
+#[test]
+fn a_held_delivery_to_a_hidden_fork_blinks_its_parent() {
+    let (mut app, fork) = with_hidden_fork();
+    step::run(&mut app, |app, cmds| board_held(app, cmds, fork));
+    assert!(!fork_waits(&app, fork), "no question of the agent waits");
+    assert_eq!(app.attention.bells(), 0, "the kept default: no bell");
     assert!(
         app.attention.fork_since(fork).is_some(),
         "the fork blinks through its parent"
