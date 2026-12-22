@@ -37,10 +37,11 @@ impl Sessions {
         self.cli(n).inspect(|c| c.want_ready(false));
         let (Some((text, run)), Some(c)) = (self.pending[n].take(), self.slots[n].as_ref()) else { return };
         let bracketed = c.with_screen(|s| s.bracketed_paste());
-        let mut bytes = terminal::paste(&text_shell::for_shell(&text, bracketed), bracketed);
+        let sent = text_shell::for_shell(&text, bracketed);
+        let mut bytes = terminal::paste(&sent, bracketed);
         if run {
             bytes.push(b'\r');
-            c.with_recorder(|r| r.run(&text));
+            c.with_recorder(|r| r.run(&text, &sent));
         }
         c.write(&bytes);
     }

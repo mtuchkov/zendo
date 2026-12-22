@@ -7,6 +7,7 @@
 
 mod messages;
 mod transcript;
+mod echo;
 mod output;
 mod pty;
 mod pty_io;

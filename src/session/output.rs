@@ -6,6 +6,7 @@ use std::{mem, str};
 use std::iter::Peekable;
 use std::str::Chars;
 
+use super::echo::echo_len;
 use crate::core::shared::session::output::Output;
 
 /// The lines of the output that a result keeps, from the end (TERM-32).
@@ -33,6 +34,9 @@ pub struct Recorder {
     late_exit: bool,
     phase: Phase,
     command: Vec<u8>,
+    /// The text that zendo put into the shell for its command: the block, or its joined form
+    /// without bracketed paste (TERM-78); empty for a command of the user.
+    sent: String,
     out: Vec<u8>,
     /// The start of a mark that the next bytes complete.
     carry: Vec<u8>,
@@ -73,23 +77,23 @@ impl Recorder {
     /// text after the B mark.
     pub fn enter(&mut self, line: &str) {
         let typed = plain(&self.command).trim().to_string();
-        self.start(line, if self.marks { typed } else { line.trim().to_string() });
+        self.start(line, if self.marks { typed } else { line.trim().to_string() }, "");
     }
 
-    /// zendo puts `command` into the shell and presses `enter` (TERM-1).
-    pub fn run(&mut self, command: &str) {
-        self.start(command, command.trim().to_string());
+    /// zendo puts `command` into the shell as `sent` and presses `enter` (TERM-1).
+    pub fn run(&mut self, command: &str, sent: &str) {
+        self.start(command, command.trim().to_string(), sent);
     }
 
     /// The output of `command` starts here; a C mark starts it again. With marks, an empty command
     /// line keeps the last result.
-    fn start(&mut self, line: &str, command: String) {
+    fn start(&mut self, line: &str, command: String, sent: &str) {
         self.entered = Some((line.trim().to_string(), Instant::now()));
         if self.marks && command.is_empty() {
             return;
         }
         (self.phase, self.command, self.out) = (Phase::Output, command.into_bytes(), Vec::new());
-        (self.c_now, self.late_exit) = (false, false);
+        (self.c_now, self.late_exit, self.sent) = (false, false, sent.trim().to_string());
     }
 
     /// The terminal is free and quiet again: the command ended (TERM-27). An empty command line
@@ -194,19 +198,9 @@ impl Recorder {
         let command = if typed.is_empty() { self.entered.as_ref().map(|(l, _)| l.clone()).unwrap_or_default() } else { typed };
         let text = plain(&self.out);
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-        // Without a C mark the output starts at enter, with the echo of the command.
+        // Without a C mark the output starts at enter, with the echo of the command (TERM-78).
         if !self.c_now {
-            let short = command.rsplit("$ ").next().unwrap_or(&command).trim().to_string();
-            // A command wider than the terminal: readline ends the full row with a space and a
-            // carriage return, so the echo line holds only the tail of the command.
-            let wrapped = wrapped_echo(&self.out);
-            let echo = |l: &str| {
-                let tail = l.trim();
-                !short.is_empty() && (l.trim_end().ends_with(&short) || (wrapped && !tail.is_empty() && short.ends_with(tail)))
-            };
-            if lines.first().is_some_and(|l| l.trim().is_empty() || echo(l)) {
-                lines.remove(0);
-            }
+            lines.drain(..echo_len((&command, &self.sent), &lines, &self.out));
         }
         // The free quiet terminal and a B mark end after the prompt; A and D come before it. A prompt
         // that ends with a carriage return (fish) leaves an empty last line: then no line is the prompt.
@@ -219,15 +213,6 @@ impl Recorder {
         let dropped = lines.len().saturating_sub(KEEP);
         Output { command, exit, text: lines[dropped..].join("\n"), dropped, done: end.is_some() }
     }
-}
-
-/// The first row of `out` holds a space and a bare carriage return, as readline writes at the wrap.
-/// An edge that #216 leaves open: output with no echo line whose first row holds ` \r` and ends
-/// with the end of the command (`x \rdone` of `printf done`) is taken for the tail of a wrapped
-/// echo, and its first line goes.
-fn wrapped_echo(out: &[u8]) -> bool {
-    let row = out.split(|b| *b == b'\n').next().unwrap_or_default();
-    row.windows(2).enumerate().any(|(i, w)| w == b" \r" && row.get(i + 2).is_some())
 }
 
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {

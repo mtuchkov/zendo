@@ -97,7 +97,7 @@ fn sh_prompt(code: i32) -> Vec<u8> {
 fn marks_without_c_start_the_output_at_enter() {
     let mut r = Recorder::default();
     r.feed(&sh_prompt(0));
-    r.run("echo hi; false");
+    r.run("echo hi; false", "echo hi; false");
     marks(&mut r, &[b"echo hi; false\r\nhi\r\n", &sh_prompt(1)]);
     let o = r.result().unwrap();
     assert_eq!((o.command.as_str(), o.exit, o.text.as_str(), o.done), ("echo hi; false", Some(1), "hi", true));
@@ -109,7 +109,7 @@ fn marks_without_c_start_the_output_at_enter() {
 fn marks_without_c_end_a_quiet_command_and_a_late_d_gives_the_exit_code() {
     let mut r = Recorder::default();
     r.feed(&sh_prompt(0));
-    r.run("while :; do :; done; echo first");
+    r.run("while :; do :; done; echo first", "while :; do :; done; echo first");
     let t0 = r.waits_since().expect("the command waits");
     let ms = |n| t0 + Duration::from_millis(n);
     r.feed(b"while :; do :; done; echo first\r\nfirst\r\n");
@@ -170,7 +170,7 @@ fn a_wrapped_command_leaves_no_tail_in_the_result() {
     let mut r = Recorder::default();
     let command = format!("echo {}", "a".repeat(60));
     r.feed(b"$ ");
-    r.run(&command);
+    r.run(&command, &command);
     r.feed(format!("{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ", &command[..40], &command[40..], "a".repeat(60)).as_bytes());
     r.free();
     let o = r.result().unwrap();
@@ -183,7 +183,7 @@ fn a_wrapped_command_leaves_no_tail_in_the_result() {
 fn an_output_equal_to_the_end_of_the_command_stays() {
     let mut r = Recorder::default();
     r.feed(b"$ ");
-    r.run("printf x");
+    r.run("printf x", "printf x");
     r.feed(b"x\r\n$ ");
     r.free();
     assert_eq!(r.result().unwrap().text, "x");
@@ -195,7 +195,7 @@ fn an_output_equal_to_the_end_of_the_command_stays() {
 fn a_progress_row_that_is_not_the_end_of_the_command_stays() {
     let mut r = Recorder::default();
     r.feed(b"$ ");
-    r.run("sleep 1");
+    r.run("sleep 1", "sleep 1");
     r.feed(b"50% \r100%\r\n$ ");
     r.free();
     assert_eq!(r.result().unwrap().text, "100%");
@@ -213,7 +213,7 @@ fn a_wrapped_command_over_three_rows_and_in_pieces() {
     pieces.push(&echo[cut[4]..]);
     let mut r = Recorder::default();
     r.feed(b"$ ");
-    r.run(&command);
+    r.run(&command, &command);
     // The result is read after each piece: a half-fed wrap runs and is not done; the whole wrap
     // gives the output only.
     pieces.iter().for_each(|p| {
@@ -230,7 +230,7 @@ fn a_wrapped_command_over_three_rows_and_in_pieces() {
 fn fish_without_marks_keeps_the_output() {
     let mut r = Recorder::default();
     r.feed(b"PROMPT> ");
-    r.run("echo rc=$HOME");
+    r.run("echo rc=$HOME", "echo rc=$HOME");
     r.feed(b"\x1b[K\r\x1b[39C\r\n\x1b[30m\x1b(B\x1b[m\x1b[?2004l\x1b]0;echo rc=$HOME /h/c/zendo\x07\x1b[30m\x1b(B\x1b[m\rrc=/tmp/fh\r\n");
     r.feed("\x1b[2m\u{23ce}\x1b(B\x1b[m      \r\u{23ce} \r\x1b[K\x1b[?2004h\x1b]0;/h/c/zendo\x07\x1b[30m\x1b(B\x1b[mPROMPT> \x1b[K\r\x1b[8C".as_bytes());
     r.free();
@@ -286,4 +286,102 @@ fn a_b_mark_in_the_output_ends_the_command() {
     marks(&mut r, &[b"\x1b]133;B\x07ls\r\n\x1b]133;C\x07a\r\n", b"$ \x1b]133;B\x07"]);
     let o = r.result().unwrap();
     assert_eq!((o.text.as_str(), o.exit, o.done), ("a", None, true));
+}
+
+/// Run `block` in a shell without marks as `sent`, feed the bytes of the shell after it, and end the
+/// command on the free terminal: the text of the result.
+fn block_result((block, sent): (&str, &str), bytes: &str) -> String {
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run(block, sent);
+    r.feed(bytes.as_bytes());
+    r.free();
+    r.result().unwrap().text
+}
+
+// TERM-27, TERM-78: a block of three lines with bracketed paste, in bash 5.2 without marks: bash
+// paints the pasted lines in reverse video, goes up and paints the block again after the prompt. The
+// bytes are a capture of bash 5.2.26 at 80 columns. The result keeps no line of the echo.
+#[test]
+fn a_block_of_three_lines_with_bracketed_paste_leaves_no_echo() {
+    let bytes = "\x1b[7mecho one\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\r\n\r\x1b[7mecho three\x1b[27m\x1b[A\x1b[A\r$ echo one\r\n\recho two\r\n\recho three\r\n\x1b[?2004l\rone\r\ntwo\r\nthree\r\n\x1b[?2004h$ ";
+    assert_eq!(block_result(("echo one\necho two\necho three", "echo one\necho two\necho three"), bytes), "one\ntwo\nthree");
+}
+
+// TERM-27, TERM-78: a block of two lines with bracketed paste whose first line wraps, in bash 5.2:
+// the first paint keeps only the tail of the wrapped line, the second paint the whole line. The
+// bytes are a capture of bash 5.2.26 at 40 columns.
+#[test]
+fn a_block_with_a_wrapped_line_with_bracketed_paste_leaves_no_echo() {
+    let (a7, a33, a40) = ("a".repeat(7), "a".repeat(33), "a".repeat(40));
+    let bytes = format!("\x1b[7mecho {a33}\x1b[27m\x1b[7ma\x1b[27m\r\x1b[7m{a7}\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\x1b[A\x1b[A\r$ echo {a40}\r\n\recho two\r\n\x1b[?2004l\r{a40}\r\ntwo\r\n\x1b[?2004h$ ");
+    let block = format!("echo {a40}\necho two");
+    assert_eq!(block_result((&block, &block), &bytes), format!("{a40}\ntwo"));
+}
+
+// TERM-27, TERM-78: a block of three lines with bracketed paste in zsh 5.9: zsh ends each row of
+// its echo with a carriage return, so each line of the echo is an empty line in the text. The bytes
+// are a capture of zsh 5.9 (`zsh -f`) at 80 columns.
+#[test]
+fn a_block_of_three_lines_in_zsh_leaves_no_empty_lines() {
+    let redraw = |s: &str| s.chars().map(|c| format!("\x1b[27m{c}")).collect::<String>();
+    let bytes = format!(
+        "\x1b[7mecho one\x1b[27m\r\r\n\x1b[7mecho two\x1b[27m\x1b[K\r\r\n\x1b[7mecho three\x1b[27m\x1b[K\x1b[A\x1b[A\x1b[8D{}\x1b[1B\r{}\x1b[1B\r{}\x1b[?2004l\r\r\none\r\ntwo\r\nthree\r\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m{}\r \r\r\x1b[0m\x1b[27m\x1b[24m\x1b[J$ \x1b[K\x1b[?2004h",
+        redraw("echo one"), redraw("echo two"), redraw("echo three"), " ".repeat(79)
+    );
+    assert_eq!(block_result(("echo one\necho two\necho three", "echo one\necho two\necho three"), &bytes), "one\ntwo\nthree");
+}
+
+// TERM-27, TERM-78: a block of three lines without bracketed paste: the shell gets the joined form
+// `a && b && c`, and the recorder holds the lines. The bytes are a capture of bash 5.2.26 for the
+// typed joined form.
+#[test]
+fn a_joined_block_of_three_lines_leaves_no_echo() {
+    let bytes = "echo one && echo two && echo three\r\n\x1b[?2004l\rone\r\ntwo\r\nthree\r\n\x1b[?2004h$ ";
+    assert_eq!(block_result(("echo one\necho two\necho three", "echo one && echo two && echo three"), bytes), "one\ntwo\nthree");
+}
+
+// TERM-27, TERM-78: a joined block of two lines that wraps: bash 5.2 writes the first character of
+// the next row and a bare carriage return, with no space before it, and paints the row again. The
+// bytes are a capture of bash 5.2.26 at 40 columns.
+#[test]
+fn a_wrapped_joined_block_leaves_no_echo() {
+    let (a7, a34, a40) = ("a".repeat(7), "a".repeat(34), "a".repeat(40));
+    let bytes = format!("echo {a34}\r{a7} && echo two\r\n\x1b[?2004l\r{a40}\r\ntwo\r\n\x1b[?2004h$ ");
+    let (block, sent) = (format!("echo {a40}\necho two"), format!("echo {a40} && echo two"));
+    assert_eq!(block_result((&block, &sent), &bytes), format!("{a40}\ntwo"));
+}
+
+// TERM-27, TERM-78: a line of output equal to the last line of the block, just after the echo,
+// stays: only the rows that the echo of bash 5.2 paints go. The bytes follow the capture of bash
+// 5.2.26 for a block of two lines.
+#[test]
+fn an_output_equal_to_a_line_of_the_block_stays() {
+    let bytes = "\x1b[7mecho 'echo b'\x1b[27m\r\n\r\x1b[7mecho b\x1b[27m\x1b[A\r$ echo 'echo b'\r\n\recho b\r\n\x1b[?2004l\recho b\r\nb\r\n\x1b[?2004h$ ";
+    assert_eq!(block_result(("echo 'echo b'\necho b", "echo 'echo b'\necho b"), bytes), "echo b\nb");
+}
+
+// TERM-26, TERM-78: `sh` with marks and no C mark gets the joined form of a block: the output starts
+// at enter, and the echo of the joined form goes. The bytes are built from the echo of a terminal in
+// cooked mode, as `dash` has no line editor.
+#[test]
+fn marks_without_c_leave_no_echo_of_a_block() {
+    let mut r = Recorder::default();
+    r.feed(&sh_prompt(0));
+    r.run("echo one\necho two", "echo one && echo two");
+    marks(&mut r, &[b"echo one && echo two\r\none\r\ntwo\r\n", &sh_prompt(0)]);
+    let o = r.result().unwrap();
+    assert_eq!((o.command.as_str(), o.exit, o.text.as_str()), ("echo one\necho two", Some(0), "one\ntwo"));
+}
+
+// TERM-26, TERM-78: with a C mark the output starts at C, and the echo of the block before it is not
+// read: nothing changes there.
+#[test]
+fn a_c_mark_leaves_the_output_of_a_block_as_it_is() {
+    let mut r = Recorder::default();
+    r.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07");
+    r.run("echo one\necho two", "echo one\necho two");
+    marks(&mut r, &[b"\x1b[7mecho one\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\x1b[A\r$ echo one\r\n\recho two\r\n", b"\x1b]133;C\x07one\r\ntwo\r\n\x1b]133;D;0\x07\x1b]133;A\x07$ "]);
+    let o = r.result().unwrap();
+    assert_eq!((o.exit, o.text.as_str()), (Some(0), "one\ntwo"));
 }
