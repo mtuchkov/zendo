@@ -6,13 +6,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
-use notify::{RecursiveMode, Watcher};
 use super::given_paths::Given;
 use crate::atomic;
 use notify::event::ModifyKind;
-use std::{fs, mem, thread};
+use notify::{RecursiveMode, Watcher};
 #[cfg(test)]
 use std::sync::Mutex;
+use std::{fs, mem, thread};
 
 /// A change wakes the look when its folder is quiet this long (S75-1, S75-5)...
 const QUIET: Duration = Duration::from_millis(100);
@@ -69,20 +69,41 @@ impl FolderWatch {
         if self.on.is_none() {
             self.watched.clear();
             self.given.clear();
-            self.on = self.start().map_err(|why| self.fail(format!("the folders of the documents ({why})"))).ok();
+            self.on = self
+                .start()
+                .map_err(|why| self.fail(format!("the folders of the documents ({why})")))
+                .ok();
         }
-        let Some((watcher, _)) = &mut self.on else { return };
-        let new: Vec<(usize, PathBuf)> = self.folders.iter().cloned().enumerate().filter(|(_, f)| !self.watched.contains(f) && f.is_dir()).collect();
+        let Some((watcher, _)) = &mut self.on else {
+            return;
+        };
+        let new: Vec<(usize, PathBuf)> = self
+            .folders
+            .iter()
+            .cloned()
+            .enumerate()
+            .filter(|(_, f)| !self.watched.contains(f) && f.is_dir())
+            .collect();
         for (at, folder) in new {
-            match refused(&folder).map_or_else(|| watcher.watch(&folder, RecursiveMode::NonRecursive), Err) {
+            match refused(&folder)
+                .map_or_else(|| watcher.watch(&folder, RecursiveMode::NonRecursive), Err)
+            {
                 Ok(()) => {
                     self.given.note(&folder);
                     self.watched.push(folder);
                 }
                 Err(why) => {
                     // The notes folder is the first one (`folders_of`).
-                    let what = if at == 0 { "the notes folder" } else { "the folder of the open document" };
-                    self.failure = self.failure.take().or(Some(format!("{what} {} ({})", folder.display(), reason(&why))));
+                    let what = if at == 0 {
+                        "the notes folder"
+                    } else {
+                        "the folder of the open document"
+                    };
+                    self.failure = self.failure.take().or(Some(format!(
+                        "{what} {} ({})",
+                        folder.display(),
+                        reason(&why)
+                    )));
                 }
             }
         }
@@ -93,7 +114,9 @@ impl FolderWatch {
         let folders = self.folders.clone();
         let given = self.given.clone();
         let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-            told_of(event, &folders, &given).into_iter().for_each(|told| drop(tell.send(told)));
+            told_of(event, &folders, &given)
+                .into_iter()
+                .for_each(|told| drop(tell.send(told)));
         });
         Ok((watcher.map_err(|why| why.to_string())?, told))
     }
@@ -145,23 +168,50 @@ impl FolderWatch {
         #[cfg(test)]
         {
             self.heard = woke.heard;
-            self.heard_paths = woke.all.into_iter().flat_map(|told| if let Told::Change { paths } = told { paths } else { Vec::new() }).collect();
+            self.heard_paths = woke
+                .all
+                .into_iter()
+                .flat_map(|told| {
+                    if let Told::Change { paths } = told {
+                        paths
+                    } else {
+                        Vec::new()
+                    }
+                })
+                .collect();
         }
     }
 }
 
 /// What an event of the watcher tells the look, with its paths in the form the user gave (#214): a
 /// folder that the user reached through a link is told by its real path on macOS.
-fn told_of(event: notify::Result<notify::Event>, folders: &[PathBuf], given: &Given) -> Option<Told> {
+fn told_of(
+    event: notify::Result<notify::Event>,
+    folders: &[PathBuf],
+    given: &Given,
+) -> Option<Told> {
     let event = event.map(|mut e| {
         e.paths = given.all(mem::take(&mut e.paths));
         e
     });
-    let went = |e: &&notify::Event| e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(ModifyKind::Name(_)));
-    let gone = event.as_ref().ok().filter(went).is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
+    let went = |e: &&notify::Event| {
+        e.kind.is_remove() || matches!(e.kind, notify::EventKind::Modify(ModifyKind::Name(_)))
+    };
+    let gone = event
+        .as_ref()
+        .ok()
+        .filter(went)
+        .is_some_and(|e| e.paths.iter().any(|p| folders.contains(p)));
     #[cfg(test)]
     let paths = event.as_ref().map(|e| e.paths.clone()).unwrap_or_default();
-    if gone { Some(Told::Gone) } else { changes(event).then_some(Told::Change { #[cfg(test)] paths }) }
+    if gone {
+        Some(Told::Gone)
+    } else {
+        changes(event).then_some(Told::Change {
+            #[cfg(test)]
+            paths,
+        })
+    }
 }
 
 /// The watcher ended: it has nothing more to tell.
@@ -203,13 +253,27 @@ struct Wake {
 /// Waits until a change, or `most`; none when no change came. The look waits until the folder is
 /// quiet, at most `CAP` after the first change (S75-1), and at least `GAP` after the last wake
 /// `woke` (S75-11).
-fn wake(heard: &mut impl Heard, most: Duration, woke: Option<Instant>) -> Result<Option<Wake>, Ended> {
-    let Some(first) = heard.next(heard.now() + most)? else { return Ok(None) };
+fn wake(
+    heard: &mut impl Heard,
+    most: Duration,
+    woke: Option<Instant>,
+) -> Result<Option<Wake>, Ended> {
+    let Some(first) = heard.next(heard.now() + most)? else {
+        return Ok(None);
+    };
     let start = heard.now();
-    let mut wake = Wake { all: vec![first], ended: false, at: start, #[cfg(test)] heard: vec![start] };
+    let mut wake = Wake {
+        all: vec![first],
+        ended: false,
+        at: start,
+        #[cfg(test)]
+        heard: vec![start],
+    };
     let end = start + CAP;
     while heard.now() < end {
-        let Ok(Some(more)) = heard.next((heard.now() + QUIET).min(end)) else { break };
+        let Ok(Some(more)) = heard.next((heard.now() + QUIET).min(end)) else {
+            break;
+        };
         #[cfg(test)]
         wake.heard.push(heard.now());
         wake.all.push(more);
@@ -258,7 +322,9 @@ fn reason(why: &notify::Error) -> String {
     match &why.kind {
         notify::ErrorKind::Io(error) => error.to_string(),
         notify::ErrorKind::Generic(text) => text.clone(),
-        notify::ErrorKind::MaxFilesWatch => "the system watches as many folders as it can".to_string(),
+        notify::ErrorKind::MaxFilesWatch => {
+            "the system watches as many folders as it can".to_string()
+        }
         other => format!("{other:?}"),
     }
 }
@@ -269,16 +335,30 @@ fn reason(why: &notify::Error) -> String {
 fn changes(event: notify::Result<notify::Event>) -> bool {
     use notify::event::{AccessKind, AccessMode, EventKind};
     let Ok(event) = event else { return true };
-    let temporary = |name: &str| name.starts_with('.') && name.ends_with(".tmp") && name.contains(".zendo-");
-    let shown = |path: &PathBuf| !atomic::is_backup(path) && !path.file_name().is_some_and(|name| temporary(&name.to_string_lossy()));
-    let counts = !event.kind.is_access() || event.kind == EventKind::Access(AccessKind::Close(AccessMode::Write));
+    let temporary =
+        |name: &str| name.starts_with('.') && name.ends_with(".tmp") && name.contains(".zendo-");
+    let shown = |path: &PathBuf| {
+        !atomic::is_backup(path)
+            && !path
+                .file_name()
+                .is_some_and(|name| temporary(&name.to_string_lossy()))
+    };
+    let counts = !event.kind.is_access()
+        || event.kind == EventKind::Access(AccessKind::Close(AccessMode::Write));
     counts && (event.need_rescan() || event.paths.is_empty() || event.paths.iter().any(shown))
 }
 
 /// The folders that the look of `notes` and the open document `open` watches.
 pub(super) fn folders_of(notes: &Path, open: Option<&Path>) -> Vec<PathBuf> {
     let mut folders = vec![notes.to_path_buf()];
-    let of_open = open.into_iter().flat_map(|open| [open.parent().map(Path::to_path_buf), fs::canonicalize(open).ok().and_then(|real| real.parent().map(Path::to_path_buf))]);
+    let of_open = open.into_iter().flat_map(|open| {
+        [
+            open.parent().map(Path::to_path_buf),
+            fs::canonicalize(open)
+                .ok()
+                .and_then(|real| real.parent().map(Path::to_path_buf)),
+        ]
+    });
     for folder in of_open.flatten() {
         if !folders.contains(&folder) {
             folders.push(folder);

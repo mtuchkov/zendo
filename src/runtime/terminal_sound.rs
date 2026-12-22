@@ -1,9 +1,9 @@
 //! The sound of a turn that ended (ATTN-1, ATTN-12): zendo plays it itself where it can, so that it
 //! does not depend on the bell setting of the terminal; elsewhere the terminal bell rings.
 
+use std::env::consts::OS;
 use std::process::{Command, Stdio};
 use std::{env, thread};
-use std::env::consts::OS;
 
 /// The program and the sound file of a player.
 pub(super) type Player = (&'static str, &'static str);
@@ -17,8 +17,15 @@ pub(super) fn player(os: &str, ssh: bool) -> Option<Player> {
 /// Start `player`, and do not wait for the end of the sound. False when there is no player, or it
 /// does not start: then the terminal bell rings.
 pub(super) fn play(player: Option<Player>) -> bool {
-    let Some((program, file)) = player else { return false };
-    let child = Command::new(program).arg(file).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    let Some((program, file)) = player else {
+        return false;
+    };
+    let child = Command::new(program)
+        .arg(file)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
     // A thread waits for the player, so that the process does not stay as a zombie.
     child.map(|mut c| thread::spawn(move || c.wait())).is_ok()
 }

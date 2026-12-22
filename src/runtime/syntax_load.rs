@@ -1,16 +1,16 @@
 //! The load of the syntaxes from the plugin folder: the files that the runtime reads, and the
 //! syntaxes that it builds from them and puts in (NOTE-21, SYNTAX-5, SYNTAX-9).
 
-use crate::text::highlight::Config;
 use super::syntax_watch::Stamp;
+use crate::setup::config;
+use crate::text::highlight::Config;
+use crate::text::syntaxes;
 use crate::text::syntaxes::{Engine, Syntaxes, build_from};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use syntect::parsing::SyntaxDefinition;
-use crate::setup::config;
-use crate::text::syntaxes;
-use std::fs;
 
 /// The loads of the syntaxes of the process.
 static PROCESS: Loader<'static> = Loader::new(&syntaxes::PROCESS);
@@ -36,9 +36,21 @@ pub fn plugin_dir() -> PathBuf {
 
 /// The plugin files of `dir` that load, with their paths, and the reason of each file that does not.
 pub(super) fn load_plugins(dir: &Path) -> (Vec<(PathBuf, SyntaxDefinition)>, Vec<String>) {
-    let mut paths: Vec<PathBuf> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax")).collect();
+    let mut paths: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "sublime-syntax"))
+        .collect();
     paths.sort();
-    let load = |p: &PathBuf| fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string()));
+    let load = |p: &PathBuf| {
+        fs::read_to_string(p)
+            .map_err(|e| e.to_string())
+            .and_then(|t| {
+                SyntaxDefinition::load_from_str(&t, true, None).map_err(|e| e.to_string())
+            })
+    };
     let (mut defs, mut problems) = (Vec::new(), Vec::new());
     for p in paths {
         match load(&p) {
@@ -76,7 +88,12 @@ pub(super) fn read_stamp(dir: &Path) -> Option<Stamp> {
 impl<'a> Loader<'a> {
     /// A loader into `syntaxes` that has loaded nothing.
     pub(crate) const fn new(syntaxes: &'a Syntaxes) -> Self {
-        Self { syntaxes, setup: Mutex::new(None), read: Mutex::new(None), loads: AtomicU64::new(0) }
+        Self {
+            syntaxes,
+            setup: Mutex::new(None),
+            read: Mutex::new(None),
+            loads: AtomicU64::new(0),
+        }
     }
 
     /// `init` into the syntaxes of the loader.
@@ -86,7 +103,12 @@ impl<'a> Loader<'a> {
 
     /// `init` with the load `load`: the first call takes the setup and loads while it holds it,
     /// and a later call waits for that load and loads nothing.
-    fn init_with(&self, cfg: Option<&Config>, dir: &Path, load: impl FnOnce(Option<&Config>, &Path)) {
+    fn init_with(
+        &self,
+        cfg: Option<&Config>,
+        dir: &Path,
+        load: impl FnOnce(Option<&Config>, &Path),
+    ) {
         let mut setup = self.setup.lock().unwrap();
         if setup.is_none() {
             *setup = Some(cfg.cloned());
@@ -115,7 +137,12 @@ impl<'a> Loader<'a> {
 
     /// The stamp of `dir` that the last load read, if it read that folder.
     pub(crate) fn read_stamp(&self, dir: &Path) -> Option<Stamp> {
-        self.read.lock().unwrap().as_ref().filter(|(_, read, _)| read == dir).map(|(_, _, stamp)| stamp.clone())
+        self.read
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|(_, read, _)| read == dir)
+            .map(|(_, _, stamp)| stamp.clone())
     }
 }
 

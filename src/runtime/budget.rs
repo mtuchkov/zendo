@@ -5,8 +5,8 @@
 //! such as the end of a write, adds only its `update`. The write of the frame is a measurement of
 //! its own (FRAME-5).
 use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
 use std::mem;
+use std::time::{Duration, Instant};
 #[cfg(test)]
 use std::{cell, fs};
 
@@ -76,9 +76,9 @@ fn stall_free(_: Edge) -> Option<Instant> {
 /// the other programs of the machine.
 #[cfg(test)]
 fn stall_free(edge: Edge) -> Option<Instant> {
-    WITHOUT_STALLS.with(|on| on.get()).then(|| {
-        LAST.with(|last| next(edge, last, &mut Instant::now, &mut stalled))
-    })
+    WITHOUT_STALLS
+        .with(|on| on.get())
+        .then(|| LAST.with(|last| next(edge, last, &mut Instant::now, &mut stalled)))
 }
 
 #[cfg(test)]
@@ -105,7 +105,12 @@ const TRIES: usize = 8;
 /// before `last`, the latest time of the thread, so it is not before its start or the end before
 /// it; a start is never lifted (TCK-3). So the span is never shorter than its work.
 #[cfg(test)]
-fn measured(edge: Edge, last: Option<Instant>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
+fn measured(
+    edge: Edge,
+    last: Option<Instant>,
+    clock: &mut impl FnMut() -> Instant,
+    wait: &mut impl FnMut() -> Duration,
+) -> Instant {
     let mut bounds = || {
         let (before, now, after) = (wait(), clock(), wait());
         (without(now, after), without(now, before))
@@ -127,7 +132,12 @@ fn measured(edge: Edge, last: Option<Instant>, clock: &mut impl FnMut() -> Insta
 /// The time of the edge `edge` (`measured`); `last` keeps the latest time of the thread, which a
 /// start before it does not move back.
 #[cfg(test)]
-fn next(edge: Edge, last: &cell::Cell<Option<Instant>>, clock: &mut impl FnMut() -> Instant, wait: &mut impl FnMut() -> Duration) -> Instant {
+fn next(
+    edge: Edge,
+    last: &cell::Cell<Option<Instant>>,
+    clock: &mut impl FnMut() -> Instant,
+    wait: &mut impl FnMut() -> Duration,
+) -> Instant {
     let time = measured(edge, last.get(), clock, wait);
     last.set(Some(last.get().map_or(time, |latest| latest.max(time))));
     time
@@ -150,7 +160,12 @@ pub(crate) fn stalled() -> Duration {
 /// nanoseconds, after the time on the CPU.
 #[cfg(test)]
 fn wait_of(text: &str) -> Duration {
-    Duration::from_nanos(text.split_whitespace().nth(1).and_then(|wait| wait.parse().ok()).unwrap_or(0))
+    Duration::from_nanos(
+        text.split_whitespace()
+            .nth(1)
+            .and_then(|wait| wait.parse().ok())
+            .unwrap_or(0),
+    )
 }
 
 /// A time in microseconds, for a record.
@@ -161,21 +176,39 @@ fn micros(time: Duration) -> u64 {
 impl Budget {
     /// The measurements with the budget `limit`: a test can make each cycle slow.
     pub fn with_limit(limit: Duration) -> Self {
-        Budget { limit, calls: BTreeMap::new(), start: None, since: Duration::ZERO, before: Duration::ZERO, second: None, records: 0, dropped: 0, most: RECORDS_A_SECOND }
+        Budget {
+            limit,
+            calls: BTreeMap::new(),
+            start: None,
+            since: Duration::ZERO,
+            before: Duration::ZERO,
+            second: None,
+            records: 0,
+            dropped: 0,
+            most: RECORDS_A_SECOND,
+        }
     }
 
     /// A budget of zero with no limit of the records: a test of the loop gets a record of each
     /// cycle and of each `update`.
     pub fn each_cycle() -> Self {
-        Budget { most: u32::MAX, ..Budget::with_limit(Duration::ZERO) }
+        Budget {
+            most: u32::MAX,
+            ..Budget::with_limit(Duration::ZERO)
+        }
     }
 
     /// The `update` of a message of the type `kind` ran from `from` to `to`. A call of half of the
     /// budget or more gets a record of its own (BUDGET-6).
-    pub fn updated(&mut self, kind: &'static str, (from, to): (Instant, Instant)) -> Option<serde_json::Value> {
+    pub fn updated(
+        &mut self,
+        kind: &'static str,
+        (from, to): (Instant, Instant),
+    ) -> Option<serde_json::Value> {
         let took = to.saturating_duration_since(from);
         let calls = self.calls.entry(kind).or_default();
-        (calls.count, calls.sum, calls.longest) = (calls.count + 1, calls.sum + took, calls.longest.max(took));
+        (calls.count, calls.sum, calls.longest) =
+            (calls.count + 1, calls.sum + took, calls.longest.max(took));
         self.start.get_or_insert(from);
         self.since += took;
         let record = (took >= self.limit / 2).then(|| serde_json::json!({ "kind": "slow_update", "message": kind, "micros": micros(took) }));
@@ -194,7 +227,10 @@ impl Budget {
     /// time. A cycle over the budget gets one record: its time, the time of the `view`, and for
     /// each type of message its count, the sum and the longest of its `update` times (BUDGET-3,
     /// BUDGET-5).
-    pub fn viewed(&mut self, (from, to): (Instant, Instant)) -> (Duration, Option<serde_json::Value>) {
+    pub fn viewed(
+        &mut self,
+        (from, to): (Instant, Instant),
+    ) -> (Duration, Option<serde_json::Value>) {
         let start = self.start.take().unwrap_or(from);
         let cycle = to.saturating_duration_since(start) + mem::take(&mut self.before);
         self.since = Duration::ZERO;
@@ -202,14 +238,25 @@ impl Budget {
         let messages: serde_json::Map<String, serde_json::Value> = calls.iter().map(|(kind, calls)| ((*kind).to_string(), serde_json::json!({ "count": calls.count, "micros": micros(calls.sum), "longest_micros": micros(calls.longest) }))).collect();
         let view = to.saturating_duration_since(from);
         let record = (cycle > self.limit).then(|| serde_json::json!({ "kind": "slow_cycle", "micros": micros(cycle), "view_micros": micros(view), "messages": messages }));
-        (cycle, record.and_then(|record| self.limited(record, to, true)))
+        (
+            cycle,
+            record.and_then(|record| self.limited(record, to, true)),
+        )
     }
 
     /// At most `RECORDS_A_SECOND` records in a second; the next record after the limit counts the
     /// ones that it dropped (S81-18). The record of a slow cycle, which BUDGET-3 asks for, is never
     /// dropped: the records of slow updates give way (S81-90).
-    fn limited(&mut self, mut record: serde_json::Value, now: Instant, kept: bool) -> Option<serde_json::Value> {
-        if self.second.is_none_or(|second| now.saturating_duration_since(second) >= Duration::from_secs(1)) {
+    fn limited(
+        &mut self,
+        mut record: serde_json::Value,
+        now: Instant,
+        kept: bool,
+    ) -> Option<serde_json::Value> {
+        if self
+            .second
+            .is_none_or(|second| now.saturating_duration_since(second) >= Duration::from_secs(1))
+        {
             (self.second, self.records) = (Some(now), 0);
         }
         if self.records >= self.most && !kept {

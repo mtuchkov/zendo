@@ -1,17 +1,25 @@
 //! The frame writer with test terminals, one that blocks its writes.
-use super::{Arc, Backend, Buffer, Condvar, Duration, Frame, Given, Hold, Instant, Mutex, Position, Slot, Terminal, Write, Writer};
+use super::{
+    Arc, Backend, Buffer, Condvar, Duration, Frame, Given, Hold, Instant, Mutex, Position, Slot,
+    Terminal, Write, Writer,
+};
+use crate::testing::waits::{WITHIN, wait_until};
 use ratatui::backend::{ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
 use ratatui::layout::{Rect, Size};
-use crate::testing::waits::{WITHIN, wait_until};
-use std::sync::mpsc;
-use std::{io, mem, panic, thread};
 use std::io::ErrorKind;
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+use std::{io, mem, panic, thread};
 
 fn frame(number: u64, shows: u64) -> Frame {
-    Frame { number, buffer: Buffer::empty(Rect::new(0, 0, 1, 1)), cursor: None, shows }
+    Frame {
+        number,
+        buffer: Buffer::empty(Rect::new(0, 0, 1, 1)),
+        cursor: None,
+        shows,
+    }
 }
 
 #[test]
@@ -41,12 +49,19 @@ struct Gated {
 impl Backend for Gated {
     type Error = <TestBackend as Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        content: I,
+    ) -> Result<(), Self::Error> {
         let (lock, changed) = &*self.gate;
         let mut state = lock.lock().unwrap();
         state.0 = true;
         changed.notify_all();
-        drop(changed.wait_timeout_while(state, WITHIN * 2, |(_, open)| !*open).unwrap());
+        drop(
+            changed
+                .wait_timeout_while(state, WITHIN * 2, |(_, open)| !*open)
+                .unwrap(),
+        );
         self.inner.draw(content)
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
@@ -74,7 +89,9 @@ impl Backend for Gated {
         self.inner.window_size()
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
-        let line: String = (0..self.inner.buffer().area.width).map(|x| self.inner.buffer()[(x, 0)].symbol().to_string()).collect();
+        let line: String = (0..self.inner.buffer().area.width)
+            .map(|x| self.inner.buffer()[(x, 0)].symbol().to_string())
+            .collect();
         self.got.lock().unwrap().push(line);
         self.inner.flush()
     }
@@ -91,12 +108,27 @@ fn the_writer_writes_only_the_newest_frame() {
     // does not wait for the terminal (FRAME-1).
     let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
     let got = Arc::new(Mutex::new(Vec::new()));
-    let backend = Gated { inner: TestBackend::new(2, 1), gate: Arc::clone(&gate), got: Arc::clone(&got) };
+    let backend = Gated {
+        inner: TestBackend::new(2, 1),
+        gate: Arc::clone(&gate),
+        got: Arc::clone(&got),
+    };
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        io::sink(),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send(w.number);
+        },
+    );
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
-    drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
+    drop(
+        changed
+            .wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked)
+            .unwrap(),
+    );
     // The shows return while the terminal holds frame 1, which the test lets go only after them:
     // the loop does not wait for the terminal.
     for text in ["f2", "f3", "f4"] {
@@ -106,7 +138,11 @@ fn the_writer_writes_only_the_newest_frame() {
     changed.notify_all();
     writer.finish();
     assert_eq!(*got.lock().unwrap(), ["f1", "f4"]);
-    assert_eq!(told.try_iter().collect::<Vec<_>>(), [1, 4], "the writer tells the number of each frame that it wrote");
+    assert_eq!(
+        told.try_iter().collect::<Vec<_>>(),
+        [1, 4],
+        "the writer tells the number of each frame that it wrote"
+    );
 }
 
 #[test]
@@ -125,13 +161,29 @@ fn the_writer_draws_the_frame_and_the_bytes_of_the_loop() {
         }
     }
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(TestBackend::new(4, 2)).unwrap(), Out(bytes_in), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w); });
-    writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 1);
+    let mut writer = Writer::spawn(
+        Terminal::new(TestBackend::new(4, 2)).unwrap(),
+        Out(bytes_in),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send(w);
+        },
+    );
+    writer.show(
+        Buffer::with_lines(["abcd", "efgh"]),
+        Some(Position::new(1, 1)),
+        1,
+    );
     let first = told.recv_timeout(WITHIN).expect("the first frame");
     assert_eq!((first.number, first.shows), (1, 1));
     writer.bytes().write_all(b"\x07").unwrap();
     writer.show(Buffer::with_lines(["xy"]), None, 1);
-    assert_eq!(bytes_out.recv_timeout(WITHIN).expect("the bytes of the loop"), b"\x07");
+    assert_eq!(
+        bytes_out
+            .recv_timeout(WITHIN)
+            .expect("the bytes of the loop"),
+        b"\x07"
+    );
     assert!(!writer.gone());
     writer.finish();
 }
@@ -143,10 +195,21 @@ fn a_terminal_given_back_gets_no_frame() {
     let given = Given::default();
     let got = Arc::new(Mutex::new(Vec::new()));
     let gate = Arc::new((Mutex::new((false, true)), Condvar::new()));
-    let backend = Gated { inner: TestBackend::new(2, 1), gate, got: Arc::clone(&got) };
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), io::sink(), (Arc::clone(&given), Hold::EachFrame), |_| {});
+    let backend = Gated {
+        inner: TestBackend::new(2, 1),
+        gate,
+        got: Arc::clone(&got),
+    };
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        io::sink(),
+        (Arc::clone(&given), Hold::EachFrame),
+        |_| {},
+    );
     writer.show(lines("f1"), None, 1);
-    wait_until("the terminal gets frame 1", || !got.lock().unwrap().is_empty());
+    wait_until("the terminal gets frame 1", || {
+        !got.lock().unwrap().is_empty()
+    });
     drop(given.give_back(Duration::from_secs(1)));
     writer.show(lines("f2"), None, 2);
     writer.finish();
@@ -158,11 +221,24 @@ fn a_panic_does_not_wait_for_a_terminal_that_blocks() {
     // FAIL-8: the loop panics while the terminal holds a write; the end of the writer at the
     // panic does not wait for the terminal, so the restore and the exit go on.
     let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
-    let backend = Gated { inner: TestBackend::new(2, 1), gate: Arc::clone(&gate), got: Arc::default() };
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), io::sink(), (Given::default(), Hold::EachFrame), |_| {});
+    let backend = Gated {
+        inner: TestBackend::new(2, 1),
+        gate: Arc::clone(&gate),
+        got: Arc::default(),
+    };
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        io::sink(),
+        (Given::default(), Hold::EachFrame),
+        |_| {},
+    );
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
-    drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
+    drop(
+        changed
+            .wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked)
+            .unwrap(),
+    );
     let (ended, end) = mpsc::channel();
     thread::spawn(move || {
         let _ = panic::catch_unwind(AssertUnwindSafe(move || {
@@ -174,7 +250,10 @@ fn a_panic_does_not_wait_for_a_terminal_that_blocks() {
     let waited = end.recv_timeout(WITHIN);
     lock.lock().unwrap().1 = true;
     changed.notify_all();
-    assert!(waited.is_ok(), "the end of the writer at a panic waits for nothing");
+    assert!(
+        waited.is_ok(),
+        "the end of the writer at a panic waits for nothing"
+    );
 }
 
 /// What a terminal of the test got: for each flush, the cells drawn since the last one, the first
@@ -195,7 +274,10 @@ struct Recorder {
 impl Backend for Recorder {
     type Error = <TestBackend as Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        content: I,
+    ) -> Result<(), Self::Error> {
         let cells: Vec<(u16, u16, &Cell)> = content.collect();
         self.drawn += cells.len();
         self.inner.draw(cells.into_iter())
@@ -226,8 +308,13 @@ impl Backend for Recorder {
         self.inner.window_size()
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
-        let line: String = (0..4).map(|x| self.inner.buffer()[(x, 0)].symbol().to_string()).collect();
-        let cursor = self.inner.cursor_visible().then(|| self.inner.cursor_position());
+        let line: String = (0..4)
+            .map(|x| self.inner.buffer()[(x, 0)].symbol().to_string())
+            .collect();
+        let cursor = self
+            .inner
+            .cursor_visible()
+            .then(|| self.inner.cursor_position());
         let mut got = self.got.lock().unwrap();
         got.flushes.push((mem::take(&mut self.drawn), line, cursor));
         got.order.push("frame");
@@ -254,28 +341,72 @@ fn the_terminal_gets_the_cells_and_the_cursor_of_each_frame() {
     // bytes of the loop; a frame of another size leaves it as it was, and the writer does not
     // report it (FRAME-7, S81-4); an equal frame sends no cell, only the difference.
     let got = Arc::new(Mutex::new(Got::default()));
-    let backend = Recorder { inner: TestBackend::new(4, 2), drawn: 0, got: Arc::clone(&got) };
+    let backend = Recorder {
+        inner: TestBackend::new(4, 2),
+        drawn: 0,
+        got: Arc::clone(&got),
+    };
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), Order(Arc::clone(&got)), (Given::default(), Hold::EachFrame), move |w| {
-        let _ = tell.send(w.number);
-    });
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        Order(Arc::clone(&got)),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send(w.number);
+        },
+    );
     let wait = |number: u64| assert_eq!(told.recv_timeout(WITHIN).ok(), Some(number));
-    writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 1);
+    writer.show(
+        Buffer::with_lines(["abcd", "efgh"]),
+        Some(Position::new(1, 1)),
+        1,
+    );
     writer.bytes().write_all(b"\x07").unwrap();
     wait(1);
     // S81-4: the frame of another size is skipped, and it is not reported as written.
     writer.show(Buffer::with_lines(["xy"]), None, 2);
-    wait_until("the writer takes the frame of another size", || writer.slot.lock().frame.is_none());
-    let (_, replaced) = writer.show(Buffer::with_lines(["abcd", "efgh"]), Some(Position::new(1, 1)), 2);
-    assert!(!replaced, "the writer took the frame of another size before the next one");
+    wait_until("the writer takes the frame of another size", || {
+        writer.slot.lock().frame.is_none()
+    });
+    let (_, replaced) = writer.show(
+        Buffer::with_lines(["abcd", "efgh"]),
+        Some(Position::new(1, 1)),
+        2,
+    );
+    assert!(
+        !replaced,
+        "the writer took the frame of another size before the next one"
+    );
     wait(3);
     writer.finish();
     let got = got.lock().unwrap();
-    assert_eq!(got.flushes.first(), Some(&(8, "abcd".to_string(), Some(Position::new(1, 1)))), "the cells and the cursor of the frame");
-    assert_eq!(got.flushes.len(), 2, "the frame of another size is not written: {:?}", got.flushes);
-    assert_eq!(got.flushes[1].0, 0, "an equal frame sends no cell: {:?}", got.flushes);
-    let order: Vec<&str> = got.order.iter().copied().filter(|call| *call != "show").collect();
-    assert_eq!(order[..2], ["frame", "bytes"], "the bytes come after the frame");
+    assert_eq!(
+        got.flushes.first(),
+        Some(&(8, "abcd".to_string(), Some(Position::new(1, 1)))),
+        "the cells and the cursor of the frame"
+    );
+    assert_eq!(
+        got.flushes.len(),
+        2,
+        "the frame of another size is not written: {:?}",
+        got.flushes
+    );
+    assert_eq!(
+        got.flushes[1].0, 0,
+        "an equal frame sends no cell: {:?}",
+        got.flushes
+    );
+    let order: Vec<&str> = got
+        .order
+        .iter()
+        .copied()
+        .filter(|call| *call != "show")
+        .collect();
+    assert_eq!(
+        order[..2],
+        ["frame", "bytes"],
+        "the bytes come after the frame"
+    );
 }
 
 /// A terminal whose writes fail with an error of the kind `kind`; it counts the writes that it
@@ -289,7 +420,10 @@ struct Fails {
 impl Backend for Fails {
     type Error = io::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, _content: I) -> io::Result<()> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        _content: I,
+    ) -> io::Result<()> {
         self.tried.fetch_add(1, Ordering::SeqCst);
         Err(self.kind.into())
     }
@@ -327,8 +461,20 @@ impl Backend for Fails {
 fn failing(kind: ErrorKind) -> (Writer, mpsc::Receiver<u64>, Arc<AtomicUsize>) {
     let (tell, told) = mpsc::channel();
     let tried = Arc::default();
-    let terminal = Terminal::new(Fails { inner: TestBackend::new(2, 1), kind, tried: Arc::clone(&tried) }).unwrap();
-    let mut writer = Writer::spawn(terminal, io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
+    let terminal = Terminal::new(Fails {
+        inner: TestBackend::new(2, 1),
+        kind,
+        tried: Arc::clone(&tried),
+    })
+    .unwrap();
+    let mut writer = Writer::spawn(
+        terminal,
+        io::sink(),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send(w.number);
+        },
+    );
     writer.show(lines("f1"), None, 1);
     (writer, told, tried)
 }
@@ -339,13 +485,26 @@ fn a_terminal_that_fails_ends_the_writer() {
     // gone and takes the way out; an interrupted write is no failure: the next frame tries again.
     let (broken, told, _) = failing(ErrorKind::BrokenPipe);
     wait_until("a closed terminal ends the writer", || broken.gone());
-    assert!(told.try_recv().is_err(), "a frame that failed is not written");
+    assert!(
+        told.try_recv().is_err(),
+        "a frame that failed is not written"
+    );
     let (mut interrupted, told, tried) = failing(ErrorKind::Interrupted);
-    wait_until("the terminal gets the write of frame 1", || tried.load(Ordering::SeqCst) >= 1);
+    wait_until("the terminal gets the write of frame 1", || {
+        tried.load(Ordering::SeqCst) >= 1
+    });
     interrupted.show(lines("f2"), None, 2);
-    wait_until("the writer tries again with frame 2", || tried.load(Ordering::SeqCst) >= 2);
-    assert!(!interrupted.gone(), "an interrupted write does not end the writer");
-    assert!(told.try_recv().is_err(), "a frame that was interrupted is not written");
+    wait_until("the writer tries again with frame 2", || {
+        tried.load(Ordering::SeqCst) >= 2
+    });
+    assert!(
+        !interrupted.gone(),
+        "an interrupted write does not end the writer"
+    );
+    assert!(
+        told.try_recv().is_err(),
+        "a frame that was interrupted is not written"
+    );
 }
 
 #[test]
@@ -354,11 +513,24 @@ fn the_end_of_the_writer_names_the_write_that_still_runs() {
     // waits, or names the write that still runs and how long it ran, and the end of the program
     // does not wait for it.
     let gate = Arc::new((Mutex::new((false, false)), Condvar::new()));
-    let backend = Gated { inner: TestBackend::new(2, 1), gate: Arc::clone(&gate), got: Arc::default() };
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), io::sink(), (Given::default(), Hold::EachFrame), |_| {});
+    let backend = Gated {
+        inner: TestBackend::new(2, 1),
+        gate: Arc::clone(&gate),
+        got: Arc::default(),
+    };
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        io::sink(),
+        (Given::default(), Hold::EachFrame),
+        |_| {},
+    );
     writer.show(lines("f1"), None, 1);
     let (lock, changed) = &*gate;
-    drop(changed.wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked).unwrap());
+    drop(
+        changed
+            .wait_while(lock.lock().unwrap(), |(blocked, _)| !*blocked)
+            .unwrap(),
+    );
     let (ended, end) = mpsc::channel();
     thread::spawn(move || {
         let running = writer.finish_within(Duration::from_millis(50));
@@ -370,12 +542,26 @@ fn the_end_of_the_writer_names_the_write_that_still_runs() {
     changed.notify_all();
     let running = running.expect("the end does not wait for the terminal");
     // The write began before the end, which waited 50 ms for it: it ran at least that long.
-    assert!(running.is_some_and(|(number, took)| number == 1 && took >= Duration::from_millis(50)), "{running:?}");
+    assert!(
+        running.is_some_and(|(number, took)| number == 1 && took >= Duration::from_millis(50)),
+        "{running:?}"
+    );
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(TestBackend::new(2, 1)).unwrap(), io::sink(), (Given::default(), Hold::EachFrame), move |w| { let _ = tell.send(w.number); });
+    let mut writer = Writer::spawn(
+        Terminal::new(TestBackend::new(2, 1)).unwrap(),
+        io::sink(),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send(w.number);
+        },
+    );
     writer.show(lines("f1"), None, 1);
     assert_eq!(writer.finish_within(WITHIN), None, "no write runs");
-    assert_eq!(told.try_iter().collect::<Vec<_>>(), [1], "the frame that waited is written");
+    assert_eq!(
+        told.try_iter().collect::<Vec<_>>(),
+        [1],
+        "the frame that waited is written"
+    );
 }
 
 /// The calls that a terminal of 4 by 2 got from a writer that wrote one frame with a hidden
@@ -383,11 +569,20 @@ fn the_end_of_the_writer_names_the_write_that_still_runs() {
 fn ended(back: bool) -> Vec<&'static str> {
     let given = Given::default();
     let got = Arc::new(Mutex::new(Got::default()));
-    let backend = Recorder { inner: TestBackend::new(4, 2), drawn: 0, got: Arc::clone(&got) };
+    let backend = Recorder {
+        inner: TestBackend::new(4, 2),
+        drawn: 0,
+        got: Arc::clone(&got),
+    };
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), io::sink(), (Arc::clone(&given), Hold::EachFrame), move |w| {
-        let _ = tell.send(w.number);
-    });
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        io::sink(),
+        (Arc::clone(&given), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send(w.number);
+        },
+    );
     writer.show(Buffer::with_lines(["abcd", "efgh"]), None, 1);
     assert_eq!(told.recv_timeout(WITHIN).ok(), Some(1));
     if back {
@@ -401,7 +596,11 @@ fn ended(back: bool) -> Vec<&'static str> {
 fn the_end_of_a_writer_whose_terminal_went_back_writes_nothing() {
     // FAIL-8 (S81-9): the end of the terminal shows a hidden cursor; once the terminal went back
     // to the shell, the end of the writer writes nothing, and the way back shows the cursor.
-    assert_eq!(ended(false).last(), Some(&"show"), "the end of the terminal shows the cursor");
+    assert_eq!(
+        ended(false).last(),
+        Some(&"show"),
+        "the end of the terminal shows the cursor"
+    );
     assert!(!ended(true).contains(&"show"), "nothing after the way back");
 }
 
@@ -422,7 +621,10 @@ struct Timed {
 impl Backend for Timed {
     type Error = <TestBackend as Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        content: I,
+    ) -> Result<(), Self::Error> {
         self.spans.lock().unwrap().push((Instant::now(), None));
         let _ = self.entered.send(());
         thread::sleep(self.wait);
@@ -468,33 +670,70 @@ fn the_time_of_a_write_is_the_write_itself() {
     // its flush. It holds neither the wait of the frame in the slot (frame 2 waits while frame 1
     // is written) nor the time since the write before (frame 3 comes after a pause). The bounds
     // are times of the same write, so a loaded machine moves them together.
-    let (sizes, spans) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+    let (sizes, spans) = (
+        Arc::new(Mutex::new(Vec::new())),
+        Arc::new(Mutex::new(Vec::new())),
+    );
     let (entered, enters) = mpsc::channel();
-    let backend = Timed { inner: TestBackend::new(2, 1), wait: Duration::from_millis(30), sizes: Arc::clone(&sizes), spans: Arc::clone(&spans), entered };
+    let backend = Timed {
+        inner: TestBackend::new(2, 1),
+        wait: Duration::from_millis(30),
+        sizes: Arc::clone(&sizes),
+        spans: Arc::clone(&spans),
+        entered,
+    };
     let (tell, told) = mpsc::channel();
-    let mut writer = Writer::spawn(Terminal::new(backend).unwrap(), io::sink(), (Given::default(), Hold::EachFrame), move |w| {
-        let _ = tell.send((w, Instant::now()));
-    });
+    let mut writer = Writer::spawn(
+        Terminal::new(backend).unwrap(),
+        io::sink(),
+        (Given::default(), Hold::EachFrame),
+        move |w| {
+            let _ = tell.send((w, Instant::now()));
+        },
+    );
     let wait = Duration::from_secs(30);
     let shown = Instant::now();
     writer.show(lines("f1"), None, 1);
-    enters.recv_timeout(wait).expect("the write of frame 1 starts");
+    enters
+        .recv_timeout(wait)
+        .expect("the write of frame 1 starts");
     writer.show(lines("f2"), None, 2);
-    let mut written = vec![told.recv_timeout(wait).expect("frame 1"), told.recv_timeout(wait).expect("frame 2")];
+    let mut written = vec![
+        told.recv_timeout(wait).expect("frame 1"),
+        told.recv_timeout(wait).expect("frame 2"),
+    ];
     thread::sleep(Duration::from_millis(50));
     writer.show(lines("f3"), None, 3);
     written.push(told.recv_timeout(wait).expect("frame 3"));
     writer.finish();
-    assert_eq!(written.iter().map(|(w, _)| w.number).collect::<Vec<_>>(), [1, 2, 3]);
+    assert_eq!(
+        written.iter().map(|(w, _)| w.number).collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
     let (sizes, spans) = (sizes.lock().unwrap(), spans.lock().unwrap());
     let mut after = shown;
     for (k, (w, told)) in written.iter().enumerate() {
         // The first `size` after the write before is the one that the writer asks before it starts.
-        let asked = *sizes.iter().find(|size| **size >= after).expect("the writer asks the size");
+        let asked = *sizes
+            .iter()
+            .find(|size| **size >= after)
+            .expect("the writer asks the size");
         let (entered, flushed) = spans[k];
         let flushed = flushed.expect("the write ends with a flush");
-        assert!(w.took <= told.duration_since(asked), "frame {}: {:?} is longer than the write, {:?}", w.number, w.took, told.duration_since(asked));
-        assert!(w.took >= flushed.duration_since(entered), "frame {}: {:?} is shorter than the terminal took, {:?}", w.number, w.took, flushed.duration_since(entered));
+        assert!(
+            w.took <= told.duration_since(asked),
+            "frame {}: {:?} is longer than the write, {:?}",
+            w.number,
+            w.took,
+            told.duration_since(asked)
+        );
+        assert!(
+            w.took >= flushed.duration_since(entered),
+            "frame {}: {:?} is shorter than the terminal took, {:?}",
+            w.number,
+            w.took,
+            flushed.duration_since(entered)
+        );
         after = *told;
     }
 }

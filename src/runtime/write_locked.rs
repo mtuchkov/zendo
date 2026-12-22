@@ -4,8 +4,8 @@ use std::borrow::Cow;
 use std::io;
 use std::path::Path;
 
-use crate::atomic::{Locked, Step};
 use crate::atomic;
+use crate::atomic::{Locked, Step};
 
 /// What a write found in the place of the base: the file that a change from outside left (for a
 /// note its text), or a backup that waits for the choice of the user (WRITE-26), as the caller
@@ -33,7 +33,9 @@ pub(super) fn under_lock<'b, T, W>(
     }
     let old = locked.read()?;
     match next(old.as_deref())? {
-        Ok(bytes) => locked.write_with(old.as_deref(), &bytes, disk).map(|()| None),
+        Ok(bytes) => locked
+            .write_with(old.as_deref(), &bytes, disk)
+            .map(|()| None),
         Err(disk) => Ok(Some(Over::Disk(disk))),
     }
 }

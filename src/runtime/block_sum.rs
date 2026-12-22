@@ -32,13 +32,20 @@ pub struct Sum {
 impl Default for Sum {
     /// The lanes of xxh64 with the seed 0.
     fn default() -> Self {
-        Self { lanes: [P1.wrapping_add(P2), P2, 0, P1.wrapping_neg()], tail: [0; STRIPE], held: 0, len: 0 }
+        Self {
+            lanes: [P1.wrapping_add(P2), P2, 0, P1.wrapping_neg()],
+            tail: [0; STRIPE],
+            held: 0,
+            len: 0,
+        }
     }
 }
 
 /// The round of xxh64: a bijection of `acc` for a given `word`, and of `word` for a given `acc`.
 fn round(acc: u64, word: u64) -> u64 {
-    acc.wrapping_add(word.wrapping_mul(P2)).rotate_left(31).wrapping_mul(P1)
+    acc.wrapping_add(word.wrapping_mul(P2))
+        .rotate_left(31)
+        .wrapping_mul(P1)
 }
 
 /// The word of 8 bytes at the start of `bytes`, zeros after its end.
@@ -79,7 +86,10 @@ impl Sum {
     }
 
     fn stripe(&mut self, stripe: &[u8]) {
-        self.lanes.iter_mut().zip(stripe.as_chunks::<8>().0).for_each(|(lane, bytes)| *lane = round(*lane, word(bytes)));
+        self.lanes
+            .iter_mut()
+            .zip(stripe.as_chunks::<8>().0)
+            .for_each(|(lane, bytes)| *lane = round(*lane, word(bytes)));
     }
 
     /// The sum of the bytes so far: the length, the fold of the lanes, the last bytes a word at a
@@ -87,7 +97,12 @@ impl Sum {
     pub fn end(self) -> u64 {
         let fold = |h: u64, lane: &u64| (h ^ round(0, *lane)).wrapping_mul(P1).wrapping_add(P4);
         let h = self.lanes.iter().fold(P5.wrapping_add(self.len), fold);
-        let last = |h: u64, bytes: &[u8]| (h ^ round(0, word(bytes))).rotate_left(27).wrapping_mul(P1).wrapping_add(P4);
+        let last = |h: u64, bytes: &[u8]| {
+            (h ^ round(0, word(bytes)))
+                .rotate_left(27)
+                .wrapping_mul(P1)
+                .wrapping_add(P4)
+        };
         let mut h = self.tail[..self.held].chunks(8).fold(h, last);
         h = (h ^ (h >> 33)).wrapping_mul(P2);
         h = (h ^ (h >> 29)).wrapping_mul(P3);

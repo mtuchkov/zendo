@@ -14,9 +14,9 @@ use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use rustix::fs::{OFlags, fcntl_getfl};
 use rustix::termios::ttyname;
-use std::{io, thread};
 use std::ffi::OsStr;
 use std::path::Path;
+use std::{io, thread};
 
 /// The terminal of the writer and of the way back to the shell: the writer holds its lock while
 /// it writes; once it went back, the writer writes nothing more (FAIL-8).
@@ -44,7 +44,9 @@ impl Shared {
                 // The way back of the terminal runs in the hook of a panic and must not panic: with a
                 // poisoned lock, which only a test makes, the terminal goes back without the lock.
                 Err(TryLockError::Poisoned(_)) => return None,
-                Err(TryLockError::WouldBlock) if Instant::now() < until => thread::sleep(Duration::from_millis(5)),
+                Err(TryLockError::WouldBlock) if Instant::now() < until => {
+                    thread::sleep(Duration::from_millis(5))
+                }
                 Err(TryLockError::WouldBlock) => return None,
             }
         }
@@ -104,15 +106,24 @@ impl Tty {
         let name = ttyname(io::stdout(), Vec::new())?;
         let path = Path::new(OsStr::from_bytes(name.as_bytes()));
         let flags = OFlags::NONBLOCK | OFlags::NOCTTY;
-        let file = OpenOptions::new().write(true).custom_flags(flags.bits().cast_signed()).open(path)?;
-        Ok(Tty { file: Arc::new(file), given })
+        let file = OpenOptions::new()
+            .write(true)
+            .custom_flags(flags.bits().cast_signed())
+            .open(path)?;
+        Ok(Tty {
+            file: Arc::new(file),
+            given,
+        })
     }
 }
 
 impl Write for Tty {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         loop {
-            let held = self.given.hold().ok_or_else(|| io::Error::other("the terminal went back to the shell"))?;
+            let held = self
+                .given
+                .hold()
+                .ok_or_else(|| io::Error::other("the terminal went back to the shell"))?;
             match (&*self.file).write(bytes) {
                 Err(e) if e.kind() == ErrorKind::WouldBlock => drop(held),
                 done => return done,

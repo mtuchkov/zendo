@@ -1,7 +1,7 @@
 use super::{Ask, Path, PathBuf, Told, codex, perform, resolved, uncommitted};
 use crate::core::codex_trust;
-use std::{env, fs as std_fs, process};
 use std::os::unix::fs as unix_fs;
+use std::{env, fs as std_fs, process};
 
 /// A folder of its own for each test, empty at its start.
 fn dir(name: &str) -> PathBuf {
@@ -20,14 +20,26 @@ fn a_path_resolves_dots_and_links() {
     std_fs::create_dir_all(d.join("src")).unwrap();
     unix_fs::symlink(d.join("src"), tree.join("out")).unwrap();
     let inside = |p: &Path| resolved(p).is_some_and(|r| r.starts_with(resolved(&tree).unwrap()));
-    assert!(inside(&tree.join("src/new.rs")), "a new file in the worktree");
+    assert!(
+        inside(&tree.join("src/new.rs")),
+        "a new file in the worktree"
+    );
     assert!(!inside(&tree.join("../../src/x.rs")), "out through ..");
     assert!(!inside(&tree.join("out/x.rs")), "out through a link");
-    assert!(!inside(&tree.join("out/../x.rs")), "a link, then .., goes where the link goes");
+    assert!(
+        !inside(&tree.join("out/../x.rs")),
+        "a link, then .., goes where the link goes"
+    );
     assert!(inside(&tree.join("src/../src/x.rs")));
     unix_fs::symlink(d.join("nowhere/x.rs"), tree.join("dangling")).unwrap();
-    assert!(!inside(&tree.join("dangling")), "a link that leads nowhere could make a file anywhere");
-    assert!(!inside(&tree.join("dangling/x.rs")), "also a path through it");
+    assert!(
+        !inside(&tree.join("dangling")),
+        "a link that leads nowhere could make a file anywhere"
+    );
+    assert!(
+        !inside(&tree.join("dangling/x.rs")),
+        "also a path through it"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -38,8 +50,24 @@ fn a_path_resolves_dots_and_links() {
 fn a_fork_number_skips_the_worktrees_that_are_there() {
     let d = dir("number");
     std_fs::create_dir_all(d.join(".worktrees/2-1")).unwrap();
-    let told = perform(Ask::Number { parent: 2, start: 1, ticket: 9 }, &d);
-    assert!(matches!(told, Told::Number { n: Some(2), ticket: 9 }), "{told:?}");
+    let told = perform(
+        Ask::Number {
+            parent: 2,
+            start: 1,
+            ticket: 9,
+        },
+        &d,
+    );
+    assert!(
+        matches!(
+            told,
+            Told::Number {
+                n: Some(2),
+                ticket: 9
+            }
+        ),
+        "{told:?}"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -48,10 +76,25 @@ fn a_fork_number_skips_the_worktrees_that_are_there() {
 #[test]
 fn a_question_about_codex_answers_the_questions_only() {
     let d = dir("codex");
-    let check = codex_trust::Cmd::Check { config: d.join("no-home/config.toml"), answers: None, needs_home: true };
-    assert!(matches!(codex(check, &d.join("locks")), Some(codex_trust::Told::NoCodex)));
-    let answered = codex_trust::Cmd::Answered { answers: d.join("answers.toml"), question: codex_trust::Question::Trust, state: "s".into(), no: false };
-    assert!(codex(answered, &d.join("locks")).is_none(), "an answer of the user tells nothing");
+    let check = codex_trust::Cmd::Check {
+        config: d.join("no-home/config.toml"),
+        answers: None,
+        needs_home: true,
+    };
+    assert!(matches!(
+        codex(check, &d.join("locks")),
+        Some(codex_trust::Told::NoCodex)
+    ));
+    let answered = codex_trust::Cmd::Answered {
+        answers: d.join("answers.toml"),
+        question: codex_trust::Question::Trust,
+        state: "s".into(),
+        no: false,
+    };
+    assert!(
+        codex(answered, &d.join("locks")).is_none(),
+        "an answer of the user tells nothing"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 

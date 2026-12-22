@@ -12,9 +12,9 @@ use crate::core::app::Sub;
 use crate::core::codenav;
 use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
 use crate::core::shared::lsp::{Language, client};
+use crate::lsp;
 use crate::lsp::Start;
 use crate::runtime::lsp_client::{self, Server};
-use crate::lsp;
 use crate::setup::config;
 use crate::setup::config::lsp_choice;
 use std::{env, fs};
@@ -27,13 +27,25 @@ pub struct Servers {
 
 impl Servers {
     pub fn new(sink: Sink<News>) -> Self {
-        Servers { sink, on: BTreeMap::new() }
+        Servers {
+            sink,
+            on: BTreeMap::new(),
+        }
     }
 
     /// Start the server of each new `Sub::Code` of `wanted`, and stop the one of each that is gone
     /// (SUB-2). Without a runtime of tokio no server starts: a step of a test with no runtime.
     pub fn sync(&mut self, wanted: &[Sub]) {
-        let now: BTreeMap<&Run, &Wanted> = wanted.iter().filter_map(|sub| if let Sub::Code(codenav::Sub::Server(w)) = sub { Some((&w.run, w)) } else { None }).collect();
+        let now: BTreeMap<&Run, &Wanted> = wanted
+            .iter()
+            .filter_map(|sub| {
+                if let Sub::Code(codenav::Sub::Server(w)) = sub {
+                    Some((&w.run, w))
+                } else {
+                    None
+                }
+            })
+            .collect();
         self.on.retain(|run, _| now.contains_key(run));
         if Handle::try_current().is_err() {
             return;
@@ -76,7 +88,9 @@ impl Servers {
     /// documents keep the whole time limit of the exit (B4B-3, WRITE-7). A server ends by its stop
     /// while the program ends, and the end of the runtime ends its process group.
     pub fn finish(&mut self) {
-        self.on.values().for_each(|server| server.send(client::Cmd::Stop));
+        self.on
+            .values()
+            .for_each(|server| server.send(client::Cmd::Stop));
         self.on.clear();
     }
 }
@@ -101,16 +115,31 @@ pub fn perform(command: LspCmd) -> Option<News> {
 /// short.
 pub fn free_memory() -> Option<u64> {
     let read = |path: &Path| fs::read_to_string(path).ok();
-    let host = read(Path::new("/proc/meminfo")).as_deref().and_then(mem_available);
+    let host = read(Path::new("/proc/meminfo"))
+        .as_deref()
+        .and_then(mem_available);
     // A limit can sit on the cgroup of zendo or on one above it: the least room counts.
-    let group = read(Path::new("/proc/self/cgroup")).as_deref().and_then(cgroup_dir).and_then(|dir| {
-        let leaf = Path::new("/sys/fs/cgroup").join(dir.trim_start_matches('/'));
-        let room = |d: &Path| {
-            let free = read(&d.join("memory.stat")).as_deref().and_then(inactive_file).unwrap_or(0);
-            cgroup_room(&read(&d.join("memory.max"))?, &read(&d.join("memory.current"))?, free)
-        };
-        leaf.ancestors().take_while(|d| d.starts_with("/sys/fs/cgroup")).filter_map(room).min()
-    });
+    let group = read(Path::new("/proc/self/cgroup"))
+        .as_deref()
+        .and_then(cgroup_dir)
+        .and_then(|dir| {
+            let leaf = Path::new("/sys/fs/cgroup").join(dir.trim_start_matches('/'));
+            let room = |d: &Path| {
+                let free = read(&d.join("memory.stat"))
+                    .as_deref()
+                    .and_then(inactive_file)
+                    .unwrap_or(0);
+                cgroup_room(
+                    &read(&d.join("memory.max"))?,
+                    &read(&d.join("memory.current"))?,
+                    free,
+                )
+            };
+            leaf.ancestors()
+                .take_while(|d| d.starts_with("/sys/fs/cgroup"))
+                .filter_map(room)
+                .min()
+        });
     match (host, group) {
         (Some(host), Some(group)) => Some(host.min(group)),
         (host, group) => host.or(group),
@@ -132,7 +161,9 @@ pub fn cgroup_room(max: &str, current: &str, free: u64) -> Option<u64> {
 
 /// The page cache that the system can free, `inactive_file` of the text of `memory.stat`, in bytes.
 pub fn inactive_file(text: &str) -> Option<u64> {
-    text.lines().find_map(|l| l.strip_prefix("inactive_file ")).and_then(|n| n.trim().parse().ok())
+    text.lines()
+        .find_map(|l| l.strip_prefix("inactive_file "))
+        .and_then(|n| n.trim().parse().ok())
 }
 
 /// `MemAvailable` of the text of `/proc/meminfo`, in bytes.
@@ -158,9 +189,19 @@ pub fn look(checkout: &Path, langs: &[Language]) -> Looked {
         return Looked::default();
     };
     let real = lsp_choice::real;
-    let listed = langs.iter().map(|l| (l.name.clone(), l.listed(&home).through(real))).collect();
-    let has = lsp::detected(checkout, langs).into_iter().map(|l| l.name.clone()).collect();
-    Looked { main: Some(real(&main)), listed, has }
+    let listed = langs
+        .iter()
+        .map(|l| (l.name.clone(), l.listed(&home).through(real)))
+        .collect();
+    let has = lsp::detected(checkout, langs)
+        .into_iter()
+        .map(|l| l.name.clone())
+        .collect();
+    Looked {
+        main: Some(real(&main)),
+        listed,
+        has,
+    }
 }
 
 #[cfg(test)]

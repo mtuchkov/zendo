@@ -3,8 +3,15 @@ use super::{play, player};
 // ATTN-12: on a Mac, and not over SSH, zendo plays the sound itself; elsewhere the terminal bell rings.
 #[test]
 fn zendo_plays_the_sound_itself_only_on_a_local_mac() {
-    assert_eq!(player("macos", false), Some(("afplay", "/System/Library/Sounds/Glass.aiff")));
-    assert_eq!(player("macos", true), None, "over SSH the sound would play on the other machine");
+    assert_eq!(
+        player("macos", false),
+        Some(("afplay", "/System/Library/Sounds/Glass.aiff"))
+    );
+    assert_eq!(
+        player("macos", true),
+        None,
+        "over SSH the sound would play on the other machine"
+    );
     assert_eq!(player("linux", false), None);
 }
 

@@ -2,11 +2,11 @@
 //! and the threads stay for all the chunks of a page of dir (ADR 0038).
 use super::{file, is_md};
 use crate::core::shared::find_grep::{Ask, Hit};
+use crate::text::find_member;
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder};
 use std::path::PathBuf;
 use std::sync::{Mutex, mpsc};
-use crate::text::find_member;
 use std::thread;
 
 /// The query of a search, compiled once: the matcher of the candidate lines and the marks of a
@@ -19,7 +19,10 @@ pub(super) struct Compiled {
 impl Compiled {
     /// None: the query has no matcher, so no file has a match.
     pub(super) fn of(ask: &Ask) -> Option<Self> {
-        Some(Self { matcher: prefilter(ask)?, mark: ask.mark() })
+        Some(Self {
+            matcher: prefilter(ask)?,
+            mark: ask.mark(),
+        })
     }
 }
 
@@ -28,10 +31,17 @@ impl Compiled {
 /// without white space and marks (FIND-20).
 fn prefilter(ask: &Ask) -> Option<RegexMatcher> {
     let source = match ask {
-        Ask::Lines(q) => regex::escape(find_member::first_words(q).max_by_key(|w| w.chars().count()).unwrap_or("")),
+        Ask::Lines(q) => regex::escape(
+            find_member::first_words(q)
+                .max_by_key(|w| w.chars().count())
+                .unwrap_or(""),
+        ),
         _ => ask.source(),
     };
-    RegexMatcherBuilder::new().case_insensitive(true).build(&source).ok()
+    RegexMatcherBuilder::new()
+        .case_insensitive(true)
+        .build(&source)
+        .ok()
 }
 
 /// The threads of a search: each takes the next file that the caller gives, so that a folder of
@@ -52,13 +62,36 @@ impl<'f> Readers<'f, '_> {
 }
 
 /// Run `body` with the threads of a search of `ask`; they end with it.
-pub(super) fn with_readers<'f, R>(ask: &Ask, query: &Compiled, stop: &(dyn Fn() -> bool + Sync), body: impl FnOnce(&Readers<'f, '_>) -> R) -> R {
-    run_readers(|searcher, p| file::search_file(searcher, &query.matcher, (ask, query.mark.as_ref()), p, is_md(p)), stop, body)
+pub(super) fn with_readers<'f, R>(
+    ask: &Ask,
+    query: &Compiled,
+    stop: &(dyn Fn() -> bool + Sync),
+    body: impl FnOnce(&Readers<'f, '_>) -> R,
+) -> R {
+    run_readers(
+        |searcher, p| {
+            file::search_file(
+                searcher,
+                &query.matcher,
+                (ask, query.mark.as_ref()),
+                p,
+                is_md(p),
+            )
+        },
+        stop,
+        body,
+    )
 }
 
 /// Run `body` with threads that read each file that it gives with `read_file`; they end with it.
-pub(super) fn run_readers<'f, R>(read_file: impl Fn(&mut Searcher, &PathBuf) -> Option<Hit> + Sync, stop: &(dyn Fn() -> bool + Sync), body: impl FnOnce(&Readers<'f, '_>) -> R) -> R {
-    let threads = thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+pub(super) fn run_readers<'f, R>(
+    read_file: impl Fn(&mut Searcher, &PathBuf) -> Option<Hit> + Sync,
+    stop: &(dyn Fn() -> bool + Sync),
+    body: impl FnOnce(&Readers<'f, '_>) -> R,
+) -> R {
+    let threads = thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .clamp(1, 8);
     let (jobs, todo) = mpsc::channel::<&'f PathBuf>();
     let (done, hits) = mpsc::channel();
     let todo = Mutex::new(todo);
@@ -66,12 +99,18 @@ pub(super) fn run_readers<'f, R>(read_file: impl Fn(&mut Searcher, &PathBuf) -> 
         for _ in 0..threads {
             let (todo, done, read_file) = (&todo, done.clone(), &read_file);
             s.spawn(move || {
-                let mut searcher = SearcherBuilder::new().binary_detection(BinaryDetection::quit(0)).line_number(true).build();
+                let mut searcher = SearcherBuilder::new()
+                    .binary_detection(BinaryDetection::quit(0))
+                    .line_number(true)
+                    .build();
                 loop {
                     // The lock is held only for the wait of the next file, not for its search.
                     let next = todo.lock().expect("no panic holds the lock").recv();
                     let Ok(p) = next else { return };
-                    let mut answer = Answer { done: &done, hit: None };
+                    let mut answer = Answer {
+                        done: &done,
+                        hit: None,
+                    };
                     answer.hit = (!stop()).then(|| read_file(&mut searcher, p)).flatten();
                 }
             });

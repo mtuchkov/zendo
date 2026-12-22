@@ -2,14 +2,17 @@
 //! shape of the cursor.
 use super::caret;
 use crate::core::app::App;
-use ratatui::crossterm::event::{DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste, EnableFocusChange, EnableMouseCapture};
-use ratatui::crossterm::{execute, queue, terminal};
 use crate::core::ui::caret as ui_caret;
 use crate::core::ui::caret::Caret;
+use ratatui::crossterm::event::{
+    DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    EnableFocusChange, EnableMouseCapture,
+};
 use ratatui::crossterm::style::Print;
+use ratatui::crossterm::{execute, queue, terminal};
 use std::io;
-use std::sync::{Mutex, TryLockError};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, TryLockError};
 
 /// CAN: the terminal drops an escape sequence that it has not ended.
 const CANCEL: u8 = 0x18;
@@ -18,9 +21,20 @@ const CANCEL: u8 = 0x18;
 /// and shift-enter is not enter.
 pub fn terminal_on() {
     use ratatui::crossterm::event::{KeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
-    let _ = execute!(io::stdout(), EnableBracketedPaste, EnableMouseCapture, EnableFocusChange);
+    let _ = execute!(
+        io::stdout(),
+        EnableBracketedPaste,
+        EnableMouseCapture,
+        EnableFocusChange
+    );
     if terminal::supports_keyboard_enhancement().unwrap_or(false) {
-        let _ = execute!(io::stdout(), PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES | KeyboardEnhancementFlags::REPORT_EVENT_TYPES));
+        let _ = execute!(
+            io::stdout(),
+            PushKeyboardEnhancementFlags(
+                KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                    | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+            )
+        );
         KITTY.store(true, Ordering::Relaxed);
     }
 }
@@ -35,7 +49,15 @@ pub fn terminal_off() {
     if KITTY.swap(false, Ordering::Relaxed) {
         let _ = queue!(off, PopKeyboardEnhancementFlags);
     }
-    let _ = queue!(off, DisableBracketedPaste, DisableMouseCapture, DisableFocusChange, SetCursorStyle::DefaultUserShape, Print(caret::RESET_COLOR), Show);
+    let _ = queue!(
+        off,
+        DisableBracketedPaste,
+        DisableMouseCapture,
+        DisableFocusChange,
+        SetCursorStyle::DefaultUserShape,
+        Print(caret::RESET_COLOR),
+        Show
+    );
     let mut stdout = io::stdout().lock();
     let _ = stdout.write_all(&off).and_then(|()| stdout.flush());
     drop(stdout);
@@ -61,6 +83,8 @@ pub(super) fn cursor_shape(app: &App, out: &mut impl io::Write) {
     let want = ui_caret::caret(app);
     let mut last = SHAPE.lock().unwrap();
     if last.replace(want) != Some(want) {
-        let _ = out.write_all(caret::seq(want).as_bytes()).and_then(|()| out.flush());
+        let _ = out
+            .write_all(caret::seq(want).as_bytes())
+            .and_then(|()| out.flush());
     }
 }

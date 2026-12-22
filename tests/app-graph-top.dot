@@ -265,10 +265,10 @@ digraph app_top {
   "runtime" -> "core/docs" [label="16"];
   "runtime" -> "core/editor" [label="5"];
   "runtime" -> "core/find" [label="7"];
-  "runtime" -> "core/fonts" [label="4"];
+  "runtime" -> "core/fonts" [label="5"];
   "runtime" -> "core/jobs" [label="2"];
   "runtime" -> "core/large" [label="16"];
-  "runtime" -> "core/leaving" [label="5"];
+  "runtime" -> "core/leaving" [label="6"];
   "runtime" -> "core/library" [label="10"];
   "runtime" -> "core/link" [label="8"];
   "runtime" -> "core/link_open" [label="6"];
@@ -277,7 +277,7 @@ digraph app_top {
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/pointer" [label="4"];
   "runtime" -> "core/rekey" [label="8"];
-  "runtime" -> "core/root" [label="104"];
+  "runtime" -> "core/root" [label="106"];
   "runtime" -> "core/shared" [label="95"];
   "runtime" -> "core/side_chats" [label="3"];
   "runtime" -> "core/sound" [label="2"];
@@ -300,7 +300,7 @@ digraph app_top {
   "runtime" -> "session" [label="2"];
   "runtime" -> "setup" [label="32"];
   "runtime" -> "telemetry" [label="4"];
-  "runtime" -> "text" [label="55"];
+  "runtime" -> "text" [label="56"];
   "session" -> "core/shared" [label="21"];
   "session" -> "mcp" [label="1"];
   "session" -> "setup" [label="1"];

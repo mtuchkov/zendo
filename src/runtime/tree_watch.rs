@@ -16,20 +16,20 @@ use std::time::{Duration, Instant};
 
 use super::sink::Sink;
 use super::sources::{ToldTree, Watched, tell_found, watched};
+use super::tree_git::answer_walked;
+use super::tree_walk::{Walk, Walked};
+#[cfg(test)]
+pub(super) use super::tree_watch_hooks::held;
+#[cfg(test)]
+use super::tree_watch_hooks::round;
+#[cfg(test)]
+pub(crate) use super::tree_watch_hooks::{hold, rounds};
 use super::tree_watcher::Backend;
 use super::tree_watching::{Told, Watching, Woke};
-use crate::core::{status, tree, watch_limit};
-use super::tree_walk::{Walk, Walked};
-use super::tree_git::answer_walked;
 use crate::core::shared::tree::{Scan, Scanned, Want};
+use crate::core::{status, tree, watch_limit};
 use crate::docs::tree::{named_of, notes_folders, notes_of};
 use std::{env, mem};
-#[cfg(test)]
-use crate::testing::waits;
-#[cfg(test)]
-use crate::testing::waits::Signal;
-#[cfg(test)]
-use std::sync::{Arc, Mutex};
 
 /// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);
@@ -80,11 +80,19 @@ struct Known {
 
 /// The files of the open tree: a full walk, the watch of its folders, and a message when what it
 /// finds is different from the last fact that went to the core (FILES-9, SUB-3).
-pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sinks: Sinks, told: &ToldTree, backend: Backend) {
+pub(crate) fn watch_tree(
+    every: Duration,
+    wanted: Watched<Scan>,
+    sinks: Sinks,
+    told: &ToldTree,
+    backend: Backend,
+) {
     let sink = &sinks.tree;
     let (mut watching, mut known, mut revs) = (Watching::new(backend), None::<Known>, 0);
     loop {
-        let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else { return };
+        let Some(scan) = watched(&wanted).filter(|_| !sink.is_closed()) else {
+            return;
+        };
         #[cfg(test)]
         round(&scan.root);
         let interval = interval(watching.on(), &scan.want, every);
@@ -104,7 +112,9 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sinks: Sinks, t
         }
         let woke = watching.wait(now.left(interval).min(CHECK));
         // A change after the end of the subscription, or of another scan, tells nothing.
-        let Some(still) = watched(&wanted).filter(|_| !sink.is_closed()) else { return };
+        let Some(still) = watched(&wanted).filter(|_| !sink.is_closed()) else {
+            return;
+        };
         known = match woke {
             _ if still != now.scan => None,
             Woke::Quiet => Some(now),
@@ -122,7 +132,11 @@ pub(crate) fn watch_tree(every: Duration, wanted: Watched<Scan>, sinks: Sinks, t
 /// view asks git at each `every`: a change of the text of a file or of the index of git gives no
 /// event of a folder.
 fn interval(watching: bool, want: &Want, every: Duration) -> Duration {
-    if watching && !matches!(want, Want::Changes { .. }) { FULL } else { every }
+    if watching && !matches!(want, Want::Changes { .. }) {
+        FULL
+    } else {
+        every
+    }
 }
 
 fn next(revs: &mut u64) -> u64 {
@@ -136,16 +150,42 @@ fn full(told: &ToldTree, sink: &Sink<tree::News>, scan: Scan, rev: u64) -> Known
     held(&scan);
     let (walk, walked) = tell_found(told, sink, false, || {
         let (found, walked) = answer_walked(scan.clone(), true);
-        (found, walked.map_or((None, Walked::default()), |(walk, walked)| (Some(walk), walked)))
+        (
+            found,
+            walked.map_or((None, Walked::default()), |(walk, walked)| {
+                (Some(walk), walked)
+            }),
+        )
     });
-    let (notes_files, notes_folders, rules) = (notes_of(&scan), notes_folders(&scan), rules_of(&scan.root));
-    Known { scan, walk, walked, notes_files, notes_folders, rules, full: Instant::now(), force: None, rev, last_walk: Vec::new(), renewed: Vec::new() }
+    let (notes_files, notes_folders, rules) =
+        (notes_of(&scan), notes_folders(&scan), rules_of(&scan.root));
+    Known {
+        scan,
+        walk,
+        walked,
+        notes_files,
+        notes_folders,
+        rules,
+        full: Instant::now(),
+        force: None,
+        rev,
+        last_walk: Vec::new(),
+        renewed: Vec::new(),
+    }
 }
 
 /// The files of the rules of git that the walk reads outside its folders.
 fn rules_of(root: &Path) -> Vec<PathBuf> {
-    let config = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")));
-    [Some(root.join(".git/info/exclude")), config.map(|c| c.join("git/ignore"))].into_iter().flatten().collect()
+    let config = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")));
+    [
+        Some(root.join(".git/info/exclude")),
+        config.map(|c| c.join("git/ignore")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 impl Known {
@@ -156,7 +196,9 @@ impl Known {
 
     /// The time until the next full walk.
     fn left(&self, interval: Duration) -> Duration {
-        let at = self.force.map_or(self.full + interval, |force| force.min(self.full + interval));
+        let at = self.force.map_or(self.full + interval, |force| {
+            force.min(self.full + interval)
+        });
         at.saturating_duration_since(Instant::now())
     }
 
@@ -170,23 +212,45 @@ impl Known {
     /// The folders to watch: the folders of the walk, of the notes and of the rules, from the root.
     fn folders(&self) -> BTreeSet<PathBuf> {
         let walked = self.walked.folders.iter().map(|f| self.scan.root.join(f));
-        let rules = self.rules.iter().filter_map(|r| r.parent()).filter(|p| p.is_dir()).map(Path::to_path_buf);
-        walked.chain(self.notes_folders.iter().cloned()).chain(rules).collect()
+        let rules = self
+            .rules
+            .iter()
+            .filter_map(|r| r.parent())
+            .filter(|p| p.is_dir())
+            .map(Path::to_path_buf);
+        walked
+            .chain(self.notes_folders.iter().cloned())
+            .chain(rules)
+            .collect()
     }
 
     /// The changes of `paths`: their folders walked again; a full walk when only a full walk knows
     /// what changed, after `every` since the last one: the rules of git changed, the changed view
     /// asks git again, or a burst changed many folders.
-    fn change(mut self, told: &ToldTree, sink: &Sink<tree::News>, paths: &BTreeSet<PathBuf>, (every, revs): (Duration, &mut u64)) -> Known {
-        let ignore = |p: &&PathBuf| p.file_name().is_some_and(|n| n == ".gitignore") && self.walked.folder_of(&self.scan.root, p).is_some();
-        if paths.iter().any(|p| ignore(&p) || self.rules.contains(p)) || matches!(self.scan.want, Want::Changes { .. }) {
+    fn change(
+        mut self,
+        told: &ToldTree,
+        sink: &Sink<tree::News>,
+        paths: &BTreeSet<PathBuf>,
+        (every, revs): (Duration, &mut u64),
+    ) -> Known {
+        let ignore = |p: &&PathBuf| {
+            p.file_name().is_some_and(|n| n == ".gitignore")
+                && self.walked.folder_of(&self.scan.root, p).is_some()
+        };
+        if paths.iter().any(|p| ignore(&p) || self.rules.contains(p))
+            || matches!(self.scan.want, Want::Changes { .. })
+        {
             return self.full_after(every);
         }
         let folders = self.walked.folders_of(&self.scan.root, paths);
         if folders.len() > MANY {
             return self.full_after(Duration::ZERO);
         }
-        let notes = self.notes_folders.iter().any(|dir| paths.iter().any(|p| p.starts_with(dir)));
+        let notes = self
+            .notes_folders
+            .iter()
+            .any(|dir| paths.iter().any(|p| p.starts_with(dir)));
         self.last_walk = folders.iter().cloned().collect();
         if self.walk_again(told, sink, &folders, notes) || notes {
             self.rev = next(revs);
@@ -197,104 +261,59 @@ impl Known {
     /// Walks the folders `added` again, which got their watch after their walk.
     fn rewalk(&mut self, told: &ToldTree, sink: &Sink<tree::News>, added: &[PathBuf]) {
         let known: BTreeSet<PathBuf> = self.walked.folders.iter().cloned().collect();
-        let folders: BTreeSet<PathBuf> = added.iter().filter_map(|f| f.strip_prefix(&self.scan.root).ok()).filter(|f| known.contains(*f)).map(Path::to_path_buf).collect();
+        let folders: BTreeSet<PathBuf> = added
+            .iter()
+            .filter_map(|f| f.strip_prefix(&self.scan.root).ok())
+            .filter(|f| known.contains(*f))
+            .map(Path::to_path_buf)
+            .collect();
         let notes = added.iter().any(|f| self.notes_folders.contains(f));
         self.walk_again(told, sink, &folders, notes);
     }
 
     /// Walks `folders` again, and the notes when `notes`, under the lock of the facts of the tree;
     /// the answer goes to the core when it is new. True when the folders of the walk changed.
-    fn walk_again(&mut self, told: &ToldTree, sink: &Sink<tree::News>, folders: &BTreeSet<PathBuf>, notes: bool) -> bool {
+    fn walk_again(
+        &mut self,
+        told: &ToldTree,
+        sink: &Sink<tree::News>,
+        folders: &BTreeSet<PathBuf>,
+        notes: bool,
+    ) -> bool {
         if folders.is_empty() && !notes {
             return false;
         }
         tell_found(told, sink, false, || {
             if notes {
-                (self.notes_files, self.notes_folders) = (notes_of(&self.scan), notes_folders(&self.scan));
+                (self.notes_files, self.notes_folders) =
+                    (notes_of(&self.scan), notes_folders(&self.scan));
             }
-            let (changed, whole) = self.walk.as_ref().map_or((false, Vec::new()), |walk| walk.again(&mut self.walked, folders));
-            self.renewed.extend(whole.iter().map(|f| self.scan.root.join(f)));
+            let (changed, whole) = self.walk.as_ref().map_or((false, Vec::new()), |walk| {
+                walk.again(&mut self.walked, folders)
+            });
+            self.renewed
+                .extend(whole.iter().map(|f| self.scan.root.join(f)));
             (self.found(), changed)
         })
     }
 
     fn found(&self) -> Scanned {
-        let dirs = self.walk.as_ref().map(|w| w.dirs(&self.walked)).unwrap_or_default();
+        let dirs = self
+            .walk
+            .as_ref()
+            .map(|w| w.dirs(&self.walked))
+            .unwrap_or_default();
         let named_files = named_of(&self.scan);
-        Scanned { scan: self.scan.clone(), files: self.walked.files.clone(), dirs, notes_files: self.notes_files.clone(), named_files, changes: None, made: Default::default(), against: None }
-    }
-}
-
-/// The rounds of the sources of the tree so far, by their roots: a test counts the steps of its
-/// source.
-#[cfg(test)]
-static ROUNDS: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
-
-/// A source of the tree of `root` begins a round.
-#[cfg(test)]
-fn round(root: &Path) {
-    let mut rounds = ROUNDS.lock().unwrap();
-    match rounds.iter_mut().find(|(known, _)| known == root) {
-        Some((_, count)) => *count += 1,
-        None => rounds.push((root.to_path_buf(), 1)),
-    }
-}
-
-/// The rounds that the source of the tree of `root` began so far.
-#[cfg(test)]
-pub(crate) fn rounds(root: &Path) -> usize {
-    ROUNDS.lock().unwrap().iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
-}
-
-/// The gates of the scans of the tree that tests hold, by their roots.
-#[cfg(test)]
-type Gate = Arc<Signal>;
-#[cfg(test)]
-static HOLDS: Mutex<Vec<(PathBuf, Gate)>> = Mutex::new(Vec::new());
-
-/// The hold of a test on the scans of the tree of a root, of the source and of the command: they
-/// wait until it opens, and the answer of a scan comes at a point that the test knows. It opens
-/// and ends when it goes, also when the test fails before it opens it.
-#[cfg(test)]
-pub(crate) struct Hold {
-    root: PathBuf,
-    gate: Gate,
-}
-
-#[cfg(test)]
-impl Hold {
-    /// The scans of the root go on.
-    pub(crate) fn open(&self) {
-        self.gate.set();
-    }
-}
-
-#[cfg(test)]
-impl Drop for Hold {
-    fn drop(&mut self) {
-        self.gate.set();
-        let mut holds = HOLDS.lock().unwrap();
-        holds.retain(|(known, gate)| *known != self.root || !Arc::ptr_eq(gate, &self.gate));
-    }
-}
-
-/// Holds each scan of the tree of `root` until the hold opens or goes.
-#[cfg(test)]
-pub(crate) fn hold(root: &Path) -> Hold {
-    let gate = Gate::default();
-    let mut holds = HOLDS.lock().unwrap();
-    holds.retain(|(known, _)| known != root);
-    holds.push((root.to_path_buf(), Gate::clone(&gate)));
-    Hold { root: root.to_path_buf(), gate }
-}
-
-/// The scan `scan` waits while a test holds the scans of its root, at most twice `WITHIN`, so that
-/// a test that never opens its gate ends, and fails.
-#[cfg(test)]
-pub(super) fn held(scan: &Scan) {
-    let gate = HOLDS.lock().unwrap().iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
-    if let Some(gate) = gate {
-        let _ = gate.set_within(waits::WITHIN * 2);
+        Scanned {
+            scan: self.scan.clone(),
+            files: self.walked.files.clone(),
+            dirs,
+            notes_files: self.notes_files.clone(),
+            named_files,
+            changes: None,
+            made: Default::default(),
+            against: None,
+        }
     }
 }
 

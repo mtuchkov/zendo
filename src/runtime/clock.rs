@@ -12,5 +12,8 @@ pub fn now() -> At {
 
 /// The time of an event that a thread stamped when it read it.
 pub fn at(instant: Instant) -> At {
-    At { instant, local: Local::now() }
+    At {
+        instant,
+        local: Local::now(),
+    }
 }

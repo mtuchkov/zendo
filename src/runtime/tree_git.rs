@@ -2,14 +2,14 @@
 //! the merge base of its branch and a base (FILES-27, FILES-93), their diff for the recap
 //! (FILES-28), and the scans of the tree with them.
 use super::tree_git_submodule::{self as submodule, Link};
-use crate::core::shared::tree::worktree::{Change, ChangeKind};
 use super::tree_walk::{Walk, Walked};
+use crate::atomic;
+use crate::core::shared::tree::worktree::{Change, ChangeKind};
 use crate::core::shared::tree::{Made, Scan, Scanned, Want};
 use crate::docs::tree::{named_of, notes_of};
 use crate::setup::sync::git;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use crate::atomic;
 use std::{fs, mem};
 
 /// Git in a worktree gets this long.
@@ -39,10 +39,22 @@ pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walke
         (Some(walk), Some(walked)) if !changed => (walked.files.clone(), walk.dirs(walked)),
         _ => (Vec::new(), Vec::new()),
     };
-    let mut found = Scanned { notes_files: notes_of(&scan), named_files: named_of(&scan), files, dirs, changes: None, made: Made::default(), against: None, scan };
+    let mut found = Scanned {
+        notes_files: notes_of(&scan),
+        named_files: named_of(&scan),
+        files,
+        dirs,
+        changes: None,
+        made: Made::default(),
+        against: None,
+        scan,
+    };
     if let Want::Changes { worktree, base } = &found.scan.want {
         let dir = found.scan.root.join(worktree);
-        found.against = Some(base.clone().unwrap_or_else(|| default_base(&dir).to_string()));
+        found.against = Some(
+            base.clone()
+                .unwrap_or_else(|| default_base(&dir).to_string()),
+        );
         found.changes = Some(changes(&dir, base.as_deref()));
     }
     (found, walk.zip(walked))
@@ -53,8 +65,19 @@ pub fn answer_walked(scan: Scan, folders: bool) -> (Scanned, Option<(Walk, Walke
 /// origin does not have count too (FILES-81).
 pub fn default_base(dir: &Path) -> &'static str {
     let main_checkout = dir.join(".git").is_dir();
-    let origin = || git(dir, &["rev-parse", "--verify", "-q", "refs/remotes/origin/main"], LIMIT).is_ok_and(|s| !s.is_empty());
-    if main_checkout && origin() { "origin/main" } else { "main" }
+    let origin = || {
+        git(
+            dir,
+            &["rev-parse", "--verify", "-q", "refs/remotes/origin/main"],
+            LIMIT,
+        )
+        .is_ok_and(|s| !s.is_empty())
+    };
+    if main_checkout && origin() {
+        "origin/main"
+    } else {
+        "main"
+    }
 }
 
 /// The commit of the base `to` (none: `default_base`) that the branch started from, or the last one
@@ -77,8 +100,23 @@ pub(crate) fn base(wt: &Path, to: Option<&str>) -> Result<String, String> {
 /// `name~~` of zendo (WRITE-24).
 fn untracked(wt: &Path) -> Result<Vec<String>, String> {
     // `-z`: each path as it is, also with a tab, a quote or a new line in it.
-    let out = git(wt, &[PLAIN[0], PLAIN[1], "ls-files", "-z", "--others", "--exclude-standard"], LIMIT)?;
-    Ok(out.split('\0').filter(|l| !l.is_empty() && !atomic::is_backup(Path::new(l))).map(str::to_string).collect())
+    let out = git(
+        wt,
+        &[
+            PLAIN[0],
+            PLAIN[1],
+            "ls-files",
+            "-z",
+            "--others",
+            "--exclude-standard",
+        ],
+        LIMIT,
+    )?;
+    Ok(out
+        .split('\0')
+        .filter(|l| !l.is_empty() && !atomic::is_backup(Path::new(l)))
+        .map(str::to_string)
+        .collect())
 }
 
 /// The changes of `git diff --raw -z`: `:<old mode> <new mode> <old id> <new id> <status>`, then
@@ -86,7 +124,10 @@ fn untracked(wt: &Path) -> Result<Vec<String>, String> {
 /// gives its link too (FILES-111).
 fn parse(out: &str) -> (Vec<Change>, Vec<Link>) {
     let mut parts = out.split('\0').filter(|p| !p.is_empty());
-    let change = |rel: &str, kind| Change { rel: rel.into(), kind };
+    let change = |rel: &str, kind| Change {
+        rel: rel.into(),
+        kind,
+    };
     let (mut found, mut links) = (Vec::new(), Vec::new());
     while let (Some(meta), Some(path)) = (parts.next(), parts.next()) {
         let fields: Vec<&str> = meta.trim_start_matches(':').split(' ').collect();
@@ -96,9 +137,16 @@ fn parse(out: &str) -> (Vec<Change>, Vec<Link>) {
         };
         links.extend(link);
         found.extend(match status.chars().next() {
-            Some('R') => parts.next().map_or_else(Vec::new, |to| vec![change(path, ChangeKind::MovedTo(to.into())), change(to, ChangeKind::MovedFrom(path.into()))]),
+            Some('R') => parts.next().map_or_else(Vec::new, |to| {
+                vec![
+                    change(path, ChangeKind::MovedTo(to.into())),
+                    change(to, ChangeKind::MovedFrom(path.into())),
+                ]
+            }),
             // A copy has two paths too: the copy is a new file, its source stays.
-            Some('C') => parts.next().map_or_else(Vec::new, |to| vec![change(to, ChangeKind::Added)]),
+            Some('C') => parts
+                .next()
+                .map_or_else(Vec::new, |to| vec![change(to, ChangeKind::Added)]),
             Some('D') => vec![change(path, ChangeKind::Deleted)],
             Some('A') => vec![change(path, ChangeKind::Added)],
             _ => vec![change(path, ChangeKind::Modified)],
@@ -113,10 +161,15 @@ fn with_new(mut out: Vec<Change>, new: Vec<String>) -> Vec<Change> {
         match out.iter().position(|c| c.rel == rel) {
             Some(i) => {
                 if let ChangeKind::MovedTo(to) = mem::replace(&mut out[i].kind, ChangeKind::Added) {
-                    out.iter_mut().filter(|c| c.rel == to).for_each(|c| c.kind = ChangeKind::Added);
+                    out.iter_mut()
+                        .filter(|c| c.rel == to)
+                        .for_each(|c| c.kind = ChangeKind::Added);
                 }
             }
-            None => out.push(Change { rel, kind: ChangeKind::Added }),
+            None => out.push(Change {
+                rel,
+                kind: ChangeKind::Added,
+            }),
         }
     }
     out
@@ -148,17 +201,45 @@ pub(super) fn changes_at(dir: &Path, base: Option<&str>) -> Result<Vec<Change>, 
     };
     // `--ignore-submodules=none`: a submodule with changes that are not committed, or with files
     // that git does not track, is a change too.
-    let args = [PLAIN[0], PLAIN[1], "diff", "--raw", "-z", "-M", "--no-abbrev", "--ignore-submodules=none", &base, "--", ".", NO_BACKUPS];
+    let args = [
+        PLAIN[0],
+        PLAIN[1],
+        "diff",
+        "--raw",
+        "-z",
+        "-M",
+        "--no-abbrev",
+        "--ignore-submodules=none",
+        &base,
+        "--",
+        ".",
+        NO_BACKUPS,
+    ];
     let (found, links) = parse(&git(dir, &args, LIMIT)?);
-    Ok(with_new(submodule::expand(dir, found, links), untracked(dir)?))
+    Ok(with_new(
+        submodule::expand(dir, found, links),
+        untracked(dir)?,
+    ))
 }
 
 /// The diff of the worktree against the base `to` (none: `default_base`), with the text of each new
 /// file, up to `max` chars (FILES-93).
 pub fn diff(wt: &Path, max: usize, to: Option<&str>) -> String {
-    let Ok(base) = base(wt, to) else { return String::new() };
+    let Ok(base) = base(wt, to) else {
+        return String::new();
+    };
     // FILES-116: the changes of the files of a submodule against its recorded commit.
-    let args = [PLAIN[0], PLAIN[1], "diff", "--no-renames", "--submodule=diff", &base, "--", ".", NO_BACKUPS];
+    let args = [
+        PLAIN[0],
+        PLAIN[1],
+        "diff",
+        "--no-renames",
+        "--submodule=diff",
+        &base,
+        "--",
+        ".",
+        NO_BACKUPS,
+    ];
     let mut out = git(wt, &args, LIMIT).unwrap_or_default();
     for f in untracked(wt).unwrap_or_default() {
         let text = fs::read_to_string(wt.join(&f)).unwrap_or_default();

@@ -1,13 +1,14 @@
 use super::{BTreeMap, BTreeSet, Path, PathBuf, Scan, SystemTime, Walk, Walked, Want};
-use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 use crate::runtime::test_folder;
-use std::{env, fs};
-use std::fs::Permissions;
+use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::RngSeed;
+use std::fs::Permissions;
+use std::{env, fs};
 
 /// A folder of its own for a test, empty: what an interrupted run left goes first.
 fn folder(name: &str) -> PathBuf {
-    let dir = test_folder::own(env::temp_dir().join(format!("zendo-walk-{name}-{}", test_folder::tag())));
+    let dir =
+        test_folder::own(env::temp_dir().join(format!("zendo-walk-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join(".gitignore"), "build/\n").unwrap();
@@ -15,7 +16,12 @@ fn folder(name: &str) -> PathBuf {
 }
 
 fn text_scan(root: &Path) -> Scan {
-    Scan { root: root.to_path_buf(), want: Want::Text { worktree: None }, notes: None, named: Vec::new() }
+    Scan {
+        root: root.to_path_buf(),
+        want: Want::Text { worktree: None },
+        notes: None,
+        named: Vec::new(),
+    }
 }
 
 /// A change of the disk, as another program makes it.
@@ -36,7 +42,12 @@ fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         (0usize..8, name.clone(), ext).prop_map(|(at, n, e)| Op::AddFile(at, n, e)),
         (0usize..8).prop_map(Op::RemoveFile),
-        (0usize..8, name.clone(), prop::sample::select(vec!["in", "out"])).prop_map(|(at, n, inner)| Op::AddDir(at, n, inner)),
+        (
+            0usize..8,
+            name.clone(),
+            prop::sample::select(vec!["in", "out"])
+        )
+            .prop_map(|(at, n, inner)| Op::AddDir(at, n, inner)),
         (0usize..8).prop_map(Op::RemoveDir),
         (0usize..8, name).prop_map(|(at, n)| Op::RenameDir(at, n)),
     ]
@@ -47,7 +58,10 @@ type Disk = (u64, u64, Option<SystemTime>);
 
 fn disk(path: &Path) -> Option<Disk> {
     use std::os::unix::fs::MetadataExt;
-    fs::symlink_metadata(path).ok().filter(|m| m.is_dir()).map(|m| (m.dev(), m.ino(), m.created().ok()))
+    fs::symlink_metadata(path)
+        .ok()
+        .filter(|m| m.is_dir())
+        .map(|m| (m.dev(), m.ino(), m.created().ok()))
 }
 
 /// The watches at the start of a burst, as inotify has them: one for each folder of the walk, on
@@ -56,7 +70,14 @@ struct Watches(BTreeMap<Disk, PathBuf>);
 
 impl Watches {
     fn of(root: &Path, walked: &Walked) -> Watches {
-        Watches(walked.folders.iter().map(|f| root.join(f)).filter_map(|f| Some((disk(&f)?, f))).collect())
+        Watches(
+            walked
+                .folders
+                .iter()
+                .map(|f| root.join(f))
+                .filter_map(|f| Some((disk(&f)?, f)))
+                .collect(),
+        )
     }
 
     /// The paths of `paths` that the watches tell: a change in a folder with a watch that still has
@@ -64,7 +85,10 @@ impl Watches {
     /// changes under its old path, or not at all.
     fn told(&self, paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
         let watched = |d: &Path| disk(d).and_then(|k| self.0.get(&k)).is_some_and(|w| w == d);
-        paths.into_iter().filter(|p| p.parent().is_some_and(watched)).collect()
+        paths
+            .into_iter()
+            .filter(|p| p.parent().is_some_and(watched))
+            .collect()
     }
 }
 
@@ -73,7 +97,8 @@ fn apply(root: &Path, op: &Op, watches: &Watches) -> Vec<PathBuf> {
     let (mut dirs, mut files) = (vec![root.to_path_buf()], Vec::new());
     everything(root, &mut dirs, &mut files);
     files.retain(|f| f.file_name().is_some_and(|n| n != ".gitignore"));
-    let pick = |list: &[PathBuf], at: usize| (!list.is_empty()).then(|| list[at % list.len()].clone());
+    let pick =
+        |list: &[PathBuf], at: usize| (!list.is_empty()).then(|| list[at % list.len()].clone());
     match op {
         Op::AddFile(at, name, ext) => {
             let path = pick(&dirs, *at).unwrap().join(format!("{name}.{ext}"));
@@ -82,36 +107,55 @@ fn apply(root: &Path, op: &Op, watches: &Watches) -> Vec<PathBuf> {
             watches.told((fs::write(&path, "text\n").is_ok() && new).then_some(path))
         }
         Op::RemoveFile(at) => {
-            let Some(file) = pick(&files, *at) else { return Vec::new() };
+            let Some(file) = pick(&files, *at) else {
+                return Vec::new();
+            };
             let told = watches.told([file.clone()]);
             fs::remove_file(&file).map(|()| told).unwrap_or_default()
         }
         Op::AddDir(at, name, inner) => {
             let dir = pick(&dirs, *at).unwrap().join(name);
-            let made: Vec<PathBuf> = [dir.clone(), dir.join(inner), dir.join(inner).join("x.md")].into_iter().filter(|p| !p.exists()).collect();
-            let done = fs::create_dir_all(dir.join(inner)).and_then(|()| fs::write(dir.join(inner).join("x.md"), "x\n"));
+            let made: Vec<PathBuf> = [dir.clone(), dir.join(inner), dir.join(inner).join("x.md")]
+                .into_iter()
+                .filter(|p| !p.exists())
+                .collect();
+            let done = fs::create_dir_all(dir.join(inner))
+                .and_then(|()| fs::write(dir.join(inner).join("x.md"), "x\n"));
             done.map(|()| watches.told(made)).unwrap_or_default()
         }
         // `rm -r`: each folder with a watch tells what went from it, and the folder of the top one.
         Op::RemoveDir(at) => {
-            let Some(dir) = pick(&dirs[1..], *at) else { return Vec::new() };
+            let Some(dir) = pick(&dirs[1..], *at) else {
+                return Vec::new();
+            };
             let (mut inside, mut files) = (vec![dir.clone()], Vec::new());
             everything(&dir, &mut inside, &mut files);
             let told = watches.told(inside.into_iter().chain(files));
             fs::remove_dir_all(&dir).map(|()| told).unwrap_or_default()
         }
         Op::RenameDir(at, name) => {
-            let Some(dir) = pick(&dirs[1..], *at) else { return Vec::new() };
+            let Some(dir) = pick(&dirs[1..], *at) else {
+                return Vec::new();
+            };
             let to = dir.with_file_name(format!("{name}2"));
             let told = watches.told([dir.clone(), to.clone()]);
-            if to != dir && fs::rename(&dir, &to).is_ok() { told } else { Vec::new() }
+            if to != dir && fs::rename(&dir, &to).is_ok() {
+                told
+            } else {
+                Vec::new()
+            }
         }
     }
 }
 
 /// Every folder and file under `dir`, in path order, as the disk has them.
 fn everything(dir: &Path, dirs: &mut Vec<PathBuf>, files: &mut Vec<PathBuf>) {
-    let mut entries: Vec<PathBuf> = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
     entries.sort();
     for path in entries {
         if path.is_dir() {
@@ -140,12 +184,17 @@ fn walks_agree(root: &Path, bursts: &[Vec<Op>]) -> Result<(), String> {
     let mut walked = walk.all();
     for burst in bursts {
         let watches = Watches::of(root, &walked);
-        let told: BTreeSet<PathBuf> = burst.iter().flat_map(|op| apply(root, op, &watches)).collect();
+        let told: BTreeSet<PathBuf> = burst
+            .iter()
+            .flat_map(|op| apply(root, op, &watches))
+            .collect();
         let folders = walked.folders_of(root, &told);
         walk.again(&mut walked, &folders);
         let all = walk.all();
         if walked != all {
-            return Err(format!("after {burst:?}, told {told:?}:\n{walked:?}\nand not\n{all:?}"));
+            return Err(format!(
+                "after {burst:?}, told {told:?}:\n{walked:?}\nand not\n{all:?}"
+            ));
         }
     }
     Ok(())
@@ -175,8 +224,17 @@ proptest! {
 #[test]
 fn a_folder_made_again_in_a_new_folder_shows() {
     let c = || Op::AddDir(0, "c".to_string(), "in");
-    assert_eq!(walks_agree(&start("found"), &[vec![c()], vec![Op::RemoveDir(1)], vec![c()]]), Ok(()));
-    assert_eq!(walks_agree(&start("found"), &[vec![c(), Op::RemoveDir(1), c()]]), Ok(()));
+    assert_eq!(
+        walks_agree(
+            &start("found"),
+            &[vec![c()], vec![Op::RemoveDir(1)], vec![c()]]
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        walks_agree(&start("found"), &[vec![c(), Op::RemoveDir(1), c()]]),
+        Ok(())
+    );
 }
 
 // FILES-101, FILES-103: the case that the property test found on main, one change at a time: a
@@ -184,7 +242,12 @@ fn a_folder_made_again_in_a_new_folder_shows() {
 // again.
 #[test]
 fn the_case_of_a_rename_onto_an_empty_folder_agrees() {
-    let bursts = [vec![Op::RemoveDir(1)], vec![Op::RenameDir(0, "build".into())], vec![Op::AddDir(0, "build".into(), "in")], vec![Op::RenameDir(3, "build".into())]];
+    let bursts = [
+        vec![Op::RemoveDir(1)],
+        vec![Op::RenameDir(0, "build".into())],
+        vec![Op::AddDir(0, "build".into(), "in")],
+        vec![Op::RenameDir(3, "build".into())],
+    ];
     assert_eq!(walks_agree(&start("onto"), &bursts), Ok(()));
 }
 
@@ -194,12 +257,25 @@ fn the_case_of_a_rename_onto_an_empty_folder_agrees() {
 #[test]
 fn the_cases_of_a_folder_that_gets_its_subfolder_again_agree() {
     let found = [
-        vec![Op::AddDir(4, "c".into(), "in"), Op::RemoveDir(2), Op::AddDir(1, "c".into(), "in")],
-        vec![Op::RenameDir(5, "a".into()), Op::AddDir(7, "b".into(), "in"), Op::RemoveDir(3), Op::AddDir(1, "b".into(), "in")],
+        vec![
+            Op::AddDir(4, "c".into(), "in"),
+            Op::RemoveDir(2),
+            Op::AddDir(1, "c".into(), "in"),
+        ],
+        vec![
+            Op::RenameDir(5, "a".into()),
+            Op::AddDir(7, "b".into(), "in"),
+            Op::RemoveDir(3),
+            Op::AddDir(1, "b".into(), "in"),
+        ],
     ];
     for (i, ops) in found.iter().enumerate() {
         let bursts: Vec<Vec<Op>> = ops.iter().map(|op| vec![op.clone()]).collect();
-        assert_eq!(walks_agree(&start(&format!("again-{i}")), &bursts), Ok(()), "{ops:?}");
+        assert_eq!(
+            walks_agree(&start(&format!("again-{i}")), &bursts),
+            Ok(()),
+            "{ops:?}"
+        );
     }
 }
 
@@ -236,8 +312,14 @@ fn a_folder_moved_away_and_made_again_is_walked_whole() {
     fs::rename(root.join("c"), root.join("c_old")).unwrap();
     fs::create_dir_all(root.join("c/in")).unwrap();
     fs::write(root.join("c/in/y.md"), "y\n").unwrap();
-    assert_eq!(again(&root, &walk, &mut walked, &["c", "c_old"]), [PathBuf::from("c"), PathBuf::from("c_old")]);
-    assert_eq!(strings(&walked.files), ["c/in/y.md", "c_old/in/x.md", "docs/notes/a.md", "main.rs"]);
+    assert_eq!(
+        again(&root, &walk, &mut walked, &["c", "c_old"]),
+        [PathBuf::from("c"), PathBuf::from("c_old")]
+    );
+    assert_eq!(
+        strings(&walked.files),
+        ["c/in/y.md", "c_old/in/x.md", "docs/notes/a.md", "main.rs"]
+    );
     assert_eq!(walked, walk.all());
 }
 
@@ -251,8 +333,14 @@ fn a_known_empty_folder_made_again_shows_its_files() {
     fs::remove_dir_all(root.join("c")).unwrap();
     fs::create_dir_all(root.join("c/in")).unwrap();
     fs::write(root.join("c/in/z.md"), "z\n").unwrap();
-    assert_eq!(again(&root, &walk, &mut walked, &["c", "c/in"]), [PathBuf::from("c")]);
-    assert_eq!(strings(&walked.files), ["c/in/z.md", "docs/notes/a.md", "main.rs"]);
+    assert_eq!(
+        again(&root, &walk, &mut walked, &["c", "c/in"]),
+        [PathBuf::from("c")]
+    );
+    assert_eq!(
+        strings(&walked.files),
+        ["c/in/z.md", "docs/notes/a.md", "main.rs"]
+    );
     assert_eq!(walked, walk.all());
 }
 
@@ -263,8 +351,14 @@ fn a_touched_folder_is_not_walked_whole() {
     use std::os::unix::fs::PermissionsExt;
     let (root, walk, mut walked) = walked_with_c("touched");
     fs::set_permissions(root.join("c"), Permissions::from_mode(0o700)).unwrap();
-    fs::File::open(root.join("c")).unwrap().set_modified(SystemTime::now()).unwrap();
-    assert_eq!(again(&root, &walk, &mut walked, &["c"]), Vec::<PathBuf>::new());
+    fs::File::open(root.join("c"))
+        .unwrap()
+        .set_modified(SystemTime::now())
+        .unwrap();
+    assert_eq!(
+        again(&root, &walk, &mut walked, &["c"]),
+        Vec::<PathBuf>::new()
+    );
     assert_eq!(walked, walk.all());
 }
 
@@ -274,19 +368,52 @@ fn a_touched_folder_is_not_walked_whole() {
 #[test]
 fn each_view_walks_its_files() {
     let root = folder("views");
-    for (path, text) in [("docs/a.md", "a\n"), ("src/main.rs", "fn main() {}\n"), ("build/out.md", "x\n"), ("wt/b.md", "b\n"), ("wt/c.rs", "c\n"), ("empty/.keep", "")] {
+    for (path, text) in [
+        ("docs/a.md", "a\n"),
+        ("src/main.rs", "fn main() {}\n"),
+        ("build/out.md", "x\n"),
+        ("wt/b.md", "b\n"),
+        ("wt/c.rs", "c\n"),
+        ("empty/.keep", ""),
+    ] {
         fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
         fs::write(root.join(path), text).unwrap();
     }
-    let names = |paths: &[PathBuf]| paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>();
-    let scan = |want| Scan { root: root.clone(), want, notes: None, named: Vec::new() };
-    let docs = Walk::of(&scan(Want::Under { under: root.clone(), text: false })).unwrap();
+    let names = |paths: &[PathBuf]| {
+        paths
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+    };
+    let scan = |want| Scan {
+        root: root.clone(),
+        want,
+        notes: None,
+        named: Vec::new(),
+    };
+    let docs = Walk::of(&scan(Want::Under {
+        under: root.clone(),
+        text: false,
+    }))
+    .unwrap();
     assert_eq!(names(&docs.all().files), ["docs/a.md", "wt/b.md"]);
-    assert!(docs.dirs(&docs.all()).is_empty(), "the docs view has no folders");
+    assert!(
+        docs.dirs(&docs.all()).is_empty(),
+        "the docs view has no folders"
+    );
     let text = Walk::of(&scan(Want::Text { worktree: None })).unwrap();
-    assert_eq!(names(&text.all().files), ["docs/a.md", "src/main.rs", "wt/b.md", "wt/c.rs"]);
-    assert_eq!(names(&text.dirs(&text.all())), ["docs", "empty", "src", "wt"]);
-    let worktree = Walk::of(&scan(Want::Worktree { worktree: Some("wt".into()) })).unwrap();
+    assert_eq!(
+        names(&text.all().files),
+        ["docs/a.md", "src/main.rs", "wt/b.md", "wt/c.rs"]
+    );
+    assert_eq!(
+        names(&text.dirs(&text.all())),
+        ["docs", "empty", "src", "wt"]
+    );
+    let worktree = Walk::of(&scan(Want::Worktree {
+        worktree: Some("wt".into()),
+    }))
+    .unwrap();
     assert_eq!(names(&worktree.all().files), ["wt/b.md", "wt/c.rs"]);
     assert_eq!(names(&worktree.all().folders), ["wt"]);
     assert!(Walk::of(&scan(Want::Worktree { worktree: None })).is_none());

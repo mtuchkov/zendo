@@ -74,7 +74,12 @@ impl Slot {
     /// Waits for a frame or bytes; `None` after `close`, when nothing waits.
     fn take(&self) -> Option<(Option<Frame>, Vec<u8>)> {
         let state = self.lock();
-        let mut state = self.ready.wait_while(state, |s| s.frame.is_none() && s.bytes.is_empty() && !s.closed).unwrap();
+        let mut state = self
+            .ready
+            .wait_while(state, |s| {
+                s.frame.is_none() && s.bytes.is_empty() && !s.closed
+            })
+            .unwrap();
         let taken = (state.frame.take(), mem::take(&mut state.bytes));
         (taken.0.is_some() || !taken.1.is_empty()).then_some(taken)
     }
@@ -97,7 +102,12 @@ impl Writer {
     /// of each frame that the writer wrote. The writer holds `given` as `hold` says; once the
     /// terminal went back to the shell, the writer writes nothing more, also at its end (FAIL-8).
     /// The end of the thread drops `written`: the loop hears that the writer is gone (S81-12).
-    pub fn spawn<B>(mut terminal: Terminal<B>, mut out: impl Write + Send + 'static, (given, hold): (Given, Hold), written: impl Fn(Written) + Send + 'static) -> Self
+    pub fn spawn<B>(
+        mut terminal: Terminal<B>,
+        mut out: impl Write + Send + 'static,
+        (given, hold): (Given, Hold),
+        written: impl Fn(Written) + Send + 'static,
+    ) -> Self
     where
         B: Backend + Send + 'static,
         B::Error: 'static,
@@ -111,14 +121,23 @@ impl Writer {
                 mem::forget(terminal);
             }
         });
-        Self { slot, next: 1, thread: thread.ok() }
+        Self {
+            slot,
+            next: 1,
+            thread: thread.ok(),
+        }
     }
 
     /// The frame `buffer` with the cursor at `cursor`, which shows the frame after messages
     /// `shows`, goes to the writer: its number, and whether it replaced a frame that waited.
     pub fn show(&mut self, buffer: Buffer, cursor: Option<Position>, shows: u64) -> (u64, bool) {
         let number = self.next;
-        let replaced = self.slot.put(Frame { number, buffer, cursor, shows });
+        let replaced = self.slot.put(Frame {
+            number,
+            buffer,
+            cursor,
+            shows,
+        });
         self.next += 1;
         (number, replaced)
     }
@@ -148,7 +167,12 @@ impl Writer {
             thread::sleep(Duration::from_millis(5));
         }
         match self.thread.take_if(|thread| !thread.is_finished()) {
-            Some(_left) => self.slot.writing.lock().unwrap().map(|(number, started)| (number, started.elapsed())),
+            Some(_left) => self
+                .slot
+                .writing
+                .lock()
+                .unwrap()
+                .map(|(number, started)| (number, started.elapsed())),
             None => {
                 self.end();
                 None
@@ -192,8 +216,12 @@ impl Write for Bytes {
 
 /// The loop of the writer thread: each frame and the bytes after it, until the end, a terminal
 /// that fails, or the way back to the shell.
-fn serve<B>(from: &Slot, (terminal, out): (&mut Terminal<B>, &mut impl Write), (given, hold): (&Given, Hold), written: impl Fn(Written))
-where
+fn serve<B>(
+    from: &Slot,
+    (terminal, out): (&mut Terminal<B>, &mut impl Write),
+    (given, hold): (&Given, Hold),
+    written: impl Fn(Written),
+) where
     B: Backend,
     B::Error: 'static,
 {
@@ -233,7 +261,10 @@ impl Slot {
     where
         B::Error: 'static,
     {
-        if !terminal.size().is_ok_and(|size| size == frame.buffer.area.as_size()) {
+        if !terminal
+            .size()
+            .is_ok_and(|size| size == frame.buffer.area.as_size())
+        {
             return Drew::Skipped;
         }
         let started = Instant::now();
@@ -246,7 +277,11 @@ impl Slot {
         });
         *self.writing.lock().unwrap() = None;
         match drawn {
-            Ok(_) => Drew::Wrote(Written { number: frame.number, shows: frame.shows, took: started.elapsed() }),
+            Ok(_) => Drew::Wrote(Written {
+                number: frame.number,
+                shows: frame.shows,
+                took: started.elapsed(),
+            }),
             Err(error) if passes(&error) => Drew::Skipped,
             Err(_) => Drew::Failed,
         }
@@ -256,7 +291,9 @@ impl Slot {
 /// An error of the terminal that the next write can pass: an interrupted write, or a terminal
 /// that is not ready.
 fn passes(error: &(dyn error::Error + 'static)) -> bool {
-    error.downcast_ref::<io::Error>().is_some_and(|e| matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock))
+    error
+        .downcast_ref::<io::Error>()
+        .is_some_and(|e| matches!(e.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock))
 }
 
 #[cfg(test)]

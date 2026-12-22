@@ -3,7 +3,7 @@ use crate::core::app::SafeCmd;
 use crate::core::app::query;
 use std::path::{Path, PathBuf};
 
-use super::{Context, keys_now, perform};
+use super::{Context, perform};
 use crate::core::app::new::tests;
 use crate::core::app::{
     BaseHash, Cmd, FileOp, Msg, Own, PasteInto, Refusal, Setting, Visible, step,
@@ -16,6 +16,7 @@ use crate::core::{
 use crate::runtime::perform_backup::reconcile;
 use crate::runtime::perform_fonts;
 use crate::runtime::perform_link::link_open;
+use crate::runtime::perform_settings::keys_now;
 use crate::runtime::test_folder;
 use crate::setup::config::layers;
 use crate::text::loglet::Loglet;
@@ -1078,7 +1079,7 @@ fn the_head_of_the_delta_is_read_as_a_base() {
             root: dir.clone(),
             rev: None,
         };
-        match super::files::work(&context(&dir), ask) {
+        match super::view::work(&context(&dir), ask) {
             work::News::Read { read, .. } => *read,
             other => panic!("not the text of a base: {other:?}"),
         }
@@ -1725,7 +1726,7 @@ fn a_new_note_over_a_file_answers_its_place_before_its_write() {
 // answers of that owner; a function that answers with a message of the root again does not build.
 const _: fn(docs::Cmd, &Context) -> Vec<docs::News> = super::docs_group;
 const _: fn(&Context, writes::Cmd) -> Vec<writes::News> = super::files::write_note;
-const _: fn(&Context, work::Cmd) -> work::News = super::files::work;
+const _: fn(&Context, work::Cmd) -> work::News = super::view::work;
 const _: fn(agent::Cmd, &Context) -> Vec<agent::Msg> = super::agent_group;
 const _: fn(&Path, background::Cmd) -> Vec<background::Msg> = super::background;
 const _: fn(&Path, agent_log::Cmd) -> Option<agent_log::Msg> = super::logged;

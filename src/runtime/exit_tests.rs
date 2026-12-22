@@ -1,40 +1,49 @@
 //! The exit with a fake disk: the writes of documents that it holds, lets go, never ends or fails.
-use crate::core::shared::note::Note;
 use super::{Duration, Executor, Exit, Left, end, exit, last_words, leave, leaving, way_out};
+use crate::core::app::new::tests;
 use crate::core::app::{App, Cmd, Config, Mode, Msg, cli, fit, overlays, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg};
+use crate::core::leaving as core_leaving;
 use crate::core::shared::FileRequest;
+use crate::core::shared::note::Note;
+use crate::core::{app, conflicts, docs, library, status, writes};
+use crate::keys::KeyConfig;
 use crate::runtime::perform::Context;
+use crate::runtime::{clock, perform, test_folder};
 use crate::testing::waits::{WITHIN, never_answers, wait_until};
 use crate::testing::{over, within_three_runs, within_three_runs_now};
-use std::path::{Path, PathBuf};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use crate::{keys, runtime};
-use crate::core::leaving as core_leaving;
-use crate::core::{app, conflicts, docs, library, status, writes};
-use crate::core::app::new::tests;
-use crate::keys::KeyConfig;
-use crate::runtime::{clock, perform, test_folder};
 use ratatui::backend::TestBackend;
-use std::{fs, thread};
+use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Instant;
+use std::{fs, thread};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use tokio::time;
 
 /// The commands of `msgs`, each a message of a test at the time of now, one after the other: the
 /// tests drive the core with messages (CORE-3).
 fn sent(app: &mut App, msgs: impl IntoIterator<Item = Msg>) -> Vec<Cmd> {
-    msgs.into_iter().flat_map(|msg| step::update(app, msg, clock::now())).collect()
+    msgs.into_iter()
+        .flat_map(|msg| step::update(app, msg, clock::now()))
+        .collect()
 }
 
 /// The write of `body` to the document `path`, as a save asks for it (WRITE-13).
 fn write_msg(path: impl Into<PathBuf>, body: &str) -> Msg {
-    Msg::docs(PlainMsg::Write { path: path.into(), body: body.into(), new: false })
+    Msg::docs(PlainMsg::Write {
+        path: path.into(),
+        body: body.into(),
+        new: false,
+    })
 }
 
 /// The move of `old` to `target`, as the title of a closed float asks for it (FLOAT-20).
 fn move_msg(old: &Path, target: &Path) -> Msg {
-    let request = FileRequest::MoveFile { old: old.to_path_buf(), target: target.to_path_buf() };
+    let request = FileRequest::MoveFile {
+        old: old.to_path_buf(),
+        target: target.to_path_buf(),
+    };
     Msg::docs(PlainMsg::Library(LibraryPlain::Request(request)))
 }
 
@@ -62,8 +71,25 @@ fn write_new_msg() -> Msg {
 /// The library loads the documents, and the load answers with `notes`; the commands are dropped.
 fn load_notes(app: &mut App, notes: Vec<Note>) {
     let cmds = sent(app, [reload_msg()]);
-    let ticket = cmds.iter().find_map(|cmd| if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd { Some(*ticket) } else { None }).expect("a load");
-    drop(sent(app, [Msg::docs(library::News::Loaded { ticket, notes, gone: Vec::new(), busy: Vec::new() })]));
+    let ticket = cmds
+        .iter()
+        .find_map(|cmd| {
+            if let Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { ticket, .. })) = cmd {
+                Some(*ticket)
+            } else {
+                None
+            }
+        })
+        .expect("a load");
+    drop(sent(
+        app,
+        [Msg::docs(library::News::Loaded {
+            ticket,
+            notes,
+            gone: Vec::new(),
+            busy: Vec::new(),
+        })],
+    ));
 }
 
 /// The gates that the tests opened and the gates whose writes started: a held write
@@ -75,7 +101,10 @@ struct Gates {
     started: Vec<String>,
 }
 
-static GATES: Mutex<Gates> = Mutex::new(Gates { open: Vec::new(), started: Vec::new() });
+static GATES: Mutex<Gates> = Mutex::new(Gates {
+    open: Vec::new(),
+    started: Vec::new(),
+});
 static GATES_CHANGED: Condvar = Condvar::new();
 
 fn gates() -> MutexGuard<'static, Gates> {
@@ -92,14 +121,25 @@ fn open_gate(gate: &str) {
 fn held_at(gate: &str) {
     gates().started.push(gate.to_string());
     GATES_CHANGED.notify_all();
-    drop(GATES_CHANGED.wait_timeout_while(gates(), WITHIN * 2, |gates| !gates.open.iter().any(|open| open == gate)));
+    drop(
+        GATES_CHANGED.wait_timeout_while(gates(), WITHIN * 2, |gates| {
+            !gates.open.iter().any(|open| open == gate)
+        }),
+    );
 }
 
 /// Waits until a held write of `gate` started, at most `WITHIN`.
 fn gate_started(gate: &str) {
-    let (held, waited) = GATES_CHANGED.wait_timeout_while(gates(), WITHIN, |gates| !gates.started.iter().any(|started| started == gate)).unwrap();
+    let (held, waited) = GATES_CHANGED
+        .wait_timeout_while(gates(), WITHIN, |gates| {
+            !gates.started.iter().any(|started| started == gate)
+        })
+        .unwrap();
     drop(held);
-    assert!(!waited.timed_out(), "not within {WITHIN:?}: the held write of {gate} starts");
+    assert!(
+        !waited.timed_out(),
+        "not within {WITHIN:?}: the held write of {gate} starts"
+    );
 }
 
 /// The paths of the writes of documents that the fake disk got; each test counts the writes of a
@@ -115,14 +155,26 @@ static STOPPED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 fn looked(path: PathBuf) -> Vec<Msg> {
     use crate::core::conflicts::{Found, Version, Versions};
     let stopped = STOPPED.lock().unwrap().contains(&path);
-    let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("earlier\n".into()) };
-    let found = if stopped { Found::Both(versions) } else { Found::None };
+    let versions = Versions {
+        file: Version::Text("outside\n".into()),
+        backup: Version::Text("earlier\n".into()),
+    };
+    let found = if stopped {
+        Found::Both(versions)
+    } else {
+        Found::None
+    };
     vec![Msg::docs(conflicts::News::Found { path, found })]
 }
 
 /// The writes of documents whose path has `name` that the fake disk got.
 fn writes_of(name: &str) -> usize {
-    WRITES.lock().unwrap().iter().filter(|path| path.to_string_lossy().contains(name)).count()
+    WRITES
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|path| path.to_string_lossy().contains(name))
+        .count()
 }
 
 /// A write of a document: "held:<gate>" waits for its gate, "never" does not end in the time of a
@@ -135,22 +187,41 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         // A move to a name with "done" ends and answers.
         if target.to_string_lossy().contains("done") {
-            let Cmd::File(op) = command else { unreachable!() };
-            return vec![Msg::FileDone { op, result: Ok(None) }];
+            let Cmd::File(op) = command else {
+                unreachable!()
+            };
+            return vec![Msg::FileDone {
+                op,
+                result: Ok(None),
+            }];
         }
         return Vec::new();
     }
     if let Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Look { path })) = command {
         return looked(path);
     }
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
+    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+        return Vec::new();
+    };
     WRITES.lock().unwrap().push(path.clone());
     match body.as_str() {
         "never\n" => never_answers(),
         // A new note whose name a file holds goes to the next free name, as `write_note` does.
         placed if placed.contains("placed") => {
-            let at = path.with_file_name(format!("{}-2.md", path.file_stem().unwrap_or_default().to_string_lossy()));
-            return vec![Msg::docs(writes::News::Placed { asked: path, at: at.clone() }), Msg::docs(writes::News::Written { path: at, result: Ok(body) })];
+            let at = path.with_file_name(format!(
+                "{}-2.md",
+                path.file_stem().unwrap_or_default().to_string_lossy()
+            ));
+            return vec![
+                Msg::docs(writes::News::Placed {
+                    asked: path,
+                    at: at.clone(),
+                }),
+                Msg::docs(writes::News::Written {
+                    path: at,
+                    result: Ok(body),
+                }),
+            ];
         }
         // A backup that waits for the choice of the user stops the write (WRITE-26).
         stopped if stopped.contains("backup") => {
@@ -160,7 +231,11 @@ fn disk(command: Cmd, _: &Context) -> Vec<Msg> {
         held if held.starts_with("held:") => held_at(held.trim_start_matches("held:").trim_end()),
         _ => {}
     }
-    let result = if body.contains("fails") { Err("a.md: no room".to_string()) } else { Ok(body) };
+    let result = if body.contains("fails") {
+        Err("a.md: no room".to_string())
+    } else {
+        Ok(body)
+    };
     vec![Msg::docs(writes::News::Written { path, result })]
 }
 
@@ -182,22 +257,52 @@ fn screen(app: &App) -> String {
     let mut term = ratatui::Terminal::new(TestBackend::new(100, 20)).unwrap();
     let context = Context::default();
     let decor = context.decor.lock().unwrap();
-    term.draw(|f| drop(fit::draw(app, f, clock::now(), &decor))).unwrap();
+    term.draw(|f| drop(fit::draw(app, f, clock::now(), &decor)))
+        .unwrap();
     let buffer = term.backend().buffer().clone();
-    (0..20).map(|y| (0..100).map(|x| buffer[(x, y)].symbol().to_string()).collect::<String>()).collect::<Vec<_>>().join("\n")
+    (0..20)
+        .map(|y| {
+            (0..100)
+                .map(|x| buffer[(x, y)].symbol().to_string())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Leave with the limit `limit`, drawing each frame; the result, the frames and the time.
-async fn leave_now(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, limit: Duration) -> (Left, Vec<String>, Duration) {
+async fn leave_now(
+    app: &mut App,
+    executor: &Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    limit: Duration,
+) -> (Left, Vec<String>, Duration) {
     leave_drawn(app, executor, answers, limit, |_| {}).await
 }
 
 /// `leave_now`; `drawn` hears the number of each frame after it is drawn.
-async fn leave_drawn(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, limit: Duration, mut drawn: impl FnMut(usize)) -> (Left, Vec<String>, Duration) {
+async fn leave_drawn(
+    app: &mut App,
+    executor: &Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    limit: Duration,
+    mut drawn: impl FnMut(usize),
+) -> (Left, Vec<String>, Duration) {
     let (start, mut frames) = (Instant::now(), Vec::new());
-    let step = |app: &mut App, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let step = |app: &mut App, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     let draw = |app: &mut App| {
-        drop(step::update(app, Msg::Resize { width: 100, height: 20 }, clock::now()));
+        drop(step::update(
+            app,
+            Msg::Resize {
+                width: 100,
+                height: 20,
+            },
+            clock::now(),
+        ));
         frames.push(screen(app));
         drawn(frames.len());
     };
@@ -211,27 +316,63 @@ async fn the_exit_waits_for_the_writes() {
     // waits: the write ends only after the first frame; a write that never ends holds the exit
     // only to the time limit, and the executor ends with no wait for it.
     let (mut app, mut executor, mut answers) = quitting("held:exit-waits\n");
-    let (left, frames, _) = leave_drawn(&mut app, &executor, &mut answers, WITHIN, |frame| if frame == 1 { open_gate("exit-waits") }).await;
+    let (left, frames, _) = leave_drawn(&mut app, &executor, &mut answers, WITHIN, |frame| {
+        if frame == 1 {
+            open_gate("exit-waits")
+        }
+    })
+    .await;
     assert_eq!(left, Left::Ends);
-    assert!(frames.len() >= 2, "the exit waits for the write: {} frames", frames.len());
+    assert!(
+        frames.len() >= 2,
+        "the exit waits for the write: {} frames",
+        frames.len()
+    );
     assert!(frames[0].contains("saving…"), "{}", frames[0]);
     assert!(cli::writes_done(&app));
-    end(&mut app, &mut executor, WITHIN, |_: &mut App, _: &Executor| {});
+    end(
+        &mut app,
+        &mut executor,
+        WITHIN,
+        |_: &mut App, _: &Executor| {},
+    );
 
     // The limits are times: a run over them runs again.
     within_three_runs(|| async {
         let (mut app, mut executor, mut answers) = quitting("never\n");
-        let (left, _, took) = leave_now(&mut app, &executor, &mut answers, Duration::from_millis(300)).await;
+        let (left, _, took) = leave_now(
+            &mut app,
+            &executor,
+            &mut answers,
+            Duration::from_millis(300),
+        )
+        .await;
         assert_eq!(left, Left::Ends);
-        assert!(took >= Duration::from_millis(300), "the exit waits to its limit: {took:?}");
+        assert!(
+            took >= Duration::from_millis(300),
+            "the exit waits to its limit: {took:?}"
+        );
         let start = Instant::now();
-        end(&mut app, &mut executor, Duration::from_millis(100), |_: &mut App, _: &Executor| {});
+        end(
+            &mut app,
+            &mut executor,
+            Duration::from_millis(100),
+            |_: &mut App, _: &Executor| {},
+        );
         let ended = start.elapsed();
         let start = Instant::now();
         drop(executor);
         over("the leave to the limit", took, Duration::from_secs(2))?;
-        over("the end takes the rest of the limit", ended, Duration::from_millis(400))?;
-        over("S76-2: the drop waits no more", start.elapsed(), Duration::from_millis(300))
+        over(
+            "the end takes the rest of the limit",
+            ended,
+            Duration::from_millis(400),
+        )?;
+        over(
+            "S76-2: the drop waits no more",
+            start.elapsed(),
+            Duration::from_millis(300),
+        )
     })
     .await;
 }
@@ -247,12 +388,19 @@ fn a_drop_with_no_exit_waits_only_to_the_limit() {
         let name = format!("drop-never-{run}.md");
         let (results, _answers) = unbounded_channel();
         let executor = Executor::start_with(disk, Context::default(), results);
-        let cmds = sent(&mut tests::app(), [write_msg(PathBuf::from(format!("/exit/{name}")), "never\n")]);
+        let cmds = sent(
+            &mut tests::app(),
+            [write_msg(PathBuf::from(format!("/exit/{name}")), "never\n")],
+        );
         cmds.into_iter().for_each(|c| executor.run(c));
         wait_until("the write that never ends starts", || writes_of(&name) == 1);
         let start = Instant::now();
         drop(executor);
-        over("the drop", start.elapsed(), runtime::EXIT_LIMIT + Duration::from_secs(1))
+        over(
+            "the drop",
+            start.elapsed(),
+            runtime::EXIT_LIMIT + Duration::from_secs(1),
+        )
     });
 }
 
@@ -264,10 +412,16 @@ async fn a_write_that_fails_at_the_exit_keeps_zendo_open() {
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
     let said = query::status(&app).view().said.unwrap_or_default();
-    assert!(said.contains("not saved") && said.contains("quit again"), "{said}");
+    assert!(
+        said.contains("not saved") && said.contains("quit again"),
+        "{said}"
+    );
     let cmds = sent(&mut app, [quit_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
-    let cmds = sent(&mut app, [write_msg(PathBuf::from("/exit/a.md"), "fails\n")]);
+    let cmds = sent(
+        &mut app,
+        [write_msg(PathBuf::from("/exit/a.md"), "fails\n")],
+    );
     cmds.into_iter().for_each(|c| executor.run(c));
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Ends, "the second quit leaves");
@@ -283,14 +437,23 @@ async fn a_later_exit_stops_again_for_a_new_failure() {
     let path = PathBuf::from("/exit/a.md");
     let cmds = sent(&mut app, [write_msg(path.clone(), "fails, with more\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
-    let answer = time::timeout(WITHIN, answers.recv()).await.expect("not within WITHIN: the answer of the write").expect("the answers of the executor");
-    step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let answer = time::timeout(WITHIN, answers.recv())
+        .await
+        .expect("not within WITHIN: the answer of the write")
+        .expect("the answers of the executor");
+    step::update(&mut app, answer, clock::now())
+        .into_iter()
+        .for_each(|c| executor.run(c));
     let cmds = sent(&mut app, [quit_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
     let cmds = sent(&mut app, [write_msg(path.clone(), "fails, with more\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
-    assert_eq!(left, Left::Stays, "the text changed since the stop: its failure stops the exit again");
+    assert_eq!(
+        left,
+        Left::Stays,
+        "the text changed since the stop: its failure stops the exit again"
+    );
 }
 
 #[tokio::test]
@@ -300,18 +463,41 @@ async fn a_failed_write_of_the_float_at_the_exit_keeps_its_text() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-float"), ..Config::default() });
-    sent(&mut app, [float_msg()]).into_iter().for_each(|c| executor.run(c));
-    let key = |app: &mut App, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
+    let mut app = tests::app_of(Config {
+        notes_dir: PathBuf::from("/exit/notes-float"),
+        ..Config::default()
+    });
+    sent(&mut app, [float_msg()])
+        .into_iter()
+        .for_each(|c| executor.run(c));
+    let key = |app: &mut App, k: KeyEvent| {
+        step::update(app, Msg::Key(k), clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     for c in "fails".chars() {
-        key(&mut app, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+        );
     }
-    key(&mut app, KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL),
+    );
     assert!(query::quit(&app), "the quit key of the float quits");
     let (left, _, _) = leave_now(&mut app, &executor, &mut answers, WITHIN).await;
     assert_eq!(left, Left::Stays);
-    assert!(query::docs(&app).writer().float().is_some(), "the float stays open");
-    assert!(query::docs(&app).writer().editor().text().contains("fails") && query::docs(&app).writer().editor().dirty, "{:?}", query::docs(&app).writer().editor().text());
+    assert!(
+        query::docs(&app).writer().float().is_some(),
+        "the float stays open"
+    );
+    assert!(
+        query::docs(&app).writer().editor().text().contains("fails")
+            && query::docs(&app).writer().editor().dirty,
+        "{:?}",
+        query::docs(&app).writer().editor().text()
+    );
 }
 
 #[tokio::test]
@@ -319,8 +505,20 @@ async fn saving_shows_over_a_message() {
     // WRITE-7 (S76-4): "saving…" shows while the exit waits, also over a message of the status
     // bar.
     let (mut app, _executor, _answers) = quitting("held:saving-shows\n");
-    drop(sent(&mut app, [Msg::Status(status::Msg::Say("a message of the last seconds".into()))]));
-    drop(step::update(&mut app, Msg::Resize { width: 100, height: 20 }, clock::now()));
+    drop(sent(
+        &mut app,
+        [Msg::Status(status::Msg::Say(
+            "a message of the last seconds".into(),
+        ))],
+    ));
+    drop(step::update(
+        &mut app,
+        Msg::Resize {
+            width: 100,
+            height: 20,
+        },
+        clock::now(),
+    ));
     let shown = screen(&app);
     assert!(shown.contains("saving…"), "{shown}");
     open_gate("saving-shows");
@@ -328,14 +526,31 @@ async fn saving_shows_over_a_message() {
 
 /// The whole exit with the limit `limit`, counting the calls of the quit steps; the result and the
 /// time.
-async fn exit_now(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>, limit: Duration) -> (Exit, usize, Duration) {
+async fn exit_now(
+    app: &mut App,
+    executor: &mut Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    limit: Duration,
+) -> (Exit, usize, Duration) {
     let (start, mut settled) = (Instant::now(), 0);
-    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let step = |app: &mut App, executor: &Executor, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     let settle = |_: &mut App, _: &Executor| {
         settled += 1;
         true
     };
-    let exit = exit(app, executor, answers, Instant::now() + limit, (step, settle), |_: &mut App, _: &Executor| {}).await;
+    let exit = exit(
+        app,
+        executor,
+        answers,
+        Instant::now() + limit,
+        (step, settle),
+        |_: &mut App, _: &Executor| {},
+    )
+    .await;
     (exit, settled, start.elapsed())
 }
 
@@ -356,11 +571,26 @@ async fn the_exit_keeps_one_limit_and_names_what_it_gave_up() {
     // The limit is a time: a run over it runs again.
     within_three_runs(|| async {
         let (mut app, mut executor, mut answers) = quitting("never\n");
-        let (exit, settled, took) = exit_now(&mut app, &mut executor, &mut answers, Duration::from_millis(400)).await;
+        let (exit, settled, took) = exit_now(
+            &mut app,
+            &mut executor,
+            &mut answers,
+            Duration::from_millis(400),
+        )
+        .await;
         assert_eq!(settled, 1);
-        let Exit::Ends(Some(why)) = exit else { panic!("the exit gave up: {exit:?}") };
-        assert!(why.contains("a.md") && why.contains("backup name~~"), "{why}");
-        over("one limit for the whole exit", took, Duration::from_millis(700))
+        let Exit::Ends(Some(why)) = exit else {
+            panic!("the exit gave up: {exit:?}")
+        };
+        assert!(
+            why.contains("a.md") && why.contains("backup name~~"),
+            "{why}"
+        );
+        over(
+            "one limit for the whole exit",
+            took,
+            Duration::from_millis(700),
+        )
     })
     .await;
 }
@@ -383,16 +613,32 @@ async fn the_stop_of_the_exit_is_for_each_document() {
     // it again; a write of b.md that ends does not clear the stop of a.md, whose same text then
     // leaves.
     let (mut app, executor, mut answers) = quitting("fails\n");
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Stays);
+    assert_eq!(
+        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
+        Left::Stays
+    );
     quit(&mut app, &executor);
     write_of(&mut app, &executor, "b.md", "fails too\n");
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Stays, "b.md stops the exit too");
+    assert_eq!(
+        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
+        Left::Stays,
+        "b.md stops the exit too"
+    );
     write_of(&mut app, &executor, "b.md", "ok\n");
-    let answer = time::timeout(WITHIN, answers.recv()).await.expect("not within WITHIN: the answer of the write of b.md").expect("the answers of the executor");
-    step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let answer = time::timeout(WITHIN, answers.recv())
+        .await
+        .expect("not within WITHIN: the answer of the write of b.md")
+        .expect("the answers of the executor");
+    step::update(&mut app, answer, clock::now())
+        .into_iter()
+        .for_each(|c| executor.run(c));
     quit(&mut app, &executor);
     write_of(&mut app, &executor, "a.md", "fails\n");
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Ends, "the stop of a.md stays");
+    assert_eq!(
+        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
+        Left::Ends,
+        "the stop of a.md stays"
+    );
 }
 
 #[tokio::test]
@@ -403,11 +649,31 @@ async fn one_limit_holds_across_the_calls_of_the_exit() {
     within_three_runs(|| async {
         let (mut app, mut executor, mut answers) = quitting("never\n");
         let deadline = Instant::now() + Duration::from_millis(500);
-        let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+        let step = |app: &mut App, executor: &Executor, msg: Msg| {
+            step::update(app, msg, clock::now())
+                .into_iter()
+                .for_each(|c| executor.run(c))
+        };
         let start = Instant::now();
-        let first = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+        let first = exit(
+            &mut app,
+            &mut executor,
+            &mut answers,
+            deadline,
+            (step, |_: &mut App, _: &Executor| false),
+            |_: &mut App, _: &Executor| {},
+        )
+        .await;
         assert_eq!(first, Exit::Stays);
-        let second = exit(&mut app, &mut executor, &mut answers, deadline, (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+        let second = exit(
+            &mut app,
+            &mut executor,
+            &mut answers,
+            deadline,
+            (step, |_: &mut App, _: &Executor| true),
+            |_: &mut App, _: &Executor| {},
+        )
+        .await;
         assert!(matches!(second, Exit::Ends(Some(_))), "{second:?}");
         over("one limit", start.elapsed(), Duration::from_millis(800))
     })
@@ -416,13 +682,29 @@ async fn one_limit_holds_across_the_calls_of_the_exit() {
 
 /// The exit with the steps of the quit of the program, as the loop runs them: the message of the
 /// exit, and the query of the end (CORE-3).
-async fn exit_settled(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>) -> Exit {
-    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+async fn exit_settled(
+    app: &mut App,
+    executor: &mut Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+) -> Exit {
+    let step = |app: &mut App, executor: &Executor, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     let settle = |app: &mut App, executor: &Executor| {
         step(app, executor, Msg::leaving(core_leaving::Msg::settle()));
         query::quits(app)
     };
-    exit(app, executor, answers, Instant::now() + WITHIN, (step, settle), |_: &mut App, _: &Executor| {}).await
+    exit(
+        app,
+        executor,
+        answers,
+        Instant::now() + WITHIN,
+        (step, settle),
+        |_: &mut App, _: &Executor| {},
+    )
+    .await
 }
 
 #[tokio::test]
@@ -434,9 +716,14 @@ async fn the_exit_with_no_write_ends_through_the_message_of_the_exit() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = tests::app();
     let quit = Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
-    step::update(&mut app, quit, clock::now()).into_iter().for_each(|c| executor.run(c));
+    step::update(&mut app, quit, clock::now())
+        .into_iter()
+        .for_each(|c| executor.run(c));
     assert!(!query::quits(&app), "the quit key decides no end");
-    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(None));
+    assert_eq!(
+        exit_settled(&mut app, &mut executor, &mut answers).await,
+        Exit::Ends(None)
+    );
     assert!(query::quits(&app), "the steps of the quit end zendo");
 }
 
@@ -446,12 +733,31 @@ async fn what_the_exit_gave_up_shows_on_its_last_screen() {
     // the core, and the last draw shows them.
     let (mut app, mut executor, mut answers) = quitting("never\n");
     let mut last = String::new();
-    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let step = |app: &mut App, executor: &Executor, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     let draw = |app: &mut App, _: &Executor| {
-        drop(step::update(app, Msg::Resize { width: 100, height: 20 }, clock::now()));
+        drop(step::update(
+            app,
+            Msg::Resize {
+                width: 100,
+                height: 20,
+            },
+            clock::now(),
+        ));
         last = screen(app);
     };
-    let exit = exit(&mut app, &mut executor, &mut answers, Instant::now() + Duration::from_millis(200), (step, |_: &mut App, _: &Executor| true), draw).await;
+    let exit = exit(
+        &mut app,
+        &mut executor,
+        &mut answers,
+        Instant::now() + Duration::from_millis(200),
+        (step, |_: &mut App, _: &Executor| true),
+        draw,
+    )
+    .await;
     assert!(matches!(exit, Exit::Ends(Some(_))), "{exit:?}");
     assert!(last.contains("zendo ended before"), "{last}");
 }
@@ -463,12 +769,29 @@ async fn the_quit_saves_once_before_the_wait() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-once"), ..Config::default() });
-    let key = |app: &mut App, executor: &Executor, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
+    let mut app = tests::app_of(Config {
+        notes_dir: PathBuf::from("/exit/notes-once"),
+        ..Config::default()
+    });
+    let key = |app: &mut App, executor: &Executor, k: KeyEvent| {
+        step::update(app, Msg::Key(k), clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     let cmds = sent(&mut app, [float_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
-    "once saved".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
-    key(&mut app, &executor, KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+    "once saved".chars().for_each(|c| {
+        key(
+            &mut app,
+            &executor,
+            KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+        )
+    });
+    key(
+        &mut app,
+        &executor,
+        KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL),
+    );
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     assert_eq!(exit, Exit::Ends(None));
     assert_eq!(writes_of("once-saved"), 1, "one write of the note");
@@ -482,20 +805,50 @@ async fn the_quit_from_the_find_panel_saves_first() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-find"), ..Config::default() });
-    let run = |app: &mut App, executor: &Executor, msg: Msg| sent(app, [msg]).into_iter().for_each(|c| executor.run(c));
+    let mut app = tests::app_of(Config {
+        notes_dir: PathBuf::from("/exit/notes-find"),
+        ..Config::default()
+    });
+    let run = |app: &mut App, executor: &Executor, msg: Msg| {
+        sent(app, [msg]).into_iter().for_each(|c| executor.run(c))
+    };
     run(&mut app, &executor, write_new_msg());
-    let key = |app: &mut App, executor: &Executor, k: KeyEvent| step::update(app, Msg::Key(k), clock::now()).into_iter().for_each(|c| executor.run(c));
-    "fails".chars().for_each(|c| key(&mut app, &executor, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)));
+    let key = |app: &mut App, executor: &Executor, k: KeyEvent| {
+        step::update(app, Msg::Key(k), clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
+    "fails".chars().for_each(|c| {
+        key(
+            &mut app,
+            &executor,
+            KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE),
+        )
+    });
     // A quit key with ctrl goes as a global key over the panel; one with no modifier is the
     // panel's own.
     let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
-    run(&mut app, &executor, Msg::docs(PlainMsg::Find(FindPlain::Show)));
-    assert_eq!(query::overlays(&app).top(), Some(overlays::Overlay::Find), "the find panel is open");
-    key(&mut app, &executor, KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE));
+    run(
+        &mut app,
+        &executor,
+        Msg::docs(PlainMsg::Find(FindPlain::Show)),
+    );
+    assert_eq!(
+        query::overlays(&app).top(),
+        Some(overlays::Overlay::Find),
+        "the find panel is open"
+    );
+    key(
+        &mut app,
+        &executor,
+        KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE),
+    );
     assert!(query::quit(&app), "the quit key of the find panel quits");
-    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
+    assert_eq!(
+        exit_settled(&mut app, &mut executor, &mut answers).await,
+        Exit::Stays
+    );
 }
 
 #[test]
@@ -515,11 +868,27 @@ fn a_way_out_with_no_exit_names_what_it_gave_up() {
         wait_until("the write that never ends starts", || writes_of(&name) == 1);
         let mut given_up = None;
         let broken: Result<(), &str> = Err("no terminal");
-        assert_eq!(way_out(broken, &mut app, &mut executor, &mut unbounded_channel().1, &mut given_up), Err("no terminal"));
-        assert!(given_up.as_deref().is_some_and(|why| why.contains(&name)), "{given_up:?}");
+        assert_eq!(
+            way_out(
+                broken,
+                &mut app,
+                &mut executor,
+                &mut unbounded_channel().1,
+                &mut given_up
+            ),
+            Err("no terminal")
+        );
+        assert!(
+            given_up.as_deref().is_some_and(|why| why.contains(&name)),
+            "{given_up:?}"
+        );
         let start = Instant::now();
         drop(executor);
-        over("the drop waits no more", start.elapsed(), Duration::from_millis(300))
+        over(
+            "the drop waits no more",
+            start.elapsed(),
+            Duration::from_millis(300),
+        )
     });
 }
 
@@ -530,7 +899,16 @@ fn a_way_out_with_no_error_changes_nothing() {
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut given_up = None;
     let drawn: Result<u8, &str> = Ok(1);
-    assert_eq!(way_out(drawn, &mut tests::app(), &mut executor, &mut unbounded_channel().1, &mut given_up), Ok(1));
+    assert_eq!(
+        way_out(
+            drawn,
+            &mut tests::app(),
+            &mut executor,
+            &mut unbounded_channel().1,
+            &mut given_up
+        ),
+        Ok(1)
+    );
     assert_eq!(given_up, None);
 }
 
@@ -538,7 +916,10 @@ fn a_way_out_with_no_error_changes_nothing() {
 fn the_last_words_name_the_sync_only_with_a_notes_repo() {
     // WRITE-7, FAIL-6 (S76-5): the terminal tells of the notes sync only when a notes repo is set.
     let why = "zendo ended before the write of a.md ended";
-    assert_eq!(last_words(why, true), format!("zendo: {why}; the notes sync at the next start"));
+    assert_eq!(
+        last_words(why, true),
+        format!("zendo: {why}; the notes sync at the next start")
+    );
     assert_eq!(last_words(why, false), format!("zendo: {why}"));
 }
 
@@ -550,16 +931,33 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-picker"), ..Config::default() });
+    let mut app = tests::app_of(Config {
+        notes_dir: PathBuf::from("/exit/notes-picker"),
+        ..Config::default()
+    });
     let cfg: KeyConfig = toml::from_str("[global]\nquit = [\"f10\"]\n").expect("toml");
     app.keys = keys::Keymap::new(None, &cfg).0;
-    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
-    let key = |app: &mut App, executor: &Executor, code: KeyCode| step(app, executor, Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)));
+    let step = |app: &mut App, executor: &Executor, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
+    let key = |app: &mut App, executor: &Executor, code: KeyCode| {
+        step(
+            app,
+            executor,
+            Msg::Key(KeyEvent::new(code, KeyModifiers::NONE)),
+        )
+    };
     step(&mut app, &executor, write_new_msg());
-    "fails in picker".chars().for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
+    "fails in picker"
+        .chars()
+        .for_each(|c| key(&mut app, &executor, KeyCode::Char(c)));
     key(&mut app, &executor, KeyCode::Esc);
     while query::docs(&app).writes().unsaved().next().is_none() {
-        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("the answers of the write")
+        };
         step(&mut app, &executor, msg);
     }
     assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
@@ -568,8 +966,15 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     assert!(query::look(&app).open(), "the theme picker is open");
     key(&mut app, &executor, KeyCode::F(10));
     assert!(query::quit(&app), "the quit key of the theme picker quits");
-    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);
-    assert_eq!(writes_of("fails-in-picker"), 2, "the quit wrote the note again");
+    assert_eq!(
+        exit_settled(&mut app, &mut executor, &mut answers).await,
+        Exit::Stays
+    );
+    assert_eq!(
+        writes_of("fails-in-picker"),
+        2,
+        "the quit wrote the note again"
+    );
 }
 
 #[tokio::test]
@@ -580,25 +985,68 @@ async fn a_write_that_failed_in_read_mode_is_written_again_at_the_quit() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
-    let mut app = tests::app_of(Config { notes_dir: PathBuf::from("/exit/notes-read"), ..Config::default() });
-    let run = |app: &mut App, executor: &Executor, msg: Msg| sent(app, [msg]).into_iter().for_each(|c| executor.run(c));
-    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    let mut app = tests::app_of(Config {
+        notes_dir: PathBuf::from("/exit/notes-read"),
+        ..Config::default()
+    });
+    let run = |app: &mut App, executor: &Executor, msg: Msg| {
+        sent(app, [msg]).into_iter().for_each(|c| executor.run(c))
+    };
+    let step = |app: &mut App, executor: &Executor, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     run(&mut app, &executor, write_new_msg());
-    "fails in read".chars().for_each(|c| step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE))));
+    "fails in read".chars().for_each(|c| {
+        step(
+            &mut app,
+            &executor,
+            Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
+        )
+    });
     // `esc` ends write mode: the note is saved (WRITE-1).
-    run(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)));
+    run(
+        &mut app,
+        &executor,
+        Msg::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
+    );
     // The failure, and the end of the requests of the path, which makes the path failed.
     while query::docs(&app).writes().unsaved().next().is_none() {
-        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answers of the write") };
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("the answers of the write")
+        };
         step(&mut app, &executor, msg);
     }
     assert_eq!(writes_of("fails-in-read"), 1);
     assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
-    step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)));
-    assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays, "the write at the quit fails: zendo stays");
-    assert_eq!(writes_of("fails-in-read"), 2, "the quit wrote the text again");
-    step(&mut app, &executor, Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)));
-    assert!(matches!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(_)), "the second quit leaves");
+    step(
+        &mut app,
+        &executor,
+        Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
+    );
+    assert_eq!(
+        exit_settled(&mut app, &mut executor, &mut answers).await,
+        Exit::Stays,
+        "the write at the quit fails: zendo stays"
+    );
+    assert_eq!(
+        writes_of("fails-in-read"),
+        2,
+        "the quit wrote the text again"
+    );
+    step(
+        &mut app,
+        &executor,
+        Msg::Key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL)),
+    );
+    assert!(
+        matches!(
+            exit_settled(&mut app, &mut executor, &mut answers).await,
+            Exit::Ends(_)
+        ),
+        "the second quit leaves"
+    );
 }
 
 #[tokio::test]
@@ -611,28 +1059,94 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
         let mut executor = Executor::start_with(disk, Context::default(), results);
         let mut app = tests::app();
         let mut deadline = None;
-        let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
         let limit = Duration::from_millis(400);
-        assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await, None, "no quit");
+        assert_eq!(
+            leaving_once(
+                &mut app,
+                &mut executor,
+                &mut answers,
+                (&mut deadline, limit),
+                false
+            )
+            .await,
+            None,
+            "no quit"
+        );
         quit(&mut app, &executor);
         let asked = Instant::now();
-        let first = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+        let first = leaving_once(
+            &mut app,
+            &mut executor,
+            &mut answers,
+            (&mut deadline, limit),
+            false,
+        )
+        .await;
         assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
-        assert!(deadline.is_some_and(|at| at >= asked + limit), "the first call sets the deadline of the quit: {deadline:?}");
+        assert!(
+            deadline.is_some_and(|at| at >= asked + limit),
+            "the first call sets the deadline of the quit: {deadline:?}"
+        );
         // 300 ms of the limit went by: the deadline of the first call is 100 ms away.
         deadline = deadline.and_then(|at| at.checked_sub(Duration::from_millis(300)));
         write_of(&mut app, &executor, "loop.md", "never\n");
         let start = Instant::now();
-        let second = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+        let second = leaving_once(
+            &mut app,
+            &mut executor,
+            &mut answers,
+            (&mut deadline, limit),
+            true,
+        )
+        .await;
         assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
         let took = start.elapsed();
         // A model with no quit asked.
         let mut calm = tests::app();
-        assert_eq!(leaving(&mut calm, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
+        assert_eq!(
+            leaving_once(
+                &mut calm,
+                &mut executor,
+                &mut answers,
+                (&mut deadline, limit),
+                true
+            )
+            .await,
+            None
+        );
         assert_eq!(deadline, None, "a call with no quit clears the deadline");
-        over("the deadline of the first call holds", took, Duration::from_millis(300))
+        over(
+            "the deadline of the first call holds",
+            took,
+            Duration::from_millis(300),
+        )
     })
     .await;
+}
+
+/// One call of the exit as the loop makes it after a step, with the deadline and the limit of the
+/// quit; the steps of the quit let the program end when `settles`.
+async fn leaving_once(
+    app: &mut App,
+    executor: &mut Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    (deadline, limit): (&mut Option<Instant>, Duration),
+    settles: bool,
+) -> Option<Exit> {
+    let step = |app: &mut App, executor: &Executor, msg: Msg| {
+        step::update(app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
+    leaving(
+        app,
+        executor,
+        answers,
+        (deadline, limit),
+        (step, |_: &mut App, _: &Executor| settles),
+        |_: &mut App, _: &Executor| {},
+    )
+    .await
 }
 
 #[tokio::test]
@@ -646,16 +1160,46 @@ async fn a_failed_write_is_no_write_that_runs() {
     // failure stops nothing: the quit stays asked with a failed write (S76-3, S76-12).
     write_of(&mut app, &executor, "failed.md", "fails\n");
     quit(&mut app, &executor);
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Stays, "the failure stops the first quit");
+    assert_eq!(
+        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
+        Left::Stays,
+        "the failure stops the first quit"
+    );
     quit(&mut app, &executor);
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, WITHIN).await.0, Left::Ends, "the second failure stops nothing");
-    assert!(query::quit(&app) && query::docs(&app).writes().unsaved().next().is_some(), "the quit is asked, with a failed write");
-    drop(step::update(&mut app, Msg::Resize { width: 100, height: 20 }, clock::now()));
-    assert!(!screen(&app).contains("saving"), "a failed write runs no more");
+    assert_eq!(
+        leave_now(&mut app, &executor, &mut answers, WITHIN).await.0,
+        Left::Ends,
+        "the second failure stops nothing"
+    );
+    assert!(
+        query::quit(&app) && query::docs(&app).writes().unsaved().next().is_some(),
+        "the quit is asked, with a failed write"
+    );
+    drop(step::update(
+        &mut app,
+        Msg::Resize {
+            width: 100,
+            height: 20,
+        },
+        clock::now(),
+    ));
+    assert!(
+        !screen(&app).contains("saving"),
+        "a failed write runs no more"
+    );
     write_of(&mut app, &executor, "runs.md", "never\n");
     assert!(screen(&app).contains("saving"));
-    let why = end(&mut app, &mut executor, Duration::from_millis(200), |_, _| {}).expect("the exit gives up");
-    assert!(why.contains("runs.md") && !why.contains("failed.md"), "{why}");
+    let why = end(
+        &mut app,
+        &mut executor,
+        Duration::from_millis(200),
+        |_, _| {},
+    )
+    .expect("the exit gives up");
+    assert!(
+        why.contains("runs.md") && !why.contains("failed.md"),
+        "{why}"
+    );
 }
 
 /// A disk whose writes fail; a body "held:<gate>" waits for its gate first.
@@ -666,11 +1210,16 @@ fn failing_disk(command: Cmd, _: &Context) -> Vec<Msg> {
         }
         return Vec::new();
     }
-    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else { return Vec::new() };
+    let Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, body, .. })) = command else {
+        return Vec::new();
+    };
     if let Some(gate) = body.strip_prefix("held:") {
         held_at(gate.trim_end());
     }
-    vec![Msg::docs(writes::News::Written { path, result: Err("no room".into()) })]
+    vec![Msg::docs(writes::News::Written {
+        path,
+        result: Err("no room".into()),
+    })]
 }
 
 #[tokio::test]
@@ -687,10 +1236,18 @@ async fn writes_that_replace_each_other_and_fail_wait_for_the_quit() {
     write_of(&mut app, &executor, "replaced.md", "three\n");
     open_gate("replaced");
     while !query::docs(&app).writes().none_runs() {
-        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else { panic!("not within {WITHIN:?}: no write runs after the answers") };
-        step::update(&mut app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+        let Ok(Some(msg)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("not within {WITHIN:?}: no write runs after the answers")
+        };
+        step::update(&mut app, msg, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c));
     }
-    let unsaved: Vec<String> = query::docs(&app).writes().unsaved().map(|(_, text, _)| text.to_string()).collect();
+    let unsaved: Vec<String> = query::docs(&app)
+        .writes()
+        .unsaved()
+        .map(|(_, text, _)| text.to_string())
+        .collect();
     assert_eq!(unsaved, ["three\n"], "the last text waits for one more try");
 }
 
@@ -712,10 +1269,31 @@ async fn the_exit_waits_for_a_held_move() {
     load_notes(&mut app, vec![note]);
     let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c), quit_msg()]);
     // The load that the moves ask for reads no notes folder of the app: it does not run here.
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
-    assert!(matches!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Ends(None)), "the quit ends");
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
+    assert!(
+        matches!(
+            exit_settled(&mut app, &mut executor, &mut answers).await,
+            Exit::Ends(None)
+        ),
+        "the quit ends"
+    );
     drop(executor);
-    assert_eq!((a.exists(), b.exists(), fs::read_to_string(&c).ok().as_deref()), (false, false, Some("# A\n")), "the note is in its last file");
+    assert_eq!(
+        (
+            a.exists(),
+            b.exists(),
+            fs::read_to_string(&c).ok().as_deref()
+        ),
+        (false, false, Some("# A\n")),
+        "the note is in its last file"
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -729,7 +1307,14 @@ fn quitting_with_moves(moves: &[(&str, &str)]) -> (App, Executor, UnboundedRecei
     let at = |name: &str| PathBuf::from(format!("/exit/{name}"));
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
     let cmds = sent(&mut app, asked.chain([quit_msg()]));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     (app, executor, answers)
 }
 
@@ -739,11 +1324,26 @@ async fn the_exit_that_waits_for_a_move_shows_it_and_names_it() {
     // at the limit the exit names the move that did not end with its two names, with no words of
     // a backup, which a move does not leave.
     let (mut app, mut executor, mut answers) = quitting_with_moves(&[("m.md", "never-n.md")]);
-    let (left, frames, _) = leave_now(&mut app, &executor, &mut answers, Duration::from_millis(200)).await;
+    let (left, frames, _) = leave_now(
+        &mut app,
+        &executor,
+        &mut answers,
+        Duration::from_millis(200),
+    )
+    .await;
     assert_eq!(left, Left::Ends);
     assert!(frames[0].contains("saving…"), "{}", frames[0]);
-    let why = end(&mut app, &mut executor, Duration::from_millis(100), |_: &mut App, _: &Executor| {}).expect("the exit names the move");
-    assert!(why.contains("the move of /exit/m.md to /exit/never-n.md"), "{why}");
+    let why = end(
+        &mut app,
+        &mut executor,
+        Duration::from_millis(100),
+        |_: &mut App, _: &Executor| {},
+    )
+    .expect("the exit names the move");
+    assert!(
+        why.contains("the move of /exit/m.md to /exit/never-n.md"),
+        "{why}"
+    );
     assert!(!why.contains("backup"), "{why}");
 }
 
@@ -751,10 +1351,30 @@ async fn the_exit_that_waits_for_a_move_shows_it_and_names_it() {
 async fn a_held_move_is_named_when_the_move_before_it_ended() {
     // WRITE-7, FAIL-6 (S76-38): the first move ended, but its answer came after the limit: the move
     // held behind it never went to the runtime, and the exit names only that one.
-    let (mut app, mut executor, mut answers) = quitting_with_moves(&[("p.md", "q.md"), ("q.md", "r.md")]);
-    assert_eq!(leave_now(&mut app, &executor, &mut answers, Duration::from_millis(100)).await.0, Left::Ends);
-    let why = end(&mut app, &mut executor, WITHIN, |_: &mut App, _: &Executor| {}).expect("the exit names the held move");
-    assert!(why.contains("the move of /exit/q.md to /exit/r.md") && !why.contains("p.md"), "{why}");
+    let (mut app, mut executor, mut answers) =
+        quitting_with_moves(&[("p.md", "q.md"), ("q.md", "r.md")]);
+    assert_eq!(
+        leave_now(
+            &mut app,
+            &executor,
+            &mut answers,
+            Duration::from_millis(100)
+        )
+        .await
+        .0,
+        Left::Ends
+    );
+    let why = end(
+        &mut app,
+        &mut executor,
+        WITHIN,
+        |_: &mut App, _: &Executor| {},
+    )
+    .expect("the exit names the held move");
+    assert!(
+        why.contains("the move of /exit/q.md to /exit/r.md") && !why.contains("p.md"),
+        "{why}"
+    );
     assert!(!why.contains("backup"), "{why}");
 }
 
@@ -766,9 +1386,16 @@ fn a_way_out_with_no_exit_writes_the_text_that_waits() {
     let (mut app, mut executor, mut answers) = typed("way out typed");
     let broken: Result<(), &str> = Err("no terminal");
     let mut given = None;
-    assert_eq!(way_out(broken, &mut app, &mut executor, &mut answers, &mut given), Err("no terminal"));
+    assert_eq!(
+        way_out(broken, &mut app, &mut executor, &mut answers, &mut given),
+        Err("no terminal")
+    );
     drop(executor);
-    assert_eq!(writes_of("way-out-typed"), 1, "the text that waited is written");
+    assert_eq!(
+        writes_of("way-out-typed"),
+        1,
+        "the text that waited is written"
+    );
     assert_eq!(given, None, "a write that ended is not given up");
 }
 
@@ -781,7 +1408,13 @@ fn typed(text: &str) -> (App, Executor, UnboundedReceiver<Msg>) {
     let cmds = sent(&mut app, [float_msg()]);
     cmds.into_iter().for_each(|c| executor.run(c));
     for c in text.chars() {
-        step::update(&mut app, Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)), clock::now()).into_iter().for_each(|c| executor.run(c));
+        step::update(
+            &mut app,
+            Msg::Key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE)),
+            clock::now(),
+        )
+        .into_iter()
+        .for_each(|c| executor.run(c));
     }
     (app, executor, answers)
 }
@@ -813,7 +1446,10 @@ fn a_way_out_names_a_write_that_failed() {
     drop(executor);
     assert_eq!(writes_of("way-out-fails"), 1);
     let why = given.expect("the way out names the failed write");
-    assert!(why.contains("way-out-fails") && why.contains("not saved"), "{why}");
+    assert!(
+        why.contains("way-out-fails") && why.contains("not saved"),
+        "{why}"
+    );
 }
 
 #[test]
@@ -833,7 +1469,14 @@ fn a_way_out_does_a_held_move_that_its_drain_releases() {
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
     let cmds = sent(&mut app, [move_msg(&a, &b), move_msg(&b, &c)]);
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     let broken: Result<(), &str> = Err("no terminal");
     let mut given = None;
     let _ = way_out(broken, &mut app, &mut executor, &mut answers, &mut given);
@@ -850,10 +1493,19 @@ fn a_way_out_follows_a_new_note_to_its_free_name() {
     // ended, and nothing is given up.
     let (mut app, mut executor, mut answers) = typed("way out placed");
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     drop(executor);
     assert_eq!(writes_of("way-out-placed"), 1);
-    assert_eq!(given, None, "a write that ended under its free name is not given up");
+    assert_eq!(
+        given, None,
+        "a write that ended under its free name is not given up"
+    );
 }
 
 #[test]
@@ -862,17 +1514,31 @@ fn a_way_out_names_a_write_that_a_backup_stopped() {
     // saved, and the way out names it so.
     let (mut app, mut executor, mut answers) = typed("way out backup");
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     drop(executor);
     let why = given.expect("the way out names the text");
-    assert!(why.contains("way-out-backup") && why.contains("not saved") && !why.contains("ended before"), "{why}");
+    assert!(
+        why.contains("way-out-backup")
+            && why.contains("not saved")
+            && !why.contains("ended before"),
+        "{why}"
+    );
 }
 
 /// The app with the note `a.md` on real files in `root`, loaded, and the moves of `a.md` to `b.md`
 /// and of `b.md` to `c.md`, the second held behind the first, then a save of the note under its
 /// last name, and the quit when `quit`; the executor has the commands. The paths of the three
 /// files.
-fn moved_and_saved(root: &Path, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>, [PathBuf; 3]) {
+fn moved_and_saved(
+    root: &Path,
+    quit: bool,
+) -> (App, Executor, UnboundedReceiver<Msg>, [PathBuf; 3]) {
     let _ = fs::remove_dir_all(root);
     let notes = root.join("docs/notes");
     fs::create_dir_all(&notes).unwrap();
@@ -883,9 +1549,20 @@ fn moved_and_saved(root: &Path, quit: bool) -> (App, Executor, UnboundedReceiver
     let mut app = tests::app();
     let note = Note::of(&a, "# A\n".to_string(), chrono::Local::now());
     load_notes(&mut app, vec![note]);
-    let asked = [move_msg(&a, &b), move_msg(&b, &c), write_msg(c.clone(), "# A\nmore\n")];
+    let asked = [
+        move_msg(&a, &b),
+        move_msg(&b, &c),
+        write_msg(c.clone(), "# A\nmore\n"),
+    ];
     let cmds = sent(&mut app, asked.into_iter().chain(quit.then(quit_msg)));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     (app, executor, answers, [a, b, c])
 }
 
@@ -905,7 +1582,11 @@ async fn a_save_under_the_name_of_a_held_move_waits_for_the_move() {
     let found = files_of(&files);
     let _ = fs::remove_dir_all(&root);
     assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
-    assert_eq!(found, (false, false, Some("# A\nmore\n".to_string())), "the note is in its last file");
+    assert_eq!(
+        found,
+        (false, false, Some("# A\nmore\n".to_string())),
+        "the note is in its last file"
+    );
 }
 
 #[test]
@@ -915,11 +1596,20 @@ fn a_way_out_with_a_save_under_the_name_of_a_held_move_makes_no_second_file() {
     let root = test_folder::temp("zendo-way-out-held-save");
     let (mut app, mut executor, mut answers, files) = moved_and_saved(&root, false);
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     drop(executor);
     let (a, b, c) = files_of(&files);
     let _ = fs::remove_dir_all(&root);
-    assert!(!a && (c.is_none() || !b), "one file of the note: b.md {b}, c.md {c:?}");
+    assert!(
+        !a && (c.is_none() || !b),
+        "one file of the note: b.md {b}, c.md {c:?}"
+    );
 }
 
 #[test]
@@ -929,13 +1619,35 @@ fn a_way_out_names_no_move_that_ended() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = tests::app();
-    let cmds = sent(&mut app, [move_msg(Path::new("/exit/pm.md"), Path::new("/exit/pn-done.md"))]);
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    let cmds = sent(
+        &mut app,
+        [move_msg(
+            Path::new("/exit/pm.md"),
+            Path::new("/exit/pn-done.md"),
+        )],
+    );
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     write_of(&mut app, &executor, "probe-pw.md", "never\n");
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     let why = given.expect("the write that did not end");
-    assert!(why.contains("probe-pw.md") && !why.contains("pm.md"), "{why}");
+    assert!(
+        why.contains("probe-pw.md") && !why.contains("pm.md"),
+        "{why}"
+    );
 }
 
 #[test]
@@ -948,25 +1660,52 @@ fn a_way_out_names_each_text_that_a_backup_stopped() {
     write_of(&mut app, &executor, "probe-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-bk-2.md", "backup two\n");
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     drop(executor);
     let why = given.expect("the texts that a backup stopped");
-    assert!(why.contains("probe-bk-1.md") && why.contains("probe-bk-2.md"), "{why}");
-    assert!(why.contains("choice of a version") && !why.contains("failed"), "{why}");
+    assert!(
+        why.contains("probe-bk-1.md") && why.contains("probe-bk-2.md"),
+        "{why}"
+    );
+    assert!(
+        why.contains("choice of a version") && !why.contains("failed"),
+        "{why}"
+    );
 }
 
 /// The note `note` on real files in `root`, with the other files `files`, loaded; the moves
 /// `moves` one after the other, a save `save` of a path with its text, and the quit when `quit`;
 /// the executor has the commands.
 /// The note, the moves of its names, and a save of a name with its text.
-type Steps<'a> = (&'a str, &'a [(&'a str, &'a str)], Option<(&'a str, &'a str)>);
+type Steps<'a> = (
+    &'a str,
+    &'a [(&'a str, &'a str)],
+    Option<(&'a str, &'a str)>,
+);
 
-fn on_disk(root: &Path, files: &[(&str, &str)], steps: Steps, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>) {
+fn on_disk(
+    root: &Path,
+    files: &[(&str, &str)],
+    steps: Steps,
+    quit: bool,
+) -> (App, Executor, UnboundedReceiver<Msg>) {
     on_disk_with(perform::perform, root, files, steps, quit)
 }
 
 /// `on_disk` with the commands done by `perform`.
-fn on_disk_with(perform: super::super::executor::Perform, root: &Path, files: &[(&str, &str)], (note, moves, save): Steps, quit: bool) -> (App, Executor, UnboundedReceiver<Msg>) {
+fn on_disk_with(
+    perform: super::super::executor::Perform,
+    root: &Path,
+    files: &[(&str, &str)],
+    (note, moves, save): Steps,
+    quit: bool,
+) -> (App, Executor, UnboundedReceiver<Msg>) {
     let _ = fs::remove_dir_all(root);
     let at = |name: &str| root.join("docs/notes").join(name);
     for (name, text) in [(note, "# A\n")].iter().chain(files) {
@@ -981,13 +1720,23 @@ fn on_disk_with(perform: super::super::executor::Perform, root: &Path, files: &[
     let asked = moves.iter().map(|(old, new)| move_msg(&at(old), &at(new)));
     let saved = save.map(|(path, text)| write_msg(at(path), text));
     let cmds = sent(&mut app, asked.chain(saved).chain(quit.then(quit_msg)));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     (app, executor, answers)
 }
 
 /// What the files `names` of the notes folder of `root` hold.
 fn texts(root: &Path, names: &[&str]) -> Vec<Option<String>> {
-    names.iter().map(|name| fs::read_to_string(root.join("docs/notes").join(name)).ok()).collect()
+    names
+        .iter()
+        .map(|name| fs::read_to_string(root.join("docs/notes").join(name)).ok())
+        .collect()
 }
 
 #[tokio::test]
@@ -1001,7 +1750,16 @@ async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
         run += 1;
         let root = test_folder::temp(&format!("zendo-exit-refused-held-save-{run}"));
         async move {
-            let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), true);
+            let (mut app, mut executor, mut answers) = on_disk(
+                &root,
+                &[("b.md", "other\n")],
+                (
+                    "a.md",
+                    &[("a.md", "b.md"), ("b.md", "c.md")],
+                    Some(("c.md", "# A\nmore\n")),
+                ),
+                true,
+            );
             let start = Instant::now();
             let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
             let took = start.elapsed();
@@ -1009,9 +1767,19 @@ async fn a_held_save_goes_to_the_note_when_its_move_is_refused() {
             let found = texts(&root, &["a.md", "b.md", "c.md"]);
             let _ = fs::remove_dir_all(&root);
             assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
-            assert_eq!(found, [Some("# A\nmore\n".to_string()), Some("other\n".to_string()), None]);
+            assert_eq!(
+                found,
+                [
+                    Some("# A\nmore\n".to_string()),
+                    Some("other\n".to_string()),
+                    None
+                ]
+            );
             let words = query::exit_words(&app).unwrap_or_default();
-            assert!(words.contains("a.md") && words.contains("exists"), "{words}");
+            assert!(
+                words.contains("a.md") && words.contains("exists"),
+                "{words}"
+            );
             over("the exit ends at once", took, Duration::from_secs(2))
         }
     })
@@ -1024,18 +1792,40 @@ fn a_way_out_names_a_save_that_waited_for_a_move() {
     // gives up the move that its drain releases and the save that waits for it: the text of the
     // save is named as not saved, with no words about a backup, which it never had.
     let root = test_folder::temp("zendo-way-out-held-save-named");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let (mut app, mut executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        false,
+    );
     let never = root.join("docs/notes/n-never.md");
     let cmds = sent(&mut app, [write_msg(never, "never\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     executor.give_up();
     drop(executor);
     let why = given.expect("the text that is not saved");
-    let writes = format!("before the write of {} and the move", root.join("docs/notes/n-never.md").display());
+    let writes = format!(
+        "before the write of {} and the move",
+        root.join("docs/notes/n-never.md").display()
+    );
     let _ = fs::remove_dir_all(&root);
-    assert!(why.contains("c.md is not saved: it waited for the move of") && why.contains(&writes), "only the write that runs keeps a backup: {why}");
+    assert!(
+        why.contains("c.md is not saved: it waited for the move of") && why.contains(&writes),
+        "only the write that runs keeps a backup: {why}"
+    );
 }
 
 #[tokio::test]
@@ -1043,7 +1833,16 @@ async fn a_save_in_the_folder_of_a_held_rename_waits_for_it() {
     // FILES-13, NOTE-35 (B4B-92): two renames of the folder of the note, the second held, and a save
     // in the last name: the note is one file, in the last folder.
     let root = test_folder::temp("zendo-exit-held-folder-save");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[("f", "g"), ("g", "h")], Some(("h/a.md", "# A\nmore\n"))), true);
+    let (mut app, mut executor, mut answers) = on_disk(
+        &root,
+        &[],
+        (
+            "f/a.md",
+            &[("f", "g"), ("g", "h")],
+            Some(("h/a.md", "# A\nmore\n")),
+        ),
+        true,
+    );
     let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
     drop(executor);
     let found = texts(&root, &["f/a.md", "g/a.md", "h/a.md"]);
@@ -1058,7 +1857,16 @@ async fn a_held_save_does_not_go_against_a_file_of_another_program() {
     // the save that waited for it goes to the file of the note, `c.md` keeps its text, and the
     // words of the exit name the refusal.
     let root = test_folder::temp("zendo-exit-held-save-foreign");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let (mut app, mut executor, mut answers) = on_disk(
+        &root,
+        &[],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        false,
+    );
     fs::write(root.join("docs/notes/c.md"), "foreign\n").unwrap();
     let cmds = sent(&mut app, [quit_msg()]);
     cmds.into_iter().for_each(|cmd| executor.run(cmd));
@@ -1067,9 +1875,20 @@ async fn a_held_save_does_not_go_against_a_file_of_another_program() {
     let found = texts(&root, &["a.md", "b.md", "c.md", "c.md~~"]);
     let _ = fs::remove_dir_all(&root);
     assert!(matches!(exit, Exit::Ends(None)), "{exit:?}");
-    assert_eq!(found, [None, Some("# A\nmore\n".to_string()), Some("foreign\n".to_string()), None]);
+    assert_eq!(
+        found,
+        [
+            None,
+            Some("# A\nmore\n".to_string()),
+            Some("foreign\n".to_string()),
+            None
+        ]
+    );
     let words = query::exit_words(&app).unwrap_or_default();
-    assert!(words.contains("c.md") && words.contains("exists"), "{words}");
+    assert!(
+        words.contains("c.md") && words.contains("exists"),
+        "{words}"
+    );
 }
 
 #[test]
@@ -1078,14 +1897,31 @@ fn a_way_out_names_a_refused_move_and_not_its_held_move() {
     // move goes back with it; the way out names no move as not ended, and the words of the exit
     // name the refusal.
     let root = test_folder::temp("zendo-way-out-refused-move");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], None), false);
+    let (mut app, mut executor, mut answers) = on_disk(
+        &root,
+        &[("b.md", "other\n")],
+        ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], None),
+        false,
+    );
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     drop(executor);
     let _ = fs::remove_dir_all(&root);
-    assert!(!given.as_deref().unwrap_or_default().contains("move of"), "{given:?}");
+    assert!(
+        !given.as_deref().unwrap_or_default().contains("move of"),
+        "{given:?}"
+    );
     let words = query::exit_words(&app).unwrap_or_default();
-    assert!(words.contains("a.md") && words.contains("exists"), "{words}");
+    assert!(
+        words.contains("a.md") && words.contains("exists"),
+        "{words}"
+    );
 }
 
 #[test]
@@ -1095,11 +1931,36 @@ fn a_way_out_names_a_sent_move_that_did_not_end() {
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(disk, Context::default(), results);
     let mut app = tests::app();
-    let cmds = sent(&mut app, [move_msg(Path::new("/exit/q1.md"), Path::new("/exit/q-never.md"))]);
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    let cmds = sent(
+        &mut app,
+        [move_msg(
+            Path::new("/exit/q1.md"),
+            Path::new("/exit/q-never.md"),
+        )],
+    );
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
-    assert!(given.as_deref().unwrap_or_default().contains("the move of /exit/q1.md to /exit/q-never.md"), "{given:?}");
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
+    assert!(
+        given
+            .as_deref()
+            .unwrap_or_default()
+            .contains("the move of /exit/q1.md to /exit/q-never.md"),
+        "{given:?}"
+    );
 }
 
 #[tokio::test]
@@ -1112,12 +1973,25 @@ async fn a_quit_names_each_text_that_a_backup_stopped() {
     write_of(&mut app, &executor, "probe-q-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "probe-q-bk-2.md", "backup two\n");
     // The answers of the writes, and of what their steps asked for.
-    executor.drain(&mut answers, |answer| step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
-    assert_eq!(query::docs(&app).texts_in_no_file().len(), 2, "two texts in no file");
+    executor
+        .drain(&mut answers, |answer| {
+            step::update(&mut app, answer, clock::now())
+                .into_iter()
+                .for_each(|c| executor.run(c))
+        })
+        .await;
+    assert_eq!(
+        query::docs(&app).texts_in_no_file().len(),
+        2,
+        "two texts in no file"
+    );
     quit(&mut app, &executor);
     assert!(!query::quit(&app), "the quit stays open once");
     let said = query::status(&app).view().said.unwrap_or_default();
-    assert!(said.contains("probe-q-bk-1.md") && said.contains("probe-q-bk-2.md"), "{said}");
+    assert!(
+        said.contains("probe-q-bk-1.md") && said.contains("probe-q-bk-2.md"),
+        "{said}"
+    );
 }
 
 #[tokio::test]
@@ -1135,17 +2009,30 @@ async fn a_quit_while_a_text_waits_for_a_choice_stays_once() {
             let mut executor = Executor::start_with(disk, Context::default(), results);
             let mut app = tests::app();
             write_of(&mut app, &executor, &name, "backup\n");
-            executor.drain(&mut answers, |answer| step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
+            executor
+                .drain(&mut answers, |answer| {
+                    step::update(&mut app, answer, clock::now())
+                        .into_iter()
+                        .for_each(|c| executor.run(c))
+                })
+                .await;
             quit(&mut app, &executor);
             assert!(!query::quit(&app), "the first quit stays");
             let said = query::status(&app).view().said.unwrap_or_default();
-            assert!(said.contains(&name) && said.contains("waits for the choice of a version"), "{said}");
+            assert!(
+                said.contains(&name) && said.contains("waits for the choice of a version"),
+                "{said}"
+            );
             quit(&mut app, &executor);
             assert!(query::quit(&app), "the second quit leaves");
             let start = Instant::now();
             let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
             assert!(matches!(exit, Exit::Ends(_)), "{exit:?}");
-            over("the exit waited for a write that waits for a choice", start.elapsed(), Duration::from_secs(2))
+            over(
+                "the exit waited for a write that waits for a choice",
+                start.elapsed(),
+                Duration::from_secs(2),
+            )
         }
     })
     .await;
@@ -1162,12 +2049,27 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
         run += 1;
         let root = test_folder::temp(&format!("zendo-way-out-late-save-{run}"));
         async move {
-            let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+            let (mut app, mut executor, mut answers) = on_disk(
+                &root,
+                &[],
+                (
+                    "a.md",
+                    &[("a.md", "b.md"), ("b.md", "c.md")],
+                    Some(("c.md", "# A\nmore\n")),
+                ),
+                false,
+            );
             // The answer of the first move: the held move goes to the runtime.
             held_moves_answered(&mut app, &executor, &mut answers, 0).await;
             let mut given = None;
             let start = Instant::now();
-            let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            let _ = way_out(
+                Err::<(), &str>("no terminal"),
+                &mut app,
+                &mut executor,
+                &mut answers,
+                &mut given,
+            );
             let took = start.elapsed();
             drop(executor);
             let found = texts(&root, &["a.md", "b.md", "c.md"]);
@@ -1175,8 +2077,14 @@ async fn a_way_out_writes_a_save_that_a_move_done_in_its_drain_releases() {
             // Words come only from a run over the limit: it took the limit, and the words name the
             // save that did not end, whose backup stays, or claim no backup.
             if let Some(said) = given {
-                assert!(took >= runtime::EXIT_LIMIT, "words within the limit of the way out ({took:?}): {said}");
-                assert!(said.contains("zendo ended before the write of") || !said.contains("backup"), "{said}");
+                assert!(
+                    took >= runtime::EXIT_LIMIT,
+                    "words within the limit of the way out ({took:?}): {said}"
+                );
+                assert!(
+                    said.contains("zendo ended before the write of") || !said.contains("backup"),
+                    "{said}"
+                );
                 return Err(format!("the limit of the way out ran out: {said}"));
             }
             assert_eq!(found, [None, None, Some("# A\nmore\n".to_string())]);
@@ -1192,14 +2100,39 @@ fn a_way_out_writes_a_save_that_a_refusal_in_its_drain_sends_back() {
     // out: the save that waited goes to the file of the note within the limit, and no words claim
     // a backup.
     let root = test_folder::temp("zendo-way-out-refused-late-save");
-    let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let (mut app, mut executor, mut answers) = on_disk(
+        &root,
+        &[("b.md", "other\n")],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        false,
+    );
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     drop(executor);
     let found = texts(&root, &["a.md", "b.md", "c.md"]);
     let _ = fs::remove_dir_all(&root);
-    assert_eq!(found, [Some("# A\nmore\n".to_string()), Some("other\n".to_string()), None]);
-    assert!(!given.as_deref().unwrap_or_default().contains("backup"), "{given:?}");
+    assert_eq!(
+        found,
+        [
+            Some("# A\nmore\n".to_string()),
+            Some("other\n".to_string()),
+            None
+        ]
+    );
+    assert!(
+        !given.as_deref().unwrap_or_default().contains("backup"),
+        "{given:?}"
+    );
 }
 
 #[tokio::test]
@@ -1211,13 +2144,29 @@ async fn a_failed_keep_of_each_stopped_text_keeps_the_words_of_the_quit() {
     let mut app = tests::app();
     write_of(&mut app, &executor, "p15-bk-1.md", "backup one\n");
     write_of(&mut app, &executor, "p15-bk-2.md", "backup two\n");
-    executor.drain(&mut answers, |answer| step::update(&mut app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
+    executor
+        .drain(&mut answers, |answer| {
+            step::update(&mut app, answer, clock::now())
+                .into_iter()
+                .for_each(|c| executor.run(c))
+        })
+        .await;
     quit(&mut app, &executor);
     assert!(!query::quit(&app));
     let found = conflicts::Found::Failed("no room".into());
-    drop(step::update(&mut app, Msg::docs(conflicts::News::Found { path: PathBuf::from("/exit/p15-bk-2.md"), found }), clock::now()));
+    drop(step::update(
+        &mut app,
+        Msg::docs(conflicts::News::Found {
+            path: PathBuf::from("/exit/p15-bk-2.md"),
+            found,
+        }),
+        clock::now(),
+    ));
     let said = query::status(&app).view().said.unwrap_or_default();
-    assert!(said.contains("p15-bk-2.md") && said.contains("zendo stays open"), "{said}");
+    assert!(
+        said.contains("p15-bk-2.md") && said.contains("zendo stays open"),
+        "{said}"
+    );
 }
 
 #[tokio::test]
@@ -1232,17 +2181,35 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
         run += 1;
         let root = test_folder::temp(&format!("zendo-way-out-late-moves-{run}"));
         async move {
-            let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")], Some(("d.md", "# A\nmore\n"))), false);
+            let (mut app, mut executor, mut answers) = on_disk(
+                &root,
+                &[],
+                (
+                    "a.md",
+                    &[("a.md", "b.md"), ("b.md", "c.md"), ("c.md", "d.md")],
+                    Some(("d.md", "# A\nmore\n")),
+                ),
+                false,
+            );
             held_moves_answered(&mut app, &executor, &mut answers, 1).await;
             let mut given = None;
             let start = Instant::now();
-            let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+            let _ = way_out(
+                Err::<(), &str>("no terminal"),
+                &mut app,
+                &mut executor,
+                &mut answers,
+                &mut given,
+            );
             let took = start.elapsed();
             drop(executor);
             let found = texts(&root, &["a.md", "b.md", "c.md", "d.md"]);
             let _ = fs::remove_dir_all(&root);
             if let Some(said) = given {
-                assert!(took >= runtime::EXIT_LIMIT, "words within the limit of the way out ({took:?}): {said}");
+                assert!(
+                    took >= runtime::EXIT_LIMIT,
+                    "words within the limit of the way out ({took:?}): {said}"
+                );
                 return Err(format!("the limit of the way out ran out: {said}"));
             }
             assert_eq!(found, [None, None, None, Some("# A\nmore\n".to_string())]);
@@ -1254,10 +2221,19 @@ async fn a_way_out_does_the_moves_that_its_drain_releases() {
 
 /// The answers that come, until `left` moves are held: the moves that the answers release go to
 /// the runtime.
-async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, left: usize) {
+async fn held_moves_answered(
+    app: &mut App,
+    executor: &Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    left: usize,
+) {
     while query::docs(app).moves_waiting(false).len() > left {
-        let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else { panic!("the answer of a move") };
-        step::update(app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
+        let Ok(Some(answer)) = time::timeout(WITHIN, answers.recv()).await else {
+            panic!("the answer of a move")
+        };
+        step::update(app, answer, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c));
     }
 }
 
@@ -1266,7 +2242,9 @@ async fn held_moves_answered(app: &mut App, executor: &Executor, answers: &mut U
 fn real_but_never(command: Cmd, context: &Context) -> Vec<Msg> {
     let never = |path: &Path| path.to_string_lossy().contains("never");
     let slow = matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { body, .. })) if body.contains("slow"));
-    if slow || matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path)) {
+    if slow
+        || matches!(&command, Cmd::Docs(docs::Cmd::Writes(writes::Cmd::Write { path, .. })) | Cmd::File(app::FileOp::Move { target: path, .. }) if never(path))
+    {
         never_answers();
         return Vec::new();
     }
@@ -1278,21 +2256,46 @@ async fn a_way_out_names_a_save_that_its_limit_left_out() {
     // FAIL-2, WRITE-7 (B4B-140): a write that never ends spends the limit; the save that the drain
     // releases then does not go, and the words name it as not saved, with no backup.
     let root = test_folder::temp("zendo-way-out-late-save-no-time");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
+    let (mut app, mut executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        false,
+    );
     held_moves_answered(&mut app, &executor, &mut answers, 0).await;
     let never = root.join("docs/notes/n-never.md");
     let cmds = sent(&mut app, [write_msg(never, "never\n")]);
     cmds.into_iter().for_each(|c| executor.run(c));
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     executor.give_up();
     drop(executor);
     let found = texts(&root, &["c.md"]);
     let _ = fs::remove_dir_all(&root);
     let why = given.unwrap_or_default();
     assert_eq!(found, [Some("# A\n".to_string())], "the save did not go");
-    assert!(why.contains("c.md is not saved: zendo ended before its write"), "{why}");
-    assert!(why.contains("the write of") && why.contains("n-never.md") && !why.contains("c.md, ") && !why.contains(", c.md"), "only the write that runs keeps a backup: {why}");
+    assert!(
+        why.contains("c.md is not saved: zendo ended before its write"),
+        "{why}"
+    );
+    assert!(
+        why.contains("the write of")
+            && why.contains("n-never.md")
+            && !why.contains("c.md, ")
+            && !why.contains(", c.md"),
+        "only the write that runs keeps a backup: {why}"
+    );
 }
 
 #[tokio::test]
@@ -1301,17 +2304,46 @@ async fn a_way_out_names_a_save_that_a_late_refusal_sends_back() {
     // refusal of the first move sends the save that waited back to the file of the note, with no
     // time left: the save does not go, and the words name it as not saved.
     let root = test_folder::temp("zendo-way-out-late-refusal-no-time");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("b.md", "other\n")], ("a.md", &[("a.md", "b.md"), ("b.md", "c.md")], Some(("c.md", "# A\nmore\n"))), false);
-    let (y, never) = (root.join("docs/notes/y.md"), root.join("docs/notes/never.md"));
+    let (mut app, mut executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[("b.md", "other\n")],
+        (
+            "a.md",
+            &[("a.md", "b.md"), ("b.md", "c.md")],
+            Some(("c.md", "# A\nmore\n")),
+        ),
+        false,
+    );
+    let (y, never) = (
+        root.join("docs/notes/y.md"),
+        root.join("docs/notes/never.md"),
+    );
     let cmds = sent(&mut app, [move_msg(&y, &never)]);
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     executor.give_up();
     drop(executor);
     let _ = fs::remove_dir_all(&root);
     let why = given.unwrap_or_default();
-    assert!(why.contains("a.md is not saved: zendo ended before its write"), "{why}");
+    assert!(
+        why.contains("a.md is not saved: zendo ended before its write"),
+        "{why}"
+    );
 }
 
 #[tokio::test]
@@ -1321,24 +2353,46 @@ async fn saves_of_both_names_of_a_moving_note_keep_the_newest_text() {
     // only in a backup. The race showed in 2 of 7 runs: the test repeats it.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-saves-of-both-names-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "c.md")], None), false);
+        let (mut app, mut executor, mut answers) =
+            on_disk(&root, &[], ("a.md", &[("a.md", "c.md")], None), false);
         let notes = root.join("docs/notes");
-        let cmds = sent(&mut app, [write_msg(notes.join("a.md"), "# A\nold name\n"), write_msg(notes.join("c.md"), "# A\nnew name\n"), quit_msg()]);
+        let cmds = sent(
+            &mut app,
+            [
+                write_msg(notes.join("a.md"), "# A\nold name\n"),
+                write_msg(notes.join("c.md"), "# A\nnew name\n"),
+                quit_msg(),
+            ],
+        );
         cmds.into_iter().for_each(|cmd| executor.run(cmd));
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["a.md", "c.md", "c.md~~", "a.md~~"]);
         let _ = fs::remove_dir_all(&root);
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert_eq!(found, [None, Some("# A\nnew name\n".to_string()), None, None], "run {run}");
+        assert_eq!(
+            found,
+            [None, Some("# A\nnew name\n".to_string()), None, None],
+            "run {run}"
+        );
     }
 }
 
 /// The moves `moves` of names of the notes folder of `root`, asked now and given to the executor.
 fn moves_now(app: &mut App, executor: &Executor, root: &Path, moves: &[(&str, &str)]) {
     let at = |name: &str| root.join("docs/notes").join(name);
-    let cmds = sent(app, moves.iter().map(|(old, new)| move_msg(&at(old), &at(new))));
-    cmds.into_iter().filter(|cmd| !matches!(cmd, Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. })))).for_each(|cmd| executor.run(cmd));
+    let cmds = sent(
+        app,
+        moves.iter().map(|(old, new)| move_msg(&at(old), &at(new))),
+    );
+    cmds.into_iter()
+        .filter(|cmd| {
+            !matches!(
+                cmd,
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::LoadNotes { .. }))
+            )
+        })
+        .for_each(|cmd| executor.run(cmd));
 }
 
 #[tokio::test]
@@ -1350,15 +2404,34 @@ async fn a_late_move_that_does_not_end_holds_the_way_out_only_to_its_limit() {
     within_three_runs_now(|| {
         run += 1;
         let root = test_folder::temp(&format!("zendo-way-out-late-move-blocked-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "never.md")], Some(("never.md", "# A\nmore\n"))), false);
+        let (mut app, mut executor, mut answers) = on_disk_with(
+            real_but_never,
+            &root,
+            &[],
+            (
+                "a.md",
+                &[("a.md", "b.md"), ("b.md", "never.md")],
+                Some(("never.md", "# A\nmore\n")),
+            ),
+            false,
+        );
         let start = Instant::now();
         let mut given = None;
-        let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+        let _ = way_out(
+            Err::<(), &str>("no terminal"),
+            &mut app,
+            &mut executor,
+            &mut answers,
+            &mut given,
+        );
         let took = start.elapsed();
         executor.give_up();
         drop(executor);
         let _ = fs::remove_dir_all(&root);
-        assert!(given.as_deref().unwrap_or_default().contains("never.md"), "{given:?}");
+        assert!(
+            given.as_deref().unwrap_or_default().contains("never.md"),
+            "{given:?}"
+        );
         over("the way out", took, Duration::from_secs(3))
     });
 }
@@ -1369,17 +2442,41 @@ async fn a_way_out_names_a_late_move_that_its_slow_round_left() {
     // and the move of `y.md` to `z.md`, which waits for that write until the limit: the move was
     // held before the drain, and the way out names it.
     let root = test_folder::temp("zendo-way-out-slow-round");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("x.md", "# X\n")], ("a.md", &[("a.md", "a1.md"), ("a1.md", "b.md")], Some(("b.md", "# A\nslow\n"))), false);
+    let (mut app, mut executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[("x.md", "# X\n")],
+        (
+            "a.md",
+            &[("a.md", "a1.md"), ("a1.md", "b.md")],
+            Some(("b.md", "# A\nslow\n")),
+        ),
+        false,
+    );
     held_moves_answered(&mut app, &executor, &mut answers, 0).await;
-    moves_now(&mut app, &executor, &root, &[("x.md", "y.md"), ("y.md", "z.md")]);
+    moves_now(
+        &mut app,
+        &executor,
+        &root,
+        &[("x.md", "y.md"), ("y.md", "z.md")],
+    );
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     executor.give_up();
     drop(executor);
     let z = root.join("docs/notes/z.md").exists();
     let _ = fs::remove_dir_all(&root);
     assert!(!z, "the move to z.md did not go");
-    assert!(given.as_deref().unwrap_or_default().contains("y.md to "), "{given:?}");
+    assert!(
+        given.as_deref().unwrap_or_default().contains("y.md to "),
+        "{given:?}"
+    );
 }
 
 #[tokio::test]
@@ -1387,12 +2484,38 @@ async fn a_way_out_names_no_late_move_that_ended() {
     // WRITE-7, FAIL-6, S76-38 (B4B-151): the limit ends in a round of the drain after the move of
     // `p.md` to `q.md` ended: its answer goes to the model, and the way out does not name it.
     let root = test_folder::temp("zendo-way-out-late-move-ended");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[("o.md", "# O\n"), ("x.md", "# X\n")], ("a.md", &[("a.md", "a1.md"), ("a1.md", "b.md")], Some(("b.md", "# A\nslow\n"))), false);
-    moves_now(&mut app, &executor, &root, &[("o.md", "p.md"), ("p.md", "q.md")]);
+    let (mut app, mut executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[("o.md", "# O\n"), ("x.md", "# X\n")],
+        (
+            "a.md",
+            &[("a.md", "a1.md"), ("a1.md", "b.md")],
+            Some(("b.md", "# A\nslow\n")),
+        ),
+        false,
+    );
+    moves_now(
+        &mut app,
+        &executor,
+        &root,
+        &[("o.md", "p.md"), ("p.md", "q.md")],
+    );
     held_moves_answered(&mut app, &executor, &mut answers, 1).await;
-    moves_now(&mut app, &executor, &root, &[("x.md", "y.md"), ("y.md", "z.md")]);
+    moves_now(
+        &mut app,
+        &executor,
+        &root,
+        &[("x.md", "y.md"), ("y.md", "z.md")],
+    );
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     executor.give_up();
     drop(executor);
     let q = root.join("docs/notes/q.md").exists();
@@ -1413,7 +2536,13 @@ fn saves_now(app: &mut App, executor: &Executor, root: &Path, saves: &[(&str, &s
 /// Twenty rounds on real files: the note `note`, the moves `moves`, the saves `saves` and the quit,
 /// then the exit; what the files `names` hold after each round must be `want`, and the exit ends
 /// with no words.
-async fn rounds(name: &str, (note, moves): (&str, &[(&str, &str)]), saves: &[(&str, &str)], names: &[&str], want: &[Option<&str>]) {
+async fn rounds(
+    name: &str,
+    (note, moves): (&str, &[(&str, &str)]),
+    saves: &[(&str, &str)],
+    names: &[&str],
+    want: &[Option<&str>],
+) {
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-{name}-{run}"));
         let (mut app, mut executor, mut answers) = on_disk(&root, &[], (note, moves, None), false);
@@ -1433,15 +2562,36 @@ async fn a_save_of_the_new_name_in_a_renamed_folder_goes_to_the_new_folder() {
     // FILES-13, WRITE-1, FAIL-2 (B4B-170): the rename of the folder `f` to `g` runs, and a save of
     // `g/a.md`, also after a save of `f/a.md`: the note is `g/a.md`, with the newest text.
     let names = ["f/a.md", "g/a.md", "g/a.md~~"];
-    rounds("folder-new-name", ("f/a.md", &[("f", "g")]), &[("g/a.md", "# A\n2\n")], &names, &[None, Some("# A\n2\n"), None]).await;
-    rounds("folder-both-names", ("f/a.md", &[("f", "g")]), &[("f/a.md", "# A\n1\n"), ("g/a.md", "# A\n2\n")], &names, &[None, Some("# A\n2\n"), None]).await;
+    rounds(
+        "folder-new-name",
+        ("f/a.md", &[("f", "g")]),
+        &[("g/a.md", "# A\n2\n")],
+        &names,
+        &[None, Some("# A\n2\n"), None],
+    )
+    .await;
+    rounds(
+        "folder-both-names",
+        ("f/a.md", &[("f", "g")]),
+        &[("f/a.md", "# A\n1\n"), ("g/a.md", "# A\n2\n")],
+        &names,
+        &[None, Some("# A\n2\n"), None],
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn a_save_of_the_old_name_in_a_renamed_folder_goes_to_the_new_folder() {
     // FILES-13, WRITE-1, FAIL-2 (B4B-171): the rename of the folder `f` to `g` runs, and a save of
     // `f/a.md`: the note is `g/a.md`, with that text, and no `f/a.md` comes back.
-    rounds("folder-old-name", ("f/a.md", &[("f", "g")]), &[("f/a.md", "# A\n2\n")], &["f/a.md", "g/a.md", "g/a.md~~"], &[None, Some("# A\n2\n"), None]).await;
+    rounds(
+        "folder-old-name",
+        ("f/a.md", &[("f", "g")]),
+        &[("f/a.md", "# A\n2\n")],
+        &["f/a.md", "g/a.md", "g/a.md~~"],
+        &[None, Some("# A\n2\n"), None],
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1451,8 +2601,22 @@ async fn a_save_after_a_held_save_goes_after_it() {
     // and no text is only in a backup.
     let names = ["a.md", "b.md", "c.md", "c.md~~"];
     let chain: &[(&str, &str)] = &[("a.md", "b.md"), ("b.md", "c.md")];
-    rounds("held-then-a", ("a.md", chain), &[("c.md", "# A\n1\n"), ("a.md", "# A\n2\n")], &names, &[None, None, Some("# A\n2\n"), None]).await;
-    rounds("held-then-b", ("a.md", chain), &[("c.md", "# A\n1\n"), ("b.md", "# A\n2\n")], &names, &[None, None, Some("# A\n2\n"), None]).await;
+    rounds(
+        "held-then-a",
+        ("a.md", chain),
+        &[("c.md", "# A\n1\n"), ("a.md", "# A\n2\n")],
+        &names,
+        &[None, None, Some("# A\n2\n"), None],
+    )
+    .await;
+    rounds(
+        "held-then-b",
+        ("a.md", chain),
+        &[("c.md", "# A\n1\n"), ("b.md", "# A\n2\n")],
+        &names,
+        &[None, None, Some("# A\n2\n"), None],
+    )
+    .await;
 }
 
 #[test]
@@ -1461,15 +2625,36 @@ fn a_way_out_names_the_saves_behind_a_move_that_never_answers() {
     // a move that never answers: the way out names their texts as not saved, with no words of a
     // backup, which no write made.
     let root = test_folder::temp("zendo-way-out-saves-behind-a-blocked-move");
-    let (mut app, mut executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "never.md")], None), false);
-    saves_now(&mut app, &executor, &root, &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")], false);
+    let (mut app, mut executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[],
+        ("a.md", &[("a.md", "never.md")], None),
+        false,
+    );
+    saves_now(
+        &mut app,
+        &executor,
+        &root,
+        &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")],
+        false,
+    );
     let mut given = None;
-    let _ = way_out(Err::<(), &str>("no terminal"), &mut app, &mut executor, &mut answers, &mut given);
+    let _ = way_out(
+        Err::<(), &str>("no terminal"),
+        &mut app,
+        &mut executor,
+        &mut answers,
+        &mut given,
+    );
     executor.give_up();
     drop(executor);
     let _ = fs::remove_dir_all(&root);
     let why = given.unwrap_or_default();
-    assert!(why.contains("not saved") && !why.contains("backup"), "{why}");
+    assert!(
+        why.contains("not saved") && !why.contains("backup"),
+        "{why}"
+    );
 }
 
 /// The answers of the runtime, each given to the core, whose commands go to the executor: until
@@ -1481,21 +2666,41 @@ async fn all_answers(app: &mut App, executor: &Executor, answers: &mut Unbounded
     // write that waits for a choice of the user gets no answer.
     let settled = |app: &App| {
         let tree = query::docs(app).tree_moves_under(Path::new("/")).is_some();
-        query::docs(app).moves_waiting(true).len() == query::docs(app).moves_waiting(false).len() && query::docs(app).writes().none_runs() && !tree
+        query::docs(app).moves_waiting(true).len() == query::docs(app).moves_waiting(false).len()
+            && query::docs(app).writes().none_runs()
+            && !tree
     };
     answers_until(app, executor, answers, settled).await;
     // Then the answers that follow them, until no command runs and no answer waits.
-    executor.drain(answers, |answer| step::update(app, answer, clock::now()).into_iter().for_each(|c| executor.run(c))).await;
+    executor
+        .drain(answers, |answer| {
+            step::update(app, answer, clock::now())
+                .into_iter()
+                .for_each(|c| executor.run(c))
+        })
+        .await;
 }
 
 /// The answers of the runtime, each given to the core, whose commands go to the executor, until
 /// `done` holds, within `WITHIN`: an answer that the disk gives late under load is not lost
 /// (TIS-3).
-async fn answers_until(app: &mut App, executor: &Executor, answers: &mut UnboundedReceiver<Msg>, done: impl Fn(&App) -> bool) {
-    let take = |app: &mut App, answer| step::update(app, answer, clock::now()).into_iter().for_each(|c| executor.run(c));
+async fn answers_until(
+    app: &mut App,
+    executor: &Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    done: impl Fn(&App) -> bool,
+) {
+    let take = |app: &mut App, answer| {
+        step::update(app, answer, clock::now())
+            .into_iter()
+            .for_each(|c| executor.run(c))
+    };
     let end = Instant::now() + WITHIN;
     while !done(app) {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: the answers that the test waits for");
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: the answers that the test waits for"
+        );
         if let Ok(Some(answer)) = time::timeout(Duration::from_millis(50), answers.recv()).await {
             take(app, answer);
         }
@@ -1510,34 +2715,75 @@ async fn a_title_move_during_a_folder_rename_of_the_tree_lands_in_the_new_folder
     // not there, no second file, and no text is only in a backup.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-title-move-in-a-tree-rename-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
+        let (mut app, mut executor, mut answers) =
+            on_disk(&root, &[], ("f/a.md", &[], None), false);
         let notes = root.join("docs/notes");
-        executor.run(Cmd::File(app::FileOp::Move { old: notes.join("f"), target: notes.join("g"), done: Some("renamed") }));
+        executor.run(Cmd::File(app::FileOp::Move {
+            old: notes.join("f"),
+            target: notes.join("g"),
+            done: Some("renamed"),
+        }));
         moves_now(&mut app, &executor, &root, &[("f/a.md", "f/b.md")]);
-        saves_now(&mut app, &executor, &root, &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")], false);
+        saves_now(
+            &mut app,
+            &executor,
+            &root,
+            &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")],
+            false,
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("g/b.md", "# A\n3\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
-        let found = texts(&root, &["g/b.md", "g/a.md", "g/b.md~~", "g/a.md~~", "f/a.md", "f/b.md", "f/b.md~~"]);
+        let found = texts(
+            &root,
+            &[
+                "g/b.md", "g/a.md", "g/b.md~~", "g/a.md~~", "f/a.md", "f/b.md", "f/b.md~~",
+            ],
+        );
         let f = notes.join("f").exists();
         let _ = fs::remove_dir_all(&root);
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None, None, None, None], "run {run}");
+        assert_eq!(
+            found,
+            [
+                Some("# A\n3\n".to_string()),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None
+            ],
+            "run {run}"
+        );
         assert!(!f, "run {run}: the folder f came back");
     }
 }
 
 /// The words of the end of the exit: of the quit with the limit `limit` when `quit`, else of a way
 /// out; the executor gives up what still runs.
-async fn words_at_the_end(app: &mut App, mut executor: Executor, answers: &mut UnboundedReceiver<Msg>, quit: bool) -> String {
+async fn words_at_the_end(
+    app: &mut App,
+    mut executor: Executor,
+    answers: &mut UnboundedReceiver<Msg>,
+    quit: bool,
+) -> String {
     let words = if quit {
         let (exit, ..) = exit_now(app, &mut executor, answers, Duration::from_secs(1)).await;
-        let Exit::Ends(words) = exit else { panic!("the quit stays") };
+        let Exit::Ends(words) = exit else {
+            panic!("the quit stays")
+        };
         words
     } else {
         let mut given = None;
-        let _ = way_out(Err::<(), &str>("no terminal"), app, &mut executor, answers, &mut given);
+        let _ = way_out(
+            Err::<(), &str>("no terminal"),
+            app,
+            &mut executor,
+            answers,
+            &mut given,
+        );
         given
     };
     executor.give_up();
@@ -1552,12 +2798,35 @@ async fn the_words_of_the_exit_name_each_held_text_once() {
     // `c.md`: the words of the quit and of a way out name the text of `c.md` once.
     for quit in [true, false] {
         let root = test_folder::temp(&format!("zendo-held-text-once-{quit}"));
-        let (mut app, executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "never.md"), ("never.md", "c.md")], None), false);
-        saves_now(&mut app, &executor, &root, &[("a.md", "# A\n1\n"), ("c.md", "# A\n2\n"), ("never.md", "# A\n3\n")], quit);
+        let (mut app, executor, mut answers) = on_disk_with(
+            real_but_never,
+            &root,
+            &[],
+            ("a.md", &[("a.md", "never.md"), ("never.md", "c.md")], None),
+            false,
+        );
+        saves_now(
+            &mut app,
+            &executor,
+            &root,
+            &[
+                ("a.md", "# A\n1\n"),
+                ("c.md", "# A\n2\n"),
+                ("never.md", "# A\n3\n"),
+            ],
+            quit,
+        );
         let words = words_at_the_end(&mut app, executor, &mut answers, quit).await;
         let _ = fs::remove_dir_all(&root);
-        assert_eq!(words.matches("is not saved").count(), 1, "quit {quit}: {words}");
-        assert!(words.contains("c.md is not saved: it waited for the move of"), "quit {quit}: {words}");
+        assert_eq!(
+            words.matches("is not saved").count(),
+            1,
+            "quit {quit}: {words}"
+        );
+        assert!(
+            words.contains("c.md is not saved: it waited for the move of"),
+            "quit {quit}: {words}"
+        );
     }
 }
 
@@ -1567,12 +2836,30 @@ async fn a_quit_names_the_saves_behind_a_move_that_never_answers() {
     // lane behind a move that never answers: the words of the normal quit name the text as not
     // saved, with no words of a backup, which no write made.
     let root = test_folder::temp("zendo-quit-saves-behind-a-blocked-move");
-    let (mut app, executor, mut answers) = on_disk_with(real_but_never, &root, &[], ("a.md", &[("a.md", "never.md")], None), false);
-    saves_now(&mut app, &executor, &root, &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")], true);
+    let (mut app, executor, mut answers) = on_disk_with(
+        real_but_never,
+        &root,
+        &[],
+        ("a.md", &[("a.md", "never.md")], None),
+        false,
+    );
+    saves_now(
+        &mut app,
+        &executor,
+        &root,
+        &[("a.md", "# A\n1\n"), ("never.md", "# A\n2\n")],
+        true,
+    );
     let words = words_at_the_end(&mut app, executor, &mut answers, true).await;
     let a = root.join("docs/notes/a.md");
     let _ = fs::remove_dir_all(&root);
-    assert!(words.contains(&format!("the text of {} is not saved: zendo ended before its write", a.display())), "{words}");
+    assert!(
+        words.contains(&format!(
+            "the text of {} is not saved: zendo ended before its write",
+            a.display()
+        )),
+        "{words}"
+    );
     assert!(!words.contains("backup"), "{words}");
 }
 
@@ -1583,17 +2870,28 @@ async fn a_save_through_a_folder_renamed_back_keeps_the_newest_text() {
     // newest text, and no text is only in a backup.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-folder-renamed-back-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[("f", "g")], None), false);
+        let (mut app, mut executor, mut answers) =
+            on_disk(&root, &[], ("f/a.md", &[("f", "g")], None), false);
         saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n1\n")], false);
         all_answers(&mut app, &executor, &mut answers).await;
         moves_now(&mut app, &executor, &root, &[("g", "f")]);
-        saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n2\n"), ("f/a.md", "# A\n3\n")], true);
+        saves_now(
+            &mut app,
+            &executor,
+            &root,
+            &[("g/a.md", "# A\n2\n"), ("f/a.md", "# A\n3\n")],
+            true,
+        );
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["f/a.md", "f/a.md~~", "g/a.md", "g/a.md~~"]);
         let _ = fs::remove_dir_all(&root);
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None], "run {run}");
+        assert_eq!(
+            found,
+            [Some("# A\n3\n".to_string()), None, None, None],
+            "run {run}"
+        );
     }
 }
 
@@ -1605,7 +2903,16 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
     // backup.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-title-there-and-back-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &[("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md")], Some(("b.md", "# A\n1\n"))), false);
+        let (mut app, mut executor, mut answers) = on_disk(
+            &root,
+            &[],
+            (
+                "a.md",
+                &[("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md")],
+                Some(("b.md", "# A\n1\n")),
+            ),
+            false,
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         let waits = query::docs(&app).moves_wait();
         saves_now(&mut app, &executor, &root, &[("b.md", "# A\n2\n")], true);
@@ -1615,7 +2922,11 @@ async fn a_title_move_there_back_and_there_again_goes_to_the_runtime() {
         let _ = fs::remove_dir_all(&root);
         assert!(!waits, "run {run}: a move still waits after all answers");
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert_eq!(found, [Some("# A\n2\n".to_string()), None, None, None], "run {run}");
+        assert_eq!(
+            found,
+            [Some("# A\n2\n".to_string()), None, None, None],
+            "run {run}"
+        );
     }
 }
 
@@ -1628,7 +2939,11 @@ fn tree_now(app: &mut App, executor: &Executor, op: app::FileOp) {
 /// The rename of the folder `old` of the notes folder of `root` to `new`, as the tree asks it.
 fn folder_rename(root: &Path, old: &str, new: &str) -> app::FileOp {
     let notes = root.join("docs/notes");
-    app::FileOp::Move { old: notes.join(old), target: notes.join(new), done: Some("renamed") }
+    app::FileOp::Move {
+        old: notes.join(old),
+        target: notes.join(new),
+        done: Some("renamed"),
+    }
 }
 
 #[tokio::test]
@@ -1639,23 +2954,40 @@ async fn a_second_rename_of_a_folder_waits_for_the_first() {
     // `g/b.md`, with the newest text.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-second-folder-rename-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("f/a.md", &[], None), false);
+        let (mut app, mut executor, mut answers) =
+            on_disk(&root, &[], ("f/a.md", &[], None), false);
         tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
         tree_now(&mut app, &executor, folder_rename(&root, "f", "h"));
         let said = query::status(&app).view().said.unwrap_or_default();
         moves_now(&mut app, &executor, &root, &[("f/a.md", "f/b.md")]);
-        saves_now(&mut app, &executor, &root, &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")], false);
+        saves_now(
+            &mut app,
+            &executor,
+            &root,
+            &[("f/b.md", "# A\n1\n"), ("f/a.md", "# A\n2\n")],
+            false,
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("g/b.md", "# A\n3\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["g/b.md", "g/b.md~~", "h/b.md", "f/b.md", "f/a.md"]);
-        let folders = (root.join("docs/notes/f").exists(), root.join("docs/notes/h").exists());
+        let folders = (
+            root.join("docs/notes/f").exists(),
+            root.join("docs/notes/h").exists(),
+        );
         let _ = fs::remove_dir_all(&root);
-        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None, None], "run {run}");
+        assert_eq!(
+            found,
+            [Some("# A\n3\n".to_string()), None, None, None, None],
+            "run {run}"
+        );
         assert_eq!(folders, (false, false), "run {run}: no folder f or h");
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert!(said.contains("waits"), "run {run}: the screen says why: {said}");
+        assert!(
+            said.contains("waits"),
+            "run {run}: the screen says why: {said}"
+        );
     }
 }
 
@@ -1665,7 +2997,12 @@ async fn a_new_file_in_a_folder_that_is_renamed_waits_for_the_rename() {
     // a new file `f/n.md`: it waits, and the screen says why; after the answer a new file `g/n.md`
     // goes, the editor holds it, and the quit does not make the folder `f` again.
     for run in 0..20 {
-        a_new_file_in_a_renamed_folder(&format!("zendo-new-file-in-a-renamed-folder-{run}"), perform::perform, run).await;
+        a_new_file_in_a_renamed_folder(
+            &format!("zendo-new-file-in-a-renamed-folder-{run}"),
+            perform::perform,
+            run,
+        )
+        .await;
     }
 }
 
@@ -1673,13 +3010,17 @@ async fn a_new_file_in_a_folder_that_is_renamed_waits_for_the_rename() {
 async fn a_new_file_in_a_folder_that_is_renamed_waits_for_a_late_rename() {
     // FILES-13, NOTE-35, FAIL-2 (B4B-221), TIS-3: as above on a disk that answers the rename and
     // the new file late, as a loaded machine does.
-    a_new_file_in_a_renamed_folder("zendo-new-file-in-a-late-renamed-folder", late_tree_ops, 0).await;
+    a_new_file_in_a_renamed_folder("zendo-new-file-in-a-late-renamed-folder", late_tree_ops, 0)
+        .await;
 }
 
 /// The commands on real files; the rename of the tree and a new file answer 400 ms late.
 fn late_tree_ops(command: Cmd, context: &Context) -> Vec<Msg> {
     use crate::core::app::FileOp;
-    if matches!(&command, Cmd::File(FileOp::Move { done: Some(_), .. } | FileOp::Make { .. })) {
+    if matches!(
+        &command,
+        Cmd::File(FileOp::Move { done: Some(_), .. } | FileOp::Make { .. })
+    ) {
         thread::sleep(Duration::from_millis(400));
     }
     perform::perform(command, context)
@@ -1687,18 +3028,30 @@ fn late_tree_ops(command: Cmd, context: &Context) -> Vec<Msg> {
 
 /// The tree renames `f` to `g` in the folder `name` with the commands done by `perform`, a new
 /// file `f/n.md` waits for the rename, and a new file `g/n.md` goes after its answer (B4B-221).
-async fn a_new_file_in_a_renamed_folder(name: &str, perform: super::super::executor::Perform, run: usize) {
+async fn a_new_file_in_a_renamed_folder(
+    name: &str,
+    perform: super::super::executor::Perform,
+    run: usize,
+) {
     let root = test_folder::temp(name);
-    let (mut app, mut executor, mut answers) = on_disk_with(perform, &root, &[], ("f/a.md", &[], None), false);
+    let (mut app, mut executor, mut answers) =
+        on_disk_with(perform, &root, &[], ("f/a.md", &[], None), false);
     let notes = root.join("docs/notes");
-    let make = |name: &str| app::FileOp::Make { path: notes.join(name), title: Some("N".into()), template: None };
+    let make = |name: &str| app::FileOp::Make {
+        path: notes.join(name),
+        title: Some("N".into()),
+        template: None,
+    };
     tree_now(&mut app, &executor, folder_rename(&root, "f", "g"));
     tree_now(&mut app, &executor, make("f/n.md"));
     let said = query::status(&app).view().said.unwrap_or_default();
     all_answers(&mut app, &executor, &mut answers).await;
     tree_now(&mut app, &executor, make("g/n.md"));
     // The answer of the new file opens it in the editor.
-    answers_until(&mut app, &executor, &mut answers, |app| query::docs(app).writer().path() == Some(&notes.join("g/n.md"))).await;
+    answers_until(&mut app, &executor, &mut answers, |app| {
+        query::docs(app).writer().path() == Some(&notes.join("g/n.md"))
+    })
+    .await;
     all_answers(&mut app, &executor, &mut answers).await;
     let open = query::docs(&app).writer().path().cloned();
     saves_now(&mut app, &executor, &root, &[], true);
@@ -1706,10 +3059,17 @@ async fn a_new_file_in_a_renamed_folder(name: &str, perform: super::super::execu
     drop(executor);
     let files = (notes.join("g/n.md").is_file(), notes.join("f").exists());
     let _ = fs::remove_dir_all(&root);
-    assert_eq!(files, (true, false), "run {run}: g/n.md is there, and no folder f");
+    assert_eq!(
+        files,
+        (true, false),
+        "run {run}: g/n.md is there, and no folder f"
+    );
     assert_eq!(open, Some(notes.join("g/n.md")), "run {run}");
     assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-    assert!(said.contains("waits"), "run {run}: the screen says why: {said}");
+    assert!(
+        said.contains("waits"),
+        "run {run}: the screen says why: {said}"
+    );
 }
 
 #[tokio::test]
@@ -1719,21 +3079,42 @@ async fn a_note_moved_into_a_folder_stays_in_the_library() {
     // quit: the library kept the note, and `f/a.md` holds the newest text, with no backup.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-moved-into-a-folder-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[("f/other.md", "# O\n")], ("a.md", &[("a.md", "f/a.md")], None), false);
-        saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n1\n"), ("a.md", "# A\n2\n")], false);
+        let (mut app, mut executor, mut answers) = on_disk(
+            &root,
+            &[("f/other.md", "# O\n")],
+            ("a.md", &[("a.md", "f/a.md")], None),
+            false,
+        );
+        saves_now(
+            &mut app,
+            &executor,
+            &root,
+            &[("f/a.md", "# A\n1\n"), ("a.md", "# A\n2\n")],
+            false,
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         let cmds = sent(&mut app, [reload_msg()]);
         cmds.into_iter().for_each(|cmd| executor.run(cmd));
         all_answers(&mut app, &executor, &mut answers).await;
-        let kept = query::docs(&app).body_of(&root.join("docs/notes/f/a.md")).map(str::to_string);
+        let kept = query::docs(&app)
+            .body_of(&root.join("docs/notes/f/a.md"))
+            .map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n3\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["f/a.md", "f/a.md~~", "a.md", "a.md~~"]);
         let _ = fs::remove_dir_all(&root);
-        assert_eq!(kept.as_deref(), Some("# A\n2\n"), "run {run}: the library keeps the note");
+        assert_eq!(
+            kept.as_deref(),
+            Some("# A\n2\n"),
+            "run {run}: the library keeps the note"
+        );
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
-        assert_eq!(found, [Some("# A\n3\n".to_string()), None, None, None], "run {run}");
+        assert_eq!(
+            found,
+            [Some("# A\n3\n".to_string()), None, None, None],
+            "run {run}"
+        );
     }
 }
 
@@ -1744,8 +3125,18 @@ async fn four_title_moves_end_at_the_last_name() {
     // the one before it, none was refused, and the note is `a.md` with the newest text.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-four-title-moves-{run}"));
-        let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
+        let moves = [
+            ("a.md", "b.md"),
+            ("b.md", "a.md"),
+            ("a.md", "b.md"),
+            ("b.md", "a.md"),
+        ];
+        let (mut app, mut executor, mut answers) = on_disk(
+            &root,
+            &[],
+            ("a.md", &moves, Some(("a.md", "# A\n1\n"))),
+            false,
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         let said = query::status(&app).view().said.unwrap_or_default();
         let waits = query::docs(&app).moves_wait();
@@ -1754,7 +3145,11 @@ async fn four_title_moves_end_at_the_last_name() {
         drop(executor);
         let found = texts(&root, &["a.md", "b.md", "a.md~~", "b.md~~"]);
         let _ = fs::remove_dir_all(&root);
-        assert_eq!(found, [Some("# A\n2\n".to_string()), None, None, None], "run {run}");
+        assert_eq!(
+            found,
+            [Some("# A\n2\n".to_string()), None, None, None],
+            "run {run}"
+        );
         assert!(!said.contains("exists") && !waits, "run {run}: {said}");
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
     }
@@ -1767,10 +3162,27 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
     // the library keeps `g/a.md` with its text, and its next save has no backup.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-note-in-a-renamed-folder-{run}"));
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[("f/other.md", "# O\n")], ("a.md", &[], None), false);
+        let (mut app, mut executor, mut answers) = on_disk(
+            &root,
+            &[("f/other.md", "# O\n")],
+            ("a.md", &[], None),
+            false,
+        );
         let notes = root.join("docs/notes");
-        let load = |app: &mut App, executor: &Executor| sent(app, [reload_msg()]).into_iter().for_each(|cmd| executor.run(cmd));
-        tree_now(&mut app, &executor, app::FileOp::Move { old: notes.join("a.md"), target: notes.join("f/a.md"), done: Some("moved") });
+        let load = |app: &mut App, executor: &Executor| {
+            sent(app, [reload_msg()])
+                .into_iter()
+                .for_each(|cmd| executor.run(cmd))
+        };
+        tree_now(
+            &mut app,
+            &executor,
+            app::FileOp::Move {
+                old: notes.join("a.md"),
+                target: notes.join("f/a.md"),
+                done: Some("moved"),
+            },
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         saves_now(&mut app, &executor, &root, &[("f/a.md", "# A\n1\n")], false);
         load(&mut app, &executor);
@@ -1779,14 +3191,24 @@ async fn a_note_in_a_renamed_folder_stays_in_the_library() {
         all_answers(&mut app, &executor, &mut answers).await;
         load(&mut app, &executor);
         all_answers(&mut app, &executor, &mut answers).await;
-        let kept = query::docs(&app).body_of(&notes.join("g/a.md")).map(str::to_string);
+        let kept = query::docs(&app)
+            .body_of(&notes.join("g/a.md"))
+            .map(str::to_string);
         saves_now(&mut app, &executor, &root, &[("g/a.md", "# A\n2\n")], true);
         let exit = exit_settled(&mut app, &mut executor, &mut answers).await;
         drop(executor);
         let found = texts(&root, &["g/a.md", "g/a.md~~", "f/a.md", "a.md"]);
         let _ = fs::remove_dir_all(&root);
-        assert_eq!(kept.as_deref(), Some("# A\n1\n"), "run {run}: the library keeps the note");
-        assert_eq!(found, [Some("# A\n2\n".to_string()), None, None, None], "run {run}");
+        assert_eq!(
+            kept.as_deref(),
+            Some("# A\n1\n"),
+            "run {run}: the library keeps the note"
+        );
+        assert_eq!(
+            found,
+            [Some("# A\n2\n".to_string()), None, None, None],
+            "run {run}"
+        );
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
     }
 }
@@ -1799,8 +3221,18 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
     // `b.md` keeps its text.
     for run in 0..20 {
         let root = test_folder::temp(&format!("zendo-refused-four-title-moves-{run}"));
-        let moves = [("a.md", "b.md"), ("b.md", "a.md"), ("a.md", "b.md"), ("b.md", "a.md")];
-        let (mut app, mut executor, mut answers) = on_disk(&root, &[("b.md", "other\n")], ("a.md", &moves, Some(("a.md", "# A\n1\n"))), false);
+        let moves = [
+            ("a.md", "b.md"),
+            ("b.md", "a.md"),
+            ("a.md", "b.md"),
+            ("b.md", "a.md"),
+        ];
+        let (mut app, mut executor, mut answers) = on_disk(
+            &root,
+            &[("b.md", "other\n")],
+            ("a.md", &moves, Some(("a.md", "# A\n1\n"))),
+            false,
+        );
         all_answers(&mut app, &executor, &mut answers).await;
         let said = query::status(&app).view().said.unwrap_or_default();
         let waits = query::docs(&app).moves_wait();
@@ -1812,8 +3244,20 @@ async fn a_refused_title_move_takes_back_each_move_after_it() {
         let found = texts(&root, &["a.md", "b.md", "a.md~~", "b.md~~"]);
         let _ = fs::remove_dir_all(&root);
         assert!(!waits, "run {run}: a move still waits");
-        assert_eq!(found, [Some("# A\n3\n".to_string()), Some("other\n".to_string()), None, None], "run {run}");
-        assert!(said.contains("exists"), "run {run}: the screen says why: {said}");
+        assert_eq!(
+            found,
+            [
+                Some("# A\n3\n".to_string()),
+                Some("other\n".to_string()),
+                None,
+                None
+            ],
+            "run {run}"
+        );
+        assert!(
+            said.contains("exists"),
+            "run {run}: the screen says why: {said}"
+        );
         assert!(matches!(exit, Exit::Ends(None)), "run {run}: {exit:?}");
     }
 }

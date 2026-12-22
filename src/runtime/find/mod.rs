@@ -2,11 +2,11 @@
 //! one worker walks the repository when the panel opens and searches the text of the files on the
 //! disk for each query. It keeps no copy of the text (FIND-36 to FIND-40). The values that the core
 //! and the worker share are in `core::shared::find_grep`.
+use crate::atomic;
 use crate::core::shared::find_grep::{Ask, Hit};
 use crate::text::code_kinds::CodeKinds;
-use std::path::{Path, PathBuf};
-use crate::atomic;
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 mod file;
 mod pages;
@@ -19,7 +19,14 @@ pub use worker::{Settings, Walk, Worker};
 pub fn walk(roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = roots
         .iter()
-        .flat_map(|r| ignore::WalkBuilder::new(r).hidden(true).git_ignore(true).require_git(false).build().flatten())
+        .flat_map(|r| {
+            ignore::WalkBuilder::new(r)
+                .hidden(true)
+                .git_ignore(true)
+                .require_git(false)
+                .build()
+                .flatten()
+        })
         .filter(|e| e.file_type().is_some_and(|t| t.is_file()) && !atomic::is_backup(e.path()))
         .map(ignore::DirEntry::into_path)
         .collect();
@@ -43,9 +50,18 @@ fn reads(ask: &Ask, p: &Path, text: &TextFiles) -> bool {
 
 /// The files with a match, in parallel: the markdown files, the files of `text` (FIND-49, FIND-51), and
 /// for an ID every file; None when `stop` says the search is old.
-fn search(files: &[PathBuf], ask: &Ask, text: &TextFiles, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<Hit>> {
-    let Some(query) = read::Compiled::of(ask) else { return Some(Vec::new()) };
-    read::with_readers(ask, &query, stop, |r| r.read(files.iter().filter(|p| reads(ask, p, text))))
+fn search(
+    files: &[PathBuf],
+    ask: &Ask,
+    text: &TextFiles,
+    stop: &(dyn Fn() -> bool + Sync),
+) -> Option<Vec<Hit>> {
+    let Some(query) = read::Compiled::of(ask) else {
+        return Some(Vec::new());
+    };
+    read::with_readers(ask, &query, stop, |r| {
+        r.read(files.iter().filter(|p| reads(ask, p, text)))
+    })
 }
 
 /// The files whose text the search reads besides the markdown files: the code files, and the files

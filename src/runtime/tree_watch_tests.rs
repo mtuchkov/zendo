@@ -1,12 +1,13 @@
 use super::{
-    BTreeSet, Backend, Duration, FULL, Gate, HOLDS, Instant, Known, Path, PathBuf, Scan, Sinks,
-    ToldTree, Want, Watched, full, hold, interval, watch_tree,
+    BTreeSet, Backend, Duration, FULL, Instant, Known, Path, PathBuf, Scan, Sinks, ToldTree, Want,
+    Watched, full, hold, interval, watch_tree,
 };
 use crate::core::app::Msg;
 use crate::core::watch_limit::Msg as LimitMsg;
 use crate::core::{docs, tree};
 use crate::runtime::sink::Sink;
 use crate::runtime::test_folder;
+use crate::runtime::tree_watch_hooks::{Gate, HOLDS};
 use crate::runtime::tree_watcher::{Heard, Refused, Watcher};
 use crate::runtime::tree_watching::{Told, Watching, Woke};
 use crate::testing::waits::{WITHIN, wait_until};

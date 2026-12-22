@@ -27,8 +27,13 @@ fn the_close_of_the_lane_keeps_its_limit() {
         let held = Arc::new(Held::default());
         let theirs = Arc::clone(&held);
         let mut lane = Lane::start(move |_| theirs.hold());
-        lane.push(Cmd::LoadState { root: "/lane".into() });
-        lane.push(Cmd::Write { file: Own::State, text: String::new().into() });
+        lane.push(Cmd::LoadState {
+            root: "/lane".into(),
+        });
+        lane.push(Cmd::Write {
+            file: Own::State,
+            text: String::new().into(),
+        });
         held.began.wait("the read holds the lane");
         let start = Instant::now();
         let change = lane.close(Duration::from_millis(500));
@@ -53,16 +58,28 @@ fn the_close_names_the_write_that_still_runs() {
                 read_began.set();
                 panic!("the thread of the lane ends")
             }
-            Cmd::Write { file: Own::State, .. } => {}
+            Cmd::Write {
+                file: Own::State, ..
+            } => {}
             _ => theirs.hold(),
         });
-        lane.push(Cmd::LoadState { root: "/lane-names".into() });
-        lane.push(Cmd::Write { file: Own::State, text: String::new().into() });
-        lane.push(Cmd::Write { file: Own::Logs, text: String::new().into() });
+        lane.push(Cmd::LoadState {
+            root: "/lane-names".into(),
+        });
+        lane.push(Cmd::Write {
+            file: Own::State,
+            text: String::new().into(),
+        });
+        lane.push(Cmd::Write {
+            file: Own::Logs,
+            text: String::new().into(),
+        });
         read.wait("the read that ends the thread of the lane begins");
         let change = lane.close(Duration::from_millis(500));
         held.go.set();
         // A write that did not begin within the limit is not named: that run counts as over it.
-        (change == Some("the write of the undo history")).then_some(()).ok_or_else(|| format!("the close names {change:?}"))
+        (change == Some("the write of the undo history"))
+            .then_some(())
+            .ok_or_else(|| format!("the close names {change:?}"))
     });
 }

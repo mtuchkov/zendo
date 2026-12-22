@@ -5,6 +5,7 @@ use super::modes::cursor_shape;
 use super::send;
 use crate::core::app::{App, Msg, Target, count, fit, query};
 use crate::runtime::frames::{Writer, Written};
+use crate::runtime::pointer::Mouse;
 use crate::runtime::{Executor, budget, clock, digest, frames};
 use anyhow::Result;
 use ratatui::Terminal;
@@ -12,11 +13,10 @@ use ratatui::backend::{Backend, TestBackend};
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
-use crate::runtime::pointer::Mouse;
 use std::io::Write;
 use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
 
 /// Why the loop draws: messages changed the model, or an animation needs one more frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,18 +38,33 @@ pub(super) struct Screen {
 impl Screen {
     /// The screen of `terminal`, whose other bytes go to `out`; the writer holds the terminal as
     /// `hold` says.
-    pub(super) fn new<B>(terminal: Terminal<B>, out: impl Write + Send + 'static, hold: frames::Hold) -> Self
+    pub(super) fn new<B>(
+        terminal: Terminal<B>,
+        out: impl Write + Send + 'static,
+        hold: frames::Hold,
+    ) -> Self
     where
         B: Backend + Send + 'static,
         B::Error: 'static,
     {
         let size = terminal.size().unwrap_or_default();
-        let canvas = Terminal::new(TestBackend::new(size.width, size.height)).expect("a terminal in memory");
+        let canvas =
+            Terminal::new(TestBackend::new(size.width, size.height)).expect("a terminal in memory");
         let (wrote, reports) = mpsc::unbounded_channel();
-        let writer = Writer::spawn(terminal, out, (super::Restore::given(), hold), move |frame| {
-            let _ = wrote.send(frame);
-        });
-        Self { canvas, writer, reports, writes: Writes::default() }
+        let writer = Writer::spawn(
+            terminal,
+            out,
+            (super::Restore::given(), hold),
+            move |frame| {
+                let _ = wrote.send(frame);
+            },
+        );
+        Self {
+            canvas,
+            writer,
+            reports,
+            writes: Writes::default(),
+        }
     }
 
     /// The bytes of the loop for the terminal, between two frames.
@@ -72,12 +87,22 @@ impl Screen {
 }
 
 /// One frame. The loop keeps its cells: the text of a mouse selection is read from them.
-pub(super) fn draw(screen: &mut Screen, app: &mut App, executor: &Executor, why: Redraw) -> Result<()> {
+pub(super) fn draw(
+    screen: &mut Screen,
+    app: &mut App,
+    executor: &Executor,
+    why: Redraw,
+) -> Result<()> {
     // A writer that is gone shows nothing more: the loop ends, and the terminal goes back. Its
     // reports end as its thread ends (S81-12).
-    anyhow::ensure!(!screen.writer.gone() && !screen.reports.is_closed(), "the writer of the frames stopped");
+    anyhow::ensure!(
+        !screen.writer.gone() && !screen.reports.is_closed(),
+        "the writer of the frames stopped"
+    );
     let (frame, cursor, hits) = frame(&mut screen.canvas, app, executor, why)?;
-    let (number, replaced) = screen.writer.show(frame.clone(), cursor, count::frames(app));
+    let (number, replaced) = screen
+        .writer
+        .show(frame.clone(), cursor, count::frames(app));
     screen.writes.built(number, replaced, (frame, hits));
     cursor_shape(app, &mut screen.bytes());
     Ok(())
@@ -90,7 +115,12 @@ type Filled = (Buffer, Option<Position>, Vec<(Rect, Target)>);
 type Cells = (Buffer, Vec<(Rect, Target)>);
 
 /// The messages before a frame, and the frame.
-fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor, why: Redraw) -> Result<Filled> {
+fn frame(
+    canvas: &mut Terminal<TestBackend>,
+    app: &mut App,
+    executor: &Executor,
+    why: Redraw,
+) -> Result<Filled> {
     // The frame has the size that the model knows: each new size comes as a message (LAYOUT-4).
     let size = query::screen(app);
     if canvas.backend().buffer().area.as_size() != size {
@@ -105,7 +135,10 @@ fn frame(canvas: &mut Terminal<TestBackend>, app: &mut App, executor: &Executor,
     let decor = executor.decor().lock().unwrap();
     // The view fills the buffer of the frame: the cycle ends there (BUDGET-2).
     let started = budget::start();
-    let frame = canvas.draw(|f| hits = fit::draw(app, f, clock::now(), &decor))?.buffer.clone();
+    let frame = canvas
+        .draw(|f| hits = fit::draw(app, f, clock::now(), &decor))?
+        .buffer
+        .clone();
     executor.viewed((started, budget::end()));
     let backend = canvas.backend();
     let cursor = backend.cursor_visible().then(|| backend.cursor_position());
@@ -141,7 +174,10 @@ impl Writes {
     /// are gone.
     fn wrote(&mut self, number: u64) -> Option<Cells> {
         let older = self.on_way.iter().take_while(|(n, _)| *n <= number).count();
-        self.on_way.drain(..older).find(|(n, _)| *n == number).map(|(_, cells)| cells)
+        self.on_way
+            .drain(..older)
+            .find(|(n, _)| *n == number)
+            .map(|(_, cells)| cells)
     }
 
     /// A frame that the loop built waits for the report of its write: its report still wakes the
@@ -166,7 +202,13 @@ impl Writes {
 /// (MOUSE-1, MOUSE-2); the core hears that a result shows (FRAME-7), and a slow write is a record
 /// in the telemetry, apart from the budget (FRAME-5, FRAME-8). The write goes into the digest of the
 /// minute of `utc`, the clock of the loop (FRAME-9, S81-16).
-pub(super) fn written(app: &mut App, executor: &Executor, writes: &mut Writes, written: Written, utc: chrono::DateTime<chrono::Utc>) {
+pub(super) fn written(
+    app: &mut App,
+    executor: &Executor,
+    writes: &mut Writes,
+    written: Written,
+    utc: chrono::DateTime<chrono::Utc>,
+) {
     if let Some((frame, hits)) = writes.wrote(written.number) {
         let mut shown = shown();
         shown.frame = Some(frame);
@@ -188,7 +230,10 @@ fn slow(executor: &Executor, writes: &mut Writes, (number, took): (u64, Duration
         return;
     }
     let now = Instant::now();
-    if writes.second.is_none_or(|second| now.duration_since(second) >= Duration::from_secs(1)) {
+    if writes
+        .second
+        .is_none_or(|second| now.duration_since(second) >= Duration::from_secs(1))
+    {
         (writes.second, writes.slow) = (Some(now), 0);
     }
     if writes.slow < SLOW_WRITES_A_SECOND {
