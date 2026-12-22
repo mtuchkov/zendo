@@ -115,7 +115,7 @@ digraph app_top {
   "core/docs" -> "core/library" [label="20"];
   "core/docs" -> "core/logs" [label="5"];
   "core/docs" -> "core/root" [label="5"];
-  "core/docs" -> "core/shared" [label="24"];
+  "core/docs" -> "core/shared" [label="25"];
   "core/docs" -> "core/tabs" [label="8"];
   "core/docs" -> "core/tree" [label="12"];
   "core/docs" -> "core/work" [label="8"];

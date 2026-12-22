@@ -112,7 +112,20 @@ impl Document {
         let below_head = |rows: Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
         // Write mode shows the source: no comment of documentation renders (FILES-23, FILES-119).
         kept.show_comments(read, limit.clone().map(below_head));
-        let extended = match (limit.map(below_head), same) {
+        let extended = Document::render(&mut kept, text, (limit.map(below_head), same), width, since);
+        let (version, body) = (editor.map(Editor::version), body.filter(|_| read).map(|b| b.stamp));
+        let (geometry, read_rows) = make::rows_of(&mut kept, base, &head, (key, extended), read);
+        let made = made + usize::from(read);
+        let mut d = Document { path, kept, key, body, version, head, extended, geometry, read_rows, made, live: None, lives };
+        d.relive(live);
+        d
+    }
+
+    /// The blocks of `kept` for a change to `text`: the rows `rows` of the same key extend its blocks,
+    /// `same` times extended before; else the rows above them are skimmed, and the text renders up to
+    /// their end. How often the blocks are extended now.
+    fn render(kept: &mut Kept, text: Text, (rows, same): (Option<Range<usize>>, Option<usize>), width: usize, since: Option<u64>) -> usize {
+        match (rows, same) {
             (Some(rows), Some(n)) => {
                 kept.extend(rows);
                 n + 1
@@ -128,22 +141,7 @@ impl Document {
                 }
                 0
             }
-        };
-        let (version, body) = (editor.map(Editor::version), body.filter(|_| read).map(|b| b.stamp));
-        // Read mode: the rows of the whole document, from the ones of before that stay (DOC-2);
-        // write mode keeps them for the way back.
-        let (geometry, read_rows) = if read {
-            let rows = make::geometry(base, &kept, &head, rows_key(key, extended), (extended > 0).then(|| rows_key(key, extended - 1)));
-            // The changes of the blocks from here on are the changes of these rows.
-            kept.anchor_rows();
-            (Rc::new(rows), None)
-        } else {
-            (Rc::default(), base)
-        };
-        let made = made + usize::from(read);
-        let mut d = Document { path, kept, key, body, version, head, extended, geometry, read_rows, made, live: None, lives };
-        d.relive(live);
-        d
+        }
     }
 
     /// Write mode: the document with the live block of the cursor line `cursor`, with that line as

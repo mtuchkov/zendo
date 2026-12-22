@@ -95,6 +95,24 @@ fn the_place_of_a_call_counts_for_its_name_in_its_text() {
     assert!(!on(&mut nav, "/r/src/a.rs", 3, (4, 8)), "an edit ends it");
 }
 
+/// A hover of two rows and nine columns answers for the name at line 3 of `/r/src/a.rs`.
+fn show_a_hover(nav: &mut Nav) {
+    let at = Here { spot: here("/r/src/a.rs"), scroll: 0, width: 80 };
+    let name = Name { line: 3, from: 4, to: 8, row: 5, x: 6 };
+    nav.update(Msg::Hover(hover::Msg::Asked { name, pointer: false, at: at.clone() }), &at.spot);
+    nav.update(Msg::Hover(hover::Msg::Answer(Some((vec![ink::Row::default(); 2], 9)), at.clone())), &at.spot);
+}
+
+/// The name at line 3 of `/r/src/a.rs` rests under the cursor, and a written occurrence at line 7
+/// answers.
+fn show_an_occurrence(nav: &mut Nav, t0: Instant) {
+    let on = At { doc: PathBuf::from("/r/src/a.rs"), version: 1, line: 3, from: 4, to: 8 };
+    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on.clone()), now: t0, ready: true }), &here("a.rs"));
+    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on), now: t0 + occ::REST, ready: true }), &here("a.rs"));
+    let other = Occurrence { line: 7, from: 1, to: 5, access: Access::Write };
+    nav.update(Msg::Occ(occ::Msg::Answer(vec![other])), &here("a.rs"));
+}
+
 // VIEW-1, NAV-11, NAV-28: the view gives what the screen draws: the hover that shows, and the marks
 // of the occurrences in the text of the note pane, none in another text.
 #[test]
@@ -103,15 +121,8 @@ fn the_view_gives_the_hover_and_the_marks_of_the_text_that_shows() {
     let text = Some((Path::new("/r/src/a.rs"), 1));
     let view = nav.view(text);
     assert!(view.hover.is_none() && view.marks.is_empty(), "nothing shows");
-    let at = Here { spot: here("/r/src/a.rs"), scroll: 0, width: 80 };
-    let name = Name { line: 3, from: 4, to: 8, row: 5, x: 6 };
-    nav.update(Msg::Hover(hover::Msg::Asked { name, pointer: false, at: at.clone() }), &at.spot);
-    nav.update(Msg::Hover(hover::Msg::Answer(Some((vec![ink::Row::default(); 2], 9)), at.clone())), &at.spot);
-    let on = At { doc: PathBuf::from("/r/src/a.rs"), version: 1, line: 3, from: 4, to: 8 };
-    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on.clone()), now: t0, ready: true }), &here("a.rs"));
-    nav.update(Msg::Occ(occ::Msg::Looked { seen: None, on: Some(on), now: t0 + occ::REST, ready: true }), &here("a.rs"));
-    let other = Occurrence { line: 7, from: 1, to: 5, access: Access::Write };
-    nav.update(Msg::Occ(occ::Msg::Answer(vec![other])), &here("a.rs"));
+    show_a_hover(&mut nav);
+    show_an_occurrence(&mut nav, t0);
     let view = nav.view(text);
     assert_eq!(view.hover.map(|h| (h.row, h.x, h.width, h.rows.len())), Some((5, 6, 9, 2)), "the hover under its name");
     assert_eq!(view.marks, [Mark { line: 7, from: 1, to: 5, writes: true }], "the other occurrence, written there");

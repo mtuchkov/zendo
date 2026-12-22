@@ -172,6 +172,17 @@ fn the_loads_of_the_writes_go_with_the_writes() {
     assert!(d.load_before.is_empty());
 }
 
+/// A load of no note, with the files `gone` and `busy`, as the newest load.
+fn load_with(d: &mut Docs, gone: Vec<PathBuf>, busy: Vec<PathBuf>) -> Vec<Out> {
+    let ticket = load(d);
+    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone, waiting: vec![], busy }), testing::now())
+}
+
+/// Whether each text of a failed write is marked as of a file that is gone.
+fn gone_marks(d: &Docs) -> Vec<bool> {
+    d.writes.unsaved().map(|(_, _, gone)| gone).collect()
+}
+
 // WRITE-7 (S76-22): only a load that names the file of a failed write as gone finds it gone: a
 // busy or unreadable file is there.
 #[test]
@@ -181,15 +192,12 @@ fn a_busy_file_of_a_failed_write_is_not_gone() {
     d.writes.update(writes::Msg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
     d.update(Msg::Writes(writes::Msg::News(writes::News::Written { path: path.clone(), result: Err("no room".into()) })), testing::now());
     d.update(Msg::Writes(writes::Msg::News(writes::News::Ended { path: path.clone(), done: 1 })), testing::now());
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }), testing::now());
-    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false]);
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }), testing::now());
-    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [false], "S76-22: a file that the load could not read is there");
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }), testing::now());
-    assert_eq!(d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>(), [true], "a file that the load names as gone is gone");
+    load_with(&mut d, vec![], vec![path.clone()]);
+    assert_eq!(gone_marks(&d), [false]);
+    load_with(&mut d, vec![], vec![]);
+    assert_eq!(gone_marks(&d), [false], "S76-22: a file that the load could not read is there");
+    load_with(&mut d, vec![path.clone()], vec![]);
+    assert_eq!(gone_marks(&d), [true], "a file that the load names as gone is gone");
 }
 
 // WRITE-7 (S76-22): a new note whose first write failed never had a file: a load that does not list
@@ -264,21 +272,16 @@ fn a_load_that_cannot_look_keeps_the_mark_of_a_failed_write() {
     d.writes.update(writes::Msg::Ask { path: path.clone(), text: "mine\n".into(), known: Some("old\n".into()) });
     d.update(Msg::Writes(writes::Msg::News(writes::News::Written { path: path.clone(), result: Err("no room".into()) })), testing::now());
     d.update(Msg::Writes(writes::Msg::News(writes::News::Ended { path: path.clone(), done: 1 })), testing::now());
-    let gone = |d: &Docs| d.writes.unsaved().map(|(_, _, gone)| gone).collect::<Vec<_>>();
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }), testing::now());
-    assert_eq!(gone(&d), [true]);
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] }), testing::now());
-    assert_eq!(gone(&d), [true], "a load that could not look keeps the mark");
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![path.clone()] }), testing::now());
-    assert_eq!(gone(&d), [false], "a file that another zendo writes is there");
-    let ticket = load(&mut d);
-    d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![], gone: vec![path.clone()], waiting: vec![], busy: vec![] }), testing::now());
+    load_with(&mut d, vec![path.clone()], vec![]);
+    assert_eq!(gone_marks(&d), [true]);
+    load_with(&mut d, vec![], vec![]);
+    assert_eq!(gone_marks(&d), [true], "a load that could not look keeps the mark");
+    load_with(&mut d, vec![], vec![path.clone()]);
+    assert_eq!(gone_marks(&d), [false], "a file that another zendo writes is there");
+    load_with(&mut d, vec![path.clone()], vec![]);
     let ticket = load(&mut d);
     d.update(Msg::Library(FilesMsg::Loaded { ticket, notes: vec![note("/r/docs/other/c.md", "theirs\n")], gone: vec![], waiting: vec![], busy: vec![] }), testing::now());
-    assert_eq!(gone(&d), [false], "a load that found the file clears it");
+    assert_eq!(gone_marks(&d), [false], "a load that found the file clears it");
 }
 
 // WRITE-31 (S75-14): while writes of a path overlap, each written text ends the writes asked before
@@ -480,8 +483,7 @@ fn a_placed_note_goes_up_through_the_group() {
 // light model that the root gives them, and its answer.
 #[test]
 fn the_backups_ask_and_hear_through_the_group() {
-    use crate::core::shared::agent::api::Api;
-    use crate::core::conflicts::{Found, Light, Msg as BackupMsg, News as BackupNews, Version, Versions};
+    use crate::core::conflicts::{Found, Msg as BackupMsg, News as BackupNews, Version, Versions};
     let (mut d, path, at) = (Docs::default(), PathBuf::from("/r/docs/a.md"), chrono::Local::now());
     let stamp = Stamp { file: None, backup: Some((SystemTime::UNIX_EPOCH, 4)) };
     let asked = d.update(Msg::Conflicts(BackupMsg::Seen([(path.clone(), stamp)].into())), news_at(at));
@@ -489,6 +491,13 @@ fn the_backups_ask_and_hear_through_the_group() {
     let versions = Versions { file: Version::Text("outside\n".into()), backup: Version::Text("zendo\n".into()) };
     d.update(Msg::News(BackupNews::Found { path: path.clone(), found: Found::Both(versions) }.into()), news_at(at));
     assert!(d.backup_holds(&path) && d.conflicts_view().shows, "the question of the backup shows");
+    explained_through_the_group(&mut d, at);
+}
+
+/// The light model explains the backup that shows, through the group.
+fn explained_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>) {
+    use crate::core::shared::agent::api::Api;
+    use crate::core::conflicts::{Light, Msg as BackupMsg, News as BackupNews};
     let api = Api { path: "claude".into(), model: "haiku".into(), effort: None, env: Default::default() };
     d.update(Msg::Conflicts(BackupMsg::Light(Light::Ready(api))), news_at(at));
     let explain = d.update(Msg::Conflicts(BackupMsg::Explain { agent: "claude".into() }), news_at(at));
@@ -529,6 +538,12 @@ fn the_news_of_the_writes_go_to_the_writes() {
     d.update(Msg::News(News::Writes(Told::Written { path: path.clone(), result: Ok("a\n".into()) })), news_at(at));
     d.update(Msg::News(News::Writes(Told::Ended { path: path.clone(), done: 1 })), news_at(at));
     assert!(!d.writes.waits(&path), "the write ended");
+    merge_and_failure_go_to_the_writes(&mut d, path, at);
+}
+
+/// A change from outside merges into a write that waits, and a write that fails stays as not saved.
+fn merge_and_failure_go_to_the_writes(d: &mut Docs, path: PathBuf, at: chrono::DateTime<chrono::Local>) {
+    use crate::core::writes::News as Told;
     d.update(Msg::Write { path: path.clone(), body: "a\nb\n".into(), new: false }, news_at(at));
     let merged = d.update(Msg::News(News::Writes(Told::Outside { path: path.clone(), disk: "theirs\na\n".into() })), news_at(at));
     assert_eq!(writes_in(&merged), 1, "the merge is written: {merged:?}");
@@ -565,6 +580,12 @@ fn the_commands_and_the_news_of_the_editor_go_through_the_group() {
     let Some(bytes) = asked.iter().find_map(|o| if let Out::Do(super::Cmd::Editor(EditorCmd::Spare { bytes })) = o { Some(*bytes) } else { None }) else { panic!("the room goes up: {asked:?}") };
     assert!(d.update(Msg::News(News::Editor(EditorNews::Spare(text_shared::spare(bytes)))), news_at(at)).is_empty());
     assert_eq!(d.writer().editor().spare_wanted(), None, "the editor took the room");
+    annotations_go_through_the_group(&mut d, at);
+}
+
+/// The ask of the annotations of a code file goes up, their answer comes down, and a click on one goes up.
+fn annotations_go_through_the_group(d: &mut Docs, at: chrono::DateTime<chrono::Local>) {
+    use crate::core::editor::{Msg as EditorMsg, News as EditorNews};
     let src = ["fn one() {}", "fn two() {}"].iter().map(|l| (l.to_string(), markdown::Mark::None)).collect();
     let change = DocumentChange { key: 1, path: "/r/a.rs".into(), src, body: None, width: 40, head: vec![], limit: None, live: None };
     d.update(Msg::Editor(EditorMsg::Document(Box::new(change))), testing::now());
@@ -596,6 +617,12 @@ fn the_commands_and_the_news_of_the_find_panel_go_through_the_group() {
     let pasted = d.update(Msg::Field { at: FieldAt::Find, msg: FieldMsg::Paste("alpha".into()) }, testing::now());
     assert!(matches!(&pasted[..], [Out::Typed(Typed::Changed)]), "{pasted:?}");
     assert_eq!(d.find_view().query.text(), "alpha");
+    listed_files_go_through_the_group(&mut d);
+}
+
+/// The list of the find panel asks for the titles and the preview through the group.
+fn listed_files_go_through_the_group(d: &mut Docs) {
+    use crate::core::find::{Cmd as FindCmd, Msg as FindMsg};
     let item = FindItem { path: "/r/a.md".into(), title: "A".into(), at: None, snippets: vec![], path_hits: vec![] };
     d.update(Msg::Find(FindMsg::Fit { width: 80, height: 20 }), testing::now());
     let listed = d.update(Msg::Find(FindMsg::Listed { counts: [0, 1, 0, 1], cut: [false; 4], items: vec![item], wanted: vec!["/r/b.md".into()], last: None }), testing::now());
@@ -782,6 +809,11 @@ fn a_message_that_only_the_core_composes_has_no_plain_form() {
     }
     assert!(matches!(EditorPlain::try_from(editor::Msg::Save), Ok(EditorPlain::Save)));
     assert!(matches!(EditorPlain::try_from(editor::Msg::Mode(Mode::Read)), Ok(EditorPlain::ReadMode)));
+    facts_of_the_library_and_the_others_have_no_plain_form(path, text);
+}
+
+/// A fact of the library, of the tree, of the work or of the find panel has no plain form.
+fn facts_of_the_library_and_the_others_have_no_plain_form(path: PathBuf, text: String) {
     let ticket = load(&mut Docs::default());
     let library_facts = [
         FilesMsg::Loaded { ticket, notes: vec![], gone: vec![], waiting: vec![], busy: vec![] },

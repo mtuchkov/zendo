@@ -4,7 +4,7 @@
 //! changed are the ones of before (`Remade`), and so are the blocks from `Remade::to`; the blocks
 //! between whose rows are the rows of before are found from `to` back, and stop at the first block
 //! that differs: the work follows the blocks that the change touched, not the length (BUDGET-1).
-use super::{Column, Geometry};
+use super::{Column, Geometry, rows_key};
 use crate::text::markdown::{Kept, Remade};
 use std::ops::Range;
 use std::rc::Rc;
@@ -136,6 +136,19 @@ fn block_same(g: &Geometry, kept: &Kept, i: usize, (tail_rows, tail_lines): (usi
     // The rows of its lines, from its first row.
     let old = g.rows[line_at..line_at + (end_line - line)].iter().map(|r| r.wrapping_sub(at));
     text && code && note && kept.rows_in(block).map(|r| r - row).eq(old)
+}
+
+/// Read mode: the rows of the whole document, from the ones of before that stay (DOC-2); write mode
+/// keeps them for the way back.
+pub(super) fn rows_of(kept: &mut Kept, base: Option<Rc<Geometry>>, head: &[String], (key, extended): (u64, usize), read: bool) -> (Rc<Geometry>, Option<Rc<Geometry>>) {
+    if read {
+        let rows = geometry(base, kept, head, rows_key(key, extended), (extended > 0).then(|| rows_key(key, extended - 1)));
+        // The changes of the blocks from here on are the changes of these rows.
+        kept.anchor_rows();
+        (Rc::new(rows), None)
+    } else {
+        (Rc::default(), base)
+    }
 }
 
 #[cfg(test)]

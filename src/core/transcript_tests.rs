@@ -27,12 +27,18 @@ fn the_answer_and_the_tool_calls_go_into_the_thread() {
     update(&mut th, Msg::Text { key: key(), text: "  Be".into() }, at);
     update(&mut th, Msg::Text { key: key(), text: "cause".into() }, at);
     assert!(matches!(&th.get("k").unwrap().items.to_vec()[..], [Item::User(_), Item::Agent(s)] if s == "Because"));
-    assert!(update(&mut th, Msg::Tool { key: key(), tool: tool("1", "Read a.rs", ToolState::Pending) }, at).is_empty());
-    let done = update(&mut th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Done) }, at);
+    tool_calls_go_into_the_thread(&mut th, at);
+}
+
+/// The tool calls of the thread `k`: a call is one item, and a call that ends asks for a reload.
+fn tool_calls_go_into_the_thread(th: &mut Threads, at: At) {
+    let key = || "k".to_string();
+    assert!(update(th, Msg::Tool { key: key(), tool: tool("1", "Read a.rs", ToolState::Pending) }, at).is_empty());
+    let done = update(th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Done) }, at);
     assert!(matches!(done[..], [Out::Reload]));
-    update(&mut th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Pending) }, at);
+    update(th, Msg::Tool { key: key(), tool: tool("1", "", ToolState::Pending) }, at);
     assert!(matches!(&th.get("k").unwrap().items[2], Item::Tools { uses, .. } if uses[0].title == "Read a.rs" && uses[0].state == ToolState::Done));
-    assert!(update(&mut th, Msg::Tool { key: key(), tool: tool("2", "", ToolState::Done) }, at).len() == 1, "an unknown call without a title shows nothing");
+    assert!(update(th, Msg::Tool { key: key(), tool: tool("2", "", ToolState::Done) }, at).len() == 1, "an unknown call without a title shows nothing");
     assert_eq!(th.get("k").unwrap().items.len(), 3);
 }
 
@@ -160,8 +166,15 @@ fn each_question_gets_its_own_number_when_it_comes() {
     update(&mut th, Msg::Ask { key: "k".into(), out: unnumbered("three") }, at);
     let queued: Vec<usize> = th.get("k").unwrap().queue.iter().map(|o| o.n).collect();
     assert_eq!(queued, [first + 1, first + 2], "the questions that wait have their numbers");
-    assert_eq!(dispatched(update(&mut th, Msg::Next("k".into()), at)), Some(first + 1), "and keep them when they leave the queue");
-    update(&mut th, Msg::Send { key: "j".into(), out: unnumbered("at once"), known: None }, at);
+    a_question_keeps_its_number(&mut th, first, at);
+}
+
+/// A question keeps its number when it leaves the queue, and a question sent at once gets the next.
+fn a_question_keeps_its_number(th: &mut Threads, first: usize, at: At) {
+    let unnumbered = |text: &str| Outgoing { n: 0, ..outgoing(text) };
+    let dispatched = |outs: Vec<Out>| outs.into_iter().find_map(|o| if let Out::Dispatch { out, .. } = o { Some(out.n) } else { None });
+    assert_eq!(dispatched(update(th, Msg::Next("k".into()), at)), Some(first + 1), "and keep them when they leave the queue");
+    update(th, Msg::Send { key: "j".into(), out: unnumbered("at once"), known: None }, at);
     assert_eq!(th.get("j").unwrap().turn, Some(first + 3), "a question sent at once gets one too");
     assert!(first > 0);
 }
@@ -197,16 +210,27 @@ fn walks<R>(f: impl FnOnce() -> R) -> usize {
     items::items_walked() - before
 }
 
-/// The items that each event of a turn, a question and a resume walks in a thread of `n` items,
-/// and the items that the reads of the thread walk after them.
-fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
-    let at = testing::now();
-    let end = At { instant: at.instant + Duration::from_secs(2), ..at };
-    let mut th = long_thread(n, at.instant);
+/// The events of `walks_of_events`, each with what it is and its time: `end` for the end of the
+/// turn, `at` for the others.
+fn walked_events(at: At, end: At) -> Vec<(&'static str, Msg, At)> {
+    let mut events = call_events(at);
+    let key = || "k".to_string();
+    events.extend([
+        ("the end of a turn", Msg::TurnEnd { key: key(), stop: "end_turn".into(), held: false }, end),
+        ("a question of the user", Msg::Send { key: key(), out: outgoing("next"), known: None }, at),
+        ("a replay", Msg::Replay { key: key(), user: false, text: "earlier".into() }, at),
+        ("a replay that joins", Msg::Replay { key: key(), user: false, text: " answer".into() }, at),
+        ("a resumed session", Msg::Session { key: key(), id: "s".into(), resumed: true }, at),
+    ]);
+    events
+}
+
+/// The events of a turn up to its end: tool calls, a chunk, a question of the agent and its answer.
+fn call_events(at: At) -> Vec<(&'static str, Msg, At)> {
     let key = || "k".to_string();
     let run = |state| ToolUse { kind: "execute".into(), ..tool("x", "Run tests", state) };
     let ask = agent::Question { field: "f".into(), text: "Which?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many: false, other: None };
-    let events = [
+    vec![
         ("a tool call", Msg::Tool { key: key(), tool: run(ToolState::Running) }, at),
         ("a result of a call", Msg::Tool { key: key(), tool: tool("x", "", ToolState::Done) }, at),
         ("an update of an early call", Msg::Tool { key: key(), tool: tool("t1", "", ToolState::Failed) }, at),
@@ -214,12 +238,16 @@ fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
         ("a question of the agent", Msg::Item { key: key(), item: Item::Question(Box::new(shared::Ask::new(2, vec![ask]))) }, at),
         ("a choice", Msg::Choose { key: key(), choice: Choice::Down }, at),
         ("an answer", Msg::Choose { key: key(), choice: Choice::Answer(String::new()) }, at),
-        ("the end of a turn", Msg::TurnEnd { key: key(), stop: "end_turn".into(), held: false }, end),
-        ("a question of the user", Msg::Send { key: key(), out: outgoing("next"), known: None }, at),
-        ("a replay", Msg::Replay { key: key(), user: false, text: "earlier".into() }, at),
-        ("a replay that joins", Msg::Replay { key: key(), user: false, text: " answer".into() }, at),
-        ("a resumed session", Msg::Session { key: key(), id: "s".into(), resumed: true }, at),
-    ];
+    ]
+}
+
+/// The items that each event of a turn, a question and a resume walks in a thread of `n` items,
+/// and the items that the reads of the thread walk after them.
+fn walks_of_events(n: usize) -> Vec<(&'static str, usize)> {
+    let at = testing::now();
+    let end = At { instant: at.instant + Duration::from_secs(2), ..at };
+    let mut th = long_thread(n, at.instant);
+    let events = walked_events(at, end);
     let mut out: Vec<(&str, usize)> = events.into_iter().map(|(what, msg, at)| (what, walks(|| update(&mut th, msg, at)))).collect();
     let t = th.get("k").expect("the thread");
     out.push(("the question that waits", walks(|| t.asking().is_some())));
@@ -239,28 +267,27 @@ fn an_event_of_the_agent_walks_a_bounded_number_of_items() {
     assert!(long.iter().all(|(_, n)| *n <= 2), "{long:?}");
 }
 
-// NAMES-1, NAMES-4: after `/clear`, the replayed messages of the new Claude session are in the
-// conversation for the name, on an empty thread and on one with an item, and the name is asked while
-// the turn runs; a message from before the `/clear` is not in the conversation, also after the line
-// of a resumed session went in front.
-#[test]
-fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
-    let at = testing::now();
+/// A replay after a clear, with an item before it or with none, is in the conversation for the
+/// name, and the name is asked while the turn runs.
+fn replay_after_clear(before: bool, at: At) {
     let k = || "k".to_string();
-    for before in [false, true] {
-        let mut th = Threads::default();
-        if before {
-            update(&mut th, Msg::Item { key: k(), item: Item::Info("x".into()) }, at);
-        }
-        update(&mut th, Msg::Started { key: k(), id: "c".into(), clear: true }, at);
-        update(&mut th, Msg::Send { key: k(), out: outgoing("question after clear"), known: None }, at);
-        update(&mut th, Msg::Replay { key: k(), user: false, text: "a replayed answer".into() }, at);
-        let items = &th.get("k").unwrap().items;
-        let told = names::told(items, true);
-        assert!(told.is_some(), "an item before: {before}: the name is asked while the turn runs");
-        let conversation = names::conversation(items);
-        assert!(conversation.contains("a replayed answer") && conversation.contains("question after clear"), "an item before: {before}: {conversation}");
+    let mut th = Threads::default();
+    if before {
+        update(&mut th, Msg::Item { key: k(), item: Item::Info("x".into()) }, at);
     }
+    update(&mut th, Msg::Started { key: k(), id: "c".into(), clear: true }, at);
+    update(&mut th, Msg::Send { key: k(), out: outgoing("question after clear"), known: None }, at);
+    update(&mut th, Msg::Replay { key: k(), user: false, text: "a replayed answer".into() }, at);
+    let items = &th.get("k").unwrap().items;
+    let told = names::told(items, true);
+    assert!(told.is_some(), "an item before: {before}: the name is asked while the turn runs");
+    let conversation = names::conversation(items);
+    assert!(conversation.contains("a replayed answer") && conversation.contains("question after clear"), "an item before: {before}: {conversation}");
+}
+
+/// After a clear and a resumed session, the conversation for the name has the new turn only.
+fn a_session_after_a_clear_has_no_old_turn(at: At) {
+    let k = || "k".to_string();
     let mut th = Threads::default();
     update(&mut th, Msg::Send { key: k(), out: outgoing("q1"), known: None }, at);
     update(&mut th, Msg::Text { key: k(), text: "old answer".into() }, at);
@@ -271,6 +298,19 @@ fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
     update(&mut th, Msg::Text { key: k(), text: "new answer".into() }, at);
     let conversation = names::conversation(&th.get("k").unwrap().items);
     assert!(conversation.contains("new answer") && !conversation.contains("old answer"), "{conversation}");
+}
+
+// NAMES-1, NAMES-4: after `/clear`, the replayed messages of the new Claude session are in the
+// conversation for the name, on an empty thread and on one with an item, and the name is asked while
+// the turn runs; a message from before the `/clear` is not in the conversation, also after the line
+// of a resumed session went in front.
+#[test]
+fn the_replay_after_a_clear_is_in_the_conversation_for_the_name() {
+    let at = testing::now();
+    for before in [false, true] {
+        replay_after_clear(before, at);
+    }
+    a_session_after_a_clear_has_no_old_turn(at);
 }
 
 // CLAUDE-6: the earlier messages of a session go before the question that waits, in their order:
@@ -337,6 +377,22 @@ fn the_transcript_takes_the_time_of_the_update() {
     assert_eq!(took, [Duration::from_secs(3), Duration::from_secs(4)], "each run of tools ends at the time of the next update");
 }
 
+/// The items of a thread, each with the second of its update.
+fn timed_items() -> Vec<(Msg, u64)> {
+    use crate::core::shared::session::Message;
+    let k = || "k".to_string();
+    let cli = |message| Msg::Cli { key: k(), message };
+    vec![
+        (Msg::User { key: k(), text: "why".into() }, 3),
+        (Msg::Text { key: k(), text: "because".into() }, 9),
+        (cli(Message::Text("done".into())), 16),
+        (cli(Message::Prompt("typed there".into())), 25),
+        (cli(Message::Answer("answered".into())), 35),
+        (Msg::ToCli { key: k(), sent: "go".into(), shown: "go".into(), info: None }, 46),
+        (Msg::Late { key: k() }, 58),
+    ]
+}
+
 // MSG-3, COMP-4, ACT-1, HANDOFF-6, CLIMSG-1, CLIMSG-9 (#362): the question of the user, a chunk,
 // the messages of Claude Code (a text, a question typed there, an answer), a question sent to it
 // and the stop of a late turn end the run of tools before them at the time of their update; a tool
@@ -348,15 +404,7 @@ fn the_items_and_a_held_turn_take_the_time_of_the_update() {
     let at = |secs| testing::at(t0 + Duration::from_secs(secs));
     let k = || "k".to_string();
     let cli = |message| Msg::Cli { key: k(), message };
-    let items = [
-        (Msg::User { key: k(), text: "why".into() }, 3),
-        (Msg::Text { key: k(), text: "because".into() }, 9),
-        (cli(Message::Text("done".into())), 16),
-        (cli(Message::Prompt("typed there".into())), 25),
-        (cli(Message::Answer("answered".into())), 35),
-        (Msg::ToCli { key: k(), sent: "go".into(), shown: "go".into(), info: None }, 46),
-        (Msg::Late { key: k() }, 58),
-    ];
+    let items = timed_items();
     let mut start = 0;
     for (n, (msg, secs)) in items.into_iter().enumerate() {
         update(&mut th, Msg::Tool { key: k(), tool: tool(&n.to_string(), "Read", ToolState::Pending) }, at(start));
@@ -367,7 +415,13 @@ fn the_items_and_a_held_turn_take_the_time_of_the_update() {
     update(&mut th, Msg::Item { key: k(), item: Item::Info("after".into()) }, at(72));
     let took: Vec<_> = th.get("k").unwrap().items.iter().filter_map(|it| if let Item::Tools { took, .. } = it { *took } else { None }).collect();
     assert_eq!(took, [3, 5, 6, 8, 9, 10, 11, 12].map(Duration::from_secs), "each item ends the run before it, and a tool call of Claude Code starts its run, at the time of its update");
-    update(&mut th, Msg::Hold { key: "h".into(), out: outgoing("fork") }, at(80));
+    a_held_turn_starts_at_its_update(&mut th, t0);
+}
+
+/// A held turn starts at the time of its update.
+fn a_held_turn_starts_at_its_update(th: &mut Threads, t0: Instant) {
+    let at = |secs| testing::at(t0 + Duration::from_secs(secs));
+    update(th, Msg::Hold { key: "h".into(), out: outgoing("fork") }, at(80));
     let held = th.get("h").unwrap();
     assert_eq!((held.busy, held.news), (Some(t0 + Duration::from_secs(80)), Some(t0 + Duration::from_secs(80))), "the held turn starts at 80 s");
 }

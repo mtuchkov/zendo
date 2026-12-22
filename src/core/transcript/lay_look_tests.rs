@@ -228,19 +228,10 @@ fn the_look_of_the_items_is_written_out() {
 fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
     use crate::core::shared::session::State;
     let now = Instant::now();
-    let turn = |items: Vec<Item>, news| {
-        let mut th = Thread { busy: Some(now), news, ..Thread::default() };
-        items.into_iter().for_each(|it| th.push(it, now));
-        after::status(&th, 80, now).into_iter().collect::<Vec<_>>()
-    };
-    let read = ToolUse { kind: "read".into(), state: ToolState::Running, info: ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
-    let question = Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
     let queued = |question: &str| Outgoing { question: question.into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false };
     let queue = Thread { queue: vec![queued("a short one"), queued("see ⟦src/a.rs⟧ and a question that wraps")], ..Thread::default() };
-    vec![
-        ("thinking", turn(Vec::new(), None)),
-        ("reading", turn(vec![Item::Tools { uses: vec![read], started: now, took: None }], Some(now))),
-        ("asking", turn(vec![Item::Question(Box::new(Ask::new(1, vec![question])))], None)),
+    let mut rows = turn_rows(now);
+    rows.extend([
         ("queue", after::queue(&queue, 40)),
         ("works", vec![after::session("claude", State::Works, Some(now), Some("handoff")), after::session("claude", State::Works, None, None)]),
         ("waits", vec![after::session("claude", State::Waits, Some(now), Some("handoff"))]),
@@ -248,6 +239,23 @@ fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
         ("said", after::said(&["Ask about this note.".into(), String::new(), "Shell commands are blocked, and this line wraps.".into()], 40)),
         ("down", after::down("the agent ended", 40)),
         ("starting", vec![after::starting("claude-code-acp", Some(now)), after::starting("claude-code-acp", None)]),
+    ]);
+    rows
+}
+
+/// The rows after the items of a turn that runs: it thinks, it reads, it asks.
+fn turn_rows(now: Instant) -> Vec<(&'static str, Vec<Row>)> {
+    let turn = |items: Vec<Item>, news| {
+        let mut th = Thread { busy: Some(now), news, ..Thread::default() };
+        items.into_iter().for_each(|it| th.push(it, now));
+        after::status(&th, 80, now).into_iter().collect::<Vec<_>>()
+    };
+    let read = ToolUse { kind: "read".into(), state: ToolState::Running, info: ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
+    let question = Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
+    vec![
+        ("thinking", turn(Vec::new(), None)),
+        ("reading", turn(vec![Item::Tools { uses: vec![read], started: now, took: None }], Some(now))),
+        ("asking", turn(vec![Item::Question(Box::new(Ask::new(1, vec![question])))], None)),
     ]
 }
 

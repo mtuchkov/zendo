@@ -1,5 +1,6 @@
 //! The terminals of the model without a process (MODEL-2, MODEL-5).
-use super::{Command, FORK_SLOTS, Fact, Message, News, Path, SESSIONS, SLOTS, Snap, State, TERMINALS, TermCmd, Terminals, shell};
+use super::{Command, FORK_SLOTS, Fact, Message, Path, SESSIONS, SLOTS, Snap, State, TERMINALS, TermCmd, Terminals, shell};
+use crate::core::shared::session::News;
 use std::mem;
 
 fn fact(state: State, busy: bool) -> Fact {
