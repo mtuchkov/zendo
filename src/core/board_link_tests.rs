@@ -2,6 +2,7 @@
 use super::{BOARD_REQUEST, BoardAsk, BoardLink, Cmd, Event, Msg, Out, PathBuf, SESSIONS, Session};
 use crate::core::shared::board;
 use crate::core::shared::board::FUSE;
+use crate::text::session_ids as ids;
 
 /// The commands among the outs of a step of the board.
 fn commands(out: &[Out]) -> Vec<&Cmd> {
@@ -406,4 +407,53 @@ fn the_read_of_the_posts_marks_none_and_the_question_marks_them() {
         "{asked:?}"
     );
     assert_eq!(b.unseen_posts(1, 2), "", "the question marked them");
+}
+
+// COMP-4, BOARD-37: the fuse marks each session whose deliveries it holds, also a session past
+// the agent sessions (fork `0-0`), on each tick while it holds them, also after it said so once; the
+// question of the user ends the marks, and the deliveries go.
+#[test]
+fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
+    let mut b = question_and_task();
+    let fork = ids::fork(0, 0);
+    let to_fork = msg("f", 1, Some(&ids::inbox(fork)), board::Kind::Question);
+    b.update(Msg::Events(vec![line(3, to_fork)]));
+    let mut sessions = ready();
+    sessions.push(Session {
+        id: fork,
+        thread: None,
+        ready: true,
+        running: true,
+    });
+    let tick_all = |b: &mut BoardLink| {
+        b.update(Msg::Tick {
+            sessions: sessions.clone(),
+            offline: false,
+        })
+    };
+    b.turns = FUSE;
+    let marks = |b: &BoardLink| (0..fork + 1).filter(|n| b.holds(*n)).collect::<Vec<_>>();
+    assert!(marks(&b).is_empty(), "nothing is held before a tick");
+    let first = tick_all(&mut b);
+    assert_eq!(marks(&b), [2, fork], "the fuse holds both");
+    answer(&mut b, &first);
+    tick_all(&mut b);
+    assert_eq!(
+        marks(&b),
+        [2, fork],
+        "the marks stay after the fuse said so"
+    );
+    b.update(Msg::UserAsked);
+    assert!(
+        marks(&b).is_empty(),
+        "the question of the user ends the marks"
+    );
+    let next = tick_all(&mut b);
+    assert!(
+        commands(&next)
+            .iter()
+            .any(|c| matches!(c.ask, BoardAsk::Claim(_))),
+        "the deliveries go: {next:?}"
+    );
+    assert!(marks(&b).is_empty());
 }

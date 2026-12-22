@@ -173,7 +173,9 @@ fn a_board_message_to_a_hidden_fork_blinks_its_parent() {
 
 // BOARD-37, ATTN-13, ASIDE-20: the fuse holds the messages of a fork that the user does not see:
 // its chat tells it, and the button of its parent blinks with no bell (the kept default of the
-// open point of ADR 0046). No question of the agent waits, so the tab shows no `!`.
+// open point of ADR 0046). No question of the agent waits, so the tab shows no `!` of ASIDE-20;
+// the `!` of BOARD-37 comes from the marks of the board, which
+// `the_fuse_holds_a_chain_until_the_user_asks` checks.
 #[test]
 fn a_held_delivery_to_a_hidden_fork_blinks_its_parent() {
     let (mut app, fork) = with_hidden_fork();

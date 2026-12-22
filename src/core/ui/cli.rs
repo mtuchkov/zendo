@@ -7,7 +7,7 @@ use super::{
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::work::names;
-use crate::core::app::{SESSIONS, attention, hold, side_info};
+use crate::core::app::{SESSIONS, attention, board, hold, side_info};
 use crate::core::shared::session;
 use crate::core::shared::session::TERMINALS;
 use crate::core::shared::session::agent as agent_slot;
@@ -197,9 +197,11 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    // A question of the agent of one of its side chats or forks also waits for the user (ASIDE-20).
+    // A question of the agent of one of its side chats or forks also waits for the user
+    // (ASIDE-20), and so do the deliveries that the fuse holds (BOARD-37).
     let mut mark = if query::agent(app).cli().state(n) == Some(session::State::Waits)
         || super::side_tabs::asks(app, n)
+        || board::board_holds(app, n)
     {
         "!"
     } else {

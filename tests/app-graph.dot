@@ -10155,6 +10155,7 @@ digraph app {
   "core::ui::chip_view::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::cli::fn" -> "core::app::attention::fn" [label="uses"];
+  "core::ui::cli::fn" -> "core::app::board::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::hold::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::App" [label="reads"];
   "core::ui::cli::fn" -> "core::app::App" [label="uses"];
@@ -10690,6 +10691,7 @@ digraph app {
   "core::ui::screen::fn" -> "core::ui::screen::Body" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::app::attention::fn" [label="uses"];
+  "core::ui::side_tabs::fn" -> "core::app::board::fn" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::App" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::side_info::fn" [label="uses"];

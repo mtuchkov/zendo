@@ -48,6 +48,8 @@ pub struct BoardLink {
     /// The turns in a row that the board started without a question of the user (BOARD-37).
     pub turns: usize,
     pub(in crate::core::board_link) held_shown: bool,
+    /// The sessions whose deliveries the fuse holds now (BOARD-37).
+    held: Vec<usize>,
     /// The tasks without a target whose question is in a chat, by request id (BOARD-10).
     pub(in crate::core::board_link) choices: HashMap<u64, String>,
     pub(in crate::core::board_link) asked: HashSet<String>,
@@ -70,6 +72,11 @@ impl BoardLink {
 
     pub fn state(&self) -> &State {
         &self.state
+    }
+
+    /// The fuse holds deliveries to session `n` (BOARD-37).
+    pub fn holds(&self, n: usize) -> bool {
+        self.held.contains(&n)
     }
 
     /// The board in the folder `dir`, for the repository with the name `repo` on the board
@@ -163,7 +170,10 @@ impl BoardLink {
                         .collect();
                 }
             }
-            Msg::UserAsked => (self.turns, self.held_shown) = (0, false),
+            Msg::UserAsked => {
+                (self.turns, self.held_shown) = (0, false);
+                self.held.clear();
+            }
             Msg::Quit => return self.ask(BoardAsk::Unbeat).into_iter().collect(),
             Msg::Context { n, now } => return vec![Out::Context(self.posts_context(n, now))],
         }
@@ -173,6 +183,7 @@ impl BoardLink {
     /// A tick on the newest state: the deliveries, the watched messages, the questions of the
     /// tasks without a target, the ends of the threads and the leases of the posts.
     fn tick(&mut self, sessions: Vec<Session>, offline: bool) -> Vec<Out> {
+        self.held.clear();
         let mut out = if offline {
             Vec::new()
         } else {
@@ -212,6 +223,7 @@ impl BoardLink {
             }
             // The fuse holds the messages after FUSE turns in a row that the board started.
             if self.turns >= FUSE {
+                self.held.push(r);
                 if !mem::replace(&mut self.held_shown, true) {
                     out.push(Out::Held(r));
                 }
