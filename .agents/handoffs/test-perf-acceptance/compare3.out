@@ -1,0 +1,40 @@
+[performance]
+compared = "origin/main 31f37065 -> HEAD ac864d70"
+table = """
+| test | step | reference | gate | origin/main | HEAD | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-document-10-mb | open | 1.000 ms | 1.200 ms | 0.852 ms | 0.845 ms | -0.8 % | within |
+| perf-document-10-mb | read_wheel | 1.000 ms | 1.200 ms | 0.776 ms | 0.678 ms | -12.6 % | within |
+| perf-document-10-mb | read_pages | 1.000 ms | 1.200 ms | 0.859 ms | 0.783 ms | -8.8 % | within |
+| perf-document-10-mb | read_ends | 1.000 ms | 1.200 ms | 0.770 ms | 0.763 ms | -0.9 % | within |
+| perf-document-10-mb | write_on | 1.000 ms | 1.200 ms | 0.482 ms | 0.478 ms | -0.8 % | within |
+| perf-document-10-mb | write_wheel | 1.000 ms | 1.200 ms | 0.600 ms | 0.630 ms | +5.0 % | within |
+| perf-document-10-mb | write_pages | 1.000 ms | 1.200 ms | 0.736 ms | 0.717 ms | -2.6 % | within |
+| perf-document-10-mb | write_ends | 1.000 ms | 1.200 ms | 0.477 ms | 0.480 ms | +0.6 % | within |
+| perf-document-10-mb | write_type | 1.000 ms | 1.200 ms | 0.489 ms | 0.499 ms | +2.0 % | within |
+| perf-document-10-mb | write_save | 1.000 ms | 1.200 ms | 0.665 ms | 0.517 ms | -22.3 % | within |
+| perf-document-50-mb | open | 1.000 ms | 1.200 ms | 0.797 ms | 0.804 ms | +0.9 % | within |
+| perf-document-50-mb | read_wheel | 1.000 ms | 1.200 ms | 0.595 ms | 0.650 ms | +9.2 % | within |
+| perf-document-50-mb | read_pages | 1.000 ms | 1.200 ms | 0.743 ms | 0.805 ms | +8.3 % | within |
+| perf-document-50-mb | read_ends | 1.000 ms | 1.200 ms | 0.742 ms | 0.665 ms | -10.4 % | within |
+| perf-document-50-mb | write_on | 1.000 ms | 1.200 ms | 0.490 ms | 0.475 ms | -3.1 % | within |
+| perf-document-50-mb | write_wheel | 1.000 ms | 1.200 ms | 0.596 ms | 0.728 ms | +22.1 % | within |
+| perf-document-50-mb | write_pages | 1.000 ms | 1.200 ms | 0.675 ms | 0.808 ms | +19.7 % | within |
+| perf-document-50-mb | write_ends | 1.000 ms | 1.200 ms | 0.466 ms | 0.468 ms | +0.4 % | within |
+| perf-document-50-mb | write_type | 1.000 ms | 1.200 ms | 0.473 ms | 0.525 ms | +11.0 % | within |
+| perf-document-50-mb | write_save | 1.000 ms | 1.200 ms | 0.652 ms | 0.554 ms | -15.0 % | within |
+| perf-transcript | chat_open | 9.000 ms | 10.800 ms | 8.486 ms | 8.157 ms | -3.9 % | within |
+| perf-transcript | chat_stream | 4.000 ms | 4.800 ms | 3.929 ms | 4.186 ms | +6.5 % | within |
+| perf-transcript | chat_wheel | 4.000 ms | 4.800 ms | 3.726 ms | 3.654 ms | -1.9 % | within |
+| perf-transcript | chat_pages | 5.000 ms | 6.000 ms | 4.303 ms | 3.918 ms | -8.9 % | lower the reference |
+| perf-transcript | transcript_on | 5.000 ms | 6.000 ms | 3.446 ms | 3.562 ms | +3.4 % | lower the reference |
+| perf-transcript | transcript_ends | 5.000 ms | 6.000 ms | 4.662 ms | 4.542 ms | -2.6 % | within |
+| perf-transcript | transcript_wheel | 4.000 ms | 4.800 ms | 3.108 ms | 3.099 ms | -0.3 % | within |
+| perf-transcript | transcript_pages | 7.000 ms | 8.400 ms | 6.079 ms | 6.484 ms | +6.7 % | within |
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.643 ms | 0.672 ms | +4.5 % | within |
+| perf-tree | tree_scan | 1.000 ms | 1.200 ms | 0.678 ms | 0.636 ms | -6.2 % | within |
+| perf-tree | tree_expand | 11.000 ms | 13.200 ms | 11.773 ms | 10.333 ms | -12.2 % | within |
+| perf-tree | tree_ends | 1.000 ms | 1.200 ms | 0.588 ms | 0.546 ms | -7.1 % | within |
+| perf-tree | tree_rows | 1.000 ms | 1.200 ms | 0.673 ms | 0.735 ms | +9.2 % | within |
+"""
+EXIT 0

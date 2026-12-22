@@ -3,7 +3,8 @@
 //! requirements) reviewed the change and a critic agreed with each part, with no code of the pull
 //! request after the review and no file that `main` holds. ADR 0041 (plan of #190, 5.2a): the
 //! review also drops when `main` modified or deleted a rule file that existed at the reviewed
-//! commit.
+//! commit. Part III holds the table of `.githooks/perf-compare.sh` with no step over its gate, or
+//! names the top pull request of the stack whose file holds it (`boyscout/performance.rs`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -36,9 +37,18 @@ fn write(dir: &Path, rel: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+#[path = "boyscout/performance.rs"]
+mod performance;
+
 /// A repository of its own: `main` with code and the evidence of an earlier pull request, and the
 /// branch `work` with a change of code.
 fn repo(name: &str) -> PathBuf {
+    repo_with(name, REFERENCES, REFERENCES)
+}
+
+/// The repository of `repo`, with the table of references `of_main` on `main` and `of_work` on
+/// `work` (no file for "").
+fn repo_with(name: &str, of_main: &str, of_work: &str) -> PathBuf {
     let dir = test_folder::own(
         env::temp_dir().join(format!("zendo-boyscout-{name}-{}", test_folder::tag())),
     );
@@ -65,20 +75,61 @@ fn repo(name: &str) -> PathBuf {
         "---\nstatus: draft\n---\n\n# 0001 A decision\n\nThe check shall drop a review.\n",
     );
     write(&dir, "docs/zendo/x.md", "# X\n\nThe system shall show x.\n");
+    references(&dir, of_main);
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "base"]);
     git(&dir, &["switch", "-q", "-c", "work"]);
     write(&dir, "src/a.rs", "a of the pull request\n");
-    git(&dir, &["commit", "-q", "-a", "-m", "code"]);
+    references(&dir, of_work);
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "code"]);
     dir
 }
 
-/// The evidence of a review of `reviewed`, with the critic of part II and `rest` after the parts;
-/// the file of `main` goes.
+/// The table of references `text` in the work tree of `dir`, or no file for "".
+fn references(dir: &Path, text: &str) {
+    if text.is_empty() {
+        let _ = fs::remove_file(dir.join(REFERENCES_PATH));
+    } else {
+        write(dir, REFERENCES_PATH, text);
+    }
+}
+
+/// The table of references of the perf tests of the repository: the steps that part III shall
+/// have a row for.
+const REFERENCES_PATH: &str = "src/runtime/terminal_perf_reference_tests.rs";
+const REFERENCES: &str = "const REFERENCE: [(&str, &str, u64); 3] = [\n    (\"perf-document-10-mb\", \"open\", 2), // 1,371 us\n    (\"perf-tree\", \"tree_open\", 1),           // 970 us\n    (\"perf-tree\", \"tree_expand\", 11),        // 10,124 us\n];\n";
+
+/// Part III of the evidence: the table of `.githooks/perf-compare.sh`, every step within its gate;
+/// `measured` puts in the commits of the run.
+const PERFORMANCE: &str = "\n[performance]\ncompared = \"origin/main 31f37065 -> HEAD 5b86915d\"\ntable = \"\"\"\n| test | step | reference | gate | origin/main | HEAD | change | verdict |\n|---|---|---|---|---|---|---|---|\n| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.970 ms | 1.110 ms | +14.4 % | within |\n| perf-tree | tree_expand | 11.000 ms | 13.200 ms | 10.124 ms | 9.900 ms | -2.2 % | within |\n| perf-document-10-mb | open | 2.000 ms | 2.400 ms | 1.371 ms | 0.980 ms | -28.5 % | lower the reference |\n\"\"\"\n";
+
+/// The part III `table` with the commits of a run of `.githooks/perf-compare.sh origin/main HEAD`
+/// at the head of `dir`: `main` and the head.
+fn measured(dir: &Path, table: &str) -> String {
+    let main = git(dir, &["rev-parse", "--short", "main"]);
+    let head = git(dir, &["rev-parse", "--short", "HEAD"]);
+    table
+        .replace("origin/main 31f37065", &format!("origin/main {main}"))
+        .replace("-> HEAD 5b86915d", &format!("-> HEAD {head}"))
+}
+
+/// The line of the field `compared` of the evidence of the pull request.
+fn compared(dir: &Path) -> String {
+    let text = fs::read_to_string(dir.join(format!(".boyscout/pr-{PR}.boyscout"))).unwrap();
+    text.lines()
+        .find(|line| line.starts_with("compared = "))
+        .unwrap()
+        .to_string()
+}
+
+/// The evidence of a review of `reviewed`, with the critic of part II, part III of a run at the
+/// head, and `rest` after the parts; the file of `main` goes.
 fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
     let _ = fs::remove_file(dir.join(".boyscout/pr-1.boyscout"));
+    let performance = measured(dir, PERFORMANCE);
     let text = format!(
-        "pr = {PR}\nreviewed = \"{reviewed}\"\ndate = \"2026-12-11\"\n\n[tea]\narchitect = \"done\"\ncritic = \"agreed\"\n\n[requirements]\nreviewer = \"done\"\ncritic = \"{critic}\"\n{rest}"
+        "pr = {PR}\nreviewed = \"{reviewed}\"\ndate = \"2026-12-11\"\n\n[tea]\narchitect = \"done\"\ncritic = \"agreed\"\n\n[requirements]\nreviewer = \"done\"\ncritic = \"{critic}\"\n{performance}{rest}"
     );
     write(dir, &format!(".boyscout/pr-{PR}.boyscout"), &text);
     git(dir, &["add", "-A"]);
@@ -86,10 +137,15 @@ fn evidence(dir: &Path, reviewed: &str, critic: &str, rest: &str) {
 }
 
 fn check(dir: &Path) -> Output {
+    check_against(dir, "main")
+}
+
+/// The check of the head of `dir` against the base `base`.
+fn check_against(dir: &Path, base: &str) -> Output {
     let head = git(dir, &["rev-parse", "HEAD"]);
     Command::new("sh")
         .arg(SCRIPT)
-        .args([PR, &head, "main"])
+        .args([PR, &head, base])
         .current_dir(dir)
         .output()
         .unwrap()

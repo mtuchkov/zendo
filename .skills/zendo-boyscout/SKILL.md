@@ -1,13 +1,13 @@
 ---
 name: zendo-boyscout
-description: Use for each pull request of zendo, before it leaves draft and again after a change of a Rust file or of a file of docs/, or of a rule on main. Part I, TEA: an architect reviews the change against the core and the runtime (ADR 0028). Part II, requirements: a reviewer reviews it against the discipline of the requirements. A critic agrees with each part, and the pull request commits the evidence in .boyscout/pr-<number>.boyscout.
+description: Use for each pull request of zendo, before it leaves draft and again after a change of a Rust file or of a file of docs/, or of a rule on main. Part I, TEA: an architect reviews the change against the core and the runtime (ADR 0028). Part II, requirements: a reviewer reviews it against the discipline of the requirements. Part III, performance: once for each stack, at its end, the perf tests compare main and the head. A critic agrees with parts I and II, and the pull request commits the evidence in .boyscout/pr-<number>.boyscout.
 ---
 
 # Boyscout review
 
 Each pull request leaves zendo cleaner than it found it: it keeps the core and the runtime
-(part I) and the discipline of the requirements (part II) in place, and records the evidence that
-the check `.githooks/boyscout.sh` reads in CI.
+(part I), the discipline of the requirements (part II) and the time of the loop (part III) in
+place, and records the evidence that the check `.githooks/boyscout.sh` reads in CI.
 
 ## Roles
 
@@ -123,6 +123,62 @@ authority", "No AI attribution", "Failure requirements", "Code", "Tests", "Book"
   evidence, or, while the milestone of Visual evidence holds, the words in their place; a change of
   the book has the explicit permission of the user and its review.
 
+## Part III: performance
+
+`AGENTS.md`, section "Boyscout review", states the rule: when, the gate, and where the table goes.
+The details:
+
+- **When.** Once for each stack of pull requests, after the last change of code of the stack and
+  before the stack leaves draft, on the head of its top pull request. A pull request without a
+  stack gets its own run. A change of a Rust file after the run needs a new run. The lower pull
+  requests of the stack leave draft only after the top one has its table: `.githooks/boyscout.sh`
+  looks for it in the branches.
+- **A quiet machine.** Post `cpu:perf-measurement` on the board, ask the other zendo sessions to
+  pause their builds and tests, and check that no cargo runs (`ps`). Release the post at the end.
+- **The run.** `.githooks/perf-compare.sh origin/main <head>`. It builds each revision in a copy
+  of its own with a target of its own (some GB under `$TMPDIR`), runs the perf tests of
+  `src/runtime/terminal_perf_tests.rs` in a release build exactly three times
+  (`ZENDO_PERF_RUNS=3`), and prints the part `[performance]`: for each step the reference, the
+  gate, the longest cycle of `main` and of the head (the best of the three runs: the least longest
+  cycle), the change, and the verdict of the head. Alone, without the variable, the test runs at
+  most three times and passes at the first run within its gates. The script stops when `main` or
+  the head gives no numbers.
+- **The gate.** The reference of a step is its longest cycle on `main`, the best of three runs on
+  a quiet machine, rounded up to the next whole millisecond (the table of
+  `src/runtime/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. The step
+  `start`, the start of the app up to its first frame, has no gate: the script prints its numbers
+  apart, as information. The 8 ms of the budget and the 4 ms of a slow `update` are information
+  too.
+- **The verdicts.**
+  - "within" passes; "lower the reference" (faster by a whole millisecond or more) passes and asks
+    for a lower reference, measured again on a quiet machine.
+  - "OVER its gate" blocks the stack: fix the code, not the reference.
+  - "new step" (a step that `main` has not) passes; its gate comes from the table of the head, and
+    above it the verdict is "OVER its gate".
+  - "removed" (a step of `main` that the table of the head no longer lists) passes.
+  - "no value" blocks: a step that the table of the head lists but that gave no number, or a step
+    with no reference.
+- **A change of the steps.** A step keeps its name while it does the same work. A renamed step
+  shows as "new step" under its new name and as "removed" under its old one, but keeps the
+  reference of `main`: the pull request copies the line of `main` under the new name, and the row
+  "new step" shows it from the table of the head. A step whose work changes gets a new name, and
+  its reference comes from the quiet run of the head: the column of the head of
+  `.githooks/perf-compare.sh`, rounded up to the next whole millisecond, with the run named in the
+  comment of the table. A removed step leaves the table. Part II of the review checks each new or
+  changed line of the table against that run.
+- **The check.** `.githooks/boyscout.sh` reads the run, the commit after `->` in the field
+  `compared`, and the commit of `main` before it. It fails when the run is no ancestor of the head
+  or a Rust file changed after it (a file that a merge brought from the base unchanged does not
+  count); when the commit before `->` is no commit of the base, of `origin/main` or of `main`; on
+  a row whose verdict blocks, or whose number of the head is above its gate; on a step of the
+  table of references of the head with no row, on a row "removed" whose step that table still
+  lists, on a row of another verdict whose step it does not list, and on a row "new step" whose
+  step the table of `main` lists; on a reference other than the one of the script (the table of
+  the head for a "new step", the table of `main` for any other row, or the table of the head where
+  `main` has none) and on a gate other than the reference +20 %. For `top = <n>`, it fails when no
+  branch that contains the head holds `.boyscout/pr-<n>.boyscout` whose table passes these checks
+  at the head of that branch, and it prints the fault of each branch that holds the file.
+
 ## Findings
 
 Each finding has an ID (`B-1`, `B-2`, ...), its part (`tea` or `requirements`), its severity
@@ -160,6 +216,27 @@ where = "src/core/app/base_pick.rs:17"
 summary = "Input reaches the window through a function, not a wrapped message."
 fix = "Wrap the keys and the clicks of the window in its messages."
 outcome = "fixed"
+```
+
+Part III goes after `[requirements]`: the top pull request of a stack, or a pull request without
+a stack, pastes the output of `.githooks/perf-compare.sh`:
+
+```toml
+[performance]
+compared = "origin/main 31f37065 -> HEAD 5b86915d"
+table = """
+| test | step | reference | gate | origin/main | HEAD | change | verdict |
+|---|---|---|---|---|---|---|---|
+| perf-tree | tree_open | 1.000 ms | 1.200 ms | 0.970 ms | 1.110 ms | +14.4 % | within |
+"""
+```
+
+Each other pull request of the stack names the top pull request and its run:
+
+```toml
+[performance]
+top = 190
+compared = "origin/main 31f37065 -> HEAD 5b86915d"
 ```
 
 `outcome` is `fixed`, `skipped` or `no change needed`. A review with no finding has no

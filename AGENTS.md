@@ -234,9 +234,9 @@ WHERE a decision needs the state of several components, the agent shall use a pa
 - Before a pull request leaves draft, the agent shall commit `.boyscout/pr-<number>.boyscout`,
   written with the skill [.skills/zendo-boyscout/SKILL.md](.skills/zendo-boyscout/SKILL.md): the
   evidence that an architect reviewed the change against the core and the runtime (part I), that a
-  reviewer reviewed it against the discipline of the requirements (part II), and that a critic
-  agreed with each part. The file is the report of this review, in place of a report in "Code
-  reviews".
+  reviewer reviewed it against the discipline of the requirements (part II), that a critic agreed
+  with each of these parts, and the comparison of the perf tests with `main` (part III). The file
+  is the report of this review, in place of a report in "Code reviews".
 - The architect, the reviewer and the critics shall be persons, or agents with a new context, that
   did not write the change; a critic shall not have written its fixes either.
 - WHEN the pull request changes a Rust file or a file of `docs/` after the reviewed commit, the
@@ -247,6 +247,14 @@ WHERE a decision needs the state of several components, the agent shall use a pa
   a change of a decision record only in its front matter
   ([ADR 0041](docs/architecture/decisions/0041-versions-on-release-tags-and-a-branch-up-to-date-with-main.md)).
 - The last commit of the skill shall delete each `.boyscout` file that `main` already holds.
+- Part III, performance: once for each stack of pull requests, before it leaves draft, the agent
+  shall run `.githooks/perf-compare.sh origin/main <head>` on the head of its top pull request (a
+  pull request without a stack: on its own head) on a quiet machine, and shall put its table into
+  the `.boyscout` file of that pull request; the file of each other pull request of the stack
+  names it. The reference of each step is its longest cycle on `main`, the best of three runs on a
+  quiet machine, rounded up to the next whole millisecond; its gate is the reference +20 %. IF a
+  step is over its gate, THEN the stack shall not leave draft. The skill gives the details. No job
+  of CI runs the perf tests.
 - `.githooks/boyscout.sh` checks it in CI (`.github/workflows/pr-requirements.yml`) for each pull
   request that is not a draft.
 
