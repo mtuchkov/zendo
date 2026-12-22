@@ -1,7 +1,7 @@
 //! The root side of the backups that wait (WRITE-23): the answers of the runtime and the looks of
 //! the disk go to the docs group, and the question of a backup takes the keys of `[question]`
 //! while it shows.
-use super::{App, Commands, FileOp, KeyCode, KeyEvent, Mode, PathBuf, Pointed, Target};
+use super::{App, Commands, FileOp, KeyCode, KeyEvent, PathBuf, Pointed, Target};
 use crate::core::app::{files, files_apply, info, write_large};
 use crate::core::conflicts::{Light, Msg as ConflictsMsg, Side};
 use crate::core::shared::agent::api::Api;
@@ -183,7 +183,7 @@ pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     if !write_large::quit(app, cmds) {
         return;
     }
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         files::save(app, cmds);
     }
     // A text whose write failed gets one more try; a deleted document has none (WRITE-7, S76-12,

@@ -25,19 +25,9 @@ pub(crate) fn shows(app: &App, p: &Path) -> bool {
 /// The place of the read cursor in the open document: the place that a move leaves (HIST-2).
 pub(crate) fn here(app: &App) -> Option<LastDoc> {
     let path = open_key(app)?;
-    let (view, open) = (app.docs.writer().reader(), app.docs.library_view().current);
     // The place is in the text: it leads to the same line at each width (DOC-4).
-    let text = view
-        .at()
-        .filter(|at| Some(&at.doc) == open && !at.in_head.0)
-        .map(|at| at.cursor);
-    Some(LastDoc {
-        path,
-        scroll: view.scroll(),
-        row: view.row(),
-        col: view.col(),
-        text,
-    })
+    let open = app.docs.library_view().current.map(PathBuf::as_path);
+    Some(app.docs.read_place(path, open))
 }
 
 /// The place of the char `column` of the line `line`, both from 0, of the document `doc`.
@@ -230,8 +220,6 @@ pub(crate) fn go(app: &mut App, cmds: &mut Commands, forward: bool) -> bool {
 /// A press on the back button (JUMP-2). True when it hit the button. The float over the screen
 /// takes the press.
 pub(crate) fn click_back(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let on = p.on(&Target::JumpBack)
-        && info::reads(app, Pass::Front)
-        && app.docs.writer().float().is_none();
+    let on = p.on(&Target::JumpBack) && info::reads(app, Pass::Front) && !app.docs.float_open();
     on && go(app, cmds, false)
 }

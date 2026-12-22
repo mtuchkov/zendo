@@ -16,7 +16,7 @@ pub(crate) fn ask(app: &App, cmds: &mut Commands) {
     let h = usize::from(app.screen.height).max(1);
     // The rows of the model around a row: the screen, with a screen above and below it.
     let near = |row: usize| row.saturating_sub(2 * h)..row + 2 * h;
-    let passes: &[Pass] = if app.docs.writer().float().is_some() {
+    let passes: &[Pass] = if app.docs.float_open() {
         &[Pass::Screen, Pass::Front]
     } else {
         &[Pass::Front]

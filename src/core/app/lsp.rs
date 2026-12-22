@@ -46,13 +46,12 @@ fn seen(app: &App) -> Msg {
     let allowed = env.untrusted.is_none() && !env.off.contains_key("lsp");
     // The start knows the agent session and its worktree after the state and the first look.
     let active = new::knows_session(app).then(|| checkout_of(app, app.state.session));
-    let held = app.docs.writer().held().map(|(path, editor)| {
-        let version = editor.version();
+    let held = app.docs.held_version().map(|(path, version)| {
         // The text as a save writes it: with a new line at its end.
         let text = app
             .codenav
             .wants_text(path, version)
-            .then(|| editor.text() + "\n");
+            .then(|| app.docs.held_text().unwrap_or_default() + "\n");
         (path.to_path_buf(), version, text)
     });
     Msg::servers(app.now.instant, allowed, app.cfg.root.clone(), active, held)

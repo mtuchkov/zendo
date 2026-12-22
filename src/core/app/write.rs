@@ -81,7 +81,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         write_rows::write_vertical(app, cmds, *delta);
         return Some(false);
     }
-    let prose = !app.docs.writer().file().is_some_and(code::is_code);
+    let prose = !app.docs.edit_path().is_some_and(|p| code::is_code(p));
     let msg = match a {
         // Prose goes on with the list and closes a fence; code keeps the indent of the line.
         WriteAct::Newline => Edit::Newline { prose },
@@ -101,8 +101,7 @@ fn write_edit(app: &mut App, cmds: &mut Commands, a: WriteAct) -> Option<bool> {
         WriteAct::Undo => return undo::write_undo(app, cmds),
         WriteAct::Redo => return undo::write_redo(app, cmds),
         WriteAct::SelectUp | WriteAct::SelectDown => {
-            let e = app.docs.writer().editor();
-            let anchor = e.anchor.unwrap_or((e.row, e.col));
+            let anchor = app.docs.edit_anchor();
             let by = if a == WriteAct::SelectUp { -1 } else { 1 };
             fit::reach(app, cmds, by);
             write_rows::write_vertical(app, cmds, by);
@@ -120,7 +119,7 @@ fn write_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) -> bool {
         return false;
     };
     let width = fit::text_width(app);
-    let prose = !app.docs.writer().file().is_some_and(code::is_code);
+    let prose = !app.docs.edit_path().is_some_and(|p| code::is_code(p));
     let dates = app.machine.dates;
     edit(
         app,

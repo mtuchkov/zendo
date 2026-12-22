@@ -1,5 +1,14 @@
 //! The cursor stays on the same char when the mode changes: the read cursor is a row and a char of
 //! the formatted text, the write cursor a line and a char of the source.
+//!
+//! Where the map lives (#290): the root keeps it, and asks the editor only for plain facts, the
+//! read cursor, the cursor and the lines of write mode (`Docs::read_cursor`, `edit_cursor`,
+//! `edit_lines`). The map needs more than the state of the editor and the layout: the rows that it
+//! maps are the ones of the key that the root makes from the theme, the head of the note and the
+//! width (`ui::read_geometry`); the source is the text of the library while no editor holds the
+//! note (`ui::doc_lines`); and the same map serves rows that the editor does not hold, the
+//! transcript of the chat (`shown_text`) and the window of read mode (`ui::read_window`). The
+//! decision goes to the editor as its message (`editor::Msg::Cursor`, `read::Msg::Place`).
 use super::{App, Commands, Pass};
 use crate::text::align::{align, joined_source, joined_view, split, to_shown, to_source};
 
@@ -169,7 +178,7 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
     let note = info::note_facts(app)?;
     let src = ui::doc_lines(app, Pass::Front, &note);
     let shown = fit::shown(app, Pass::Front);
-    let cursor = app.docs.writer().reader().cursor();
+    let cursor = app.docs.read_cursor();
     Some(shown_to_source_in(
         &shown.text,
         &shown.rows,
@@ -183,13 +192,13 @@ pub fn read_cursor(app: &App) -> Option<(usize, usize)> {
 /// The lines of the editor are read in place: no copy of the note (BUDGET-1).
 pub(crate) fn cursor_to_editor(app: &mut App, cmds: &mut Commands) {
     let shown = fit::shown(app, Pass::Front);
-    let src = &app.docs.writer().editor().lines;
+    let src = app.docs.edit_lines();
     let (line, col) = shown_to_source_in(
         &shown.text,
         &shown.rows,
         (&shown.code, &shown.note),
         src,
-        app.docs.writer().reader().cursor(),
+        app.docs.read_cursor(),
     );
     files_apply::docs_msg(
         app,
@@ -210,10 +219,7 @@ pub(crate) fn cursor_to_read(app: &mut App, cmds: &mut Commands) {
         &shown.rows,
         (&shown.code, &shown.note),
         &src[..],
-        (
-            app.docs.writer().editor().row,
-            app.docs.writer().editor().col,
-        ),
+        app.docs.edit_cursor(),
     );
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Place { row, col }));
 }

@@ -75,8 +75,7 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     } else if let Some(n) = info::note_facts(app) {
         // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
         // pane holds stays in its editor, with no copy (BUDGET-1).
-        let held =
-            app.docs.writer().float().is_none() && ui::held_editor(app, Pass::Front, &n).is_some();
+        let held = !app.docs.float_open() && ui::held_editor(app, Pass::Front, &n).is_some();
         let text = || {
             ui::doc_lines(app, Pass::Front, &n)
                 .join("\n")
@@ -130,8 +129,8 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
     };
     let text = body.start(body.len() - 1);
     let empty = text.trim().is_empty() || text.trim() == "#";
-    let new = app.docs.writer().path().is_none();
-    let path = match app.docs.writer().path() {
+    let new = app.docs.edit_path().is_none();
+    let path = match app.docs.edit_path() {
         Some(p) => p.clone(),
         None if empty => return,
         None => {
@@ -169,7 +168,7 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         },
     );
     // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         tools::first_save(app, cmds, new, &path);
         app_library::saved(app, cmds, path, body);
     }
@@ -265,7 +264,7 @@ fn before_look(app: &mut App, cmds: &mut Commands) {
 /// Open any file of the repo, in the version of the active agent session (FILES-42).
 pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     steps::drop_step_read(app, cmds);
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         save(app, cmds);
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
     }

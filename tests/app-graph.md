@@ -7,13 +7,13 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 <!-- summary -->
 | Key | Count |
 | --- | ---: |
-| `graph_cross_edges` | 1064 |
-| `graph_core_cross_edges` | 794 |
+| `graph_cross_edges` | 1050 |
+| `graph_core_cross_edges` | 711 |
 | `graph_split_structs` | 61 |
-| `graph_foreign_reads` | 634 |
+| `graph_foreign_reads` | 560 |
 | `graph_core_to_io` | 0 |
 | `tea_components_without_shape` | 19 |
-| `tea_edges_past_the_parent` | 387 |
+| `tea_edges_past_the_parent` | 340 |
 | `tea_flat_messages` | 26 |
 | `tea_components_without_alone_test` | 4 |
 | `tea_runtime_past_update` | 0 |
@@ -39,7 +39,7 @@ graph LR
     board[board] -->|3| text[text]
     core[core] -->|137| keys[keys]
     core[core] -->|5| responsiveness[responsiveness]
-    core[core] -->|359| text[text]
+    core[core] -->|345| text[text]
     docs[docs] -->|3| atomic[atomic]
     docs[docs] -->|13| core[core]
     docs[docs] -->|2| repo[repo]
@@ -130,13 +130,13 @@ graph LR
     docs[docs] -->|20| library[library]
     docs[docs] -->|5| logs[logs]
     docs[docs] -->|5| root[root]
-    docs[docs] -->|25| shared[shared]
+    docs[docs] -->|26| shared[shared]
     docs[docs] -->|8| tabs[tabs]
     docs[docs] -->|12| tree[tree]
     docs[docs] -->|8| work[work]
     docs[docs] -->|18| writes[writes]
     editor[editor] -->|2| root[root]
-    editor[editor] -->|7| shared[shared]
+    editor[editor] -->|8| shared[shared]
     find[find] -->|34| shared[shared]
     jobs[jobs] -->|3| meta[meta]
     jobs[jobs] -->|6| recaps[recaps]
@@ -168,7 +168,7 @@ graph LR
     root[root] -->|9| conflicts[conflicts]
     root[root] -->|5| copies[copies]
     root[root] -->|161| docs[docs]
-    root[root] -->|277| editor[editor]
+    root[root] -->|207| editor[editor]
     root[root] -->|11| find[find]
     root[root] -->|6| help[help]
     root[root] -->|7| hold[hold]
@@ -280,19 +280,19 @@ The 20 types with the largest fan-out.
 | Type | Fan-out | Fan-in | Instability |
 | --- | ---: | ---: | ---: |
 | `runtime::driver::Driver` | 77 | 0 | 1.00 |
-| `core::docs::Docs` | 69 | 95 | 0.42 |
+| `core::docs::Docs` | 70 | 95 | 0.42 |
 | `core::agent::Agent` | 67 | 70 | 0.49 |
 | `core::library::Library` | 39 | 2 | 0.95 |
 | `text::markdown::kept::Kept` | 38 | 16 | 0.70 |
 | `core::chat_input::composer::Composer` | 36 | 4 | 0.90 |
-| `core::app::App` | 35 | 169 | 0.17 |
 | `core::find::Find` | 35 | 4 | 0.90 |
+| `core::app::App` | 34 | 169 | 0.17 |
 | `runtime::executor::Executor` | 34 | 6 | 0.85 |
 | `core::codenav::CodeNav` | 32 | 7 | 0.82 |
 | `runtime::services::Services` | 32 | 2 | 0.94 |
 | `core::lsp::Lsp` | 29 | 1 | 0.97 |
-| `core::app::msg::Msg` | 28 | 25 | 0.53 |
 | `core::app::cmd::Cmd` | 27 | 60 | 0.31 |
+| `core::app::msg::Msg` | 27 | 25 | 0.52 |
 | `core::large::owner::Large` | 27 | 2 | 0.93 |
 | `core::agent::Msg` | 25 | 63 | 0.28 |
 | `core::chat_input::pane::ChatPane` | 25 | 1 | 0.96 |
@@ -317,7 +317,7 @@ The 20 types with the largest fan-out.
 | `bin` | 0.67 | 8 | 12 | runtime: Restore, Writer, runtime::terminal::modes::fn, runtime::tty::fn |
 | `session` | 0.68 | 58 | 85 | core/shared: Command, Fact, Message, News, Output, Snap, State, core::shared::session::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::codex_hooks::fn, text::hooks::fn, text::shell::fn, text::terminal::fn |
 | `setup` | 0.79 | 430 | 547 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn, atomic::update::fn; core/root: Setting; core/shared: AgentEnv, AgentEnv.agents_error, AgentEnv.clone, AgentEnv.off, AgentEnv.problems, AgentEnv.sources, AgentEnv.untrusted, AgentEnv.vars, Choice, Cmd, Entry, Entry.off, Entry.on, Event, FindConfig, Kind, Language, Language.command, Language.install, Language.name, Listed.choice, Listed.through, NotesRepo, NotesRepo.serialize, Profile, Profile.dir, Profile.entry, Profile.package, Profile.version, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user, Settings, Sources, Sources.profile, Sources.repo, State, Structure, core::shared::find_rules::problems::fn, core::shared::lsp::choice::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::settings::fn; core/version: core::version::fn; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Programs, Server, System, lsp::detect::fn; repo: Limits, repo::fn; runtime: runtime::music::fn, runtime::syntax_load::fn; text: Config, Loglets, text::answers::fn, text::codex_hooks::fn, text::zendo_dir::fn |
-| `core` | 0.92 | 5608 | 6109 | keys: Clash, Key, KeySeq, KeySpec, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, CodeKinds.is_code, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, DiffAsk.key, Dir, DocLog, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.backspace, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.external_next, Editor.flush, Editor.in_fence, Editor.is_empty, Editor.keep_external, Editor.left, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.resume, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.set_line, Editor.slashes_to_date, Editor.spare_wanted, Editor.take, Editor.take_spare, Editor.text, Editor.touched_since, Editor.trim_text_end, Editor.type_over, Editor.type_str, Editor.version, Editor.vertical, Editor.want_x, Edits, Edits.edited, Edits.lines, Edits.memory, Edits.replace, Field, Field.chars, Field.cursor, Field.is_empty, Field.key, Field.replace_at, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Found.end, Found.start, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_line, Kept.block_of_word, Kept.blocks_in, Kept.comment, Kept.is_code, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Kept.totals, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Loglets.text, Mark, PathQuery, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.number, Remade.to, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.clock, Row.fill, Row.filled, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, Shared.as_bytes, Shared.clone, Shared.contains, Shared.place, Shared.split_whitespace, SharedLog, SoftStop, SoftStop.step, Target, Tone, Typed, Windows, Windows.first_reads, Windows.held, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::merge3::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::shell::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
+| `core` | 0.92 | 5540 | 6027 | keys: Clash, Key, KeySeq, KeySpec, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, CodeKinds.is_code, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, DiffAsk.key, Dir, DocLog, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.backspace, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.external_next, Editor.flush, Editor.in_fence, Editor.is_empty, Editor.keep_external, Editor.left, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.resume, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.set_line, Editor.slashes_to_date, Editor.spare_wanted, Editor.take, Editor.take_spare, Editor.text, Editor.touched_since, Editor.trim_text_end, Editor.type_over, Editor.type_str, Editor.version, Editor.vertical, Editor.want_x, Edits, Edits.edited, Edits.lines, Edits.memory, Edits.replace, Field, Field.chars, Field.cursor, Field.is_empty, Field.key, Field.replace_at, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Found.end, Found.start, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_line, Kept.block_of_word, Kept.blocks_in, Kept.comment, Kept.is_code, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Kept.totals, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Loglets.text, Mark, PathQuery, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.number, Remade.to, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.clock, Row.fill, Row.filled, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, Shared.as_bytes, Shared.clone, Shared.contains, Shared.place, Shared.split_whitespace, SharedLog, SoftStop, SoftStop.step, Target, Tone, Typed, Windows, Windows.first_reads, Windows.held, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::merge3::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::shell::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
 | `atomic` | 0.94 | 16 | 17 | setup: setup::config::paths::fn |
 | `text` | 0.96 | 501 | 524 | core/root: Fast, Theme, Theme.acc, Theme.acc2, Theme.add, Theme.bg, Theme.del, Theme.dim, Theme.fg, Theme.line, Theme.panel, Theme.sel, core::ui::ink::fn, core::ui::memo::fn, core::ui::theme::fn; core/shared: FindRules, Verdict, core::shared::fn; docs: docs::delta::fn; setup: setup::config::paths::fn |
 | `keys` | 1.00 | 52 | 52 |  |
@@ -333,7 +333,7 @@ The 20 types with the largest fan-out.
 | `codenav` | 0.16 | 10 | 64 | core/lsp: Held, Key, Lsp, Lsp.ready, Lsp.running, Lsp.serves, Lsp.state, Lsp.view, Lsp.wake_at, Lsp.wants_text, LspCmd, Msg, News, Other, Out, Seen, State, View.indexing, View.server, Want, Wanted; core/nav: Landed, Msg, Nav, Nav.hover_due_at, Nav.occ_due_at, Nav.view, Nav.waits, Out, Seen, View.hover, View.marks; core/shared: Answer, At, At.from, At.line, Here, Kind, Language, Mark, Name, Place.column, Place.line, Place.path, Shown, Shows, Spot, Spot.doc, Symbol, Symbol.item, Symbol.name, Symbol.place; text: Row |
 | `leaving` | 0.20 | 4 | 20 | core/agent_log: AgentLog, Cmd, Msg, Out; core/background: Background, Background.count, Background.draw, Background.height, Background.pgids, Cmd, Msg, Out; core/ending: Decided, Ending, Ending.view, Msg, Out, Shown.ends |
 | `jobs` | 0.25 | 6 | 24 | core/meta: Metadata, Msg, Out; core/recaps: Cmd, Msg, News, Out, Recaps, Recaps.auto_at, Recaps.reads; core/reviews: Msg, Out, Reviews; core/root: RecapJob, RecapJob.auto, RecapJob.buf, RecapJob.failed, RecapJob.hash, RecapJob.meta, RecapJob.name, RecapJob.rel, RecapJob.review, RecapJob.text, RecapJob.title; core/shared: At, At.instant, RecapInput |
-| `docs` | 0.27 | 59 | 215 | core/conflicts: Cmd, Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, News, Out, Version, Versions, View; core/editor: Change, Cmd, Mode, Msg, News, Out, PlainMsg, Writer, Writer.unsaved_of, Writer.written_docs, core::editor::read::fn, core::editor::step::fn; core/find: Cmd, Find, Find.view, Msg, News, Out, View; core/large: Cmd, LargeDocs, LargeDocs.autosave_waits, LargeDocs.counted, LargeDocs.draw, LargeDocs.saving, LargeDocs.shows, LargeDocs.viewing, LargeDocs.writes, Msg, News, Out; core/library: Answer, Asked, Cmd, Cmd.see_from, Cmd.ticket, Cmd.with_root, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note_facts, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.open_note, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shared_body_of, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Kept, Kept.log, Kept.text, Logs, Logs.has, Msg, Out; core/root: Cmd, Task; core/shared: At, At.instant, At.local, Draw, Facts, FileOp, FileRequest, Note, OwnText, Part, Sized, Ticket, Visible, Waiting, Waiting.file, Waiting.kept, Waiting.path; core/tabs: Cmd, Msg, News, Out, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: Cmd, FileTree, FileTree.base_name, FileTree.view, Msg, News, Note, Open, Out, View; core/work: Cmd, Msg, News, Out, View, View.counts, View.open, Work, Work.base_label, Work.base_with_text, Work.diff_of, Work.recap_rows, Work.recaps_laid, Work.view; core/writes: Cmd, Msg, News, Out, Writes, Writes.held_paths, Writes.new_again, Writes.runs, Writes.text_of, Writes.unsaved, Writes.waiting_paths, Writes.waits; text: Kept, Row, Shared, Typed, text::merge3::fn |
+| `docs` | 0.27 | 59 | 216 | core/conflicts: Cmd, Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, News, Out, Version, Versions, View; core/editor: Change, Cmd, Mode, Msg, News, Out, PlainMsg, Writer, Writer.asks_external, Writer.edit_anchor, Writer.edit_cursor, Writer.edit_dirty, Writer.edit_line, Writer.edit_lines, Writer.edit_selected_text, Writer.edit_selection, Writer.edit_text, Writer.edit_version, Writer.edit_want_x, Writer.float_failed, Writer.float_open, Writer.float_opened, Writer.held_text, Writer.held_version, Writer.idle, Writer.last_edit, Writer.path, Writer.read_cursor, Writer.read_last_row, Writer.read_place, Writer.read_scroll, Writer.read_selection, Writer.read_selects, Writer.say_key, Writer.undoes_external, Writer.unsaved_of, Writer.writing, Writer.written_docs, core::editor::read::fn, core::editor::step::fn; core/find: Cmd, Find, Find.view, Msg, News, Out, View; core/large: Cmd, LargeDocs, LargeDocs.autosave_waits, LargeDocs.counted, LargeDocs.draw, LargeDocs.saving, LargeDocs.shows, LargeDocs.viewing, LargeDocs.writes, Msg, News, Out; core/library: Answer, Asked, Cmd, Cmd.see_from, Cmd.ticket, Cmd.with_root, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note_facts, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.open_note, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shared_body_of, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Kept, Kept.log, Kept.text, Logs, Logs.has, Msg, Out; core/root: Cmd, Task; core/shared: At, At.instant, At.local, Draw, Facts, FileOp, FileRequest, LastDoc, Note, OwnText, Part, Sized, Ticket, Visible, Waiting, Waiting.file, Waiting.kept, Waiting.path; core/tabs: Cmd, Msg, News, Out, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: Cmd, FileTree, FileTree.base_name, FileTree.view, Msg, News, Note, Open, Out, View; core/work: Cmd, Msg, News, Out, View, View.counts, View.open, Work, Work.base_label, Work.base_with_text, Work.diff_of, Work.recap_rows, Work.recaps_laid, Work.view; core/writes: Cmd, Msg, News, Out, Writes, Writes.held_paths, Writes.new_again, Writes.runs, Writes.text_of, Writes.unsaved, Writes.waiting_paths, Writes.waits; text: Kept, Row, Shared, Typed, text::merge3::fn |
 | `library` | 0.28 | 26 | 93 | core/shared: At, At.instant, At.local, Changed, Changed.came, Facts, FileOp, FileRequest, Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Look, Note, Note.path, Other, Place, Refusal, Seen, Seen.absent, Seen.backups, Seen.branches, Seen.git, Seen.notes, Seen.number, Seen.open, Seen.prompt, Seen.repo, Seen.stamps, Seen.structure, Seen.worktrees, Stamp, Store, Store.dir, Store.rel, Store.root, Structure, StructureNow, StructureNow.issues, StructureNow.seen, StructureNow.structure, Ticket, Visible, Wrap, core::shared::rank::fn, core::shared::state::fn; text: Field, Field.cursor, Field.replace_at, Field.text, Kept, Shared, Typed, text::note_names::fn, text::worktree::fn |
 | `help` | 0.33 | 1 | 3 | keys: Pane |
 | `key_seq` | 0.38 | 6 | 16 | keys: Key, Keymap, Pane |
@@ -351,12 +351,12 @@ The 20 types with the largest fan-out.
 | `find` | 0.52 | 48 | 92 | core/shared: Ask, DirAsk, FindRules, FindRules.included, FindRules.order, FindRules.page, FindRules.rank_by_path, FindRules.rank_by_text, Hit, Latest, Latest.resolve, Latest.start, Latest.value, Note, Order, Order.name, Order.other, Out, Snippet, Sources, Symbol, Ticket; text: CodeKinds, CodeKinds.is_code, Field, Field.set, Field.starts_with, Field.strip_prefix, Field.trim, Kept, Typed, text::find_member::fn |
 | `pointer` | 0.52 | 11 | 21 | core/shared: Focus; text: Region, Selection, Selection.region |
 | `chat_input` | 0.53 | 61 | 116 | core/shared: At, At.instant, Attachment, Chip, Chip.attach, Chip.context, Chip.label, ChipHead, Command, Command.description, Command.name, DraftChip, DraftChip.file, DraftChip.image, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, InputView, Latest, Latest.cancel, Latest.resolve, Latest.start, Opened, Picks, Question, SavedChip, Sent, Sent.chips, Sent.text, Ticket, core::shared::chip_text::fn, core::shared::fn, core::shared::rank::fn; text: DateFormat, DateKey, Editor, Editor.backspace, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.in_fence, Editor.is_empty, Editor.left, Editor.lines, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.slashes_to_date, Editor.take, Editor.text, Editor.type_over, Editor.type_str, Editor.vertical, text::edit::fn |
-| `root` | 0.54 | 2118 | 3941 | core/agent: Agent, Agent.agent_down, Agent.agent_name, Agent.agent_ready, Agent.agent_running, Agent.agent_starts, Agent.agent_waits_since, Agent.answers, Agent.at_open, Agent.board_holds, Agent.board_watch, Agent.born, Agent.cannot_fork, Agent.chip_files, Agent.chip_labels, Agent.chip_window, Agent.chip_window_lines, Agent.chip_window_open, Agent.chip_window_rows, Agent.context_about, Agent.doc_selected, Agent.drafts_due_at, Agent.draw, Agent.free_terminal, Agent.full_screen, Agent.has_board, Agent.history_entry, Agent.hold, Agent.idle, Agent.input_blank, Agent.input_empty, Agent.input_rows, Agent.input_selected, Agent.input_text, Agent.input_view, Agent.jobs, Agent.light_pending, Agent.light_ready, Agent.names, Agent.naming_off, Agent.pane_slot, Agent.pick_rows, Agent.picks, Agent.quit_waits, Agent.recap_at, Agent.result_text, Agent.running_fork, Agent.sends_image, Agent.shown_slots, Agent.sides, Agent.slash_open, Agent.slot_pid, Agent.slot_runs, Agent.slot_state, Agent.takes_images, Agent.takes_job, Agent.takes_worktree_recap, Agent.terminal_results, Agent.threads, Agent.title_asked, Agent.titles, Agent.tools_cursor, Agent.view, Agent.writes_recap_of, Agent.zendo_id, Cmd, Heard, InputOut, Msg, Out, Start, core::agent::fn; core/base_pick: BasePick, BasePick.armed, BasePick.window, Cmd, Label, Msg, Out, Stage, Window; core/board_link: BoardWatch, Session; core/chat_input: ChipMove, Cmd, EditMsg, Msg; core/codenav: Cmd, CodeNav, CodeNav.hover_due_at, CodeNav.indexing, CodeNav.occ_due_at, CodeNav.ready, CodeNav.server, CodeNav.serves, CodeNav.subs, CodeNav.view, CodeNav.waits, CodeNav.wake_at, CodeNav.wants_text, Msg, Out, Sub, View.hover, View.marks; core/codex_trust: Answer, Cmd, CodexTrust, CodexTrust.asking, CodexTrust.asking_recipe, Msg, Out; core/conflicts: Light, Msg, Row, Side, View.can_explain, View.explanation, View.rows, View.scroll, View.shows, View.words, Window.above, Window.below, Window.len, Window.start, core::conflicts::view::fn; core/copies: Cmd, Copies, Msg, Out; core/docs: Cmd, Cmd.backup_in_order, Cmd.large_in_order, Cmd.library_in_order, Cmd.see_from, Cmd.structure_read, Cmd.task, Cmd.with_root, Docs, Docs.all_tabs, Docs.as_is, Docs.as_now, Docs.backup_holds, Docs.base_name, Docs.body_of, Docs.branch_at, Docs.chosen_document, Docs.complete_folder, Docs.confirm_text, Docs.conflicts_view, Docs.delta_base_label, Docs.delta_base_text, Docs.delta_diff, Docs.delta_open, Docs.find_view, Docs.follows, Docs.free_path, Docs.has_log, Docs.head_moved, Docs.held_after, Docs.in_root, Docs.is_there, Docs.large_autosave_waits, Docs.large_draw, Docs.large_lines, Docs.large_open, Docs.large_saving, Docs.large_shows, Docs.large_writes, Docs.last_look, Docs.library_view, Docs.moves_from, Docs.moves_into, Docs.moves_refused, Docs.moves_under, Docs.moves_wait, Docs.note_facts, Docs.note_index, Docs.prompt_waits, Docs.recap_next, Docs.recap_rows, Docs.rule_stamps, Docs.rules_for, Docs.shows, Docs.tabs, Docs.tag_patterns, Docs.templates, Docs.text_of, Docs.texts_in_no_file, Docs.titles, Docs.tree_moves_under, Docs.tree_view, Docs.visit_counts, Docs.words_for, Docs.work_view, Docs.worktree_of, Docs.writer, Docs.writes, FieldAt, FieldMsg, Follow, Msg, News, Out; core/editor: Body, Change, Column.get, Comments, Flags, Geometry, Geometry.code, Geometry.head, Geometry.kept, Geometry.key, Geometry.note, Geometry.rows, Geometry.text, LineRows, Mode, Msg, Out, Pass, Reader.anchor, Reader.at, Reader.col, Reader.cursor, Reader.row, Reader.scroll, Reader.selected_text, Reader.selection, Reader.selection_rows, Reader.selection_text, Reader.table, Say, Screen, Screen.anchor, Screen.col, Screen.dirty, Screen.file, Screen.mode, Screen.row, Screen.saved_at, Screen.scroll, Screen.selection, Screen.text_selected, Seen, Seen.document, Seen.editor, Seen.file, Seen.float, Seen.held, Seen.held_hash, Seen.last_edit, Seen.mode, Seen.path, Seen.reader, Seen.say, Seen.written_document, TextPlace, TextPlace.anchor, TextPlace.cursor, TextPlace.in_head, TextPlace.lead, Texts, Writer.asks_external, Writer.document, Writer.editor, Writer.file, Writer.float, Writer.held, Writer.idle, Writer.last_edit, Writer.mode, Writer.path, Writer.reader, Writer.say, Writer.seen, Writer.view; core/find: Msg, Out, Row, Row.at, Row.path, Row.path_hits, Row.title, View.bad_regex, View.mark, View.modes, View.more, View.notes, View.order, View.preview, View.query, View.rank, View.regex, View.rows, View.searching, View.sel, View.symbols, View.tab, View.walking; core/help: KeyHelp, KeyHelp.draw, KeyHelp.problems, KeyHelp.view, Msg; core/hold: Msg, core::hold::fn; core/jobs: Jobs.job, Jobs.reviews, Msg, Out; core/key_seq: KeySeq, KeySeq.follows, Msg, Seq; core/large: Msg; core/leaving: Cmd, Leaving, Leaving.count, Leaving.draw, Leaving.ends, Leaving.height, Leaving.pgids, Leaving.runs, Msg, Out; core/library: FilePrompt, Msg, News, Out, View.absent, View.confirm, View.current, View.has_structure, View.has_structure_file, View.in_repo, View.loading, View.marked, View.notes_dir, View.open_missing, View.opening, View.peek, View.peek_ends, View.place, View.prompt, View.prompt_text, View.refused, View.rewrap_at, View.root, View.structure_error, View.sync_label; core/link_open: Cmd, CodeLine, LinkOpen, Msg, News, NoLink, Out; core/logs: Msg; core/look: Cmd, Fonts.button, Fonts.items, Fonts.selected, Fonts.tip, Look, Look.fonts, Look.open, Look.view, Msg, Out, SafeCmd, Shown.list, Shown.theme; core/meta: Meta, Msg, core::meta::fn; core/names: Msg, Names.next_at, Out, core::names::fn; core/pointer: Cmd, Context, Msg, Out, Pointer, Pointer.view, Shown.grabbed, Shown.rows, Shown.sel, Shown.selects; core/recaps: Msg; core/rekey: Cmd, FloatButton, KeyTarget, Look, Msg, Out, Rekey, Rekey.draw, Rekey.view, Shown.button, Shown.rows; core/reviews: Msg, Review, Reviews.shown, Reviews.waits; core/shared: AfterWrite, AgentEnv, AgentEnv.agents_error, AgentEnv.off, AgentEnv.profile, AgentEnv.shell_vars, AgentEnv.sources, AgentEnv.trusted, AgentEnv.untrusted, AgentEnv.vars, Answer, Api, Ask, At, At.instant, At.local, At.since, At.today, Attachment, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, Chip, Chip.attach, Chip.context, Chip.label, Cmd, Command, Edit, Event, Facts, Facts.body, Facts.created, Facts.hash, Facts.key, Facts.modified, Facts.path, Facts.title, FileOp, FileRequest, FileState.edits, FileState.interactions, FileState.recap, FileState.seen, FileState.visits, FileState.worked_at, FindRules, Focus, Here, Here.width, History.list, History.merge, History.push, InputView, InputView.cursor, InputView.gone, InputView.hot, InputView.lines, InputView.rows, Item, Items, Items.command_before, Kind, LastDoc, LastDoc.path, Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Look, Message, Move, Msg, Msg.from, Name, Names, Names.agent, Names.cli, Names.fill, NotesRepo, Opened, Other, Outgoing, Outgoing.fresh, Outgoing.question, Outgoing.text, OwnText, Part, Picks, Place, Place.clone, Place.column, Place.line, Place.path, Place.text, Profile, Profile.cli, Profile.handoff, Profile.kind, Programs, Programs.clone, Programs.handoff, Question, Question.doc, Question.shown, Question.text, Question.with_doc, Recap, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text, Refusal, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section, Scan, SessionInfo, Settings, Settings.auto_recap, Settings.declined, Settings.find, Settings.hint_models, Settings.keymap, Settings.keymap_file, Settings.lsp, Settings.music, Settings.name_models, Settings.sound, Settings.width, Shown, Shows, Snapshot, Source, Sources, Spot, State, State.code_column, State.column, State.drafts, State.file, State.files, State.forget_note, State.fork_numbers, State.history, State.move_note, State.moves, State.names, State.recent, State.session, State.session_docs, State.session_tabs, State.set_session, State.show_recap, State.take_session, State.text, State.theme, State.threads, State.tree, State.tree_all, State.tree_view, State.widths, Step, StepOutput, StepOutput.lines, Structure, Symbol, Symbol.container, Symbol.name, Symbol.place, Ticket, ToolUse, Trigger, View, View.is_worktree, Visible, Wrap, core::shared::board::deliver::fn, core::shared::codex_home::fn, core::shared::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::renamed::fn, core::shared::session::fn, core::shared::session::message::fn, core::shared::settings::fn; core/side: Msg, Side, SidePanels, SidePanels.view; core/side_chats: Msg, SideChats.forks, SideChats.get, SideChats.of, SideChats.session_of, SideChats.shown, core::side_chats::fn, core::side_chats::names::fn; core/sound: Cmd, Msg, Out, SafeCmd, Shown.music, Shown.sound, Sound, Sound.blinking, Sound.blinks, Sound.focused, Sound.fork_since, Sound.forks, Sound.forks_since, Sound.since, Sound.view; core/status: Msg, Status, Status.ends_at; core/syntax_ask: Cmd, Msg, Out, Shown.question, SyntaxAsk, SyntaxAsk.asking, SyntaxAsk.due, SyntaxAsk.view; core/tabs: Files, Msg, Out, SessionMsg, Tabs, Tabs.active, View, View.active, View.paths, Went.gone, Went.to, Whose; core/terms_io: Msg; core/tips: Cmd, Msg, Out, Tips, Tips.open, Tips.status, core::tips::fn; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, Titles.live, Titles.waits, core::titles::fn; core/transcript: Choice, Frozen, Frozen.items, Frozen.laid, ItemInks, ItemInks.rows, Laid, Msg, RowPlace, Thread, Thread.items, Threads, Threads.get, Threads.values, core::transcript::laid::follow::fn, core::transcript::lay::after::fn, core::transcript::lay::chips::fn, core::transcript::lay::fn, core::transcript::lay::steps::fn, core::transcript::thread::fn; core/tree: Msg, Out, View, View.about, View.base, View.changes, View.changes_dir, View.changes_shown, View.current, View.deleted, View.error, View.extensions, View.filter, View.folder, View.hint_until, View.label, View.main_checkout, View.project, View.regex, View.rows, View.rules, View.scanning, View.scroll, View.sel, View.stale, View.view, View.views, View.walking, View.walks, View.watched, View.worktree, View.worktree_view; core/version: Msg, Out, Update, Update.view, View.latest, View.upgrades; core/watch_limit: Answer, Msg, Out, Shown.question, WatchLimit, WatchLimit.asking, WatchLimit.view; core/work: Msg, Out, View.open, View.scroll; core/writes: Msg, Out, View.again, Writes.none_runs, Writes.stopped_for, Writes.unsaved, Writes.view; keys: Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, Dir, Editor, Editor.anchor, Editor.col, Editor.dirty, Editor.external_next, Editor.lines, Editor.row, Editor.selected_text, Editor.selection, Editor.text, Editor.version, Editor.want_x, Field, Field.chars, Field.is_empty, Field.trim, Highlight, Hue, Ink, Kept, Kept.block_of_line, Kept.block_of_word, Kept.blocks_in, Kept.is_code, Kept.totals, Kept.view, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglets, Mark, Place, Range, Region, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shared, SoftStop, SoftStop.step, Typed, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
+| `root` | 0.55 | 2118 | 3857 | core/agent: Agent, Agent.agent_down, Agent.agent_name, Agent.agent_ready, Agent.agent_running, Agent.agent_starts, Agent.agent_waits_since, Agent.answers, Agent.at_open, Agent.board_holds, Agent.board_watch, Agent.born, Agent.cannot_fork, Agent.chip_files, Agent.chip_labels, Agent.chip_window, Agent.chip_window_lines, Agent.chip_window_open, Agent.chip_window_rows, Agent.context_about, Agent.doc_selected, Agent.drafts_due_at, Agent.draw, Agent.free_terminal, Agent.full_screen, Agent.has_board, Agent.history_entry, Agent.hold, Agent.idle, Agent.input_blank, Agent.input_empty, Agent.input_rows, Agent.input_selected, Agent.input_text, Agent.input_view, Agent.jobs, Agent.light_pending, Agent.light_ready, Agent.names, Agent.naming_off, Agent.pane_slot, Agent.pick_rows, Agent.picks, Agent.quit_waits, Agent.recap_at, Agent.result_text, Agent.running_fork, Agent.sends_image, Agent.shown_slots, Agent.sides, Agent.slash_open, Agent.slot_pid, Agent.slot_runs, Agent.slot_state, Agent.takes_images, Agent.takes_job, Agent.takes_worktree_recap, Agent.terminal_results, Agent.threads, Agent.title_asked, Agent.titles, Agent.tools_cursor, Agent.view, Agent.writes_recap_of, Agent.zendo_id, Cmd, Heard, InputOut, Msg, Out, Start, core::agent::fn; core/base_pick: BasePick, BasePick.armed, BasePick.window, Cmd, Label, Msg, Out, Stage, Window; core/board_link: BoardWatch, Session; core/chat_input: ChipMove, Cmd, EditMsg, Msg; core/codenav: Cmd, CodeNav, CodeNav.hover_due_at, CodeNav.indexing, CodeNav.occ_due_at, CodeNav.ready, CodeNav.server, CodeNav.serves, CodeNav.subs, CodeNav.view, CodeNav.waits, CodeNav.wake_at, CodeNav.wants_text, Msg, Out, Sub, View.hover, View.marks; core/codex_trust: Answer, Cmd, CodexTrust, CodexTrust.asking, CodexTrust.asking_recipe, Msg, Out; core/conflicts: Light, Msg, Row, Side, View.can_explain, View.explanation, View.rows, View.scroll, View.shows, View.words, Window.above, Window.below, Window.len, Window.start, core::conflicts::view::fn; core/copies: Cmd, Copies, Msg, Out; core/docs: Cmd, Cmd.backup_in_order, Cmd.large_in_order, Cmd.library_in_order, Cmd.see_from, Cmd.structure_read, Cmd.task, Cmd.with_root, Docs, Docs.all_tabs, Docs.as_is, Docs.as_now, Docs.asks_external, Docs.backup_holds, Docs.base_name, Docs.body_of, Docs.branch_at, Docs.chosen_document, Docs.complete_folder, Docs.confirm_text, Docs.conflicts_view, Docs.delta_base_label, Docs.delta_base_text, Docs.delta_diff, Docs.delta_open, Docs.edit_anchor, Docs.edit_cursor, Docs.edit_dirty, Docs.edit_line, Docs.edit_lines, Docs.edit_path, Docs.edit_selected_text, Docs.edit_selection, Docs.edit_text, Docs.edit_version, Docs.edit_want_x, Docs.find_view, Docs.float_failed, Docs.float_open, Docs.float_opened, Docs.follows, Docs.free_path, Docs.has_log, Docs.head_moved, Docs.held_after, Docs.held_text, Docs.held_version, Docs.idle, Docs.in_root, Docs.is_there, Docs.large_autosave_waits, Docs.large_draw, Docs.large_lines, Docs.large_open, Docs.large_saving, Docs.large_shows, Docs.large_writes, Docs.last_edit, Docs.last_look, Docs.library_view, Docs.moves_from, Docs.moves_into, Docs.moves_refused, Docs.moves_under, Docs.moves_wait, Docs.note_facts, Docs.note_index, Docs.prompt_waits, Docs.read_cursor, Docs.read_last_row, Docs.read_place, Docs.read_scroll, Docs.read_selection, Docs.read_selects, Docs.recap_next, Docs.recap_rows, Docs.rule_stamps, Docs.rules_for, Docs.say_key, Docs.shows, Docs.tabs, Docs.tag_patterns, Docs.templates, Docs.text_of, Docs.texts_in_no_file, Docs.titles, Docs.tree_moves_under, Docs.tree_view, Docs.undoes_external, Docs.visit_counts, Docs.words_for, Docs.work_view, Docs.worktree_of, Docs.writer, Docs.writes, Docs.writing, FieldAt, FieldMsg, Follow, Msg, News, Out; core/editor: Body, Change, Column.get, Comments, Flags, Geometry, Geometry.code, Geometry.head, Geometry.kept, Geometry.key, Geometry.note, Geometry.rows, Geometry.text, LineRows, Mode, Msg, Out, Pass, Reader.anchor, Reader.at, Reader.cursor, Reader.row, Reader.scroll, Reader.selected_text, Reader.selection_rows, Reader.selection_text, Reader.table, Say, Screen, Screen.anchor, Screen.col, Screen.dirty, Screen.file, Screen.mode, Screen.row, Screen.saved_at, Screen.scroll, Screen.selection, Screen.text_selected, Seen, Seen.document, Seen.editor, Seen.file, Seen.float, Seen.held, Seen.held_hash, Seen.last_edit, Seen.mode, Seen.path, Seen.reader, Seen.say, Seen.written_document, TextPlace, TextPlace.anchor, TextPlace.cursor, TextPlace.in_head, TextPlace.lead, Texts, Writer.document, Writer.editor, Writer.float, Writer.held, Writer.mode, Writer.reader, Writer.seen, Writer.view; core/find: Msg, Out, Row, Row.at, Row.path, Row.path_hits, Row.title, View.bad_regex, View.mark, View.modes, View.more, View.notes, View.order, View.preview, View.query, View.rank, View.regex, View.rows, View.searching, View.sel, View.symbols, View.tab, View.walking; core/help: KeyHelp, KeyHelp.draw, KeyHelp.problems, KeyHelp.view, Msg; core/hold: Msg, core::hold::fn; core/jobs: Jobs.job, Jobs.reviews, Msg, Out; core/key_seq: KeySeq, KeySeq.follows, Msg, Seq; core/large: Msg; core/leaving: Cmd, Leaving, Leaving.count, Leaving.draw, Leaving.ends, Leaving.height, Leaving.pgids, Leaving.runs, Msg, Out; core/library: FilePrompt, Msg, News, Out, View.absent, View.confirm, View.current, View.has_structure, View.has_structure_file, View.in_repo, View.loading, View.marked, View.notes_dir, View.open_missing, View.opening, View.peek, View.peek_ends, View.place, View.prompt, View.prompt_text, View.refused, View.rewrap_at, View.root, View.structure_error, View.sync_label; core/link_open: Cmd, CodeLine, LinkOpen, Msg, News, NoLink, Out; core/logs: Msg; core/look: Cmd, Fonts.button, Fonts.items, Fonts.selected, Fonts.tip, Look, Look.fonts, Look.open, Look.view, Msg, Out, SafeCmd, Shown.list, Shown.theme; core/meta: Meta, Msg, core::meta::fn; core/names: Msg, Names.next_at, Out, core::names::fn; core/pointer: Cmd, Context, Msg, Out, Pointer, Pointer.view, Shown.grabbed, Shown.rows, Shown.sel, Shown.selects; core/recaps: Msg; core/rekey: Cmd, FloatButton, KeyTarget, Look, Msg, Out, Rekey, Rekey.draw, Rekey.view, Shown.button, Shown.rows; core/reviews: Msg, Review, Reviews.shown, Reviews.waits; core/shared: AfterWrite, AgentEnv, AgentEnv.agents_error, AgentEnv.off, AgentEnv.profile, AgentEnv.shell_vars, AgentEnv.sources, AgentEnv.trusted, AgentEnv.untrusted, AgentEnv.vars, Answer, Api, Ask, At, At.instant, At.local, At.since, At.today, Attachment, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, Chip, Chip.attach, Chip.context, Chip.label, Cmd, Command, Edit, Event, Facts, Facts.body, Facts.created, Facts.hash, Facts.key, Facts.modified, Facts.path, Facts.title, FileOp, FileRequest, FileState.edits, FileState.interactions, FileState.recap, FileState.seen, FileState.visits, FileState.worked_at, FindRules, Focus, Here, Here.width, History.list, History.merge, History.push, InputView, InputView.cursor, InputView.gone, InputView.hot, InputView.lines, InputView.rows, Item, Items, Items.command_before, Kind, LastDoc, LastDoc.path, Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Look, Message, Move, Msg, Msg.from, Name, Names, Names.agent, Names.cli, Names.fill, NotesRepo, Opened, Other, Outgoing, Outgoing.fresh, Outgoing.question, Outgoing.text, OwnText, Part, Picks, Place, Place.clone, Place.column, Place.line, Place.path, Place.text, Profile, Profile.cli, Profile.handoff, Profile.kind, Programs, Programs.clone, Programs.handoff, Question, Question.doc, Question.shown, Question.text, Question.with_doc, Recap, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text, Refusal, Row, Row.depth, Row.kind, Row.name, Row.rel, Row.section, Scan, SessionInfo, Settings, Settings.auto_recap, Settings.declined, Settings.find, Settings.hint_models, Settings.keymap, Settings.keymap_file, Settings.lsp, Settings.music, Settings.name_models, Settings.sound, Settings.width, Shown, Shows, Snapshot, Source, Sources, Spot, State, State.code_column, State.column, State.drafts, State.file, State.files, State.forget_note, State.fork_numbers, State.history, State.move_note, State.moves, State.names, State.recent, State.session, State.session_docs, State.session_tabs, State.set_session, State.show_recap, State.take_session, State.text, State.theme, State.threads, State.tree, State.tree_all, State.tree_view, State.widths, Step, StepOutput, StepOutput.lines, Structure, Symbol, Symbol.container, Symbol.name, Symbol.place, Ticket, ToolUse, Trigger, View, View.is_worktree, Visible, Wrap, core::shared::board::deliver::fn, core::shared::codex_home::fn, core::shared::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::renamed::fn, core::shared::session::fn, core::shared::session::message::fn, core::shared::settings::fn; core/side: Msg, Side, SidePanels, SidePanels.view; core/side_chats: Msg, SideChats.forks, SideChats.get, SideChats.of, SideChats.session_of, SideChats.shown, core::side_chats::fn, core::side_chats::names::fn; core/sound: Cmd, Msg, Out, SafeCmd, Shown.music, Shown.sound, Sound, Sound.blinking, Sound.blinks, Sound.focused, Sound.fork_since, Sound.forks, Sound.forks_since, Sound.since, Sound.view; core/status: Msg, Status, Status.ends_at; core/syntax_ask: Cmd, Msg, Out, Shown.question, SyntaxAsk, SyntaxAsk.asking, SyntaxAsk.due, SyntaxAsk.view; core/tabs: Files, Msg, Out, SessionMsg, Tabs, Tabs.active, View, View.active, View.paths, Went.gone, Went.to, Whose; core/terms_io: Msg; core/tips: Cmd, Msg, Out, Tips, Tips.open, Tips.status, core::tips::fn; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, Titles.live, Titles.waits, core::titles::fn; core/transcript: Choice, Frozen, Frozen.items, Frozen.laid, ItemInks, ItemInks.rows, Laid, Msg, RowPlace, Thread, Thread.items, Threads, Threads.get, Threads.values, core::transcript::laid::follow::fn, core::transcript::lay::after::fn, core::transcript::lay::chips::fn, core::transcript::lay::fn, core::transcript::lay::steps::fn, core::transcript::thread::fn; core/tree: Msg, Out, View, View.about, View.base, View.changes, View.changes_dir, View.changes_shown, View.current, View.deleted, View.error, View.extensions, View.filter, View.folder, View.hint_until, View.label, View.main_checkout, View.project, View.regex, View.rows, View.rules, View.scanning, View.scroll, View.sel, View.stale, View.view, View.views, View.walking, View.walks, View.watched, View.worktree, View.worktree_view; core/version: Msg, Out, Update, Update.view, View.latest, View.upgrades; core/watch_limit: Answer, Msg, Out, Shown.question, WatchLimit, WatchLimit.asking, WatchLimit.view; core/work: Msg, Out, View.open, View.scroll; core/writes: Msg, Out, View.again, Writes.none_runs, Writes.stopped_for, Writes.unsaved, Writes.view; keys: Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, Dir, Editor, Editor.col, Editor.lines, Editor.row, Editor.selection, Editor.text, Editor.version, Field, Field.chars, Field.is_empty, Field.trim, Highlight, Hue, Ink, Kept, Kept.block_of_line, Kept.block_of_word, Kept.blocks_in, Kept.is_code, Kept.totals, Kept.view, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglets, Mark, Place, Range, Region, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shared, SoftStop, SoftStop.step, Typed, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
 | `large` | 0.56 | 62 | 110 | core/shared: Draw, Edit, Latest, Latest.cancel, Latest.edit, Latest.is_waiting, Latest.resolve, Latest.start, Latest.value, Move, Part, Row, Step, Ticket, Waiting, Waiting.clone, core::shared::fn; text: Edits, Edits.edited, Edits.lines, Edits.memory, Edits.replace, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Piece, Read, Read.bytes, Read.kind, Refused, Shape, Shape.budget, Windows, Windows.first_reads, Windows.held, text::windows::fn |
 | `link` | 0.60 | 18 | 30 | core/shared: Api, Attachment, Cmd, Kind |
 | `names` | 0.62 | 5 | 8 | core/shared: Item, Items, Told.asked, Told.complete, Told.size |
 | `side_chats` | 0.63 | 19 | 30 | core/shared: Choice, DiffView, Outgoing, Outgoing.question, core::shared::fn; text: text::session_ids::fn |
-| `editor` | 0.65 | 78 | 120 | core/root: core::ui::memo::fn; core/shared: At, At.instant, At.local, Latest, Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket, core::shared::fn; text: Annotation, DateFormat, DateKey, Dir, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.flush, Editor.keep_external, Editor.lines, Editor.logged_again, Editor.resume, Editor.row, Editor.selection, Editor.set_line, Editor.spare_wanted, Editor.take_spare, Editor.touched_since, Editor.trim_text_end, Editor.version, Editor.want_x, Kept, Kept.anchor_rows, Kept.annotate, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Live, Loglet, Mark, Range, Remade, Remade.from, Remade.number, Remade.to, Shared, SoftStop, SoftStop.step, text::boxtable::fn, text::code::fn, text::edit::fn |
+| `editor` | 0.64 | 78 | 121 | core/root: core::ui::memo::fn; core/shared: At, At.instant, At.local, LastDoc, Latest, Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket, core::shared::fn; text: Annotation, DateFormat, DateKey, Dir, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.external_next, Editor.flush, Editor.keep_external, Editor.lines, Editor.logged_again, Editor.resume, Editor.row, Editor.selected_text, Editor.selection, Editor.set_line, Editor.spare_wanted, Editor.take_spare, Editor.text, Editor.touched_since, Editor.trim_text_end, Editor.version, Editor.want_x, Kept, Kept.anchor_rows, Kept.annotate, Kept.comment, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Live, Loglet, Mark, Range, Remade, Remade.from, Remade.number, Remade.to, Shared, SoftStop, SoftStop.step, text::boxtable::fn, text::code::fn, text::edit::fn |
 | `background` | 0.67 | 12 | 18 | core/shared: LogFailure, Proc, core::shared::procs::fn, core::shared::session::fn |
 | `tabs` | 0.67 | 33 | 49 | core/shared: History, History.at, History.places, LastDoc, LastDoc.path, Latest, Latest.resolve, Latest.start, Latest.value, Latest.waiting, Saved, Saved.active, Saved.clock, Saved.docs, Saved.history, Saved.used, Ticket, Visit, core::shared::renamed::fn |
 | `lsp` | 0.68 | 43 | 63 | core/shared: Answer, CallItem, Choice, Cmd, Event, Kind, Language, Language.command, Latest, Latest.cancel, Latest.resolve, Latest.start, Latest.waiting, Limits, Listed, Shows, core::shared::lsp::entry::fn, core::shared::lsp::shows::fn |
@@ -404,21 +404,21 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::agent::lift` | 0.00 | 0 | 11 | core/agent: Agent, Cmd, InputOut, Out; core/board_link: Out; core/chat_input: EditOut, Out; core/shared: At; core/side_chats: Msg; core/transcript: Out |
 | `core::agent::start` | 0.00 | 0 | 1 | core/shared: Programs |
 | `core::agent::view` | 0.00 | 0 | 8 | core/root: ChatView, Msg, Out; core/shared: At; core/transcript: Msg, Out, Threads, core::transcript::fn |
-| `core::app` | 0.00 | 0 | 35 | core/agent: Agent; core/base_pick: BasePick; core/codenav: CodeNav; core/copies: Copies; core/docs: Docs; core/editor: Mode; core/help: KeyHelp; core/key_seq: KeySeq; core/leaving: Leaving; core/link_open: LinkOpen; core/look: Look; core/pointer: Pointer; core/rekey: Rekey; core/root: Config, Facts, Held, Overlay, Overlays, Own, StepWait, TabRun, Waits, Wakes; core/shared: At, Focus, State; core/side: SidePanels; core/sound: Sound; core/status: Status; core/syntax_ask: SyntaxAsk; core/tips: Tips; core/version: Update; core/watch_limit: WatchLimit; keys: Keymap; responsiveness: Responsiveness |
+| `core::app` | 0.00 | 0 | 34 | core/agent: Agent; core/base_pick: BasePick; core/codenav: CodeNav; core/copies: Copies; core/docs: Docs; core/help: KeyHelp; core/key_seq: KeySeq; core/leaving: Leaving; core/link_open: LinkOpen; core/look: Look; core/pointer: Pointer; core/rekey: Rekey; core/root: Config, Facts, Held, Overlay, Overlays, Own, StepWait, TabRun, Waits, Wakes; core/shared: At, Focus, State; core/side: SidePanels; core/sound: Sound; core/status: Status; core/syntax_ask: SyntaxAsk; core/tips: Tips; core/version: Update; core/watch_limit: WatchLimit; keys: Keymap; responsiveness: Responsiveness |
 | `core::app::after` | 0.00 | 0 | 19 | core/agent: Agent.agent_down, Agent.agent_starts, Agent.born, Agent.slot_state, Agent.threads; core/docs: Docs.writer; core/editor: Pass, Seen.last_edit, Writer.seen; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.state, Config.agent, core::app::fn, core::app::info::fn; core/shared: At.instant, Names.cli, State.session, core::shared::fn; core/transcript: Threads.get, core::transcript::lay::after::fn; keys: Keymap.key, Pane; text: Place, Row |
 | `core::app::app_config` | 0.00 | 0 | 3 | core/shared: AgentEnv, AgentEnv.profile, NotesRepo, Programs |
 | `core::app::at_keys` | 0.00 | 0 | 13 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.templates; core/root: App, App.cfg, App.docs, App.keys, Commands, Config.root, core::app::chat::inputs::fn, core::app::events::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn; core/shared: Attachment; keys: Keymap.get, Keymap.get_or_plain |
-| `core::app::attention` | 0.00 | 0 | 22 | core/agent: Agent.full_screen, Agent.pane_slot, Agent.sides, Agent.view, Agent.zendo_id, Msg; core/docs: Docs.writer; core/editor: Mode, Writer.mode; core/look: Look.open; core/root: App, App.agent, App.docs, App.look, App.now, App.sound, App.state, ChatView.shown, Commands, core::app::events::fn, core::app::files::fn, core::app::side_info::fn, core::app::sound::fn, core::app::terminal::fn, core::ui::cli::fn; core/shared: At.instant, State.session, core::shared::fn; core/side_chats: SideChats.get, SideChats.session_of, SideChats.shown; core/sound: Msg, Sound.blinks, Sound.focused, Sound.fork_since, Sound.forks, Sound.forks_since, Sound.since; core/terms_io: Msg |
+| `core::app::attention` | 0.00 | 0 | 20 | core/agent: Agent.full_screen, Agent.pane_slot, Agent.sides, Agent.view, Agent.zendo_id, Msg; core/docs: Docs.writing; core/look: Look.open; core/root: App, App.agent, App.docs, App.look, App.now, App.sound, App.state, ChatView.shown, Commands, core::app::events::fn, core::app::files::fn, core::app::side_info::fn, core::app::sound::fn, core::app::terminal::fn, core::ui::cli::fn; core/shared: At.instant, State.session, core::shared::fn; core/side_chats: SideChats.get, SideChats.session_of, SideChats.shown; core/sound: Msg, Sound.blinks, Sound.focused, Sound.fork_since, Sound.forks, Sound.forks_since, Sound.since; core/terms_io: Msg |
 | `core::app::background` | 0.00 | 0 | 19 | core/agent: Agent.slot_pid, Agent.threads, Msg; core/leaving: Leaving.pgids, Msg; core/root: App, App.agent, App.leaving, App.now, Commands, Sub, core::app::events::fn, core::app::leaving::fn, core::app::side_info::fn; core/shared: At.instant, Item, Items.command_before, core::shared::fn, core::shared::session::fn; core/transcript: Msg, Thread, Thread.items, Threads.get, Threads.values, core::transcript::thread::fn |
 | `core::app::base_pick` | 0.00 | 0 | 24 | core/base_pick: Label, Msg, Out; core/rekey: Msg; core/root: App, App.base_pick, App.cfg, App.held, App.keys, App.now, App.overlays, Ask, Cmd, Commands, Config.root, Overlay, Overlays.top, PasteInto, Pointed, Target, core::app::info::fn, core::app::input::focus::fn, core::app::library::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn; core/shared: At.instant, Focus; keys: Keymap.get; text: text::git_ref::fn |
 | `core::app::board` | 0.00 | 0 | 17 | core/agent: Agent.board_watch, Agent.has_board, Agent.slot_runs, Agent.threads, Msg, Out; core/board_link: Session; core/root: App, App.agent, App.cfg, App.now, Cmd, Commands, Config.offline, Sub, core::app::board_deliver::fn, core::app::cli::forks::fn, core::app::events::fn, core::app::side_info::fn; core/shared: At.local, SessionInfo, core::shared::fn; core/transcript: Threads.get |
 | `core::app::board_deliver` | 0.00 | 0 | 31 | core/agent: Agent.threads, Msg; core/docs: Docs.library_view; core/library: View.prompt_text; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Commands, Config.threads_key, core::app::attention::fn, core::app::board::fn, core::app::chat::asks::fn, core::app::chat::fn, core::app::events::fn, core::app::side_info::fn, core::app::sound::fn, core::app::work::names::fn; core/shared: Ask, At.instant, Item, Msg, Msg.from, Outgoing, Question, State.session, core::shared::board::deliver::fn, core::shared::fn, core::shared::session::message::fn; core/side_chats: core::side_chats::names::fn; core/sound: Msg; core/terms_io: Msg; core/transcript: Msg, Threads.get; text: text::session_ids::fn |
-| `core::app::branch` | 0.00 | 0 | 19 | core/agent: Agent.chip_files; core/docs: Docs.all_tabs, Docs.branch_at, Docs.library_view, Docs.tree_view, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass, Seen.mode, Seen.path, Writer.path, Writer.seen; core/library: View.current, View.peek; core/look: Look.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.look, App.state, Config.root, core::app::side_info::fn; core/shared: Focus, LastDoc, LastDoc.path, Other, State.recent, State.session, State.session_docs, State.tree, View.is_worktree, core::shared::fn; core/tree: View.view, View.worktree; text: text::worktree::fn |
-| `core::app::chat` | 0.00 | 0 | 47 | core/agent: Agent.full_screen, Agent.hold, Agent.sends_image, Agent.takes_images, Agent.threads, Agent.view, Msg; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Msg, Pass, Writer.editor, Writer.float, Writer.mode, Writer.path; core/library: View.absent; core/look: Msg; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.keys, App.state, App.tab_run, ChatView.shown, Commands, Config.agent, Config.agent_env, Config.offline, Config.root, Msg, Overlay, Panel, core::app::chat::asks::fn, core::app::chat::inputs::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::overlays::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn; core/shared: AgentEnv.vars, Attachment, Focus, Question, State.session, State.tree, core::shared::fn; core/terms_io: Msg; core/transcript: Threads.get; keys: Keymap.hint, Pane; text: Editor.dirty, text::zendo_dir::fn |
+| `core::app::branch` | 0.00 | 0 | 19 | core/agent: Agent.chip_files; core/docs: Docs.all_tabs, Docs.branch_at, Docs.edit_path, Docs.library_view, Docs.tree_view, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass, Seen.mode, Seen.path, Writer.seen; core/library: View.current, View.peek; core/look: Look.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.look, App.state, Config.root, core::app::side_info::fn; core/shared: Focus, LastDoc, LastDoc.path, Other, State.recent, State.session, State.session_docs, State.tree, View.is_worktree, core::shared::fn; core/tree: View.view, View.worktree; text: text::worktree::fn |
+| `core::app::chat` | 0.00 | 0 | 45 | core/agent: Agent.full_screen, Agent.hold, Agent.sends_image, Agent.takes_images, Agent.threads, Agent.view, Msg; core/docs: Docs.edit_dirty, Docs.edit_path, Docs.float_open, Docs.library_view, Docs.writing, Msg; core/editor: Mode, Msg, Pass; core/library: View.absent; core/look: Msg; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.keys, App.state, App.tab_run, ChatView.shown, Commands, Config.agent, Config.agent_env, Config.offline, Config.root, Msg, Overlay, Panel, core::app::chat::asks::fn, core::app::chat::inputs::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::overlays::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn; core/shared: AgentEnv.vars, Attachment, Focus, Question, State.session, State.tree, core::shared::fn; core/terms_io: Msg; core/transcript: Threads.get; keys: Keymap.hint, Pane; text: text::zendo_dir::fn |
 | `core::app::chat::asks` | 0.00 | 0 | 22 | core/agent: Msg; core/root: App, App.cfg, App.state, Commands, Config.offline, Config.threads_key, Msg, core::app::chat::fn, core::app::chat::inputs::fn, core::app::chat::prompt::fn, core::app::cli::fn, core::app::events::fn, core::app::forks::fn, core::app::fresh::fn, core::app::info::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn; core/shared: Attachment, Outgoing, Outgoing.fresh, Outgoing.text, Question, Question.doc, Question.shown, Question.text, Question.with_doc, State.session; core/side_chats: core::side_chats::names::fn; core/transcript: Msg |
 | `core::app::chat::inputs` | 0.00 | 0 | 21 | core/agent: Agent.chip_labels, InputOut, Msg, Out; core/chat_input: Msg; core/root: App, App.agent, App.held, App.now, Ask, Commands, Told, core::app::events::fn, core::app::held::fn, core::app::info::fn, core::app::side_info::fn, core::app::undo::fn, core::app::work::image_names::fn; core/shared: At.instant, Attachment, Chip, Question; text: DateKey |
 | `core::app::chat::prompt` | 0.00 | 0 | 19 | core/agent: Agent.threads; core/docs: Docs.library_view, Docs.rules_for, Docs.writer; core/editor: Mode, Pass, Seen.editor, Seen.mode, Writer.seen; core/library: View.current, View.open_missing, View.prompt_text, View.root; core/root: App, App.agent, App.docs, Commands, core::app::board::fn, core::app::chat::inputs::fn, core::app::fn, core::app::info::fn, core::app::side_info::fn, core::app::version::fn; core/transcript: Thread, Threads.get, core::transcript::thread::fn; text: Editor.lines, Editor.row |
-| `core::app::chat_keys` | 0.00 | 0 | 50 | core/agent: Agent.history_entry, Agent.input_empty, Agent.input_text, Agent.slot_runs, Agent.threads, InputOut, Msg, Out; core/chat_input: EditMsg, Msg; core/docs: Docs.writer, Msg; core/editor: Msg, Pass, Writer.say; core/root: App, App.agent, App.docs, App.focus, App.held, App.keys, App.machine, App.now, App.state, Ask, Cmd, Commands, Facts.dates, Msg, PasteInto, Then, core::app::at_keys::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::cli::forks::fn, core::app::cmd::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::forks::fn, core::app::forks::io::fn, core::app::fresh::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn; core/shared: At.instant, At.local, Focus, History.list, History.merge, History.push, Question, State.history, State.session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: Msg, Threads.get; keys: Keymap.get, keys::act::resolve::fn |
+| `core::app::chat_keys` | 0.00 | 0 | 49 | core/agent: Agent.history_entry, Agent.input_empty, Agent.input_text, Agent.slot_runs, Agent.threads, InputOut, Msg, Out; core/chat_input: EditMsg, Msg; core/docs: Docs.say_key, Msg; core/editor: Msg, Pass; core/root: App, App.agent, App.docs, App.focus, App.held, App.keys, App.machine, App.now, App.state, Ask, Cmd, Commands, Facts.dates, Msg, PasteInto, Then, core::app::at_keys::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::cli::forks::fn, core::app::cmd::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::forks::fn, core::app::forks::io::fn, core::app::fresh::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn; core/shared: At.instant, At.local, Focus, History.list, History.merge, History.push, Question, State.history, State.session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/transcript: Msg, Threads.get; keys: Keymap.get, keys::act::resolve::fn |
 | `core::app::chat_view::msg` | 0.00 | 0 | 3 | core/root: Refreeze; core/shared: At; text: Row |
 | `core::app::chat_view::transcript::places` | 0.00 | 0 | 1 | core/transcript: RowPlace |
 | `core::app::chip_keys` | 0.00 | 0 | 10 | core/agent: Msg; core/chat_input: ChipMove, Msg; core/root: App, App.keys, Commands, core::app::events::fn, core::app::info::fn, core::app::side_info::fn, core::ui::chip_view::fn; keys: Keymap.get |
@@ -427,91 +427,91 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::app::cli::codex_hooks` | 0.00 | 0 | 12 | core/agent: Msg; core/codex_trust: Msg, Out; core/root: App, App.machine, Cmd, Commands, Facts.codex, core::app::cli::forks::fn, core::app::events::fn, core::app::info::fn; core/terms_io: Msg; text: text::codex_hooks::fn |
 | `core::app::cli::codex_keys` | 0.00 | 0 | 10 | core/codex_trust: Answer, Msg; core/root: App, App.keys, Commands, Overlay, Pointed, Target, core::app::cli::codex_hooks::fn, core::app::syntax_question::fn; keys: Keymap.get |
 | `core::app::cli::forks` | 0.00 | 0 | 25 | core/agent: Agent.hold, Agent.running_fork, Agent.view, Agent.zendo_id, Msg, Out; core/root: App, App.agent, App.cfg, App.state, ChatView.shown, Commands, Config.root, Config.threads_key, core::app::chat::asks::fn, core::app::cli::fn, core::app::cmd::fn, core::app::events::fn, core::app::forks::fn, core::app::info::fn, core::app::side_chat::keys::fn, core::app::work::names::fn; core/shared: Command, Message, Names.cli, State.session, State.set_session, core::shared::fn; core/side_chats: core::side_chats::names::fn; core/terms_io: Msg; core/transcript: Msg, core::transcript::thread::fn; text: text::session_ids::fn |
-| `core::app::code_nav` | 0.00 | 0 | 45 | core/codenav: CodeNav.serves, CodeNav.waits, Msg; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Column.get, Geometry.text, Mode, Msg, Pass, Reader.scroll, Writer.editor, Writer.float, Writer.mode, Writer.path, Writer.reader; core/library: View.current, View.opening; core/link_open: NoLink; core/root: App, App.codenav, App.docs, App.focus, App.keys, App.now, App.overlays, Commands, Overlay, Overlays.has, Taken, Taken.asked, Taken.cancelled, WritePlan.shown, WriteRows.spans, core::app::code_nav::comments::fn, core::app::code_nav::hover::fn, core::app::code_nav::search::fn, core::app::codenav::fn, core::app::count::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::read::large::fn, core::app::write_large::fn; core/shared: At.instant, Kind, Place, Place.column, Place.line, Place.path, Spot; keys: Keymap.act, Keymap.get, Pane, keys::act::resolve::fn; text: Editor.col, Editor.lines, Editor.row, Editor.version, text::select::fn |
-| `core::app::code_nav::hover` | 0.00 | 0 | 41 | core/agent: Agent.full_screen; core/codenav: CodeNav.hover_due_at, CodeNav.view, Msg, View.hover; core/docs: Docs.library_view, Docs.writer; core/editor: Column.get, Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Pass, Reader.cursor, Reader.scroll, Writer.editor, Writer.reader; core/library: View.current, View.peek; core/root: App, App.agent, App.codenav, App.docs, App.focus, App.now, App.overlays, App.sound, Commands, Overlays.top, Pointed, Pointed.under, Taken.closed, Taken.locate, Taken.scrolled, Target, WritePlan.shown, WriteRows.spans, core::app::code_nav::fn, core::app::code_nav::hover::lay::fn, core::app::codenav::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::write_rows::fn, core::ui::code_hover::fn, core::ui::read_plan::fn; core/shared: At.instant, Focus, Here, Here.width, Name, Shown, Spot; core/sound: Sound.focused; keys: Pane; text: Editor.col, Editor.lines, Editor.row, Editor.version, Region, text::editor::fn, text::select::fn |
+| `core::app::code_nav` | 0.00 | 0 | 41 | core/codenav: CodeNav.serves, CodeNav.waits, Msg; core/docs: Docs.edit_cursor, Docs.edit_line, Docs.edit_path, Docs.edit_version, Docs.float_open, Docs.library_view, Docs.read_scroll, Docs.writing, Msg; core/editor: Column.get, Geometry.text, Msg, Pass; core/library: View.current, View.opening; core/link_open: NoLink; core/root: App, App.codenav, App.docs, App.focus, App.keys, App.now, App.overlays, Commands, Overlay, Overlays.has, Taken, Taken.asked, Taken.cancelled, WritePlan.shown, WriteRows.spans, core::app::code_nav::comments::fn, core::app::code_nav::hover::fn, core::app::code_nav::search::fn, core::app::codenav::fn, core::app::count::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::read::large::fn, core::app::write_large::fn; core/shared: At.instant, Kind, Place, Place.column, Place.line, Place.path, Spot; keys: Keymap.act, Keymap.get, Pane, keys::act::resolve::fn; text: text::select::fn |
+| `core::app::code_nav::hover` | 0.00 | 0 | 40 | core/agent: Agent.full_screen; core/codenav: CodeNav.hover_due_at, CodeNav.view, Msg, View.hover; core/docs: Docs.edit_cursor, Docs.edit_line, Docs.library_view, Docs.read_cursor, Docs.read_scroll, Docs.writer; core/editor: Column.get, Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Pass, Writer.editor; core/library: View.current, View.peek; core/root: App, App.agent, App.codenav, App.docs, App.focus, App.now, App.overlays, App.sound, Commands, Overlays.top, Pointed, Pointed.under, Taken.closed, Taken.locate, Taken.scrolled, Target, WritePlan.shown, WriteRows.spans, core::app::code_nav::fn, core::app::code_nav::hover::lay::fn, core::app::codenav::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::write_rows::fn, core::ui::code_hover::fn, core::ui::read_plan::fn; core/shared: At.instant, Focus, Here, Here.width, Name, Shown, Spot; core/sound: Sound.focused; keys: Pane; text: Editor.lines, Editor.version, Region, text::editor::fn, text::select::fn |
 | `core::app::code_nav::hover::lay` | 0.00 | 0 | 4 | text: Rendered.lines, Rendered.rows, Row, text::markdown::code::fn, text::markdown::fn |
-| `core::app::code_nav::occurrences` | 0.00 | 0 | 30 | core/agent: Agent.full_screen; core/codenav: CodeNav.occ_due_at, CodeNav.view, Msg, View.marks; core/docs: Docs.library_view, Docs.writer; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Mode, Pass, Reader.cursor, Writer.editor, Writer.mode, Writer.path, Writer.reader; core/library: View.current, View.peek; core/root: App, App.agent, App.codenav, App.docs, App.focus, App.now, App.overlays, Commands, Overlays.top, RowSpan, Taken.look, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::codenav::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::write_rows::fn, core::ui::read_plan::fn; core/shared: At, At.instant, Focus; text: Editor.col, Editor.lines, Editor.row, Editor.version |
+| `core::app::code_nav::occurrences` | 0.00 | 0 | 26 | core/agent: Agent.full_screen; core/codenav: CodeNav.occ_due_at, CodeNav.view, Msg, View.marks; core/docs: Docs.edit_cursor, Docs.edit_line, Docs.edit_path, Docs.edit_version, Docs.library_view, Docs.read_cursor, Docs.writing; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Pass; core/library: View.current, View.peek; core/root: App, App.agent, App.codenav, App.docs, App.focus, App.now, App.overlays, Commands, Overlays.top, RowSpan, Taken.look, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::codenav::fn, core::app::cursor_map::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::write_rows::fn, core::ui::read_plan::fn; core/shared: At, At.instant, Focus |
 | `core::app::code_nav::places` | 0.00 | 0 | 13 | core/codenav: Msg; core/root: App, App.overlays, Commands, Overlay, Overlays.has, core::app::code_nav::fn, core::app::code_nav::search::fn, core::app::codenav::fn, core::app::info::fn; core/shared: Answer, Kind, Place.clone, Symbol, Symbol.place |
 | `core::app::code_nav::search` | 0.00 | 0 | 21 | core/codenav: Msg; core/docs: Docs.find_view, Docs.library_view; core/find: View.tab; core/library: View.current; core/root: App, App.docs, App.focus, App.now, App.overlays, App.state, Commands, Overlay, Overlays.has, Taken.asked, core::app::code_nav::places::fn, core::app::codenav::fn, core::app::find::fn, core::app::info::fn, core::app::lsp::fn; core/shared: Answer, At.instant, Focus, Kind, Place, Place.text, State.session, Symbol |
 | `core::app::commands` | 0.00 | 0 | 1 | core/root: Cmd |
-| `core::app::conflict` | 0.00 | 0 | 26 | core/conflicts: Light, Msg, Side, View.explanation, View.words; core/docs: Docs.backup_holds, Docs.conflicts_view, Docs.moves_refused, Docs.texts_in_no_file, Docs.writer, Docs.writes, Msg; core/editor: Mode, Writer.mode; core/root: App, App.docs, App.keys, App.now, App.quit, App.status, Commands, Pointed, Target, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::write_large::fn, core::ui::conflict::fn; core/shared: Api, At.instant, FileOp, Names.agent; core/status: Msg; core/writes: Msg, View.again, Writes.stopped_for, Writes.unsaved, Writes.view; keys: Keymap.get |
-| `core::app::count` | 0.00 | 0 | 18 | core/agent: Agent.threads; core/docs: Docs.find_view, Docs.writer; core/editor: Mode, Writer.mode; core/find: View.searching, View.walking; core/root: App, App.agent, App.docs, App.now, App.responsiveness, Cmd, Commands, Commands.root, SafeCmd; core/shared: At.instant, At.local, Trigger, core::shared::fn; core/transcript: Threads.values; keys: Pane; responsiveness: Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Region |
-| `core::app::cursor_map` | 0.00 | 0 | 19 | core/docs: Docs.writer, Msg; core/editor: Flags, Geometry.code, Geometry.note, Geometry.rows, Geometry.text, LineRows, Msg, Pass, Reader.cursor, Texts, Writer.editor, Writer.reader; core/root: App, App.docs, Commands, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn; text: Editor.col, Editor.lines, Editor.row, text::align::fn |
+| `core::app::conflict` | 0.00 | 0 | 24 | core/conflicts: Light, Msg, Side, View.explanation, View.words; core/docs: Docs.backup_holds, Docs.conflicts_view, Docs.moves_refused, Docs.texts_in_no_file, Docs.writes, Docs.writing, Msg; core/root: App, App.docs, App.keys, App.now, App.quit, App.status, Commands, Pointed, Target, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::write_large::fn, core::ui::conflict::fn; core/shared: Api, At.instant, FileOp, Names.agent; core/status: Msg; core/writes: Msg, View.again, Writes.stopped_for, Writes.unsaved, Writes.view; keys: Keymap.get |
+| `core::app::count` | 0.00 | 0 | 16 | core/agent: Agent.threads; core/docs: Docs.find_view, Docs.writing; core/find: View.searching, View.walking; core/root: App, App.agent, App.docs, App.now, App.responsiveness, Cmd, Commands, Commands.root, SafeCmd; core/shared: At.instant, At.local, Trigger, core::shared::fn; core/transcript: Threads.values; keys: Pane; responsiveness: Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Region |
+| `core::app::cursor_map` | 0.00 | 0 | 16 | core/docs: Docs.edit_cursor, Docs.edit_lines, Docs.read_cursor, Msg; core/editor: Flags, Geometry.code, Geometry.note, Geometry.rows, Geometry.text, LineRows, Msg, Pass, Texts; core/root: App, App.docs, Commands, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn; text: text::align::fn |
 | `core::app::date_keys` | 0.00 | 0 | 12 | core/docs: Msg, Out; core/editor: Msg, Out; core/root: App, App.keys, Commands, core::app::chat::inputs::fn, core::app::docs_calls::fn, core::app::files_apply::fn; keys: Keymap.get, Pane; text: DateKey |
-| `core::app::decor_ask` | 0.00 | 0 | 21 | core/agent: Agent.threads, Agent.view; core/docs: Docs.find_view, Docs.writer; core/editor: Mode, Pass, Reader.scroll, Seen.document, Seen.mode, Seen.reader, Seen.written_document, Writer.float, Writer.seen; core/find: View.preview; core/root: App, App.agent, App.docs, App.focus, App.now, App.screen, Base, ChatView.rows, ChatView.shown, ChatView.start_rows, ChatView.tail, ChatView.transcript, Cmd, Commands, ScreenLayout.base, Shown.asks, Shown.drawn, Shown.len, Transcript.on, core::app::info::fn, core::ui::screen::fn; core/shared: Focus; text: Highlight, text::decor::fn |
-| `core::app::delta` | 0.00 | 0 | 23 | core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Mode, Pass, Seen.editor, Seen.mode, Seen.path, Writer.mode, Writer.seen; core/library: View.current; core/root: App, App.docs, App.focus, App.now, Commands, DeltaPlan.inner, ScreenLayout.pane, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::work::fn, core::app::work::recap::fn, core::ui::delta_pane::fn, core::ui::memo::fn, core::ui::screen::fn; core/shared: Focus; core/work: Msg; text: DiffAsk, Editor.version |
+| `core::app::decor_ask` | 0.00 | 0 | 21 | core/agent: Agent.threads, Agent.view; core/docs: Docs.find_view, Docs.float_open, Docs.writer; core/editor: Mode, Pass, Reader.scroll, Seen.document, Seen.mode, Seen.reader, Seen.written_document, Writer.seen; core/find: View.preview; core/root: App, App.agent, App.docs, App.focus, App.now, App.screen, Base, ChatView.rows, ChatView.shown, ChatView.start_rows, ChatView.tail, ChatView.transcript, Cmd, Commands, ScreenLayout.base, Shown.asks, Shown.drawn, Shown.len, Transcript.on, core::app::info::fn, core::ui::screen::fn; core/shared: Focus; text: Highlight, text::decor::fn |
+| `core::app::delta` | 0.00 | 0 | 23 | core/docs: Docs.library_view, Docs.writer, Docs.writing, Msg; core/editor: Mode, Pass, Seen.editor, Seen.mode, Seen.path, Writer.seen; core/library: View.current; core/root: App, App.docs, App.focus, App.now, Commands, DeltaPlan.inner, ScreenLayout.pane, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::work::fn, core::app::work::recap::fn, core::ui::delta_pane::fn, core::ui::memo::fn, core::ui::screen::fn; core/shared: Focus; core/work: Msg; text: DiffAsk, Editor.version |
 | `core::app::docs_calls` | 0.00 | 0 | 6 | core/docs: Cmd, Msg, Out; core/root: App, App.docs, App.now, Commands, core::app::files_apply::fn |
-| `core::app::events` | 0.00 | 0 | 34 | core/agent: Agent.threads, Heard, Msg, Out, core::agent::fn; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Msg, Writer.say; core/hold: Msg; core/jobs: Msg; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Commands.link, Commands.terms, Config.threads_key, SafeCmd, Task, core::app::chat_keys::fn, core::app::cmd::fn, core::app::events::said::fn, core::app::files_apply::fn, core::app::forks::fn, core::app::hold::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: Event, Item, State.session, State.set_session; core/side_chats: core::side_chats::names::fn; core/transcript: Msg, Threads.get |
+| `core::app::events` | 0.00 | 0 | 33 | core/agent: Agent.threads, Heard, Msg, Out, core::agent::fn; core/chat_input: Msg; core/docs: Docs.say_key, Msg; core/editor: Msg; core/hold: Msg; core/jobs: Msg; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Commands.link, Commands.terms, Config.threads_key, SafeCmd, Task, core::app::chat_keys::fn, core::app::cmd::fn, core::app::events::said::fn, core::app::files_apply::fn, core::app::forks::fn, core::app::hold::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: Event, Item, State.session, State.set_session; core/side_chats: core::side_chats::names::fn; core/transcript: Msg, Threads.get |
 | `core::app::events::said` | 0.00 | 0 | 38 | core/agent: Msg, Out; core/hold: core::hold::fn; core/jobs: Out; core/root: App, App.cfg, App.state, Cmd, Commands, Commands.link, Commands.terms, Config.threads_key, Out, SafeCmd, Task, core::app::at_keys::fn, core::app::attention::fn, core::app::board::fn, core::app::chat::asks::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::cli::fn, core::app::cli::forks::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::events::fn, core::app::files::fn, core::app::forks::fn, core::app::info::fn, core::app::new::fn, core::app::side_info::fn, core::app::steps::fn, core::app::terminal::fn, core::app::work::meta::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::work::review::fn, core::app::work::title::fn; core/shared: Names.fill, Outgoing, State.drafts, State.session, core::shared::fn |
-| `core::app::field_keys` | 0.00 | 0 | 34 | core/docs: Docs.tree_view, Docs.writer, FieldAt, FieldMsg, Msg, Out; core/editor: Mode, Msg, Writer.float, Writer.mode; core/root: App, App.docs, App.held, App.keys, App.now, Ask, Cmd, Commands, Overlay, Panel, PasteInto, Told, core::app::base_pick::fn, core::app::chat::inputs::fn, core::app::count::fn, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::find::fn, core::app::held::fn, core::app::info::fn, core::app::input::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::tree::fn, core::app::undo::fn; core/shared: At.instant; core/tree: View.filter; keys: Keymap.get, Pane; text: Typed |
-| `core::app::files` | 0.00 | 0 | 43 | core/agent: Msg; core/docs: Docs.last_look, Docs.library_view, Docs.writer, Msg, Out; core/editor: Mode, Msg, Out, Pass, Writer.float, Writer.mode, Writer.path; core/library: View.current, View.notes_dir; core/look: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.state, Commands, Config.root, Msg, core::app::branch::fn, core::app::chip_keys::tools::fn, core::app::conflict::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::steps::fn, core::app::undo::fn, core::app::version::fn, core::app::work::fn, core::app::work::meta::fn, core::app::write_large::fn, core::ui::read_plan::fn; core/shared: Focus, Look, Place, State.session, core::shared::fn; core/titles: core::titles::fn; text: text::note_names::fn |
+| `core::app::field_keys` | 0.00 | 0 | 32 | core/docs: Docs.float_open, Docs.tree_view, Docs.writing, FieldAt, FieldMsg, Msg, Out; core/editor: Msg; core/root: App, App.docs, App.held, App.keys, App.now, Ask, Cmd, Commands, Overlay, Panel, PasteInto, Told, core::app::base_pick::fn, core::app::chat::inputs::fn, core::app::count::fn, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::find::fn, core::app::held::fn, core::app::info::fn, core::app::input::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::tree::fn, core::app::undo::fn; core/shared: At.instant; core/tree: View.filter; keys: Keymap.get, Pane; text: Typed |
+| `core::app::files` | 0.00 | 0 | 42 | core/agent: Msg; core/docs: Docs.edit_path, Docs.float_open, Docs.last_look, Docs.library_view, Docs.writing, Msg, Out; core/editor: Mode, Msg, Out, Pass; core/library: View.current, View.notes_dir; core/look: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.state, Commands, Config.root, Msg, core::app::branch::fn, core::app::chip_keys::tools::fn, core::app::conflict::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::steps::fn, core::app::undo::fn, core::app::version::fn, core::app::work::fn, core::app::work::meta::fn, core::app::write_large::fn, core::ui::read_plan::fn; core/shared: Focus, Look, Place, State.session, core::shared::fn; core/titles: core::titles::fn; text: text::note_names::fn |
 | `core::app::files::news` | 0.00 | 0 | 41 | core/agent: Msg; core/docs: Msg, News, Out; core/hold: Msg; core/jobs: Msg; core/library: News; core/recaps: Msg; core/root: App, App.docs, App.now, App.overlays, App.quit, App.state, Commands, Overlay, Overlays.has, core::app::attention::fn, core::app::board::fn, core::app::branch::fn, core::app::chip_keys::tools::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::files_apply::moves::fn, core::app::find::fn, core::app::info::fn, core::app::library::fn, core::app::new::loaded::fn, core::app::read::large::fn, core::app::tips::fn, core::app::tree::fn, core::app::undo::fn, core::app::version::fn, core::app::wake::fn, core::app::work::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn; core/shared: AfterWrite, At.instant, Changed, Changed.absent, Changed.follow, Changed.git, Changed.notes, Changed.structure, Changed.worktree, State.tree; core/tips: Msg; core/writes: Msg, Out |
 | `core::app::files_apply` | 0.00 | 0 | 31 | core/docs: Cmd, Cmd.with_root, Docs.as_now, Docs.complete_folder, Docs.moves_under, Docs.prompt_waits, Docs.tree_moves_under, FieldAt, Msg, Out; core/editor: Out; core/root: App, App.cfg, App.docs, App.focus, App.keys, App.now, App.state, Cmd, Commands, Commands.files, Config.root, Own, SafeCmd, Task, core::app::cmd::fn, core::app::conflict::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::moves::fn, core::app::files_open::fn, core::app::find::fn, core::app::info::fn, core::app::library::fn, core::app::library_said::fn, core::app::new::loaded::fn, core::app::tree::fn, core::app::work::fn; core/shared: FileOp, Focus, Refusal, State.moves; keys: Keymap.get |
 | `core::app::files_apply::moves` | 0.00 | 0 | 25 | core/agent: Msg; core/docs: Docs.held_after, Docs.moves_into, Docs.moves_under, Docs.tree_moves_under, Follow, Msg; core/logs: Msg; core/root: App, App.cfg, App.docs, App.quit, App.state, Cmd, Commands, Config.root, SafeCmd, core::app::chip_keys::tools::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::events::fn, core::app::files_apply::fn, core::app::find::fn, core::app::info::fn, core::app::library::fn, core::app::tree::fn, core::app::version::fn; core/shared: FileOp, State.files, State.forget_note, State.move_note, State.recent; core/titles: Msg; core/transcript: Msg; core/writes: Msg |
-| `core::app::files_open` | 0.00 | 0 | 39 | core/agent: Msg; core/chat_input: Msg; core/docs: Cmd.see_from, Docs.library_view, Docs.writer, Msg; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Mode, Msg, Pass, TextPlace, Writer.float, Writer.mode; core/library: View.opening, View.place; core/root: App, App.docs, Cmd, Commands, Commands.files, Msg, ScreenLayout.main, ScreenLayout.note_area, core::app::chip_keys::fn, core::app::cursor_map::fn, core::app::delta::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::fit::model::fn, core::app::info::fn, core::app::library::fn, core::app::read::large::fn, core::app::side_info::fn, core::app::tree::fn, core::ui::layout::fn, core::ui::read::fn, core::ui::read_plan::fn, core::ui::screen::fn; core/shared: Place, StepOutput, StepOutput.lines, Visible, Wrap, core::shared::fn |
-| `core::app::find` | 0.00 | 0 | 58 | core/agent: Agent.full_screen, Msg; core/docs: Docs.find_view, Docs.is_there, Docs.library_view, Docs.tag_patterns, Docs.titles, Docs.writer, FieldAt, Msg, Out; core/editor: Mode, Msg, Pass, Writer.float, Writer.mode; core/find: Msg, Out, View.searching, View.walking; core/hold: Msg; core/library: View.current; core/look: Look.open, Msg; core/root: App, App.agent, App.cfg, App.docs, App.find_back, App.focus, App.keys, App.look, App.now, App.overlays, App.state, Cmd, Commands, Config.agent_env, Config.notes_dir, Config.root, Config.user_config, Msg, Overlay, Overlays.has, SafeCmd, Task, core::app::chat::asks::fn, core::app::chat::fn, core::app::cmd::fn, core::app::code_nav::search::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fn, core::app::info::fn, core::app::jumps::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::selection::fn, core::app::tree::fn, core::app::version::fn, core::ui::find::fn; core/shared: AgentEnv.sources, At.local, FindRules, Focus, Opened, Place, Settings, Settings.find, State.recent, State.session, Symbol, core::shared::renamed::fn; core/terms_io: Msg; keys: Keymap.get, keys::act::resolve::fn |
-| `core::app::fit` | 0.00 | 0 | 51 | core/agent: Msg; core/docs: Docs.writer, Msg; core/editor: Geometry, Mode, Msg, Pass, Reader.row, Reader.scroll, Seen.mode, Writer.document, Writer.float, Writer.mode, Writer.reader, Writer.seen; core/rekey: Msg; core/root: App, App.docs, App.focus, App.now, App.overlays, App.screen, App.side, App.sized, App.state, ChatPlaces.terminal, Commands, Frame.hits, Msg, Overlay, Overlays.top, ScreenLayout, ScreenLayout.editor_area, ScreenLayout.main, ScreenLayout.note_area, ScreenLayout.pane, ScreenLayout.panes, ScreenLayout.terminal_size, Target, WritePlan, WritePlan.col, WritePlan.shown, WritePlan.vrow, WriteRows.total, core::app::delta::fn, core::app::events::fn, core::app::files_open::fn, core::app::find::fn, core::app::fit::chat::fn, core::app::fit::model::fn, core::app::fit::place::fn, core::app::input::focus::fn, core::app::overlays::fn, core::app::read::large::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn, core::app::work::review::fn, core::ui::chat_plan::fn, core::ui::delta_pane::fn, core::ui::float::fn, core::ui::fn, core::ui::read_plan::fn, core::ui::screen::fn, core::ui::tree::fn, core::ui::write::fn; core/shared: At, Focus, State.tree; core/side: Msg; core/terms_io: Msg; text: Decor |
+| `core::app::files_open` | 0.00 | 0 | 37 | core/agent: Msg; core/chat_input: Msg; core/docs: Cmd.see_from, Docs.float_open, Docs.library_view, Docs.writing, Msg; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, TextPlace; core/library: View.opening, View.place; core/root: App, App.docs, Cmd, Commands, Commands.files, Msg, ScreenLayout.main, ScreenLayout.note_area, core::app::chip_keys::fn, core::app::cursor_map::fn, core::app::delta::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::fit::model::fn, core::app::info::fn, core::app::library::fn, core::app::read::large::fn, core::app::side_info::fn, core::app::tree::fn, core::ui::layout::fn, core::ui::read::fn, core::ui::read_plan::fn, core::ui::screen::fn; core/shared: Place, StepOutput, StepOutput.lines, Visible, Wrap, core::shared::fn |
+| `core::app::find` | 0.00 | 0 | 57 | core/agent: Agent.full_screen, Msg; core/docs: Docs.find_view, Docs.float_open, Docs.is_there, Docs.library_view, Docs.tag_patterns, Docs.titles, Docs.writing, FieldAt, Msg, Out; core/editor: Mode, Msg, Pass; core/find: Msg, Out, View.searching, View.walking; core/hold: Msg; core/library: View.current; core/look: Look.open, Msg; core/root: App, App.agent, App.cfg, App.docs, App.find_back, App.focus, App.keys, App.look, App.now, App.overlays, App.state, Cmd, Commands, Config.agent_env, Config.notes_dir, Config.root, Config.user_config, Msg, Overlay, Overlays.has, SafeCmd, Task, core::app::chat::asks::fn, core::app::chat::fn, core::app::cmd::fn, core::app::code_nav::search::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fn, core::app::info::fn, core::app::jumps::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::selection::fn, core::app::tree::fn, core::app::version::fn, core::ui::find::fn; core/shared: AgentEnv.sources, At.local, FindRules, Focus, Opened, Place, Settings, Settings.find, State.recent, State.session, Symbol, core::shared::renamed::fn; core/terms_io: Msg; keys: Keymap.get, keys::act::resolve::fn |
+| `core::app::fit` | 0.00 | 0 | 50 | core/agent: Msg; core/docs: Docs.float_open, Docs.read_cursor, Docs.read_last_row, Docs.read_scroll, Docs.writer, Docs.writing, Msg; core/editor: Geometry, Mode, Msg, Pass, Seen.mode, Writer.seen; core/rekey: Msg; core/root: App, App.docs, App.focus, App.now, App.overlays, App.screen, App.side, App.sized, App.state, ChatPlaces.terminal, Commands, Frame.hits, Msg, Overlay, Overlays.top, ScreenLayout, ScreenLayout.editor_area, ScreenLayout.main, ScreenLayout.note_area, ScreenLayout.pane, ScreenLayout.panes, ScreenLayout.terminal_size, Target, WritePlan, WritePlan.col, WritePlan.shown, WritePlan.vrow, WriteRows.total, core::app::delta::fn, core::app::events::fn, core::app::files_open::fn, core::app::find::fn, core::app::fit::chat::fn, core::app::fit::model::fn, core::app::fit::place::fn, core::app::input::focus::fn, core::app::overlays::fn, core::app::read::large::fn, core::app::rekey::fn, core::app::tree::fn, core::app::work::fn, core::app::work::review::fn, core::ui::chat_plan::fn, core::ui::delta_pane::fn, core::ui::float::fn, core::ui::fn, core::ui::read_plan::fn, core::ui::screen::fn, core::ui::tree::fn, core::ui::write::fn; core/shared: At, Focus, State.tree; core/side: Msg; core/terms_io: Msg; text: Decor |
 | `core::app::fit::model` | 0.00 | 0 | 26 | core/docs: Docs.library_view, Docs.text_of, Docs.writer, Msg; core/editor: Body, Change, Geometry, Msg, Pass, Reader.anchor, Reader.row, Reader.scroll, Seen, Seen.document, Seen.editor, Seen.path, Seen.reader, Seen.written_document, Writer.held, Writer.seen; core/library: View.current, View.peek; core/root: App, App.docs, App.machine, App.sized, Commands, Facts.plain_past, WritePlan.col, WritePlan.shown, WritePlan.vrow, WriteRows.head, core::app::files_apply::fn, core::app::fit::fn, core::app::fit::place::fn, core::app::info::fn, core::ui::read_plan::fn, core::ui::write::fn; text: Editor.row, Mark, text::windows::fn |
 | `core::app::fit::place` | 0.00 | 0 | 17 | core/docs: Docs.writer, Msg; core/editor: Column.get, Geometry, Geometry.code, Geometry.head, Geometry.kept, Geometry.key, Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, Reader.anchor, Reader.at, Reader.cursor, Reader.row, Reader.scroll, Seen.document, Seen.reader, TextPlace, TextPlace.anchor, TextPlace.cursor, TextPlace.in_head, TextPlace.lead, Writer.seen; core/root: App, App.docs, Commands, core::app::cursor_map::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn |
-| `core::app::float` | 0.00 | 0 | 21 | core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Writer.float, Writer.mode, Writer.path; core/root: App, App.cfg, App.docs, App.keys, Commands, Config.notes_off, core::app::count::fn, core::app::date_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::find::fn, core::app::input::fn, core::app::selection::copy::fn, core::app::steps::fn, core::app::work::title::fn, core::app::write::fn; keys: Keymap.get, Pane |
+| `core::app::float` | 0.00 | 0 | 19 | core/docs: Docs.edit_path, Docs.float_failed, Docs.float_open, Docs.writing, Msg; core/editor: Msg; core/root: App, App.cfg, App.docs, App.keys, Commands, Config.notes_off, core::app::count::fn, core::app::date_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::files_open::fn, core::app::find::fn, core::app::input::fn, core::app::selection::copy::fn, core::app::steps::fn, core::app::work::title::fn, core::app::write::fn; keys: Keymap.get, Pane |
 | `core::app::forks` | 0.00 | 0 | 35 | core/agent: Agent.cannot_fork, Agent.sides, Agent.slot_runs, Msg, Out; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.fork_waits, App.state, Commands, Config.threads_key, Then, WaitMsg, WaitOut, Waiting, core::app::chat::asks::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::cli::forks::fn, core::app::cmd::fn, core::app::events::fn, core::app::forks::io::fn, core::app::info::fn, core::app::questions::fn, core::app::side_chat::fn, core::app::side_chat::keys::fn, core::app::side_info::fn; core/shared: Ask, Item, Question, Question.shown, Question.text, State.fork_numbers, State.session, State.take_session, State.threads, core::shared::fn; core/side_chats: Msg, SideChats.of, SideChats.shown, core::side_chats::fn, core::side_chats::names::fn; core/transcript: Msg, core::transcript::thread::fn; text: text::session_ids::fn |
 | `core::app::fresh` | 0.00 | 0 | 13 | core/agent: Msg; core/root: App, App.cfg, App.state, Commands, Config.threads_key, core::app::chat::asks::fn, core::app::cmd::fn, core::app::events::fn, core::app::side_chat::keys::fn; core/shared: Outgoing, Outgoing.question, Outgoing.text, State.names, State.take_session, core::shared::fn; core/transcript: Msg, core::transcript::thread::fn |
 | `core::app::handoff` | 0.00 | 0 | 3 | core/shared: Command, Kind, Profile, Profile.cli, Profile.handoff, Profile.kind |
 | `core::app::held` | 0.00 | 0 | 7 | core/root: App, App.held, App.now, Ask, Commands, Commands.root, Held.waits, Told, core::app::step::fn; core/shared: At.instant |
 | `core::app::hold` | 0.00 | 0 | 14 | core/agent: Agent.hold, Msg; core/hold: Msg; core/root: App, App.agent, App.keys, App.now, Commands, core::app::cli::forks::fn, core::app::count::fn, core::app::events::fn, core::app::info::fn, core::app::undo::fn; core/shared: At.instant, Names.cli; keys: Keymap.get, Keymap.key, Pane |
-| `core::app::info` | 0.00 | 0 | 49 | core/agent: Agent.agent_name, Agent.agent_waits_since, Agent.sides, Agent.view, Msg; core/base_pick: BasePick, BasePick.armed; core/chat_input: Msg; core/docs: Docs.library_view, Docs.note_facts, Docs.note_index, Docs.words_for, Docs.worktree_of, Docs.writer; core/editor: Mode, Pass, Seen.float, Seen.mode, Seen.path, Writer.mode, Writer.seen; core/library: View.current, View.has_structure, View.has_structure_file, View.in_repo, View.notes_dir, View.open_missing, View.root, View.structure_error, View.sync_label; core/look: Look.open, Look.view, Shown.theme; core/root: App, App.agent, App.base_pick, App.cfg, App.docs, App.identity, App.look, App.now, App.red, App.side, App.sized, App.start_waits, App.state, App.status, App.width_default, ChatView.pinned, ChatView.shown, Commands, Config.agent, Config.agent_env, Config.notes_dir, Config.notes_repo, Config.programs, Config.root, ReadPlan.over_limit, ReadPlan.word_count, ReadPlan.word_limit, ScreenLayout.main, ScreenLayout.note_area, Theme, WritePlan.over_limit, WritePlan.word_count, WritePlan.word_limit, core::app::chat::asks::fn, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::fit::fn, core::app::fn, core::app::handoff::fn, core::app::new::fn, core::app::side_info::fn, core::app::tree::fn, core::app::version::fn, core::ui::read_plan::fn, core::ui::screen::fn, core::ui::theme::fn; core/shared: AgentEnv.agents_error, At.instant, Command, Facts, Names, Profile, Programs.handoff, State.code_column, State.column, State.session, core::shared::fn, core::shared::profile::fn; core/side: SidePanels; core/side_chats: SideChats.shown; core/status: Msg; core/transcript: core::transcript::thread::fn; text: text::code::fn |
-| `core::app::input` | 0.00 | 0 | 69 | core/agent: Agent.at_open, Agent.full_screen, Agent.hold, Agent.slash_open, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.delta_open, Docs.library_view, Docs.tree_view, Docs.writer; core/editor: Mode, Pass, Writer.float, Writer.mode; core/help: Msg; core/jobs: Msg; core/key_seq: KeySeq.follows, Msg, Seq; core/library: View.confirm, View.prompt; core/look: Look.open; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_help, App.key_seq, App.keys, App.look, App.overlays, App.state, App.tab_run, ChatView.shown, ChatView.transcript, Commands, Msg, Overlay, Overlays.has, Panel, Route, Transcript.on, core::app::at_keys::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::chat_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::conflict::fn, core::app::count::fn, core::app::date_keys::fn, core::app::delta::fn, core::app::events::fn, core::app::find::fn, core::app::float::fn, core::app::hold::fn, core::app::info::fn, core::app::input::overlay_keys::fn, core::app::modes::fn, core::app::mouse::fn, core::app::note_tabs::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::read::fn, core::app::selection::copy::fn, core::app::side_info::fn, core::app::sound::fn, core::app::tab::fn, core::app::terminal::fn, core::app::transcript_keys::fn, core::app::tree::fn, core::app::version::fn, core::app::write::fn, core::app::write_large::fn; core/shared: Focus, State.session, State.tree; core/sound: Msg; core/terms_io: Msg; core/tree: View.filter; keys: Key, Keymap.act, Keymap.get, Keymap.get_or_plain, Pane, keys::act::resolve::fn |
+| `core::app::info` | 0.00 | 0 | 49 | core/agent: Agent.agent_name, Agent.agent_waits_since, Agent.sides, Agent.view, Msg; core/base_pick: BasePick, BasePick.armed; core/chat_input: Msg; core/docs: Docs.library_view, Docs.note_facts, Docs.note_index, Docs.words_for, Docs.worktree_of, Docs.writer, Docs.writing; core/editor: Mode, Pass, Seen.float, Seen.mode, Seen.path, Writer.seen; core/library: View.current, View.has_structure, View.has_structure_file, View.in_repo, View.notes_dir, View.open_missing, View.root, View.structure_error, View.sync_label; core/look: Look.open, Look.view, Shown.theme; core/root: App, App.agent, App.base_pick, App.cfg, App.docs, App.identity, App.look, App.now, App.red, App.side, App.sized, App.start_waits, App.state, App.status, App.width_default, ChatView.pinned, ChatView.shown, Commands, Config.agent, Config.agent_env, Config.notes_dir, Config.notes_repo, Config.programs, Config.root, ReadPlan.over_limit, ReadPlan.word_count, ReadPlan.word_limit, ScreenLayout.main, ScreenLayout.note_area, Theme, WritePlan.over_limit, WritePlan.word_count, WritePlan.word_limit, core::app::chat::asks::fn, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::fit::fn, core::app::fn, core::app::handoff::fn, core::app::new::fn, core::app::side_info::fn, core::app::tree::fn, core::app::version::fn, core::ui::read_plan::fn, core::ui::screen::fn, core::ui::theme::fn; core/shared: AgentEnv.agents_error, At.instant, Command, Facts, Names, Profile, Programs.handoff, State.code_column, State.column, State.session, core::shared::fn, core::shared::profile::fn; core/side: SidePanels; core/side_chats: SideChats.shown; core/status: Msg; core/transcript: core::transcript::thread::fn; text: text::code::fn |
+| `core::app::input` | 0.00 | 0 | 67 | core/agent: Agent.at_open, Agent.full_screen, Agent.hold, Agent.slash_open, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.delta_open, Docs.float_open, Docs.library_view, Docs.tree_view, Docs.writing; core/editor: Pass; core/help: Msg; core/jobs: Msg; core/key_seq: KeySeq.follows, Msg, Seq; core/library: View.confirm, View.prompt; core/look: Look.open; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_help, App.key_seq, App.keys, App.look, App.overlays, App.state, App.tab_run, ChatView.shown, ChatView.transcript, Commands, Msg, Overlay, Overlays.has, Panel, Route, Transcript.on, core::app::at_keys::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::chat_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::conflict::fn, core::app::count::fn, core::app::date_keys::fn, core::app::delta::fn, core::app::events::fn, core::app::find::fn, core::app::float::fn, core::app::hold::fn, core::app::info::fn, core::app::input::overlay_keys::fn, core::app::modes::fn, core::app::mouse::fn, core::app::note_tabs::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::read::fn, core::app::selection::copy::fn, core::app::side_info::fn, core::app::sound::fn, core::app::tab::fn, core::app::terminal::fn, core::app::transcript_keys::fn, core::app::tree::fn, core::app::version::fn, core::app::write::fn, core::app::write_large::fn; core/shared: Focus, State.session, State.tree; core/sound: Msg; core/terms_io: Msg; core/tree: View.filter; keys: Key, Keymap.act, Keymap.get, Keymap.get_or_plain, Pane, keys::act::resolve::fn |
 | `core::app::input::focus` | 0.00 | 0 | 7 | core/agent: Msg; core/root: App, App.focus, Commands, Msg, core::app::events::fn, core::app::fit::fn; core/shared: Focus |
 | `core::app::input::overlay_keys` | 0.00 | 0 | 21 | core/root: App, App.keys, App.overlays, Commands, Overlay, Overlays.has, core::app::base_pick::fn, core::app::chip_keys::fn, core::app::cli::codex_keys::fn, core::app::conflict::fn, core::app::count::fn, core::app::files_apply::fn, core::app::find::fn, core::app::float::fn, core::app::input::fn, core::app::rekey::fn, core::app::sound::fn, core::app::tips::fn, core::app::undo::fn, core::app::watch_limit::fn, core::app::worktree::fn; keys: Keymap.act, Keymap.get, Pane |
 | `core::app::jobs` | 0.00 | 0 | 2 | core/meta: Meta; core/titles: TitleJob |
-| `core::app::jumps` | 0.00 | 0 | 23 | core/docs: Docs.is_there, Docs.library_view, Docs.writer; core/editor: Geometry.rows, Pass, Reader.at, Reader.col, Reader.row, Reader.scroll, Writer.float, Writer.reader; core/library: View.current; core/root: App, App.cfg, App.docs, App.focus, Commands, Config.root, Pointed, Target, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::note_tabs::fn, core::app::version::fn; core/shared: Focus, LastDoc, Place; core/tabs: Out, SessionMsg, Went.gone, Went.to |
+| `core::app::jumps` | 0.00 | 0 | 21 | core/docs: Docs.float_open, Docs.is_there, Docs.library_view, Docs.read_place; core/editor: Geometry.rows, Pass; core/library: View.current; core/root: App, App.cfg, App.docs, App.focus, Commands, Config.root, Pointed, Target, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::note_tabs::fn, core::app::version::fn; core/shared: Focus, LastDoc, Place; core/tabs: Out, SessionMsg, Went.gone, Went.to |
 | `core::app::leaving` | 0.00 | 0 | 11 | core/leaving: Msg, Out; core/root: App, App.leaving, App.now, App.quit, Cmd, Commands, core::app::background::fn, core::app::cli::fn, core::app::count::fn, core::app::info::fn, core::app::input::fn; core/shared: At.instant |
 | `core::app::library` | 0.00 | 0 | 18 | core/docs: Msg, Out; core/library: Msg, Out; core/root: App, App.cfg, Commands, Config.root, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn; core/shared: FileOp, Other, Place, Refusal, Ticket, Visible, Wrap; text: Shared |
 | `core::app::library_said` | 0.00 | 0 | 17 | core/library: Out; core/root: App, App.cfg, Cmd, Commands, Config.root, SafeCmd, core::app::files::fn, core::app::files::news::fn, core::app::files_apply::fn, core::app::files_apply::moves::fn, core::app::files_open::fn, core::app::info::fn, core::app::library::fn, core::app::note_tabs::fn, core::app::tree::fn, core::app::worktree::fn; core/shared: FileRequest |
-| `core::app::link_open` | 0.00 | 0 | 45 | core/agent: Agent.threads, Agent.view, Msg; core/docs: Docs.library_view, Docs.worktree_of, Docs.writer, Msg; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, Reader.cursor, Writer.document, Writer.editor, Writer.float, Writer.path, Writer.reader; core/library: View.current, View.notes_dir, View.opening; core/link_open: CodeLine, Msg, NoLink, Out; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.link_open, App.state, ChatView.rows, ChatView.transcript, Cmd, Commands, Config.root, Msg, SafeCmd, Shown.source_at, Shown.text, TabChange, Task, Transcript.cursor, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::note_tabs::fn, core::app::steps::fn, core::app::transcript_keys::fn, core::app::version::fn, core::ui::read_plan::fn; core/shared: Focus, Kind, State.session; keys: Pane; text: Editor.col, Editor.lines, Editor.row |
-| `core::app::lsp` | 0.00 | 0 | 22 | core/codenav: CodeNav, CodeNav.indexing, CodeNav.ready, CodeNav.server, CodeNav.subs, CodeNav.wake_at, CodeNav.wants_text, Msg; core/docs: Docs.library_view, Docs.worktree_of, Docs.writer; core/editor: Writer.held; core/library: View.current; core/root: App, App.cfg, App.codenav, App.docs, App.now, App.state, Commands, Config.agent_env, Config.root, Sub, Taken.asked, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::codenav::fn, core::app::new::loaded::fn; core/shared: AgentEnv.off, AgentEnv.untrusted, At.instant, Settings, Settings.lsp, Shows, State.session, core::shared::lsp::entry::fn |
-| `core::app::mouse` | 0.00 | 0 | 47 | core/agent: Agent.full_screen, Agent.hold, Agent.pane_slot, Msg; core/docs: Docs.writer, Msg; core/editor: Column.get, Geometry.text, Mode, Msg, Pass, Reader.scroll, Writer.float, Writer.mode, Writer.reader; core/jobs: Msg; core/key_seq: Msg; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_seq, App.keys, App.state, App.tab_run, Commands, Msg, Pointed, Pointed.kind, Pointed.mods, ScreenLayout.pane, ScreenLayout.panes, Target, core::app::cmd::fn, core::app::code_nav::hover::fn, core::app::delta::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::jumps::fn, core::app::mouse::clicks::fn, core::app::pointer::fn, core::app::read::fn, core::app::selection::fn, core::app::steps::fn, core::app::tasks::fn, core::app::terminal_mouse::fn, core::app::transcript_mouse::fn, core::app::tree::fn, core::app::work::fn, core::ui::screen::fn; core/shared: Focus, State.widths; core/terms_io: Msg; text: Region, Selection, text::select::fn |
+| `core::app::link_open` | 0.00 | 0 | 43 | core/agent: Agent.threads, Agent.view, Msg; core/docs: Docs.edit_cursor, Docs.edit_line, Docs.edit_path, Docs.float_open, Docs.library_view, Docs.read_cursor, Docs.worktree_of, Docs.writer, Msg; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, Writer.document; core/library: View.current, View.notes_dir, View.opening; core/link_open: CodeLine, Msg, NoLink, Out; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.link_open, App.state, ChatView.rows, ChatView.transcript, Cmd, Commands, Config.root, Msg, SafeCmd, Shown.source_at, Shown.text, TabChange, Task, Transcript.cursor, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::note_tabs::fn, core::app::steps::fn, core::app::transcript_keys::fn, core::app::version::fn, core::ui::read_plan::fn; core/shared: Focus, Kind, State.session; keys: Pane |
+| `core::app::lsp` | 0.00 | 0 | 21 | core/codenav: CodeNav, CodeNav.indexing, CodeNav.ready, CodeNav.server, CodeNav.subs, CodeNav.wake_at, CodeNav.wants_text, Msg; core/docs: Docs.held_text, Docs.held_version, Docs.library_view, Docs.worktree_of; core/library: View.current; core/root: App, App.cfg, App.codenav, App.docs, App.now, App.state, Commands, Config.agent_env, Config.root, Sub, Taken.asked, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::codenav::fn, core::app::new::loaded::fn; core/shared: AgentEnv.off, AgentEnv.untrusted, At.instant, Settings, Settings.lsp, Shows, State.session, core::shared::lsp::entry::fn |
+| `core::app::mouse` | 0.00 | 0 | 44 | core/agent: Agent.full_screen, Agent.hold, Agent.pane_slot, Msg; core/docs: Docs.float_open, Docs.read_scroll, Docs.writing, Msg; core/editor: Column.get, Geometry.text, Msg, Pass; core/jobs: Msg; core/key_seq: Msg; core/pointer: Msg; core/recaps: Msg; core/root: App, App.agent, App.docs, App.focus, App.key_seq, App.keys, App.state, App.tab_run, Commands, Msg, Pointed, Pointed.kind, Pointed.mods, ScreenLayout.pane, ScreenLayout.panes, Target, core::app::cmd::fn, core::app::code_nav::hover::fn, core::app::delta::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::jumps::fn, core::app::mouse::clicks::fn, core::app::pointer::fn, core::app::read::fn, core::app::selection::fn, core::app::steps::fn, core::app::tasks::fn, core::app::terminal_mouse::fn, core::app::transcript_mouse::fn, core::app::tree::fn, core::app::work::fn, core::ui::screen::fn; core/shared: Focus, State.widths; core/terms_io: Msg; text: Region, Selection, text::select::fn |
 | `core::app::mouse::buttons` | 0.00 | 0 | 21 | core/agent: Msg; core/leaving: Msg; core/root: App, Commands, Pointed, Target, core::app::chat::fn, core::app::count::fn, core::app::events::fn, core::app::find::fn, core::app::leaving::fn, core::app::side_chat::keys::fn, core::app::sound::fn, core::app::spec::fn, core::app::terminal::fn, core::app::upgrade::fn; core/shared: core::shared::fn; core/sound: Msg; core/terms_io: Msg; core/version: Msg; keys: Pane |
 | `core::app::mouse::clicks` | 0.00 | 0 | 35 | core/chat_input: ChipMove, Msg; core/look: Msg; core/pointer: Msg; core/root: App, App.focus, App.overlays, Commands, Msg, Overlay, Overlays.top, Pointed, Pointed.kind, Route, Target, core::app::base_pick::fn, core::app::chip_keys::fn, core::app::chip_keys::tools::fn, core::app::cli::codex_keys::fn, core::app::conflict::fn, core::app::count::fn, core::app::find::fn, core::app::float::fn, core::app::input::focus::fn, core::app::modes::fn, core::app::mouse::buttons::fn, core::app::mouse::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::rekey::fn, core::app::side_info::fn, core::app::sound::fn, core::app::tips::fn, core::app::tree::fn, core::app::undo::fn, core::app::watch_limit::fn; core/shared: Focus; keys: Pane |
-| `core::app::msg` | 0.00 | 0 | 28 | core/agent: Msg; core/base_pick: Msg; core/codenav: Msg; core/codex_trust: Msg; core/copies: Msg; core/docs: News; core/editor: Mode; core/leaving: Msg; core/link_open: News; core/look: Msg; core/pointer: Msg; core/rekey: Msg; core/root: Overlay, Own, PasteInto, Pointed, Saved, Setting, Why; core/shared: FileOp, Focus, Refusal; core/sound: Msg; core/status: Msg; core/syntax_ask: Msg; core/tips: Msg; core/version: Msg; core/watch_limit: Msg |
+| `core::app::msg` | 0.00 | 0 | 27 | core/agent: Msg; core/base_pick: Msg; core/codenav: Msg; core/codex_trust: Msg; core/copies: Msg; core/docs: News; core/leaving: Msg; core/link_open: News; core/look: Msg; core/pointer: Msg; core/rekey: Msg; core/root: Overlay, Own, PasteInto, Pointed, Saved, Setting, Why; core/shared: FileOp, Focus, Refusal; core/sound: Msg; core/status: Msg; core/syntax_ask: Msg; core/tips: Msg; core/version: Msg; core/watch_limit: Msg |
 | `core::app::new::loaded` | 0.00 | 0 | 23 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.library_view, Msg; core/library: View.current; core/logs: Msg; core/look: Msg; core/root: App, App.docs, App.focus, App.now, App.start_waits, App.state, Commands, Saved, Saved.logs, Saved.state, core::app::events::fn, core::app::files::fn, core::app::find::fn, core::app::forks::fn, core::app::info::fn, core::app::library::fn, core::app::modes::fn, core::app::new::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::tree::fn; core/shared: Focus, State.drafts, State.moves, State.theme, State.tree, State.tree_all, State.tree_view |
 | `core::app::note_tabs::colors` | 0.00 | 0 | 24 | core/docs: Docs.all_tabs, Docs.as_is, Docs.head_moved, Docs.is_there, Docs.library_view, Docs.rule_stamps, Docs.tabs, Docs.tree_view, Msg, News, Out; core/editor: Pass; core/library: View.current; core/root: App, App.cfg, App.docs, App.state, Cmd, Commands, Config.root, SafeCmd, Task, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::lsp::fn, core::app::new::loaded::fn, core::app::note_tabs::fn, core::app::version::fn; core/shared: State.session; core/tabs: Files, Msg, SessionMsg, Whose; core/tree: View.walks |
 | `core::app::pointer` | 0.00 | 0 | 15 | core/agent: Msg; core/pointer: Msg, Out; core/root: App, App.now, App.pointer, Cmd, Commands, Msg, core::app::cmd::fn, core::app::events::fn, core::app::input::focus::fn, core::app::link_open::fn, core::app::mouse::fn, core::app::selection::fn, core::app::wake::fn; core/shared: At.instant |
-| `core::app::query` | 0.00 | 0 | 23 | core/agent: Agent; core/codenav: CodeNav; core/docs: Docs; core/editor: Mode; core/help: KeyHelp, KeyHelp.problems; core/leaving: Leaving, Leaving.ends; core/look: Look; core/pointer: Pointer; core/rekey: Rekey; core/root: App, App.agent, App.cfg, App.codenav, App.docs, App.focus, App.key_help, App.leaving, App.look, App.machine, App.now, App.overlays, App.pointer, App.quit, App.red, App.rekey, App.screen, App.sound, App.state, App.status, App.tab_run, App.tips, App.update, Config, Config.root, Facts, Overlay, Overlays, TabRun, core::app::conflict::fn; core/shared: At, Focus, State; core/sound: Sound; core/tips: Tips; core/version: Update, Update.view, View.upgrades |
+| `core::app::query` | 0.00 | 0 | 22 | core/agent: Agent; core/codenav: CodeNav; core/docs: Docs; core/help: KeyHelp, KeyHelp.problems; core/leaving: Leaving, Leaving.ends; core/look: Look; core/pointer: Pointer; core/rekey: Rekey; core/root: App, App.agent, App.cfg, App.codenav, App.docs, App.focus, App.key_help, App.leaving, App.look, App.machine, App.now, App.overlays, App.pointer, App.quit, App.red, App.rekey, App.screen, App.sound, App.state, App.status, App.tab_run, App.tips, App.update, Config, Config.root, Facts, Overlay, Overlays, TabRun, core::app::conflict::fn; core/shared: At, Focus, State; core/sound: Sound; core/tips: Tips; core/version: Update, Update.view, View.upgrades |
 | `core::app::questions` | 0.00 | 0 | 16 | core/agent: Agent.input_empty, Agent.threads, Msg; core/root: App, App.agent, App.keys, Commands, core::app::attention::fn, core::app::chat::inputs::fn, core::app::events::fn, core::app::info::fn, core::app::side_info::fn; core/shared: Ask, Item; core/transcript: Choice, Msg, Thread, Threads.get; keys: Keymap.get |
-| `core::app::read` | 0.00 | 0 | 52 | core/agent: Agent.view, Msg; core/docs: Docs.writer, Msg, Out; core/editor: Column.get, Geometry.head, Geometry.note, Msg, Out, Pass, Reader.anchor, Reader.cursor, Writer.reader, Writer.say; core/link_open: NoLink; core/look: Msg; core/pointer: Msg; core/root: App, App.agent, App.docs, App.state, ChatView.shown, Commands, Msg, core::app::chat::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::delta::fn, core::app::docs_calls::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::float::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::library::fn, core::app::link_open::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::read::large::fn, core::app::say::fn, core::app::selection::fn, core::app::spec::fn, core::app::steps::fn, core::app::upgrade::fn, core::app::version::fn, core::app::work::fn, core::app::work::recap::fn, core::app::work::review::fn; core/shared: Other, State.show_recap; core/version: Msg; keys: Pane |
-| `core::app::read::large` | 0.00 | 0 | 18 | core/docs: Docs.large_lines, Docs.large_open, Docs.large_shows, Docs.library_view, Docs.writer, Msg; core/editor: Mode, Pass, Writer.mode; core/large: Msg; core/library: View.peek, View.refused; core/root: App, App.docs, Commands, ScreenLayout.main, ScreenLayout.note_area, core::app::files_apply::fn, core::app::files_open::fn, core::app::info::fn, core::app::library::fn, core::app::work::fn, core::ui::read_plan::fn, core::ui::screen::fn; core/shared: Move |
-| `core::app::rekey` | 0.00 | 0 | 18 | core/editor: Mode; core/help: Msg; core/rekey: Cmd, Msg, Out; core/root: App, App.cfg, App.key_help, App.keys, App.now, App.overlays, App.rekey, Cmd, Commands, Config.agent_env, Msg, Overlay, Pointed, Target, core::app::fit::fn, core::app::info::fn; core/shared: AgentEnv.sources, At.instant, Focus |
-| `core::app::selection` | 0.00 | 0 | 40 | core/agent: Agent.pane_slot, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Geometry.note, Geometry.rows, Geometry.text, Mode, Msg, Pass, Reader.cursor, Reader.scroll, Reader.selected_text, Reader.selection, Reader.selection_rows, Reader.selection_text, Reader.table, Writer.editor, Writer.float, Writer.mode, Writer.path, Writer.reader; core/library: View.current; core/look: Look.open; core/pointer: Context, Msg; core/root: App, App.agent, App.docs, App.focus, App.look, App.now, ChatView.rows, ChatView.shown, ChatView.transcript, Commands, Msg, Pointed, Pointed.mods, Pointed.moved, ScreenCells, Transcript.selection, Transcript.text, core::app::chat::fn, core::app::chat::inputs::fn, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::count::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::pointer::fn, core::app::side_info::fn, core::app::work::fn, core::ui::read_plan::fn; core/shared: Focus; text: Editor.lines, Editor.row, Editor.selected_text, Editor.selection, Region, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, text::find_member::fn |
+| `core::app::read` | 0.00 | 0 | 50 | core/agent: Agent.view, Msg; core/docs: Docs.read_cursor, Docs.read_selects, Docs.say_key, Msg, Out; core/editor: Column.get, Geometry.head, Geometry.note, Msg, Out, Pass; core/link_open: NoLink; core/look: Msg; core/pointer: Msg; core/root: App, App.agent, App.docs, App.state, ChatView.shown, Commands, Msg, core::app::chat::fn, core::app::cmd::fn, core::app::conflict::fn, core::app::delta::fn, core::app::docs_calls::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::float::fn, core::app::info::fn, core::app::input::fn, core::app::jumps::fn, core::app::library::fn, core::app::link_open::fn, core::app::modes::fn, core::app::note_tabs::fn, core::app::pointer::fn, core::app::read::large::fn, core::app::say::fn, core::app::selection::fn, core::app::spec::fn, core::app::steps::fn, core::app::upgrade::fn, core::app::version::fn, core::app::work::fn, core::app::work::recap::fn, core::app::work::review::fn; core/shared: Other, State.show_recap; core/version: Msg; keys: Pane |
+| `core::app::read::large` | 0.00 | 0 | 16 | core/docs: Docs.large_lines, Docs.large_open, Docs.large_shows, Docs.library_view, Docs.writing, Msg; core/editor: Pass; core/large: Msg; core/library: View.peek, View.refused; core/root: App, App.docs, Commands, ScreenLayout.main, ScreenLayout.note_area, core::app::files_apply::fn, core::app::files_open::fn, core::app::info::fn, core::app::library::fn, core::app::work::fn, core::ui::read_plan::fn, core::ui::screen::fn; core/shared: Move |
+| `core::app::rekey` | 0.00 | 0 | 17 | core/help: Msg; core/rekey: Cmd, Msg, Out; core/root: App, App.cfg, App.key_help, App.keys, App.now, App.overlays, App.rekey, Cmd, Commands, Config.agent_env, Msg, Overlay, Pointed, Target, core::app::fit::fn, core::app::info::fn; core/shared: AgentEnv.sources, At.instant, Focus |
+| `core::app::selection` | 0.00 | 0 | 38 | core/agent: Agent.pane_slot, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.edit_cursor, Docs.edit_line, Docs.edit_path, Docs.edit_selected_text, Docs.edit_selection, Docs.float_open, Docs.library_view, Docs.read_cursor, Docs.read_scroll, Docs.read_selection, Docs.writer, Docs.writing, Msg; core/editor: Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, Reader.selected_text, Reader.selection_rows, Reader.selection_text, Reader.table, Writer.reader; core/library: View.current; core/look: Look.open; core/pointer: Context, Msg; core/root: App, App.agent, App.docs, App.focus, App.look, App.now, ChatView.rows, ChatView.shown, ChatView.transcript, Commands, Msg, Pointed, Pointed.mods, Pointed.moved, ScreenCells, Transcript.selection, Transcript.text, core::app::chat::fn, core::app::chat::inputs::fn, core::app::code_nav::comments::fn, core::app::code_nav::fn, core::app::count::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::pointer::fn, core::app::side_info::fn, core::app::work::fn, core::ui::read_plan::fn; core/shared: Focus; text: Region, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, text::find_member::fn |
 | `core::app::selection::copy` | 0.00 | 0 | 18 | core/copies: Msg, Out; core/docs: Msg, Out; core/editor: Msg, Out; core/pointer: Msg; core/root: App, App.copies, App.keys, Cmd, Commands, Commands.clip, core::app::chat::inputs::fn, core::app::count::fn, core::app::docs_calls::fn, core::app::files_apply::fn, core::app::info::fn, core::app::pointer::fn; keys: Keymap.get, Pane |
 | `core::app::side_chat` | 0.00 | 0 | 27 | core/agent: Agent.cannot_fork, Agent.sides, Agent.threads, Msg, Out; core/chat_input: Msg; core/root: App, App.agent, App.cfg, App.state, Commands, Config.threads_key, core::app::chat::asks::fn, core::app::chat::fn, core::app::chat::inputs::fn, core::app::events::fn, core::app::forks::fn, core::app::info::fn, core::app::side_chat::keys::fn, core::app::side_info::fn; core/shared: Item, Outgoing, Outgoing.question, Question, Question.shown, Question.text, State.session, core::shared::fn; core/side_chats: Msg, SideChats.of, SideChats.session_of, core::side_chats::fn, core::side_chats::names::fn; core/transcript: Msg, Threads.get, core::transcript::thread::fn |
 | `core::app::side_chat::keys` | 0.00 | 0 | 18 | core/agent: Agent.sides, Msg; core/root: App, App.agent, App.focus, Commands, Msg, Then, core::app::cli::forks::fn, core::app::events::fn, core::app::forks::fn, core::app::forks::io::fn, core::app::info::fn, core::app::side_chat::fn, core::app::side_info::fn; core/shared: Focus, Question, Question.shown, Question.text; core/side_chats: Msg, SideChats.of, SideChats.shown, core::side_chats::names::fn |
 | `core::app::side_info` | 0.00 | 0 | 8 | core/agent: Agent.sides; core/root: App, App.agent, App.state, core::app::work::names::fn; core/shared: State.session, core::shared::fn; core/side_chats: SideChats.forks, SideChats.get, SideChats.shown, core::side_chats::names::fn; core/transcript: core::transcript::thread::fn |
 | `core::app::sound` | 0.00 | 0 | 16 | core/root: App, App.cfg, App.keys, App.overlays, App.sound, Cmd, Commands, Commands.music, Config.agent_env, Msg, Overlay, Pointed, SafeCmd, Setting, Target, core::app::info::fn; core/shared: AgentEnv.sources; core/sound: Msg, Out; keys: Keymap.get, Pane |
-| `core::app::spec` | 0.00 | 0 | 29 | core/agent: Agent.chip_labels, Agent.input_blank, Agent.input_text, Agent.slot_runs, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer; core/editor: Pass, Writer.float, Writer.path; core/library: View.current, View.notes_dir; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.state, ChatView.shown, Commands, Config.offline, Config.threads_key, core::app::chat::asks::fn, core::app::chat::fn, core::app::cli::fn, core::app::events::fn, core::app::files::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::version::fn; core/shared: State.session, core::shared::fn; core/terms_io: Msg; core/titles: Msg; core/transcript: Threads.get, core::transcript::thread::fn; keys: Keymap.key, Pane |
+| `core::app::spec` | 0.00 | 0 | 28 | core/agent: Agent.chip_labels, Agent.input_blank, Agent.input_text, Agent.slot_runs, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.edit_path, Docs.float_open, Docs.library_view; core/editor: Pass; core/library: View.current, View.notes_dir; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.state, ChatView.shown, Commands, Config.offline, Config.threads_key, core::app::chat::asks::fn, core::app::chat::fn, core::app::cli::fn, core::app::events::fn, core::app::files::fn, core::app::float::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::version::fn; core/shared: State.session, core::shared::fn; core/terms_io: Msg; core/titles: Msg; core/transcript: Threads.get, core::transcript::thread::fn; keys: Keymap.key, Pane |
 | `core::app::step` | 0.00 | 0 | 61 | core/agent: Msg; core/docs: Msg, News; core/editor: Pass; core/link_open: Msg; core/root: App, App.held, App.keys, App.now, App.overlays, App.screen, App.side, App.sized, App.status, App.unfit, App.write_failed, Ask, Cmd, Commands, Msg, Own, Setting, Told, Why, core::app::at_keys::fn, core::app::attention::fn, core::app::base_pick::fn, core::app::cli::codex_hooks::fn, core::app::cli::fn, core::app::code_nav::hover::fn, core::app::codenav::fn, core::app::count::fn, core::app::decor_ask::fn, core::app::delta::fn, core::app::events::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files::news::fn, core::app::files_apply::fn, core::app::fit::chat::fn, core::app::fit::fn, core::app::info::fn, core::app::leaving::fn, core::app::library::fn, core::app::link_open::fn, core::app::lsp::fn, core::app::modes::fn, core::app::new::loaded::fn, core::app::note_tabs::colors::fn, core::app::note_tabs::fn, core::app::overlays::fn, core::app::pointer::fn, core::app::rekey::fn, core::app::selection::copy::fn, core::app::sound::fn, core::app::steps::fn, core::app::syntax_question::fn, core::app::tips::fn, core::app::tree::fn, core::app::undo::fn, core::app::upgrade::fn, core::app::version::fn, core::app::wake::fn, core::app::watch_limit::fn, core::app::work::fn, core::app::write_large::fn, core::ui::screen::fn; core/shared: At, At.instant; core/side: Msg; keys: Keymap.legacy |
 | `core::app::syntax_question` | 0.00 | 0 | 25 | core/agent: Agent.view; core/editor: Pass; core/root: App, App.agent, App.cfg, App.keys, App.now, App.overlays, App.syntaxes, ChatView.shown, Cmd, Commands, Config.agent_env, Config.offline, Config.root, Config.user_config, Overlay, Overlays.has, Pointed, Setting, Target, core::app::chat::asks::fn, core::app::chat::fn, core::app::info::fn, core::app::overlays::fn; core/shared: AgentEnv.sources, At.instant, Question, Settings, Settings.declined; core/syntax_ask: Msg, Out, Shown.question, SyntaxAsk.due, SyntaxAsk.view; keys: Keymap.get |
 | `core::app::tab` | 0.00 | 0 | 11 | core/agent: Msg; core/root: App, App.focus, App.now, App.tab_run, Commands, Msg, TabRun.from_transcript, core::app::events::fn, core::app::input::focus::fn; core/shared: At.instant, Focus; keys: Pane |
 | `core::app::task` | 0.00 | 0 | 1 | core/shared: Part |
-| `core::app::tasks` | 0.00 | 0 | 21 | core/docs: Docs.writer, Msg; core/editor: Column.get, Geometry.rows, Geometry.text, Mode, Msg, Pass, Reader.scroll, Writer.editor, Writer.mode, Writer.reader; core/root: App, App.docs, Commands, WritePlan.shown, WriteRows.spans, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn; text: Editor.lines, Editor.row, text::markdown::blocks::fn, text::select::fn |
-| `core::app::terminal` | 0.00 | 0 | 34 | core/agent: Agent.full_screen, Agent.pane_slot, Agent.result_text, Agent.terminal_results, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Mode, Msg, Pass, Seen.float, Writer.float, Writer.mode, Writer.seen; core/look: Look.open, Msg; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.keys, App.look, ChatView.rows, ChatView.shown, ChatView.transcript, Commands, Config.offline, Config.root, Msg, Transcript.block, Transcript.on, core::app::chat::inputs::fn, core::app::count::fn, core::app::events::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::modes::fn, core::app::side_info::fn, core::ui::cli::fn; core/shared: Focus, core::shared::fn, core::shared::session::fn; core/terms_io: Msg; keys: Keymap.get, Pane; text: text::terminal::fn |
+| `core::app::tasks` | 0.00 | 0 | 17 | core/docs: Docs.edit_cursor, Docs.edit_line, Docs.read_scroll, Docs.writing, Msg; core/editor: Column.get, Geometry.rows, Geometry.text, Msg, Pass; core/root: App, App.docs, Commands, WritePlan.shown, WriteRows.spans, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::ui::read_plan::fn; text: text::markdown::blocks::fn, text::select::fn |
+| `core::app::terminal` | 0.00 | 0 | 34 | core/agent: Agent.full_screen, Agent.pane_slot, Agent.result_text, Agent.terminal_results, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.float_open, Docs.writer, Docs.writing, Msg; core/editor: Mode, Msg, Pass, Seen.float, Writer.seen; core/look: Look.open, Msg; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.keys, App.look, ChatView.rows, ChatView.shown, ChatView.transcript, Commands, Config.offline, Config.root, Msg, Transcript.block, Transcript.on, core::app::chat::inputs::fn, core::app::count::fn, core::app::events::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::modes::fn, core::app::side_info::fn, core::ui::cli::fn; core/shared: Focus, core::shared::fn, core::shared::session::fn; core/terms_io: Msg; keys: Keymap.get, Pane; text: text::terminal::fn |
 | `core::app::terminal_mouse` | 0.00 | 0 | 16 | core/agent: Agent.full_screen, Msg, Out; core/look: Look.open; core/pointer: Msg; core/root: App, App.agent, App.focus, App.look, Commands, Pointed, Pointed.kind, Pointed.mods, Pointed.moved, Under, core::app::events::fn, core::app::pointer::fn, core::app::selection::fn; core/shared: Focus; core/terms_io: Msg; text: Region, Selection |
 | `core::app::tips` | 0.00 | 0 | 13 | core/root: App, App.cfg, App.keys, App.overlays, App.tips, Cmd, Commands, Config.agent_env, Overlay, Overlays.has, Pointed, Setting, Target; core/shared: AgentEnv.sources; core/tips: Msg, Out; keys: Keymap.get |
 | `core::app::transcript_keys` | 0.00 | 0 | 18 | core/agent: Msg, Out; core/chat_input: Msg; core/link_open: NoLink; core/root: App, App.now, Commands, Msg, Out, Refreeze, core::app::chat::inputs::fn, core::app::events::fn, core::app::events::said::fn, core::app::fit::fn, core::app::info::fn, core::app::link_open::fn, core::app::selection::fn, core::app::steps::fn; core/shared: At.instant |
 | `core::app::transcript_mouse` | 0.00 | 0 | 11 | core/agent: Agent.view, Msg; core/pointer: Msg; core/root: App, App.agent, ChatView.transcript, Commands, Msg, Transcript.cursor, core::app::events::fn, core::app::pointer::fn, core::ui::chat_plan::fn |
-| `core::app::undo` | 0.00 | 0 | 27 | core/chat_input: Msg; core/docs: Docs.writer, Msg, Out; core/editor: Msg, Out, Writer.editor, Writer.path; core/leaving: Msg; core/root: App, App.docs, App.keys, Commands, Pointed, Target, core::app::chat::fn, core::app::chat::inputs::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::leaving::fn, core::app::mouse::fn; core/shared: AfterWrite; core/writes: Msg, Out; keys: Keymap.get, Keymap.key, Pane; text: Editor.external_next |
+| `core::app::undo` | 0.00 | 0 | 25 | core/chat_input: Msg; core/docs: Docs.edit_path, Docs.undoes_external, Msg, Out; core/editor: Msg, Out; core/leaving: Msg; core/root: App, App.docs, App.keys, Commands, Pointed, Target, core::app::chat::fn, core::app::chat::inputs::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::info::fn, core::app::input::fn, core::app::leaving::fn, core::app::mouse::fn; core/shared: AfterWrite; core/writes: Msg, Out; keys: Keymap.get, Keymap.key, Pane |
 | `core::app::upgrade` | 0.00 | 0 | 6 | core/root: App, App.update, Commands, core::app::conflict::fn, core::app::info::fn; core/version: Msg, Out |
-| `core::app::version` | 0.00 | 0 | 26 | core/docs: Docs.all_tabs, Docs.as_is, Docs.body_of, Docs.chosen_document, Docs.follows, Docs.free_path, Docs.has_log, Docs.is_there, Docs.library_view, Docs.moves_from, Docs.shows, Docs.worktree_of, Docs.writer; core/editor: Mode, Reader.at, Reader.col, Reader.row, Reader.scroll, Writer.mode, Writer.reader; core/library: View.current, View.notes_dir, View.open_missing, View.peek, View.peek_ends; core/root: App, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Config.root, Config.threads_key, Why, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::note_tabs::fn; core/shared: At.today, LastDoc, Other, Place, Source, State.files, State.recent, State.session, State.session_docs, Ticket, core::shared::renamed::fn; text: text::paths::fn, text::worktree::fn |
+| `core::app::version` | 0.00 | 0 | 23 | core/docs: Docs.all_tabs, Docs.as_is, Docs.body_of, Docs.chosen_document, Docs.follows, Docs.free_path, Docs.has_log, Docs.is_there, Docs.library_view, Docs.moves_from, Docs.read_place, Docs.shows, Docs.worktree_of, Docs.writing; core/library: View.current, View.notes_dir, View.open_missing, View.peek, View.peek_ends; core/root: App, App.cfg, App.docs, App.now, App.state, Cmd, Commands, Config.root, Config.threads_key, Why, core::app::cmd::fn, core::app::files::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::note_tabs::fn; core/shared: At.today, LastDoc, Other, Place, Source, State.files, State.recent, State.session, State.session_docs, Ticket, core::shared::renamed::fn; text: text::paths::fn, text::worktree::fn |
 | `core::app::watch_limit` | 0.00 | 0 | 16 | core/agent: Agent.free_terminal, Msg; core/root: App, App.agent, App.keys, App.now, App.watch_limit, Commands, Pointed, Target, core::app::events::fn, core::app::info::fn; core/shared: At.instant; core/terms_io: Msg; core/watch_limit: Answer, Msg, Out, Shown.question, WatchLimit.view; keys: Keymap.get |
 | `core::app::work` | 0.00 | 0 | 46 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.base_name, Docs.body_of, Docs.delta_base_label, Docs.delta_base_text, Docs.find_view, Docs.library_view, Docs.visit_counts, Docs.writer, Msg; core/editor: Mode, Pass, Seen.mode, Seen.path, Writer.seen; core/find: View.preview; core/jobs: Msg; core/library: View.current; core/recaps: Msg; core/root: App, App.cfg, App.docs, App.focus, App.now, App.overlays, App.state, Cmd, Commands, Config.root, Overlay, Overlays.has, Overlays.over, SafeCmd, ScreenLayout.main, ScreenLayout.note_area, Task, core::app::chat::fn, core::app::cmd::fn, core::app::delta::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::library::fn, core::app::side_info::fn, core::app::tree::fn, core::app::work::recap::fn, core::ui::memo::fn, core::ui::read_plan::fn, core::ui::screen::fn; core/shared: At.local, FileState.edits, FileState.interactions, FileState.seen, FileState.visits, FileState.worked_at, Focus, Snapshot, State.file, State.files, State.show_recap, core::shared::fn; core/work: Msg, Out; text: DeltaText, text::fnv::fn, text::worktree::fn |
 | `core::app::work::image_names` | 0.00 | 0 | 5 | core/agent: Agent.agent_running, Agent.light_ready, Agent.naming_off, Agent.takes_images, Msg; core/root: App, App.agent, Commands, core::app::events::fn |
-| `core::app::work::meta` | 0.00 | 0 | 18 | core/agent: Msg; core/docs: Docs.body_of, Docs.library_view, Docs.writer; core/editor: Writer.path; core/jobs: Msg; core/library: View.current, View.notes_dir; core/meta: Meta, Msg, core::meta::fn; core/root: App, App.cfg, App.docs, App.now, Commands, Config.offline, Config.root, RecapJob, RecapJob.buf, RecapJob.failed, RecapJob.meta, RecapJob.rel, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: At.local, Cmd; text: text::fnv::fn |
+| `core::app::work::meta` | 0.00 | 0 | 17 | core/agent: Msg; core/docs: Docs.body_of, Docs.edit_path, Docs.library_view; core/jobs: Msg; core/library: View.current, View.notes_dir; core/meta: Meta, Msg, core::meta::fn; core/root: App, App.cfg, App.docs, App.now, Commands, Config.offline, Config.root, RecapJob, RecapJob.buf, RecapJob.failed, RecapJob.meta, RecapJob.rel, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: At.local, Cmd; text: text::fnv::fn |
 | `core::app::work::names` | 0.00 | 0 | 20 | core/agent: Agent.light_pending, Agent.light_ready, Agent.names, Agent.naming_off, Agent.threads, Msg; core/jobs: Msg; core/names: Msg, Names.next_at, Out, core::names::fn; core/root: App, App.agent, App.cfg, App.now, App.state, Commands, Config.threads_key, RecapJob, core::app::cmd::fn, core::app::events::fn, core::app::work::title::fn; core/shared: At.instant, State.names, State.session, State.set_session, core::shared::fn; core/transcript: Msg, Threads.get, core::transcript::thread::fn |
 | `core::app::work::recap` | 0.00 | 0 | 26 | core/agent: Agent.idle, Agent.recap_at, Agent.takes_job, Msg; core/docs: Docs.library_view, Docs.titles; core/jobs: Msg; core/library: View.current; core/meta: Msg; core/recaps: Msg; core/reviews: Msg; core/root: App, App.agent, App.cfg, App.docs, App.now, App.state, Commands, Config.offline, Config.root, RecapJob, RecapJob.buf, RecapJob.failed, RecapJob.name, RecapJob.title, core::app::chat::fn, core::app::cmd::fn, core::app::events::fn, core::app::info::fn, core::app::work::fn, core::app::work::names::fn, core::app::work::title::fn; core/shared: At.instant, At.local, Cmd, FileState.recap, Recap, RecapInput, RecapInput.commit, RecapInput.head, RecapInput.rel, RecapInput.text, State.file, State.files, State.show_recap; text: text::fnv::fn |
-| `core::app::work::review` | 0.00 | 0 | 24 | core/agent: Agent.jobs, Msg; core/docs: Docs.body_of, Docs.library_view, Docs.writer; core/editor: Mode, Pass, Writer.editor, Writer.mode; core/jobs: Jobs.reviews, Msg; core/library: View.current; core/reviews: Msg, Review, Reviews.shown; core/root: App, App.agent, App.cfg, App.docs, App.keys, Commands, Config.offline, Config.root, RecapJob, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: Cmd; keys: Keymap.key, Pane; text: Editor.dirty, text::fnv::fn |
-| `core::app::work::title` | 0.00 | 0 | 29 | core/agent: Agent.jobs, Agent.naming_off, Agent.title_asked, Agent.titles, Msg; core/docs: Docs.body_of, Docs.free_path, Docs.writer, Msg; core/editor: Msg, Writer.editor, Writer.float, Writer.path; core/jobs: Jobs.job, Msg; core/meta: core::meta::fn; core/root: App, App.agent, App.cfg, App.docs, App.now, Commands, Config.offline, RecapJob, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::files_apply::moves::fn, core::app::info::fn, core::app::version::fn; core/shared: At.local, At.today; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, Titles.live, Titles.waits, core::titles::fn; text: Editor.text, text::fnv::fn, text::note_names::fn |
+| `core::app::work::review` | 0.00 | 0 | 21 | core/agent: Agent.jobs, Msg; core/docs: Docs.body_of, Docs.edit_dirty, Docs.library_view, Docs.writing; core/editor: Pass; core/jobs: Jobs.reviews, Msg; core/library: View.current; core/reviews: Msg, Review, Reviews.shown; core/root: App, App.agent, App.cfg, App.docs, App.keys, Commands, Config.offline, Config.root, RecapJob, core::app::events::fn, core::app::files::fn, core::app::info::fn; core/shared: Cmd; keys: Keymap.key, Pane; text: text::fnv::fn |
+| `core::app::work::title` | 0.00 | 0 | 27 | core/agent: Agent.jobs, Agent.naming_off, Agent.title_asked, Agent.titles, Msg; core/docs: Docs.body_of, Docs.edit_path, Docs.edit_text, Docs.float_opened, Docs.free_path, Msg; core/editor: Msg; core/jobs: Jobs.job, Msg; core/meta: core::meta::fn; core/root: App, App.agent, App.cfg, App.docs, App.now, Commands, Config.offline, RecapJob, core::app::chat::fn, core::app::events::fn, core::app::files::fn, core::app::files_apply::fn, core::app::files_apply::moves::fn, core::app::info::fn, core::app::version::fn; core/shared: At.local, At.today; core/titles: Msg, Out, TitleJob, TitleJob.old, TitleJob.opened, Titles.live, Titles.waits, core::titles::fn; text: text::fnv::fn, text::note_names::fn |
 | `core::app::worktree` | 0.00 | 0 | 21 | core/agent: Agent.slot_state, Agent.takes_worktree_recap, Agent.threads, Msg; core/docs: Docs.confirm_text, Docs.recap_next, Docs.tree_view; core/jobs: Msg; core/root: App, App.agent, App.cfg, App.docs, App.keys, App.now, App.state, Commands, Config.offline, RecapJob, core::app::events::fn, core::app::library::fn, core::app::tree::fn; core/shared: At.instant, State, State.files, State.session, State.tree, View.is_worktree; core/transcript: Threads.get, core::transcript::thread::fn; core/tree: View.folder, View.view, View.worktree, View.worktree_view; keys: Keymap.get, Keymap.key, Pane; text: text::fnv::fn |
-| `core::app::write` | 0.00 | 0 | 32 | core/docs: Docs.writer, Msg, Out; core/editor: Msg, Out, Writer.editor, Writer.file; core/root: App, App.docs, App.focus, App.held, App.keys, App.machine, App.now, Ask, Cmd, Commands, Facts.dates, PasteInto, core::app::chat::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::link_open::fn, core::app::modes::fn, core::app::say::fn, core::app::selection::fn, core::app::undo::fn, core::app::work::fn, core::app::work::review::fn, core::app::write_large::fn, core::app::write_rows::fn; core/shared: At.instant, Focus; keys: Keymap.get, keys::act::resolve::fn; text: Editor.anchor, Editor.col, Editor.row, text::code::fn |
+| `core::app::write` | 0.00 | 0 | 30 | core/docs: Docs.edit_anchor, Docs.edit_path, Msg, Out; core/editor: Msg, Out; core/root: App, App.docs, App.focus, App.held, App.keys, App.machine, App.now, Ask, Cmd, Commands, Facts.dates, PasteInto, core::app::chat::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::link_open::fn, core::app::modes::fn, core::app::say::fn, core::app::selection::fn, core::app::undo::fn, core::app::work::fn, core::app::work::review::fn, core::app::write_large::fn, core::app::write_rows::fn; core/shared: At.instant, Focus; keys: Keymap.get, keys::act::resolve::fn; text: text::code::fn |
 | `core::app::write_large` | 0.00 | 0 | 22 | core/docs: Docs.large_autosave_waits, Docs.large_shows, Docs.large_writes, Docs.library_view, Msg, News, Out; core/large: Msg; core/library: View.peek, View.refused; core/root: App, App.docs, App.focus, App.now, App.quit, App.status, App.wakes, Commands, Wakes.large_edited, core::app::chat::fn, core::app::files_apply::fn, core::app::info::fn, core::app::modes::fn, core::app::read::large::fn, core::app::work::fn; core/shared: At.instant, Edit, Focus, Move, Step; core/status: Msg; keys: keys::act::resolve::fn |
 | `core::chat_input::cmd` | 0.00 | 0 | 3 | core/shared: Opened, Ticket |
 | `core::chat_input::composer::chip_view` | 0.00 | 0 | 3 | core/chat_input: ChipMove, RowStarts, RowStarts.kept, RowStarts.made, core::chat_input::composer::chip_view::chip_rows::fn |
@@ -519,7 +519,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::chat_input::composer::slash` | 0.00 | 0 | 2 | core/shared: Command |
 | `core::chat_input::composer_msg` | 0.00 | 0 | 8 | core/chat_input: AtKey; core/shared: Attachment, Chip, Command, InputDraft, Question; text: DateKey |
 | `core::chat_input::shown` | 0.00 | 0 | 1 | core/chat_input: core::chat_input::composer::at::fn |
-| `core::docs` | 0.00 | 0 | 69 | core/conflicts: Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, Out, View; core/docs: Cmd, FieldAt, FieldMsg, Follow, Loads, Loads.answered, Loads.asked, Loads.before, Loads.forget, Moves, Moves.0, Moves.2, Moves.answered, Moves.any, Moves.asked, Moves.from, Moves.goes_to, Moves.goes_under, Moves.held_after, Moves.held_writes, Moves.now, Moves.rebase, Moves.release, Moves.tree_move, Moves.tree_under, Moves.writes_after, Moves.writes_back, Msg, News, Out, core::docs::backups::fn, core::docs::choice::fn, core::docs::field::fn, core::docs::library_feed::fn, core::docs::loads::fn, core::docs::moves::fn, core::docs::out::fn, core::docs::tree_feed::fn; core/editor: Msg, Out, Writer, Writer.unsaved_of, Writer.written_docs, core::editor::read::fn, core::editor::step::fn; core/find: Find, Find.view, Msg, View; core/large: LargeDocs, LargeDocs.autosave_waits, LargeDocs.counted, LargeDocs.draw, LargeDocs.saving, LargeDocs.shows, LargeDocs.viewing, LargeDocs.writes, Msg; core/library: Answer, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note_facts, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Kept, Kept.log, Kept.text, Logs, Logs.has, Msg, Out; core/root: Cmd; core/shared: At, At.instant, At.local, Draw, Facts, FileOp, Note, OwnText, Ticket; core/tabs: Msg, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: FileTree, FileTree.base_name, FileTree.view, Msg, Note, Open, Out, View; core/work: Msg, View, View.counts, View.open, Work, Work.base_label, Work.base_with_text, Work.diff_of, Work.recap_rows, Work.recaps_laid, Work.view; core/writes: Msg, News, Out, Writes, Writes.held_paths, Writes.runs, Writes.text_of, Writes.waiting_paths, Writes.waits; text: Kept, Row, Shared, text::merge3::fn |
+| `core::docs` | 0.00 | 0 | 70 | core/conflicts: Conflicts, Conflicts.holds, Conflicts.text_of_zendo, Conflicts.view, Msg, Out, View; core/docs: Cmd, FieldAt, FieldMsg, Follow, Loads, Loads.answered, Loads.asked, Loads.before, Loads.forget, Moves, Moves.0, Moves.2, Moves.answered, Moves.any, Moves.asked, Moves.from, Moves.goes_to, Moves.goes_under, Moves.held_after, Moves.held_writes, Moves.now, Moves.rebase, Moves.release, Moves.tree_move, Moves.tree_under, Moves.writes_after, Moves.writes_back, Msg, News, Out, core::docs::backups::fn, core::docs::choice::fn, core::docs::field::fn, core::docs::library_feed::fn, core::docs::loads::fn, core::docs::moves::fn, core::docs::out::fn, core::docs::tree_feed::fn; core/editor: Msg, Out, Writer, Writer.asks_external, Writer.edit_anchor, Writer.edit_cursor, Writer.edit_dirty, Writer.edit_line, Writer.edit_lines, Writer.edit_selected_text, Writer.edit_selection, Writer.edit_text, Writer.edit_version, Writer.edit_want_x, Writer.float_failed, Writer.float_open, Writer.float_opened, Writer.held_text, Writer.held_version, Writer.idle, Writer.last_edit, Writer.path, Writer.read_cursor, Writer.read_last_row, Writer.read_place, Writer.read_scroll, Writer.read_selection, Writer.read_selects, Writer.say_key, Writer.undoes_external, Writer.unsaved_of, Writer.writing, Writer.written_docs, core::editor::read::fn, core::editor::step::fn; core/find: Find, Find.view, Msg, View; core/large: LargeDocs, LargeDocs.autosave_waits, LargeDocs.counted, LargeDocs.draw, LargeDocs.saving, LargeDocs.shows, LargeDocs.viewing, LargeDocs.writes, Msg; core/library: Answer, Library, Library.as_is, Library.body_of, Library.branch_at, Library.chosen, Library.complete_folder, Library.confirm_text, Library.current, Library.current_rel, Library.follows, Library.free_path, Library.head_moved, Library.in_root, Library.is_there, Library.last_look, Library.note_facts, Library.note_index, Library.notes_of_folder, Library.notes_rev, Library.open_in_repo, Library.prompt_waits, Library.recap_next, Library.rule_stamps, Library.rules_for, Library.shows, Library.tag_patterns, Library.templates, Library.text_of, Library.titles, Library.today, Library.view, Library.waiting_load, Library.words_for, Library.worktree_of, Msg, News, Out, View; core/logs: Kept, Kept.log, Kept.text, Logs, Logs.has, Msg, Out; core/root: Cmd; core/shared: At, At.instant, At.local, Draw, Facts, FileOp, LastDoc, Note, OwnText, Ticket; core/tabs: Msg, Sessions, Sessions.all, Sessions.of, Tabs; core/tree: FileTree, FileTree.base_name, FileTree.view, Msg, Note, Open, Out, View; core/work: Msg, View, View.counts, View.open, Work, Work.base_label, Work.base_with_text, Work.diff_of, Work.recap_rows, Work.recaps_laid, Work.view; core/writes: Msg, News, Out, Writes, Writes.held_paths, Writes.runs, Writes.text_of, Writes.waiting_paths, Writes.waits; text: Kept, Row, Shared, text::merge3::fn |
 | `core::docs::backups` | 0.00 | 0 | 14 | core/conflicts: Msg, News, Version, Versions; core/docs: Cmd, Docs, Out; core/large: Out; core/shared: At, Sized, Waiting, Waiting.file, Waiting.kept, Waiting.path; core/writes: Msg, News, Out |
 | `core::docs::choice` | 0.00 | 0 | 3 | core/docs: Docs, Out; core/shared: At |
 | `core::docs::cmd` | 0.00 | 0 | 14 | core/conflicts: Cmd; core/docs: core::docs::loads::fn; core/editor: Cmd; core/find: Cmd; core/large: Cmd; core/library: Cmd, Cmd.see_from, Cmd.ticket, Cmd.with_root; core/root: Task; core/shared: Part, Ticket, Visible; core/tabs: Cmd; core/tree: Cmd; core/work: Cmd; core/writes: Cmd |
@@ -738,26 +738,26 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::session_ids` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
 | `text::terminal` | 0.00 | 0 | 1 | core/shared: core::shared::fn |
 | `text::windows::look` | 0.00 | 0 | 1 | text: Kind |
-| `core::app::wake` | 0.02 | 1 | 48 | core/agent: Agent.agent_starts, Agent.answers, Agent.drafts_due_at, Agent.hold, Agent.slot_state, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.tree_view, Docs.writer; core/editor: Mode, Writer.editor, Writer.idle, Writer.last_edit, Writer.mode; core/hold: core::hold::fn; core/leaving: Leaving.runs; core/library: View.opening, View.rewrap_at; core/pointer: Msg; core/root: App, App.agent, App.docs, App.held, App.leaving, App.now, App.overlays, App.quit, App.sound, App.status, App.wakes, Ask, ChatView.follow_at, ChatView.rows, Commands, Held.until, Msg, Overlay, Overlays.has, Told, core::app::cli::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::events::fn, core::app::files::fn, core::app::files::news::fn, core::app::fit::chat::fn, core::app::held::fn, core::app::info::fn, core::app::lsp::fn, core::app::pointer::fn, core::app::syntax_question::fn, core::app::tree::fn, core::app::version::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn, core::app::write_large::fn; core/shared: At.instant, State, core::shared::session::fn; core/sound: Sound.blinking; core/status: Msg, Status.ends_at; core/transcript: Threads.get, core::transcript::lay::after::fn; core/tree: View.hint_until; text: Editor.dirty |
 | `core::agent` | 0.02 | 2 | 94 | core/agent: Cmd, Heard, Out, Start, Start.at, Start.env, Start.name_model, Start.naming_off, Start.programs, Start.root, Start.shell_env, To, core::agent::event::fn, core::agent::lift::fn, core::agent::out::fn, core::agent::view::fn; core/board_link: BoardLink, BoardLink.holds, BoardLink.opened, BoardLink.watch, BoardWatch, Msg, Out, Session, core::board_link::fn; core/chat_input: ChatPane, ChatPane.at_open, ChatPane.chip_file, ChatPane.chip_files, ChatPane.chip_labels, ChatPane.chip_text, ChatPane.chip_window, ChatPane.chip_window_lines, ChatPane.chip_window_open, ChatPane.chip_window_rows, ChatPane.chip_window_scroll, ChatPane.context_about, ChatPane.date_open, ChatPane.doc_selected, ChatPane.due_at, ChatPane.history_entry, ChatPane.in_code, ChatPane.input_blank, ChatPane.input_cursor, ChatPane.input_empty, ChatPane.input_rows, ChatPane.input_selected, ChatPane.input_selection, ChatPane.input_text, ChatPane.input_view, ChatPane.pick_rows, ChatPane.picks, ChatPane.sends_image, ChatPane.slash_commands, ChatPane.slash_open, ChatPane.tools_cursor, EditMsg, Msg, News; core/hold: Hold, Msg, Out, core::hold::fn; core/images: ImageNames, Msg, Out, core::images::fn; core/jobs: Jobs, Jobs.has_no_job, Jobs.recap_at, Jobs.takes_job, Jobs.writes_recap_of, Msg, Out; core/link: AgentLink, AgentLink.api_pending, AgentLink.api_ready, AgentLink.asks, AgentLink.asks_title, AgentLink.cannot_fork, AgentLink.down, AgentLink.name, AgentLink.naming_off, AgentLink.ready, AgentLink.running, AgentLink.starting, AgentLink.takes_images, AgentLink.waits_since, Cmd, Msg, Need, News, Out, Question; core/names: Msg, Names; core/root: ChatView, Msg; core/shared: Ask, At, At.instant, Attachment, ChipHead, Choice, Cmd, Event, InputView, Kind, Pick, Picks, SavedChip, SessionInfo, State, ToolInfo.error, ToolInfo.place, ToolUse, core::shared::fn; core/side_chats: Msg, Out, Permission, SideChats, Told, core::side_chats::fn, core::side_chats::names::fn; core/terms_io: Msg, News, Terminals, Terminals.born, Terminals.busy, Terminals.draw, Terminals.free_terminal, Terminals.full_screen, Terminals.pane_slot, Terminals.pid, Terminals.quit_waits, Terminals.result_text, Terminals.results, Terminals.running, Terminals.running_fork, Terminals.shown, Terminals.slot_of_fork, Terminals.state, Terminals.text, Terminals.zendo_id, core::terms_io::fn; core/titles: Msg, Titles; core/transcript: Msg, Out, Threads, Threads.any_busy, core::transcript::fn, core::transcript::thread::fn |
 | `text::markdown::kept` | 0.02 | 1 | 47 | core/root: core::ui::memo::fn; text: Annotation, Annotation.line, BlockState, BlockTags, BlockView, Change, Change.held, Change.new_end, Change.old_end, Chunks, Chunks.hashes, Docs, Docs.lines, Docs.of, Docs.on, Docs.span, Docs.version, Light, Light.aligned, Light.at, Light.fenced, Lines, Lines.len, Live, Mark, Notes, Notes.all, Notes.changed, Notes.of, Notes.on, Notes.put, Notes.rows, Offsets, Offsets.add_rows, Offsets.extend, Offsets.get, Offsets.last, Offsets.len, Offsets.range, Offsets.search, Offsets.shift_from, Offsets.splice, Offsets.truncate, Old, Old.line, Old.next, Old.tags, Parse, Parse.clone, Parse.front, Parse.is_code, Parse.is_doc, Parse.light, Pass, Pass.count, Pass.counted, Pass.dirty, Pass.kept, Pass.owned, Pass.remade, Pass.resized, Pass.shift, Pass.since, Pass.skim, Pass.skim_row, Pass.stale, Pass.tail, Pass.walked, Pass.window, Pass.wrapped, Place, Place.at, Place.fenced, Place.next, Remade, Remade.from, Remade.number, Remade.to, Row, Run, Run.first, Run.len, Since, Spare, Spare.put, Spare.take, Spare.trim, Spared, Spliced, Splits, Stop, Walk, Walk.at, Walk.fenced, Walk.from, Walk.line, Walk.rows, text::code::fn, text::decor::fn, text::markdown::change::fn, text::markdown::fence::fn, text::markdown::fn, text::markdown::kept::code::fn, text::markdown::kept::docs::fn, text::markdown::kept::offsets::fn, text::markdown::spare::fn, text::markdown::split::fn, text::note_names::fn |
-| `core::app::steps` | 0.03 | 1 | 39 | core/agent: Agent.full_screen, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writer; core/editor: Mode, Writer.mode; core/library: View.current, View.opening; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.overlays, App.state, App.step_read, ChatView.rows, ChatView.transcript, Cmd, Commands, Config.root, Msg, Overlay, Overlays.bottom_up, Refreeze, Shown.text, StepMsg, StepOut, Task, Transcript.cursor, Transcript.selecting, Transcript.step_at, Why, core::app::chat::inputs::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn, core::app::overlays::fn; core/shared: Focus, Item, Place, Source, State.session, State.tree_view, StepOutput, Ticket, ToolUse; core/side: Side; core/transcript: Msg, Threads.get |
+| `core::app::wake` | 0.02 | 1 | 45 | core/agent: Agent.agent_starts, Agent.answers, Agent.drafts_due_at, Agent.hold, Agent.slot_state, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.edit_dirty, Docs.idle, Docs.last_edit, Docs.library_view, Docs.tree_view, Docs.writing; core/hold: core::hold::fn; core/leaving: Leaving.runs; core/library: View.opening, View.rewrap_at; core/pointer: Msg; core/root: App, App.agent, App.docs, App.held, App.leaving, App.now, App.overlays, App.quit, App.sound, App.status, App.wakes, Ask, ChatView.follow_at, ChatView.rows, Commands, Held.until, Msg, Overlay, Overlays.has, Told, core::app::cli::fn, core::app::code_nav::hover::fn, core::app::code_nav::occurrences::fn, core::app::events::fn, core::app::files::fn, core::app::files::news::fn, core::app::fit::chat::fn, core::app::held::fn, core::app::info::fn, core::app::lsp::fn, core::app::pointer::fn, core::app::syntax_question::fn, core::app::tree::fn, core::app::version::fn, core::app::work::names::fn, core::app::work::recap::fn, core::app::worktree::fn, core::app::write_large::fn; core/shared: At.instant, State, core::shared::session::fn; core/sound: Sound.blinking; core/status: Msg, Status.ends_at; core/transcript: Threads.get, core::transcript::lay::after::fn; core/tree: View.hint_until |
 | `core::chat_input::composer` | 0.03 | 1 | 39 | core/chat_input: AtKey, AtPick, ChipMove, ChipView, EditMsg, EditOut, Msg, Out, Slash, Slash.commands, Slash.hits, Slash.open, Slash.sel, Tools, core::chat_input::composer::at::fn, core::chat_input::composer::chip_view::fn, core::chat_input::composer::chips::fn, core::chat_input::composer::draft::fn, core::chat_input::composer::slash::fn; core/shared: At, Attachment, Chip, Chip.attach, Chip.context, Chip.label, Command, DraftChip, DraftChip.file, DraftChip.image, InputDraft, InputDraft.about, InputDraft.chips, InputDraft.context, InputDraft.default, InputDraft.text, InputView, Latest, Latest.cancel, Latest.resolve, Latest.start, Opened, Question, SavedChip, Sent, Sent.chips, Sent.text, Ticket, core::shared::chip_text::fn, core::shared::fn, core::shared::rank::fn; text: Editor, Editor.backspace, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.in_fence, Editor.is_empty, Editor.left, Editor.lines, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.slashes_to_date, Editor.take, Editor.text, Editor.type_over, Editor.type_str, Editor.vertical, text::edit::fn |
-| `core::app::note_tabs` | 0.03 | 1 | 37 | core/agent: Agent.full_screen; core/docs: Docs.all_tabs, Docs.body_of, Docs.follows, Docs.is_there, Docs.library_view, Docs.shows, Docs.tabs, Docs.writer, Msg, Out; core/editor: Mode, Pass, Reader.at, Reader.col, Reader.row, Reader.scroll, Seen.float, Writer.float, Writer.mode, Writer.reader, Writer.seen; core/library: View.current, View.notes_dir, View.opening, View.peek; core/look: Look.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.look, App.now, App.state, Cmd, Commands, Config.root, Pointed, Target, Why, core::app::cmd::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::info::fn, core::app::jumps::fn, core::app::version::fn; core/shared: Focus, LastDoc, Place, Source, State, State.session, State.session_docs, State.session_tabs; core/tabs: Msg, Out, SessionMsg, Tabs, Tabs.active, View, View.active, View.paths |
+| `core::app::steps` | 0.03 | 1 | 37 | core/agent: Agent.full_screen, Agent.threads, Agent.view, Msg; core/chat_input: Msg; core/docs: Docs.library_view, Docs.writing; core/library: View.current, View.opening; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.overlays, App.state, App.step_read, ChatView.rows, ChatView.transcript, Cmd, Commands, Config.root, Msg, Overlay, Overlays.bottom_up, Refreeze, Shown.text, StepMsg, StepOut, Task, Transcript.cursor, Transcript.selecting, Transcript.step_at, Why, core::app::chat::inputs::fn, core::app::events::fn, core::app::files::fn, core::app::info::fn, core::app::overlays::fn; core/shared: Focus, Item, Place, Source, State.session, State.tree_view, StepOutput, Ticket, ToolUse; core/side: Side; core/transcript: Msg, Threads.get |
 | `core::find` | 0.03 | 1 | 36 | core/find: Cmd, FindMode, FindMode.step_in, Library, Match, Msg, News, Out, PathMatch, Preview, Ranked, Ranked.lower, Ranked.paths, Ranked.text, Row, Searched, Searched.ask, Searched.blank, Symbols, Tab, TextMatch, View, WorkerCmd, core::find::query::fn; core/shared: Ask, DirAsk, FindRules, FindRules.included, FindRules.order, FindRules.page, Hit, Latest, Latest.resolve, Latest.start, Latest.value, Note, Order, Order.name, Order.other, Out, Snippet, Sources, Symbol; text: CodeKinds, CodeKinds.is_code, Field, Field.set, Field.starts_with, Field.strip_prefix, Field.trim, Kept, text::find_member::fn |
+| `core::app::note_tabs` | 0.03 | 1 | 35 | core/agent: Agent.full_screen; core/docs: Docs.all_tabs, Docs.body_of, Docs.float_open, Docs.follows, Docs.is_there, Docs.library_view, Docs.read_place, Docs.shows, Docs.tabs, Docs.writer, Docs.writing, Msg, Out; core/editor: Pass, Seen.float, Writer.seen; core/library: View.current, View.notes_dir, View.opening, View.peek; core/look: Look.open; core/root: App, App.agent, App.cfg, App.docs, App.focus, App.look, App.now, App.state, Cmd, Commands, Config.root, Pointed, Target, Why, core::app::cmd::fn, core::app::docs_calls::fn, core::app::files::fn, core::app::files_apply::fn, core::app::find::fn, core::app::info::fn, core::app::jumps::fn, core::app::version::fn; core/shared: Focus, LastDoc, Place, Source, State, State.session, State.session_docs, State.session_tabs; core/tabs: Msg, Out, SessionMsg, Tabs, Tabs.active, View, View.active, View.paths |
 | `main::run` | 0.03 | 1 | 35 | atomic: atomic::lock::fn; core/root: Config; core/shared: AgentEnv, AgentEnv.off, AgentEnv.problems, AgentEnv.untrusted, NotesRepo, Settings; keys: keys::fn; main: Args, Args.action, Args.agent, Args.fix, Args.fonts, Args.live, Args.notes_repo, Args.offline, Args.profile, Args.sub, Args.with_agent, main::args::fn; repo: Limits, repo::fn; runtime: runtime::syntax_load::fn; setup: Answers, Command, DoctorFlags, Layered.cfg, Owner, Paths, Syncer, Terminal, UserConfig, UserConfig.highlight, setup::config::agent_env::fn, setup::config::fn, setup::config::layers::fn, setup::config::move_old::fn, setup::config::notes::fn, setup::config::paths::fn, setup::config::settings_read::fn, setup::config::trust::fn, setup::doctor::off::fn, setup::sync::fn |
 | `runtime::executor` | 0.03 | 1 | 35 | atomic: atomic::stop::fn; core/agent: Cmd, Msg; core/docs: Cmd; core/library: Cmd; core/link: Cmd; core/root: Cmd, Msg, SafeCmd, Sub; core/shared: Event; core/tree: Cmd; core/writes: Cmd; runtime: Aborts, Aborts.abort, Aborts.clone, Aborts.keep, AgentGate, Budget, Context, Context.decor, Lane, Lane.close, Lane.push, Lane.queued_writes, Minutes, Owned, Release, Services, Sink, Sources, Writer, Writer.expect, Writer.push, Writer.settle, runtime::abort::fn, runtime::digest::fn, runtime::executor::stop::fn, runtime::perform::fn, runtime::writer::fn; telemetry: Telemetry; text: Decor, Highlight |
 | `core::app::tree` | 0.03 | 1 | 32 | core/docs: Docs.in_root, Docs.tree_view, FieldAt, Msg, Out; core/root: App, App.cfg, App.docs, App.focus, App.keys, App.now, App.state, Commands, Config.root, Sub, core::app::base_pick::fn, core::app::chat::fn, core::app::cmd::fn, core::app::count::fn, core::app::field_keys::fn, core::app::files::fn, core::app::files_apply::fn, core::app::float::fn, core::app::info::fn, core::app::jumps::fn, core::app::library::fn, core::app::modes::fn, core::app::work::fn, core::app::worktree::fn; core/shared: At.instant, Focus, State.tree, State.tree_all, State.tree_view, View; core/tree: Msg, Out, View.changes_shown, View.stale, View.watched; keys: Keymap.get, Pane |
 | `core::docs::msg` | 0.03 | 1 | 32 | core/conflicts: Msg, News; core/docs: EditorPlain.into_msg, FieldAt, FieldMsg, FindPlain.into_msg, Follow, LibraryPlain.into_msg, PlainMsg, TreePlain.into_msg, WorkPlain.into_msg; core/editor: Msg, News; core/find: Msg, News; core/large: Msg, News; core/library: Msg, News; core/logs: Msg; core/tabs: Msg, News; core/tree: Msg, News; core/work: Msg, News; core/writes: Msg, News; text: Shared |
 | `core::ui::write` | 0.03 | 1 | 32 | core/agent: Agent.view; core/docs: Docs.writer; core/editor: Pass, Screen.scroll, Seen.editor, Seen.file, Seen.float, Seen.path, Seen.say, Writer.seen, Writer.view; core/root: App, ChatView.shown, Frame, Frame.over_limit, Frame.pass, Frame.regions, Frame.text_width, Frame.word_count, Frame.word_limit, RowSpan, Theme, Theme.acc2, Theme.bg, Theme.fg, Theme.on_float, WriteRows, WriteRows.body, WriteRows.cursor_span, WriteRows.first, WriteRows.line0, WriteRows.line_rows, WriteRows.over_limit, WriteRows.spans, WriteRows.total, WriteRows.word_count, core::app::code_nav::occurrences::fn, core::app::fn, core::app::info::fn, core::app::query::fn, core::app::spec::fn, core::ui::code_pane::fn, core::ui::float::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::paint::fn, core::ui::read::fn, core::ui::read_marks::fn, core::ui::review::fn, core::ui::write::write_shown::fn; core/shared: Focus; text: Decor, Editor.col, Editor.lines, Editor.row, Editor.selection, Editor.version, Region |
-| `core::app::code_nav::comments` | 0.04 | 1 | 28 | core/codenav: CodeNav.ready, CodeNav.serves, Msg; core/docs: Docs.library_view, Docs.writer, Msg; core/editor: Column.get, Comments, Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Mode, Msg, Pass, Reader.scroll, Writer.document, Writer.float, Writer.held, Writer.mode, Writer.reader; core/library: View.current, View.opening, View.peek; core/root: App, App.codenav, App.docs, Commands, ScreenLayout.main, ScreenLayout.note_area, core::app::codenav::fn, core::app::cursor_map::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::read::large::fn, core::ui::read_plan::fn, core::ui::screen::fn; text: text::code::fn, text::link_ref::fn, text::select::fn |
-| `core::app::say` | 0.04 | 1 | 28 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.writer, Msg; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Mode, Msg, Pass, Reader.cursor, Say, Writer.editor, Writer.float, Writer.mode, Writer.reader; core/root: App, App.docs, App.focus, Commands, core::app::chat::fn, core::app::chat::inputs::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::selection::fn, core::app::side_info::fn, core::ui::read_plan::fn; core/shared: Focus; text: Editor.col, Editor.lines, Editor.row, Editor.selected_text, Editor.selection, text::code::fn |
 | `core::docs::loads` | 0.04 | 1 | 28 | core/conflicts: Msg; core/docs: Cmd, Docs, Docs.library, Docs.load_before, Docs.moving, Docs.writer, Docs.writes, Moves.from, Moves.held_over, Moves.hold, Moves.last_name, Moves.sent_source, Moves.source_of, Moves.to, Msg, Out, core::docs::backups::fn; core/editor: Msg, core::editor::step::fn; core/library: Asked, Cmd, Library.open_note, Library.shared_body_of, Library.waiting_load, Msg, Out; core/root: Task; core/shared: At, Note, Ticket; core/writes: Msg, News, Out, Writes.new_again, Writes.unsaved; text: Shared |
+| `core::app::code_nav::comments` | 0.04 | 1 | 27 | core/codenav: CodeNav.ready, CodeNav.serves, Msg; core/docs: Docs.library_view, Docs.read_scroll, Docs.writer, Msg; core/editor: Column.get, Comments, Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Mode, Msg, Pass, Writer.document, Writer.float, Writer.held, Writer.mode; core/library: View.current, View.opening, View.peek; core/root: App, App.codenav, App.docs, Commands, ScreenLayout.main, ScreenLayout.note_area, core::app::codenav::fn, core::app::cursor_map::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::read::large::fn, core::ui::read_plan::fn, core::ui::screen::fn; text: text::code::fn, text::link_ref::fn, text::select::fn |
 | `core::ui::layers` | 0.04 | 1 | 26 | core/docs: Docs.writer; core/editor: Pass, Seen.float, Writer.seen; core/root: App, Body, Overlay, Overlays.bottom_up, Overlays.over, Rows, core::app::info::fn, core::app::query::fn, core::app::syntax_question::fn, core::app::undo::fn, core::ui::base_pick::fn, core::ui::chip_view::fn, core::ui::codex_trust::fn, core::ui::conflict::fn, core::ui::find::fn, core::ui::overlay_keys::fn, core::ui::overlays::fn, core::ui::rekey::fn, core::ui::tips::fn, core::ui::watch_limit::fn; core/shared: Focus |
 | `setup::doctor::checks` | 0.04 | 1 | 26 | core/shared: AgentEnv.off, AgentEnv.vars, Structure; docs: docs::structure::fn; lsp: System; repo: repo::fn; runtime: runtime::music::fn, runtime::syntax_load::fn; setup: Change, Fix, Out, Out.failed, Paths, Paths.agents_off, Paths.answers, Paths.env, Paths.locks, Paths.notes_dir, Paths.root, Place, Problem, UserConfig, UserConfig.highlight, UserConfig.keymap, UserConfig.keys, UserConfig.music, setup::doctor::agent_checks::fn, setup::doctor::codex_hooks::fn, setup::doctor::config_checks::fn, setup::doctor::fix::fn, setup::doctor::fn, setup::doctor::fonts::fn, setup::doctor::lsp::fn, setup::doctor::notes::fn, setup::doctor::off::fn, setup::doctor::project::fn, setup::doctor::setup::fn |
 | `core::app::new` | 0.04 | 2 | 51 | core/agent: Agent, Msg, Start; core/codex_trust: CodexTrust; core/docs: Docs; core/help: KeyHelp; core/jobs: Msg; core/key_seq: KeySeq; core/leaving: Msg; core/look: Look, Msg; core/recaps: Msg; core/rekey: Msg; core/root: App, App.cfg, Cmd, Commands, Config, Config.agent, Config.agent_env, Config.notes_dir, Config.programs, Config.root, Config.user_config, core::app::chat::fn, core::app::cli::codex_hooks::fn, core::app::events::fn, core::app::files::fn, core::app::find::fn, core::app::leaving::fn, core::app::lsp::fn, core::app::modes::fn, core::app::rekey::fn, core::app::step::fn, core::app::syntax_question::fn, core::app::terminal::fn, core::ui::fn, core::ui::theme::fn; core/shared: AgentEnv.agents_error, AgentEnv.off, AgentEnv.shell_vars, AgentEnv.trusted, AgentEnv.vars, Api, At, At.instant, Programs.clone, Settings, Settings.auto_recap, Settings.hint_models, Settings.keymap, Settings.keymap_file, Settings.music, Settings.name_models, Settings.sound, Settings.width, State, core::shared::codex_home::fn, core::shared::profile::fn, core::shared::settings::fn; core/sound: Sound; core/tips: Tips; core/version: Update; responsiveness: Responsiveness; text: DateFormat, Loglets, text::answers::fn |
 | `core::app::chat_view` | 0.04 | 1 | 25 | core/root: Asked, Asked.moves, Asked.places, Asked.then, Follow, Freeze, Freeze.again, Freeze.holds, Freeze.key, Freeze.moved, Freeze.peek, Freeze.refreeze, Freeze.rows, Freeze.take, Kept, Live, Live.after, Live.at, Live.names, Msg, Out, Places, Refreeze, Round, Shown, Shown.is_empty, Shown.len, Shown.place_of, Shown.row_of, Then, Transcript, Transcript.cursor, Transcript.drag_to, Transcript.enter_at, Transcript.focus, Transcript.go_to_end, Transcript.go_to_last_text, Transcript.key, Transcript.move_rows, Transcript.on, Transcript.place, Transcript.places, Transcript.put, Transcript.selection, Transcript.set_free, Transcript.show_rows, Transcript.unselect, core::app::chat_view::follow::fn; core/shared: At; core/transcript: RowPlace, Threads, Threads.get, core::transcript::laid::follow::fn; text: Row, text::select::fn |
 | `core::ui::write::write_shown` | 0.04 | 1 | 25 | core/docs: Docs.writer; core/editor: Pass, Screen.scroll, Seen.editor, Seen.file, Seen.float, Seen.path, Seen.written_document, Writer.seen, Writer.view; core/root: App, RowSpan, Theme, Window, Window.body, Window.first, Window.line0, Window.line_rows, Window.over_limit, Window.starts, Window.total, Window.words, WindowOf, core::app::info::fn, core::app::query::fn, core::app::write_rows::fn, core::ui::float::fn, core::ui::read::fn, core::ui::write::fn, core::ui::write::write_window::fn; text: Decor, Editor.lines, Editor.row, Row, text::editor::fn |
+| `core::app::say` | 0.04 | 1 | 24 | core/agent: Msg; core/chat_input: Msg; core/docs: Docs.edit_cursor, Docs.edit_lines, Docs.edit_selected_text, Docs.edit_selection, Docs.float_open, Docs.read_cursor, Docs.writing, Msg; core/editor: Geometry.code, Geometry.note, Geometry.rows, Geometry.text, Msg, Pass, Say; core/root: App, App.docs, App.focus, Commands, core::app::chat::fn, core::app::chat::inputs::fn, core::app::cursor_map::fn, core::app::events::fn, core::app::files_apply::fn, core::app::fit::fn, core::app::info::fn, core::app::selection::fn, core::app::side_info::fn, core::ui::read_plan::fn; core/shared: Focus; text: text::code::fn |
 | `core::ui::read_plan` | 0.04 | 1 | 24 | core/docs: Docs.library_view, Docs.writer; core/editor: Geometry, Pass, Screen.scroll, Seen.document, Seen.held, Seen.held_hash, Writer.seen, Writer.view; core/library: View.peek; core/root: App, ReadOf, ReadShown, core::app::fn, core::app::info::fn, core::app::query::fn, core::ui::code_pane::fn, core::ui::layout::fn, core::ui::memo::fn, core::ui::read::fn, core::ui::read_head::fn, core::ui::read_window::fn; core/shared: Facts, Facts.body, Facts.path, Facts.title; text: Decor, Editor |
 | `core::ui::tree` | 0.04 | 1 | 23 | core/agent: Agent.writes_recap_of; core/docs: Docs.library_view, Docs.tree_view; core/library: View.marked; core/root: App, FilterOf, Frame, Frame.tree_fold, Frame.tree_moves, Frame.tree_rows, HeadNames, RowsOf, Theme, Theme.dim, Theme.fg, Theme.panel, Theme.sel, core::app::info::fn, core::app::query::fn, core::ui::field::fn, core::ui::tree_head::fn, core::ui::tree_rows::fn, core::ui::tree_strip::fn; core/shared: Focus, Names.agent, Row, State.files, State.session, View; core/tree: View, View.about, View.base, View.changes, View.changes_dir, View.changes_shown, View.current, View.deleted, View.error, View.extensions, View.filter, View.label, View.main_checkout, View.project, View.regex, View.rows, View.rules, View.scanning, View.scroll, View.sel, View.view, View.walking, View.worktree, View.worktree_view; keys: Pane |
 | `runtime::perform` | 0.05 | 2 | 43 | core/agent: Cmd, Msg; core/agent_log: Cmd, Msg; core/background: Cmd, Msg; core/codenav: Cmd; core/codex_trust: Msg; core/copies: Msg; core/fonts: Msg; core/leaving: Cmd, Msg; core/look: Cmd; core/root: Cmd, Msg, Own, PasteInto, SafeCmd, Saved; core/shared: FileOp, LogFailure, Refusal; procs: procs::fn; runtime: Placed, runtime::lsp_servers::fn, runtime::perform_backup::fn, runtime::perform_docs::fn, runtime::perform_files::fn, runtime::perform_fonts::fn, runtime::perform_forks::fn, runtime::perform_link::fn, runtime::perform_settings::fn, runtime::perform_view::fn, runtime::tree_git_base::fn; setup: setup::logs::fn, setup::state::fn; text: Decor, text::clipboard::fn, text::windows::fn, text::zendo_dir::fn |
@@ -778,7 +778,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `agent` | 0.07 | 1 | 14 | agent: Caps.image, Conn, Conn.caps, Conn.cx, Conn.sessions, Conn.shared, Fork, Shared, Shared.answers, Shared.intercept, Shared.replies, agent::acp::fn, agent::fork::fn, agent::settings::fn; core/shared: Attachment, Cmd, Event, core::shared::agent::attach::fn; text: text::clipboard::fn |
 | `agent::acp` | 0.07 | 1 | 14 | agent: Action, Caps, Caps.fork, Caps.image, Caps.load, Setting, agent::questions::fn, agent::settings::fn, agent::tool_events::fn; core/shared: Choice, Command, DiffView, Event, Pick |
 | `core::app::sub` | 0.07 | 1 | 14 | core/agent: Agent.shown_slots; core/board_link: BoardWatch; core/codenav: Sub; core/root: App, App.agent, core::app::background::fn, core::app::board::fn, core::app::branch::fn, core::app::files::fn, core::app::lsp::fn, core::app::syntax_question::fn, core::app::tree::fn; core/shared: Look, Scan |
-| `core::app::write_rows` | 0.07 | 1 | 14 | core/docs: Docs.writer, Msg; core/editor: Msg, Pass, Writer.editor; core/root: App, App.docs, Commands, WritePlan.col, WritePlan.shown, WriteRows.spans, core::app::files_apply::fn, core::app::fit::fn; text: Editor.col, Editor.row, Editor.want_x, text::editor::fn |
 | `core::ui::conflict` | 0.07 | 1 | 14 | core/conflicts: Row, View.can_explain, View.rows, View.scroll, Window.above, Window.below, Window.len, Window.start, core::conflicts::view::fn; core/docs: Docs.conflicts_view; core/root: App, Ext.doc, Theme, Theme.add, Theme.del, Theme.dim, Theme.ext, Theme.fg, Theme.panel, core::app::conflict::fn, core::app::info::fn, core::app::query::fn, core::ui::layers::fn, core::ui::overlay_keys::fn |
 | `core::writes` | 0.07 | 1 | 14 | core/shared: AfterWrite, BaseHash; core/writes: Base, Cmd, Ends, Ends.end, Ends.none_out, Ends.send, Msg, News, Out, View; text: Shared, text::merge3::fn |
 | `session` | 0.07 | 1 | 14 | core/shared: Command, Fact, News, Snap, core::shared::session::fn; session: Change, Cli, Seen, Stopped, Tell, session::stops::fn; text: text::shell::fn, text::terminal::fn |
@@ -788,6 +787,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::ui::delta_pane` | 0.08 | 1 | 13 | core/docs: Docs.delta_diff, Docs.library_view, Docs.work_view; core/library: View.current; core/root: App, Frame, Frame.regions, Theme, Theme.acc, Theme.dim, Theme.fg, Theme.line, core::app::query::fn, core::app::work::fn; core/shared: Focus; core/work: View.scroll; keys: Pane; text: Decor.diff, Region |
 | `runtime::sources_polled` | 0.08 | 1 | 13 | board: Beat, Journal, board::fn; core/background: Msg; core/board_link: BoardWatch, BoardWatch.dir, BoardWatch.posts, BoardWatch.repo, BoardWatch.sessions, Msg; procs: procs::fn; runtime: Sink, runtime::sources::fn |
 | `core::library::msg` | 0.08 | 2 | 25 | core/shared: FileOp, FileRequest, Look, Note, Other, Place, Refusal, Seen, StructureNow, Ticket, Visible, Wrap; text: Kept, Shared |
+| `core::app::write_rows` | 0.08 | 1 | 12 | core/docs: Docs.edit_cursor, Docs.edit_want_x, Msg; core/editor: Msg, Pass; core/root: App, App.docs, Commands, WritePlan.col, WritePlan.shown, WriteRows.spans, core::app::files_apply::fn, core::app::fit::fn; text: text::editor::fn |
 | `core::editor::reader` | 0.08 | 1 | 12 | core/editor: Flags, TextPlace, Texts, core::editor::reader::select::fn, core::editor::reader_place::fn; core/shared: core::shared::fn; text: Dir, Range, SoftStop, SoftStop.step, text::boxtable::fn |
 | `runtime::tree_git_read` | 0.08 | 1 | 12 | core/base_pick: Found; core/shared: AtBase, AtBase.said, AtBase.text, BaseSaid, BaseSaid.unread, Rev; repo: repo::fn; runtime: runtime::tree_git::fn, runtime::tree_git_base::fn, runtime::tree_git_submodule::fn; setup: setup::sync::git::fn; text: text::git_ref::fn, text::worktree::fn |
 | `setup::doctor::fix` | 0.08 | 1 | 12 | atomic: atomic::fn, atomic::update::fn; core/shared: Structure; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; setup: Out, Paths, Paths.locks, Paths.root, setup::doctor::claude_task::fn |
@@ -820,6 +820,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::board_link` | 0.12 | 2 | 17 | core/board_link: BoardAsk, Cmd, Msg, Out, Session, core::board_link::posts::fn; core/shared: End, Event, How, Msg, SessionInfo, State, State.apply, State.choice, State.history, State.live_posts, State.msg, State.msgs, State.pending, State.taken, State.taken_as, core::shared::board::fn, core::shared::fn |
 | `lsp::session` | 0.12 | 2 | 17 | core/shared: Cmd, Encoding, End, Event, Limits.initialize, Limits.stop; lsp: Conn, Conn.bad, Conn.encoding, Conn.legend, Group, Group.end, Incoming, Legend, Queue, Start, Start.command, Start.language, Start.limits, Start.options, Start.root, lsp::group::fn, lsp::messages::fn, lsp::wire::fn |
 | `core::chat_input::pane` | 0.12 | 5 | 41 | core/chat_input: Cmd, Composer, Composer.about, Composer.at, Composer.chips, Composer.cursor, Composer.dating, Composer.empty, Composer.has_context, Composer.history_entry, Composer.in_code, Composer.is_blank, Composer.rows, Composer.selected, Composer.selection, Composer.sends_image, Composer.shown, Composer.slash, Composer.text, Composer.tools, Composer.view, EditMsg, EditOut, Msg, News, Out, Slash.commands, Slash.hits, Slash.open, Slash.sel, Tools.cursor, Tools.doc_selected, core::chat_input::composer::at::fn, core::chat_input::fn, core::chat_input::shown::fn, core::chat_input::window::fn; core/shared: At, At.instant, Attachment, Chip, ChipHead, Command, Command.description, Command.name, InputDraft, InputView, Picks, SavedChip, Ticket, core::shared::fn |
+| `core::editor::writer` | 0.12 | 3 | 24 | core/editor: Annotated, Annotated.annotations, Annotated.path, Annotated.ticket, Annotated.version, Asks, Asks.asked, Asks.latest, Change, Change.body, Change.path, Comments, Comments.path, Comments.version, Document, Float, Mode, Moved, Moved.keys, Pass, Reader, Reader.anchor, Reader.at, Reader.col, Reader.cursor, Reader.rekey, Reader.row, Reader.rows_moved, Reader.scroll, Reader.selection, Reader.text_changed, Say, Screen, Seen, Seen.asks_external, Seen.editor, Seen.file, Seen.float_number, Seen.idle, Seen.last_edit, Seen.mode, Seen.path, Seen.reader, Seen.saved_at; core/root: core::ui::memo::fn; core/shared: LastDoc, Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket; text: Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.external_next, Editor.lines, Editor.logged_again, Editor.row, Editor.selected_text, Editor.selection, Editor.text, Editor.trim_text_end, Editor.version, Editor.want_x, Kept |
 | `lsp::symbols` | 0.12 | 1 | 8 | core/shared: Access, CallItem, Encoding, Occurrence, Place, Symbol, core::shared::lsp::position::fn |
 | `runtime::copy_worker` | 0.12 | 1 | 8 | core/copies: Cmd, Msg; core/root: Cmd; runtime: Sink, Sink.clone, runtime::perform::fn |
 | `runtime::find` | 0.12 | 1 | 8 | atomic: atomic::in_place::fn; core/shared: Ask, Hit; runtime: Compiled, runtime::find::read::fn; text: CodeKinds, CodeKinds.is_code |
@@ -831,7 +832,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `telemetry` | 0.12 | 1 | 8 | core/shared: Event, Event.wait, Trigger; setup: setup::config::paths::fn; telemetry: Roll, Writer, telemetry::log::fn |
 | `text::markdown::split` | 0.12 | 2 | 16 | text: Cuts, DocAt, Fence, Finder, Finder.find, Mark, Rendered, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::logicals::fn, text::markdown::table_find::fn |
 | `runtime::sources` | 0.13 | 5 | 39 | core/background: Msg; core/board_link: BoardWatch, BoardWatch.clone, Msg; core/library: News; core/root: Msg, Sub; core/shared: Look, Look.clone, Scan, Scan.clone, Scanned, Seen; core/status: Msg; core/syntax_ask: Msg; core/tree: News; runtime: Backend, FolderWatch, Sink, Sink.clone, Sinks, Sinks.tree, runtime::disk_look::fn, runtime::folder_watch::fn, runtime::sources_polled::fn, runtime::syntax_watch::fn, runtime::tree_git::fn, runtime::tree_watch::fn |
-| `core::editor::writer` | 0.13 | 3 | 23 | core/editor: Annotated, Annotated.annotations, Annotated.path, Annotated.ticket, Annotated.version, Asks, Asks.asked, Asks.latest, Change, Change.body, Change.path, Comments, Comments.path, Comments.version, Document, Float, Mode, Moved, Moved.keys, Pass, Reader, Reader.anchor, Reader.col, Reader.rekey, Reader.row, Reader.rows_moved, Reader.scroll, Reader.selection, Reader.text_changed, Say, Screen, Seen, Seen.asks_external, Seen.editor, Seen.file, Seen.float_number, Seen.idle, Seen.last_edit, Seen.mode, Seen.path, Seen.reader, Seen.saved_at; core/root: core::ui::memo::fn; core/shared: Latest.cancel, Latest.is_waiting, Latest.resolve, Latest.start, Ticket; text: Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.col, Editor.date, Editor.dirty, Editor.lines, Editor.logged_again, Editor.row, Editor.selection, Editor.trim_text_end, Editor.version, Editor.want_x, Kept |
 | `core::editor` | 0.13 | 2 | 15 | core/editor: Annotated, Change, Comments, Mode, PlainMsg, Say; text: DateFormat, DateKey, Kept, Loglet, Shared |
 | `core::work::msg` | 0.13 | 2 | 15 | core/shared: AtBase, Rev, Ticket; core/work: Base, Diffed, Visit, Visit.edited, Visit.interactions, Visit.path; text: DeltaText, DiffAsk |
 | `setup::config::stack` | 0.13 | 2 | 15 | setup: Layered, Layered.env, Layered.off, Layered.problems, Off, Origin, Parts.bad, Parts.good, Parts.problems, Parts.torn_profiles, Problem, Problem.error, Raw, Raw.all, Raw.at, Raw.torn, setup::config::parts::fn |
@@ -927,7 +927,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::decor::fill` | 0.27 | 3 | 11 | core/root: core::ui::memo::fn; text: Ask, Ask.every, Ask.lang, Ask.want, Carry, Decor, Kind, text::decor::fn, text::highlight::fn, text::syntaxes::fn |
 | `core::side_chats` | 0.28 | 5 | 18 | core/shared: Outgoing, Outgoing.question, core::shared::fn; core/side_chats: Cmd, Permission, Told, core::side_chats::forks::fn, core::side_chats::names::fn; text: text::session_ids::fn |
 | `runtime::lane` | 0.28 | 5 | 18 | core/agent: Cmd; core/chat_input: Cmd; core/docs: Cmd; core/library: Cmd; core/rekey: Cmd; core/root: Cmd, Own, SafeCmd; core/tree: Cmd; runtime: runtime::writer::fn |
-| `core::app::overlays` | 0.28 | 7 | 25 | core/agent: Agent.chip_window_open, Agent.view; core/base_pick: BasePick.window; core/codex_trust: CodexTrust.asking, CodexTrust.asking_recipe; core/conflicts: View.shows; core/docs: Docs.conflicts_view, Docs.delta_open, Docs.library_view, Docs.writer; core/editor: Writer.asks_external, Writer.float; core/library: View.confirm, View.prompt; core/look: Look.open; core/root: App, App.agent, App.base_pick, App.docs, App.focus, App.look, App.machine, App.overlays, App.state, App.syntaxes, App.tips, App.watch_limit, ChatView.shown, Facts.codex, core::app::side_info::fn; core/shared: Focus, State.tree; core/side: Side; core/syntax_ask: SyntaxAsk.asking; core/tips: Tips.open; core/watch_limit: WatchLimit.asking |
 | `agent::fork` | 0.29 | 2 | 7 | agent: Shared, Shared.forks, Shared.keys, Shared.read_only, agent::sessions::fn; core/shared: Cmd, Event; mcp: mcp::fn |
 | `atomic::lock` | 0.29 | 2 | 7 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::stop::fn; setup: setup::config::paths::fn |
 | `core::app::steps::model` | 0.29 | 2 | 7 | core/root: View; core/shared: Latest, Latest.cancel, Latest.edit, Latest.resolve, Latest.start, Latest.value, Ticket |
@@ -936,6 +935,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::tabs::history` | 0.29 | 2 | 7 | core/shared: History, History.at, History.places, LastDoc, Visit, core::shared::renamed::fn |
 | `setup::config::trust_save` | 0.29 | 2 | 7 | setup: Trust, setup::config::change::fn, setup::config::read::fn, setup::config::trust_place::fn, setup::config::write::fn |
 | `tea_demo::runtime::disk` | 0.29 | 2 | 7 | tea_demo: FileText, Hash, Stored |
+| `core::app::overlays` | 0.29 | 7 | 24 | core/agent: Agent.chip_window_open, Agent.view; core/base_pick: BasePick.window; core/codex_trust: CodexTrust.asking, CodexTrust.asking_recipe; core/conflicts: View.shows; core/docs: Docs.asks_external, Docs.conflicts_view, Docs.delta_open, Docs.float_open, Docs.library_view; core/library: View.confirm, View.prompt; core/look: Look.open; core/root: App, App.agent, App.base_pick, App.docs, App.focus, App.look, App.machine, App.overlays, App.state, App.syntaxes, App.tips, App.watch_limit, ChatView.shown, Facts.codex, core::app::side_info::fn; core/shared: Focus, State.tree; core/side: Side; core/syntax_ask: SyntaxAsk.asking; core/tips: Tips.open; core/watch_limit: WatchLimit.asking |
 | `core::app::chat_view::frozen` | 0.30 | 3 | 10 | core/root: Shown; core/shared: At; core/transcript: Frozen, Frozen.items, Frozen.laid, Msg, Thread; text: Row |
 | `setup::config::repo_file` | 0.30 | 3 | 10 | core/shared: RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user; setup: Problem, Problem.line, Raw, Raw.all, Raw.at, Raw.problems, Raw.torn, setup::config::agent_env::fn, setup::config::read::fn, setup::config::settings_read::fn, setup::config::trust::fn |
 | `tea_demo::core::app::layout` | 0.30 | 3 | 10 | tea_demo: Areas, Areas.field, Model, Model.overlays, Model.size, Overlay, tea_demo::core::board::layout::fn, tea_demo::core::conflict_dialog::layout::fn, tea_demo::core::sizes::fn |
@@ -1229,7 +1229,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::branch::fn → text::worktree::fn` (uses)
 - `core::app::chat::fn → keys::Keymap` (reads)
 - `core::app::chat::fn → keys::pane::Pane` (uses)
-- `core::app::chat::fn → text::editor::Editor` (reads)
 - `core::app::chat::fn → text::zendo_dir::fn` (uses)
 - `core::app::chat::inputs::fn → text::editor::date::DateKey` (uses)
 - `core::app::chat_keys::fn → keys::Keymap` (reads)
@@ -1258,9 +1257,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::fn → keys::Keymap` (reads)
 - `core::app::code_nav::fn → keys::pane::Pane` (uses)
 - `core::app::code_nav::fn → keys::act::resolve::fn` (uses)
-- `core::app::code_nav::fn → text::editor::Editor` (reads)
 - `core::app::code_nav::fn → text::select::fn` (uses)
-- `core::app::code_nav::occurrences::fn → text::editor::Editor` (reads)
 - `core::app::cli::codex_hooks::fn → text::codex_hooks::fn` (uses)
 - `core::app::cli::codex_keys::fn → keys::Keymap` (reads)
 - `core::app::conflict::fn → keys::Keymap` (reads)
@@ -1270,7 +1267,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::count::fn → responsiveness::Responsiveness` (reads)
 - `core::app::count::fn → text::select::Region` (uses)
 - `core::app::cursor_map::fn → text::align::fn` (uses)
-- `core::app::cursor_map::fn → text::editor::Editor` (reads)
 - `core::app::date_keys::fn → keys::Keymap` (reads)
 - `core::app::date_keys::fn → keys::pane::Pane` (uses)
 - `core::app::date_keys::fn → text::editor::date::DateKey` (uses)
@@ -1303,7 +1299,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::input::fn → keys::act::resolve::fn` (uses)
 - `core::app::library::fn → text::shared::Shared` (uses)
 - `core::app::link_open::fn → keys::pane::Pane` (uses)
-- `core::app::link_open::fn → text::editor::Editor` (reads)
 - `core::app::App → keys::Keymap` (has)
 - `core::app::App → responsiveness::Responsiveness` (has)
 - `core::app::modes::fn → keys::Keymap` (reads)
@@ -1322,8 +1317,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::questions::fn → keys::Keymap` (reads)
 - `core::app::read::fn → keys::pane::Pane` (uses)
 - `core::app::say::fn → text::code::fn` (uses)
-- `core::app::say::fn → text::editor::Editor` (reads)
-- `core::app::selection::fn → text::editor::Editor` (reads)
 - `core::app::selection::fn → text::find_member::fn` (uses)
 - `core::app::selection::fn → text::select::Region` (uses)
 - `core::app::selection::fn → text::select::Selection` (reads, uses)
@@ -1348,7 +1341,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::tab::model::Msg → keys::pane::Pane` (has)
 - `core::app::target::Target → text::select::Region` (has)
 - `core::app::target::Pointed → text::select::Region` (uses)
-- `core::app::tasks::fn → text::editor::Editor` (reads)
 - `core::app::tasks::fn → text::markdown::blocks::fn` (uses)
 - `core::app::tasks::fn → text::select::fn` (uses)
 - `core::app::terminal::fn → keys::Keymap` (reads)
@@ -1365,10 +1357,8 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::tree::fn → keys::pane::Pane` (uses)
 - `core::app::undo::fn → keys::Keymap` (reads)
 - `core::app::undo::fn → keys::pane::Pane` (uses)
-- `core::app::undo::fn → text::editor::Editor` (reads)
 - `core::app::version::fn → text::paths::fn` (uses)
 - `core::app::version::fn → text::worktree::fn` (uses)
-- `core::app::wake::fn → text::editor::Editor` (reads)
 - `core::app::watch_limit::fn → keys::Keymap` (reads)
 - `core::app::work::fn → text::decor::delta::DeltaText` (uses)
 - `core::app::work::fn → text::fnv::fn` (uses)
@@ -1377,9 +1367,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::recap::fn → text::fnv::fn` (uses)
 - `core::app::work::review::fn → keys::Keymap` (reads)
 - `core::app::work::review::fn → keys::pane::Pane` (uses)
-- `core::app::work::review::fn → text::editor::Editor` (reads)
 - `core::app::work::review::fn → text::fnv::fn` (uses)
-- `core::app::work::title::fn → text::editor::Editor` (reads)
 - `core::app::work::title::fn → text::fnv::fn` (uses)
 - `core::app::work::title::fn → text::note_names::fn` (uses)
 - `core::app::worktree::fn → keys::Keymap` (reads)
@@ -1388,10 +1376,8 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::write::fn → keys::Keymap` (reads)
 - `core::app::write::fn → keys::act::resolve::fn` (uses)
 - `core::app::write::fn → text::code::fn` (uses)
-- `core::app::write::fn → text::editor::Editor` (reads)
 - `core::app::write_large::fn → keys::act::resolve::fn` (uses)
 - `core::app::write_rows::RowSpan → text::editor::fn` (uses)
-- `core::app::write_rows::fn → text::editor::Editor` (reads)
 - `core::base_pick::BasePick → text::git_ref::fn` (uses)
 - `core::base_pick::fn → text::field::Field` (reads)
 - `core::base_pick::fn → text::field::Typed` (uses)
@@ -2231,7 +2217,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::agent::Agent → core::board_link::BoardWatch` (uses)
 - `core::agent::Agent → core::hold::fn` (uses)
 - `core::agent::Agent → core::images::fn` (uses)
-- `core::agent::Agent → core::link::AgentLink` (reads)
 - `core::agent::Agent → core::side_chats::names::fn` (uses)
 - `core::agent::Agent → core::side_chats::fn` (uses)
 - `core::agent::Agent → core::terms_io::fn` (uses)
@@ -2248,9 +2233,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::after::fn → core::transcript::threads::Threads` (reads)
 - `core::app::at_keys::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::attention::fn → core::agent::Agent` (reads)
-- `core::app::attention::fn → core::docs::Docs` (reads)
-- `core::app::attention::fn → core::editor::kinds::Mode` (uses)
-- `core::app::attention::fn → core::editor::writer::Writer` (reads)
 - `core::app::attention::fn → core::side_chats::SideChats` (reads)
 - `core::app::attention::fn → core::terms_io::Msg` (uses)
 - `core::app::background::fn → core::agent::Agent` (reads)
@@ -2279,7 +2261,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::chat::fn → core::docs::Docs` (reads)
 - `core::app::chat::fn → core::editor::kinds::Mode` (uses)
 - `core::app::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat::fn → core::editor::writer::Writer` (reads)
 - `core::app::chat::fn → core::editor::Msg` (uses)
 - `core::app::chat::fn → core::library::view::View` (reads)
 - `core::app::chat::fn → core::terms_io::Msg` (uses)
@@ -2291,9 +2272,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::chat_keys::fn → core::agent::Agent` (reads)
 - `core::app::chat_keys::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::chat_keys::fn → core::chat_input::EditMsg` (uses)
-- `core::app::chat_keys::fn → core::docs::Docs` (reads)
 - `core::app::chat_keys::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat_keys::fn → core::editor::writer::Writer` (reads)
 - `core::app::chat_keys::fn → core::editor::Msg` (uses)
 - `core::app::chat_keys::fn → core::side_chats::names::fn` (uses)
 - `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads)
@@ -2337,7 +2316,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::comments::fn → core::editor::geometry::notes::Comments` (uses)
 - `core::app::code_nav::comments::fn → core::editor::kinds::Mode` (uses)
 - `core::app::code_nav::comments::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::comments::fn → core::editor::reader::Reader` (reads)
 - `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::comments::fn → core::editor::Msg` (uses)
 - `core::app::code_nav::comments::fn → core::library::view::View` (reads)
@@ -2346,25 +2324,18 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::hover::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::code_nav::hover::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::hover::fn → core::editor::reader::Reader` (reads)
 - `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::hover::fn → core::library::view::View` (reads)
 - `core::app::code_nav::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::fn → core::editor::kinds::Mode` (uses)
 - `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::fn → core::editor::reader::Reader` (reads)
-- `core::app::code_nav::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::fn → core::editor::Msg` (uses)
 - `core::app::code_nav::fn → core::library::view::View` (reads)
 - `core::app::code_nav::occurrences::fn → core::codenav::View` (reads)
 - `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::occurrences::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::kinds::Mode` (uses)
 - `core::app::code_nav::occurrences::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::occurrences::fn → core::editor::reader::Reader` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::occurrences::fn → core::library::view::View` (reads)
 - `core::app::code_nav::search::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::search::fn → core::find::view::View` (reads)
@@ -2375,26 +2346,19 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::conflict::fn → core::conflicts::Side` (uses)
 - `core::app::conflict::fn → core::conflicts::Msg` (uses)
 - `core::app::conflict::fn → core::docs::Docs` (reads)
-- `core::app::conflict::fn → core::editor::kinds::Mode` (uses)
-- `core::app::conflict::fn → core::editor::writer::Writer` (reads)
 - `core::app::conflict::fn → core::writes::msg::Msg` (uses)
 - `core::app::conflict::fn → core::writes::view::View` (reads)
 - `core::app::conflict::fn → core::writes::Writes` (reads)
 - `core::app::count::fn → core::agent::Agent` (reads)
 - `core::app::count::fn → core::docs::Docs` (reads)
-- `core::app::count::fn → core::editor::kinds::Mode` (uses)
-- `core::app::count::fn → core::editor::writer::Writer` (reads)
 - `core::app::count::fn → core::find::view::View` (reads)
 - `core::app::count::fn → core::transcript::threads::Threads` (reads)
-- `core::app::cursor_map::fn → core::docs::Docs` (reads)
 - `core::app::cursor_map::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::cursor_map::fn → core::editor::geometry::column::lines::Texts` (uses)
 - `core::app::cursor_map::fn → core::editor::geometry::column::lines::Flags` (uses)
 - `core::app::cursor_map::fn → core::editor::geometry::column::lines::LineRows` (uses)
 - `core::app::cursor_map::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::cursor_map::fn → core::editor::read::Msg` (uses)
-- `core::app::cursor_map::fn → core::editor::reader::Reader` (reads)
-- `core::app::cursor_map::fn → core::editor::writer::Writer` (reads)
 - `core::app::cursor_map::fn → core::editor::Msg` (uses)
 - `core::app::date_keys::fn → core::editor::Msg` (uses)
 - `core::app::date_keys::fn → core::editor::Out` (uses)
@@ -2416,8 +2380,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::events::fn → core::agent::Agent` (reads)
 - `core::app::events::fn → core::agent::fn` (uses)
 - `core::app::events::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::events::fn → core::docs::Docs` (reads)
-- `core::app::events::fn → core::editor::writer::Writer` (reads)
 - `core::app::events::fn → core::editor::Msg` (uses)
 - `core::app::events::fn → core::hold::Msg` (uses)
 - `core::app::events::fn → core::jobs::Msg` (uses)
@@ -2427,15 +2389,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::events::said::fn → core::hold::fn` (uses)
 - `core::app::events::said::fn → core::jobs::Out` (uses)
 - `core::app::field_keys::fn → core::docs::Docs` (reads)
-- `core::app::field_keys::fn → core::editor::kinds::Mode` (uses)
-- `core::app::field_keys::fn → core::editor::writer::Writer` (reads)
 - `core::app::field_keys::fn → core::editor::Msg` (uses)
 - `core::app::field_keys::fn → core::tree::view::View` (reads)
 - `core::app::files::fn → core::docs::Docs` (reads)
 - `core::app::files::fn → core::editor::kinds::Mode` (uses)
 - `core::app::files::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::files::fn → core::editor::read::Msg` (uses)
-- `core::app::files::fn → core::editor::writer::Writer` (reads)
 - `core::app::files::fn → core::editor::Msg` (uses)
 - `core::app::files::fn → core::editor::Out` (uses)
 - `core::app::files::fn → core::library::view::View` (reads)
@@ -2456,16 +2415,13 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::files_open::fn → core::docs::cmd::Cmd` (reads)
 - `core::app::files_open::fn → core::docs::Docs` (reads)
 - `core::app::files_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::files_open::fn → core::editor::kinds::Mode` (uses)
 - `core::app::files_open::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::files_open::fn → core::editor::read::Msg` (uses)
 - `core::app::files_open::fn → core::editor::reader_place::TextPlace` (uses)
-- `core::app::files_open::fn → core::editor::writer::Writer` (reads)
 - `core::app::files_open::fn → core::library::view::View` (reads)
 - `core::app::find::fn → core::docs::Docs` (reads)
 - `core::app::find::fn → core::editor::kinds::Mode` (uses)
 - `core::app::find::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::find::fn → core::editor::writer::Writer` (reads)
 - `core::app::find::fn → core::editor::Msg` (uses)
 - `core::app::find::fn → core::find::msg::Msg` (uses)
 - `core::app::find::fn → core::find::msg::Out` (uses)
@@ -2479,7 +2435,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::fit::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::fit::fn → core::editor::writer::pass::Seen` (reads)
 - `core::app::fit::fn → core::editor::read::Msg` (uses)
-- `core::app::fit::fn → core::editor::reader::Reader` (reads)
 - `core::app::fit::fn → core::editor::writer::Writer` (reads)
 - `core::app::fit::fn → core::editor::Msg` (uses)
 - `core::app::fit::fn → core::terms_io::Msg` (uses)
@@ -2508,9 +2463,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::fit::place::fn → core::editor::reader::Reader` (reads)
 - `core::app::fit::place::fn → core::editor::reader_place::TextPlace` (reads, uses)
 - `core::app::fit::place::fn → core::editor::writer::Writer` (reads)
-- `core::app::float::fn → core::docs::Docs` (reads)
-- `core::app::float::fn → core::editor::kinds::Mode` (uses)
-- `core::app::float::fn → core::editor::writer::Writer` (reads)
 - `core::app::float::fn → core::editor::Msg` (uses)
 - `core::app::forks::io::Then → core::side_chats::names::fn` (uses)
 - `core::app::forks::io::fn → core::agent::Agent` (reads)
@@ -2547,9 +2499,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::input::fn → core::agent::Agent` (reads)
 - `core::app::input::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::input::fn → core::docs::Docs` (reads)
-- `core::app::input::fn → core::editor::kinds::Mode` (uses)
 - `core::app::input::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::input::fn → core::editor::writer::Writer` (reads)
 - `core::app::input::fn → core::jobs::Msg` (uses)
 - `core::app::input::fn → core::key_seq::KeySeq` (reads)
 - `core::app::input::fn → core::key_seq::Seq` (uses)
@@ -2562,8 +2512,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::jumps::fn → core::docs::Docs` (reads)
 - `core::app::jumps::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::jumps::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::jumps::fn → core::editor::reader::Reader` (reads)
-- `core::app::jumps::fn → core::editor::writer::Writer` (reads)
 - `core::app::jumps::fn → core::library::view::View` (reads)
 - `core::app::jumps::fn → core::tabs::SessionMsg` (uses)
 - `core::app::jumps::fn → core::tabs::Out` (uses)
@@ -2576,23 +2524,16 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::link_open::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::link_open::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::link_open::fn → core::editor::read::Msg` (uses)
-- `core::app::link_open::fn → core::editor::reader::Reader` (reads)
 - `core::app::link_open::fn → core::editor::writer::Writer` (reads)
 - `core::app::link_open::fn → core::library::view::View` (reads)
 - `core::app::lsp::fn → core::codenav::CodeNav` (reads)
 - `core::app::lsp::fn → core::docs::Docs` (reads)
-- `core::app::lsp::fn → core::editor::writer::Writer` (reads)
 - `core::app::lsp::fn → core::library::view::View` (reads)
-- `core::app::App → core::editor::kinds::Mode` (has)
 - `core::app::mouse::fn → core::agent::Agent` (reads)
-- `core::app::mouse::fn → core::docs::Docs` (reads)
 - `core::app::mouse::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::mouse::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::mouse::fn → core::editor::kinds::Mode` (uses)
 - `core::app::mouse::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::mouse::fn → core::editor::read::Msg` (uses)
-- `core::app::mouse::fn → core::editor::reader::Reader` (reads)
-- `core::app::mouse::fn → core::editor::writer::Writer` (reads)
 - `core::app::mouse::fn → core::editor::Msg` (uses)
 - `core::app::mouse::fn → core::jobs::Msg` (uses)
 - `core::app::mouse::fn → core::recaps::Msg` (uses)
@@ -2600,7 +2541,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::mouse::buttons::fn → core::terms_io::Msg` (uses)
 - `core::app::mouse::clicks::fn → core::chat_input::composer::chip_view::chip_rows::ChipMove` (uses)
 - `core::app::mouse::clicks::fn → core::chat_input::window::Msg` (uses)
-- `core::app::msg::Msg → core::editor::kinds::Mode` (has)
 - `core::app::new::fn → core::agent::start::Start` (uses)
 - `core::app::new::fn → core::jobs::Msg` (uses)
 - `core::app::new::fn → core::recaps::Msg` (uses)
@@ -2609,10 +2549,8 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::new::loaded::fn → core::library::view::View` (reads)
 - `core::app::new::loaded::fn → core::logs::Msg` (uses)
 - `core::app::note_tabs::fn → core::docs::Docs` (reads)
-- `core::app::note_tabs::fn → core::editor::kinds::Mode` (uses)
 - `core::app::note_tabs::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::note_tabs::fn → core::editor::reader::Reader` (reads)
 - `core::app::note_tabs::fn → core::editor::writer::Writer` (reads)
 - `core::app::note_tabs::fn → core::library::view::View` (reads)
 - `core::app::note_tabs::fn → core::tabs::Tabs` (reads, uses)
@@ -2624,47 +2562,34 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::base_pick::BasePick` (reads)
 - `core::app::overlays::fn → core::conflicts::view::View` (reads)
 - `core::app::overlays::fn → core::docs::Docs` (reads)
-- `core::app::overlays::fn → core::editor::writer::Writer` (reads)
 - `core::app::overlays::fn → core::library::view::View` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
-- `core::app::query::fn → core::editor::kinds::Mode` (uses)
 - `core::app::questions::fn → core::agent::Agent` (reads)
 - `core::app::questions::fn → core::transcript::thread::Thread` (uses)
 - `core::app::questions::fn → core::transcript::threads::Threads` (reads)
 - `core::app::questions::fn → core::transcript::Msg` (uses)
 - `core::app::questions::fn → core::transcript::ask::Choice` (uses)
 - `core::app::read::fn → core::agent::Agent` (reads)
-- `core::app::read::fn → core::docs::Docs` (reads)
 - `core::app::read::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::read::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::read::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::read::fn → core::editor::read::Msg` (uses)
-- `core::app::read::fn → core::editor::reader::Reader` (reads)
-- `core::app::read::fn → core::editor::writer::Writer` (reads)
 - `core::app::read::fn → core::editor::Msg` (uses)
 - `core::app::read::fn → core::editor::Out` (uses)
 - `core::app::read::large::fn → core::docs::Docs` (reads)
-- `core::app::read::large::fn → core::editor::kinds::Mode` (uses)
 - `core::app::read::large::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::large::fn → core::editor::writer::Writer` (reads)
 - `core::app::read::large::fn → core::large::registry::Msg` (uses)
 - `core::app::read::large::fn → core::library::view::View` (reads)
-- `core::app::rekey::fn → core::editor::kinds::Mode` (uses)
 - `core::app::say::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::say::fn → core::docs::Docs` (reads)
 - `core::app::say::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::say::fn → core::editor::kinds::Mode` (uses)
 - `core::app::say::fn → core::editor::kinds::Say` (uses)
 - `core::app::say::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::say::fn → core::editor::read::Msg` (uses)
-- `core::app::say::fn → core::editor::reader::Reader` (reads)
-- `core::app::say::fn → core::editor::writer::Writer` (reads)
 - `core::app::say::fn → core::editor::Msg` (uses)
 - `core::app::selection::fn → core::agent::Agent` (reads)
 - `core::app::selection::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::selection::fn → core::docs::Docs` (reads)
 - `core::app::selection::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::selection::fn → core::editor::kinds::Mode` (uses)
 - `core::app::selection::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::selection::fn → core::editor::read::Msg` (uses)
 - `core::app::selection::fn → core::editor::reader::Reader` (reads)
@@ -2700,7 +2625,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::spec::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::spec::fn → core::docs::Docs` (reads)
 - `core::app::spec::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::spec::fn → core::editor::writer::Writer` (reads)
 - `core::app::spec::fn → core::library::view::View` (reads)
 - `core::app::spec::fn → core::terms_io::Msg` (uses)
 - `core::app::spec::fn → core::titles::Msg` (uses)
@@ -2710,11 +2634,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::steps::fn → core::agent::Agent` (reads)
 - `core::app::steps::fn → core::chat_input::composer_msg::Msg` (uses)
 - `core::app::steps::fn → core::docs::Docs` (reads)
-- `core::app::steps::fn → core::editor::writer::Writer` (reads)
 - `core::app::steps::fn → core::library::view::View` (reads)
 - `core::app::steps::fn → core::transcript::threads::Threads` (reads)
 - `core::app::steps::fn → core::transcript::Msg` (uses)
-- `core::app::steps::View → core::editor::kinds::Mode` (has)
 - `core::app::sub::Sub → core::board_link::BoardWatch` (has)
 - `core::app::sub::Sub → core::codenav::outs::Sub` (has)
 - `core::app::syntax_question::fn → core::agent::Agent` (reads)
@@ -2727,13 +2649,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::note_tabs::colors::fn → core::tabs::whose::Files` (uses)
 - `core::app::note_tabs::colors::fn → core::tabs::whose::Msg` (uses)
 - `core::app::note_tabs::colors::fn → core::tree::view::View` (reads)
-- `core::app::tasks::fn → core::docs::Docs` (reads)
 - `core::app::tasks::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::tasks::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::tasks::fn → core::editor::kinds::Mode` (uses)
 - `core::app::tasks::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::tasks::fn → core::editor::reader::Reader` (reads)
-- `core::app::tasks::fn → core::editor::writer::Writer` (reads)
 - `core::app::tasks::fn → core::editor::Msg` (uses)
 - `core::app::terminal::fn → core::agent::Agent` (reads)
 - `core::app::terminal::fn → core::chat_input::composer_msg::Msg` (uses)
@@ -2761,22 +2679,15 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::tree::fn → core::tree::msg::Out` (uses)
 - `core::app::tree::fn → core::tree::view::View` (reads)
 - `core::app::undo::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::undo::fn → core::docs::Docs` (reads)
-- `core::app::undo::fn → core::editor::writer::Writer` (reads)
 - `core::app::undo::fn → core::editor::Msg` (uses)
 - `core::app::undo::fn → core::editor::Out` (uses)
 - `core::app::undo::fn → core::writes::msg::Msg` (uses)
 - `core::app::undo::fn → core::writes::msg::Out` (uses)
 - `core::app::version::fn → core::docs::Docs` (reads)
-- `core::app::version::fn → core::editor::kinds::Mode` (uses)
-- `core::app::version::fn → core::editor::reader::Reader` (reads)
-- `core::app::version::fn → core::editor::writer::Writer` (reads)
 - `core::app::version::fn → core::library::view::View` (reads)
 - `core::app::wake::fn → core::agent::Agent` (reads)
 - `core::app::wake::fn → core::chat_input::pane::Msg` (uses)
 - `core::app::wake::fn → core::docs::Docs` (reads)
-- `core::app::wake::fn → core::editor::kinds::Mode` (uses)
-- `core::app::wake::fn → core::editor::writer::Writer` (reads)
 - `core::app::wake::fn → core::hold::fn` (uses)
 - `core::app::wake::fn → core::library::view::View` (reads)
 - `core::app::wake::fn → core::transcript::lay::after::fn` (uses)
@@ -2796,7 +2707,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::fn → core::work::msg::Msg` (uses)
 - `core::app::work::fn → core::work::msg::Out` (uses)
 - `core::app::work::meta::fn → core::docs::Docs` (reads)
-- `core::app::work::meta::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::meta::fn → core::jobs::Msg` (uses)
 - `core::app::work::meta::fn → core::library::view::View` (reads)
 - `core::app::work::meta::fn → core::meta::fn` (uses)
@@ -2819,9 +2729,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::recap::fn → core::reviews::Msg` (uses)
 - `core::app::work::review::fn → core::agent::Agent` (reads)
 - `core::app::work::review::fn → core::docs::Docs` (reads)
-- `core::app::work::review::fn → core::editor::kinds::Mode` (uses)
 - `core::app::work::review::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::work::review::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::review::fn → core::jobs::Jobs` (reads)
 - `core::app::work::review::fn → core::jobs::Msg` (uses)
 - `core::app::work::review::fn → core::library::view::View` (reads)
@@ -2830,7 +2738,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::review::fn → core::reviews::Msg` (uses)
 - `core::app::work::title::fn → core::agent::Agent` (reads)
 - `core::app::work::title::fn → core::docs::Docs` (reads)
-- `core::app::work::title::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::title::fn → core::editor::Msg` (uses)
 - `core::app::work::title::fn → core::jobs::Jobs` (reads)
 - `core::app::work::title::fn → core::jobs::Msg` (uses)
@@ -2846,16 +2753,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::worktree::fn → core::transcript::thread::fn` (uses)
 - `core::app::worktree::fn → core::transcript::threads::Threads` (reads)
 - `core::app::worktree::fn → core::tree::view::View` (reads)
-- `core::app::write::fn → core::docs::Docs` (reads)
-- `core::app::write::fn → core::editor::writer::Writer` (reads)
 - `core::app::write::fn → core::editor::Msg` (uses)
 - `core::app::write::fn → core::editor::Out` (uses)
 - `core::app::write_large::fn → core::docs::Docs` (reads)
 - `core::app::write_large::fn → core::large::registry::Msg` (uses)
 - `core::app::write_large::fn → core::library::view::View` (reads)
-- `core::app::write_rows::fn → core::docs::Docs` (reads)
 - `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::write_rows::fn → core::editor::writer::Writer` (reads)
 - `core::app::write_rows::fn → core::editor::Msg` (uses)
 - `core::codenav::outs::Sub → core::lsp::Wanted` (has)
 - `core::codenav::CodeNav → core::lsp::State` (uses)
@@ -3028,7 +2931,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::base_pick::window::Window` (LCOM4 3: {check, dir, fetch, stage, waits} {chosen, complete, field, loading, rows, selected, step, typed} {note})
 - `core::docs::moves::Moves` (LCOM4 2: {answered, any, asked, from, goes_to, goes_under, held_after, held_over, held_writes, hold, last_name, now, rebase, release, sent_source, source_of, to, writes_after, writes_back} {tree_move, tree_under})
 - `core::editor::geometry::Document` (LCOM4 4: {annotate, comment, generation, geometries, geometry, head, head_rows, kept, key, live, live_renders, reannotated, relive, renders, reserve, with_live} {body} {path} {version})
-- `core::editor::writer::Writer` (LCOM4 3: {active, active_mut, annotated, annotations_asked, annotations_moved, ask_annotations, change_document, commented, document, drop_document, editor_mut, end_asks, external, float, geometries, held, held_hash, hold, holding, keep_saved, live_document, live_renders, moved, not_saved, not_written, on_screen, open_float, place_float, reader_mut, rebase, renders, saved, set_asks_external, set_mode, start_held, start_new, start_on, take, take_blocks, take_float, touch, unsaved_of, write_document, written_docs, written_mut} {asks_external, editor, file, float_number, idle, last_edit, mode, path, reader, saved_at, seen, view} {end_say, say, start_say})
+- `core::editor::writer::Writer` (LCOM4 3: {active, active_mut, annotated, annotations_asked, annotations_moved, ask_annotations, change_document, commented, document, drop_document, editor_mut, end_asks, external, float, float_failed, float_open, float_opened, geometries, held, held_hash, held_text, held_version, hold, holding, keep_saved, live_document, live_renders, moved, not_saved, not_written, on_screen, open_float, place_float, read_last_row, reader_mut, rebase, renders, saved, set_asks_external, set_mode, start_held, start_new, start_on, take, take_blocks, take_float, touch, unsaved_of, write_document, written_docs, written_mut} {asks_external, edit_anchor, edit_cursor, edit_dirty, edit_line, edit_lines, edit_selected_text, edit_selection, edit_text, edit_version, edit_want_x, editor, file, float_number, idle, last_edit, mode, path, read_cursor, read_place, read_scroll, read_selection, read_selects, reader, saved_at, seen, undoes_external, view, writing} {end_say, say, say_key, start_say})
 - `core::find::symbols::Symbols` (LCOM4 2: {deps, from, rows, title, update, waits} {session})
 - `core::hold::Hold` (LCOM4 3: {n} {pressed} {stopped})
 - `core::large::draft::Base` (LCOM4 3: {block} {stamp} {sums})
@@ -3090,7 +2993,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads)
 - `board::tools_posts::fn → core::shared::board::state_posts::Lease` (reads)
 - `board::watch::Watch → core::shared::board::state::State` (reads)
-- `core::agent::Agent → core::link::AgentLink` (reads)
 - `core::app::after::fn → core::agent::Agent` (reads)
 - `core::app::after::fn → core::docs::Docs` (reads)
 - `core::app::after::fn → core::editor::writer::pass::Seen` (reads)
@@ -3099,8 +3001,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::after::fn → keys::Keymap` (reads)
 - `core::app::at_keys::fn → keys::Keymap` (reads)
 - `core::app::attention::fn → core::agent::Agent` (reads)
-- `core::app::attention::fn → core::docs::Docs` (reads)
-- `core::app::attention::fn → core::editor::writer::Writer` (reads)
 - `core::app::attention::fn → core::side_chats::SideChats` (reads)
 - `core::app::background::fn → core::agent::Agent` (reads)
 - `core::app::background::fn → core::transcript::thread::Thread` (reads)
@@ -3119,14 +3019,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::branch::fn → core::tree::view::View` (reads)
 - `core::app::chat::fn → core::agent::Agent` (reads)
 - `core::app::chat::fn → core::docs::Docs` (reads)
-- `core::app::chat::fn → core::editor::writer::Writer` (reads)
 - `core::app::chat::fn → core::library::view::View` (reads)
 - `core::app::chat::fn → core::transcript::threads::Threads` (reads)
 - `core::app::chat::fn → keys::Keymap` (reads)
-- `core::app::chat::fn → text::editor::Editor` (reads)
 - `core::app::chat_keys::fn → core::agent::Agent` (reads)
-- `core::app::chat_keys::fn → core::docs::Docs` (reads)
-- `core::app::chat_keys::fn → core::editor::writer::Writer` (reads)
 - `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads)
 - `core::app::chat_keys::fn → keys::Keymap` (reads)
 - `core::app::chat::prompt::fn → core::agent::Agent` (reads)
@@ -3150,14 +3046,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::comments::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::comments::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::comments::fn → core::editor::reader::Reader` (reads)
 - `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::comments::fn → core::library::view::View` (reads)
 - `core::app::code_nav::hover::fn → core::codenav::View` (reads)
 - `core::app::code_nav::hover::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::hover::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::hover::fn → core::editor::reader::Reader` (reads)
 - `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::hover::fn → core::library::view::View` (reads)
 - `core::app::code_nav::hover::fn → text::editor::Editor` (reads)
@@ -3165,39 +3059,27 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::code_nav::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::fn → core::editor::reader::Reader` (reads)
-- `core::app::code_nav::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::fn → core::library::view::View` (reads)
 - `core::app::code_nav::fn → keys::Keymap` (reads)
-- `core::app::code_nav::fn → text::editor::Editor` (reads)
 - `core::app::code_nav::occurrences::fn → core::codenav::View` (reads)
 - `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::occurrences::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::reader::Reader` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::occurrences::fn → core::library::view::View` (reads)
-- `core::app::code_nav::occurrences::fn → text::editor::Editor` (reads)
 - `core::app::code_nav::search::fn → core::docs::Docs` (reads)
 - `core::app::code_nav::search::fn → core::find::view::View` (reads)
 - `core::app::code_nav::search::fn → core::library::view::View` (reads)
 - `core::app::cli::codex_keys::fn → keys::Keymap` (reads)
 - `core::app::conflict::fn → core::conflicts::view::View` (reads)
 - `core::app::conflict::fn → core::docs::Docs` (reads)
-- `core::app::conflict::fn → core::editor::writer::Writer` (reads)
 - `core::app::conflict::fn → core::writes::view::View` (reads)
 - `core::app::conflict::fn → core::writes::Writes` (reads)
 - `core::app::conflict::fn → keys::Keymap` (reads)
 - `core::app::count::fn → core::agent::Agent` (reads)
 - `core::app::count::fn → core::docs::Docs` (reads)
-- `core::app::count::fn → core::editor::writer::Writer` (reads)
 - `core::app::count::fn → core::find::view::View` (reads)
 - `core::app::count::fn → core::transcript::threads::Threads` (reads)
 - `core::app::count::fn → responsiveness::Responsiveness` (reads)
-- `core::app::cursor_map::fn → core::docs::Docs` (reads)
 - `core::app::cursor_map::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::cursor_map::fn → core::editor::reader::Reader` (reads)
-- `core::app::cursor_map::fn → core::editor::writer::Writer` (reads)
-- `core::app::cursor_map::fn → text::editor::Editor` (reads)
 - `core::app::date_keys::fn → keys::Keymap` (reads)
 - `core::app::decor_ask::fn → core::agent::Agent` (reads)
 - `core::app::decor_ask::fn → core::docs::Docs` (reads)
@@ -3211,31 +3093,24 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::delta::fn → core::library::view::View` (reads)
 - `core::app::delta::fn → text::editor::Editor` (reads)
 - `core::app::events::fn → core::agent::Agent` (reads)
-- `core::app::events::fn → core::docs::Docs` (reads)
-- `core::app::events::fn → core::editor::writer::Writer` (reads)
 - `core::app::events::fn → core::transcript::threads::Threads` (reads)
 - `core::app::field_keys::fn → core::docs::Docs` (reads)
-- `core::app::field_keys::fn → core::editor::writer::Writer` (reads)
 - `core::app::field_keys::fn → core::tree::view::View` (reads)
 - `core::app::field_keys::fn → keys::Keymap` (reads)
 - `core::app::files::fn → core::docs::Docs` (reads)
-- `core::app::files::fn → core::editor::writer::Writer` (reads)
 - `core::app::files::fn → core::library::view::View` (reads)
 - `core::app::files_apply::fn → core::docs::cmd::Cmd` (reads)
 - `core::app::files_apply::fn → keys::Keymap` (reads)
 - `core::app::files_open::fn → core::docs::cmd::Cmd` (reads)
 - `core::app::files_open::fn → core::docs::Docs` (reads)
 - `core::app::files_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::files_open::fn → core::editor::writer::Writer` (reads)
 - `core::app::files_open::fn → core::library::view::View` (reads)
 - `core::app::find::fn → core::docs::Docs` (reads)
-- `core::app::find::fn → core::editor::writer::Writer` (reads)
 - `core::app::find::fn → core::find::view::View` (reads)
 - `core::app::find::fn → core::library::view::View` (reads)
 - `core::app::find::fn → keys::Keymap` (reads)
 - `core::app::fit::fn → core::docs::Docs` (reads)
 - `core::app::fit::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::fn → core::editor::reader::Reader` (reads)
 - `core::app::fit::fn → core::editor::writer::Writer` (reads)
 - `core::app::fit::chat::fn → core::agent::Agent` (reads)
 - `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads)
@@ -3252,8 +3127,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::fit::place::fn → core::editor::reader::Reader` (reads)
 - `core::app::fit::place::fn → core::editor::reader_place::TextPlace` (reads)
 - `core::app::fit::place::fn → core::editor::writer::Writer` (reads)
-- `core::app::float::fn → core::docs::Docs` (reads)
-- `core::app::float::fn → core::editor::writer::Writer` (reads)
 - `core::app::float::fn → keys::Keymap` (reads)
 - `core::app::forks::io::fn → core::agent::Agent` (reads)
 - `core::app::forks::io::fn → core::side_chats::SideChats` (reads)
@@ -3271,40 +3144,30 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::info::fn → core::side_chats::SideChats` (reads)
 - `core::app::input::fn → core::agent::Agent` (reads)
 - `core::app::input::fn → core::docs::Docs` (reads)
-- `core::app::input::fn → core::editor::writer::Writer` (reads)
 - `core::app::input::fn → core::key_seq::KeySeq` (reads)
 - `core::app::input::fn → core::library::view::View` (reads)
 - `core::app::input::fn → core::tree::view::View` (reads)
 - `core::app::input::fn → keys::Keymap` (reads)
 - `core::app::jumps::fn → core::docs::Docs` (reads)
 - `core::app::jumps::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::jumps::fn → core::editor::reader::Reader` (reads)
-- `core::app::jumps::fn → core::editor::writer::Writer` (reads)
 - `core::app::jumps::fn → core::library::view::View` (reads)
 - `core::app::jumps::fn → core::tabs::history::Went` (reads)
 - `core::app::link_open::fn → core::agent::Agent` (reads)
 - `core::app::link_open::fn → core::docs::Docs` (reads)
 - `core::app::link_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::link_open::fn → core::editor::reader::Reader` (reads)
 - `core::app::link_open::fn → core::editor::writer::Writer` (reads)
 - `core::app::link_open::fn → core::library::view::View` (reads)
-- `core::app::link_open::fn → text::editor::Editor` (reads)
 - `core::app::lsp::fn → core::codenav::CodeNav` (reads)
 - `core::app::lsp::fn → core::docs::Docs` (reads)
-- `core::app::lsp::fn → core::editor::writer::Writer` (reads)
 - `core::app::lsp::fn → core::library::view::View` (reads)
 - `core::app::modes::fn → keys::Keymap` (reads)
 - `core::app::mouse::fn → core::agent::Agent` (reads)
-- `core::app::mouse::fn → core::docs::Docs` (reads)
 - `core::app::mouse::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::mouse::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::mouse::fn → core::editor::reader::Reader` (reads)
-- `core::app::mouse::fn → core::editor::writer::Writer` (reads)
 - `core::app::new::loaded::fn → core::docs::Docs` (reads)
 - `core::app::new::loaded::fn → core::library::view::View` (reads)
 - `core::app::note_tabs::fn → core::docs::Docs` (reads)
 - `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::note_tabs::fn → core::editor::reader::Reader` (reads)
 - `core::app::note_tabs::fn → core::editor::writer::Writer` (reads)
 - `core::app::note_tabs::fn → core::library::view::View` (reads)
 - `core::app::note_tabs::fn → core::tabs::Tabs` (reads)
@@ -3314,33 +3177,23 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::overlays::fn → core::base_pick::BasePick` (reads)
 - `core::app::overlays::fn → core::conflicts::view::View` (reads)
 - `core::app::overlays::fn → core::docs::Docs` (reads)
-- `core::app::overlays::fn → core::editor::writer::Writer` (reads)
 - `core::app::overlays::fn → core::library::view::View` (reads)
 - `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
 - `core::app::questions::fn → core::agent::Agent` (reads)
 - `core::app::questions::fn → core::transcript::threads::Threads` (reads)
 - `core::app::questions::fn → keys::Keymap` (reads)
 - `core::app::read::fn → core::agent::Agent` (reads)
-- `core::app::read::fn → core::docs::Docs` (reads)
 - `core::app::read::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::read::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::read::fn → core::editor::reader::Reader` (reads)
-- `core::app::read::fn → core::editor::writer::Writer` (reads)
 - `core::app::read::large::fn → core::docs::Docs` (reads)
-- `core::app::read::large::fn → core::editor::writer::Writer` (reads)
 - `core::app::read::large::fn → core::library::view::View` (reads)
-- `core::app::say::fn → core::docs::Docs` (reads)
 - `core::app::say::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::say::fn → core::editor::reader::Reader` (reads)
-- `core::app::say::fn → core::editor::writer::Writer` (reads)
-- `core::app::say::fn → text::editor::Editor` (reads)
 - `core::app::selection::fn → core::agent::Agent` (reads)
 - `core::app::selection::fn → core::docs::Docs` (reads)
 - `core::app::selection::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::selection::fn → core::editor::reader::Reader` (reads)
 - `core::app::selection::fn → core::editor::writer::Writer` (reads)
 - `core::app::selection::fn → core::library::view::View` (reads)
-- `core::app::selection::fn → text::editor::Editor` (reads)
 - `core::app::selection::fn → text::select::Selection` (reads)
 - `core::app::selection::copy::fn → keys::Keymap` (reads)
 - `core::app::shown::Shown → text::markdown::Rendered` (reads)
@@ -3355,14 +3208,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::sound::fn → keys::Keymap` (reads)
 - `core::app::spec::fn → core::agent::Agent` (reads)
 - `core::app::spec::fn → core::docs::Docs` (reads)
-- `core::app::spec::fn → core::editor::writer::Writer` (reads)
 - `core::app::spec::fn → core::library::view::View` (reads)
 - `core::app::spec::fn → core::transcript::threads::Threads` (reads)
 - `core::app::spec::fn → keys::Keymap` (reads)
 - `core::app::step::fn → keys::Keymap` (reads)
 - `core::app::steps::fn → core::agent::Agent` (reads)
 - `core::app::steps::fn → core::docs::Docs` (reads)
-- `core::app::steps::fn → core::editor::writer::Writer` (reads)
 - `core::app::steps::fn → core::library::view::View` (reads)
 - `core::app::steps::fn → core::transcript::threads::Threads` (reads)
 - `core::app::syntax_question::fn → core::agent::Agent` (reads)
@@ -3370,12 +3221,8 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::note_tabs::colors::fn → core::docs::Docs` (reads)
 - `core::app::note_tabs::colors::fn → core::library::view::View` (reads)
 - `core::app::note_tabs::colors::fn → core::tree::view::View` (reads)
-- `core::app::tasks::fn → core::docs::Docs` (reads)
 - `core::app::tasks::fn → core::editor::geometry::Geometry` (reads)
 - `core::app::tasks::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::tasks::fn → core::editor::reader::Reader` (reads)
-- `core::app::tasks::fn → core::editor::writer::Writer` (reads)
-- `core::app::tasks::fn → text::editor::Editor` (reads)
 - `core::app::terminal::fn → core::agent::Agent` (reads)
 - `core::app::terminal::fn → core::docs::Docs` (reads)
 - `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads)
@@ -3391,21 +3238,14 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::tree::fn → core::docs::Docs` (reads)
 - `core::app::tree::fn → core::tree::view::View` (reads)
 - `core::app::tree::fn → keys::Keymap` (reads)
-- `core::app::undo::fn → core::docs::Docs` (reads)
-- `core::app::undo::fn → core::editor::writer::Writer` (reads)
 - `core::app::undo::fn → keys::Keymap` (reads)
-- `core::app::undo::fn → text::editor::Editor` (reads)
 - `core::app::version::fn → core::docs::Docs` (reads)
-- `core::app::version::fn → core::editor::reader::Reader` (reads)
-- `core::app::version::fn → core::editor::writer::Writer` (reads)
 - `core::app::version::fn → core::library::view::View` (reads)
 - `core::app::wake::fn → core::agent::Agent` (reads)
 - `core::app::wake::fn → core::docs::Docs` (reads)
-- `core::app::wake::fn → core::editor::writer::Writer` (reads)
 - `core::app::wake::fn → core::library::view::View` (reads)
 - `core::app::wake::fn → core::transcript::threads::Threads` (reads)
 - `core::app::wake::fn → core::tree::view::View` (reads)
-- `core::app::wake::fn → text::editor::Editor` (reads)
 - `core::app::watch_limit::fn → keys::Keymap` (reads)
 - `core::app::work::fn → core::docs::Docs` (reads)
 - `core::app::work::fn → core::editor::writer::pass::Seen` (reads)
@@ -3413,7 +3253,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::fn → core::find::view::View` (reads)
 - `core::app::work::fn → core::library::view::View` (reads)
 - `core::app::work::meta::fn → core::docs::Docs` (reads)
-- `core::app::work::meta::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::meta::fn → core::library::view::View` (reads)
 - `core::app::work::names::fn → core::agent::Agent` (reads)
 - `core::app::work::names::fn → core::names::Names` (reads)
@@ -3422,33 +3261,23 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::recap::fn → core::library::view::View` (reads)
 - `core::app::work::review::fn → core::agent::Agent` (reads)
 - `core::app::work::review::fn → core::docs::Docs` (reads)
-- `core::app::work::review::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::review::fn → core::jobs::Jobs` (reads)
 - `core::app::work::review::fn → core::library::view::View` (reads)
 - `core::app::work::review::fn → core::reviews::Reviews` (reads)
 - `core::app::work::review::fn → keys::Keymap` (reads)
-- `core::app::work::review::fn → text::editor::Editor` (reads)
 - `core::app::work::title::fn → core::agent::Agent` (reads)
 - `core::app::work::title::fn → core::docs::Docs` (reads)
-- `core::app::work::title::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::title::fn → core::jobs::Jobs` (reads)
 - `core::app::work::title::fn → core::titles::TitleJob` (reads)
 - `core::app::work::title::fn → core::titles::Titles` (reads)
-- `core::app::work::title::fn → text::editor::Editor` (reads)
 - `core::app::worktree::fn → core::agent::Agent` (reads)
 - `core::app::worktree::fn → core::docs::Docs` (reads)
 - `core::app::worktree::fn → core::transcript::threads::Threads` (reads)
 - `core::app::worktree::fn → core::tree::view::View` (reads)
 - `core::app::worktree::fn → keys::Keymap` (reads)
-- `core::app::write::fn → core::docs::Docs` (reads)
-- `core::app::write::fn → core::editor::writer::Writer` (reads)
 - `core::app::write::fn → keys::Keymap` (reads)
-- `core::app::write::fn → text::editor::Editor` (reads)
 - `core::app::write_large::fn → core::docs::Docs` (reads)
 - `core::app::write_large::fn → core::library::view::View` (reads)
-- `core::app::write_rows::fn → core::docs::Docs` (reads)
-- `core::app::write_rows::fn → core::editor::writer::Writer` (reads)
-- `core::app::write_rows::fn → text::editor::Editor` (reads)
 - `core::base_pick::fn → text::field::Field` (reads)
 - `core::base_pick::window::Window → text::field::Field` (reads)
 - `core::chat_input::composer::Composer → text::editor::Editor` (reads)
@@ -3752,7 +3581,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::after::fn → core::editor::writer::Writer` (reads)
 - `core::app::after::fn → core::transcript::lay::after::fn` (uses)
 - `core::app::after::fn → core::transcript::threads::Threads` (reads)
-- `core::app::attention::fn → core::editor::writer::Writer` (reads)
 - `core::app::attention::fn → core::side_chats::SideChats` (reads)
 - `core::app::background::fn → core::transcript::thread::fn` (uses)
 - `core::app::background::fn → core::transcript::thread::Thread` (reads, uses)
@@ -3767,12 +3595,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::branch::fn → core::library::view::View` (reads)
 - `core::app::branch::fn → core::tree::view::View` (reads)
 - `core::app::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat::fn → core::editor::writer::Writer` (reads)
 - `core::app::chat::fn → core::library::view::View` (reads)
 - `core::app::chat::fn → core::transcript::threads::Threads` (reads)
 - `core::app::chat::asks::fn → core::side_chats::names::fn` (uses)
 - `core::app::chat_keys::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat_keys::fn → core::editor::writer::Writer` (reads)
 - `core::app::chat_keys::fn → core::side_chats::names::fn` (uses)
 - `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads)
 - `core::app::chat::prompt::fn → core::editor::writer::pass::Pass` (uses)
@@ -3795,38 +3621,28 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::cli::forks::fn → core::transcript::thread::fn` (uses)
 - `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::code_nav::comments::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::comments::fn → core::editor::reader::Reader` (reads)
 - `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::comments::fn → core::library::view::View` (reads)
 - `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::code_nav::hover::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::hover::fn → core::editor::reader::Reader` (reads)
 - `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::hover::fn → core::library::view::View` (reads)
 - `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::fn → core::editor::reader::Reader` (reads)
-- `core::app::code_nav::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::fn → core::library::view::View` (reads)
 - `core::app::code_nav::occurrences::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::occurrences::fn → core::editor::reader::Reader` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::writer::Writer` (reads)
 - `core::app::code_nav::occurrences::fn → core::library::view::View` (reads)
 - `core::app::code_nav::search::fn → core::find::view::View` (reads)
 - `core::app::code_nav::search::fn → core::library::view::View` (reads)
 - `core::app::conflict::fn → core::conflicts::view::View` (reads)
-- `core::app::conflict::fn → core::editor::writer::Writer` (reads)
 - `core::app::conflict::fn → core::writes::view::View` (reads)
 - `core::app::conflict::fn → core::writes::Writes` (reads)
-- `core::app::count::fn → core::editor::writer::Writer` (reads)
 - `core::app::count::fn → core::find::view::View` (reads)
 - `core::app::count::fn → core::transcript::threads::Threads` (reads)
 - `core::app::cursor_map::fn → core::editor::geometry::column::lines::Texts` (uses)
 - `core::app::cursor_map::fn → core::editor::geometry::column::lines::Flags` (uses)
 - `core::app::cursor_map::fn → core::editor::geometry::column::lines::LineRows` (uses)
 - `core::app::cursor_map::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::cursor_map::fn → core::editor::reader::Reader` (reads)
-- `core::app::cursor_map::fn → core::editor::writer::Writer` (reads)
 - `core::app::date_keys::fn → core::editor::Out` (uses)
 - `core::app::decor_ask::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads)
@@ -3837,15 +3653,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::delta::fn → core::editor::writer::pass::Seen` (reads)
 - `core::app::delta::fn → core::editor::writer::Writer` (reads)
 - `core::app::delta::fn → core::library::view::View` (reads)
-- `core::app::events::fn → core::editor::writer::Writer` (reads)
 - `core::app::events::fn → core::side_chats::names::fn` (uses)
 - `core::app::events::fn → core::transcript::threads::Threads` (reads)
 - `core::app::events::said::fn → core::hold::fn` (uses)
 - `core::app::events::said::fn → core::jobs::Out` (uses)
-- `core::app::field_keys::fn → core::editor::writer::Writer` (reads)
 - `core::app::field_keys::fn → core::tree::view::View` (reads)
 - `core::app::files::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::files::fn → core::editor::writer::Writer` (reads)
 - `core::app::files::fn → core::editor::Out` (uses)
 - `core::app::files::fn → core::library::view::View` (reads)
 - `core::app::files::fn → core::titles::fn` (uses)
@@ -3853,16 +3666,13 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::files::news::fn → core::library::msg::News` (uses)
 - `core::app::files::news::fn → core::writes::msg::Out` (uses)
 - `core::app::files_open::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::files_open::fn → core::editor::writer::Writer` (reads)
 - `core::app::files_open::fn → core::library::view::View` (reads)
 - `core::app::find::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::find::fn → core::editor::writer::Writer` (reads)
 - `core::app::find::fn → core::find::msg::Out` (uses)
 - `core::app::find::fn → core::find::view::View` (reads)
 - `core::app::find::fn → core::library::view::View` (reads)
 - `core::app::fit::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::fit::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::fn → core::editor::reader::Reader` (reads)
 - `core::app::fit::fn → core::editor::writer::Writer` (reads)
 - `core::app::fit::chat::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::fit::chat::fn → core::transcript::laid::follow::fn` (uses)
@@ -3878,7 +3688,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads)
 - `core::app::fit::place::fn → core::editor::reader::Reader` (reads)
 - `core::app::fit::place::fn → core::editor::writer::Writer` (reads)
-- `core::app::float::fn → core::editor::writer::Writer` (reads)
 - `core::app::forks::io::Then → core::side_chats::names::fn` (uses)
 - `core::app::forks::io::fn → core::side_chats::fn` (uses)
 - `core::app::forks::io::fn → core::side_chats::SideChats` (reads)
@@ -3897,52 +3706,38 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::info::fn → core::side_chats::SideChats` (reads)
 - `core::app::info::fn → core::transcript::thread::fn` (uses)
 - `core::app::input::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::input::fn → core::editor::writer::Writer` (reads)
 - `core::app::input::fn → core::library::view::View` (reads)
 - `core::app::input::fn → core::tree::view::View` (reads)
 - `core::app::jumps::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::jumps::fn → core::editor::reader::Reader` (reads)
-- `core::app::jumps::fn → core::editor::writer::Writer` (reads)
 - `core::app::jumps::fn → core::library::view::View` (reads)
 - `core::app::jumps::fn → core::tabs::Out` (uses)
 - `core::app::jumps::fn → core::tabs::history::Went` (reads)
 - `core::app::library::fn → core::library::out::Out` (uses)
 - `core::app::library_said::fn → core::library::out::Out` (uses)
 - `core::app::link_open::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::link_open::fn → core::editor::reader::Reader` (reads)
 - `core::app::link_open::fn → core::editor::writer::Writer` (reads)
 - `core::app::link_open::fn → core::library::view::View` (reads)
-- `core::app::lsp::fn → core::editor::writer::Writer` (reads)
 - `core::app::lsp::fn → core::library::view::View` (reads)
 - `core::app::mouse::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::mouse::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::mouse::fn → core::editor::reader::Reader` (reads)
-- `core::app::mouse::fn → core::editor::writer::Writer` (reads)
 - `core::app::new::loaded::fn → core::library::view::View` (reads)
 - `core::app::note_tabs::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::note_tabs::fn → core::editor::reader::Reader` (reads)
 - `core::app::note_tabs::fn → core::editor::writer::Writer` (reads)
 - `core::app::note_tabs::fn → core::library::view::View` (reads)
 - `core::app::note_tabs::fn → core::tabs::Tabs` (reads, uses)
 - `core::app::note_tabs::fn → core::tabs::Out` (uses)
 - `core::app::note_tabs::fn → core::tabs::View` (reads, uses)
 - `core::app::overlays::fn → core::conflicts::view::View` (reads)
-- `core::app::overlays::fn → core::editor::writer::Writer` (reads)
 - `core::app::overlays::fn → core::library::view::View` (reads)
 - `core::app::questions::fn → core::transcript::thread::Thread` (uses)
 - `core::app::questions::fn → core::transcript::threads::Threads` (reads)
 - `core::app::read::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::read::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::fn → core::editor::reader::Reader` (reads)
-- `core::app::read::fn → core::editor::writer::Writer` (reads)
 - `core::app::read::fn → core::editor::Out` (uses)
 - `core::app::read::large::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::large::fn → core::editor::writer::Writer` (reads)
 - `core::app::read::large::fn → core::library::view::View` (reads)
 - `core::app::say::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::say::fn → core::editor::reader::Reader` (reads)
-- `core::app::say::fn → core::editor::writer::Writer` (reads)
 - `core::app::selection::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::selection::fn → core::editor::reader::Reader` (reads)
 - `core::app::selection::fn → core::editor::writer::Writer` (reads)
@@ -3966,12 +3761,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::side_info::fn → core::side_chats::SideChats` (reads)
 - `core::app::side_info::fn → core::transcript::thread::fn` (uses)
 - `core::app::spec::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::spec::fn → core::editor::writer::Writer` (reads)
 - `core::app::spec::fn → core::library::view::View` (reads)
 - `core::app::spec::fn → core::transcript::thread::fn` (uses)
 - `core::app::spec::fn → core::transcript::threads::Threads` (reads)
 - `core::app::step::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::steps::fn → core::editor::writer::Writer` (reads)
 - `core::app::steps::fn → core::library::view::View` (reads)
 - `core::app::steps::fn → core::transcript::threads::Threads` (reads)
 - `core::app::sub::Sub → core::board_link::BoardWatch` (has)
@@ -3982,8 +3775,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::note_tabs::colors::fn → core::tree::view::View` (reads)
 - `core::app::tasks::fn → core::editor::geometry::column::Column` (reads)
 - `core::app::tasks::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::tasks::fn → core::editor::reader::Reader` (reads)
-- `core::app::tasks::fn → core::editor::writer::Writer` (reads)
 - `core::app::terminal::fn → core::editor::writer::pass::Pass` (uses)
 - `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads)
 - `core::app::terminal::fn → core::editor::writer::Writer` (reads)
@@ -3994,13 +3785,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::chat_view::transcript::places::Places → core::transcript::laid::RowPlace` (has)
 - `core::app::tree::fn → core::tree::msg::Out` (uses)
 - `core::app::tree::fn → core::tree::view::View` (reads)
-- `core::app::undo::fn → core::editor::writer::Writer` (reads)
 - `core::app::undo::fn → core::editor::Out` (uses)
 - `core::app::undo::fn → core::writes::msg::Out` (uses)
-- `core::app::version::fn → core::editor::reader::Reader` (reads)
-- `core::app::version::fn → core::editor::writer::Writer` (reads)
 - `core::app::version::fn → core::library::view::View` (reads)
-- `core::app::wake::fn → core::editor::writer::Writer` (reads)
 - `core::app::wake::fn → core::hold::fn` (uses)
 - `core::app::wake::fn → core::library::view::View` (reads)
 - `core::app::wake::fn → core::transcript::lay::after::fn` (uses)
@@ -4012,7 +3799,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::fn → core::find::view::View` (reads)
 - `core::app::work::fn → core::library::view::View` (reads)
 - `core::app::work::fn → core::work::msg::Out` (uses)
-- `core::app::work::meta::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::meta::fn → core::library::view::View` (reads)
 - `core::app::work::meta::fn → core::meta::fn` (uses)
 - `core::app::work::names::fn → core::names::fn` (uses)
@@ -4022,12 +3808,10 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::work::names::fn → core::transcript::threads::Threads` (reads)
 - `core::app::work::recap::fn → core::library::view::View` (reads)
 - `core::app::work::review::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::work::review::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::review::fn → core::jobs::Jobs` (reads)
 - `core::app::work::review::fn → core::library::view::View` (reads)
 - `core::app::work::review::fn → core::reviews::Review` (uses)
 - `core::app::work::review::fn → core::reviews::Reviews` (reads)
-- `core::app::work::title::fn → core::editor::writer::Writer` (reads)
 - `core::app::work::title::fn → core::jobs::Jobs` (reads)
 - `core::app::work::title::fn → core::meta::fn` (uses)
 - `core::app::work::title::fn → core::titles::fn` (uses)
@@ -4036,11 +3820,9 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::app::worktree::fn → core::transcript::thread::fn` (uses)
 - `core::app::worktree::fn → core::transcript::threads::Threads` (reads)
 - `core::app::worktree::fn → core::tree::view::View` (reads)
-- `core::app::write::fn → core::editor::writer::Writer` (reads)
 - `core::app::write::fn → core::editor::Out` (uses)
 - `core::app::write_large::fn → core::library::view::View` (reads)
 - `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::write_rows::fn → core::editor::writer::Writer` (reads)
 - `core::docs::cmd::Cmd → core::app::task::Task` (uses)
 - `core::docs::loads::fn → core::app::task::Task` (uses)
 - `core::docs::out::Out → core::app::cmd::Cmd` (has)

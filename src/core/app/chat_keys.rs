@@ -80,7 +80,7 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
     {
         return stop_answer(app, cmds, key);
     }
-    if app.docs.writer().say().is_some() {
+    if app.docs.say_key().is_some() {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
         super::chat::input(app, cmds, ComposerMsg::TakeText);
         events::agent_msg(

@@ -39,7 +39,7 @@ pub fn is_note(app: &App, path: &Path) -> bool {
 
 /// `s` or a click on `[ → spec ]`: the open note, or the note of the float, goes to spec.
 pub(crate) fn note_to_spec(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         return float_to_spec(app, cmds);
     }
     let Some(path) = app.docs.library_view().current.cloned() else {
@@ -178,7 +178,7 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
 /// into the note and does not rename the file (SPEC-6, SPEC-7, SPEC-8).
 fn float_to_spec(app: &mut App, cmds: &mut Commands) {
     files::save(app, cmds);
-    let Some(path) = app.docs.writer().path().cloned() else {
+    let Some(path) = app.docs.edit_path().cloned() else {
         return info::flash(app, "the note has no text yet");
     };
     float::close_float(app, cmds);

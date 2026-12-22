@@ -371,7 +371,7 @@ mod tests;
 /// The words of the document on the screen, its word limit, and the row of the word after
 /// the limit.
 fn words(app: &App) -> (usize, usize, Option<usize>) {
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         let plan = fit::written(app, Pass::Front);
         return (plan.word_count, plan.word_limit, plan.over_limit);
     }

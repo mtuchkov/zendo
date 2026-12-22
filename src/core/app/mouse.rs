@@ -1,7 +1,7 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::{
-    App, Commands, Focus, Mode, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect,
-    Region, SESSIONS, Selection, TabMsg, Target,
+    App, Commands, Focus, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect, Region,
+    SESSIONS, Selection, TabMsg, Target,
 };
 use crate::core::app::{
     cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
@@ -44,7 +44,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return;
     }
     // The float takes the mouse: only what happens over it counts.
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         if !p.on(&Target::Float) {
             return;
         }
@@ -194,7 +194,7 @@ fn press(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     work::interact(app, cmds, 1);
-    let at = app.docs.writer().reader().scroll() + dy;
+    let at = app.docs.read_scroll() + dy;
     if app_read::click_annotation(app, cmds, at) {
         return;
     }
@@ -244,7 +244,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         Some(Region::Delta) => {
             delta::scroll(app, cmds, up, n);
         }
-        Some(Region::Note) if app.docs.writer().mode() == Mode::Write => {
+        Some(Region::Note) if app.docs.writing() => {
             let width = fit::text_width(app);
             files_apply::docs_msg(
                 app,

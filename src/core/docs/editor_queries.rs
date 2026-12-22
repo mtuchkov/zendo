@@ -1,0 +1,156 @@
+//! What the root asks of the docs group about the editor in front, to decide: plain answers, so that
+//! the root reads no type of the editor and no reader of it (COMP-2, VIEW-1, #290). The editor
+//! answers each from its own model; the decisions are messages of the editor, and the screen draws
+//! from the view of the editor.
+use super::Docs;
+use crate::core::shared::state::LastDoc;
+use chrono::{DateTime, Local};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+impl Docs {
+    /// The editor in front is in write mode (ACTIVE-2).
+    pub fn writing(&self) -> bool {
+        self.writer.writing()
+    }
+
+    /// A float with a new note is open (FLOAT-1).
+    pub fn float_open(&self) -> bool {
+        self.writer.float_open()
+    }
+
+    /// The open float shows the error that turned the notes off (PROFILE-16).
+    pub fn float_failed(&self) -> bool {
+        self.writer.float_failed()
+    }
+
+    /// The file of the text of the editor in front; none before the first save of a new note.
+    pub fn edit_path(&self) -> Option<&PathBuf> {
+        self.writer.path()
+    }
+
+    /// The question before the undo of an external change is open (UNDO-12).
+    pub fn asks_external(&self) -> bool {
+        self.writer.asks_external()
+    }
+
+    /// When the user opened the float that is open (FLOAT-7, FLOAT-19).
+    pub fn float_opened(&self) -> Option<DateTime<Local>> {
+        self.writer.float_opened()
+    }
+
+    /// The thread that answers at the mark of "say it here", while the mark is on.
+    pub fn say_key(&self) -> Option<&str> {
+        self.writer.say_key()
+    }
+
+    /// The first row of the screen of the editor in front.
+    pub fn read_scroll(&self) -> usize {
+        self.writer.read_scroll()
+    }
+
+    /// The read cursor of the editor in front: a row and a char of the shown text.
+    pub fn read_cursor(&self) -> (usize, usize) {
+        self.writer.read_cursor()
+    }
+
+    /// Read mode has a selection.
+    pub fn read_selects(&self) -> bool {
+        self.writer.read_selects()
+    }
+
+    /// The selection of read mode, start before end, both ends in it.
+    pub fn read_selection(&self) -> Option<((usize, usize), (usize, usize))> {
+        self.writer.read_selection()
+    }
+
+    /// The last row of the read view of the note pane as its blocks render now (DOC-2).
+    pub fn read_last_row(&self) -> Option<usize> {
+        self.writer.read_last_row()
+    }
+
+    /// The place of the read cursor as the last document `path` keeps it, with the place in the
+    /// text of the document `open` (DOC-4).
+    pub fn read_place(&self, path: String, open: Option<&Path>) -> LastDoc {
+        self.writer.read_place(path, open)
+    }
+
+    /// The source lines of the text of the editor in front.
+    pub fn edit_lines(&self) -> &[String] {
+        self.writer.edit_lines()
+    }
+
+    /// The source line `row` of the text of the editor in front.
+    pub fn edit_line(&self, row: usize) -> Option<&str> {
+        self.writer.edit_line(row)
+    }
+
+    /// The text of the editor in front.
+    pub fn edit_text(&self) -> String {
+        self.writer.edit_text()
+    }
+
+    /// The cursor of write mode of the editor in front: a source line and a char.
+    pub fn edit_cursor(&self) -> (usize, usize) {
+        self.writer.edit_cursor()
+    }
+
+    /// The other end of the selection of write mode; the cursor while no text is selected.
+    pub fn edit_anchor(&self) -> (usize, usize) {
+        self.writer.edit_anchor()
+    }
+
+    /// The selection of write mode, start before end, when it is not empty.
+    pub fn edit_selection(&self) -> Option<((usize, usize), (usize, usize))> {
+        self.writer.edit_selection()
+    }
+
+    /// The text of the selection of write mode.
+    pub fn edit_selected_text(&self) -> Option<String> {
+        self.writer.edit_selected_text()
+    }
+
+    /// The column that the cursor of write mode keeps on up and down.
+    pub fn edit_want_x(&self) -> Option<usize> {
+        self.writer.edit_want_x()
+    }
+
+    /// The version of the text of the editor in front: a new edit gives a new one.
+    pub fn edit_version(&self) -> u64 {
+        self.writer.edit_version()
+    }
+
+    /// The document that the note pane holds and the version of its text (DOC-1).
+    pub fn held_version(&self) -> Option<(&Path, u64)> {
+        self.writer.held_version()
+    }
+
+    /// The text of the document that the note pane holds.
+    pub fn held_text(&self) -> Option<String> {
+        self.writer.held_text()
+    }
+
+    /// The time of the last change of the text of the editor in front by a key.
+    pub fn last_edit(&self) -> Option<Instant> {
+        self.writer.last_edit()
+    }
+
+    /// The time since that change at `now`; a text that no key changed is idle since ever.
+    pub fn idle(&self, now: Instant) -> Duration {
+        self.writer.idle(now)
+    }
+
+    /// The text of the editor in front has a change that no save wrote.
+    pub fn edit_dirty(&self) -> bool {
+        self.writer.edit_dirty()
+    }
+
+    /// The next undo of the editor in front takes back a change of another writer (UNDO-12).
+    pub fn undoes_external(&self) -> bool {
+        self.writer.undoes_external()
+    }
+}
+
+#[cfg(test)]
+#[path = "editor_queries_tests.rs"]
+mod tests;

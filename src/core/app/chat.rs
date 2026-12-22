@@ -54,15 +54,15 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
         return info::say_offline(app);
     }
     ensure_agent(app, cmds);
-    if app.docs.writer().mode() != Mode::Write {
+    if !app.docs.writing() {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)))
     }
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         modes::look_msg(app, cmds, look::Msg::close());
     } // the chat takes the screen (PANES-15)
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         app.focus = Focus::Claude;
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
     }
@@ -127,7 +127,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         cli::paste_cli(app, cmds, n, &s);
     } else if !float && app.agent.view().shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
-    } else if app.docs.writer().mode() == Mode::Write {
+    } else if app.docs.writing() {
         files_apply::docs_msg(
             app,
             cmds,
@@ -176,9 +176,8 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
 
 /// The open note in write mode with changes, saved: the note that a question saves first.
 fn saved_for_question(app: &mut App, cmds: &mut Commands) -> Option<PathBuf> {
-    let saved = (app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty)
-        .then(|| files::save(app, cmds));
-    saved.and_then(|()| app.docs.writer().path().cloned())
+    let saved = (app.docs.writing() && app.docs.edit_dirty()).then(|| files::save(app, cmds));
+    saved.and_then(|()| app.docs.edit_path().cloned())
 }
 
 /// Whether the thread `key` has no session of the agent yet.

@@ -5,7 +5,7 @@
 //! text (NAV-28). The core keeps the time of the rest (`core::nav::occ`), from the time of the
 //! messages, and the code group asks the server. Nothing shows while the server reads the code,
 //! the cursor is on no name, or the document, its text or the tab changed (NAV-31).
-use super::{App, Commands, Focus, Instant, Mode, Pass, reader_at, served, text};
+use super::{App, Commands, Focus, Instant, Pass, reader_at, served, text};
 use crate::core::app::codenav::code_msg;
 use crate::core::app::write_rows::RowSpan;
 use crate::core::app::{cursor_map, fit, info, lsp, write_rows};
@@ -25,24 +25,18 @@ fn applies(app: &App) -> bool {
     let plain = app.overlays.top().is_none()
         && app.agent.full_screen().is_none()
         && app.docs.library_view().peek.is_none();
-    plain
-        && app.focus == Focus::Note
-        && served(app)
-        && matches!(app.docs.writer().mode(), Mode::Read | Mode::Write)
+    plain && app.focus == Focus::Note && served(app)
 }
 
 /// The name under the cursor, in read mode or in write mode: a run of letters, digits and `_`, or
 /// none (NAV-31). None outside: the place of the cursor is not known yet.
 fn cursor_name(app: &App) -> Option<Option<At>> {
-    let writer = app.docs.writer();
-    let (doc, text, line, column) = match writer.mode() {
-        Mode::Write => (
-            writer.path()?.clone(),
-            writer.editor().lines.get(writer.editor().row)?.clone(),
-            writer.editor().row,
-            writer.editor().col,
-        ),
-        _ => reader_at(app)?,
+    let (doc, text, line, column) = if app.docs.writing() {
+        let (row, col) = app.docs.edit_cursor();
+        let text = app.docs.edit_line(row)?.to_string();
+        (app.docs.edit_path()?.clone(), text, row, col)
+    } else {
+        reader_at(app)?
     };
     let word = |c: &char| c.is_alphanumeric() || *c == '_';
     let name = text
@@ -52,7 +46,7 @@ fn cursor_name(app: &App) -> Option<Option<At>> {
         .and_then(|_| super::hover::word_at(&text, column));
     Some(name.map(|(from, to)| At {
         doc,
-        version: writer.editor().version(),
+        version: app.docs.edit_version(),
         line,
         from,
         to,
@@ -63,16 +57,15 @@ fn cursor_name(app: &App) -> Option<Option<At>> {
 /// width alone, which moves the rows of read mode under the cursor, looks for the name at the next
 /// move of the cursor.
 fn seen(app: &App) -> Option<Seen> {
-    let writer = app.docs.writer();
-    let write = writer.mode() == Mode::Write;
+    let write = app.docs.writing();
     let cursor = if write {
-        (writer.editor().row, writer.editor().col)
+        app.docs.edit_cursor()
     } else {
-        writer.reader().cursor()
+        app.docs.read_cursor()
     };
     Some((
         app.docs.library_view().current?.clone(),
-        writer.editor().version(),
+        app.docs.edit_version(),
         write,
         cursor,
     ))

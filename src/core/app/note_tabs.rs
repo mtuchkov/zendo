@@ -1,7 +1,7 @@
 //! The tabs of the note pane (docs/zendo/panes/tabs.md, ADR 0031): a link opens its document in a
 //! tab, the actions and a click change the active tab. The tabs are in the state of the repo, by
 //! agent session; each step writes the open document into the active tab (TABS-3, TABS-4, TABS-13).
-use super::{App, Cmd, Commands, Focus, Mode, Pass, Path, PathBuf, Place, Pointed, Target, Why};
+use super::{App, Cmd, Commands, Focus, Pass, Path, PathBuf, Place, Pointed, Target, Why};
 use crate::core::app::{cmd, docs_calls, files, files_apply, find, info, jumps, version};
 use crate::core::shared::disk::Source;
 use crate::core::shared::state;
@@ -110,14 +110,10 @@ pub(crate) fn sync_active_tab(app: &mut App, cmds: &mut Commands) {
         path,
         ..LastDoc::default()
     });
-    if app.docs.writer().mode() == Mode::Read {
-        let (view, open) = (app.docs.writer().reader(), app.docs.library_view().current);
-        (doc.scroll, doc.row, doc.col) = (view.scroll(), view.row(), view.col());
+    if !app.docs.writing() {
         // The place in the text, as the last document of a session has it (DOC-4).
-        doc.text = view
-            .at()
-            .filter(|at| Some(&at.doc) == open && !at.in_head.0)
-            .map(|at| at.cursor);
+        let open = app.docs.library_view().current.map(PathBuf::as_path);
+        doc = app.docs.read_place(doc.path, open);
     }
     tabs_msg(app, cmds, TabsMsg::Sync(doc));
 }
@@ -199,7 +195,7 @@ pub(crate) fn tab_action(app: &mut App, cmds: &mut Commands, act: keys::GlobalAc
 /// the tab of the nearest hidden tab (TABS-8, TABS-18, TABS-20). True when the click hit a tab.
 pub(crate) fn click_tab(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
     // The float of a new note stands over the tab row and takes the press.
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         return false;
     }
     let close = p.find(|t| {
@@ -254,7 +250,7 @@ fn change_tab(app: &mut App, cmds: &mut Commands, change: TabChange) {
 /// of the editor cursor, as read mode shows it, and the keys after the change go to the
 /// document of the new tab (TABS-11, TABS-16).
 pub(super) fn leave_and_change(app: &mut App, cmds: &mut Commands, change: TabChange) {
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         files::finish_write(app, cmds);
     }
     do_change(app, cmds, change);
@@ -300,7 +296,7 @@ fn show_active_tab(app: &mut App, cmds: &mut Commands) {
         why: Why::Tab(p.clone()),
         source: Source::IsFile(p),
     });
-    if app.docs.writer().mode() == Mode::Read {
+    if !app.docs.writing() {
         files::when_open(
             app,
             cmds,

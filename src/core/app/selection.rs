@@ -1,6 +1,6 @@
 //! The selection in read mode, and what it gives the chat.
 use super::{
-    App, Commands, Focus, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region,
+    App, Commands, Focus, KeyModifiers, Pass, Pointed, PointerContext, PointerMsg, Region,
     Selection, ViewMsg, chips,
 };
 use crate::core::app::code_nav::comments;
@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 /// The selection in read mode, start before end, both ends in it: ((row, col), (row, col)).
 pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
-    app.docs.writer().reader().selection()
+    app.docs.read_selection()
 }
 
 /// The selected rows; without a selection, the paragraph under the cursor.
@@ -37,19 +37,18 @@ pub(crate) fn selection_text(app: &App) -> String {
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
 /// mode, a row that wraps the line before joins with a space (FIND-19).
 pub(crate) fn find_seed(app: &App) -> String {
-    let writer = app.docs.writer();
-    let text = match writer.mode() {
-        _ if app.look.open() => String::new(),
-        Mode::Write => writer.editor().selected_text().unwrap_or_default(),
-        Mode::Read
-            if writer
-                .reader()
-                .table(&fit::shown(app, Pass::Front).text)
-                .is_some() =>
-        {
-            selection_text(app)
-        }
-        Mode::Read => read_seed(app),
+    let in_table = || {
+        let shown = fit::shown(app, Pass::Front);
+        app.docs.writer().reader().table(&shown.text).is_some()
+    };
+    let text = if app.look.open() {
+        String::new()
+    } else if app.docs.writing() {
+        app.docs.edit_selected_text().unwrap_or_default()
+    } else if in_table() {
+        selection_text(app)
+    } else {
+        read_seed(app)
     };
     text.trim().replace('\n', &NEW_LINE.to_string())
 }
@@ -161,8 +160,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     let rel = |a: &App, p: Option<&PathBuf>| p.map(|p| info::rel(a, p)).unwrap_or_default();
     let ctx = match s.region {
         Region::Note if super::info::reads(app, Pass::Front) => {
-            let row =
-                |y: u16| app.docs.writer().reader().scroll() + y.saturating_sub(s.rect.y) as usize;
+            let row = |y: u16| app.docs.read_scroll() + y.saturating_sub(s.rect.y) as usize;
             read_context(
                 app,
                 &text,
@@ -172,12 +170,12 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
         }
         Region::Note => format!(
             "Selected text from {}:\n{quoted}",
-            rel(app, app.docs.writer().path())
+            rel(app, app.docs.edit_path())
         ),
         Region::Delta => format!("Selected text from the delta:\n{quoted}"),
         Region::Hover => format!(
             "Selected text from the hover of a name in {}:\n{quoted}",
-            rel(app, app.docs.writer().path())
+            rel(app, app.docs.edit_path())
         ),
         Region::Panel if app.agent.pane_slot().is_some() => {
             format!("Text from the terminal:\n{quoted}")
@@ -186,7 +184,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     };
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     chat::open_panel(app, cmds);
-    if app.agent.view().shown() && app.docs.writer().float().is_none() {
+    if app.agent.view().shown() && !app.docs.float_open() {
         app.focus = Focus::Claude;
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
     }
@@ -245,7 +243,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
 pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
     // A selection in a rendered comment, or its line under the cursor, copies its source, with its
     // marks (FILES-123).
-    let cursor = app.docs.writer().reader().cursor();
+    let cursor = app.docs.read_cursor();
     let (a, b) = read_selection(app).unwrap_or((cursor, cursor));
     let source = comments::source_of(app, a, b);
     let text = source.unwrap_or_else(|| selection_text(app));
@@ -257,16 +255,18 @@ pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
 
 /// Write mode: the selection, or the line of the cursor, goes to the chat as a chip.
 pub(crate) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
-    let e = app.docs.writer().editor();
-    let ((lo, _), (hi, _)) = e.selection().unwrap_or(((e.row, 0), (e.row, 0)));
-    let text = e.selected_text().unwrap_or_else(|| e.lines[e.row].clone());
+    let row = app.docs.edit_cursor().0;
+    let ((lo, _), (hi, _)) = app.docs.edit_selection().unwrap_or(((row, 0), (row, 0)));
+    let text = app
+        .docs
+        .edit_selected_text()
+        .unwrap_or_else(|| app.docs.edit_line(row).unwrap_or_default().to_string());
     if text.trim().is_empty() {
         return info::flash(app, "nothing to add here");
     }
     let rel = app
         .docs
-        .writer()
-        .path()
+        .edit_path()
         .map(|p| info::rel(app, p))
         .unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();

@@ -1,7 +1,7 @@
 //! The document of the session (docs/zendo/files/files-worktree-note.md): the note pane shows, and a
 //! question names, the version of the open document in the checkout of the active agent session;
 //! `m` and `u` held in read mode show the version of `main` and of the main checkout on disk.
-use super::{App, Cmd, Commands, Instant, KeyEvent, Mode, Path, PathBuf, Place, Ticket, Why};
+use super::{App, Cmd, Commands, Instant, KeyEvent, Path, PathBuf, Place, Ticket, Why};
 use crate::core::shared::disk::Source;
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
@@ -106,7 +106,7 @@ fn open_session_doc(app: &mut App, cmds: &mut Commands) -> bool {
     if !app.docs.shows(&p) {
         files::open_file(app, cmds, p);
     }
-    if app.docs.writer().mode() == Mode::Read {
+    if !app.docs.writing() {
         files::when_open(
             app,
             cmds,
@@ -130,21 +130,10 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
     if app.docs.body_of(p).is_none() || app.docs.follows() {
         return;
     }
-    let (doc, read) = (doc_key(app, p), app.docs.writer().mode() == Mode::Read);
-    let (scroll, row, col) = (
-        app.docs.writer().reader().scroll(),
-        app.docs.writer().reader().row(),
-        app.docs.writer().reader().col(),
-    );
+    let (doc, read) = (doc_key(app, p), !app.docs.writing());
     // The place in the text, when the last rows made it for this document and the cursor is in
     // the text, not in the head (DOC-4).
-    let text = app
-        .docs
-        .writer()
-        .reader()
-        .at()
-        .filter(|at| at.doc == p && !at.in_head.0)
-        .map(|at| at.cursor);
+    let place = app.docs.read_place(doc.clone(), Some(p));
     let last = app.state.session_docs.entry(app.state.session).or_default();
     let new = last.path != doc;
     if new {
@@ -154,7 +143,7 @@ pub(crate) fn track_session_doc(app: &mut App, cmds: &mut Commands, p: &Path) {
         };
     }
     if read {
-        (last.scroll, last.row, last.col, last.text) = (scroll, row, col, text);
+        *last = place;
     }
     if new {
         cmd::save_state(app, cmds);

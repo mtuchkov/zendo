@@ -36,11 +36,10 @@ pub(crate) fn titles_said(app: &mut App, cmds: &mut Commands, out: TitlesOut) ->
 /// The float waits for a title, or a closed float does: the agent has to run.
 pub(super) fn wants_title(app: &App) -> bool {
     app.agent.titles().waits()
-        || app.docs.writer().float().is_some_and(|fl| {
-            app.agent
-                .titles()
-                .live(fl.opened, &app.docs.writer().editor().text())
-        })
+        || app
+            .docs
+            .float_opened()
+            .is_some_and(|opened| app.agent.titles().live(opened, &app.docs.edit_text()))
 }
 
 /// Ask the name model for the title of the float, or of a closed float. True when it asked.
@@ -49,9 +48,9 @@ pub(super) fn title_tick(app: &mut App, cmds: &mut Commands) -> bool {
     if app.agent.naming_off() {
         return false;
     }
-    let typed = app.docs.writer().float().map(|fl| TitlesMsg::Typed {
-        opened: fl.opened,
-        text: app.docs.writer().editor().text(),
+    let typed = app.docs.float_opened().map(|opened| TitlesMsg::Typed {
+        opened,
+        text: app.docs.edit_text(),
     });
     typed.is_some_and(|msg| app::agent_step(app, cmds, agent::Msg::Titles(msg)))
         || app::agent_step(app, cmds, agent::Msg::Titles(TitlesMsg::Next))
@@ -60,7 +59,7 @@ pub(super) fn title_tick(app: &mut App, cmds: &mut Commands) -> bool {
 /// The float closes with its note in `path`: the titles decide whether a title is asked
 /// (FLOAT-19, FLOAT-21). A question that runs for this float puts its title into the file.
 pub(crate) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    let Some(opened) = app.docs.writer().float().map(|fl| fl.opened) else {
+    let Some(opened) = app.docs.float_opened() else {
         return;
     };
     let quiet = app.cfg.offline || title_runs(app, opened);
@@ -70,7 +69,7 @@ pub(crate) fn title_on_close(app: &mut App, cmds: &mut Commands, path: PathBuf) 
         agent::Msg::Titles(TitlesMsg::Closed {
             opened,
             path,
-            text: app.docs.writer().editor().text(),
+            text: app.docs.edit_text(),
             quiet,
         }),
     );
@@ -98,10 +97,9 @@ pub(super) fn titled(
 ) {
     let float = app
         .docs
-        .writer()
-        .float()
-        .filter(|f| f.opened == job.opened)
-        .map(|_| app.docs.writer().editor().text());
+        .float_opened()
+        .filter(|opened| *opened == job.opened)
+        .map(|_| app.docs.edit_text());
     events::agent_msg(
         app,
         cmds,
@@ -118,10 +116,9 @@ pub(super) fn titled(
 fn ask_for_float(app: &mut App, cmds: &mut Commands, job: TitleJob) -> bool {
     let rel = app
         .docs
-        .writer()
-        .path()
+        .edit_path()
         .map_or_else(|| "new note".to_string(), |p| info::rel(app, p));
-    let text = app.docs.writer().editor().text();
+    let text = app.docs.edit_text();
     send_title(app, cmds, job, rel, text)
 }
 
@@ -195,8 +192,7 @@ fn title_into_float(app: &mut App, cmds: &mut Commands, title: &str, new: &str) 
     files::save(app, cmds);
     if let Some(target) = app
         .docs
-        .writer()
-        .path()
+        .edit_path()
         .cloned()
         .and_then(|p| name_by_title(app, cmds, &p, title))
     {

@@ -1,8 +1,6 @@
 //! The open of a document (DOC-9, DOC-12): one command reads it, parses and wraps it; the current
 //! document stays on the screen until its answer comes.
-use super::{
-    App, CHAT_MARK, Cmd, Commands, Mode, Pass, Path, PathBuf, Place, StepOutput, cursor_map,
-};
+use super::{App, CHAT_MARK, Cmd, Commands, Pass, Path, PathBuf, Place, StepOutput, cursor_map};
 use crate::core::app::read::large;
 use crate::core::app::{
     ViewMsg, Visible, chip_keys, delta, events, files, files_apply, fit, info, library, side_info,
@@ -107,7 +105,7 @@ pub(crate) fn shown(app: &mut App, cmds: &mut Commands, write: bool) {
     // top of the view and with no render of a window: the screen at the place of the open is the
     // one that the open rendered, and the loop of the UI renders no block (DOC-9).
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::ToTop));
-    if app.docs.writer().mode() != Mode::Write {
+    if !app.docs.writing() {
         fit::hold_document(app, cmds);
     }
     fit::read_model(app, cmds);
@@ -153,7 +151,7 @@ pub(crate) fn place_when_open(app: &mut App, cmds: &mut Commands) {
     // document opens (the library keeps it, DOC-12); in a large document, until its scan counted
     // its lines (A6W-92).
     let large = large::lines(app);
-    if (info::note_facts(app).is_none() && large.is_none()) || app.docs.writer().float().is_some() {
+    if (info::note_facts(app).is_none() && large.is_none()) || app.docs.float_open() {
         return;
     }
     let place = library::take_place(app, cmds);

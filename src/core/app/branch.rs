@@ -88,7 +88,7 @@ pub(crate) fn branch_paths(app: &App) -> Vec<PathBuf> {
     let sessions = (1..SESSIONS).map(|n| root.join(worktree::rel(n)));
     let view = app.docs.tree_view().worktree.map(|wt| root.join(wt));
     let docs = [
-        app.docs.writer().path().cloned(),
+        app.docs.edit_path().cloned(),
         app.docs.library_view().current.cloned(),
     ];
     let outside = |p: &PathBuf| {

@@ -1,7 +1,7 @@
 //! Time in the core (VIEW-11, KEYMAP-9): the model tells the time of its next timed change, and
 //! the runtime sends one timer message then. No message comes while nothing changes (SUB-3):
 //! the core has no interval and does not poll.
-use super::{App, ChatMsg, Commands, Duration, Instant, Mode, PointerMsg, ViewMsg, held};
+use super::{App, ChatMsg, Commands, Duration, Instant, PointerMsg, ViewMsg, held};
 use crate::core::app::code_nav::{hover, occurrences};
 use crate::core::app::{
     HOLD_AGAIN, cli, events, files, fit, info, lsp, overlays, pointer, syntax_question, tree,
@@ -147,13 +147,11 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         .then(|| w.settled.map_or(now, |at| at + SETTLE_EVERY));
     let edge = w.edge.map(|_| w.edged.map_or(now, |at| at + EDGE));
     let flash = app.status.ends_at().map(|at| at + MOMENT);
-    let unsaved = app.docs.writer().mode() == Mode::Write
-        && app.docs.writer().editor().dirty
-        && w.autosaved != Some(app.docs.writer().last_edit());
+    let unsaved =
+        app.docs.writing() && app.docs.edit_dirty() && w.autosaved != Some(app.docs.last_edit());
     let autosave = unsaved
         .then(|| {
             app.docs
-                .writer()
                 .last_edit()
                 .map_or(now, |at| at + AUTOSAVE + MOMENT)
         })
@@ -209,11 +207,8 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
 pub(crate) fn settle_times(app: &mut App, cmds: &mut Commands) {
     // Drafts that are due go to the state (`agent_said`).
     events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Tick));
-    if app.docs.writer().mode() == Mode::Write
-        && app.docs.writer().editor().dirty
-        && app.docs.writer().idle(app.now.instant) > AUTOSAVE
-    {
-        app.wakes.autosaved = Some(app.docs.writer().last_edit());
+    if app.docs.writing() && app.docs.edit_dirty() && app.docs.idle(app.now.instant) > AUTOSAVE {
+        app.wakes.autosaved = Some(app.docs.last_edit());
         files::save(app, cmds);
     }
     write_large::autosave(app, cmds, AUTOSAVE);

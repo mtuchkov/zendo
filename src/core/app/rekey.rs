@@ -2,15 +2,15 @@
 //! keys go to the component `core::rekey` as its messages, and the root does what it tells: the
 //! commands for the runtime, the keymap that a write left, and the float in the stack of the
 //! overlays (COMP-3, COMP-7).
-use super::{App, Cmd, Commands, Focus, KeyEvent, Mode, Overlay, Pointed, Target, overlays};
+use super::{App, Cmd, Commands, Focus, KeyEvent, Overlay, Pointed, Target, overlays};
 use crate::core::app::info;
 use crate::core::rekey::Msg as RekeyMsg;
 use crate::core::rekey::Out as RekeyOut;
 use crate::core::{help, rekey};
 
-/// The active panel: the pane in focus, the mode of the screen in front, and the top overlay. The
+/// The active panel: the pane in focus, write mode in front, and the top overlay. The
 /// key button goes back to text when it changes (REKEY-30).
-pub type Active = (Focus, Mode, Option<super::overlays::Overlay>);
+pub type Active = (Focus, bool, Option<super::overlays::Overlay>);
 
 /// A message of the change of a key, at the time of the step, with the keymap in effect. A key
 /// and a click in the float get the names of the agent in the help of an action, with which a

@@ -25,7 +25,7 @@ pub fn draw(app: &App, f: &mut ratatui::Frame, at: At, decor: &Decor) -> Vec<(Re
     // float, without the float and its mouse selection, and the float is the pass in front. The
     // view changes nothing: each pass reads the editor that it draws (VIEW-1, FLOAT-8).
     let screen = ui::draw(f, app, at, Pass::Screen, decor);
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         return screen.hits();
     }
     ui::draw_over(f, app, screen).hits()
@@ -42,7 +42,7 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     work::lay_recaps(app, cmds);
     // The screen is corrected with the note pane as its editor, also behind a float (FLOAT-8).
     fit_screen(app, cmds, Pass::Screen);
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         // The float stands over the note pane of the screen behind it (FLOAT-8).
         let rect = ui::float_rect(app, &ui::layout(app, Pass::Screen));
         app.docs
@@ -57,10 +57,10 @@ pub fn fit(app: &mut App, cmds: &mut Commands) {
     large::fit(app, cmds);
 }
 
-/// The active panel for the key button: the pane in focus, the mode of the screen in front, and
-/// the top overlay (REKEY-30).
+/// The active panel for the key button: the pane in focus, write mode in front (a fact of the
+/// editor), and the top overlay (REKEY-30).
 pub(super) fn active(app: &App) -> rekey::Active {
-    (app.focus, app.docs.writer().mode(), app.overlays.top())
+    (app.focus, app.docs.writing(), app.overlays.top())
 }
 
 /// The rows of the main area: the keys that move by a page take them.
@@ -113,8 +113,8 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
             lo.saturating_sub(h)..hi.saturating_add(margin(h)),
         )
     };
-    let scroll = app.docs.writer().reader().scroll();
-    if app.docs.writer().mode() == Mode::Write {
+    let scroll = app.docs.read_scroll();
+    if app.docs.writing() {
         let h = usize::from(written_column(app, Pass::Front).height);
         let (check, rows) = rows(
             (
@@ -152,10 +152,8 @@ pub(crate) fn reach(app: &mut App, cmds: &mut Commands, by: isize) {
 /// reaches the end of the rows as they render, so that `G` and `g` make the last or the first
 /// screen current before they move, as page keys to the end do (C5).
 fn reached(app: &App, by: isize, height: usize) -> (usize, usize) {
-    let to = app.docs.writer().reader().row().saturating_add_signed(by);
-    let last = app.docs.writer().document().map_or(usize::MAX, |d| {
-        (d.head_rows() + d.kept().totals().0).saturating_sub(1)
-    });
+    let to = app.docs.read_cursor().0.saturating_add_signed(by);
+    let last = app.docs.read_last_row().unwrap_or(usize::MAX);
     match to {
         0 => (0, height),
         // The rows of the blocks at the end can grow as they render: the render goes on to the end.
@@ -185,7 +183,7 @@ pub(crate) fn written_column(app: &App, pass: Pass) -> Rect {
 pub fn text_width(app: &App) -> usize {
     let lay = ui::layout(app, Pass::Front);
     let area = lay.note_area().unwrap_or_else(|| lay.main());
-    let read = app.docs.writer().mode() != Mode::Write && app.docs.writer().float().is_none();
+    let read = !app.docs.writing() && !app.docs.float_open();
     usize::from(if read {
         ui::read_area(app, area).1.width
     } else {

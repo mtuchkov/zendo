@@ -333,6 +333,7 @@ impl Docs {
 
 mod backups;
 mod choice;
+mod editor_queries;
 mod large_queries;
 mod library_feed;
 mod loads;

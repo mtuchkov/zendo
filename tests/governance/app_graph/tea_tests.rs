@@ -1151,11 +1151,12 @@ fn counted(codes: &[&str]) {
 
 // COMP-2, COMP-7 (decision of 2026-12-18, pattern 4 of docs/guides/elm-refactoring.md): a query
 // takes facts and gives a fact. A fact is a value of std: a flag, a number, a char, a text, a
-// path, an instant, a system time, a date, and an option, a result, a tuple, a slice, a `Vec`, a
-// set or a map of facts; or a type of the child or of `shared`, by value, that holds no borrow, no
-// trait and no function, and reaches no model, no type that the model holds but an enum with no
-// field (`an_enum_with_no_field_is_a_fact`), and no type of another component through its fields.
-// The read of the parent through such a query is no read.
+// path, an instant, a system time, a date, a time of chrono in a time zone (step 4 of
+// .skills/tea-component/SKILL.md: "a time, a date"), and an option, a result, a tuple, a slice, a
+// `Vec`, a set or a map of facts; or a type of the child or of `shared`, by value, that holds no
+// borrow, no trait and no function, and reaches no model, no type that the model holds but an enum
+// with no field (`an_enum_with_no_field_is_a_fact`), and no type of another component through its
+// fields. The read of the parent through such a query is no read.
 #[test]
 fn a_query_takes_and_gives_facts() {
     let facts = [
@@ -1165,6 +1166,9 @@ fn a_query_takes_and_gives_facts() {
         "impl B { pub fn f(&self) -> (bool, usize, Option<std::time::Instant>) { todo!() } }",
         "impl B { pub fn f(&self) -> std::time::SystemTime { todo!() } }",
         "impl B { pub fn f(&self) -> chrono::NaiveDate { todo!() } }",
+        "impl B { pub fn f(&self) -> Option<chrono::DateTime<chrono::Local>> { None } }",
+        "impl B { pub fn f(&self) -> DateTime<Utc> { todo!() } }",
+        "impl B { pub fn f(&self, at: DateTime<FixedOffset>) -> bool { true } }",
         "impl B { pub fn f(&self) -> &BTreeSet<PathBuf> { todo!() } }",
         "impl B { pub fn f(&self) -> HashMap<String, Vec<u8>> { todo!() } }",
         "impl B { pub fn f(&self) -> crate::core::shared::S { todo!() } }",
@@ -1183,8 +1187,10 @@ fn a_query_takes_and_gives_facts() {
 // its model is no query: a reference to a type of the child, a type that holds the model or a
 // borrow, a copy of a type that the model holds (but an enum with no field), a type of another
 // component (the view of a grandchild that the child forwards), a type of `shared` that holds a
-// model or another component, a trait object, or a method that changes what it gets. A read on
-// the value of such a method reads the type of that value too (#254).
+// model or another component, a trait object, or a method that changes what it gets. A
+// `DateTime` is a fact only over a zone of chrono: over another type, with no zone, or over a zone
+// that the program declares or names by an alias, it is none. A read on the value of such a method
+// reads the type of that value too (#254).
 #[test]
 fn a_method_that_gives_a_part_of_the_model_is_no_query() {
     counted(&[
@@ -1198,6 +1204,12 @@ fn a_method_that_gives_a_part_of_the_model_is_no_query() {
         "impl B { pub fn f(&self) -> Held { todo!() } }\npub struct Held { pub x: usize }",
         "impl B { pub fn f(&self) -> Row { todo!() } }\npub struct Row { pub h: Held }\npub struct Held { pub x: usize }",
         "impl B { pub fn f(&self) -> Box<dyn std::any::Any> { todo!() } }",
+        "impl B { pub fn f(&self) -> DateTime<Local> { todo!() } }\npub struct Local { pub b: B }",
+        "impl B { pub fn f(&self) -> DateTime<String> { todo!() } }",
+        "impl B { pub fn f(&self) -> DateTime<Part> { todo!() } }\npub struct Part { pub x: usize }",
+        "impl B { pub fn f(&self) -> DateTime { todo!() } }",
+        "pub type Local = Held;\nimpl B { pub fn f(&self) -> DateTime<Local> { todo!() } }\n\
+         pub struct Held { pub x: usize }",
         "impl B { pub fn f(&self) -> impl Iterator<Item = usize> { todo!() } }",
         "impl B { pub fn f(&self) -> crate::core::c::Part { todo!() } }",
         "impl B { pub fn f(&self) -> crate::core::shared::Bad { todo!() } }",
