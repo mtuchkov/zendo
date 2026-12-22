@@ -1,10 +1,13 @@
 //! The keys of the overlays: the top overlay takes every key, and a few global keys work over it
 //! (OVERLAY-2, KEYMAP-3).
-use super::{global_key, global_of, help_pane_now, open_help, quit};
 use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
-use crate::keys::GlobalAct;
-use crate::core::app::{base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, sound, tips, undo, watch_limit, worktree};
+use super::{global_key, global_of, help_pane_now, open_help, quit};
 use crate::core::app::cli::codex_keys;
+use crate::core::app::{
+    base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, sound, tips, undo,
+    watch_limit, worktree,
+};
+use crate::keys::GlobalAct;
 
 /// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
 /// tips (TIPS-3), the key float (REKEY-2, REKEY-14), the questions of an external change (UNDO-12)
@@ -19,7 +22,9 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
     match top {
         Overlay::MusicQuestion => sound::key_music(app, cmds, &k),
         Overlay::WatchLimit => watch_limit::key_watch_limit(app, cmds, &k),
-        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => codex_keys::key(app, cmds, top, &k),
+        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => {
+            codex_keys::key(app, cmds, top, &k)
+        }
         Overlay::Tips => tips::key_tips(app, cmds, &k),
         Overlay::KeyFloat => rekey::key_key_float(app, cmds, k),
         Overlay::ExternalQuestion => undo::key_external_question(app, cmds, k),
@@ -27,7 +32,9 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
         Overlay::Help => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
         Overlay::Float => float::key_float(app, cmds, k),
         Overlay::ChipView => chip_keys::key_chip_view(app, cmds, k),
-        Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => key_question(app, cmds, top, k),
+        Overlay::Find | Overlay::WorktreeConfirm | Overlay::FilePrompt => {
+            key_question(app, cmds, top, k)
+        }
         Overlay::BasePick => base_pick::key(app, cmds, k),
     }
 }
@@ -37,7 +44,10 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
 /// find panel; the other keys are theirs.
 fn key_question(app: &mut App, cmds: &mut Commands, top: Overlay, k: KeyEvent) {
     use crate::keys::Pane;
-    let opens = |act: GlobalAct| matches!(act, GlobalAct::NewNote | GlobalAct::Music) || act == GlobalAct::Find && !app.overlays.has(Overlay::Find);
+    let opens = |act: GlobalAct| {
+        matches!(act, GlobalAct::NewNote | GlobalAct::Music)
+            || act == GlobalAct::Find && !app.overlays.has(Overlay::Find)
+    };
     if let Some(act) = global_of(app, &k).filter(|act| opens(*act)) {
         global_key(app, cmds, act, Pane::Global);
         return;
@@ -72,8 +82,14 @@ fn global_over(app: &mut App, cmds: &mut Commands, top: Overlay, k: &KeyEvent) -
         Overlay::ChipView => &[Pane::List],
         _ => &[Pane::Question],
     };
-    let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
-    let Some(act) = global_of(app, k).filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some())) else { return false };
+    let modified = k
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    let Some(act) = global_of(app, k)
+        .filter(|_| modified && !own.iter().any(|pane| app.keys.act(*pane, k).is_some()))
+    else {
+        return false;
+    };
     if top == Overlay::Help {
         app.overlays.update(overlays::Msg::Close(Overlay::Help));
         // The key of the help closes it, as any key does (PANES-47).

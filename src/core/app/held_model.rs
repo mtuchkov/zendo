@@ -54,14 +54,21 @@ impl Held {
                 self.since.get_or_insert(now);
                 Told::Nothing
             }
-            Ask::Input(msg, at) if self.waits > 0 && matches!(*msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) => {
+            Ask::Input(msg, at)
+                if self.waits > 0
+                    && matches!(*msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_)) =>
+            {
                 self.input.push((*msg, at));
                 Told::Nothing
             }
             Ask::Input(msg, _) => Told::Back(msg),
             Ask::Answered => {
                 self.waits = self.waits.saturating_sub(1);
-                if self.waits == 0 { Told::Play } else { Told::Nothing }
+                if self.waits == 0 {
+                    Told::Play
+                } else {
+                    Told::Nothing
+                }
             }
             Ask::Late(now) if self.since.is_some_and(|since| now.since(since) >= LIMIT) => {
                 self.waits = 0;

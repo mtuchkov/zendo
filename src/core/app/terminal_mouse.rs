@@ -1,19 +1,32 @@
 //! The mouse over a terminal or a Claude Code session, in the chat pane or on the full screen
 //! (docs/zendo/terminal/terminal-mouse.md).
-use super::{App, Commands, Focus, MouseButton, MouseEventKind, Pointed, PointerMsg, Rect, Region, Selection, Under};
-use crate::core::{agent, terms_io};
+use super::{
+    App, Commands, Focus, MouseButton, MouseEventKind, Pointed, PointerMsg, Rect, Region,
+    Selection, Under,
+};
 use crate::core::app::{events, pointer, selection};
+use crate::core::{agent, terms_io};
 
 /// Give the event to the program of the session under the pointer: the terminals decide whether
 /// the program takes it (TERM-43), and the wheel over a program on the alternate screen is arrow
 /// keys, as many as the pointer counts for the turn (TERM-44). False: the program does not take
 /// the event, it is for zendo.
 pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let over = p.region().filter(|(region, _)| *region == Region::Panel).map(|(_, at)| (at.x, at.y, at.width, at.height));
-    let mouse = terms_io::Msg::Mouse { kind: p.kind, mods: p.mods, moved: p.moved, over };
+    let over = p
+        .region()
+        .filter(|(region, _)| *region == Region::Panel)
+        .map(|(_, at)| (at.x, at.y, at.width, at.height));
+    let mouse = terms_io::Msg::Mouse {
+        kind: p.kind,
+        mods: p.mods,
+        moved: p.moved,
+        over,
+    };
     let outs = events::agent_update(app, cmds, agent::Msg::Terms(mouse));
     // The answer of the terminals to the mouse; `Msg::Mouse` gives no other out.
-    let answer = outs.into_iter().find(|o| matches!(o, agent::Out::MouseTaken { .. } | agent::Out::Wheel { .. }));
+    let answer = outs
+        .into_iter()
+        .find(|o| matches!(o, agent::Out::MouseTaken { .. } | agent::Out::Wheel { .. }));
     match answer {
         Some(agent::Out::MouseTaken { pressed }) => {
             if pressed {
@@ -23,7 +36,11 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
         }
         Some(agent::Out::Wheel { n, up }) => {
             let lines = pointer::scroll_lines(app, cmds);
-            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Arrows { n, up, lines }));
+            events::agent_msg(
+                app,
+                cmds,
+                agent::Msg::Terms(terms_io::Msg::Arrows { n, up, lines }),
+            );
             true
         }
         _ => false,
@@ -36,10 +53,20 @@ pub(crate) fn mouse_cli(app: &mut App, cmds: &mut Commands, n: usize, p: &Pointe
     match p.kind {
         MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
             pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Scroll { n, up: p.kind == MouseEventKind::ScrollUp }));
+            events::agent_msg(
+                app,
+                cmds,
+                agent::Msg::Terms(terms_io::Msg::Scroll {
+                    n,
+                    up: p.kind == MouseEventKind::ScrollUp,
+                }),
+            );
         }
         MouseEventKind::Down(MouseButton::Left) => {
-            let start = |(region, at): (Region, &Under)| Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y).with(p.mods);
+            let start = |(region, at): (Region, &Under)| {
+                Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y)
+                    .with(p.mods)
+            };
             pointer::pointer_msg(app, cmds, PointerMsg::Press(p.region().map(start)));
         }
         MouseEventKind::Drag(MouseButton::Left) => selection::drag_selection(app, cmds, p),

@@ -1,18 +1,27 @@
 //! Key input: the dispatch to the pane in focus.
-use super::{App, Commands, Focus, KeyEvent, KeyModifiers, Mode, Overlay, Pass, PointerMsg, TabMsg, overlays};
-use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
-use crate::keys::{Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct};
-use crate::keys;
-use crate::core::{agent, help, jobs, recaps, sound as core_sound};
-use crate::core::app::{ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large};
+use super::{
+    App, Commands, Focus, KeyEvent, KeyModifiers, Mode, Overlay, Pass, PointerMsg, TabMsg, overlays,
+};
 use crate::core::app::chip_keys::tools;
+use crate::core::app::{
+    ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta,
+    events, find, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info,
+    sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large,
+};
+use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::core::terms_io;
+use crate::core::{agent, help, jobs, recaps, sound as core_sound};
+use crate::keys;
+use crate::keys::{
+    Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct,
+};
 
 /// The first key of the sequence that waits in the pane that gets the keys, and the keys that can
 /// follow it with their actions: the status bar shows them (NAV-19).
 pub fn seq_follows(app: &App) -> Option<(keys::Key, Vec<(keys::Key, &'static str)>)> {
     let pane = key_pane(app);
-    app.key_seq.follows(&app.keys, pane, code_nav::layer(app, pane))
+    app.key_seq
+        .follows(&app.keys, pane, code_nav::layer(app, pane))
 }
 
 /// The quit key: the text of write mode is saved, and the loop ends.
@@ -38,7 +47,12 @@ pub(super) fn key_in(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 
 /// A key of no pane: quit, the tree, the text width, help, the next pane, the pane edges. True
 /// when it did something; then the action counts (USAGE-1).
-pub(super) fn global_key(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pane) -> bool {
+pub(super) fn global_key(
+    app: &mut App,
+    cmds: &mut Commands,
+    act: GlobalAct,
+    pane: keys::Pane,
+) -> bool {
     let ran = run_global(app, cmds, act, pane);
     if ran {
         count::did(app, cmds, keys::Pane::Global, act.name());
@@ -57,9 +71,13 @@ pub fn key_pane(app: &App) -> keys::Pane {
     // The float is an editor in write mode over the panes (ACTIVE-2).
     if app.docs.writer().float().is_some() {
         Pane::Write
-    } else if app.agent.view().shown() && app.focus == Focus::Claude && app.agent.view().transcript().on() {
+    } else if app.agent.view().shown()
+        && app.focus == Focus::Claude
+        && app.agent.view().transcript().on()
+    {
         Pane::Transcript
-    } else if app.agent.view().shown() && app.focus == Focus::Claude && tools::cursor(app).is_some() {
+    } else if app.agent.view().shown() && app.focus == Focus::Claude && tools::cursor(app).is_some()
+    {
         Pane::Tools
     } else if app.agent.view().shown() && app.focus == Focus::Claude {
         Pane::Chat
@@ -81,11 +99,19 @@ fn key_comes(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         return true;
     }
     find::track_recent(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)),
+    );
     app.tab_run.update(TabMsg::Key);
     // Only `alt-o` right after `alt-o` takes the next terminal (TERM-28).
     if app.keys.get::<ChatAct>(k) != Some(ChatAct::InsertOutput) {
-        events::agent_msg(app, cmds, agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropPick));
+        events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropPick),
+        );
     }
     // Any key ends a mouse selection; the text is already copied.
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
@@ -98,11 +124,16 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::Pane;
     // The float and find open over every pane and view, also a session on the full screen
     // (FLOAT-14, FIND-15).
-    if let Some(act @ (GlobalAct::NewNote | GlobalAct::Music | GlobalAct::Find)) = global_of(app, &k) {
+    if let Some(act @ (GlobalAct::NewNote | GlobalAct::Music | GlobalAct::Find)) =
+        global_of(app, &k)
+    {
         global_key(app, cmds, act, Pane::Global);
         return;
     }
-    match (app.agent.full_screen(), terminal::pane_terminal(app, Pass::Front)) {
+    match (
+        app.agent.full_screen(),
+        terminal::pane_terminal(app, Pass::Front),
+    ) {
         _ if app.agent.hold().is_some() => return super::hold::key_hold(app, cmds, k),
         (Some(n), _) => return cli::key_cli(app, cmds, n, k),
         (None, Some(n)) => return terminal::key_pane_terminal(app, cmds, n, k),
@@ -114,7 +145,9 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         return open_help(app, help_pane_now(app));
     }
     // KEYMAP-3: a global key with ctrl or alt that the theme list has no action for, and quit.
-    let modified = k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    let modified = k
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
     let global = global_of(app, &k).filter(|_| modified && app.keys.act(Pane::Theme, &k).is_none());
     let quits = app.keys.get::<GlobalAct>(&k) == Some(GlobalAct::Quit);
     match modes::theme_key(app, cmds, &k, global.is_some() || quits) {
@@ -140,10 +173,17 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 /// of the tree, a sequence of two keys, then the action of the pane or the global one.
 fn key_panes(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     use crate::keys::Pane;
-    if app.agent.at_open(side_info::input_slot(app)) && key_pane(app) == Pane::Chat && at_keys::key_at(app, cmds, k) {
+    if app.agent.at_open(side_info::input_slot(app))
+        && key_pane(app) == Pane::Chat
+        && at_keys::key_at(app, cmds, k)
+    {
         return;
     }
-    let (chat, take) = (app.keys.get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
+    let (chat, take) = (
+        app.keys
+            .get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down)),
+        app.keys.get(&k) == Some(GlobalAct::NextPane),
+    );
     let slash = app.agent.slash_open(side_info::input_slot(app)) && key_pane(app) == Pane::Chat;
     if slash && super::chat::slash_key(app, cmds, k, chat, take) {
         return;
@@ -153,14 +193,32 @@ fn key_panes(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
     }
     let pane = key_pane(app);
     // A sequence of two keys comes before the keys alone of the pane (NAV-19).
-    let (served, takes) = (super::code_nav::layer(app, pane), super::code_nav::layer_takes(app, pane, &k));
-    match app.key_seq.update(KeySeqMsg::Key { pane, served, takes, key: k }, &app.keys) {
+    let (served, takes) = (
+        super::code_nav::layer(app, pane),
+        super::code_nav::layer_takes(app, pane, &k),
+    );
+    match app.key_seq.update(
+        KeySeqMsg::Key {
+            pane,
+            served,
+            takes,
+            key: k,
+        },
+        &app.keys,
+    ) {
         Seq::None => {}
-        Seq::Act(Pane::Code, name) => return CodeAct::of(name).into_iter().for_each(|act| super::code_nav::run(app, cmds, pane, act)),
+        Seq::Act(Pane::Code, name) => {
+            return CodeAct::of(name)
+                .into_iter()
+                .for_each(|act| super::code_nav::run(app, cmds, pane, act));
+        }
         Seq::Act(_, name) => return dispatch(app, cmds, pane, k, Some(name)),
         Seq::Waits | Seq::Dropped => return,
     }
-    if date_keys::date_key(app, cmds, pane, &k) || selection::selection_key(app, cmds, pane, &k) || super::code_nav::code_key(app, cmds, pane, &k) {
+    if date_keys::date_key(app, cmds, pane, &k)
+        || selection::selection_key(app, cmds, pane, &k)
+        || super::code_nav::code_key(app, cmds, pane, &k)
+    {
         return;
     }
     // The action of the panel comes first, then the global one (KEYMAP-2).
@@ -175,13 +233,21 @@ fn key_panes(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
 }
 
 /// The key `k` goes to the panel `pane` with the action of the name `name` of the pane, or none.
-fn dispatch(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: KeyEvent, name: Option<&'static str>) {
+fn dispatch(
+    app: &mut App,
+    cmds: &mut Commands,
+    pane: keys::Pane,
+    k: KeyEvent,
+    name: Option<&'static str>,
+) {
     use crate::keys::Pane;
     count::did_some(app, cmds, pane, name);
     match pane {
         Pane::Chat => chat_keys::key_panel(app, cmds, k, name.and_then(ChatAct::of)),
         Pane::Tools => tools::key_tools(app, cmds, name.and_then(ToolsAct::of)),
-        Pane::Transcript => transcript_keys::key_transcript(app, cmds, name.and_then(TranscriptAct::of)),
+        Pane::Transcript => {
+            transcript_keys::key_transcript(app, cmds, name.and_then(TranscriptAct::of))
+        }
         Pane::Delta => delta::key(app, cmds, name.and_then(DeltaAct::of)),
         Pane::Tree => tree::key_tree(app, cmds, name.and_then(TreeAct::of)),
         Pane::Write => write::key_write(app, cmds, k, name.and_then(WriteAct::of)),
@@ -191,7 +257,9 @@ fn dispatch(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: KeyEvent, n
 
 /// The global action of a key; not `find` for a `/` that types (FIND-22, FIND-23).
 pub(super) fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
-    app.keys.get::<GlobalAct>(k).filter(|a| *a != GlobalAct::Find || !slash_types(app, k))
+    app.keys
+        .get::<GlobalAct>(k)
+        .filter(|a| *a != GlobalAct::Find || !slash_types(app, k))
 }
 
 /// A `/` without alt where the focus takes text: write mode, the chat input, a session or a
@@ -199,10 +267,19 @@ pub(super) fn global_of(app: &App, k: &KeyEvent) -> Option<GlobalAct> {
 fn slash_types(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::Pane;
     let slash = keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
-    let field = app.docs.library_view().prompt.is_some() || app.docs.library_view().confirm || app.docs.writer().float().is_some() || app.agent.hold().is_some();
+    let field = app.docs.library_view().prompt.is_some()
+        || app.docs.library_view().confirm
+        || app.docs.writer().float().is_some()
+        || app.agent.hold().is_some();
     let pane = key_pane(app);
-    let typing = matches!(pane, Pane::Write | Pane::Chat) || app.docs.tree_view().filter.is_some() && pane == Pane::Tree;
-    slash && (field || typing || app.overlays.has(Overlay::MusicQuestion) || app.agent.full_screen().is_some() || terminal::pane_terminal(app, Pass::Front).is_some())
+    let typing = matches!(pane, Pane::Write | Pane::Chat)
+        || app.docs.tree_view().filter.is_some() && pane == Pane::Tree;
+    slash
+        && (field
+            || typing
+            || app.overlays.has(Overlay::MusicQuestion)
+            || app.agent.full_screen().is_some()
+            || terminal::pane_terminal(app, Pass::Front).is_some())
 }
 
 fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pane) -> bool {
@@ -212,7 +289,14 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::NewNote => float::open_float(app, cmds),
         GlobalAct::Music => app_sound::sound_msg(app, cmds, core_sound::Msg::toggle_music()),
         GlobalAct::Find => find::open_find(app, cmds),
-        GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
+        GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::Terms(terms_io::Msg::StepInChat {
+                forward: act == GlobalAct::NextSession,
+                session: app.state.session,
+            }),
+        ),
         GlobalAct::Terminal => terminal::terminal_key(app, cmds, false),
         GlobalAct::TerminalRun => terminal::terminal_key(app, cmds, true),
         GlobalAct::Session0 => chat::switch_session(app, cmds, 0),
@@ -220,14 +304,24 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::Session2 => chat::switch_session(app, cmds, 2),
         GlobalAct::Session3 => chat::switch_session(app, cmds, 3),
         GlobalAct::Session4 => chat::switch_session(app, cmds, 4),
-        GlobalAct::Wider | GlobalAct::Narrower => info::change_width(app, cmds, if act == GlobalAct::Wider { 4 } else { -4 }),
+        GlobalAct::Wider | GlobalAct::Narrower => {
+            info::change_width(app, cmds, if act == GlobalAct::Wider { 4 } else { -4 })
+        }
         GlobalAct::Help => open_help(app, pane),
         GlobalAct::NextPane => tab::tab(app, cmds, pane),
-        GlobalAct::NextTab | GlobalAct::PrevTab | GlobalAct::CloseTab => note_tabs::tab_action(app, cmds, act),
-        e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight) if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) => {
+        GlobalAct::NextTab | GlobalAct::PrevTab | GlobalAct::CloseTab => {
+            note_tabs::tab_action(app, cmds, act)
+        }
+        e @ (GlobalAct::EdgeLeft | GlobalAct::EdgeRight)
+            if matches!(app.focus, Focus::Tree | Focus::Claude | Focus::Delta) =>
+        {
             let left = e == GlobalAct::EdgeLeft;
             // The edge between this pane and the note moves; the tree's edge is on its right.
-            let wider = if app.focus == Focus::Tree { !left } else { left };
+            let wider = if app.focus == Focus::Tree {
+                !left
+            } else {
+                left
+            };
             mouse::resize(app, cmds, app.focus, if wider { 4 } else { -4 });
         }
         _ => return false,

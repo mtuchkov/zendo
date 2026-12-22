@@ -2,8 +2,8 @@
 //! a drag that selects its rows (PANES-50, ADR 0026). The pointer tells the rows of a drag and the
 //! drag at the edge of the pane (`core::pointer`, PANES-52).
 use super::{App, Commands, PointerMsg};
-use crate::core::{agent, app, ui};
 use crate::core::app::{events, pointer};
+use crate::core::{agent, app, ui};
 
 /// A click in the transcript: the keys go there, with the cursor under the pointer; a drag
 /// from here selects its rows (PANES-46, PANES-50).
@@ -17,7 +17,11 @@ pub(crate) fn click_rows(app: &mut App, cmds: &mut Commands, y: usize, h: usize,
 /// (PANES-14, PANES-59).
 pub(crate) fn wheel_rows(app: &mut App, cmds: &mut Commands, up: bool, n: usize) {
     use crate::core::app::ViewMsg;
-    let msg = if ui::transcript_holds(app) { ViewMsg::Wheel { up, n } } else { ViewMsg::Scroll { up, n } };
+    let msg = if ui::transcript_holds(app) {
+        ViewMsg::Wheel { up, n }
+    } else {
+        ViewMsg::Scroll { up, n }
+    };
     events::agent_msg(app, cmds, agent::Msg::View(msg));
 }
 

@@ -2,10 +2,10 @@
 //! it draws for the mouse; the runtime keeps their places of the last frame, and gives the core
 //! the elements under the pointer, with the position inside each one. The core gets no
 //! coordinate of the screen (MOUSE-1, MOUSE-7).
-use crate::core::rekey::{FloatButton, KeyTarget};
 use super::{Focus, KeyModifiers, MouseEventKind, PathBuf, Region};
-use crate::core::{codex_trust, watch_limit};
+use crate::core::rekey::{FloatButton, KeyTarget};
 use crate::core::shared::tree;
+use crate::core::{codex_trust, watch_limit};
 
 /// An element of the screen that the mouse can use.
 #[derive(Clone, Debug, PartialEq)]
@@ -136,6 +136,12 @@ impl Pointed {
 
     /// The text region under the pointer, with the position inside it and its size.
     pub fn region(&self) -> Option<(Region, &Under)> {
-        self.under.iter().find_map(|under| if let Target::Region(region) = under.target { Some((region, under)) } else { None })
+        self.under.iter().find_map(|under| {
+            if let Target::Region(region) = under.target {
+                Some((region, under))
+            } else {
+                None
+            }
+        })
     }
 }

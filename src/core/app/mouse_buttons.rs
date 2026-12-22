@@ -1,9 +1,11 @@
 //! The buttons that a click on the screen hits: of the top line, of the find panel, of the note,
 //! and of the chat panel.
 use super::{App, Commands, Pointed, SESSIONS, Target};
-use crate::core::{agent, leaving as core_leaving, sound as core_sound, version};
-use crate::core::app::{chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade};
+use crate::core::app::{
+    chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade,
+};
 use crate::core::terms_io;
+use crate::core::{agent, leaving as core_leaving, sound as core_sound, version};
 use crate::keys::Pane;
 
 /// A button of the top line, of the find panel or of the note. True when the click hit one.
@@ -14,7 +16,13 @@ pub(super) fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> b
         find::click_find_button(app, cmds, p.on(&Target::FindOrder));
     } else if p.on(&Target::FindDeps) {
         find::toggle_find_deps(app, cmds);
-    } else if let Some(i) = p.find(|t| if let Target::FindRow(i) = t { Some(*i) } else { None }) {
+    } else if let Some(i) = p.find(|t| {
+        if let Target::FindRow(i) = t {
+            Some(*i)
+        } else {
+            None
+        }
+    }) {
         find::click_find_row(app, cmds, i);
     } else if p.on(&Target::Sound) {
         app_sound::sound_msg(app, cmds, core_sound::Msg::toggle_sound());
@@ -33,21 +41,60 @@ pub(super) fn click_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> b
 /// A button of the chat panel: a session, a new terminal, the background line (BG-3, BG-8, BG-11), or
 /// the play button of a shell block. True when the click hit one.
 pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    if let Some(n) = p.find(|t| if let Target::Session(n) = t { Some(*n) } else { None }) {
+    if let Some(n) = p.find(|t| {
+        if let Target::Session(n) = t {
+            Some(*n)
+        } else {
+            None
+        }
+    }) {
         count::count_session_button(app, cmds, n);
-        if n < SESSIONS { chat::switch_session(app, cmds, n) } else { terminal::open_terminal(app, cmds, n - SESSIONS) }
-    } else if let Some((key, close)) = p.find(|t| if let Target::SideTab(key, close) = t { Some((key.clone(), *close)) } else { None }) {
+        if n < SESSIONS {
+            chat::switch_session(app, cmds, n)
+        } else {
+            terminal::open_terminal(app, cmds, n - SESSIONS)
+        }
+    } else if let Some((key, close)) = p.find(|t| {
+        if let Target::SideTab(key, close) = t {
+            Some((key.clone(), *close))
+        } else {
+            None
+        }
+    }) {
         side_chat::click_side_tab(app, cmds, key, close);
     } else if p.on(&Target::NewTerminal) {
         events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::New));
     } else if p.on(&Target::BgToggle) {
         leaving::leaving_msg(app, cmds, core_leaving::Msg::toggle_list());
-    } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
-        let msg = if stop { core_leaving::Msg::stop(pgid) } else { core_leaving::Msg::show(pgid) };
+    } else if let Some((pgid, stop)) = p.find(|t| {
+        if let Target::Bg(pgid, stop) = t {
+            Some((*pgid, *stop))
+        } else {
+            None
+        }
+    }) {
+        let msg = if stop {
+            core_leaving::Msg::stop(pgid)
+        } else {
+            core_leaving::Msg::show(pgid)
+        };
         leaving::leaving_msg(app, cmds, msg);
-    } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
+    } else if let Some(cmd) = p.find(|t| {
+        if let Target::Play(cmd) = t {
+            Some(cmd.clone())
+        } else {
+            None
+        }
+    }) {
         count::did_by_mouse(app, cmds, Pane::Global, "terminal");
-        events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Put { command: cmd, run: false }));
+        events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::Terms(terms_io::Msg::Put {
+                command: cmd,
+                run: false,
+            }),
+        );
     } else {
         return false;
     }

@@ -16,12 +16,20 @@ impl Transcript {
     /// The places of the rows of the cursor in `rows`.
     pub fn places(&self, rows: &Shown) -> Places {
         let place = |(r, c): (usize, usize)| (rows.place_of(r), c);
-        Places { row: rows.place_of(self.row), anchor: self.anchor.map(place), press: self.press.map(place) }
+        Places {
+            row: rows.place_of(self.row),
+            anchor: self.anchor.map(place),
+            press: self.press.map(place),
+        }
     }
 
     /// The rows of `places` in the rows `rows` of now.
     pub(in crate::core::app::chat_view) fn put(&mut self, places: Places, rows: &Shown) {
         let row = |(p, c)| (rows.row_of(p), c);
-        (self.row, self.anchor, self.press) = (rows.row_of(places.row), places.anchor.map(row), places.press.map(row));
+        (self.row, self.anchor, self.press) = (
+            rows.row_of(places.row),
+            places.anchor.map(row),
+            places.press.map(row),
+        );
     }
 }

@@ -17,13 +17,21 @@ fn a_row_spans_two_source_lines() {
     assert_eq!(s[0].text(), "aaa bbb ccc");
     assert_eq!(s[1].text(), "**ddd** eee", "not into the blank line");
     assert_eq!(s[1].end, (2, 3));
-    assert_eq!(s[2].text(), "", "the blank line, not the hidden tag line after it");
+    assert_eq!(
+        s[2].text(),
+        "",
+        "the blank line, not the hidden tag line after it"
+    );
     assert_eq!(cursor_span(&s, (1, 2)), Some(0));
     assert_eq!(cursor_span(&s, (1, 4)), Some(1));
     assert_eq!(cursor_span(&s, (2, 3)), Some(1), "the end of a line");
     assert_eq!(s[1].x_of((2, 1)), 9);
     assert_eq!(s[0].at_x(5), (0, 5));
-    assert_eq!(s[0].at_x(40), (1, 3), "past the end: the space before the next row");
+    assert_eq!(
+        s[0].at_x(40),
+        (1, 3),
+        "past the end: the space before the next row"
+    );
     assert_eq!(s[1].at_x(40), (2, 3));
 }
 
@@ -32,14 +40,19 @@ fn a_row_spans_two_source_lines() {
 #[test]
 fn the_spans_of_a_long_line_take_linear_time() {
     let line = "word ".repeat(40_000);
-    let starts: Vec<(usize, (usize, usize), usize)> = (0..2_500).map(|k| (k, (0, k * 80), 0)).collect();
+    let starts: Vec<(usize, (usize, usize), usize)> =
+        (0..2_500).map(|k| (k, (0, k * 80), 0)).collect();
     // A bound on the time of a run: the first of at most three runs within it counts (AGENTS.md,
     // Tests).
     testing::within_three_runs_now(|| {
         let started = Instant::now();
         let spans = spans(slice::from_ref(&line), 0, &starts, &[0]);
         assert_eq!(spans.len(), 2_500);
-        testing::over("the spans of a long line", started.elapsed(), Duration::from_secs(2))
+        testing::over(
+            "the spans of a long line",
+            started.elapsed(),
+            Duration::from_secs(2),
+        )
     });
 }
 
@@ -50,9 +63,21 @@ fn only_a_char_that_is_no_space_is_under_the_pointer() {
     let src = lines("    let 漢 = x;");
     let s = spans(&src, 0, &[(0, (0, 0), 0)], &[0]);
     assert_eq!(s[0].char_at(4), Some((0, 4)));
-    assert_eq!(s[0].char_at(8), Some((0, 8)), "a wide char takes two columns");
+    assert_eq!(
+        s[0].char_at(8),
+        Some((0, 8)),
+        "a wide char takes two columns"
+    );
     assert_eq!(s[0].char_at(9), Some((0, 8)));
-    assert_eq!((s[0].char_at(1), s[0].char_at(7), s[0].char_at(10)), (None, None, None), "the indent and spaces");
+    assert_eq!(
+        (s[0].char_at(1), s[0].char_at(7), s[0].char_at(10)),
+        (None, None, None),
+        "the indent and spaces"
+    );
     assert_eq!(s[0].char_at(15), None, "past the end of the row");
-    assert_eq!(s[0].at_x(15), (0, 14), "where a click past the end puts the cursor");
+    assert_eq!(
+        s[0].at_x(15),
+        (0, 14),
+        "where a click past the end puts the cursor"
+    );
 }

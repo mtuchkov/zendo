@@ -4,18 +4,29 @@ use std::time::Duration;
 
 /// The rows of a transcript with no items: the lines `rows`.
 fn lines(rows: &[&str]) -> Vec<Row> {
-    rows.iter().map(|r| Row::of(vec![piece(*r, Ink::default())])).collect()
+    rows.iter()
+        .map(|r| Row::of(vec![piece(*r, Ink::default())]))
+        .collect()
 }
 
 // CLAUDE-29: the cursor and the selection keys of read mode work in the transcript.
 #[test]
 fn the_cursor_moves_and_selects_in_the_transcript() {
-    let rows = lines(&[" › what is it", "", "It is a log of events.", "It keeps them a week."]);
+    let rows = lines(&[
+        " › what is it",
+        "",
+        "It is a log of events.",
+        "It keeps them a week.",
+    ]);
     let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     x.go_to_end(&r);
     assert_eq!(x.cursor(), (3, 0));
-    assert_eq!(x.text(&r), "It is a log of events.\nIt keeps them a week.", "no selection: the message");
+    assert_eq!(
+        x.text(&r),
+        "It is a log of events.\nIt keeps them a week.",
+        "no selection: the message"
+    );
     x.move_rows(-1, &r);
     x.move_word(true, &r);
     x.move_word(true, &r);
@@ -39,7 +50,16 @@ fn the_cursor_moves_and_selects_in_the_transcript() {
 // PANES-34: a selection that starts in a cell of a table keeps to its column.
 #[test]
 fn a_selection_in_a_table_of_the_transcript_keeps_to_the_column() {
-    let rows = lines(&["Here:", "┌──────┬──────────┐", "│ Name │ Value    │", "├──────┼──────────┤", "│ a    │ first    │", "│      │ wrapped  │", "└──────┴──────────┘", "Done."]);
+    let rows = lines(&[
+        "Here:",
+        "┌──────┬──────────┐",
+        "│ Name │ Value    │",
+        "├──────┼──────────┤",
+        "│ a    │ first    │",
+        "│      │ wrapped  │",
+        "└──────┴──────────┘",
+        "Done.",
+    ]);
     let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     (x.row, x.col) = (4, 9);
@@ -48,14 +68,22 @@ fn a_selection_in_a_table_of_the_transcript_keeps_to_the_column() {
     assert_eq!(x.text(&r), "first\nwrapped", "the end stays in the table");
     let table = x.table(&r);
     assert_eq!(x.marked(table.as_ref(), 4, &r), Some((9, 18)));
-    assert_eq!(x.marked(table.as_ref(), 6, &r), None, "the border is not selected");
+    assert_eq!(
+        x.marked(table.as_ref(), 6, &r),
+        None,
+        "the border is not selected"
+    );
     assert_eq!(x.marked(table.as_ref(), 7, &r), None);
 }
 
 // PANES-42: the selection keys of the transcript stop at the edge of a cell; two quick presses go on.
 #[test]
 fn the_keys_of_the_transcript_stop_at_the_edge_of_a_cell() {
-    let rows = lines(&["┌──────┬──────────┐", "│ a    │ first    │", "└──────┴──────────┘"]);
+    let rows = lines(&[
+        "┌──────┬──────────┐",
+        "│ a    │ first    │",
+        "└──────┴──────────┘",
+    ]);
     let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     (x.row, x.col) = (1, 2);
@@ -64,7 +92,12 @@ fn the_keys_of_the_transcript_stop_at_the_edge_of_a_cell() {
     for i in 0..8 {
         let before = (x.row, x.col);
         x.move_col(1, &r);
-        x.soft_stop("select_right", before, t0 + Duration::from_millis(20 * i), &r);
+        x.soft_stop(
+            "select_right",
+            before,
+            t0 + Duration::from_millis(20 * i),
+            &r,
+        );
     }
     assert_eq!(x.cursor(), (1, 6), "the edge of the cell");
     let before = (x.row, x.col);
@@ -80,13 +113,25 @@ fn the_transcript_takes_its_own_keys_and_leaves_the_rest() {
     let r = Shown::lines(&rows, None);
     let mut x = Transcript::default();
     x.focus(true, &r);
-    assert!(x.on() && x.cursor() == (1, 0), "the keys come with the cursor at the end");
+    assert!(
+        x.on() && x.cursor() == (1, 0),
+        "the keys come with the cursor at the end"
+    );
     let now = Instant::now();
     assert!(x.key("up", 5, now, &r) && x.cursor() == (0, 0));
     assert!(x.key("select_right", 5, now, &r) && x.selection() == Some(((0, 0), (0, 1))));
-    assert!(!x.key("copy", 5, now, &r) && !x.key("add_to_chat", 5, now, &r), "the app does these");
-    assert!(x.key("back", 5, now, &r) && x.selection().is_none() && x.on(), "back drops the selection first");
-    assert!(x.key("back", 5, now, &r) && !x.on(), "then the keys go back to the input");
+    assert!(
+        !x.key("copy", 5, now, &r) && !x.key("add_to_chat", 5, now, &r),
+        "the app does these"
+    );
+    assert!(
+        x.key("back", 5, now, &r) && x.selection().is_none() && x.on(),
+        "back drops the selection first"
+    );
+    assert!(
+        x.key("back", 5, now, &r) && !x.on(),
+        "then the keys go back to the input"
+    );
 }
 
 // PANES-55: when the rows of a new frame end above the cursor, the cursor goes to the last row,
@@ -110,7 +155,10 @@ fn the_cursor_stays_in_the_rows_when_they_get_fewer() {
 // PANES-51: rows that stay keep the cursor and the selection where they are.
 #[test]
 fn the_cursor_stays_put_when_its_row_stays() {
-    let (three, four) = (lines(&["one", "two", "three"]), lines(&["one", "two", "three", "four"]));
+    let (three, four) = (
+        lines(&["one", "two", "three"]),
+        lines(&["one", "two", "three", "four"]),
+    );
     let mut x = Transcript::default();
     x.show_rows(&Shown::lines(&three, None));
     x.place(1, 2);

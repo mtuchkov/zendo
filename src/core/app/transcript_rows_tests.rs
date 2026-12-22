@@ -1,8 +1,8 @@
 //! The transcript in the rows of the items of a thread: the cursor, the selection and the keys
 //! cross the items.
 use super::{Shown, Transcript};
-use crate::core::app::shown::tests::{W, block, laid, numbered};
 use crate::core::app::Item;
+use crate::core::app::shown::tests::{W, block, laid, numbered};
 use crate::core::transcript::{Frozen, FrozenMsg};
 use std::time::{Duration, Instant};
 
@@ -20,10 +20,19 @@ fn a_selection_crosses_the_items() {
     x.show_rows(&r);
     x.enter_at(301, 5);
     x.drag_to(309, 3);
-    assert_eq!(x.text(&r), "00001\n..i7500002\n\n..i7600000\n..i7600001\n..i7600002\n\n..i7700000\n..i7", "{:?}", x.selection());
+    assert_eq!(
+        x.text(&r),
+        "00001\n..i7500002\n\n..i7600000\n..i7600001\n..i7600002\n\n..i7700000\n..i7",
+        "{:?}",
+        x.selection()
+    );
     assert_eq!(x.marked(None, 300, &r), None);
     assert_eq!(x.marked(None, 301, &r), Some((5, 10)));
-    assert_eq!(x.marked(None, 303, &r), Some((0, 1)), "an empty row of the selection");
+    assert_eq!(
+        x.marked(None, 303, &r),
+        Some((0, 1)),
+        "an empty row of the selection"
+    );
     assert_eq!(x.marked(None, 309, &r), Some((0, 4)));
     x.move_rows(10, &r);
     assert_eq!(x.cursor().0, 319, "the cursor moves on into the next items");
@@ -31,8 +40,14 @@ fn a_selection_crosses_the_items() {
 
 /// A message of the agent with a table of two columns whose second cell wraps, between two items.
 fn with_table() -> Frozen {
-    let table = Item::Agent("Here:\n\n| Name | Value |\n| ---- | ----- |\n| a | first wrapped |\n\nDone.".into());
-    Frozen::laid_by([block("b", 1), table, block("c", 1)].into_iter().collect(), 22, usize::MAX / 2)
+    let table = Item::Agent(
+        "Here:\n\n| Name | Value |\n| ---- | ----- |\n| a | first wrapped |\n\nDone.".into(),
+    );
+    Frozen::laid_by(
+        [block("b", 1), table, block("c", 1)].into_iter().collect(),
+        22,
+        usize::MAX / 2,
+    )
 }
 
 // PANES-34: a selection in a table of an item keeps to the column of the table, as in a transcript
@@ -41,9 +56,15 @@ fn with_table() -> Frozen {
 fn a_selection_in_a_table_of_an_item_keeps_to_the_column() {
     let f = with_table();
     let r = shown(&f);
-    let row = (0..r.len()).find(|&i| r.text(i).is_some_and(|t| t.contains("first"))).expect("the row of the cell");
+    let row = (0..r.len())
+        .find(|&i| r.text(i).is_some_and(|t| t.contains("first")))
+        .expect("the row of the cell");
     let col = r.text(row).unwrap().chars().position(|c| c == 'f').unwrap();
-    assert!(r.text(row + 1).is_some_and(|t| t.contains("wrapped")), "the cell wraps: {:?}", r.texts());
+    assert!(
+        r.text(row + 1).is_some_and(|t| t.contains("wrapped")),
+        "the cell wraps: {:?}",
+        r.texts()
+    );
     let mut x = Transcript::default();
     x.show_rows(&r);
     x.enter_at(row, col);
@@ -51,7 +72,11 @@ fn a_selection_in_a_table_of_an_item_keeps_to_the_column() {
     assert_eq!(x.text(&r), "first\nwrapped", "the end stays in the table");
     let t = x.table(&r);
     assert_eq!(x.marked(t.as_ref(), row, &r).map(|(a, _)| a), Some(col));
-    assert_eq!(x.marked(t.as_ref(), row - 1, &r), None, "the border is not selected");
+    assert_eq!(
+        x.marked(t.as_ref(), row - 1, &r),
+        None,
+        "the border is not selected"
+    );
     assert_eq!(x.marked(t.as_ref(), 0, &r), None, "a row of another item");
     assert_eq!(x.marked(t.as_ref(), f.laid().first(2), &r), None);
 }
@@ -67,8 +92,16 @@ fn the_selection_keys_cross_the_items() {
     x.show_rows(&r);
     x.place(1, 0);
     (0..8).for_each(|_| assert!(x.key("select_down", 10, now, &r)));
-    assert_eq!(x.cursor(), (9, 0), "eight rows down, through item 1 into item 2");
-    assert!(x.text(&r).ends_with("..i100002\n\n...i200000\n."), "{}", x.text(&r));
+    assert_eq!(
+        x.cursor(),
+        (9, 0),
+        "eight rows down, through item 1 into item 2"
+    );
+    assert!(
+        x.text(&r).ends_with("..i100002\n\n...i200000\n."),
+        "{}",
+        x.text(&r)
+    );
     let f = with_table();
     let r = shown(&f);
     let last = f.laid().first(3) - 2;
@@ -78,14 +111,24 @@ fn the_selection_keys_cross_the_items() {
     for i in 0..(last - f.laid().first(1)) as u64 {
         x.key("select_down", 10, now + Duration::from_millis(100 * i), &r);
     }
-    assert_eq!(x.cursor().0, last, "through the table into the last row of the next item");
+    assert_eq!(
+        x.cursor().0,
+        last,
+        "through the table into the last row of the next item"
+    );
 }
 
 // PANES-46, PANES-50 (review W45-7): the press of the mouse keeps its row through a count that
 // arrives above it: a drag after it starts the selection on the row that was pressed.
 #[test]
 fn the_press_keeps_its_row_through_a_count() {
-    let mut f = Frozen::laid_by([block("a", 2), block("b", 6), block("c", 4)].into_iter().collect(), W, 0);
+    let mut f = Frozen::laid_by(
+        [block("a", 2), block("b", 6), block("c", 4)]
+            .into_iter()
+            .collect(),
+        W,
+        0,
+    );
     f.update(FrozenMsg::Settle(0..1));
     assert_eq!(f.laid().first(2), 11, "item b has a guess of seven rows");
     let mut x = Transcript::default();
@@ -93,17 +136,35 @@ fn the_press_keeps_its_row_through_a_count() {
     x.enter_at(12, 2);
     assert_eq!(x.row_text(12, &shown(&f)).trim_end(), "....c00001");
     let places = x.places(&shown(&f));
-    assert!(f.update(FrozenMsg::Settle(3..4)), "item b has six rows, not seven");
+    assert!(
+        f.update(FrozenMsg::Settle(3..4)),
+        "item b has six rows, not seven"
+    );
     x.put(places, &shown(&f));
     let r = shown(&f);
-    assert_eq!((x.cursor(), x.row_text(11, &r).trim_end()), ((11, 2), "....c00001"), "the cursor follows its row");
+    assert_eq!(
+        (x.cursor(), x.row_text(11, &r).trim_end()),
+        ((11, 2), "....c00001"),
+        "the cursor follows its row"
+    );
     x.drag_to(12, 1);
-    assert_eq!(x.selection(), Some(((11, 2), (12, 1))), "the selection starts at the press");
+    assert_eq!(
+        x.selection(),
+        Some(((11, 2), (12, 1))),
+        "the selection starts at the press"
+    );
     assert_eq!(x.text(&r), "..c00001\n..");
 }
 
 #[test]
 fn the_rows_of_the_tests_are_their_layout() {
     let f = laid(vec![block("a", 2)]);
-    assert_eq!(shown(&f).texts().iter().map(|t| t.trim_end()).collect::<Vec<_>>(), ["....a00000", "....a00001", ""]);
+    assert_eq!(
+        shown(&f)
+            .texts()
+            .iter()
+            .map(|t| t.trim_end())
+            .collect::<Vec<_>>(),
+        ["....a00000", "....a00001", ""]
+    );
 }

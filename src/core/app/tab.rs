@@ -2,9 +2,9 @@
 //! of a run goes to the other pane of the pair. More `tab`s go around the panes, and come back into
 //! the chat at the pane where the run started. Another key, a click, or a pause starts a new run.
 use super::{App, Commands, Focus};
-use crate::keys::Pane;
 use crate::core::agent;
 use crate::core::app::{ViewMsg, events, input};
+use crate::keys::Pane;
 
 #[path = "tab_model.rs"]
 mod model;
@@ -12,7 +12,10 @@ pub use model::{Msg, TAB_PAUSE, TabRun};
 
 /// `tab` in `pane`.
 pub(crate) fn tab(app: &mut App, cmds: &mut Commands, pane: Pane) {
-    app.tab_run.update(Msg::Tab { pane, now: app.now.instant });
+    app.tab_run.update(Msg::Tab {
+        pane,
+        now: app.now.instant,
+    });
     let from_transcript = app.tab_run.from_transcript();
     let in_chat = matches!(pane, Pane::Chat | Pane::Transcript);
     // The pane of the pair where the run comes into the chat goes on to its sister.

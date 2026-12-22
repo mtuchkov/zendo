@@ -1,15 +1,25 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
-use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target};
-use crate::core::{agent, docs, editor, jobs, key_seq, recaps, terms_io, ui};
-use crate::core::app::{cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps, tasks, terminal_mouse, transcript_mouse, work};
+use super::{
+    App, Commands, Focus, Mode, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect,
+    Region, SESSIONS, Selection, TabMsg, Target,
+};
+use crate::core::app::{
+    cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
+    tasks, terminal_mouse, transcript_mouse, work,
+};
 use crate::core::editor::read as editor_read;
+use crate::core::{agent, docs, editor, jobs, key_seq, recaps, terms_io, ui};
 use crate::text::select;
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and
 /// the sequence of keys that waits drops (NAV-19).
 fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
     app.key_seq.update(key_seq::Msg::Drop, &app.keys);
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)),
+    );
     app.tab_run.update(TabMsg::End);
 }
 
@@ -44,7 +54,8 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
-        MouseEventKind::Down(MouseButton::Left) if jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
+        MouseEventKind::Down(MouseButton::Left)
+            if jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
         MouseEventKind::Down(MouseButton::Left) => {
             click(app, cmds, &p);
             pointer::pointer_msg(app, cmds, PointerMsg::Hold(p.mods));
@@ -52,14 +63,21 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         // A drag moves a pane edge in the grab, else the selection (PANES-10).
         MouseEventKind::Drag(MouseButton::Left) => selection::drag_selection(app, cmds, &p),
         MouseEventKind::Up(MouseButton::Left) => selection::end_selection(app, cmds, p.mods),
-        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp),
+        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+            wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp)
+        }
         _ => {}
     }
 }
 
 /// The rows that a turn of the wheel moves a window: one, up or down; none for another event.
 fn wheel_rows(p: &Pointed) -> Option<isize> {
-    [(MouseEventKind::ScrollUp, -1), (MouseEventKind::ScrollDown, 1)].into_iter().find_map(|(kind, by)| (p.kind == kind).then_some(by))
+    [
+        (MouseEventKind::ScrollUp, -1),
+        (MouseEventKind::ScrollDown, 1),
+    ]
+    .into_iter()
+    .find_map(|(kind, by)| (p.kind == kind).then_some(by))
 }
 
 pub fn pane_key(f: Focus) -> Option<&'static str> {
@@ -74,7 +92,9 @@ pub fn pane_key(f: Focus) -> Option<&'static str> {
 /// Change a pane width by `by` columns, from its width on the screen.
 pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
     let Some(key) = pane_key(pane) else { return };
-    let now = ui::layout(app, Pass::Front).pane(pane).map_or(40, |area| area.width);
+    let now = ui::layout(app, Pass::Front)
+        .pane(pane)
+        .map_or(40, |area| area.width);
     let w = (now as i32 + by).clamp(20, max_width(app, pane) as i32) as u16;
     app.state.widths.insert(key.into(), w);
     cmd::save_state(app, cmds);
@@ -84,19 +104,42 @@ pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
 fn max_width(app: &App, pane: Focus) -> u16 {
     let lay = ui::layout(app, Pass::Front);
     let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
-    let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
-    let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
+    let others: u16 = lay
+        .panes()
+        .iter()
+        .filter(|(p, _)| *p != pane && *p != Focus::Note)
+        .map(|(_, r)| r.width)
+        .sum();
+    let note = if lay.pane(Focus::Note).is_some() {
+        50
+    } else {
+        0
+    };
     total.saturating_sub(others + note).max(20)
 }
 
 /// A press on the edge between two panes, or one column beside it, starts a drag; returns true
 /// when it did (PANES-10). The drag changes the width that the pane has now.
 fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
+    let Some(right) = p.find(|t| {
+        if let Target::Edge(pane) = t {
+            Some(*pane)
+        } else {
+            None
+        }
+    }) else {
+        return false;
+    };
     let lay = ui::layout(app, Pass::Front);
-    let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
+    let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else {
+        return false;
+    };
     // The note fills the rest: resize the other pane of the edge.
-    let grab = if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) };
+    let grab = if right == Focus::Note {
+        (left, lr.width, true)
+    } else {
+        (right, rr.width, false)
+    };
     pointer::pointer_msg(app, cmds, PointerMsg::Grab(grab));
     true
 }
@@ -105,19 +148,32 @@ fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 pub(crate) fn drag_to(app: &mut App, pane: Focus, w: i32) {
     let Some(key) = pane_key(pane) else { return };
     let max = max_width(app, pane);
-    app.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
+    app.state
+        .widths
+        .insert(key.into(), (w.max(0) as u16).clamp(20, max));
 }
 
 /// A press in a region of the screen: a selection starts, and a task, a row of the transcript, a
 /// step or the reader takes the click.
 fn press(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    let Some((region, at)) = p.region() else { return };
+    let Some((region, at)) = p.region() else {
+        return;
+    };
     // The border of the hover covers the code: a press there is on the hover (NAV-14).
     if p.on(&Target::Hover) && region != Region::Hover {
         return;
     }
     // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
-    pointer::pointer_msg(app, cmds, PointerMsg::Press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y))));
+    pointer::pointer_msg(
+        app,
+        cmds,
+        PointerMsg::Press(Some(Selection::start(
+            region,
+            Rect::new(0, 0, at.width, at.height),
+            at.x,
+            at.y,
+        ))),
+    );
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
     if region == Region::Note && tasks::click_task(app, cmds, dy, dx) {
         pointer::pointer_msg(app, cmds, PointerMsg::Clear);
@@ -142,8 +198,19 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     if app_read::click_annotation(app, cmds, at) {
         return;
     }
-    let row = fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Place { row: at, col: select::col_at(&row, dx) }));
+    let row = fit::shown(app, Pass::Front)
+        .text
+        .get(at)
+        .cloned()
+        .unwrap_or_default();
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Reader(editor_read::Msg::Place {
+            row: at,
+            col: select::col_at(&row, dx),
+        }),
+    );
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Unselect));
 }
 
@@ -157,7 +224,9 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         return;
     }
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-    if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
+    if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(()))
+        .is_some()
+    {
         super::tree::scroll(app, cmds, up, n);
         return;
     }
@@ -165,7 +234,11 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.pane_slot().is_some() => {
             let n = app.agent.pane_slot().unwrap_or_default();
-            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Scroll { n, up }));
+            events::agent_msg(
+                app,
+                cmds,
+                agent::Msg::Terms(terms_io::Msg::Scroll { n, up }),
+            );
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {
@@ -173,7 +246,14 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         }
         Some(Region::Note) if app.docs.writer().mode() == Mode::Write => {
             let width = fit::text_width(app);
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Vertical { delta: if up { -(n as isize) } else { n as isize }, width }));
+            files_apply::docs_msg(
+                app,
+                cmds,
+                docs::Msg::Editor(editor::Msg::Vertical {
+                    delta: if up { -(n as isize) } else { n as isize },
+                    width,
+                }),
+            );
         }
         Some(Region::Note) => app_read::wheel(app, cmds, up, n),
         Some(Region::Hover) | None => {}
