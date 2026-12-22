@@ -8,8 +8,9 @@
 //! millisecond, and a gate 20 % above it (`terminal_perf_reference_tests.rs`). The test runs at
 //! most three times; each step keeps its best of the runs so far, the least longest cycle, and is
 //! a bound of its own: the test passes after the first run at which no step is above its gate,
-//! also when no single run had each step within it. A step with no reference fails. The start of
-//! the app, up to its first frame, is the step `start`: it has no gate, and its numbers are
+//! also when no single run had each step within it. A step with no reference fails. The step
+//! `start` is the loop from its first commands up to its first frame, after the data are loaded
+//! (for the transcript, after its events were applied): it has no gate, and its numbers are
 //! information. The budget of 8 ms for a cycle and the 4 ms of a slow `update` are printed for
 //! each step and fail no step: on `main` the open of the chat on a long transcript and the open of
 //! every folder of a large tree (`*`) are over them.
@@ -57,7 +58,8 @@ mod steps;
 #[path = "terminal_perf_user_tests.rs"]
 mod user;
 
-/// The step of the start of the app, up to its first frame: no gate.
+/// The step of the loop from its first commands up to its first frame, after the data are loaded
+/// (for the transcript, after its events were applied): no gate.
 const START: &str = "start";
 
 /// The budget of a cycle, and half of it, where an `update` gets a record of its own, in
@@ -563,7 +565,7 @@ fn a_step_over_its_gate_fails_the_check() {
     assert!(check("no_such_step", (100, 100)).is_err(), "no reference");
     assert!(
         check(START, (50_000, 100)).is_ok(),
-        "the start of the app has no gate"
+        "the step start has no gate"
     );
 }
 

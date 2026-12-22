@@ -24,7 +24,8 @@
 # - "removed": a step of rev-a that the table of rev-b no longer lists;
 # - "no value": a step with no number of rev-b that the table of rev-b still lists, or with no
 #   reference.
-# The step `start`, the start of the app, has no gate: its numbers go to stderr as information.
+# The step `start`, the loop from its first commands up to its first frame after the data are
+# loaded, has no gate: its numbers go to stderr as information.
 # It exits with 2 when rev-a or rev-b gives no numbers, and with 1 when a step is "OVER its gate"
 # or has "no value".
 #
@@ -121,7 +122,7 @@ END {
         k = order[i]; split(k, p, "\t")
         va = (k in ca) ? ms(ca[k]) : "-"
         vb = (k in cb) ? ms(cb[k]) : "-"
-        # The start of the app has no gate: its numbers are information.
+        # The step start has no gate: its numbers are information.
         if (p[2] == "start" && ref_a[k] + ref_b[k] == 0) {
             print "perf-compare: " p[1] " start, no gate: " name_a " " va ", " name_b " " vb | "cat 1>&2"
             continue

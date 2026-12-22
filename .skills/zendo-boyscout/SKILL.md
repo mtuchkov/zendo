@@ -146,7 +146,8 @@ The details:
 - **The gate.** The reference of a step is its longest cycle on `main`, the best of three runs on
   a quiet machine, rounded up to the next whole millisecond (the table of
   `src/runtime/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. The step
-  `start`, the start of the app up to its first frame, has no gate: the script prints its numbers
+  `start`, the loop from its first commands up to its first frame after the data are loaded (for
+  the transcript, after its events were applied), has no gate: the script prints its numbers
   apart, as information. The 8 ms of the budget and the 4 ms of a slow `update` are information
   too.
 - **The verdicts.**
