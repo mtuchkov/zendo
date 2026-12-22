@@ -6,10 +6,10 @@ use super::cut::{Line, cut};
 use super::layers::profile_file;
 use super::move_old_tables::{alike, last_setting, old_tables};
 use super::read::{blocks_of, headers, line_key};
-use std::path::Path;
 use crate::atomic;
-use std::{fs, mem, str};
 use std::io::ErrorKind;
+use std::path::Path;
+use std::{fs, mem, str};
 
 /// What the move did: the profiles that moved, and each table that stays with its reason.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -20,27 +20,41 @@ pub struct Moved {
 
 /// A profile file of another name that may be the file of the profile `name`.
 fn file_alike(config: &Path, name: &str) -> bool {
-    let dir = match fs::read_dir(profile_file(config, name).parent().unwrap_or(Path::new("."))) {
+    let dir = match fs::read_dir(
+        profile_file(config, name)
+            .parent()
+            .unwrap_or(Path::new(".")),
+    ) {
         Ok(dir) => dir,
         // A folder that zendo cannot read may hold one.
         Err(e) => return e.kind() != ErrorKind::NotFound,
     };
     // The whole name of the file, as `Work.TOML`, which macOS may take for `work.toml`.
     let own = format!("{name}.toml");
-    dir.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).filter(|f| f.to_lowercase().ends_with(".toml")).any(|f| alike(&f, &own))
+    dir.flatten()
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .filter(|f| f.to_lowercase().ends_with(".toml"))
+        .any(|f| alike(&f, &own))
 }
 
 /// The text of a profile file of `bytes`: empty when it is not there; an error when it is not
 /// UTF-8, whose bytes a write would change.
 fn file_text(bytes: Option<&[u8]>) -> Result<String, String> {
-    String::from_utf8(bytes.unwrap_or_default().to_vec()).map_err(|_| "its profile file is not UTF-8".to_string())
+    String::from_utf8(bytes.unwrap_or_default().to_vec())
+        .map_err(|_| "its profile file is not UTF-8".to_string())
 }
 
 /// The profile file `text` with `vars` added to its `[env]`, each with its comments; a variable that
 /// the file has already stays as it is.
 fn with_env(text: &str, vars: &toml_edit::Table) -> Result<String, String> {
-    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| format!("the profile file does not read: {}", e.message()))?;
-    let env = doc.entry("env").or_insert(toml_edit::table()).as_table_mut().ok_or("env of the profile file is no table")?;
+    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| {
+        format!("the profile file does not read: {}", e.message())
+    })?;
+    let env = doc
+        .entry("env")
+        .or_insert(toml_edit::table())
+        .as_table_mut()
+        .ok_or("env of the profile file is no table")?;
     for (k, item) in vars.iter() {
         if let (false, Some(key)) = (env.contains_key(k), vars.key(k)) {
             env.insert_formatted(key, item.clone());
@@ -59,7 +73,9 @@ pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
     // second zendo holds stays as it is in this run.
     match super::read_settings(locks, config) {
         Ok(bytes) if no_tables(&bytes) => return Moved::default(),
-        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::WouldBlock) => return Moved::default(),
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::WouldBlock) => {
+            return Moved::default();
+        }
         _ => {}
     }
     let mut m = None;
@@ -80,9 +96,18 @@ pub fn move_profiles(locks: &Path, config: &Path) -> Moved {
         }
         // zendo could not read the config under its lock: no table moved.
         (Err(why), None) => {
-            let text = fs::read(config).map(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n")).unwrap_or_default();
+            let text = fs::read(config)
+                .map(|b| String::from_utf8_lossy(&b).replace("\r\n", "\n"))
+                .unwrap_or_default();
             let (old, kept) = old_tables(&text.split('\n').collect::<Vec<_>>());
-            Moved { moved: Vec::new(), kept: old.into_iter().map(|o| (o.name, why.clone())).chain(kept).collect() }
+            Moved {
+                moved: Vec::new(),
+                kept: old
+                    .into_iter()
+                    .map(|o| (o.name, why.clone()))
+                    .chain(kept)
+                    .collect(),
+            }
         }
     }
 }
@@ -105,7 +130,10 @@ fn move_tables(locks: &Path, config: &Path, bytes: &[u8]) -> (Moved, Vec<Line>) 
     let byte_lines: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
     for o in old {
         // A byte that is not UTF-8 would change in the profile file.
-        if byte_lines[o.start..o.end].iter().any(|l| str::from_utf8(l).is_err()) {
+        if byte_lines[o.start..o.end]
+            .iter()
+            .any(|l| str::from_utf8(l).is_err())
+        {
             kept.push((o.name, "a line of it is not UTF-8".into()));
             continue;
         }
@@ -138,15 +166,25 @@ pub(super) fn cut_settings(bytes: &[u8], keys: &[String]) -> Vec<u8> {
     let mut gone = vec![Line::Keep; lines.len()];
     let ours = |k: &str| keys.iter().any(|x| x == k);
     // The comments of a table that goes stay: they are of the user, and no setting moves them.
-    let comment = |i: usize| lines[i].trim_start().trim_start_matches('\u{feff}').starts_with('#');
+    let comment = |i: usize| {
+        lines[i]
+            .trim_start()
+            .trim_start_matches('\u{feff}')
+            .starts_with('#')
+    };
     for b in blocks_of(&lines, &headers(&lines)) {
         match b.key() {
             Some(k) if ours(k) => {
-                (b.start..last_setting(&lines, b.start, b.end)).filter(|&i| !comment(i)).for_each(|i| gone[i] = Line::Gone);
+                (b.start..last_setting(&lines, b.start, b.end))
+                    .filter(|&i| !comment(i))
+                    .for_each(|i| gone[i] = Line::Gone);
                 gone[b.start] = Line::Header;
             }
             Some(_) => {}
-            None => b.body().filter(|&i| line_key(lines[i]).is_some_and(|k| ours(&k))).for_each(|i| gone[i] = Line::Gone),
+            None => b
+                .body()
+                .filter(|&i| line_key(lines[i]).is_some_and(|k| ours(&k)))
+                .for_each(|i| gone[i] = Line::Gone),
         }
     }
     cut(bytes, &gone)
@@ -161,13 +199,22 @@ pub fn move_old_settings() {
     let config = super::config_path();
     let m = move_profiles(&atomic::user_locks(), &config);
     if !m.moved.is_empty() {
-        eprintln!("zendo: moved the profile(s) {} into {}", m.moved.join(", "), super::config_dir().join("profiles").display());
+        eprintln!(
+            "zendo: moved the profile(s) {} into {}",
+            m.moved.join(", "),
+            super::config_dir().join("profiles").display()
+        );
     }
     for (name, why) in m.kept {
-        eprintln!("zendo: [profiles.{name}] stays in {}: {why}", config.display());
+        eprintln!(
+            "zendo: [profiles.{name}] stays in {}: {why}",
+            config.display()
+        );
     }
     // A write of the settings that did not end (WRITE-23, FAIL-7).
-    super::left_backups(&atomic::user_locks(), &config).iter().for_each(|left| eprintln!("zendo: {left}"));
+    super::left_backups(&atomic::user_locks(), &config)
+        .iter()
+        .for_each(|left| eprintln!("zendo: {left}"));
 }
 
 #[cfg(test)]

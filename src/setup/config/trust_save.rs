@@ -4,12 +4,14 @@
 
 use super::CONFIG_HEAD;
 use super::trust::Trust;
-use super::trust_place::{after_line, ends, headers, line_end, new_list, root_values, with_line_end};
+use super::trust_place::{
+    after_line, ends, headers, line_end, new_list, root_values, with_line_end,
+};
 use super::write::{same, same_list, same_table};
-use std::path::{Path, PathBuf};
-use toml_edit::{Document, Item, Value};
-use std::str;
 use std::cmp::Reverse;
+use std::path::{Path, PathBuf};
+use std::str;
+use toml_edit::{Document, Item, Value};
 
 const KEY: &str = "trusted_dirs";
 const BOM: char = '\u{feff}';
@@ -27,17 +29,33 @@ impl Record<'_> {
 
     /// `{ dir = "…", user = "…", since = "…" }`
     fn inline(&self) -> String {
-        format!("{{ {} }}", self.fields().iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join(", "))
+        format!(
+            "{{ {} }}",
+            self.fields()
+                .iter()
+                .map(|(k, v)| format!("{k} = {v}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
     }
 
     /// The lines of a `[[trusted_dirs]]` table.
     fn table(&self, nl: &str) -> String {
-        format!("[[{}]]{nl}{}", self.key, self.fields().iter().map(|(k, v)| format!("{k} = {v}{nl}")).collect::<String>())
+        format!(
+            "[[{}]]{nl}{}",
+            self.key,
+            self.fields()
+                .iter()
+                .map(|(k, v)| format!("{k} = {v}{nl}"))
+                .collect::<String>()
+        )
     }
 
     /// The value `v` of the list is this record.
     fn is(&self, v: &toml::Value) -> bool {
-        self.fields.iter().all(|(k, text)| v.get(*k) == Some(&toml::Value::from(*text)))
+        self.fields
+            .iter()
+            .all(|(k, text)| v.get(*k) == Some(&toml::Value::from(*text)))
     }
 }
 
@@ -51,34 +69,67 @@ pub(super) fn insert(text: &str, record: &Record) -> Option<String> {
 /// Add a record of `user` for each of `folders` to `trusted_dirs` in the config file `path`, with
 /// the time of now; all other content stays (TRUST-5, TRUST-9). The write is in place, with a
 /// backup, under the lock of the file in `locks` (ADR 0029).
-pub(super) fn save(locks: &Path, path: &Path, folders: &[PathBuf], user: &str) -> Result<(), String> {
+pub(super) fn save(
+    locks: &Path,
+    path: &Path,
+    folders: &[PathBuf],
+    user: &str,
+) -> Result<(), String> {
     // A record names its folder as a text.
     if let Some(odd) = folders.iter().find(|f| f.to_str().is_none()) {
-        return Err(format!("the path of {} is no text, so zendo cannot write a record for it", odd.display()));
+        return Err(format!(
+            "the path of {} is no text, so zendo cannot write a record for it",
+            odd.display()
+        ));
     }
     // The records go into the text that is there under the lock (WRITE-17).
     super::change_in_folder(locks, path, |bytes| {
-        let before = str::from_utf8(bytes.unwrap_or_default()).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let before = str::from_utf8(bytes.unwrap_or_default())
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         with_records(path, before, folders, user).map(|text| text.map(String::into_bytes))
     })
 }
 
 /// The config text `before` of the file `path` with a record of `user` for each of `folders` that
 /// has none; none when each has one.
-fn with_records(path: &Path, before: &str, folders: &[PathBuf], user: &str) -> Result<Option<String>, String> {
-    let unread = || format!("zendo cannot add a record to {} with no other change in what it reads there (the file has an error, or a form that zendo reads in another way), so zendo does not change it", path.display());
+fn with_records(
+    path: &Path,
+    before: &str,
+    folders: &[PathBuf],
+    user: &str,
+) -> Result<Option<String>, String> {
+    let unread = || {
+        format!(
+            "zendo cannot add a record to {} with no other change in what it reads there (the file has an error, or a form that zendo reads in another way), so zendo does not change it",
+            path.display()
+        )
+    };
     let mut text = before.to_string();
     let list = super::read::read_text(before).0.trusted_dirs;
     let has = |dir: &String| list.iter().any(|r| r.dir() == dir && r.user() == user);
-    let new: Vec<String> = folders.iter().map(|f| f.display().to_string()).filter(|d| !has(d)).collect();
+    let new: Vec<String> = folders
+        .iter()
+        .map(|f| f.display().to_string())
+        .filter(|d| !has(d))
+        .collect();
     let since = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false);
     if new.is_empty() {
         return Ok(None);
     }
     // zendo and a TOML reader read the same list, else a record of the file would not count.
-    let mut written = written(&text, KEY).filter(|w| values(&list).is_some_and(|read| same_list(&read, w))).ok_or_else(unread)?;
+    let mut written = written(&text, KEY)
+        .filter(|w| values(&list).is_some_and(|read| same_list(&read, w)))
+        .ok_or_else(unread)?;
     for dir in &new {
-        text = with_record(&text, &written, &Record { key: KEY, fields: vec![("dir", dir), ("user", user), ("since", &since)] }).ok_or_else(unread)?;
+        text = with_record(
+            &text,
+            &written,
+            &Record {
+                key: KEY,
+                fields: vec![("dir", dir), ("user", user), ("since", &since)],
+            },
+        )
+        .ok_or_else(unread)?;
         written = self::written(&text, KEY).ok_or_else(unread)?;
     }
     // zendo reads the new text as the old one with the new records at the end of the list: else
@@ -99,9 +150,19 @@ fn same_reading(before: &str, after: &str, new: &[String], user: &str) -> bool {
         let errors: Vec<String> = problems.into_iter().map(|p| p.error).collect();
         Some((cfg.trusted_dirs, settings, errors))
     };
-    let (Some((old, was, errors)), Some((now, is, errors_now))) = (read(before), read(after)) else { return false };
-    let kept = now.len() == old.len() + new.len() && values(&now[..old.len()]).zip(values(&old)).is_some_and(|(a, b)| same_list(&a, &b));
-    let added = kept && now[old.len()..].iter().zip(new).all(|(r, d)| r.dir() == d && r.user() == user);
+    let (Some((old, was, errors)), Some((now, is, errors_now))) = (read(before), read(after))
+    else {
+        return false;
+    };
+    let kept = now.len() == old.len() + new.len()
+        && values(&now[..old.len()])
+            .zip(values(&old))
+            .is_some_and(|(a, b)| same_list(&a, &b));
+    let added = kept
+        && now[old.len()..]
+            .iter()
+            .zip(new)
+            .all(|(r, d)| r.dir() == d && r.user() == user);
     added && same_table(&was, &is) && errors == errors_now
 }
 
@@ -128,7 +189,11 @@ fn quoted(text: &str) -> String {
 /// The list `key` of the file `text`, as `trusted_dirs`, as a TOML reader reads it. None for a file with an
 /// error, or with another value than a list there. One byte order mark can stand at the start.
 fn written(text: &str, key: &str) -> Option<Vec<toml::Value>> {
-    let list = body(text).parse::<toml::Table>().ok()?.remove(key).unwrap_or_else(|| toml::Value::Array(Vec::new()));
+    let list = body(text)
+        .parse::<toml::Table>()
+        .ok()?
+        .remove(key)
+        .unwrap_or_else(|| toml::Value::Array(Vec::new()));
     list.as_array().cloned()
 }
 
@@ -143,18 +208,36 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
     // The spans of the document count from the first char after a byte order mark.
     let body = body(text);
     let start = text.len() - body.len();
-    let nl = if body.find('\n').is_some_and(|i| body[..i].ends_with('\r')) { "\r\n" } else { "\n" };
+    let nl = if body.find('\n').is_some_and(|i| body[..i].ends_with('\r')) {
+        "\r\n"
+    } else {
+        "\n"
+    };
     let doc = Document::parse(body).ok()?;
     let key = record.key;
     let mut puts = match doc.get(key) {
         Some(Item::Value(Value::Array(array))) => into_list(body, array, record, nl)?,
         Some(Item::ArrayOfTables(tables)) => {
             let last = tables.iter().last()?;
-            let from = ends(last).into_iter().chain(last.span().map(|s| s.end)).max()?;
-            vec![after_line(body, from, nl, &record.table(nl), headers(doc.as_table()).into_iter().filter(|h| *h > from).min())]
+            let from = ends(last)
+                .into_iter()
+                .chain(last.span().map(|s| s.end))
+                .max()?;
+            vec![after_line(
+                body,
+                from,
+                nl,
+                &record.table(nl),
+                headers(doc.as_table())
+                    .into_iter()
+                    .filter(|h| *h > from)
+                    .min(),
+            )]
         }
         Some(_) => return None,
-        None if body.is_empty() => vec![(0, format!("{CONFIG_HEAD}{key} = [{}]{nl}", record.inline()))],
+        None if body.is_empty() => {
+            vec![(0, format!("{CONFIG_HEAD}{key} = [{}]{nl}", record.inline()))]
+        }
         None => {
             let line = format!("{key} = [{}]{nl}", record.inline());
             let first = headers(doc.as_table()).into_iter().min();
@@ -169,30 +252,64 @@ fn with_record(text: &str, list: &[toml::Value], record: &Record) -> Option<Stri
     let mut out = body.to_string();
     puts.iter().for_each(|(at, put)| out.insert_str(*at, put));
     // The new text is the old settings with one more record, else zendo keeps the old text.
-    let (old, mut new) = (body.parse::<toml::Table>().ok()?, out.parse::<toml::Table>().ok()?);
+    let (old, mut new) = (
+        body.parse::<toml::Table>().ok()?,
+        out.parse::<toml::Table>().ok()?,
+    );
     let now = new.remove(key)?.as_array()?.clone();
-    let added = now.len() == list.len() + 1 && same_list(&now[..list.len()], list) && now.last().is_some_and(|r| record.is(r));
-    let rest = old.iter().filter(|(k, _)| *k != key).count() == new.len() && new.iter().all(|(k, v)| old.get(k).is_some_and(|w| same(v, w)));
+    let added = now.len() == list.len() + 1
+        && same_list(&now[..list.len()], list)
+        && now.last().is_some_and(|r| record.is(r));
+    let rest = old.iter().filter(|(k, _)| *k != key).count() == new.len()
+        && new
+            .iter()
+            .all(|(k, v)| old.get(k).is_some_and(|w| same(v, w)));
     (added && rest).then(|| format!("{}{out}", &text[..start]))
 }
 
 /// Where the record goes into the list `array` of `body`, and the text that goes there. In a list
 /// over several lines the record gets a line of its own before the line of the `]`, so a comment
 /// after the element before it stays with that element; that element gets a comma when it has none.
-fn into_list(body: &str, array: &toml_edit::Array, record: &Record, nl: &str) -> Option<Vec<(usize, String)>> {
+fn into_list(
+    body: &str,
+    array: &toml_edit::Array,
+    record: &Record,
+    nl: &str,
+) -> Option<Vec<(usize, String)>> {
     let span = array.span()?;
-    let close = span.end.checked_sub(1).filter(|c| body[*c..].starts_with(']'))?;
+    let close = span
+        .end
+        .checked_sub(1)
+        .filter(|c| body[*c..].starts_with(']'))?;
     let last = array.iter().last().and_then(Value::span);
     let from = last.as_ref().map_or(span.start + 1, |l| l.end);
     // The comma after the last element, when it has one: only blanks stand between them.
-    let comma = last.as_ref().and_then(|l| body[l.end..close].find(',').filter(|i| body[l.end..l.end + i].trim().is_empty()).map(|i| l.end + i));
-    let needs_comma = last.as_ref().filter(|_| comma.is_none()).map(|l| (l.end, ",".to_string()));
-    let line = body[..close].rfind('\n').map(|i| i + 1).filter(|l| *l >= from && body[*l..close].trim().is_empty());
+    let comma = last.as_ref().and_then(|l| {
+        body[l.end..close]
+            .find(',')
+            .filter(|i| body[l.end..l.end + i].trim().is_empty())
+            .map(|i| l.end + i)
+    });
+    let needs_comma = last
+        .as_ref()
+        .filter(|_| comma.is_none())
+        .map(|l| (l.end, ",".to_string()));
+    let line = body[..close]
+        .rfind('\n')
+        .map(|i| i + 1)
+        .filter(|l| *l >= from && body[*l..close].trim().is_empty());
     Some(match line {
         // The `]` stands on a line of its own.
         Some(line) => {
-            let indent = last.as_ref().map(|l| &body[body[..l.start].rfind('\n').map_or(0, |i| i + 1)..l.start]).filter(|i| i.trim().is_empty()).unwrap_or("  ");
-            needs_comma.into_iter().chain([(line, format!("{indent}{},{nl}", record.inline()))]).collect()
+            let indent = last
+                .as_ref()
+                .map(|l| &body[body[..l.start].rfind('\n').map_or(0, |i| i + 1)..l.start])
+                .filter(|i| i.trim().is_empty())
+                .unwrap_or("  ");
+            needs_comma
+                .into_iter()
+                .chain([(line, format!("{indent}{},{nl}", record.inline()))])
+                .collect()
         }
         // A list in one line, or a `]` after the last element.
         None => match (last, comma) {

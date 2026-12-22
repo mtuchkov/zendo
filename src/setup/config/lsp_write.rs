@@ -12,7 +12,15 @@ use toml::de;
 /// Write the main checkout `main` into `on` (or `off`, `on` false) of `[lsp.<lang>]`, and out of
 /// the other list; `home` is the home folder, for `~/`. `locks`: the folder of the lock files of
 /// the writes (WRITE-17). Returns the file that changed; a failure changes no file (LSP-18).
-pub fn write_choice(locks: &Path, config: &Path, sources: &super::layers::Sources, lang: &str, main: &Path, on: bool, home: &Path) -> Result<PathBuf, String> {
+pub fn write_choice(
+    locks: &Path,
+    config: &Path,
+    sources: &super::layers::Sources,
+    lang: &str,
+    main: &Path,
+    on: bool,
+    home: &Path,
+) -> Result<PathBuf, String> {
     super::change::no_file(config)?;
     let run = super::layers::load_in(locks, config, sources);
     if let Some(off) = run.off.get("lsp") {
@@ -24,11 +32,24 @@ pub fn write_choice(locks: &Path, config: &Path, sources: &super::layers::Source
     super::change_in_folder(locks, &file, |bytes| {
         let own = entries(bytes, &file)?;
         let mine = own.get(lang).cloned().unwrap_or_default();
-        let before = UserConfig { lsp: own.clone(), ..Default::default() };
-        let mut after = UserConfig { lsp: own, ..Default::default() };
-        after.lsp.insert(lang.to_string(), with_choice(&mine, &merged, main, on, home));
+        let before = UserConfig {
+            lsp: own.clone(),
+            ..Default::default()
+        };
+        let mut after = UserConfig {
+            lsp: own,
+            ..Default::default()
+        };
+        after.lsp.insert(
+            lang.to_string(),
+            with_choice(&mine, &merged, main, on, home),
+        );
         // A new overrides file gets the head of an overrides file (REPO-3).
-        Ok(Some(super::change::with_head(&file, bytes, after.edited(bytes, &before)?)))
+        Ok(Some(super::change::with_head(
+            &file,
+            bytes,
+            after.edited(bytes, &before)?,
+        )))
     })?;
     Ok(file)
 }
@@ -39,7 +60,11 @@ pub fn write_choice(locks: &Path, config: &Path, sources: &super::layers::Source
 /// lists replace as a whole (PROFILE-11), so a list that a profile file starts has the paths of
 /// the config too.
 fn with_choice(mine: &Entry, run: &Entry, main: &Path, on: bool, home: &Path) -> Entry {
-    let base = Entry { on: mine.on.clone().or_else(|| run.on.clone()), off: mine.off.clone().or_else(|| run.off.clone()), ..Default::default() };
+    let base = Entry {
+        on: mine.on.clone().or_else(|| run.on.clone()),
+        off: mine.off.clone().or_else(|| run.off.clone()),
+        ..Default::default()
+    };
     let mut new = base.clone();
     super::lsp_choice::set_choice(&mut new, main, on, home);
     let mut out = mine.clone();
@@ -61,7 +86,13 @@ fn entries(bytes: Option<&[u8]>, file: &Path) -> Result<BTreeMap<String, Entry>,
     if let Some(p) = raw.torn.get("lsp") {
         return Err(error(p.error.clone()));
     }
-    raw.all.get("lsp").cloned().map_or(Ok(BTreeMap::new()), |v| v.try_into().map_err(|e: de::Error| error(e.message().trim().to_string())))
+    raw.all
+        .get("lsp")
+        .cloned()
+        .map_or(Ok(BTreeMap::new()), |v| {
+            v.try_into()
+                .map_err(|e: de::Error| error(e.message().trim().to_string()))
+        })
 }
 
 #[cfg(test)]

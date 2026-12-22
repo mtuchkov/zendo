@@ -28,15 +28,24 @@ pub(super) struct Path {
 
 impl Path {
     fn and(&self, k: &str) -> Path {
-        let name = if self.name.is_empty() { k.to_string() } else { format!("{}.{k}", self.name) };
-        Path { name, keys: [self.keys.as_slice(), &[k.to_string()]].concat() }
+        let name = if self.name.is_empty() {
+            k.to_string()
+        } else {
+            format!("{}.{k}", self.name)
+        };
+        Path {
+            name,
+            keys: [self.keys.as_slice(), &[k.to_string()]].concat(),
+        }
     }
 }
 
 /// The keys of a header line as TOML reads them: `["x", "y"]` for `[[ x . "y" ]]`; None when the
 /// line does not read.
 pub(super) fn header_keys(line: &str) -> Option<Vec<String>> {
-    let mut t = format!("{}\n", line.trim_start_matches('\u{feff}')).parse::<toml::Table>().ok()?;
+    let mut t = format!("{}\n", line.trim_start_matches('\u{feff}'))
+        .parse::<toml::Table>()
+        .ok()?;
     let mut keys = Vec::new();
     while let Some((k, v)) = t.into_iter().next() {
         keys.push(k);
@@ -50,7 +59,13 @@ pub(super) fn header_keys(line: &str) -> Option<Vec<String>> {
 
 /// Put the settings of `from` into `into`: the tables of one setting, as `[keys.read]` and
 /// `[keys.write]`, go together; a value that was there already goes into `twice`.
-pub(super) fn merge(into: &mut toml::Table, from: toml::Table, path: &Path, twice: &mut Vec<String>, lists: &Lists) {
+pub(super) fn merge(
+    into: &mut toml::Table,
+    from: toml::Table,
+    path: &Path,
+    twice: &mut Vec<String>,
+    lists: &Lists,
+) {
     for (k, v) in from {
         let here = path.and(&k);
         if let (Some(toml::Value::Table(a)), toml::Value::Table(b)) = (into.get_mut(&k), &v) {
@@ -61,14 +76,20 @@ pub(super) fn merge(into: &mut toml::Table, from: toml::Table, path: &Path, twic
         // `[trusted_dirs.meta]` or `[[trusted_dirs.more]]`, puts its table into the last table of the
         // list, and another header of the list puts a table at its end, as TOML reads them.
         let made = lists.rows.contains(&here.keys);
-        let under = made && lists.header.is_some_and(|h| h.len() > here.keys.len() && h.starts_with(&here.keys));
-        if let (true, Some(toml::Value::Array(a)), toml::Value::Table(b)) = (under, into.get_mut(&k), &v)
+        let under = made
+            && lists
+                .header
+                .is_some_and(|h| h.len() > here.keys.len() && h.starts_with(&here.keys));
+        if let (true, Some(toml::Value::Array(a)), toml::Value::Table(b)) =
+            (under, into.get_mut(&k), &v)
             && let Some(toml::Value::Table(last)) = a.last_mut()
         {
             merge(last, b.clone(), &here, twice, lists);
             continue;
         }
-        if let (true, Some(toml::Value::Array(a)), toml::Value::Array(b)) = (made && !under, into.get_mut(&k), &v) {
+        if let (true, Some(toml::Value::Array(a)), toml::Value::Array(b)) =
+            (made && !under, into.get_mut(&k), &v)
+        {
             a.extend(b.clone());
             continue;
         }

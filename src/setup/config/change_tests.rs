@@ -1,12 +1,12 @@
 use super::{change_file, left_backups, left_of};
-use std::io::{Error, ErrorKind};
-use std::path::PathBuf;
 use crate::atomic;
 use crate::runtime::test_folder;
-use std::fs;
 use std::cell::RefCell;
+use std::fs;
 use std::fs::Permissions;
+use std::io::{Error, ErrorKind};
 use std::os::unix::fs::symlink;
+use std::path::PathBuf;
 
 /// A clean folder of the test `name` with a config file `text`, and its lock folder.
 fn config_with(name: &str, text: &str) -> (PathBuf, PathBuf) {
@@ -25,12 +25,33 @@ fn a_save_names_a_left_backup_of_the_config_and_the_step() {
     let (locks, path) = config_with("left", "# mine\nwid");
     let backup = path.with_file_name("config.toml~~");
     fs::write(&backup, "width = 80\nsound = false\n").unwrap();
-    let error = super::super::UserConfig::update(&locks, &path, |u| u.music = Some(false)).unwrap_err();
-    assert!(error.contains(&backup.display().to_string()) && error.contains("compare the two files") && error.contains("then delete"), "{error}");
-    assert!(!error.contains("in zendo"), "zendo opens no config: {error}");
-    assert_eq!(fs::read_to_string(&path).unwrap(), "# mine\nwid", "the config stays");
-    assert_eq!(fs::read_to_string(&backup).unwrap(), "width = 80\nsound = false\n", "the backup stays");
-    assert_eq!(left_backups(&locks, &path), vec![error], "the start names the same backup");
+    let error =
+        super::super::UserConfig::update(&locks, &path, |u| u.music = Some(false)).unwrap_err();
+    assert!(
+        error.contains(&backup.display().to_string())
+            && error.contains("compare the two files")
+            && error.contains("then delete"),
+        "{error}"
+    );
+    assert!(
+        !error.contains("in zendo"),
+        "zendo opens no config: {error}"
+    );
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "# mine\nwid",
+        "the config stays"
+    );
+    assert_eq!(
+        fs::read_to_string(&backup).unwrap(),
+        "width = 80\nsound = false\n",
+        "the backup stays"
+    );
+    assert_eq!(
+        left_backups(&locks, &path),
+        vec![error],
+        "the start names the same backup"
+    );
 }
 
 // WRITE-35, WRITE-23, WRITE-17: the backup of a write that a second zendo runs now is not left: the start
@@ -38,15 +59,26 @@ fn a_save_names_a_left_backup_of_the_config_and_the_step() {
 #[test]
 fn the_backup_of_a_running_write_is_not_left() {
     let (locks, path) = config_with("running", "");
-    fs::write(&path, format!("keymap = {:?}\n", path.with_file_name("keys.toml"))).unwrap();
+    fs::write(
+        &path,
+        format!("keymap = {:?}\n", path.with_file_name("keys.toml")),
+    )
+    .unwrap();
     fs::write(path.with_file_name("config.toml~~"), "a = 1\n").unwrap();
     let held = atomic::lock(&locks, &path).unwrap();
-    assert!(left_backups(&locks, &path).is_empty(), "a write runs: its backup is not left");
+    assert!(
+        left_backups(&locks, &path).is_empty(),
+        "a write runs: its backup is not left"
+    );
     drop(held);
     assert_eq!(left_backups(&locks, &path).len(), 1);
     fs::write(path.with_file_name("keys.toml~~"), "").unwrap();
     fs::write(path.with_file_name("keys.toml"), "").unwrap();
-    assert_eq!(left_backups(&locks, &path).len(), 2, "the backup of the keymap counts too");
+    assert_eq!(
+        left_backups(&locks, &path).len(),
+        2,
+        "the backup of the keymap counts too"
+    );
 }
 
 // FAIL-6, A3R-4: a lock that a second zendo holds: the message names the file and the step.
@@ -56,7 +88,12 @@ fn a_held_lock_names_the_file_and_the_step() {
     let held = atomic::lock(&locks, &path).unwrap();
     let error = change_file(&locks, &path, |_| Ok(Some(b"a = 2\n".to_vec()))).unwrap_err();
     drop(held);
-    assert!(error.contains(&path.display().to_string()) && error.contains("a second zendo holds its lock") && error.contains("then try again"), "{error}");
+    assert!(
+        error.contains(&path.display().to_string())
+            && error.contains("a second zendo holds its lock")
+            && error.contains("then try again"),
+        "{error}"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "a = 1\n");
 }
 
@@ -76,7 +113,15 @@ fn a_read_only_folder_names_the_folder_of_the_backup() {
         return;
     }
     let error = result.unwrap_err();
-    assert!(error.contains("backup") && error.contains(&format!("folder {}", fs::canonicalize(&folder).unwrap().display())) && error.contains("make the folder writable"), "{error}");
+    assert!(
+        error.contains("backup")
+            && error.contains(&format!(
+                "folder {}",
+                fs::canonicalize(&folder).unwrap().display()
+            ))
+            && error.contains("make the folder writable"),
+        "{error}"
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "a = 1\n");
 }
 
@@ -98,7 +143,15 @@ fn a_folder_that_the_user_cannot_write_is_named_whatever_its_mode() {
             return;
         }
         let error = result.unwrap_err();
-        assert!(error.contains("backup") && error.contains(&format!("folder {}", fs::canonicalize(&folder).unwrap().display())) && error.contains("make the folder writable"), "{mode:o}: {error}");
+        assert!(
+            error.contains("backup")
+                && error.contains(&format!(
+                    "folder {}",
+                    fs::canonicalize(&folder).unwrap().display()
+                ))
+                && error.contains("make the folder writable"),
+            "{mode:o}: {error}"
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), "a = 1\n");
     }
 }
@@ -113,7 +166,11 @@ fn a_file_that_the_user_cannot_write_is_not_the_folder() {
     let result = change_file(&locks, &path, |_| Ok(Some(b"a = 2\n".to_vec())));
     fs::set_permissions(&path, Permissions::from_mode(0o644)).unwrap();
     if let Err(error) = result {
-        assert!(error.contains(&path.display().to_string()) && !error.contains("make the folder writable"), "{error}");
+        assert!(
+            error.contains(&path.display().to_string())
+                && !error.contains("make the folder writable"),
+            "{error}"
+        );
     }
 }
 
@@ -132,7 +189,10 @@ fn a_write_that_ends_during_the_check_is_not_a_left_backup() {
     };
     assert_eq!(left_of(&locks, &path, &end), None);
     fs::write(&backup, "a = 0\n").unwrap();
-    assert!(left_of(&locks, &path, &|| ()).is_some(), "with no write, the backup is left");
+    assert!(
+        left_of(&locks, &path, &|| ()).is_some(),
+        "with no write, the backup is left"
+    );
 }
 
 // WRITE-23, FAIL-7, A3R-12: a backup left beside a profile file, beside the recipes of the fonts,
@@ -146,14 +206,32 @@ fn a_left_backup_of_a_profile_or_a_recipe_is_named() {
     fs::write(profiles.join("work.toml"), "# work\nmus").unwrap();
     fs::write(profiles.join("work.toml~~"), "music = false\n").unwrap();
     fs::write(profiles.join("home.toml"), "music = true\n").unwrap();
-    let (recipes, terminal) = (path.with_file_name("terminal-fonts.toml"), path.with_file_name("kitty.conf"));
-    fs::write(&recipes, format!("[kitty]\nfile = {:?}\nprefix = \"font_family\"\nline = \"font_family {{font}}\"\n", terminal)).unwrap();
+    let (recipes, terminal) = (
+        path.with_file_name("terminal-fonts.toml"),
+        path.with_file_name("kitty.conf"),
+    );
+    fs::write(
+        &recipes,
+        format!(
+            "[kitty]\nfile = {:?}\nprefix = \"font_family\"\nline = \"font_family {{font}}\"\n",
+            terminal
+        ),
+    )
+    .unwrap();
     fs::write(path.with_file_name("terminal-fonts.toml~~"), "").unwrap();
     fs::write(&terminal, "font_family Mono\n").unwrap();
     fs::write(path.with_file_name("kitty.conf~~"), "font_family Old\n").unwrap();
     let left = left_backups(&locks, &path);
-    for backup in [profiles.join("work.toml~~"), path.with_file_name("terminal-fonts.toml~~"), path.with_file_name("kitty.conf~~")] {
-        assert!(left.iter().any(|l| l.starts_with(&format!("{} holds the text of", backup.display()))), "{backup:?} is named: {left:#?}");
+    for backup in [
+        profiles.join("work.toml~~"),
+        path.with_file_name("terminal-fonts.toml~~"),
+        path.with_file_name("kitty.conf~~"),
+    ] {
+        assert!(
+            left.iter()
+                .any(|l| l.starts_with(&format!("{} holds the text of", backup.display()))),
+            "{backup:?} is named: {left:#?}"
+        );
     }
     assert_eq!(left.len(), 3, "{left:#?}");
 }
@@ -172,10 +250,22 @@ fn a_left_backup_in_a_linked_folder_is_named_in_the_form_the_user_gave() {
     fs::write(&path, "a = 1\n").unwrap();
     fs::write(real.join("config.toml~~"), "a = 0\n").unwrap();
     let message = super::left_backup(&path).expect("the backup is left");
-    let (backup, file) = (linked.join("config.toml~~").display().to_string(), path.display().to_string());
-    assert!(message.starts_with(&format!("{backup} holds the text of {file} from")), "{message}");
-    assert!(message.ends_with(&format!("then delete {backup}")), "{message}");
-    assert!(!message.contains(&real.display().to_string()), "no real folder in the message: {message}");
+    let (backup, file) = (
+        linked.join("config.toml~~").display().to_string(),
+        path.display().to_string(),
+    );
+    assert!(
+        message.starts_with(&format!("{backup} holds the text of {file} from")),
+        "{message}"
+    );
+    assert!(
+        message.ends_with(&format!("then delete {backup}")),
+        "{message}"
+    );
+    assert!(
+        !message.contains(&real.display().to_string()),
+        "no real folder in the message: {message}"
+    );
 }
 
 // FAIL-6, WRITE-23: the file is a link to a file in another folder: the backup is beside
@@ -191,8 +281,18 @@ fn a_left_backup_of_a_linked_file_is_named_with_its_own_folder() {
     symlink(real.join("config.toml"), here.join("config.toml")).unwrap();
     fs::write(real.join("config.toml~~"), "a = 0\n").unwrap();
     let message = super::left_backup(&here.join("config.toml")).expect("the backup is left");
-    let (backup, file) = (fs::canonicalize(&real).unwrap().join("config.toml~~"), here.join("config.toml"));
-    assert!(message.starts_with(&format!("{} holds the text of {} from", backup.display(), file.display())), "{message}");
+    let (backup, file) = (
+        fs::canonicalize(&real).unwrap().join("config.toml~~"),
+        here.join("config.toml"),
+    );
+    assert!(
+        message.starts_with(&format!(
+            "{} holds the text of {} from",
+            backup.display(),
+            file.display()
+        )),
+        "{message}"
+    );
 }
 
 // FAIL-6, WRITE-23: a write that fails with a backup in a linked folder names the backup and the
@@ -207,8 +307,19 @@ fn a_failed_write_in_a_linked_folder_names_both_paths_as_given() {
     let path = linked.join("config.toml");
     fs::write(&path, "a = 1\n").unwrap();
     fs::write(real.join("config.toml~~"), "a = 0\n").unwrap();
-    let error = super::failure(&dir.join("locks"), &path, &Error::from(ErrorKind::AlreadyExists));
-    assert!(error.starts_with(&format!("{} holds the text of {} from", linked.join("config.toml~~").display(), path.display())), "{error}");
+    let error = super::failure(
+        &dir.join("locks"),
+        &path,
+        &Error::from(ErrorKind::AlreadyExists),
+    );
+    assert!(
+        error.starts_with(&format!(
+            "{} holds the text of {} from",
+            linked.join("config.toml~~").display(),
+            path.display()
+        )),
+        "{error}"
+    );
     assert!(!error.contains(&real.display().to_string()), "{error}");
 }
 
@@ -219,13 +330,25 @@ fn a_left_backup_of_an_overrides_file_is_named() {
     let (locks, path) = config_with("overrides-left", "");
     let overrides = path.with_file_name("overrides");
     fs::create_dir_all(&overrides).unwrap();
-    fs::write(path.with_file_name("config.overrides.toml~~"), "sound = false\n").unwrap();
+    fs::write(
+        path.with_file_name("config.overrides.toml~~"),
+        "sound = false\n",
+    )
+    .unwrap();
     fs::write(overrides.join("work.toml"), "# work\nmus").unwrap();
     fs::write(overrides.join("work.toml~~"), "music = false\n").unwrap();
     fs::write(overrides.join("home.toml~~"), "music = true\n").unwrap();
     let left = left_backups(&locks, &path);
-    for backup in [path.with_file_name("config.overrides.toml~~"), overrides.join("work.toml~~"), overrides.join("home.toml~~")] {
-        assert!(left.iter().any(|l| l.starts_with(&format!("{} holds the text of", backup.display()))), "{backup:?} is named: {left:#?}");
+    for backup in [
+        path.with_file_name("config.overrides.toml~~"),
+        overrides.join("work.toml~~"),
+        overrides.join("home.toml~~"),
+    ] {
+        assert!(
+            left.iter()
+                .any(|l| l.starts_with(&format!("{} holds the text of", backup.display()))),
+            "{backup:?} is named: {left:#?}"
+        );
     }
     assert_eq!(left.len(), 3, "{left:#?}");
 }
@@ -237,9 +360,14 @@ fn a_left_backup_of_an_overrides_file_is_named() {
 fn the_start_reads_the_whole_config_during_a_write() {
     let (locks, path) = config_with("start-read", "width = 70\n");
     let theirs = b"width = 80\nagent = \"codex\"\nmusic = false\n";
-    let (cfg, problems) = atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || super::super::UserConfig::read_in(&locks, &path));
+    let (cfg, problems) = atomic::meet_halfway(&locks, &path, Some(b"# mine\nwid"), theirs, || {
+        super::super::UserConfig::read_in(&locks, &path)
+    });
     assert!(problems.is_empty(), "{problems:?}");
-    assert_eq!((cfg.width, cfg.agent.as_deref(), cfg.music), (Some(80), Some("codex"), Some(false)));
+    assert_eq!(
+        (cfg.width, cfg.agent.as_deref(), cfg.music),
+        (Some(80), Some("codex"), Some(false))
+    );
 }
 
 // WRITE-35, WRITE-40: a `config.toml~~` that is a link to no file is no backup: the start and
@@ -249,10 +377,20 @@ fn a_backup_link_to_no_file_is_no_left_backup() {
     let (locks, path) = config_with("link-to-no-file", "width = 80\n");
     let backup = path.with_file_name("config.toml~~");
     symlink(path.with_file_name("gone"), &backup).unwrap();
-    assert_eq!(super::left_backup(&path), None, "a link to no file is no backup");
-    assert!(left_backups(&locks, &path).is_empty(), "the start and doctor name no backup");
+    assert_eq!(
+        super::left_backup(&path),
+        None,
+        "a link to no file is no backup"
+    );
+    assert!(
+        left_backups(&locks, &path).is_empty(),
+        "the start and doctor name no backup"
+    );
     super::super::UserConfig::update(&locks, &path, |u| u.music = Some(false)).unwrap();
-    assert!(fs::symlink_metadata(&backup).is_err(), "the save removed the link");
+    assert!(
+        fs::symlink_metadata(&backup).is_err(),
+        "the save removed the link"
+    );
 }
 
 /// Takes the right to search a folder while it lives, and gives it back at its end, also when the
@@ -271,8 +409,8 @@ impl Drop for Closed {
 // system, and the start and doctor name no left backup.
 #[test]
 fn a_folder_that_cannot_be_searched_shows_no_backup() {
-    use std::os::unix::fs::PermissionsExt;
     use std::io::ErrorKind;
+    use std::os::unix::fs::PermissionsExt;
     let leftover = test_folder::temp("zendo-change-unsearchable").join("closed");
     let _ = fs::set_permissions(&leftover, Permissions::from_mode(0o755));
     let (locks, path) = config_with("unsearchable", "");
@@ -284,7 +422,11 @@ fn a_folder_that_cannot_be_searched_shows_no_backup() {
     fs::set_permissions(&closed, Permissions::from_mode(0o600)).unwrap();
     let _closed = Closed(closed);
     let read = held.read().map_err(|e| e.kind());
-    assert_eq!(read, Err(ErrorKind::PermissionDenied), "the error of the system");
+    assert_eq!(
+        read,
+        Err(ErrorKind::PermissionDenied),
+        "the error of the system"
+    );
     drop(held);
     assert_eq!(super::left_backup(&file), None, "no backup is named");
 }

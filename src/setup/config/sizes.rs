@@ -36,7 +36,11 @@ impl Effect {
         while i < s.len() {
             let c = s[i];
             // The quotes in a row at a quote; nothing to count at another char.
-            let n = if c == '"' || c == '\'' { run(&s[i..], c) } else { 0 };
+            let n = if c == '"' || c == '\'' {
+                run(&s[i..], c)
+            } else {
+                0
+            };
             i += match c {
                 '#' => break,
                 '"' | '\'' if n >= 3 => match end_of(&s[i + 3..], c) {
@@ -87,10 +91,21 @@ impl<'a> File<'a> {
     fn of(lines: &[&str], is: &'a [bool]) -> Self {
         let chars: Vec<Vec<char>> = lines.iter().map(|l| l.chars().collect()).collect();
         let whole = chars.iter().map(|s| Effect::of(s, 0)).collect();
-        let next = ends(lines).map(|kind| kind.into_iter().map(|e| e.map(|(m, at)| (m, Effect::of(&chars[m], at), ends_well(lines[m], at)))).collect());
+        let next = ends(lines).map(|kind| {
+            kind.into_iter()
+                .map(|e| e.map(|(m, at)| (m, Effect::of(&chars[m], at), ends_well(lines[m], at))))
+                .collect()
+        });
         let mut header = vec![lines.len(); lines.len() + 1];
-        (0..lines.len()).rev().for_each(|i| header[i] = if is[i] { i } else { header[i + 1] });
-        File { is, whole, next, header }
+        (0..lines.len())
+            .rev()
+            .for_each(|i| header[i] = if is[i] { i } else { header[i + 1] });
+        File {
+            is,
+            whole,
+            next,
+            header,
+        }
     }
 
     /// The number of lines of the setting that starts at the line `start`, or None when it does not
@@ -125,7 +140,11 @@ pub(super) fn sizes(lines: &[&str], is: &[bool]) -> Vec<usize> {
     let mut out = vec![1; lines.len()];
     let (mut i, mut steps) = (0, STEPS);
     while i < lines.len() {
-        out[i] = if is[i] { 1 } else { file.size(i, &mut steps).unwrap_or(1) };
+        out[i] = if is[i] {
+            1
+        } else {
+            file.size(i, &mut steps).unwrap_or(1)
+        };
         i += out[i];
     }
     #[cfg(test)]

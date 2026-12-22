@@ -53,8 +53,13 @@ impl Scan {
         }
         let code = code_of(line).trim();
         // A header line opens no string over several lines.
-        let list = List { depth, after: self.depth, goes_on: matches!(last, Some(',' | '[')) };
-        let header = in_code && code.starts_with('[') && self.opened.is_none() && is_header(code, list);
+        let list = List {
+            depth,
+            after: self.depth,
+            goes_on: matches!(last, Some(',' | '[')),
+        };
+        let header =
+            in_code && code.starts_with('[') && self.opened.is_none() && is_header(code, list);
         // A header line is no list: its brackets are the brackets of its name.
         if header {
             (self.depth, self.last, self.braces) = (0, None, 0);
@@ -120,7 +125,10 @@ impl Scan {
             escaped = q == '"' && *c == '\\' && !escaped;
             end
         };
-        s[i + 1..].iter().position(ends).map_or(s.len(), |at| i + at + 2)
+        s[i + 1..]
+            .iter()
+            .position(ends)
+            .map_or(s.len(), |at| i + at + 2)
     }
 }
 
@@ -139,7 +147,9 @@ fn code_of(line: &str) -> &str {
         }
         starts
     };
-    line.char_indices().find(comment).map_or(line, |(at, _)| &line[..at])
+    line.char_indices()
+        .find(comment)
+        .map_or(line, |(at, _)| &line[..at])
 }
 
 /// The lists around a line: open before it and after it, and whether the list can go on with a
@@ -155,9 +165,15 @@ struct List {
 /// there and a TOML reader reads the line as the next values of the list, as `[2]` or `[[1]`.
 fn is_header(t: &str, list: List) -> bool {
     // A whole header reads as a header of TOML alone, also with `=` or `,` in a quoted key.
-    let whole = || t.starts_with('[') && t.ends_with(']') && format!("{t}\n").parse::<toml::Table>().is_ok();
+    let whole = || {
+        t.starts_with('[') && t.ends_with(']') && format!("{t}\n").parse::<toml::Table>().is_ok()
+    };
     let values = || {
-        let text = format!("v = {}{t}{}\n", "[".repeat(list.depth), "]".repeat(list.after));
+        let text = format!(
+            "v = {}{t}{}\n",
+            "[".repeat(list.depth),
+            "]".repeat(list.after)
+        );
         list.depth.max(list.after) <= DEEPEST && text.parse::<toml::Table>().is_ok()
     };
     list.depth == 0 || (whole() && !(list.goes_on && values()))
@@ -187,7 +203,10 @@ pub(super) fn end_of(s: &[char], q: char) -> Option<usize> {
 /// TOML lets only a blank, a comment, `,`, `]` or `}` stand after the end of a string over several
 /// lines: true when the end at the char `at` of `line` is such an end.
 pub(super) fn ends_well(line: &str, at: usize) -> bool {
-    line.chars().skip(at).find(|c| !c.is_whitespace()).is_none_or(|c| ",]}#".contains(c))
+    line.chars()
+        .skip(at)
+        .find(|c| !c.is_whitespace())
+        .is_none_or(|c| ",]}#".contains(c))
 }
 
 /// For each kind of quote, the next line from each line where a string over several lines ends,
@@ -212,7 +231,11 @@ pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
     let mut scan = Scan::default();
     let (mut i, mut from) = (0, 0);
     while i < lines.len() {
-        let line = if i == 0 { lines[0].trim_start_matches('\u{feff}') } else { lines[i] };
+        let line = if i == 0 {
+            lines[0].trim_start_matches('\u{feff}')
+        } else {
+            lines[i]
+        };
         out[i] |= scan.line(line, from) && from == 0;
         from = 0;
         let (Some(long), Some((depth, last))) = (scan.long, scan.opened) else {
@@ -227,7 +250,11 @@ pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
                 (i, from) = (m, at);
             }
             _ => {
-                scan = Scan { depth, last, ..Scan::default() };
+                scan = Scan {
+                    depth,
+                    last,
+                    ..Scan::default()
+                };
                 i += 1;
             }
         }
@@ -267,7 +294,10 @@ fn keys_until(name: &str, end: char) -> Option<Vec<String>> {
 
 /// The keys of a header that may not read, as `["profiles", "a.b"]` for `[profiles."a.b"`.
 pub(super) fn header_path(line: &str) -> Vec<String> {
-    let name = line.trim().trim_start_matches('\u{feff}').trim_start_matches('[');
+    let name = line
+        .trim()
+        .trim_start_matches('\u{feff}')
+        .trim_start_matches('[');
     keys_until(&format!("{name}]"), ']').unwrap_or_default()
 }
 
@@ -275,7 +305,10 @@ pub(super) fn header_path(line: &str) -> Vec<String> {
 /// `profiles."a.b".A = "1`; None for a line without `=`, or a comment.
 pub(super) fn line_keys(line: &str) -> Option<Vec<String>> {
     let line = line.trim_start().trim_start_matches('\u{feff}');
-    (!line.starts_with('#')).then(|| keys_until(line, '=')).flatten().filter(|k| !k.is_empty())
+    (!line.starts_with('#'))
+        .then(|| keys_until(line, '='))
+        .flatten()
+        .filter(|k| !k.is_empty())
 }
 
 #[cfg(test)]

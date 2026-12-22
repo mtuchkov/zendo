@@ -5,9 +5,9 @@
 use super::UserConfig;
 use super::read::{Block, blocks_of, headers, line_key, line_path};
 use super::sizes::sizes;
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::{slice, str};
-use std::collections::BTreeSet;
 
 /// One setting that changed: its path, as `["notes", "machine"]`, and its new value; None removes
 /// it.
@@ -24,7 +24,10 @@ fn table(cfg: &UserConfig) -> Result<toml::Table, String> {
 
 /// A copy of `cfg`, to compare with after a change.
 pub fn copy(cfg: &UserConfig) -> UserConfig {
-    table(cfg).ok().and_then(|t| toml::Value::Table(t).try_into().ok()).unwrap_or_default()
+    table(cfg)
+        .ok()
+        .and_then(|t| toml::Value::Table(t).try_into().ok())
+        .unwrap_or_default()
 }
 
 /// `a` and `b` are the same value. A `nan` is equal to a `nan`, also in a list and in a table, so
@@ -60,7 +63,10 @@ fn changes(old: &toml::Table, new: &toml::Table, path: &[String], out: &mut Vec<
             (None, None) => {}
             (Some(toml::Value::Table(a)), Some(toml::Value::Table(b))) => changes(a, b, &path, out),
             (None, Some(toml::Value::Table(b))) => changes(&empty, b, &path, out),
-            (_, b) => out.push(Change { path, value: b.cloned() }),
+            (_, b) => out.push(Change {
+                path,
+                value: b.cloned(),
+            }),
         }
     }
 }
@@ -80,13 +86,23 @@ pub fn edit_bytes(bytes: &[u8], old: &UserConfig, new: &UserConfig) -> Result<Ve
         return Ok([BOM, &edit_bytes(rest, old, new)?].concat());
     }
     let crlf = bytes.windows(2).any(|w| w == b"\r\n");
-    let lf = if crlf { replace(bytes, b"\r\n", b"\n") } else { bytes.to_vec() };
-    let doc = str::from_utf8(&lf).ok().and_then(|s| s.parse::<toml_edit::DocumentMut>().ok());
+    let lf = if crlf {
+        replace(bytes, b"\r\n", b"\n")
+    } else {
+        bytes.to_vec()
+    };
+    let doc = str::from_utf8(&lf)
+        .ok()
+        .and_then(|s| s.parse::<toml_edit::DocumentMut>().ok());
     let out = match doc {
         Some(doc) => edit_doc(doc, &list).into_bytes(),
         None => edit_lines(&lf, &list),
     };
-    Ok(if crlf { replace(&out, b"\n", b"\r\n") } else { out })
+    Ok(if crlf {
+        replace(&out, b"\n", b"\r\n")
+    } else {
+        out
+    })
 }
 
 fn replace(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
@@ -108,14 +124,20 @@ fn value(v: &toml::Value) -> Option<toml_edit::Value> {
 
 fn edit_doc(mut doc: toml_edit::DocumentMut, list: &[Change]) -> String {
     for c in list {
-        edit_table(doc.as_table_mut(), &c.path, c.value.as_ref().and_then(value));
+        edit_table(
+            doc.as_table_mut(),
+            &c.path,
+            c.value.as_ref().and_then(value),
+        );
     }
     doc.to_string()
 }
 
 /// Set the value at `path` in `t`, or remove it; a table on the way that is not there comes in.
 fn edit_table(t: &mut dyn toml_edit::TableLike, path: &[String], new: Option<toml_edit::Value>) {
-    let Some((first, rest)) = path.split_first() else { return };
+    let Some((first, rest)) = path.split_first() else {
+        return;
+    };
     if rest.is_empty() {
         return set_value(t, first, new);
     }
@@ -124,7 +146,11 @@ fn edit_table(t: &mut dyn toml_edit::TableLike, path: &[String], new: Option<tom
     }
     let mut table = toml_edit::Table::new();
     table.set_implicit(true);
-    if let Some(next) = t.entry(first).or_insert(toml_edit::Item::Table(table)).as_table_like_mut() {
+    if let Some(next) = t
+        .entry(first)
+        .or_insert(toml_edit::Item::Table(table))
+        .as_table_like_mut()
+    {
         edit_table(next, rest, new);
     }
 }
@@ -190,44 +216,81 @@ impl Lines {
 }
 
 fn scan(lines: &[Vec<u8>]) -> Lines {
-    let text: Vec<String> = lines.iter().map(|l| String::from_utf8_lossy(l).into_owned()).collect();
+    let text: Vec<String> = lines
+        .iter()
+        .map(|l| String::from_utf8_lossy(l).into_owned())
+        .collect();
     let refs: Vec<&str> = text.iter().map(String::as_str).collect();
     let is = headers(&refs);
     let (blocks, size) = (blocks_of(&refs, &is), sizes(&refs, &is));
     let mut inner = vec![false; text.len()];
-    size.iter().enumerate().for_each(|(i, n)| inner[i + 1..i + n].iter_mut().for_each(|x| *x = true));
-    Lines { text, blocks, size, inner }
+    size.iter()
+        .enumerate()
+        .for_each(|(i, n)| inner[i + 1..i + n].iter_mut().for_each(|x| *x = true));
+    Lines {
+        text,
+        blocks,
+        size,
+        inner,
+    }
 }
 
 /// Set the setting that starts at the line `i` to `line`: its other lines go.
 fn set_setting(lines: &mut Vec<Vec<u8>>, l: &Lines, i: usize, line: Vec<u8>) {
     lines[i] = line;
-    (i + 1..i + l.size[i]).rev().for_each(|j| drop(lines.remove(j)));
+    (i + 1..i + l.size[i])
+        .rev()
+        .for_each(|j| drop(lines.remove(j)));
 }
 
 fn apply(lines: &mut Vec<Vec<u8>>, c: &Change) {
-    let Some((leaf, tables)) = c.path.split_last() else { return };
+    let Some((leaf, tables)) = c.path.split_last() else {
+        return;
+    };
     let name = tables.join(".");
     let l = scan(lines);
-    let top = l.blocks.iter().find(|b| b.name.is_none()).map_or(0..0, Block::body);
+    let top = l
+        .blocks
+        .iter()
+        .find(|b| b.name.is_none())
+        .map_or(0..0, Block::body);
     // The last block of a table written twice: the one that zendo reads.
     let body = match name.is_empty() {
         true => Some(top.clone()),
-        false => l.blocks.iter().rev().find(|b| b.name.as_deref() == Some(name.as_str())).map(Block::body),
+        false => l
+            .blocks
+            .iter()
+            .rev()
+            .find(|b| b.name.as_deref() == Some(name.as_str()))
+            .map(Block::body),
     };
     // A dotted setting before the first table, as `notes.machine = "m"`, keeps its form.
     let full = c.path.join(".");
     let path_of = |i: &usize| l.path(*i);
-    let dot = (!name.is_empty()).then(|| top.clone().find(|i| path_of(i).as_deref() == Some(full.as_str()))).flatten();
+    let dot = (!name.is_empty())
+        .then(|| {
+            top.clone()
+                .find(|i| path_of(i).as_deref() == Some(full.as_str()))
+        })
+        .flatten();
     // A new setting of a table that is dotted goes after its last dotted line.
-    let sibling = (!name.is_empty()).then(|| top.clone().rev().find(|i| path_of(i).is_some_and(|p| p.starts_with(&format!("{name}."))))).flatten();
+    let sibling = (!name.is_empty())
+        .then(|| {
+            top.clone()
+                .rev()
+                .find(|i| path_of(i).is_some_and(|p| p.starts_with(&format!("{name}."))))
+        })
+        .flatten();
     let line = |v: &toml::Value| format!("{} = {v}", dotted(&c.path)).into_bytes();
     match (&c.value, body, dot.or(sibling)) {
         (None, body, _) => remove(lines, &l, &c.path, body.into_iter().flatten().chain(dot)),
         (Some(v), _, Some(i)) if dot.is_some() => set_setting(lines, &l, i, line(v)),
         (Some(v), None, Some(i)) => lines.insert(i + l.size[i], line(v)),
         (Some(v), Some(body), _) => set_in(lines, &l, body, leaf, &format!("{} = {v}", key(leaf))),
-        (Some(v), None, None) => append(lines, &format!("[{}]\n{} = {v}\n", dotted(tables), key(leaf))),
+        (Some(v), None, None) => append(
+            lines,
+            &format!("[{}]\n{} = {v}\n", dotted(tables), key(leaf)),
+        ),
     }
 }
 
@@ -236,7 +299,11 @@ fn apply(lines: &mut Vec<Vec<u8>>, c: &Change) {
 fn set_in(lines: &mut Vec<Vec<u8>>, l: &Lines, range: Range<usize>, leaf: &str, line: &str) {
     let found: Vec<usize> = range.clone().filter(|&i| l.has_key(i, leaf)).collect();
     let Some((&first, later)) = found.split_first() else {
-        let after = range.clone().rev().find(|&i| !l.text[i].trim().is_empty()).map_or(range.start, |i| i + 1);
+        let after = range
+            .clone()
+            .rev()
+            .find(|&i| !l.text[i].trim().is_empty())
+            .map_or(range.start, |i| i + 1);
         return lines.insert(after, line.as_bytes().to_vec());
     };
     let gone: Vec<usize> = later.iter().flat_map(|&i| i..i + l.size[i]).collect();
@@ -251,10 +318,19 @@ fn remove(lines: &mut Vec<Vec<u8>>, l: &Lines, path: &[String], body: impl Itera
     let leaf = path.last().map_or("", String::as_str);
     let own = |i: &usize| l.has_key(*i, leaf) || l.path(*i).as_deref() == Some(name.as_str());
     let mut gone: Vec<usize> = body.filter(own).flat_map(|i| i..i + l.size[i]).collect();
-    let inside = |b: &&Block| b.name.as_deref().is_some_and(|n| n == name || n.starts_with(&format!("{name}.")));
+    let inside = |b: &&Block| {
+        b.name
+            .as_deref()
+            .is_some_and(|n| n == name || n.starts_with(&format!("{name}.")))
+    };
     for b in blocks.iter().filter(inside) {
-        let last = (b.start..b.end).rev().find(|&i| !text[i].trim().is_empty() && !text[i].trim_start().starts_with('#')).unwrap_or(b.start);
-        let blank = (last + 1..b.end).take_while(|&i| text[i].trim().is_empty()).count();
+        let last = (b.start..b.end)
+            .rev()
+            .find(|&i| !text[i].trim().is_empty() && !text[i].trim_start().starts_with('#'))
+            .unwrap_or(b.start);
+        let blank = (last + 1..b.end)
+            .take_while(|&i| text[i].trim().is_empty())
+            .count();
         gone.extend(b.start..last + 1 + blank);
     }
     gone.sort_unstable();
@@ -264,7 +340,10 @@ fn remove(lines: &mut Vec<Vec<u8>>, l: &Lines, path: &[String], body: impl Itera
 
 /// Add a table at the end of the file, after an empty line.
 fn append(lines: &mut Vec<Vec<u8>>, table: &str) {
-    while lines.last().is_some_and(|l| l.iter().all(u8::is_ascii_whitespace)) {
+    while lines
+        .last()
+        .is_some_and(|l| l.iter().all(u8::is_ascii_whitespace))
+    {
         lines.pop();
     }
     if !lines.is_empty() {

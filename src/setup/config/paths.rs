@@ -1,17 +1,22 @@
 //! Where zendo keeps its files, and the move from the old folders.
 use super::{ADAPTER, Path, PathBuf, UserConfig};
 use crate::atomic;
-use std::{env, fs};
 use std::ffi::OsString;
+use std::{env, fs};
 
 pub(super) fn home() -> PathBuf {
-    env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// The XDG folder in `value`, or `home/default` when it is not set, is empty or is relative: an
 /// empty or relative value would name a folder in the current one (CMD-21).
 pub(super) fn xdg_dir(value: Option<OsString>, home: &Path, default: &str) -> PathBuf {
-    value.map(PathBuf::from).filter(|d| d.is_absolute()).unwrap_or_else(|| home.join(default))
+    value
+        .map(PathBuf::from)
+        .filter(|d| d.is_absolute())
+        .unwrap_or_else(|| home.join(default))
 }
 
 /// The XDG folder of the variable `var` of the environment (CMD-21).
@@ -46,7 +51,11 @@ pub fn old_config_to_toml() -> Option<(PathBuf, PathBuf)> {
 
 /// `old_config_to_toml` for the old config folder `legacy` and the config file `config`, with the
 /// lock files of the writes in `locks`.
-pub(super) fn json_config_to_toml(locks: &Path, legacy: &Path, config: &Path) -> Option<(PathBuf, PathBuf)> {
+pub(super) fn json_config_to_toml(
+    locks: &Path,
+    legacy: &Path,
+    config: &Path,
+) -> Option<(PathBuf, PathBuf)> {
     let json = legacy.join("config.json");
     if !json.is_file() || config.exists() {
         return None;
@@ -68,18 +77,28 @@ pub fn adapter_dir() -> PathBuf {
 }
 
 pub fn adapter_entry() -> PathBuf {
-    adapter_dir().join("node_modules").join(ADAPTER).join("dist/index.js")
+    adapter_dir()
+        .join("node_modules")
+        .join(ADAPTER)
+        .join("dist/index.js")
 }
 
 pub fn adapter_installed_version() -> Option<String> {
-    let pkg = adapter_dir().join("node_modules").join(ADAPTER).join("package.json");
+    let pkg = adapter_dir()
+        .join("node_modules")
+        .join(ADAPTER)
+        .join("package.json");
     let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(pkg).ok()?).ok()?;
     v["version"].as_str().map(str::to_string)
 }
 
 pub fn quote(p: &Path) -> String {
     let s = p.display().to_string();
-    if s.contains(char::is_whitespace) { format!("'{s}'") } else { s }
+    if s.contains(char::is_whitespace) {
+        format!("'{s}'")
+    } else {
+        s
+    }
 }
 
 #[cfg(test)]

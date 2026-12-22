@@ -5,9 +5,9 @@
 use super::read::{Problem, Raw, read_raw};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
 use std::fs;
 use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 /// The largest repository file that zendo reads: a larger one is no file of settings (FAIL-1).
 pub const LARGEST: u64 = 1 << 20;
@@ -81,25 +81,52 @@ pub(super) fn consent(consents: &[Consent], repo: &RepoFile, hash: &str) -> Use 
         Consent::Record { dir, user: u, .. } => user == Some(u.as_str()) && at_root(dir),
         Consent::Other(_) => false,
     };
-    let answers: Vec<(&str, &str)> = consents.iter().filter(mine).filter_map(|c| if let Consent::Record { answer, hash, .. } = c { Some((answer.as_str(), hash.as_str())) } else { None }).collect();
+    let answers: Vec<(&str, &str)> = consents
+        .iter()
+        .filter(mine)
+        .filter_map(|c| {
+            if let Consent::Record { answer, hash, .. } = c {
+                Some((answer.as_str(), hash.as_str()))
+            } else {
+                None
+            }
+        })
+        .collect();
     if answers.iter().any(|(a, _)| *a == "never") {
         return Use::Never;
     }
-    let yes = answers.iter().any(|(a, h)| *a == "y" && *h == hash) || repo.allowed.iter().any(|h| h == hash);
-    if yes { Use::Used } else { Use::Unknown(hash.to_string()) }
+    let yes = answers.iter().any(|(a, h)| *a == "y" && *h == hash)
+        || repo.allowed.iter().any(|h| h == hash);
+    if yes {
+        Use::Used
+    } else {
+        Use::Unknown(hash.to_string())
+    }
 }
 
 /// What is wrong with the record `c`: it gives no consent (REPO-6, TRUST-9).
 pub fn odd(c: &Consent) -> Option<String> {
     let (dir, why) = match c {
-        Consent::Other(v) => return Some(format!("repo_consents: `{v}` is no record, so it gives no consent")),
-        Consent::Record { dir, .. } if !dir.starts_with('~') && !Path::new(dir).is_absolute() => (dir, "is no full path".to_string()),
+        Consent::Other(v) => {
+            return Some(format!(
+                "repo_consents: `{v}` is no record, so it gives no consent"
+            ));
+        }
+        Consent::Record { dir, .. } if !dir.starts_with('~') && !Path::new(dir).is_absolute() => {
+            (dir, "is no full path".to_string())
+        }
         Consent::Record { dir, user, .. } if user.is_empty() => (dir, "has no user".to_string()),
-        Consent::Record { dir, answer, .. } if answer != "y" && answer != "never" => (dir, format!("has the answer `{answer}`, not y or never")),
-        Consent::Record { dir, hash, answer, .. } if answer == "y" && hash.is_empty() => (dir, "has no hash".to_string()),
+        Consent::Record { dir, answer, .. } if answer != "y" && answer != "never" => {
+            (dir, format!("has the answer `{answer}`, not y or never"))
+        }
+        Consent::Record {
+            dir, hash, answer, ..
+        } if answer == "y" && hash.is_empty() => (dir, "has no hash".to_string()),
         Consent::Record { .. } => return None,
     };
-    Some(format!("repo_consents: the record of `{dir}` {why}, so it gives no consent"))
+    Some(format!(
+        "repo_consents: the record of `{dir}` {why}, so it gives no consent"
+    ))
 }
 
 /// What `ignore_repo` of a file of the user drops from the repository file (REPO-2).
@@ -115,28 +142,43 @@ pub(super) enum Ignore {
 /// value that is not `true`, `false` or a list of texts (REPO-10).
 pub(super) fn ignore_of(raw: &Raw) -> Option<Result<Ignore, Problem>> {
     let line = raw.at.get(IGNORE).copied();
-    let error = |p: &Problem| Problem { line: p.line.or(line), error: format!("{IGNORE}: the line does not read, so zendo takes nothing from {FILE}") };
+    let error = |p: &Problem| Problem {
+        line: p.line.or(line),
+        error: format!("{IGNORE}: the line does not read, so zendo takes nothing from {FILE}"),
+    };
     if let Some(p) = raw.torn.get(IGNORE) {
         return Some(Err(error(p)));
     }
-    let wrong = || Problem { line, error: format!("{IGNORE} is true, false, or a list of the tables and keys of {FILE}, as [\"env\", \"find.code\"]; with an error zendo takes nothing from {FILE}") };
+    let wrong = || Problem {
+        line,
+        error: format!(
+            "{IGNORE} is true, false, or a list of the tables and keys of {FILE}, as [\"env\", \"find.code\"]; with an error zendo takes nothing from {FILE}"
+        ),
+    };
     Some(match raw.all.get(IGNORE)? {
         toml::Value::Boolean(true) => Ok(Ignore::All),
         toml::Value::Boolean(false) => Ok(Ignore::Keys(BTreeSet::new())),
-        toml::Value::Array(list) => list.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<BTreeSet<_>>>().map(Ignore::Keys).ok_or_else(wrong),
+        toml::Value::Array(list) => list
+            .iter()
+            .map(|v| v.as_str().map(str::to_string))
+            .collect::<Option<BTreeSet<_>>>()
+            .map(Ignore::Keys)
+            .ok_or_else(wrong),
         _ => Err(wrong()),
     })
 }
 
 /// The settings of `ignore` together: the lists add up, and `All` wins (REPO-2).
 pub(super) fn together(ignores: impl IntoIterator<Item = Ignore>) -> Ignore {
-    ignores.into_iter().fold(Ignore::Keys(BTreeSet::new()), |a, b| match (a, b) {
-        (Ignore::Keys(mut a), Ignore::Keys(b)) => {
-            a.extend(b);
-            Ignore::Keys(a)
-        }
-        _ => Ignore::All,
-    })
+    ignores
+        .into_iter()
+        .fold(Ignore::Keys(BTreeSet::new()), |a, b| match (a, b) {
+            (Ignore::Keys(mut a), Ignore::Keys(b)) => {
+                a.extend(b);
+                Ignore::Keys(a)
+            }
+            _ => Ignore::All,
+        })
 }
 
 /// The repository file `raw` without the tables and keys of `keys`: a dropped setting with an error
@@ -169,24 +211,49 @@ fn drop_path(table: &mut toml::Table, path: &[&str]) {
 /// `ignore_repo` of the files of the user `files` together: an error takes nothing from the
 /// repository file, and the check of its file names it (REPO-2, REPO-10).
 pub(super) fn ignore_all(files: &[&Raw]) -> Ignore {
-    together(files.iter().filter_map(|raw| ignore_of(raw)).map(|r| r.unwrap_or(Ignore::All)))
+    together(
+        files
+            .iter()
+            .filter_map(|raw| ignore_of(raw))
+            .map(|r| r.unwrap_or(Ignore::All)),
+    )
 }
 
 /// The records of `repo_consents` of the config `config`: none while a line of the list does not
 /// read, so a record with an error gives no consent (REPO-6).
 pub(super) fn consents_of(config: &Raw) -> Vec<Consent> {
     let whole = !config.torn.contains_key("repo_consents");
-    config.all.get("repo_consents").filter(|_| whole).and_then(|v| v.clone().try_into().ok()).unwrap_or_default()
+    config
+        .all
+        .get("repo_consents")
+        .filter(|_| whole)
+        .and_then(|v| v.clone().try_into().ok())
+        .unwrap_or_default()
 }
 
 /// The repository file of `repo`, read under its lock in `locks`, as a layer of the run: its
 /// settings without those that `ignore` drops, while the user consents to its content; what the
 /// run did with it; and why zendo does not read it: no file, or a file too large for settings, as a
 /// link to a device, is not read, so it cannot stop the start (REPO-1, REPO-2, REPO-6, FAIL-1).
-pub(super) fn read_repo(locks: &Path, repo: &RepoFile, consents: &[Consent], ignore: &Ignore) -> (Option<Raw>, Use, Option<Problem>) {
+pub(super) fn read_repo(
+    locks: &Path,
+    repo: &RepoFile,
+    consents: &[Consent],
+    ignore: &Ignore,
+) -> (Option<Raw>, Use, Option<Problem>) {
     let path = repo.path();
     let keys = match ignore {
-        Ignore::All => return (None, if path.exists() { Use::Ignored } else { Use::Absent }, None),
+        Ignore::All => {
+            return (
+                None,
+                if path.exists() {
+                    Use::Ignored
+                } else {
+                    Use::Absent
+                },
+                None,
+            );
+        }
         Ignore::Keys(keys) => keys,
     };
     let bytes = match bytes_of(locks, &path) {
@@ -205,14 +272,31 @@ pub(super) fn read_repo(locks: &Path, repo: &RepoFile, consents: &[Consent], ign
 /// read, so it cannot stop the start (FAIL-1). The read takes at most `LARGEST` bytes, whatever
 /// the size of the file says: a file of the system can say 0 and never end.
 pub(super) fn bytes_of(locks: &Path, path: &Path) -> Result<Option<Vec<u8>>, String> {
-    let why = |why: String| format!("cannot read {}: {why}: zendo goes on without it", path.display());
-    let large = || why(format!("it is too large for a file of settings, more than {LARGEST} bytes"));
+    let why = |why: String| {
+        format!(
+            "cannot read {}: {why}: zendo goes on without it",
+            path.display()
+        )
+    };
+    let large = || {
+        why(format!(
+            "it is too large for a file of settings, more than {LARGEST} bytes"
+        ))
+    };
     match fs::metadata(path) {
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
         Err(e) => Err(why(e.to_string())),
         Ok(meta) if !meta.is_file() => Err(why("it is no file".into())),
         Ok(meta) if meta.len() > LARGEST => Err(large()),
-        Ok(_) => super::read_settings_up_to(locks, path, LARGEST).map(Some).map_err(|e| if e.kind() == ErrorKind::FileTooLarge { large() } else { why(e.to_string()) }),
+        Ok(_) => super::read_settings_up_to(locks, path, LARGEST)
+            .map(Some)
+            .map_err(|e| {
+                if e.kind() == ErrorKind::FileTooLarge {
+                    large()
+                } else {
+                    why(e.to_string())
+                }
+            }),
     }
 }
 
@@ -223,5 +307,7 @@ pub fn overrides_file(config: &Path) -> PathBuf {
 
 /// The overrides file of the profile `name`: `~/.zendo/overrides/<name>.toml` (REPO-1).
 pub fn profile_overrides_file(config: &Path, name: &str) -> PathBuf {
-    config.with_file_name("overrides").join(format!("{name}.toml"))
+    config
+        .with_file_name("overrides")
+        .join(format!("{name}.toml"))
 }

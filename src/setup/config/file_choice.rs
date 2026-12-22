@@ -6,8 +6,8 @@ use super::UserConfig;
 use super::layers::{Sources, load_in, profile_file, text_in};
 use super::read::read_raw;
 use super::repo_file::{overrides_file, profile_overrides_file};
-use std::path::{Path, PathBuf};
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 /// The file that a change of the setting `key` in zendo goes to: an overrides file as REPO-3 says,
 /// else the profile file of the run when it sets the setting, else the config (PROFILE-23). The
@@ -26,7 +26,9 @@ pub fn file_for_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[
         return PathBuf::new();
     }
     let profile = sources.profile.as_deref().map(|n| profile_file(config, n));
-    override_for(locks, config, sources, path).or_else(|| profile.filter(|p| sets_in(locks, p, path))).unwrap_or_else(|| config.to_path_buf())
+    override_for(locks, config, sources, path)
+        .or_else(|| profile.filter(|p| sets_in(locks, p, path)))
+        .unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The file that gives the run the setting at `path`, as `["lsp", "rust", "off"]`: the last layer
@@ -37,17 +39,41 @@ pub fn file_of_path_in(locks: &Path, config: &Path, sources: &Sources, path: &[&
     let name = sources.profile.as_deref();
     let repo = run.repo.as_ref().map(|(p, _)| p.clone());
     // The repository file counts with the settings that the run took from it (REPO-6, REPO-8).
-    let sets_path = |f: &PathBuf| if Some(f) == repo.as_ref() { sets(&run.from_repo, path) } else { sets(&read_raw(&text_in(locks, f)).all, path) };
-    let layers = [name.map(|n| profile_overrides_file(config, n)), Some(overrides_file(config)), repo.clone(), name.map(|n| profile_file(config, n))];
-    layers.into_iter().flatten().find(sets_path).unwrap_or_else(|| config.to_path_buf())
+    let sets_path = |f: &PathBuf| {
+        if Some(f) == repo.as_ref() {
+            sets(&run.from_repo, path)
+        } else {
+            sets(&read_raw(&text_in(locks, f)).all, path)
+        }
+    };
+    let layers = [
+        name.map(|n| profile_overrides_file(config, n)),
+        Some(overrides_file(config)),
+        repo.clone(),
+        name.map(|n| profile_file(config, n)),
+    ];
+    layers
+        .into_iter()
+        .flatten()
+        .find(sets_path)
+        .unwrap_or_else(|| config.to_path_buf())
 }
 
 /// The extensions that a decline of `exts` in zendo writes into its file: a list goes into a file
 /// as a whole, so the file gets the extensions that the settings of the run decline already, also
 /// those that another file declines, read under their locks in `locks` (SYNTAX-4, REPO-3). The
 /// write chooses its file first (`file_for_in`), in the same folder of locks (A3R-60).
-pub fn declined_over_run(locks: &Path, config: &Path, sources: &Sources, exts: &[String]) -> Vec<String> {
-    let mut all = load_in(locks, config, sources).cfg.highlight.and_then(|h| h.declined).unwrap_or_default();
+pub fn declined_over_run(
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+    exts: &[String],
+) -> Vec<String> {
+    let mut all = load_in(locks, config, sources)
+        .cfg
+        .highlight
+        .and_then(|h| h.declined)
+        .unwrap_or_default();
     all.extend(exts.iter().cloned());
     all
 }
@@ -56,12 +82,24 @@ pub fn declined_over_run(locks: &Path, config: &Path, sources: &Sources, exts: &
 /// file of the run that sets it; else, when the repository file of the run sets it, the overrides
 /// file of the run, the one of the profile while a profile applies. None: no layer after the
 /// profile file sets it, so the change goes as PROFILE-23 says (REPO-3).
-pub fn override_for(locks: &Path, config: &Path, sources: &Sources, path: &[&str]) -> Option<PathBuf> {
+pub fn override_for(
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+    path: &[&str],
+) -> Option<PathBuf> {
     if config.as_os_str().is_empty() {
         return None;
     }
-    let of_profile = sources.profile.as_deref().map(|n| profile_overrides_file(config, n));
-    let last = of_profile.iter().cloned().chain([overrides_file(config)]).find(|p| sets_in(locks, p, path));
+    let of_profile = sources
+        .profile
+        .as_deref()
+        .map(|n| profile_overrides_file(config, n));
+    let last = of_profile
+        .iter()
+        .cloned()
+        .chain([overrides_file(config)])
+        .find(|p| sets_in(locks, p, path));
     let team = || sets(&load_in(locks, config, sources).from_repo, path);
     last.or_else(|| team().then(|| of_profile.unwrap_or_else(|| overrides_file(config))))
 }
@@ -69,13 +107,25 @@ pub fn override_for(locks: &Path, config: &Path, sources: &Sources, path: &[&str
 /// The overrides file that the keys of `action` of `pane` go to: REPO-3 for the keys of the action;
 /// else, while a layer after the profile file names a keymap file, the overrides file of the run,
 /// the one of the profile while a profile applies, since `[keys]` of an overrides file goes over it.
-pub fn keys_override(locks: &Path, config: &Path, sources: &Sources, (pane, action): (&str, &str)) -> Option<PathBuf> {
+pub fn keys_override(
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+    (pane, action): (&str, &str),
+) -> Option<PathBuf> {
     if config.as_os_str().is_empty() {
         return None;
     }
     override_for(locks, config, sources, &["keys", pane, action]).or_else(|| {
-        let of_profile = sources.profile.as_deref().map(|n| profile_overrides_file(config, n));
-        let named = of_profile.iter().cloned().chain([overrides_file(config)]).any(|p| sets_in(locks, &p, &["keymap"]));
+        let of_profile = sources
+            .profile
+            .as_deref()
+            .map(|n| profile_overrides_file(config, n));
+        let named = of_profile
+            .iter()
+            .cloned()
+            .chain([overrides_file(config)])
+            .any(|p| sets_in(locks, &p, &["keymap"]));
         let later = named || sets(&load_in(locks, config, sources).from_repo, &["keymap"]);
         later.then(|| of_profile.unwrap_or_else(|| overrides_file(config)))
     })
@@ -84,7 +134,10 @@ pub fn keys_override(locks: &Path, config: &Path, sources: &Sources, (pane, acti
 /// The file `p` sets the setting at `path`, or a second zendo holds it unread, so the change goes
 /// there and is refused (A3R-31, A3R-52).
 fn sets_in(locks: &Path, p: &Path, path: &[&str]) -> bool {
-    let (sets, blind) = (self::sets(&read_raw(&text_in(locks, p)).all, path), super::refuse_unread(locks, p).is_err());
+    let (sets, blind) = (
+        self::sets(&read_raw(&text_in(locks, p)).all, path),
+        super::refuse_unread(locks, p).is_err(),
+    );
     super::chosen(locks, p, blind);
     sets || blind
 }
@@ -94,7 +147,10 @@ fn sets(t: &toml::Table, path: &[&str]) -> bool {
     match path {
         [] => false,
         [last] => t.contains_key(*last),
-        [first, rest @ ..] => t.get(*first).and_then(toml::Value::as_table).is_some_and(|t| sets(t, rest)),
+        [first, rest @ ..] => t
+            .get(*first)
+            .and_then(toml::Value::as_table)
+            .is_some_and(|t| sets(t, rest)),
     }
 }
 
@@ -102,18 +158,59 @@ fn sets(t: &toml::Table, path: &[&str]) -> bool {
 pub fn changed(before: &UserConfig, after: &UserConfig) -> Vec<String> {
     let table = |c: &UserConfig| toml::Table::try_from(c).unwrap_or_default();
     let (old, new) = (table(before), table(after));
-    let keys: BTreeSet<&String> = old.keys().chain(new.keys()).filter(|k| old.get(*k) != new.get(*k)).collect();
+    let keys: BTreeSet<&String> = old
+        .keys()
+        .chain(new.keys())
+        .filter(|k| old.get(*k) != new.get(*k))
+        .collect();
     keys.into_iter().cloned().collect()
 }
 
 /// Each setting of `keys` that a layer of the run after the file `written` sets, with the last such
 /// file: its value applies, not the one of `written` (REPO-1, REPO-12).
-pub fn winners(locks: &Path, config: &Path, sources: &Sources, written: &Path, keys: &[String]) -> Vec<(String, PathBuf)> {
+pub fn winners(
+    locks: &Path,
+    config: &Path,
+    sources: &Sources,
+    written: &Path,
+    keys: &[String],
+) -> Vec<(String, PathBuf)> {
     let run = load_in(locks, config, sources);
     let name = sources.profile.as_deref();
-    let repo = run.repo.as_ref().map(|(p, _)| p.clone()).filter(|_| !run.from_repo.is_empty());
-    let files: Vec<PathBuf> = [Some(config.to_path_buf()), name.map(|n| profile_file(config, n)), repo, Some(overrides_file(config)), name.map(|n| profile_overrides_file(config, n))].into_iter().flatten().collect();
-    let after: Vec<&PathBuf> = files.iter().skip_while(|f| f.as_path() != written).skip(1).collect();
-    let sets_key = |f: &PathBuf, k: &str| if Some(f) == run.repo.as_ref().map(|(p, _)| p) { run.from_repo.contains_key(k) } else { read_raw(&text_in(locks, f)).all.contains_key(k) };
-    keys.iter().filter_map(|k| after.iter().rev().find(|f| sets_key(f, k)).map(|f| (k.clone(), f.to_path_buf()))).collect()
+    let repo = run
+        .repo
+        .as_ref()
+        .map(|(p, _)| p.clone())
+        .filter(|_| !run.from_repo.is_empty());
+    let files: Vec<PathBuf> = [
+        Some(config.to_path_buf()),
+        name.map(|n| profile_file(config, n)),
+        repo,
+        Some(overrides_file(config)),
+        name.map(|n| profile_overrides_file(config, n)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let after: Vec<&PathBuf> = files
+        .iter()
+        .skip_while(|f| f.as_path() != written)
+        .skip(1)
+        .collect();
+    let sets_key = |f: &PathBuf, k: &str| {
+        if Some(f) == run.repo.as_ref().map(|(p, _)| p) {
+            run.from_repo.contains_key(k)
+        } else {
+            read_raw(&text_in(locks, f)).all.contains_key(k)
+        }
+    };
+    keys.iter()
+        .filter_map(|k| {
+            after
+                .iter()
+                .rev()
+                .find(|f| sets_key(f, k))
+                .map(|f| (k.clone(), f.to_path_buf()))
+        })
+        .collect()
 }

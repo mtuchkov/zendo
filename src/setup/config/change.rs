@@ -1,16 +1,20 @@
 //! The change of a file of the settings: the config, a profile file, the keymap, the recipes of
 //! the fonts. The read, the edit and the write in place are under one lock (`atomic::update`, ADR
 //! 0029, WRITE-17), and a failure says what failed and the step for the user (FAIL-6).
-use std::{fs as std_fs, io, iter};
-use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::setup::fonts::recipe::Recipes;
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::{fs as std_fs, io, iter};
 
 /// Changes the file `path` with `edit` under its lock in `locks` (`atomic::update`): `edit` gets
 /// the bytes of the file (none when it is not there) and gives the new bytes, or none for no
 /// write.
-pub(crate) fn change_file(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, String>) -> Result<(), String> {
+pub(crate) fn change_file(
+    locks: &Path,
+    path: &Path,
+    edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, String>,
+) -> Result<(), String> {
     atomic::update(locks, path, edit).map_err(|e| failure(locks, path, &e))?
 }
 
@@ -21,7 +25,11 @@ const OVERRIDES_HEAD: &str = "# zendo overrides. They apply over the config, the
 /// file gets a head of its own in place of the head of the config.
 pub(super) fn with_head(path: &Path, bytes: Option<&[u8]>, text: Vec<u8>) -> Vec<u8> {
     let named = |n: &str| path.file_name().is_some_and(|f| f == n);
-    let overrides = named("config.overrides.toml") || path.parent().and_then(Path::file_name).is_some_and(|d| d == "overrides");
+    let overrides = named("config.overrides.toml")
+        || path
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|d| d == "overrides");
     match text.strip_prefix(super::CONFIG_HEAD.as_bytes()) {
         Some(rest) if bytes.is_none() && overrides => [OVERRIDES_HEAD.as_bytes(), rest].concat(),
         _ => text,
@@ -30,12 +38,20 @@ pub(super) fn with_head(path: &Path, bytes: Option<&[u8]>, text: Vec<u8>) -> Vec
 
 /// A save needs a config file: an empty path is none.
 pub(super) fn no_file(path: &Path) -> Result<(), String> {
-    if path.as_os_str().is_empty() { Err("no config file".into()) } else { Ok(()) }
+    if path.as_os_str().is_empty() {
+        Err("no config file".into())
+    } else {
+        Ok(())
+    }
 }
 
 /// As `change_file`, in the folder of `path`, which is made first when it is not there: the
 /// config and the profile files, whose folder is the folder of zendo.
-pub(crate) fn change_in_folder(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, String>) -> Result<(), String> {
+pub(crate) fn change_in_folder(
+    locks: &Path,
+    path: &Path,
+    edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, String>,
+) -> Result<(), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std_fs::create_dir_all(dir).map_err(|e| failure(locks, path, &e))?;
     }
@@ -51,10 +67,20 @@ pub fn failure(locks: &Path, path: &Path, error: &io::Error) -> String {
     let backup = atomic::backup_shown(path);
     let folder = backup.parent().unwrap_or(Path::new("."));
     match error.kind() {
-        io::ErrorKind::WouldBlock => format!("cannot write {file}: a second zendo holds its lock and writes it now: wait until it saves, or close it, then try again"),
-        io::ErrorKind::AlreadyExists => left_backup(path).unwrap_or_else(|| format!("cannot write {file}: {error}")),
-        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem if denied(folder) && !denied(locks) => {
-            format!("cannot write {file}: zendo first keeps its text in the backup {}, and cannot write the folder {} ({error}): make the folder writable for you, then try again", backup.display(), folder.display())
+        io::ErrorKind::WouldBlock => format!(
+            "cannot write {file}: a second zendo holds its lock and writes it now: wait until it saves, or close it, then try again"
+        ),
+        io::ErrorKind::AlreadyExists => {
+            left_backup(path).unwrap_or_else(|| format!("cannot write {file}: {error}"))
+        }
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+            if denied(folder) && !denied(locks) =>
+        {
+            format!(
+                "cannot write {file}: zendo first keeps its text in the backup {}, and cannot write the folder {} ({error}): make the folder writable for you, then try again",
+                backup.display(),
+                folder.display()
+            )
         }
         _ => format!("cannot write {file}: {error}"),
     }
@@ -70,7 +96,9 @@ pub fn left_backup(path: &Path) -> Option<String> {
     }
     let backup = atomic::backup_shown(path);
     let (file, kept) = (path.display(), backup.display());
-    Some(format!("{kept} holds the text of {file} from before a write of zendo that did not end, and zendo does not write {file} while it is there: compare the two files, keep the text that you want in {file}, then delete {kept}"))
+    Some(format!(
+        "{kept} holds the text of {file} from before a write of zendo that did not end, and zendo does not write {file} while it is there: compare the two files, keep the text that you want in {file}, then delete {kept}"
+    ))
 }
 
 /// The messages of the backups that writes of zendo left beside the config `config`, the keymap
@@ -80,8 +108,15 @@ pub fn left_backup(path: &Path) -> Option<String> {
 /// left.
 pub fn left_backups(locks: &Path, config: &Path) -> Vec<String> {
     let keymap = super::UserConfig::load_from(config).keymap_path();
-    let settings = [config.to_path_buf(), super::repo_file::overrides_file(config)].into_iter().chain(keymap);
-    let folders = ["profiles", "overrides"].into_iter().flat_map(|f| toml_files(&config.with_file_name(f)));
+    let settings = [
+        config.to_path_buf(),
+        super::repo_file::overrides_file(config),
+    ]
+    .into_iter()
+    .chain(keymap);
+    let folders = ["profiles", "overrides"]
+        .into_iter()
+        .flat_map(|f| toml_files(&config.with_file_name(f)));
     let files = settings.chain(folders).chain(recipe_files(config));
     files.filter_map(|f| left_of(locks, &f, &|| ())).collect()
 }
@@ -101,22 +136,36 @@ pub(super) fn left_of(locks: &Path, file: &Path, between: &dyn Fn()) -> Option<S
 /// The settings files of the folder `folder`, the profile files or the overrides files of the
 /// profiles, also one of which only the backup `name~~` is there.
 fn toml_files(folder: &Path) -> BTreeSet<PathBuf> {
-    let names = std_fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
-    names.map(|n| n.strip_suffix("~~").map(str::to_string).unwrap_or(n)).filter(|n| n.ends_with(".toml")).map(|n| folder.join(n)).collect()
+    let names = std_fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned());
+    names
+        .map(|n| n.strip_suffix("~~").map(str::to_string).unwrap_or(n))
+        .filter(|n| n.ends_with(".toml"))
+        .map(|n| folder.join(n))
+        .collect()
 }
 
 /// The recipes of the fonts beside the config, and the files that they write.
 fn recipe_files(config: &Path) -> Vec<PathBuf> {
     let recipes = config.with_file_name("terminal-fonts.toml");
-    let written = Recipes::load(&recipes).map(|r| r.files()).unwrap_or_default();
+    let written = Recipes::load(&recipes)
+        .map(|r| r.files())
+        .unwrap_or_default();
     iter::once(recipes).chain(written).collect()
 }
 
 /// The system denies the user the write of the folder `dir`: no access, no permission, or a file
 /// system that is read only. The access of the user decides, not the mode bits (A3R-14).
 fn denied(dir: &Path) -> bool {
-    use rustix::{fs::{Access, AtFlags, CWD, accessat}, io::Errno};
-    accessat(CWD, dir, Access::WRITE_OK, AtFlags::EACCESS).is_err_and(|e| matches!(e, Errno::ACCESS | Errno::PERM | Errno::ROFS))
+    use rustix::{
+        fs::{Access, AtFlags, CWD, accessat},
+        io::Errno,
+    };
+    accessat(CWD, dir, Access::WRITE_OK, AtFlags::EACCESS)
+        .is_err_and(|e| matches!(e, Errno::ACCESS | Errno::PERM | Errno::ROFS))
 }
 
 #[cfg(test)]

@@ -3,11 +3,11 @@
 //! each file: when the second zendo holds the lock longer, each later read of the file tries the
 //! lock once, so that the start does not wait (A3R-20). A read that the lock stops gives the last
 //! whole text of the file in this run, else its error, and the start names the file (A3R-23).
+use crate::{atomic, keys};
 use std::collections::BTreeMap;
-use std::{io, mem};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
-use crate::{atomic, keys};
+use std::{io, mem};
 
 /// The tries of the lock of the first read of a file, a pause of 20 ms between two: about 0.3 s.
 const BRIEF: u32 = 15;
@@ -40,7 +40,11 @@ pub(crate) fn read_settings(locks: &Path, path: &Path) -> io::Result<Vec<u8>> {
 /// `FileTooLarge`, whatever its size says (FAIL-1).
 pub(crate) fn read_settings_up_to(locks: &Path, path: &Path, most: u64) -> io::Result<Vec<u8>> {
     let key = (locks.to_path_buf(), path.to_path_buf());
-    let tries = if run().get(&key).is_some_and(|s| s.held) { 1 } else { BRIEF };
+    let tries = if run().get(&key).is_some_and(|s| s.held) {
+        1
+    } else {
+        BRIEF
+    };
     let (read, held) = atomic::read_within_up_to(locks, path, tries, most);
     let mut run = run();
     let seen = run.entry(key).or_default();
@@ -52,8 +56,15 @@ pub(crate) fn read_settings_up_to(locks: &Path, path: &Path, most: u64) -> io::R
             Ok(bytes)
         }
         Err(error) if held => {
-            let with = if seen.last.is_some() { "the text that it read before" } else { "the defaults" };
-            seen.told = Some(format!("cannot read {}: a second zendo holds its lock and writes it now, so this zendo runs with {with}: close the other zendo, then start again", path.display()));
+            let with = if seen.last.is_some() {
+                "the text that it read before"
+            } else {
+                "the defaults"
+            };
+            seen.told = Some(format!(
+                "cannot read {}: a second zendo holds its lock and writes it now, so this zendo runs with {with}: close the other zendo, then start again",
+                path.display()
+            ));
             seen.last.clone().ok_or(error)
         }
         Err(error) => Err(error),
@@ -65,8 +76,14 @@ pub(crate) fn read_settings_up_to(locks: &Path, path: &Path, most: u64) -> io::R
 /// of this run gave no whole text, because a second zendo held its lock: the defaults stand in for
 /// the file, and no change acts on them (FAIL-1, A3R-31, A3R-32).
 pub(crate) fn refuse_unread(locks: &Path, path: &Path) -> Result<(), String> {
-    match run().get(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| s.unread) {
-        true => Err(format!("cannot write {}: a second zendo holds its lock and writes it now, and this zendo could not read it: wait until it saves, or close it, then try again", path.display())),
+    match run()
+        .get(&(locks.to_path_buf(), path.to_path_buf()))
+        .is_some_and(|s| s.unread)
+    {
+        true => Err(format!(
+            "cannot write {}: a second zendo holds its lock and writes it now, and this zendo could not read it: wait until it saves, or close it, then try again",
+            path.display()
+        )),
         false => Ok(()),
     }
 }
@@ -75,7 +92,9 @@ pub(crate) fn refuse_unread(locks: &Path, path: &Path) -> Result<(), String> {
 /// run read it, when no one said it yet: the trust question names the held config first (A3R-32).
 pub(crate) fn tell_held(locks: &Path, path: &Path) -> Option<String> {
     let mut run = run();
-    let seen = run.get_mut(&(locks.to_path_buf(), path.to_path_buf())).filter(|s| !s.said)?;
+    let seen = run
+        .get_mut(&(locks.to_path_buf(), path.to_path_buf()))
+        .filter(|s| !s.said)?;
     seen.said = seen.told.is_some();
     seen.told.clone()
 }
@@ -91,7 +110,11 @@ pub(crate) fn held_line(locks: &Path, path: &Path) -> Option<String> {
 
 /// The messages of the held settings files that no one said yet, for the start; each is then said.
 pub fn untold_notices() -> Vec<String> {
-    run().values_mut().filter(|s| !s.said).filter_map(|s| s.told.clone().inspect(|_| s.said = true)).collect()
+    run()
+        .values_mut()
+        .filter(|s| !s.said)
+        .filter_map(|s| s.told.clone().inspect(|_| s.said = true))
+        .collect()
 }
 
 /// The refusal of a change of the file `path` that was chosen without its text, while a second
@@ -99,8 +122,14 @@ pub fn untold_notices() -> Vec<String> {
 /// lock that the change meets is no refusal: the change waits for it, within the wait of the lock,
 /// and edits the whole text that it reads under the lock (A3R-75).
 pub(crate) fn refuse_blind(locks: &Path, path: &Path) -> Result<(), String> {
-    match run().get_mut(&(locks.to_path_buf(), path.to_path_buf())).is_some_and(|s| mem::take(&mut s.blind)) {
-        true => Err(format!("cannot write {}: a second zendo holds its lock or held it while zendo chose the file, so zendo could not read it: try again", path.display())),
+    match run()
+        .get_mut(&(locks.to_path_buf(), path.to_path_buf()))
+        .is_some_and(|s| mem::take(&mut s.blind))
+    {
+        true => Err(format!(
+            "cannot write {}: a second zendo holds its lock or held it while zendo chose the file, so zendo could not read it: try again",
+            path.display()
+        )),
         false => Ok(()),
     }
 }
@@ -109,7 +138,10 @@ pub(crate) fn refuse_blind(locks: &Path, path: &Path) -> Result<(), String> {
 /// (`blind`): a change of a file chosen without its text is refused, also when the lock is free by
 /// then, and the next choice reads the file again (PROFILE-23, A3R-52).
 pub(crate) fn chosen(locks: &Path, path: &Path, blind: bool) {
-    run().entry((locks.to_path_buf(), path.to_path_buf())).or_default().blind = blind;
+    run()
+        .entry((locks.to_path_buf(), path.to_path_buf()))
+        .or_default()
+        .blind = blind;
 }
 
 impl super::UserConfig {

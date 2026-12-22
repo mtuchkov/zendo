@@ -7,10 +7,10 @@ use super::repo_file::{RepoFile, Sources, Use};
 use super::trust_ask::{held_first, how_to_trust, not_trusted, settle};
 use super::{AgentEnv, UserConfig, select_profile};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::{env, fs, iter};
-use std::collections::BTreeMap;
 
 /// One record of `trusted_dirs`: the folder, the user who trusts it, and since when (TRUST-9). A
 /// plain folder is a record without a user.
@@ -42,12 +42,20 @@ impl Trust {
 
     /// The user of the record; empty without one.
     pub fn user(&self) -> &str {
-        if let Self::Record { user, .. } = self { user } else { "" }
+        if let Self::Record { user, .. } = self {
+            user
+        } else {
+            ""
+        }
     }
 
     /// The time of the answer; empty in a record that the user wrote without one.
     pub fn since(&self) -> &str {
-        if let Self::Record { since, .. } = self { since } else { "" }
+        if let Self::Record { since, .. } = self {
+            since
+        } else {
+            ""
+        }
     }
 }
 
@@ -81,7 +89,14 @@ pub struct Command {
 
 /// The agent environment of a run of the command `cmd` that the user starts in the folder `dir`
 /// (ENV-2), after the question about the trust (TRUST-2).
-pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd: Command, mut terminal: Option<Terminal>) -> Result<AgentEnv, String> {
+pub fn run_env(
+    cfg: &UserConfig,
+    who: Owner,
+    dir: &Path,
+    flag: Option<&str>,
+    cmd: Command,
+    mut terminal: Option<Terminal>,
+) -> Result<AgentEnv, String> {
     // The location: the main checkout of the repository, and a worktree outside it; outside a
     // repository, the folder where zendo starts (TRUST-7).
     let dir = real(dir);
@@ -91,8 +106,14 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     // record of this user (TRUST-9).
     // So is a home folder that is no full path or is not there: zendo cannot know which folders
     // hold it (TRUST-5).
-    let known = who.home.is_some_and(|h| h.is_absolute() && fs::canonicalize(h).is_ok());
-    let who = Owner { home: home.as_deref(), user: who.user.filter(|_| known), ..who };
+    let known = who
+        .home
+        .is_some_and(|h| h.is_absolute() && fs::canonicalize(h).is_ok());
+    let who = Owner {
+        home: home.as_deref(),
+        user: who.user.filter(|_| known),
+        ..who
+    };
     let home = home.clone().unwrap_or_else(|| dir.clone());
     let home = home.as_path();
     let (folders, at, repo) = match checkout(&dir) {
@@ -114,31 +135,76 @@ pub fn run_env(cfg: &UserConfig, who: Owner, dir: &Path, flag: Option<&str>, cmd
     };
     // The settings of the run: the profile file, the repository file of a trusted location and
     // the overrides files over the config (PROFILE-11, PROFILE-12, REPO-1, REPO-6).
-    let repo = repo.filter(|_| refused.is_none()).map(|root| RepoFile { root, home: home.to_path_buf(), user: who.user.map(str::to_string), allowed: Vec::new() });
-    let (run, sources, asked) = layered(&who, Sources { profile, repo }, home, terminal.as_mut(), cmd.saves);
-    let mut env = with_profile(&run.cfg, sources.profile.clone(), run.env.as_ref(), refused.is_none().then_some(at.as_path()), home, &|k| env::var_os(k).map(|v| v.into_string().unwrap_or_else(|_| super::envrc::LOST.to_string())));
+    let repo = repo.filter(|_| refused.is_none()).map(|root| RepoFile {
+        root,
+        home: home.to_path_buf(),
+        user: who.user.map(str::to_string),
+        allowed: Vec::new(),
+    });
+    let (run, sources, asked) = layered(
+        &who,
+        Sources { profile, repo },
+        home,
+        terminal.as_mut(),
+        cmd.saves,
+    );
+    let mut env = with_profile(
+        &run.cfg,
+        sources.profile.clone(),
+        run.env.as_ref(),
+        refused.is_none().then_some(at.as_path()),
+        home,
+        &|k| {
+            env::var_os(k).map(|v| {
+                v.into_string()
+                    .unwrap_or_else(|_| super::envrc::LOST.to_string())
+            })
+        },
+    );
     env.off = super::layers::off_messages(&run, who.config);
     env.problems.extend(unknown.into_iter().chain(asked));
     env.problems.extend(problems(cfg, &run, home));
     // TRUST-10: the records that zendo found for the folders of the location.
-    let trusted = folders.iter().filter_map(|f| found(cfg, f, home, who.user)).collect();
-    Ok(AgentEnv { untrusted: refused, trusted, repo: sources.repo, ..env })
+    let trusted = folders
+        .iter()
+        .filter_map(|f| found(cfg, f, home, who.user))
+        .collect();
+    Ok(AgentEnv {
+        untrusted: refused,
+        trusted,
+        repo: sources.repo,
+        ..env
+    })
 }
 
 /// The settings of the run from `sources`, the sources that they come from, and what zendo says
 /// about the question on the repository file, when it asked one.
-fn layered(who: &Owner, mut sources: Sources, home: &Path, terminal: Option<&mut Terminal>, saves: bool) -> (Layered, Sources, Option<String>) {
+fn layered(
+    who: &Owner,
+    mut sources: Sources,
+    home: &Path,
+    terminal: Option<&mut Terminal>,
+    saves: bool,
+) -> (Layered, Sources, Option<String>) {
     let mut run = super::layers::load_in(who.locks, who.config, &sources);
     // The notes repo of the run has no repository file (REPO-1): its `notes` comes from no
     // repository file (REPO-8), so the run read without it has the same one.
-    if sources.repo.as_ref().is_some_and(|r| is_notes_repo(&run.cfg, &r.root, home)) {
+    if sources
+        .repo
+        .as_ref()
+        .is_some_and(|r| is_notes_repo(&run.cfg, &r.root, home))
+    {
         sources.repo = None;
         run = super::layers::load_in(who.locks, who.config, &sources);
     }
     // REPO-5: a repository file whose content has no answer of the user: the question, then the
     // settings with the answer.
     let unanswered = matches!(run.repo, Some((_, Use::Unknown(_))));
-    let asked = sources.repo.as_mut().filter(|_| unanswered).map(|r| super::consent_ask::settle(who, r, terminal, saves));
+    let asked = sources
+        .repo
+        .as_mut()
+        .filter(|_| unanswered)
+        .map(|r| super::consent_ask::settle(who, r, terminal, saves));
     if asked.is_some() {
         run = super::layers::load_in(who.locks, who.config, &sources);
     }
@@ -150,34 +216,54 @@ fn layered(who: &Owner, mut sources: Sources, home: &Path, terminal: Option<&mut
 fn problems(cfg: &UserConfig, run: &Layered, home: &Path) -> Vec<String> {
     // FAIL-1: a repository file that zendo does not read is named at the start, one time.
     let unread = matches!(&run.repo, Some((_, Use::Unread)));
-    let repo = run.problems.iter().filter(|(o, _)| unread && *o == super::parts::Origin::Repo).map(|(_, p)| p.error.clone());
+    let repo = run
+        .problems
+        .iter()
+        .filter(|(o, _)| unread && *o == super::parts::Origin::Repo)
+        .map(|(_, p)| p.error.clone());
     let trust = cfg.trusted_dirs.iter().filter_map(|r| odd(r, home));
-    repo.chain(trust).chain(cfg.repo_consents.iter().filter_map(super::repo_file::odd)).collect()
+    repo.chain(trust)
+        .chain(cfg.repo_consents.iter().filter_map(super::repo_file::odd))
+        .collect()
 }
 
 /// The notes repo of the settings `cfg` is the checkout at `root`.
 fn is_notes_repo(cfg: &UserConfig, root: &Path, home: &Path) -> bool {
-    cfg.notes_repo().is_some_and(|n| real(&expand(&n.path.to_string_lossy(), home)) == real(root))
+    cfg.notes_repo()
+        .is_some_and(|n| real(&expand(&n.path.to_string_lossy(), home)) == real(root))
 }
 
 /// `p` as it is on the disk, through its links. For a path that is not there: its nearest folder
 /// that is, as it is on the disk, with the rest of the path.
 pub(super) fn real(p: &Path) -> PathBuf {
     let rest = |a: &Path| p.strip_prefix(a).ok().filter(|r| !r.as_os_str().is_empty());
-    let on_disk = |a: &Path| fs::canonicalize(a).ok().map(|r| rest(a).map_or(r.clone(), |rest| r.join(rest)));
-    p.ancestors().find_map(on_disk).unwrap_or_else(|| p.to_path_buf())
+    let on_disk = |a: &Path| {
+        fs::canonicalize(a)
+            .ok()
+            .map(|r| rest(a).map_or(r.clone(), |rest| r.join(rest)))
+    };
+    p.ancestors()
+        .find_map(on_disk)
+        .unwrap_or_else(|| p.to_path_buf())
 }
 
 /// What is wrong with the record `r`: one that is no full path trusts nothing (TRUST-3), and one
 /// without a user belongs to nobody (TRUST-9).
 fn odd(r: &Trust, home: &Path) -> Option<String> {
     let why = match r {
-        Trust::Other(v) => return Some(format!("trusted_dirs: `{v}` is no record, so it trusts no folder")),
+        Trust::Other(v) => {
+            return Some(format!(
+                "trusted_dirs: `{v}` is no record, so it trusts no folder"
+            ));
+        }
         _ if !expand(r.dir(), home).is_absolute() => "is no full path",
         _ if r.user().is_empty() => "has no user",
         _ => return None,
     };
-    Some(format!("trusted_dirs: `{}` {why}, so it trusts no folder", r.dir()))
+    Some(format!(
+        "trusted_dirs: `{}` {why}, so it trusts no folder",
+        r.dir()
+    ))
 }
 
 /// The records of `user`, each with its folder as it is on the disk. A record that is no full
@@ -188,7 +274,11 @@ fn records<'a>(cfg: &'a UserConfig, home: &Path, user: Option<&str>) -> Vec<(Pat
         d.is_absolute().then(|| (self::real(&d), r))
     };
     let own = |r: &&Trust| user.is_some_and(|u| !u.is_empty() && r.user() == u);
-    cfg.trusted_dirs.iter().filter(own).filter_map(real).collect()
+    cfg.trusted_dirs
+        .iter()
+        .filter(own)
+        .filter_map(real)
+        .collect()
 }
 
 /// What zendo says when a record of the user covers `folder`: the folder, the user, and since
@@ -196,9 +286,21 @@ fn records<'a>(cfg: &'a UserConfig, home: &Path, user: Option<&str>) -> Vec<(Pat
 fn found(cfg: &UserConfig, folder: &Path, home: &Path, user: Option<&str>) -> Option<String> {
     let records = records(cfg, home, user);
     let (dir, r) = records.iter().find(|(dir, _)| folder.starts_with(dir))?;
-    let since = if r.since().is_empty() { "a record without a time".to_string() } else { format!("since {}", r.since()) };
-    let of = if dir == folder { String::new() } else { format!(", the record of {}", dir.display()) };
-    Some(format!("{} is trusted by {}, {since}{of}", folder.display(), r.user()))
+    let since = if r.since().is_empty() {
+        "a record without a time".to_string()
+    } else {
+        format!("since {}", r.since())
+    };
+    let of = if dir == folder {
+        String::new()
+    } else {
+        format!(", the record of {}", dir.display())
+    };
+    Some(format!(
+        "{} is trusted by {}, {since}{of}",
+        folder.display(),
+        r.user()
+    ))
 }
 
 /// The folders of a repository that need the trust: the root of the main checkout `main`, and the
@@ -211,25 +313,44 @@ pub fn repo_folders(root: &Path, main: &Path) -> Vec<PathBuf> {
 /// What zendo says when `user` does not trust the location of `dir`, as `A is not trusted`; none
 /// when the user trusts it. The location is the one of `run_env` (TRUST-7); `home` is the home
 /// folder. It asks nothing: for a command without the question, as `zendo init` (TRUST-3, LSP-19).
-pub fn location_untrusted(cfg: &UserConfig, dir: &Path, home: Option<&Path>, user: Option<&str>) -> Option<String> {
+pub fn location_untrusted(
+    cfg: &UserConfig,
+    dir: &Path,
+    home: Option<&Path>,
+    user: Option<&str>,
+) -> Option<String> {
     let dir = real(dir);
     let known = home.is_some_and(|h| h.is_absolute() && fs::canonicalize(h).is_ok());
     let home = home.map_or_else(|| dir.clone(), real);
-    let folders = checkout(&dir).map_or_else(|| vec![dir.clone()], |(root, main)| repo_folders(&root, &main));
+    let folders = checkout(&dir).map_or_else(
+        || vec![dir.clone()],
+        |(root, main)| repo_folders(&root, &main),
+    );
     let missing = untrusted(cfg, &folders, &home, user.filter(|_| known));
     (!missing.is_empty()).then(|| not_trusted(&missing))
 }
 
 /// The user of the run, whose records of the trust count (TRUST-9).
 pub fn user_name() -> Option<String> {
-    ["USER", "LOGNAME"].iter().find_map(|k| env::var(k).ok().filter(|v| !v.is_empty()))
+    ["USER", "LOGNAME"]
+        .iter()
+        .find_map(|k| env::var(k).ok().filter(|v| !v.is_empty()))
 }
 
 /// The folders of `folders` that `user` does not trust: no record of the user holds the folder
 /// or a folder above it (TRUST-3, TRUST-9).
-pub fn untrusted(cfg: &UserConfig, folders: &[PathBuf], home: &Path, user: Option<&str>) -> Vec<PathBuf> {
+pub fn untrusted(
+    cfg: &UserConfig,
+    folders: &[PathBuf],
+    home: &Path,
+    user: Option<&str>,
+) -> Vec<PathBuf> {
     let trusted = records(cfg, home, user);
-    folders.iter().filter(|f| !trusted.iter().any(|(t, _)| f.starts_with(t))).cloned().collect()
+    folders
+        .iter()
+        .filter(|f| !trusted.iter().any(|(t, _)| f.starts_with(t)))
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]

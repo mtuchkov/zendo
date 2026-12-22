@@ -12,7 +12,9 @@ use std::mem;
 /// (PROFILE-11, REPO-1).
 pub(super) fn lay(into: &mut toml::Table, k: String, v: toml::Value) {
     match (into.get_mut(&k), v) {
-        (Some(toml::Value::Table(a)), toml::Value::Table(b)) => b.into_iter().for_each(|(k, v)| lay(a, k, v)),
+        (Some(toml::Value::Table(a)), toml::Value::Table(b)) => {
+            b.into_iter().for_each(|(k, v)| lay(a, k, v))
+        }
         (_, v) => drop(into.insert(k, v)),
     }
 }
@@ -38,8 +40,25 @@ pub(super) fn stack(config: Raw, overs: Vec<(Origin, Raw)>) -> Layered {
     let base = parts(config.clone(), Origin::Config);
     s.l.torn_profiles = base.torn_profiles.clone();
     s.good = base.good;
-    s.l.off = base.bad.iter().filter(|(k, _)| !OWN.contains(&k.as_str())).map(|(k, p)| (k.clone(), Off { origin: Origin::Config, problem: p.clone() })).collect();
-    s.l.problems = base.problems.into_iter().map(|p| (Origin::Config, p)).collect();
+    s.l.off = base
+        .bad
+        .iter()
+        .filter(|(k, _)| !OWN.contains(&k.as_str()))
+        .map(|(k, p)| {
+            (
+                k.clone(),
+                Off {
+                    origin: Origin::Config,
+                    problem: p.clone(),
+                },
+            )
+        })
+        .collect();
+    s.l.problems = base
+        .problems
+        .into_iter()
+        .map(|p| (Origin::Config, p))
+        .collect();
     s.under(Origin::Config, &config);
     for (origin, raw) in overs {
         s.over(origin, raw);
@@ -56,10 +75,18 @@ impl Stack {
         // setting of zendo itself lies over the one before it that has no error. The variables of
         // the agents add up apart (REPO-7).
         for (k, v) in raw.all.iter_mut().filter(|(k, _)| k.as_str() != "env") {
-            let below = if OWN.contains(&k.as_str()) { self.good.get(k) } else { self.raw.get(k) };
+            let below = if OWN.contains(&k.as_str()) {
+                self.good.get(k)
+            } else {
+                self.raw.get(k)
+            };
             if let (Some(below @ toml::Value::Table(_)), toml::Value::Table(_)) = (below, &*v) {
                 let mut t = toml::Table::from_iter([(k.clone(), below.clone())]);
-                lay(&mut t, k.clone(), mem::replace(v, toml::Value::Boolean(false)));
+                lay(
+                    &mut t,
+                    k.clone(),
+                    mem::replace(v, toml::Value::Boolean(false)),
+                );
                 *v = t.remove(k).unwrap_or(toml::Value::Boolean(false));
             }
         }
@@ -71,20 +98,27 @@ impl Stack {
         for (k, p) in over.bad.iter().filter(|(k, _)| !OWN.contains(&k.as_str())) {
             self.bad_one(origin, k, p, &alone);
         }
-        self.l.problems.extend(over.problems.into_iter().map(|p| (origin, p)));
+        self.l
+            .problems
+            .extend(over.problems.into_iter().map(|p| (origin, p)));
         self.under(origin, &alone);
     }
 
     /// The setting `k` of a file, without an error.
     fn good_one(&mut self, k: String, v: toml::Value, alone: &toml::Table) {
         if let ("env", toml::Value::Table(vars)) = (k.as_str(), &v) {
-            let vars = vars.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())));
+            let vars = vars
+                .iter()
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())));
             self.l.env.get_or_insert_default().extend(vars);
             return;
         }
         // A table before it with a line that does not read keeps its error under a table: the
         // result would miss that line (PROFILE-14).
-        if self.torn.contains(&k) && !OWN.contains(&k.as_str()) && alone.get(&k).is_some_and(toml::Value::is_table) {
+        if self.torn.contains(&k)
+            && !OWN.contains(&k.as_str())
+            && alone.get(&k).is_some_and(toml::Value::is_table)
+        {
             self.good.remove(&k);
             return;
         }
@@ -96,15 +130,37 @@ impl Stack {
     /// a file before it when the setting of this file alone has none (PROFILE-14, REPO-9).
     fn bad_one(&mut self, origin: Origin, k: &str, p: &Problem, alone: &Raw) {
         self.good.remove(k);
-        let here = Off { origin, problem: p.clone() };
+        let here = Off {
+            origin,
+            problem: p.clone(),
+        };
         if k == "env" {
             // The variables of a file with an error are not used, and no agent starts (PROFILE-21).
             self.l.off.entry(k.to_string()).or_insert(here);
             return;
         }
-        let of_before = !alone.torn.contains_key(k) && self.raw.contains_key(k) && alone.all.get(k).is_some_and(|v| check(k, v.clone()).is_ok());
-        let before = |s: &Self| s.l.off.get(k).cloned().or_else(|| s.whence.get(k).map(|(o, line)| Off { origin: *o, problem: Problem { line: *line, error: p.error.clone() } }));
-        let off = if of_before { before(self).unwrap_or(here) } else { here };
+        let of_before = !alone.torn.contains_key(k)
+            && self.raw.contains_key(k)
+            && alone
+                .all
+                .get(k)
+                .is_some_and(|v| check(k, v.clone()).is_ok());
+        let before = |s: &Self| {
+            s.l.off.get(k).cloned().or_else(|| {
+                s.whence.get(k).map(|(o, line)| Off {
+                    origin: *o,
+                    problem: Problem {
+                        line: *line,
+                        error: p.error.clone(),
+                    },
+                })
+            })
+        };
+        let off = if of_before {
+            before(self).unwrap_or(here)
+        } else {
+            here
+        };
         self.l.off.insert(k.to_string(), off);
     }
 
@@ -114,9 +170,11 @@ impl Stack {
             if !v.is_table() {
                 self.torn.remove(k);
             }
-            self.whence.insert(k.clone(), (origin, alone.at.get(k).copied()));
+            self.whence
+                .insert(k.clone(), (origin, alone.at.get(k).copied()));
             lay(&mut self.raw, k.clone(), v.clone());
         }
-        self.torn.extend(alone.torn.keys().filter(|k| used_in(origin, k)).cloned());
+        self.torn
+            .extend(alone.torn.keys().filter(|k| used_in(origin, k)).cloned());
     }
 }

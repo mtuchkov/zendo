@@ -3,8 +3,8 @@
 //! lists of an entry, and the lines of the config that set a choice. The choice itself is
 //! `lsp::Listed::choice`, which reads no disk.
 use crate::core::shared::lsp::{Choice, Entry, Language, expand};
-use std::path::{Path, PathBuf};
 use std::fs;
+use std::path::{Path, PathBuf};
 
 /// The real folder of `path`, through each link; the path as it is, without `.`, where the disk
 /// does not know it.
@@ -23,13 +23,17 @@ pub fn choice(lang: &Language, main: &Path, home: &Path) -> Choice {
 /// where zendo starts.
 fn same(listed: &str, main: &Path, home: &Path) -> bool {
     let path = expand(listed, home);
-    path.is_absolute() && (path == main.components().collect::<PathBuf>() || real(&path) == real(main))
+    path.is_absolute()
+        && (path == main.components().collect::<PathBuf>() || real(&path) == real(main))
 }
 
 /// The path as the config names it: `~/` for a path under the home folder.
 pub fn tilde(path: &Path, home: &Path) -> String {
     let homes = [Some(home.to_path_buf()), fs::canonicalize(home).ok()];
-    let under = homes.into_iter().flatten().find_map(|h| path.strip_prefix(h).ok().map(Path::to_path_buf));
+    let under = homes
+        .into_iter()
+        .flatten()
+        .find_map(|h| path.strip_prefix(h).ok().map(Path::to_path_buf));
     match under {
         Some(rest) if rest.as_os_str().is_empty() => "~".into(),
         Some(rest) => format!("~/{}", rest.display()),
