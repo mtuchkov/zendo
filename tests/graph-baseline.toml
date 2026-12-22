@@ -122,11 +122,28 @@ tea_runtime_past_update = 0
 # (.githooks/baseline-check.sh): the line goes after the merge.
 tea_tests_past_update = 0
 
+# Distinct directed pairs (A, B) of the children of the root (`core::app`, `App`) where the root
+# routes an out-message of A to B (COMP-8, issue #301): an arm in a function of `core::app` on a
+# variant of an out-message of A or of a component under A (an enum `…Out`, or an enum that an
+# `update` of it gives; in a `match`, an `if let` also in a chain of `&&`, a `while let`, or the
+# statements after a `let … else`) leads, itself or through the functions of the root that it
+# calls, to a message of B, a call of `update` on a field that holds a model of B, or a call of a
+# method of B that takes `&mut self`; or an `if`, an `if let`, a `while` or a `match` whose
+# condition calls an `update` of A that gives a value, itself or through helpers of the root that
+# give a value, leads to B in its branches. The parts of a let-chain after its first `let` belong
+# to the arm; a part of a condition is decided by the parts before it, never by itself. A
+# component under a child of the root counts for that child; a query of B counts not. What an arm
+# on an out-message of another child does counts for that child only; what an arm on a variant of
+# the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
+# that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
+# count for no route of the code around them. The pull requests of the groups of #301 lower it.
+tea_edges_through_the_root = 82
+
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 99
+governance_exceptions = 100
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -138,6 +155,7 @@ tea_components_without_shape = { reason = "components that lack a part of their 
 tea_edges_past_the_parent = { reason = "edges past the parent; the component pull requests lower it", issue = 187 }
 tea_flat_messages = { reason = "flat variants of a parent; each component lowers it", issue = 187 }
 tea_components_without_alone_test = { reason = "components with no test of their own; the component pull requests lower it", issue = 187 }
+tea_edges_through_the_root = { reason = "pairs of children of the root that exchange out-messages through it; the group pull requests of #301 lower it", issue = 301 }
 
 # The variants of the root that stay in the `Msg` and the `Cmd` of App: the inventory of #187
 # (https://github.com/mtuchkov/zendo/issues/187#issuecomment-7659519972, "Stay in the root

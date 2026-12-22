@@ -3120,6 +3120,11 @@ digraph app {
     "session::Resume" [label="Resume"];
     "session::Sessions" [label="Sessions"];
   }
+  subgraph "cluster_session::echo" {
+    label="session::echo";
+    "session::echo::Row" [label="Row"];
+    "session::echo::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_session::messages" {
     label="session::messages";
     "session::messages::Stamp" [label="Stamp"];
@@ -12619,6 +12624,9 @@ digraph app {
   "runtime::writer::Writer" -> "runtime::writer::Shared" [label="has"];
   "runtime::writer::Writer" -> "runtime::writer::Shared" [label="reads"];
   "runtime::writer::Writer" -> "runtime::writer::Shared" [label="uses"];
+  "session::echo::Row" -> "session::echo::fn" [label="uses"];
+  "session::echo::fn" -> "session::echo::Row" [label="uses"];
+  "session::echo::fn" -> "session::output::fn" [label="uses"];
   "session::messages::Inbox" -> "core::shared::session::message::Message" [label="uses"];
   "session::messages::Inbox" -> "session::messages::Stamp" [label="has"];
   "session::messages::Inbox" -> "session::messages::Stamp" [label="reads"];
@@ -12647,6 +12655,7 @@ digraph app {
   "session::Sessions" -> "text::terminal::fn" [label="uses"];
   "session::output::Recorder" -> "core::shared::session::output::Output" [label="has"];
   "session::output::Recorder" -> "core::shared::session::output::Output" [label="uses"];
+  "session::output::Recorder" -> "session::echo::fn" [label="uses"];
   "session::output::Recorder" -> "session::output::fn" [label="uses"];
   "session::output::Recorder" -> "session::output::Phase" [label="has"];
   "session::output::Recorder" -> "session::output::Phase" [label="uses"];
