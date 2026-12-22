@@ -230,7 +230,19 @@ impl Index {
                 let place = (module.to_vec(), t.ident.to_string());
                 let mut paths = Paths::default();
                 paths.visit_type(&t.ty);
-                let types = paths.0.into_iter().map(|(path, _)| path).collect();
+                // A type parameter of the alias (`type W<T> = Vec<T>;`) names no type of the code.
+                let params: BTreeSet<String> = t
+                    .generics
+                    .type_params()
+                    .map(|p| p.ident.to_string())
+                    .collect();
+                let own = |path: &Vec<String>| matches!(&path[..], [one] if params.contains(one));
+                let types = paths
+                    .0
+                    .into_iter()
+                    .map(|(path, _)| path)
+                    .filter(|path| !own(path))
+                    .collect();
                 self.alias_types.insert(place.clone(), types);
                 self.aliases
                     .extend(inner_path(&t.ty).map(|path| (place, path)));
@@ -502,7 +514,8 @@ impl Index {
         if let Some(path) = self.aliases.get(&place) {
             return self.resolve_seen(module, path, None, seen);
         }
-        // An alias of a tuple or of a type of std names no one node: `resolve_all` gives its types.
+        // An alias with no single path (a tuple, `dyn`, a fn pointer, an array) names no one node:
+        // the lookup stops at it, and `resolve_all` gives its types.
         if self.alias_types.contains_key(&place) {
             return None;
         }
