@@ -2,13 +2,13 @@
 //! worker of the find panel (FIND-62, FIND-66, FIND-74, FIND-75; ADR 0038).
 use super::read::{self, Compiled};
 use super::{TextFiles, reads};
-use crate::text::find_member::{self, PathQuery};
 use crate::core::shared::find_grep::{Ask, Hit};
-use crate::text::find_member::shown_of;
 use crate::core::shared::find_rules::FindRules;
+use crate::docs::tree;
+use crate::text::find_member::shown_of;
+use crate::text::find_member::{self, PathQuery};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use crate::docs::tree;
 
 /// The files that the search reads together. A page stops within them; the next page reads the
 /// files after the stop again.
@@ -76,18 +76,42 @@ impl Pager {
     /// The query of the path and the text test of the modes come from the ask (FIND-62).
     pub(super) fn new(seq: u64, ask: Ask) -> Self {
         let (path, query) = (ask.path_query(), Compiled::of(&ask));
-        Self { seq, ask, path, query }
+        Self {
+            seq,
+            ask,
+            path,
+            query,
+        }
     }
 
     /// Go through the files from the place `from` until the mode `view` has `want` more files or the
     /// end comes; None when `stop` says that the search is old or the mode left (FIND-40, FIND-62,
     /// FIND-74, FIND-75).
-    pub(super) fn next(&self, files: &Ordered, kinds: &Kinds, (from, view, want): (usize, usize, usize), stop: &(dyn Fn() -> bool + Sync)) -> Option<Page> {
-        let look = Look { ask: &self.ask, path: self.path.as_ref() };
-        let mut place = Place { at: from, read: from, ahead: HashMap::new() };
+    pub(super) fn next(
+        &self,
+        files: &Ordered,
+        kinds: &Kinds,
+        (from, view, want): (usize, usize, usize),
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> Option<Page> {
+        let look = Look {
+            ask: &self.ask,
+            path: self.path.as_ref(),
+        };
+        let mut place = Place {
+            at: from,
+            read: from,
+            ahead: HashMap::new(),
+        };
         match &self.query {
-            Some(query) => read::with_readers(&self.ask, query, stop, |r| look.fill(&mut place, (files, kinds), (view, want), |chunk| r.read(chunk))),
-            None => look.fill(&mut place, (files, kinds), (view, want), |_| Some(Vec::new())),
+            Some(query) => read::with_readers(&self.ask, query, stop, |r| {
+                look.fill(&mut place, (files, kinds), (view, want), |chunk| {
+                    r.read(chunk)
+                })
+            }),
+            None => look.fill(&mut place, (files, kinds), (view, want), |_| {
+                Some(Vec::new())
+            }),
         }
     }
 }
@@ -100,19 +124,35 @@ struct Look<'a> {
 
 impl Look<'_> {
     /// The page from the place; `read` searches the text of a chunk of files.
-    fn fill<'f>(&self, place: &mut Place, (files, kinds): (&Ordered, &Kinds<'f>), (view, want): (usize, usize), read: impl Fn(&mut dyn Iterator<Item = &'f PathBuf>) -> Option<Vec<Hit>>) -> Option<Page> {
+    fn fill<'f>(
+        &self,
+        place: &mut Place,
+        (files, kinds): (&Ordered, &Kinds<'f>),
+        (view, want): (usize, usize),
+        read: impl Fn(&mut dyn Iterator<Item = &'f PathBuf>) -> Option<Vec<Hit>>,
+    ) -> Option<Page> {
         let mut page = Page::default();
         let mut got = 0;
         while got < want && place.at < files.order.len() {
             if place.at == place.read {
                 let to = (place.at + CHUNK).min(files.order.len());
-                let mut chunk = files.order[place.at..to].iter().map(|&i| &kinds.files[i]).filter(|p| reads(self.ask, p, kinds.text));
-                place.ahead = read(&mut chunk)?.into_iter().map(|h| (h.path.clone(), h)).collect();
+                let mut chunk = files.order[place.at..to]
+                    .iter()
+                    .map(|&i| &kinds.files[i])
+                    .filter(|p| reads(self.ask, p, kinds.text));
+                place.ahead = read(&mut chunk)?
+                    .into_iter()
+                    .map(|h| (h.path.clone(), h))
+                    .collect();
                 place.read = to;
             }
             let p = &kinds.files[files.order[place.at]];
             place.at += 1;
-            got += self.take(kinds, (p, place.ahead.remove(p)), &mut page).map_or(0, |modes| usize::from(view == find_member::ALL || modes.contains(&view)));
+            got += self
+                .take(kinds, (p, place.ahead.remove(p)), &mut page)
+                .map_or(0, |modes| {
+                    usize::from(view == find_member::ALL || modes.contains(&view))
+                });
         }
         (page.end, page.to) = (place.at >= files.order.len(), place.at);
         Some(page)
@@ -120,7 +160,12 @@ impl Look<'_> {
 
     /// Take the file `p` with its hit into the page, when a list has it: the modes whose lists have
     /// it.
-    fn take(&self, kinds: &Kinds, (p, hit): (&PathBuf, Option<Hit>), page: &mut Page) -> Option<Vec<usize>> {
+    fn take(
+        &self,
+        kinds: &Kinds,
+        (p, hit): (&PathBuf, Option<Hit>),
+        page: &mut Page,
+    ) -> Option<Vec<usize>> {
         let shown = shown_of(kinds.roots, p);
         let by_path = self.path.is_some_and(|q| q.matches(&shown));
         let modes = self.modes(kinds, (p, &shown), by_path, hit.is_some())?;
@@ -132,12 +177,19 @@ impl Look<'_> {
     }
 
     /// The modes whose list has the file; none for a file found by its path alone that is not text.
-    fn modes(&self, kinds: &Kinds, (p, shown): (&Path, &str), by_path: bool, by_text: bool) -> Option<Vec<usize>> {
+    fn modes(
+        &self,
+        kinds: &Kinds,
+        (p, shown): (&Path, &str),
+        by_path: bool,
+        by_text: bool,
+    ) -> Option<Vec<usize>> {
         if !by_path && !by_text {
             return None;
         }
         let taken = find_member::modes_of(kinds.rules, &kinds.text.code, kinds.notes, p, shown);
         let modes = find_member::row_modes(taken, by_path, by_text, self.ask.text());
-        (!modes.is_empty() && (by_text || find_member::is_md(p) || tree::is_text(p))).then_some(modes)
+        (!modes.is_empty() && (by_text || find_member::is_md(p) || tree::is_text(p)))
+            .then_some(modes)
     }
 }

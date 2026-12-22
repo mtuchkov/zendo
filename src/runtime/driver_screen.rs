@@ -4,10 +4,10 @@ use ratatui::layout::Rect;
 
 use super::Driver;
 use crate::core::app::{Focus, Target};
-use crate::runtime::pointer::Mouse;
-use crate::text::select::Region;
 use crate::core::rekey::{FloatButton, KeyTarget};
 use crate::core::shared::tree;
+use crate::runtime::pointer::Mouse;
+use crate::text::select::Region;
 
 /// The elements of the last frame of a test.
 pub struct Screen<'a>(&'a Mouse);
@@ -26,29 +26,74 @@ impl Driver {
 impl Screen<'_> {
     /// The panes with their areas, left to right.
     pub fn pane_rects(&self) -> Vec<(Focus, Rect)> {
-        self.0.places(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }).into_iter().map(|(area, pane)| (pane, area)).collect()
+        self.0
+            .places(|t| {
+                if let Target::Pane(pane) = t {
+                    Some(*pane)
+                } else {
+                    None
+                }
+            })
+            .into_iter()
+            .map(|(area, pane)| (pane, area))
+            .collect()
     }
 
     pub fn visible(&self) -> Vec<Focus> {
-        self.pane_rects().into_iter().map(|(pane, _)| pane).collect()
+        self.pane_rects()
+            .into_iter()
+            .map(|(pane, _)| pane)
+            .collect()
     }
 
     /// The texts that the mouse selects in.
     pub fn regions(&self) -> Vec<(Region, Rect)> {
-        self.0.places(|t| if let Target::Region(region) = t { Some(*region) } else { None }).into_iter().map(|(area, region)| (region, area)).collect()
+        self.0
+            .places(|t| {
+                if let Target::Region(region) = t {
+                    Some(*region)
+                } else {
+                    None
+                }
+            })
+            .into_iter()
+            .map(|(area, region)| (region, area))
+            .collect()
     }
 
     pub fn tree_fold(&self) -> Vec<(Rect, bool)> {
-        self.0.places(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None })
+        self.0.places(|t| {
+            if let Target::TreeFold(open) = t {
+                Some(*open)
+            } else {
+                None
+            }
+        })
     }
 
     pub fn view_buttons(&self) -> Vec<(Rect, tree::View)> {
-        self.0.places(|t| if let Target::TreeView(view) = t { Some(*view) } else { None })
+        self.0.places(|t| {
+            if let Target::TreeView(view) = t {
+                Some(*view)
+            } else {
+                None
+            }
+        })
     }
 
     /// The names and the `×` of the background line, with their process groups.
     pub fn bg_buttons(&self) -> Vec<(Rect, u32, bool)> {
-        self.0.places(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }).into_iter().map(|(area, (pgid, stop))| (area, pgid, stop)).collect()
+        self.0
+            .places(|t| {
+                if let Target::Bg(pgid, stop) = t {
+                    Some((*pgid, *stop))
+                } else {
+                    None
+                }
+            })
+            .into_iter()
+            .map(|(area, (pgid, stop))| (area, pgid, stop))
+            .collect()
     }
 
     pub fn bg_toggle(&self) -> Option<Rect> {
@@ -65,22 +110,46 @@ impl Screen<'_> {
     }
 
     pub fn key_targets(&self) -> Vec<(Rect, KeyTarget)> {
-        self.0.places(|t| if let Target::Key(key) = t { Some(*key) } else { None })
+        self.0.places(|t| {
+            if let Target::Key(key) = t {
+                Some(*key)
+            } else {
+                None
+            }
+        })
     }
 
     /// The buttons of the key float.
     pub fn key_float_buttons(&self) -> Vec<(Rect, FloatButton)> {
-        self.0.places(|t| if let Target::KeyFloat(button) = t { Some(*button) } else { None })
+        self.0.places(|t| {
+            if let Target::KeyFloat(button) = t {
+                Some(*button)
+            } else {
+                None
+            }
+        })
     }
 
     /// The chips of the chat input, with their labels.
     pub fn chip_rects(&self) -> Vec<(Rect, String)> {
-        self.0.places(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None })
+        self.0.places(|t| {
+            if let Target::Chip(label) = t {
+                Some(label.clone())
+            } else {
+                None
+            }
+        })
     }
 
     /// The chips of the messages in the transcript, with the text in their marks.
     pub fn transcript_chips(&self) -> Vec<(Rect, String)> {
-        self.0.places(|t| if let Target::MessageChip(text) = t { Some(text.clone()) } else { None })
+        self.0.places(|t| {
+            if let Target::MessageChip(text) = t {
+                Some(text.clone())
+            } else {
+                None
+            }
+        })
     }
 
     pub fn chip_view_rect(&self) -> Option<Rect> {

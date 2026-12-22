@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::core::app::{Cmd, Task, Ticket};
 use crate::core::app;
+use crate::core::app::{Cmd, Task, Ticket};
 use std::cell::RefCell;
 
 type Key = (Task, Ticket);
@@ -41,7 +41,11 @@ impl Aborts {
     pub(super) fn take(&self, command: &Cmd) -> Option<Handle> {
         let key = command.task()?;
         let flag = Arc::clone(self.lock().entry(key).or_default());
-        Some(Handle { key, flag, table: self.clone() })
+        Some(Handle {
+            key,
+            flag,
+            table: self.clone(),
+        })
     }
 
     /// The core cancelled the request `ticket` of `task`: its task does not start, or its answer
@@ -68,7 +72,10 @@ impl Handle {
 impl Drop for Handle {
     fn drop(&mut self) {
         let mut table = self.table.lock();
-        if table.get(&self.key).is_some_and(|flag| Arc::ptr_eq(flag, &self.flag)) {
+        if table
+            .get(&self.key)
+            .is_some_and(|flag| Arc::ptr_eq(flag, &self.flag))
+        {
             table.remove(&self.key);
         }
     }
@@ -76,13 +83,24 @@ impl Drop for Handle {
 
 /// Does `command` unless its task was aborted, and gives its answer unless it was aborted while
 /// it ran (TICKET-8).
-pub(super) fn unless_aborted(aborts: &Aborts, command: Cmd, does: impl FnOnce(Cmd) -> Vec<app::Msg>) -> Vec<app::Msg> {
+pub(super) fn unless_aborted(
+    aborts: &Aborts,
+    command: Cmd,
+    does: impl FnOnce(Cmd) -> Vec<app::Msg>,
+) -> Vec<app::Msg> {
     let handle = aborts.take(&command);
     if handle.as_ref().is_some_and(Handle::aborted) {
         return Vec::new();
     }
-    let answer = running(handle.as_ref().map(|handle| Arc::clone(&handle.flag)), || does(command));
-    if handle.as_ref().is_some_and(Handle::aborted) { Vec::new() } else { answer }
+    let answer = running(
+        handle.as_ref().map(|handle| Arc::clone(&handle.flag)),
+        || does(command),
+    );
+    if handle.as_ref().is_some_and(Handle::aborted) {
+        Vec::new()
+    } else {
+        answer
+    }
 }
 
 thread_local! {
@@ -101,5 +119,10 @@ pub(super) fn running<T>(flag: Option<Arc<AtomicBool>>, work: impl FnOnce() -> T
 /// Whether the core cancelled the task that runs on this thread: a long call stops between its
 /// steps (TICKET-10, A6W-21).
 pub(super) fn stopped() -> bool {
-    RUNNING.with(|running| running.borrow().as_ref().is_some_and(|flag| flag.load(Ordering::SeqCst)))
+    RUNNING.with(|running| {
+        running
+            .borrow()
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::SeqCst))
+    })
 }

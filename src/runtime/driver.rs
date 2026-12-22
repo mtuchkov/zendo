@@ -1,8 +1,8 @@
 //! A core with a runtime on the calling thread: a message goes into `update`, and its commands
 //! are done at once, before the call returns. The tests use it: after a key, the state is what
 //! the user would see when each command ended.
-use std::collections::{HashMap, VecDeque};
 use crate::core::app::query;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Deref;
 use std::path::PathBuf;
 
@@ -10,14 +10,14 @@ use ratatui::crossterm::event::{KeyEvent, MouseEvent};
 
 use super::clock;
 use super::perform::{Context, perform};
-use crate::core::shared::agent::Event;
 use crate::core::app::{App, At, Cmd, Config, Msg, SafeCmd, fit, lsp, new, step, sub};
+use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
 use crate::core::{agent, app, conflicts, docs, find, link, pointer, rekey};
 use crate::runtime::syntax_load;
 use crate::setup::config::{self, layers};
-use std::{mem, thread};
 use std::time::{Duration, Instant};
+use std::{mem, thread};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
@@ -80,13 +80,52 @@ impl Driver {
     /// gets them from the system. The settings are read under the locks of the context (A3R-82).
     pub fn on_machine(config: Config, machine: app::Machine) -> anyhow::Result<Self> {
         // No rule of the global gitignore of the machine changes a test (TABS-22).
-        let context = Context { global_ignore: false, ..Context::new(config.root.clone()) };
-        let user = layers::load_in(&context.locks, &config.user_config, &config.agent_env.sources()).cfg;
-        syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
+        let context = Context {
+            global_ignore: false,
+            ..Context::new(config.root.clone())
+        };
+        let user = layers::load_in(
+            &context.locks,
+            &config.user_config,
+            &config.agent_env.sources(),
+        )
+        .cfg;
+        syntax_load::init(
+            user.highlight.as_ref(),
+            &config.user_config.with_file_name("syntaxes"),
+        );
         let at = clock::now();
-        let (app, first) = new::init(config, &config::settings_of(&user, &context.locks), machine, at, super::app_identity(), false);
+        let (app, first) = new::init(
+            config,
+            &config::settings_of(&user, &context.locks),
+            machine,
+            at,
+            super::app_identity(),
+            false,
+        );
         let (sink, inbox) = mpsc::unbounded_channel();
-        let mut driver = Self { services: super::services::Services::new(sink.clone(), context.locks.clone()), app, context, inbox, sink, scanned: None, read: None, board: Default::default(), journal: Default::default(), ptys: Default::default(), terminal: Default::default(), waiting: Vec::new(), sent: false, touched: false, arranged: false, ended: Default::default(), titles: Vec::new(), passed: Duration::ZERO, last: None, frozen: None };
+        let mut driver = Self {
+            services: super::services::Services::new(sink.clone(), context.locks.clone()),
+            app,
+            context,
+            inbox,
+            sink,
+            scanned: None,
+            read: None,
+            board: Default::default(),
+            journal: Default::default(),
+            ptys: Default::default(),
+            terminal: Default::default(),
+            waiting: Vec::new(),
+            sent: false,
+            touched: false,
+            arranged: false,
+            ended: Default::default(),
+            titles: Vec::new(),
+            passed: Duration::ZERO,
+            last: None,
+            frozen: None,
+        };
         driver.perform(first, at);
         driver.settle();
         Ok(driver)
@@ -94,7 +133,10 @@ impl Driver {
 
     /// One message with the time of now, and each command that it asks for.
     pub fn send(&mut self, msg: Msg) {
-        let input = matches!(msg, Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_));
+        let input = matches!(
+            msg,
+            Msg::Key(_) | Msg::Paste(_) | Msg::Pointer(_) | Msg::Focus(_)
+        );
         let read = self.read.take_if(|_| input);
         let at = read.map_or_else(|| self.now(), clock::at);
         self.send_at(msg, at);
@@ -138,7 +180,10 @@ impl Driver {
             let command = match self.terminal.take(command) {
                 Err(command) => *command,
                 Ok(answer) => {
-                    let commands: Vec<Cmd> = answer.into_iter().flat_map(|news| step::update(&mut self.app, Msg::Mouse(news), at)).collect();
+                    let commands: Vec<Cmd> = answer
+                        .into_iter()
+                        .flat_map(|news| step::update(&mut self.app, Msg::Mouse(news), at))
+                        .collect();
                     waiting.extend(commands);
                     continue;
                 }
@@ -155,19 +200,36 @@ impl Driver {
                 waiting.extend(answers.flat_map(|msg| step::update(&mut self.app, msg, at)));
                 continue;
             }
-            let Some(command) = self.services.take(command) else { continue };
+            let Some(command) = self.services.take(command) else {
+                continue;
+            };
             // A question to the light model takes its time: its answer comes later, as in the
             // program, and the step that asked does not wait (REKEY-4).
-            if matches!(command, Cmd::Agent(agent::Cmd::Link(link::Cmd::AskApi { .. } | link::Cmd::CheckApi(_))) | Cmd::Rekey { ask: rekey::Cmd::Ask { .. }, .. } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))) {
+            if matches!(
+                command,
+                Cmd::Agent(agent::Cmd::Link(
+                    link::Cmd::AskApi { .. } | link::Cmd::CheckApi(_)
+                )) | Cmd::Rekey {
+                    ask: rekey::Cmd::Ask { .. },
+                    ..
+                } | Cmd::Docs(docs::Cmd::Conflicts(conflicts::Cmd::Explain { .. }))
+            ) {
                 let (sink, context) = (self.sink.clone(), self.context.clone());
-                thread::spawn(move || perform(command, &context).into_iter().for_each(|msg| drop(sink.send(msg))));
+                thread::spawn(move || {
+                    perform(command, &context)
+                        .into_iter()
+                        .for_each(|msg| drop(sink.send(msg)))
+                });
                 continue;
             }
             if let Cmd::Docs(docs::Cmd::Find(find::Cmd::Titles { paths })) = &command {
                 self.titles.extend(paths.iter().cloned());
             }
             let ended = self.ended_of(&command);
-            for msg in perform(command, &self.context).into_iter().chain(ended.map(Msg::docs)) {
+            for msg in perform(command, &self.context)
+                .into_iter()
+                .chain(ended.map(Msg::docs))
+            {
                 waiting.extend(step::update(&mut self.app, msg, at));
             }
         }
@@ -189,13 +251,20 @@ impl Driver {
             self.settle_at(at);
         }
         // A terminal that printed wakes the loop, and its screen comes before the frame.
-        self.ptys.sync(&sub::subscriptions(&self.app), &mut self.services);
+        self.ptys
+            .sync(&sub::subscriptions(&self.app), &mut self.services);
         if let Some(news) = self.services.screens() {
             self.send_at(Msg::agent(news), at);
         }
         let area = frame.area();
         if query::screen(&self.app) != area.as_size() {
-            self.send_at(Msg::Resize { width: area.width, height: area.height }, at);
+            self.send_at(
+                Msg::Resize {
+                    width: area.width,
+                    height: area.height,
+                },
+                at,
+            );
         }
         if mem::take(&mut self.sent) {
             self.send_at(Msg::Frame, at);

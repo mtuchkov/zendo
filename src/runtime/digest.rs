@@ -1,9 +1,9 @@
 //! The times of the writes of frames in a t-digest for each minute (FRAME-9, FRAME-10). A record
 //! for each frame is too much for the telemetry; a digest needs no choice of buckets, and an
 //! analytics service can join the digests of many minutes and read the quantiles later.
-use std::time::Duration;
-use std::mem;
 use std::f64::consts::PI;
+use std::mem;
+use std::time::Duration;
 
 /// The most centroids of a digest (FRAME-10).
 pub const CENTROIDS: usize = 100;
@@ -52,7 +52,9 @@ impl Digest {
         let mut before = 0.0;
         for (mean, count) in all {
             match self.centroids.last_mut() {
-                Some(last) if k((before + (last.1 + count) as f64) / total) - k(before / total) <= 1.0 => {
+                Some(last)
+                    if k((before + (last.1 + count) as f64) / total) - k(before / total) <= 1.0 =>
+                {
                     last.0 += (mean - last.0) * count as f64 / (last.1 + count) as f64;
                     last.1 += count;
                 }
@@ -81,7 +83,9 @@ impl Minutes {
     /// A write that took `took` in minute `minute` since the epoch: the record of the minute
     /// before, when it had writes.
     pub fn add(&mut self, minute: i64, took: Duration) -> Option<serde_json::Value> {
-        let record = (self.minute != Some(minute)).then(|| self.flush()).flatten();
+        let record = (self.minute != Some(minute))
+            .then(|| self.flush())
+            .flatten();
         self.minute = Some(minute);
         self.digest.add(took.as_micros() as f64);
         record
@@ -90,12 +94,16 @@ impl Minutes {
     /// The time is in minute `minute`: the record of a minute before it that has writes, so that
     /// an idle minute does not wait for the next write (S81-19).
     pub fn tick(&mut self, minute: i64) -> Option<serde_json::Value> {
-        self.minute.is_some_and(|current| current < minute).then(|| self.flush()).flatten()
+        self.minute
+            .is_some_and(|current| current < minute)
+            .then(|| self.flush())
+            .flatten()
     }
 
     /// The end of the minute that has writes; none while no minute has one.
     pub fn ends(&self) -> Option<chrono::DateTime<chrono::Utc>> {
-        self.minute.and_then(|minute| chrono::DateTime::from_timestamp((minute + 1) * 60, 0))
+        self.minute
+            .and_then(|minute| chrono::DateTime::from_timestamp((minute + 1) * 60, 0))
     }
 
     /// The record of the minute that has writes: its start, the count, and the centroids, each
@@ -104,8 +112,14 @@ impl Minutes {
         let minute = self.minute.take()?;
         let mut digest = mem::take(&mut self.digest);
         let start = chrono::DateTime::from_timestamp(minute * 60, 0).unwrap_or_default();
-        let centroids: Vec<serde_json::Value> = digest.centroids().into_iter().map(|(mean, count)| serde_json::json!([mean, count])).collect();
-        Some(serde_json::json!({ "kind": "frame_writes", "minute": start.to_rfc3339(), "count": digest.count(), "centroids": centroids }))
+        let centroids: Vec<serde_json::Value> = digest
+            .centroids()
+            .into_iter()
+            .map(|(mean, count)| serde_json::json!([mean, count]))
+            .collect();
+        Some(
+            serde_json::json!({ "kind": "frame_writes", "minute": start.to_rfc3339(), "count": digest.count(), "centroids": centroids }),
+        )
     }
 }
 

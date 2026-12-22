@@ -47,12 +47,23 @@ fn swapped(text: &[u8], a: usize, b: usize) -> Vec<u8> {
 fn a_change_of_two_bits_in_two_words_changes_the_sum() {
     let text = bytes(64 << 10);
     let whole = Sum::of(&text);
-    let pairs = (0..text.len() / 8 - 4).flat_map(|word| [(word, word + 1, 3, 0x10), (word, word + 4, 3, 0x10), (word, word + 4, 7, 0x80), (word, word + 1, 7, 0x80)]);
+    let pairs = (0..text.len() / 8 - 4).flat_map(|word| {
+        [
+            (word, word + 1, 3, 0x10),
+            (word, word + 4, 3, 0x10),
+            (word, word + 4, 7, 0x80),
+            (word, word + 1, 7, 0x80),
+        ]
+    });
     for (word, next, byte, bit) in pairs {
         let mut changed = text.clone();
         changed[8 * word + 7] ^= 0x80;
         changed[8 * next + byte] ^= bit;
-        assert_ne!(Sum::of(&changed), whole, "words {word} and {next}, bit {bit:#x} of byte {byte}");
+        assert_ne!(
+            Sum::of(&changed),
+            whole,
+            "words {word} and {next}, bit {bit:#x} of byte {byte}"
+        );
     }
     assert_ne!(Sum::of(b"abcdefg\xE1abcd"), Sum::of(b"abcdefgaabct"));
     for (top, next) in [(0xC0u8, 0x01u8), (0x40, 0x80), (0xC0, 0xFF)] {
@@ -70,8 +81,17 @@ fn two_swapped_words_change_the_sum() {
     let text = bytes(1024);
     let whole = Sum::of(&text);
     for other in 1..64 {
-        assert_ne!(Sum::of(&swapped(&text, 0, other)), whole, "words 0 and {other}");
-        assert_ne!(Sum::of(&swapped(&text, 37, 37 + other)), whole, "words 37 and {}", 37 + other);
+        assert_ne!(
+            Sum::of(&swapped(&text, 0, other)),
+            whole,
+            "words 0 and {other}"
+        );
+        assert_ne!(
+            Sum::of(&swapped(&text, 37, 37 + other)),
+            whole,
+            "words 37 and {}",
+            37 + other
+        );
     }
 }
 

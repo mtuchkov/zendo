@@ -1,15 +1,18 @@
 //! The watch of the folders of the documents, on real folders, each test in a folder of its own.
-use super::{told_of, CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, changes, channel, refuse, wake};
+use super::{
+    CAP, Ended, FolderWatch, GAP, Heard, Path, PathBuf, QUIET, Told, changes, channel, refuse,
+    told_of, wake,
+};
+use crate::runtime::test_folder;
 use crate::testing::waits::{WITHIN, wait_until};
 use crate::testing::{over, within_three_runs_now};
-use std::time::{Duration, Instant};
-use crate::runtime::test_folder;
-use std::{fs, slice, thread};
 use std::collections::VecDeque;
 use std::fs::{OpenOptions, Permissions};
 use std::os::unix::fs::symlink;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+use std::{fs, slice, thread};
 
 fn folder(name: &str) -> PathBuf {
     let dir = test_folder::temp(&format!("zendo-folder-watch-{name}"));
@@ -33,11 +36,18 @@ fn watching(dir: &Path) -> FolderWatch {
 /// change of an earlier one, told again, is no change of this one.
 fn settled(watch: &mut FolderWatch, dir: &Path) {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let mark = dir.join(format!("settle-{}.md", NEXT.fetch_add(1, Ordering::Relaxed)));
+    let mark = dir.join(format!(
+        "settle-{}.md",
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     fs::write(&mark, "settle\n").unwrap();
     let end = Instant::now() + WITHIN;
     while !watch.heard_paths.contains(&mark) {
-        assert!(Instant::now() < end, "not within {WITHIN:?}: the watch hears {}", mark.display());
+        assert!(
+            Instant::now() < end,
+            "not within {WITHIN:?}: the watch hears {}",
+            mark.display()
+        );
         watch.wait(end.saturating_duration_since(Instant::now()));
     }
 }
@@ -47,14 +57,22 @@ fn settled(watch: &mut FolderWatch, dir: &Path) {
 /// tells the events of a folder in their order, so a change before the marker would wake the
 /// look first, or with it.
 fn nothing_before(watch: &mut FolderWatch, marker: &Path) {
-    assert!(quiet_before(watch, marker), "a change before the marker woke the look: {:?}", watch.heard_paths);
+    assert!(
+        quiet_before(watch, marker),
+        "a change before the marker woke the look: {:?}",
+        watch.heard_paths
+    );
 }
 
 /// As `nothing_before`: true when the next wake heard the marker and nothing else.
 fn quiet_before(watch: &mut FolderWatch, marker: &Path) -> bool {
     fs::write(marker, "marker\n").unwrap();
-    assert!(watch.wait(WITHIN), "not within {WITHIN:?}: the marker wakes the look");
-    watch.heard_paths.iter().any(|path| path == marker) && watch.heard_paths.iter().all(|path| path == marker)
+    assert!(
+        watch.wait(WITHIN),
+        "not within {WITHIN:?}: the marker wakes the look"
+    );
+    watch.heard_paths.iter().any(|path| path == marker)
+        && watch.heard_paths.iter().all(|path| path == marker)
 }
 
 /// Waits until the watch heard that a watched folder went: its watcher ends, and the next follow
@@ -100,7 +118,10 @@ fn with_no_watch_the_look_keeps_its_interval() {
     watch.follow(&[dir.join("not there")]);
     let start = Instant::now();
     assert!(!watch.wait(Duration::from_millis(200)));
-    assert!(start.elapsed() >= Duration::from_millis(200), "the poll waits its interval");
+    assert!(
+        start.elapsed() >= Duration::from_millis(200),
+        "the poll waits its interval"
+    );
 }
 
 /// Writes the file `path` each `every` for `long`, in a thread of its own; the thread gives the
@@ -122,7 +143,12 @@ fn writes(path: PathBuf, every: Duration, long: Duration) -> JoinHandle<Instant>
 /// the machine stops a writer longer than the quiet time and the look rightly wakes in that quiet.
 fn keeps_the_rule(watch: &FolderWatch, woke: Instant) {
     let (first, last) = (watch.heard[0], watch.heard[watch.heard.len() - 1]);
-    assert!(woke >= last + QUIET || woke >= first + CAP, "the look woke {:?} after the last change that it heard, {:?} after the first", woke - last, woke - first);
+    assert!(
+        woke >= last + QUIET || woke >= first + CAP,
+        "the look woke {:?} after the last change that it heard, {:?} after the first",
+        woke - last,
+        woke - first
+    );
 }
 
 /// The changes that a script of a test tells, and its clock: each change at its time, with no
@@ -136,7 +162,10 @@ impl Script {
     /// A change each `every` for `long` from now.
     fn every(every: Duration, long: Duration) -> Script {
         let now = Instant::now();
-        let changes = (0..).map(|n| now + every * n).take_while(|at| *at < now + long).collect();
+        let changes = (0..)
+            .map(|n| now + every * n)
+            .take_while(|at| *at < now + long)
+            .collect();
         Script { now, changes }
     }
 }
@@ -166,9 +195,18 @@ impl Heard for Script {
 fn a_burst_wakes_the_look_once_when_it_ends() {
     let mut script = Script::every(Duration::from_millis(20), Duration::from_millis(400));
     let last = *script.changes.back().unwrap();
-    let woke = wake(&mut script, WITHIN, None).unwrap().expect("the burst wakes the look");
-    assert_eq!((woke.all.len(), woke.at), (20, last + QUIET), "one wake hears the whole burst, when the folder is quiet");
-    assert!(wake(&mut script, CAP, Some(woke.at)).unwrap().is_none(), "no second wake for the burst");
+    let woke = wake(&mut script, WITHIN, None)
+        .unwrap()
+        .expect("the burst wakes the look");
+    assert_eq!(
+        (woke.all.len(), woke.at),
+        (20, last + QUIET),
+        "one wake hears the whole burst, when the folder is quiet"
+    );
+    assert!(
+        wake(&mut script, CAP, Some(woke.at)).unwrap().is_none(),
+        "no second wake for the burst"
+    );
 }
 
 // WRITE-16 (S75-1): a folder that changes all the time wakes the look at its cap after the first
@@ -177,7 +215,9 @@ fn a_burst_wakes_the_look_once_when_it_ends() {
 fn a_busy_folder_wakes_the_look_at_its_cap() {
     let mut script = Script::every(Duration::from_millis(20), Duration::from_secs(3));
     let first = script.changes[0];
-    let woke = wake(&mut script, WITHIN, None).unwrap().expect("the busy folder wakes the look");
+    let woke = wake(&mut script, WITHIN, None)
+        .unwrap()
+        .expect("the busy folder wakes the look");
     assert_eq!(woke.at, first + CAP, "the cap, not the quiet time");
 }
 
@@ -185,8 +225,12 @@ fn a_busy_folder_wakes_the_look_at_its_cap() {
 #[test]
 fn a_change_soon_after_a_wake_waits_for_the_gap() {
     let mut script = Script::every(Duration::from_millis(200), Duration::from_millis(300));
-    let first = wake(&mut script, WITHIN, None).unwrap().expect("the first change wakes the look");
-    let second = wake(&mut script, WITHIN, Some(first.at)).unwrap().expect("the second change wakes the look");
+    let first = wake(&mut script, WITHIN, None)
+        .unwrap()
+        .expect("the first change wakes the look");
+    let second = wake(&mut script, WITHIN, Some(first.at))
+        .unwrap()
+        .expect("the second change wakes the look");
     assert_eq!(second.at, first.at + GAP, "the gap after the first wake");
 }
 
@@ -197,8 +241,15 @@ fn a_change_soon_after_a_wake_waits_for_the_gap() {
 fn a_burst_in_a_folder_wakes_the_look() {
     let dir = folder("burst");
     let mut watch = watching(&dir);
-    let burst = writes(dir.join("a.md"), Duration::from_millis(20), Duration::from_millis(400));
-    assert!(watch.wait(WITHIN), "not within {WITHIN:?}: the burst wakes the look");
+    let burst = writes(
+        dir.join("a.md"),
+        Duration::from_millis(20),
+        Duration::from_millis(400),
+    );
+    assert!(
+        watch.wait(WITHIN),
+        "not within {WITHIN:?}: the burst wakes the look"
+    );
     keeps_the_rule(&watch, Instant::now());
     burst.join().unwrap();
 }
@@ -249,7 +300,11 @@ fn a_slow_write_in(dir: &Path) -> Result<(), String> {
     let writer = thread::spawn({
         let path = dir.join("a.md");
         move || {
-            let mut file = OpenOptions::new().write(true).truncate(true).open(&path).unwrap();
+            let mut file = OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(&path)
+                .unwrap();
             for part in ["half ", "and ", "whole\n"] {
                 thread::sleep(Duration::from_millis(60));
                 file.write_all(part.as_bytes()).unwrap();
@@ -263,7 +318,12 @@ fn a_slow_write_in(dir: &Path) -> Result<(), String> {
     let woke = Instant::now();
     keeps_the_rule(&watch, woke);
     let ended = writer.join().unwrap();
-    (woke >= ended).then_some(()).ok_or_else(|| format!("the look woke {:?} before the end of the write: a quiet in the write", ended - woke))
+    (woke >= ended).then_some(()).ok_or_else(|| {
+        format!(
+            "the look woke {:?} before the end of the write: a quiet in the write",
+            ended - woke
+        )
+    })
 }
 
 // WRITE-11 (S75-5): a write in place that takes long, with pauses shorter than the quiet time,
@@ -295,18 +355,36 @@ fn lost_events_count_as_a_change() {
     use notify::event::{AccessKind, AccessMode, Flag, ModifyKind};
     use notify::{Event, EventKind};
     let at = |name: &str| PathBuf::from("/d").join(name);
-    assert!(changes(Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan))));
+    assert!(changes(Ok(
+        Event::new(EventKind::Other).set_flag(Flag::Rescan)
+    )));
     assert!(changes(Ok(Event::new(EventKind::Modify(ModifyKind::Any)))));
     assert!(changes(Err(notify::Error::generic("the queue is full"))));
-    assert!(changes(Ok(Event::new(EventKind::Access(AccessKind::Close(AccessMode::Write))).add_path(at("a.md")))), "the end of a write");
-    assert!(!changes(Ok(Event::new(EventKind::Access(AccessKind::Read)).add_path(at("a.md")))));
-    assert!(!changes(Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(at("a.md~~")))));
-    assert!(!changes(Ok(Event::new(EventKind::Modify(ModifyKind::Any)).add_path(at(".a.md.zendo-1-2.tmp")))));
+    assert!(
+        changes(Ok(Event::new(EventKind::Access(AccessKind::Close(
+            AccessMode::Write
+        )))
+        .add_path(at("a.md")))),
+        "the end of a write"
+    );
+    assert!(!changes(Ok(Event::new(EventKind::Access(
+        AccessKind::Read
+    ))
+    .add_path(at("a.md")))));
+    assert!(!changes(Ok(
+        Event::new(EventKind::Modify(ModifyKind::Any)).add_path(at("a.md~~"))
+    )));
+    assert!(!changes(Ok(
+        Event::new(EventKind::Modify(ModifyKind::Any)).add_path(at(".a.md.zendo-1-2.tmp"))
+    )));
 }
 
 // FAIL-1 (S75-7): a folder that is there and cannot be watched gives its reason once.
 #[test]
-#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: `a_refused_watch_is_told_once` refuses it in the test")]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "the FSEvents of macOS watch a folder that the user cannot read: `a_refused_watch_is_told_once` refuses it in the test"
+)]
 fn a_watch_that_does_not_start_is_told_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("refused");
@@ -332,7 +410,12 @@ fn a_refused_watch_is_told_once() {
     refuse(&shut);
     let mut watch = FolderWatch::default();
     watch.follow(slice::from_ref(&shut));
-    assert!(watch.failure().is_some_and(|why| why.contains("the test refuses the watch")), "the reason");
+    assert!(
+        watch
+            .failure()
+            .is_some_and(|why| why.contains("the test refuses the watch")),
+        "the reason"
+    );
     watch.follow(slice::from_ref(&shut));
     assert!(watch.failure().is_none(), "once");
 }
@@ -349,10 +432,21 @@ fn the_failure_of_a_refused_watch_names_the_folder_once() {
     open.follow(&[dir.clone(), shut.clone()]);
     let mut notes = FolderWatch::default();
     notes.follow(slice::from_ref(&shut));
-    let (open, notes) = (open.failure().unwrap_or_default(), notes.failure().unwrap_or_default());
+    let (open, notes) = (
+        open.failure().unwrap_or_default(),
+        notes.failure().unwrap_or_default(),
+    );
     let path = shut.display().to_string();
-    assert!(open.starts_with(&format!("the folder of the open document {path} (")) && open.matches(&path).count() == 1, "{open}");
-    assert!(notes.starts_with(&format!("the notes folder {path} (")) && notes.matches(&path).count() == 1, "{notes}");
+    assert!(
+        open.starts_with(&format!("the folder of the open document {path} ("))
+            && open.matches(&path).count() == 1,
+        "{open}"
+    );
+    assert!(
+        notes.starts_with(&format!("the notes folder {path} ("))
+            && notes.matches(&path).count() == 1,
+        "{notes}"
+    );
 }
 
 // WRITE-16 (S75-8): a watched folder that is renamed away is gone for the watch: the new folder
@@ -391,7 +485,11 @@ fn a_watcher_whose_thread_ended_starts_again() {
     settled(&mut watch, &dir);
     let start = Instant::now();
     assert!(!watch.wait(Duration::from_millis(300)), "no change");
-    assert!(start.elapsed() >= Duration::from_millis(300), "the look waits, it does not spin: {:?}", start.elapsed());
+    assert!(
+        start.elapsed() >= Duration::from_millis(300),
+        "the look waits, it does not spin: {:?}",
+        start.elapsed()
+    );
     fs::write(dir.join("a.md"), "one\n").unwrap();
     assert!(watch.wait(WITHIN), "the new watcher sees the change");
 }
@@ -409,7 +507,10 @@ fn a_folder_that_is_not_there_is_no_failure() {
 // FAIL-1, FAIL-6 (S75-7): the failure names the folder once, in a readable form, and says whether
 // it is the notes folder or the folder of the open document.
 #[test]
-#[cfg_attr(target_os = "macos", ignore = "the FSEvents of macOS watch a folder that the user cannot read: `the_failure_of_a_refused_watch_names_the_folder_once` refuses it in the test")]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "the FSEvents of macOS watch a folder that the user cannot read: `the_failure_of_a_refused_watch_names_the_folder_once` refuses it in the test"
+)]
 fn the_failure_names_the_folder_once() {
     use std::os::unix::fs::PermissionsExt;
     let dir = folder("named");
@@ -421,10 +522,21 @@ fn the_failure_names_the_folder_once() {
     let mut notes = FolderWatch::default();
     notes.follow(slice::from_ref(&shut));
     fs::set_permissions(&shut, Permissions::from_mode(0o755)).unwrap();
-    let (open, notes) = (open.failure().unwrap_or_default(), notes.failure().unwrap_or_default());
+    let (open, notes) = (
+        open.failure().unwrap_or_default(),
+        notes.failure().unwrap_or_default(),
+    );
     let path = shut.display().to_string();
-    assert!(open.starts_with(&format!("the folder of the open document {path} (")) && open.matches(&path).count() == 1, "{open}");
-    assert!(notes.starts_with(&format!("the notes folder {path} (")) && notes.matches(&path).count() == 1, "{notes}");
+    assert!(
+        open.starts_with(&format!("the folder of the open document {path} ("))
+            && open.matches(&path).count() == 1,
+        "{open}"
+    );
+    assert!(
+        notes.starts_with(&format!("the notes folder {path} ("))
+            && notes.matches(&path).count() == 1,
+        "{notes}"
+    );
 }
 
 /// The wakes of the look in `long`, while `path` is written each `every`.
@@ -448,8 +560,12 @@ fn a_writer_with_pauses_wakes_the_look_about_once_a_second() {
     let dir = folder("pauses");
     within_three_runs_now(|| {
         for every in [150, 400] {
-            let wakes = wakes_while_written(&dir, Duration::from_millis(every), Duration::from_secs(4));
-            (2..=5).contains(&wakes).then_some(()).ok_or_else(|| format!("a write each {every} ms for 4 s: {wakes} wakes"))?;
+            let wakes =
+                wakes_while_written(&dir, Duration::from_millis(every), Duration::from_secs(4));
+            (2..=5)
+                .contains(&wakes)
+                .then_some(())
+                .ok_or_else(|| format!("a write each {every} ms for 4 s: {wakes} wakes"))?;
         }
         let mut watch = watching(&dir);
         fs::write(dir.join("b.md"), "zero\n").unwrap();
@@ -459,7 +575,11 @@ fn a_writer_with_pauses_wakes_the_look_about_once_a_second() {
         let start = Instant::now();
         fs::write(dir.join("b.md"), "one\n").unwrap();
         assert!(watch.wait(WITHIN));
-        over("a single change shows at once", start.elapsed(), Duration::from_millis(400))
+        over(
+            "a single change shows at once",
+            start.elapsed(),
+            Duration::from_millis(400),
+        )
     });
 }
 
@@ -480,7 +600,10 @@ fn a_watcher_that_ends_in_the_gap_does_not_spin() {
         let start = Instant::now();
         assert!(watch.wait(WITHIN), "the change in the channel");
         let took = start.elapsed();
-        assert!(watch.on.is_none(), "the watcher is started again at the next follow");
+        assert!(
+            watch.on.is_none(),
+            "the watcher is started again at the next follow"
+        );
         over("no busy wait for the gap", took, Duration::from_millis(500))
     });
 }
@@ -490,7 +613,10 @@ fn linked(name: &str) -> (PathBuf, PathBuf) {
     let dir = folder(name);
     fs::create_dir_all(dir.join("real/notes")).unwrap();
     symlink(dir.join("real"), dir.join("link")).unwrap();
-    (dir.join("link/notes"), dir.join("real/notes").canonicalize().unwrap())
+    (
+        dir.join("link/notes"),
+        dir.join("real/notes").canonicalize().unwrap(),
+    )
 }
 
 // WRITE-16, FILES-101 (#214): the folder that the user gave through a link, told as gone by its real
@@ -506,9 +632,14 @@ fn an_event_by_the_real_path_of_a_linked_folder_is_of_the_folder() {
     assert!(watch.is_on(), "the linked folder is watched");
     let folders = [given.clone()];
     let gone = Event::new(EventKind::Remove(RemoveKind::Folder)).add_path(real.clone());
-    assert!(matches!(told_of(Ok(gone), &folders, &watch.given), Some(Told::Gone)), "the real path of the folder is the folder");
+    assert!(
+        matches!(told_of(Ok(gone), &folders, &watch.given), Some(Told::Gone)),
+        "the real path of the folder is the folder"
+    );
     let change = Event::new(EventKind::Create(CreateKind::File)).add_path(real.join("a.md"));
-    let Some(Told::Change { paths }) = told_of(Ok(change), &folders, &watch.given) else { panic!("a change of a file") };
+    let Some(Told::Change { paths }) = told_of(Ok(change), &folders, &watch.given) else {
+        panic!("a change of a file")
+    };
     assert_eq!(paths, vec![given.join("a.md")]);
 }
 
@@ -522,6 +653,9 @@ fn an_event_in_a_form_that_is_watched_keeps_its_form() {
     let mut watch = FolderWatch::default();
     watch.follow(&[given.clone(), real.clone()]);
     let change = Event::new(EventKind::Create(CreateKind::File)).add_path(real.join("a.md"));
-    let Some(Told::Change { paths }) = told_of(Ok(change), &[given, real.clone()], &watch.given) else { panic!("a change of a file") };
+    let Some(Told::Change { paths }) = told_of(Ok(change), &[given, real.clone()], &watch.given)
+    else {
+        panic!("a change of a file")
+    };
     assert_eq!(paths, vec![real.join("a.md")]);
 }

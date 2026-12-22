@@ -2,18 +2,18 @@
 //! search in the text, off the UI thread (FIND-36, FIND-39, FIND-57).
 use super::pages::{Kinds, Ordered, Pager};
 use super::{TextFiles, search};
-use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::find_grep::{Ask, DirAsk, Out};
-use crate::text::find_member::shown_of;
+use crate::core::shared::find_rules::FindRules;
+use crate::runtime::syntax_load;
+use crate::setup::config::layers;
 use crate::text::code_kinds::CodeKinds;
+use crate::text::find_member::shown_of;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
+use std::thread;
 use std::time::Duration;
 use tokio::sync::Notify;
-use crate::runtime::syntax_load;
-use crate::setup::config::layers;
-use std::thread;
 
 /// The search starts when the user stops typing for this long.
 const DEBOUNCE: Duration = Duration::from_millis(100);
@@ -63,7 +63,12 @@ impl Worker {
         let (seq, fill) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let (g, f) = (seq.clone(), fill.clone());
         thread::spawn(move || run(&rx, &tx, (&g, &f), (&wake, walk)));
-        Self { jobs, out, seq, fill }
+        Self {
+            jobs,
+            out,
+            seq,
+            fill,
+        }
     }
 
     /// Walk the roots again: the panel opens (FIND-39).
@@ -117,7 +122,12 @@ pub type Walk = fn(&[PathBuf]) -> Vec<PathBuf>;
 
 /// The rules of `[find]` of the layers of the settings, read again at each walk (FIND-57).
 fn find_rules(s: &Settings) -> FindRules {
-    FindRules::of(&layers::load_in(&s.locks, &s.config, &s.layers).cfg.find.unwrap_or_default())
+    FindRules::of(
+        &layers::load_in(&s.locks, &s.config, &s.layers)
+            .cfg
+            .find
+            .unwrap_or_default(),
+    )
 }
 
 /// What the worker keeps between its jobs: the files of the last walk and how the search reads
@@ -137,36 +147,87 @@ struct State {
 impl State {
     /// The walk of the roots with the rules of `[find]`; the rules, the files and the kinds go out
     /// as they come (FIND-39, FIND-52, FIND-57).
-    fn walk(&mut self, (roots, notes, plugins, open): Where, settings: Option<&Settings>, (out, wake, walk): (&mpsc::Sender<Out>, &Notify, Walk)) -> Result<(), mpsc::SendError<Out>> {
+    fn walk(
+        &mut self,
+        (roots, notes, plugins, open): Where,
+        settings: Option<&Settings>,
+        (out, wake, walk): (&mpsc::Sender<Out>, &Notify, Walk),
+    ) -> Result<(), mpsc::SendError<Out>> {
         let rules = settings.map(find_rules).unwrap_or_default();
         // The recent files wait for the rules, not for the walk (FIND-52).
-        out.send(Out::Rules { open, rules: Box::new(rules.clone()) })?;
+        out.send(Out::Rules {
+            open,
+            rules: Box::new(rules.clone()),
+        })?;
         wake.notify_one();
         let shown = |p: &Path| shown_of(&roots, p);
-        self.files = walk(&roots).into_iter().filter(|p| !rules.excluded(&shown(p))).collect::<Vec<_>>().into();
-        self.text.included = self.files.iter().filter(|p| rules.included(&shown(p))).cloned().collect();
+        self.files = walk(&roots)
+            .into_iter()
+            .filter(|p| !rules.excluded(&shown(p)))
+            .collect::<Vec<_>>()
+            .into();
+        self.text.included = self
+            .files
+            .iter()
+            .filter(|p| rules.included(&shown(p)))
+            .cloned()
+            .collect();
         let lower = self.files.iter().map(|p| shown(p).to_lowercase()).collect();
-        (self.roots, self.notes, self.rules, self.ordered, self.pager) = (roots, notes, rules, None, None);
+        (self.roots, self.notes, self.rules, self.ordered, self.pager) =
+            (roots, notes, rules, None, None);
         // The search by path does not wait for the syntaxes.
-        out.send(Out::Files { open, files: self.files.to_vec(), lower })?;
+        out.send(Out::Files {
+            open,
+            files: self.files.to_vec(),
+            lower,
+        })?;
         wake.notify_one();
         self.text.code = CodeKinds::known(&syntax_load::load_plugins(&plugins).0);
-        out.send(Out::Code { open, code: self.text.code.clone() })
+        out.send(Out::Code {
+            open,
+            code: self.text.code.clone(),
+        })
     }
 
     /// The first page of a new query of dir, or the next page of the query `seq`, from the place
     /// `from`; None for a query that is old or stopped (FIND-40, FIND-62, FIND-66, FIND-74).
-    fn page(&mut self, (seq, fill): (u64, Option<u64>), (from, view, want): (usize, usize, usize), stop: &(dyn Fn() -> bool + Sync)) -> Option<Out> {
+    fn page(
+        &mut self,
+        (seq, fill): (u64, Option<u64>),
+        (from, view, want): (usize, usize, usize),
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> Option<Out> {
         let roots = &self.roots;
-        let ordered = self.ordered.get_or_insert_with(|| Ordered::of(&self.files, |p| shown_of(roots, p)));
+        let ordered = self
+            .ordered
+            .get_or_insert_with(|| Ordered::of(&self.files, |p| shown_of(roots, p)));
         let pager = self.pager.as_ref().filter(|p| p.seq == seq)?;
-        let kinds = Kinds { files: &self.files, roots: &self.roots, rules: &self.rules, text: &self.text, notes: &self.notes };
+        let kinds = Kinds {
+            files: &self.files,
+            roots: &self.roots,
+            rules: &self.rules,
+            text: &self.text,
+            notes: &self.notes,
+        };
         let page = pager.next(ordered, &kinds, (from, view, want), stop)?;
-        Some(Out::Page { seq, fill, from, to: page.to, paths: page.paths, hits: page.hits, end: page.end })
+        Some(Out::Page {
+            seq,
+            fill,
+            from,
+            to: page.to,
+            paths: page.paths,
+            hits: page.hits,
+            end: page.end,
+        })
     }
 }
 
-fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, (seq, fill): (&AtomicU64, &AtomicU64), (wake, walk): (&Notify, Walk)) {
+fn run(
+    jobs: &mpsc::Receiver<Job>,
+    out: &mpsc::Sender<Out>,
+    (seq, fill): (&AtomicU64, &AtomicU64),
+    (wake, walk): (&Notify, Walk),
+) {
     let mut state = State::default();
     let mut pending: Option<(u64, Ask, Option<DirAsk>)> = None;
     loop {
@@ -194,7 +255,15 @@ fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, (seq, fill): (&Atomi
                     Some(o) => out.send(o),
                     None if left() => continue,
                     // A page of the query of now that the worker cannot serve is the end (FIND-76).
-                    None => out.send(Out::Page { seq: g, fill: Some(f), from, to: from, paths: Vec::new(), hits: Vec::new(), end: true }),
+                    None => out.send(Out::Page {
+                        seq: g,
+                        fill: Some(f),
+                        from,
+                        to: from,
+                        paths: Vec::new(),
+                        hits: Vec::new(),
+                        end: true,
+                    }),
                 }
             }
             Some(Job::Close) => {
@@ -202,13 +271,16 @@ fn run(jobs: &mpsc::Receiver<Job>, out: &mpsc::Sender<Out>, (seq, fill): (&Atomi
                 continue;
             }
             None => {
-                let Some((g, ask, dir)) = pending.take() else { continue };
+                let Some((g, ask, dir)) = pending.take() else {
+                    continue;
+                };
                 let found = match dir {
                     Some(dir) => {
                         state.pager = Some(Pager::new(g, ask));
                         state.page((g, None), (0, dir.view, dir.want), &old(g))
                     }
-                    None => search(&state.files, &ask, &state.text, &old(g)).map(|hits| Out::Hits { seq: g, hits }),
+                    None => search(&state.files, &ask, &state.text, &old(g))
+                        .map(|hits| Out::Hits { seq: g, hits }),
                 };
                 let Some(found) = found else { continue };
                 out.send(found)

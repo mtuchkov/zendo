@@ -4,24 +4,27 @@
 //! command answers with the message of its owner only, and `perform` wraps it once; a command of
 //! the root answers with the data of the message of the root, which only `perform` builds (COMP-6,
 //! ADR 0043).
-use std::path::{Path, PathBuf};
-use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
-use crate::core::{codenav, leaving, look};
-use crate::setup::{logs, state};
+use super::perform_docs::{chat_input, docs_group, jobs};
 use super::perform_files as files;
+use super::perform_settings::{link, rekey, set_config, syntax, tips};
 use super::perform_view as view;
 use super::{lsp_servers, perform_fonts};
-use super::perform_docs::{chat_input, docs_group, jobs};
-use super::perform_settings::{link, rekey, set_config, syntax, tips};
-use crate::procs;
-use crate::core::{agent, agent_log, app, background as core_background, codex_trust as core_codex_trust, copies as core_copies, fonts as core_fonts};
+use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd};
 use crate::core::shared::LogFailure;
-use crate::text::{clipboard, select, windows};
+use crate::core::{
+    agent, agent_log, app, background as core_background, codex_trust as core_codex_trust,
+    copies as core_copies, fonts as core_fonts,
+};
+use crate::core::{codenav, leaving, look};
+use crate::procs;
+use crate::setup::{logs, state};
 use crate::text::decor::Decor;
-use std::{fs, io, process};
-use std::fs::OpenOptions;
-use std::sync::{Arc, Mutex};
 use crate::text::zendo_dir;
+use crate::text::{clipboard, select, windows};
+use std::fs::OpenOptions;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::{fs, io, process};
 
 /// What the runtime knows from the start of zendo, and no command has to repeat.
 #[derive(Clone, Debug)]
@@ -51,7 +54,16 @@ pub struct Context {
 
 impl Context {
     pub fn new(root: PathBuf) -> Self {
-        Self { locks: root.join(".zendo").join("locks"), root, opener: clipboard::open_outside, copy_tools: SYSTEM_TOOLS, placed: Default::default(), decor: Default::default(), large: windows::BUDGET, global_ignore: true }
+        Self {
+            locks: root.join(".zendo").join("locks"),
+            root,
+            opener: clipboard::open_outside,
+            copy_tools: SYSTEM_TOOLS,
+            placed: Default::default(),
+            decor: Default::default(),
+            large: windows::BUDGET,
+            global_ignore: true,
+        }
     }
 
     /// The file that the path of a command names: the file that a new note got in place of the
@@ -73,23 +85,52 @@ impl Default for Context {
 pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
     match command {
         // The commands that change a file: of zendo itself, a document, the config.
-        Cmd::Write { file, text } => vec![Msg::Wrote { file, failure: failure(write_own(&context.root, file, &text.made())) }],
+        Cmd::Write { file, text } => vec![Msg::Wrote {
+            file,
+            failure: failure(write_own(&context.root, file, &text.made())),
+        }],
         Cmd::Docs(command) => wrap(docs_group(command, context), Msg::docs),
         Cmd::Safe(command) => {
             safe(command, context);
             Vec::new()
         }
-        Cmd::File(op) => vec![Msg::FileDone { result: file(context, &op), op }],
-        Cmd::SetConfig { config, layers, setting } => vec![Msg::ConfigSet { failure: set_config(context, &config, &layers, &setting), setting }],
-        Cmd::Rekey { ask, layers } => vec![Msg::Rekey(rekey(ask, layers.is_some(), &layers.unwrap_or_default(), context))],
+        Cmd::File(op) => vec![Msg::FileDone {
+            result: file(context, &op),
+            op,
+        }],
+        Cmd::SetConfig {
+            config,
+            layers,
+            setting,
+        } => vec![Msg::ConfigSet {
+            failure: set_config(context, &config, &layers, &setting),
+            setting,
+        }],
+        Cmd::Rekey { ask, layers } => vec![Msg::Rekey(rekey(
+            ask,
+            layers.is_some(),
+            &layers.unwrap_or_default(),
+            context,
+        ))],
         // The commands that read the disk or git.
-        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved { state: Box::new(state::load(&root)), logs: Box::new(logs::load(&root)) })],
-        Cmd::Read { why, source } => vec![Msg::WasRead { why, text: files::read_text(context, source) }],
-        Cmd::Highlight(highlight) => (0..view::highlight(context, *highlight)).map(|_| Msg::Highlighted).collect(),
+        Cmd::LoadState { root } => vec![Msg::StateLoaded(app::Saved {
+            state: Box::new(state::load(&root)),
+            logs: Box::new(logs::load(&root)),
+        })],
+        Cmd::Read { why, source } => vec![Msg::WasRead {
+            why,
+            text: files::read_text(context, source),
+        }],
+        Cmd::Highlight(highlight) => (0..view::highlight(context, *highlight))
+            .map(|_| Msg::Highlighted)
+            .collect(),
         Cmd::Tips { ask, layers } => vec![Msg::Tips(tips(ask, &layers, context))],
         Cmd::Syntax { ask, layers } => vec![Msg::Syntax(syntax(ask, &layers, context))],
         Cmd::Base(cmd) => vec![Msg::Base(super::tree_git_base::perform(cmd))],
-        Cmd::Codex(ask) => wrap(super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told), Msg::Codex),
+        Cmd::Codex(ask) => wrap(
+            super::perform_forks::codex(ask, &context.locks).map(core_codex_trust::Msg::Told),
+            Msg::Codex,
+        ),
         Cmd::LinkOpen(ask) => vec![Msg::LinkOpen(super::perform_link::link_open(ask, context))],
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
@@ -97,10 +138,17 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Sound(_) | Cmd::Copies(_) => Vec::new(),
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // panic ends zendo (FAIL-9).
-        Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        Cmd::Pointer(_) => {
+            unreachable!("handled before perform: the loop writes it to the terminal")
+        }
         Cmd::ReadClipboard { into } => {
             let (image, text, files) = read_clipboard(into);
-            vec![Msg::Clipboard { into, image, text, files }]
+            vec![Msg::Clipboard {
+                into,
+                image,
+                text,
+                files,
+            }]
         }
         Cmd::Leaving(ask) => wrap(leaving_group(ask, &context.root), Msg::leaving),
         Cmd::Agent(ask) => wrap(agent_group(ask, context), Msg::agent),
@@ -127,8 +175,14 @@ fn wrap<T>(answers: impl IntoIterator<Item = T>, into: fn(T) -> Msg) -> Vec<Msg>
 /// group.
 fn leaving_group(ask: leaving::Cmd, root: &Path) -> Vec<leaving::Msg> {
     match ask {
-        leaving::Cmd::Stop(ask) => background(root, ask).into_iter().map(leaving::Msg::from).collect(),
-        leaving::Cmd::Log(ask) => logged(root, ask).into_iter().map(leaving::Msg::from).collect(),
+        leaving::Cmd::Stop(ask) => background(root, ask)
+            .into_iter()
+            .map(leaving::Msg::from)
+            .collect(),
+        leaving::Cmd::Log(ask) => logged(root, ask)
+            .into_iter()
+            .map(leaving::Msg::from)
+            .collect(),
     }
 }
 
@@ -148,7 +202,9 @@ fn safe(command: SafeCmd, context: &Context) {
     match command {
         SafeCmd::NoteFollowed { asked } => context.placed.lock().unwrap().remove(&asked),
         SafeCmd::Record(_) => {}
-        SafeCmd::Sound(_) | SafeCmd::Look(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        SafeCmd::Sound(_) | SafeCmd::Look(_) => {
+            unreachable!("handled before perform: the loop writes it to the terminal")
+        }
         SafeCmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
     }
 }
@@ -157,12 +213,19 @@ fn safe(command: SafeCmd, context: &Context) {
 /// answer is the result of the message of the root (`FileDone`).
 fn file(context: &Context, op: &FileOp) -> Result<Option<String>, Refusal> {
     let real = files::in_place(context, op.clone());
-    let result = super::perform_backup::file_op_waits(&real).map_or_else(|| files::file_op(&context.locks, &real), Err);
+    let result = super::perform_backup::file_op_waits(&real)
+        .map_or_else(|| files::file_op(&context.locks, &real), Err);
     // The commands that wait in the queue still name the file as it was: they go to the
     // file under its new name until the core follows it (FILES-13), from the name that
     // the file left (B4B-190).
-    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) = (op, &real, &result) {
-        context.placed.lock().unwrap().moved(asked.clone(), old.clone(), target.clone());
+    if let (FileOp::Move { old: asked, .. }, FileOp::Move { old, target, .. }, Ok(_)) =
+        (op, &real, &result)
+    {
+        context
+            .placed
+            .lock()
+            .unwrap()
+            .moved(asked.clone(), old.clone(), target.clone());
     }
     result
 }
@@ -174,9 +237,14 @@ type Pasted = (Option<PathBuf>, Option<String>, Option<Vec<PathBuf>>);
 /// The clipboard of the system for a paste into `into`: an image for the chat first, else the
 /// text, and the files that the text of a paste into the chat names.
 fn read_clipboard(into: PasteInto) -> Pasted {
-    let image = (into == PasteInto::Chat).then(select::paste_image).flatten();
+    let image = (into == PasteInto::Chat)
+        .then(select::paste_image)
+        .flatten();
     let text = image.is_none().then(select::paste).flatten();
-    let files = text.as_deref().filter(|_| into == PasteInto::Chat).and_then(select::dropped_files);
+    let files = text
+        .as_deref()
+        .filter(|_| into == PasteInto::Chat)
+        .and_then(select::dropped_files);
     (image, text, files)
 }
 
@@ -217,10 +285,21 @@ fn write_own(root: &Path, file: Own, text: &str) -> io::Result<()> {
 fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Msg> {
     let core_background::Cmd::Stop { pgid, force, label } = ask;
     let sent = procs::stop(pgid, force);
-    let (sig, what) = (if force { "KILL" } else { "TERM" }, if sent { "sent" } else { "refused" });
-    let logged = log_line(root, &format!("zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}", process::id()));
+    let (sig, what) = (
+        if force { "KILL" } else { "TERM" },
+        if sent { "sent" } else { "refused" },
+    );
+    let logged = log_line(
+        root,
+        &format!(
+            "zendo: {what} SIG{sig} to the group {pgid} ({label}), zendo {}",
+            process::id()
+        ),
+    );
     let refused = (!sent).then_some(core_background::Msg::Refused { pgid, label });
-    let failed = logged.err().map(|error| core_background::Msg::LogFailed(log_failure(root, &error)));
+    let failed = logged
+        .err()
+        .map(|error| core_background::Msg::LogFailed(log_failure(root, &error)));
     refused.into_iter().chain(failed).collect()
 }
 
@@ -229,7 +308,10 @@ fn background(root: &Path, ask: core_background::Cmd) -> Vec<core_background::Ms
 fn log_line(root: &Path, line: &str) -> io::Result<()> {
     use std::io::Write;
     fs::create_dir_all(zendo_dir::dir(root))?;
-    let mut file = OpenOptions::new().create(true).append(true).open(agent_log(root))?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(agent_log(root))?;
     writeln!(file, "{line}")
 }
 
@@ -253,12 +335,17 @@ pub(super) const SYSTEM_TOOLS: &[clipboard::Tool] = &clipboard::COPY_TOOLS;
 /// answer; when no tool takes it, the failure of the copies names the tools: the copy went only
 /// to the clipboard of the terminal (COMMAND-8, FAIL-6, ADR 0043).
 pub(super) fn copied(text: &str, tools: &[(&str, &[&str])]) -> Option<core_copies::Msg> {
-    (!clipboard::copy_outside(text, tools)).then(|| core_copies::Msg::Failed { tools: tools.iter().map(|(tool, _)| tool.to_string()).collect() })
+    (!clipboard::copy_outside(text, tools)).then(|| core_copies::Msg::Failed {
+        tools: tools.iter().map(|(tool, _)| tool.to_string()).collect(),
+    })
 }
 
 /// The failure `error` of a line of the log of the agent of `root`, for its owner (COMMAND-8).
 fn log_failure(root: &Path, error: &io::Error) -> LogFailure {
-    LogFailure { file: agent_log(root), error: error.to_string() }
+    LogFailure {
+        file: agent_log(root),
+        error: error.to_string(),
+    }
 }
 
 #[cfg(test)]
