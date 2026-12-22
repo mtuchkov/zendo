@@ -499,11 +499,11 @@ async fn the_scan_of_a_large_tree_stays_within_its_gates() {
     best_of_three(test, || tree_run(test)).await;
 }
 
-// BUDGET-1: the reference of a step is its longest cycle on `main` rounded up to the
-// next whole millisecond, and its gate is the reference +20 %: a step whose longest cycle is above
-// its gate fails, a step at its gate passes, and a step with no reference fails. A step faster than
-// its reference by a whole millisecond or more asks for a lower reference and passes. The budget of
-// a cycle and of an `update` is information and fails no step.
+// AGENTS.md, Boyscout review (part III): the reference of a step is its longest cycle on `main`
+// rounded up to the next whole millisecond, and its gate is the reference +20 %: a step whose
+// longest cycle is above its gate fails, a step at its gate passes, and a step with no reference
+// fails. A step faster than its reference by a whole millisecond or more asks for a lower reference
+// and passes. The budget of a cycle and of an `update` (BUDGET-1) is information and fails no step.
 #[test]
 fn a_step_over_its_gate_fails_the_check() {
     let expand = bound("perf-tree", "tree_expand").expect("a reference of tree_expand");
@@ -561,8 +561,9 @@ fn a_step_over_its_gate_fails_the_check() {
     );
 }
 
-// BUDGET-1: each step keeps its best of up to three runs: the least longest cycle and the least
-// longest `update` of each step, from any run; a step of a later run only comes in.
+// AGENTS.md, Boyscout review (part III): each step keeps its best of up to three runs: the least
+// longest cycle and the least longest `update` of each step, from any run; a step of a later run
+// only comes in.
 #[test]
 fn each_step_keeps_its_best_of_the_runs() {
     let step = |name: &str, cycle: u64, update: u64| Numbers {
@@ -600,9 +601,9 @@ fn each_step_keeps_its_best_of_the_runs() {
     );
 }
 
-// BUDGET-1: `.githooks/perf-compare.sh` asks for exactly three runs with ZENDO_PERF_RUNS=3, so that
-// each step keeps its best of three; a value that is not 1, 2 or 3 asks for nothing, and the test
-// stops at the first run within its gates.
+// AGENTS.md, Boyscout review (part III): `.githooks/perf-compare.sh` asks for exactly three runs
+// with ZENDO_PERF_RUNS=3, so that each step keeps its best of three; a value that is not 1, 2 or 3
+// asks for nothing, and the test stops at the first run within its gates.
 #[test]
 fn the_runs_that_perf_compare_asks_for() {
     assert_eq!(
@@ -623,8 +624,8 @@ fn the_runs_that_perf_compare_asks_for() {
     );
 }
 
-// BUDGET-1: a test prints the reference table of its steps for `.githooks/perf-compare.sh`, which
-// tells a removed step from a step with no number.
+// AGENTS.md, Boyscout review (part III): a test prints the reference table of its steps for
+// `.githooks/perf-compare.sh`, which tells a removed step from a step with no number.
 #[test]
 fn a_test_lists_the_references_of_its_steps() {
     let tree: Vec<(&str, Bound)> = listed("perf-tree");
