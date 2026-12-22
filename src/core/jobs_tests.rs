@@ -317,7 +317,7 @@ fn only_the_end_of_the_session_of_the_job_gives_it_back() {
     assert!(j.has_no_job());
 }
 
-// WORK-9, WORK-11, COMP-4: the jobs tell whether they write the recap of a file, which its head
+// WORK-9, WORK-20, COMP-4: the jobs tell whether they write the recap of a file, which its head
 // shows: none with no job, nor during another job of the file (a review), which writes no recap;
 // the file of a recap job while it runs, and none after it went.
 #[test]

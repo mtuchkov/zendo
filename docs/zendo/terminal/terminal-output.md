@@ -6,7 +6,7 @@ parent: "terminal.md"
 prev: "terminal-buttons.md"
 next: "terminal-command-end.md"
 level: "the result of the last command of a terminal: how zendo finds it, and how the user puts it into the chat of an agent session"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-15, issue #238), to keep each document within two pages: rows TERM-34, TERM-35 and TERM-74 to TERM-77 moved unchanged to terminal-command-end.md. Revision 7 (2026-12-21, issue #216): TERM-78 added from the decision of the user of 2026-12-18 that the result of a command that zendo sends holds no echo of that command, also when its line wraps; it waits for the review of the user."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-15, issue #238), to keep each document within two pages: rows TERM-34, TERM-35 and TERM-74 to TERM-77 moved unchanged to terminal-command-end.md. Revision 7 (2026-12-21, issue #216): TERM-78 added from the decision of the user of 2026-12-18 that the result of a command that zendo sends holds no echo of that command, also when its line wraps; auto-approved for the final review of the user (2026-12-21); it covers a block of several lines too."
 ---
 
 # Terminal output
@@ -83,10 +83,18 @@ Tests that verify detailed requirements: `alt_o_again_goes_through_the_terminals
 `a_command_that_runs_gives_output_that_is_not_complete`, `no_result_puts_nothing`,
 `a_long_output_keeps_the_last_500_lines` in `tests/sessions_term/terminal_output.rs` (TERM-28 to
 TERM-33).
-`a_wrapped_command_leaves_no_tail_in_the_result` and `a_wrapped_command_over_three_rows_and_in_pieces`
-in `src/session/output_tests.rs` verify TERM-78; `an_output_equal_to_the_end_of_the_command_stays`
-and `a_progress_row_that_is_not_the_end_of_the_command_stays` verify its limit with TERM-27: output
-that only looks like the end of the command stays.
+`a_wrapped_command_leaves_no_tail_in_the_result`, `a_wrapped_command_over_three_rows_and_in_pieces`,
+`a_prompt_with_no_space_leaves_no_echo` and, for a block of several lines,
+`a_block_of_three_lines_with_bracketed_paste_leaves_no_echo`,
+`a_block_with_a_wrapped_line_with_bracketed_paste_leaves_no_echo`,
+`a_block_of_three_lines_in_zsh_leaves_no_empty_lines`, `a_joined_block_of_three_lines_leaves_no_echo`,
+`a_wrapped_joined_block_leaves_no_echo`, `a_block_after_a_prompt_with_no_space_leaves_no_echo`,
+`marks_without_c_leave_no_echo_of_a_block` and `a_c_mark_leaves_the_output_of_a_block_as_it_is` in
+`src/session/output_tests.rs` verify TERM-78; `an_output_equal_to_the_end_of_the_command_stays`,
+`an_output_equal_to_a_line_of_the_block_stays`, `the_empty_lines_of_a_joined_block_in_zsh_stay`,
+`a_progress_row_that_is_not_the_end_of_the_command_stays` and
+`a_progress_row_with_no_space_that_is_not_the_end_of_the_command_stays` verify its limit with
+TERM-27: output that only looks like the end or a line of the command stays.
 
 TERM-34, TERM-35 and TERM-74 to TERM-77, on the start of the shell and the end of a command, are in
 [The end of a command](terminal-command-end.md), with the history of these requirements.
@@ -96,6 +104,5 @@ TERM-34, TERM-35 and TERM-74 to TERM-77, on the start of the shell and the end o
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
 | One result is kept for each terminal. Is a history of more than one command necessary? | TERM-23 | User |
-| A block of several lines that zendo sends (`F5`) can keep its echo in the result: does TERM-78 cover such a block, or a command of one line only? | TERM-78 | User |
 
 Revision 5 retired TERM-36: PANES-17 covers its key.
