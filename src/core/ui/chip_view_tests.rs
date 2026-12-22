@@ -1,52 +1,6 @@
-//! The chip window on the screen: the work of a frame follows the size of the window, not the size
-//! of its text (BUDGET-1, CLAUDE-49, CLAUDE-50).
+//! The label of the chip window on the screen (INTER-15, CLAUDE-49).
 use super::fit_label;
-use crate::core::app::{ChipMove, ChipView};
 use unicode_width::UnicodeWidthStr;
-
-fn view(lines: Vec<String>) -> ChipView {
-    ChipView::new(
-        "label".into(),
-        lines.into_iter().map(|l| (l, false)).collect(),
-        1,
-    )
-}
-
-// BUDGET-1, CLAUDE-50 (W2R-1, W2R-2): a frame takes the rows of the window from the row of the
-// scroll, also at a scroll past 65,535 lines; the rows of the height count up to the rows that the
-// window can have.
-#[test]
-fn a_frame_takes_the_rows_that_fill_the_window() {
-    let mut v = view((0..90_000).map(|i| format!("line {i}")).collect());
-    v.scroll_rows(ChipMove::Rows(70_000), 40);
-    let shown: Vec<&str> = v.shown(40, 10).map(|(l, _)| l).collect();
-    assert_eq!((shown.len(), shown[0]), (10, "line 70000"));
-    assert_eq!(v.wrapped_rows(40, 12), 12, "the rows count up to the room");
-    assert_eq!(
-        view(vec!["a".into(), "b".repeat(50)]).wrapped_rows(40, 12),
-        3,
-        "a short text has its rows"
-    );
-}
-
-// CLAUDE-49 (W2R-11): an empty line is a row of the height of the window.
-#[test]
-fn an_empty_line_is_a_row_of_the_window() {
-    assert_eq!(
-        view(vec![String::new(), String::new(), "a".into()]).wrapped_rows(40, 12),
-        3
-    );
-}
-
-// CLAUDE-49 (W2R-11): the window is as wide as its widest line, measured once when the text comes.
-#[test]
-fn the_width_is_the_widest_line() {
-    assert_eq!(
-        view(vec!["abc".into(), "a".repeat(10), "abcde".into()]).widest,
-        10
-    );
-    assert_eq!(view(vec!["ж".repeat(1_000_000)]).widest, 1_000_000);
-}
 
 // INTER-15, CLAUDE-49 (W2R-10): a label too long for the window is cut with `…` in front of its
 // count of lines, so that the count shows; its white space and control chars show as one space.

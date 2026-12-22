@@ -138,7 +138,7 @@ pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
 pub use cmd::{Cmd, Own, PasteInto, SafeCmd, Setting, Why};
 pub use commands::Commands;
 pub(crate) use composer::at;
-pub use composer::chip_view::{ChipMove, ChipView, context_lines};
+pub use composer::chip_view::ChipMove;
 pub use composer::chips;
 pub use jobs::{AUTO_PER_HOUR, AUTO_REST, IDLE, RecapJob};
 pub use msg::Msg;

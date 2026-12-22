@@ -1,8 +1,8 @@
 //! The views of the chat input of each slot (VIEW-1, COMP-1): what the screen draws, as plain
-//! data of `shared::input_view`, which the parents of the chat input pass on. Each view copies only the rows that show, a few short texts each frame: the box of the
-//! input, the page of the suggestions under it, and the rows of the chip window. The screen keeps
-//! the theme and the styles of the chips, which the transcript shares; a draw here would take them
-//! into the component.
+//! data of `shared::input_view`, which the parents of the chat input pass on. Each view copies only
+//! the rows that show, a few short texts each frame: the box of the input, the page of the
+//! suggestions under it, and the rows of the chip window. The screen keeps the theme and the styles
+//! of the chips, which the transcript shares; a draw here would take them into the component.
 use super::{AT_ROWS, ChatPane, Composer};
 use crate::core::shared::agent::Command;
 use crate::core::shared::input_view::{ChipHead, InputView, Picks};
