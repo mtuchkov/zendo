@@ -611,28 +611,34 @@ async fn the_loop_keeps_one_deadline_for_one_quit() {
         let mut executor = Executor::start_with(disk, Context::default(), results);
         let mut app = tests::app();
         let mut deadline = None;
-        let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
         let limit = Duration::from_millis(400);
-        assert_eq!(leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await, None, "no quit");
+        assert_eq!(leaving_once(&mut app, &mut executor, &mut answers, (&mut deadline, limit), false).await, None, "no quit");
         quit(&mut app, &executor);
         let asked = Instant::now();
-        let first = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| false), |_: &mut App, _: &Executor| {}).await;
+        let first = leaving_once(&mut app, &mut executor, &mut answers, (&mut deadline, limit), false).await;
         assert_eq!(first, Some(Exit::Stays), "the steps of the quit wait");
         assert!(deadline.is_some_and(|at| at >= asked + limit), "the first call sets the deadline of the quit: {deadline:?}");
         // 300 ms of the limit went by: the deadline of the first call is 100 ms away.
         deadline = deadline.and_then(|at| at.checked_sub(Duration::from_millis(300)));
         write_of(&mut app, &executor, "loop.md", "never\n");
         let start = Instant::now();
-        let second = leaving(&mut app, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await;
+        let second = leaving_once(&mut app, &mut executor, &mut answers, (&mut deadline, limit), true).await;
         assert!(matches!(second, Some(Exit::Ends(_))), "{second:?}");
         let took = start.elapsed();
         // A model with no quit asked.
         let mut calm = tests::app();
-        assert_eq!(leaving(&mut calm, &mut executor, &mut answers, (&mut deadline, limit), (step, |_: &mut App, _: &Executor| true), |_: &mut App, _: &Executor| {}).await, None);
+        assert_eq!(leaving_once(&mut calm, &mut executor, &mut answers, (&mut deadline, limit), true).await, None);
         assert_eq!(deadline, None, "a call with no quit clears the deadline");
         over("the deadline of the first call holds", took, Duration::from_millis(300))
     })
     .await;
+}
+
+/// One call of the exit as the loop makes it after a step, with the deadline and the limit of the
+/// quit; the steps of the quit let the program end when `settles`.
+async fn leaving_once(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>, (deadline, limit): (&mut Option<Instant>, Duration), settles: bool) -> Option<Exit> {
+    let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
+    leaving(app, executor, answers, (deadline, limit), (step, |_: &mut App, _: &Executor| settles), |_: &mut App, _: &Executor| {}).await
 }
 
 #[tokio::test]

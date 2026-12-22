@@ -25,11 +25,11 @@ use crate::core::shared::tree::{Scan, Scanned, Want};
 use crate::docs::tree::{named_of, notes_folders, notes_of};
 use std::{env, mem};
 #[cfg(test)]
-use crate::testing::waits;
+pub(crate) use super::tree_watch_hooks::{hold, rounds};
 #[cfg(test)]
-use crate::testing::waits::Signal;
+pub(super) use super::tree_watch_hooks::held;
 #[cfg(test)]
-use std::sync::{Arc, Mutex};
+use super::tree_watch_hooks::round;
 
 /// A full walk comes at least this often while the watch works (FILES-103).
 pub(super) const FULL: Duration = Duration::from_secs(60);
@@ -222,79 +222,6 @@ impl Known {
         let dirs = self.walk.as_ref().map(|w| w.dirs(&self.walked)).unwrap_or_default();
         let named_files = named_of(&self.scan);
         Scanned { scan: self.scan.clone(), files: self.walked.files.clone(), dirs, notes_files: self.notes_files.clone(), named_files, changes: None, made: Default::default(), against: None }
-    }
-}
-
-/// The rounds of the sources of the tree so far, by their roots: a test counts the steps of its
-/// source.
-#[cfg(test)]
-static ROUNDS: Mutex<Vec<(PathBuf, usize)>> = Mutex::new(Vec::new());
-
-/// A source of the tree of `root` begins a round.
-#[cfg(test)]
-fn round(root: &Path) {
-    let mut rounds = ROUNDS.lock().unwrap();
-    match rounds.iter_mut().find(|(known, _)| known == root) {
-        Some((_, count)) => *count += 1,
-        None => rounds.push((root.to_path_buf(), 1)),
-    }
-}
-
-/// The rounds that the source of the tree of `root` began so far.
-#[cfg(test)]
-pub(crate) fn rounds(root: &Path) -> usize {
-    ROUNDS.lock().unwrap().iter().find(|(known, _)| known == root).map_or(0, |(_, count)| *count)
-}
-
-/// The gates of the scans of the tree that tests hold, by their roots.
-#[cfg(test)]
-type Gate = Arc<Signal>;
-#[cfg(test)]
-static HOLDS: Mutex<Vec<(PathBuf, Gate)>> = Mutex::new(Vec::new());
-
-/// The hold of a test on the scans of the tree of a root, of the source and of the command: they
-/// wait until it opens, and the answer of a scan comes at a point that the test knows. It opens
-/// and ends when it goes, also when the test fails before it opens it.
-#[cfg(test)]
-pub(crate) struct Hold {
-    root: PathBuf,
-    gate: Gate,
-}
-
-#[cfg(test)]
-impl Hold {
-    /// The scans of the root go on.
-    pub(crate) fn open(&self) {
-        self.gate.set();
-    }
-}
-
-#[cfg(test)]
-impl Drop for Hold {
-    fn drop(&mut self) {
-        self.gate.set();
-        let mut holds = HOLDS.lock().unwrap();
-        holds.retain(|(known, gate)| *known != self.root || !Arc::ptr_eq(gate, &self.gate));
-    }
-}
-
-/// Holds each scan of the tree of `root` until the hold opens or goes.
-#[cfg(test)]
-pub(crate) fn hold(root: &Path) -> Hold {
-    let gate = Gate::default();
-    let mut holds = HOLDS.lock().unwrap();
-    holds.retain(|(known, _)| known != root);
-    holds.push((root.to_path_buf(), Gate::clone(&gate)));
-    Hold { root: root.to_path_buf(), gate }
-}
-
-/// The scan `scan` waits while a test holds the scans of its root, at most twice `WITHIN`, so that
-/// a test that never opens its gate ends, and fails.
-#[cfg(test)]
-pub(super) fn held(scan: &Scan) {
-    let gate = HOLDS.lock().unwrap().iter().find(|(known, _)| *known == scan.root).map(|(_, gate)| Gate::clone(gate));
-    if let Some(gate) = gate {
-        let _ = gate.set_within(waits::WITHIN * 2);
     }
 }
 

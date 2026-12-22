@@ -77,10 +77,12 @@ pub(super) async fn run_on<B: Backend<Error: 'static> + Send + 'static>((term, o
     loop {
         if mem::take(&mut dirty) {
             let why = if mem::take(&mut animates) { Redraw::Frame } else { Redraw::Messages };
-            exit::way_out(draw(&mut screen, app, &executor, why), app, &mut executor, &mut results, &mut start.given_up)?;
+            let drawn = draw(&mut screen, app, &executor, why);
+            exit::way_out(drawn, app, &mut executor, &mut results, &mut start.given_up)?;
             frame_at = wake::frame_wait(app).map(|wait| time::Instant::now() + wait);
         }
-        if leaves(&mut screen, app, &mut executor, &mut results, (&mut start.given_up, &mut exit_deadline)).await {
+        let quit = (&mut start.given_up, &mut exit_deadline);
+        if leaves(&mut screen, app, &mut executor, &mut results, quit).await {
             return Ok(());
         }
         if dirty {

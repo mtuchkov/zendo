@@ -6,18 +6,15 @@ use std::path::{Path, PathBuf};
 use super::perform::Context;
 use super::write_locked::{Over, under_lock};
 use crate::core::app::{BaseHash, FileOp, Refusal};
-use crate::docs::{delta, disk, notes};
+use crate::docs::{disk, notes};
 use crate::atomic;
 use crate::core::shared::note::Note;
 use crate::atomic::Locked;
-use crate::core::{app, find, library, shared, work as core_work, writes};
+use crate::core::{app, find, library, shared, writes};
 use crate::core::shared::Visible;
-use crate::core::work::Diffed;
-use crate::text::{code, decor, markdown};
-use crate::text::decor::{Diff, DiffAsk};
+use crate::text::{code, markdown};
 use std::{fs, io};
 use std::cmp::Reverse;
-use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::string::FromUtf8Error;
 
@@ -176,50 +173,6 @@ pub(super) fn find_preview(context: &Context, ticket: app::Ticket, path: &Path, 
     find::News::Preview { ticket, note: note.map(Box::new), kept }
 }
 
-/// The highlight of the code of a window into the cache of the view, away from the loop (DOC-3,
-/// ASYNC-4): the parse of a run, or the asks of a frame, whose parses start and run here, one after
-/// the other, as the executor starts them (the driver of the tests). A message asks for a draw when
-/// the cache got something new: the answer is the number of runs that filled it with something
-/// new, one message of the root (`Highlighted`) each, which `perform` builds.
-pub(super) fn highlight(context: &Context, highlight: decor::Highlight) -> usize {
-    use crate::text::decor::{Filled, Highlight, run};
-    let runs = match highlight {
-        Highlight::Run(id, ask) => vec![(id, ask)],
-        asks => context.decor.lock().unwrap().begin(&asks),
-    };
-    runs.into_iter().map(|(id, ask)| run(&context.decor, id, ask)).filter(|filled| *filled == Filled::New).count()
-}
-
-/// The diff of the delta pane into the cache of the view, away from the loop (ASYNC-4, VIEW-4): the
-/// message tells the model its rows and the diffs that the cache keeps, and asks for a draw
-/// (VIEW-7). A diff that the cache has comes again with no work.
-fn diff(context: &Context, ask: DiffAsk) -> core_work::News {
-    use crate::core::work::News;
-    let lock = || context.decor.lock().unwrap();
-    let diffed = |rows| Diffed { key: ask.key, path: ask.path.clone(), rows };
-    if let Some((rows, kept)) = lock().reuse_diff(ask.key) {
-        return News::Diffed(Box::new(diffed(rows)), kept);
-    }
-    let d = delta::compute(&ask.old, &ask.new, 2);
-    let rows = (!d.is_empty()).then(|| delta::rows(&d, ask.width));
-    let answer = diffed(rows.as_ref().map(Vec::len));
-    let kept = lock().keep_diff(ask.key, Diff { label: ask.label, added: d.added, removed: d.removed, rows });
-    News::Diffed(Box::new(answer), kept)
-}
-
-/// A command of the work, done: the diff of the delta pane, the text of the changes of the note
-/// for the chat (WORK-8), or the text of a base of the delta with what the base was (WORK-15,
-/// WORK-17). The answer is the news of the work, which `perform` gives to the docs group (COMP-6).
-pub(super) fn work(context: &Context, command: core_work::Cmd) -> core_work::News {
-    use crate::core::work::{Cmd, News};
-    match command {
-        Cmd::Diff(ask) => diff(context, *ask),
-        Cmd::DeltaText(ask) => News::Told { diff: delta::unified(&ask.old, &ask.new, &ask.rel), label: ask.label },
-        Cmd::Read { rel, ticket, root, rev: Some(rev) } => News::Read { read: Box::new(super::tree_git_read::at_base(&root, &rel, &rev)), rel, ticket },
-        Cmd::Read { rel, ticket, root, rev: None } => News::Read { read: Box::new(super::tree_git_read::at_head(&root, &rel)), rel, ticket },
-    }
-}
-
 /// The notes of `dir` and the files `extra` that can be read, the newest first; the files of
 /// `extra` that are there no more, not the ones that the load may not look at (S76-22); and the files that a second zendo writes now, whose text the
 /// core keeps (S71-23). A folder that cannot be read gives its reason, not an empty list (FAIL-1).
@@ -241,59 +194,6 @@ pub(super) fn load_notes(locks: &Path, dir: &Path, (extra, open): (&[PathBuf], O
 
 /// The notes of a load, the files that are gone, and the files whose read was busy.
 pub(super) type Loaded = (Vec<Note>, Vec<PathBuf>, Vec<PathBuf>);
-
-/// The steps from the names of the core to the names of the files, each with its number and the
-/// name that the core asked it under: a step is for the commands that named its name before it, so
-/// a name follows on only to a later step (S76-32). A step is under the name that the file left,
-/// so that a name that an earlier step took there goes on from it (B4B-190).
-#[derive(Debug, Default)]
-pub(super) struct Placed {
-    steps: HashMap<PathBuf, (u64, PathBuf, PathBuf)>,
-    made: u64,
-}
-
-impl Placed {
-    /// The file of `from` is `to` now.
-    pub(super) fn insert(&mut self, from: PathBuf, to: PathBuf) {
-        self.moved(from.clone(), from, to);
-    }
-
-    /// The file that the core asked to move as `asked` left the name `from` for `to`.
-    pub(super) fn moved(&mut self, asked: PathBuf, from: PathBuf, to: PathBuf) {
-        self.made += 1;
-        self.steps.insert(from, (self.made, to, asked));
-    }
-
-    /// The core follows the file of `from`: its step goes, under the name that the file left or the
-    /// name that the core asked under.
-    pub(super) fn remove(&mut self, from: &Path) {
-        self.steps.retain(|left, (_, _, asked)| left != from && asked != from);
-    }
-
-    /// Where `path` is: its step, and each later step from there on, also the move of a folder
-    /// that holds it (B4B-171). A step from another file into the name is later than the steps of
-    /// that name, so it does not lead on to them.
-    pub(super) fn real(&self, path: PathBuf) -> PathBuf {
-        self.follow(path, true)
-    }
-
-    /// Where a name that the core gives a file that is not there yet is: inside the new name of
-    /// each folder of it that moved, but not where a file of the same name went (B4B-190).
-    pub(super) fn inside(&self, path: PathBuf) -> PathBuf {
-        self.follow(path, false)
-    }
-
-    /// `path` through the steps of its folders, and with `whole` the steps of itself too.
-    fn follow(&self, mut path: PathBuf, whole: bool) -> PathBuf {
-        let mut after = 0;
-        let holds = |from: &Path, path: &Path| path.starts_with(from) && (whole || from != path);
-        while let Some((from, (made, to, _))) = self.steps.iter().filter(|(from, (made, ..))| *made > after && holds(from, &path)).min_by_key(|(_, (made, ..))| *made) {
-            let rest = path.strip_prefix(from).unwrap_or(Path::new("")).to_path_buf();
-            (path, after) = (if rest.as_os_str().is_empty() { to.clone() } else { to.join(rest) }, *made);
-        }
-        path
-    }
-}
 
 /// The text of a read, for the message of the root (`WasRead`); none when there is no such file or
 /// commit.

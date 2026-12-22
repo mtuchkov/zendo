@@ -76,7 +76,7 @@ pub(super) fn reconcile(context: &Context, r: Cmd) -> News {
             api,
             ticket,
             prompt,
-        } => return super::perform::explained(&api, ticket, &prompt),
+        } => return super::perform_settings::explained(&api, ticket, &prompt),
     };
     News::Found {
         path,

@@ -7,16 +7,17 @@
 //! through a sink of that owner (ADR 0043).
 use crate::core::shared::disk::{Look, Seen};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::sink::Sink;
 use crate::core::app::{BoardWatch, Msg, Sub};
 use crate::core::shared::tree::{Scan, Scanned};
-use crate::procs;
 use crate::core::{background, board_link, library, status, syntax_ask, tree};
-use std::{process, thread};
+pub use super::sources_polled::{BoardEye, scan};
+use super::sources_polled::{watch_board, watch_procs};
+use std::thread;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 #[cfg(test)]
@@ -26,7 +27,7 @@ use crate::testing::waits::{self, Signal};
 pub(super) type Watched<T> = Arc<Mutex<Option<T>>>;
 
 /// A source looks this often at what it watches.
-const EVERY: Duration = Duration::from_secs(1);
+pub(super) const EVERY: Duration = Duration::from_secs(1);
 
 /// The service that has the screens of the terminals: a source of a screen starts and stops
 /// there.
@@ -45,7 +46,7 @@ impl PtySubs {
     /// Start the source of each new subscription, stop the one of each subscription that is
     /// gone, and do not touch the others (SUB-2, SUB-4).
     pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
-        let now: BTreeSet<usize> = wanted.iter().filter_map(|sub| if let Sub::Pty(n) = sub { Some(*n) } else { None }).collect();
+        let now: BTreeSet<usize> = wanted.iter().filter_map(|sub| match sub { Sub::Pty(n) => Some(*n), _ => None }).collect();
         self.on.difference(&now).for_each(|n| ptys.stop(*n));
         now.difference(&self.on).for_each(|n| ptys.start(*n));
         self.on = now;
@@ -147,16 +148,16 @@ impl Sources {
     /// Start, keep or stop each source for the subscriptions `wanted`; `ptys` has the screens.
     pub fn sync(&mut self, wanted: &[Sub], ptys: &mut dyn Ptys) {
         self.ptys.sync(wanted, ptys);
-        let look = wanted.iter().find_map(|sub| if let Sub::Disk(look) = sub { Some(look.clone()) } else { None });
-        let groups = wanted.iter().find_map(|sub| if let Sub::Procs(groups) = sub { Some(groups.clone()) } else { None });
+        let look = wanted.iter().find_map(|sub| match sub { Sub::Disk(look) => Some(look.clone()), _ => None });
+        let groups = wanted.iter().find_map(|sub| match sub { Sub::Procs(groups) => Some(groups.clone()), _ => None });
         let (told, does, every, sinks) = (Arc::clone(&self.told), self.look, self.disk_every, &self.sinks);
         follow(&mut self.disk, look, &(sinks.seen.clone(), sinks.status.clone()), move |look, sinks| watch_disk(look, sinks, (&told, does), every));
-        let board = wanted.iter().find_map(|sub| if let Sub::Board(watch) = sub { Some(watch.clone()) } else { None });
+        let board = wanted.iter().find_map(|sub| match sub { Sub::Board(watch) => Some(watch.clone()), _ => None });
         follow(&mut self.procs, groups, &sinks.procs, watch_procs);
         follow(&mut self.board, board, &sinks.board, watch_board);
-        let syntaxes = wanted.iter().find_map(|sub| if let Sub::Syntaxes(dir) = sub { Some(dir.clone()) } else { None });
+        let syntaxes = wanted.iter().find_map(|sub| match sub { Sub::Syntaxes(dir) => Some(dir.clone()), _ => None });
         follow(&mut self.syntaxes, syntaxes, &sinks.syntaxes, super::syntax_watch::watch_syntaxes);
-        let tree = wanted.iter().find_map(|sub| if let Sub::Tree(scan) = sub { Some(scan.clone()) } else { None });
+        let tree = wanted.iter().find_map(|sub| match sub { Sub::Tree(scan) => Some(scan.clone()), _ => None });
         let (told, every, backend) = (Arc::clone(&self.told_tree), self.tree_every, self.tree_backend);
         follow(&mut self.tree, tree, &sinks.tree, move |scan, sinks| super::tree_watch::watch_tree(every, scan, sinks, &told, backend));
     }
@@ -289,64 +290,6 @@ pub(super) fn tell_found<T>(told: &ToldTree, sink: &Sink<tree::News>, always: bo
         sink.send(tree::News::Scanned(Box::new(found.with_made())));
     }
     more
-}
-
-/// The process tree: a scan each second (ADR 0009, ADR 0016, ADR 0023). A process that started
-/// a moment ago has no child yet: the first scan comes after the wait, so that the label of a
-/// new shell is the command that it runs (BG-1).
-fn watch_procs(groups: Watched<Vec<u32>>, sink: Sink<background::Msg>) {
-    loop {
-        thread::sleep(EVERY);
-        let Some(groups) = watched(&groups).filter(|_| !sink.is_closed()) else { return };
-        sink.send(scan(&groups));
-    }
-}
-
-/// The board: a look at the journal and at the processes of the posts four times a second.
-fn watch_board(watch: Watched<BoardWatch>, sink: Sink<board_link::Msg>) {
-    let mut eye = BoardEye::default();
-    loop {
-        thread::sleep(Duration::from_millis(250));
-        let Some(watch) = watched(&watch).filter(|_| !sink.is_closed()) else { return };
-        if let Some(msg) = eye.look(&watch) {
-            sink.send(msg);
-        }
-    }
-}
-
-/// What the source of the board saw last: the journal file with its size, and the posts whose
-/// process runs; and the time of its last heartbeat.
-#[derive(Default)]
-pub struct BoardEye {
-    seen: Option<((u64, u64), Vec<String>)>,
-    beat: Option<Instant>,
-}
-
-impl BoardEye {
-    /// One look: the heartbeat of this zendo each second (BOARD-22), and a message of the board
-    /// link when the journal or the processes of the posts are different from the last look
-    /// (BOARD-30).
-    pub fn look(&mut self, watch: &BoardWatch) -> Option<board_link::Msg> {
-        use crate::board::{Beat, Journal, now_ms, proc_alive};
-        let journal = Journal::at(&watch.dir);
-        if self.beat.is_none_or(|at| at.elapsed() >= EVERY) {
-            self.beat = Some(Instant::now());
-            let _ = journal.beat(&Beat { pid: process::id(), repo: watch.repo.clone(), at: now_ms(), sessions: watch.sessions.clone() });
-        }
-        let alive: Vec<String> = watch.posts.iter().filter(|(_, pid, start)| proc_alive(*pid, *start)).map(|(id, ..)| id.clone()).collect();
-        let now = (journal.stamp(), alive.clone());
-        (self.seen.as_ref() != Some(&now)).then(|| {
-            self.seen = Some(now);
-            board_link::Msg::Stirred(alive)
-        })
-    }
-}
-
-/// One scan of the process tree, with the groups of `groups` that are still there, as the
-/// message of the background processes.
-pub fn scan(groups: &[u32]) -> background::Msg {
-    let exist = groups.iter().copied().filter(|pgid| procs::group_exists(*pgid)).collect();
-    background::Msg::Procs { me: process::id(), procs: procs::list(), exist }
 }
 
 #[cfg(test)]

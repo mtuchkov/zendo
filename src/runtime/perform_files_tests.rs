@@ -235,7 +235,7 @@ fn an_open_note_past_the_budget_shows_plain_rows() {
 // its message, which the arm of `perform` builds: the text of the read, and the number of runs
 // that filled the cache with something new.
 const _: fn(&super::Context, Source) -> Option<String> = super::read_text;
-const _: fn(&super::Context, Highlight) -> usize = super::highlight;
+const _: fn(&super::Context, Highlight) -> usize = super::super::perform_view::highlight;
 
 // FAIL-9 (ADR 0044): while zendo ends by a panic, the delete, the move, the new file and the new
 // folder of the tree change nothing: each answers the error of the stop.

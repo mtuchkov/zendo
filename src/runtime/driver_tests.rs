@@ -289,22 +289,11 @@ fn move_waits(d: &mut Driver, old: &Path, target: &Path) {
 /// A request of the driver with no key, by its name.
 type Request<'a> = (&'a str, Box<dyn Fn(&mut Driver) + 'a>);
 
-// CORE-3, COMP-5 (decision D3 of #188): each request of the driver with no key comes to the core
-// as a message of the child that owns the work, which passes it up to the root: only a message
-// marks that the next draw sends `Frame` first, and the root does the work. `asks_now` gives its
-// commands back, and the commands of a move wait, so they show the time of the message instead.
-#[test]
-fn the_requests_of_the_driver_come_as_messages() {
-    let root = test_folder::temp("zendo-driver-requests");
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join("docs/notes")).unwrap();
-    fs::write(root.join("docs/notes/a.md"), "# A\n").unwrap();
-    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), offline: true, user_config: root.join("zendo-config.toml"), ..Default::default() };
-    let mut d = Driver::new(config).unwrap();
-    let note = root.join("docs/notes/a.md");
-    let requests: Vec<Request<'_>> = vec![
-        ("open_file", Box::new(|d| d.open_file(note.clone()))),
-        ("open_in_tab", Box::new(|d| d.open_in_tab(note.clone(), Some(1)))),
+/// The requests of the driver with no key whose commands the driver does, on the note `note`.
+fn requests(note: &Path) -> Vec<Request<'_>> {
+    vec![
+        ("open_file", Box::new(|d| d.open_file(note.to_path_buf()))),
+        ("open_in_tab", Box::new(|d| d.open_in_tab(note.to_path_buf(), Some(1)))),
         ("save", Box::new(Driver::save)),
         ("reload", Box::new(Driver::reload)),
         ("scan_tree", Box::new(Driver::scan_tree)),
@@ -322,8 +311,18 @@ fn the_requests_of_the_driver_come_as_messages() {
             let _ = d.settle_quit();
         })),
         ("quit", Box::new(Driver::quit)),
-    ];
-    for (name, request) in &requests {
+    ]
+}
+
+// CORE-3, COMP-5 (decision D3 of #188): each request of the driver with no key comes to the core
+// as a message of the child that owns the work, which passes it up to the root: only a message
+// marks that the next draw sends `Frame` first, and the root does the work. `asks_now` gives its
+// commands back, and the commands of a move wait, so they show the time of the message instead.
+#[test]
+fn the_requests_of_the_driver_come_as_messages() {
+    let (root, mut d) = on_notes("zendo-driver-requests", &[("a.md", "# A\n")]);
+    let note = root.join("docs/notes/a.md");
+    for (name, request) in &requests(&note) {
         d.sent = false;
         request(&mut d);
         assert!(d.sent, "{name} came as a message");

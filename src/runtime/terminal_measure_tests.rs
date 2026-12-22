@@ -324,20 +324,14 @@ async fn measure_large_document() {
     let (root, file) = (own.root.clone(), own.file.clone());
     let data = root.join("telemetry-data");
     DATA.set(data.clone()).unwrap();
-    let user_config = root.join("zendo-config.toml");
-    let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
-    let locks = Context::new(root.clone()).locks;
-    let user = layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
-    syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
-    let (mut app, first) = new::init(config, &config::settings_of(&user, &locks), runtime::machine(), clock::now(), runtime::app_identity(), false);
-    let sized = step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
+    let (mut app, first) = started(&root);
     let rss_before = rss_mb();
     let (t0, t0_utc) = (Instant::now(), chrono::Utc::now());
     let path = file.clone();
     let open = PlainMsg::Library(LibraryPlain::Request(FileRequest::OpenFile(path)));
     let opened = [Msg::docs(open), Msg::Mouse(pointer::Msg::Focus(Focus::Note))];
     let opened: Vec<_> = opened.into_iter().flat_map(|msg| step::update(&mut app, msg, clock::now())).collect();
-    let mut start = Start { first: first.into_iter().chain(sized).chain(opened).collect(), ..Start::default() };
+    let mut start = Start { first: first.into_iter().chain(opened).collect(), ..Start::default() };
     let frames = Frames::default();
     let (keys_tx, mut keys) = mpsc::unbounded_channel();
     let (watched, script_file) = (frames.clone(), file.clone());
@@ -357,6 +351,19 @@ async fn measure_large_document() {
     seen.put("phases", phases);
     println!("MEASURE {}", serde_json::Value::Object(seen.report));
     drop(own);
+}
+
+/// The app of the measurement on its copy at `root`, started as the program starts it, at the size
+/// of the test terminal: the app and the commands that its start asks for.
+fn started(root: &Path) -> (App, Vec<app::Cmd>) {
+    let user_config = root.join("zendo-config.toml");
+    let config = app::Config { root: root.to_path_buf(), notes_dir: root.join("docs/notes"), agent: "/bin/false".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config, programs: Default::default() };
+    let locks = Context::new(root.to_path_buf()).locks;
+    let user = layers::load_in(&locks, &config.user_config, &Default::default()).cfg;
+    syntax_load::init(user.highlight.as_ref(), &config.user_config.with_file_name("syntaxes"));
+    let (mut app, first) = new::init(config, &config::settings_of(&user, &locks), runtime::machine(), clock::now(), runtime::app_identity(), false);
+    let sized = step::update(&mut app, Msg::Resize { width: WIDTH, height: HEIGHT }, clock::now());
+    (app, first.into_iter().chain(sized).collect())
 }
 
 // A6W-181, TEST rules of AGENTS.md: the measurement works in a folder of its own: the folder of

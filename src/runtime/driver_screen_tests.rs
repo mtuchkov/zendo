@@ -29,13 +29,6 @@ fn the_view_calls_no_renderer() {
     let config = app::Config { root: root.clone(), notes_dir: root.join("docs/notes"), agent: "true".into(), agent_env: Default::default(), offline: true, notes_repo: None, notes_off: None, user_config: root.join("zendo-config.toml"), programs: Default::default() };
     let mut a = Driver::new(config).unwrap();
     a.send(app::Msg::Resize { width: 100, height: 40 });
-    let drawn = |a: &Driver, what: &str| {
-        let before = markdown::renders();
-        let mut term = ratatui::Terminal::new(TestBackend::new(100, 40)).unwrap();
-        term.draw(|f| drop(fit::draw(a, f, clock::now(), &a.decor().lock().unwrap()))).unwrap();
-        assert_eq!(markdown::renders(), before, "the draw of {what} rendered nothing");
-        term.backend().buffer().content().iter().map(buffer::Cell::symbol).collect::<String>()
-    };
     // The note has a recap: the model lays its rows, and the head shows them (S81-121).
     let recap = Recap { text: "- **done** a recapped thing".into(), of_hash: String::new(), of_text: String::new(), at: chrono::Local::now(), auto: true };
     a.arrange(|app| tests::state_in(app).files.entry("docs/notes/2026-11-20-a.md".into()).or_default().recap = Some(recap));
@@ -53,4 +46,13 @@ fn the_view_calls_no_renderer() {
     // WORK-17: the test repository has no base for the worktree: the delta compares with git HEAD.
     assert!(shown.contains("vs git HEAD (no worktree base") && shown.contains("1 + # A"), "the delta pane shows the diff: {shown}");
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The cells of one draw of the screen of `a`, as a text; the draw of `what` renders nothing.
+fn drawn(a: &Driver, what: &str) -> String {
+    let before = markdown::renders();
+    let mut term = ratatui::Terminal::new(TestBackend::new(100, 40)).unwrap();
+    term.draw(|f| drop(fit::draw(a, f, clock::now(), &a.decor().lock().unwrap()))).unwrap();
+    assert_eq!(markdown::renders(), before, "the draw of {what} rendered nothing");
+    term.backend().buffer().content().iter().map(buffer::Cell::symbol).collect::<String>()
 }
