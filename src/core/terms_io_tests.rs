@@ -51,9 +51,8 @@ fn the_terminals_change_by_their_messages() {
         },
         now,
     ));
-    outs.extend(update(&mut t, Msg::Pressed(Some((0, (1, 2, 3, 4)))), now));
     outs.extend(update(&mut t, Msg::QuitAgain, now));
-    assert!(t.running(0) && t.pressed.is_some() && t.quit_asked == Some(now));
+    assert!(t.running(0) && t.quit_asked == Some(now));
     outs.extend(update(&mut t, Msg::StopAll, now));
     assert!(!t.running(0));
     let asked: Vec<TermCmd> = outs

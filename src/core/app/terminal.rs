@@ -4,11 +4,9 @@
 use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::shared::session::TERMINALS;
-use crate::core::shared::session::output;
 use crate::core::ui::cli;
 use crate::core::{agent, docs, editor, picker, terms_io};
 use crate::keys::{ChatAct, GlobalAct, SessionAct};
-use crate::text::terminal;
 use crate::text::terminal::shell;
 
 /// The slots of the sessions and the terminals, without the forks after them.
@@ -22,7 +20,7 @@ pub(crate) fn slots() -> usize {
 pub(crate) fn terminal_key(app: &mut App, cmds: &mut Commands, run: bool) {
     let on_block = app.agent.view().shown()
         && app.focus == Focus::Claude
-        && app.agent.cli().pane().is_none()
+        && app.agent.pane_slot().is_none()
         && app.agent.view().transcript().on();
     match app
         .agent
@@ -81,7 +79,7 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
 /// `alt-o` in the input of a chat: the result of the terminal viewed last goes into the input;
 /// `alt-o` again takes the next terminal instead (TERM-24, TERM-28, TERM-31).
 pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
-    let order = app.agent.cli().results();
+    let order = app.agent.terminal_results();
     if order.is_empty() {
         events::agent_msg(
             app,
@@ -91,11 +89,10 @@ pub(crate) fn insert_output(app: &mut App, cmds: &mut Commands) {
         return info::flash(app, "no terminal has the result of a command yet");
     }
     let next = super::chat::next_pick(app, cmds, order.len());
-    let Some(o) = app.agent.cli().result(order[next]) else {
+    let name = cli::name(app, order[next]);
+    let Some(text) = app.agent.result_text(order[next], &name) else {
         return;
     };
-    let name = cli::name(app, order[next]);
-    let text = output_text(&name, &o);
     super::chat::input(app, cmds, ComposerMsg::TypeStr(text));
 }
 
@@ -106,9 +103,8 @@ pub(crate) fn pane_terminal(app: &App, pass: Pass) -> Option<usize> {
         && app.docs.writer().seen(pass).float().is_none()
         && !app.picker.open();
     app.agent
-        .cli()
-        .pane()
-        .filter(|_| shown && app.agent.cli().view().is_none())
+        .pane_slot()
+        .filter(|_| shown && app.agent.full_screen().is_none())
 }
 
 /// A key for the terminal in the chat pane: leave, the full screen, another session or
@@ -127,41 +123,12 @@ pub(crate) fn key_pane_terminal(app: &mut App, cmds: &mut Commands, n: usize, k:
     }
     match app.keys.get::<GlobalAct>(&k) {
         Some(a) if count::session_action(a) => drop(input::global_key(app, cmds, a, Pane::Chat)),
-        _ => {
-            let app_cursor = app
-                .agent
-                .cli()
-                .with_screen(n, |s| s.application_cursor())
-                .unwrap_or(false);
-            events::agent_msg(
-                app,
-                cmds,
-                agent::Msg::Terms(terms_io::Msg::Write {
-                    n,
-                    bytes: terminal::key_bytes(&k, app_cursor),
-                }),
-            );
-        }
+        _ => events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::Terms(terms_io::Msg::Key { n, key: k }),
+        ),
     }
-}
-
-/// A result as text for the input: the terminal, the command, the exit code, the output
-/// (TERM-27, TERM-30, TERM-32, TERM-33).
-fn output_text(name: &str, o: &output::Output) -> String {
-    let state = match (o.done, o.exit) {
-        (false, _) => "runs, not complete: the output so far".to_string(),
-        (true, Some(code)) => format!("exit {code}"),
-        (true, None) => "exit code unknown".to_string(),
-    };
-    let dropped = if o.dropped > 0 {
-        format!("\n({} earlier lines dropped)", o.dropped)
-    } else {
-        String::new()
-    };
-    format!(
-        "Terminal {name}: `{}` · {state}{dropped}\n```text\n{}\n```\n",
-        o.command, o.text
-    )
 }
 
 /// After the open of terminal `i`: the command goes into the terminal that runs now (COMP-3).

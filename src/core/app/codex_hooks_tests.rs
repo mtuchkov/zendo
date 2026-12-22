@@ -77,10 +77,10 @@ fn every_start_waits_for_the_answer() {
     trust_msg(&mut app, &mut cmds, untrusted());
     assert!(app.machine.codex.asking());
     waits(&mut app, &mut cmds, 2, None);
-    assert!((0..3).all(|n| !app.agent.cli().running(n)), "all wait");
+    assert!((0..3).all(|n| !app.agent.slot_runs(n)), "all wait");
     trust_msg(&mut app, &mut cmds, TrustMsg::Answer(Answer::No));
     assert!(
-        (0..3).all(|n| app.agent.cli().running(n)),
+        (0..3).all(|n| app.agent.slot_runs(n)),
         "each start goes after the answer"
     );
 }
@@ -98,7 +98,7 @@ fn in_claude_code(typed: &str) -> (App, Commands) {
         codex: None,
     };
     cli::open_now(&mut app, &mut cmds, 0, None, claude);
-    assert!(app.agent.cli().running(0));
+    assert!(app.agent.slot_runs(0));
     side_chat::keep_typed(&mut app, &mut cmds, typed);
     (app, Commands::default())
 }

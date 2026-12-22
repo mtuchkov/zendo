@@ -131,7 +131,7 @@ async fn the_quit_asks_for_a_command_that_no_look_saw_yet() {
     d.open_shell(0, &root);
     waits::wait_until("the shell runs", || {
         d.poll_terminals();
-        query::agent(&d).cli().running(n)
+        query::agent(&d).slot_runs(n)
     });
     let gate = d.services.looks_gate(n).expect("the terminal of the shell");
     let held = gate.lock().unwrap();

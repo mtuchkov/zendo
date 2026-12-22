@@ -224,7 +224,7 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         Panel::Overlay(_) => return,
         Panel::Pane(_) => false,
     };
-    if let Some(n) = app.agent.cli().view().or_else(|| terminal::pane_terminal(app, Pass::Front)).filter(|_| !float) {
+    if let Some(n) = app.agent.full_screen().or_else(|| terminal::pane_terminal(app, Pass::Front)).filter(|_| !float) {
         cli::paste_cli(app, cmds, n, &s);
     } else if !float && app.agent.view().shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);

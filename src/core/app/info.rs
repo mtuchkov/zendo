@@ -112,13 +112,13 @@ pub fn agent_label(app: &App) -> &'static str {
     profile(app).map_or("this agent", |p| p.name)
 }
 
-/// The command line for `ctrl-o`, when the agent has one with a resume: the one that the app
-/// sets, else the one of the agent profile.
+/// The command line for `ctrl-o`, when the agent has one with a resume: the one of the programs
+/// of the run, else the one of the agent profile.
 pub fn handoff_cli(app: &App) -> Option<session::Command> {
-    app.agent
-        .cli()
-        .command()
-        .cloned()
+    app.cfg
+        .programs
+        .handoff
+        .clone()
         .or_else(|| handoff_command(profile(app)?))
 }
 

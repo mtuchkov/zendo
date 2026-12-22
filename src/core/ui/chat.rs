@@ -37,8 +37,8 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     }
     // A terminal shows in place of the thread and the input (TERM-37, TERM-40); `update` gave
     // it the size of its area (LAYOUT-3).
-    let (Some(rows), None) = (places.rows, query::agent(app).cli().pane()) else {
-        let n = query::agent(app).cli().pane().unwrap_or_default();
+    let (Some(rows), None) = (places.rows, query::agent(app).pane_slot()) else {
+        let n = query::agent(app).pane_slot().unwrap_or_default();
         return draw_pane_terminal(
             f,
             app,
@@ -138,10 +138,7 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
         .threads()
         .get(key)
         .is_some_and(|th| th.busy.is_some());
-    if query::agent(app)
-        .cli()
-        .running(query::state(app).session.min(app::SESSIONS - 1))
-    {
+    if query::agent(app).slot_runs(query::state(app).session.min(app::SESSIONS - 1)) {
         format!(
             "goes to {}, which queues it while it works",
             info::names(app).cli
@@ -180,8 +177,7 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
 /// session (CLAUDE-32, TERM-15).
 fn shown_session(app: &App) -> usize {
     query::agent(app)
-        .cli()
-        .pane()
+        .pane_slot()
         .unwrap_or(query::state(app).session)
 }
 
@@ -210,7 +206,7 @@ fn draw_terminals(
     }
     let top = if under_agents { rule + 2 } else { area.y + 2 };
     let terms: Vec<usize> = (0..TERMINALS)
-        .filter(|i| *i == 0 || query::agent(app).cli().running(terminal::shell(*i)))
+        .filter(|i| *i == 0 || query::agent(app).slot_runs(terminal::shell(*i)))
         .collect();
     let plus = top + 2 * terms.len() as u16;
     if terms.len() < TERMINALS && plus < area.bottom() {

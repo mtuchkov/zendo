@@ -170,7 +170,7 @@ pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.library_view();
     let shows = !app.picker.open()
         && app.docs.writer().seen(pass).float().is_none()
-        && app.agent.cli().view().is_none()
+        && app.agent.full_screen().is_none()
         && files.peek.is_none()
         && files.opening.is_none();
     let p = files

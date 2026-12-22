@@ -699,7 +699,7 @@ async fn choosing_a_terminal_keeps_the_document() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(
-        query::agent(&a).cli().pane().is_some(),
+        query::agent(&a).pane_slot().is_some(),
         "the terminal is in the chat pane"
     );
     assert_eq!(

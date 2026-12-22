@@ -161,9 +161,7 @@ use crate::core::shared::agent::{self, Attachment, Event};
 use crate::core::shared::state::State;
 use crate::core::ui::theme::{self, THEMES, Theme};
 use crate::text::select::{Region, Selection};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::{Rect, Size};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

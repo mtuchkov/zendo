@@ -70,8 +70,7 @@ pub fn chat_places(app: &App, area: Rect) -> ChatPlaces {
         ..inner
     };
     let rows = query::agent(app)
-        .cli()
-        .pane()
+        .pane_slot()
         .is_none()
         .then(|| chat_rows(app, inner));
     ChatPlaces {

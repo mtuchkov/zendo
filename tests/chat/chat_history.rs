@@ -364,10 +364,7 @@ async fn new_does_not_go_to_claude_code() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| {
-        query::agent(a).cli().running(0)
-    })
-    .await;
+    until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
     a.focus_on(Focus::Claude);
     typ(&mut a, "/new a task");

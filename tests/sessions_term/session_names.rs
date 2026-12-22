@@ -344,7 +344,7 @@ async fn a_terminal_in_the_chat_pane_keeps_the_buttons_in_the_row() {
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert!(
-        query::agent(&a).cli().pane().is_some(),
+        query::agent(&a).pane_slot().is_some(),
         "the terminal is in the chat pane"
     );
     let screen = draw(&mut a, 160, 30);
@@ -410,7 +410,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     assert_eq!(button_bg(&mut a, "F5"), t.fg, "the terminal is not");
     key(&mut a, KeyCode::F(5));
     assert!(
-        query::agent(&a).cli().pane().is_some(),
+        query::agent(&a).pane_slot().is_some(),
         "the terminal is in the chat pane"
     );
     assert_eq!(button_bg(&mut a, "F5"), t.acc, "the terminal is active");
@@ -424,7 +424,7 @@ async fn the_terminal_in_the_chat_pane_is_the_active_button() {
     }
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT));
     assert!(
-        query::agent(&a).cli().pane().is_none(),
+        query::agent(&a).pane_slot().is_none(),
         "the terminal left the chat pane"
     );
     assert_eq!(

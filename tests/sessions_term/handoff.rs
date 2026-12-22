@@ -94,7 +94,7 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
     ctrl(&mut a, 'o');
     assert!(query::agent(&a).hold().is_some(), "the session view waits");
     assert!(
-        !query::agent(&a).cli().running(0),
+        !query::agent(&a).slot_runs(0),
         "Claude Code does not start while the turn runs"
     );
     let s = screen(&mut a);
@@ -107,12 +107,9 @@ async fn ctrl_o_during_a_turn_waits_for_its_end() {
         s.contains("again: stop the turn"),
         "the bottom line shows the stop:\n{s}"
     );
-    until(&mut a, "Claude Code runs", |a| {
-        query::agent(a).cli().running(0)
-    })
-    .await;
+    until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     assert_eq!(
-        query::agent(&a).cli().view(),
+        query::agent(&a).full_screen(),
         Some(0),
         "Claude Code shows in the session view"
     );
@@ -145,7 +142,7 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
         "the turn stops"
     );
     assert!(
-        !query::agent(&a).cli().running(0),
+        !query::agent(&a).slot_runs(0),
         "Claude Code waits for the end of the turn"
     );
     let s = screen(&mut a);
@@ -153,10 +150,7 @@ async fn ctrl_o_again_stops_the_turn_and_continues_in_claude_code() {
         s.contains("stopping the turn"),
         "the bottom line shows the stop:\n{s}"
     );
-    until(&mut a, "Claude Code runs", |a| {
-        query::agent(a).cli().running(0)
-    })
-    .await;
+    until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     until(&mut a, "the arguments of Claude Code", |a| {
         !args(a).is_empty()
     })
@@ -184,16 +178,13 @@ async fn claude_code_starts_if_the_turn_does_not_stop() {
         .and_then(|h| h.stopped())
         .expect("the time of the stop");
     a.send_at(Msg::Tick, clock::at(stopped + HOLD_AGAIN));
-    assert!(
-        !query::agent(&a).cli().running(0),
-        "zendo waited for the turn"
-    );
+    assert!(!query::agent(&a).slot_runs(0), "zendo waited for the turn");
     a.send_at(
         Msg::Tick,
         clock::at(stopped + HOLD_AGAIN + Duration::from_millis(1)),
     );
     tick_until(&mut a, "Claude Code starts", |a| {
-        query::agent(a).cli().running(0)
+        query::agent(a).slot_runs(0)
     });
     assert!(
         query::status(&a)
@@ -263,7 +254,7 @@ async fn keys_in_the_waiting_view() {
     until(&mut a, "the end of the turn", |a| !answering(a)).await;
     a.tick();
     assert!(
-        !query::agent(&a).cli().running(0),
+        !query::agent(&a).slot_runs(0),
         "Claude Code does not start after the user left"
     );
     done(&root, &mut a);
@@ -282,10 +273,7 @@ async fn queued_questions_go_to_the_input() {
         "the second question waits in the queue"
     );
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| {
-        query::agent(a).cli().running(0)
-    })
-    .await;
+    until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     assert!(query::agent(&a).threads()[&session_key(0)].queue.is_empty());
     assert!(
         !answering(&a),

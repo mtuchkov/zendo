@@ -48,7 +48,7 @@ pub(crate) fn background_sub(app: &App) -> Option<Sub> {
 /// The processes of the terminals of the user: their subtrees hold no background process.
 fn terminals(app: &App) -> Vec<u32> {
     let slots = SESSIONS..SESSIONS + TERMINALS;
-    slots.filter_map(|n| app.agent.cli().pid(n)).collect()
+    slots.filter_map(|n| app.agent.slot_pid(n)).collect()
 }
 
 /// The background processes asked to place the new groups of a scan. The root finds the thread
@@ -112,7 +112,7 @@ fn info(app: &mut App, cmds: &mut Commands, key: String, text: String) {
 /// The thread of a process: the Claude Code session that it runs under, or the agent session
 /// whose last command step started before it.
 fn owner(app: &App, under: u32, started: Instant) -> String {
-    if let Some(n) = (0..SESSIONS).find(|n| app.agent.cli().pid(*n) == Some(under)) {
+    if let Some(n) = (0..SESSIONS).find(|n| app.agent.slot_pid(*n) == Some(under)) {
         return session_key(n);
     }
     let step = |k: &String| {

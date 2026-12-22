@@ -143,7 +143,7 @@ async fn the_end_of_the_session_replaces_the_messages() {
     });
     a.term_write(0, b"q");
     wait(&mut a, "the end of Claude Code", |a| {
-        !query::agent(a).cli().running(0)
+        !query::agent(a).slot_runs(0)
     });
     assert!(
         !answered(&a, "answer: hello"),

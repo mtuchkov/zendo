@@ -29,7 +29,7 @@ mod lay;
 /// that a held key shows: the server has the text of the session (NAV-11, FILES-45).
 fn applies(app: &App) -> bool {
     let plain = app.overlays.top().is_none()
-        && app.agent.cli().view().is_none()
+        && app.agent.full_screen().is_none()
         && app.docs.library_view().peek.is_none();
     plain && app.focus == Focus::Note && served(app)
 }

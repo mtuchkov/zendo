@@ -19,7 +19,7 @@ use crate::core::ui;
 /// that a held key shows, as for the hover (NAV-11).
 fn applies(app: &App) -> bool {
     let plain = app.overlays.top().is_none()
-        && app.agent.cli().view().is_none()
+        && app.agent.full_screen().is_none()
         && app.docs.library_view().peek.is_none();
     plain
         && app.focus == Focus::Note

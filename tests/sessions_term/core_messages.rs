@@ -947,7 +947,7 @@ fn a_source_pushes_its_events() {
         "the quiet source got no call after its start"
     );
     assert_eq!(
-        query::agent(&core).cli().text(1),
+        query::agent(&core).screen_text(1),
         "",
         "the core got no message of the session"
     );
@@ -961,7 +961,7 @@ fn a_source_pushes_its_events() {
         )])),
         later(at, 1000),
     );
-    assert_eq!(query::agent(&core).cli().text(1), "one output");
+    assert_eq!(query::agent(&core).screen_text(1), "one output");
 }
 
 /// A fake service of the screens: the test has no terminal.
@@ -1296,7 +1296,7 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
         }),
     );
     assert!(
-        query::agent(&core).cli().running(slot),
+        query::agent(&core).slot_runs(slot),
         "the model waits for the shell"
     );
     step::update(
@@ -1308,7 +1308,7 @@ fn a_program_that_did_not_start_leaves_no_terminal() {
         at,
     );
     assert!(
-        !query::agent(&core).cli().running(slot),
+        !query::agent(&core).slot_runs(slot),
         "no terminal in the slot"
     );
     assert_eq!(

@@ -11,7 +11,7 @@ pub(crate) fn key_of_slot(app: &App, n: usize) -> String {
     if n < SESSIONS {
         session_key(n)
     } else {
-        side_chats::fork_key(app.agent.cli().zendo_id(n))
+        side_chats::fork_key(app.agent.zendo_id(n))
     }
 }
 
@@ -70,6 +70,6 @@ pub(crate) fn cli_ended(app: &mut App, cmds: &mut Commands, n: usize) {
         false if shown => forks::open_fork_session(app, cmds),
         _ => {}
     }
-    let who = ids::show(app.agent.cli().zendo_id(n));
+    let who = ids::show(app.agent.zendo_id(n));
     info::flash(app, format!("{} of {who} ended", info::names(app).cli));
 }

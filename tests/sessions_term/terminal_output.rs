@@ -48,14 +48,21 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
     });
 }
 
+/// The result of terminal `i` as the input gets it (TERM-33): whether its command ended, the line
+/// of the command, and the output.
+fn result(a: &App, i: usize) -> Option<(bool, String, String)> {
+    let text = query::agent(a).result_text(shell(i), "t")?;
+    let (head, rest) = text.split_once("\n```text\n")?;
+    let output = rest.strip_suffix("\n```\n")?;
+    let ended = !head.contains("runs, not complete");
+    Some((ended, head.to_string(), output.to_string()))
+}
+
 /// Run `command` in terminal `i` when its prompt is ready, and wait for its result.
 fn run(a: &mut App, i: usize, command: &str) {
     a.term_put(i, command, true);
     wait(a, &format!("the result of {command}"), |a| {
-        query::agent(a)
-            .cli()
-            .result(shell(i))
-            .is_some_and(|o| o.done && o.command.contains(command))
+        result(a, i).is_some_and(|(ended, head, _)| ended && head.contains(command))
     });
 }
 
@@ -138,36 +145,30 @@ fn two_results(name: &str) -> (PathBuf, App) {
         true,
     );
     wait(&mut a, "the F5 terminal runs its command", |a| {
-        query::agent(a).cli().busy(0)
+        query::agent(a).terminal_busy(0)
     });
     a.agent_msg(agent::Msg::Terms(terms_io::Msg::Put {
         command: "echo second".into(),
         run: true,
     }));
     assert_eq!(
-        query::agent(&a).cli().pane(),
+        query::agent(&a).pane_slot(),
         Some(shell(1)),
         "the [>] terminal"
     );
     wait(&mut a, "the result of the [>] terminal", |a| {
-        query::agent(a)
-            .cli()
-            .result(shell(1))
-            .is_some_and(|o| o.done && o.text.contains("second"))
+        result(a, 1).is_some_and(|(ended, _, output)| ended && output.contains("second"))
     });
     fs::write(&go, "").unwrap();
     a.focus_on(Focus::Note);
     key(&mut a, KeyCode::F(5));
     assert_eq!(
-        query::agent(&a).cli().pane(),
+        query::agent(&a).pane_slot(),
         Some(shell(0)),
         "the F5 terminal"
     );
     wait(&mut a, "the result of the F5 terminal", |a| {
-        query::agent(a)
-            .cli()
-            .result(shell(0))
-            .is_some_and(|o| o.done && o.text.contains("first"))
+        result(a, 0).is_some_and(|(ended, _, output)| ended && output.contains("first"))
     });
     to_input(&mut a);
     (root, a)
@@ -208,10 +209,7 @@ async fn a_command_that_runs_gives_output_that_is_not_complete() {
     // The command runs until the end of the test.
     a.term_put(0, "echo part; cat >/dev/null", true);
     wait(&mut a, "the output so far", |a| {
-        query::agent(a)
-            .cli()
-            .result(shell(0))
-            .is_some_and(|o| o.text.contains("part"))
+        result(a, 0).is_some_and(|(_, _, output)| output.contains("part"))
     });
     to_input(&mut a);
     alt(&mut a, 'o');
@@ -277,9 +275,9 @@ fn the_shell_starts_as_it_is(name: &str, program: &str, file: &str, rc: &str) {
     fs::write(&path, rc).unwrap();
     key(&mut a, KeyCode::F(5));
     run(&mut a, 0, "echo \"rc=$ZENDO_RC z=$ZDOTDIR e=$ENV\"");
-    let o = query::agent(&a).cli().result(shell(0)).unwrap();
+    let (_, _, output) = result(&a, 0).unwrap();
     assert_eq!(
-        o.text.as_str(),
+        output.as_str(),
         "rc=from-rc z= e=",
         "{program}: only the files of the user"
     );

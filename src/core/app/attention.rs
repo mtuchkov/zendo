@@ -11,13 +11,12 @@ use std::time::Instant;
 /// the terminal has the focus (ATTN-11).
 pub(crate) fn sees(app: &App, n: usize) -> bool {
     let chat = app.agent.view().shown() && !app.picker.open();
-    let shown = match app.agent.cli().view() {
+    let shown = match app.agent.full_screen() {
         Some(v) => v == n,
         None => {
             chat && app
                 .agent
-                .cli()
-                .pane()
+                .pane_slot()
                 .map_or(n == app.state.session, |p| p == n)
         }
     };
@@ -27,14 +26,14 @@ pub(crate) fn sees(app: &App, n: usize) -> bool {
 /// The agent session whose chat is on the screen, with the second row of its tabs: the chat shows,
 /// and no session view covers it (ASIDE-5).
 fn chat_shown(app: &App) -> Option<usize> {
-    let chat = app.agent.view().shown() && app.agent.cli().view().is_none();
+    let chat = app.agent.view().shown() && app.agent.full_screen().is_none();
     chat.then(|| side_info::side_session(app))
 }
 
 /// The zendo session of the terminal of slot `n` past the sessions and the terminals: a fork,
 /// if one has the slot (FORK-20).
 fn fork_of_slot(app: &App, n: usize) -> Option<usize> {
-    (n >= terminal::slots()).then(|| app.agent.cli().zendo_id(n))
+    (n >= terminal::slots()).then(|| app.agent.zendo_id(n))
 }
 
 /// The fork of the thread `key`, if it is the thread of a fork.
@@ -53,7 +52,7 @@ pub(crate) fn sees_fork(app: &App, fork: usize) -> bool {
     let terminal = |v: usize| fork_of_slot(app, v) == Some(fork);
     let chat = app.agent.view().shown() && !app.picker.open();
     let tab = || chat_shown(app) == Some(parent) && app.agent.sides().shown(parent) == Some(&key);
-    let shown = match (app.agent.cli().view(), app.agent.cli().pane()) {
+    let shown = match (app.agent.full_screen(), app.agent.pane_slot()) {
         (Some(v), _) => terminal(v),
         (None, Some(p)) => chat && terminal(p),
         (None, None) => chat && tab(),

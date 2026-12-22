@@ -4,7 +4,6 @@ use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS
 use crate::keys::{Pane, SessionAct};
 use crate::core::shared::session::Message;
 use crate::core::shared::session::agent as agent_slot;
-use crate::text::terminal;
 use crate::core::shared::session;
 use crate::keys as crate_keys;
 use crate::core::{agent as core_agent, background as core_background, board_link, ending, hold, side_chats, terms_io, transcript};
@@ -30,7 +29,7 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
         },
         None => active(app),
     };
-    if app.agent.cli().running(n) {
+    if app.agent.slot_runs(n) {
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::View(Some(n))));
         return;
     }
@@ -107,8 +106,7 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Full(m)));
         return chat::switch_session(app, cmds, m);
     }
-    let app_cursor = app.agent.cli().with_screen(n, |s| s.application_cursor()).unwrap_or(false);
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Write { n, bytes: terminal::key_bytes(&k, app_cursor) }));
+    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Key { n, key: k }));
 }
 
 /// Paste in the session view.
@@ -149,7 +147,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
 /// split or a question about the delta, do not go (SESSIONS-4). True when it says so.
 pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     // A side chat asks its fork through the agent, also while the thread runs in a terminal (ASIDE-16).
-    if !app.agent.cli().running(active(app)) || side_chats::is_side(&info::key(app)) {
+    if !app.agent.slot_runs(active(app)) || side_chats::is_side(&info::key(app)) {
         return false;
     }
     let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
@@ -221,7 +219,7 @@ fn running_at_answer(app: &mut App, cmds: &mut Commands) -> Option<usize> {
 /// After each step: a quit that a step called off while it waited for the answer of the
 /// terminals leaves that answer to no quit, so the next quit asks them again (TERM-18, TICKET-1).
 pub(crate) fn quit_off(app: &mut App, cmds: &mut Commands) {
-    if !app.quit && app.agent.cli().quit_waits() {
+    if !app.quit && app.agent.quit_waits() {
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOff));
     }
 }
@@ -237,7 +235,7 @@ pub(crate) fn active(app: &App) -> usize {
 
 /// The slot of the terminal of the fork `zid` while it runs (FORK-20).
 pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
-    app.agent.cli().running_fork(zid)
+    app.agent.running_fork(zid)
 }
 
 /// A message of the Claude Code session of slot `n`: a Claude session started, so the names keep

@@ -38,7 +38,7 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
         files::save(app, cmds);
     }
     events::agent_msg(app, cmds, agent::Msg::Hold(hold::Msg::Leave));
-    let view = app.agent.cli().view();
+    let view = app.agent.full_screen();
     events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(None)));
     let roots: Vec<PathBuf> = iter::once(app.cfg.root.clone()).chain(info::repo_notes_outside(app)).collect();
     let patterns = id_patterns(app);
@@ -150,7 +150,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
 /// the preview of the tree or a session on the full screen shows (FIND-6).
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
     note_tabs::sync_active_tab(app, cmds);
-    let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.cli().view().is_none();
+    let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.full_screen().is_none();
     let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else { return };
     version::track_session_doc(app, cmds, &path);
     find_msg(app, cmds, FindMsg::Seen(path));
@@ -223,7 +223,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
         FindOut::Took => {}
         FindOut::Left => {
             // The focus and the full screen of the session before do not come back in this one.
-            app.find_back = Some((app.focus, app.agent.cli().view()));
+            app.find_back = Some((app.focus, app.agent.full_screen()));
             close_find(app, cmds);
         }
     }

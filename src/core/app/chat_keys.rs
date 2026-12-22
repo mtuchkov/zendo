@@ -96,7 +96,7 @@ fn is_clear(typed: &str) -> bool {
 /// no longer runs.
 pub(crate) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
     let typed = info::composer(app).input().text().trim_start().to_string();
-    if !is_clear(&typed) || !app.agent.cli().running(cli::active(app)) {
+    if !is_clear(&typed) || !app.agent.slot_runs(cli::active(app)) {
         return;
     }
     let session = side_info::side_session(app);
@@ -151,7 +151,7 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) 
             InputOut::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            InputOut::Send if app.agent.cli().running(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
+            InputOut::Send if app.agent.slot_runs(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
             InputOut::Send => {
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);

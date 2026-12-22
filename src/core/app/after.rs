@@ -62,12 +62,12 @@ pub(crate) fn key_names(app: &App, rows: &[Row]) -> Vec<(&'static str, String)> 
 /// The state of the Claude Code session of the agent session in the chat (SESSIONS-20), with the
 /// key that shows it when the keymap has one.
 fn session_row(app: &App) -> Option<Row> {
-    let state = app.agent.cli().state(app.state.session.min(SESSIONS - 1))?;
+    let state = app.agent.slot_state(app.state.session.min(SESSIONS - 1))?;
     let key = app.keys.key(Pane::Chat, "handoff").map(|_| "handoff");
     Some(after::session(
         &info::names(app).cli,
         state,
-        app.agent.cli().born(),
+        app.agent.born(),
         key,
     ))
 }

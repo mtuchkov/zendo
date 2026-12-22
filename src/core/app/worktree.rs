@@ -20,7 +20,7 @@ fn session_works(app: &App, n: usize) -> bool {
         .threads()
         .get(&session_key(n))
         .is_some_and(|t| t.busy.is_some());
-    chat || app.agent.cli().state(n) == Some(session::State::Works)
+    chat || app.agent.slot_state(n) == Some(session::State::Works)
 }
 
 /// A file action from the tree. In a worktree view, while its agent answers, a popup asks first.

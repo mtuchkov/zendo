@@ -44,7 +44,7 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         }
     } else if terminal_mouse::mouse_to_program(app, cmds, &p) {
         return;
-    } else if let Some(n) = app.agent.cli().view() {
+    } else if let Some(n) = app.agent.full_screen() {
         return terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
@@ -218,7 +218,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
         return work::interact(app, cmds, 1);
     }
     match region {
-        Region::Panel if app.focus == Focus::Claude && app.agent.cli().pane().is_none() => {
+        Region::Panel if app.focus == Focus::Claude && app.agent.pane_slot().is_none() => {
             transcript_mouse::click_rows(app, cmds, dy, usize::from(at.height), dx);
             steps::click_step(app, cmds);
         }
@@ -275,8 +275,8 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
     }
     match p.region().map(|(r, _)| r) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
-        Some(Region::Panel) if app.agent.cli().pane().is_some() => {
-            let n = app.agent.cli().pane().unwrap_or_default();
+        Some(Region::Panel) if app.agent.pane_slot().is_some() => {
+            let n = app.agent.pane_slot().unwrap_or_default();
             events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Scroll { n, up }));
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),

@@ -95,7 +95,7 @@ async fn permanent_types_the_command_in_f5() {
         "the question closes"
     );
     assert_eq!(
-        query::agent(&a).cli().pane(),
+        query::agent(&a).pane_slot(),
         Some(shell(0)),
         "the F5 terminal shows"
     );
@@ -120,7 +120,7 @@ async fn permanent_types_the_command_in_f5() {
         .lines()
         .any(|l| l.contains("90-zendo-inotify.conf #typed-after"));
     assert!(
-        one_line && !text.contains("[sudo]") && !query::agent(&a).cli().busy(0),
+        one_line && !text.contains("[sudo]") && !query::agent(&a).terminal_busy(0),
         "typed, not run:\n{text}"
     );
     a.stop_all();
@@ -166,7 +166,7 @@ fn not_now_closes_and_asks_no_more() {
     let (root, mut a) = asked("watch-limit-not-now");
     a.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
     assert!(
-        app_watch_limit::limit_question(&a).is_none() && query::agent(&a).cli().pane().is_none()
+        app_watch_limit::limit_question(&a).is_none() && query::agent(&a).pane_slot().is_none()
     );
     a.send(Msg::WatchLimit(core_watch_limit::Msg::Heard {
         folders: 10_474,
@@ -194,7 +194,7 @@ fn a_key_typed_as_the_question_opens_answers_nothing() {
     }));
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));
     assert!(
-        app_watch_limit::limit_question(&a).is_some() && query::agent(&a).cli().pane().is_none()
+        app_watch_limit::limit_question(&a).is_some() && query::agent(&a).pane_slot().is_none()
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -210,7 +210,7 @@ async fn busy_terminals_show_the_command() {
             run: true,
         }));
         wait(&mut a, "the terminal runs its command", |a| {
-            query::agent(a).cli().busy(i)
+            query::agent(a).terminal_busy(i)
         });
     }
     a.on_key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::NONE));

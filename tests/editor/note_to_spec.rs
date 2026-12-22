@@ -329,10 +329,7 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| {
-        query::agent(a).cli().running(0)
-    })
-    .await;
+    until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
     a.open_file(root.join(NOTE));
     let float = chrono::Local::now();
@@ -598,12 +595,12 @@ async fn the_float_over_a_full_screen_session_shows_the_note() {
         "the float is closed"
     );
     assert_eq!(
-        query::agent(&a).cli().view(),
+        query::agent(&a).full_screen(),
         None,
         "the full screen is closed"
     );
     assert_eq!(
-        query::agent(&a).cli().pane(),
+        query::agent(&a).pane_slot(),
         None,
         "the chat shows, not the terminal in its place"
     );

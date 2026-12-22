@@ -45,7 +45,7 @@ fn session_row_of(app: &App) -> Row {
 #[test]
 fn the_spinner_of_the_session_turns_since_zendo_started() {
     let app = with_session(State::Works);
-    let born = app.agent.cli().born().expect("the start of zendo");
+    let born = app.agent.born().expect("the start of zendo");
     let row = session_row_of(&app);
     assert!(
         row.places.iter().any(|(_, p)| *p == Place::Spin(born)),
