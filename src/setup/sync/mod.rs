@@ -23,14 +23,15 @@ mod stage;
 mod syncer;
 
 use conflict::open_conflict;
-pub use git::{State, git, is_work_tree, pull_push, pull_push_in};
 pub(crate) use git::with_env;
+pub use git::{State, git, is_work_tree, pull_push, pull_push_in};
 use git::{ahead, fed, run};
 pub use lock::{SyncLock, holder, lock_path, stale_index_lock};
-pub use stage::{commit, commit_in};
 use stage::{Stage, commit_step, empty_tree, head};
+pub use stage::{commit, commit_in};
 pub use syncer::{Syncer, Tell, Worker};
 
+use crate::atomic;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -38,7 +39,6 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use crate::atomic;
 use std::{fs, io};
 
 pub const LOCATION_FILE: &str = ".zendo-location.toml";
@@ -58,18 +58,30 @@ pub struct Location {
 /// so it uses the local host name. Only `a-z`, `0-9` and `-`.
 pub fn machine_name() -> String {
     let try_cmd = |cmd: &str, args: &[&str]| {
-        Command::new(cmd).args(args).stderr(Stdio::null()).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        Command::new(cmd)
+            .args(args)
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
     };
-    let raw = (cfg!(target_os = "macos").then(|| try_cmd("scutil", &["--get", "LocalHostName"])).flatten())
-        .or_else(|| try_cmd("hostname", &["-s"]))
-        .or_else(|| fs::read_to_string("/etc/hostname").ok())
-        .unwrap_or_default();
+    let raw = (cfg!(target_os = "macos")
+        .then(|| try_cmd("scutil", &["--get", "LocalHostName"]))
+        .flatten())
+    .or_else(|| try_cmd("hostname", &["-s"]))
+    .or_else(|| fs::read_to_string("/etc/hostname").ok())
+    .unwrap_or_default();
     clean_name(&raw)
 }
 
 pub fn clean_name(raw: &str) -> String {
     let short = raw.trim().split('.').next().unwrap_or("");
-    let mut s: String = short.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    let mut s: String = short
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
     while s.contains("--") {
         s = s.replace("--", "-");
     }
@@ -81,8 +93,14 @@ pub fn clean_name(raw: &str) -> String {
 pub fn location_dir(repo: &Path, machine: &str, root: &Path, home: Option<&Path>) -> PathBuf {
     let base = repo.join(machine);
     // The home as given, or behind its symlinks: the root is often canonical (/var → /private/var).
-    let homes = home.into_iter().flat_map(|h| [Some(h.to_path_buf()), h.canonicalize().ok()]).flatten();
-    match homes.filter_map(|h| root.strip_prefix(&h).ok().map(Path::to_path_buf)).next() {
+    let homes = home
+        .into_iter()
+        .flat_map(|h| [Some(h.to_path_buf()), h.canonicalize().ok()])
+        .flatten();
+    match homes
+        .filter_map(|h| root.strip_prefix(&h).ok().map(Path::to_path_buf))
+        .next()
+    {
         Some(rel) if rel.as_os_str().is_empty() => base.join("~"),
         Some(rel) => base.join(rel),
         None => base.join("_").join(root.strip_prefix("/").unwrap_or(root)),
@@ -91,26 +109,43 @@ pub fn location_dir(repo: &Path, machine: &str, root: &Path, home: Option<&Path>
 
 /// `git@github.com:a/b.git`, `https://github.com/a/b`, `ssh://git@github.com/a/b.git` → `github.com/a/b`.
 pub fn normalize_origin(url: &str) -> String {
-    let mut s = url.trim().trim_end_matches('/').trim_end_matches(".git").to_string();
+    let mut s = url
+        .trim()
+        .trim_end_matches('/')
+        .trim_end_matches(".git")
+        .to_string();
     for p in ["https://", "http://", "ssh://", "git://"] {
         if let Some(r) = s.strip_prefix(p) {
             s = r.to_string();
         }
     }
     if let Some((user, rest)) = s.split_once('@')
-        && !user.contains('/') {
-            s = rest.to_string();
-        }
+        && !user.contains('/')
+    {
+        s = rest.to_string();
+    }
     // scp form: host:owner/repo
     if let Some((host, path)) = s.split_once(':')
-        && !host.contains('/') && !path.starts_with('/') {
-            s = format!("{host}/{}", path.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start_matches('/'));
-        }
+        && !host.contains('/')
+        && !path.starts_with('/')
+    {
+        s = format!(
+            "{host}/{}",
+            path.trim_start_matches(|c: char| c.is_ascii_digit())
+                .trim_start_matches('/')
+        );
+    }
     s.to_lowercase()
 }
 
 pub fn origin_of(root: &Path) -> Option<String> {
-    let out = Command::new("git").arg("-C").arg(root).args(["remote", "get-url", "origin"]).stderr(Stdio::null()).output().ok()?;
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["remote", "get-url", "origin"])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
     let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
     (out.status.success() && !url.is_empty()).then(|| normalize_origin(&url))
 }
@@ -129,12 +164,20 @@ pub fn prepare(dir: &Path, loc: &Location) -> io::Result<()> {
 /// Every location folder of the notes repo.
 pub fn locations(repo: &Path) -> Vec<(PathBuf, Location)> {
     let mut out = Vec::new();
-    let walk = ignore::WalkBuilder::new(repo).hidden(false).git_ignore(true).require_git(false).filter_entry(|e| e.file_name() != ".git").build();
+    let walk = ignore::WalkBuilder::new(repo)
+        .hidden(false)
+        .git_ignore(true)
+        .require_git(false)
+        .filter_entry(|e| e.file_name() != ".git")
+        .build();
     for e in walk.flatten() {
         if e.file_name() == LOCATION_FILE
-            && let Some(loc) = fs::read_to_string(e.path()).ok().and_then(|t| toml::from_str::<Location>(&t).ok()) {
-                out.push((e.path().parent().unwrap_or(repo).to_path_buf(), loc));
-            }
+            && let Some(loc) = fs::read_to_string(e.path())
+                .ok()
+                .and_then(|t| toml::from_str::<Location>(&t).ok())
+        {
+            out.push((e.path().parent().unwrap_or(repo).to_path_buf(), loc));
+        }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
     out

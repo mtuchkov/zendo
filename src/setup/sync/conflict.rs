@@ -7,8 +7,8 @@
 //! texts by their ids, which a shell runs whatever the name is (B4B-101, FAIL-6).
 use super::land::{Change, here};
 use super::{Duration, Path, PathBuf, Stage, State, fed, git, with_env};
-use std::ffi::OsString;
 use crate::atomic;
+use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 
@@ -23,7 +23,10 @@ pub(super) fn open_conflict(repo: &Path) -> Option<String> {
 /// Offline, the conflict of `repo` ends when the notes hold what the last pull fetched (`recheck`).
 pub(super) fn recheck(repo: &Path, locks: &Path) {
     if let Ok(stage) = Stage::of(repo) {
-        let _ = stage.ready().and_then(|()| stage.follow()).map(|()| stage.recheck(locks));
+        let _ = stage
+            .ready()
+            .and_then(|()| stage.follow())
+            .map(|()| stage.recheck(locks));
     }
 }
 
@@ -35,7 +38,10 @@ pub(super) fn recheck(repo: &Path, locks: &Path) {
 pub(super) fn no_remote(repo: &Path, locks: &Path) -> Result<(), State> {
     let stage = Stage::of(repo).map_err(State::Failed)?;
     if stage.mark().is_some() {
-        stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
+        stage
+            .ready()
+            .and_then(|()| stage.follow())
+            .map_err(State::Failed)?;
         stage.end_pull(locks)?;
     }
     stage.conflict_ended().map_err(State::Failed)
@@ -52,9 +58,13 @@ impl Stage {
 
     /// The commit of the remote of the open conflict, and its message.
     fn read_conflict(&self) -> Option<(Option<String>, String)> {
-        let text = fs::read_to_string(self.conflict_file()).ok().filter(|text| !text.is_empty())?;
+        let text = fs::read_to_string(self.conflict_file())
+            .ok()
+            .filter(|text| !text.is_empty())?;
         match text.split_once('\n') {
-            Some((up, told)) if !up.is_empty() && up.bytes().all(|b| b.is_ascii_hexdigit()) => Some((Some(up.to_string()), told.to_string())),
+            Some((up, told)) if !up.is_empty() && up.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                Some((Some(up.to_string()), told.to_string()))
+            }
             _ => Some((None, text)),
         }
     }
@@ -74,7 +84,9 @@ impl Stage {
     /// The conflict ends: the notes hold what the pull brought.
     pub(super) fn conflict_ended(&self) -> Result<(), String> {
         match fs::remove_file(self.conflict_file()) {
-            Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("{}: {e}", self.conflict_file().display())),
+            Err(e) if e.kind() != ErrorKind::NotFound => {
+                Err(format!("{}: {e}", self.conflict_file().display()))
+            }
             _ => Ok(()),
         }
     }
@@ -83,13 +95,28 @@ impl Stage {
     /// into the repo, and the conflict opens with a message that names each note. The file of the
     /// conflict holds `up` on its first line, then the message.
     pub(super) fn conflict(&self, locks: &Path, up: &str, both: &[&Change]) -> State {
-        let kept: Vec<Result<Option<(String, String)>, String>> = both.iter().map(|c| self.keep(locks, &c.path)).collect();
+        let kept: Vec<Result<Option<(String, String)>, String>> =
+            both.iter().map(|c| self.keep(locks, &c.path)).collect();
         let saved = self.save(both, &kept);
-        let lines: Vec<String> = both.iter().zip(&kept).map(|(c, mine)| self.line(c, mine)).collect();
-        let lost = saved.err().map(|e| format!(" The texts here are not in the repo ({e}): save them under other names first.")).unwrap_or_default();
+        let lines: Vec<String> = both
+            .iter()
+            .zip(&kept)
+            .map(|(c, mine)| self.line(c, mine))
+            .collect();
+        let lost = saved
+            .err()
+            .map(|e| {
+                format!(
+                    " The texts here are not in the repo ({e}): save them under other names first."
+                )
+            })
+            .unwrap_or_default();
         let told = format!(
             "{} changed here and on another machine. {}.{lost} The sync goes on when each note holds the text of the other machine, or is gone where it deleted it; then add the edit of this machine again.",
-            both.iter().map(|c| shown(&c.path)).collect::<Vec<_>>().join(", "),
+            both.iter()
+                .map(|c| shown(&c.path))
+                .collect::<Vec<_>>()
+                .join(", "),
             lines.join("; ")
         );
         match atomic::write(&self.conflict_file(), format!("{up}\n{told}")) {
@@ -104,34 +131,83 @@ impl Stage {
         let Some((mode, bytes)) = here(&self.repo, locks, path).map_err(|e| e.to_string())? else {
             return Ok(None);
         };
-        let id = fed(&self.repo, &["hash-object", "-w", "--stdin"], Some(bytes), LIMIT)?;
-        Ok(Some((mode.to_string(), String::from_utf8_lossy(&id).trim().to_string())))
+        let id = fed(
+            &self.repo,
+            &["hash-object", "-w", "--stdin"],
+            Some(bytes),
+            LIMIT,
+        )?;
+        Ok(Some((
+            mode.to_string(),
+            String::from_utf8_lossy(&id).trim().to_string(),
+        )))
     }
 
     /// The kept texts go into a commit of `refs/zendo/conflicts` on top of the last one, when they
     /// are not in it already.
-    fn save(&self, both: &[&Change], kept: &[Result<Option<(String, String)>, String>]) -> Result<(), String> {
-        let entries: Vec<u8> = both.iter().zip(kept).filter_map(|(c, k)| Some((c, k.as_ref().ok()?.as_ref()?))).flat_map(|(c, (mode, id))| [format!("{mode} {id}\t").as_bytes(), c.path.as_encoded_bytes(), b"\0"].concat()).collect();
+    fn save(
+        &self,
+        both: &[&Change],
+        kept: &[Result<Option<(String, String)>, String>],
+    ) -> Result<(), String> {
+        let entries: Vec<u8> = both
+            .iter()
+            .zip(kept)
+            .filter_map(|(c, k)| Some((c, k.as_ref().ok()?.as_ref()?)))
+            .flat_map(|(c, (mode, id))| {
+                [
+                    format!("{mode} {id}\t").as_bytes(),
+                    c.path.as_encoded_bytes(),
+                    b"\0",
+                ]
+                .concat()
+            })
+            .collect();
         if entries.is_empty() {
             return Ok(());
         }
         let index = self.home.join("conflict-index");
         let _ = fs::remove_file(&index);
         let env = [("GIT_INDEX_FILE", index.as_os_str())];
-        with_env(&self.repo, &["update-index", "-z", "--index-info"], Some(entries), &env, LIMIT)?;
-        let tree = with_env(&self.repo, &["write-tree"], None, &env, LIMIT).map(|o| String::from_utf8_lossy(&o).trim().to_string());
+        with_env(
+            &self.repo,
+            &["update-index", "-z", "--index-info"],
+            Some(entries),
+            &env,
+            LIMIT,
+        )?;
+        let tree = with_env(&self.repo, &["write-tree"], None, &env, LIMIT)
+            .map(|o| String::from_utf8_lossy(&o).trim().to_string());
         let _ = fs::remove_file(&index);
         let tree = tree?;
         // No ref is an empty list; a git that fails is a failure, never "no ref" (B4B-130).
-        let refs = git(&self.repo, &["for-each-ref", "--format=%(refname) %(objectname)", REF], LIMIT)?;
-        let last = refs.lines().find_map(|line| line.strip_prefix(REF)?.strip_prefix(' ')).map(str::to_string);
+        let refs = git(
+            &self.repo,
+            &["for-each-ref", "--format=%(refname) %(objectname)", REF],
+            LIMIT,
+        )?;
+        let last = refs
+            .lines()
+            .find_map(|line| line.strip_prefix(REF)?.strip_prefix(' '))
+            .map(str::to_string);
         if let Some(last) = &last
-            && git(&self.repo, &["rev-parse", "--verify", &format!("{last}^{{tree}}")], LIMIT)? == tree
+            && git(
+                &self.repo,
+                &["rev-parse", "--verify", &format!("{last}^{{tree}}")],
+                LIMIT,
+            )? == tree
         {
             return Ok(());
         }
         let parent: Vec<&str> = last.iter().flat_map(|last| ["-p", last.as_str()]).collect();
-        let args: Vec<&str> = ["commit-tree", &tree].into_iter().chain(parent).chain(["-m", "notes: the texts of this machine in a conflict of the sync"]).collect();
+        let args: Vec<&str> = ["commit-tree", &tree]
+            .into_iter()
+            .chain(parent)
+            .chain([
+                "-m",
+                "notes: the texts of this machine in a conflict of the sync",
+            ])
+            .collect();
         let commit = git(&self.repo, &args, LIMIT)?;
         // With the value that this read: a ref that changed since is not replaced.
         let old = last.unwrap_or_else(|| "0".repeat(commit.len()));
@@ -141,7 +217,12 @@ impl Stage {
     /// What the message says of one note: what the other machine did, and the commands that show
     /// the text there and the text here.
     fn line(&self, change: &Change, mine: &Result<Option<(String, String)>, String>) -> String {
-        let show = |id: &str| format!("`git -C {} cat-file blob {id}`", quoted(&self.repo.display().to_string()));
+        let show = |id: &str| {
+            format!(
+                "`git -C {} cat-file blob {id}`",
+                quoted(&self.repo.display().to_string())
+            )
+        };
         let there = match change.new.bytes().all(|b| b == b'0') {
             true => "the other machine deleted it".to_string(),
             false => format!("the text of the other machine: {}", show(&change.new)),

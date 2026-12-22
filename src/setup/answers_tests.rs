@@ -1,11 +1,15 @@
-use super::{Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark};
+use super::{
+    Answers, CODEX_TRUST, FONT_RECIPE, PathBuf, fingerprint, mark_upgrade, take_upgrade_mark,
+};
 use crate::runtime::test_folder;
 use crate::testing::waits;
-use std::{env, fs, thread};
 use std::io::ErrorKind;
+use std::{env, fs, thread};
 
 fn dir(name: &str) -> PathBuf {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-answers-{name}-{}", test_folder::tag())));
+    let d = test_folder::own(
+        env::temp_dir().join(format!("zendo-answers-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -20,11 +24,23 @@ fn an_answer_counts_for_its_state_only() {
     assert_eq!(answers.get(CODEX_TRUST, &state), None);
     answers.remember(CODEX_TRUST, &state, false).unwrap();
     assert_eq!(answers.get(CODEX_TRUST, &state), Some(false));
-    assert_eq!(answers.get(CODEX_TRUST, &fingerprint(&["profile work", "env: line 4"])), None, "another state asks again");
+    assert_eq!(
+        answers.get(CODEX_TRUST, &fingerprint(&["profile work", "env: line 4"])),
+        None,
+        "another state asks again"
+    );
     assert_eq!(answers.get(FONT_RECIPE, &state), None, "another question");
     answers.remember(FONT_RECIPE, &state, true).unwrap();
-    assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).get(FONT_RECIPE, &state), Some(true), "it stays");
-    assert_eq!(answers.get(CODEX_TRUST, &state), Some(false), "the other answer stays");
+    assert_eq!(
+        Answers::at(d.join("answers.json"), d.join("locks")).get(FONT_RECIPE, &state),
+        Some(true),
+        "it stays"
+    );
+    assert_eq!(
+        answers.get(CODEX_TRUST, &state),
+        Some(false),
+        "the other answer stays"
+    );
 }
 
 // CMD-32: without a file, or with a broken one, no answer is known; nothing remembers nothing.
@@ -32,7 +48,10 @@ fn an_answer_counts_for_its_state_only() {
 fn no_file_no_answer() {
     let d = dir("none");
     fs::write(d.join("answers.json"), "not json").unwrap();
-    assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).get(CODEX_TRUST, "x"), None);
+    assert_eq!(
+        Answers::at(d.join("answers.json"), d.join("locks")).get(CODEX_TRUST, "x"),
+        None
+    );
     let none = Answers::none();
     none.remember(CODEX_TRUST, "x", true).unwrap();
     assert_eq!(none.get(CODEX_TRUST, "x"), None);
@@ -65,7 +84,10 @@ fn a_yes_that_did_not_persist_leaves_a_mark() {
     assert!(answers.retries().is_empty());
     answers.mark_retry(CODEX_TRUST).unwrap();
     answers.remember(FONT_RECIPE, "t", false).unwrap();
-    assert_eq!(Answers::at(d.join("answers.json"), d.join("locks")).retries(), [CODEX_TRUST]);
+    assert_eq!(
+        Answers::at(d.join("answers.json"), d.join("locks")).retries(),
+        [CODEX_TRUST]
+    );
     assert!(answers.said_no(FONT_RECIPE, "t"), "the no stays");
     answers.drop_retry(CODEX_TRUST).unwrap();
     assert!(answers.retries().is_empty());
@@ -85,10 +107,12 @@ fn two_writers_keep_both_changes() {
         // Under load the other writer can hold the lock past the tries of one change: the change
         // goes again, so the test counts lost changes, not the time of a lock (AGENTS.md, Tests).
         let remember = move |i: usize| {
-            waits::wait_until("a change of the answers takes the lock", || match answers.remember(&format!("{name}-{i}"), "s", false) {
-                Ok(()) => true,
-                Err(e) if e.kind() == ErrorKind::WouldBlock => false,
-                Err(e) => panic!("{name}-{i}: {e}"),
+            waits::wait_until("a change of the answers takes the lock", || {
+                match answers.remember(&format!("{name}-{i}"), "s", false) {
+                    Ok(()) => true,
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => false,
+                    Err(e) => panic!("{name}-{i}: {e}"),
+                }
             })
         };
         thread::spawn(move || (0..20).for_each(remember))
@@ -97,6 +121,10 @@ fn two_writers_keep_both_changes() {
     a.join().unwrap();
     b.join().unwrap();
     let answers = Answers::at(path.clone(), d.join("locks"));
-    let lost: Vec<String> = ["a", "b"].iter().flat_map(|n| (0..20).map(move |i| format!("{n}-{i}"))).filter(|q| !answers.said_no(q, "s")).collect();
+    let lost: Vec<String> = ["a", "b"]
+        .iter()
+        .flat_map(|n| (0..20).map(move |i| format!("{n}-{i}")))
+        .filter(|q| !answers.said_no(q, "s"))
+        .collect();
     assert!(lost.is_empty(), "lost: {lost:?}");
 }

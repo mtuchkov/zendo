@@ -1,10 +1,10 @@
 use super::{Font, Net, Origin, Outcome, Part, Path, PathBuf, install};
-use crate::setup::fonts::remote::Source;
+use crate::runtime::test_folder;
 use crate::setup::fonts::remote::Bytes;
+use crate::setup::fonts::remote::Source;
 use crate::setup::fonts::test_zip::{sha, zip};
 use std::collections::HashMap;
 use std::{env, fs, io, slice};
-use crate::runtime::test_folder;
 
 /// The local copies of the release archives, by URL.
 #[derive(Default)]
@@ -12,7 +12,11 @@ struct Local(HashMap<String, Vec<u8>>);
 
 impl Net for Local {
     fn open(&mut self, url: &str) -> io::Result<Box<dyn Source>> {
-        let bytes = self.0.get(url).cloned().ok_or_else(|| io::Error::other(format!("404 for {url}")))?;
+        let bytes = self
+            .0
+            .get(url)
+            .cloned()
+            .ok_or_else(|| io::Error::other(format!("404 for {url}")))?;
         Ok(Box::new(Bytes(bytes)))
     }
 }
@@ -23,7 +27,9 @@ fn s(x: String) -> &'static str {
 
 /// A test folder of its own, empty.
 fn folder(name: &str) -> PathBuf {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-fonts-{name}-{}", test_folder::tag())));
+    let d = test_folder::own(
+        env::temp_dir().join(format!("zendo-fonts-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -38,13 +44,27 @@ fn body(prefix: &str, style: &str) -> Vec<u8> {
 
 /// A font with the styles in a local archive; its license in the archive, or beside it as a raw
 /// file. The style `bad` has a wrong pin.
-fn font(net: &mut Local, prefix: &str, styles: &[&str], raw_license: bool, bad: Option<&str>) -> Font<'static> {
+fn font(
+    net: &mut Local,
+    prefix: &str,
+    styles: &[&str],
+    raw_license: bool,
+    bad: Option<&str>,
+) -> Font<'static> {
     let url = s(format!("https://example.org/{prefix}.zip"));
     let (mut members, mut parts) = (Vec::new(), Vec::new());
     for st in styles {
         let (member, bytes) = (s(format!("ttf/{prefix}-{st}.ttf")), body(prefix, st));
-        let sum = if bad == Some(*st) { sha(b"other bytes") } else { sha(&bytes) };
-        parts.push(Part { origin: Origin::Zip { url, member }, file: s(format!("{prefix}-{st}.ttf")), sha256: s(sum) });
+        let sum = if bad == Some(*st) {
+            sha(b"other bytes")
+        } else {
+            sha(&bytes)
+        };
+        parts.push(Part {
+            origin: Origin::Zip { url, member },
+            file: s(format!("{prefix}-{st}.ttf")),
+            sha256: s(sum),
+        });
         members.push((member, bytes));
     }
     let license = format!("SIL Open Font License of {prefix}").into_bytes();
@@ -55,21 +75,42 @@ fn font(net: &mut Local, prefix: &str, styles: &[&str], raw_license: bool, bad: 
         Origin::Raw(raw)
     } else {
         members.push(("OFL.txt", license.clone()));
-        Origin::Zip { url, member: "OFL.txt" }
+        Origin::Zip {
+            url,
+            member: "OFL.txt",
+        }
     };
-    parts.push(Part { origin, file, sha256: s(sha(&license)) });
+    parts.push(Part {
+        origin,
+        file,
+        sha256: s(sha(&license)),
+    });
     let refs: Vec<(&str, &[u8], bool)> = members.iter().map(|(m, b)| (*m, &b[..], true)).collect();
     net.0.insert(url.into(), zip(&refs));
-    Font { name: s(format!("{prefix} Mono")), family: s(format!("{prefix} Mono")), prefix: s(prefix.into()), parts: Box::leak(parts.into_boxed_slice()) }
+    Font {
+        name: s(format!("{prefix} Mono")),
+        family: s(format!("{prefix} Mono")),
+        prefix: s(prefix.into()),
+        parts: Box::leak(parts.into_boxed_slice()),
+    }
 }
 
 fn names(dir: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     v.sort();
     v
 }
 
-fn run<'a>(fonts: &'a [Font<'a>], net: &mut Local, dir: &Path, search: &[PathBuf]) -> Vec<(&'a str, Outcome)> {
+fn run<'a>(
+    fonts: &'a [Font<'a>],
+    net: &mut Local,
+    dir: &Path,
+    search: &[PathBuf],
+) -> Vec<(&'a str, Outcome)> {
     install(fonts, net, dir, search, &mut |_, _| {})
 }
 
@@ -80,19 +121,55 @@ fn setup_fonts_installs_the_pinned_styles() {
     let root = folder("styles");
     let dir = root.join("fonts");
     let mut net = Local::default();
-    let fonts = [font(&mut net, "Aaa", &STYLES, false, None), font(&mut net, "Bbb", &["Regular", "Bold"], true, None)];
+    let fonts = [
+        font(&mut net, "Aaa", &STYLES, false, None),
+        font(&mut net, "Bbb", &["Regular", "Bold"], true, None),
+    ];
     let first = run(&fonts, &mut net, &dir, slice::from_ref(&dir));
-    assert_eq!(first, vec![("Aaa Mono", Outcome::Installed), ("Bbb Mono", Outcome::Installed)]);
-    let want = ["Aaa-Bold.ttf", "Aaa-BoldItalic.ttf", "Aaa-Italic.ttf", "Aaa-LICENSE.txt", "Aaa-Regular.ttf", "Bbb-Bold.ttf", "Bbb-LICENSE.txt", "Bbb-Regular.ttf"];
+    assert_eq!(
+        first,
+        vec![
+            ("Aaa Mono", Outcome::Installed),
+            ("Bbb Mono", Outcome::Installed)
+        ]
+    );
+    let want = [
+        "Aaa-Bold.ttf",
+        "Aaa-BoldItalic.ttf",
+        "Aaa-Italic.ttf",
+        "Aaa-LICENSE.txt",
+        "Aaa-Regular.ttf",
+        "Bbb-Bold.ttf",
+        "Bbb-LICENSE.txt",
+        "Bbb-Regular.ttf",
+    ];
     assert_eq!(names(&dir), want);
-    assert_eq!(fs::read(dir.join("Aaa-Italic.ttf")).unwrap(), body("Aaa", "Italic"));
+    assert_eq!(
+        fs::read(dir.join("Aaa-Italic.ttf")).unwrap(),
+        body("Aaa", "Italic")
+    );
     assert_eq!(names(&root), ["fonts"], "nothing outside the font folder");
-    let when = fs::metadata(dir.join("Aaa-Regular.ttf")).unwrap().modified().unwrap();
+    let when = fs::metadata(dir.join("Aaa-Regular.ttf"))
+        .unwrap()
+        .modified()
+        .unwrap();
     // The second run has no network: it needs none.
     let again = run(&fonts, &mut Local::default(), &dir, slice::from_ref(&dir));
-    assert_eq!(again, vec![("Aaa Mono", Outcome::Present), ("Bbb Mono", Outcome::Present)]);
+    assert_eq!(
+        again,
+        vec![
+            ("Aaa Mono", Outcome::Present),
+            ("Bbb Mono", Outcome::Present)
+        ]
+    );
     assert_eq!(names(&dir), want);
-    assert_eq!(fs::metadata(dir.join("Aaa-Regular.ttf")).unwrap().modified().unwrap(), when);
+    assert_eq!(
+        fs::metadata(dir.join("Aaa-Regular.ttf"))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        when
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -102,12 +179,24 @@ fn setup_fonts_installs_the_pinned_styles() {
 fn a_bad_checksum_installs_nothing_of_the_font() {
     let root = folder("checksum");
     let mut net = Local::default();
-    let fonts = [font(&mut net, "Aaa", &STYLES, false, Some("Italic")), font(&mut net, "Bbb", &STYLES, false, None)];
+    let fonts = [
+        font(&mut net, "Aaa", &STYLES, false, Some("Italic")),
+        font(&mut net, "Bbb", &STYLES, false, None),
+    ];
     let out = run(&fonts, &mut net, &root, slice::from_ref(&root));
-    let Outcome::Failed(why) = &out[0].1 else { panic!("{out:?}") };
-    assert!(why.contains("Aaa-Italic.ttf") && why.contains("checksum"), "{why}");
+    let Outcome::Failed(why) = &out[0].1 else {
+        panic!("{out:?}")
+    };
+    assert!(
+        why.contains("Aaa-Italic.ttf") && why.contains("checksum"),
+        "{why}"
+    );
     assert_eq!(out[1].1, Outcome::Installed);
-    assert!(names(&root).iter().all(|n| n.starts_with("Bbb-")), "{:?}", names(&root));
+    assert!(
+        names(&root).iter().all(|n| n.starts_with("Bbb-")),
+        "{:?}",
+        names(&root)
+    );
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -116,13 +205,29 @@ fn a_bad_checksum_installs_nothing_of_the_font() {
 fn a_failed_download_names_the_failure_and_installs_the_others() {
     let root = folder("download");
     let mut net = Local::default();
-    let fonts = [font(&mut net, "Aaa", &STYLES, true, None), font(&mut net, "Bbb", &STYLES, false, None)];
+    let fonts = [
+        font(&mut net, "Aaa", &STYLES, true, None),
+        font(&mut net, "Bbb", &STYLES, false, None),
+    ];
     net.0.remove("https://example.org/Aaa/OFL.txt");
     let mut heard = Vec::new();
-    let out = install(&fonts, &mut net, &root, slice::from_ref(&root), &mut |name, o| heard.push(format!("{name}: {o:?}")));
-    assert!(matches!(&out[0].1, Outcome::Failed(why) if why.contains("404")), "{out:?}");
+    let out = install(
+        &fonts,
+        &mut net,
+        &root,
+        slice::from_ref(&root),
+        &mut |name, o| heard.push(format!("{name}: {o:?}")),
+    );
+    assert!(
+        matches!(&out[0].1, Outcome::Failed(why) if why.contains("404")),
+        "{out:?}"
+    );
     assert_eq!(out[1].1, Outcome::Installed);
-    assert_eq!(heard.len(), 2, "each font is reported when it is done: {heard:?}");
+    assert_eq!(
+        heard.len(),
+        2,
+        "each font is reported when it is done: {heard:?}"
+    );
     assert!(names(&root).iter().all(|n| n.starts_with("Bbb-")));
     let _ = fs::remove_dir_all(&root);
 }

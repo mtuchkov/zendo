@@ -1,25 +1,25 @@
 //! The pull lands in the notes through zendo, each test with its repos and its lock files in a
 //! folder of its own.
 use super::{Duration, Landed, OsStr, OsString, Path, batch, changes, diff, land};
-use crate::setup::sync::{git, mirror};
+use crate::runtime::test_folder;
 use crate::setup::sync::git::State;
 use crate::setup::sync::git::pull_push_in;
 use crate::setup::sync::stage::commit_in;
 use crate::setup::sync::syncer::Syncer;
 use crate::setup::sync::syncer::Worker;
+use crate::setup::sync::{git, mirror};
+use crate::testing::waits;
+use crate::{atomic, testing};
+use std::cell::RefCell;
+use std::collections::HashSet;
+#[cfg(not(target_os = "macos"))]
+use std::ffi;
+use std::os::unix::fs as unix_fs;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::collections::HashSet;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use crate::{atomic, testing};
-use crate::runtime::test_folder;
-use crate::testing::waits;
 use std::{fs as std_fs, process};
-use std::cell::RefCell;
-use std::os::unix::fs as unix_fs;
-#[cfg(not(target_os = "macos"))]
-use std::ffi;
 
 /// The limit of a git of a test that ends: far above its time, also on a loaded machine.
 const T: Duration = waits::WITHIN;
@@ -31,11 +31,25 @@ fn two_clones(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     let base = test_folder::temp(&format!("zendo-sync-land-{name}"));
     let _ = std_fs::remove_dir_all(&base);
     std_fs::create_dir_all(&base).unwrap();
-    git(&base, &["init", "-q", "--bare", "-b", "main", "remote.git"], T).unwrap();
+    git(
+        &base,
+        &["init", "-q", "--bare", "-b", "main", "remote.git"],
+        T,
+    )
+    .unwrap();
     let (a, b, locks) = (base.join("a"), base.join("b"), base.join("locks"));
     for clone in [&a, &b] {
-        git(&base, &["clone", "-q", "remote.git", &clone.to_string_lossy()], T).unwrap();
-        for (key, value) in [("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")] {
+        git(
+            &base,
+            &["clone", "-q", "remote.git", &clone.to_string_lossy()],
+            T,
+        )
+        .unwrap();
+        for (key, value) in [
+            ("user.email", "t@example.com"),
+            ("user.name", "t"),
+            ("commit.gpgsign", "false"),
+        ] {
             git(clone, &["config", key, value], T).unwrap();
         }
         git(clone, &["checkout", "-q", "-B", "main"], T).unwrap();
@@ -73,21 +87,41 @@ fn a_pull_lands_in_the_notes() {
     b_changes_the_notes(&b, &locks);
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
     assert_eq!(read(&a.join("a/~/x.md")), "# x from b\n");
-    assert_eq!(std_fs::metadata(a.join("a/~/x.md")).unwrap().ino(), inode, "the note keeps its identity");
+    assert_eq!(
+        std_fs::metadata(a.join("a/~/x.md")).unwrap().ino(),
+        inode,
+        "the note keeps its identity"
+    );
     assert!(!a.join("a/~/gone.md").exists());
     assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
-    assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(false), "the landed notes are no change");
+    assert_eq!(
+        commit_in(&a, &a.join("a"), "notes", &locks),
+        Ok(false),
+        "the landed notes are no change"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
 /// The output of each git command of the conflict `state`, run by a shell as the user pastes it.
 fn told_steps(state: &State) -> Vec<Vec<u8>> {
-    let State::Conflict(told) = state else { panic!("no conflict: {state:?}") };
-    let steps: Vec<&str> = told.split('`').filter(|part| part.starts_with("git ")).collect();
+    let State::Conflict(told) = state else {
+        panic!("no conflict: {state:?}")
+    };
+    let steps: Vec<&str> = told
+        .split('`')
+        .filter(|part| part.starts_with("git "))
+        .collect();
     assert!(!steps.is_empty(), "a command in {told}");
     let run = |step: &&str| {
-        let out = process::Command::new("sh").args(["-c", step]).output().unwrap();
-        assert!(out.status.success(), "{step}: {}", String::from_utf8_lossy(&out.stderr));
+        let out = process::Command::new("sh")
+            .args(["-c", step])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{step}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         out.stdout
     };
     steps.iter().map(run).collect()
@@ -109,25 +143,42 @@ fn a_note_changed_here_and_there_stops_the_sync() {
     let x = a.join("a/~/x.md");
     std_fs::write(&x, "# x from a\n").unwrap();
     let pulled = pull_push_in(&a, &locks);
-    assert!(matches!(pulled, State::Conflict(ref e) if e.contains("a/~/x.md")), "{pulled:?}");
+    assert!(
+        matches!(pulled, State::Conflict(ref e) if e.contains("a/~/x.md")),
+        "{pulled:?}"
+    );
     assert!(pulled.label().is_some_and(|l| l.contains("a/~/x.md")));
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.set(pulled);
     let head = git(&a, &["rev-parse", "HEAD"], T).unwrap();
     std_fs::write(a.join("a/~/other.md"), "# other\n").unwrap();
     w.step();
     assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
     assert_eq!(read(&x), "# x from a\n");
-    assert_eq!(git(&a, &["rev-parse", "HEAD"], T).unwrap(), head, "no commit while the sync stops");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b");
+    assert_eq!(
+        git(&a, &["rev-parse", "HEAD"], T).unwrap(),
+        head,
+        "no commit while the sync stops"
+    );
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x from b"
+    );
     std_fs::write(&x, told_step(&w.state())).unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
     std_fs::write(&x, "# x from a and b\n").unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from a and b");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/other.md"], T).unwrap(), "# other");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x from a and b"
+    );
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/other.md"], T).unwrap(),
+        "# other"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -148,13 +199,26 @@ fn a_committed_conflict_ends_when_the_note_holds_the_other_text() {
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
     std_fs::write(a.join(name), "# from a\n").unwrap();
     assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(true));
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
-    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("it's my note.md")), "{:?}", w.state());
+    assert!(
+        matches!(w.state(), State::Conflict(ref e) if e.contains("it's my note.md")),
+        "{:?}",
+        w.state()
+    );
     std_fs::write(a.join(name), told_step(&w.state())).unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
-    assert_eq!(git(&base.join("remote.git"), &["show", &format!("main:{name}")], T).unwrap(), "# from b");
+    assert_eq!(
+        git(
+            &base.join("remote.git"),
+            &["show", &format!("main:{name}")],
+            T
+        )
+        .unwrap(),
+        "# from b"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -166,9 +230,14 @@ fn a_note_deleted_there_and_edited_here_ends_with_a_delete() {
     b_changes_the_notes(&b, &locks);
     let gone = a.join("a/~/gone.md");
     std_fs::write(&gone, "# gone, edited here\n").unwrap();
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
-    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("a/~/gone.md: the other machine deleted it")), "{:?}", w.state());
+    assert!(
+        matches!(w.state(), State::Conflict(ref e) if e.contains("a/~/gone.md: the other machine deleted it")),
+        "{:?}",
+        w.state()
+    );
     std_fs::remove_file(&gone).unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
@@ -186,10 +255,20 @@ fn a_note_that_a_write_holds_lands_at_the_next_interval() {
     let x = a.join("a/~/x.md");
     let held = atomic::lock(&locks, &x).unwrap();
     let pulled = pull_push_in(&a, &locks);
-    assert!(pulled.label().is_none(), "a note that a write holds is no problem: {pulled:?}");
+    assert!(
+        pulled.label().is_none(),
+        "a note that a write holds is no problem: {pulled:?}"
+    );
     assert_eq!(read(&x), "# x\n");
-    assert!(!a.join("b/new/y.md").exists() && a.join("a/~/gone.md").exists(), "no note of the pull lands");
-    assert_eq!(git(&a, &["status", "--porcelain"], T).unwrap(), "", "no change that nobody made");
+    assert!(
+        !a.join("b/new/y.md").exists() && a.join("a/~/gone.md").exists(),
+        "no note of the pull lands"
+    );
+    assert_eq!(
+        git(&a, &["status", "--porcelain"], T).unwrap(),
+        "",
+        "no change that nobody made"
+    );
     std_fs::write(b.join("b/new/y.md"), "# y again\n").unwrap();
     assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
@@ -214,7 +293,10 @@ fn what_a_pull_brought_lands_after_a_failure() {
     assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(false));
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
     assert_eq!(read(&a.join("a/~/x.md")), "# x from b\n");
-    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x from b");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(),
+        "# x from b"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -229,7 +311,10 @@ fn a_reset_of_the_user_lands_nothing() {
     git(&a, &["reset", "-q", "HEAD~1"], T).unwrap();
     assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(true));
     assert_eq!(read(&x), "# x v2 typed\n");
-    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x v2 typed");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(),
+        "# x v2 typed"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -244,7 +329,10 @@ fn a_commit_of_the_user_and_a_save_are_no_conflict() {
     atomic::in_place(&locks, &x, "# x v3 saved\n").unwrap();
     assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(true));
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
-    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x v3 saved");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(),
+        "# x v3 saved"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -271,9 +359,15 @@ fn a_rebase_of_the_user_halfway_stops_the_commit() {
     let y = a.join("a/~/y.md");
     std_fs::write(&y, "# y typed\n").unwrap();
     let made = commit_in(&a, &a.join("a"), "notes", &locks);
-    assert!(matches!(made, Err(ref e) if e.contains("rebase")), "{made:?}");
+    assert!(
+        matches!(made, Err(ref e) if e.contains("rebase")),
+        "{made:?}"
+    );
     assert_eq!(read(&y), "# y typed\n");
-    assert!(a.join(".git/rebase-merge").exists(), "the rebase of the user stays");
+    assert!(
+        a.join(".git/rebase-merge").exists(),
+        "the rebase of the user stays"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -284,7 +378,14 @@ fn the_output_of_git_keeps_each_name() {
     let raw = b":100644 100644 aa bb M\0a/~/x y.md\0:000000 120000 00 cc A\0a/~/new\nline\0";
     let got = changes(raw);
     assert_eq!(got.len(), 2);
-    assert_eq!((got[0].old.as_str(), got[0].new.as_str(), got[0].path.as_os_str()), ("aa", "bb", OsStr::new("a/~/x y.md")));
+    assert_eq!(
+        (
+            got[0].old.as_str(),
+            got[0].new.as_str(),
+            got[0].path.as_os_str()
+        ),
+        ("aa", "bb", OsStr::new("a/~/x y.md"))
+    );
     assert!(got[1].new_mode == "120000" && got[1].path == "a/~/new\nline");
     let out = b"aa blob 3\nx\ny\nbb blob 0\n\ncc missing\n";
     let blobs = batch(out);
@@ -301,9 +402,16 @@ fn a_pulled_note_whose_backup_waits_stops_with_its_name() {
     b_changes_the_notes(&b, &locks);
     std_fs::write(a.join("a/~/x.md~~"), "# x\n").unwrap();
     let pulled = pull_push_in(&a, &locks);
-    assert!(matches!(pulled, State::Failed(ref e) if e.contains("x.md~~")), "{pulled:?}");
+    assert!(
+        matches!(pulled, State::Failed(ref e) if e.contains("x.md~~")),
+        "{pulled:?}"
+    );
     assert_eq!(read(&a.join("a/~/x.md")), "# x\n");
-    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x", "the branch waits");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(),
+        "# x",
+        "the branch waits"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -323,19 +431,27 @@ fn a_pull_that_a_kill_stopped_ends_at_the_next_interval() {
     let (base, a, b, locks) = two_clones("killed");
     b_changes_the_notes(&b, &locks);
     git(&a, &["fetch", "-q", "origin"], T).unwrap();
-    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    mark(
+        &a,
+        &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(),
+        &["a/~/x.md"],
+    );
     let x = a.join("a/~/x.md");
     std_fs::write(&x, "# x from b\n").unwrap();
     std_fs::write(b.join("a/~/x.md"), "# x again\n").unwrap();
     assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
     assert_eq!(w.state(), State::Synced);
     assert_eq!(read(&x), "# x again\n");
     assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
     let log = git(&a, &["log", "--format=%s"], T).unwrap();
-    assert!(!log.contains("notes: a"), "no commit of this machine: {log}");
+    assert!(
+        !log.contains("notes: a"),
+        "no commit of this machine: {log}"
+    );
     assert!(!a.join(".git/zendo/pulling").exists());
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -358,8 +474,14 @@ fn a_link_and_a_note_that_change_their_kind_land_as_they_are_now() {
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
     let l = a.join("a/~/l.md");
-    assert!(std_fs::symlink_metadata(&l).unwrap().is_file() && read(&l) == long, "l.md is a note");
-    assert_eq!(std_fs::read_link(a.join("a/~/gone.md")).unwrap(), Path::new("x.md"));
+    assert!(
+        std_fs::symlink_metadata(&l).unwrap().is_file() && read(&l) == long,
+        "l.md is a note"
+    );
+    assert_eq!(
+        std_fs::read_link(a.join("a/~/gone.md")).unwrap(),
+        Path::new("x.md")
+    );
     assert_eq!(commit_in(&a, &a.join("a"), "a", &locks), Ok(false));
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -389,11 +511,23 @@ fn a_mark_of_the_sync_leaves_a_rebase_of_the_user() {
     let (base, a, b, locks) = two_clones("mark-rebase");
     rebase_halfway(&a, &b, &locks, &a);
     mark(&a, &git(&a, &["rev-parse", "origin/main"], T).unwrap(), &[]);
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
-    assert!(matches!(w.state(), State::Failed(ref e) if e.contains("rebase")), "{:?}", w.state());
-    assert!(a.join(".git/rebase-merge").exists(), "the rebase of the user stays");
-    assert!(!git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap().contains("<<<<<<<"));
+    assert!(
+        matches!(w.state(), State::Failed(ref e) if e.contains("rebase")),
+        "{:?}",
+        w.state()
+    );
+    assert!(
+        a.join(".git/rebase-merge").exists(),
+        "the rebase of the user stays"
+    );
+    assert!(
+        !git(&a, &["show", "HEAD:a/~/x.md"], T)
+            .unwrap()
+            .contains("<<<<<<<")
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -405,14 +539,22 @@ fn an_edit_of_a_landed_note_is_a_change_on_top_of_the_pull() {
     let (base, a, b, locks) = two_clones("edit-landed");
     b_changes_the_notes(&b, &locks);
     git(&a, &["fetch", "-q", "origin"], T).unwrap();
-    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    mark(
+        &a,
+        &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(),
+        &["a/~/x.md"],
+    );
     let x = a.join("a/~/x.md");
     std_fs::write(&x, "# x from b\nand a line of a\n").unwrap();
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
     assert_eq!(w.state(), State::Synced);
     assert_eq!(read(&x), "# x from b\nand a line of a\n");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b\nand a line of a");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x from b\nand a line of a"
+    );
     assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -426,15 +568,37 @@ fn a_merge_keeps_the_entries_that_the_user_committed() {
     let sub = a.join("a/~/sub");
     std_fs::create_dir_all(&sub).unwrap();
     git(&sub, &["init", "-q"], T).unwrap();
-    git(&sub, &["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "sub"], T).unwrap();
+    git(
+        &sub,
+        &[
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "sub",
+        ],
+        T,
+    )
+    .unwrap();
     git(&a, &["add", "a/~/x.md~~", "a/~/sub"], T).unwrap();
     git(&a, &["commit", "-q", "-m", "by hand"], T).unwrap();
     std_fs::write(b.join("b-note.md"), "# b\n").unwrap();
     assert_eq!(commit_in(&b, &b, "b", &locks), Ok(true));
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
-    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md~~"], T).unwrap(), "# a backup");
-    assert!(git(&a, &["ls-tree", "HEAD", "a/~/sub"], T).unwrap().starts_with("160000"));
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/x.md~~"], T).unwrap(),
+        "# a backup"
+    );
+    assert!(
+        git(&a, &["ls-tree", "HEAD", "a/~/sub"], T)
+            .unwrap()
+            .starts_with("160000")
+    );
     assert_eq!(git(&a, &["show", "HEAD:b-note.md"], T).unwrap(), "# b");
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -445,7 +609,16 @@ fn a_merge_keeps_the_entries_that_the_user_committed() {
 fn an_ignore_rule_of_the_user_hides_no_note() {
     let (base, a, _, locks) = two_clones("ignored");
     std_fs::write(base.join("ignore"), "*~\n").unwrap();
-    git(&a, &["config", "core.excludesFile", &base.join("ignore").to_string_lossy()], T).unwrap();
+    git(
+        &a,
+        &[
+            "config",
+            "core.excludesFile",
+            &base.join("ignore").to_string_lossy(),
+        ],
+        T,
+    )
+    .unwrap();
     std_fs::write(a.join("a/~/new.md"), "# new\n").unwrap();
     assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(true));
     assert!(git(&a, &["ls-files"], T).unwrap().contains("a/~/new.md"));
@@ -467,7 +640,12 @@ fn a_save_of_the_same_size_in_the_same_second_is_committed() {
         let time = std_fs::metadata(&x).unwrap().modified().unwrap();
         assert_eq!(commit_in(&a, &a.join("a"), "notes", &locks), Ok(true));
         std_fs::write(&x, format!("# again {n:02}\n")).unwrap();
-        std_fs::File::options().write(true).open(&x).unwrap().set_modified(time).unwrap();
+        std_fs::File::options()
+            .write(true)
+            .open(&x)
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
         commit_in(&a, &a.join("a"), "notes", &locks).unwrap();
         let took = time.elapsed().unwrap_or_default();
         let got = git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap();
@@ -493,12 +671,25 @@ fn a_note_whose_write_failed_is_not_taken_as_landed() {
     std_fs::set_permissions(&folder, PermissionsExt::from_mode(0o555)).unwrap();
     let pulled = pull_push_in(&a, &locks);
     std_fs::set_permissions(&folder, PermissionsExt::from_mode(0o755)).unwrap();
-    assert!(matches!(pulled, State::Failed(ref e) if e.contains("y.md")), "{pulled:?}");
-    assert_eq!(read(&a.join("a/~/x.md")), "# x from b\n", "the note before it landed");
+    assert!(
+        matches!(pulled, State::Failed(ref e) if e.contains("y.md")),
+        "{pulled:?}"
+    );
+    assert_eq!(
+        read(&a.join("a/~/x.md")),
+        "# x from b\n",
+        "the note before it landed"
+    );
     std_fs::write(folder.join("y.md"), "# y of a\n").unwrap();
     let pulled = pull_push_in(&a, &locks);
-    assert!(matches!(pulled, State::Conflict(ref e) if e.contains("b/new/y.md")), "{pulled:?}");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:b/new/y.md"], T).unwrap(), "# y");
+    assert!(
+        matches!(pulled, State::Conflict(ref e) if e.contains("b/new/y.md")),
+        "{pulled:?}"
+    );
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:b/new/y.md"], T).unwrap(),
+        "# y"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -509,14 +700,26 @@ fn an_undo_of_a_landed_note_stays() {
     let (base, a, b, locks) = two_clones("undo");
     b_changes_the_notes(&b, &locks);
     git(&a, &["fetch", "-q", "origin"], T).unwrap();
-    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    mark(
+        &a,
+        &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(),
+        &["a/~/x.md"],
+    );
     let x = a.join("a/~/x.md");
-    assert_eq!(read(&x), "# x\n", "the old text, after an undo of the landed one");
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    assert_eq!(
+        read(&x),
+        "# x\n",
+        "the old text, after an undo of the landed one"
+    );
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
     assert_eq!(w.state(), State::Synced);
     assert_eq!(read(&x), "# x\n");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -527,14 +730,22 @@ fn a_commit_by_hand_of_a_landed_note_is_no_conflict() {
     let (base, a, b, locks) = two_clones("by-hand-landed");
     b_changes_the_notes(&b, &locks);
     git(&a, &["fetch", "-q", "origin"], T).unwrap();
-    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
+    mark(
+        &a,
+        &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(),
+        &["a/~/x.md"],
+    );
     let x = a.join("a/~/x.md");
     std_fs::write(&x, "# x from b\nand a line of a\n").unwrap();
     git(&a, &["commit", "-q", "-m", "by hand", "--", "a/~/x.md"], T).unwrap();
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
     assert_eq!(w.state(), State::Synced);
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b\nand a line of a");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x from b\nand a line of a"
+    );
     assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -547,18 +758,33 @@ fn the_mark_names_a_note_only_after_its_write() {
     let (base, a, b, locks) = two_clones("mark-order");
     b_changes_the_notes(&b, &locks);
     git(&a, &["fetch", "-q", "origin"], T).unwrap();
-    let (head, up) = (git(&a, &["rev-parse", "HEAD"], T).unwrap(), git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap());
+    let (head, up) = (
+        git(&a, &["rev-parse", "HEAD"], T).unwrap(),
+        git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(),
+    );
     let changes = diff(&a, &head, &up).unwrap();
-    let pulled = [("a/~/x.md", Some("# x from b\n")), ("a/~/gone.md", None), ("b/new/y.md", Some("# y\n"))];
+    let pulled = [
+        ("a/~/x.md", Some("# x from b\n")),
+        ("a/~/gone.md", None),
+        ("b/new/y.md", Some("# y\n")),
+    ];
     let calls = RefCell::new(Vec::new());
     let mark = |note: Option<&OsString>| {
         let now = |path: &str| std_fs::read_to_string(a.join(path)).ok();
         match note {
-            None => assert_eq!(now("a/~/x.md").as_deref(), Some("# x\n"), "the mark comes before the first write"),
+            None => assert_eq!(
+                now("a/~/x.md").as_deref(),
+                Some("# x\n"),
+                "the mark comes before the first write"
+            ),
             Some(note) => {
                 let path = note.to_string_lossy();
                 let (_, text) = pulled.iter().find(|(p, _)| *p == path).unwrap();
-                assert_eq!(now(&path).as_deref(), *text, "{path} holds the pulled text when the mark names it");
+                assert_eq!(
+                    now(&path).as_deref(),
+                    *text,
+                    "{path} holds the pulled text when the mark names it"
+                );
             }
         }
         calls.borrow_mut().push(note.cloned());
@@ -582,9 +808,17 @@ fn a_conflict_keeps_the_text_of_this_machine() {
     std_fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
     std_fs::write(a.join("a/~/gone.md"), "# gone, edited here\n").unwrap();
     let pulled = pull_push_in(&a, &locks);
-    let State::Conflict(told) = &pulled else { panic!("{pulled:?}") };
-    assert!(told.contains("a/~/x.md") && told.contains("a/~/gone.md: the other machine deleted it"), "{told}");
-    let texts: Vec<String> = told_steps(&pulled).iter().map(|t| String::from_utf8_lossy(t).into_owned()).collect();
+    let State::Conflict(told) = &pulled else {
+        panic!("{pulled:?}")
+    };
+    assert!(
+        told.contains("a/~/x.md") && told.contains("a/~/gone.md: the other machine deleted it"),
+        "{told}"
+    );
+    let texts: Vec<String> = told_steps(&pulled)
+        .iter()
+        .map(|t| String::from_utf8_lossy(t).into_owned())
+        .collect();
     for text in ["# x from b\n", "# x edited here\n", "# gone, edited here\n"] {
         assert!(texts.iter().any(|t| t == text), "{text:?} in {texts:?}");
     }
@@ -592,8 +826,14 @@ fn a_conflict_keeps_the_text_of_this_machine() {
     std_fs::remove_file(a.join("a/~/gone.md")).unwrap();
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
     git(&a, &["gc", "-q", "--prune=now"], T).unwrap();
-    let after: Vec<String> = told_steps(&pulled).iter().map(|t| String::from_utf8_lossy(t).into_owned()).collect();
-    assert!(after.iter().any(|t| t == "# x edited here\n"), "the text here stays in the repo: {after:?}");
+    let after: Vec<String> = told_steps(&pulled)
+        .iter()
+        .map(|t| String::from_utf8_lossy(t).into_owned())
+        .collect();
+    assert!(
+        after.iter().any(|t| t == "# x edited here\n"),
+        "the text here stays in the repo: {after:?}"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -615,7 +855,10 @@ fn a_conflict_on_a_name_that_is_not_utf8_has_working_steps() {
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
     std_fs::write(a.join(name), "# from a\n").unwrap();
     let pulled = pull_push_in(&a, &locks);
-    assert_eq!(told_steps(&pulled), [b"# from b\n".to_vec(), b"# from a\n".to_vec()]);
+    assert_eq!(
+        told_steps(&pulled),
+        [b"# from b\n".to_vec(), b"# from a\n".to_vec()]
+    );
     std_fs::write(a.join(name), "# from b\n").unwrap();
     assert_eq!(pull_push_in(&a, &locks), State::Synced);
     let _ = std_fs::remove_dir_all(&base);
@@ -628,7 +871,9 @@ fn a_conflict_stays_offline_and_after_a_restart() {
     let (base, a, b, locks) = two_clones("stays");
     b_changes_the_notes(&b, &locks);
     std_fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
-    let worker = || Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let worker = || {
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone())
+    };
     let mut w = worker();
     w.step();
     assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
@@ -637,17 +882,32 @@ fn a_conflict_stays_offline_and_after_a_restart() {
     std_fs::rename(base.join("remote.git"), base.join("away.git")).unwrap();
     w.step();
     w.step();
-    assert!(matches!(w.state(), State::Conflict(_)), "offline, the status shows the conflict: {:?}", w.state());
+    assert!(
+        matches!(w.state(), State::Conflict(_)),
+        "offline, the status shows the conflict: {:?}",
+        w.state()
+    );
     std_fs::rename(base.join("away.git"), base.join("remote.git")).unwrap();
     let mut restarted = worker();
     restarted.step();
-    assert!(matches!(restarted.state(), State::Conflict(_)), "{:?}", restarted.state());
-    assert_eq!(git(&a, &["rev-parse", "HEAD"], T).unwrap(), head, "no commit while the conflict is open");
+    assert!(
+        matches!(restarted.state(), State::Conflict(_)),
+        "{:?}",
+        restarted.state()
+    );
+    assert_eq!(
+        git(&a, &["rev-parse", "HEAD"], T).unwrap(),
+        head,
+        "no commit while the conflict is open"
+    );
     std_fs::write(a.join("a/~/x.md"), "# x from b\n").unwrap();
     restarted.step();
     assert_eq!(restarted.state(), State::Synced);
     restarted.step();
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(), "# new");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(),
+        "# new"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -662,8 +922,15 @@ fn a_ref_of_the_kept_texts_that_does_not_read_is_not_replaced() {
     b_changes_the_notes(&b, &locks);
     std_fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
     let pulled = pull_push_in(&a, &locks);
-    assert!(matches!(pulled, State::Conflict(ref e) if e.contains("not in the repo")), "{pulled:?}");
-    assert_eq!(git(&a, &["rev-parse", "refs/zendo/conflicts"], T).unwrap(), earlier, "the ref stays");
+    assert!(
+        matches!(pulled, State::Conflict(ref e) if e.contains("not in the repo")),
+        "{pulled:?}"
+    );
+    assert_eq!(
+        git(&a, &["rev-parse", "refs/zendo/conflicts"], T).unwrap(),
+        earlier,
+        "the ref stays"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -674,7 +941,8 @@ fn a_conflict_that_the_note_ends(name: &str) -> (PathBuf, PathBuf, PathBuf, Work
     b_changes_the_notes(&b, &locks);
     let x = a.join("a/~/x.md");
     std_fs::write(&x, "# x edited here\n").unwrap();
-    let w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.set(pull_push_in(&a, &locks));
     assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
     std_fs::write(&x, "# x from b\n").unwrap();
@@ -691,7 +959,10 @@ fn a_conflict_ends_when_the_remote_goes() {
     w.step();
     assert_eq!(w.state(), State::Local);
     w.step();
-    assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(),
+        "# other"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -704,8 +975,14 @@ fn a_conflict_ends_offline_when_the_note_holds_the_fetched_text() {
     w.step();
     assert!(matches!(w.state(), State::Offline(_)), "{:?}", w.state());
     w.step();
-    assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
-    assert_eq!(git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(), "# x from b");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(),
+        "# other"
+    );
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/x.md"], T).unwrap(),
+        "# x from b"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -716,12 +993,24 @@ fn a_conflict_beside_a_stopped_pull(name: &str) -> (PathBuf, PathBuf, Worker) {
     let (base, a, b, locks) = two_clones(name);
     b_changes_the_notes(&b, &locks);
     git(&a, &["fetch", "-q", "origin"], T).unwrap();
-    mark(&a, &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(), &["a/~/x.md"]);
-    assert_eq!(read(&a.join("a/~/x.md")), "# x\n", "the undo of the landed text");
+    mark(
+        &a,
+        &git(&a, &["rev-parse", "FETCH_HEAD"], T).unwrap(),
+        &["a/~/x.md"],
+    );
+    assert_eq!(
+        read(&a.join("a/~/x.md")),
+        "# x\n",
+        "the undo of the landed text"
+    );
     std_fs::write(a.join("a/~/gone.md"), "# gone, edited here\n").unwrap();
     let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks);
     w.step();
-    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("gone.md")), "{:?}", w.state());
+    assert!(
+        matches!(w.state(), State::Conflict(ref e) if e.contains("gone.md")),
+        "{:?}",
+        w.state()
+    );
     (base, a, w)
 }
 
@@ -738,7 +1027,10 @@ fn an_offline_end_of_a_conflict_keeps_a_note_of_a_stopped_pull() {
     std_fs::rename(base.join("away.git"), base.join("remote.git")).unwrap();
     w.step();
     assert_eq!(w.state(), State::Synced);
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -751,18 +1043,29 @@ fn the_end_of_a_conflict_with_no_remote_stays() {
     git(&a, &["remote", "remove", "origin"], T).unwrap();
     std_fs::write(a.join("a/~/other.md"), "# other\n").unwrap();
     let mut states = |n: usize| -> Vec<State> {
-        (0..n).map(|_| {
-            w.step();
-            w.state()
-        }).collect()
+        (0..n)
+            .map(|_| {
+                w.step();
+                w.state()
+            })
+            .collect()
     };
     let open = states(3);
-    assert!(open.iter().all(|s| matches!(s, State::Conflict(_))), "{open:?}");
-    assert!(git(&a, &["show", "HEAD:a/~/other.md"], T).is_err(), "no commit while the conflict is open");
+    assert!(
+        open.iter().all(|s| matches!(s, State::Conflict(_))),
+        "{open:?}"
+    );
+    assert!(
+        git(&a, &["show", "HEAD:a/~/other.md"], T).is_err(),
+        "no commit while the conflict is open"
+    );
     std_fs::remove_file(a.join("a/~/gone.md")).unwrap();
     let ended = states(3);
     assert!(ended.iter().all(|s| *s == State::Local), "{ended:?}");
-    assert_eq!(git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(), "# other");
+    assert_eq!(
+        git(&a, &["show", "HEAD:a/~/other.md"], T).unwrap(),
+        "# other"
+    );
     assert!(git(&a, &["show", "HEAD:a/~/gone.md"], T).is_err());
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -779,9 +1082,14 @@ fn a_stopped_pull_ends_with_no_remote_and_the_remote_comes_back() {
     mark(&a, &up, &["a/~/x.md"]);
     std_fs::write(a.join("a/~/x.md"), "# x from b\n").unwrap();
     std_fs::write(a.join("a/~/gone.md"), "# gone, edited here\n").unwrap();
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.step();
-    assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("gone.md")), "{:?}", w.state());
+    assert!(
+        matches!(w.state(), State::Conflict(ref e) if e.contains("gone.md")),
+        "{:?}",
+        w.state()
+    );
     let url = git(&a, &["remote", "get-url", "origin"], T).unwrap();
     git(&a, &["remote", "remove", "origin"], T).unwrap();
     for _ in 0..3 {
@@ -793,7 +1101,10 @@ fn a_stopped_pull_ends_with_no_remote_and_the_remote_comes_back() {
         w.step();
         assert_eq!(w.state(), State::Local);
     }
-    assert!(git(&a, &["merge-base", "--is-ancestor", &up, "HEAD"], T).is_ok(), "the branch has the commit of the stopped pull");
+    assert!(
+        git(&a, &["merge-base", "--is-ancestor", &up, "HEAD"], T).is_ok(),
+        "the branch has the commit of the stopped pull"
+    );
     std_fs::write(b.join("a/~/x.md"), "# x from b 2\n").unwrap();
     assert_eq!(commit_in(&b, &b, "b again", &locks), Ok(true));
     assert_eq!(pull_push_in(&b, &locks), State::Synced);
@@ -807,7 +1118,10 @@ fn a_stopped_pull_ends_with_no_remote_and_the_remote_comes_back() {
     assert_eq!(w.state(), State::Synced);
     assert_eq!(read(&a.join("a/~/x.md")), "# x from b 2\n");
     assert_eq!(read(&a.join("b/new/y.md")), "# y\n");
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(), "# new");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/new.md"], T).unwrap(),
+        "# new"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -818,15 +1132,24 @@ fn each_interval_of_a_conflict_tells_it_again() {
     let (base, a, b, locks) = two_clones("told-again");
     b_changes_the_notes(&b, &locks);
     std_fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
-    let w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     w.set(pull_push_in(&a, &locks));
     assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
     let s = Syncer::start(w, Duration::from_millis(200));
     let told = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&told);
     s.tell(Box::new(move |label| heard.lock().unwrap().push(label)));
-    let conflicts = || told.lock().unwrap().iter().filter(|l| l.as_deref().is_some_and(|l| l.contains("conflict"))).count();
-    waits::wait_until("the conflict is told at three intervals", || conflicts() >= 3);
+    let conflicts = || {
+        told.lock()
+            .unwrap()
+            .iter()
+            .filter(|l| l.as_deref().is_some_and(|l| l.contains("conflict")))
+            .count()
+    };
+    waits::wait_until("the conflict is told at three intervals", || {
+        conflicts() >= 3
+    });
     drop(s.finish());
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -843,10 +1166,15 @@ fn an_edit_that_meets_a_stopped_pull_with_no_remote_is_a_conflict() {
     std_fs::write(a.join("a/~/x.md"), "# x edited here\n").unwrap();
     let url = git(&a, &["remote", "get-url", "origin"], T).unwrap();
     git(&a, &["remote", "remove", "origin"], T).unwrap();
-    let mut w = Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
+    let mut w =
+        Worker::new(a.clone(), a.join("a"), "a", base.join("sync.lock")).with_locks(locks.clone());
     for _ in 0..3 {
         w.step();
-        assert!(matches!(w.state(), State::Conflict(ref e) if e.contains("a/~/x.md")), "{:?}", w.state());
+        assert!(
+            matches!(w.state(), State::Conflict(ref e) if e.contains("a/~/x.md")),
+            "{:?}",
+            w.state()
+        );
     }
     git(&a, &["remote", "add", "origin", &url], T).unwrap();
     std_fs::write(a.join("a/~/new.md"), "# new\n").unwrap();
@@ -854,7 +1182,10 @@ fn an_edit_that_meets_a_stopped_pull_with_no_remote_is_a_conflict() {
         w.step();
     }
     assert!(matches!(w.state(), State::Conflict(_)), "{:?}", w.state());
-    assert_eq!(git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(), "# x from b");
+    assert_eq!(
+        git(&base.join("remote.git"), &["show", "main:a/~/x.md"], T).unwrap(),
+        "# x from b"
+    );
     assert_eq!(read(&a.join("a/~/x.md")), "# x edited here\n");
     let _ = std_fs::remove_dir_all(&base);
 }

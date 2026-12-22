@@ -5,8 +5,8 @@
 //! while git runs the hooks of the user (B4B-1, B4B-10). The stage shares the index and the commits
 //! of the notes repo, so the git of the user sees the notes as committed.
 use super::{Duration, OsStr, Path, PathBuf, State, git, run};
-use std::ffi::OsString;
 use crate::atomic;
+use std::ffi::OsString;
 use std::fs;
 
 /// The time limit of a git command of the commit.
@@ -21,7 +21,11 @@ pub fn commit(repo: &Path, dir: &Path, message: &str) -> Result<bool, String> {
 /// made a commit; a conflict or a failure gives its message.
 pub fn commit_in(repo: &Path, dir: &Path, message: &str, locks: &Path) -> Result<bool, String> {
     commit_step(repo, dir, message, locks).map_err(|state| match state {
-        State::Conflict(e) | State::Failed(e) | State::Offline(e) | State::Busy(e) | State::Behind(e) => e,
+        State::Conflict(e)
+        | State::Failed(e)
+        | State::Offline(e)
+        | State::Busy(e)
+        | State::Behind(e) => e,
         other => format!("{other:?}"),
     })
 }
@@ -34,27 +38,52 @@ pub fn commit_in(repo: &Path, dir: &Path, message: &str, locks: &Path) -> Result
 /// goes from the commit (B4B-11); no path goes on the command line (B4B-12). A backup `name~~` of
 /// zendo goes into no commit (WRITE-24, FAIL-7, S73-3): a backup that an earlier commit has stays
 /// as it is.
-pub(super) fn commit_step(repo: &Path, dir: &Path, message: &str, locks: &Path) -> Result<bool, State> {
+pub(super) fn commit_step(
+    repo: &Path,
+    dir: &Path,
+    message: &str,
+    locks: &Path,
+) -> Result<bool, State> {
     // The copy goes below the stage, never over the notes.
-    let rel = dir.strip_prefix(repo).map_err(|_| State::Failed(format!("{} is not inside the notes repo {}", dir.display(), repo.display())))?;
+    let rel = dir.strip_prefix(repo).map_err(|_| {
+        State::Failed(format!(
+            "{} is not inside the notes repo {}",
+            dir.display(),
+            repo.display()
+        ))
+    })?;
     let stage = Stage::of(repo).map_err(State::Failed)?;
     super::killed::clear_killed(repo).map_err(State::Failed)?;
-    stage.ready().and_then(|()| stage.follow()).map_err(State::Failed)?;
+    stage
+        .ready()
+        .and_then(|()| stage.follow())
+        .map_err(State::Failed)?;
     // A pull that did not end goes first: until it ends, no landed note goes into a commit.
     // While a conflict is open, nothing commits (NOTESREP-3, B4B-111).
     if let Some(told) = stage.open_conflict() {
         return Err(State::Conflict(told));
     }
     stage.end_pull(locks)?;
-    super::mirror::mirror(dir, &stage.tree().join(rel), locks).map_err(|e| State::Failed(e.to_string()))?;
+    super::mirror::mirror(dir, &stage.tree().join(rel), locks)
+        .map_err(|e| State::Failed(e.to_string()))?;
     commit_stage(&stage, rel, message).map_err(State::Failed)
 }
 
 /// Git adds the folder `rel` of the stage and commits.
 fn commit_stage(stage: &Stage, rel: &Path, message: &str) -> Result<bool, String> {
     // Literal names: a folder named `a*` is that folder, not a pattern of other folders.
-    let rel = if rel.as_os_str().is_empty() { OsStr::new(".") } else { rel.as_os_str() };
-    stage.git(&[OsStr::new("--literal-pathspecs"), OsStr::new("add"), OsStr::new("-A"), OsStr::new("--"), rel])?;
+    let rel = if rel.as_os_str().is_empty() {
+        OsStr::new(".")
+    } else {
+        rel.as_os_str()
+    };
+    stage.git(&[
+        OsStr::new("--literal-pathspecs"),
+        OsStr::new("add"),
+        OsStr::new("-A"),
+        OsStr::new("--"),
+        rel,
+    ])?;
     if stage.git(&["diff", "--cached", "--quiet"]).is_ok() {
         return Ok(false);
     }
@@ -63,7 +92,13 @@ fn commit_stage(stage: &Stage, rel: &Path, message: &str) -> Result<bool, String
 
 /// The commit of `HEAD`; none before the first commit.
 pub(super) fn head(repo: &Path) -> Option<String> {
-    git(repo, &["rev-parse", "-q", "--verify", "HEAD^{commit}"], Duration::from_secs(5)).ok().filter(|id| !id.is_empty())
+    git(
+        repo,
+        &["rev-parse", "-q", "--verify", "HEAD^{commit}"],
+        Duration::from_secs(5),
+    )
+    .ok()
+    .filter(|id| !id.is_empty())
 }
 
 /// The stage of a notes repo: the work tree of the git of the sync in `.git/zendo`.
@@ -76,8 +111,15 @@ pub(super) struct Stage {
 impl Stage {
     pub(super) fn of(repo: &Path) -> Result<Self, String> {
         let dot = repo.join(".git");
-        let git_dir = if dot.is_dir() { dot } else { PathBuf::from(git(repo, &["rev-parse", "--absolute-git-dir"], LIMIT)?) };
-        Ok(Self { repo: repo.to_path_buf(), home: git_dir.join("zendo") })
+        let git_dir = if dot.is_dir() {
+            dot
+        } else {
+            PathBuf::from(git(repo, &["rev-parse", "--absolute-git-dir"], LIMIT)?)
+        };
+        Ok(Self {
+            repo: repo.to_path_buf(),
+            home: git_dir.join("zendo"),
+        })
     }
 
     /// The work tree of the git of the sync.
@@ -90,13 +132,21 @@ impl Stage {
         self.run_for(args, LIMIT)
     }
 
-    pub(super) fn run_for<S: AsRef<OsStr>>(&self, args: &[S], limit: Duration) -> Result<Vec<u8>, String> {
+    pub(super) fn run_for<S: AsRef<OsStr>>(
+        &self,
+        args: &[S],
+        limit: Duration,
+    ) -> Result<Vec<u8>, String> {
         let mut tree = OsString::from("--work-tree=");
         tree.push(self.tree());
         // No ignore rule of the user hides a note: a global `*~` matches the scratchpad `~`
         // (B4B-72). The ignore files of the notes repo still count.
         let fixed = ["-c", "core.excludesFile=/dev/null"].map(OsStr::new);
-        let all: Vec<&OsStr> = fixed.into_iter().chain([tree.as_os_str()]).chain(args.iter().map(AsRef::as_ref)).collect();
+        let all: Vec<&OsStr> = fixed
+            .into_iter()
+            .chain([tree.as_os_str()])
+            .chain(args.iter().map(AsRef::as_ref))
+            .collect();
         run(&self.repo, &all, limit)
     }
 

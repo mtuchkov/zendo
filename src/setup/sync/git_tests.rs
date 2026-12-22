@@ -1,23 +1,23 @@
 //! The commit of the sync beside the writes of zendo, each test with its notes repo and its lock
 //! files in a folder of its own.
 use super::{Command, Duration, OsStr, Path, Stdio, git, run, with_env};
-use crate::setup::sync::stage::commit_in;
-use std::path::PathBuf;
-use std::sync::{Arc, mpsc};
 use crate::atomic::{Step, disk};
-use std::io::Write;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use crate::{atomic, testing};
 use crate::runtime::test_folder;
+use crate::setup::sync::stage::commit_in;
 use crate::testing::waits;
-use std::{fs as std_fs, iter, thread};
+use crate::{atomic, testing};
 use std::fs::OpenOptions;
+use std::io::Write;
 use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::PermissionsExt;
-use std::process::Child;
-use std::thread::JoinHandle;
+use std::path::PathBuf;
 #[cfg(target_os = "linux")]
 use std::process;
+use std::process::Child;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, mpsc};
+use std::thread::JoinHandle;
+use std::{fs as std_fs, iter, thread};
 
 /// A notes repo with a folder `a/~` and the folder of the lock files of the test `name`; an
 /// earlier run of the test leaves nothing. The config of the repo names the author and signs
@@ -29,7 +29,11 @@ fn notes_repo(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     std_fs::create_dir_all(repo.join("a/~")).unwrap();
     let t = waits::WITHIN;
     git(&repo, &["init", "-q", "-b", "main"], t).unwrap();
-    for (key, value) in [("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")] {
+    for (key, value) in [
+        ("user.email", "t@example.com"),
+        ("user.name", "t"),
+        ("commit.gpgsign", "false"),
+    ] {
         git(&repo, &["config", key, value], t).unwrap();
     }
     (base, repo, locks)
@@ -45,10 +49,22 @@ fn waiting_hook(base: &Path, repo: &Path) -> (PathBuf, PathBuf) {
     let (runs, gate) = (base.join("hook-runs"), base.join("hook-gate"));
     std_fs::write(&gate, "").unwrap();
     let looks = 2 * waits::WITHIN.as_millis() / 50;
-    let wait = format!("n=0; while [ -e '{}' ] && [ $n -lt {looks} ]; do sleep 0.05; n=$((n+1)); done", gate.display());
-    std_fs::write(hooks.join("pre-commit"), format!("#!/bin/sh\n: > '{}'\n{wait}\n", runs.display())).unwrap();
+    let wait = format!(
+        "n=0; while [ -e '{}' ] && [ $n -lt {looks} ]; do sleep 0.05; n=$((n+1)); done",
+        gate.display()
+    );
+    std_fs::write(
+        hooks.join("pre-commit"),
+        format!("#!/bin/sh\n: > '{}'\n{wait}\n", runs.display()),
+    )
+    .unwrap();
     std_fs::set_permissions(hooks.join("pre-commit"), PermissionsExt::from_mode(0o755)).unwrap();
-    git(repo, &["config", "core.hooksPath", &hooks.to_string_lossy()], waits::WITHIN).unwrap();
+    git(
+        repo,
+        &["config", "core.hooksPath", &hooks.to_string_lossy()],
+        waits::WITHIN,
+    )
+    .unwrap();
     (runs, gate)
 }
 
@@ -62,16 +78,26 @@ fn end_hook((_, gate): &(PathBuf, PathBuf)) {
 /// hook `hook` runs: what the git gave. No lock of the index is there before it. The limit is a
 /// time: a git that the machine did not bring to its hook within it runs again, at most three
 /// runs (AGENTS.md, Tests); the lock of the index that such a git left, and its record, go first.
-fn commit_ended_in_its_hook(repo: &Path, (runs, _): &(PathBuf, PathBuf)) -> Result<Vec<u8>, String> {
+fn commit_ended_in_its_hook(
+    repo: &Path,
+    (runs, _): &(PathBuf, PathBuf),
+) -> Result<Vec<u8>, String> {
     let lock = repo.join(".git/index.lock");
-    assert!(!lock.exists(), "a lock of the index is there before the commit");
+    assert!(
+        !lock.exists(),
+        "a lock of the index is there before the commit"
+    );
     let mut ended = None;
     testing::within_three_runs_now(|| {
         if ended.is_some() {
             let _ = std_fs::remove_file(&lock);
             let _ = std_fs::remove_file(repo.join(".git/zendo/killed-lock"));
         }
-        let tried = run(repo, &["commit", "-q", "-a", "-m", "slow"], Duration::from_millis(700));
+        let tried = run(
+            repo,
+            &["commit", "-q", "-a", "-m", "slow"],
+            Duration::from_millis(700),
+        );
         let told = format!("the git ended before its hook ran: {tried:?}");
         ended = Some(tried);
         runs.exists().then_some(()).ok_or(told)
@@ -85,26 +111,53 @@ fn commit_ended_in_its_hook(repo: &Path, (runs, _): &(PathBuf, PathBuf)) -> Resu
 /// still runs when the editor does. The limit is a time: a fetch that the machine did not bring
 /// to the remote, or that ended before the editor ran, runs again with a new commit of the user,
 /// at most three runs (AGENTS.md, Tests).
-fn fetch_held_while_the_user_commits(repo: &Path, (fetches, edits): (&Path, &Path), editor: &Path) -> (JoinHandle<Result<Vec<u8>, String>>, Child) {
+fn fetch_held_while_the_user_commits(
+    repo: &Path,
+    (fetches, edits): (&Path, &Path),
+    editor: &Path,
+) -> (JoinHandle<Result<Vec<u8>, String>>, Child) {
     let mut held = None;
     testing::within_three_runs_now(|| {
         // A remote or an editor of a run before can tell late that it ran.
         let _ = (std_fs::remove_file(fetches), std_fs::remove_file(edits));
         let theirs = repo.to_path_buf();
-        let fetch = thread::spawn(move || run(&theirs, &["fetch", "-q", "origin"], Duration::from_millis(1500)));
-        waits::wait_until("the fetch of zendo runs at the remote, or ends", || fetches.exists() || fetch.is_finished());
+        let fetch = thread::spawn(move || {
+            run(
+                &theirs,
+                &["fetch", "-q", "origin"],
+                Duration::from_millis(1500),
+            )
+        });
+        waits::wait_until("the fetch of zendo runs at the remote, or ends", || {
+            fetches.exists() || fetch.is_finished()
+        });
         if !fetches.exists() {
-            return Err(format!("the fetch ended before the remote ran: {:?}", fetch.join()));
+            return Err(format!(
+                "the fetch ended before the remote ran: {:?}",
+                fetch.join()
+            ));
         }
-        let mut user = Command::new("git").arg("-C").arg(repo).args(["commit", "-q", "-a"]).env("GIT_EDITOR", editor).stdin(Stdio::piped()).spawn().unwrap();
-        waits::wait_until("the commit of the user waits for its editor", || edits.exists());
+        let mut user = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["commit", "-q", "-a"])
+            .env("GIT_EDITOR", editor)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        waits::wait_until("the commit of the user waits for its editor", || {
+            edits.exists()
+        });
         if fetch.is_finished() {
             // The commit of the user ends with no commit, and leaves the lock of the index.
             let _ = user.kill();
             let _ = user.wait();
             drop(user);
             let _ = std_fs::remove_file(repo.join(".git/index.lock"));
-            return Err(format!("the fetch ended before the editor of the user ran: {:?}", fetch.join()));
+            return Err(format!(
+                "the fetch ended before the editor of the user ran: {:?}",
+                fetch.join()
+            ));
         }
         held = Some((fetch, user));
         Ok(())
@@ -114,7 +167,12 @@ fn fetch_held_while_the_user_commits(repo: &Path, (fetches, edits): (&Path, &Pat
 
 /// The text of `path` in the last commit.
 fn committed(repo: &Path, path: &str) -> String {
-    let shown = Command::new("git").arg("-C").arg(repo).args(["show", &format!("HEAD:{path}")]).output().unwrap();
+    let shown = Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["show", &format!("HEAD:{path}")])
+        .output()
+        .unwrap();
     String::from_utf8_lossy(&shown.stdout).into_owned()
 }
 
@@ -158,7 +216,12 @@ fn the_sync_commits_no_note_that_a_write_holds_halfway() {
     let made = commit.end();
     assert_eq!(made, Ok(true));
     let got = committed(&repo, "a/~/idea.md");
-    assert!(got == new, "the commit has {} bytes of the {} of the new text", got.len(), new.len());
+    assert!(
+        got == new,
+        "the commit has {} bytes of the {} of the new text",
+        got.len(),
+        new.len()
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -173,7 +236,11 @@ fn a_note_that_a_long_write_holds_waits_for_the_next_interval() {
     let held = atomic::lock(&locks, &note).unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     assert_eq!(committed(&repo, "a/~/other.md"), "# other\n");
-    assert_eq!(committed(&repo, "a/~/idea.md"), "", "the held note is not in the commit");
+    assert_eq!(
+        committed(&repo, "a/~/idea.md"),
+        "",
+        "the held note is not in the commit"
+    );
     drop(held);
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     assert_eq!(committed(&repo, "a/~/idea.md"), "# idea\n");
@@ -195,19 +262,42 @@ fn the_sync_takes_each_name_as_it_is() {
     std_fs::write(dir.join("~/new/deep/n.md"), "n").unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     let files = git(&repo, &["ls-files"], waits::WITHIN).unwrap();
-    assert_eq!(files.lines().collect::<Vec<_>>(), ["a/~/ lead.md", "a/~/[x].md", "a/~/a*b.md", "a/~/new/deep/n.md"], "{files}");
-    assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(false), "nothing new");
+    assert_eq!(
+        files.lines().collect::<Vec<_>>(),
+        [
+            "a/~/ lead.md",
+            "a/~/[x].md",
+            "a/~/a*b.md",
+            "a/~/new/deep/n.md"
+        ],
+        "{files}"
+    );
+    assert_eq!(
+        commit_in(&repo, &dir, "notes", &locks),
+        Ok(false),
+        "nothing new"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
 /// The ids of the commits of `repo`, the newest first.
 fn commits(repo: &Path) -> Vec<String> {
-    git(repo, &["rev-list", "HEAD"], waits::WITHIN).unwrap().lines().map(str::to_string).collect()
+    git(repo, &["rev-list", "HEAD"], waits::WITHIN)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect()
 }
 
 /// The bytes of `path` in the commit `id`.
 fn blob(repo: &Path, id: &str, path: &str) -> Vec<u8> {
-    Command::new("git").arg("-C").arg(repo).args(["cat-file", "blob", &format!("{id}:{path}")]).output().unwrap().stdout
+    Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["cat-file", "blob", &format!("{id}:{path}")])
+        .output()
+        .unwrap()
+        .stdout
 }
 
 // NOTESREP-2, NOTESREP-16, WRITE-17, FAIL-1 (B4B-1): a write in place rewrites a note of 1 MB
@@ -225,33 +315,67 @@ fn the_sync_never_meets_a_write_in_place_of_a_large_note() {
     let stop = Arc::new(AtomicBool::new(false));
     let written = Arc::new(AtomicUsize::new(0));
     let writer = {
-        let (locks, note, texts, stop, written) = (locks.clone(), note.clone(), texts.clone(), stop.clone(), written.clone());
+        let (locks, note, texts, stop, written) = (
+            locks.clone(),
+            note.clone(),
+            texts.clone(),
+            stop.clone(),
+            written.clone(),
+        );
         let write = move |n: usize| {
             thread::sleep(Duration::from_millis(10));
             let done = atomic::in_place(&locks, &note, &texts[(n + 1) % 2]);
             written.fetch_add(1, Ordering::Relaxed);
             done
         };
-        thread::spawn(move || (0..).take_while(|_| !stop.load(Ordering::Relaxed)).map(write).filter(Result::is_err).count())
+        thread::spawn(move || {
+            (0..)
+                .take_while(|_| !stop.load(Ordering::Relaxed))
+                .map(write)
+                .filter(Result::is_err)
+                .count()
+        })
     };
     // Each run starts after a new write of the note, so a run commits nothing only when the note
     // came back to the text of the last commit; at most 100 runs.
     let mut runs: Vec<Result<bool, String>> = Vec::new();
     let mut seen = written.load(Ordering::Relaxed);
     while runs.iter().filter(|run| **run == Ok(true)).count() < 25 {
-        assert!(runs.len() < 100, "25 commits of the sync beside the writes: {} runs, the last {:?}", runs.len(), runs.last());
-        waits::wait_until("a new write of the note", || written.load(Ordering::Relaxed) > seen);
+        assert!(
+            runs.len() < 100,
+            "25 commits of the sync beside the writes: {} runs, the last {:?}",
+            runs.len(),
+            runs.last()
+        );
+        waits::wait_until("a new write of the note", || {
+            written.load(Ordering::Relaxed) > seen
+        });
         seen = written.load(Ordering::Relaxed);
         runs.push(commit_in(&repo, &dir, "notes", &locks));
     }
     stop.store(true, Ordering::Relaxed);
     assert_eq!(writer.join().unwrap(), 0, "each write works");
     let failed: Vec<&String> = runs.iter().filter_map(|r| r.as_ref().err()).collect();
-    assert!(failed.is_empty(), "{} of {} runs failed: {failed:?}", failed.len(), runs.len());
-    assert!(!repo.join(".git/index.lock").exists(), "no index.lock stays");
+    assert!(
+        failed.is_empty(),
+        "{} of {} runs failed: {failed:?}",
+        failed.len(),
+        runs.len()
+    );
+    assert!(
+        !repo.join(".git/index.lock").exists(),
+        "no index.lock stays"
+    );
     let ids = commits(&repo);
-    assert!(ids.len() > 25, "the sync commits beside the writes: {} commits", ids.len());
-    let whole = ids.iter().filter(|id| texts.iter().any(|t| *t == blob(&repo, id, "a/~/big.md"))).count();
+    assert!(
+        ids.len() > 25,
+        "the sync commits beside the writes: {} commits",
+        ids.len()
+    );
+    let whole = ids
+        .iter()
+        .filter(|id| texts.iter().any(|t| *t == blob(&repo, id, "a/~/big.md")))
+        .count();
     assert_eq!(whole, ids.len(), "each commit holds a whole text");
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -315,8 +439,12 @@ fn many_long_names_do_not_stop_the_sync() {
     let deep: PathBuf = ["d", "e", "f"].iter().map(|c| c.repeat(200)).collect();
     let folder = repo.join("a/~").join(deep);
     std_fs::create_dir_all(&folder).unwrap();
-    let names: Vec<String> = (0..3000).map(|n| format!("{n:04}-{}.md", "n".repeat(150))).collect();
-    names.iter().for_each(|name| std_fs::write(folder.join(name), name).unwrap());
+    let names: Vec<String> = (0..3000)
+        .map(|n| format!("{n:04}-{}.md", "n".repeat(150)))
+        .collect();
+    names
+        .iter()
+        .for_each(|name| std_fs::write(folder.join(name), name).unwrap());
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     let files = git(&repo, &["ls-files"], waits::WITHIN).unwrap();
     assert_eq!(files.lines().count(), names.len());
@@ -328,11 +456,17 @@ fn many_long_names_do_not_stop_the_sync() {
 #[test]
 fn an_empty_folder_is_nothing_to_commit() {
     let (base, repo, locks) = notes_repo("empty-folder");
-    assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(false));
+    assert_eq!(
+        commit_in(&repo, &repo.join("a"), "notes", &locks),
+        Ok(false)
+    );
     std_fs::write(repo.join("a/~/n.md"), "n").unwrap();
     std_fs::create_dir_all(repo.join("b")).unwrap();
     assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
-    assert_eq!(commit_in(&repo, &repo.join("b"), "notes", &locks), Ok(false));
+    assert_eq!(
+        commit_in(&repo, &repo.join("b"), "notes", &locks),
+        Ok(false)
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -353,9 +487,20 @@ fn the_lock_of_a_git_that_zendo_ends_goes_at_the_next_interval() {
     // `commit -a` holds the lock of the index while its hook runs.
     let ended = commit_ended_in_its_hook(&repo, &hook);
     end_hook(&hook);
-    assert!(ended.as_ref().is_err_and(|e| e.contains("took more than")), "{ended:?}");
-    assert!(repo.join(".git/index.lock").exists(), "the git that zendo ended left its lock");
-    git(&repo, &["config", "--unset", "core.hooksPath"], waits::WITHIN).unwrap();
+    assert!(
+        ended.as_ref().is_err_and(|e| e.contains("took more than")),
+        "{ended:?}"
+    );
+    assert!(
+        repo.join(".git/index.lock").exists(),
+        "the git that zendo ended left its lock"
+    );
+    git(
+        &repo,
+        &["config", "--unset", "core.hooksPath"],
+        waits::WITHIN,
+    )
+    .unwrap();
     std_fs::write(repo.join("a/~/n.md"), "# n again\n").unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     assert!(!repo.join(".git/index.lock").exists());
@@ -370,8 +515,14 @@ fn a_lock_that_zendo_did_not_make_stays() {
     std_fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     std_fs::write(repo.join(".git/index.lock"), "").unwrap();
     let made = commit_in(&repo, &repo.join("a"), "notes", &locks);
-    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
-    assert!(repo.join(".git/index.lock").exists(), "the lock of another program stays");
+    assert!(
+        made.as_ref().is_err_and(|e| e.contains("index.lock")),
+        "{made:?}"
+    );
+    assert!(
+        repo.join(".git/index.lock").exists(),
+        "the lock of another program stays"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -385,14 +536,45 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
     let dir = repo.join("a");
     std_fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
-    git(&base, &["init", "-q", "--bare", "remote.git"], waits::WITHIN).unwrap();
-    git(&repo, &["remote", "add", "origin", &base.join("remote.git").to_string_lossy()], waits::WITHIN).unwrap();
+    git(
+        &base,
+        &["init", "-q", "--bare", "remote.git"],
+        waits::WITHIN,
+    )
+    .unwrap();
+    git(
+        &repo,
+        &[
+            "remote",
+            "add",
+            "origin",
+            &base.join("remote.git").to_string_lossy(),
+        ],
+        waits::WITHIN,
+    )
+    .unwrap();
     // The remote answers no fetch: it tells that it runs and reads until the fetch ends.
     let (fetches, edits) = (base.join("fetch-runs"), base.join("editor-runs"));
-    git(&repo, &["config", "remote.origin.uploadpack", &format!(": > '{}'; read x; git-upload-pack", fetches.display())], waits::WITHIN).unwrap();
+    git(
+        &repo,
+        &[
+            "config",
+            "remote.origin.uploadpack",
+            &format!(": > '{}'; read x; git-upload-pack", fetches.display()),
+        ],
+        waits::WITHIN,
+    )
+    .unwrap();
     // The editor of the user tells that it runs and waits for its input, which the test ends.
     let editor = base.join("editor.sh");
-    std_fs::write(&editor, format!("#!/bin/sh\n: > '{}'\nread x\necho by the user > \"$1\"\n", edits.display())).unwrap();
+    std_fs::write(
+        &editor,
+        format!(
+            "#!/bin/sh\n: > '{}'\nread x\necho by the user > \"$1\"\n",
+            edits.display()
+        ),
+    )
+    .unwrap();
     std_fs::set_permissions(&editor, PermissionsExt::from_mode(0o755)).unwrap();
     std_fs::write(repo.join("a/~/n.md"), "# n by the user\n").unwrap();
     let (fetch, user) = fetch_held_while_the_user_commits(&repo, (&fetches, &edits), &editor);
@@ -401,11 +583,22 @@ fn the_lock_of_a_git_of_the_user_stays_when_zendo_ends_its_fetch() {
     let stays = repo.join(".git/index.lock").exists();
     // The git of the user ends before any check, so that a failed check leaves no process.
     let ended = user.wait_with_output().unwrap().status.success();
-    assert!(fetched.as_ref().is_err_and(|e| e.contains("took more than")), "{fetched:?}");
-    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(
+        fetched
+            .as_ref()
+            .is_err_and(|e| e.contains("took more than")),
+        "{fetched:?}"
+    );
+    assert!(
+        made.as_ref().is_err_and(|e| e.contains("index.lock")),
+        "{made:?}"
+    );
     assert!(stays, "the lock of the user stays");
     assert!(ended, "the commit of the user ends");
-    assert_eq!(git(&repo, &["log", "-1", "--format=%s"], waits::WITHIN).unwrap(), "by the user");
+    assert_eq!(
+        git(&repo, &["log", "-1", "--format=%s"], waits::WITHIN).unwrap(),
+        "by the user"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -425,16 +618,34 @@ fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
     std_fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
     assert!(commit_ended_in_its_hook(&repo, &hook).is_err());
     end_hook(&hook);
-    git(&repo, &["config", "--unset", "core.hooksPath"], waits::WITHIN).unwrap();
+    git(
+        &repo,
+        &["config", "--unset", "core.hooksPath"],
+        waits::WITHIN,
+    )
+    .unwrap();
     let lock = repo.join(".git/index.lock");
-    let mut holder = Command::new("sh").args(["-c", "exec 3<\"$1\"; sleep 30", "sh"]).arg(&lock).spawn().unwrap();
+    let mut holder = Command::new("sh")
+        .args(["-c", "exec 3<\"$1\"; sleep 30", "sh"])
+        .arg(&lock)
+        .spawn()
+        .unwrap();
     let fds = PathBuf::from(format!("/proc/{}/fd", holder.id()));
-    waits::wait_until("the holder has the lock open", || std_fs::read_dir(&fds).into_iter().flatten().flatten().any(|fd| std_fs::read_link(fd.path()).is_ok_and(|to| to == lock)));
+    waits::wait_until("the holder has the lock open", || {
+        std_fs::read_dir(&fds)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|fd| std_fs::read_link(fd.path()).is_ok_and(|to| to == lock))
+    });
     let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), lock.exists());
     // The holder ends before any check, so that a failed check leaves no process.
     holder.kill().unwrap();
     holder.wait().unwrap();
-    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(
+        made.as_ref().is_err_and(|e| e.contains("index.lock")),
+        "{made:?}"
+    );
     assert!(stays, "a process has the lock open");
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     assert!(!lock.exists());
@@ -447,17 +658,41 @@ fn a_lock_that_a_live_process_has_open_stays_until_it_ends() {
 #[test]
 fn only_a_git_that_writes_the_index_may_leave_a_lock() {
     let (base, repo, _locks) = notes_repo("writers");
-    let stage = ["-c", "core.excludesFile=/dev/null", "--work-tree=/x", "read-tree", "-m", "-u", "a", "b"];
+    let stage = [
+        "-c",
+        "core.excludesFile=/dev/null",
+        "--work-tree=/x",
+        "read-tree",
+        "-m",
+        "-u",
+        "a",
+        "b",
+    ];
     assert_eq!(super::command(&stage), "read-tree");
     let may = |args: &[&str]| super::super::killed::may_leave_lock(&repo, &super::command(args));
-    for writer in [&["add", "-A"][..], &["commit", "-q"], &["merge", "x"], &["update-index", "-q", "--refresh"], &["checkout-index", "-a"], &stage] {
+    for writer in [
+        &["add", "-A"][..],
+        &["commit", "-q"],
+        &["merge", "x"],
+        &["update-index", "-q", "--refresh"],
+        &["checkout-index", "-a"],
+        &stage,
+    ] {
         assert!(may(writer), "{writer:?}");
     }
-    for reader in [&["fetch", "-q", "origin"][..], &["push", "origin"], &["status", "--porcelain"], &["-c", "commit", "fetch"]] {
+    for reader in [
+        &["fetch", "-q", "origin"][..],
+        &["push", "origin"],
+        &["status", "--porcelain"],
+        &["-c", "commit", "fetch"],
+    ] {
         assert!(!may(reader), "{reader:?}");
     }
     std_fs::write(repo.join(".git/index.lock"), "").unwrap();
-    assert!(!may(&["commit", "-q"]), "a lock that was there before the git is not zendo's");
+    assert!(
+        !may(&["commit", "-q"]),
+        "a lock that was there before the git is not zendo's"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -471,7 +706,12 @@ fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
     std_fs::write(repo.join("a/~/n.md"), "# n by hand\n").unwrap();
     assert!(commit_ended_in_its_hook(&repo, &hook).is_err());
     end_hook(&hook);
-    git(&repo, &["config", "--unset", "core.hooksPath"], waits::WITHIN).unwrap();
+    git(
+        &repo,
+        &["config", "--unset", "core.hooksPath"],
+        waits::WITHIN,
+    )
+    .unwrap();
     assert!(repo.join(".git/index.lock").exists() && repo.join(".git/zendo/killed-lock").exists());
     (base, repo, locks)
 }
@@ -482,12 +722,23 @@ fn a_lock_that_zendo_left(name: &str) -> (PathBuf, PathBuf, PathBuf) {
 #[test]
 fn with_no_processes_to_see_the_lock_stays_and_the_status_names_it() {
     let (base, repo, _locks) = a_lock_that_zendo_left("no-proc");
-    assert_eq!(super::super::killed::clear_killed_in(&repo, &base.join("no-proc")), Ok(()));
+    assert_eq!(
+        super::super::killed::clear_killed_in(&repo, &base.join("no-proc")),
+        Ok(())
+    );
     assert!(repo.join(".git/index.lock").exists(), "the lock stays");
-    assert!(repo.join(".git/zendo/killed-lock").exists(), "the record stays for the next interval");
+    assert!(
+        repo.join(".git/zendo/killed-lock").exists(),
+        "the record stays for the next interval"
+    );
     let failed = run(&repo, &["add", "-A"], waits::WITHIN).unwrap_err();
     let lock = repo.join(".git/index.lock");
-    assert!(failed.contains("index.lock") && failed.contains("when no git runs") && failed.contains(&format!("delete {} by hand", lock.display())), "{failed}");
+    assert!(
+        failed.contains("index.lock")
+            && failed.contains("when no git runs")
+            && failed.contains(&format!("delete {} by hand", lock.display())),
+        "{failed}"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -506,15 +757,28 @@ fn a_lock_stays_while_a_git_of_the_user_runs_in_the_repo() {
     // A program named `git`, as the system shows its name, that holds no file of the repo open.
     unix_fs::symlink("/bin/sh", bin.join("git")).unwrap();
     // It waits on its input with no child, so that its end ends it whole.
-    let mut user = Command::new(bin.join("git")).args(["-c", "read x"]).current_dir(&repo).stdin(process::Stdio::piped()).spawn().unwrap();
+    let mut user = Command::new(bin.join("git"))
+        .args(["-c", "read x"])
+        .current_dir(&repo)
+        .stdin(process::Stdio::piped())
+        .spawn()
+        .unwrap();
     let comm = format!("/proc/{}/comm", user.id());
-    waits::wait_until("the program of the user runs as git", || std_fs::read_to_string(&comm).is_ok_and(|c| c.trim() == "git"));
+    waits::wait_until("the program of the user runs as git", || {
+        std_fs::read_to_string(&comm).is_ok_and(|c| c.trim() == "git")
+    });
     let dir = repo.join("a");
-    let (made, stays) = (commit_in(&repo, &dir, "notes", &locks), repo.join(".git/index.lock").exists());
+    let (made, stays) = (
+        commit_in(&repo, &dir, "notes", &locks),
+        repo.join(".git/index.lock").exists(),
+    );
     // The git of the user ends before any check, so that a failed check leaves no process.
     user.kill().unwrap();
     user.wait().unwrap();
-    assert!(made.as_ref().is_err_and(|e| e.contains("index.lock")), "{made:?}");
+    assert!(
+        made.as_ref().is_err_and(|e| e.contains("index.lock")),
+        "{made:?}"
+    );
     assert!(stays, "a git of the user runs in the repo");
     assert_eq!(commit_in(&repo, &dir, "notes", &locks), Ok(true));
     assert!(!repo.join(".git/index.lock").exists());
@@ -530,17 +794,32 @@ fn the_step_is_only_for_the_lock_of_the_index_that_fails() {
     std_fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
     std_fs::create_dir_all(repo.join(".git/zendo")).unwrap();
-    let (index, merge) = (repo.join(".git/index.lock"), repo.join(".git/zendo/merge-index"));
+    let (index, merge) = (
+        repo.join(".git/index.lock"),
+        repo.join(".git/zendo/merge-index"),
+    );
     std_fs::write(&index, "").unwrap();
     std_fs::write(merge.with_file_name("merge-index.lock"), "").unwrap();
     let env = [("GIT_INDEX_FILE", merge.as_os_str())];
     let own = with_env(&repo, &["read-tree", "HEAD"], None, &env, waits::WITHIN).unwrap_err();
-    assert!(own.contains("merge-index.lock") && !own.contains("by hand"), "{own}");
-    let other = run(&repo, &["rev-parse", "--verify", "-q", "no-such-commit^{commit}"], waits::WITHIN).unwrap_err();
+    assert!(
+        own.contains("merge-index.lock") && !own.contains("by hand"),
+        "{own}"
+    );
+    let other = run(
+        &repo,
+        &["rev-parse", "--verify", "-q", "no-such-commit^{commit}"],
+        waits::WITHIN,
+    )
+    .unwrap_err();
     assert!(!other.contains("by hand"), "{other}");
     std_fs::remove_file(merge.with_file_name("merge-index.lock")).unwrap();
     let failed = run(&repo, &["add", "-A"], waits::WITHIN).unwrap_err();
-    assert!(failed.contains("by hand") && failed.contains(&std_fs::canonicalize(&index).unwrap().display().to_string()), "{failed}");
+    assert!(
+        failed.contains("by hand")
+            && failed.contains(&std_fs::canonicalize(&index).unwrap().display().to_string()),
+        "{failed}"
+    );
     let _ = std_fs::remove_dir_all(&base);
 }
 
@@ -554,11 +833,31 @@ fn the_step_comes_in_each_language_of_git() {
     let lock = repo.join(".git/index.lock");
     std_fs::write(&lock, "").unwrap();
     let real = std_fs::canonicalize(&lock).unwrap();
-    let env = [("LC_ALL", OsStr::new("de_AT.UTF-8")), ("LANGUAGE", OsStr::new("de"))];
+    let env = [
+        ("LC_ALL", OsStr::new("de_AT.UTF-8")),
+        ("LANGUAGE", OsStr::new("de")),
+    ];
     let german = with_env(&repo, &["add", "-A"], None, &env, waits::WITHIN).unwrap_err();
-    let translated = [format!("Schwerwiegend: Konnte '{}' nicht erstellen: Datei existiert.", real.display()), format!("фатальная ошибка: не удалось создать «{}»: Файл существует.", lock.display())];
-    for failed in iter::once(german).chain(translated.into_iter().map(|t| super::super::killed::with_step(&repo, t))) {
-        assert!(failed.contains("by hand") && failed.contains(&format!("delete {} by hand", real.display())), "{failed}");
+    let translated = [
+        format!(
+            "Schwerwiegend: Konnte '{}' nicht erstellen: Datei existiert.",
+            real.display()
+        ),
+        format!(
+            "фатальная ошибка: не удалось создать «{}»: Файл существует.",
+            lock.display()
+        ),
+    ];
+    for failed in iter::once(german).chain(
+        translated
+            .into_iter()
+            .map(|t| super::super::killed::with_step(&repo, t)),
+    ) {
+        assert!(
+            failed.contains("by hand")
+                && failed.contains(&format!("delete {} by hand", real.display())),
+            "{failed}"
+        );
     }
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -569,7 +868,10 @@ fn the_step_comes_in_each_language_of_git() {
 fn a_lock_that_is_gone_gets_no_step() {
     let (base, repo, _locks) = notes_repo("step-gone");
     let lock = repo.join(".git/index.lock");
-    let failed = super::super::killed::with_step(&repo, format!("fatal: Unable to create '{}': File exists.", lock.display()));
+    let failed = super::super::killed::with_step(
+        &repo,
+        format!("fatal: Unable to create '{}': File exists.", lock.display()),
+    );
     assert!(!failed.contains("by hand"), "{failed}");
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -583,18 +885,44 @@ fn the_step_finds_the_lock_where_the_git_file_points() {
     std_fs::write(repo.join("a/~/n.md"), "# n\n").unwrap();
     assert_eq!(commit_in(&repo, &repo.join("a"), "notes", &locks), Ok(true));
     let wt = base.join("wt");
-    git(&repo, &["worktree", "add", "-q", "-b", "wt", &wt.to_string_lossy()], waits::WITHIN).unwrap();
+    git(
+        &repo,
+        &["worktree", "add", "-q", "-b", "wt", &wt.to_string_lossy()],
+        waits::WITHIN,
+    )
+    .unwrap();
     let sep = base.join("sep");
-    git(&base, &["init", "-q", "--separate-git-dir", &base.join("sep.git").to_string_lossy(), &sep.to_string_lossy()], waits::WITHIN).unwrap();
+    git(
+        &base,
+        &[
+            "init",
+            "-q",
+            "--separate-git-dir",
+            &base.join("sep.git").to_string_lossy(),
+            &sep.to_string_lossy(),
+        ],
+        waits::WITHIN,
+    )
+    .unwrap();
     // A `.git` file can name the git folder by a path from its own folder, as a submodule does
     // (B4B-270).
     let rel = base.join("rel");
     std_fs::create_dir_all(&rel).unwrap();
     std_fs::write(rel.join(".git"), "gitdir: ../sep.git\n").unwrap();
-    for (work, lock) in [(&wt, repo.join(".git/worktrees/wt/index.lock")), (&sep, base.join("sep.git/index.lock")), (&rel, base.join("sep.git/index.lock"))] {
+    for (work, lock) in [
+        (&wt, repo.join(".git/worktrees/wt/index.lock")),
+        (&sep, base.join("sep.git/index.lock")),
+        (&rel, base.join("sep.git/index.lock")),
+    ] {
         std_fs::write(&lock, "").unwrap();
         let failed = run(work, &["add", "-A"], waits::WITHIN).unwrap_err();
-        assert!(failed.contains(&format!("delete {} by hand", std_fs::canonicalize(&lock).unwrap().display())), "{work:?}: {failed}");
+        assert!(
+            failed.contains(&format!(
+                "delete {} by hand",
+                std_fs::canonicalize(&lock).unwrap().display()
+            )),
+            "{work:?}: {failed}"
+        );
     }
     let _ = std_fs::remove_dir_all(&base);
 }
@@ -608,7 +936,13 @@ fn the_step_finds_the_lock_by_each_form_of_its_path() {
     unix_fs::symlink(&repo, &link).unwrap();
     std_fs::write(repo.join(".git/index.lock"), "").unwrap();
     let resolved = run(&link, &["add", "-A"], waits::WITHIN).unwrap_err();
-    let given = super::super::killed::with_step(&link, format!("fatal: Unable to create '{}': File exists.", link.join(".git/index.lock").display()));
+    let given = super::super::killed::with_step(
+        &link,
+        format!(
+            "fatal: Unable to create '{}': File exists.",
+            link.join(".git/index.lock").display()
+        ),
+    );
     for failed in [resolved, given] {
         assert!(failed.contains("by hand"), "{failed}");
     }

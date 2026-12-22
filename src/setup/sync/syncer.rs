@@ -1,8 +1,11 @@
 //! The background sync of the notes repo.
-use super::{Arc, AtomicBool, Duration, Instant, Mutex, Ordering, PathBuf, State, SyncLock, ahead, commit_step, holder, lock_path, open_conflict, pull_push_in};
+use super::{
+    Arc, AtomicBool, Duration, Instant, Mutex, Ordering, PathBuf, State, SyncLock, ahead,
+    commit_step, holder, lock_path, open_conflict, pull_push_in,
+};
 use crate::atomic;
-use std::{mem, thread};
 use std::thread::JoinHandle;
+use std::{mem, thread};
 
 /// An index.lock of another git fails this many intervals in a row before the status shows it.
 const QUIET_INDEX_FAILS: u32 = 2;
@@ -30,10 +33,23 @@ impl Worker {
     /// `lock` is the sync lock of the user: `lock_path()`, or a file of a test. The commits hold
     /// off the writes of zendo with the lock files of the user (`atomic::user_locks`).
     pub fn new(repo: PathBuf, dir: PathBuf, machine: &str, lock: PathBuf) -> Self {
-        let rel = dir.strip_prefix(repo.join(machine)).unwrap_or(&dir).display().to_string();
+        let rel = dir
+            .strip_prefix(repo.join(machine))
+            .unwrap_or(&dir)
+            .display()
+            .to_string();
         let message = format!("notes: {machine} {rel}");
         let locks = atomic::user_locks();
-        Self { repo, dir, message, lock, locks, state: Arc::new(Mutex::new(State::Starting)), index_fails: 0, tell: Arc::default() }
+        Self {
+            repo,
+            dir,
+            message,
+            lock,
+            locks,
+            state: Arc::new(Mutex::new(State::Starting)),
+            index_fails: 0,
+            tell: Arc::default(),
+        }
     }
 
     /// The worker with the lock files of the writes in `locks`: a folder of a test.
@@ -53,7 +69,11 @@ impl Worker {
         let again = matches!(s, State::Conflict(_));
         let old = mem::replace(&mut *self.state.lock().unwrap(), s).label();
         if label != old || again {
-            self.tell.lock().unwrap().iter().for_each(|tell| tell(label.clone()));
+            self.tell
+                .lock()
+                .unwrap()
+                .iter()
+                .for_each(|tell| tell(label.clone()));
         }
     }
 
@@ -87,11 +107,18 @@ impl Worker {
             });
         }
         match commit_step(&self.repo, &self.dir, &self.message, &self.locks) {
-            Err(State::Failed(e)) if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS => self.index_fails += 1,
+            Err(State::Failed(e))
+                if e.contains("index.lock") && self.index_fails < QUIET_INDEX_FAILS =>
+            {
+                self.index_fails += 1
+            }
             Err(stopped) => self.set(stopped),
             Ok(made) => {
                 self.index_fails = 0;
-                let unsure = matches!(state, State::Starting | State::Failed(_) | State::Offline(_) | State::Behind(_));
+                let unsure = matches!(
+                    state,
+                    State::Starting | State::Failed(_) | State::Offline(_) | State::Behind(_)
+                );
                 if made || unsure || ahead(&self.repo) && !matches!(state, State::Local) {
                     self.set(pull_push_in(&self.repo, &self.locks));
                 }
@@ -110,7 +137,9 @@ impl Worker {
             return State::Busy(holder(&self.lock).unwrap_or_else(|| "pid unknown".into()));
         };
         match commit_step(&self.repo, &self.dir, &self.message, &self.locks) {
-            Ok(_) if ahead(&self.repo) || matches!(state, State::Starting | State::Failed(_)) => pull_push_in(&self.repo, &self.locks),
+            Ok(_) if ahead(&self.repo) || matches!(state, State::Starting | State::Failed(_)) => {
+                pull_push_in(&self.repo, &self.locks)
+            }
             Ok(_) => state,
             Err(stopped) => stopped,
         }
@@ -142,7 +171,12 @@ impl Syncer {
             }
             worker
         });
-        Self { state, tell, stop, thread: Some(thread) }
+        Self {
+            state,
+            tell,
+            stop,
+            thread: Some(thread),
+        }
     }
 
     /// The sync of a location folder with the sync lock of the user (NOTESREP-15).
@@ -169,7 +203,10 @@ impl Syncer {
         self.stop.store(true, Ordering::Relaxed);
         // A thread never ends by a panic: a panic ends zendo (FAIL-9).
         match self.thread.take() {
-            Some(thread) => thread.join().expect("the thread of the sync panicked").last(EXIT_WAIT),
+            Some(thread) => thread
+                .join()
+                .expect("the thread of the sync panicked")
+                .last(EXIT_WAIT),
             None => self.state(),
         }
     }

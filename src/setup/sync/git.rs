@@ -1,13 +1,18 @@
 //! Git for the notes repo: no prompts, a time limit, pull and push.
 use super::{Command, Duration, Instant, OsStr, Path, Stdio};
 use crate::atomic;
-use std::{env, thread};
 use std::io::{Read, Write};
 use std::thread::JoinHandle;
 use std::time::SystemTime;
+use std::{env, thread};
 
 pub fn is_work_tree(dir: &Path) -> bool {
-    git(dir, &["rev-parse", "--is-inside-work-tree"], Duration::from_secs(5)).is_ok_and(|o| o == "true")
+    git(
+        dir,
+        &["rev-parse", "--is-inside-work-tree"],
+        Duration::from_secs(5),
+    )
+    .is_ok_and(|o| o == "true")
 }
 
 /// Run git in `repo` with no prompts, and kill it after `limit`: its output, trimmed.
@@ -18,18 +23,33 @@ pub fn git(repo: &Path, args: &[&str], limit: Duration) -> Result<String, String
 /// Run git in `repo` with no prompts, and kill it after `limit`: its output as git gives it.
 /// Threads read its output while it runs: an output larger than the pipe buffer would else block
 /// git until the limit. A git that fails with no message says how it ended (FAIL-6).
-pub(super) fn run<S: AsRef<OsStr>>(repo: &Path, args: &[S], limit: Duration) -> Result<Vec<u8>, String> {
+pub(super) fn run<S: AsRef<OsStr>>(
+    repo: &Path,
+    args: &[S],
+    limit: Duration,
+) -> Result<Vec<u8>, String> {
     fed(repo, args, None, limit)
 }
 
 /// As `run`, with `input` on the standard input of git: no list of paths goes on the command line
 /// (B4B-12).
-pub(super) fn fed<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, limit: Duration) -> Result<Vec<u8>, String> {
+pub(super) fn fed<S: AsRef<OsStr>>(
+    repo: &Path,
+    args: &[S],
+    input: Option<Vec<u8>>,
+    limit: Duration,
+) -> Result<Vec<u8>, String> {
     with_env(repo, args, input, &[], limit)
 }
 
 /// As `fed`, with the environment variables `env` for git: an index of its own, for example.
-pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<Vec<u8>>, env: &[(&str, &OsStr)], limit: Duration) -> Result<Vec<u8>, String> {
+pub(crate) fn with_env<S: AsRef<OsStr>>(
+    repo: &Path,
+    args: &[S],
+    input: Option<Vec<u8>>,
+    env: &[(&str, &OsStr)],
+    limit: Duration,
+) -> Result<Vec<u8>, String> {
     let started = SystemTime::now();
     let name = command(args);
     // Only a git of zendo that takes the lock of the index, which no lock holds now, may leave a
@@ -41,8 +61,16 @@ pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
         .args(args)
         .envs(env.iter().copied())
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_SSH_COMMAND", env::var("GIT_SSH_COMMAND").unwrap_or_else(|_| "ssh -o BatchMode=yes -o ConnectTimeout=5".into()))
-        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .env(
+            "GIT_SSH_COMMAND",
+            env::var("GIT_SSH_COMMAND")
+                .unwrap_or_else(|_| "ssh -o BatchMode=yes -o ConnectTimeout=5".into()),
+        )
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -79,9 +107,17 @@ pub(crate) fn with_env<S: AsRef<OsStr>>(repo: &Path, args: &[S], input: Option<V
 
 /// The command of git in `args`: the first word that is no option and no value of `-c` or `-C`.
 fn command<S: AsRef<OsStr>>(args: &[S]) -> String {
-    let words: Vec<String> = args.iter().map(|a| a.as_ref().to_string_lossy().into_owned()).collect();
+    let words: Vec<String> = args
+        .iter()
+        .map(|a| a.as_ref().to_string_lossy().into_owned())
+        .collect();
     let valued = |i: usize| i > 0 && matches!(words[i - 1].as_str(), "-c" | "-C");
-    words.iter().enumerate().find(|(i, w)| !w.starts_with('-') && !valued(*i)).map(|(_, w)| w.clone()).unwrap_or_default()
+    words
+        .iter()
+        .enumerate()
+        .find(|(i, w)| !w.starts_with('-') && !valued(*i))
+        .map(|(_, w)| w.clone())
+        .unwrap_or_default()
 }
 
 /// A thread that reads `pipe` to its end.
@@ -96,7 +132,10 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> JoinHandle<Vec<u8>> {
 }
 
 pub(super) fn first_line(s: &str) -> String {
-    s.lines().find(|l| !l.trim().is_empty() && !l.starts_with("hint:")).unwrap_or(s).to_string()
+    s.lines()
+        .find(|l| !l.trim().is_empty() && !l.starts_with("hint:"))
+        .unwrap_or(s)
+        .to_string()
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -127,7 +166,9 @@ impl State {
             State::Local => Some("notes: no remote, local only".into()),
             State::Conflict(e) => Some(format!("notes: sync stopped (conflict): {e}")),
             State::Failed(e) => Some(format!("notes: {e}")),
-            State::Busy(who) => Some(format!("notes: another zendo ({who}) syncs now; this folder syncs at the next start")),
+            State::Busy(who) => Some(format!(
+                "notes: another zendo ({who}) syncs now; this folder syncs at the next start"
+            )),
         }
     }
 }
@@ -143,20 +184,34 @@ pub fn pull_push(repo: &Path) -> State {
 pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
     let net = Duration::from_secs(30);
     if git(repo, &["remote"], Duration::from_secs(5)).is_ok_and(|r| r.is_empty()) {
-        return super::conflict::no_remote(repo, locks).err().unwrap_or(State::Local);
+        return super::conflict::no_remote(repo, locks)
+            .err()
+            .unwrap_or(State::Local);
     }
     // `symbolic-ref` also names the branch of a repo without commits.
-    let branch = git(repo, &["symbolic-ref", "--short", "HEAD"], Duration::from_secs(5)).unwrap_or_else(|_| "main".into());
+    let branch = git(
+        repo,
+        &["symbolic-ref", "--short", "HEAD"],
+        Duration::from_secs(5),
+    )
+    .unwrap_or_else(|_| "main".into());
     // Empty output: the remote does not have the branch yet (a new notes repo).
     let heads = match git(repo, &["ls-remote", "--heads", "origin", &branch], net) {
         Ok(h) => h,
         Err(e) => return State::Offline(e),
     };
     if !heads.is_empty()
-        && let Err(state) = super::pull::pull(repo, locks, &branch) {
-            return state;
-        }
-    if git(repo, &["rev-parse", "-q", "--verify", "HEAD"], Duration::from_secs(5)).is_err() {
+        && let Err(state) = super::pull::pull(repo, locks, &branch)
+    {
+        return state;
+    }
+    if git(
+        repo,
+        &["rev-parse", "-q", "--verify", "HEAD"],
+        Duration::from_secs(5),
+    )
+    .is_err()
+    {
         return State::Synced; // no commits yet: nothing to push
     }
     match git(repo, &["push", "-q", "-u", "origin", &branch], net) {
@@ -167,7 +222,11 @@ pub fn pull_push_in(repo: &Path, locks: &Path) -> State {
 
 /// True when the branch has commits that the remote does not have, or no upstream yet.
 pub(super) fn ahead(repo: &Path) -> bool {
-    match git(repo, &["rev-list", "--count", "@{u}..HEAD"], Duration::from_secs(5)) {
+    match git(
+        repo,
+        &["rev-list", "--count", "@{u}..HEAD"],
+        Duration::from_secs(5),
+    ) {
         Ok(n) => n != "0",
         Err(_) => git(repo, &["rev-parse", "HEAD"], Duration::from_secs(5)).is_ok(),
     }

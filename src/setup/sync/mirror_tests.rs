@@ -1,9 +1,9 @@
 //! The copy of the notes into the stage, each test with its folders in a folder of its own.
 use super::{Duration, Path, PathBuf, SystemTime, fs, mirror};
-use std::os::unix::fs::{PermissionsExt, symlink};
 use crate::atomic;
 use crate::runtime::test_folder;
 use std::fs as std_fs;
+use std::os::unix::fs::{PermissionsExt, symlink};
 
 /// The folder of the notes, the stage and the lock files of the test `name`; an earlier run
 /// leaves nothing.
@@ -18,7 +18,8 @@ fn folders(name: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
 
 fn old(path: &Path) {
     let file = fs::File::options().write(true).open(path).unwrap();
-    file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();
+    file.set_modified(SystemTime::now() - Duration::from_secs(60))
+        .unwrap();
 }
 
 // NOTESREP-2, WRITE-24: the stage gets each note and link of the folder, in new folders too, and
@@ -38,9 +39,19 @@ fn the_stage_gets_the_notes_as_they_are() {
     fs::write(stage.join("old.md~~"), "a committed backup").unwrap();
     mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(stage.join("deep/er/n.md")).unwrap(), "n");
-    assert_eq!(fs::read_link(stage.join("link.md")).unwrap(), Path::new("deep/er/n.md"));
-    assert!(!stage.join("x.md~~").exists() && !stage.join("went").exists() && !stage.join("inner").exists());
-    assert_eq!(fs::read_to_string(stage.join("old.md~~")).unwrap(), "a committed backup");
+    assert_eq!(
+        fs::read_link(stage.join("link.md")).unwrap(),
+        Path::new("deep/er/n.md")
+    );
+    assert!(
+        !stage.join("x.md~~").exists()
+            && !stage.join("went").exists()
+            && !stage.join("inner").exists()
+    );
+    assert_eq!(
+        fs::read_to_string(stage.join("old.md~~")).unwrap(),
+        "a committed backup"
+    );
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -55,11 +66,17 @@ fn a_changed_note_is_copied_again() {
     old(&note);
     mirror(&real, &stage, &locks).unwrap();
     let copy = stage.join("n.md");
-    assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), fs::metadata(&note).unwrap().modified().unwrap());
+    assert_eq!(
+        fs::metadata(&copy).unwrap().modified().unwrap(),
+        fs::metadata(&note).unwrap().modified().unwrap()
+    );
     fs::write(&note, "new").unwrap();
     mirror(&real, &stage, &locks).unwrap();
     assert_eq!(fs::read_to_string(&copy).unwrap(), "new");
-    assert!(fs::metadata(&copy).unwrap().modified().unwrap() > SystemTime::now(), "a note of just now");
+    assert!(
+        fs::metadata(&copy).unwrap().modified().unwrap() > SystemTime::now(),
+        "a note of just now"
+    );
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -106,7 +123,10 @@ fn a_note_whose_backup_waits_keeps_its_copy() {
     fs::write(real.join("n.md~~"), "a whole note").unwrap();
     fs::write(&note, "a who").unwrap();
     mirror(&real, &stage, &locks).unwrap();
-    assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "a whole note");
+    assert_eq!(
+        fs::read_to_string(stage.join("n.md")).unwrap(),
+        "a whole note"
+    );
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -119,6 +139,10 @@ fn a_note_whose_backup_links_to_no_file_syncs() {
     fs::write(&note, "a note").unwrap();
     symlink(real.join("gone"), real.join("n.md~~")).unwrap();
     mirror(&real, &stage, &locks).unwrap();
-    assert_eq!(fs::read_to_string(stage.join("n.md")).unwrap(), "a note", "the note syncs");
+    assert_eq!(
+        fs::read_to_string(stage.join("n.md")).unwrap(),
+        "a note",
+        "the note syncs"
+    );
     let _ = fs::remove_dir_all(&base);
 }

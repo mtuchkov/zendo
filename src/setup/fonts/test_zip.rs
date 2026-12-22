@@ -1,12 +1,16 @@
 //! Zip archives for the tests: the local copies of the release archives.
-use std::io::Write;
 use flate2::write::DeflateEncoder;
+use std::io::Write;
 
 /// A zip archive of the members `(name, bytes, deflated)`.
 pub fn zip(members: &[(&str, &[u8], bool)]) -> Vec<u8> {
     let (mut out, mut dir) = (Vec::new(), Vec::new());
     for (name, bytes, deflate) in members {
-        let data = if *deflate { deflated(bytes) } else { bytes.to_vec() };
+        let data = if *deflate {
+            deflated(bytes)
+        } else {
+            bytes.to_vec()
+        };
         let method: u16 = if *deflate { 8 } else { 0 };
         let offset = out.len() as u32;
         let sizes = [data.len() as u32, bytes.len() as u32];
