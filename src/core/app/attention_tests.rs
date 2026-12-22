@@ -6,11 +6,11 @@ use super::{
 };
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;
+use crate::core::app::new::tests::{fork_waits, with_fork};
 use crate::core::app::{SafeCmd, chat, cli, events, side_chat, step as app_step, wake};
 use crate::core::shared::agent;
 use crate::core::side_chats::Msg as SidesMsg;
 use crate::core::{agent as core_agent, attention, side_chats};
-use crate::text::session_ids as ids;
 use std::time::Duration;
 
 // COMP-5, COMP-6, ATTN-1, LOFI-13: an end that the user does not see calls the user; the music
@@ -32,24 +32,6 @@ fn the_root_gives_the_bell_of_the_attention_to_the_runtime() {
         .count();
     assert_eq!((rings, app.attention.bells()), (1, 1), "one bell: {cmds:?}");
     assert!(app.attention.since(1).is_some(), "the slot blinks");
-}
-
-/// The app with the chat on agent session `shown`, and the fork `0-0` of agent session 0 as a tab
-/// that does not show; the fork.
-fn with_fork(shown: usize) -> (App, usize) {
-    let mut app = tests::app();
-    let fork = ids::fork(0, 0);
-    app_step::run(&mut app, |app, cmds| {
-        chat::open_panel(app, cmds);
-        let open = SidesMsg::OpenFork {
-            session: 0,
-            id: fork,
-            show: false,
-        };
-        side_chat::sides_msg(app, cmds, open);
-        chat::switch_session(app, cmds, shown);
-    });
-    (app, fork)
 }
 
 /// The answer of the agent of `fork` ends in its chat.
@@ -229,13 +211,6 @@ fn fork_asks(app: &mut App, fork: usize) {
     };
     let asked = core_agent::Msg::Event(asked);
     app_step::run(app, |app, cmds| events::agent_msg(app, cmds, asked));
-}
-
-/// A question of the agent waits in the chat of `fork`: its tab shows `!` (ASIDE-20).
-fn fork_waits(app: &App, fork: usize) -> bool {
-    let key = side_chats::fork_key(fork);
-    let thread = app.agent.threads().get(&key);
-    thread.and_then(|t| t.asking()).is_some()
 }
 
 // ACT-11, ATTN-13, ATTN-4, ASIDE-20: a question of a fork that the user does not see blinks as the
