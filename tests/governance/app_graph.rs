@@ -18,6 +18,10 @@ use syn::visit;
 mod bindings;
 #[path = "app_graph/bindings_tests.rs"]
 mod bindings_tests;
+#[path = "app_graph/cycles.rs"]
+mod cycles;
+#[path = "app_graph/cycles_tests.rs"]
+mod cycles_tests;
 #[path = "app_graph/delegations.rs"]
 mod delegations;
 #[path = "app_graph/delegations_tests.rs"]
@@ -46,6 +50,8 @@ mod queries;
 mod reads;
 #[path = "app_graph/report.rs"]
 mod report;
+#[path = "app_graph/report_cycles.rs"]
+mod report_cycles;
 #[path = "app_graph/report_top.rs"]
 mod report_top;
 #[path = "app_graph/returns.rs"]
@@ -320,6 +326,7 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         ("graph_foreign_reads", foreign),
         ("graph_core_to_io", to_io),
     ];
+    keys.extend(cycles::keys(graph));
     keys.extend(tea);
     keys
 }

@@ -12,6 +12,8 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_split_structs` | 56 |
 | `graph_foreign_reads` | 585 |
 | `graph_core_to_io` | 0 |
+| `graph_component_cycle_cut` | 17 |
+| `graph_top_cycle_cut` | 32 |
 | `tea_components_without_shape` | 19 |
 | `tea_edges_past_the_parent` | 343 |
 | `tea_flat_messages` | 26 |
@@ -19,7 +21,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 62 |
-| `governance_exceptions` | 99 |
+| `governance_exceptions` | 101 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -1152,6 +1154,40 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::shell` | 1.00 | 1 | 1 |  |
 | `text::windows::index` | 1.00 | 1 | 1 |  |
 | `text::windows::ring` | 1.00 | 2 | 2 |  |
+
+## Cycles
+
+A cycle is a set of two or more groups that all reach each other through the pairs of nodes of the graph: no group of it can be read, tested or moved without the others. One fewest cut is the pairs of groups whose removal leaves no cycle, with the fewest pairs of nodes; its key counts these pairs of nodes, and "Items of the keys" lists them.
+
+### Components of `src/core`
+
+- 6 groups, 656 pairs inside: `agent`, `docs`, `editor`, `jobs`, `root`, `transcript`
+
+One fewest cut (`graph_component_cycle_cut`); its pairs of nodes: 17.
+
+| Pair of groups | Pairs |
+| --- | ---: |
+| `agent` → `root` | 6 |
+| `docs` → `root` | 5 |
+| `editor` → `root` | 2 |
+| `jobs` → `root` | 3 |
+| `transcript` → `root` | 1 |
+
+### Top modules of `src/`, without the pairs of `graph_core_to_io`
+
+- 14 groups, 1248 pairs inside: `agent`, `atomic`, `board`, `core`, `docs`, `lsp`, `mcp`, `procs`, `responsiveness`, `runtime`, `session`, `setup`, `telemetry`, `text`
+
+One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
+
+| Pair of groups | Pairs |
+| --- | ---: |
+| `atomic` → `setup` | 1 |
+| `docs` → `setup` | 2 |
+| `responsiveness` → `core` | 4 |
+| `setup` → `runtime` | 2 |
+| `text` → `core` | 21 |
+| `text` → `docs` | 1 |
+| `text` → `setup` | 1 |
 
 ## Items of the keys
 
@@ -3583,6 +3619,61 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `text::highlight::Kind → core::ui::theme::Theme` (reads)
 - `text::ink::Hue → core::ui::theme::Theme` (reads)
 
+### `graph_component_cycle_cut`
+
+- `core::agent::out::Out → core::app::chat_view::msg::Out` (has)
+- `core::agent::view::fn → core::app::chat_view::ChatView` (uses)
+- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses)
+- `core::agent::view::fn → core::app::chat_view::msg::Out` (uses)
+- `core::agent::Agent → core::app::chat_view::ChatView` (has, uses)
+- `core::agent::Msg → core::app::chat_view::msg::Msg` (has)
+- `core::docs::cmd::Cmd → core::app::task::Task` (uses)
+- `core::docs::loads::fn → core::app::task::Task` (uses)
+- `core::docs::out::Out → core::app::cmd::Cmd` (has)
+- `core::docs::out::Out → core::app::task::Task` (has, uses)
+- `core::docs::Docs → core::app::cmd::Cmd` (uses)
+- `core::editor::geometry::fn → core::ui::memo::fn` (uses)
+- `core::editor::writer::Writer → core::ui::memo::fn` (uses)
+- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, reads, uses)
+- `core::jobs::Msg → core::app::jobs::RecapJob` (has)
+- `core::jobs::Out → core::app::jobs::RecapJob` (has)
+- `core::transcript::lay::fn → core::ui::memo::fn` (uses)
+
+### `graph_top_cycle_cut`
+
+- `atomic::lock::fn → setup::config::paths::fn` (uses)
+- `docs::disk::fn → setup::doctor::fix::fn` (uses)
+- `docs::disk::fn → setup::doctor::fix::Problem` (uses)
+- `responsiveness::Run → core::shared::telemetry::Trigger` (has)
+- `responsiveness::Run → core::shared::telemetry::Event` (uses)
+- `responsiveness::Responsiveness → core::shared::telemetry::Trigger` (uses)
+- `responsiveness::Responsiveness → core::shared::telemetry::Event` (has, uses)
+- `setup::doctor::checks::fn → runtime::music::fn` (uses)
+- `setup::doctor::checks::fn → runtime::syntax_load::fn` (uses)
+- `text::clipboard::fn → setup::config::paths::fn` (uses)
+- `text::code::themed::fn → core::ui::theme::Theme` (uses)
+- `text::decor::fn → core::ui::memo::fn` (uses)
+- `text::decor::fill::fn → core::ui::memo::fn` (uses)
+- `text::decor::last::fn → core::ui::memo::fn` (uses)
+- `text::decor::text::fn → core::ui::memo::fn` (uses)
+- `text::find_member::fn → core::shared::find_rules::Verdict` (uses)
+- `text::find_member::fn → core::shared::find_rules::FindRules` (uses)
+- `text::highlight::Kind → core::ui::theme::Theme` (reads, uses)
+- `text::ink::Hue → core::ui::theme::Theme` (reads, uses)
+- `text::ink::Hue → core::ui::theme::fn` (uses)
+- `text::ink::Hue → docs::delta::fn` (uses)
+- `text::ink::Ink → core::ui::theme::Theme` (uses)
+- `text::ink::Row → core::ui::theme::Theme` (uses)
+- `text::markdown::change::fn → core::ui::memo::Fast` (uses)
+- `text::markdown::fence::Fence → core::ui::memo::fn` (uses)
+- `text::markdown::kept::Kept → core::ui::memo::fn` (uses)
+- `text::markdown::Rendered → core::ui::ink::fn` (uses)
+- `text::markdown::Rendered → core::ui::theme::Theme` (uses)
+- `text::markdown::themed::fn → core::ui::ink::fn` (uses)
+- `text::markdown::themed::fn → core::ui::theme::Theme` (uses)
+- `text::session_ids::fn → core::shared::fn` (uses)
+- `text::terminal::fn → core::shared::fn` (uses)
+
 ### `tea_components_without_shape`
 
 - `core/attention` (no view)
@@ -4059,10 +4150,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `numbers.model_changers` (issue 160)
 - `numbers.parent_doors` (by design 2026-12-16)
 - `numbers.test_arrange` (issue 160)
+- `numbers.graph_component_cycle_cut` (issue 187)
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_cross_edges` (by design 2026-12-13)
 - `numbers.graph_foreign_reads` (by design 2026-12-13)
 - `numbers.graph_split_structs` (by design 2026-12-13)
+- `numbers.graph_top_cycle_cut` (issue 188)
 - `numbers.tea_components_without_alone_test` (issue 187)
 - `numbers.tea_components_without_shape` (issue 187)
 - `numbers.tea_edges_past_the_parent` (issue 187)

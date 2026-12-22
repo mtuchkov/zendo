@@ -298,6 +298,7 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
         cohesion(graph, &component_of),
         "\n## Cohesion of the modules\n\nLowest first; a target is a type, or `Type.member` for a read.\n\n".to_string(),
         cohesion(graph, &module),
+        super::report_cycles::section(graph),
         "\n## Items of the keys\n".to_string(),
         items(keys),
     ]
