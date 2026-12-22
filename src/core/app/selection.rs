@@ -150,7 +150,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
         Region::Note => format!("Selected text from {}:\n{quoted}", rel(app, app.docs.writer().path())),
         Region::Delta => format!("Selected text from the delta:\n{quoted}"),
         Region::Hover => format!("Selected text from the hover of a name in {}:\n{quoted}", rel(app, app.docs.writer().path())),
-        Region::Panel if app.agent.cli().pane().is_some() => format!("Text from the terminal:\n{quoted}"),
+        Region::Panel if app.agent.pane_slot().is_some() => format!("Text from the terminal:\n{quoted}"),
         Region::Panel => format!("Text from this chat:\n{quoted}"),
     };
     let label = super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));

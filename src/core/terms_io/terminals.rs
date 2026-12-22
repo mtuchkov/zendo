@@ -31,8 +31,6 @@ pub(super) enum QuitAsk {
 }
 
 pub struct Terminals {
-    /// The command line; `None`: the one of the agent profile.
-    command: Option<Command>,
     /// The session on the full screen, if the session view is open.
     pub(in crate::core::terms_io) view: Option<usize>,
     /// The terminal in the chat pane, in place of the transcript (TERM-37).
@@ -77,7 +75,6 @@ impl Default for Terminals {
     fn default() -> Self {
         let size = (23, 80);
         Terminals {
-            command: None,
             view: None,
             pane: None,
             pressed: None,
@@ -143,12 +140,12 @@ impl Terminals {
     }
 
     /// Run `f` with the screen of session `n`, as the last snapshot has it.
-    pub fn with_screen<T>(&self, n: usize, f: impl FnOnce(&vt100::Screen) -> T) -> Option<T> {
+    pub(in crate::core::terms_io) fn with_screen<T>(&self, n: usize, f: impl FnOnce(&vt100::Screen) -> T) -> Option<T> {
         self.slot(n)?.screen.as_ref().map(|snap| f(&snap.screen))
     }
 
     /// The program of session `n` is on the alternate screen (TERM-44).
-    pub fn alternate(&self, n: usize) -> bool {
+    pub(in crate::core::terms_io) fn alternate(&self, n: usize) -> bool {
         self.slot(n).and_then(|slot| slot.screen.as_ref()).is_some_and(|snap| snap.alternate)
     }
 
@@ -200,9 +197,9 @@ impl Terminals {
     }
 
     /// The slots whose screen shows: the full screen and the chat pane (SUB-1).
-    pub fn shown(&self) -> impl Iterator<Item = usize> + '_ {
+    pub fn shown(&self) -> Vec<usize> {
         let both = [self.view, self.pane.filter(|pane| self.view != Some(*pane))];
-        both.into_iter().flatten().filter(|n| self.running(*n))
+        both.into_iter().flatten().filter(|n| self.running(*n)).collect()
     }
 
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.

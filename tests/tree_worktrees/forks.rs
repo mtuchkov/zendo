@@ -782,7 +782,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 
 /// The slot of the terminal that shows on the full screen.
 fn view(a: &App) -> Option<usize> {
-    query::agent(a).cli().view()
+    query::agent(a).full_screen()
 }
 
 /// A fork of session 0 that answered once, in an app with the mock command line.

@@ -54,7 +54,7 @@ pub fn layout(app: &App, pass: Pass) -> ScreenLayout {
     let area = Rect::new(0, 0, query::screen(app).width, query::screen(app).height);
     let base = match (
         query::agent(app).hold().is_some(),
-        query::agent(app).cli().view(),
+        query::agent(app).full_screen(),
     ) {
         (true, _) => Base::Hold,
         (false, Some(n)) => Base::Terminal(n),

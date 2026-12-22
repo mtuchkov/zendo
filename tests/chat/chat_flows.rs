@@ -426,7 +426,7 @@ async fn five_agent_sessions_with_f6_to_f10_and_alt_bracket() {
         (0, None),
     ] {
         a.on_key(KeyEvent::new(KeyCode::Char(']'), KeyModifiers::ALT));
-        let (session, pane) = (query::state(&a).session, query::agent(&a).cli().pane());
+        let (session, pane) = (query::state(&a).session, query::agent(&a).pane_slot());
         assert_eq!((session, pane), want);
     }
     a.stop_all();

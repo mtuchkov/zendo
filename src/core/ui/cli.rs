@@ -16,48 +16,6 @@ use crate::keys;
 use crate::text::decor::Decor;
 use crate::text::select;
 use crate::text::session_ids as ids;
-use ratatui::buffer::Buffer;
-
-fn color(c: vt100::Color) -> Color {
-    match c {
-        vt100::Color::Default => Color::Reset,
-        vt100::Color::Idx(i) => Color::Indexed(i),
-        vt100::Color::Rgb(r, g, b) => Color::Rgb(r, g, b),
-    }
-}
-
-fn style(c: &vt100::Cell) -> Style {
-    let marks = [
-        (c.bold(), Modifier::BOLD),
-        (c.dim(), Modifier::DIM),
-        (c.italic(), Modifier::ITALIC),
-        (c.underline(), Modifier::UNDERLINED),
-        (c.inverse(), Modifier::REVERSED),
-    ];
-    marks.into_iter().filter(|(on, _)| *on).fold(
-        Style::new().fg(color(c.fgcolor())).bg(color(c.bgcolor())),
-        |s, (_, m)| s.add_modifier(m),
-    )
-}
-
-/// Paint the screen of a session into `area`; the cursor, when the program shows it.
-fn paint(s: &vt100::Screen, buf: &mut Buffer, area: Rect) -> Option<(u16, u16)> {
-    let cells = (0..area.height).flat_map(|row| (0..area.width).map(move |col| (row, col)));
-    for (row, col) in cells {
-        let (Some(c), cell) = (s.cell(row, col), &mut buf[(area.x + col, area.y + row)]) else {
-            continue;
-        };
-        if c.is_wide_continuation() {
-            cell.reset();
-            continue;
-        }
-        cell.set_symbol(if c.has_contents() { c.contents() } else { " " });
-        cell.set_style(style(c));
-    }
-    let (row, col) = s.cursor_position();
-    let shown = !s.hide_cursor() && s.scrollback() == 0 && row < area.height && col < area.width;
-    shown.then_some((area.x + col, area.y + row))
-}
 
 /// A session on the full screen: its screen, which the mouse can select from (TERM-46), and the
 /// bottom line.
@@ -65,10 +23,7 @@ pub(crate) fn draw_cli(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, n: u
     let [screen, bar] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
     fr.regions.push((Region::Panel, screen));
     f.render_widget(Block::new().style(Style::reset()), screen);
-    if let Some(Some(pos)) = query::agent(app)
-        .cli()
-        .with_screen(n, |s| paint(s, f.buffer_mut(), screen))
-    {
+    if let Some(pos) = query::agent(app).draw(f, n, screen) {
         f.set_cursor_position(pos);
     }
     draw_cli_bar(f, app, t, (n, fr.now()), bar);
@@ -146,10 +101,7 @@ pub(crate) fn draw_pane_terminal(
     ];
     f.render_widget(Paragraph::new(Line::from(line)), head);
     f.render_widget(Block::new().style(Style::reset()), body);
-    let pos = query::agent(app)
-        .cli()
-        .with_screen(n, |s| paint(s, f.buffer_mut(), body))
-        .flatten();
+    let pos = query::agent(app).draw(f, n, body);
     if let Some(pos) = pos.filter(|_| query::focus(app) == Focus::Claude) {
         f.set_cursor_position(pos);
     }
@@ -167,7 +119,7 @@ pub(crate) fn name(app: &App, n: usize) -> String {
     });
     // The terminal of a fork is named by the id of the fork (FORK-20).
     if n >= SESSIONS + TERMINALS {
-        return format!("fork {}", ids::show(query::agent(app).cli().zendo_id(n)));
+        return format!("fork {}", ids::show(query::agent(app).zendo_id(n)));
     }
     match n.checked_sub(SESSIONS) {
         None if f_keys => app
@@ -198,7 +150,7 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// background processes while the user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    let mut mark = if query::agent(app).cli().state(n) == Some(session::State::Waits)
+    let mut mark = if query::agent(app).slot_state(n) == Some(session::State::Waits)
         || super::side_tabs::asks(app, n)
         || query::agent(app).board_holds(n)
     {
@@ -223,7 +175,7 @@ pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
 /// `[>]` terminals that run.
 fn shown(app: &App) -> impl Iterator<Item = usize> + '_ {
     let all = SESSIONS + TERMINALS;
-    (0..all).filter(|n| *n <= SESSIONS || query::agent(app).cli().running(*n))
+    (0..all).filter(|n| *n <= SESSIONS || query::agent(app).slot_runs(*n))
 }
 
 /// The bottom line: the badge, the sessions with their states, and the keys of zendo.
@@ -243,7 +195,7 @@ fn draw_cli_bar(f: &mut Frame, app: &App, t: &Theme, (n, now): (usize, app::At),
     ];
     for m in shown(app) {
         let key = titled(app, m);
-        let (text, style) = match query::agent(app).cli().state(m) {
+        let (text, style) = match query::agent(app).slot_state(m) {
             Some(s) if m == n => (
                 format!(" {key} {} ", s.word()),
                 Style::new()
@@ -301,7 +253,7 @@ fn key_spans(app: &App, t: &Theme, action: &str, text: &str) -> Vec<Span<'static
 /// user (SESSIONS-14). A session that works or is idle, and a terminal, have only the name.
 pub(crate) fn button_label(app: &App, n: usize) -> String {
     let key = name(app, n);
-    match query::agent(app).cli().state(n) {
+    match query::agent(app).slot_state(n) {
         Some(session::State::Waits) if n < SESSIONS => format!("{key}!"),
         _ => key,
     }

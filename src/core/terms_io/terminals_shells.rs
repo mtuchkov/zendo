@@ -64,7 +64,7 @@ impl Terminals {
     }
 
     /// The result of the last command of slot `n` (TERM-23).
-    pub fn result(&self, n: usize) -> Option<Output> {
+    pub(in crate::core::terms_io) fn result(&self, n: usize) -> Option<Output> {
         self.slot(n).filter(|_| !agent(n))?.fact.result.clone()
     }
 

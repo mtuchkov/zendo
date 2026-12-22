@@ -245,7 +245,7 @@ fn view_of(app: &App) -> View {
         overlays: app.overlays.bottom_up().collect(),
         sides: overlays::sides_now(app),
         tree: app.state.tree_view.clone(),
-        cli: app.agent.cli().view(),
+        cli: app.agent.full_screen(),
     }
 }
 

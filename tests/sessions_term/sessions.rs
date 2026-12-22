@@ -90,7 +90,7 @@ async fn left_sessions_keep_running() {
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     assert_eq!(
-        query::agent(&a).cli().view(),
+        query::agent(&a).full_screen(),
         Some(0),
         "ctrl-o shows the Claude Code session"
     );
@@ -102,27 +102,27 @@ async fn left_sessions_keep_running() {
     );
     leave(&mut a);
     assert_eq!(
-        query::agent(&a).cli().view(),
+        query::agent(&a).full_screen(),
         None,
         "alt-q goes back to zendo"
     );
     chat_on(&mut a, 1);
     ctrl(&mut a, 'o');
-    assert_eq!(query::agent(&a).cli().view(), Some(1));
+    assert_eq!(query::agent(&a).full_screen(), Some(1));
     wait(&mut a, "session 2 counts", |a| counter(a, 1) >= 2);
     leave(&mut a);
     let (c0, c1) = (counter(&a, 0), counter(&a, 1));
     wait(&mut a, "both ran while the user was away", |a| {
         counter(a, 0) > c0 && counter(a, 1) > c1
     });
-    assert!(query::agent(&a).cli().running(0) && query::agent(&a).cli().running(1));
+    assert!(query::agent(&a).slot_runs(0) && query::agent(&a).slot_runs(1));
     assert_ne!(
-        query::agent(&a).cli().pid(0),
-        query::agent(&a).cli().pid(1),
+        query::agent(&a).slot_pid(0),
+        query::agent(&a).slot_pid(1),
         "two processes"
     );
     for n in 0..2 {
-        let pid = query::agent(&a).cli().pid(n).unwrap();
+        let pid = query::agent(&a).slot_pid(n).unwrap();
         let ppid = procs::list()
             .into_iter()
             .find(|p| p.pid == pid)
@@ -219,7 +219,7 @@ async fn chat_shows_the_state_of_its_claude_code_session() {
     typ(&mut a, "w");
     leave(&mut a);
     wait(&mut a, "the state waits", |a| {
-        query::agent(a).cli().state(0) == Some(State::Waits)
+        query::agent(a).slot_state(0) == Some(State::Waits)
     });
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(screen.contains("Claude Code waits for you"), "{screen}");
@@ -239,11 +239,11 @@ async fn a_button_has_no_dot_while_its_session_works_or_is_idle() {
     leave(&mut a);
     assert!(
         matches!(
-            query::agent(&a).cli().state(0),
+            query::agent(&a).slot_state(0),
             Some(State::Works | State::Idle)
         ),
         "{:?}",
-        query::agent(&a).cli().state(0)
+        query::agent(&a).slot_state(0)
     );
     let screen = draw(&mut a, 160, 30).join("\n");
     assert!(
@@ -277,7 +277,7 @@ fn state_shows(run: usize) -> Result<(), String> {
     leave(&mut a);
     let from = Instant::now();
     wait(&mut a, "the state waits", |a| {
-        query::agent(a).cli().state(0) == Some(State::Waits)
+        query::agent(a).slot_state(0) == Some(State::Waits)
     });
     let took = from.elapsed();
     let screen = draw(&mut a, 160, 30).join("\n");
@@ -308,10 +308,10 @@ async fn quit_asks_while_sessions_run() {
         "{:?}",
         query::status(&a).view().said
     );
-    assert!(query::agent(&a).cli().running(0), "the session runs");
+    assert!(query::agent(&a).slot_runs(0), "the session runs");
     ctrl(&mut a, 'q');
     assert!(a.settle_quit(), "the second quit quits");
-    assert!(!query::agent(&a).cli().running(0), "the session stopped");
+    assert!(!query::agent(&a).slot_runs(0), "the session stopped");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -341,7 +341,7 @@ async fn ctrl_o_resumes_the_codex_thread() {
     chat_on(&mut a, 0);
     ctrl(&mut a, 'o');
     assert_eq!(
-        query::agent(&a).cli().view(),
+        query::agent(&a).full_screen(),
         Some(0),
         "ctrl-o shows the session"
     );
@@ -378,14 +378,14 @@ async fn a_session_without_hooks_takes_its_state_from_its_terminal() {
         a.terminal_printed(0).contains("got: w")
     });
     wait(&mut a, "it prints, so it works", |a| {
-        query::agent(a).cli().state(0) == Some(State::Works)
+        query::agent(a).slot_state(0) == Some(State::Works)
     });
     // The line `hush`: the mock stops printing.
     typ(&mut a, "hush");
     key(&mut a, KeyCode::Enter);
     leave(&mut a);
     wait(&mut a, "the state idle", |a| {
-        query::agent(a).cli().state(0) == Some(State::Idle)
+        query::agent(a).slot_state(0) == Some(State::Idle)
     });
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
@@ -419,9 +419,9 @@ async fn exit_goes_back_and_opens_the_agent_session_again() {
     });
     typ(&mut a, "q");
     wait(&mut a, "the view goes back to zendo", |a| {
-        query::agent(a).cli().view().is_none()
+        query::agent(a).full_screen().is_none()
     });
-    assert!(!query::agent(&a).cli().running(0));
+    assert!(!query::agent(&a).slot_runs(0));
     assert!(
         query::agent(&a)
             .threads()

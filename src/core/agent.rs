@@ -8,13 +8,15 @@ mod event;
 mod lift;
 mod reads;
 mod start;
+mod terms;
 mod view;
 mod wrap;
 pub use cmd::Cmd;
 pub use event::Heard;
 pub use start::Start;
 
-use crate::core::app::{BoardLink, ChatView, Hold, Outgoing, Terminals, Threads, ViewMsg, ViewOut};
+use crate::core::app::{BoardLink, ChatView, Hold, Outgoing, Threads, ViewMsg, ViewOut};
+use crate::core::terms_io::Terminals;
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::session::Message;
@@ -170,6 +172,12 @@ pub enum Out {
     /// 5 s of the question; else the quit asked (SESSIONS-6, SESSIONS-19).
     QuitStops(bool),
     ForkSlot(Option<usize>),
+    /// The answer to the mouse over a terminal, which its caller reads: the program took it, and
+    /// has the mouse until the release after a press (TERM-43, TERM-47).
+    MouseTaken { pressed: bool },
+    /// The answer to the mouse over a terminal, which its caller reads: a turn of the wheel over
+    /// the program of slot `n` on the alternate screen, which goes as arrow keys (TERM-44).
+    Wheel { n: usize, up: bool },
     Jobs(jobs::Out),
     /// What the side chats tell that the root does or reads (COMP-3): a tab opened, the notices of
     /// a session, the first question of a tab that waits, the boundary of a fork, the session that
@@ -237,6 +245,8 @@ fn said_up(said: terms_io::Said) -> Out {
         Said::QuitReady(n) => Out::QuitReady(n),
         Said::QuitStops(stops) => Out::QuitStops(stops),
         Said::ForkSlot(n) => Out::ForkSlot(n),
+        Said::MouseTaken { pressed } => Out::MouseTaken { pressed },
+        Said::Wheel { n, up } => Out::Wheel { n, up },
         Said::Failed { n, error } => Out::CliFailed { n, error },
     }
 }

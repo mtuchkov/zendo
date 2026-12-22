@@ -26,7 +26,7 @@ pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
     } else {
         cli::fork_slot_running(app, id)
     };
-    n.filter(|n| app.agent.cli().running(*n))
+    n.filter(|n| app.agent.slot_runs(*n))
 }
 
 /// The board is a subscription while zendo has one: the source watches the journal and the

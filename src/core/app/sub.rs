@@ -41,7 +41,7 @@ pub enum Sub {
 /// What the core listens to now.
 pub fn subscriptions(app: &App) -> Vec<Sub> {
     let disk = Sub::Disk(files::look(app, branch::branch_paths(app)));
-    let screens = app.agent.cli().shown().map(Sub::Pty);
+    let screens = app.agent.shown_slots().into_iter().map(Sub::Pty);
     let tree = app_tree::tree_sub(app);
     let syntaxes = Sub::Syntaxes(syntax_question::plugins(app));
     iter::once(disk)

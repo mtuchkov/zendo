@@ -122,10 +122,7 @@ fn free_session(app: &App) -> Option<usize> {
             .is_some()
     };
     (0..SESSIONS).find(|&n| {
-        !kept(n)
-            && !asked(n)
-            && !app.agent.cli().running(n)
-            && app.agent.chat().composer(n).is_blank()
+        !kept(n) && !asked(n) && !app.agent.slot_runs(n) && app.agent.chat().composer(n).is_blank()
     })
 }
 

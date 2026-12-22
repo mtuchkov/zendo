@@ -234,7 +234,7 @@ pub fn frame_wait(app: &App) -> Option<Duration> {
     if app.attention.blinking() {
         return Some(Duration::from_millis(100));
     }
-    let works = (0..SLOTS).any(|n| app.agent.cli().state(n) == Some(session::State::Works));
+    let works = (0..SLOTS).any(|n| app.agent.slot_state(n) == Some(session::State::Works));
     let moves = works
         || app.agent.agent_starts()
         || app.agent.hold().is_some()

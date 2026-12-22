@@ -43,7 +43,7 @@ pub struct Resume<'a> {
 }
 
 /// The processes of the terminals: a service of the runtime (ADR 0028). The model has what is
-/// known of them (`app::Terminals`).
+/// known of them (`terms_io::Terminals`).
 pub struct Sessions {
     /// Wakes the terminal loop when a session prints.
     pub notify: Arc<Notify>,

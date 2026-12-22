@@ -6,9 +6,12 @@
 //! for the runtime go to the parent as outs, and the runtime answers with the `News` of the
 //! terminals in the message of the parent (COMP-6).
 mod choice;
+mod draw;
+mod input;
 mod terminals;
 use crate::core::shared::session;
 use crate::core::shared::session::{Command, Message, Snap};
+use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -107,6 +110,30 @@ pub enum Msg {
         n: usize,
         bytes: Vec<u8>,
     },
+    /// A key for the program of slot `n`, in the mode of the cursor keys that its screen asks for
+    /// (SESSIONS-9, TERM-13).
+    Key {
+        n: usize,
+        key: KeyEvent,
+    },
+    /// The mouse over the slot on the full screen, else over the terminal in the chat pane: what
+    /// it did, the keys held with it, how far it moved since the press of its button, and the cell
+    /// under it in the screen of the program with the size of that screen (column, row, width,
+    /// height), if it is over that screen. The terminals tell whether the program takes it
+    /// (`Said::MouseTaken`, `Said::Wheel`; TERM-43, TERM-44, TERM-47).
+    Mouse {
+        kind: MouseEventKind,
+        mods: KeyModifiers,
+        moved: (i32, i32),
+        over: Option<(u16, u16, u16, u16)>,
+    },
+    /// `lines` turns of the wheel over the program of slot `n` on the alternate screen, as arrow
+    /// keys (TERM-44).
+    Arrows {
+        n: usize,
+        up: bool,
+        lines: usize,
+    },
     /// A paste into slot `n`; `soft`: bracketed; `submit`: enter after it.
     Paste {
         n: usize,
@@ -128,8 +155,6 @@ pub enum Msg {
         rows: u16,
         cols: u16,
     },
-    /// The press of a button in slot `n`, at its place, for a click; none: released.
-    Pressed(Option<(usize, (u16, u16, u16, u16))>),
     /// What the runtime told the terminals.
     News(News),
     /// Each tick: the turns and the commands that ended (ATTN-1).
@@ -245,6 +270,13 @@ pub enum Said {
     QuitStops(bool),
     /// The answer to `ForkSlot`; none when all are taken.
     ForkSlot(Option<usize>),
+    /// The answer to `Mouse`: the program took the event; `pressed`: the press of a button, so the
+    /// program has the mouse until the release (TERM-43, TERM-47). With no answer the program does
+    /// not take the event.
+    MouseTaken { pressed: bool },
+    /// The answer to `Mouse`: a turn of the wheel over the program of slot `n` on the alternate
+    /// screen that does not report the mouse, which goes as arrow keys (`Arrows`; TERM-44).
+    Wheel { n: usize, up: bool },
     /// The program of slot `n` did not start, with the error of the system: the parent says so
     /// in the status bar (COMMAND-2, FAIL-1).
     Failed { n: usize, error: String },
@@ -274,6 +306,22 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
         }
         Msg::Touch(n) => t.touch(n),
         Msg::Write { n, bytes } => t.write(n, &bytes, asks),
+        Msg::Key { n, key } => t.key(n, &key, asks),
+        Msg::Mouse {
+            kind,
+            mods,
+            moved,
+            over,
+        } => {
+            let mouse = input::Mouse {
+                kind,
+                mods,
+                moved,
+                over,
+            };
+            return t.mouse(&mouse, asks).into_iter().map(Out::Said).collect();
+        }
+        Msg::Arrows { n, up, lines } => t.arrows(n, up, lines, asks),
         Msg::Paste {
             n,
             text,
@@ -283,7 +331,6 @@ fn said(t: &mut Terminals, msg: Msg, now: Instant, asks: &mut Vec<TermCmd>) -> V
         Msg::Scroll { n, up } => t.scroll(n, up, asks),
         Msg::Resize { rows, cols } => t.resize(rows, cols, asks),
         Msg::ResizePane { rows, cols } => t.resize_pane(rows, cols, asks),
-        Msg::Pressed(pressed) => t.pressed = pressed,
         Msg::News(news) => return told(t, news).into_iter().map(Out::Said).collect(),
         Msg::Finished => {
             return t

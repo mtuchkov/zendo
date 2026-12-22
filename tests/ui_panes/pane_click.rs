@@ -192,7 +192,7 @@ fn behind(a: &App) -> String {
         query::docs(a).writer().float().is_some(),
         query::agent(a).view().shown(),
         query::state(a).widths,
-        query::agent(a).cli().pane()
+        query::agent(a).pane_slot()
     )
 }
 

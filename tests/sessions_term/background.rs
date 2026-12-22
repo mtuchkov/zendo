@@ -148,10 +148,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    until(&mut a, "Claude Code runs", |a| {
-        query::agent(a).cli().running(0)
-    })
-    .await;
+    until(&mut a, "Claude Code runs", |a| query::agent(a).slot_runs(0)).await;
     for c in "background 6201\r".chars() {
         a.term_write(0, c.to_string().as_bytes());
     }

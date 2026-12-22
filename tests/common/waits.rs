@@ -124,7 +124,7 @@ pub fn looked_again(a: &mut App, root: &Path, n: usize) {
     ] {
         fs::write(&state, word).unwrap();
         tick_until(a, &format!("the hook word {word}"), |a| {
-            query::agent(a).cli().state(n) == Some(seen)
+            query::agent(a).slot_state(n) == Some(seen)
         });
     }
 }

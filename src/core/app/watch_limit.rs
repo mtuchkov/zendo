@@ -18,7 +18,7 @@ pub(crate) fn watch_limit_msg(app: &mut App, cmds: &mut Commands, msg: LimitMsg)
     for out in app.watch_limit.update(msg, app.now.instant) {
         match out {
             // With every terminal busy, the command shows in the status bar instead.
-            LimitOut::Type(command) if app.agent.cli().free_terminal().is_none() => info::flash(
+            LimitOut::Type(command) if app.agent.free_terminal().is_none() => info::flash(
                 app,
                 format!("all terminals run a command; to raise the limit, run: {command}"),
             ),

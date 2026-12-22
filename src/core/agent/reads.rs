@@ -1,7 +1,7 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use crate::core::app::{BoardLink, ChatView, Hold, Terminals, Threads};
+use crate::core::app::{BoardLink, ChatView, Hold, Threads};
 use crate::core::chat_input::ChatPane;
 use crate::core::jobs::Jobs;
 use crate::core::names;
@@ -124,11 +124,6 @@ impl Agent {
     /// The view of the chat pane.
     pub fn view(&self) -> &ChatView {
         &self.view
-    }
-
-    /// The Claude Code sessions of the agent sessions.
-    pub fn cli(&self) -> &Terminals {
-        &self.cli
     }
 
     /// The chat input of each agent session.

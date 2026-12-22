@@ -500,7 +500,7 @@ async fn pane_keys_do_nothing_in_the_float() {
             query::agent(&a).view().shown(),
             query::state(&a).tree,
             query::docs(&a).work_view().open,
-            query::agent(&a).cli().pane()
+            query::agent(&a).pane_slot()
         ),
         (false, false, false, None),
         "no pane opened"
@@ -1309,7 +1309,7 @@ async fn a_broken_env_starts_no_session_of_claude_code() {
     a.switch_session(0);
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 'o');
-    assert!(!query::agent(&a).cli().running(0), "no Claude Code session");
+    assert!(!query::agent(&a).slot_runs(0), "no Claude Code session");
     assert!(
         query::red(&a).iter().any(|m| m.contains("env: broken")),
         "{:?}",

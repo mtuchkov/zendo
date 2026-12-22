@@ -126,7 +126,6 @@ pub use crate::core::shared::{At, Programs};
 pub use crate::core::shared::{Chip, Item, Outgoing, ToolUse};
 pub use crate::core::shared::{FileOp, Place, Refusal, StepOutput, Visible, Wrap};
 pub use crate::core::shared::{Latest, Ticket};
-pub use crate::core::terms_io::Terminals;
 pub use crate::core::transcript::Threads;
 pub use crate::core::transcript::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thread, session_key};
 pub use crate::core::version::Update;
@@ -161,9 +160,7 @@ use crate::core::shared::agent::{self, Attachment, Event};
 use crate::core::shared::state::State;
 use crate::core::ui::theme::{self, THEMES, Theme};
 use crate::text::select::{Region, Selection};
-use ratatui::crossterm::event::{
-    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
-};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use ratatui::layout::{Rect, Size};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

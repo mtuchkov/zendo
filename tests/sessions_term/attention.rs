@@ -71,7 +71,7 @@ fn wait(a: &mut App, what: &str, done: impl Fn(&App) -> bool) {
 fn report(a: &mut App, key: &[u8], state: State) {
     a.term_write(0, key);
     wait(a, &format!("the state {state:?}"), |a| {
-        query::agent(a).cli().state(0) == Some(state)
+        query::agent(a).slot_state(0) == Some(state)
     });
 }
 
@@ -210,7 +210,7 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     let (root, mut a) = app_here("attn-term");
     key(&mut a, KeyCode::F(5));
     assert_eq!(
-        query::agent(&a).cli().pane(),
+        query::agent(&a).pane_slot(),
         Some(shell(0)),
         "F5 shows the F5 terminal"
     );
@@ -220,13 +220,13 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     // The command runs until the test ends its input.
     a.term_write(shell(0), b"cat >/dev/null\r");
     wait(&mut a, "the command runs", |a| {
-        query::agent(a).cli().busy(0)
+        query::agent(a).terminal_busy(0)
     });
     leave(&mut a);
     a.term_write(shell(0), b"\x04");
     // The end of the command comes with the fact that the shell is free, and rings at that tick.
     wait(&mut a, "the command ends", |a| {
-        !query::agent(a).cli().busy(0)
+        !query::agent(a).terminal_busy(0)
     });
     assert_eq!(query::attention(&a).bells(), 1);
     assert!(
