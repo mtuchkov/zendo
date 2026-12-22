@@ -6,7 +6,7 @@ parent: "terminal.md"
 prev: "terminal-buttons.md"
 next: "terminal-command-end.md"
 level: "the result of the last command of a terminal: how zendo finds it, and how the user puts it into the chat of an agent session"
-note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-15, issue #238), to keep each document within two pages: rows TERM-34, TERM-35 and TERM-74 to TERM-77 moved unchanged to terminal-command-end.md. Revision 7 (2026-12-21, issue #216): TERM-78 added from the decision of the user of 2026-12-18 that the result of a command that zendo sends holds no echo of that command, also when its line wraps; it waits for the review of the user."
+note: "Draft from the requests of the user on 2026-11-12. Not reviewed by the user. The requirement IDs are proposals until the user reviews this document. A child of terminal.md. Revision 2 changed TERM-25: a watched command also gives its output to the agent (terminal-watch.md, user, 2026-11-17). Revision 4 (user, 2026-11-18, in chat; not reviewed): TERM-26 and TERM-27 changed, TERM-74 to TERM-76 added. On 2026-12-01 the user approved the new text of TERM-36: a requirement names the action of the keymap, not its key. On 2026-12-01 the text of TERM-24 and 28 changed to name the action of the keymap, not its key (decision of the user, 2026-11-30); the user approved the new text on 2026-12-01. Revision 6 (2026-12-15, issue #238), to keep each document within two pages: rows TERM-34, TERM-35 and TERM-74 to TERM-77 moved unchanged to terminal-command-end.md. Revision 7 (2026-12-21, issue #216): TERM-78 added from the decision of the user of 2026-12-18 that the result of a command that zendo sends holds no echo of that command, also when its line wraps; auto-approved for the final review of the user (2026-12-21); it covers a block of several lines too."
 ---
 
 # Terminal output
@@ -96,6 +96,5 @@ TERM-34, TERM-35 and TERM-74 to TERM-77, on the start of the shell and the end o
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
 | One result is kept for each terminal. Is a history of more than one command necessary? | TERM-23 | User |
-| A block of several lines that zendo sends (`F5`) can keep its echo in the result: does TERM-78 cover such a block, or a command of one line only? | TERM-78 | User |
 
 Revision 5 retired TERM-36: PANES-17 covers its key.
