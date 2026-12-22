@@ -1095,7 +1095,6 @@ fn a_ticket_inside_the_type_of_a_field_counts() {
 }
 
 // The reasons of the answers of `NAMED` that take a short reason.
-const WHY_EVENT: &str = "the news of a service, not the answer of a request";
 const WHY_CHANGE: &str = "the end of a change that the core asked for: each is applied once";
 const WHY_ONCE: &str = "asked once, at the start or by one key: no second request overtakes it";
 const WHY_KEYED: &str =
@@ -1106,7 +1105,7 @@ const WHY_INPUT: &str = "an input of the terminal or of the loop, not the answer
 /// why no older answer can take the place of a newer one, or as an exception to TICKET-2 that
 /// waits for the user (`each_answer_of_the_runtime_has_a_ticket_or_a_reason`). The list stays in
 /// alphabetical order.
-const NAMED: [(&str, &str); 36] = [
+const NAMED: [(&str, &str); 35] = [
     (
         "Agent",
         "the news of the message board: its source tells each change of the journal and of the posts in order, from one thread, and the journal worker sends the lines of the journal in their order and the answer of each ask with its ticket, which the board link takes only while it waits for it (TICKET-1); the answer about the checkouts of the forks to one action of the user: the root keeps the action by the ticket of its question, and it goes on or stops once (TICKET-1); and the answers to the chat inputs: the files of the repository for the suggestions, matched by the slot that they name, the file of a chip with the ticket of its open, which the chip window takes only while it waits for it (TICKET-1), and the files of a paste, asked once by the paste, which the held input waits for; and the news of the terminals: what is new in them and the screens that changed, the news of a service and not the answer of a request, and a program that did not start, the end of a change that the core asked for, applied once; and the news of the link: the light models on the machine and the check of the login of the light model, each asked once, at the start, and the answer of the light model to one question, matched by the question that it names, which the link keeps open until its answer comes; and the news of the jobs: the input of a recap, matched by the key that it names: an answer for another key does not fill the field; and the events of the agent, the news of a service and not the answer of a request, and a question that did not go to the agent, the end of a change that the core asked for, applied once; and the open of the chat panel and the chat of an agent session that shows, steps of a test with no key, which no request waits for",
@@ -1114,10 +1113,6 @@ const NAMED: [(&str, &str); 36] = [
     (
         "AgentLog",
         "a line that did not go into the log of the agent, at the start or from a stop that the background processes pass up: the log shows the first failure of a run, and no request waits for it (COMMAND-8)",
-    ),
-    (
-        "Attention",
-        "a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it",
     ),
     (
         "Background",
@@ -1165,7 +1160,6 @@ const NAMED: [(&str, &str); 36] = [
         "Mouse",
         "the short timer of a drag at the edge of the transcript, an input of the loop, and the answer of a read of the last frame: the loop does each read itself, in the order of the asks; and the focus of a pane, a step of a test with no click, which no request waits for",
     ),
-    ("Music", WHY_EVENT),
     ("Paste", WHY_INPUT),
     ("Pointer", WHY_INPUT),
     (
@@ -1173,6 +1167,10 @@ const NAMED: [(&str, &str); 36] = [
         "the end of a write of the keys, applied once, and the answer of the light model, which the float takes only for the generation of its open question (REKEY-5)",
     ),
     ("Resize", WHY_INPUT),
+    (
+        "Sound",
+        "the news of the player of the music, the news of a service and not the answer of a request; and a message of the attention, a step of a test: the driver tells the attention what the parts of the core tell it, and no request waits for it",
+    ),
     ("StateLoaded", WHY_ONCE),
     (
         "Status",

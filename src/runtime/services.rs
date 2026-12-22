@@ -19,7 +19,9 @@ use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::shared::agent::Event;
 use crate::core::terms_io::TermCmd;
-use crate::core::{agent as core_agent, app, docs, find, link, music as core_music, terms_io};
+use crate::core::{
+    agent as core_agent, app, docs, find, link, music as core_music, sound as core_sound, terms_io,
+};
 #[cfg(test)]
 use crate::session::Gate;
 use crate::session::{Resume, Sessions};
@@ -276,7 +278,7 @@ impl Services {
                 self.telemetry.record(event);
                 return None;
             }
-            Cmd::Music(ask) => {
+            Cmd::Sound(core_sound::Cmd::Music(ask)) => {
                 super::perform_music::music(&mut self.speaker, ask);
                 return None;
             }

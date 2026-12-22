@@ -238,7 +238,7 @@ fn performed(
     let before = |c: &Cmd| {
         matches!(
             c,
-            Cmd::Safe(SafeCmd::Cancel(..) | SafeCmd::Fonts(_) | SafeCmd::Attention(_))
+            Cmd::Safe(SafeCmd::Cancel(..) | SafeCmd::Fonts(_) | SafeCmd::Sound(_))
                 | Cmd::Pointer(_)
         )
     };

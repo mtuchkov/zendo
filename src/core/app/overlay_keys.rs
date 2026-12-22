@@ -3,7 +3,7 @@
 use super::{global_key, global_of, help_pane_now, open_help, quit};
 use super::{App, Commands, KeyEvent, KeyModifiers, Overlay, overlays};
 use crate::keys::GlobalAct;
-use crate::core::app::{base_pick, chip_keys, conflict, count, files_apply, find, float, music, rekey, tips, undo, watch_limit, worktree};
+use crate::core::app::{base_pick, chip_keys, conflict, count, files_apply, find, float, rekey, sound, tips, undo, watch_limit, worktree};
 use crate::core::app::cli::codex_keys;
 
 /// A key for the top overlay, which takes every key (OVERLAY-2): the music question (LOFI-12), the
@@ -17,7 +17,7 @@ pub(super) fn key_overlay(app: &mut App, cmds: &mut Commands, top: Overlay, k: K
         return;
     }
     match top {
-        Overlay::MusicQuestion => music::key_music(app, cmds, &k),
+        Overlay::MusicQuestion => sound::key_music(app, cmds, &k),
         Overlay::WatchLimit => watch_limit::key_watch_limit(app, cmds, &k),
         Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => codex_keys::key(app, cmds, top, &k),
         Overlay::Tips => tips::key_tips(app, cmds, &k),

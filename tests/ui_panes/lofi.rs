@@ -106,7 +106,7 @@ fn lofi_toggles() {
     let mut seen = vec![];
     for _ in 0..3 {
         click(&mut a, at);
-        seen.push((query::music(&a).state(), frame(&mut a)[at].fg));
+        seen.push((query::sound(&a).music().state(), frame(&mut a)[at].fg));
     }
     assert_eq!(
         seen,
@@ -125,9 +125,9 @@ fn lofi_toggles() {
 fn alt_m_stops_and_starts_the_music() {
     let (root, mut a) = app_with("lofi-key", Some(true), Output::Test);
     a.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::ALT));
-    assert_eq!(query::music(&a).state(), State::Stopped);
+    assert_eq!(query::sound(&a).music().state(), State::Stopped);
     a.on_key(KeyEvent::new(KeyCode::Char('m'), KeyModifiers::ALT));
-    assert_eq!(query::music(&a).state(), State::Plays);
+    assert_eq!(query::sound(&a).music().state(), State::Plays);
     assert!(saved(&root).contains("music = true"));
     let _ = fs::remove_dir_all(&root);
 }
@@ -140,7 +140,7 @@ fn lofi_without_audio() {
     let at = find(&buf, "[music]").expect("the music button");
     assert_eq!(buf[at].fg, info::theme(&a).dim);
     click(&mut a, at);
-    assert_eq!(query::music(&a).state(), State::Unavailable);
+    assert_eq!(query::sound(&a).music().state(), State::Unavailable);
     let text = screen(&frame(&mut a));
     assert!(text.contains("no audio output"), "{text}");
     let _ = fs::remove_dir_all(&root);
@@ -152,7 +152,7 @@ fn lofi_without_audio() {
 fn lofi_asks_at_the_first_start() {
     let (root, mut a) = app_with("lofi-ask", None, Output::Test);
     assert!(
-        query::music(&a).sounds(),
+        query::sound(&a).music().sounds(),
         "the music plays while the float asks"
     );
     let text = screen(&frame(&mut a));
@@ -162,7 +162,7 @@ fn lofi_asks_at_the_first_start() {
     );
     a.on_key(KeyEvent::new(KeyCode::Char('n'), KeyModifiers::NONE));
     assert!(
-        !query::music(&a).sounds()
+        !query::sound(&a).music().sounds()
             && !query::overlays(&a).has(app::overlays::Overlay::MusicQuestion)
     );
     assert!(saved(&root).contains("music = false"), "{}", saved(&root));
@@ -189,7 +189,7 @@ fn a_click_keeps_the_music_on() {
     let keep = find(&buf, "keep on").expect("the answer to keep it on");
     click(&mut a, keep);
     assert!(
-        query::music(&a).sounds()
+        query::sound(&a).music().sounds()
             && !query::overlays(&a).has(app::overlays::Overlay::MusicQuestion)
     );
     assert!(saved(&root).contains("music = true"), "{}", saved(&root));
@@ -201,14 +201,14 @@ fn a_click_keeps_the_music_on() {
 fn lofi_pauses_without_focus() {
     let (root, mut a) = app_with("lofi-focus", Some(true), Output::Test);
     a.on_focus(false);
-    assert!(!query::music(&a).sounds());
+    assert!(!query::sound(&a).music().sounds());
     assert_eq!(
-        query::music(&a).state(),
+        query::sound(&a).music().state(),
         State::Plays,
         "the button stays blue: the music is on"
     );
     a.on_focus(true);
-    assert!(query::music(&a).sounds());
+    assert!(query::sound(&a).music().sounds());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -222,7 +222,10 @@ fn lofi_chime_in_place_of_the_bell() {
         stop: "end_turn".into(),
     });
     assert_eq!(
-        (query::attention(&a).bells(), query::music(&a).chimes()),
+        (
+            query::sound(&a).attention().bells(),
+            query::sound(&a).music().chimes()
+        ),
         (0, 1)
     );
     a.music_msg(music::Msg::Toggle);
@@ -231,7 +234,10 @@ fn lofi_chime_in_place_of_the_bell() {
         stop: "end_turn".into(),
     });
     assert_eq!(
-        (query::attention(&a).bells(), query::music(&a).chimes()),
+        (
+            query::sound(&a).attention().bells(),
+            query::sound(&a).music().chimes()
+        ),
         (1, 1)
     );
     let _ = fs::remove_dir_all(&root);
@@ -243,14 +249,17 @@ fn lofi_chime_in_place_of_the_bell() {
 fn a_dead_output_rings_the_bell_again() {
     let (root, mut a) = app_with("lofi-dead", Some(true), Output::Test);
     // The player tells that its output died: the root gives it to the music (COMP-5).
-    a.send(app::Msg::Music(music::Msg::Output(false)));
-    assert_eq!(query::music(&a).state(), State::Unavailable);
+    a.send(app::Msg::sound(music::Msg::Output(false)));
+    assert_eq!(query::sound(&a).music().state(), State::Unavailable);
     a.on_agent(Event::TurnEnd {
         key: session_key(3),
         stop: "end_turn".into(),
     });
     assert_eq!(
-        (query::attention(&a).bells(), query::music(&a).chimes()),
+        (
+            query::sound(&a).attention().bells(),
+            query::sound(&a).music().chimes()
+        ),
         (1, 0)
     );
     let _ = fs::remove_dir_all(&root);

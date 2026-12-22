@@ -292,14 +292,14 @@ async fn the_music_key_works_in_the_float() {
     let mut a = app(&root);
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     assert!(query::docs(&a).writer().float().is_some());
-    let before = query::music(&a).state();
+    let before = query::sound(&a).music().state();
     press(&mut a, KeyCode::Char('m'), KeyModifiers::ALT);
     let said = query::status(&a)
         .view()
         .said
         .is_some_and(|text| text.contains("music"));
     assert!(
-        query::music(&a).state() != before || said,
+        query::sound(&a).music().state() != before || said,
         "alt-m in the float"
     );
     a.stop_all();

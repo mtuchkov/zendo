@@ -30,10 +30,10 @@ use crate::core::ending::Ending;
 use crate::core::fonts::FontTip;
 use crate::core::link_open::LinkOpen;
 use crate::core::lsp::Lsp;
-use crate::core::music::Music;
 use crate::core::picker::ThemePicker;
 use crate::core::rekey::Rekey;
 use crate::core::side::SidePanels;
+use crate::core::sound::Sound;
 use crate::core::syntax_ask::SyntaxAsk;
 use crate::core::watch_limit::WatchLimit;
 use crate::core::{agent_log, copies, docs, key_seq, status};
@@ -66,13 +66,13 @@ pub(crate) mod library_said;
 pub(crate) mod link_open;
 pub mod modes;
 pub(crate) mod mouse;
-pub(crate) mod music;
 pub mod new;
 pub mod note_tabs;
 pub mod overlays;
 pub(crate) mod pointer;
 pub mod query;
 mod read;
+pub(crate) mod sound;
 use overlays::Overlay;
 mod base_pick;
 mod chat_view;
@@ -108,7 +108,6 @@ pub use crate::core::chat_input::{ComposerMsg, Msg as ChatMsg};
 pub use crate::core::shared::BaseHash;
 pub mod version;
 pub(crate) mod write_large;
-pub use crate::core::attention::Attention;
 pub use crate::core::board_link::{BoardAsk, BoardLink, BoardWatch};
 pub use crate::core::editor::Float;
 pub use crate::core::editor::Mode;
@@ -209,8 +208,10 @@ pub struct App {
     quit: bool,
     /// The exit of the loop: what the steps of the quit decided (WRITE-7).
     ending: Ending,
-    /// The bell and the blinking buttons when a turn ends, and the sound button (ATTN-1 to ATTN-11).
-    attention: Attention,
+    /// The sound group: the bell and the blinking buttons when a turn ends, the sound button
+    /// (ATTN-1 to ATTN-13), and the lofi music with its button and the question at the first
+    /// start (LOFI-8 to LOFI-15).
+    sound: Sound,
     /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
     bg: Background,
     /// The copies to the clipboard of the system, and whether one went only to the terminal
@@ -219,8 +220,6 @@ pub struct App {
     /// The lines of the log of the start, and whether one did not go into the log (TRUST-10,
     /// COMMAND-8).
     agent_log: agent_log::AgentLog,
-    /// The lofi music, its button, and the question at the first start (LOFI-8 to LOFI-15).
-    music: Music,
     /// The font list of the theme picker (FONT-34 to FONT-38).
     font_tip: FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).

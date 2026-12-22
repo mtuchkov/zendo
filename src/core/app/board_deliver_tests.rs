@@ -122,9 +122,13 @@ fn a_task_without_a_target_of_a_hidden_fork_blinks_its_parent() {
         board_ask(app, cmds, 1 << 40, &task(fork, None));
     });
     assert!(fork_waits(&app, fork), "the tab of the fork shows `!`");
-    assert_eq!(app.attention.bells(), 0, "the kept default: no bell");
+    assert_eq!(
+        app.sound.attention().bells(),
+        0,
+        "the kept default: no bell"
+    );
     assert!(
-        app.attention.fork_since(fork).is_some(),
+        app.sound.attention().fork_since(fork).is_some(),
         "the fork blinks through its parent"
     );
 }
@@ -140,9 +144,13 @@ fn a_board_message_to_a_hidden_fork_blinks_its_parent() {
         board_send(app, cmds, fork, &[task(1, Some(fork))]);
     });
     assert!(!fork_waits(&app, fork), "no question of the agent waits");
-    assert_eq!(app.attention.bells(), 0, "no bell, as for a session");
+    assert_eq!(
+        app.sound.attention().bells(),
+        0,
+        "no bell, as for a session"
+    );
     assert!(
-        app.attention.fork_since(fork).is_some(),
+        app.sound.attention().fork_since(fork).is_some(),
         "the fork blinks through its parent"
     );
 }
@@ -158,12 +166,12 @@ fn a_held_delivery_to_a_hidden_fork_blinks_its_parent() {
     step::run(&mut app, |app, cmds| board_held(app, cmds, fork));
     assert!(!fork_waits(&app, fork), "no question of the agent waits");
     assert_eq!(
-        app.attention.bells(),
+        app.sound.attention().bells(),
         0,
         "no bell, as at the end of a fork's answer"
     );
     assert!(
-        app.attention.fork_since(fork).is_some(),
+        app.sound.attention().fork_since(fork).is_some(),
         "the fork blinks through its parent"
     );
 }
@@ -174,8 +182,11 @@ fn a_held_delivery_to_a_hidden_fork_blinks_its_parent() {
 fn a_held_delivery_to_a_hidden_session_rings_and_blinks() {
     let (mut app, _) = with_fork(1);
     step::run(&mut app, |app, cmds| board_held(app, cmds, 2));
-    assert_eq!(app.attention.bells(), 1, "one bell");
-    assert!(app.attention.since(2).is_some(), "the button blinks");
+    assert_eq!(app.sound.attention().bells(), 1, "one bell");
+    assert!(
+        app.sound.attention().since(2).is_some(),
+        "the button blinks"
+    );
 }
 
 // BOARD-2, BOARD-37, ATTN-13: a message of the board and a held delivery to a fork that the user
@@ -193,7 +204,10 @@ fn a_board_message_or_a_held_delivery_to_a_seen_fork_does_not_blink() {
         board_held(app, cmds, fork);
     });
     assert_eq!(
-        (app.attention.bells(), app.attention.blinking()),
+        (
+            app.sound.attention().bells(),
+            app.sound.attention().blinking()
+        ),
         (0, false),
         "the user sees the fork"
     );

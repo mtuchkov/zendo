@@ -9,9 +9,9 @@ use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
     at_keys, attention, background, base_pick, count, decor_ask, delta, events, field_keys, files,
-    files_apply, fit, fonts, info, library, link_open as app_link_open, lsp, music, new, note_tabs,
-    pointer, rekey, selection, steps, syntax_question, tips, tree, undo, upgrade, version, wake,
-    watch_limit, work, write_large,
+    files_apply, fit, fonts, info, library, link_open as app_link_open, lsp, new, note_tabs,
+    pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade, version,
+    wake, watch_limit, work, write_large,
 };
 use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
@@ -158,7 +158,7 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::Rekey(msg) => rekey::rekey_msg(app, cmds, msg),
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
-        Msg::Attention(msg) => attention::attention_msg(app, cmds, msg),
+        Msg::Sound(msg) => sound::sound_msg(app, cmds, msg),
         Msg::Fonts(msg) => {
             fonts::fonts_msg(app, cmds, msg);
         }
@@ -166,7 +166,6 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         // message names no commit and no key; the top line has the button), the music, the
         // scanner of the processes, the language servers.
         Msg::Version(msg) => upgrade::version_msg(app, cmds, msg),
-        Msg::Music(msg) => music::music_msg(app, cmds, msg),
         Msg::Background(msg) => {
             background::background_msg(app, cmds, msg);
         }

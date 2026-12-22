@@ -137,7 +137,7 @@ tea_tests_past_update = 0
 # the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
 # that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
-tea_edges_through_the_root = 82
+tea_edges_through_the_root = 80
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
@@ -165,7 +165,7 @@ tea_edges_through_the_root = { reason = "pairs of children of the root that exch
 "core::app::msg::Msg::Key" = { reason = "input that the root routes to the component in focus (COMP-3, COMP-7)", issue = 187 }
 "core::app::msg::Msg::Paste" = { reason = "input that the root routes to the component in focus (COMP-3, COMP-7)", issue = 187 }
 "core::app::msg::Msg::Pointer" = { reason = "input that the root routes to the component under the pointer (COMP-3, COMP-7)", issue = 187 }
-"core::app::msg::Msg::Focus" = { reason = "input that the root gives to `nav` and `attention`", issue = 187 }
+"core::app::msg::Msg::Focus" = { reason = "input that the root gives to `nav` and `sound`", issue = 187 }
 "core::app::msg::Msg::Resize" = { reason = "the size of the screen, which the root keeps for the layout", issue = 187 }
 "core::app::msg::Msg::Keyboard" = { reason = "the keyboard protocol of the terminal, which the root keeps", issue = 187 }
 "core::app::msg::Msg::Tick" = { reason = "the clock of the wakes of the root", issue = 187 }

@@ -1,7 +1,7 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Overlay, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target, overlays};
 use crate::core::{agent, docs, editor, jobs, key_seq, picker, recaps, terms_io, ui};
-use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, input, jumps, modes, music, note_tabs, pointer, read as app_read, rekey, selection, side_info, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
+use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, input, jumps, modes, note_tabs, pointer, read as app_read, rekey, selection, side_info, sound, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cli::codex_keys;
 use crate::core::chat_input::window;
@@ -93,7 +93,7 @@ fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Poi
     match question {
         Overlay::Tips => super::tips::click_tips(app, cmds, p),
         Overlay::KeyFloat => rekey::click_key_float(app, cmds, p),
-        Overlay::MusicQuestion => music::click_music(app, cmds, p),
+        Overlay::MusicQuestion => sound::click_music(app, cmds, p),
         Overlay::WatchLimit => super::watch_limit::click_watch_limit(app, cmds, p),
         Overlay::BasePick => super::base_pick::click_window(app, cmds, p),
         Overlay::Conflict => super::conflict::click_conflict(app, cmds, p),

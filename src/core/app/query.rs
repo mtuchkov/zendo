@@ -4,14 +4,14 @@
 //! live outside the core: the keymap and the timing of the actions. A query that
 //! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
 use super::{App, Background, Config, Facts, Focus, KeyHelp, TabRun, Update};
-use super::{At, Attention, Pointer, conflict, overlays, rekey, status, tips};
+use super::{At, Pointer, conflict, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
 use crate::core::docs::Docs;
 use crate::core::fonts::FontTip;
-use crate::core::music::Music;
 use crate::core::picker::ThemePicker;
 use crate::core::rekey::Rekey;
 use crate::core::shared::state::State;
+use crate::core::sound::Sound;
 use ratatui::layout::Size;
 use std::collections::HashSet;
 use std::path::Path;
@@ -96,19 +96,15 @@ pub fn quit(app: &App) -> bool {
     app.quit
 }
 
-/// The bell and the blinking buttons when a turn ends (ATTN-1).
-pub fn attention(app: &App) -> &Attention {
-    &app.attention
+/// The sound group: the bell and the blinking buttons when a turn ends (ATTN-1), and the lofi
+/// music (LOFI-8).
+pub fn sound(app: &App) -> &Sound {
+    &app.sound
 }
 
 /// The background processes (BG-1).
 pub fn bg(app: &App) -> &Background {
     &app.bg
-}
-
-/// The lofi music (LOFI-8).
-pub fn music(app: &App) -> &Music {
-    &app.music
 }
 
 /// The font list of the theme picker (FONT-34).

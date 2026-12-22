@@ -1,10 +1,12 @@
-//! The attention component in the app (docs/zendo/attention.md): the parent tells it whether the
-//! user sees a slot, and makes its call a chime in the music or the bell (COMP-3, COMP-7).
-use super::{App, Cmd, Commands, Mode, SESSIONS, SafeCmd, Setting};
+//! The attention component in the app (docs/zendo/attention.md): the root tells it whether the
+//! user sees a slot (COMP-3, COMP-7); its group, the sound, makes its call a chime in the music or
+//! the bell (COMP-8).
+use super::{App, Commands, Mode, SESSIONS};
 use crate::core::app::side_info::{id_of_key, key_of_id};
-use crate::core::app::{events, files, music as app_music, side_info, terminal};
-use crate::core::attention::{Msg as AttentionMsg, Out as AttentionOut};
-use crate::core::{agent, music as core_music, terms_io, ui};
+use crate::core::app::sound::sound_msg;
+use crate::core::app::{events, files, side_info, terminal};
+use crate::core::sound::Msg as SoundMsg;
+use crate::core::{agent, terms_io, ui};
 use std::time::Instant;
 
 /// The user sees session slot `n`: it is on the screen, or the chat of its agent session is, and
@@ -20,7 +22,7 @@ pub(crate) fn sees(app: &App, n: usize) -> bool {
                 .map_or(n == app.state.session, |p| p == n)
         }
     };
-    app.attention.focused() && shown
+    app.sound.focused() && shown
 }
 
 /// The agent session whose chat is on the screen, with the second row of its tabs: the chat shows,
@@ -57,15 +59,15 @@ pub(crate) fn sees_fork(app: &App, fork: usize) -> bool {
         (None, Some(p)) => chat && terminal(p),
         (None, None) => chat && tab(),
     };
-    app.attention.focused() && shown
+    app.sound.focused() && shown
 }
 
 /// Since when the button of slot `n` blinks: for an end of its own, or for a fork of it while
 /// the chat of the parent is not on the screen (ATTN-2, ATTN-13).
 pub fn button_since(app: &App, n: usize) -> Option<Instant> {
     let hidden = chat_shown(app) != Some(n);
-    let fork = || app.attention.forks_since(n).filter(|_| hidden);
-    app.attention.since(n).or_else(fork)
+    let fork = || app.sound.forks_since(n).filter(|_| hidden);
+    app.sound.since(n).or_else(fork)
 }
 
 /// Since when the tab `key` of the second row blinks: the tab of a fork that blinks, while the
@@ -73,7 +75,7 @@ pub fn button_since(app: &App, n: usize) -> Option<Instant> {
 pub fn tab_since(app: &App, key: &str) -> Option<Instant> {
     let (parent, fork) = (app.agent.sides().session_of(key)?, fork_of_key(key)?);
     (chat_shown(app) == Some(parent))
-        .then(|| app.attention.fork_since(fork))
+        .then(|| app.sound.fork_since(fork))
         .flatten()
 }
 
@@ -84,24 +86,6 @@ pub fn blinks(app: &App) -> Vec<usize> {
     slots.filter(|n| button_since(app, *n).is_some()).collect()
 }
 
-/// A message of the attention: a call is a chime in the music while it plays, else the bell
-/// (LOFI-13); the setting goes into the config.
-pub fn attention_msg(app: &mut App, cmds: &mut Commands, msg: AttentionMsg) {
-    for out in app.attention.update(msg) {
-        match out {
-            // The music chimes, or gives the call back as the bell (LOFI-13).
-            AttentionOut::Call => app_music::music_msg(app, cmds, core_music::Msg::Call),
-            AttentionOut::Save { config, on } => cmds.push(Cmd::SetConfig {
-                config,
-                layers: app.cfg.agent_env.sources(),
-                setting: Setting::Sound(on),
-            }),
-            // The loop of the program rings the bell (ATTN-12).
-            AttentionOut::Safe(ask) => cmds.push(Cmd::Safe(SafeCmd::Attention(ask))),
-        }
-    }
-}
-
 /// The pulse of the button of slot `n`, 0 to 1, while it blinks (ATTN-3).
 pub fn blink(app: &App, n: usize) -> Option<f32> {
     ui::blink(app, n, app.now)
@@ -110,15 +94,8 @@ pub fn blink(app: &App, n: usize) -> Option<f32> {
 /// The turn or the command of slot `n` ended: the bell and the blink, if the user does not see
 /// it (ATTN-1, ATTN-2); the turn of a fork in its terminal blinks the fork too (ATTN-13).
 pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
-    attention_msg(
-        app,
-        cmds,
-        AttentionMsg::Ended {
-            slot: n,
-            seen: sees(app, n),
-            at: app.now.instant,
-        },
-    );
+    let seen = sees(app, n);
+    sound_msg(app, cmds, SoundMsg::ended(n, seen, app.now.instant));
     if let Some(fork) = fork_of_slot(app, n) {
         fork_turn_ended(app, cmds, fork);
     }
@@ -132,7 +109,7 @@ fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
     };
     if !sees_fork(app, fork) {
         let at = app.now.instant;
-        attention_msg(app, cmds, AttentionMsg::Fork { fork, parent, at });
+        sound_msg(app, cmds, SoundMsg::fork(fork, parent, at));
     }
 }
 
@@ -166,27 +143,26 @@ pub(crate) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
 /// the user sees, and of each fork that closed (ATTN-4, ATTN-13).
 pub(crate) fn attention_tick(app: &mut App, cmds: &mut Commands) {
     events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Finished));
-    let seen: Vec<usize> = app.attention.blinks().filter(|n| sees(app, *n)).collect();
+    let blinks = app.sound.blinks().into_iter();
+    let seen: Vec<usize> = blinks.filter(|n| sees(app, *n)).collect();
     if !seen.is_empty() {
-        attention_msg(app, cmds, AttentionMsg::Seen(seen));
+        sound_msg(app, cmds, SoundMsg::seen(seen));
     }
     let gone = |f: usize| app.agent.sides().get(&key_of_id(f)).is_none();
-    let forks: Vec<usize> = app
-        .attention
-        .forks()
-        .filter(|f| gone(*f) || sees_fork(app, *f))
-        .collect();
+    let forks = app.sound.forks().into_iter();
+    let forks: Vec<usize> = forks.filter(|f| gone(*f) || sees_fork(app, *f)).collect();
     if !forks.is_empty() {
-        attention_msg(app, cmds, AttentionMsg::ForksSeen(forks));
+        sound_msg(app, cmds, SoundMsg::forks_seen(forks));
     }
 }
 
-/// The terminal got or lost the focus (ATTN-11); the music pauses without it (LOFI-15). Back
-/// in write mode, zendo looks at the file at once: a change outside zendo goes into the
-/// loglet (UNDO-15).
+/// The terminal got or lost the focus: the sound group gives it to the attention (ATTN-11) and to
+/// the music, which pauses without it (LOFI-15). Back in write mode, zendo looks at the file at
+/// once: a change outside zendo goes into the loglet (UNDO-15).
 pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
-    attention_msg(app, cmds, AttentionMsg::Focus(focused));
-    app_music::music_msg(app, cmds, core_music::Msg::Focus(focused));
+    for msg in SoundMsg::focus(focused) {
+        sound_msg(app, cmds, msg);
+    }
     if focused && app.docs.writer().mode() == Mode::Write {
         files::reload(app, cmds);
     }

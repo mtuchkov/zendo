@@ -3,7 +3,7 @@ use crate::core::shared::disk::Source;
 use crate::core::app::SafeCmd;
 use super::{Cmd, Task, Ticket, Why};
 use crate::core::chat_input::Cmd as ChatCmd;
-use crate::core::{agent, app, attention, docs, find as core_find, library as core_library, tabs, work as core_work};
+use crate::core::{agent, app, attention, docs, find as core_find, library as core_library, sound, tabs, work as core_work};
 use crate::core::app::{App, chip_keys, files_apply, find as app_find, library as app_library, work as app_work};
 use crate::core::app::new::tests;
 
@@ -22,7 +22,7 @@ fn a_cancel_names_the_field_and_the_ticket() {
     let tabs = Cmd::docs(docs::Cmd::Tabs { session: 2, ask: tabs::Cmd::Whose { ticket, files: Default::default() } });
     assert_eq!(tabs.task(), Some((Task::TabsWhose(2), ticket)));
     assert!(Cmd::cancel(Task::Peek, None).is_none());
-    assert_eq!(Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring)).task(), None);
+    assert_eq!(Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(attention::SafeCmd::Ring))).task(), None);
 }
 
 /// The cancels among `cmds`, with their field and ticket.

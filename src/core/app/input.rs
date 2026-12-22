@@ -3,8 +3,8 @@ use super::{App, Commands, Focus, KeyEvent, KeyModifiers, Mode, Overlay, Pass, P
 use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys::{Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct};
 use crate::keys;
-use crate::core::{agent, help, jobs, music as core_music, recaps};
-use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, fit, float, info, modes, mouse, music as app_music, note_tabs, pointer, read, selection, side_info, tab, terminal, transcript_keys, tree, version, write, write_large};
+use crate::core::{agent, help, jobs, recaps, sound as core_sound};
+use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, fit, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io;
 
@@ -226,7 +226,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
         GlobalAct::Quit => quit(app, cmds),
         GlobalAct::ToggleTree => modes::toggle_tree(app, cmds),
         GlobalAct::NewNote => float::open_float(app, cmds),
-        GlobalAct::Music => app_music::music_msg(app, cmds, core_music::Msg::Toggle),
+        GlobalAct::Music => app_sound::sound_msg(app, cmds, core_sound::Msg::toggle_music()),
         GlobalAct::Find => find::open_find(app, cmds),
         GlobalAct::NextSession | GlobalAct::PrevSession => events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::StepInChat { forward: act == GlobalAct::NextSession, session: app.state.session })),
         GlobalAct::Terminal => terminal::terminal_key(app, cmds, false),

@@ -78,7 +78,7 @@ pub struct Start {
 /// once the executor ran the first commands of the core: the music opens its output `music` here,
 /// not in `init`, so tests of the core play nothing (CORE-3).
 pub(super) fn started(app: &mut App, executor: &Executor, music: core_music::Output) {
-    send(app, executor, Msg::Music(core_music::Msg::Start(music)));
+    send(app, executor, Msg::sound(core_music::Msg::Start(music)));
     send(app, executor, Msg::Tips(core_tips::Msg::Start));
 }
 

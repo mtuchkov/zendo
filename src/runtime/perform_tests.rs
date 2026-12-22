@@ -1199,7 +1199,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     let context = context(&dir);
     // The user turns the sound on in the app: off, then on, as the button does.
     let mut app = tests::app();
-    let toggle = || Msg::Attention(core_attention::Msg::ToggleSound);
+    let toggle = || Msg::sound(core_attention::Msg::ToggleSound);
     let cmds: Vec<Cmd> = (0..2)
         .flat_map(|_| step::update(&mut app, toggle(), testing::now()))
         .collect();
@@ -1211,7 +1211,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
         }
     });
     assert_eq!(
-        (query::attention(&app).sound(), setting.clone()),
+        (query::sound(&app).attention().sound(), setting.clone()),
         (true, Some(Setting::Sound(true)))
     );
     let held = atomic::lock(&context.locks, &overrides_file(&config)).unwrap();
@@ -1246,7 +1246,7 @@ fn a_failed_write_of_an_override_counts_for_the_run() {
     }
     let shown = query::status(&app).view().said.unwrap_or_default();
     assert!(
-        query::attention(&app).sound(),
+        query::sound(&app).attention().sound(),
         "the sound stays on for the run"
     );
     assert!(

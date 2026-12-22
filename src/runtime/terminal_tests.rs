@@ -84,7 +84,7 @@ pub(super) fn reload_msg() -> Msg {
 
 /// The question of the music at the first start was answered.
 pub(super) fn music_answered() -> Msg {
-    Msg::Music(core_music::Msg::Answer(false))
+    Msg::sound(core_music::Msg::Answer(false))
 }
 
 /// An app with a write of a document that runs at the start, and the start that holds it.

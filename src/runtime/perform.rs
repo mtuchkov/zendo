@@ -97,7 +97,7 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         // The commands for the system around zendo: the clipboard, the bell, the light model, the
         // signals. The commands of the services have no answer here: the services of the runtime
         // take them before.
-        Cmd::Music(_) | Cmd::Copies(_) => Vec::new(),
+        Cmd::Sound(_) | Cmd::Copies(_) => Vec::new(),
         // The loop takes it before `perform` and reads the last frame: here it is a defect, whose
         // panic ends zendo (FAIL-9).
         Cmd::Pointer(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
@@ -122,7 +122,7 @@ fn safe(command: SafeCmd, context: &Context) {
     match command {
         SafeCmd::NoteFollowed { asked } => context.placed.lock().unwrap().remove(&asked),
         SafeCmd::Record(_) => {}
-        SafeCmd::Attention(_) | SafeCmd::Fonts(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        SafeCmd::Sound(_) | SafeCmd::Fonts(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         SafeCmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
     }
 }

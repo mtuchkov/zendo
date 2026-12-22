@@ -1,6 +1,6 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
-use super::{App, At, Attention, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
+use super::{App, At, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::settings::{Settings, model_of};
 use crate::core::{agent, agent_log, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
@@ -9,7 +9,7 @@ use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, inf
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
-use crate::core::music::Music;
+use crate::core::sound::Sound;
 use crate::core::picker::ThemePicker;
 use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
@@ -150,11 +150,10 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         keys,
         key_help: KeyHelp::new(key_problems, user.keymap_file.clone()),
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
-        attention: Attention::new(user.sound, config_file.clone(), terminal::slots()),
+        sound: Sound::new(user.sound, user.music, config_file.clone(), terminal::slots()),
         bg: Background::default(),
         copies: Default::default(),
         agent_log: Default::default(),
-        music: Music::new(user.music, config_file.clone()),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
         agent: Agent::of(start),

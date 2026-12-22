@@ -40,6 +40,7 @@ pub mod reviews;
 pub mod shared;
 pub mod side;
 pub mod side_chats;
+pub mod sound;
 pub mod status;
 pub mod syntax_ask;
 pub mod tabs;

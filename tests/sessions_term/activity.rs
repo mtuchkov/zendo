@@ -231,7 +231,7 @@ async fn a_question_away_rings_and_blinks() {
         request: 1,
         questions: vec![q],
     });
-    assert_eq!(query::attention(&a).bells(), 1, "the bell");
+    assert_eq!(query::sound(&a).attention().bells(), 1, "the bell");
     assert!(attention::blink(&a, 0).is_some(), "the blink of its button");
     let _ = fs::remove_dir_all(&root);
 }

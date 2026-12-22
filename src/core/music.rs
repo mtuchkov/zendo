@@ -1,7 +1,7 @@
 //! The lofi music as a component (COMP-1, COMP-4; docs/zendo/lofi.md): its model `Music`, its
 //! messages, which come from the parent that knows the keys, the clicks and the runtime, and what
 //! it tells the parent: what to say, what to save, and when its question opens and closes (COMP-3).
-//! It asks the player of the runtime with its own command, which the root wraps in `Cmd::Music`
+//! It asks the player of the runtime with its own command, which its group, the sound, wraps in its own command and the root in `Cmd::Sound`
 //! (COMP-5, COMP-6); the player and the synth live in the runtime, which performs it (ADR 0028).
 mod model;
 
