@@ -5,10 +5,10 @@
 //! `user_locks` for the program, a folder of its own for each test. A lock file stays, so that a
 //! reader can tell a file that zendo never wrote from a file that zendo writes now.
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::{io, thread};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::{io, thread};
 
 use super::in_place::{Locked, backup_of};
 use super::target;
@@ -36,14 +36,29 @@ pub fn user_locks() -> PathBuf {
 fn lock_file(locks: &Path, path: &Path) -> (PathBuf, PathBuf) {
     use sha2::Digest;
     let real = real_of(path);
-    (locks.join(format!("{:x}.lock", sha2::Sha256::digest(real.as_os_str().as_bytes()))), real)
+    (
+        locks.join(format!(
+            "{:x}.lock",
+            sha2::Sha256::digest(real.as_os_str().as_bytes())
+        )),
+        real,
+    )
 }
 
 /// The path of the file that a write of `path` changes, with its links resolved.
 fn real_of(path: &Path) -> PathBuf {
     let file = target(path);
-    let in_folder = || Some(fs::canonicalize(file.parent()?).ok()?.join(file.file_name()?));
-    fs::canonicalize(&file).ok().or_else(in_folder).unwrap_or(file)
+    let in_folder = || {
+        Some(
+            fs::canonicalize(file.parent()?)
+                .ok()?
+                .join(file.file_name()?),
+        )
+    };
+    fs::canonicalize(&file)
+        .ok()
+        .or_else(in_folder)
+        .unwrap_or(file)
 }
 
 /// Takes the lock of `path`, a lock file in the folder `locks`. A second zendo that holds it
@@ -82,7 +97,13 @@ pub fn backup_shown(path: &Path) -> PathBuf {
 /// Whether `backup`, a canonical path, is in the folder of `path`, also a folder that `path`
 /// reaches through a link.
 fn beside(path: &Path, backup: &Path) -> bool {
-    let folder = path.parent().map(|p| if p.as_os_str().is_empty() { Path::new(".") } else { p });
+    let folder = path.parent().map(|p| {
+        if p.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            p
+        }
+    });
     folder.and_then(|p| fs::canonicalize(p).ok()).as_deref() == backup.parent()
 }
 
@@ -107,7 +128,11 @@ pub fn backup_waits(path: &Path) -> Option<io::Error> {
     if !holds_backup(&backup) {
         return None;
     }
-    let shown = if beside(path, &backup) { super::name(&backup) } else { backup.display().to_string() };
+    let shown = if beside(path, &backup) {
+        super::name(&backup)
+    } else {
+        backup.display().to_string()
+    };
     Some(super::in_place::waits(&shown))
 }
 
@@ -140,10 +165,24 @@ pub fn hold(locks: &Path, path: &Path) -> io::Result<Option<Held>> {
 /// The lock file `name` in the folder `locks`, made when it is not there. The message of a folder
 /// that does not work names it (FAIL-6, S71-18).
 fn open_lock(locks: &Path, name: &Path) -> io::Result<File> {
-    let folder = |error: io::Error| io::Error::new(error.kind(), format!("the lock folder {} does not work ({error}): make it a folder that zendo can write", locks.display()));
+    let folder = |error: io::Error| {
+        io::Error::new(
+            error.kind(),
+            format!(
+                "the lock folder {} does not work ({error}): make it a folder that zendo can write",
+                locks.display()
+            ),
+        )
+    };
     fs::create_dir_all(locks).map_err(folder)?;
     // Read and write: on NFS an exclusive `flock` needs a file open for writing (flock(2)).
-    OpenOptions::new().read(true).write(true).create(true).truncate(false).open(name).map_err(folder)
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(name)
+        .map_err(folder)
 }
 
 fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
@@ -152,8 +191,20 @@ fn lock_tries(locks: &Path, path: &Path, tries: u32) -> io::Result<Locked> {
     let (name, real) = lock_file(locks, path);
     let file = open_lock(locks, &name)?;
     take(&file, File::try_lock, tries)?;
-    let near = path.parent().and_then(|p| fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p }).ok());
-    Ok(Locked::new(target(path), backup_of(&real), near.as_deref() != real.parent(), file))
+    let near = path.parent().and_then(|p| {
+        fs::canonicalize(if p.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            p
+        })
+        .ok()
+    });
+    Ok(Locked::new(
+        target(path),
+        backup_of(&real),
+        near.as_deref() != real.parent(),
+        file,
+    ))
 }
 
 /// The bytes of the file `path`, read under the shared lock of zendo in `locks`, so that a read
@@ -173,12 +224,22 @@ pub fn read_within(locks: &Path, path: &Path, tries: u32) -> (io::Result<Vec<u8>
 
 /// As `read_within`, with at most `most` bytes: a file that gives more is not read to its end, and
 /// the read fails with `FileTooLarge`, whatever its size says (FAIL-1).
-pub fn read_within_up_to(locks: &Path, path: &Path, tries: u32, most: u64) -> (io::Result<Vec<u8>>, bool) {
+pub fn read_within_up_to(
+    locks: &Path,
+    path: &Path,
+    tries: u32,
+    most: u64,
+) -> (io::Result<Vec<u8>>, bool) {
     let (name, real) = lock_file(locks, path);
-    let Ok(shared) = File::open(&name) else { return (read_with(locks, path, &|_| (), most), false) };
+    let Ok(shared) = File::open(&name) else {
+        return (read_with(locks, path, &|_| (), most), false);
+    };
     match take(&shared, File::try_lock_shared, tries.max(1)) {
         Ok(()) => (read_held(shared, path, most), false),
-        Err(error) => (unlocked_read(path, &backup_of(&real), &|_| (), most), error.kind() == io::ErrorKind::WouldBlock),
+        Err(error) => (
+            unlocked_read(path, &backup_of(&real), &|_| (), most),
+            error.kind() == io::ErrorKind::WouldBlock,
+        ),
     }
 }
 
@@ -191,7 +252,12 @@ pub(super) enum ReadStep {
 }
 
 /// As `read`, with at most `most` bytes; a test runs `between` at each `ReadStep`.
-pub(super) fn read_with(locks: &Path, path: &Path, between: &dyn Fn(ReadStep), most: u64) -> io::Result<Vec<u8>> {
+pub(super) fn read_with(
+    locks: &Path,
+    path: &Path,
+    between: &dyn Fn(ReadStep),
+    most: u64,
+) -> io::Result<Vec<u8>> {
     let (name, real) = lock_file(locks, path);
     let open = || File::open(&name).ok();
     let shared = match open() {
@@ -220,16 +286,26 @@ fn read_held(shared: File, path: &Path, most: u64) -> io::Result<Vec<u8>> {
 
 /// The bytes of the file `path`, at most `most` (FAIL-1).
 fn read_up_to(path: &Path, most: u64) -> io::Result<Vec<u8>> {
-    if most == u64::MAX { fs::read(path) } else { up_to(File::open(path)?, most) }
+    if most == u64::MAX {
+        fs::read(path)
+    } else {
+        up_to(File::open(path)?, most)
+    }
 }
 
 /// The bytes of `reader`, at most `most`: a reader that gives more fails with `FileTooLarge`, also
 /// one that never ends, as a file of the system whose size says 0, so that the read ends (FAIL-1).
 pub(super) fn up_to(reader: impl io::Read, most: u64) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    io::Read::read_to_end(&mut io::Read::take(reader, most.saturating_add(1)), &mut bytes)?;
+    io::Read::read_to_end(
+        &mut io::Read::take(reader, most.saturating_add(1)),
+        &mut bytes,
+    )?;
     if bytes.len() as u64 > most {
-        return Err(io::Error::new(io::ErrorKind::FileTooLarge, format!("it gives more than {most} bytes")));
+        return Err(io::Error::new(
+            io::ErrorKind::FileTooLarge,
+            format!("it gives more than {most} bytes"),
+        ));
     }
     Ok(bytes)
 }
@@ -239,12 +315,25 @@ pub(super) fn up_to(reader: impl io::Read, most: u64) -> io::Result<Vec<u8>> {
 /// gives the same bytes. A write of zendo makes its backup before it changes the file and removes
 /// it after, and a new file of a write is empty until its text comes, so the read did not meet a
 /// write halfway; else it fails, and the caller keeps the text that it knows (S71-23).
-fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep), most: u64) -> io::Result<Vec<u8>> {
+fn unlocked_read(
+    path: &Path,
+    backup: &Path,
+    between: &dyn Fn(ReadStep),
+    most: u64,
+) -> io::Result<Vec<u8>> {
     // Any name counts here, also a link to no file: the question is whether a write may be
     // halfway, not whether a backup waits (`holds_backup`), and a wrong yes only makes the read
     // busy.
     let halfway = || fs::symlink_metadata(backup).is_ok();
-    let busy = || io::Error::new(io::ErrorKind::WouldBlock, format!("{}: a second zendo writes it now: read it again later", super::name(path)));
+    let busy = || {
+        io::Error::new(
+            io::ErrorKind::WouldBlock,
+            format!(
+                "{}: a second zendo writes it now: read it again later",
+                super::name(path)
+            ),
+        )
+    };
     if halfway() {
         return Err(busy());
     }
@@ -258,7 +347,11 @@ fn unlocked_read(path: &Path, backup: &Path, between: &dyn Fn(ReadStep), most: u
 }
 
 /// Takes a lock of `file` with `try_lock`, with `tries` tries (WRITE-17).
-fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>, tries: u32) -> io::Result<()> {
+fn take(
+    file: &File,
+    try_lock: impl Fn(&File) -> Result<(), TryLockError>,
+    tries: u32,
+) -> io::Result<()> {
     for n in 1..=tries {
         match try_lock(file) {
             Ok(()) => return Ok(()),
@@ -268,7 +361,10 @@ fn take(file: &File, try_lock: impl Fn(&File) -> Result<(), TryLockError>, tries
             Err(TryLockError::Error(error)) => return Err(error),
         }
     }
-    Err(io::Error::new(io::ErrorKind::WouldBlock, "a second zendo holds its lock"))
+    Err(io::Error::new(
+        io::ErrorKind::WouldBlock,
+        "a second zendo holds its lock",
+    ))
 }
 
 /// The pause between two tries of a lock. In a test, the first pause of a thread can do what the

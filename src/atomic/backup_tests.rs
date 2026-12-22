@@ -2,15 +2,15 @@
 //! folder of their own beside it. A stop of zendo at a step is a panic in the disk of the test: no
 //! code of the step after it runs.
 use super::{Disk, Locked, Step, disk, fs, io};
+use crate::atomic;
 use crate::atomic::{lock, try_lock};
+use crate::runtime::test_folder;
+use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::PermissionsExt;
+use std::panic;
+use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use crate::atomic;
-use crate::runtime::test_folder;
-use std::panic;
-use std::os::unix::fs as unix_fs;
-use std::panic::AssertUnwindSafe;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
@@ -51,7 +51,13 @@ fn stops_at(at: usize) -> impl Fn(Step) -> io::Result<()> {
 
 /// `act` on a disk that stops zendo at each of its steps, one run for each, and `check` of the
 /// two files after each stop; then the run with no stop. Each run starts from `start`.
-fn stops_at_each_step(path: &Path, locks: &Path, start: impl Fn(), act: impl Fn(&Locked, Disk) -> io::Result<()>, check: impl Fn(&str)) {
+fn stops_at_each_step(
+    path: &Path,
+    locks: &Path,
+    start: impl Fn(),
+    act: impl Fn(&Locked, Disk) -> io::Result<()>,
+    check: impl Fn(&str),
+) {
     for at in 0.. {
         start();
         let stop = stops_at(at);
@@ -69,11 +75,20 @@ fn stops_at_each_step(path: &Path, locks: &Path, start: impl Fn(), act: impl Fn(
 fn the_versions_are_the_file_and_its_backup() {
     let (path, locks) = file("versions");
     let locked = lock(&locks, &path).unwrap();
-    assert_eq!(locked.versions().unwrap(), (Some(b"outside\n".to_vec()), None));
+    assert_eq!(
+        locked.versions().unwrap(),
+        (Some(b"outside\n".to_vec()), None)
+    );
     fs::write(backup(&path), "zendo\n").unwrap();
-    assert_eq!(locked.versions().unwrap(), (Some(b"outside\n".to_vec()), Some(b"zendo\n".to_vec())));
+    assert_eq!(
+        locked.versions().unwrap(),
+        (Some(b"outside\n".to_vec()), Some(b"zendo\n".to_vec()))
+    );
     fs::remove_file(&path).unwrap();
-    assert_eq!(locked.versions().unwrap(), (None, Some(b"zendo\n".to_vec())));
+    assert_eq!(
+        locked.versions().unwrap(),
+        (None, Some(b"zendo\n".to_vec()))
+    );
 }
 
 // WRITE-19, WRITE-5: the text of zendo goes into a new backup with the permissions of the file;
@@ -82,11 +97,18 @@ fn the_versions_are_the_file_and_its_backup() {
 fn the_text_of_zendo_goes_beside_the_file() {
     let (path, locks) = file("keep");
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
-    lock(&locks, &path).unwrap().keep_beside(b"zendo\n").unwrap();
+    lock(&locks, &path)
+        .unwrap()
+        .keep_beside(b"zendo\n")
+        .unwrap();
     assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n");
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
     let mode = fs::metadata(backup(&path)).unwrap().permissions().mode();
-    assert_eq!(mode & 0o707, 0o604, "the owner and the others as the file; the group may have no access: {mode:o}");
+    assert_eq!(
+        mode & 0o707,
+        0o604,
+        "the owner and the others as the file; the group may have no access: {mode:o}"
+    );
 }
 
 // WRITE-19, WRITE-30: a backup that is there stays as it is: the text of zendo does not go over it.
@@ -94,9 +116,18 @@ fn the_text_of_zendo_goes_beside_the_file() {
 fn the_text_of_zendo_does_not_go_over_a_backup() {
     let (path, locks) = file("keep-over");
     fs::write(backup(&path), "older\n").unwrap();
-    assert!(lock(&locks, &path).unwrap().keep_beside(b"zendo\n").is_err());
+    assert!(
+        lock(&locks, &path)
+            .unwrap()
+            .keep_beside(b"zendo\n")
+            .is_err()
+    );
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "older\n");
-    let names: Vec<String> = fs::read_dir(path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let names: Vec<String> = fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     assert_eq!(names.len(), 2, "no new file stays: {names:?}");
 }
 
@@ -105,7 +136,10 @@ fn the_text_of_zendo_does_not_go_over_a_backup() {
 fn the_text_of_zendo_goes_beside_a_file_that_went() {
     let (path, locks) = file("keep-gone");
     fs::remove_file(&path).unwrap();
-    lock(&locks, &path).unwrap().keep_beside(b"zendo\n").unwrap();
+    lock(&locks, &path)
+        .unwrap()
+        .keep_beside(b"zendo\n")
+        .unwrap();
     assert!(!path.exists());
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
@@ -123,9 +157,18 @@ fn a_stop_during_the_keep_loses_no_version() {
         assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n", "{when}");
         // S74-8: the backup is whole or not there: a part of the text of zendo is no version.
         let kept = fs::read(backup(&path)).ok();
-        assert!(kept.is_none() || kept.as_deref() == Some(b"zendo\n".as_slice()), "{when}: {kept:?}");
+        assert!(
+            kept.is_none() || kept.as_deref() == Some(b"zendo\n".as_slice()),
+            "{when}: {kept:?}"
+        );
     };
-    stops_at_each_step(&path, &locks, start, |locked, disk| locked.keep_beside_with(b"zendo\n", disk), check);
+    stops_at_each_step(
+        &path,
+        &locks,
+        start,
+        |locked, disk| locked.keep_beside_with(b"zendo\n", disk),
+        check,
+    );
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
 }
 
@@ -138,7 +181,11 @@ fn the_choice_of_the_backup_puts_it_in_the_file() {
     fs::hard_link(&path, &link).unwrap();
     fs::write(backup(&path), "zendo\n").unwrap();
     lock(&locks, &path).unwrap().choose_backup().unwrap();
-    assert_eq!(fs::read_to_string(&link).unwrap(), "zendo\n", "the second link has it too");
+    assert_eq!(
+        fs::read_to_string(&link).unwrap(),
+        "zendo\n",
+        "the second link has it too"
+    );
     assert!(!backup(&path).exists());
 }
 
@@ -164,10 +211,19 @@ fn a_stop_during_the_choice_of_the_backup_loses_no_version() {
     let check = |when: &str| {
         let file = fs::read_to_string(&path).unwrap();
         let kept = fs::read_to_string(backup(&path)).ok();
-        assert!(kept.as_deref() == Some("zendo\n") || file == "zendo\n", "{when}: {file:?} {kept:?}");
+        assert!(
+            kept.as_deref() == Some("zendo\n") || file == "zendo\n",
+            "{when}: {file:?} {kept:?}"
+        );
         assert!(kept.is_some() || file == "zendo\n", "{when}");
     };
-    stops_at_each_step(&path, &locks, start, |locked, disk| locked.choose_backup_with(disk), check);
+    stops_at_each_step(
+        &path,
+        &locks,
+        start,
+        |locked, disk| locked.choose_backup_with(disk),
+        check,
+    );
     assert_eq!(fs::read_to_string(&path).unwrap(), "zendo\n");
     assert!(!backup(&path).exists());
 }
@@ -181,7 +237,13 @@ fn a_stop_during_the_choice_of_the_file_loses_no_version() {
         fs::write(backup(&path), "zendo\n").unwrap();
     };
     let check = |when: &str| assert_eq!(fs::read_to_string(&path).unwrap(), "outside\n", "{when}");
-    stops_at_each_step(&path, &locks, start, |locked, disk| locked.choose_file_with(disk), check);
+    stops_at_each_step(
+        &path,
+        &locks,
+        start,
+        |locked, disk| locked.choose_file_with(disk),
+        check,
+    );
     assert!(!backup(&path).exists());
 }
 
@@ -204,7 +266,10 @@ fn the_backup_of_a_link_is_beside_its_target() {
     fs::create_dir_all(&away).unwrap();
     let link = away.join("link.md");
     unix_fs::symlink(&path, &link).unwrap();
-    assert_eq!(atomic::backup_for(&link), backup(&fs::canonicalize(&path).unwrap()));
+    assert_eq!(
+        atomic::backup_for(&link),
+        backup(&fs::canonicalize(&path).unwrap())
+    );
 }
 
 // WRITE-19, WRITE-30 (S74-18, m11): a file system with no links gets the backup by a rename,
@@ -216,11 +281,27 @@ fn with_no_links_the_backup_comes_by_a_rename() {
         Step::Link(..) => Err(io::Error::new(io::ErrorKind::Unsupported, "no links")),
         step => disk(step),
     };
-    lock(&locks, &path).unwrap().keep_beside_with(b"zendo\n", &no_links).unwrap();
+    lock(&locks, &path)
+        .unwrap()
+        .keep_beside_with(b"zendo\n", &no_links)
+        .unwrap();
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n");
-    assert!(lock(&locks, &path).unwrap().keep_beside_with(b"again\n", &no_links).is_err());
-    assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "zendo\n", "the backup that is there stays");
-    let names: Vec<String> = fs::read_dir(path.parent().unwrap()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    assert!(
+        lock(&locks, &path)
+            .unwrap()
+            .keep_beside_with(b"again\n", &no_links)
+            .is_err()
+    );
+    assert_eq!(
+        fs::read_to_string(backup(&path)).unwrap(),
+        "zendo\n",
+        "the backup that is there stays"
+    );
+    let names: Vec<String> = fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     assert_eq!(names.len(), 2, "no new file stays: {names:?}");
 }
 
@@ -244,13 +325,32 @@ fn a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo() {
     let gone = path.with_file_name("gone");
     unix_fs::symlink(&gone, backup(&path)).unwrap();
     let locked = lock(&locks, &path).unwrap();
-    locked.keep_beside(b"zendo\n").expect("the keep removes the link and keeps the text");
+    locked
+        .keep_beside(b"zendo\n")
+        .expect("the keep removes the link and keeps the text");
     let (file, kept) = locked.versions().unwrap();
     drop(locked);
-    assert_eq!(kept.as_deref(), Some(&b"zendo\n"[..]), "the backup holds the text of zendo");
-    assert!(!fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "a real backup");
-    assert!(fs::symlink_metadata(&gone).is_err(), "the target of no link is made");
-    assert_eq!(file.as_deref(), Some(&b"outside\n"[..]), "the file keeps its text");
+    assert_eq!(
+        kept.as_deref(),
+        Some(&b"zendo\n"[..]),
+        "the backup holds the text of zendo"
+    );
+    assert!(
+        !fs::symlink_metadata(backup(&path))
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "a real backup"
+    );
+    assert!(
+        fs::symlink_metadata(&gone).is_err(),
+        "the target of no link is made"
+    );
+    assert_eq!(
+        file.as_deref(),
+        Some(&b"outside\n"[..]),
+        "the file keeps its text"
+    );
     // WRITE-30: a link to a file that is there, and a link to itself, stay, and the keep fails as
     // it does for a real backup.
     let there = path.with_file_name("there.txt");
@@ -259,8 +359,17 @@ fn a_keep_over_a_backup_link_to_no_file_keeps_the_text_of_zendo() {
         fs::remove_file(backup(&path)).unwrap();
         make(&backup(&path));
         let kept = lock(&locks, &path).unwrap().keep_beside(b"zendo again\n");
-        assert_eq!(kept.map_err(|e| e.kind()), Err(io::ErrorKind::AlreadyExists));
-        assert!(fs::symlink_metadata(backup(&path)).unwrap().file_type().is_symlink(), "the link stays");
+        assert_eq!(
+            kept.map_err(|e| e.kind()),
+            Err(io::ErrorKind::AlreadyExists)
+        );
+        assert!(
+            fs::symlink_metadata(backup(&path))
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "the link stays"
+        );
     };
     stays(&|b| unix_fs::symlink(&there, b).unwrap());
     stays(&|b| unix_fs::symlink(b, b).unwrap());

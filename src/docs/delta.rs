@@ -53,12 +53,19 @@ pub fn compute(old: &str, new: &str, context: usize) -> Delta {
     COMPUTED.set(COMPUTED.get() + 1);
     #[cfg(test)]
     markdown::rendered();
-    let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
+    let diff = TextDiff::configure()
+        .algorithm(Algorithm::Patience)
+        .diff_lines(old, new);
     let mut rows = Vec::new();
     let (mut added, mut removed) = (0, 0);
     for (i, group) in diff.grouped_ops(context).iter().enumerate() {
         if i > 0 {
-            rows.push(Row { old: None, new: None, tag: Tag::Gap, parts: vec![] });
+            rows.push(Row {
+                old: None,
+                new: None,
+                tag: Tag::Gap,
+                parts: vec![],
+            });
         }
         for op in group {
             for c in diff.iter_inline_changes(op) {
@@ -79,11 +86,20 @@ pub fn compute(old: &str, new: &str, context: usize) -> Delta {
                     .map(|(emph, s)| (*emph, s.trim_end_matches(['\n', '\r']).to_string()))
                     .filter(|(_, s)| !s.is_empty())
                     .collect();
-                rows.push(Row { old: c.old_index().map(|i| i + 1), new: c.new_index().map(|i| i + 1), tag, parts });
+                rows.push(Row {
+                    old: c.old_index().map(|i| i + 1),
+                    new: c.new_index().map(|i| i + 1),
+                    tag,
+                    parts,
+                });
             }
         }
     }
-    Delta { rows, added, removed }
+    Delta {
+        rows,
+        added,
+        removed,
+    }
 }
 
 fn rgb(c: Color) -> (f32, f32, f32) {
@@ -113,12 +129,23 @@ pub const ADD_EM: f32 = 0.40;
 pub fn rows(d: &Delta, width: usize) -> Vec<ink::Row> {
     #[cfg(test)]
     markdown::rendered();
-    let num_w = d.rows.iter().filter_map(|r| r.new.or(r.old)).max().unwrap_or(1).to_string().len().max(3);
+    let num_w = d
+        .rows
+        .iter()
+        .filter_map(|r| r.new.or(r.old))
+        .max()
+        .unwrap_or(1)
+        .to_string()
+        .len()
+        .max(3);
     let text_w = width.saturating_sub(num_w + 3).max(10);
     let mut out = Vec::new();
     for r in &d.rows {
         if r.tag == Tag::Gap {
-            out.push(ink::Row::of(vec![piece(format!("{:>w$}  ⋯", "", w = num_w), Ink::of(Hue::Dim))]));
+            out.push(ink::Row::of(vec![piece(
+                format!("{:>w$}  ⋯", "", w = num_w),
+                Ink::of(Hue::Dim),
+            )]));
             continue;
         }
         out.extend(line_rows(r, num_w, text_w + num_w + 3, width));
@@ -135,9 +162,25 @@ fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<ink::Row> 
     };
     let base = Ink::of(Hue::Fg).bg(bg);
     let marked = bg != Hue::None;
-    let parts = r.parts.iter().map(|(emph, s)| piece(s.clone(), if *emph && marked { base.bg(em).bold() } else { base })).collect();
+    let parts = r
+        .parts
+        .iter()
+        .map(|(emph, s)| {
+            piece(
+                s.clone(),
+                if *emph && marked {
+                    base.bg(em).bold()
+                } else {
+                    base
+                },
+            )
+        })
+        .collect();
     let no = r.new.or(r.old).map(|n| n.to_string()).unwrap_or_default();
-    let (first, rest) = (format!("{no:>num_w$} {sign} "), format!("{:>num_w$} {sign} ", ""));
+    let (first, rest) = (
+        format!("{no:>num_w$} {sign} "),
+        format!("{:>num_w$} {sign} ", ""),
+    );
     let gutter = Ink::of(if marked { Hue::Fg } else { Hue::Dim }).bg(bg);
     let row = |mut pieces: Vec<Piece>| {
         if let Some(g) = pieces.first_mut() {
@@ -145,18 +188,28 @@ fn line_rows(r: &Row, num_w: usize, wrap: usize, width: usize) -> Vec<ink::Row> 
         }
         if marked {
             let used = width_of(&pieces);
-            pieces.push(piece(" ".repeat(width.saturating_sub(used)), Ink::default().bg(bg)));
+            pieces.push(piece(
+                " ".repeat(width.saturating_sub(used)),
+                Ink::default().bg(bg),
+            ));
         }
         ink::Row::of(pieces)
     };
-    markdown::wrap_with(parts, wrap, &first, &rest).into_iter().map(row).collect()
+    markdown::wrap_with(parts, wrap, &first, &rest)
+        .into_iter()
+        .map(row)
+        .collect()
 }
 
 /// A unified diff as text, for prompts.
 pub fn unified(old: &str, new: &str, label: &str) -> String {
     #[cfg(test)]
     markdown::rendered();
-    TextDiff::from_lines(old, new).unified_diff().context_radius(2).header(&format!("{label} (before)"), &format!("{label} (now)")).to_string()
+    TextDiff::from_lines(old, new)
+        .unified_diff()
+        .context_radius(2)
+        .header(&format!("{label} (before)"), &format!("{label} (now)"))
+        .to_string()
 }
 
 #[cfg(test)]

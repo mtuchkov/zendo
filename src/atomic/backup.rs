@@ -48,7 +48,13 @@ impl Locked {
         no_link_to_no_file(&self.backup)?;
         let temp = super::temp_beside(&self.backup);
         let named = disk(Step::Backup(&temp, text))
-            .and_then(|()| if self.path.exists() { same_access(&self.path, &temp) } else { Ok(()) })
+            .and_then(|()| {
+                if self.path.exists() {
+                    same_access(&self.path, &temp)
+                } else {
+                    Ok(())
+                }
+            })
             .and_then(|()| disk(Step::Folder(&temp)))
             .and_then(|()| self.name_backup(&temp, disk));
         drop(fs::remove_file(&temp));
@@ -61,7 +67,9 @@ impl Locked {
     fn name_backup(&self, temp: &Path, disk: Disk) -> io::Result<()> {
         let there = || fs::symlink_metadata(&self.backup).is_ok();
         match disk(Step::Link(temp, &self.backup)) {
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists || there() => Err(waits(&self.shown(&self.backup))),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists || there() => {
+                Err(waits(&self.shown(&self.backup)))
+            }
             Err(_) => fs::rename(temp, &self.backup),
             linked => linked,
         }

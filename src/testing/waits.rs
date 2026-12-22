@@ -2,19 +2,19 @@
 //! deadline far above its normal time, a signal, the steps of a job that pauses, and a fifo where
 //! another thread or process waits. The tests of the core name none of them: the core
 //! has no thread and does no IO (`tests/governance/core_source.rs`).
-use std::time::{Duration, Instant};
-use std::thread;
-use std::cell::RefCell;
-use std::path::Path;
-use std::sync::{Condvar, Mutex, MutexGuard, mpsc};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
-use std::thread::JoinHandle;
 #[cfg(not(target_os = "macos"))]
 use rustix::fs::{CWD, Mode, mkfifoat};
-#[cfg(target_os = "macos")]
-use std::io;
+use std::cell::RefCell;
 #[cfg(target_os = "macos")]
 use std::ffi::CString;
+#[cfg(target_os = "macos")]
+use std::io;
+use std::path::Path;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::{Condvar, Mutex, MutexGuard, mpsc};
+use std::thread;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 /// The deadline of a wait of a test for another thread or process: far above its time, also on a
 /// loaded machine.
@@ -27,7 +27,11 @@ pub(crate) fn wait_until(what: &str, done: impl FnMut() -> bool) {
 
 /// Waits as `wait_until`; the failure also tells `seen`, what the test sees at the deadline, so
 /// that a failure on another machine explains itself.
-pub(crate) fn wait_until_telling(what: &str, mut done: impl FnMut() -> bool, seen: impl FnOnce() -> String) {
+pub(crate) fn wait_until_telling(
+    what: &str,
+    mut done: impl FnMut() -> bool,
+    seen: impl FnOnce() -> String,
+) {
     let end = Instant::now() + WITHIN;
     while !done() {
         if Instant::now() >= end {
@@ -58,7 +62,10 @@ impl Default for Signal {
 
 impl Signal {
     pub(crate) const fn new() -> Self {
-        Self { set: Mutex::new(false), changed: Condvar::new() }
+        Self {
+            set: Mutex::new(false),
+            changed: Condvar::new(),
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, bool> {
@@ -78,7 +85,11 @@ impl Signal {
     /// Waits until the signal is set, at most `limit`: true when it is set. A held fake waits
     /// with twice `WITHIN`, so that a test that never opens its gate ends, and fails.
     pub(crate) fn set_within(&self, limit: Duration) -> bool {
-        *self.changed.wait_timeout_while(self.lock(), limit, |set| !*set).unwrap().0
+        *self
+            .changed
+            .wait_timeout_while(self.lock(), limit, |set| !*set)
+            .unwrap()
+            .0
     }
 }
 
@@ -160,6 +171,11 @@ pub(crate) fn fifo(path: &Path) {
         let name = CString::new(path.as_os_str().as_bytes()).expect("a path with no 0 byte");
         // SAFETY: `name` is a string that ends with a 0 and lives across the call.
         let made = unsafe { libc::mkfifo(name.as_ptr(), 0o600) };
-        assert_eq!(made, 0, "a fifo of the test: {}", io::Error::last_os_error());
+        assert_eq!(
+            made,
+            0,
+            "a fifo of the test: {}",
+            io::Error::last_os_error()
+        );
     }
 }

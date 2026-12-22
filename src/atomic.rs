@@ -6,8 +6,8 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::process;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 mod backup;
 mod in_place;
@@ -15,17 +15,20 @@ mod lock;
 mod stop;
 mod update;
 
-pub use in_place::{Locked, in_place, is_backup};
-pub use stop::{alive, stopped};
-pub(crate) use in_place::{Step, disk};
 #[cfg(test)]
 pub(crate) use in_place::backup_of;
-pub use lock::{Held, backup_for, backup_shown, backup_waits, hold, holds_backup, lock, read, read_within, read_within_up_to, try_lock, user_locks};
-pub use update::update;
-#[cfg(test)]
-pub(crate) use update::meet_halfway;
+pub use in_place::{Locked, in_place, is_backup};
+pub(crate) use in_place::{Step, disk};
+pub use lock::{
+    Held, backup_for, backup_shown, backup_waits, hold, holds_backup, lock, read, read_within,
+    read_within_up_to, try_lock, user_locks,
+};
 #[cfg(test)]
 pub(crate) use lock::{on_first_pause, pauses};
+pub use stop::{alive, stopped};
+#[cfg(test)]
+pub(crate) use update::meet_halfway;
+pub use update::update;
 
 /// No write starts from now on (FAIL-9). Only the hook of a panic calls it: the process ends then.
 pub fn stop() {
@@ -54,7 +57,11 @@ fn write_at(target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io
 }
 
 /// The write of `write_at`, when zendo is `alive`: else its error, and no file (FAIL-9).
-fn write_when(alive: io::Result<()>, target: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+fn write_when(
+    alive: io::Result<()>,
+    target: &Path,
+    fill: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
     alive?;
     let tmp = temp_beside(target);
     let done = put(target, &tmp, fill);
@@ -64,7 +71,11 @@ fn write_when(alive: io::Result<()>, target: &Path, fill: impl FnOnce(&mut File)
     done
 }
 
-fn put(target: &Path, tmp: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+fn put(
+    target: &Path,
+    tmp: &Path,
+    fill: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
     let mut f = OpenOptions::new().write(true).create_new(true).open(tmp)?;
     if let Ok(meta) = fs::metadata(target) {
         f.set_permissions(meta.permissions())?;
@@ -78,15 +89,23 @@ fn put(target: &Path, tmp: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>
 /// The file that gets the content: for a link, the file that the link names, also when it does not
 /// exist yet; else `path`.
 pub(crate) fn target(path: &Path) -> PathBuf {
-    let Ok(link) = fs::read_link(path) else { return path.to_path_buf() };
-    let named = if link.is_absolute() { link } else { path.parent().unwrap_or(Path::new("")).join(link) };
+    let Ok(link) = fs::read_link(path) else {
+        return path.to_path_buf();
+    };
+    let named = if link.is_absolute() {
+        link
+    } else {
+        path.parent().unwrap_or(Path::new("")).join(link)
+    };
     fs::canonicalize(&named).unwrap_or(named)
 }
 
 /// A new hidden name in the folder of `target`: the tree and the file list skip it.
 fn temp_beside(target: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let name = target.file_name().map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
+    let name = target
+        .file_name()
+        .map_or_else(Default::default, |n| n.to_string_lossy().into_owned());
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     target.with_file_name(format!(".{name}.zendo-{}-{n}.tmp", process::id()))
 }
@@ -94,7 +113,10 @@ fn temp_beside(target: &Path) -> PathBuf {
 /// Whether `error` of a look at a path says that it names no file: none is there, or the path goes
 /// through a file (WRITE-40).
 fn no_file(error: &io::Error) -> bool {
-    matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory)
+    matches!(
+        error.kind(),
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+    )
 }
 
 /// A file that is not there is an answer, not a failure.
@@ -108,7 +130,10 @@ fn found<T>(result: io::Result<T>) -> io::Result<Option<T>> {
 
 /// The name of a file for a message: the user knows the folder (FAIL-6).
 fn name(path: &Path) -> String {
-    path.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[cfg(test)]

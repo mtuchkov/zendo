@@ -9,8 +9,8 @@ use crate::core::shared::telemetry::{Event, Trigger};
 use crate::keys::{ACTIONS, Pane};
 use chrono::Utc;
 use std::collections::BTreeSet;
-use std::time::{Duration, Instant};
 use std::mem;
+use std::time::{Duration, Instant};
 
 /// The longest wait for a result: after it, the event of the action has no time (RESP-9).
 const LONGEST: Duration = Duration::from_secs(512);
@@ -47,8 +47,15 @@ struct Run {
 impl Run {
     /// The event of the run, with the time of its input event on the clock of the wall.
     fn event(&self, wait: Option<Duration>, now: Stamp) -> Event {
-        let ago = chrono::Duration::from_std(now.instant.saturating_duration_since(self.from)).unwrap_or_default();
-        Event { at: now.wall - ago, pane: self.pane, action: self.name, trigger: self.trigger, wait }
+        let ago = chrono::Duration::from_std(now.instant.saturating_duration_since(self.from))
+            .unwrap_or_default();
+        Event {
+            at: now.wall - ago,
+            pane: self.pane,
+            action: self.name,
+            trigger: self.trigger,
+            wait,
+        }
     }
 }
 
@@ -83,12 +90,19 @@ pub struct Responsiveness {
 impl Responsiveness {
     /// The measurements on; `Default` is off, as in an app of a test.
     pub fn on() -> Responsiveness {
-        Responsiveness { on: true, ..Responsiveness::default() }
+        Responsiveness {
+            on: true,
+            ..Responsiveness::default()
+        }
     }
 
     /// On, unless `stats = false` (TELEM-12).
     pub fn for_process(on: bool) -> Responsiveness {
-        if on { Responsiveness::on() } else { Responsiveness::default() }
+        if on {
+            Responsiveness::on()
+        } else {
+            Responsiveness::default()
+        }
     }
 
     /// The input thread read an input event at `at`; the work `now` runs before the loop handles
@@ -103,7 +117,11 @@ impl Responsiveness {
     /// The actions of the last input wait for the work that started since that input (RESP-1).
     fn close(&mut self, now: &BTreeSet<Work>) {
         let started: BTreeSet<Work> = now.difference(&self.seen).cloned().collect();
-        let mine = mem::take(&mut self.waiting).into_iter().map(|run| Held { run, works: started.clone(), frame: None });
+        let mine = mem::take(&mut self.waiting).into_iter().map(|run| Held {
+            run,
+            works: started.clone(),
+            frame: None,
+        });
         self.held.extend(mine);
         self.seen = now.clone();
     }
@@ -111,8 +129,18 @@ impl Responsiveness {
     /// The action `name` of `pane` ran for the last input. Only an action of the keymap counts
     /// (USAGE-8). An action without an input gets its event at once, with no time.
     pub fn ran(&mut self, pane: Pane, name: &str, trigger: Trigger, now: Stamp) {
-        let Some(act) = ACTIONS.iter().find(|a| self.on && a.pane == pane && a.name == name) else { return };
-        let run = Run { pane, name: act.name, trigger, from: self.input.unwrap_or(now.instant) };
+        let Some(act) = ACTIONS
+            .iter()
+            .find(|a| self.on && a.pane == pane && a.name == name)
+        else {
+            return;
+        };
+        let run = Run {
+            pane,
+            name: act.name,
+            trigger,
+            from: self.input.unwrap_or(now.instant),
+        };
         match self.input {
             Some(_) => self.waiting.push(run),
             None => self.ready.push(run.event(None, now)),
@@ -130,7 +158,10 @@ impl Responsiveness {
         self.close(works);
         self.input = None;
         let frame = self.frames;
-        self.held.iter_mut().filter(|h| h.frame.is_none() && h.works.is_disjoint(works)).for_each(|h| h.frame = Some(frame));
+        self.held
+            .iter_mut()
+            .filter(|h| h.frame.is_none() && h.works.is_disjoint(works))
+            .for_each(|h| h.frame = Some(frame));
     }
 
     /// The number of the last frame built after messages.
@@ -143,8 +174,12 @@ impl Responsiveness {
     /// longer than 512 seconds (RESP-1, RESP-9, FRAME-7).
     pub fn drawn(&mut self, at: Stamp, frame: u64) {
         let waited = |h: &Held| at.instant.saturating_duration_since(h.run.from);
-        let (done, held): (Vec<Held>, Vec<Held>) = mem::take(&mut self.held).into_iter().partition(|h| h.frame.is_some_and(|f| f <= frame) || waited(h) > LONGEST);
-        let events = done.iter().map(|h| h.run.event(Some(waited(h)).filter(|w| *w <= LONGEST), at));
+        let (done, held): (Vec<Held>, Vec<Held>) = mem::take(&mut self.held)
+            .into_iter()
+            .partition(|h| h.frame.is_some_and(|f| f <= frame) || waited(h) > LONGEST);
+        let events = done
+            .iter()
+            .map(|h| h.run.event(Some(waited(h)).filter(|w| *w <= LONGEST), at));
         self.ready.extend(events);
         self.held = held;
     }
@@ -153,7 +188,9 @@ impl Responsiveness {
     pub fn end(&mut self, now: Stamp) {
         let seen = self.seen.clone();
         self.close(&seen);
-        let events = mem::take(&mut self.held).into_iter().map(|h| h.run.event(None, now));
+        let events = mem::take(&mut self.held)
+            .into_iter()
+            .map(|h| h.run.event(None, now));
         self.ready.extend(events);
     }
 

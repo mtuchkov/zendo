@@ -1,14 +1,17 @@
 //! The lock of zendo on real files, each test with its files and its lock files in a folder of
 //! its own.
-use super::{Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock, pauses, read, read_with, read_within, try_lock, up_to};
+use super::{
+    Duration, File, LOCK_TRIES, Path, PathBuf, ReadStep, fs, hold, io, lock, lock_file, open_lock,
+    pauses, read, read_with, read_within, try_lock, up_to,
+};
 use crate::atomic::in_place;
-use std::time::Instant;
 use crate::runtime::test_folder;
 use crate::testing::waits as testing_waits;
 use crate::testing::waits::Stepped;
 use rustix::{fs as rustix_fs, io as rustix_io};
-use std::thread;
 use std::os::unix::fs as unix_fs;
+use std::thread;
+use std::time::Instant;
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
@@ -21,7 +24,11 @@ fn dirs(name: &str) -> (PathBuf, PathBuf) {
 
 /// The names of the files in `d`.
 fn names(d: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = fs::read_dir(d)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     v.sort();
     v
 }
@@ -70,9 +77,16 @@ fn the_lock_puts_no_file_in_the_folder_of_the_user() {
     assert!(in_place(&locks, &file, "x").is_err(), "the lock is held");
     assert_eq!(names(&d), Vec::<String>::new(), "no empty file");
     fs::write(&file, "one").unwrap();
-    assert!(File::open(&file).unwrap().try_lock().is_ok(), "the file of the user has no lock");
+    assert!(
+        File::open(&file).unwrap().try_lock().is_ok(),
+        "the file of the user has no lock"
+    );
     drop(held);
-    assert_eq!(names(&locks).len(), 1, "one lock file, in the folder of the locks");
+    assert_eq!(
+        names(&locks).len(),
+        1,
+        "one lock file, in the folder of the locks"
+    );
 }
 
 #[test]
@@ -116,10 +130,17 @@ fn two_lock_folders_do_not_share_a_lock() {
     let held = lock(&one_locks, &one.join("a.md")).unwrap();
     let before = pauses();
     in_place(&two_locks, &two.join("a.md"), "two").unwrap();
-    assert_eq!(pauses(), before, "the write waited for the lock of another folder");
+    assert_eq!(
+        pauses(),
+        before,
+        "the write waited for the lock of another folder"
+    );
     drop(held);
     in_place(&one_locks, &one.join("a.md"), "one").unwrap();
-    assert_eq!((text(&one.join("a.md")), text(&two.join("a.md"))), ("one".to_string(), "two".to_string()));
+    assert_eq!(
+        (text(&one.join("a.md")), text(&two.join("a.md"))),
+        ("one".to_string(), "two".to_string())
+    );
     assert_eq!((names(&one_locks).len(), names(&two_locks).len()), (1, 1));
 }
 
@@ -155,7 +176,11 @@ fn a_link_and_its_target_have_one_backup() {
     fs::write(d.join("note.md~~"), "one").unwrap();
     for name in ["link.md", "note.md"] {
         let error = in_place(&locks, &d.join(name), "three").unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{name}: {error}");
+        assert_eq!(
+            error.kind(),
+            io::ErrorKind::AlreadyExists,
+            "{name}: {error}"
+        );
     }
     assert_eq!(text(&file), "two");
 }
@@ -168,7 +193,11 @@ fn a_lock_folder_that_does_not_work_says_so() {
     fs::write(&locks, "a file in the way").unwrap();
     let error = in_place(&locks, &d.join("note.md"), "one").unwrap_err();
     let said = error.to_string();
-    assert!(said.contains(&locks.display().to_string()) && said.contains("make it a folder that zendo can write"), "{said}");
+    assert!(
+        said.contains(&locks.display().to_string())
+            && said.contains("make it a folder that zendo can write"),
+        "{said}"
+    );
     assert!(!d.join("note.md").exists());
 }
 
@@ -186,7 +215,11 @@ fn a_read_after_the_tries_does_not_take_a_write_halfway() {
     let error = read(&locks, &file).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::WouldBlock, "{error}");
     fs::remove_file(d.join("note.md~~")).unwrap();
-    assert_eq!(read(&locks, &file).unwrap(), b"ha", "with no backup the read goes on (FAIL-1)");
+    assert_eq!(
+        read(&locks, &file).unwrap(),
+        b"ha",
+        "with no backup the read goes on (FAIL-1)"
+    );
     drop(held);
 }
 
@@ -197,7 +230,17 @@ fn a_read_that_a_write_overtook_reads_again() {
     let (d, locks) = dirs("read-again");
     let file = d.join("note.md");
     fs::write(&file, "old").unwrap();
-    let bytes = read_with(&locks, &file, &|step| if step == ReadStep::NoLockFile { in_place(&locks, &file, "new").unwrap() }, u64::MAX).unwrap();
+    let bytes = read_with(
+        &locks,
+        &file,
+        &|step| {
+            if step == ReadStep::NoLockFile {
+                in_place(&locks, &file, "new").unwrap()
+            }
+        },
+        u64::MAX,
+    )
+    .unwrap();
     assert_eq!(bytes, b"new");
 }
 
@@ -224,7 +267,16 @@ fn a_linked_folder_and_its_target_have_one_lock() {
 fn read_past_the_tries(d: &Path, locks: &Path, between: impl Fn(&Path)) -> io::Result<Vec<u8>> {
     let file = d.join("note.md");
     let held = lock(locks, &file).unwrap();
-    let result = read_with(locks, &file, &|step| if step == ReadStep::Unlocked { between(d) }, u64::MAX);
+    let result = read_with(
+        locks,
+        &file,
+        &|step| {
+            if step == ReadStep::Unlocked {
+                between(d)
+            }
+        },
+        u64::MAX,
+    );
     drop(held);
     result
 }
@@ -239,13 +291,35 @@ fn a_read_past_the_tries_checks_each_step() {
     let busy = |r: io::Result<Vec<u8>>| r.is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock);
     fs::write(&file, "half").unwrap();
     fs::write(d.join("note.md~~"), "whole").unwrap();
-    assert!(busy(read_past_the_tries(&d, &locks, |d| drop(fs::remove_file(d.join("note.md~~"))))), "a backup before the read");
+    assert!(
+        busy(read_past_the_tries(&d, &locks, |d| drop(fs::remove_file(
+            d.join("note.md~~")
+        )))),
+        "a backup before the read"
+    );
     let _ = fs::remove_file(d.join("note.md~~"));
-    assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md~~"), "whole").unwrap())), "a backup that came during the read");
+    assert!(
+        busy(read_past_the_tries(&d, &locks, |d| fs::write(
+            d.join("note.md~~"),
+            "whole"
+        )
+        .unwrap())),
+        "a backup that came during the read"
+    );
     fs::remove_file(d.join("note.md~~")).unwrap();
-    assert!(busy(read_past_the_tries(&d, &locks, |d| fs::write(d.join("note.md"), "a whole write").unwrap())), "a write between the two reads");
+    assert!(
+        busy(read_past_the_tries(&d, &locks, |d| fs::write(
+            d.join("note.md"),
+            "a whole write"
+        )
+        .unwrap())),
+        "a write between the two reads"
+    );
     fs::write(&file, "").unwrap();
-    assert!(busy(read_past_the_tries(&d, &locks, |_| ())), "an empty new file of a write");
+    assert!(
+        busy(read_past_the_tries(&d, &locks, |_| ())),
+        "an empty new file of a write"
+    );
     fs::write(&file, "whole").unwrap();
     assert_eq!(read_past_the_tries(&d, &locks, |_| ()).unwrap(), b"whole");
 }
@@ -262,9 +336,17 @@ fn a_backup_in_another_folder_is_named_with_its_folder() {
     fs::write(d.join("real/note.md~~"), "one").unwrap();
     let error = in_place(&locks, &d.join("other/link.md"), "two").unwrap_err();
     let backup = fs::canonicalize(d.join("real")).unwrap().join("note.md~~");
-    assert!(error.to_string().contains(&backup.display().to_string()), "{error}");
+    assert!(
+        error.to_string().contains(&backup.display().to_string()),
+        "{error}"
+    );
     let error = in_place(&locks, &d.join("real/note.md"), "two").unwrap_err();
-    assert!(error.to_string().starts_with("note.md~~ holds a version of note.md"), "beside the name of the write: {error}");
+    assert!(
+        error
+            .to_string()
+            .starts_with("note.md~~ holds a version of note.md"),
+        "beside the name of the write: {error}"
+    );
 }
 
 #[test]
@@ -285,8 +367,13 @@ fn a_held_file_keeps_the_writes_out_and_lets_the_reads_in() {
     let (d, locks) = dirs("held");
     let file = d.join("note.md");
     fs::write(&file, "one").unwrap();
-    let held = hold(&locks, &file).unwrap().expect("no write holds the file");
-    assert!(hold(&locks, &file).unwrap().is_some(), "two holds go together");
+    let held = hold(&locks, &file)
+        .unwrap()
+        .expect("no write holds the file");
+    assert!(
+        hold(&locks, &file).unwrap().is_some(),
+        "two holds go together"
+    );
     assert_eq!(read(&locks, &file).unwrap(), b"one", "a read goes on");
     let (path, folder) = (file.clone(), locks.clone());
     let writer = waits(move || in_place(&folder, &path, "two"));
@@ -296,8 +383,15 @@ fn a_held_file_keeps_the_writes_out_and_lets_the_reads_in() {
     assert_eq!(text(&file), "two");
     let write = lock(&locks, &file).unwrap();
     let before = pauses();
-    assert!(hold(&locks, &file).unwrap().is_none(), "a write holds the file");
-    assert_eq!(pauses() - before, LOCK_TRIES - 1, "the hold tried all its tries");
+    assert!(
+        hold(&locks, &file).unwrap().is_none(),
+        "a write holds the file"
+    );
+    assert_eq!(
+        pauses() - before,
+        LOCK_TRIES - 1,
+        "the hold tried all its tries"
+    );
     drop(write);
     assert!(hold(&locks, &file).unwrap().is_some());
 }
@@ -308,10 +402,15 @@ fn a_held_file_keeps_the_writes_out_and_lets_the_reads_in() {
 fn the_end_of_a_hold_lets_the_lock_go_while_a_program_holds_a_copy() {
     let (d, locks) = dirs("held-copy");
     let file = d.join("note.md");
-    let held = hold(&locks, &file).unwrap().expect("no write holds the file");
+    let held = hold(&locks, &file)
+        .unwrap()
+        .expect("no write holds the file");
     let copy = held._lock.try_clone().unwrap();
     drop(held);
-    assert!(try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    assert!(
+        try_lock(&locks, &file).unwrap().is_some(),
+        "the lock is free"
+    );
     drop(copy);
 }
 
@@ -322,20 +421,33 @@ fn copy_of_open(name: &Path) -> File {
     use std::os::fd::BorrowedFd;
     use std::os::unix::fs::MetadataExt;
     let lock = fs::metadata(name).unwrap();
-    let same = |file: &File| file.metadata().is_ok_and(|m| (m.dev(), m.ino()) == (lock.dev(), lock.ino()));
+    let same = |file: &File| {
+        file.metadata()
+            .is_ok_and(|m| (m.dev(), m.ino()) == (lock.dev(), lock.ino()))
+    };
     let copy = |raw: i32| {
         // SAFETY: the number is only duplicated: a number that another thread closed meanwhile
         // gives an error, and the copy counts only when it is the lock file.
         let fd = unsafe { BorrowedFd::borrow_raw(raw) };
-        rustix_io::fcntl_dupfd_cloexec(fd, 0).ok().map(File::from).filter(same)
+        rustix_io::fcntl_dupfd_cloexec(fd, 0)
+            .ok()
+            .map(File::from)
+            .filter(same)
     };
     let start = Instant::now();
     loop {
-        let open: Vec<i32> = fs::read_dir("/dev/fd").unwrap().flatten().filter_map(|e| e.file_name().to_str()?.parse().ok()).collect();
+        let open: Vec<i32> = fs::read_dir("/dev/fd")
+            .unwrap()
+            .flatten()
+            .filter_map(|e| e.file_name().to_str()?.parse().ok())
+            .collect();
         if let Some(found) = open.into_iter().find_map(copy) {
             return found;
         }
-        assert!(start.elapsed() < testing_waits::WITHIN, "the read opened no lock file");
+        assert!(
+            start.elapsed() < testing_waits::WITHIN,
+            "the read opened no lock file"
+        );
         thread::sleep(Duration::from_millis(1));
     }
 }
@@ -358,15 +470,24 @@ fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8
     let mut writer = loop {
         match rustix_fs::open(&file, OFlags::WRONLY | OFlags::NONBLOCK, Mode::empty()) {
             Ok(writer) => break File::from(writer),
-            Err(error) => assert!(start.elapsed() < testing_waits::WITHIN, "the read did not open the file: {error}"),
+            Err(error) => assert!(
+                start.elapsed() < testing_waits::WITHIN,
+                "the read did not open the file: {error}"
+            ),
         }
         thread::sleep(Duration::from_millis(1));
     };
-    assert!(try_lock(&locks, &file).unwrap().is_none(), "the read holds the lock");
+    assert!(
+        try_lock(&locks, &file).unwrap().is_none(),
+        "the read holds the lock"
+    );
     writer.write_all(b"one").unwrap();
     drop(writer);
     assert_eq!(reader.join().unwrap().unwrap(), b"one");
-    assert!(try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    assert!(
+        try_lock(&locks, &file).unwrap().is_some(),
+        "the lock is free"
+    );
     drop(copy);
 }
 
@@ -377,7 +498,9 @@ fn read_lets_the_lock_go(name: &str, read: fn(&Path, &Path) -> io::Result<Vec<u8
 #[test]
 fn the_end_of_a_read_lets_the_lock_go_while_a_program_holds_a_copy() {
     read_lets_the_lock_go("read-copy", read);
-    read_lets_the_lock_go("read-within-copy", |locks, path| read_within(locks, path, LOCK_TRIES).0);
+    read_lets_the_lock_go("read-within-copy", |locks, path| {
+        read_within(locks, path, LOCK_TRIES).0
+    });
 }
 
 // FAIL-1: a bounded read stops after the bytes that it may take: a source that gives more, also
@@ -387,10 +510,22 @@ fn the_end_of_a_read_lets_the_lock_go_while_a_program_holds_a_copy() {
 fn a_bounded_read_stops_at_its_bound() {
     use std::io::Read;
     let large = up_to(io::repeat(b'a').take(30), 10);
-    assert_eq!(large.map_err(|e| e.kind()), Err(io::ErrorKind::FileTooLarge), "a source larger than the bound");
+    assert_eq!(
+        large.map_err(|e| e.kind()),
+        Err(io::ErrorKind::FileTooLarge),
+        "a source larger than the bound"
+    );
     let endless = up_to(io::repeat(b'a'), 10);
-    assert_eq!(endless.map_err(|e| e.kind()), Err(io::ErrorKind::FileTooLarge), "a source without an end");
-    assert_eq!(up_to(&b"0123456789"[..], 10).unwrap(), b"0123456789", "a source of the size of the bound");
+    assert_eq!(
+        endless.map_err(|e| e.kind()),
+        Err(io::ErrorKind::FileTooLarge),
+        "a source without an end"
+    );
+    assert_eq!(
+        up_to(&b"0123456789"[..], 10).unwrap(),
+        b"0123456789",
+        "a source of the size of the bound"
+    );
 }
 
 // WRITE-26: a `name~~` that links to nothing, also through a file, is no backup that waits, as the
@@ -403,15 +538,28 @@ fn a_backup_that_links_to_nothing_stops_no_change() {
     fs::write(&path, "text\n").unwrap();
     let backup = files.join("a.md~~");
     unix_fs::symlink(files.join("gone"), &backup).unwrap();
-    assert!(super::backup_waits(&path).is_none(), "a link to nothing is no backup");
+    assert!(
+        super::backup_waits(&path).is_none(),
+        "a link to nothing is no backup"
+    );
     fs::remove_file(&backup).unwrap();
     unix_fs::symlink(path.join("x"), &backup).unwrap();
-    assert!(super::backup_waits(&path).is_none(), "a link through a file is no backup");
+    assert!(
+        super::backup_waits(&path).is_none(),
+        "a link through a file is no backup"
+    );
     fs::remove_file(&backup).unwrap();
     unix_fs::symlink(&backup, &backup).unwrap();
     let looked = fs::metadata(&backup).map_err(|e| e.raw_os_error());
-    assert_eq!(looked.err(), Some(Some(rustix_io::Errno::LOOP.raw_os_error())), "a link to itself cannot be looked at");
-    assert!(super::backup_waits(&path).is_some(), "a backup that zendo cannot look at waits");
+    assert_eq!(
+        looked.err(),
+        Some(Some(rustix_io::Errno::LOOP.raw_os_error())),
+        "a link to itself cannot be looked at"
+    );
+    assert!(
+        super::backup_waits(&path).is_some(),
+        "a backup that zendo cannot look at waits"
+    );
 }
 
 // WRITE-26, WRITE-40: one reading of a `name~~` for each place that asks whether a backup waits:
@@ -425,7 +573,12 @@ fn a_backup_is_a_name_that_names_a_file() {
     assert!(!super::holds_backup(&backup), "no name is no backup");
     fs::write(&backup, "old\n").unwrap();
     assert!(super::holds_backup(&backup), "a file is a backup");
-    let links = [(files.join("other"), true, "a link to a file"), (files.join("gone"), false, "a link to nothing"), (file.join("x"), false, "a link through a file"), (backup.clone(), true, "a link to itself")];
+    let links = [
+        (files.join("other"), true, "a link to a file"),
+        (files.join("gone"), false, "a link to nothing"),
+        (file.join("x"), false, "a link through a file"),
+        (backup.clone(), true, "a link to itself"),
+    ];
     fs::write(files.join("other"), "old\n").unwrap();
     for (target, waits, what) in links {
         fs::remove_file(&backup).unwrap();

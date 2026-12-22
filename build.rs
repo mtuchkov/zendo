@@ -1,13 +1,19 @@
 //! Put the git commit, a "has uncommitted changes" flag, the source folder, and the mark of a
 //! release build into the binary. `zendo --version`, the update check and `zendo upgrade` read them.
 
+use std::env;
 use std::path::Path;
 use std::process::Command;
-use std::env;
 
 fn git(dir: &str, args: &[&str]) -> Option<String> {
-    let out = Command::new("git").args(args).current_dir(dir).output().ok()?;
-    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 fn main() {
@@ -20,9 +26,12 @@ fn main() {
     let release = env::var("ZENDO_RELEASE").is_ok_and(|v| v == "1");
     println!("cargo:rustc-env=ZENDO_RELEASE={}", u8::from(release));
     let dir = env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
-    let Some(commit) = git(&dir, &["rev-parse", "HEAD"]) else { return };
+    let Some(commit) = git(&dir, &["rev-parse", "HEAD"]) else {
+        return;
+    };
     // Untracked files do not count: cargo's own checkout has an untracked `.cargo-ok`.
-    let dirty = git(&dir, &["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());
+    let dirty = git(&dir, &["status", "--porcelain", "--untracked-files=no"])
+        .is_some_and(|s| !s.is_empty());
     println!("cargo:rustc-env=ZENDO_COMMIT={commit}");
     println!("cargo:rustc-env=ZENDO_DIRTY={}", u8::from(dirty));
     println!("cargo:rustc-env=ZENDO_SRC={dir}");
