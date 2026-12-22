@@ -1,9 +1,9 @@
 //! Code blocks and front matter: their highlighted pieces.
+use super::split::Parse;
 use super::{Fence, HashMap, Inked, Kind, Logical, Mark};
 use crate::text::highlight::Rows;
-use super::split::Parse;
-use std::sync::Arc;
 use crate::text::{code, highlight};
+use std::sync::Arc;
 
 /// The second word of the fence of a whole file: `` ```rs file ``.
 pub const FILE_FENCE: &str = "file";
@@ -13,9 +13,14 @@ pub(super) type Pieces = HashMap<usize, Vec<(Kind, String)>>;
 
 /// The highlighted pieces of each line of code: the fenced blocks, and the front matter as YAML;
 /// with the fence `open` at the start of the lines, and the fence that is open at their end.
-pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces, Option<Arc<Fence>>) {
+pub(super) fn code_pieces(
+    logicals: &[Logical],
+    open: Option<&Fence>,
+) -> (Pieces, Option<Arc<Fence>>) {
     let mut out = front_pieces(logicals);
-    let mut put = |idx: &mut dyn Iterator<Item = usize>, rows: Option<Rows>| out.extend(idx.zip(rows.into_iter().flatten()));
+    let mut put = |idx: &mut dyn Iterator<Item = usize>, rows: Option<Rows>| {
+        out.extend(idx.zip(rows.into_iter().flatten()))
+    };
     let n = logicals.len();
     let is_fence = |k: &usize| !logicals[*k].verbatim && super::fence::is_fence(&logicals[*k].text);
     let mut first = open.cloned();
@@ -43,12 +48,20 @@ pub(super) fn code_pieces(logicals: &[Logical], open: Option<&Fence>) -> (Pieces
 /// The highlighted pieces of the lines of the front matter, as YAML, for a whole render: the render
 /// puts their kinds on the chars of the rows, which wrap by words with no pieces (DOC-3).
 pub(super) fn front_pieces(logicals: &[Logical]) -> Pieces {
-    let front: Vec<usize> = logicals.iter().enumerate().filter(|(_, l)| l.verbatim && l.text.trim() != "---").map(|(i, _)| i).collect();
+    let front: Vec<usize> = logicals
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.verbatim && l.text.trim() != "---")
+        .map(|(i, _)| i)
+        .collect();
     if front.is_empty() {
         return HashMap::new();
     }
     let lines: Vec<String> = front.iter().map(|i| logicals[*i].text.clone()).collect();
-    front.into_iter().zip(highlight::pieces("yaml", &lines).into_iter().flatten()).collect()
+    front
+        .into_iter()
+        .zip(highlight::pieces("yaml", &lines).into_iter().flatten())
+        .collect()
 }
 
 /// The lines `src` of a code file: their rows as in the render of the whole file, with no

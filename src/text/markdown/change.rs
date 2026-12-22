@@ -2,9 +2,9 @@
 //! so that the walk of the blocks finds the old block at each place after it (DOC-15, DOC-16).
 use super::Mark;
 use crate::core::ui::Fast;
-use std::{cell, iter};
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
+use std::{cell, iter};
 
 thread_local! {
     /// The lines of the texts that the models compared or copied on this thread.
@@ -36,10 +36,20 @@ pub(super) struct Change {
 impl Change {
     /// The change from the old text `old` to the new text `new`, whose lines are the same as the
     /// old ones by `eq`: a compare of the lines from both ends.
-    pub(super) fn of<T>(old: &[(String, Mark)], new: &[T], eq: impl Fn(&(String, Mark), &T) -> bool) -> Change {
+    pub(super) fn of<T>(
+        old: &[(String, Mark)],
+        new: &[T],
+        eq: impl Fn(&(String, Mark), &T) -> bool,
+    ) -> Change {
         let same = old.iter().zip(new).take_while(|(a, b)| eq(a, b)).count();
         let room = old.len().min(new.len()) - same;
-        let after = old.iter().rev().zip(new.iter().rev()).take(room).take_while(|(a, b)| eq(a, b)).count();
+        let after = old
+            .iter()
+            .rev()
+            .zip(new.iter().rev())
+            .take(room)
+            .take_while(|(a, b)| eq(a, b))
+            .count();
         read(same + after);
         Change::known(old.len(), new.len(), same, after)
     }
@@ -49,7 +59,12 @@ impl Change {
     pub(super) fn known(old: usize, new: usize, same: usize, after: usize) -> Change {
         let same = same.min(old).min(new);
         let after = after.min(old.min(new) - same);
-        Change { same, old_end: old - after, new_end: new - after, held: same }
+        Change {
+            same,
+            old_end: old - after,
+            new_end: new - after,
+            held: same,
+        }
     }
 
     /// The change with no line at its start or at its end that has the same text, but for the
@@ -57,14 +72,26 @@ impl Change {
     /// `same..new_end` of the new text: an editor can name more lines than changed, and an Enter
     /// at the start of a line moves the line with an indent (D28-12).
     pub(super) fn narrowed(&self, old: &[(String, Mark)], new: &[(String, Mark)]) -> Change {
-        let inner = Change::of(&old[self.same..self.old_end], new, |(a, _), (b, _)| a.trim() == b.trim());
+        let inner = Change::of(&old[self.same..self.old_end], new, |(a, _), (b, _)| {
+            a.trim() == b.trim()
+        });
         let at = |line: usize| self.same + line;
-        Change { same: at(inner.same), old_end: at(inner.old_end), new_end: at(inner.new_end), held: at(inner.same) }
+        Change {
+            same: at(inner.same),
+            old_end: at(inner.old_end),
+            new_end: at(inner.new_end),
+            held: at(inner.same),
+        }
     }
 
     /// No change: each line is the old line.
     pub(super) fn none() -> Change {
-        Change { same: 0, old_end: 0, new_end: 0, held: 0 }
+        Change {
+            same: 0,
+            old_end: 0,
+            new_end: 0,
+            held: 0,
+        }
     }
 
     /// The lines that stay the same at the start.
@@ -84,7 +111,11 @@ impl Change {
     /// The place in the new text of the old line `line`: the same before the change, and shifted by
     /// the change from its start on. The old lines there are the new ones only out of the change.
     pub(super) fn shifted(&self, line: usize) -> Option<usize> {
-        if line < self.same { Some(line) } else { (line + self.new_end).checked_sub(self.old_end) }
+        if line < self.same {
+            Some(line)
+        } else {
+            (line + self.new_end).checked_sub(self.old_end)
+        }
     }
 
     /// Whether each old line from `line` on is after the change: the new lines at their shifted
@@ -116,7 +147,11 @@ pub(super) fn follow_all(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<
     let run = increasing(pairs);
     let starts = iter::once((0, 0)).chain(run.iter().map(|&(i, j)| (i + 1, j + 1)));
     let (mut olds, mut news) = (Vec::new(), Vec::new());
-    for ((old_from, new_from), (old_to, new_to)) in starts.zip(run.iter().copied().chain(iter::once((old.len(), new.len())))) {
+    for ((old_from, new_from), (old_to, new_to)) in starts.zip(
+        run.iter()
+            .copied()
+            .chain(iter::once((old.len(), new.len()))),
+    ) {
         olds.clear();
         olds.extend((old_from..old_to).filter(|&i| to[i].is_none()));
         news.clear();
@@ -128,12 +163,28 @@ pub(super) fn follow_all(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<
 
 /// The old lines `olds` of a part take its new lines `news`: the lines of the same text at the
 /// start and at the end of the part each other, the others the line at their place.
-fn place(to: &mut [Option<usize>], (old, olds): (&[(String, Mark)], &[usize]), (new, news): (&[(String, Mark)], &[usize])) {
+fn place(
+    to: &mut [Option<usize>],
+    (old, olds): (&[(String, Mark)], &[usize]),
+    (new, news): (&[(String, Mark)], &[usize]),
+) {
     let same = |(a, b): (&usize, &usize)| old[*a].0.trim() == new[*b].0.trim();
     let head = olds.iter().zip(news).take_while(|&p| same(p)).count();
-    let tail = olds[head..].iter().rev().zip(news[head..].iter().rev()).take_while(|&p| same(p)).count();
-    let (olds_mid, news_mid) = (&olds[head..olds.len() - tail], &news[head..news.len() - tail]);
-    let ends = olds[..head].iter().zip(&news[..head]).chain(olds[olds.len() - tail..].iter().zip(&news[news.len() - tail..]));
+    let tail = olds[head..]
+        .iter()
+        .rev()
+        .zip(news[head..].iter().rev())
+        .take_while(|&p| same(p))
+        .count();
+    let (olds_mid, news_mid) = (
+        &olds[head..olds.len() - tail],
+        &news[head..news.len() - tail],
+    );
+    let ends = olds[..head].iter().zip(&news[..head]).chain(
+        olds[olds.len() - tail..]
+            .iter()
+            .zip(&news[news.len() - tail..]),
+    );
     for (&i, &j) in ends.chain(olds_mid.iter().zip(news_mid)) {
         to[i] = Some(j);
     }
@@ -149,7 +200,11 @@ enum Seen {
 
 impl Seen {
     fn and(self, line: usize) -> Seen {
-        if let Seen::No = self { Seen::Once(line) } else { Seen::More }
+        if let Seen::No = self {
+            Seen::Once(line)
+        } else {
+            Seen::More
+        }
     }
 }
 
@@ -157,7 +212,11 @@ impl Seen {
 /// `new` have once each: pairs of the old line and the new line, by the old line. One map with the
 /// fast hash of the project: a change of a large file counts each line (D28-17).
 fn pairs(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> {
-    let mut seen = HashMap::<&str, (Seen, Seen), BuildHasherDefault<Fast>>::with_capacity_and_hasher(old.len(), Default::default());
+    let mut seen =
+        HashMap::<&str, (Seen, Seen), BuildHasherDefault<Fast>>::with_capacity_and_hasher(
+            old.len(),
+            Default::default(),
+        );
     for (i, (l, _)) in old.iter().enumerate() {
         let at = seen.entry(l.trim()).or_insert((Seen::No, Seen::No));
         at.0 = at.0.and(i);
@@ -167,7 +226,16 @@ fn pairs(old: &[(String, Mark)], new: &[(String, Mark)]) -> Vec<(usize, usize)> 
             at.1 = at.1.and(j);
         }
     }
-    let mut pairs: Vec<(usize, usize)> = seen.into_values().filter_map(|at| if let (Seen::Once(i), Seen::Once(j)) = at { Some((i, j)) } else { None }).collect();
+    let mut pairs: Vec<(usize, usize)> = seen
+        .into_values()
+        .filter_map(|at| {
+            if let (Seen::Once(i), Seen::Once(j)) = at {
+                Some((i, j))
+            } else {
+                None
+            }
+        })
+        .collect();
     pairs.sort_unstable();
     pairs
 }
@@ -182,9 +250,15 @@ fn increasing(pairs: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
     for (i, &(_, j)) in pairs.iter().enumerate() {
         let k = tails.partition_point(|&t| pairs[t].1 < j);
         before[i] = k.checked_sub(1).map(|k| tails[k]);
-        if k == tails.len() { tails.push(i) } else { tails[k] = i }
+        if k == tails.len() {
+            tails.push(i)
+        } else {
+            tails[k] = i
+        }
     }
-    let mut run: Vec<(usize, usize)> = iter::successors(tails.last().copied(), |&i| before[i]).map(|i| pairs[i]).collect();
+    let mut run: Vec<(usize, usize)> = iter::successors(tails.last().copied(), |&i| before[i])
+        .map(|i| pairs[i])
+        .collect();
     run.reverse();
     run
 }

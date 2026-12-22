@@ -7,9 +7,9 @@
 //! DOC-16).
 use super::change::Change;
 use super::{Block, Kept, Mark, Parse};
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::{cell, iter, mem};
-use std::collections::BTreeSet;
 
 /// The lines of the comments of documentation, sorted, with no line in two of them, whether they
 /// show, and the version of the text that the server gave them for. Two comments touch only where
@@ -23,7 +23,11 @@ pub(super) struct Docs {
 
 impl Default for Docs {
     fn default() -> Self {
-        Docs { lines: Vec::new(), on: true, version: None }
+        Docs {
+            lines: Vec::new(),
+            on: true,
+            version: None,
+        }
     }
 }
 
@@ -67,16 +71,25 @@ pub(super) fn marks_read() -> usize {
 
 /// The comments `lines` of the text `src`, cut where the kind of the mark of their lines changes:
 /// each kind documents another thing, as the module or the item below (FILES-119).
-fn by_kind(lines: impl IntoIterator<Item = Range<usize>>, src: &(impl super::table_find::Source + ?Sized)) -> Vec<Range<usize>> {
+fn by_kind(
+    lines: impl IntoIterator<Item = Range<usize>>,
+    src: &(impl super::table_find::Source + ?Sized),
+) -> Vec<Range<usize>> {
     let opener = |i: usize| {
         MARKS.set(MARKS.get() + 1);
         src.line(i).and_then(super::doc_comment::opener)
     };
     let cut = |r: Range<usize>| {
         let mut kind = opener(r.start);
-        let cuts: Vec<usize> = (r.start + 1..r.end).filter(|&i| opener(i).is_some_and(|k| kind.replace(k) != Some(k))).collect();
+        let cuts: Vec<usize> = (r.start + 1..r.end)
+            .filter(|&i| opener(i).is_some_and(|k| kind.replace(k) != Some(k)))
+            .collect();
         let ends = cuts.iter().copied().chain(iter::once(r.end));
-        iter::once(r.start).chain(cuts.iter().copied()).zip(ends).map(|(a, b)| a..b).collect::<Vec<_>>()
+        iter::once(r.start)
+            .chain(cuts.iter().copied())
+            .zip(ends)
+            .map(|(a, b)| a..b)
+            .collect::<Vec<_>>()
     };
     lines.into_iter().flat_map(cut).collect()
 }
@@ -84,7 +97,11 @@ fn by_kind(lines: impl IntoIterator<Item = Range<usize>>, src: &(impl super::tab
 /// The lines whose state differs between the comments `a` and `b`: from the first one to the last.
 /// A start and an end are apart, so two comments that touch differ from one comment.
 fn differ(a: &[Range<usize>], b: &[Range<usize>]) -> Option<Range<usize>> {
-    let edges = |rs: &[Range<usize>]| rs.iter().flat_map(|r| [(r.start, false), (r.end, true)]).collect::<BTreeSet<(usize, bool)>>();
+    let edges = |rs: &[Range<usize>]| {
+        rs.iter()
+            .flat_map(|r| [(r.start, false), (r.end, true)])
+            .collect::<BTreeSet<(usize, bool)>>()
+    };
     let (ea, eb) = (edges(a), edges(b));
     let mut changed = ea.symmetric_difference(&eb).map(|e| e.0);
     let first = changed.next()?;
@@ -103,7 +120,9 @@ impl Kept {
         }
         *at = match self.docs.of(line) {
             None => self.first.clone(),
-            Some(r) => Parse::doc_start(src.get(r.start).map_or("", |(l, _)| l.as_str()), &self.lang),
+            Some(r) => {
+                Parse::doc_start(src.get(r.start).map_or("", |(l, _)| l.as_str()), &self.lang)
+            }
         };
     }
 
@@ -118,7 +137,13 @@ impl Kept {
     /// (DOC-16, FILES-125).
     pub(super) fn comment_head(&self, out: &[Block], from: usize) -> usize {
         let line = self.prefix(out, from).0;
-        let Some(r) = self.docs.of(line).filter(|r| self.is_code() && r.start < line) else { return from };
+        let Some(r) = self
+            .docs
+            .of(line)
+            .filter(|r| self.is_code() && r.start < line)
+        else {
+            return from;
+        };
         let (mut i, mut at) = (from, line);
         while i > 0 && at > r.start {
             i -= 1;
@@ -131,9 +156,16 @@ impl Kept {
     /// version `version`: each line whose state changed renders again, up to the end of the rows
     /// `rows` from the top, and the rows above them are skimmed (DOC-10, D16-8). False when no
     /// row changed.
-    pub fn comment(&mut self, mut lines: Vec<Range<usize>>, version: Option<u64>, rows: Option<Range<usize>>) -> bool {
+    pub fn comment(
+        &mut self,
+        mut lines: Vec<Range<usize>>,
+        version: Option<u64>,
+        rows: Option<Range<usize>>,
+    ) -> bool {
         let n = self.src.len();
-        lines.iter_mut().for_each(|r| *r = r.start.min(n)..r.end.min(n));
+        lines
+            .iter_mut()
+            .for_each(|r| *r = r.start.min(n)..r.end.min(n));
         let lines = by_kind(joined(lines), &self.src[..]);
         let changed = differ(&self.docs.lines, &lines).filter(|_| self.docs.on && self.is_code());
         (self.docs.lines, self.docs.version) = (lines, version);
@@ -174,8 +206,19 @@ impl Kept {
             return;
         }
         let moved = |l: usize| l - old_end + new_end;
-        let parts = |r: &Range<usize>| [r.start..r.end.min(same), moved(r.start.max(old_end))..moved(r.end.max(old_end))];
-        let mut parts: Vec<Range<usize>> = self.docs.lines.iter().flat_map(parts).filter(|r| !r.is_empty()).collect();
+        let parts = |r: &Range<usize>| {
+            [
+                r.start..r.end.min(same),
+                moved(r.start.max(old_end))..moved(r.end.max(old_end)),
+            ]
+        };
+        let mut parts: Vec<Range<usize>> = self
+            .docs
+            .lines
+            .iter()
+            .flat_map(parts)
+            .filter(|r| !r.is_empty())
+            .collect();
         // Only the part that ends at the change and the part after it can touch now: the others
         // were cut already, and move (BUDGET-1).
         let i = parts.partition_point(|r| r.end < same);
@@ -184,7 +227,12 @@ impl Kept {
             && b.start == same
             && same == new_end
         {
-            let text = super::walk::Spliced { old: &self.src, same, lines, old_end };
+            let text = super::walk::Spliced {
+                old: &self.src,
+                same,
+                lines,
+                old_end,
+            };
             let cut = by_kind(iter::once(a.start..b.end), &text);
             parts.splice(i..i + 2, cut);
         }
@@ -222,14 +270,30 @@ impl Kept {
     /// source, not rendered: a window renders them from the state of their lines (DOC-17, DOC-25,
     /// FILES-119).
     fn unrender(&mut self, src: &[(String, Mark)], out: &mut [Block], lines: Range<usize>) {
-        let Some(first) = self.stale.filter(|s| *s < out.len()) else { return };
+        let Some(first) = self.stale.filter(|s| *s < out.len()) else {
+            return;
+        };
         let count = out.len();
-        let starts = out[first..].iter().scan(self.prefix(out, first).0, |line, b| Some(mem::replace(line, *line + b.src.len())));
+        let starts = out[first..]
+            .iter()
+            .scan(self.prefix(out, first).0, |line, b| {
+                Some(mem::replace(line, *line + b.src.len()))
+            });
         // Only a block whose state is of the wrong kind for its line, or a comment of other lines
         // than the comment of its line: a line of code that stays keeps its rows.
-        let wrong = |b: &Block, line: usize| self.docs.of(line).map_or(b.at.is_doc(), |r| !b.at.is_doc() || r.start != line || r.len() != b.src.len());
-        let meet = |(i, line): &(usize, usize)| line + out[*i].src.len() > lines.start && out[*i].known() && wrong(&out[*i], *line);
-        let old: Vec<(usize, usize)> = (first..).zip(starts).take_while(|(_, line)| *line < lines.end).filter(meet).collect();
+        let wrong = |b: &Block, line: usize| {
+            self.docs.of(line).map_or(b.at.is_doc(), |r| {
+                !b.at.is_doc() || r.start != line || r.len() != b.src.len()
+            })
+        };
+        let meet = |(i, line): &(usize, usize)| {
+            line + out[*i].src.len() > lines.start && out[*i].known() && wrong(&out[*i], *line)
+        };
+        let old: Vec<(usize, usize)> = (first..)
+            .zip(starts)
+            .take_while(|(_, line)| *line < lines.end)
+            .filter(meet)
+            .collect();
         for (i, line) in old {
             let at = out[i].at.clone();
             let raw = Block::raw(out[i].lines(src, line), &at, self.width);

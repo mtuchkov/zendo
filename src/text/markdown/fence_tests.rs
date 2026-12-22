@@ -13,10 +13,24 @@ fn the_cache_of_pieces_stays_within_its_bytes() {
     let row = vec![(highlight::Kind::Plain, "x".repeat(10_000))];
     let mut cache = (HashMap::new(), 0);
     for i in 0..10_000 {
-        put(&mut cache, (0, i), (fence.clone(), vec![row.clone()], next.clone()));
+        put(
+            &mut cache,
+            (0, i),
+            (fence.clone(), vec![row.clone()], next.clone()),
+        );
         assert!(cache.1 <= CACHE_BYTES, "{} bytes after {i} pieces", cache.1);
     }
-    assert!(cache.0.len() < 3_400, "the cache started again: {} pieces", cache.0.len());
+    assert!(
+        cache.0.len() < 3_400,
+        "the cache started again: {} pieces",
+        cache.0.len()
+    );
     let (a, b) = (&cache.0[&(0, 9_999)].2, &next);
-    assert!(Arc::ptr_eq(a.carry.as_ref().expect("a state"), b.carry.as_ref().expect("a state")), "one state for the cache and the next block");
+    assert!(
+        Arc::ptr_eq(
+            a.carry.as_ref().expect("a state"),
+            b.carry.as_ref().expect("a state")
+        ),
+        "one state for the cache and the next block"
+    );
 }

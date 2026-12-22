@@ -58,7 +58,14 @@ pub(super) struct Cell {
 impl Cell {
     /// A cell of one paragraph in one row and one column.
     pub(super) fn one(text: String, row: usize, col: usize) -> Cell {
-        Cell { text: vec![text], blocks: false, row, rows: 1, col, cols: 1 }
+        Cell {
+            text: vec![text],
+            blocks: false,
+            row,
+            rows: 1,
+            col,
+            cols: 1,
+        }
     }
 }
 
@@ -90,19 +97,27 @@ pub(super) struct Finder {
 
 impl Finder {
     /// The table that starts at the line `i` of `src`, as `find`.
-    pub(super) fn find<S: Source + ?Sized>(&mut self, src: &S, i: usize, fence: bool) -> Option<Model> {
+    pub(super) fn find<S: Source + ?Sized>(
+        &mut self,
+        src: &S,
+        i: usize,
+        fence: bool,
+    ) -> Option<Model> {
         if fence {
             return pipe(src, i, true);
         }
         if !could_start(src, i) {
             return None;
         }
-        self.before(src, i).or_else(|| self.body(src, i).map(|m| after(src, i, m)))
+        self.before(src, i)
+            .or_else(|| self.body(src, i).map(|m| after(src, i, m)))
     }
 
     /// The table itself at the line `i`, with no caption.
     fn body<S: Source + ?Sized>(&mut self, src: &S, i: usize) -> Option<Model> {
-        pipe(src, i, false).or_else(|| self.grid(src, i)).or_else(|| dashed(src, i))
+        pipe(src, i, false)
+            .or_else(|| self.grid(src, i))
+            .or_else(|| dashed(src, i))
     }
 
     fn grid<S: Source + ?Sized>(&mut self, src: &S, i: usize) -> Option<Model> {
@@ -142,16 +157,27 @@ pub(super) fn screen(line: &str) -> Vec<String> {
 
 /// Whether a table can start at the line `i`: a quick look at it and at the line after it.
 fn could_start<S: Source + ?Sized>(src: &S, i: usize) -> bool {
-    let Some(line) = src.line(i) else { return false };
+    let Some(line) = src.line(i) else {
+        return false;
+    };
     let t = line.trim_start();
-    let dashes = |l: &str| l.trim_start().starts_with('-') && l.trim().chars().all(|c| c == '-' || c == ' ');
-    caption(line).is_some() || line.contains('|') || t.starts_with('+') || dashes(line) || src.line(i + 1).is_some_and(dashes)
+    let dashes =
+        |l: &str| l.trim_start().starts_with('-') && l.trim().chars().all(|c| c == '-' || c == ' ');
+    caption(line).is_some()
+        || line.contains('|')
+        || t.starts_with('+')
+        || dashes(line)
+        || src.line(i + 1).is_some_and(dashes)
 }
 
 /// The text of a caption line: `Table: text` or `: text` (NOTE-49).
 pub(super) fn caption(line: &str) -> Option<&str> {
     let t = line.trim();
-    t.strip_prefix("Table:").or_else(|| t.strip_prefix("table:")).or_else(|| t.strip_prefix(": ")).map(str::trim).filter(|c| !c.is_empty())
+    t.strip_prefix("Table:")
+        .or_else(|| t.strip_prefix("table:"))
+        .or_else(|| t.strip_prefix(": "))
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
 }
 
 /// The table `m` at `i` with the caption right after it, or after one blank line: the lines of
@@ -160,11 +186,25 @@ fn after<S: Source + ?Sized>(src: &S, i: usize, mut m: Model) -> Model {
     let end = i + m.parts.len();
     let blank = src.line(end).is_some_and(|l| l.trim().is_empty());
     let first = end + usize::from(blank);
-    let Some(text) = src.line(first).and_then(caption) else { return m };
-    let more = (first + 1..).take_while(|&k| src.line(k).is_some_and(|l| !starts_block(l.trim_start()) && !could_start(src, k))).count();
-    let rest = (first + 1..first + 1 + more).filter_map(|k| src.line(k)).map(str::trim);
+    let Some(text) = src.line(first).and_then(caption) else {
+        return m;
+    };
+    let more = (first + 1..)
+        .take_while(|&k| {
+            src.line(k)
+                .is_some_and(|l| !starts_block(l.trim_start()) && !could_start(src, k))
+        })
+        .count();
+    let rest = (first + 1..first + 1 + more)
+        .filter_map(|k| src.line(k))
+        .map(str::trim);
     m.caption = Some(iter::once(text).chain(rest).collect::<Vec<_>>().join(" "));
-    m.parts.extend(blank.then_some(Part::Skip).into_iter().chain(iter::repeat_n(Part::Caption, 1 + more)));
+    m.parts.extend(
+        blank
+            .then_some(Part::Skip)
+            .into_iter()
+            .chain(iter::repeat_n(Part::Caption, 1 + more)),
+    );
     m
 }
 
@@ -208,18 +248,61 @@ pub(super) fn cells(t: &str) -> Vec<String> {
 fn pipe<S: Source + ?Sized>(src: &S, i: usize, fence: bool) -> Option<Model> {
     let (head, sep) = (src.line(i)?, src.line(i + 1)?);
     let outer = head.trim_start().starts_with('|');
-    let ok = if fence { outer && is_separator(sep) } else if outer { is_separator(sep) || pipe_separator(sep) } else { head.contains('|') && pipe_separator(sep) && !super::fence::is_fence(head) };
+    let ok = if fence {
+        outer && is_separator(sep)
+    } else if outer {
+        is_separator(sep) || pipe_separator(sep)
+    } else {
+        head.contains('|') && pipe_separator(sep) && !super::fence::is_fence(head)
+    };
     if !ok {
         return None;
     }
-    let row_ok = |l: &str| if outer { l.trim_start().starts_with('|') } else { !l.trim().is_empty() && l.contains('|') && !super::fence::is_fence(l) };
-    let end = (i + 2..).find(|&k| !src.line(k).is_some_and(row_ok)).unwrap_or(i + 2);
-    let align: Vec<char> = cells(sep).iter().map(|c| colons(c.starts_with(':'), c.ends_with(':'))).collect();
-    let rows: Vec<Vec<String>> = iter::once(i).chain(i + 2..end).filter_map(|k| src.line(k)).map(cells).collect();
-    let cols = rows.iter().map(Vec::len).max().unwrap_or(0).max(align.len());
-    let cells = rows.iter().enumerate().flat_map(|(r, row)| (0..cols).map(move |c| Cell::one(row.get(c).cloned().unwrap_or_default(), r, c))).collect();
-    let parts = [Part::Band(0), Part::Head].into_iter().chain((1..rows.len()).map(Part::Band)).collect();
-    Some(Model { cols, align, head: 1, bands: rows.len(), cells, parts, caption: None })
+    let row_ok = |l: &str| {
+        if outer {
+            l.trim_start().starts_with('|')
+        } else {
+            !l.trim().is_empty() && l.contains('|') && !super::fence::is_fence(l)
+        }
+    };
+    let end = (i + 2..)
+        .find(|&k| !src.line(k).is_some_and(row_ok))
+        .unwrap_or(i + 2);
+    let align: Vec<char> = cells(sep)
+        .iter()
+        .map(|c| colons(c.starts_with(':'), c.ends_with(':')))
+        .collect();
+    let rows: Vec<Vec<String>> = iter::once(i)
+        .chain(i + 2..end)
+        .filter_map(|k| src.line(k))
+        .map(cells)
+        .collect();
+    let cols = rows
+        .iter()
+        .map(Vec::len)
+        .max()
+        .unwrap_or(0)
+        .max(align.len());
+    let cells = rows
+        .iter()
+        .enumerate()
+        .flat_map(|(r, row)| {
+            (0..cols).map(move |c| Cell::one(row.get(c).cloned().unwrap_or_default(), r, c))
+        })
+        .collect();
+    let parts = [Part::Band(0), Part::Head]
+        .into_iter()
+        .chain((1..rows.len()).map(Part::Band))
+        .collect();
+    Some(Model {
+        cols,
+        align,
+        head: 1,
+        bands: rows.len(),
+        cells,
+        parts,
+        caption: None,
+    })
 }
 
 /// The alignment of a column by the colons at the start and at the end of its separator.

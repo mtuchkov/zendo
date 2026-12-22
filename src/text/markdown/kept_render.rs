@@ -6,13 +6,16 @@ impl Kept {
     /// The block `part` with the state `at` at its start: from the blocks of earlier texts, else
     /// rendered (DOC-26).
     pub(super) fn block(&mut self, part: &[(String, Mark)], at: Parse) -> Block {
-        self.spared(part, &at).unwrap_or_else(|| self.render(part, at))
+        self.spared(part, &at)
+            .unwrap_or_else(|| self.render(part, at))
     }
 
     /// The block `part` with the state `at` at its start from the blocks of earlier texts (DOC-26).
     pub(super) fn spared(&mut self, part: &[(String, Mark)], at: &Parse) -> Option<Block> {
         let width = self.width;
-        self.spare.take(hash_of(&(part, at, width)), |b| b.width == width && b.at == *at && b.lines(&[], 0) == part)
+        self.spare.take(hash_of(&(part, at, width)), |b| {
+            b.width == width && b.at == *at && b.lines(&[], 0) == part
+        })
     }
 
     /// Keep the rendered block `block`, at the line `line` of `src`, for a structure that comes back
@@ -30,7 +33,24 @@ impl Kept {
         let text = r.lines;
         let word_sum = r.words.iter().sum();
         let tags = BlockTags::of(part);
-        Block { src: Lines::At(part.len()), at, end, fenced: false, fenced_end: false, raw: false, skimmed: false, width: self.width, text, rows: r.rows, words: r.words, word_sum, starts: r.starts, code: r.code, light: None, tags }
+        Block {
+            src: Lines::At(part.len()),
+            at,
+            end,
+            fenced: false,
+            fenced_end: false,
+            raw: false,
+            skimmed: false,
+            width: self.width,
+            text,
+            rows: r.rows,
+            words: r.words,
+            word_sum,
+            starts: r.starts,
+            code: r.code,
+            light: None,
+            tags,
+        }
     }
 
     /// The blocks rendered so far: a test counts the work of an edit.

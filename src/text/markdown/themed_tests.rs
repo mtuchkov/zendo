@@ -1,42 +1,89 @@
 //! The layout of markdown reads no theme (MODEL-7): its rows with no theme, in the colors of each
 //! theme, are the render in that theme.
-use super::{Inked, Mark, Rendered, inked, inked_blocks, inked_live, raw_inked, raw_rows, render, render_blocks, render_live};
+use super::{
+    Inked, Mark, Rendered, inked, inked_blocks, inked_live, raw_inked, raw_rows, render,
+    render_blocks, render_live,
+};
+use crate::core::ui::ink;
 use crate::core::ui::ink::tests::assert_cells;
 use crate::core::ui::theme::{THEMES, Theme};
-use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
-use crate::core::ui::ink;
 use crate::text::code;
-use std::env;
+use proptest::prelude::{
+    Just, ProptestConfig, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest,
+};
 use proptest::test_runner::RngSeed;
+use std::env;
 
 /// The lines of a text: each kind that markdown reads in its own way, with the inline marks, wide
 /// chars, long words, tables with code in a cell, fences with a language and with none.
 fn line() -> impl Strategy<Value = String> {
     prop::sample::select(vec![
-        "", "", "", "# Title", "## Section", "### A third heading that is long enough to wrap at a narrow width",
-        "A paragraph of prose that is long enough to wrap at a narrow width.", "and the next line of it",
-        "- an item", "  - a sub item", "1. a numbered item", "- [ ] a task", "- [x] a done task with *italic* words that go on over the width",
-        "> a quote", "> a quote with **bold** and `code` and a [[link]] that wraps at the narrow widths",
-        "```", "```rust", "```sh", "```klingon", "fn main() { let s = \"a string\"; } // a comment", "ls -la | grep x", "\tlet tab = 1;\t// a tab",
-        "let 世界 = \"漢字の行が長く続いてペインの幅を超える\";", "| a | b |", "|---|---|", "|:--|--:|", "| 1 | 2 |",
-        "| `code` in a cell | **bold** and a very long cell that must wrap in its column |", "| a \\| b | [[link]] #tag |",
-        "---", "key: value", "note: \"a quoted 2026-11-18 word, longerwordthatwraps - x: `code` (a) # 'single'\"",
-        "Text with **bold**, `code` and a [link](http://x.y).", "WHEN this THEN that SHALL hold.", "#tag #other", "see #tag-1, and IF.",
-        "*italic* _under_ ***both*** <u>line</u> **bold `code` in it** and [[a note]]", "#nottag#x a*b*c snake_case _x_ **unclosed `code",
-        "averyveryveryveryveryveryveryveryveryveryveryveryverylongwordwithnospacesthatmusthardwrap", "漢字の行が長く続いてペインの幅を超える 😀 😀😀",
-        "  indented prose that wraps with its indent kept on each row", "a hard break  ", "***", "    indented code",
+        "",
+        "",
+        "",
+        "# Title",
+        "## Section",
+        "### A third heading that is long enough to wrap at a narrow width",
+        "A paragraph of prose that is long enough to wrap at a narrow width.",
+        "and the next line of it",
+        "- an item",
+        "  - a sub item",
+        "1. a numbered item",
+        "- [ ] a task",
+        "- [x] a done task with *italic* words that go on over the width",
+        "> a quote",
+        "> a quote with **bold** and `code` and a [[link]] that wraps at the narrow widths",
+        "```",
+        "```rust",
+        "```sh",
+        "```klingon",
+        "fn main() { let s = \"a string\"; } // a comment",
+        "ls -la | grep x",
+        "\tlet tab = 1;\t// a tab",
+        "let 世界 = \"漢字の行が長く続いてペインの幅を超える\";",
+        "| a | b |",
+        "|---|---|",
+        "|:--|--:|",
+        "| 1 | 2 |",
+        "| `code` in a cell | **bold** and a very long cell that must wrap in its column |",
+        "| a \\| b | [[link]] #tag |",
+        "---",
+        "key: value",
+        "note: \"a quoted 2026-11-18 word, longerwordthatwraps - x: `code` (a) # 'single'\"",
+        "Text with **bold**, `code` and a [link](http://x.y).",
+        "WHEN this THEN that SHALL hold.",
+        "#tag #other",
+        "see #tag-1, and IF.",
+        "*italic* _under_ ***both*** <u>line</u> **bold `code` in it** and [[a note]]",
+        "#nottag#x a*b*c snake_case _x_ **unclosed `code",
+        "averyveryveryveryveryveryveryveryveryveryveryveryverylongwordwithnospacesthatmusthardwrap",
+        "漢字の行が長く続いてペインの幅を超える 😀 😀😀",
+        "  indented prose that wraps with its indent kept on each row",
+        "a hard break  ",
+        "***",
+        "    indented code",
     ])
     .prop_map(str::to_string)
 }
 
 fn text() -> impl Strategy<Value = Vec<(String, Mark)>> {
     let mark = prop_oneof![8 => Just(Mark::None), 1 => Just(Mark::Added), 1 => Just(Mark::Removed)];
-    (any::<bool>(), prop::collection::vec((line(), mark), 0..30)).prop_map(|(front, lines)| front.then(|| ("---".to_string(), Mark::None)).into_iter().chain(lines).collect())
+    (any::<bool>(), prop::collection::vec((line(), mark), 0..30)).prop_map(|(front, lines)| {
+        front
+            .then(|| ("---".to_string(), Mark::None))
+            .into_iter()
+            .chain(lines)
+            .collect()
+    })
 }
 
 fn assert_same(got: &Inked, want: &Rendered, t: &Theme, what: &str) {
     assert_cells(&got.lines, &want.lines, t, what);
-    assert_eq!((&got.rows, &got.words, &got.starts, &got.code), (&want.rows, &want.words, &want.starts, &want.code), "the rows of the lines, the words, the starts, the code, {what}");
+    assert_eq!(
+        (&got.rows, &got.words, &got.starts, &got.code),
+        (&want.rows, &want.words, &want.starts, &want.code),
+        "the rows of the lines, the words, the starts, the code, {what}"
+    );
 }
 
 proptest! {
@@ -74,16 +121,50 @@ proptest! {
 fn the_look_of_markdown_is_in_its_inks() {
     use crate::text::ink::{Hue, Ink};
     let src = vec![
-        ("| a | b |".to_string(), Mark::None), ("|---|---|".into(), Mark::None), ("| one | 1 |".into(), Mark::None), ("| two | `2` |".into(), Mark::None),
-        ("".into(), Mark::None), ("> see [[note]] #tag".into(), Mark::None), ("gone".into(), Mark::Removed), ("```".into(), Mark::None), ("code".into(), Mark::None),
+        ("| a | b |".to_string(), Mark::None),
+        ("|---|---|".into(), Mark::None),
+        ("| one | 1 |".into(), Mark::None),
+        ("| two | `2` |".into(), Mark::None),
+        ("".into(), Mark::None),
+        ("> see [[note]] #tag".into(), Mark::None),
+        ("gone".into(), Mark::Removed),
+        ("```".into(), Mark::None),
+        ("code".into(), Mark::None),
     ];
     let r = inked(&src, 40, false);
-    let ink_of = |row: usize, word: &str| r.lines[row].pieces().into_iter().find(|p| p.0.contains(word)).map(|p| p.1.ink).unwrap_or_else(|| panic!("{word} in {:?}", r.lines[row]));
-    assert_eq!(ink_of(4, "two"), Ink::of(Hue::Fg).bg(Hue::Stripe), "the second body row is striped");
-    assert_eq!(ink_of(4, "2"), Ink::of(Hue::Fg).bg(Hue::Panel), "inline code keeps its panel on the stripe");
+    let ink_of = |row: usize, word: &str| {
+        r.lines[row]
+            .pieces()
+            .into_iter()
+            .find(|p| p.0.contains(word))
+            .map(|p| p.1.ink)
+            .unwrap_or_else(|| panic!("{word} in {:?}", r.lines[row]))
+    };
+    assert_eq!(
+        ink_of(4, "two"),
+        Ink::of(Hue::Fg).bg(Hue::Stripe),
+        "the second body row is striped"
+    );
+    assert_eq!(
+        ink_of(4, "2"),
+        Ink::of(Hue::Fg).bg(Hue::Panel),
+        "inline code keeps its panel on the stripe"
+    );
     assert_eq!(ink_of(3, "one").bg, Hue::None);
-    assert_eq!((ink_of(7, "│"), ink_of(7, "see")), (Ink::of(Hue::Line), Ink::of(Hue::Dim)));
-    assert_eq!((ink_of(7, "note"), ink_of(7, "#tag")), (Ink::of(Hue::Acc2).underlined(), Ink::of(Hue::Acc2)));
+    assert_eq!(
+        (ink_of(7, "│"), ink_of(7, "see")),
+        (Ink::of(Hue::Line), Ink::of(Hue::Dim))
+    );
+    assert_eq!(
+        (ink_of(7, "note"), ink_of(7, "#tag")),
+        (Ink::of(Hue::Acc2).underlined(), Ink::of(Hue::Acc2))
+    );
     assert_eq!(ink_of(8, "gone"), Ink::of(Hue::Del).crossed());
-    assert_eq!((r.lines[10].fill, ink_of(10, "code")), (Ink::default().bg(Hue::Panel), Ink::of(Hue::Fg).bg(Hue::Panel)));
+    assert_eq!(
+        (r.lines[10].fill, ink_of(10, "code")),
+        (
+            Ink::default().bg(Hue::Panel),
+            Ink::of(Hue::Fg).bg(Hue::Panel)
+        )
+    );
 }

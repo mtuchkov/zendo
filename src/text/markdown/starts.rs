@@ -6,12 +6,23 @@ use crate::text::editor;
 
 /// The starts of the rows `from..` of `out`: the render of the source lines `first..first + n`.
 /// A logical line that shows nothing (a line of tags) shows its source while the cursor is on it.
-pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, from: usize, src: &[(String, Mark)], (first, n): (usize, usize), cursor: bool) {
+pub(super) fn add(
+    r: &mut Renderer,
+    starts: &mut Vec<Option<(usize, usize)>>,
+    from: usize,
+    src: &[(String, Mark)],
+    (first, n): (usize, usize),
+    cursor: bool,
+) {
     starts.resize(from, None);
     if r.out.len() == from && cursor {
         let line = &src[first].0;
         r.out.extend(raw_inked(line, r.width));
-        starts.extend(editor::wrap_line(line, r.width).into_iter().map(|(a, _)| Some((first, a))));
+        starts.extend(
+            editor::wrap_line(line, r.width)
+                .into_iter()
+                .map(|(a, _)| Some((first, a))),
+        );
         return;
     }
     let cut = cut_rows(r, from);
@@ -20,7 +31,10 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
         return;
     }
     let shown: Vec<String> = r.out[from..].iter().map(|row| row.text.clone()).collect();
-    let lines: Vec<&str> = src[first..first + n].iter().map(|(l, _)| l.as_str()).collect();
+    let lines: Vec<&str> = src[first..first + n]
+        .iter()
+        .map(|(l, _)| l.as_str())
+        .collect();
     starts.extend(row_starts(&shown, &lines, first).into_iter().map(Some));
 }
 
@@ -30,13 +44,22 @@ pub(super) fn add(r: &mut Renderer, starts: &mut Vec<Option<(usize, usize)>>, fr
 /// (BUDGET-1). None for another line.
 fn cut_rows(r: &Renderer, from: usize) -> &[(usize, usize)] {
     let code = &r.code_rows[r.code_rows.partition_point(|(row, _)| *row < from)..];
-    if code.is_empty() { &r.front_rows[r.front_rows.partition_point(|(row, _)| *row < from)..] } else { code }
+    if code.is_empty() {
+        &r.front_rows[r.front_rows.partition_point(|(row, _)| *row < from)..]
+    } else {
+        code
+    }
 }
 
 /// The starts of the rows of code or of the front matter `from..` of `out`, the render of the
 /// source line `first`, where the render cut it: read mode has the starts of these rows only, for
 /// the paint of their kinds (DOC-3).
-pub(super) fn code(r: &Renderer, starts: &mut Vec<Option<(usize, usize)>>, from: usize, first: usize) {
+pub(super) fn code(
+    r: &Renderer,
+    starts: &mut Vec<Option<(usize, usize)>>,
+    from: usize,
+    first: usize,
+) {
     let cut = cut_rows(r, from);
     if !cut.is_empty() {
         starts.resize(from, None);

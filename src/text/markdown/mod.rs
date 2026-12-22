@@ -13,9 +13,9 @@ mod logicals;
 mod renderer;
 mod spare;
 mod split;
+use crate::text::editor;
 #[cfg(test)]
 pub(crate) use split::{rendered, renders};
-use crate::text::editor;
 mod starts;
 mod table;
 mod table_dash;
@@ -28,22 +28,22 @@ mod themed;
 mod wrap;
 
 use blocks::{Logical, bullet, heading, is_rule, join, only_tags, starts_block};
+pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
 pub use change::lines_read;
+pub use code::FILE_FENCE;
+use code::{Pieces, code_lines, code_pieces};
+pub(crate) use fence::fence_info;
+use fence::{Cuts, Fence};
+pub use inline::inline;
 pub use kept::{Annotation, BlockState, BlockView, Kept, Live, Remade};
 pub use split::{Parse, blocks, count_rows, inked_blocks, render_live_blocks};
-pub use blocks::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
-use code::{Pieces, code_lines, code_pieces};
-use fence::{Cuts, Fence};
-pub use code::FILE_FENCE;
-pub(crate) use fence::fence_info;
-pub use inline::inline;
-use table::{is_separator, lines_of, table_at};
 pub use table::TABLE_STRIPE;
-pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
+use table::{is_separator, lines_of, table_at};
 #[cfg(test)]
 pub(crate) use themed::render_chat;
-pub use wrap::{wrap_filled, wrap_rows, wrap_with};
+pub use themed::{StyledLine, raw_rows, render, render_block, render_blocks, render_live, wrap};
 use wrap::{hard_wrap, pad};
+pub use wrap::{wrap_filled, wrap_rows, wrap_with};
 
 use crate::text::highlight::Kind;
 use crate::text::ink::{Hue, Ink, Piece, Row, Tone, piece, width_of};
@@ -77,7 +77,9 @@ pub type Inked = Rendered<Row>;
 
 /// The words of a row: pieces with a letter or a digit.
 pub fn count_words(text: &str) -> usize {
-    text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count()
+    text.split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
 }
 
 const EARS: [&str; 6] = ["WHEN", "WHILE", "IF", "THEN", "WHERE", "SHALL"];
@@ -92,7 +94,17 @@ pub fn inked(src: &[(String, Mark)], width: usize, skip_title: bool) -> Inked {
 /// paints from the cache of the view (DOC-3, ASYNC-4). It has no front matter, whose pieces a
 /// highlight makes: a first `---` is a rule.
 pub fn inked_light(src: &[(String, Mark)], width: usize) -> Inked {
-    split::render_from(src, width, split::Parse { front: false, ..split::Parse::start(false).light() }, None, false).0
+    split::render_from(
+        src,
+        width,
+        split::Parse {
+            front: false,
+            ..split::Parse::start(false).light()
+        },
+        None,
+        false,
+    )
+    .0
 }
 
 /// Write mode of `src` with no theme, with the line `raw` as source: the rows that `render_live`
@@ -103,7 +115,15 @@ pub fn inked_live(src: &[(String, Mark)], width: usize, raw: Option<usize>) -> I
 
 /// A source line as it is, wrapped as the editor wraps it, so the cursor stands on its char.
 pub fn raw_inked(text: &str, width: usize) -> Vec<Row> {
-    editor::wrap_line(text, width).into_iter().map(|(a, b)| Row::whole(&text.chars().skip(a).take(b - a).collect::<String>(), Ink::of(Hue::Fg))).collect()
+    editor::wrap_line(text, width)
+        .into_iter()
+        .map(|(a, b)| {
+            Row::whole(
+                &text.chars().skip(a).take(b - a).collect::<String>(),
+                Ink::of(Hue::Fg),
+            )
+        })
+        .collect()
 }
 
 /// The state of one render: the lines so far, and whether a code fence is open.

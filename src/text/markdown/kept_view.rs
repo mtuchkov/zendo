@@ -2,8 +2,8 @@
 //! rows and in the words, and the blocks of a window of rows, found by binary search (DOC-10,
 //! DOC-17).
 use super::{Annotation, Kept, Mark, Parse, Remade, Row};
-use std::ops::Range;
 use std::iter;
+use std::ops::Range;
 
 /// Whether the rows of a block are the ones of a new parse (DOC-17).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,10 +50,20 @@ impl<'a> BlockView<'a> {
     /// The rows `rows` of the block as plain text: the rows of its annotations first; a block that
     /// is not rendered shows its source lines, which it keeps no copy of (DOC-17, DOC-19, DOC-26).
     pub fn row_texts(&self, rows: Range<usize>) -> impl Iterator<Item = &'a str> + use<'a> {
-        let notes = self.note_rows().skip(rows.start).take(rows.end.min(self.above).saturating_sub(rows.start));
+        let notes = self
+            .note_rows()
+            .skip(rows.start)
+            .take(rows.end.min(self.above).saturating_sub(rows.start));
         let own = rows.start.max(self.above) - self.above..rows.end.max(self.above) - self.above;
-        let (text, src) = if self.state == BlockState::Raw { (&[][..], &self.src[own]) } else { (&self.text[own], &[][..]) };
-        notes.chain(text).map(|row| row.text.as_str()).chain(src.iter().map(|(l, _)| l.as_str()))
+        let (text, src) = if self.state == BlockState::Raw {
+            (&[][..], &self.src[own])
+        } else {
+            (&self.text[own], &[][..])
+        };
+        notes
+            .chain(text)
+            .map(|row| row.text.as_str())
+            .chain(src.iter().map(|(l, _)| l.as_str()))
     }
 
     /// The rows of its annotations, in order.
@@ -86,7 +96,8 @@ impl Kept {
     /// The block `i`, none after the last one.
     pub fn view(&self, i: usize) -> Option<BlockView<'_>> {
         let b = self.blocks.get(i)?;
-        let ((line, row, words_before), (end, last, words)) = (self.offsets.get(i), self.offsets.get(i + 1));
+        let ((line, row, words_before), (end, last, words)) =
+            (self.offsets.get(i), self.offsets.get(i + 1));
         let state = match self.stale {
             _ if b.raw => BlockState::Raw,
             // A block after the first one that is not current is current when it is rendered
@@ -95,9 +106,36 @@ impl Kept {
             _ if b.width != self.width => BlockState::Stale,
             _ => BlockState::Current,
         };
-        let (src, text, line_rows, row_words, starts, code) = (b.lines(&self.src, line), &b.text[..], &b.rows[..], &b.words[..], &b.starts[..], &b.code[..]);
-        let (notes, above) = (self.notes_at(line, end - line), self.notes_of(line, end - line));
-        Some(BlockView { line, lines: end - line, row, rows: last - row, words_before, words: words - words_before, at: &b.at, state, src, text, line_rows, row_words, starts, code, notes, above })
+        let (src, text, line_rows, row_words, starts, code) = (
+            b.lines(&self.src, line),
+            &b.text[..],
+            &b.rows[..],
+            &b.words[..],
+            &b.starts[..],
+            &b.code[..],
+        );
+        let (notes, above) = (
+            self.notes_at(line, end - line),
+            self.notes_of(line, end - line),
+        );
+        Some(BlockView {
+            line,
+            lines: end - line,
+            row,
+            rows: last - row,
+            words_before,
+            words: words - words_before,
+            at: &b.at,
+            state,
+            src,
+            text,
+            line_rows,
+            row_words,
+            starts,
+            code,
+            notes,
+            above,
+        })
     }
 
     /// The place of the row `row` in a block that is current or not rendered: its source line, and
@@ -105,8 +143,13 @@ impl Kept {
     /// the block (a border); none in a block whose rows wait for a new render. A render of other
     /// blocks keeps the place, so a view that keeps it keeps its text (D22-1, D22-2).
     pub fn place_of_row(&self, row: usize) -> Option<(usize, isize)> {
-        let v = self.view(self.blocks_in(row..row + 1).start).filter(|v| v.state != BlockState::Stale && (v.row..v.row + v.rows).contains(&row))?;
-        let k = v.line_rows.partition_point(|r| v.row + v.above + r <= row).saturating_sub(1);
+        let v = self
+            .view(self.blocks_in(row..row + 1).start)
+            .filter(|v| v.state != BlockState::Stale && (v.row..v.row + v.rows).contains(&row))?;
+        let k = v
+            .line_rows
+            .partition_point(|r| v.row + v.above + r <= row)
+            .saturating_sub(1);
         let first = v.row + v.above + v.line_rows.get(k)?;
         Some((v.line + k, row as isize - first as isize))
     }
@@ -117,32 +160,49 @@ impl Kept {
         let v = self.view(self.block_of_line(line)?)?;
         let k = line - v.line;
         let first = v.row + v.above + v.line_rows.get(k)?;
-        let end = v.line_rows.get(k + 1).map_or(v.row + v.rows, |r| v.row + v.above + r);
-        Some(first.saturating_add_signed(by).clamp(v.row, end.saturating_sub(1).max(first)))
+        let end = v
+            .line_rows
+            .get(k + 1)
+            .map_or(v.row + v.rows, |r| v.row + v.above + r);
+        Some(
+            first
+                .saturating_add_signed(by)
+                .clamp(v.row, end.saturating_sub(1).max(first)),
+        )
     }
 
     /// The rows and the words of the whole document.
     pub fn totals(&self) -> (usize, usize) {
-        self.offsets.last().map_or((0, 0), |(_, rows, words)| (rows, words))
+        self.offsets
+            .last()
+            .map_or((0, 0), |(_, rows, words)| (rows, words))
     }
 
     /// The blocks whose rows meet the rows `rows`, with the blocks of no rows between them.
     pub fn blocks_in(&self, rows: Range<usize>) -> Range<usize> {
-        let first = self.offsets.search(1..self.offsets.len(), |(_, end, _)| *end <= rows.start);
-        let last = self.offsets.search(0..self.blocks.len(), |(_, row, _)| *row < rows.end);
+        let first = self
+            .offsets
+            .search(1..self.offsets.len(), |(_, end, _)| *end <= rows.start);
+        let last = self
+            .offsets
+            .search(0..self.blocks.len(), |(_, row, _)| *row < rows.end);
         first..last.max(first)
     }
 
     /// The block of the source line `line`, none after the last line.
     pub fn block_of_line(&self, line: usize) -> Option<usize> {
-        let i = self.offsets.search(1..self.offsets.len(), |(end, _, _)| *end <= line);
+        let i = self
+            .offsets
+            .search(1..self.offsets.len(), |(end, _, _)| *end <= line);
         (i < self.blocks.len()).then_some(i)
     }
 
     /// The block that holds the word after the first `words` words, none when the document has
     /// no more words.
     pub fn block_of_word(&self, words: usize) -> Option<usize> {
-        let i = self.offsets.search(1..self.offsets.len(), |(_, _, sum)| *sum <= words);
+        let i = self
+            .offsets
+            .search(1..self.offsets.len(), |(_, _, sum)| *sum <= words);
         (i < self.blocks.len()).then_some(i)
     }
 
@@ -152,13 +212,25 @@ impl Kept {
     }
 
     /// The rows of the blocks `blocks` as plain text, with no copy.
-    pub fn text_rows_in(&self, blocks: Range<usize>) -> impl DoubleEndedIterator<Item = &String> + Clone {
+    pub fn text_rows_in(
+        &self,
+        blocks: Range<usize>,
+    ) -> impl DoubleEndedIterator<Item = &String> + Clone {
         let src = &self.src;
-        self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(move |(b, (line, _, _))| {
-            let raw = if b.raw { b.lines(src, line) } else { &[] };
-            let notes = self.notes_at(line, b.src.len()).iter().flat_map(|n| n.rows.iter());
-            notes.chain(&b.text).map(|row| &row.text).chain(raw.iter().map(|(l, _)| l))
-        })
+        self.blocks[blocks.clone()]
+            .iter()
+            .zip(self.offsets.range(blocks))
+            .flat_map(move |(b, (line, _, _))| {
+                let raw = if b.raw { b.lines(src, line) } else { &[] };
+                let notes = self
+                    .notes_at(line, b.src.len())
+                    .iter()
+                    .flat_map(|n| n.rows.iter());
+                notes
+                    .chain(&b.text)
+                    .map(|row| &row.text)
+                    .chain(raw.iter().map(|(l, _)| l))
+            })
     }
 
     /// The rows as plain text.
@@ -173,10 +245,13 @@ impl Kept {
 
     /// The row of each source line of the blocks `blocks`.
     pub fn rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = usize> + '_ {
-        self.blocks[blocks.clone()].iter().zip(self.offsets.range(blocks)).flat_map(|(b, (line, first, _))| {
-            let first = first + self.notes_of(line, b.src.len());
-            b.rows.iter().map(move |r| r + first)
-        })
+        self.blocks[blocks.clone()]
+            .iter()
+            .zip(self.offsets.range(blocks))
+            .flat_map(|(b, (line, first, _))| {
+                let first = first + self.notes_of(line, b.src.len());
+                b.rows.iter().map(move |r| r + first)
+            })
     }
 
     /// The source line and the row where the block `i` starts; the ends of the last block after it.
@@ -188,15 +263,33 @@ impl Kept {
     /// The rows of the block `i`, with one search of its annotations: as `text_rows_in`,
     /// `code_rows_in`, `note_rows_in` and `rows_in` of the block (DOC-19, BUDGET-1).
     #[allow(clippy::type_complexity)]
-    pub fn block_rows(&self, i: usize) -> (impl Iterator<Item = &String>, impl Iterator<Item = bool> + '_, impl Iterator<Item = bool>, impl Iterator<Item = usize> + '_) {
+    pub fn block_rows(
+        &self,
+        i: usize,
+    ) -> (
+        impl Iterator<Item = &String>,
+        impl Iterator<Item = bool> + '_,
+        impl Iterator<Item = bool>,
+        impl Iterator<Item = usize> + '_,
+    ) {
         let (b, (line, first, _)) = (&self.blocks[i], self.offsets.get(i));
         let notes = self.notes_at(line, b.src.len());
         let above: usize = notes.iter().map(|n| n.rows.len()).sum();
         let raw = if b.raw { b.lines(&self.src, line) } else { &[] };
-        let text = notes.iter().flat_map(|n| n.rows.iter()).chain(&b.text).map(|row| &row.text).chain(raw.iter().map(|(l, _)| l));
+        let text = notes
+            .iter()
+            .flat_map(|n| n.rows.iter())
+            .chain(&b.text)
+            .map(|row| &row.text)
+            .chain(raw.iter().map(|(l, _)| l));
         let code = iter::repeat_n(false, above).chain(b.code.iter().copied());
         let note = iter::repeat_n(true, above).chain(iter::repeat_n(false, b.height()));
-        (text, code, note, b.rows.iter().map(move |r| r + first + above))
+        (
+            text,
+            code,
+            note,
+            b.rows.iter().map(move |r| r + first + above),
+        )
     }
 
     /// What the last update or render of a window changed (DOC-7).
@@ -210,7 +303,11 @@ impl Kept {
         let mut out = Vec::new();
         for b in &self.blocks {
             out.extend(iter::repeat_n(None, self.notes_of(first, b.src.len())));
-            out.extend(b.starts.iter().map(|s| s.map(|(line, ch)| (line + first, ch))));
+            out.extend(
+                b.starts
+                    .iter()
+                    .map(|s| s.map(|(line, ch)| (line + first, ch))),
+            );
             first += b.src.len();
         }
         out
@@ -223,7 +320,14 @@ impl Kept {
 
     /// Whether each row of the blocks `blocks` is code (NOTE-28).
     pub fn code_rows_in(&self, blocks: Range<usize>) -> impl Iterator<Item = bool> + '_ {
-        let notes = self.offsets.range(blocks.clone()).zip(&self.blocks[blocks.clone()]).map(|((line, _, _), b)| self.notes_of(line, b.src.len()));
-        self.blocks[blocks].iter().zip(notes).flat_map(|(b, above)| iter::repeat_n(false, above).chain(b.code.iter().copied()))
+        let notes = self
+            .offsets
+            .range(blocks.clone())
+            .zip(&self.blocks[blocks.clone()])
+            .map(|((line, _, _), b)| self.notes_of(line, b.src.len()));
+        self.blocks[blocks]
+            .iter()
+            .zip(notes)
+            .flat_map(|(b, above)| iter::repeat_n(false, above).chain(b.code.iter().copied()))
     }
 }

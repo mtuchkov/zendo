@@ -40,7 +40,24 @@ impl Block {
     /// The place of a block that a walk took away, until the blocks close over it.
     fn taken() -> Block {
         let at = Parse::start(false).light();
-        Block { src: Lines::At(0), at: at.clone(), end: at, fenced: false, fenced_end: false, raw: true, skimmed: false, width: 0, text: Vec::new(), rows: Vec::new(), words: Vec::new(), word_sum: 0, starts: Vec::new(), code: Vec::new(), light: None, tags: None }
+        Block {
+            src: Lines::At(0),
+            at: at.clone(),
+            end: at,
+            fenced: false,
+            fenced_end: false,
+            raw: true,
+            skimmed: false,
+            width: 0,
+            text: Vec::new(),
+            rows: Vec::new(),
+            words: Vec::new(),
+            word_sum: 0,
+            starts: Vec::new(),
+            code: Vec::new(),
+            light: None,
+            tags: None,
+        }
     }
 }
 
@@ -73,11 +90,32 @@ impl Kept {
     /// old blocks stay where the walk stops, at their places in `out`. Past the `limit` of rows, a
     /// part comes only from the blocks of earlier texts, with no render, and the walk stops at the
     /// first part that would need a render (DOC-10, DOC-17, DOC-26).
-    pub(super) fn walk(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, from: usize, limit: Option<usize>) -> Stop {
-        let (at, fenced) = from.checked_sub(1).map_or((self.first.clone(), false), |k| (out[k].end.clone(), out[k].fenced_end));
+    pub(super) fn walk(
+        &mut self,
+        src: &[(String, Mark)],
+        change: &Change,
+        out: &mut Vec<Block>,
+        from: usize,
+        limit: Option<usize>,
+    ) -> Stop {
+        let (at, fenced) = from
+            .checked_sub(1)
+            .map_or((self.first.clone(), false), |k| {
+                (out[k].end.clone(), out[k].fenced_end)
+            });
         let (line, rows) = self.prefix(out, from);
-        let mut w = Walk { from, line, at, fenced, rows };
-        let mut old = Old { next: from, line, tags: Vec::new() };
+        let mut w = Walk {
+            from,
+            line,
+            at,
+            fenced,
+            rows,
+        };
+        let mut old = Old {
+            next: from,
+            line,
+            tags: Vec::new(),
+        };
         let mut made = Vec::new();
         while w.line < src.len() {
             self.state_at(src, w.line, &mut w.at);
@@ -88,7 +126,10 @@ impl Kept {
             // tail at the limit can still keep them.
             self.spare_until(src, change, (&mut old, out), target.unwrap_or(0));
             // An old block at the place of the part is at the line of the part in the new text.
-            let same = target == Some(old.line) && out.get(old.next).is_some_and(|b| b.same((src, w.line), part, &w.at, w.fenced));
+            let same = target == Some(old.line)
+                && out
+                    .get(old.next)
+                    .is_some_and(|b| b.same((src, w.line), part, &w.at, w.fenced));
             let mut block = if same {
                 if w.line >= change.new_end {
                     return self.stop_same(out, made, &old, &w);
@@ -120,14 +161,36 @@ impl Kept {
     /// The block `k` of the part `part` at the place of the walk `w`, above the rows that must be
     /// current: no render (D16-8). It keeps the next old block of `old` when that block is at the
     /// place of the part with the same lines.
-    fn skimmed(&mut self, src: &[(String, Mark)], change: &Change, part: &[(String, Mark)], (old, out): (&mut Old, &mut [Block]), w: &Walk, k: usize) -> Block {
-        let same = change.old_line(w.line) == Some(old.line) && out.get(old.next).is_some_and(|b| b.lines(src, w.line) == part);
+    fn skimmed(
+        &mut self,
+        src: &[(String, Mark)],
+        change: &Change,
+        part: &[(String, Mark)],
+        (old, out): (&mut Old, &mut [Block]),
+        w: &Walk,
+        k: usize,
+    ) -> Block {
+        let same = change.old_line(w.line) == Some(old.line)
+            && out
+                .get(old.next)
+                .is_some_and(|b| b.lines(src, w.line) == part);
         let kept = same.then(|| old.take(out)).flatten().map(|(b, _)| b);
-        self.skim_part(part, (&w.at, w.fenced), (k, w.rows + self.notes_of(w.line, part.len())), kept)
+        self.skim_part(
+            part,
+            (&w.at, w.fenced),
+            (k, w.rows + self.notes_of(w.line, part.len())),
+            kept,
+        )
     }
 
     /// The old blocks of `out` that start before the old line `end` go to the spare blocks.
-    fn spare_until(&mut self, src: &[(String, Mark)], change: &Change, (old, out): (&mut Old, &mut [Block]), end: usize) {
+    fn spare_until(
+        &mut self,
+        src: &[(String, Mark)],
+        change: &Change,
+        (old, out): (&mut Old, &mut [Block]),
+        end: usize,
+    ) {
         while old.line < end
             && let Some((b, line)) = old.take(out)
         {
@@ -150,7 +213,13 @@ impl Kept {
     /// a block rendered from the state at its start that the count of the words found, as in the
     /// window at the end of a long note, walks from its block up to the limit: the blocks above it
     /// keep their states, with no walk over them (D16-8, BUDGET-1).
-    pub(super) fn walk_change(&mut self, src: &[(String, Mark)], change: &Change, out: &mut Vec<Block>, limit: Option<usize>) {
+    pub(super) fn walk_change(
+        &mut self,
+        src: &[(String, Mark)],
+        change: &Change,
+        out: &mut Vec<Block>,
+        limit: Option<usize>,
+    ) {
         let first = self.first_block(out, change, limit);
         match self.stale.filter(|s| *s < first) {
             Some(s) => {
@@ -176,12 +245,25 @@ impl Kept {
     /// The block where the walk starts: the one with the line before the change, or the first
     /// block that is not current, when it is above the limit and the block before the change is
     /// not rendered from the state that the count of the words found (DOC-17, D16-8).
-    pub(super) fn first_block(&self, out: &[Block], change: &Change, limit: Option<usize>) -> usize {
+    pub(super) fn first_block(
+        &self,
+        out: &[Block],
+        change: &Change,
+        limit: Option<usize>,
+    ) -> usize {
         let line = change.same().saturating_sub(1);
-        let first = self.offsets.search(1..self.offsets.len(), |(end, _, _)| *end <= line);
+        let first = self
+            .offsets
+            .search(1..self.offsets.len(), |(end, _, _)| *end <= line);
         let first = if first < out.len() { first } else { 0 };
         match self.stale {
-            Some(s) if s < first && limit.is_none_or(|l| self.offsets.get(s).1 < l) && !self.lit_before(out, first, limit) => s,
+            Some(s)
+                if s < first
+                    && limit.is_none_or(|l| self.offsets.get(s).1 < l)
+                    && !self.lit_before(out, first, limit) =>
+            {
+                s
+            }
             _ => first,
         }
     }
@@ -192,15 +274,32 @@ impl Kept {
     pub(super) fn widened(&self, change: &Change, lines: &[(String, Mark)]) -> Change {
         let (same, after) = (change.same(), self.src.len() - change.old_end);
         let empty = same == change.old_end && same == change.new_end;
-        let new = Spliced { old: &self.src, same, lines, old_end: change.old_end };
-        let top = (!self.is_code() && !empty).then(|| super::table_dash::opener_above(&new, same)).flatten();
-        let mut walked = Change::known(self.src.len(), change.new_end + after, top.unwrap_or(same), after);
+        let new = Spliced {
+            old: &self.src,
+            same,
+            lines,
+            old_end: change.old_end,
+        };
+        let top = (!self.is_code() && !empty)
+            .then(|| super::table_dash::opener_above(&new, same))
+            .flatten();
+        let mut walked = Change::known(
+            self.src.len(),
+            change.new_end + after,
+            top.unwrap_or(same),
+            after,
+        );
         walked.held = same;
         walked
     }
 
     /// The source lines of the block that starts at `line`, and whether a fence is open after it.
-    pub(super) fn part(&self, src: &[(String, Mark)], line: usize, fenced: bool) -> (Range<usize>, bool) {
+    pub(super) fn part(
+        &self,
+        src: &[(String, Mark)],
+        line: usize,
+        fenced: bool,
+    ) -> (Range<usize>, bool) {
         if self.is_code() {
             return (line..self.code_part_end(line), false);
         }
@@ -222,7 +321,13 @@ pub(super) struct Spliced<'a> {
 impl super::table_find::Source for Spliced<'_> {
     fn line(&self, i: usize) -> Option<&str> {
         let n = self.lines.len();
-        let l = if i < self.same { self.old.get(i) } else if i < self.same + n { self.lines.get(i - self.same) } else { self.old.get(i - self.same - n + self.old_end) };
+        let l = if i < self.same {
+            self.old.get(i)
+        } else if i < self.same + n {
+            self.lines.get(i - self.same)
+        } else {
+            self.old.get(i - self.same - n + self.old_end)
+        };
         l.map(|l| l.0.as_str())
     }
 }

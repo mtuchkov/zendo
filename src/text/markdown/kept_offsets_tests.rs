@@ -1,7 +1,7 @@
 use super::{Offsets, add};
 use proptest::prelude::{ProptestConfig, Strategy, prop, prop_assert_eq, prop_oneof, proptest};
-use std::env;
 use proptest::test_runner::RngSeed;
+use std::env;
 
 /// One change of the sums: a splice, a cut, sums at the end, a shift from an entry, rows added.
 #[derive(Clone, Debug)]
@@ -19,7 +19,8 @@ fn sums() -> impl Strategy<Value = (usize, usize, usize)> {
 
 fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
-        (0usize..40, 0usize..5, prop::collection::vec(sums(), 0..5)).prop_map(|(a, n, m)| Op::Splice(a, n, m)),
+        (0usize..40, 0usize..5, prop::collection::vec(sums(), 0..5))
+            .prop_map(|(a, n, m)| Op::Splice(a, n, m)),
         (0usize..40).prop_map(Op::Truncate),
         prop::collection::vec(sums(), 0..5).prop_map(Op::Extend),
         (0usize..40, sums()).prop_map(|(j, d)| Op::Shift(j, d)),
@@ -51,7 +52,9 @@ fn apply(o: &mut Offsets, want: &mut Vec<(usize, usize, usize)>, op: Op) {
         }
         Op::Rows(a, n, d) => {
             let r = clamp(a, n, want.len());
-            want[r.clone()].iter_mut().for_each(|s| s.1 = s.1.wrapping_add_signed(d));
+            want[r.clone()]
+                .iter_mut()
+                .for_each(|s| s.1 = s.1.wrapping_add_signed(d));
             o.add_rows(r, d);
         }
     }

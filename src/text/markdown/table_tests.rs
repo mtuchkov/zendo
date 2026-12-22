@@ -1,5 +1,6 @@
 //! The drawing of each form of table (NOTE-46 to NOTE-51).
 use super::{Mark, Row};
+use crate::core::app::write_rows;
 use crate::text::ink::Hue;
 use crate::text::markdown::Inked;
 use crate::text::markdown::blocks;
@@ -8,10 +9,11 @@ use crate::text::markdown::inked_live;
 use crate::text::markdown::kept::Kept;
 use crate::text::markdown::plain;
 use crate::text::markdown::split::inked_blocks;
-use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, prop_oneof, proptest};
-use crate::core::app::write_rows;
-use std::iter;
+use proptest::prelude::{
+    ProptestConfig, Strategy, prop_assert, prop_assert_eq, prop_oneof, proptest,
+};
 use proptest::{collection, option, sample, string};
+use std::iter;
 
 const PIPE: &str = "Name  | Size | Kind\n:---- | ---: | :--:\na.md  |   12 | note\nb.md  |    3 | spec\nc.md  |    7 | plan";
 const SIMPLE: &str = "  Right Left     Center\n------- ------ ----------\n     12 12       12\n    123 123     123\n      1 1        1";
@@ -33,8 +35,16 @@ fn striped(row: &Row) -> bool {
 
 /// The rows of a table in `rows` from its top border to its bottom border.
 fn table(r: &Inked) -> Vec<Row> {
-    let top = r.lines.iter().position(|l| l.text.starts_with('┌')).expect("a top border");
-    let bottom = r.lines.iter().position(|l| l.text.starts_with('└')).expect("a bottom border");
+    let top = r
+        .lines
+        .iter()
+        .position(|l| l.text.starts_with('┌'))
+        .expect("a top border");
+    let bottom = r
+        .lines
+        .iter()
+        .position(|l| l.text.starts_with('└'))
+        .expect("a bottom border");
     r.lines[top..=bottom].to_vec()
 }
 
@@ -47,23 +57,69 @@ fn each_pandoc_table_renders_with_borders() {
     let note = [PIPE, SIMPLE, MULTILINE, GRID].join("\n\n");
     let r = rows(&note, 80);
     let all = text(&r);
-    let tops: Vec<usize> = all.iter().enumerate().filter(|(_, l)| l.starts_with('┌')).map(|(i, _)| i).collect();
+    let tops: Vec<usize> = all
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.starts_with('┌'))
+        .map(|(i, _)| i)
+        .collect();
     assert_eq!(tops.len(), 4, "four tables: {all:#?}");
     for top in tops {
-        let end = top + all[top..].iter().position(|l| l.starts_with('└')).expect("a bottom");
+        let end = top
+            + all[top..]
+                .iter()
+                .position(|l| l.starts_with('└'))
+                .expect("a bottom");
         let t = &r.lines[top..=end];
         let w = t[0].width();
-        assert!(w <= 80 && t.iter().all(|l| l.width() == w), "solid borders that fit: {all:#?}");
-        assert_eq!(t[0].text.matches('┬').count(), 2, "three columns: {}", t[0].text);
-        assert!(t[2].text.starts_with('├'), "a rule under the head: {all:#?}");
+        assert!(
+            w <= 80 && t.iter().all(|l| l.width() == w),
+            "solid borders that fit: {all:#?}"
+        );
+        assert_eq!(
+            t[0].text.matches('┬').count(),
+            2,
+            "three columns: {}",
+            t[0].text
+        );
+        assert!(
+            t[2].text.starts_with('├'),
+            "a rule under the head: {all:#?}"
+        );
         let body: Vec<&Row> = t[3..t.len() - 1].iter().collect();
-        assert!(body.iter().any(|l| striped(l)) && body.iter().any(|l| !striped(l)), "striped body rows at {top}: {:?}", body.iter().map(|l| (&l.text, striped(l))).collect::<Vec<_>>());
+        assert!(
+            body.iter().any(|l| striped(l)) && body.iter().any(|l| !striped(l)),
+            "striped body rows at {top}: {:?}",
+            body.iter()
+                .map(|l| (&l.text, striped(l)))
+                .collect::<Vec<_>>()
+        );
     }
-    assert!(all.iter().any(|l| l.contains("│ • the definition")), "the list in its cell: {all:#?}");
-    let head = all.iter().rev().find(|l| l.contains("What it does") && l.contains("Pane")).expect("the head of the grid");
-    let spanned = all.iter().find(|l| l.contains("in every pane")).expect("the spanned cell");
-    let bars = |l: &str| l.chars().enumerate().filter(|(_, c)| *c == '│').map(|(i, _)| i).collect::<Vec<_>>();
-    assert_eq!(bars(spanned), [bars(head)[0], bars(head)[2], bars(head)[3]], "the cell takes two columns: {spanned}\n{head}");
+    assert!(
+        all.iter().any(|l| l.contains("│ • the definition")),
+        "the list in its cell: {all:#?}"
+    );
+    let head = all
+        .iter()
+        .rev()
+        .find(|l| l.contains("What it does") && l.contains("Pane"))
+        .expect("the head of the grid");
+    let spanned = all
+        .iter()
+        .find(|l| l.contains("in every pane"))
+        .expect("the spanned cell");
+    let bars = |l: &str| {
+        l.chars()
+            .enumerate()
+            .filter(|(_, c)| *c == '│')
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        bars(spanned),
+        [bars(head)[0], bars(head)[2], bars(head)[3]],
+        "the cell takes two columns: {spanned}\n{head}"
+    );
 }
 
 // NOTE-48: the colons of a pipe table and the place of the head of a simple table align columns.
@@ -71,26 +127,49 @@ fn each_pandoc_table_renders_with_borders() {
 fn the_columns_align_as_pandoc_aligns_them() {
     let all = text(&rows(SIMPLE, 80));
     let row = all.iter().find(|l| l.contains("123")).expect("a row");
-    assert_eq!(row, "│   123 │ 123  │  123   │", "right, left and center: {all:#?}");
+    assert_eq!(
+        row, "│   123 │ 123  │  123   │",
+        "right, left and center: {all:#?}"
+    );
 }
 
 // NOTE-49: a caption shows under the table in the dim color, before or after the table.
 #[test]
 fn a_caption_shows_under_the_table_dim() {
-    for src in ["Table: The keys\n\n| a | b |\n|---|---|\n| 1 | 2 |", "| a | b |\n|---|---|\n| 1 | 2 |\n\n: The keys"] {
+    for src in [
+        "Table: The keys\n\n| a | b |\n|---|---|\n| 1 | 2 |",
+        "| a | b |\n|---|---|\n| 1 | 2 |\n\n: The keys",
+    ] {
         let r = rows(src, 40);
         let last = r.lines.last().expect("rows");
         assert_eq!(last.text, "The keys", "{:#?}", text(&r));
-        assert!(last.inks.iter().filter(|(a, b, _)| a < b).all(|(_, _, ink)| ink.fg == Hue::Dim), "{last:?}");
-        assert!(r.lines[r.lines.len() - 2].text.starts_with('└'), "{:#?}", text(&r));
+        assert!(
+            last.inks
+                .iter()
+                .filter(|(a, b, _)| a < b)
+                .all(|(_, _, ink)| ink.fg == Hue::Dim),
+            "{last:?}"
+        );
+        assert!(
+            r.lines[r.lines.len() - 2].text.starts_with('└'),
+            "{:#?}",
+            text(&r)
+        );
     }
 }
 
 // NOTE-50: a heading underline, a rule and a simple table of one column stay what they are.
 #[test]
 fn dashes_of_one_group_stay_what_they_are() {
-    for src in ["Title\n-----\ntext", "text\n\n-----\n\nmore", "Head\n-----\nrow"] {
-        assert!(text(&rows(src, 40)).iter().all(|l| !l.contains('┌')), "{src:?}");
+    for src in [
+        "Title\n-----\ntext",
+        "text\n\n-----\n\nmore",
+        "Head\n-----\nrow",
+    ] {
+        assert!(
+            text(&rows(src, 40)).iter().all(|l| !l.contains('┌')),
+            "{src:?}"
+        );
     }
 }
 
@@ -101,8 +180,15 @@ fn write_mode_shows_the_whole_row_of_a_grid_as_source() {
     let src = plain(GRID);
     let r = inked_live(&src, 80, Some(4));
     let all = text(&r);
-    assert!(all.contains(&GRID.lines().nth(3).expect("a line").to_string()) && all.contains(&GRID.lines().nth(4).expect("a line").to_string()), "{all:#?}");
-    assert!(all[0].starts_with('┌') && all.iter().any(|l| l.starts_with('│') && l.contains("g r")), "the rest keeps its borders: {all:#?}");
+    assert!(
+        all.contains(&GRID.lines().nth(3).expect("a line").to_string())
+            && all.contains(&GRID.lines().nth(4).expect("a line").to_string()),
+        "{all:#?}"
+    );
+    assert!(
+        all[0].starts_with('┌') && all.iter().any(|l| l.starts_with('│') && l.contains("g r")),
+        "the rest keeps its borders: {all:#?}"
+    );
     assert_eq!(r.starts[r.rows[3]], Some((3, 0)));
     assert_eq!(r.starts[r.rows[4]], Some((4, 0)));
 }
@@ -113,9 +199,16 @@ fn write_mode_shows_the_whole_row_of_a_multiline_table_as_source() {
     let r = inked_live(&plain(MULTILINE), 80, Some(3));
     let all = text(&r);
     for k in [3, 4] {
-        assert!(all.contains(&MULTILINE.lines().nth(k).expect("a line").to_string()), "line {k}: {all:#?}");
+        assert!(
+            all.contains(&MULTILINE.lines().nth(k).expect("a line").to_string()),
+            "line {k}: {all:#?}"
+        );
     }
-    assert!(all.iter().any(|l| l.starts_with('│') && l.contains("g r")) && all.iter().any(|l| l.starts_with('└')), "{all:#?}");
+    assert!(
+        all.iter().any(|l| l.starts_with('│') && l.contains("g r"))
+            && all.iter().any(|l| l.starts_with('└')),
+        "{all:#?}"
+    );
 }
 
 // NOTE-47, DOC-15: a table is one block, also a multiline table with blank lines and a caption
@@ -153,7 +246,10 @@ fn edited(before: &str, text: &str, width: usize) -> (Vec<String>, Vec<String>) 
 #[test]
 fn a_head_with_no_body_renders() {
     let all = text(&rows("Name  Size\n----  ----", 40));
-    assert_eq!(all, ["┌──────┬──────┐", "│ Name │ Size │", "└──────┴──────┘"]);
+    assert_eq!(
+        all,
+        ["┌──────┬──────┐", "│ Name │ Size │", "└──────┴──────┘"]
+    );
 }
 
 // NOTE-47 (findings 2, 11): a fence over a row of dashes stays a fence: the note after it is no
@@ -165,14 +261,21 @@ fn a_fence_over_dashes_stays_a_fence() {
     let after = r.rows[6];
     assert!(!r.code[after], "{:#?}", text(&r));
     let head = plain("-------\n```\n--- ---\nrow\n-------\n\nafter");
-    assert_eq!(text(&inked(&head, 40, false)), text(&inked_blocks(&head, 40, false)));
+    assert_eq!(
+        text(&inked(&head, 40, false)),
+        text(&inked_blocks(&head, 40, false))
+    );
 }
 
 // DOC-7, DOC-16, NOTE-49 (finding 3): a separator typed under a head below a caption and a blank
 // line renders the table with its caption, as the whole note does.
 #[test]
 fn a_table_completed_under_its_caption_renders_as_the_whole() {
-    let (k, fresh) = edited("Table: Keys\n\n| a | b |\n| 1 | 2 |", "Table: Keys\n\n| a | b |\n|---|---|\n| 1 | 2 |", 40);
+    let (k, fresh) = edited(
+        "Table: Keys\n\n| a | b |\n| 1 | 2 |",
+        "Table: Keys\n\n| a | b |\n|---|---|\n| 1 | 2 |",
+        40,
+    );
     assert_eq!(k, fresh);
     assert_eq!(k.last().map(String::as_str), Some("Keys"));
 }
@@ -195,10 +298,17 @@ fn a_multiline_table_closed_later_renders_as_the_whole() {
 #[test]
 fn a_closing_row_at_the_bound_renders_as_the_whole() {
     for rows in [255, 256] {
-        let open = iter::once("------- ------".to_string()).chain((0..rows).map(|i| format!("  {i:<5} x"))).collect::<Vec<_>>().join("\n");
+        let open = iter::once("------- ------".to_string())
+            .chain((0..rows).map(|i| format!("  {i:<5} x")))
+            .collect::<Vec<_>>()
+            .join("\n");
         let (k, fresh) = edited(&open, &format!("{open}\n------- ------"), 30);
         assert_eq!(k, fresh, "{rows} rows");
-        assert_eq!(k[0].starts_with('┌'), rows == 255, "a table from the top: {rows} rows");
+        assert_eq!(
+            k[0].starts_with('┌'),
+            rows == 255,
+            "a table from the top: {rows} rows"
+        );
     }
 }
 
@@ -217,7 +327,12 @@ fn a_stray_row_of_dashes_holds_no_section() {
 fn a_narrow_cell_of_blocks_keeps_its_text() {
     let grid = "+----+---------------------------------+\n| a  | - alpha beta gamma delta epsilon |\n|    | - zeta                           |\n+----+---------------------------------+";
     let all = text(&rows(grid, 16));
-    let cell: String = all.iter().filter_map(|l| l.split('│').nth(2)).collect::<String>().split_whitespace().collect();
+    let cell: String = all
+        .iter()
+        .filter_map(|l| l.split('│').nth(2))
+        .collect::<String>()
+        .split_whitespace()
+        .collect();
     assert_eq!(cell, "•alphabetagammadeltaepsilon•zeta", "{all:#?}");
 }
 
@@ -228,7 +343,11 @@ fn a_narrow_cell_of_blocks_keeps_its_text() {
 fn write_mode_reaches_each_line_of_a_table() {
     let r = inked_live(&plain(GRID), 80, Some(6));
     for k in [5, 6, 7] {
-        assert!(r.starts.contains(&Some((k, 0))), "line {k}: {:#?}", text(&r));
+        assert!(
+            r.starts.contains(&Some((k, 0))),
+            "line {k}: {:#?}",
+            text(&r)
+        );
     }
     let caption = plain("Table: Keys\n\n| a | b |\n|---|---|\n| 1 | 2 |");
     let r = inked_live(&caption, 40, Some(0));
@@ -238,7 +357,12 @@ fn write_mode_reaches_each_line_of_a_table() {
 /// The starts of the rows of `r` in order, as write mode reads them, with the span of the row that
 /// holds the source position `pos` (NOTE-32).
 fn span_of(src: &[(String, Mark)], r: &Inked, pos: (usize, usize)) -> (Vec<(usize, usize)>, usize) {
-    let starts: Vec<(usize, (usize, usize), usize)> = r.starts.iter().enumerate().filter_map(|(row, s)| s.map(|s| (row, s, 0))).collect();
+    let starts: Vec<(usize, (usize, usize), usize)> = r
+        .starts
+        .iter()
+        .enumerate()
+        .filter_map(|(row, s)| s.map(|s| (row, s, 0)))
+        .collect();
     let lines: Vec<String> = src.iter().map(|l| l.0.clone()).collect();
     let spans = write_rows::spans(&lines, 0, &starts, &r.rows);
     let k = write_rows::cursor_span(&spans, pos).expect("a span");
@@ -253,16 +377,38 @@ fn a_caption_before_a_table_keeps_the_starts_in_order() {
     let src = plain("Table: Keys\n\n| a | b |\n|---|---|\n| 1 | 2 |");
     let r = inked_live(&src, 40, None);
     let (starts, row) = span_of(&src, &r, (4, 2));
-    assert!(starts.windows(2).all(|w| w[0] < w[1]), "{starts:?}: {:#?}", text(&r));
-    assert_eq!(row, r.rows[4], "the cursor on the row of its line: {:#?}", text(&r));
-    assert_eq!(span_of(&src, &r, (0, 3)).1, 0, "the caption line on the top border");
+    assert!(
+        starts.windows(2).all(|w| w[0] < w[1]),
+        "{starts:?}: {:#?}",
+        text(&r)
+    );
+    assert_eq!(
+        row,
+        r.rows[4],
+        "the cursor on the row of its line: {:#?}",
+        text(&r)
+    );
+    assert_eq!(
+        span_of(&src, &r, (0, 3)).1,
+        0,
+        "the caption line on the top border"
+    );
     // A2: a grid has a top border of its own, which keeps its start, also with the cursor on it.
     let grid = plain("Table: K\n\n+---+---+\n| a | b |\n+---+---+");
     for raw in [None, Some(2)] {
         let r = inked_live(&grid, 40, raw);
         let (starts, row) = span_of(&grid, &r, (2, 0));
-        assert!(starts.windows(2).all(|w| w[0] < w[1]) && starts.contains(&(2, 0)), "{raw:?} {starts:?}: {:#?}", text(&r));
-        assert_eq!(row, r.rows[2], "{raw:?}: the cursor on the row of the top border: {:#?}", text(&r));
+        assert!(
+            starts.windows(2).all(|w| w[0] < w[1]) && starts.contains(&(2, 0)),
+            "{raw:?} {starts:?}: {:#?}",
+            text(&r)
+        );
+        assert_eq!(
+            row,
+            r.rows[2],
+            "{raw:?}: the cursor on the row of the top border: {:#?}",
+            text(&r)
+        );
     }
 }
 
@@ -276,14 +422,37 @@ fn the_dashes_under_a_head_with_no_body_have_a_row() {
     // E2: with the cursor on the dashes, its source row holds the cursor, not the border under it.
     let r = inked_live(&src, 40, Some(1));
     let (starts, row) = span_of(&src, &r, (1, 2));
-    assert!(starts.windows(2).all(|w| w[0] < w[1]), "{starts:?}: {:#?}", text(&r));
+    assert!(
+        starts.windows(2).all(|w| w[0] < w[1]),
+        "{starts:?}: {:#?}",
+        text(&r)
+    );
     assert_eq!(r.lines[row].text, "----  ----", "{:#?}", text(&r));
 }
 
 /// Lines from the pieces of tables: rows of dashes, rules, grid borders and rows, pipe rows, a
 /// fence, a caption, blank lines and wide chars.
 fn line() -> impl Strategy<Value = String> {
-    let pieces = ["-- --", "---", "--- ---- --", "+--+--+", "+==+==+", "| a |", "| a | b |", "|--|--|", "a | b", "```", "Table: x", ": y", "", "", "名前 x", " one  two", "# h", "- item"];
+    let pieces = [
+        "-- --",
+        "---",
+        "--- ---- --",
+        "+--+--+",
+        "+==+==+",
+        "| a |",
+        "| a | b |",
+        "|--|--|",
+        "a | b",
+        "```",
+        "Table: x",
+        ": y",
+        "",
+        "",
+        "名前 x",
+        " one  two",
+        "# h",
+        "- item",
+    ];
     sample::select(pieces.to_vec()).prop_map(str::to_string)
 }
 

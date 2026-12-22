@@ -27,7 +27,11 @@ struct Scan {
 
 /// The columns of the indent of the text `text`, a tab four of them; none for a blank text.
 fn columns(text: &str) -> Option<usize> {
-    let lead = text.chars().take_while(|c| c.is_whitespace()).map(width).sum();
+    let lead = text
+        .chars()
+        .take_while(|c| c.is_whitespace())
+        .map(width)
+        .sum();
     (!text.trim().is_empty()).then_some(lead)
 }
 
@@ -44,7 +48,10 @@ fn dedent(text: &str, n: usize) -> &str {
         cols += width(c);
         past
     };
-    &text[text.char_indices().find(|(_, c)| stop(*c)).map_or(text.len(), |(i, _)| i)..]
+    &text[text
+        .char_indices()
+        .find(|(_, c)| stop(*c))
+        .map_or(text.len(), |(i, _)| i)..]
 }
 
 impl Scan {
@@ -77,7 +84,9 @@ impl Scan {
 /// Whether the line `line` of a block comment has no mark: no `/*` that opens it and no lone `*`.
 fn bare(line: &str) -> bool {
     let t = line.trim();
-    let star = t.strip_prefix('*').is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '/']));
+    let star = t
+        .strip_prefix('*')
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '/']));
     !t.is_empty() && !t.starts_with("/*") && !star
 }
 
@@ -87,40 +96,75 @@ fn bare(line: &str) -> bool {
 fn text_of(line: &str, block: bool, common: Option<usize>) -> (&str, usize) {
     let text = match common.filter(|_| bare(line)) {
         Some(n) => {
-            let lead: usize = line.chars().take(n).take_while(|c| c.is_whitespace()).map(char::len_utf8).sum();
+            let lead: usize = line
+                .chars()
+                .take(n)
+                .take_while(|c| c.is_whitespace())
+                .map(char::len_utf8)
+                .sum();
             let t = line[lead..].trim_end();
             t.strip_suffix("*/").map_or(t, str::trim_end)
         }
         None => strip(line, block),
     };
     // The text is a part of the line.
-    (text, line[..text.as_ptr() as usize - line.as_ptr() as usize].chars().count())
+    (
+        text,
+        line[..text.as_ptr() as usize - line.as_ptr() as usize]
+            .chars()
+            .count(),
+    )
 }
 
 /// The markdown of the lines `src` of a comment, with no first or last line of only marks; each
 /// line of an indented block of code with no indent (FILES-119, FILES-125).
 pub(super) fn markdown(src: &[(String, Mark)], block: bool) -> Vec<Md> {
     let indent = |l: &str| l.chars().take_while(|c| c.is_whitespace()).count();
-    let common = src.iter().map(|(l, _)| l.as_str()).filter(|l| block && bare(l)).map(indent).min();
+    let common = src
+        .iter()
+        .map(|(l, _)| l.as_str())
+        .filter(|l| block && bare(l))
+        .map(indent)
+        .min();
     let texts: Vec<(&str, usize)> = src.iter().map(|(l, _)| text_of(l, block, common)).collect();
     // For each line, the indent of the next line with text after it.
     let mut next = vec![None; texts.len()];
-    texts.iter().enumerate().rev().fold(None, |after, (i, (t, _))| {
-        next[i] = after;
-        columns(t).or(after)
-    });
+    texts
+        .iter()
+        .enumerate()
+        .rev()
+        .fold(None, |after, (i, (t, _))| {
+            next[i] = after;
+            columns(t).or(after)
+        });
     let strs: Vec<&str> = texts.iter().map(|t| t.0).collect();
     let (mut finder, mut table_end) = (Finder::default(), 0);
-    let mut scan = Scan { fence: false, code: None, blank: true, list: None };
-    let out = texts.iter().zip(next).enumerate().map(|(i, (&(text, skip), next))| {
-        // A table that starts at a line of text with no indent of code holds its lines (NOTE-46).
-        if i >= table_end && !scan.fence && columns(text).is_some_and(|c| c < 4) {
-            table_end = finder.find(&strs[..], i, false).map_or(0, |m| i + m.parts.len());
-        }
-        let code = scan.indented(text, next, i < table_end);
-        let body = code.map_or(text, |n| dedent(text, n));
-        Md { text: body.to_string(), line: i, skip: skip + text.chars().count() - body.chars().count(), code: code.is_some() }
-    });
+    let mut scan = Scan {
+        fence: false,
+        code: None,
+        blank: true,
+        list: None,
+    };
+    let out = texts
+        .iter()
+        .zip(next)
+        .enumerate()
+        .map(|(i, (&(text, skip), next))| {
+            // A table that starts at a line of text with no indent of code holds its lines (NOTE-46).
+            if i >= table_end && !scan.fence && columns(text).is_some_and(|c| c < 4) {
+                table_end = finder
+                    .find(&strs[..], i, false)
+                    .map_or(0, |m| i + m.parts.len());
+            }
+            let code = scan.indented(text, next, i < table_end);
+            let body = code.map_or(text, |n| dedent(text, n));
+            Md {
+                text: body.to_string(),
+                line: i,
+                skip: skip + text.chars().count() - body.chars().count(),
+                code: code.is_some(),
+            }
+        });
     let mut out: Vec<Md> = out.collect();
     let marks = |l: &Md| l.text.trim().is_empty() && !l.code;
     let first = out.iter().position(|l| !marks(l)).unwrap_or(out.len());

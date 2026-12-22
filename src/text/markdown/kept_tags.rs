@@ -19,11 +19,16 @@ impl BlockTags {
     /// The tags of the lines `src`; none when they have no tag and no fence that the lines after
     /// them see.
     pub(super) fn of(src: &[(String, Mark)]) -> Option<Box<BlockTags>> {
-        let mut t = BlockTags { lists: [Vec::new(), Vec::new()], flip: false };
+        let mut t = BlockTags {
+            lists: [Vec::new(), Vec::new()],
+            flip: false,
+        };
         for (line, _) in src {
             match line_tags(line) {
                 None => t.flip = !t.flip,
-                Some(found) => found.into_iter().for_each(|tag| add_tag(&mut t.lists[usize::from(t.flip)], tag)),
+                Some(found) => found
+                    .into_iter()
+                    .for_each(|tag| add_tag(&mut t.lists[usize::from(t.flip)], tag)),
             }
         }
         (t.flip || t.lists.iter().any(|l| !l.is_empty())).then(|| Box::new(t))
@@ -46,7 +51,10 @@ impl Kept {
     /// tags, in their order, are not the same, the tags of the document are put together again. A
     /// block that a resize wraps again keeps its lines, and so its tags.
     pub(super) fn tags_moved(&mut self, gone: &[BlockTags], made: &[Block]) {
-        self.tags_stale |= !made.iter().filter_map(|b| b.tags.as_deref()).eq(gone.iter());
+        self.tags_stale |= !made
+            .iter()
+            .filter_map(|b| b.tags.as_deref())
+            .eq(gone.iter());
     }
 
     /// The tags of the blocks `blocks`, when a block with tags or a fence came or went.
@@ -57,7 +65,9 @@ impl Kept {
         let mut fence = false;
         let mut tags = Vec::new();
         for t in blocks.iter().filter_map(|b| b.tags.as_deref()) {
-            t.lists[usize::from(fence)].iter().for_each(|tag| add_tag(&mut tags, tag.clone()));
+            t.lists[usize::from(fence)]
+                .iter()
+                .for_each(|tag| add_tag(&mut tags, tag.clone()));
             fence ^= t.flip;
         }
         self.tags = tags;

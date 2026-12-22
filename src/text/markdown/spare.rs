@@ -1,9 +1,9 @@
 //! The blocks of earlier texts that the model keeps within a limit of memory, so that a structure
 //! that comes back finds its blocks with no render (DOC-26): a fence opened and closed again. Equal
 //! blocks, such as the same line of code in the same state in many places, each keep their place.
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
-use std::collections::hash_map::DefaultHasher;
 
 /// The rows that the store keeps at least, whatever the size of the document.
 const MIN_ROWS: usize = 1024;
@@ -27,7 +27,13 @@ pub(super) struct Spare<B> {
 
 impl<B> Default for Spare<B> {
     fn default() -> Self {
-        Spare { blocks: HashMap::new(), order: VecDeque::new(), rows: 0, held: 0, put: 0 }
+        Spare {
+            blocks: HashMap::new(),
+            order: VecDeque::new(),
+            rows: 0,
+            held: 0,
+            put: 0,
+        }
     }
 }
 
@@ -62,8 +68,12 @@ impl<B: Spared> Spare<B> {
 
     /// The block of the put `put` under the hash `hash` out of the store, when it is there.
     fn drop_put(&mut self, hash: u64, put: u64) {
-        let Some(found) = self.blocks.get_mut(&hash) else { return };
-        let Some(k) = found.iter().position(|(p, _)| *p == put) else { return };
+        let Some(found) = self.blocks.get_mut(&hash) else {
+            return;
+        };
+        let Some(k) = found.iter().position(|(p, _)| *p == put) else {
+            return;
+        };
         let (_, block) = found.remove(k);
         if found.is_empty() {
             self.blocks.remove(&hash);
@@ -82,7 +92,11 @@ impl<B: Spared> Spare<B> {
         // The places of the blocks that went out of the store another way.
         if self.order.len() > 2 * self.held + 64 {
             let blocks = &self.blocks;
-            self.order.retain(|(hash, put)| blocks.get(hash).is_some_and(|found| found.iter().any(|(p, _)| p == put)));
+            self.order.retain(|(hash, put)| {
+                blocks
+                    .get(hash)
+                    .is_some_and(|found| found.iter().any(|(p, _)| p == put))
+            });
         }
     }
 
