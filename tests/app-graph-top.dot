@@ -26,6 +26,7 @@ digraph app_top {
   "core/jobs" [label="core/jobs"];
   "core/key_seq" [label="core/key_seq"];
   "core/large" [label="core/large"];
+  "core/leaving" [label="core/leaving"];
   "core/library" [label="core/library"];
   "core/link" [label="core/link"];
   "core/link_open" [label="core/link_open"];
@@ -130,6 +131,9 @@ digraph app_top {
   "core/key_seq" -> "keys" [label="10"];
   "core/large" -> "core/shared" [label="26"];
   "core/large" -> "text" [label="22"];
+  "core/leaving" -> "core/agent_log" [label="5"];
+  "core/leaving" -> "core/background" [label="5"];
+  "core/leaving" -> "core/ending" [label="6"];
   "core/library" -> "core/shared" [label="56"];
   "core/library" -> "text" [label="11"];
   "core/link" -> "core/shared" [label="12"];
@@ -149,8 +153,6 @@ digraph app_top {
   "core/rekey" -> "keys" [label="21"];
   "core/reviews" -> "core/shared" [label="1"];
   "core/root" -> "core/agent" [label="136"];
-  "core/root" -> "core/agent_log" [label="6"];
-  "core/root" -> "core/background" [label="16"];
   "core/root" -> "core/base_pick" [label="11"];
   "core/root" -> "core/board_link" [label="10"];
   "core/root" -> "core/chat_input" [label="29"];
@@ -159,13 +161,13 @@ digraph app_top {
   "core/root" -> "core/copies" [label="5"];
   "core/root" -> "core/docs" [label="155"];
   "core/root" -> "core/editor" [label="274"];
-  "core/root" -> "core/ending" [label="7"];
   "core/root" -> "core/find" [label="11"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
   "core/root" -> "core/jobs" [label="16"];
   "core/root" -> "core/key_seq" [label="6"];
   "core/root" -> "core/large" [label="2"];
+  "core/root" -> "core/leaving" [label="15"];
   "core/root" -> "core/library" [label="48"];
   "core/root" -> "core/link" [label="5"];
   "core/root" -> "core/link_open" [label="11"];
@@ -179,7 +181,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="5"];
-  "core/root" -> "core/shared" [label="402"];
+  "core/root" -> "core/shared" [label="403"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];
   "core/root" -> "core/sound" [label="17"];
@@ -250,7 +252,7 @@ digraph app_top {
   "runtime" -> "core/agent" [label="9"];
   "runtime" -> "core/agent_log" [label="2"];
   "runtime" -> "core/attention" [label="2"];
-  "runtime" -> "core/background" [label="6"];
+  "runtime" -> "core/background" [label="5"];
   "runtime" -> "core/base_pick" [label="5"];
   "runtime" -> "core/board_link" [label="13"];
   "runtime" -> "core/chat_input" [label="4"];
@@ -259,11 +261,11 @@ digraph app_top {
   "runtime" -> "core/copies" [label="6"];
   "runtime" -> "core/docs" [label="16"];
   "runtime" -> "core/editor" [label="5"];
-  "runtime" -> "core/ending" [label="3"];
   "runtime" -> "core/find" [label="7"];
   "runtime" -> "core/fonts" [label="4"];
   "runtime" -> "core/jobs" [label="2"];
   "runtime" -> "core/large" [label="16"];
+  "runtime" -> "core/leaving" [label="5"];
   "runtime" -> "core/library" [label="10"];
   "runtime" -> "core/link" [label="8"];
   "runtime" -> "core/link_open" [label="6"];

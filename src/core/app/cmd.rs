@@ -7,8 +7,8 @@ use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
-    agent as core_agent, agent_log, background, base_pick, codex_trust, copies, docs, link_open,
-    look, pointer, rekey, sound, syntax_ask, tips,
+    agent as core_agent, base_pick, codex_trust, copies, docs, leaving, link_open, look, pointer,
+    rekey, sound, syntax_ask, tips,
 };
 use crate::text::decor::Highlight;
 
@@ -31,9 +31,10 @@ pub enum Cmd {
     LinkOpen(link_open::Cmd),
     /// Read the saved state of zendo and the undo history of the repository `root`.
     LoadState { root: PathBuf },
-    /// A command of the log of the start for the runtime (COMP-6): add the lines to the log of
-    /// the repository, `.zendo/agent.log` (TRUST-10); only a failure answers (COMMAND-8).
-    AgentLog(agent_log::Cmd),
+    /// A command of the leaving group for the runtime (COMP-6): the stop or the kill signal to
+    /// a process group (BG-3, BG-9), or the lines of the start (TRUST-10), each written into the
+    /// log of the repository, `.zendo/agent.log`; only a failure answers (COMMAND-8).
+    Leaving(leaving::Cmd),
     /// A command of a child of the agent group for the runtime (COMP-6): what the message board
     /// asks of its journal, the questions about the checkouts of the forks (FORK-7, FORK-10,
     /// FORK-19, HISTORY-12), what the chat inputs ask: the files of the `@` suggestions, the
@@ -54,9 +55,6 @@ pub enum Cmd {
     /// wants the tips (TIPS-7). `layers`: the files of the run over the config, which the root
     /// knows (PROFILE-11, REPO-1).
     Tips { ask: tips::Cmd, layers: Sources },
-    /// A command of the background processes for the runtime (COMP-6): the stop or the kill
-    /// signal to a process group (BG-3, BG-9).
-    Background(background::Cmd),
     /// A command of the change of a key for the runtime (COMP-6): write the keys of one action and
     /// read the keymap again (REKEY-2), or ask the light model for free keys (REKEY-3).
     /// `layers`: with a write, the files of the run over the config, whose keymap it reads, which

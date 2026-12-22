@@ -5,11 +5,10 @@
 //! writer asks first.
 use super::{App, Commands, KeyCode, KeyEvent, Path, Pointed, Target};
 use crate::core::app::{
-    ComposerMsg, background as app_background, chat, docs_calls, files, files_apply, info, input,
-    mouse,
+    ComposerMsg, chat, docs_calls, files, files_apply, info, input, leaving, mouse,
 };
 use crate::core::shared::AfterWrite;
-use crate::core::{background as core_background, docs, editor, writes};
+use crate::core::{docs, editor, leaving as core_leaving, writes};
 use crate::keys;
 use crate::keys::Pane;
 
@@ -31,7 +30,7 @@ pub(crate) fn on_key(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         app.keys.get::<keys::QuestionAct>(&k) == Some(keys::QuestionAct::Ok),
         k.code == KeyCode::Esc,
     );
-    if app_background::background_msg(app, cmds, core_background::Msg::Answer { ok, esc }) {
+    if leaving::leaving_msg(app, cmds, core_leaving::Msg::answer(ok, esc)) {
         return;
     }
     input::key_in(app, cmds, k);

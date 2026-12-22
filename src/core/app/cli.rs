@@ -6,8 +6,8 @@ use crate::core::shared::session::Message;
 use crate::core::shared::session::agent as agent_slot;
 use crate::core::shared::session;
 use crate::keys as crate_keys;
-use crate::core::{agent as core_agent, background as core_background, board_link, ending, hold, side_chats, terms_io, transcript};
-use crate::core::app::{ViewMsg, background as app_background, chat, composer, events, find, info, input, side_chat, side_info, work};
+use crate::core::{agent as core_agent, board_link, hold, leaving as core_leaving, side_chats, terms_io, transcript};
+use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_chat, side_info, work};
 use crate::core::app::work::names;
 
 /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
@@ -170,7 +170,7 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // signal after it, one time.
     let Some(n) = app.quit.then(|| running_at_answer(app, cmds)).flatten() else { return false };
     events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOver));
-    if !app_background::background_msg(app, cmds, core_background::Msg::Quit { ok: app.keys.key(Pane::Question, "ok") }) {
+    if !leaving::leaving_msg(app, cmds, core_leaving::Msg::quit_processes(app.keys.key(Pane::Question, "ok"))) {
         return false;
     }
     if n == 0 {
@@ -186,24 +186,6 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
     info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
     false
-}
-
-/// A message of the ending of the loop (WRITE-7, COMP-3): a way out quits as the quit key does,
-/// unless a quit is asked already, and the quit of a test quits as the key does; the steps of the
-/// quit run, and the ending keeps what they decided, which the loop reads through `query::quits`
-/// (CORE-3); the end of a run ends the actions that wait (RESP-9).
-pub(crate) fn ending_msg(app: &mut App, cmds: &mut Commands, msg: ending::Msg) {
-    for out in app.ending.update(msg) {
-        match out {
-            ending::Out::Quit { again } if again || !app.quit => input::quit(app, cmds),
-            ending::Out::Quit { .. } => {}
-            ending::Out::EndActions => count::end_actions(app, cmds),
-            ending::Out::Settle => {
-                let ends = settle_quit(app, cmds);
-                ending_msg(app, cmds, ending::Msg::Settled(ending::Decided(ends)));
-            }
-        }
-    }
 }
 
 /// The Claude Code sessions and the terminal commands that run at the answer of the terminals to

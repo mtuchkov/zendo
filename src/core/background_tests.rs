@@ -1,5 +1,5 @@
 //! The background processes alone (COMP-4).
-use super::{Background, Bg, Cmd, Duration, FORCE_AFTER, Group, Instant, Msg, Out, Proc};
+use super::{Background, Bg, Cmd, Duration, FORCE_AFTER, Instant, Msg, Out, Proc};
 use crate::core::shared::LogFailure;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -119,16 +119,11 @@ fn a_scan_asks_the_parent_to_place_the_new_groups() {
         exist: Vec::new(),
     };
     let out = b.update(msg, at, &[30]);
-    let new = Group {
-        pgid: 20,
-        under: 10,
-        label: "sleep 9".into(),
-        started: at - Duration::from_secs(3),
-    };
+    let started = at - Duration::from_secs(3);
     assert_eq!(
         out,
-        [Out::Place(vec![new])],
-        "the group 7 runs: no line, and the parent places the new one"
+        [Out::Place(vec![(10, started)])],
+        "the group 7 runs: no line, and the parent places the new one by the process 10"
     );
     assert_eq!(
         b.list.iter().map(|b| b.pgid).collect::<Vec<_>>(),
@@ -139,6 +134,33 @@ fn a_scan_asks_the_parent_to_place_the_new_groups() {
         scan(&mut b, vec![proc(7, 1, 9, "sh -c job")], Vec::new(), at).is_empty(),
         "nothing new"
     );
+}
+
+// COMP-3, COMP-9, BG-1: the parent gives the thread of each new group of the last scan, in its
+// order; a group whose command a step runs now gets none and stays out of the list, and an answer
+// with no scan before it adds nothing.
+#[test]
+fn the_threads_of_the_parent_place_the_new_groups() {
+    let (mut b, at) = (Background::default(), Instant::now());
+    let procs = vec![
+        proc(10, 1, 0, "agent"),
+        proc(20, 10, 0, "sh -c sleep 9"),
+        proc(21, 10, 0, "sh -c npm test"),
+    ];
+    let out = scan(&mut b, procs, Vec::new(), at);
+    assert_eq!(out, [Out::Place(vec![(10, at), (10, at)])]);
+    assert!(
+        b.update(Msg::Placed(vec![Some("s1".into()), None]), at, &[])
+            .is_empty()
+    );
+    let list: Vec<_> = b
+        .list
+        .iter()
+        .map(|b| (b.pgid, &*b.label, &*b.key))
+        .collect();
+    assert_eq!(list, [(20, "sleep 9", "s1")], "only the placed group joins");
+    b.update(Msg::Placed(vec![Some("s0".into())]), at, &[]);
+    assert_eq!(b.list.len(), 1, "no scan waits for its threads");
 }
 
 // COMP-6, BG-3, BG-9: a stopped group that still runs after `FORCE_AFTER` gets the kill signal as

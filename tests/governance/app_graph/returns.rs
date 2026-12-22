@@ -153,7 +153,7 @@ impl Reads<'_> {
     }
 
     /// The node of the value of a call of a free function of the program (`seen(pass)`), also of
-    /// a query of the root (`query::bg(app)`): a read on it reads that type, as the read through
+    /// a query of the root (`query::agent(app)`): a read on it reads that type, as the read through
     /// a field does (COMP-2).
     pub(super) fn called(&self, call: &syn::ExprCall) -> Option<usize> {
         let syn::Expr::Path(p) = &*call.func else {

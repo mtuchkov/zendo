@@ -279,11 +279,11 @@ fn a_failure_of_the_log_of_the_start_waits_for_the_words_that_show() {
     };
     let cmds = step::update(
         &mut app,
-        Msg::AgentLog(agent_log::Msg::Failed(failure.clone())),
+        Msg::leaving(agent_log::Msg::Failed(failure.clone())),
         at,
     );
     assert!(
-        cmds.iter().all(|c| !matches!(c, Cmd::AgentLog(_))),
+        cmds.iter().all(|c| !matches!(c, Cmd::Leaving(_))),
         "{cmds:?}"
     );
     let said = |app: &App| app.status.view().said.unwrap_or_default();

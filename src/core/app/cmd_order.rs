@@ -52,7 +52,7 @@ impl Cmd {
             // waits behind a tool of the clipboard, and its failure comes back (COMMAND-8).
             Cmd::Copies(_) => false,
             // The signals of a quit go out before the program ends.
-            Cmd::Background(_) | Cmd::AgentLog(_) => true,
+            Cmd::Leaving(_) => true,
             // A web address goes to the program of the system beside the writes.
             Cmd::LinkOpen(link_open::Cmd::Open(_)) => false,
             // The comments of a line come from the cache of the highlight: no write changes them.

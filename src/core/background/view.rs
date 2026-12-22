@@ -1,7 +1,7 @@
 //! The view of the background processes (VIEW-1): the background line above the chat input, with
 //! a `×` to stop each process, and under `⏷` the list of all of them (docs/zendo/background.md:
 //! BG-1, BG-3; docs/zendo/background-line.md: BG-8, BG-11, BG-12).
-use super::{Background, Bg, ran, since};
+use super::{Background, Bg};
 use crate::core::shared::procs;
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -9,7 +9,22 @@ use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 use std::iter;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// The time since `from`, at `at`.
+pub(super) fn since(at: Instant, from: Instant) -> Duration {
+    at.saturating_duration_since(from)
+}
+
+/// How long a process ran, as a line says it: `40 s`, `14 min`.
+pub fn ran(d: Duration) -> String {
+    let s = d.as_secs();
+    if s < 60 {
+        format!("{s} s")
+    } else {
+        format!("{} min", s / 60)
+    }
+}
 
 /// For each process: the column of its name, of its `×`, after its `×`, and its process group.
 type Spots = Vec<(usize, usize, usize, u32)>;
@@ -24,6 +39,29 @@ const LIST_ROWS: usize = 8;
 const MIN_NAME: usize = 8;
 
 impl Background {
+    pub fn list(&self) -> &Vec<Bg> {
+        &self.list
+    }
+
+    pub fn open(&self) -> bool {
+        self.open
+    }
+
+    /// The background processes of the thread `key`.
+    pub fn of<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a Bg> + 'a {
+        self.list.iter().filter(move |b| b.key == key)
+    }
+
+    /// The process groups of the list, which the scans look for (BG-1, BG-13).
+    pub fn pgids(&self) -> Vec<u32> {
+        self.list.iter().map(|b| b.pgid).collect()
+    }
+
+    /// The count of the background processes of the thread `key` (BG-6).
+    pub fn count(&self, key: &str) -> usize {
+        self.of(key).count()
+    }
+
     /// The rows of the background area of the thread `key`: the line, and the list while it is
     /// open.
     pub fn height(&self, key: &str) -> u16 {

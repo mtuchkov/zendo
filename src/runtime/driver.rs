@@ -244,8 +244,8 @@ impl Driver {
     pub fn scan_background_now(&mut self) {
         self.settle();
         self.poll_terminals();
-        let groups: Vec<u32> = query::bg(&self.app).list().iter().map(|b| b.pgid).collect();
-        self.send(Msg::Background(super::sources::scan(&groups)));
+        let groups = query::leaving(&self.app).pgids();
+        self.send(Msg::leaving(super::sources::scan(&groups)));
     }
 
     /// The subscription of the process scans, as the source of the program serves it: no scan
@@ -256,7 +256,7 @@ impl Driver {
         let since = *self.scanned.get_or_insert(now);
         if now.duration_since(since) >= Duration::from_secs(1) {
             self.scanned = Some(now);
-            self.send(Msg::Background(super::sources::scan(&groups)));
+            self.send(Msg::leaving(super::sources::scan(&groups)));
         }
     }
 

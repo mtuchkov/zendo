@@ -1,8 +1,8 @@
 //! The buttons that a click on the screen hits: of the top line, of the find panel, of the note,
 //! and of the chat panel.
 use super::{App, Commands, Pointed, SESSIONS, Target};
-use crate::core::{agent, background as core_background, sound as core_sound, version};
-use crate::core::app::{background as app_background, chat, count, events, find, side_chat, sound as app_sound, spec, terminal, upgrade};
+use crate::core::{agent, leaving as core_leaving, sound as core_sound, version};
+use crate::core::app::{chat, count, events, find, leaving, side_chat, sound as app_sound, spec, terminal, upgrade};
 use crate::core::terms_io;
 use crate::keys::Pane;
 
@@ -41,10 +41,10 @@ pub(super) fn click_panel_button(app: &mut App, cmds: &mut Commands, p: &Pointed
     } else if p.on(&Target::NewTerminal) {
         events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::New));
     } else if p.on(&Target::BgToggle) {
-        app_background::background_msg(app, cmds, core_background::Msg::ToggleList);
+        leaving::leaving_msg(app, cmds, core_leaving::Msg::toggle_list());
     } else if let Some((pgid, stop)) = p.find(|t| if let Target::Bg(pgid, stop) = t { Some((*pgid, *stop)) } else { None }) {
-        use crate::core::background::Msg as Bg;
-        app_background::background_msg(app, cmds, if stop { Bg::Stop(pgid) } else { Bg::Show(pgid) });
+        let msg = if stop { core_leaving::Msg::stop(pgid) } else { core_leaving::Msg::show(pgid) };
+        leaving::leaving_msg(app, cmds, msg);
     } else if let Some(cmd) = p.find(|t| if let Target::Play(cmd) = t { Some(cmd.clone()) } else { None }) {
         count::did_by_mouse(app, cmds, Pane::Global, "terminal");
         events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Put { command: cmd, run: false }));

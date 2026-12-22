@@ -26,7 +26,7 @@ pub mod wake;
 use crate::core::agent::Agent;
 use crate::core::base_pick::BasePick;
 pub(crate) use crate::core::chat_input::composer;
-use crate::core::ending::Ending;
+use crate::core::leaving::Leaving;
 use crate::core::link_open::LinkOpen;
 use crate::core::look::Look;
 use crate::core::lsp::Lsp;
@@ -35,7 +35,7 @@ use crate::core::side::SidePanels;
 use crate::core::sound::Sound;
 use crate::core::syntax_ask::SyntaxAsk;
 use crate::core::watch_limit::WatchLimit;
-use crate::core::{agent_log, copies, docs, key_seq, status};
+use crate::core::{copies, docs, key_seq, status};
 use crate::keys;
 use crate::responsiveness::Responsiveness;
 use std::collections::HashSet;
@@ -59,6 +59,7 @@ pub mod info;
 pub mod input;
 mod jobs;
 pub mod jumps;
+pub(crate) mod leaving;
 pub(crate) mod library;
 pub(crate) mod library_said;
 pub(crate) mod link_open;
@@ -128,7 +129,6 @@ pub use crate::core::transcript::{ATTACH_EVERY, CHAT_KEY, NEW_KEY, SESSIONS, Thr
 pub use crate::core::version::Update;
 pub use app_config::Config;
 pub use at::{AT_ROWS, AtKey};
-pub use background::{Background, Bg, ran};
 pub use chat_view::frozen::{Refreeze, Rows};
 pub use chat_view::transcript::{CHAT_MARK, Transcript};
 pub use chat_view::{ChatView, Msg as ViewMsg, Out as ViewOut};
@@ -205,20 +205,17 @@ pub struct App {
     /// The time of each action of the user; off until the start turns it on (RESP-1).
     responsiveness: Responsiveness,
     quit: bool,
-    /// The exit of the loop: what the steps of the quit decided (WRITE-7).
-    ending: Ending,
+    /// The leaving group: what the steps of the quit decided (WRITE-7), the background
+    /// processes of the agent and of the Claude Code sessions (BG-1 to BG-13), and the log of the
+    /// agent, whose lines the start writes (TRUST-10, COMMAND-8).
+    leaving: Leaving,
     /// The sound group: the bell and the blinking buttons when a turn ends, the sound button
     /// (ATTN-1 to ATTN-13), and the lofi music with its button and the question at the first
     /// start (LOFI-8 to LOFI-15).
     sound: Sound,
-    /// The background processes of the agent and of the Claude Code sessions (BG-1 to BG-10).
-    bg: Background,
     /// The copies to the clipboard of the system, and whether one went only to the terminal
     /// (PANES-13, COMMAND-8).
     copies: copies::Copies,
-    /// The lines of the log of the start, and whether one did not go into the log (TRUST-10,
-    /// COMMAND-8).
-    agent_log: agent_log::AgentLog,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
     watch_limit: WatchLimit,
     /// The question about the extensions that no syntax covers (SYNTAX-2).

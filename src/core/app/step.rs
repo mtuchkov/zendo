@@ -8,10 +8,10 @@ use crate::core::app::cli::codex_hooks;
 use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
-    at_keys, attention, background, base_pick, count, decor_ask, delta, events, field_keys, files,
-    files_apply, fit, info, library, link_open as app_link_open, lsp, modes, new, note_tabs,
-    pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade, version,
-    wake, watch_limit, work, write_large,
+    at_keys, attention, base_pick, count, decor_ask, delta, events, field_keys, files, files_apply,
+    fit, info, leaving, library, link_open as app_link_open, lsp, modes, new, note_tabs, pointer,
+    rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade, version, wake,
+    watch_limit, work, write_large,
 };
 use crate::core::{agent, docs, link_open as core_link_open, side, ui};
 use ratatui::layout::Size;
@@ -166,13 +166,11 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         // message names no commit and no key; the top line has the button), the scanner of the
         // processes, the language servers.
         Msg::Version(msg) => upgrade::version_msg(app, cmds, msg),
-        Msg::Background(msg) => {
-            background::background_msg(app, cmds, msg);
+        Msg::Leaving(msg) => {
+            leaving::leaving_msg(app, cmds, msg);
         }
         Msg::Copies(msg) => selection::copies_msg(app, cmds, msg),
-        Msg::AgentLog(msg) => new::agent_log_msg(app, cmds, msg),
         Msg::Lsp(news) => lsp::lsp_news(app, cmds, news),
-        Msg::Ending(msg) => cli::ending_msg(app, cmds, msg),
     }
 }
 

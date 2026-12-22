@@ -1,11 +1,11 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
-use super::{App, At, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
+use super::{App, At, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::settings::{Settings, model_of};
-use crate::core::{agent, agent_log, board_link, docs, jobs, key_seq, link, logs, look, recaps, rekey as core_rekey};
+use crate::core::{agent, board_link, docs, jobs, key_seq, leaving as core_leaving, link, logs, look, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
-use crate::core::app::{chat, events, files, find, forks, info, library, lsp, modes, note_tabs, step, syntax_question, terminal, tree};
+use crate::core::app::{chat, events, files, find, forks, info, leaving, library, lsp, modes, note_tabs, step, syntax_question, terminal, tree};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
@@ -107,18 +107,7 @@ fn settings_file(app: &mut App, cmds: &mut Commands, user: &Settings) {
 fn log_trust(app: &mut App, cmds: &mut Commands) {
     if !app.cfg.agent_env.trusted.is_empty() {
         let lines = app.cfg.agent_env.trusted.iter().map(|line| format!("zendo: {line}")).collect();
-        agent_log_msg(app, cmds, agent_log::Msg::Append(lines));
-    }
-}
-
-/// A message of the log of the start: its command goes to the runtime, and its words wait for
-/// the words that show (COMP-3, FAIL-1, COMMAND-8).
-pub(crate) fn agent_log_msg(app: &mut App, cmds: &mut Commands, msg: agent_log::Msg) {
-    for out in app.agent_log.update(msg) {
-        match out {
-            agent_log::Out::Do(ask) => cmds.push(Cmd::AgentLog(ask)),
-            agent_log::Out::Tell(text) => info::flash_each(app, [text]),
-        }
+        leaving::leaving_msg(app, cmds, core_leaving::Msg::append(lines));
     }
 }
 
@@ -151,9 +140,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         key_help: KeyHelp::new(key_problems, user.keymap_file.clone()),
         width_default: user.width.unwrap_or(COLUMN).clamp(30, 300),
         sound: Sound::new(user.sound, user.music, config_file.clone(), terminal::slots()),
-        bg: Background::default(),
         copies: Default::default(),
-        agent_log: Default::default(),
         watch_limit: Default::default(),
         syntaxes: Default::default(),
         agent: Agent::of(start),
@@ -172,7 +159,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         red: Default::default(),
         responsiveness: Responsiveness::for_process(measured),
         quit: false,
-        ending: Default::default(),
+        leaving: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),
         tips: Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),

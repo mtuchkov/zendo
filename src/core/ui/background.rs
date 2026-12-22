@@ -7,7 +7,7 @@ use crate::core::app::side_info;
 
 /// The rows of the background area: the line, and the list while it is open.
 pub(crate) fn height(app: &App) -> u16 {
-    query::bg(app).height(&side_info::thread_key(app))
+    query::leaving(app).height(&side_info::thread_key(app))
 }
 
 /// Draw the line and the open list of the thread that the chat shows, and keep the places of the
@@ -15,7 +15,7 @@ pub(crate) fn height(app: &App) -> u16 {
 pub(super) fn draw(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rect) {
     let key = side_info::thread_key(app);
     let (toggle, buttons) =
-        query::bg(app).draw(f, area, Style::new().fg(t.dim), &key, fr.now().instant);
+        query::leaving(app).draw(f, area, Style::new().fg(t.dim), &key, fr.now().instant);
     if toggle.is_some() {
         fr.bg_toggle = toggle;
     }

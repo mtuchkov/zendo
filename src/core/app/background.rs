@@ -1,11 +1,9 @@
 //! The background processes of the agent and of the Claude Code sessions (docs/zendo/background.md,
 //! ADR 0016): zendo finds them in its own process tree, shows them, stops one, and asks at quit.
-use super::{App, Cmd, Commands, Duration, Instant, Item, SESSIONS, Sub, Thread, session_key};
-use crate::core::app::{events, info as app_info, new, side_info};
-pub use crate::core::background::{Background, Bg, ran};
-use crate::core::background::{Group, Msg as BgMsg, Out as BgOut};
+use super::{App, Commands, Duration, Instant, Item, SESSIONS, Sub, Thread, session_key};
+use crate::core::app::{events, leaving, side_info};
 use crate::core::shared::session::TERMINALS;
-use crate::core::{agent, agent_log, transcript};
+use crate::core::{agent, leaving as core_leaving, transcript};
 
 /// A process that starts this soon after a step belongs to that step.
 const SLACK: Duration = Duration::from_secs(2);
@@ -40,68 +38,40 @@ fn exec_step(t: &Thread, at: Instant, running: bool) -> Option<Instant> {
 /// The runtime scans the process tree once a second, only while a command can have gone to
 /// the background (ADR 0023): the subscription exists then, with the groups of the list.
 pub(crate) fn background_sub(app: &App) -> Option<Sub> {
-    let empty = app.bg.list().is_empty();
-    let wanted = scan_wanted(app.agent.threads().values(), empty, app.now.instant);
-    wanted.then(|| Sub::Procs(app.bg.list().iter().map(|b| b.pgid).collect()))
+    let pgids = app.leaving.pgids();
+    let wanted = scan_wanted(
+        app.agent.threads().values(),
+        pgids.is_empty(),
+        app.now.instant,
+    );
+    wanted.then_some(Sub::Procs(pgids))
 }
 
 /// The processes of the terminals of the user: their subtrees hold no background process.
-fn terminals(app: &App) -> Vec<u32> {
+pub(super) fn terminals(app: &App) -> Vec<u32> {
     let slots = SESSIONS..SESSIONS + TERMINALS;
     slots.filter_map(|n| app.agent.slot_pid(n)).collect()
 }
 
-/// The background processes asked to place the new groups of a scan. The root finds the thread
-/// of each, a rule across the background and the agent (COMP-9); a command that a step runs now
-/// is not in the background yet.
-fn place(app: &mut App, cmds: &mut Commands, groups: Vec<Group>) {
-    let mut found = Vec::new();
-    for g in groups {
-        let key = owner(app, g.under, g.started);
-        let thread = app.agent.threads().get(&key);
-        if thread.and_then(|t| exec_step(t, g.started, true)).is_none() {
-            found.push(Bg {
-                pgid: g.pgid,
-                label: g.label,
-                started: g.started,
-                key,
-                stopping: None,
-            });
-        }
-    }
-    background_msg(app, cmds, BgMsg::Found(found));
-}
-
-/// A message of the background processes, at the time of the step. True when the quit may go
-/// on, or a key answered the question of the quit (BG-4).
-pub(crate) fn background_msg(app: &mut App, cmds: &mut Commands, msg: BgMsg) -> bool {
-    let mut goes = false;
-    let terminals = terminals(app);
-    for out in app.bg.update(msg, app.now.instant, &terminals) {
-        match out {
-            // The runtime writes the signal into `.zendo/agent.log` (BG-3, BG-9).
-            BgOut::Do(ask) => cmds.push(Cmd::Background(ask)),
-            BgOut::Place(groups) => place(app, cmds, groups),
-            BgOut::Info { key, text } => info(app, cmds, key, text),
-            BgOut::Flash(text) => app_info::flash(app, text),
-            // The log of the start owns the failures of the log file: it shows one in a run, after
-            // the line that shows, so a refusal of the same stop stays in sight (BG-3, FAIL-1,
-            // COMMAND-8, COMP-7).
-            BgOut::LogFailed(failure) => {
-                new::agent_log_msg(app, cmds, agent_log::Msg::Failed(failure))
-            }
-            BgOut::MayQuit(may) => {
-                app.quit &= may;
-                goes = may;
-            }
-            BgOut::Quit => (app.quit, goes) = (true, true),
-        }
-    }
-    goes
+/// The background processes asked for the thread of each new group of a scan, from the process
+/// that it runs under and its start. The root finds the thread, a rule across the background and
+/// the agent (COMP-9); a command that a step runs now is not in the background yet.
+pub(super) fn place(app: &mut App, cmds: &mut Commands, groups: Vec<(u32, Instant)>) {
+    let thread = |app: &App, (under, started): (u32, Instant)| {
+        let key = owner(app, under, started);
+        let runs = app
+            .agent
+            .threads()
+            .get(&key)
+            .and_then(|t| exec_step(t, started, true));
+        runs.is_none().then_some(key)
+    };
+    let threads = groups.into_iter().map(|g| thread(app, g)).collect();
+    leaving::leaving_msg(app, cmds, core_leaving::Msg::placed(threads));
 }
 
 /// A line of the background processes in the chat of the thread `key` (BG-7, BG-8).
-fn info(app: &mut App, cmds: &mut Commands, key: String, text: String) {
+pub(super) fn info(app: &mut App, cmds: &mut Commands, key: String, text: String) {
     let item = transcript::Msg::Item {
         key,
         item: Item::Info(text),

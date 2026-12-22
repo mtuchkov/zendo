@@ -2,7 +2,9 @@
 use super::{Owned, Sink};
 use crate::core::app::Msg;
 use crate::core::shared::agent::Event;
-use crate::core::{agent, background, board_link, copies, library, lsp, music, pointer, status};
+use crate::core::{
+    agent, background, board_link, copies, leaving, library, lsp, music, pointer, status,
+};
 use crate::core::{sound, syntax_ask, terms_io, tree, version, watch_limit, writes};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
@@ -75,7 +77,10 @@ fn each_answer_goes_to_the_variant_of_its_owner() {
         matches!(
             &wrapped,
             [
-                Msg::Background(background::Msg::Procs { me: 1, .. }),
+                Msg::Leaving(leaving::Msg::Background(background::Msg::Procs {
+                    me: 1,
+                    ..
+                })),
                 Msg::WatchLimit(watch_limit::Msg::Heard {
                     folders: 1,
                     limit: None

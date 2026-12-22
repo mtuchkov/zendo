@@ -4,7 +4,7 @@ use super::{App, At, Cmd, Driver, Msg, PathBuf, clock};
 use crate::core::app::{Focus, ViewMsg, count, find as app_find, query, step};
 use crate::core::docs::{EditorPlain, FindPlain, LibraryPlain, PlainMsg, WorkPlain};
 use crate::core::shared::FileRequest as Request;
-use crate::core::{agent, app, copies, ending, pointer as core_pointer, terms_io, tree, writes};
+use crate::core::{agent, app, copies, leaving, pointer as core_pointer, terms_io, tree, writes};
 use crate::runtime::pointer::Mouse;
 use crate::runtime::{pointer, terminal, writer};
 use crate::telemetry;
@@ -162,10 +162,10 @@ impl Driver {
     /// service for the facts of this moment, and the step after their answer decides. The
     /// ending runs the steps of the quit, and the query `quits` gives what they decided (CORE-3).
     pub fn settle_quit(&mut self) -> bool {
-        self.send_step(Msg::Ending(ending::Msg::Settle));
+        self.send_step(Msg::leaving(leaving::Msg::settle()));
         let mut quits = query::quits(self);
         if !quits && query::quit(&self.app) {
-            self.send_step(Msg::Ending(ending::Msg::Settle));
+            self.send_step(Msg::leaving(leaving::Msg::settle()));
             quits = query::quits(self);
         }
         quits
@@ -224,7 +224,7 @@ impl Driver {
 
     /// The exit: the actions that wait get their events, and the log is written.
     pub fn end_telemetry(&mut self) {
-        self.send_step(Msg::Ending(ending::Msg::EndActions));
+        self.send_step(Msg::leaving(leaving::Msg::end_actions()));
         self.services.telemetry.finish();
     }
 }
@@ -256,7 +256,7 @@ impl Driver {
     }
 
     pub fn quit(&mut self) {
-        self.send_step(Msg::Ending(ending::Msg::Quit));
+        self.send_step(Msg::leaving(leaving::Msg::quit()));
     }
 
     pub fn open_file(&mut self, path: PathBuf) {
