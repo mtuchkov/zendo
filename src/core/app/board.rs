@@ -1,7 +1,7 @@
 //! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
 //! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
 use super::{App, BoardWatch, Cmd, Commands, SESSIONS, Sub};
-use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
+use crate::core::board_link::Out as BoardOut;
 use crate::core::shared::board::SessionInfo;
 
 use crate::core::app::side_info::{key_of_id, zendo_ids, zendo_name};
@@ -73,14 +73,7 @@ pub fn board_tick(app: &mut App, cmds: &mut Commands) {
         }
     };
     let sessions = zendo_ids(app).into_iter().map(session).collect();
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Board(BoardMsg::Tick {
-            sessions,
-            offline: app.cfg.offline,
-        }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::board_tick(sessions, app.cfg.offline));
 }
 
 pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
@@ -91,9 +84,7 @@ pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
 /// them, as context of its next question (BOARD-17).
 pub fn board_posts_context(app: &mut App, n: usize) -> String {
     let now = app.now.local.timestamp_millis().max(0) as u64;
-    let outs = app
-        .agent
-        .update(agent::Msg::Board(BoardMsg::Context { n, now }), app.now);
+    let outs = app.agent.update(agent::Msg::board_context(n, now), app.now);
     let context = |out| {
         if let agent::Out::Board(BoardOut::Context(text)) = out {
             Some(text)

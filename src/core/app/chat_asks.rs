@@ -5,7 +5,7 @@ use crate::core::app::{
     App, Attachment, Commands, Outgoing, PathBuf, Question, ViewMsg, cli, events, forks, fresh,
     info, side_chat, side_info,
 };
-use crate::core::{agent, board_link, side_chats, transcript};
+use crate::core::{agent, side_chats, transcript};
 
 /// Open the session of the chat before the first question: the last session shows its
 /// messages, and the agent sends its slash commands.
@@ -119,7 +119,7 @@ fn ask_checked(app: &mut App, cmds: &mut Commands, q: Question, scope: &str, fre
     // command and a question about all notes (COMMAND-7, S72-12).
     let saved = saved_for_question(app, cmds);
     ensure_agent(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Board(board_link::Msg::UserAsked));
+    events::agent_msg(app, cmds, agent::Msg::user_asked());
     let key = info::key(app);
     // A slash command goes to the agent as the user typed it.
     let command = q.text.starts_with('/');

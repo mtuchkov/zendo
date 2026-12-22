@@ -6,7 +6,7 @@ use crate::core::app::{
     attention, board, chat, cli, cmd, conflict, files, forks, info, new, side_info, steps,
     terminal, work,
 };
-use crate::core::{agent as core_agent, board_link, jobs};
+use crate::core::{agent as core_agent, jobs};
 
 /// The root does the out-messages of the agent group; true when a question went (`agent_step`).
 pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) -> bool {
@@ -126,9 +126,7 @@ fn terms_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
         AgentOut::CliAnswered(key) => agent_msg(
             app,
             cmds,
-            core_agent::Msg::Board(board_link::Msg::TurnEnded(
-                side_info::id_of_key(&key).unwrap_or(SESSIONS),
-            )),
+            core_agent::Msg::turn_ended(side_info::id_of_key(&key).unwrap_or(SESSIONS)),
         ),
         AgentOut::OpenTerminal(i) => terminal::open_terminal(app, cmds, i),
         // After the open: the command goes into the terminal that runs now.
@@ -256,11 +254,7 @@ fn turn_ended(
 ) {
     attention::chat_turn_ended(app, cmds, &key, &stop, follows);
     if let Some(n) = side_info::id_of_key(&key) {
-        agent_msg(
-            app,
-            cmds,
-            core_agent::Msg::Board(board_link::Msg::TurnEnded(n)),
-        );
+        agent_msg(app, cmds, core_agent::Msg::turn_ended(n));
     }
     files::reload(app, cmds);
     if let Some(out) = next {

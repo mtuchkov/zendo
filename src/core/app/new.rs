@@ -17,8 +17,7 @@ use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
 use crate::core::{
-    agent, board_link, docs, jobs, key_seq, leaving as core_leaving, link, look, recaps,
-    rekey as core_rekey,
+    agent, docs, jobs, key_seq, leaving as core_leaving, look, recaps, rekey as core_rekey,
 };
 use crate::responsiveness::Responsiveness;
 use crate::text::answers;
@@ -183,7 +182,7 @@ pub fn init(
 }
 
 /// The start of the agent and the ask of the light model (`find_api`), from the config.
-fn agent_start(cfg: &Config, user: &Settings, at: At) -> (agent::Start, link::Msg) {
+fn agent_start(cfg: &Config, user: &Settings, at: At) -> (agent::Start, agent::Msg) {
     let kind = kind_of(&cfg.agent);
     let naming_off = light_off(cfg, "name_models");
     let name_model = model_of(&user.name_models, kind).filter(|_| !naming_off);
@@ -197,11 +196,11 @@ fn agent_start(cfg: &Config, user: &Settings, at: At) -> (agent::Start, link::Ms
         shell_env: cfg.agent_env.shell_vars(),
         programs: cfg.programs.clone(),
     };
-    let find_api = link::Msg::FindApi {
+    let find_api = agent::Msg::find_api(
         kind,
-        hints: model_of(&user.hint_models, kind),
-        env: cfg.agent_env.vars.clone(),
-    };
+        model_of(&user.hint_models, kind),
+        cfg.agent_env.vars.clone(),
+    );
     (start, find_api)
 }
 
@@ -278,13 +277,13 @@ fn first_asks(
     app: &mut App,
     cmds: &mut Commands,
     user: &Settings,
-    (find_api, connect): (link::Msg, bool),
+    (find_api, connect): (agent::Msg, bool),
 ) {
     settings_file(app, cmds, user);
     cmds.push(Cmd::LoadState {
         root: app.cfg.root.clone(),
     });
-    events::agent_msg(app, cmds, agent::Msg::Link(find_api));
+    events::agent_msg(app, cmds, find_api);
     files::reload(app, cmds);
     if connect {
         with_agent(app, cmds, user);
@@ -321,11 +320,7 @@ fn place(
     );
     modes::look_msg(app, cmds, look::Msg::place(dirs, recipes, terminal));
     if let Some((dir, repo)) = board {
-        events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Board(board_link::Msg::Open { dir, repo }),
-        );
+        events::agent_msg(app, cmds, agent::Msg::board_open(dir, repo));
     }
 }
 

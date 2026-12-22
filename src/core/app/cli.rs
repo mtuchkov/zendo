@@ -7,8 +7,7 @@ use super::{
 use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_info, work};
 use crate::core::shared::session;
 use crate::core::{
-    agent as core_agent, board_link, hold, leaving as core_leaving, side_chats, terms_io,
-    transcript,
+    agent as core_agent, hold, leaving as core_leaving, side_chats, terms_io, transcript,
 };
 use crate::keys as crate_keys;
 use crate::keys::{Pane, SessionAct};
@@ -185,11 +184,7 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
             submit: true,
         }),
     );
-    events::agent_msg(
-        app,
-        cmds,
-        core_agent::Msg::Board(board_link::Msg::UserAsked),
-    );
+    events::agent_msg(app, cmds, core_agent::Msg::user_asked());
     let key = info::key(app);
     events::agent_msg(
         app,
@@ -310,7 +305,7 @@ fn quit_now(app: &mut App, cmds: &mut Commands) -> bool {
     find::track_recent(app, cmds);
     chat::save_drafts(app, cmds);
     count::end_actions(app, cmds);
-    events::agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::Quit));
+    events::agent_msg(app, cmds, core_agent::Msg::board_quit());
     true
 }
 

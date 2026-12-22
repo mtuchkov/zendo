@@ -12,11 +12,8 @@ use crate::testing;
 #[test]
 fn ask_light_asks_the_light_model_or_gives_the_prompt_back() {
     let (mut app, mut cmds) = (tests::app(), Commands::default());
-    let question = || link::Question::Name {
-        n: 0,
-        id: "s".into(),
-    };
-    let back = ask_light(&mut app, &mut cmds, question(), "which name".into());
+    let ask = || agent::Msg::ask_name(0, "s".into(), "which name".into());
+    let back = ask_light(&mut app, &mut cmds, ask());
     assert_eq!(back.as_deref(), Some("which name"));
     assert!(cmds.link.is_empty(), "{:?}", cmds.link);
     let api = Api {
@@ -27,7 +24,7 @@ fn ask_light_asks_the_light_model_or_gives_the_prompt_back() {
     };
     let checked = Msg::agent(link::News::ApiChecked(Some(api)));
     step::update(&mut app, checked, testing::now());
-    let asked = ask_light(&mut app, &mut cmds, question(), "which name".into());
+    let asked = ask_light(&mut app, &mut cmds, ask());
     assert_eq!(asked, None);
     assert!(
         matches!(&cmds.link[..], [Cmd::Agent(agent::Cmd::Link(link::Cmd::AskApi { prompt, .. }))] if prompt == "which name"),
