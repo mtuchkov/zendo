@@ -429,6 +429,8 @@ fn the_calls_of_the_name_of_a_call_ask_the_next_level() {
 
 // COMP-8, SKILL §11: navigation gives `Counts` and `Call` only to the answer and to the calls,
 // which the group sends itself; the same message from outside is a defect, not an out to drop.
+// A `debug_assert!` holds only in a debug build.
+#[cfg(debug_assertions)]
 #[test]
 #[should_panic(expected = "only the group sends")]
 fn an_answer_of_navigation_from_outside_the_group_is_a_defect() {
@@ -437,6 +439,8 @@ fn an_answer_of_navigation_from_outside_the_group_is_a_defect() {
 }
 
 // NAV-33, SKILL §11: `Msg::Call` carries the calls of a name, and no other message of navigation.
+// A `debug_assert!` holds only in a debug build.
+#[cfg(debug_assertions)]
 #[test]
 #[should_panic(expected = "the calls of a name")]
 fn a_call_with_another_message_of_navigation_is_a_defect() {
