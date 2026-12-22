@@ -717,6 +717,7 @@ fn answers_of_the_runtime() -> Vec<String> {
         "docs" => "Docs".to_string(),
         "agent" => "Agent".to_string(),
         "look" => "Look".to_string(),
+        "sound" => "Sound".to_string(),
         _ => name,
     };
     let mut names: Vec<String> = files
