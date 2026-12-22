@@ -29,8 +29,8 @@ feature that the user sees. The core part of a pillar keeps CORE-1.
 | Machine setup | The questions about the machine | `machine` |
 | Media | The bell and the music | `media` |
 
-**The core** is the pillars, the root and `shared`. The root is the common parent of the pillars
-(COMP-3, COMP-7); its folders are `src/core/app` and `src/core/ui`. `shared` holds plain types.
+**The core** is the pillars, the root and `shared`. The root, the common parent of the pillars
+(COMP-3, COMP-7), is `src/core/app` and `src/core/ui`. `shared` holds plain types.
 
 **The runtime** is the platform, `src/runtime/platform`, and a thin handler for each pillar. The
 platform belongs to no pillar: the engine, the terminal, the test driver and the file layer.
@@ -41,10 +41,11 @@ so only the user adds it.
 ## Terms
 
 - **Visible outside a pillar**: code outside the folder of the pillar can name the item. An item
-  that only the pillar uses is `pub(in crate::core::<pillar>)` or narrower (Design): `pub(super)`
-  in the `mod.rs` of a pillar is visible to the whole core.
+  that only the pillar uses is `pub(in crate::<layer>::<pillar>)` or narrower (Design), with the
+  layer `core` or `runtime`: `pub(super)` in the `mod.rs` of a pillar is visible to the whole layer.
 - **The interface of a pillar**: the items that are visible outside it. The root holds the model of
-  each pillar in a field; the model type is in the interface with no visible field (Design).
+  each pillar in a field: the model type is in the interface with no visible field, and so are the
+  constructor of the model and `update`, which the root calls (Design).
 - **A decision**: a function that returns a command, a message or an out-message (Design).
 - **One page**: at most 500 words, counted as `tests/governance/doc_limits.rs` counts (Design).
 
@@ -53,7 +54,7 @@ so only the user adds it.
 | ID | Pattern | Requirement | Source |
 | -- | ------- | ----------- | ------ |
 | PILLAR-1 | Ubiquitous | Each module of the core shall live in the folder of one pillar, in `app` or `ui` of the root, or in `shared`, and each module of the runtime shall live in the platform or in the folder of one pillar. | User, 2026-12-16 |
-| PILLAR-4 | Ubiquitous | The interface of a pillar of the core shall hold only its messages, its commands, its out-messages, its view, the types that these carry, and its model type with no visible field. | User, 2026-12-16; Design |
+| PILLAR-4 | Ubiquitous | The interface of a pillar of the core shall hold only its messages, its commands, its out-messages, its view, its `update`, the constructor of its model, the types that these carry, and its model type with no visible field. | User, 2026-12-16; Design |
 | PILLAR-5 | Ubiquitous | The platform shall name no type of a pillar. | User, 2026-12-16 |
 | PILLAR-6 | Ubiquitous | `shared` shall hold no model and no decision. | User, 2026-12-16 |
 | PILLAR-7 | Ubiquitous | The fan-out of the root and the cohesion number (LCOM4) of each pillar shall not rise above their numbers in the baseline of the graph. | User, 2026-12-16 |
@@ -99,7 +100,7 @@ so only the user adds it.
 | PILLAR-16 | Event | When a pull request touches a pillar, the boyscout review shall check the change against the charter of that pillar. | User, 2026-12-16 |
 | PILLAR-17 | Ubiquitous | The interface of a pillar of the runtime shall hold only the handler that the engine calls. | Design |
 
-Retired in revision 2: PILLAR-2 (the folder is the place, which PILLAR-1 checks), PILLAR-3 (CORE-1
+Retired in revision 2: PILLAR-2 (PILLAR-1 checks the folder), PILLAR-3 (CORE-1
 covers it). Retired identifiers are never reused.
 
 ## Open points
@@ -107,5 +108,5 @@ covers it). Retired identifiers are never reused.
 | Open question | Affects | Answered by |
 | ------------- | ------- | ----------- |
 | Are the terms marked Design right? Default: yes. | PILLAR-4, PILLAR-6, PILLAR-8 | User |
-| Does guard 1 also cover the runtime part of a pillar? Default: yes, with PILLAR-17. | PILLAR-17 | User |
+| Does guard 1 also cover the runtime part? Default: yes (PILLAR-17). | PILLAR-17 | User |
 | The folder names and the place of each module: see the milestone. | PILLAR-1, PILLAR-13 | User |

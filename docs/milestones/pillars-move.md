@@ -10,6 +10,8 @@ note: "Steps 2 to 6 of issue #363, from ADR 0045, which the user approved on 202
 
 # Milestone: the moves into the pillars
 
+Parent: [the structural refactor](structural-refactor.md).
+
 This is the plan of the moves of issue #363 as of 2026-12-22: the place of each module of
 `src/core` and `src/runtime` today, by the rules of [the pillars](../zendo/internals/pillars.md).
 When the plan and the folders differ, the folders win. The last move of #363 deletes the plan of
