@@ -27,26 +27,7 @@ use std::sync::atomic::AtomicUsize;
 /// Lines of the screen kept after they scroll off it.
 const SCROLLBACK: usize = 2000;
 
-/// Answers to the queries of the program: the cursor position and the device attributes; and the
-/// result of the last command of a shell (TERM-23).
-#[derive(Default)]
-pub struct Replies(pub(super) Vec<u8>, pub(super) Recorder);
-
-impl vt100::Callbacks for Replies {
-    fn unhandled_csi(&mut self, screen: &mut vt100::Screen, i1: Option<u8>, _i2: Option<u8>, params: &[&[u16]], c: char) {
-        match (i1, c, params.first().and_then(|p| p.first())) {
-            (None, 'n', Some(6)) => {
-                let (row, col) = screen.cursor_position();
-                self.0.extend(format!("\x1b[{};{}R", row + 1, col + 1).bytes());
-            }
-            (None, 'n', Some(5)) => self.0.extend(b"\x1b[0n"),
-            (None, 'c', None | Some(0)) => self.0.extend(b"\x1b[?62;22c"),
-            _ => {}
-        }
-    }
-}
-
-use super::screen::Shared;
+use super::screen::{Replies, Shared};
 use super::shells::{agent_env_for_shell, for_terminal};
 
 type Screen = Arc<Shared>;

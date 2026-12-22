@@ -1,6 +1,6 @@
 //! The output of a program on its screen.
 use super::{Mutex, Shared, shown};
-use crate::session::pty::Replies;
+use crate::session::screen::Replies;
 use std::num::NonZeroU16;
 
 // TERM-46: the time of the output changes while the screen is locked, so that a thread that sees

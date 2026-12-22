@@ -4,7 +4,7 @@ use super::{
     foreground, runs_a_command,
 };
 use crate::runtime::test_folder;
-use crate::session::pty::Replies;
+use crate::session::screen::Replies;
 use crate::testing::waits;
 use crate::text::hooks::EVENTS;
 use std::io::pipe;

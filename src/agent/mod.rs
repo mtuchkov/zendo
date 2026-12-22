@@ -5,6 +5,7 @@
 
 mod acp;
 pub mod api;
+mod conn;
 mod fork;
 mod model;
 mod sessions;
@@ -13,6 +14,7 @@ mod questions;
 mod tool_events;
 
 use acp::{Shared, kind_name, run};
+use conn::Conn;
 use sessions::{close_session, model_session, open_session};
 
 use agent_client_protocol::schema::ProtocolVersion;
@@ -23,6 +25,7 @@ use agent_client_protocol::v1::schema::{
     SessionUpdate, TextContent, AvailableCommandsUpdate, SessionConfigOption, SetSessionConfigOptionRequest, AvailableCommandInput, ToolCallContent, ToolKind, ImageContent, ResourceLink,
 };
 use agent_client_protocol::{AcpAgent, Agent, Client};
+use agent_client_protocol::v1::ConnectionTo;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;
@@ -50,6 +53,48 @@ fn blocks(text: String, attach: &[Attachment], can_image: bool) -> Vec<ContentBl
         out.push(ContentBlock::ResourceLink(ResourceLink::new(name, format!("file://{}", p.display()))));
     }
     out
+}
+
+/// The connection: the handshake, then the commands of zendo until it closes.
+async fn serve(cx: ConnectionTo<Agent>, shared: Arc<Shared>, mut cmds: UnboundedReceiver<Cmd>, cwd: PathBuf) -> Result<(), agent_client_protocol::Error> {
+    let mut conn = Conn::open(cx, shared, cwd).await?;
+    loop {
+        let cmd = tokio::select! {
+            c = cmds.recv() => match c { Some(c) => c, None => return Ok(()) },
+            _ = conn.cx.terminated() => return Ok(()),
+        };
+        apply(&mut conn, cmd).await?;
+    }
+}
+
+/// A command of zendo on the connection.
+async fn apply(conn: &mut Conn, cmd: Cmd) -> Result<(), agent_client_protocol::Error> {
+    match cmd {
+        Cmd::Prompt { ref key, .. } | Cmd::Open { ref key, .. } | Cmd::Model { ref key, .. } if fork::refuses(&conn.shared, &conn.sessions, &cmd) => fork::gone(&conn.shared, key),
+        Cmd::Prompt { key, known, text, attach, .. } => {
+            let id = conn.session(&key, known).await?;
+            match conn.shared.intercept(&id, &text) {
+                Some(action) => settings::run(&conn.cx, &conn.shared, key, id, action)?,
+                None => conn.turn(key, PromptRequest::new(id, blocks(text, &attach, conn.caps.image)))?,
+            }
+        }
+        Cmd::Open { key, known } => conn.open_thread(key, known).await?,
+        Cmd::Answer { request, option } => {
+            if let Some(answer) = conn.shared.answers.lock().unwrap().remove(&request) {
+                answer(option);
+            }
+        }
+        Cmd::Reply { request, picks } => {
+            if let Some(reply) = conn.shared.replies.lock().unwrap().remove(&request) {
+                reply(picks);
+            }
+        }
+        Cmd::Cancel { key } => conn.cancel(&key)?,
+        Cmd::Forget { key } => conn.forget(&key).await,
+        Cmd::Fork { key, from, servers_of, read_only } => conn.fork(fork::Fork { key, from, servers_of, read_only }).await,
+        Cmd::Model { key, model } => conn.model(key, &model).await?,
+    }
+    Ok(())
 }
 
 pub struct AgentHandle {
@@ -89,7 +134,8 @@ pub fn spawn(command: String, env: BTreeMap<String, String>, cwd: PathBuf, log: 
     });
     tokio::spawn(async move {
         let s = shared.clone();
-        let text = match run(command, env, cwd, log, rx, shared).await {
+        let to_serve = shared.clone();
+        let text = match run(command, env, log, shared, async move |cx| serve(cx, to_serve, rx, cwd).await).await {
             Ok(()) => "agent stopped".to_string(),
             Err(e) => format!("agent stopped: {e}"),
         };

@@ -67,29 +67,13 @@ pub fn check(text: &str, root: &Path) -> Report {
     let mut issues = Vec::new();
     let Ok(st) = &parsed else { return Report { parsed, issues } };
     let raw: toml::Table = toml::from_str(text).unwrap_or_default();
-    for k in raw.keys().filter(|k| !TOP_KEYS.contains(&k.as_str())) {
-        issues.push(Issue { at: "top level".into(), what: format!("unknown key `{k}`") });
-    }
-    if let Some(p) = raw.get("project").and_then(|v| v.as_table()) {
-        for k in p.keys().filter(|k| !PROJECT_KEYS.contains(&k.as_str())) {
-            issues.push(Issue { at: "[project]".into(), what: format!("unknown key `{k}`") });
-        }
-    }
-    // FIND-35: a tag pattern that does not compile.
-    for (p, e) in st.project.tag_patterns.iter().flatten().filter_map(|p| regex::Regex::new(p).err().map(|e| (p, e))) {
-        let first = e.to_string().lines().last().unwrap_or_default().to_string();
-        issues.push(Issue { at: "[project]".into(), what: format!("the tag pattern `{p}` is not a valid regular expression: {first}") });
-    }
+    issues.extend(unknown_keys(&raw));
+    issues.extend(pattern_issues(st.project.tag_patterns.iter().flatten()));
     let raw_entries = raw.get("entry").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let mut seen = BTreeSet::new();
     for (i, e) in st.entries.iter().enumerate() {
         let at = format!("entry {} ({})", i + 1, if e.path().is_empty() { "no path".to_string() } else { e.paths_label() });
-        if let Some(t) = raw_entries.get(i).and_then(|v| v.as_table()) {
-            for k in t.keys().filter(|k| !ENTRY_KEYS.contains(&k.as_str())) {
-                let hint = ALIASES.iter().find(|(a, _)| a == k).map(|(_, to)| format!("; did you mean `{to}`?")).unwrap_or_default();
-                issues.push(Issue { at: at.clone(), what: format!("unknown key `{k}`{hint}") });
-            }
-        }
+        issues.extend(entry_keys(&at, raw_entries.get(i).and_then(|v| v.as_table())));
         if e.paths.iter().all(|p| p.trim().is_empty()) {
             issues.push(Issue { at, what: "empty `path`".into() });
             continue;
@@ -104,6 +88,37 @@ pub fn check(text: &str, root: &Path) -> Report {
     }
     issues.extend(label_issues(st));
     Report { parsed, issues }
+}
+
+/// The unknown keys of the top level and of `[project]`.
+fn unknown_keys(raw: &toml::Table) -> Vec<Issue> {
+    let top = raw.keys().filter(|k| !TOP_KEYS.contains(&k.as_str())).map(|k| Issue { at: "top level".into(), what: format!("unknown key `{k}`") });
+    let project = raw.get("project").and_then(|v| v.as_table()).into_iter().flat_map(|p| p.keys());
+    let project = project.filter(|k| !PROJECT_KEYS.contains(&k.as_str())).map(|k| Issue { at: "[project]".into(), what: format!("unknown key `{k}`") });
+    top.chain(project).collect()
+}
+
+/// FIND-35: each tag pattern that does not compile.
+fn pattern_issues<'a>(patterns: impl Iterator<Item = &'a String>) -> Vec<Issue> {
+    patterns
+        .filter_map(|p| regex::Regex::new(p).err().map(|e| (p, e)))
+        .map(|(p, e)| {
+            let first = e.to_string().lines().last().unwrap_or_default().to_string();
+            Issue { at: "[project]".into(), what: format!("the tag pattern `{p}` is not a valid regular expression: {first}") }
+        })
+        .collect()
+}
+
+/// The unknown keys of the table `t` of the entry `at`, each with the key it may stand for.
+fn entry_keys(at: &str, t: Option<&toml::Table>) -> Vec<Issue> {
+    t.into_iter()
+        .flat_map(|t| t.keys())
+        .filter(|k| !ENTRY_KEYS.contains(&k.as_str()))
+        .map(|k| {
+            let hint = ALIASES.iter().find(|(a, _)| a == k).map(|(_, to)| format!("; did you mean `{to}`?")).unwrap_or_default();
+            Issue { at: at.to_string(), what: format!("unknown key `{k}`{hint}") }
+        })
+        .collect()
 }
 
 /// The problems of one location of an entry.

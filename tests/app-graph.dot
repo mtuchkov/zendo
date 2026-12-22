@@ -25,6 +25,12 @@ digraph app {
     label="agent::api::cli";
     "agent::api::cli::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_agent::conn" {
+    label="agent::conn";
+    "agent::conn::Caps" [label="Caps"];
+    "agent::conn::Conn" [label="Conn"];
+    "agent::conn::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_agent::fork" {
     label="agent::fork";
     "agent::fork::Fork" [label="Fork"];
@@ -3193,7 +3199,6 @@ digraph app {
   subgraph "cluster_session::pty" {
     label="session::pty";
     "session::pty::fn" [label="fn", shape=note];
-    "session::pty::Replies" [label="Replies"];
     "session::pty::Cli" [label="Cli"];
   }
   subgraph "cluster_session::pty_io" {
@@ -3205,6 +3210,7 @@ digraph app {
     label="session::screen";
     "session::screen::Shared" [label="Shared"];
     "session::screen::fn" [label="fn", shape=note];
+    "session::screen::Replies" [label="Replies"];
   }
   subgraph "cluster_session::shells" {
     label="session::shells";
@@ -4280,6 +4286,8 @@ digraph app {
     label="text::zendo_dir";
     "text::zendo_dir::fn" [label="fn", shape=note];
   }
+  "agent::acp::Shared" -> "agent::conn::Caps" [label="reads"];
+  "agent::acp::Shared" -> "agent::conn::Caps" [label="uses"];
   "agent::acp::Shared" -> "agent::settings::fn" [label="uses"];
   "agent::acp::Shared" -> "agent::settings::Setting" [label="has"];
   "agent::acp::Shared" -> "agent::settings::Setting" [label="uses"];
@@ -4290,15 +4298,8 @@ digraph app {
   "agent::acp::Shared" -> "core::shared::agent::Command" [label="uses"];
   "agent::acp::fn" -> "agent::acp::Shared" [label="reads"];
   "agent::acp::fn" -> "agent::acp::Shared" [label="uses"];
-  "agent::acp::fn" -> "agent::fork::Fork" [label="uses"];
-  "agent::acp::fn" -> "agent::fork::Can" [label="uses"];
-  "agent::acp::fn" -> "agent::fork::fn" [label="uses"];
-  "agent::acp::fn" -> "agent::fn" [label="uses"];
   "agent::acp::fn" -> "agent::questions::fn" [label="uses"];
-  "agent::acp::fn" -> "agent::sessions::fn" [label="uses"];
-  "agent::acp::fn" -> "agent::settings::fn" [label="uses"];
   "agent::acp::fn" -> "agent::tool_events::fn" [label="uses"];
-  "agent::acp::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "agent::acp::fn" -> "core::shared::agent::DiffView" [label="uses"];
   "agent::acp::fn" -> "core::shared::agent::Choice" [label="uses"];
   "agent::acp::fn" -> "core::shared::agent::Event" [label="uses"];
@@ -4318,6 +4319,18 @@ digraph app {
   "agent::api::fn" -> "core::shared::agent::api::Api" [label="reads"];
   "agent::api::fn" -> "core::shared::agent::api::Api" [label="uses"];
   "agent::api::fn" -> "core::shared::profile::Kind" [label="uses"];
+  "agent::conn::Conn" -> "agent::acp::Shared" [label="has"];
+  "agent::conn::Conn" -> "agent::acp::Shared" [label="reads"];
+  "agent::conn::Conn" -> "agent::acp::Shared" [label="uses"];
+  "agent::conn::Conn" -> "agent::conn::Caps" [label="has"];
+  "agent::conn::Conn" -> "agent::conn::Caps" [label="reads"];
+  "agent::conn::Conn" -> "agent::conn::fn" [label="uses"];
+  "agent::conn::Conn" -> "agent::fork::Fork" [label="uses"];
+  "agent::conn::Conn" -> "agent::fork::Can" [label="uses"];
+  "agent::conn::Conn" -> "agent::fork::fn" [label="uses"];
+  "agent::conn::Conn" -> "agent::sessions::fn" [label="uses"];
+  "agent::conn::fn" -> "agent::acp::Shared" [label="uses"];
+  "agent::conn::fn" -> "agent::conn::Caps" [label="uses"];
   "agent::fork::fn" -> "agent::acp::Shared" [label="reads"];
   "agent::fork::fn" -> "agent::acp::Shared" [label="uses"];
   "agent::fork::fn" -> "agent::fork::Fork" [label="reads"];
@@ -4328,11 +4341,19 @@ digraph app {
   "agent::fork::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "agent::fork::fn" -> "core::shared::agent::Event" [label="uses"];
   "agent::fork::fn" -> "mcp::fn" [label="uses"];
+  "agent::fn" -> "agent::acp::Shared" [label="reads"];
   "agent::fn" -> "agent::acp::Shared" [label="uses"];
   "agent::fn" -> "agent::acp::fn" [label="uses"];
+  "agent::fn" -> "agent::conn::Caps" [label="reads"];
+  "agent::fn" -> "agent::conn::Conn" [label="reads"];
+  "agent::fn" -> "agent::conn::Conn" [label="uses"];
+  "agent::fn" -> "agent::fork::Fork" [label="uses"];
+  "agent::fn" -> "agent::fork::fn" [label="uses"];
   "agent::fn" -> "agent::AgentHandle" [label="uses"];
+  "agent::fn" -> "agent::settings::fn" [label="uses"];
   "agent::fn" -> "core::shared::agent::attach::Attachment" [label="uses"];
   "agent::fn" -> "core::shared::agent::attach::fn" [label="uses"];
+  "agent::fn" -> "core::shared::agent::Cmd" [label="uses"];
   "agent::fn" -> "core::shared::agent::Event" [label="uses"];
   "agent::fn" -> "text::clipboard::fn" [label="uses"];
   "agent::AgentHandle" -> "core::shared::agent::Cmd" [label="has"];
@@ -11369,6 +11390,7 @@ digraph app {
   "lsp::conn::Conn" -> "lsp::queue::Queue" [label="reads"];
   "lsp::conn::Conn" -> "lsp::queue::Queue" [label="uses"];
   "lsp::conn::Conn" -> "lsp::symbols::fn" [label="uses"];
+  "lsp::conn::Conn" -> "lsp::symbols::Raw" [label="uses"];
   "lsp::conn::Conn" -> "lsp::tokens::Legend" [label="has"];
   "lsp::conn::Conn" -> "lsp::tokens::Legend" [label="uses"];
   "lsp::conn::Conn" -> "lsp::tokens::fn" [label="uses"];
@@ -12825,14 +12847,12 @@ digraph app {
   "session::pty::fn" -> "mcp::fn" [label="uses"];
   "session::pty::fn" -> "setup::exe::fn" [label="uses"];
   "session::pty::fn" -> "text::hooks::fn" [label="uses"];
-  "session::pty::Replies" -> "session::output::Recorder" [label="has"];
   "session::pty::Cli" -> "core::shared::session::Command" [label="uses"];
   "session::pty::Cli" -> "session::messages::Inbox" [label="uses"];
   "session::pty::Cli" -> "session::Resume" [label="reads"];
   "session::pty::Cli" -> "session::Resume" [label="uses"];
   "session::pty::Cli" -> "session::output::Recorder" [label="uses"];
   "session::pty::Cli" -> "session::pty::fn" [label="uses"];
-  "session::pty::Cli" -> "session::pty::Replies" [label="uses"];
   "session::pty::Cli" -> "session::pty_io::fn" [label="uses"];
   "session::pty::Cli" -> "session::pty_io::Threads" [label="has"];
   "session::pty::Cli" -> "session::pty_io::Threads" [label="reads"];
@@ -12840,6 +12860,7 @@ digraph app {
   "session::pty::Cli" -> "session::screen::Shared" [label="reads"];
   "session::pty::Cli" -> "session::screen::Shared" [label="uses"];
   "session::pty::Cli" -> "session::screen::fn" [label="uses"];
+  "session::pty::Cli" -> "session::screen::Replies" [label="uses"];
   "session::pty::Cli" -> "session::shells::fn" [label="uses"];
   "session::pty::Cli" -> "session::stops::Stopped" [label="uses"];
   "session::pty::Cli" -> "session::teller::fn" [label="uses"];
@@ -12852,8 +12873,9 @@ digraph app {
   "session::pty_io::fn" -> "session::teller::Tell" [label="uses"];
   "session::pty_io::fn" -> "session::teller::Teller" [label="uses"];
   "session::pty_io::fn" -> "session::watch::Change" [label="uses"];
-  "session::screen::Shared" -> "session::pty::Replies" [label="has"];
-  "session::screen::Shared" -> "session::pty::Replies" [label="uses"];
+  "session::screen::Shared" -> "session::screen::Replies" [label="has"];
+  "session::screen::Shared" -> "session::screen::Replies" [label="uses"];
+  "session::screen::Replies" -> "session::output::Recorder" [label="has"];
   "session::stops::Stopped" -> "session::teller::fn" [label="uses"];
   "session::teller::fn" -> "core::shared::session::State" [label="uses"];
   "session::teller::Tell" -> "session::watch::Change" [label="has"];

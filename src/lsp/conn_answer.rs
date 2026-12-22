@@ -5,7 +5,7 @@
 use super::{Conn, Pending, Texts, Want};
 use crate::lsp::answers::{files, hover_text, places};
 use crate::core::shared::lsp::client::{Answer, Event};
-use crate::lsp::symbols::{self, first_item, occurrences, raws};
+use crate::lsp::symbols::{self, Raw, first_item, occurrences, raws};
 use crate::lsp::tokens::{comment_lines, decode};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -40,9 +40,16 @@ impl Conn {
         let needed = needed.into_iter().filter(|p| text.as_ref().is_none_or(|(own, _)| own != p)).collect();
         let mut texts = self.texts(needed).await;
         texts.extend(text);
+        let answer = self.answer(want, result, raws, &texts);
+        self.emit(Event::Answer { ticket, answer });
+    }
+
+    /// The answer of `want` from `result` and the symbols `raws`, with the chars of its columns
+    /// from `texts`.
+    fn answer(&self, want: Want, result: &Value, raws: Vec<Raw>, texts: &Texts) -> Answer {
         let lines: HashMap<&Path, Vec<&str>> = texts.iter().map(|(p, t)| (p.as_path(), t.lines().collect())).collect();
         let line = |path: &Path, k: usize| lines.get(path).and_then(|l| l.get(k)).map(|l| l.to_string());
-        let answer = match want {
+        match want {
             Want::Places => Answer::Places(places(result, self.encoding, &line)),
             Want::Hover => Answer::Hover(hover_text(result)),
             Want::Tokens(path) => {
@@ -52,8 +59,7 @@ impl Conn {
             }
             Want::Occurrences(path) => Answer::Occurrences(occurrences(result, self.encoding, &|k| line(&path, k))),
             Want::Calls { .. } | Want::Symbols | Want::Prepare { .. } => Answer::Symbols(symbols::symbols(raws, self.encoding, &line)),
-        };
-        self.emit(Event::Answer { ticket, answer });
+        }
     }
 
     /// The item of the function at the place of a request of calls came: its calls are asked with

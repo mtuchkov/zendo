@@ -1,7 +1,7 @@
 //! The screen of a terminal, shared by the thread that reads its program, the loop and the looks.
 use std::sync::{Mutex, MutexGuard, atomic};
 
-use super::pty::Replies;
+use super::output::Recorder;
 use std::thread;
 use std::sync::atomic::AtomicUsize;
 
@@ -54,6 +54,25 @@ pub(super) fn printed(screen: &mut vt100::Screen) -> String {
     screen.set_scrollback(kept);
     let text: String = rows.into_iter().map(|(row, wrapped)| if wrapped { row } else { format!("{}\n", row.trim_end()) }).collect();
     text.trim_end().to_string()
+}
+
+/// Answers to the queries of the program: the cursor position and the device attributes; and the
+/// result of the last command of a shell (TERM-23).
+#[derive(Default)]
+pub struct Replies(pub(super) Vec<u8>, pub(super) Recorder);
+
+impl vt100::Callbacks for Replies {
+    fn unhandled_csi(&mut self, screen: &mut vt100::Screen, i1: Option<u8>, _i2: Option<u8>, params: &[&[u16]], c: char) {
+        match (i1, c, params.first().and_then(|p| p.first())) {
+            (None, 'n', Some(6)) => {
+                let (row, col) = screen.cursor_position();
+                self.0.extend(format!("\x1b[{};{}R", row + 1, col + 1).bytes());
+            }
+            (None, 'n', Some(5)) => self.0.extend(b"\x1b[0n"),
+            (None, 'c', None | Some(0)) => self.0.extend(b"\x1b[?62;22c"),
+            _ => {}
+        }
+    }
 }
 
 #[cfg(test)]
