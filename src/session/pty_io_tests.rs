@@ -10,10 +10,27 @@ use std::num::NonZeroU16;
 #[test]
 fn the_time_of_the_output_is_set_while_the_screen_is_locked() {
     let (rows, cols) = (NonZeroU16::new(4).unwrap(), NonZeroU16::new(20).unwrap());
-    let screen = Shared { parser: Mutex::new(vt100::Parser::new_with_callbacks(rows, cols, 0, Replies::default())), waiting: Default::default() };
+    let screen = Shared {
+        parser: Mutex::new(vt100::Parser::new_with_callbacks(
+            rows,
+            cols,
+            0,
+            Replies::default(),
+        )),
+        waiting: Default::default(),
+    };
     let mut locked = None;
-    let replies = shown(b"line-200\r\n$ ", &screen, || locked = Some(screen.parser.try_lock().is_err()));
-    assert_eq!(locked, Some(true), "the time of the output is set while the screen is locked");
+    let replies = shown(b"line-200\r\n$ ", &screen, || {
+        locked = Some(screen.parser.try_lock().is_err())
+    });
+    assert_eq!(
+        locked,
+        Some(true),
+        "the time of the output is set while the screen is locked"
+    );
     assert!(replies.is_empty(), "the output asks nothing");
-    assert!(screen.lock().screen().contents().contains("line-200"), "the output is on the screen");
+    assert!(
+        screen.lock().screen().contents().contains("line-200"),
+        "the output is on the screen"
+    );
 }

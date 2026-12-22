@@ -1,8 +1,14 @@
 //! The ACP connection: one background task that talks to the agent process.
-use super::{AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate, BTreeMap, Choice, Client, Command, ContentBlock, DiffView, Event, FromStr, HashMap, Mutex, Ordering, PathBuf, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate, ToolCallContent, ToolKind, UnboundedSender, Write};
-use agent_client_protocol::{Responder, V1};
+use super::{
+    AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate,
+    BTreeMap, Choice, Client, Command, ContentBlock, DiffView, Event, FromStr, HashMap, Mutex,
+    Ordering, PathBuf, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification,
+    SessionUpdate, ToolCallContent, ToolKind, UnboundedSender, Write,
+};
 use agent_client_protocol::v1::ConnectionTo;
 use agent_client_protocol::v1::schema::{CreateElicitationRequest, PermissionOptionId};
+use agent_client_protocol::{Responder, V1};
 use std::collections::HashSet;
 use std::fs::OpenOptions;
 
@@ -57,11 +63,17 @@ pub(super) async fn run(
 ) -> Result<(), agent_client_protocol::Error> {
     let mut agent = AcpAgent::new(AcpAgent::from_str(&command)?.into_config().envs(env));
     if let Some(path) = log {
-        let file = Arc::new(Mutex::new(OpenOptions::new().create(true).append(true).open(path).ok()));
+        let file = Arc::new(Mutex::new(
+            OpenOptions::new().create(true).append(true).open(path).ok(),
+        ));
         agent = agent.with_debug(move |line, dir| {
             if let Some(f) = file.lock().unwrap().as_mut() {
                 // The local time of each line dates a stuck turn.
-                let _ = writeln!(f, "{} {dir:?} {line}", chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f"));
+                let _ = writeln!(
+                    f,
+                    "{} {dir:?} {line}",
+                    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f")
+                );
             }
         });
     }
@@ -79,7 +91,9 @@ pub(super) async fn run(
             agent_client_protocol::on_receive_notification!(),
         )
         .on_receive_request(
-            async move |req: RequestPermissionRequest, responder, _cx| on_permission(&on_ask, req, responder),
+            async move |req: RequestPermissionRequest, responder, _cx| {
+                on_permission(&on_ask, req, responder)
+            },
             agent_client_protocol::on_receive_request!(),
         )
         .on_receive_request(
@@ -95,13 +109,19 @@ pub(super) async fn run(
 
 /// A permission request of the agent: blocked at once, or an `Event::Permission` whose answer goes
 /// back through `responder`.
-fn on_permission(s: &Shared, req: RequestPermissionRequest, responder: Responder<RequestPermissionResponse, V1>) -> Result<(), agent_client_protocol::Error> {
+fn on_permission(
+    s: &Shared,
+    req: RequestPermissionRequest,
+    responder: Responder<RequestPermissionResponse, V1>,
+) -> Result<(), agent_client_protocol::Error> {
     let key = s.key_of(&req.session_id);
     let f = &req.tool_call.fields;
     let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
     // Policy: zendo never lets the agent run shell commands, nor a read-only fork
     // change anything (ASIDE-2).
-    if matches!(f.kind, Some(ToolKind::Execute)) || s.read_only.lock().unwrap().contains(&*req.session_id.0) {
+    if matches!(f.kind, Some(ToolKind::Execute))
+        || s.read_only.lock().unwrap().contains(&*req.session_id.0)
+    {
         s.emit(Event::Blocked { key, title });
         return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
     }
@@ -109,10 +129,19 @@ fn on_permission(s: &Shared, req: RequestPermissionRequest, responder: Responder
     let (diffs, choices) = (diffs_of(&req), choices_of(&req));
     let request = s.next.fetch_add(1, Ordering::Relaxed);
     let answer: Answer = Box::new(move |option: Option<String>| {
-        let _ = responder.respond(RequestPermissionResponse::new(outcome(option.map(Into::into))));
+        let _ = responder.respond(RequestPermissionResponse::new(outcome(
+            option.map(Into::into),
+        )));
     });
     s.answers.lock().unwrap().insert(request, answer);
-    s.emit(Event::Permission { key, request, title, kind, diffs, choices });
+    s.emit(Event::Permission {
+        key,
+        request,
+        title,
+        kind,
+        diffs,
+        choices,
+    });
     Ok(())
 }
 
@@ -132,7 +161,11 @@ fn on_notification(s: &Shared, n: SessionNotification) {
             _ => return,
         };
         if let ContentBlock::Text(t) = block {
-            s.emit(Event::Replay { key, user, text: t.text });
+            s.emit(Event::Replay {
+                key,
+                user,
+                text: t.text,
+            });
         }
         return;
     }
@@ -177,7 +210,17 @@ fn outcome(option: Option<PermissionOptionId>) -> RequestPermissionOutcome {
 
 /// The option that rejects the request, once or always.
 fn reject_option(req: &RequestPermissionRequest) -> Option<PermissionOptionId> {
-    [PermissionOptionKind::RejectOnce, PermissionOptionKind::RejectAlways].iter().find_map(|k| req.options.iter().find(|o| o.kind == *k).map(|o| o.option_id.clone()))
+    [
+        PermissionOptionKind::RejectOnce,
+        PermissionOptionKind::RejectAlways,
+    ]
+    .iter()
+    .find_map(|k| {
+        req.options
+            .iter()
+            .find(|o| o.kind == *k)
+            .map(|o| o.option_id.clone())
+    })
 }
 
 fn diffs_of(req: &RequestPermissionRequest) -> Vec<DiffView> {
@@ -186,7 +229,11 @@ fn diffs_of(req: &RequestPermissionRequest) -> Vec<DiffView> {
         .iter()
         .flatten()
         .filter_map(|c| match c {
-            ToolCallContent::Diff(d) => Some(DiffView { path: d.path.clone(), old: d.old_text.clone(), new: d.new_text.clone() }),
+            ToolCallContent::Diff(d) => Some(DiffView {
+                path: d.path.clone(),
+                old: d.old_text.clone(),
+                new: d.new_text.clone(),
+            }),
             _ => None,
         })
         .collect()
@@ -198,8 +245,14 @@ fn choices_of(req: &RequestPermissionRequest) -> Vec<Choice> {
         .map(|o| Choice {
             id: o.option_id.0.to_string(),
             name: o.name.clone(),
-            allow: matches!(o.kind, PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways),
-            always: matches!(o.kind, PermissionOptionKind::AllowAlways | PermissionOptionKind::RejectAlways),
+            allow: matches!(
+                o.kind,
+                PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways
+            ),
+            always: matches!(
+                o.kind,
+                PermissionOptionKind::AllowAlways | PermissionOptionKind::RejectAlways
+            ),
         })
         .collect()
 }

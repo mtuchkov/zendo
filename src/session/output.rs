@@ -1,10 +1,10 @@
 //! The result of the last command of a terminal (docs/zendo/terminal/terminal-output.md): the OSC 133 marks
 //! of the shell, and the time from `enter` to a free quiet terminal, which ends a command also when
 //! the marks of the shell are not complete.
-use std::time::{Duration, Instant};
-use std::{mem, str};
 use std::iter::Peekable;
 use std::str::Chars;
+use std::time::{Duration, Instant};
+use std::{mem, str};
 
 use super::echo::echo_len;
 use crate::core::shared::session::output::Output;
@@ -77,7 +77,15 @@ impl Recorder {
     /// text after the B mark.
     pub fn enter(&mut self, line: &str) {
         let typed = plain(&self.command).trim().to_string();
-        self.start(line, if self.marks { typed } else { line.trim().to_string() }, "");
+        self.start(
+            line,
+            if self.marks {
+                typed
+            } else {
+                line.trim().to_string()
+            },
+            "",
+        );
     }
 
     /// zendo puts `command` into the shell as `sent` and presses `enter` (TERM-1).
@@ -120,7 +128,9 @@ impl Recorder {
             return;
         };
         let free_since = *self.free_since.get_or_insert(now);
-        if last_output > entered && now.saturating_duration_since(last_output.max(free_since)) > FREE_QUIET {
+        if last_output > entered
+            && now.saturating_duration_since(last_output.max(free_since)) > FREE_QUIET
+        {
             self.free_since = None;
             self.free();
         }
@@ -133,7 +143,10 @@ impl Recorder {
 
     /// The time of the `enter` of a command that did not end yet.
     pub fn waits_since(&self) -> Option<Instant> {
-        self.entered.as_ref().map(|(_, t)| *t).filter(|_| self.waits())
+        self.entered
+            .as_ref()
+            .map(|(_, t)| *t)
+            .filter(|_| self.waits())
     }
 
     /// The result: the command that runs, or else the last one that ended (TERM-23, TERM-30).
@@ -157,8 +170,16 @@ impl Recorder {
     fn mark(&mut self, body: &[u8]) {
         self.marks = true;
         let mut parts = body.split(|b| *b == b';');
-        let (kind, running) = (parts.next().unwrap_or_default(), self.phase == Phase::Output);
-        let mut code = || parts.next().and_then(|c| str::from_utf8(c).ok()).and_then(|c| c.trim().parse().ok());
+        let (kind, running) = (
+            parts.next().unwrap_or_default(),
+            self.phase == Phase::Output,
+        );
+        let mut code = || {
+            parts
+                .next()
+                .and_then(|c| str::from_utf8(c).ok())
+                .and_then(|c| c.trim().parse().ok())
+        };
         match kind {
             b"A" | b"B" if running => self.finish(None, kind == b"B"),
             b"C" if running && self.c_now => {}
@@ -177,7 +198,11 @@ impl Recorder {
 
     /// A D mark after the free quiet terminal ended the command gives it the exit code (TERM-75).
     fn late_code(&mut self, code: Option<i32>) {
-        if let Some(last) = self.last.as_mut().filter(|_| mem::take(&mut self.late_exit)) {
+        if let Some(last) = self
+            .last
+            .as_mut()
+            .filter(|_| mem::take(&mut self.late_exit))
+        {
             last.exit = Some(code.unwrap_or(0));
         }
     }
@@ -195,7 +220,14 @@ impl Recorder {
     fn output(&self, exit: Option<i32>, end: Option<bool>) -> Output {
         let typed = plain(&self.command).trim().to_string();
         // Without the B mark, the command line at `enter`.
-        let command = if typed.is_empty() { self.entered.as_ref().map(|(l, _)| l.clone()).unwrap_or_default() } else { typed };
+        let command = if typed.is_empty() {
+            self.entered
+                .as_ref()
+                .map(|(l, _)| l.clone())
+                .unwrap_or_default()
+        } else {
+            typed
+        };
         let text = plain(&self.out);
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
         // Without a C mark the output starts at enter, with the echo of the command (TERM-78).
@@ -211,7 +243,13 @@ impl Recorder {
             lines.pop();
         }
         let dropped = lines.len().saturating_sub(KEEP);
-        Output { command, exit, text: lines[dropped..].join("\n"), dropped, done: end.is_some() }
+        Output {
+            command,
+            exit,
+            text: lines[dropped..].join("\n"),
+            dropped,
+            done: end.is_some(),
+        }
     }
 }
 
@@ -228,7 +266,10 @@ fn terminator(body: &[u8]) -> Option<(usize, usize)> {
 
 /// The length of the end of `bytes` that can be the start of a mark.
 fn partial_mark(bytes: &[u8]) -> usize {
-    (1..MARK.len()).rev().find(|n| bytes.len() >= *n && bytes.ends_with(&MARK[..*n])).unwrap_or(0)
+    (1..MARK.len())
+        .rev()
+        .find(|n| bytes.len() >= *n && bytes.ends_with(&MARK[..*n]))
+        .unwrap_or(0)
 }
 
 /// The text of terminal bytes without ANSI codes: `\r` starts the line again, backspace deletes

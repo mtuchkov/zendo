@@ -13,9 +13,9 @@ pub use ask::{Answer, LightAsk, ask};
 use crate::core::shared::agent::api::Api;
 use crate::setup::config::Kind;
 use serde_json::{Value, json};
+use std::env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::env;
 
 /// An image for the question, in base64.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,11 +26,20 @@ pub struct Image {
 
 /// The light model of an agent of `kind` with the name model `model`: the `claude` CLI on the
 /// `PATH` for Claude, none for other agents (NAMES-15, NAMES-16). `which` finds a program.
-pub fn find(kind: Kind, model: Option<String>, which: &dyn Fn(&str) -> Option<PathBuf>) -> Option<Api> {
+pub fn find(
+    kind: Kind,
+    model: Option<String>,
+    which: &dyn Fn(&str) -> Option<PathBuf>,
+) -> Option<Api> {
     if kind != Kind::Claude {
         return None;
     }
-    Some(Api { path: which("claude")?, model: api_model(&model?), effort: None, env: Default::default() })
+    Some(Api {
+        path: which("claude")?,
+        model: api_model(&model?),
+        effort: None,
+        env: Default::default(),
+    })
 }
 
 /// True when `claude auth status` reports a login (NAMES-21).
@@ -41,7 +50,11 @@ pub fn usable(api: &Api) -> bool {
 /// The content blocks of a question: the image first, then the prompt.
 pub fn content(prompt: &str, image: Option<&Image>) -> Value {
     let img = image.map(|i| json!({"type": "image", "source": {"type": "base64", "media_type": i.media, "data": i.data}}));
-    Value::Array(img.into_iter().chain([json!({"type": "text", "text": prompt})]).collect())
+    Value::Array(
+        img.into_iter()
+            .chain([json!({"type": "text", "text": prompt})])
+            .collect(),
+    )
 }
 
 /// The model identifier of the model `name` of `[name_models]` (NAMES-18).
@@ -57,7 +70,12 @@ pub fn api_model(name: &str) -> String {
 
 /// The media type of the image at `path`, from its extension; PNG by default, as a paste writes.
 pub fn media_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_lowercase)
+        .as_deref()
+    {
         Some("jpg" | "jpeg") => "image/jpeg",
         Some("gif") => "image/gif",
         Some("webp") => "image/webp",
@@ -67,7 +85,9 @@ pub fn media_type(path: &Path) -> &'static str {
 
 /// The program `name` on the `PATH`, if there is one.
 pub fn on_path(name: &str) -> Option<PathBuf> {
-    env::split_paths(&env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
+    env::split_paths(&env::var_os("PATH")?)
+        .map(|d| d.join(name))
+        .find(|p| p.is_file())
 }
 
 #[cfg(test)]

@@ -3,8 +3,9 @@
 use super::{Event, Ordering, Shared};
 use crate::core::shared::agent::{Pick, Question};
 use agent_client_protocol::v1::schema::{
-    CreateElicitationRequest, CreateElicitationResponse, ElicitationAcceptAction, ElicitationAction, ElicitationContentValue, ElicitationMode,
-    ElicitationPropertySchema, ElicitationSchema, ElicitationScope, EnumOption, MultiSelectItems,
+    CreateElicitationRequest, CreateElicitationResponse, ElicitationAcceptAction,
+    ElicitationAction, ElicitationContentValue, ElicitationMode, ElicitationPropertySchema,
+    ElicitationSchema, ElicitationScope, EnumOption, MultiSelectItems,
 };
 use std::collections::BTreeMap;
 
@@ -12,7 +13,9 @@ use std::collections::BTreeMap;
 pub(super) type Reply = Box<dyn FnOnce(Option<Vec<Pick>>) + Send>;
 
 fn titled(o: &[EnumOption]) -> Vec<(String, String)> {
-    o.iter().map(|e| (e.value.clone(), e.title.clone())).collect()
+    o.iter()
+        .map(|e| (e.value.clone(), e.title.clone()))
+        .collect()
 }
 
 fn plain(v: &[String]) -> Vec<(String, String)> {
@@ -30,8 +33,17 @@ struct Field {
 fn field(p: &ElicitationPropertySchema) -> Option<Field> {
     match p {
         ElicitationPropertySchema::String(s) => {
-            let choices = s.one_of.as_deref().map(titled).or_else(|| s.enum_values.as_deref().map(plain)).unwrap_or_default();
-            Some(Field { text: s.description.clone().or_else(|| s.title.clone()), choices, many: false })
+            let choices = s
+                .one_of
+                .as_deref()
+                .map(titled)
+                .or_else(|| s.enum_values.as_deref().map(plain))
+                .unwrap_or_default();
+            Some(Field {
+                text: s.description.clone().or_else(|| s.title.clone()),
+                choices,
+                many: false,
+            })
         }
         ElicitationPropertySchema::Array(a) => {
             let choices = match &a.items {
@@ -39,7 +51,11 @@ fn field(p: &ElicitationPropertySchema) -> Option<Field> {
                 MultiSelectItems::String(s) => plain(&s.values),
                 _ => Vec::new(),
             };
-            Some(Field { text: a.description.clone().or_else(|| a.title.clone()), choices, many: true })
+            Some(Field {
+                text: a.description.clone().or_else(|| a.title.clone()),
+                choices,
+                many: true,
+            })
         }
         _ => None,
     }
@@ -50,12 +66,30 @@ fn field(p: &ElicitationPropertySchema) -> Option<Field> {
 pub(super) fn questions_of(message: &str, schema: &ElicitationSchema) -> Vec<Question> {
     let mut out: Vec<Question> = Vec::new();
     for (name, p) in &schema.properties {
-        let Some(Field { text, choices, many }) = field(p) else { continue };
-        if let Some(q) = out.last_mut().filter(|q| choices.is_empty() && !q.choices.is_empty() && q.other.is_none() && name.starts_with(&q.field)) {
+        let Some(Field {
+            text,
+            choices,
+            many,
+        }) = field(p)
+        else {
+            continue;
+        };
+        if let Some(q) = out.last_mut().filter(|q| {
+            choices.is_empty()
+                && !q.choices.is_empty()
+                && q.other.is_none()
+                && name.starts_with(&q.field)
+        }) {
             q.other = Some(name.clone());
             continue;
         }
-        out.push(Question { field: name.clone(), text: text.unwrap_or_default(), choices, many, other: None });
+        out.push(Question {
+            field: name.clone(),
+            text: text.unwrap_or_default(),
+            choices,
+            many,
+            other: None,
+        });
     }
     if let [q] = out.as_mut_slice() {
         q.text = message.to_string();
@@ -64,16 +98,27 @@ pub(super) fn questions_of(message: &str, schema: &ElicitationSchema) -> Vec<Que
 }
 
 /// The content of the form for the picks of the user.
-pub(super) fn content(qs: &[Question], picks: &[Pick]) -> BTreeMap<String, ElicitationContentValue> {
+pub(super) fn content(
+    qs: &[Question],
+    picks: &[Pick],
+) -> BTreeMap<String, ElicitationContentValue> {
     let mut m = BTreeMap::new();
     for (q, p) in qs.iter().zip(picks) {
         match (q.many, p.values.first()) {
-            (true, Some(_)) => drop(m.insert(q.field.clone(), ElicitationContentValue::StringArray(p.values.clone()))),
-            (false, Some(v)) => drop(m.insert(q.field.clone(), ElicitationContentValue::String(v.clone()))),
+            (true, Some(_)) => drop(m.insert(
+                q.field.clone(),
+                ElicitationContentValue::StringArray(p.values.clone()),
+            )),
+            (false, Some(v)) => {
+                drop(m.insert(q.field.clone(), ElicitationContentValue::String(v.clone())))
+            }
             _ => {}
         }
         if !p.own.is_empty() {
-            m.insert(q.other.clone().unwrap_or_else(|| q.field.clone()), ElicitationContentValue::String(p.own.clone()));
+            m.insert(
+                q.other.clone().unwrap_or_else(|| q.field.clone()),
+                ElicitationContentValue::String(p.own.clone()),
+            );
         }
     }
     m
@@ -81,9 +126,17 @@ pub(super) fn content(qs: &[Question], picks: &[Pick]) -> BTreeMap<String, Elici
 
 /// A form of the agent: zendo shows its questions in the chat and keeps the reply for the answer
 /// of the user. A form that zendo cannot ask is declined.
-pub(super) fn ask(s: &Shared, req: CreateElicitationRequest, respond: impl FnOnce(CreateElicitationResponse) + Send + 'static) {
-    let ElicitationMode::Form(f) = &req.mode else { return respond(CreateElicitationResponse::new(ElicitationAction::Decline)) };
-    let ElicitationScope::Session(scope) = &f.scope else { return respond(CreateElicitationResponse::new(ElicitationAction::Decline)) };
+pub(super) fn ask(
+    s: &Shared,
+    req: CreateElicitationRequest,
+    respond: impl FnOnce(CreateElicitationResponse) + Send + 'static,
+) {
+    let ElicitationMode::Form(f) = &req.mode else {
+        return respond(CreateElicitationResponse::new(ElicitationAction::Decline));
+    };
+    let ElicitationScope::Session(scope) = &f.scope else {
+        return respond(CreateElicitationResponse::new(ElicitationAction::Decline));
+    };
     let questions = questions_of(&req.message, &f.requested_schema);
     if questions.is_empty() {
         return respond(CreateElicitationResponse::new(ElicitationAction::Decline));
@@ -93,13 +146,19 @@ pub(super) fn ask(s: &Shared, req: CreateElicitationRequest, respond: impl FnOnc
     let qs = questions.clone();
     let reply: Reply = Box::new(move |picks| {
         let action = match picks {
-            Some(p) => ElicitationAction::Accept(ElicitationAcceptAction::new().content(content(&qs, &p))),
+            Some(p) => {
+                ElicitationAction::Accept(ElicitationAcceptAction::new().content(content(&qs, &p)))
+            }
             None => ElicitationAction::Cancel,
         };
         respond(CreateElicitationResponse::new(action));
     });
     s.replies.lock().unwrap().insert(request, reply);
-    s.emit(Event::Question { key, request, questions });
+    s.emit(Event::Question {
+        key,
+        request,
+        questions,
+    });
 }
 
 #[cfg(test)]

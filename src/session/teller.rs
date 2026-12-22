@@ -6,21 +6,21 @@ use super::messages::{Inbox, Stamp};
 use super::screen::Shared;
 use super::watch::{Change, Look, Watch};
 use crate::core::shared::session::{Message, State, output::Output};
+use rustix::termios::tcgetpgrp;
 use std::fs;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
-use std::time::{Duration, Instant};
-use rustix::termios::tcgetpgrp;
-use tokio::sync::Notify;
-#[cfg(test)]
-use std::sync::mpsc;
-#[cfg(test)]
-use std::sync::atomic::AtomicUsize;
 #[cfg(test)]
 use std::sync::Mutex;
+#[cfg(test)]
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(test)]
+use std::sync::mpsc;
+use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 
 /// The id of a terminal: a change goes to the terminal of its id, not to a later one in its slot.
 pub type Id = u64;
@@ -51,14 +51,20 @@ impl Tell {
         if changes.is_empty() {
             return;
         }
-        changes.into_iter().for_each(|change| drop(self.to.send((self.id, change))));
+        changes
+            .into_iter()
+            .for_each(|change| drop(self.to.send((self.id, change))));
         self.wake.notify_one();
     }
 
     /// A terminal of a test whose changes go nowhere.
     #[cfg(test)]
     pub fn nowhere() -> Tell {
-        Tell { id: 0, to: mpsc::channel().0, wake: Arc::default() }
+        Tell {
+            id: 0,
+            to: mpsc::channel().0,
+            wake: Arc::default(),
+        }
     }
 }
 
@@ -66,13 +72,17 @@ impl Tell {
 /// its terminal: a group that is not the shell runs a command (TERM-18). None when the group or the
 /// pid is not known: the look tells nothing.
 pub fn runs_a_command(group: Option<i32>, pid: Option<u32>) -> Option<bool> {
-    group.zip(pid).map(|(group, pid)| i64::from(group) != i64::from(pid))
+    group
+        .zip(pid)
+        .map(|(group, pid)| i64::from(group) != i64::from(pid))
 }
 
 /// The foreground process group of the terminal whose file is `file`. None when the file is no
 /// terminal, or when the terminal has no foreground group.
 pub fn foreground(file: BorrowedFd<'_>) -> Option<i32> {
-    tcgetpgrp(file).ok().map(|group| group.as_raw_nonzero().get())
+    tcgetpgrp(file)
+        .ok()
+        .map(|group| group.as_raw_nonzero().get())
 }
 
 /// The files of the hooks of a session: the word of its state, and its messages for Claude Code.
@@ -105,9 +115,30 @@ pub struct Teller {
 }
 
 impl Teller {
-    pub fn new((shell, started): (bool, Instant), tell: Tell, hooks: Option<Hooks>, pid: Option<u32>, wants: Arc<AtomicBool>) -> Teller {
+    pub fn new(
+        (shell, started): (bool, Instant),
+        tell: Tell,
+        hooks: Option<Hooks>,
+        pid: Option<u32>,
+        wants: Arc<AtomicBool>,
+    ) -> Teller {
         let hooks = hooks.map(|hooks| (Stamp::default(), hooks));
-        Teller { watch: Watch::new(shell, started), tell, shell, hooks, pid, wants, looked: None, looks: 0, printed: started, result: (None, None), #[cfg(test)] done: Arc::default(), #[cfg(test)] gate: Arc::default() }
+        Teller {
+            watch: Watch::new(shell, started),
+            tell,
+            shell,
+            hooks,
+            pid,
+            wants,
+            looked: None,
+            looks: 0,
+            printed: started,
+            result: (None, None),
+            #[cfg(test)]
+            done: Arc::default(),
+            #[cfg(test)]
+            gate: Arc::default(),
+        }
     }
 
     /// The count of the looks that ended, with their changes sent.
@@ -139,7 +170,10 @@ impl Teller {
         let gate = self.gate();
         #[cfg(test)]
         let _held = gate.lock().unwrap();
-        if self.looked.is_some_and(|at| now.saturating_duration_since(at) < LOOK) {
+        if self
+            .looked
+            .is_some_and(|at| now.saturating_duration_since(at) < LOOK)
+        {
             return;
         }
         self.looked = Some(now);
@@ -147,7 +181,13 @@ impl Teller {
         let (hook, messages) = self.hooks();
         let busy = self.busy(file);
         let result = self.result(screen, busy, now);
-        let mut changes = self.watch.look(Look { now, hook, busy, result, wants_ready: self.wants.load(Ordering::SeqCst) });
+        let mut changes = self.watch.look(Look {
+            now,
+            hook,
+            busy,
+            result,
+            wants_ready: self.wants.load(Ordering::SeqCst),
+        });
         if !messages.is_empty() {
             changes.push(Change::Messages(messages));
         }
@@ -158,7 +198,9 @@ impl Teller {
 
     /// The word of the hook when its file changed, and the new messages.
     fn hooks(&mut self) -> (Option<State>, Vec<Message>) {
-        let Some((stamp, hooks)) = self.hooks.as_mut() else { return (None, Vec::new()) };
+        let Some((stamp, hooks)) = self.hooks.as_mut() else {
+            return (None, Vec::new());
+        };
         let read = stamp.changed(&hooks.state) || self.looks.is_multiple_of(READ_ANYWAY);
         let messages = hooks.inbox.as_mut().map(Inbox::take).unwrap_or_default();
         (read.then(|| hook_state(&hooks.state)).flatten(), messages)
@@ -176,7 +218,12 @@ impl Teller {
     /// ends its command first (TERM-27). The look takes the screen with the lock that the reader
     /// gives way to, so that a flood does not hold back the change *busy* (ASYNC-1, TERM-18).
     fn result(&mut self, screen: &Shared, busy: bool, now: Instant) -> Option<Output> {
-        if !self.shell || self.result.0.is_some_and(|at| now.saturating_duration_since(at) < RESULT_LOOK) {
+        if !self.shell
+            || self
+                .result
+                .0
+                .is_some_and(|at| now.saturating_duration_since(at) < RESULT_LOOK)
+        {
             return self.result.1.clone();
         }
         let mut parser = screen.lock();
