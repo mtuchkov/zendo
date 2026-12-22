@@ -111,9 +111,22 @@ impl Nav {
     /// Navigation takes a message while the user is `here`, which the parent gives beside it.
     pub fn update(&mut self, msg: Msg, here: &Spot) -> Out {
         match msg {
-            Msg::Ask(kind, name) => self.waits = Some(Asked { kind, at: here.clone(), name }),
+            Msg::Ask(kind, name) => {
+                self.waits = Some(Asked {
+                    kind,
+                    at: here.clone(),
+                    name,
+                })
+            }
             Msg::Cancel => return Out::Cancelled(self.waits.take().is_some()),
-            Msg::Answer => return Out::Counts(self.waits.take().filter(|a| a.at == *here).map(|a| (a.kind, a.name))),
+            Msg::Answer => {
+                return Out::Counts(
+                    self.waits
+                        .take()
+                        .filter(|a| a.at == *here)
+                        .map(|a| (a.kind, a.name)),
+                );
+            }
             Msg::Follow => return self.follow(here),
             Msg::Landed(landed) => self.landed = landed,
             Msg::Text(Some((path, version))) => self.text(&path, version),
@@ -133,7 +146,10 @@ impl Nav {
     /// version of its text: the marks of the occurrences show only in the text that they came for
     /// (NAV-31).
     pub fn view(&self, text: Option<(&Path, u64)>) -> View<'_> {
-        View { hover: self.hover.shown(), marks: self.occ.marks(text) }
+        View {
+            hover: self.hover.shown(),
+            marks: self.occ.marks(text),
+        }
     }
 
     /// The kind of the request that waits.
@@ -154,7 +170,9 @@ impl Nav {
     /// The file where a call opened shows the text `version`: the first one counts, another one
     /// ends the place.
     fn text(&mut self, path: &Path, version: u64) {
-        let Some(landed) = self.landed.as_mut().filter(|l| l.path == path) else { return };
+        let Some(landed) = self.landed.as_mut().filter(|l| l.path == path) else {
+            return;
+        };
         match landed.version {
             None => landed.version = Some(version),
             Some(v) if v != version => self.landed = None,

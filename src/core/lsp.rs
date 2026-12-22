@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::core::shared::Latest;
-use crate::core::shared::lsp::{Language, Options};
 use crate::core::shared::lsp::client::{self, Answer, Kind};
+use crate::core::shared::lsp::{Language, Options};
 
 /// A server of another checkout with no request for this long stops (LSP-15, Design).
 pub const IDLE: Duration = Duration::from_secs(10 * 60);
@@ -44,7 +44,10 @@ pub const SETTLE: Duration = Duration::from_secs(3);
 
 /// The client waits this long for the answer to `initialize`, and for the end of a server that
 /// stops (Design).
-pub const LIMITS: client::Limits = client::Limits { initialize: Duration::from_secs(60), stop: Duration::from_secs(2) };
+pub const LIMITS: client::Limits = client::Limits {
+    initialize: Duration::from_secs(60),
+    stop: Duration::from_secs(2),
+};
 
 /// The server of a language in a checkout.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -109,7 +112,13 @@ pub enum Want {
 }
 
 impl Want {
-    pub const ALL: [Want; 5] = [Want::Places, Want::Hover, Want::Occurrences, Want::Symbols, Want::Tokens];
+    pub const ALL: [Want; 5] = [
+        Want::Places,
+        Want::Hover,
+        Want::Occurrences,
+        Want::Symbols,
+        Want::Tokens,
+    ];
 
     pub fn of(kind: Kind) -> Want {
         match kind {
@@ -194,7 +203,10 @@ impl Server {
     /// last progress, or `MOST_WAIT` since it went: the server does not answer then (LSP-16).
     /// None while no request waits.
     fn silent_at(&self) -> Option<Instant> {
-        self.asks.values().map(|asked| ((*asked).max(self.heard) + NO_ANSWER).min(*asked + MOST_WAIT)).min()
+        self.asks
+            .values()
+            .map(|asked| ((*asked).max(self.heard) + NO_ANSWER).min(*asked + MOST_WAIT))
+            .min()
     }
 }
 
@@ -228,17 +240,40 @@ pub struct Lsp {
 impl Lsp {
     /// The servers of the languages `langs` of `[lsp]`.
     pub fn of(langs: Vec<Language>) -> Self {
-        Lsp { langs, ..Default::default() }
+        Lsp {
+            langs,
+            ..Default::default()
+        }
     }
 
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         let mut out = Vec::new();
         match msg {
             Msg::Follow(seen) => self.follow(seen, &mut out),
-            Msg::News(News::Found { checkout, looked }, _) => drop(self.looked.insert(checkout, Some(looked.on()))),
+            Msg::News(News::Found { checkout, looked }, _) => {
+                drop(self.looked.insert(checkout, Some(looked.on())))
+            }
             Msg::News(News::Event(run, event), at) => self.event(run, event, at, &mut out),
             Msg::News(News::Memory(bytes), _) => self.memory = bytes,
-            Msg::Ask { kind, path, line, column, at } => self.ask(Want::of(kind), path, at, |ticket, path| client::Cmd::Ask { ticket, kind, path, line, column }, &mut out),
+            Msg::Ask {
+                kind,
+                path,
+                line,
+                column,
+                at,
+            } => self.ask(
+                Want::of(kind),
+                path,
+                at,
+                |ticket, path| client::Cmd::Ask {
+                    ticket,
+                    kind,
+                    path,
+                    line,
+                    column,
+                },
+                &mut out,
+            ),
             Msg::Other { path, other, at } => self.other(path, other, at, &mut out),
             Msg::Cancel(want) => self.cancel_ask(want, &mut out),
         }
@@ -252,10 +287,26 @@ impl Lsp {
 
     /// The servers that run: the subscriptions of the core.
     pub fn running(&self) -> Vec<Wanted> {
-        let command = |name: &str| self.lang(name).map(|l| l.command.clone()).unwrap_or_default();
+        let command = |name: &str| {
+            self.lang(name)
+                .map(|l| l.command.clone())
+                .unwrap_or_default()
+        };
         let options = |name: &str| self.lang(name).and_then(|l| l.options.clone());
-        let runs = self.servers.iter().filter(|(_, s)| !matches!(s.state, State::Failed { .. }));
-        runs.map(|(key, s)| Wanted { run: Run { key: key.clone(), start: s.start }, command: command(&key.language), options: options(&key.language), limits: LIMITS }).collect()
+        let runs = self
+            .servers
+            .iter()
+            .filter(|(_, s)| !matches!(s.state, State::Failed { .. }));
+        runs.map(|(key, s)| Wanted {
+            run: Run {
+                key: key.clone(),
+                start: s.start,
+            },
+            command: command(&key.language),
+            options: options(&key.language),
+            limits: LIMITS,
+        })
+        .collect()
     }
 
     /// A request of the kind `want` waits for its answer.

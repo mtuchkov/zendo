@@ -33,7 +33,12 @@ pub enum Msg {
     Came,
     /// The key `key` reached the sequences in `pane`; `served`: the layer `code` stands over the
     /// pane; `takes`: it takes the key there.
-    Key { pane: Pane, served: bool, takes: bool, key: KeyEvent },
+    Key {
+        pane: Pane,
+        served: bool,
+        takes: bool,
+        key: KeyEvent,
+    },
     /// Input that is no key, as the mouse: the sequence that waits drops.
     Drop,
 }
@@ -63,7 +68,12 @@ impl KeySeq {
         match msg {
             Msg::Came => self.came = self.waiting.take(),
             Msg::Drop => (self.waiting, self.came) = (None, None),
-            Msg::Key { pane, served, takes, key } => {
+            Msg::Key {
+                pane,
+                served,
+                takes,
+                key,
+            } => {
                 let mut waiting = self.came.take();
                 let seq = step(keys, &mut waiting, pane, served, takes, &key);
                 self.waiting = waiting;
@@ -76,10 +86,16 @@ impl KeySeq {
     /// The first key of the sequence that waits in `pane`, and the keys that can follow it with
     /// their actions, the keys of `code` first where `served`: the layer `code` stands over the
     /// pane. The status bar shows them (NAV-19).
-    pub fn follows(&self, keys: &Keymap, pane: Pane, served: bool) -> Option<(Key, Vec<(Key, &'static str)>)> {
+    pub fn follows(
+        &self,
+        keys: &Keymap,
+        pane: Pane,
+        served: bool,
+    ) -> Option<(Key, Vec<(Key, &'static str)>)> {
         let w = self.waiting.filter(|w| w.pane == pane)?;
         let mut all: Vec<(Key, &'static str)> = Vec::new();
-        for (then, name) in layers(w.code && served, w.pane).flat_map(|p| keys.follows(p, w.first)) {
+        for (then, name) in layers(w.code && served, w.pane).flat_map(|p| keys.follows(p, w.first))
+        {
             if !all.iter().any(|(k, _)| *k == then) {
                 all.push((then, name));
             }
@@ -94,10 +110,23 @@ impl KeySeq {
 /// second key where it took the first key and the document is still served: the document can be
 /// another one than at the first key, and in write mode the second key may be one that types
 /// (NAV-18, NAV-19, NAV-27).
-fn step(keys: &Keymap, waiting: &mut Option<Waiting>, pane: Pane, served: bool, takes: bool, k: &KeyEvent) -> Seq {
+fn step(
+    keys: &Keymap,
+    waiting: &mut Option<Waiting>,
+    pane: Pane,
+    served: bool,
+    takes: bool,
+    k: &KeyEvent,
+) -> Seq {
     if let Some(w) = waiting.take().filter(|w| w.pane == pane) {
         let then = |p: Pane| keys.then(p, w.first, k).map(|name| Seq::Act(p, name));
-        return if k.code == KeyCode::Esc { Seq::Dropped } else { layers(w.code && served, pane).find_map(then).unwrap_or(Seq::Dropped) };
+        return if k.code == KeyCode::Esc {
+            Seq::Dropped
+        } else {
+            layers(w.code && served, pane)
+                .find_map(then)
+                .unwrap_or(Seq::Dropped)
+        };
     }
     let code = served && takes;
     for p in layers(code, pane) {
@@ -105,7 +134,11 @@ fn step(keys: &Keymap, waiting: &mut Option<Waiting>, pane: Pane, served: bool, 
             return Seq::None;
         }
         if keys.starts(p, k) {
-            *waiting = Some(Waiting { first: Key::from_event(k), pane, code });
+            *waiting = Some(Waiting {
+                first: Key::from_event(k),
+                pane,
+                code,
+            });
             return Seq::Waits;
         }
     }

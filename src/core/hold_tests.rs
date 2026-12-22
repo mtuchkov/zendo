@@ -7,11 +7,32 @@ use super::{Duration, HOLD_AGAIN, Instant, Msg, Out, update};
 fn the_waiting_view_runs_alone() {
     let (mut hold, at) = (None, Instant::now());
     update(&mut hold, Msg::Start { n: 2, at });
-    assert_eq!(update(&mut hold, Msg::Again(at + Duration::from_secs(1))), [Out::Cancel(2)]);
+    assert_eq!(
+        update(&mut hold, Msg::Again(at + Duration::from_secs(1))),
+        [Out::Cancel(2)]
+    );
     assert_eq!(update(&mut hold, Msg::TurnEnded(1)), [], "another session");
-    assert_eq!(update(&mut hold, Msg::TurnEnded(2)), [Out::Start { n: 2, stopped: true }]);
+    assert_eq!(
+        update(&mut hold, Msg::TurnEnded(2)),
+        [Out::Start {
+            n: 2,
+            stopped: true
+        }]
+    );
     assert!(hold.is_none());
     update(&mut hold, Msg::Start { n: 0, at });
     update(&mut hold, Msg::Again(at));
-    assert_eq!(update(&mut hold, Msg::Tick(at + HOLD_AGAIN + Duration::from_secs(1))), [Out::Late(0), Out::Start { n: 0, stopped: true }]);
+    assert_eq!(
+        update(
+            &mut hold,
+            Msg::Tick(at + HOLD_AGAIN + Duration::from_secs(1))
+        ),
+        [
+            Out::Late(0),
+            Out::Start {
+                n: 0,
+                stopped: true
+            }
+        ]
+    );
 }

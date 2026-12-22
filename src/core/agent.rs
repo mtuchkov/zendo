@@ -19,17 +19,19 @@ pub use out::{InputOut, Out};
 pub use start::Start;
 
 use crate::core::app::{BoardLink, ChatView, Hold, Threads, ViewMsg};
-use crate::core::terms_io::Terminals;
-use crate::core::shared::agent;
-use crate::core::{app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript};
-use crate::core::images::ImageNames;
-use crate::core::link::AgentLink;
-use crate::core::chat_input::{ChatPane, ComposerMsg, EditMsg, window};
 use crate::core::chat_input::Msg as ChatMsg;
-use crate::core::shared::At;
+use crate::core::chat_input::{ChatPane, ComposerMsg, EditMsg, window};
+use crate::core::images::ImageNames;
 use crate::core::jobs::Jobs;
+use crate::core::link::AgentLink;
+use crate::core::shared::At;
+use crate::core::shared::agent;
 use crate::core::side_chats::SideChats;
+use crate::core::terms_io::Terminals;
 use crate::core::titles::Titles;
+use crate::core::{
+    app, board_link, hold, images, jobs, link, names, side_chats, terms_io, titles, transcript,
+};
 use std::path::PathBuf;
 
 /// The models of the agent group.
@@ -86,7 +88,10 @@ pub enum Msg {
     Event(agent::Event),
     /// The question of the thread `key` did not go to the agent: the write of a note that it
     /// reads failed, for the reason `why`, which names the note (COMMAND-7).
-    QuestionNotSent { key: String, why: String },
+    QuestionNotSent {
+        key: String,
+        why: String,
+    },
 }
 
 /// The group has one carrier of the message of the chat input, `Msg::Chat` (COMP-5). These three
@@ -112,9 +117,22 @@ impl Msg {
 impl Agent {
     /// The agent group of a run: its terminals and its link are built from `start` (COMP-1).
     pub fn of(start: Start) -> Agent {
-        let Start { name_model, naming_off, root, at, env, shell_env, programs } = start;
+        let Start {
+            name_model,
+            naming_off,
+            root,
+            at,
+            env,
+            shell_env,
+            programs,
+        } = start;
         let cli = Terminals::of_run(at, env, shell_env).with_programs(programs);
-        Agent { link: AgentLink::with_name_model(name_model, naming_off), cli, root, ..Agent::default() }
+        Agent {
+            link: AgentLink::with_name_model(name_model, naming_off),
+            cli,
+            root,
+            ..Agent::default()
+        }
     }
 
     /// The threads, for a unit test that builds a thread with chosen items; not in the program.
@@ -139,11 +157,21 @@ impl Agent {
 
     fn route(&mut self, msg: Msg, at: At, out: &mut Vec<Out>) {
         match msg {
-            Msg::Link(msg) => self.link.update(msg, at.instant).into_iter().for_each(|o| self.link_said(o, at, out)),
-            Msg::Images(msg) => self.images.update(msg).into_iter().for_each(|o| self.image_said(o, at, out)),
+            Msg::Link(msg) => self
+                .link
+                .update(msg, at.instant)
+                .into_iter()
+                .for_each(|o| self.link_said(o, at, out)),
+            Msg::Images(msg) => self
+                .images
+                .update(msg)
+                .into_iter()
+                .for_each(|o| self.image_said(o, at, out)),
             Msg::Transcript(msg) => {
                 view::before_event(&mut self.view, &self.threads, &msg);
-                transcript::update(&mut self.threads, msg, at).into_iter().for_each(|o| lift::transcript_said(self, o, at, out));
+                transcript::update(&mut self.threads, msg, at)
+                    .into_iter()
+                    .for_each(|o| lift::transcript_said(self, o, at, out));
             }
             Msg::Hold(msg) => {
                 let outs = hold::update(&mut self.hold, msg);
@@ -154,16 +182,25 @@ impl Agent {
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {
                 let (said, told) = view::view_msg(&mut self.view, &mut self.threads, msg, at);
-                told.into_iter().for_each(|o| lift::transcript_said(self, o, at, out));
+                told.into_iter()
+                    .for_each(|o| lift::transcript_said(self, o, at, out));
                 out.extend(said.into_iter().map(Out::View));
             }
             Msg::Chat(msg) => self.chat_msg(msg, at, out),
-            Msg::Jobs(msg) => self.jobs.update(msg, at).into_iter().for_each(|o| self.job_said(o, at, out)),
+            Msg::Jobs(msg) => self
+                .jobs
+                .update(msg, at)
+                .into_iter()
+                .for_each(|o| self.job_said(o, at, out)),
             Msg::Sides(msg) => lift::sides_msg(self, msg, at, out),
             // The root takes the messages of Claude Code and the ends in their order: a new Claude
             // session needs the sessions that the repository keeps (NAMES-4, SESSIONS-13).
             // The root opens a terminal before its command goes in: the order stays with the root.
-            Msg::Terms(msg) => out.extend(terms_io::update(&mut self.cli, msg, at.instant).into_iter().map(out::term_io_said)),
+            Msg::Terms(msg) => out.extend(
+                terms_io::update(&mut self.cli, msg, at.instant)
+                    .into_iter()
+                    .map(out::term_io_said),
+            ),
             Msg::Event(e) => event::event(self, e, at, out),
             // The root says so in the thread and ends its turn between the reads of the thread: it
             // writes the error with the name of the profile, and the end of a turn moves the forks
@@ -175,14 +212,23 @@ impl Agent {
     /// A message of the chat pane: what the inputs tell goes to the root, and a command of
     /// theirs goes up as a command of the group (COMP-6).
     fn chat_msg(&mut self, msg: ChatMsg, at: At, out: &mut Vec<Out>) {
-        out.extend(self.chat.update(msg, at).into_iter().filter_map(lift::chat_said));
+        out.extend(
+            self.chat
+                .update(msg, at)
+                .into_iter()
+                .filter_map(lift::chat_said),
+        );
     }
 
     /// The throwaway session of a job that the jobs gave back goes at the agent; the root routes
     /// its answer.
     fn job_said(&mut self, o: jobs::Out, at: At, out: &mut Vec<Out>) {
         if let jobs::Out::Ended { key } = &o {
-            self.route(Msg::Link(link::Msg::Send(agent::Cmd::Forget { key: key.clone() })), at, out);
+            self.route(
+                Msg::Link(link::Msg::Send(agent::Cmd::Forget { key: key.clone() })),
+                at,
+                out,
+            );
         }
         out.push(Out::Jobs(o));
     }
@@ -199,11 +245,24 @@ impl Agent {
             link::Out::Light { api, checking } => out.push(Out::Light { api, checking }),
             // The image names ask the light model only while one answers: an image that it did
             // not ask gets no name, as with no way to ask (CLAUDE-37).
-            link::Out::Unasked { question: link::Question::Image(_), .. } => {}
+            link::Out::Unasked {
+                question: link::Question::Image(_),
+                ..
+            } => {}
             link::Out::Unasked { question, prompt } => out.push(Out::Unasked { question, prompt }),
             link::Out::Named { n, id, answer } => out.push(Out::Named { n, id, answer }),
-            link::Out::Titled { opened, old, answer } => out.push(Out::Titled { opened, old, answer }),
-            link::Out::ImageAnswer { path, answer } => self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out),
+            link::Out::Titled {
+                opened,
+                old,
+                answer,
+            } => out.push(Out::Titled {
+                opened,
+                old,
+                answer,
+            }),
+            link::Out::ImageAnswer { path, answer } => {
+                self.route(Msg::Images(images::Msg::Answer { path, answer }), at, out)
+            }
             // The jobs start a recap only while the agent is up (WORK-9).
             link::Out::Up(up) => self.route(Msg::Jobs(jobs::Msg::AgentUp(up)), at, out),
         }
@@ -213,20 +272,38 @@ impl Agent {
     /// agent, where it sets the name model first (NAMES-12), and forgets the session; a name labels
     /// the chip of the image in the chat input (CLAUDE-37 to CLAUDE-39).
     fn image_said(&mut self, o: images::Out, at: At, out: &mut Vec<Out>) {
-        use crate::core::shared::agent::{Attachment, Cmd};
         use crate::core::images::{IMAGE_PROMPT, Out as Images};
+        use crate::core::shared::agent::{Attachment, Cmd};
         let send = |cmd| Msg::Link(link::Msg::Send(cmd));
         match o {
             Images::AskApi(path) => {
                 let question = link::Question::Image(path.clone());
-                self.route(Msg::Link(link::Msg::AskApi { question, prompt: IMAGE_PROMPT.into(), image: Some(path) }), at, out);
+                self.route(
+                    Msg::Link(link::Msg::AskApi {
+                        question,
+                        prompt: IMAGE_PROMPT.into(),
+                        image: Some(path),
+                    }),
+                    at,
+                    out,
+                );
             }
             Images::Ask { key, path } => {
                 let attach = vec![Attachment::Image(path)];
-                self.route(Msg::Link(link::Msg::Throwaway { key, text: IMAGE_PROMPT.into(), attach }), at, out);
+                self.route(
+                    Msg::Link(link::Msg::Throwaway {
+                        key,
+                        text: IMAGE_PROMPT.into(),
+                        attach,
+                    }),
+                    at,
+                    out,
+                );
             }
             Images::Forget(key) => self.route(send(Cmd::Forget { key }), at, out),
-            Images::Named { path, name } => self.chat_msg(ChatMsg::LabelImage { path, name }, at, out),
+            Images::Named { path, name } => {
+                self.chat_msg(ChatMsg::LabelImage { path, name }, at, out)
+            }
         }
     }
 
@@ -236,9 +313,21 @@ impl Agent {
         let mut late = false;
         for o in outs {
             match o {
-                H::Cancel(n) => self.route(Msg::Link(link::Msg::Send(agent::Cmd::Cancel { key: self.key_of_slot(n) })), at, out),
+                H::Cancel(n) => self.route(
+                    Msg::Link(link::Msg::Send(agent::Cmd::Cancel {
+                        key: self.key_of_slot(n),
+                    })),
+                    at,
+                    out,
+                ),
                 H::Late(n) => {
-                    self.route(Msg::Transcript(T::Late { key: self.key_of_slot(n) }), at, out);
+                    self.route(
+                        Msg::Transcript(T::Late {
+                            key: self.key_of_slot(n),
+                        }),
+                        at,
+                        out,
+                    );
                     late = true;
                 }
                 // The queued questions go to the chat input first (HANDOFF-11).
@@ -250,7 +339,9 @@ impl Agent {
         }
         // After the start of Claude Code: this message stays (HANDOFF-6).
         if late {
-            out.push(Out::Flash("the turn did not stop within 5 s: {cli} started anyway".into()));
+            out.push(Out::Flash(
+                "the turn did not stop within 5 s: {cli} started anyway".into(),
+            ));
         }
     }
 }
@@ -258,14 +349,20 @@ impl Agent {
 impl Agent {
     /// The key of the thread of slot `n` of the terminals: an agent session or a fork (FORK-20).
     fn key_of_slot(&self, n: usize) -> String {
-        if n < app::SESSIONS { app::session_key(n) } else { side_chats::fork_key(self.cli.zendo_id(n)) }
+        if n < app::SESSIONS {
+            app::session_key(n)
+        } else {
+            side_chats::fork_key(self.cli.zendo_id(n))
+        }
     }
 }
 
 /// The number of the agent session of the thread `key`; `SESSIONS` for another thread.
 pub fn session_of(key: &str) -> usize {
     use crate::core::app::{SESSIONS, session_key};
-    (0..SESSIONS).find(|n| session_key(*n) == key).unwrap_or(SESSIONS)
+    (0..SESSIONS)
+        .find(|n| session_key(*n) == key)
+        .unwrap_or(SESSIONS)
 }
 
 #[cfg(test)]

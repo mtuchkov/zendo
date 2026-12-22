@@ -3,10 +3,10 @@
 //! item and no read walks the items. The place of an item does not change when an item goes before
 //! the first one (`Items::insert`); an item that goes between two others moves the places after it.
 use super::Item;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::time::Instant;
 #[cfg(test)]
 use std::cell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::Instant;
 
 /// What the index knows of one item.
 #[derive(Clone, Debug, Default)]
@@ -31,7 +31,10 @@ impl Facts {
     /// The facts of `it`; `size`: its size when it is known, else it is counted.
     pub fn of(it: &Item, size: Option<usize>) -> Facts {
         let size = size.unwrap_or_else(|| told_size(it));
-        let mut facts = Facts { size, ..Facts::default() };
+        let mut facts = Facts {
+            size,
+            ..Facts::default()
+        };
         match it {
             Item::User(_) => facts.user = true,
             Item::Agent(s) => facts.agent = !s.trim().is_empty(),
@@ -40,7 +43,11 @@ impl Facts {
                 facts.open = took.is_none();
                 facts.stepping = uses.iter().any(|u| !u.state.ended());
                 facts.tools = uses.iter().map(|u| u.id.clone()).collect();
-                facts.commands = uses.iter().filter(|u| u.kind == "execute").filter_map(|u| u.started.map(|s| (s, u.state.ended()))).collect();
+                facts.commands = uses
+                    .iter()
+                    .filter(|u| u.kind == "execute")
+                    .filter_map(|u| u.started.map(|s| (s, u.state.ended())))
+                    .collect();
             }
             _ => {}
         }
@@ -53,7 +60,10 @@ impl Facts {
 pub fn told_size(it: &Item) -> usize {
     match it {
         Item::User(s) | Item::Agent(s) => s.chars().count(),
-        Item::Tools { uses, .. } => uses.iter().map(|u| u.title.chars().count()).sum::<usize>() + 2 * uses.len().saturating_sub(1),
+        Item::Tools { uses, .. } => {
+            uses.iter().map(|u| u.title.chars().count()).sum::<usize>()
+                + 2 * uses.len().saturating_sub(1)
+        }
         _ => 0,
     }
 }
@@ -105,7 +115,11 @@ impl Index {
             }
         }
         if self.mark.is_none_or(|m| place >= m) {
-            self.size = if add { self.size + facts.size } else { self.size.saturating_sub(facts.size) };
+            self.size = if add {
+                self.size + facts.size
+            } else {
+                self.size.saturating_sub(facts.size)
+            };
         }
     }
 
@@ -193,7 +207,11 @@ impl Index {
     /// The start of the newest step that runs commands and started at `at` or before; `running`:
     /// of the steps that have not ended.
     pub fn command_before(&self, at: Instant, running: bool) -> Option<Instant> {
-        let of = if running { &self.running } else { &self.commands };
+        let of = if running {
+            &self.running
+        } else {
+            &self.commands
+        };
         of.range(..=at).next_back().map(|(start, _)| *start)
     }
 }

@@ -7,9 +7,9 @@ use crate::core::shared::SESSIONS;
 use crate::core::shared::session::{Command, Fact, Message, Snap, State};
 use crate::core::shared::session::{FORK_SLOTS, SLOTS, TERMINALS, agent};
 use crate::text::terminal::shell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use std::collections::BTreeMap;
 
 /// A terminal that runs, as far as the model knows.
 #[derive(Clone, Debug)]
@@ -111,10 +111,18 @@ impl Terminals {
     /// zendo started at `at`.
     /// The terminals of a run that started at `at`, with the variables of the agents for a Claude
     /// Code session (`env`) and for a shell (`shell_env`; ENV-1, ENV-5).
-    pub fn of_run(at: Instant, env: BTreeMap<String, String>, shell_env: BTreeMap<String, String>) -> Self {
-        Terminals { born: Some(at), env, shell_env, ..Default::default() }
+    pub fn of_run(
+        at: Instant,
+        env: BTreeMap<String, String>,
+        shell_env: BTreeMap<String, String>,
+    ) -> Self {
+        Terminals {
+            born: Some(at),
+            env,
+            shell_env,
+            ..Default::default()
+        }
     }
-
 
     pub fn running(&self, n: usize) -> bool {
         self.slot(n).is_some()
@@ -122,7 +130,11 @@ impl Terminals {
 
     /// The Claude Code sessions that run, and the terminals that run a command.
     pub fn count(&self) -> usize {
-        self.slots.iter().enumerate().filter(|(n, s)| s.as_ref().is_some_and(|slot| agent(*n) || slot.fact.busy)).count()
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(|(n, s)| s.as_ref().is_some_and(|slot| agent(*n) || slot.fact.busy))
+            .count()
     }
 
     pub fn state(&self, n: usize) -> Option<State> {
@@ -139,38 +151,82 @@ impl Terminals {
     }
 
     /// Run `f` with the screen of session `n`, as the last snapshot has it.
-    pub(in crate::core::terms_io) fn with_screen<T>(&self, n: usize, f: impl FnOnce(&vt100::Screen) -> T) -> Option<T> {
+    pub(in crate::core::terms_io) fn with_screen<T>(
+        &self,
+        n: usize,
+        f: impl FnOnce(&vt100::Screen) -> T,
+    ) -> Option<T> {
         self.slot(n)?.screen.as_ref().map(|snap| f(&snap.screen))
     }
 
     /// The program of session `n` is on the alternate screen (TERM-44).
     pub(in crate::core::terms_io) fn alternate(&self, n: usize) -> bool {
-        self.slot(n).and_then(|slot| slot.screen.as_ref()).is_some_and(|snap| snap.alternate)
+        self.slot(n)
+            .and_then(|slot| slot.screen.as_ref())
+            .is_some_and(|snap| snap.alternate)
     }
 
     /// The model counts slot `n` as running from now on; the service tells its facts later.
     fn started(&mut self, n: usize, state: State, size: (u16, u16)) {
-        self.slots[n] = Some(Slot { fact: Fact { state, pid: None, busy: false, pending: None, result: None }, screen: None });
+        self.slots[n] = Some(Slot {
+            fact: Fact {
+                state,
+                pid: None,
+                busy: false,
+                pending: None,
+                result: None,
+            },
+            screen: None,
+        });
         self.sizes[n] = size;
     }
 
     /// Start the Claude Code session of agent session `n` with the session ID `id` and the
     /// first prompt `prompt`, if it does not run (HANDOFF-5).
-    pub(in crate::core::terms_io) fn open(&mut self, n: usize, command: &Command, id: &str, prompt: Option<&str>, root: &Path, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn open(
+        &mut self,
+        n: usize,
+        command: &Command,
+        id: &str,
+        prompt: Option<&str>,
+        root: &Path,
+        asks: &mut Vec<TermCmd>,
+    ) {
         if self.running(n) {
             return;
         }
         self.started(n, State::Works, self.size);
-        asks.push(TermCmd::Open { n, zid: self.zendo_id(n), command: command.clone(), env: self.env.clone(), id: id.to_string(), prompt: prompt.map(str::to_string), root: root.to_path_buf(), size: self.size });
+        asks.push(TermCmd::Open {
+            n,
+            zid: self.zendo_id(n),
+            command: command.clone(),
+            env: self.env.clone(),
+            id: id.to_string(),
+            prompt: prompt.map(str::to_string),
+            root: root.to_path_buf(),
+            size: self.size,
+        });
     }
 
     /// Start terminal `i` in `root`, if its shell does not run (TERM-12).
-    pub(in crate::core::terms_io) fn open_shell(&mut self, i: usize, root: &Path, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn open_shell(
+        &mut self,
+        i: usize,
+        root: &Path,
+        asks: &mut Vec<TermCmd>,
+    ) {
         if self.running(shell(i)) {
             return;
         }
         self.started(shell(i), State::Idle, self.pane_size);
-        asks.push(TermCmd::OpenShell { i, root: root.to_path_buf(), shell: self.shell.clone(), env: self.shell_env.clone(), home: self.home.clone(), size: self.pane_size });
+        asks.push(TermCmd::OpenShell {
+            i,
+            root: root.to_path_buf(),
+            shell: self.shell.clone(),
+            env: self.shell_env.clone(),
+            home: self.home.clone(),
+            size: self.pane_size,
+        });
     }
 
     /// The program of slot `n` did not start.
@@ -180,29 +236,57 @@ impl Terminals {
     }
 
     /// Input for session `n`: keys, paste.
-    pub(in crate::core::terms_io) fn write(&mut self, n: usize, bytes: &[u8], asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn write(
+        &mut self,
+        n: usize,
+        bytes: &[u8],
+        asks: &mut Vec<TermCmd>,
+    ) {
         if self.running(n) {
-            asks.push(TermCmd::Write { n, bytes: bytes.to_vec() });
+            asks.push(TermCmd::Write {
+                n,
+                bytes: bytes.to_vec(),
+            });
         }
     }
 
     /// Paste `text` into the program of session `n`. The service brackets the paste where the
     /// program asks for it at that moment. `soft`: else a new line goes as alt-enter and does
     /// not send the text. `submit`: press enter after it.
-    pub(in crate::core::terms_io) fn paste(&mut self, n: usize, text: &str, soft: bool, submit: bool, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn paste(
+        &mut self,
+        n: usize,
+        text: &str,
+        soft: bool,
+        submit: bool,
+        asks: &mut Vec<TermCmd>,
+    ) {
         if self.running(n) {
-            asks.push(TermCmd::Paste { n, text: text.to_string(), soft, submit });
+            asks.push(TermCmd::Paste {
+                n,
+                text: text.to_string(),
+                soft,
+                submit,
+            });
         }
     }
 
     /// The slots whose screen shows: the full screen and the chat pane (SUB-1).
     pub fn shown(&self) -> Vec<usize> {
         let both = [self.view, self.pane.filter(|pane| self.view != Some(*pane))];
-        both.into_iter().flatten().filter(|n| self.running(*n)).collect()
+        both.into_iter()
+            .flatten()
+            .filter(|n| self.running(*n))
+            .collect()
     }
 
     /// Scroll the screen of session `n` back (`up`) or forward through the lines that left it.
-    pub(in crate::core::terms_io) fn scroll(&mut self, n: usize, up: bool, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn scroll(
+        &mut self,
+        n: usize,
+        up: bool,
+        asks: &mut Vec<TermCmd>,
+    ) {
         if self.running(n) {
             asks.push(TermCmd::Scroll { n, up });
         }
@@ -214,14 +298,26 @@ impl Terminals {
     }
 
     /// The size of the screen of each session that is not in the chat pane (SESSIONS-16, TERM-40).
-    pub(in crate::core::terms_io) fn resize(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn resize(
+        &mut self,
+        rows: u16,
+        cols: u16,
+        asks: &mut Vec<TermCmd>,
+    ) {
         self.size = (rows.max(2), cols.max(10));
         let pane = self.in_pane();
-        (0..SLOTS).filter(|n| Some(*n) != pane).for_each(|n| self.fit(n, self.size, asks));
+        (0..SLOTS)
+            .filter(|n| Some(*n) != pane)
+            .for_each(|n| self.fit(n, self.size, asks));
     }
 
     /// The size of a terminal in the chat pane (TERM-40).
-    pub(in crate::core::terms_io) fn resize_pane(&mut self, rows: u16, cols: u16, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn resize_pane(
+        &mut self,
+        rows: u16,
+        cols: u16,
+        asks: &mut Vec<TermCmd>,
+    ) {
         self.pane_size = (rows.max(2), cols.max(10));
         if let Some(n) = self.in_pane() {
             self.fit(n, self.pane_size, asks);
@@ -258,12 +354,12 @@ impl Terminals {
     }
 }
 
-#[path = "terminals_shells.rs"]
-mod shells;
-#[path = "terminals_read.rs"]
-mod read;
 #[path = "terminals_news.rs"]
 mod news;
+#[path = "terminals_read.rs"]
+mod read;
+#[path = "terminals_shells.rs"]
+mod shells;
 
 #[cfg(test)]
 #[path = "terminals_tests.rs"]

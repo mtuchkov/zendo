@@ -6,7 +6,11 @@ use std::collections::BTreeMap;
 impl Terminals {
     /// The terminals with the programs of the run, when it has its own (a test).
     pub fn with_programs(self, programs: shared::Programs) -> Self {
-        Terminals { shell: programs.shell, home: programs.home, ..self }
+        Terminals {
+            shell: programs.shell,
+            home: programs.home,
+            ..self
+        }
     }
 
     /// The slot on the full screen, while the session view is open.

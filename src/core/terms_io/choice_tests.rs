@@ -14,10 +14,39 @@ fn the_choice_of_a_terminal_runs_alone() {
     let mut terms = Terms::default();
     assert_eq!(choose(&mut terms, Msg::Next), [Out::Open(0)]);
     assert_eq!(choose(&mut terms, Msg::New), [Out::Open(1)]);
-    let out = choose(&mut terms, Msg::Put { command: "ls".into(), run: true });
-    assert_eq!(out, [Out::Open(0), Out::Then { i: 0, command: "ls".into(), run: true }]);
-    assert_eq!(choose(&mut terms, Msg::StepInChat { forward: true, session: 2 }), [Out::Session(3)]);
-    assert_eq!(choose(&mut terms, Msg::StepFull { forward: true }), [], "no full screen");
+    let out = choose(
+        &mut terms,
+        Msg::Put {
+            command: "ls".into(),
+            run: true,
+        },
+    );
+    assert_eq!(
+        out,
+        [
+            Out::Open(0),
+            Out::Then {
+                i: 0,
+                command: "ls".into(),
+                run: true
+            }
+        ]
+    );
+    assert_eq!(
+        choose(
+            &mut terms,
+            Msg::StepInChat {
+                forward: true,
+                session: 2
+            }
+        ),
+        [Out::Session(3)]
+    );
+    assert_eq!(
+        choose(&mut terms, Msg::StepFull { forward: true }),
+        [],
+        "no full screen"
+    );
     assert_eq!(ring_step(&[1, 5, 6], 6, true), 1, "a ring");
     assert_eq!(ring_step(&[1, 5, 6], 1, false), 6);
 }
@@ -31,5 +60,9 @@ fn the_chat_of_a_session_shows_through_the_parent() {
     choose(&mut terms, Msg::View(Some(2)));
     choose(&mut terms, Msg::Pane(Some(shell(1))));
     assert_eq!(choose(&mut terms, Msg::Session(3)), [Out::Session(3)]);
-    assert_eq!((terms.view, terms.pane), (Some(2), Some(shell(1))), "the choice is as it was");
+    assert_eq!(
+        (terms.view, terms.pane),
+        (Some(2), Some(shell(1))),
+        "the choice is as it was"
+    );
 }

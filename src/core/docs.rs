@@ -4,15 +4,17 @@
 //! delta with the visit that counts. They send each other out-messages, so they have one parent
 //! below the root.
 use crate::core::app::Writer;
-use crate::core::library::Library;
-use crate::core::{editor, find, large, library, logs, shared as core_shared, tabs, tree, work, writes};
 use crate::core::conflicts::Conflicts;
 use crate::core::editor::read;
 use crate::core::find::Find;
+use crate::core::library::Library;
 use crate::core::logs::Logs;
 use crate::core::shared::own_text::OwnText;
 use crate::core::tabs::sessions;
 use crate::core::tree::FileTree;
+use crate::core::{
+    editor, find, large, library, logs, shared as core_shared, tabs, tree, work, writes,
+};
 use crate::text::shared as text_shared;
 use std::path::PathBuf;
 
@@ -67,7 +69,10 @@ impl Docs {
     /// The docs group of a run, with the library of the documents of the repository `root` and of
     /// the notes folder `notes` at the time `at`, before a document came.
     pub fn of(root: PathBuf, notes: PathBuf, at: core_shared::At) -> Docs {
-        Docs { library: Library::blank(root, notes, at), ..Docs::default() }
+        Docs {
+            library: Library::blank(root, notes, at),
+            ..Docs::default()
+        }
     }
 
     /// The loglets of the documents (UNDO-4): the unit tests read them.
@@ -81,7 +86,9 @@ impl Docs {
     fn writes_update(&mut self, msg: writes::Msg) -> Vec<writes::Out> {
         let path = self.load_before.answered(&msg).cloned();
         let outs = self.writes.update(msg);
-        path.filter(|path| !self.writes.runs(path)).into_iter().for_each(|path| self.load_before.forget(&path));
+        path.filter(|path| !self.writes.runs(path))
+            .into_iter()
+            .for_each(|path| self.load_before.forget(&path));
         outs
     }
 
@@ -89,16 +96,44 @@ impl Docs {
     /// text that waits, the editors take it, and the merged text is written (UNDO-6, WRITE-12).
     fn outside(&mut self, path: PathBuf, disk: String, at: core_shared::At) -> Option<Vec<Out>> {
         use crate::core::writes::{Msg as WritesMsg, Out as WritesOut};
-        let outs = self.writes_update(WritesMsg::News(writes::News::Outside { path: path.clone(), disk: disk.clone() }));
+        let outs = self.writes_update(WritesMsg::News(writes::News::Outside {
+            path: path.clone(),
+            disk: disk.clone(),
+        }));
         if let Some(WritesOut::Meets(own)) = outs.first() {
             return Some(backups::keep_both(self, path, own.clone()));
         }
-        let merged = text_shared::Shared::from(outs.into_iter().find_map(|o| if let WritesOut::Merged(m) = o { Some(m) } else { None })?);
+        let merged = text_shared::Shared::from(outs.into_iter().find_map(|o| {
+            if let WritesOut::Merged(m) = o {
+                Some(m)
+            } else {
+                None
+            }
+        })?);
         let text = merged.trim_end_matches('\n').to_string();
-        editor::update(&mut self.writer, editor::Msg::External { path: path.clone(), text }, at);
-        self.library.update(library::Msg::HasText { path: path.clone(), body: merged.clone() }, at);
-        self.load_before.asked(&path, &merged, self.library.waiting_load());
-        Some(vec![loads::write(self, path, merged, (Some(disk.into()), false, false))])
+        editor::update(
+            &mut self.writer,
+            editor::Msg::External {
+                path: path.clone(),
+                text,
+            },
+            at,
+        );
+        self.library.update(
+            library::Msg::HasText {
+                path: path.clone(),
+                body: merged.clone(),
+            },
+            at,
+        );
+        self.load_before
+            .asked(&path, &merged, self.library.waiting_load());
+        Some(vec![loads::write(
+            self,
+            path,
+            merged,
+            (Some(disk.into()), false, false),
+        )])
     }
 
     /// What the editor tells: it asks for the stored history of its document, which the store gives
@@ -117,23 +152,41 @@ impl Docs {
             // The text is taken when the history changes: `Out::Logs` stays the last out of an
             // update that changes the history, so the root writes the newest text last (UNDO-4).
             logs::Out::Changed => vec![Out::Logs(OwnText::Logs(Box::new(self.logs.view())))],
-            logs::Out::Resume(logs::Kept { log, text }) => self.update(Msg::Editor(editor::Msg::Resume { log, text }), at),
+            logs::Out::Resume(logs::Kept { log, text }) => {
+                self.update(Msg::Editor(editor::Msg::Resume { log, text }), at)
+            }
         }
     }
 
     /// The history of the editor goes to the store of the histories.
     fn keep_log(&mut self, rel: String, at: core_shared::At) -> Vec<Out> {
         let outs = editor::update(&mut self.writer, editor::Msg::History, at);
-        let Some((log, text)) = outs.into_iter().find_map(|o| if let editor::Out::History { log, text } = o { Some((log, text)) } else { None }) else {
+        let Some((log, text)) = outs.into_iter().find_map(|o| {
+            if let editor::Out::History { log, text } = o {
+                Some((log, text))
+            } else {
+                None
+            }
+        }) else {
             return vec![];
         };
-        self.update(Msg::Logs(logs::Msg::Put { rel, kept: logs::Kept { log, text } }), at)
+        self.update(
+            Msg::Logs(logs::Msg::Put {
+                rel,
+                kept: logs::Kept { log, text },
+            }),
+            at,
+        )
     }
 
-
-
     /// A move of the file `old` to `new`: the library, the editors and the writes follow it.
-    fn moved_to(&mut self, old: PathBuf, new: PathBuf, follow: Follow, at: core_shared::At) -> Vec<Out> {
+    fn moved_to(
+        &mut self,
+        old: PathBuf,
+        new: PathBuf,
+        follow: Follow,
+        at: core_shared::At,
+    ) -> Vec<Out> {
         // A move that the core asks for waits for its answer; the undo of its refusal
         // ends it (S76-27, S76-33).
         match follow {
@@ -142,10 +195,22 @@ impl Docs {
             Follow::Now => {}
         }
         // The writes that waited for a move that went back go where the file is (B4B-90).
-        let back = if follow == Follow::Back { self.moving.writes_back(&new, &old) } else { Vec::new() };
-        self.library.update(library::Msg::Moved { old: old.clone(), new: new.clone() }, at);
+        let back = if follow == Follow::Back {
+            self.moving.writes_back(&new, &old)
+        } else {
+            Vec::new()
+        };
+        self.library.update(
+            library::Msg::Moved {
+                old: old.clone(),
+                new: new.clone(),
+            },
+            at,
+        );
         moves::follow(self, old, new, follow == Follow::Now, at);
-        back.into_iter().map(|(was, write)| moves::send_back(self, was, write)).collect()
+        back.into_iter()
+            .map(|(was, write)| moves::send_back(self, was, write))
+            .collect()
     }
 
     /// What the runtime tells goes to the child that asked for it.
@@ -168,7 +233,12 @@ impl Docs {
     /// the prompt of the library.
     fn field(&mut self, field: FieldAt, msg: FieldMsg, at: core_shared::At) -> Vec<Out> {
         match field {
-            FieldAt::Find => self.find.update(field::field_of_find(msg)).into_iter().map(find_said).collect(),
+            FieldAt::Find => self
+                .find
+                .update(field::field_of_find(msg))
+                .into_iter()
+                .map(find_said)
+                .collect(),
             FieldAt::Filter => tree_feed::tree_update(self, tree_feed::field_of_tree(msg), at),
             FieldAt::Prompt => library_feed::update(self, field::field_of_library(msg), at),
         }
@@ -177,10 +247,14 @@ impl Docs {
     /// A message of the large documents: a fit while the view is gone hides it.
     fn large_msg(&mut self, msg: large::Msg, at: core_shared::At) -> Vec<Out> {
         match msg {
-            large::Msg::Fit { .. } if self.view_left() => self.update(Msg::Large(large::Msg::Hide), at),
+            large::Msg::Fit { .. } if self.view_left() => {
+                self.update(Msg::Large(large::Msg::Hide), at)
+            }
             msg => {
                 let outs = self.large.update(msg);
-                outs.into_iter().flat_map(|out| backups::large_said(self, out, at)).collect()
+                outs.into_iter()
+                    .flat_map(|out| backups::large_said(self, out, at))
+                    .collect()
             }
         }
     }
@@ -190,7 +264,22 @@ impl Docs {
     pub fn update(&mut self, msg: Msg, at: core_shared::At) -> Vec<Out> {
         match msg {
             // A document whose write waits has no news in a load: the writes tell the library.
-            Msg::Library(library::Msg::Loaded { ticket, notes, gone, busy, .. }) => library_feed::news(self, library::News::Loaded { ticket, notes, gone, busy }, at),
+            Msg::Library(library::Msg::Loaded {
+                ticket,
+                notes,
+                gone,
+                busy,
+                ..
+            }) => library_feed::news(
+                self,
+                library::News::Loaded {
+                    ticket,
+                    notes,
+                    gone,
+                    busy,
+                },
+                at,
+            ),
             Msg::Write { path, body, new } => loads::save(self, (path, body, new), at),
             Msg::Conflicts(msg) => backups::conflicts_msg(self, msg, at),
             Msg::Moved { old, new, follow } => self.moved_to(old, new, follow, at),
@@ -206,30 +295,52 @@ impl Docs {
             }
             Msg::KeepLog { rel } => self.keep_log(rel, at),
             Msg::Library(msg) => library_feed::update(self, msg, at),
-            Msg::Tabs(msg) => self.tabs.update(msg).into_iter().flat_map(|(session, out)| tabs_said(session, out)).collect(),
-            Msg::Writes(writes::Msg::News(writes::News::Ended { path, done })) => loads::ended(self, path, done),
-            Msg::Writes(msg) => self.writes_update(msg).into_iter().map(Out::Writes).collect(),
-            Msg::Logs(msg) => self.logs.update(msg, at.local).into_iter().flat_map(|out| self.logs_said(out, at)).collect(),
+            Msg::Tabs(msg) => self
+                .tabs
+                .update(msg)
+                .into_iter()
+                .flat_map(|(session, out)| tabs_said(session, out))
+                .collect(),
+            Msg::Writes(writes::Msg::News(writes::News::Ended { path, done })) => {
+                loads::ended(self, path, done)
+            }
+            Msg::Writes(msg) => self
+                .writes_update(msg)
+                .into_iter()
+                .map(Out::Writes)
+                .collect(),
+            Msg::Logs(msg) => self
+                .logs
+                .update(msg, at.local)
+                .into_iter()
+                .flat_map(|out| self.logs_said(out, at))
+                .collect(),
             Msg::Field { at: field, msg } => self.field(field, msg, at),
             Msg::Work(msg) => self.work.update(msg).into_iter().map(Out::Work).collect(),
             Msg::Tree(msg) => tree_feed::tree_update(self, msg, at),
             Msg::Find(msg) => self.find.update(msg).into_iter().map(find_said).collect(),
-            Msg::Reader(msg) => read::update(&mut self.writer, msg, at.instant).into_iter().map(editor_said).collect(),
-            Msg::Editor(msg) => editor::update(&mut self.writer, msg, at).into_iter().flat_map(|out| self.editor_told(out, at)).collect(),
+            Msg::Reader(msg) => read::update(&mut self.writer, msg, at.instant)
+                .into_iter()
+                .map(editor_said)
+                .collect(),
+            Msg::Editor(msg) => editor::update(&mut self.writer, msg, at)
+                .into_iter()
+                .flat_map(|out| self.editor_told(out, at))
+                .collect(),
         }
     }
 }
 
 mod backups;
 mod choice;
-mod views;
 mod large_queries;
-mod work_queries;
 mod library_feed;
-mod tree_feed;
 mod loads;
 mod move_names;
 mod moves;
+mod tree_feed;
+mod views;
+mod work_queries;
 mod wrap;
 pub use moves::Follow;
 mod plain;

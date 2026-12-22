@@ -43,10 +43,21 @@ pub struct Names {
 pub enum Msg {
     /// Agent session `n` has Claude session `id` without a name, and a conversation of `size`
     /// (see `told`); its turn runs since `busy`. A question for its name goes when it is due.
-    Check { n: usize, id: String, size: usize, busy: Option<Instant>, now: Instant },
+    Check {
+        n: usize,
+        id: String,
+        size: usize,
+        busy: Option<Instant>,
+        now: Instant,
+    },
     /// The answer for the name of Claude session `id` came. `open`: the agent session still has
     /// this Claude session, and it has no name yet; `taken`: the names of the other sessions.
-    Answer { id: String, open: bool, taken: Vec<String>, answer: String },
+    Answer {
+        id: String,
+        open: bool,
+        taken: Vec<String>,
+        answer: String,
+    },
 }
 
 /// What the names tell their parent.
@@ -61,16 +72,29 @@ pub enum Out {
 impl Names {
     pub fn update(&mut self, msg: Msg) -> Vec<Out> {
         match msg {
-            Msg::Check { n, id, size, busy, now } => {
+            Msg::Check {
+                n,
+                id,
+                size,
+                busy,
+                now,
+            } => {
                 if !due(size, busy, self.asked.get(&id), now) {
                     return vec![];
                 }
                 self.asked.insert(id.clone(), Asked { size, at: now });
                 vec![Out::Ask { n, id }]
             }
-            Msg::Answer { id, open, taken, answer } => {
+            Msg::Answer {
+                id,
+                open,
+                taken,
+                answer,
+            } => {
                 let name = pick(&answer, &taken).filter(|_| open);
-                name.map(|name| Out::Named { id, name }).into_iter().collect()
+                name.map(|name| Out::Named { id, name })
+                    .into_iter()
+                    .collect()
             }
         }
     }
@@ -98,7 +122,8 @@ pub fn told(items: &Items, busy: bool) -> Option<usize> {
 /// characters or more time of a running turn with something new (NAMES-10).
 fn due(size: usize, busy: Option<Instant>, last: Option<&Asked>, now: Instant) -> bool {
     let Some(last) = last else { return true };
-    let ran = busy.is_some_and(|start| now.saturating_duration_since(start.max(last.at)) >= STEP_TIME);
+    let ran =
+        busy.is_some_and(|start| now.saturating_duration_since(start.max(last.at)) >= STEP_TIME);
     size >= last.size + STEP_CHARS || (ran && size > last.size)
 }
 
@@ -108,7 +133,13 @@ fn content(i: &Item) -> Option<(&'static str, String)> {
     match i {
         Item::User(s) => Some(("user", s.clone())),
         Item::Agent(s) => Some(("agent", s.clone())),
-        Item::Tools { uses, .. } => Some(("tools", uses.iter().map(|u| u.title.as_str()).collect::<Vec<_>>().join("; "))),
+        Item::Tools { uses, .. } => Some((
+            "tools",
+            uses.iter()
+                .map(|u| u.title.as_str())
+                .collect::<Vec<_>>()
+                .join("; "),
+        )),
         _ => None,
     }
 }
@@ -117,11 +148,31 @@ fn content(i: &Item) -> Option<(&'static str, String)> {
 /// the first items to the first message, and of the last items to the last messages.
 pub fn conversation(items: &Items) -> String {
     let from = items.name_from();
-    let Some(first) = items.iter_from(from).position(|i| content(i).is_some()).map(|k| from + k) else { return String::new() };
-    let tail: Vec<_> = items.iter().enumerate().rev().take_while(|(k, _)| *k > first).filter_map(|(_, i)| content(i)).take(MESSAGES - 1).collect();
-    let mut all: Vec<(&str, String)> = content(&items[first]).into_iter().chain(tail.into_iter().rev()).collect();
-    all.iter_mut().for_each(|(_, s)| *s = s.chars().take(MESSAGE_CHARS).collect());
-    all.iter().map(|(k, s)| format!("{k}: {s}")).collect::<Vec<_>>().join("\n\n")
+    let Some(first) = items
+        .iter_from(from)
+        .position(|i| content(i).is_some())
+        .map(|k| from + k)
+    else {
+        return String::new();
+    };
+    let tail: Vec<_> = items
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(k, _)| *k > first)
+        .filter_map(|(_, i)| content(i))
+        .take(MESSAGES - 1)
+        .collect();
+    let mut all: Vec<(&str, String)> = content(&items[first])
+        .into_iter()
+        .chain(tail.into_iter().rev())
+        .collect();
+    all.iter_mut()
+        .for_each(|(_, s)| *s = s.chars().take(MESSAGE_CHARS).collect());
+    all.iter()
+        .map(|(k, s)| format!("{k}: {s}"))
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 /// The first word of the last line of the answer that can be a name and is free (NAMES-2).
