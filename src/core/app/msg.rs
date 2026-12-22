@@ -4,8 +4,8 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
-    agent, agent_log, background, base_pick, codex_trust, copies, docs, ending, link_open, look,
-    lsp, pointer, rekey, sound, status, syntax_ask, tips, version, watch_limit,
+    agent, base_pick, codex_trust, copies, docs, leaving, link_open, look, lsp, pointer, rekey,
+    sound, status, syntax_ask, tips, version, watch_limit,
 };
 
 /// What can change the state. A message holds data only (MSG-6).
@@ -90,16 +90,17 @@ pub enum Msg {
     /// A message of the tips, which the root passes on to the tips (COMP-5): the runtime tells
     /// with it whether the config file wants the tips (TIPS-7).
     Tips(tips::Msg),
-    /// A message of the background processes, which the root passes on to them (COMP-5): the
-    /// runtime tells with it a scan of the process tree, a group that got no stop signal, and a
-    /// line of a stop that did not go into the log (COMMAND-8).
-    Background(background::Msg),
+    /// A message of the leaving group, which the root passes on to the group (COMP-5): the
+    /// runtime tells with it a scan of the process tree, a group that got no stop signal, a line
+    /// of a stop or of the start that did not go into the log of the agent (COMMAND-8), that the
+    /// loop leaves at an error of its draw, and that the writes of the exit ended, so that the
+    /// steps of the quit run (WRITE-7, CORE-3); a test asks with it for a quit and for the end of
+    /// the actions (decision D3 of #188). What the steps of the quit decided is the answer of the
+    /// root to the group, which the runtime cannot build.
+    Leaving(leaving::Msg),
     /// A message of the copies, which the root passes on to them (COMP-5): the runtime tells with
     /// it a copy that no tool of the clipboard of the system took (COMMAND-8).
     Copies(copies::Msg),
-    /// A message of the log of the start, which the root passes on to it (COMP-5): the runtime
-    /// tells with it a line that did not go into the log (COMMAND-8).
-    AgentLog(agent_log::Msg),
     /// A message of the change of a key, which the root passes on to it (COMP-5): the runtime
     /// tells with it the end of a write of the keys and the answer of the light model (REKEY-2,
     /// REKEY-7, REKEY-27).
@@ -144,12 +145,6 @@ pub enum Msg {
     },
     /// The languages of a checkout, or an event of a language server (ADR 0037).
     Lsp(lsp::News),
-    /// A message of the ending of the loop, which the root passes on to the ending (COMP-5): the
-    /// loop tells with it that it leaves at an error of its draw, and that the writes of the exit
-    /// ended, so that the steps of the quit run (WRITE-7, CORE-3); a test asks with it for a quit
-    /// and for the end of the actions (decision D3 of #188). `Settled` is the answer of the root to
-    /// the ending, which the runtime cannot build.
-    Ending(ending::Msg),
 }
 
 impl Msg {
@@ -169,6 +164,13 @@ impl Msg {
     /// font list (COMP-5). The root names only its child, the group (COMP-2).
     pub fn look(msg: impl Into<look::Msg>) -> Self {
         Msg::Look(msg.into())
+    }
+
+    /// The message of the root for the leaving group: the message of the ending, of the
+    /// background processes or of the log of the agent (COMP-5). The root names only its child,
+    /// the group (COMP-2).
+    pub fn leaving(msg: impl Into<leaving::Msg>) -> Self {
+        Msg::Leaving(msg.into())
     }
 
     /// The message of the root for the sound group: the message of the attention or of the music

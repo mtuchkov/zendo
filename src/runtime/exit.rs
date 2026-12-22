@@ -9,7 +9,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::Executor;
 use crate::core::app::{App, Msg, cli, query, step};
-use crate::core::{app, docs, ending, status};
+use crate::core::{app, docs, leaving, status};
 use crate::runtime::{clock, writer};
 use std::{iter, time as std_time};
 use std::path::PathBuf;
@@ -185,7 +185,7 @@ pub fn way_out<T, E>(result: Result<T, E>, app: &mut App, executor: &mut Executo
         // The core quits unless the quit asked for its writes already (B4B-21). The message is a
         // full step of the core: also with a quit asked earlier, its commands are those of a step,
         // the asks that follow the state, which go to the executor before it ends.
-        let saves = step::update(app, Msg::Ending(ending::Msg::WayOut), clock::now());
+        let saves = step::update(app, Msg::leaving(leaving::Msg::way_out()), clock::now());
         saves.into_iter().for_each(|command| executor.run(command));
         let end = std_time::Instant::now() + super::EXIT_LIMIT;
         let change = executor.finish(super::EXIT_LIMIT);

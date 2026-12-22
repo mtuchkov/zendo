@@ -66,7 +66,7 @@ owned! {
     music::Msg => Msg::sound,
     status::Msg => Msg::Status,
     watch_limit::Msg => Msg::WatchLimit,
-    background::Msg => Msg::Background,
+    background::Msg => Msg::leaving,
     syntax_ask::Msg => Msg::Syntax,
     copies::Msg => Msg::Copies,
     version::Msg => Msg::Version,

@@ -7,7 +7,7 @@
 use crate::text::note_hash;
 use std::path::{Path, PathBuf};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting};
-use crate::core::look;
+use crate::core::{leaving, look};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::{logs, state};
 use super::perform_files as files;
@@ -106,8 +106,10 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             let (image, text, files) = read_clipboard(into);
             vec![Msg::Clipboard { into, image, text, files }]
         }
-        Cmd::Background(ask) => background(&context.root, ask).into_iter().map(Msg::Background).collect(),
-        Cmd::AgentLog(ask) => logged(&context.root, ask).map(Msg::AgentLog).into_iter().collect(),
+        Cmd::Leaving(ask) => match ask {
+            leaving::Cmd::Stop(ask) => background(&context.root, ask).into_iter().map(Msg::leaving).collect(),
+            leaving::Cmd::Log(ask) => logged(&context.root, ask).map(Msg::leaving).into_iter().collect(),
+        },
         Cmd::Agent(ask) => agent_group(ask, context).into_iter().map(Msg::agent).collect(),
         Cmd::Look(ask) => {
             // The look at the fonts and the set of a font are both commands of the font list.

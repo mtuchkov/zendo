@@ -10,6 +10,8 @@ use std::mem;
 use std::time::{Duration, Instant};
 
 mod view;
+pub use view::ran;
+use view::since;
 
 /// A background process that the chat shows.
 #[derive(Clone, Debug)]
@@ -27,6 +29,8 @@ pub struct Bg {
 #[derive(Default)]
 pub struct Background {
     list: Vec<Bg>,
+    /// The new groups of the last scan, which wait for the parent to find their threads (BG-1).
+    placing: Vec<Group>,
     /// The quit asked about the background processes at this time (BG-4).
     quit_asked: Option<Instant>,
     /// The next key answers the question of the quit: `enter` or `esc` (BG-4).
@@ -46,7 +50,10 @@ pub enum Msg {
         procs: Vec<Proc>,
         exist: Vec<u32>,
     },
-    /// The new groups of a scan, each with its thread, as the parent placed them (BG-1).
+    /// The thread of each new group of the last scan, in the order of `Out::Place`; none where a
+    /// step of the thread runs its command now, so that it is not in the background yet (BG-1).
+    Placed(Vec<Option<String>>),
+    /// New groups, each with its thread: a step of a test with no scan (BG-1).
     Found(Vec<Bg>),
     /// `×`: stop one group and the processes that it started (BG-3).
     Stop(u32),
@@ -82,9 +89,9 @@ pub enum Cmd {
 pub enum Out {
     /// A command for the runtime (COMP-6).
     Do(Cmd),
-    /// Find the thread of each new group of a scan, and give the groups back as `Found`
-    /// (COMP-3, COMP-9).
-    Place(Vec<Group>),
+    /// Find the thread of each new group of a scan, from the process that it runs under and its
+    /// start, and give the threads back as `Placed` (COMP-3, COMP-9).
+    Place(Vec<(u32, Instant)>),
     /// A line in the chat of the thread `key` (BG-7, BG-8).
     Info { key: String, text: String },
     /// A line for the status bar.
@@ -100,47 +107,19 @@ pub enum Out {
 
 /// A group of a scan that is not in the list yet: the parent finds its thread (BG-1).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Group {
-    pub pgid: u32,
+struct Group {
+    pgid: u32,
     /// The direct child of zendo that the group runs under: the agent or a Claude Code session.
-    pub under: u32,
+    under: u32,
     /// What it runs, as the background line says it (BG-1).
-    pub label: String,
-    pub started: Instant,
+    label: String,
+    started: Instant,
 }
 
 /// A stopped process that does not end within this time ends by force (BG-9).
 const FORCE_AFTER: Duration = Duration::from_secs(5);
 
-/// The time since `from`, at `at`.
-fn since(at: Instant, from: Instant) -> Duration {
-    at.saturating_duration_since(from)
-}
-
-/// How long a process ran, as a line says it: `40 s`, `14 min`.
-pub fn ran(d: Duration) -> String {
-    let s = d.as_secs();
-    if s < 60 {
-        format!("{s} s")
-    } else {
-        format!("{} min", s / 60)
-    }
-}
-
 impl Background {
-    pub fn list(&self) -> &Vec<Bg> {
-        &self.list
-    }
-
-    pub fn open(&self) -> bool {
-        self.open
-    }
-
-    /// The background processes of the thread `key`.
-    pub fn of<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a Bg> + 'a {
-        self.list.iter().filter(move |b| b.key == key)
-    }
-
     /// The component takes a message at `at`, the time of the step of the parent (MSG-3);
     /// `terminals` are the processes of the terminals of the user, whose subtrees hold no
     /// background process.
@@ -148,18 +127,17 @@ impl Background {
         match msg {
             Msg::Procs { me, procs, exist } => {
                 let mut outs = self.scanned(&procs, &exist, at);
-                let new = self.new_groups(&procs, me, terminals, at);
-                outs.extend((!new.is_empty()).then_some(Out::Place(new)));
+                self.placing = self.new_groups(&procs, me, terminals, at);
+                let spots = self.placing.iter().map(|g| (g.under, g.started));
+                let spots: Vec<_> = spots.collect();
+                outs.extend((!spots.is_empty()).then_some(Out::Place(spots)));
                 outs
             }
-            Msg::Found(found) => {
-                for b in found {
-                    if !self.list.iter().any(|seen| seen.pgid == b.pgid) {
-                        self.list.push(b);
-                    }
-                }
-                Vec::new()
+            Msg::Placed(keys) => {
+                let placed = mem::take(&mut self.placing).into_iter().zip(keys);
+                self.found(placed.filter_map(|(g, key)| key.map(|key| g.with(key))))
             }
+            Msg::Found(found) => self.found(found),
             Msg::Stop(pgid) => self.stop(pgid, at),
             Msg::Show(pgid) => self.show(pgid, at),
             Msg::Refused { pgid, label } => {
@@ -175,6 +153,16 @@ impl Background {
                 Vec::new()
             }
         }
+    }
+
+    /// The new groups join the list, each once.
+    fn found(&mut self, found: impl IntoIterator<Item = Bg>) -> Vec<Out> {
+        for b in found {
+            if !self.list.iter().any(|seen| seen.pgid == b.pgid) {
+                self.list.push(b);
+            }
+        }
+        Vec::new()
     }
 
     /// The groups that ended leave the list with a line in their chat, and a stop that did not
@@ -274,6 +262,19 @@ impl Background {
             self.list.clear();
         }
         vec![Out::Quit]
+    }
+}
+
+impl Group {
+    /// The group in the thread `key` (BG-1).
+    fn with(self, key: String) -> Bg {
+        Bg {
+            pgid: self.pgid,
+            label: self.label,
+            started: self.started,
+            key,
+            stopping: None,
+        }
     }
 }
 

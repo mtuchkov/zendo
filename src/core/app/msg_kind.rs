@@ -33,9 +33,8 @@ impl Msg {
             Msg::Sound(_) => "Sound",
             Msg::Version(_) => "Version",
             Msg::Tips(_) => "Tips",
-            Msg::Background(_) => "Background",
+            Msg::Leaving(_) => "Leaving",
             Msg::Copies(_) => "Copies",
-            Msg::AgentLog(_) => "AgentLog",
             Msg::Syntax(_) => "Syntax",
             Msg::Codex(_) => "Codex",
             Msg::Base(_) => "Base",
@@ -46,7 +45,6 @@ impl Msg {
             Msg::Rekey(_) => "Rekey",
             Msg::Docs(_) => "Docs",
             Msg::Lsp(_) => "Lsp",
-            Msg::Ending(_) => "Ending",
             // The messages that `kind` names itself.
             Msg::Key(_)
             | Msg::Paste(_)

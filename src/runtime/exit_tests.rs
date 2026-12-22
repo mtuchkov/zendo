@@ -10,7 +10,8 @@ use crate::testing::{over, within_three_runs, within_three_runs_now};
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use crate::{keys, runtime};
-use crate::core::{app, conflicts, docs, ending, library, status, writes};
+use crate::core::leaving as core_leaving;
+use crate::core::{app, conflicts, docs, library, status, writes};
 use crate::core::app::new::tests;
 use crate::keys::KeyConfig;
 use crate::runtime::{clock, perform, test_folder};
@@ -39,7 +40,7 @@ fn move_msg(old: &Path, target: &Path) -> Msg {
 
 /// The quit, as the quit key asks for it.
 fn quit_msg() -> Msg {
-    Msg::Ending(ending::Msg::Quit)
+    Msg::leaving(core_leaving::Msg::quit())
 }
 
 /// The documents are read again.
@@ -418,7 +419,7 @@ async fn one_limit_holds_across_the_calls_of_the_exit() {
 async fn exit_settled(app: &mut App, executor: &mut Executor, answers: &mut UnboundedReceiver<Msg>) -> Exit {
     let step = |app: &mut App, executor: &Executor, msg: Msg| step::update(app, msg, clock::now()).into_iter().for_each(|c| executor.run(c));
     let settle = |app: &mut App, executor: &Executor| {
-        step(app, executor, Msg::Ending(ending::Msg::Settle));
+        step(app, executor, Msg::leaving(core_leaving::Msg::settle()));
         query::quits(app)
     };
     exit(app, executor, answers, Instant::now() + WITHIN, (step, settle), |_: &mut App, _: &Executor| {}).await

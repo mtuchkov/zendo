@@ -3,10 +3,11 @@
 //! a field of `App`. A public field of `App` has the query of its name, but for two whose types
 //! live outside the core: the keymap and the timing of the actions. A query that
 //! names one would add a pair of the graph (`graph_core_to_io`, `graph_cross_edges`).
-use super::{App, Background, Config, Facts, Focus, KeyHelp, TabRun, Update};
+use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, conflict, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
 use crate::core::docs::Docs;
+use crate::core::leaving::Leaving;
 use crate::core::look::Look;
 use crate::core::rekey::Rekey;
 use crate::core::shared::state::State;
@@ -17,7 +18,7 @@ use std::path::Path;
 
 /// The steps of the quit ended zendo: the loop ends (WRITE-7).
 pub fn quits(app: &App) -> bool {
-    app.ending.view().ends
+    app.leaving.ends()
 }
 
 /// The root of the repository, from the config.
@@ -102,9 +103,10 @@ pub fn sound(app: &App) -> &Sound {
     &app.sound
 }
 
-/// The background processes (BG-1).
-pub fn bg(app: &App) -> &Background {
-    &app.bg
+/// The leaving group: what the steps of the quit decided (WRITE-7), the background processes
+/// (BG-1), and the log of the agent (TRUST-10).
+pub fn leaving(app: &App) -> &Leaving {
+    &app.leaving
 }
 
 /// The key button and the key float (REKEY-1).

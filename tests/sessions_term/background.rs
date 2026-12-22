@@ -13,7 +13,8 @@ use serial_test::serial;
 use std::fs;
 use std::time::Instant;
 use zendo::core::app::query;
-use zendo::core::app::{Bg, Focus, info};
+use zendo::core::app::{Focus, info};
+use zendo::core::background::Bg;
 use zendo::core::shared::session::Command;
 use zendo::core::terms_io;
 use zendo::core::{agent, app as core_app, background, transcript};
@@ -105,7 +106,9 @@ async fn a_background_process_shows_after_the_turn() {
     let mut a = app(&root);
     let from = Instant::now();
     ask(&mut a, "background 6101").await;
-    scan_until(&mut a, "one process", |a| query::bg(a).list().len() == 1);
+    scan_until(&mut a, "one process", |a| {
+        query::leaving(a).pgids().len() == 1
+    });
     let s = screen(&mut a);
     // The time is the age of the process: at most the time since the question.
     assert!(
@@ -154,7 +157,7 @@ async fn a_claude_code_session_shows_its_background_process() {
     }
     a.agent_msg(agent::Msg::Terms(terms_io::Msg::View(None)));
     scan_until(&mut a, "the process of the session", |a| {
-        query::bg(a).of(&session_key(0)).count() == 1
+        query::leaving(a).count(&session_key(0)) == 1
     });
     assert!(
         screen(&mut a).contains("sleep 6201"),
@@ -188,9 +191,11 @@ async fn one_process_stops_and_the_turn_goes_on() {
             })
     })
     .await;
-    scan_until(&mut a, "two processes", |a| query::bg(a).list().len() == 2);
+    scan_until(&mut a, "two processes", |a| {
+        query::leaving(a).pgids().len() == 2
+    });
     screen(&mut a);
-    let first = query::bg(&a).list()[0].pgid;
+    let first = query::leaving(&a).pgids()[0];
     let stop = a
         .screen()
         .bg_buttons()
@@ -199,9 +204,15 @@ async fn one_process_stops_and_the_turn_goes_on() {
         .map(|(r, ..)| *r)
         .expect("a × for the first process");
     click(&mut a, stop.x, stop.y);
-    scan_until(&mut a, "one process", |a| query::bg(a).list().len() == 1);
-    assert_eq!(query::bg(&a).list().len(), 1, "only the first one ended");
-    assert_ne!(query::bg(&a).list()[0].pgid, first);
+    scan_until(&mut a, "one process", |a| {
+        query::leaving(a).pgids().len() == 1
+    });
+    assert_eq!(
+        query::leaving(&a).pgids().len(),
+        1,
+        "only the first one ended"
+    );
+    assert_ne!(query::leaving(&a).pgids()[0], first);
     assert!(
         query::agent(&a)
             .threads()
@@ -228,7 +239,9 @@ async fn quit_asks_about_background_processes() {
     let root = repo("bg-quit", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6401").await;
-    scan_until(&mut a, "one process", |a| query::bg(a).list().len() == 1);
+    scan_until(&mut a, "one process", |a| {
+        query::leaving(a).pgids().len() == 1
+    });
     a.quit();
     assert!(!a.settle_quit(), "the first quit asks");
     assert!(
@@ -240,7 +253,7 @@ async fn quit_asks_about_background_processes() {
     );
     key(&mut a, KeyCode::Enter);
     assert!(a.settle_quit(), "enter quits");
-    let pgid = query::bg(&a).list()[0].pgid;
+    let pgid = query::leaving(&a).pgids()[0];
     gone(pgid);
     let _ = fs::remove_dir_all(&root);
 }
@@ -253,13 +266,15 @@ async fn quit_again_stops_background_processes() {
     let root = repo("bg-quit-again", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6402").await;
-    scan_until(&mut a, "one process", |a| query::bg(a).list().len() == 1);
+    scan_until(&mut a, "one process", |a| {
+        query::leaving(a).pgids().len() == 1
+    });
     a.focus_on(Focus::Tree);
     ctrl(&mut a, 'q');
     assert!(!a.settle_quit(), "the first quit asks");
     ctrl(&mut a, 'q');
     assert!(query::quit(&a) && a.settle_quit(), "the second quit quits");
-    let pgid = query::bg(&a).list()[0].pgid;
+    let pgid = query::leaving(&a).pgids()[0];
     gone(pgid);
     let _ = fs::remove_dir_all(&root);
 }
@@ -273,11 +288,13 @@ async fn the_mark_opens_the_list_of_all_processes() {
     let root = repo("bg-list", &[]);
     let mut a = app(&root);
     ask(&mut a, "background 6501 6502").await;
-    scan_until(&mut a, "two processes", |a| query::bg(a).list().len() == 2);
+    scan_until(&mut a, "two processes", |a| {
+        query::leaving(a).pgids().len() == 2
+    });
     assert!(screen(&mut a).contains("⏵ 2 running"));
     let mark = a.screen().bg_toggle().expect("the mark of the line");
     click(&mut a, mark.x, mark.y);
-    assert!(query::bg(&a).open());
+    assert!(query::leaving(&a).background().open());
     let s = screen(&mut a);
     assert!(s.contains("⏷ 2 running"), "{s}");
     assert!(
@@ -295,7 +312,7 @@ async fn the_mark_opens_the_list_of_all_processes() {
     );
     let mark = a.screen().bg_toggle().expect("the mark of the list");
     click(&mut a, mark.x, mark.y);
-    assert!(!query::bg(&a).open() && screen(&mut a).contains("⏵ 2 running"));
+    assert!(!query::leaving(&a).background().open() && screen(&mut a).contains("⏵ 2 running"));
     clean(&["6501", "6502"]);
     let _ = fs::remove_dir_all(&root);
 }

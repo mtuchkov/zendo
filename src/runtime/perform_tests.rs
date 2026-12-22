@@ -11,7 +11,7 @@ use crate::core::app::{
 use crate::core::rekey::KeyTarget;
 use crate::core::{
     agent, agent_log, app, attention as core_attention, background, conflicts, copies, docs, fonts,
-    library, link_open, look, rekey, shared, syntax_ask, tips, work, writes,
+    leaving, library, link_open, look, rekey, shared, syntax_ask, tips, work, writes,
 };
 use crate::runtime::perform_backup::reconcile;
 use crate::runtime::perform_fonts;
@@ -406,15 +406,15 @@ fn a_group_that_zendo_may_not_stop_gets_no_signal() {
     let context = Context::new(dir.clone());
     use crate::core::background::{Cmd as BgCmd, Msg as BgMsg};
     let answers = perform(
-        Cmd::Background(BgCmd::Stop {
+        Cmd::Leaving(leaving::Cmd::Stop(BgCmd::Stop {
             pgid: 1,
             force: false,
             label: "npm run dev".into(),
-        }),
+        })),
         &context,
     );
     assert!(
-        matches!(&answers[..], [Msg::Background(BgMsg::Refused { pgid: 1, label })] if label == "npm run dev"),
+        matches!(&answers[..], [Msg::Leaving(leaving::Msg::Background(BgMsg::Refused { pgid: 1, label }))] if label == "npm run dev"),
         "{answers:?}"
     );
     let log = fs::read_to_string(dir.join(".zendo/agent.log")).unwrap_or_default();
@@ -1546,9 +1546,9 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     // message.
     use crate::core::agent_log;
     let append = |lines: &[&str]| {
-        Cmd::AgentLog(agent_log::Cmd::Append(
+        Cmd::Leaving(leaving::Cmd::Log(agent_log::Cmd::Append(
             lines.iter().map(|line| line.to_string()).collect(),
-        ))
+        )))
     };
     let broken = folder("log-broken");
     fs::write(broken.join(".zendo"), "a file in the place of the folder").unwrap();
@@ -1556,7 +1556,7 @@ fn a_command_whose_success_tells_nothing_answers_only_its_failure() {
     let answers = perform(append(&lines), &Context::new(broken.clone()));
     let log = broken.join(".zendo").join("agent.log");
     assert!(
-        matches!(&answers[..], [Msg::AgentLog(agent_log::Msg::Failed(failure))] if failure.file == log && !failure.error.is_empty()),
+        matches!(&answers[..], [Msg::Leaving(leaving::Msg::Log(agent_log::Msg::Failed(failure)))] if failure.file == log && !failure.error.is_empty()),
         "one failure that names the log file: {answers:?}"
     );
     // ADR 0043: the function of the log answers with the message of the log, with no wrap.

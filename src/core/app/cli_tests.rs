@@ -5,7 +5,7 @@ use crate::core::app::new::tests;
 use crate::core::app::{Commands, Msg, ViewMsg, events, float, query, step};
 use crate::core::shared::session;
 use crate::core::shared::session::Message;
-use crate::core::{agent as core_agent, docs, ending, link, terms_io, transcript};
+use crate::core::{agent as core_agent, docs, leaving, link, terms_io, transcript};
 use crate::text::terminal;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -236,7 +236,7 @@ fn the_exit_settles_the_quit_and_the_query_tells_the_end() {
     let mut app = tests::app();
     app.quit = true;
     let at = app.now;
-    step::update(&mut app, Msg::Ending(ending::Msg::Settle), at);
+    step::update(&mut app, Msg::leaving(leaving::Msg::settle()), at);
     assert!(query::quits(&app), "the steps of the quit end zendo");
 }
 
@@ -254,7 +254,7 @@ fn the_exit_with_a_terminal_waits_for_its_answer() {
     });
     app.quit = true;
     let at = app.now;
-    let cmds = step::update(&mut app, Msg::Ending(ending::Msg::Settle), at);
+    let cmds = step::update(&mut app, Msg::leaving(leaving::Msg::settle()), at);
     assert!(told_ticket(&cmds).is_some(), "the quit asks the terminals");
     assert!(!query::quits(&app), "zendo waits for the answer");
     assert!(app.quit, "the quit stays asked");
@@ -266,7 +266,7 @@ fn the_exit_with_a_terminal_waits_for_its_answer() {
 fn a_way_out_asks_for_the_quit() {
     let mut app = tests::app();
     let at = app.now;
-    step::update(&mut app, Msg::Ending(ending::Msg::WayOut), at);
+    step::update(&mut app, Msg::leaving(leaving::Msg::way_out()), at);
     assert!(app.quit, "a way out asks for the quit");
     assert!(!query::quits(&app), "a way out decides no end");
 }
@@ -287,10 +287,10 @@ fn a_way_out_after_the_quit_asks_for_no_second_save() {
             .filter(|c| matches!(c, Cmd::Docs(docs::Cmd::Writes(_))))
             .count()
     };
-    let quit = step::update(&mut app, Msg::Ending(ending::Msg::WayOut), at);
+    let quit = step::update(&mut app, Msg::leaving(leaving::Msg::way_out()), at);
     assert!(app.quit, "the first way out asks for the quit");
     assert_eq!(writes(&quit), 1, "the quit saves the text: {quit:?}");
-    let again = step::update(&mut app, Msg::Ending(ending::Msg::WayOut), at);
+    let again = step::update(&mut app, Msg::leaving(leaving::Msg::way_out()), at);
     assert_eq!(writes(&again), 0, "no second save: {again:?}");
     assert!(app.quit, "the quit stays asked");
 }

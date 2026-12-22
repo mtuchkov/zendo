@@ -37,7 +37,7 @@ graph_cross_edges = 1042
 # child holds, of a plain value that another method gives, or by any other component counts (#254).
 # A known limit: the graph does not expand macros (#251), so a type that a macro declares with the
 # name of a fact of std passes as that fact.
-graph_core_cross_edges = 811
+graph_core_cross_edges = 808
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -48,7 +48,7 @@ graph_split_structs = 61
 # of a parent (COMP-7) and is no read, and so is a call of its view by its parent. A call of a
 # method on a parameter whose type is a model of another component reads it, but for `update`,
 # `view` and `draw`. A method call or a field on the value of a call of a method or of a free
-# function of the program, a query of the root too (`query::bg(app).list()`,
+# function of the program, a query of the root too (`query::agent(app).threads()`,
 # `app.docs.writer().mode()`), reads the type that the method or the function gives, as the read
 # through a field does, where the graph knows the type of the receiver and one type of the code that
 # the methods of that name give: no type parameter, associated type, option, result, tuple, `Vec`,
@@ -61,7 +61,7 @@ graph_split_structs = 61
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 641
+graph_foreign_reads = 638
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
@@ -137,7 +137,7 @@ tea_tests_past_update = 0
 # the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
 # that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
-tea_edges_through_the_root = 77
+tea_edges_through_the_root = 72
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception

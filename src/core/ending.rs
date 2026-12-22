@@ -1,7 +1,7 @@
 //! The ending of the loop as a component (COMP-1, WRITE-7): the loop tells the core that it leaves
-//! at an error of its draw, and that the writes of the exit ended; the parent runs the steps of the
-//! quit, and the ending keeps what they decided, which the loop reads through a query of the root
-//! (CORE-3).
+//! at an error of its draw, and that the writes of the exit ended; its parent, the leaving group,
+//! passes the steps of the quit up to the root, which runs them, and the ending keeps what they
+//! decided, which the loop reads through a query of the root (CORE-3).
 
 /// What the core knows of the ending: whether the steps of the quit ended zendo.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub enum Msg {
     /// The run ends with no steps of the quit, as a test ends it: the actions that wait get their
     /// events, and the log is written (RESP-9, TELEM-9).
     EndActions,
-    /// The steps of the quit decided: zendo ends, or it stays open (SESSIONS-6). Only the parent
+    /// The steps of the quit decided: zendo ends, or it stays open (SESSIONS-6). Only the core
     /// sends it, with what its steps of the quit decided; the runtime cannot build it (CORE-3).
     Settled(Decided),
 }
