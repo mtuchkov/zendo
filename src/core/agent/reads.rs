@@ -1,9 +1,10 @@
 //! The reads of the agent group: the root, the view and the tests read its children; only a
 //! message changes them (COMP-11).
 use super::Agent;
-use crate::core::app::{BoardLink, ChatView, Hold, Threads};
+use crate::core::app::{BoardLink, BoardWatch, ChatView, Hold, Threads};
 use crate::core::jobs::Jobs;
 use crate::core::names;
+use crate::core::shared::board::SessionInfo;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
 use std::time::Instant;
@@ -17,6 +18,18 @@ impl Agent {
     /// The fuse of the board holds the deliveries to zendo session `n` (BOARD-37).
     pub fn board_holds(&self, n: usize) -> bool {
         self.board.holds(n)
+    }
+
+    /// zendo has a message board between the sessions (ADR 0021).
+    pub fn has_board(&self) -> bool {
+        self.board.opened()
+    }
+
+    /// The subscription of the board while zendo has one, with the zendo sessions `sessions`: the
+    /// source watches the journal and the processes of the live posts of this repository, and
+    /// writes the heartbeat with the sessions (ADR 0021, BOARD-22).
+    pub fn board_watch(&self, sessions: Vec<SessionInfo>) -> Option<BoardWatch> {
+        self.board.watch(sessions)
     }
 
     /// The agent told its name; the name stays after the agent goes down (ADR 0008).

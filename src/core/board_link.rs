@@ -74,6 +74,30 @@ impl BoardLink {
         &self.state
     }
 
+    /// zendo has a board: the start told its folder (ADR 0021).
+    pub fn opened(&self) -> bool {
+        self.dir.is_some()
+    }
+
+    /// What the source watches while zendo has a board, with the zendo sessions `sessions`: the
+    /// journal, the processes of the live posts of this repository, and the heartbeat with the
+    /// sessions (ADR 0021, BOARD-22). None without a board.
+    pub fn watch(&self, sessions: Vec<SessionInfo>) -> Option<BoardWatch> {
+        let dir = self.dir.clone()?;
+        let posts = self
+            .state
+            .live_posts()
+            .filter(|p| p.post.repo == self.repo)
+            .filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start)))
+            .collect();
+        Some(BoardWatch {
+            dir,
+            repo: self.repo.clone(),
+            posts,
+            sessions,
+        })
+    }
+
     /// The fuse holds deliveries to session `n` (BOARD-37).
     pub fn holds(&self, n: usize) -> bool {
         self.held.contains(&n)

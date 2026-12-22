@@ -5,11 +5,12 @@ use crate::core::app::{Outgoing, ViewOut};
 use crate::core::chat_input::AtKey;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::board;
 use crate::core::shared::question::Question;
 use crate::core::shared::session::Message;
 use crate::core::shared::state::InputDraft;
 use crate::core::shared::{Chip, Ticket};
-use crate::core::{board_link, jobs, link, names, terms_io, titles};
+use crate::core::{jobs, link, names, terms_io, titles};
 use chrono::{DateTime, Local};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -84,8 +85,28 @@ pub enum Out {
         n: usize,
         stopped: bool,
     },
-    /// What the board, the names and the titles tell the root.
-    Board(board_link::Out),
+    /// What the board tells the root (COMP-3): this zendo won the messages `msgs` for session
+    /// `session` (BOARD-2); the fuse holds the messages of a session, which the user hears once
+    /// (BOARD-37); a message that a watch printed, for the chat of session `session` (BOARD-21);
+    /// a task without a target, whose chat asks which session takes it (BOARD-10); the posts for
+    /// the next question of a session, which their caller reads (BOARD-17); and a command of the
+    /// journal, which the root wraps in the order of the outs (COMP-6).
+    BoardWon {
+        session: usize,
+        msgs: Vec<board::Msg>,
+    },
+    BoardHeld(usize),
+    BoardWatched {
+        session: usize,
+        msg: board::Msg,
+    },
+    BoardAsk {
+        request: u64,
+        msg: board::Msg,
+    },
+    BoardContext(String),
+    BoardCmd(Cmd),
+    /// What the names and the titles tell the root.
     Names(names::Out),
     Titles(titles::Out),
     View(ViewOut),

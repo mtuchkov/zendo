@@ -1,7 +1,6 @@
 //! The board component in the app (BOARD, ADR 0021): the parent tells it the sessions as they
 //! are, delivers what it won, and writes into the chats what it tells (COMP-3, COMP-7).
-use super::{App, BoardWatch, Cmd, Commands, SESSIONS, Sub};
-use crate::core::board_link::{Msg as BoardMsg, Out as BoardOut};
+use super::{App, Cmd, Commands, SESSIONS, Sub};
 use crate::core::shared::board::SessionInfo;
 
 use crate::core::app::side_info::{key_of_id, zendo_ids, zendo_name};
@@ -30,18 +29,12 @@ pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
 }
 
 /// The board is a subscription while zendo has one: the source watches the journal and the
-/// processes of the posts, and beats.
+/// processes of the posts, and beats with the sessions as they are (BOARD-22). The sessions are
+/// built only while zendo has a board.
 pub(crate) fn board_sub(app: &App) -> Option<Sub> {
-    let dir = app.agent.board().dir().clone()?;
-    let repo = app.agent.board().repo().clone();
-    let posts = app
-        .agent
-        .board()
-        .state()
-        .live_posts()
-        .filter(|p| p.post.repo == repo)
-        .filter_map(|p| Some((p.post.id.clone(), p.post.pid?, p.post.start)))
-        .collect();
+    if !app.agent.has_board() {
+        return None;
+    }
     let sessions = zendo_ids(app)
         .into_iter()
         .map(|n| SessionInfo {
@@ -50,12 +43,7 @@ pub(crate) fn board_sub(app: &App) -> Option<Sub> {
             state: board_state(app, n).into(),
         })
         .collect();
-    Some(Sub::Board(BoardWatch {
-        dir,
-        repo,
-        posts,
-        sessions,
-    }))
+    app.agent.board_watch(sessions).map(Sub::Board)
 }
 
 /// After a message: the board reads the journal when its source told a change, and decides
@@ -73,14 +61,7 @@ pub fn board_tick(app: &mut App, cmds: &mut Commands) {
         }
     };
     let sessions = zendo_ids(app).into_iter().map(session).collect();
-    events::agent_msg(
-        app,
-        cmds,
-        agent::Msg::Board(BoardMsg::Tick {
-            sessions,
-            offline: app.cfg.offline,
-        }),
-    );
+    events::agent_msg(app, cmds, agent::Msg::board_tick(sessions, app.cfg.offline));
 }
 
 pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
@@ -91,11 +72,9 @@ pub(crate) fn board_state_name(app: &App, n: usize) -> &'static str {
 /// them, as context of its next question (BOARD-17).
 pub fn board_posts_context(app: &mut App, n: usize) -> String {
     let now = app.now.local.timestamp_millis().max(0) as u64;
-    let outs = app
-        .agent
-        .update(agent::Msg::Board(BoardMsg::Context { n, now }), app.now);
+    let outs = app.agent.update(agent::Msg::board_context(n, now), app.now);
     let context = |out| {
-        if let agent::Out::Board(BoardOut::Context(text)) = out {
+        if let agent::Out::BoardContext(text) = out {
             Some(text)
         } else {
             None
@@ -116,16 +95,25 @@ fn board_state(app: &App, n: usize) -> &'static str {
 }
 
 /// What the board tells: the messages that it won go to their sessions, and the chats get what
-/// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37).
-pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: BoardOut) {
+/// it tells (BOARD-2, BOARD-10, BOARD-21, BOARD-37); its command goes in the order of the outs.
+/// The posts of a session go to the caller that asked for them (`board_posts_context`).
+pub(crate) fn board_said(app: &mut App, cmds: &mut Commands, out: agent::Out) {
     match out {
-        BoardOut::Won { session, msgs } => board_deliver::board_send(app, cmds, session, &msgs),
-        BoardOut::Held(r) => board_deliver::board_held(app, cmds, r),
-        BoardOut::Watched { session, msg } => {
+        agent::Out::BoardWon { session, msgs } => {
+            board_deliver::board_send(app, cmds, session, &msgs)
+        }
+        agent::Out::BoardHeld(r) => board_deliver::board_held(app, cmds, r),
+        agent::Out::BoardWatched { session, msg } => {
             board_deliver::board_show_watched(app, cmds, session, &msg)
         }
-        BoardOut::Ask { request, msg } => board_deliver::board_ask(app, cmds, request, &msg),
-        BoardOut::Command(cmd) => cmds.push(Cmd::agent(cmd)),
-        BoardOut::Context(_) | BoardOut::Replied => {}
+        agent::Out::BoardAsk { request, msg } => board_deliver::board_ask(app, cmds, request, &msg),
+        agent::Out::BoardCmd(cmd) => cmds.push(Cmd::Agent(cmd)),
+        agent::Out::BoardContext(_) => {}
+        // `agent_said` gives only the outs of the board here: another one is a defect of its
+        // routing (COMP-3).
+        other => debug_assert!(
+            false,
+            "`agent_said` gave `board_said` another out: {other:?}"
+        ),
     }
 }

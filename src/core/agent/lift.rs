@@ -138,7 +138,7 @@ impl Agent {
         // The choice of the user goes to the journal with the command of the board.
         let board = self.board.update(board_link::Msg::Reply { request, to });
         let replied = board.iter().any(|o| matches!(o, board_link::Out::Replied));
-        out.extend(board.into_iter().map(Out::Board));
+        out.extend(board.into_iter().filter_map(board_said));
         if !replied {
             let reply = agent::Cmd::Reply { request, picks };
             self.route(Msg::Link(link::Msg::Send(reply)), at, out);
@@ -211,4 +211,20 @@ impl Agent {
             T::Late(_) => {}
         }
     }
+}
+
+/// What the board tells goes on to the root as an out of the group, and its command as a command
+/// of the group (COMP-3, COMP-6). The reply to a question of the board is for the group alone
+/// (`replied`).
+pub(super) fn board_said(o: board_link::Out) -> Option<Out> {
+    use crate::core::board_link::Out as B;
+    Some(match o {
+        B::Won { session, msgs } => Out::BoardWon { session, msgs },
+        B::Held(n) => Out::BoardHeld(n),
+        B::Watched { session, msg } => Out::BoardWatched { session, msg },
+        B::Ask { request, msg } => Out::BoardAsk { request, msg },
+        B::Context(text) => Out::BoardContext(text),
+        B::Command(cmd) => Out::BoardCmd(Cmd::Board(cmd)),
+        B::Replied => return None,
+    })
 }
