@@ -154,6 +154,12 @@ fn the_value_of_an_update_that_decides_a_message_is_an_edge() {
     let unit = "fn feed(app: &mut App) -> bool { app.d.update(crate::core::d::Msg::Go); true }\n\
                 pub fn route(app: &mut App) {\nif !feed(app) {\napp.b.put(); } }\n";
     assert_eq!(routed_with(unit, &[("core::d", d)]), Vec::<String>::new());
+    // The value of the `update` reaches the condition only through helpers that give a value: a
+    // helper that gives nothing drops it on the way.
+    let dropped = "fn feed(app: &mut App) -> bool { write(app); true }\n\
+                   pub fn route(app: &mut App) {\nif !feed(app) {\napp.b.put(); } }\n\
+                   fn write(app: &mut App) { app.a.update(crate::core::a::Msg::Go); }\n";
+    assert_eq!(routed(dropped), Vec::<String>::new());
 }
 
 // COMP-8 (issue #301): an arm on an out-message of `a` that only messages `a`, and an `if` on a
@@ -168,8 +174,8 @@ fn an_arm_that_touches_only_its_own_child_is_no_edge() {
     assert_eq!(routed(query), Vec::<String>::new());
 }
 
-// COMP-8 (issue #301): an `if let` on an out-message of `a` is an arm, and so are the statements
-// after a `let … else` on one.
+// COMP-8 (issue #301): an `if let` on an out-message of `a` is an arm, also in a chain of `&&`,
+// and so are the body of a `while let` and the statements after a `let … else` on one.
 #[test]
 fn an_if_let_and_a_let_else_on_an_out_message_are_arms() {
     let if_let = "pub fn route(app: &mut App, out: crate::core::a::Out) {\n\
@@ -182,6 +188,18 @@ fn an_if_let_and_a_let_else_on_an_out_message_are_arms() {
                     let crate::core::a::Out::Done = out else { return };\napp.b.put(); }\n";
     assert_eq!(
         routed(let_else),
+        vec!["src/core/app.rs:5 core/a → core/b".to_string()]
+    );
+    let chain = "pub fn route(app: &mut App, out: crate::core::a::Out, go: bool) {\n\
+                 if go && let crate::core::a::Out::Done = out {\napp.b.put(); } }\n";
+    assert_eq!(
+        routed(chain),
+        vec!["src/core/app.rs:5 core/a → core/b".to_string()]
+    );
+    let while_let = "pub fn route(app: &mut App, mut outs: Vec<crate::core::a::Out>) {\n\
+                     while let Some(crate::core::a::Out::Done) = outs.pop() {\napp.b.put(); } }\n";
+    assert_eq!(
+        routed(while_let),
         vec!["src/core/app.rs:5 core/a → core/b".to_string()]
     );
 }
@@ -276,5 +294,28 @@ fn a_component_held_by_two_at_one_depth_counts_as_a_child_of_the_root() {
     assert_eq!(
         routed_with(route, &[("core::b", &b)]),
         vec![format!("{ARM} core/c → core/d")]
+    );
+}
+
+// COMP-8 (issue #301): a call that enters the update of the root again (a function of
+// `core::app::step` that takes the `Msg` of the root, such as `update_into`) is set apart: the
+// work that the root does after each message is no route of `a`. A helper elsewhere that takes the
+// `Msg` counts with what it does outside its arms on that `Msg`.
+#[test]
+fn a_call_that_enters_the_update_of_the_root_again_is_set_apart() {
+    let step =
+        "use super::{App, Msg};\npub fn update_into(app: &mut App, m: Msg) { app.d.put(); }\n";
+    let route = "pub fn route(app: &mut App, out: crate::core::a::Out) {\nmatch out {\n\
+                 crate::core::a::Out::Done => step::update_into(app, Msg::Key),\n_ => {} } }\n\
+                 pub mod step;\n";
+    assert_eq!(
+        routed_with(route, &[("core::app::step", step)]),
+        Vec::<String>::new()
+    );
+    let elsewhere = route.replace("step::update_into", "other::update_into");
+    let elsewhere = elsewhere.replace("pub mod step;", "pub mod other;");
+    assert_eq!(
+        routed_with(&elsewhere, &[("core::app::other", step)]),
+        vec![format!("{ARM} core/a → core/d")]
     );
 }

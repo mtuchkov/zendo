@@ -266,9 +266,13 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   through a field (`app.machine.x()`) or a method called by its path (`App::m(app)`,
   `Self::m(..)`); an assignment to a public field of the model of B (`app.b.x = ..`); a free
   function of B that takes `&mut` its model (`b::f(&mut app.b)`); a call inside a macro
-  (`matches!`); and a direct call that becomes a variant of the root `Msg` that the root routes by
-  its content, where that variant carries no message of B. A route that moves into such a form
-  lowers the key with no change of the design.
+  (`matches!`); a direct call that becomes a variant of the root `Msg` that the root routes by
+  its content, where that variant carries no message of B, or a helper that moves into
+  `core::app::step` with a parameter of the root `Msg`; the value of an `update` given back
+  through a `&mut` parameter, or through a helper that gives nothing; and an `update` changed to
+  give nothing, with a query that the root reads right after it in place of its out-message
+  (`app.b.update(m); if app.b.took() {..}`). A route that moves into such a form lowers the key
+  with no change of the design.
 
 Some rules came up with them:
 

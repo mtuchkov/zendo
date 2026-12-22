@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Graph;
-use super::nodes::{Index, Kind};
+use super::nodes::{Index, Kind, inner_path};
 use super::tea::owner;
+use crate::core_update::of_tests;
 
 /// A function of the root: a free function by its module and its name, or a method of a type of
 /// the root by the node of the type and its name.
@@ -38,8 +39,9 @@ pub struct Route {
 /// What the scan knows of the code: the child of the root of each component under it, the models
 /// of the components under the root that each field of a struct of the root holds, the methods
 /// that take `&mut self` on a model, the methods of the types of the root, the out-messages of
-/// the components under the root, the models whose `update` gives a value, and the nodes of `App`
-/// and of the `Msg` of the root.
+/// the components under the root, the models whose `update` gives a value, the functions that
+/// enter the update of the root again (`entries`), and the nodes of `App` and of the `Msg` of the
+/// root.
 pub struct Known<'a> {
     pub graph: &'a Graph,
     pub index: &'a Index,
@@ -49,9 +51,14 @@ pub struct Known<'a> {
     pub methods: BTreeSet<(usize, String)>,
     pub outs: BTreeSet<usize>,
     pub valued: BTreeSet<usize>,
+    pub entries: BTreeSet<Fun>,
     pub app: Option<usize>,
     pub root_msg: Option<usize>,
 }
+
+/// The module of the update of the root, `core::app::step` (the seam `update` of CORE-3,
+/// `tea_paths.rs`): a function of it that takes the `Msg` of the root enters that update again.
+pub const STEP: [&str; 3] = ["core", "app", "step"];
 
 /// True for a module of `core::app`, the code of the root that the key reads.
 pub fn of_the_root(module: &[String]) -> bool {
@@ -78,11 +85,42 @@ impl Known<'_> {
         (node.kind == Kind::Enum && node.name.ends_with("Msg")).then(|| self.child_of(n))?
     }
 
-    /// The function of the root that a call of `path` in `module` names.
+    /// The function of the root that a call of `path` in `module` names, but one that enters the
+    /// update of the root again.
     pub fn function(&self, module: &[String], path: &syn::Path) -> Option<Fun> {
         let (n, name) = self.resolved(module, path)?;
         let node = &self.graph.nodes[n];
         let root = node.kind == Kind::Free && of_the_root(&node.module);
-        root.then(|| Fun::Free(node.module.clone(), name))
+        let fun = root.then(|| Fun::Free(node.module.clone(), name));
+        fun.filter(|f| !self.entries.contains(f))
+    }
+}
+
+/// A function: its name, the type of its block `impl`, its signature and its body.
+pub type Function<'a> = (Fun, Option<usize>, &'a syn::Signature, &'a syn::Block);
+
+/// The functions of an item.
+pub fn functions<'a>(index: &Index, item: &'a syn::Item, module: &[String]) -> Vec<Function<'a>> {
+    match item {
+        syn::Item::Fn(f) => {
+            let fun = Fun::Free(module.to_vec(), f.sig.ident.to_string());
+            vec![(fun, None, &f.sig, &*f.block)]
+        }
+        syn::Item::Impl(block) => {
+            let path = inner_path(&block.self_ty);
+            let Some(this) = path.and_then(|p| index.resolve(module, &p, None)) else {
+                return Vec::new();
+            };
+            let fns = block.items.iter().filter_map(|inner| match inner {
+                syn::ImplItem::Fn(f) if !of_tests(&f.attrs) => Some(f),
+                _ => None,
+            });
+            let each = |f: &'a syn::ImplItemFn| {
+                let fun = Fun::Method(this, f.sig.ident.to_string());
+                (fun, Some(this), &f.sig, &f.block)
+            };
+            fns.map(each).collect()
+        }
+        _ => Vec::new(),
     }
 }

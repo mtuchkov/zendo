@@ -18,7 +18,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_components_without_alone_test` | 4 |
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
-| `tea_edges_through_the_root` | 89 |
+| `tea_edges_through_the_root` | 82 |
 | `governance_exceptions` | 100 |
 <!-- end of summary -->
 
@@ -4121,17 +4121,11 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 - `core/agent → core/attention` (routed)
 - `core/agent → core/codex_trust` (routed)
-- `core/agent → core/copies` (routed)
 - `core/agent → core/docs` (routed)
-- `core/agent → core/lsp` (routed)
-- `core/agent → core/nav` (routed)
 - `core/agent → core/picker` (routed)
 - `core/agent → core/pointer` (routed)
 - `core/agent → core/rekey` (routed)
-- `core/agent → core/side` (routed)
 - `core/agent → core/status` (routed)
-- `core/agent → core/syntax_ask` (routed)
-- `core/agent → core/tips` (routed)
 - `core/agent_log → core/status` (routed)
 - `core/attention → core/music` (routed)
 - `core/background → core/agent` (routed)
@@ -4147,7 +4141,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/docs → core/lsp` (routed)
 - `core/docs → core/nav` (routed)
 - `core/docs → core/picker` (routed)
-- `core/docs → core/pointer` (routed)
 - `core/docs → core/status` (routed)
 - `core/ending → core/agent` (routed)
 - `core/ending → core/background` (routed)
