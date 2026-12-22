@@ -15,6 +15,11 @@ impl Agent {
         self.link.running()
     }
 
+    /// The fuse of the board holds the deliveries to zendo session `n` (BOARD-37).
+    pub fn board_holds(&self, n: usize) -> bool {
+        self.board.holds(n)
+    }
+
     /// The agent told its name; the name stays after the agent goes down (ADR 0008).
     pub fn agent_ready(&self) -> bool {
         self.link.ready()

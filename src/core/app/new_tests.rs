@@ -2,17 +2,43 @@
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
-use crate::core::app::{fonts as app_fonts, step};
+use crate::core::app::{chat, fonts as app_fonts, side_chat, step};
 use crate::core::fonts as core_fonts;
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
-use crate::core::{agent as core_agent, docs, link};
+use crate::core::{agent as core_agent, docs, link, side_chats};
 use crate::testing;
+use crate::text::session_ids as ids;
 use std::path::Path;
 
 /// The model of a unit test: the start of a run with the default config, now.
 pub(crate) fn app() -> App {
     app_of(Config::default())
+}
+
+/// The model of a unit test with the chat on agent session `shown`, and the fork `0-0` of agent
+/// session 0 as a tab that does not show; the fork.
+pub(crate) fn with_fork(shown: usize) -> (App, usize) {
+    let mut app = app();
+    let fork = ids::fork(0, 0);
+    step::run(&mut app, |app, cmds| {
+        chat::open_panel(app, cmds);
+        let open = side_chats::Msg::OpenFork {
+            session: 0,
+            id: fork,
+            show: false,
+        };
+        side_chat::sides_msg(app, cmds, open);
+        chat::switch_session(app, cmds, shown);
+    });
+    (app, fork)
+}
+
+/// A question of the agent waits in the chat of `fork`: its tab shows `!` (ASIDE-20).
+pub(crate) fn fork_waits(app: &App, fork: usize) -> bool {
+    let key = side_chats::fork_key(fork);
+    let thread = app.agent.threads().get(&key);
+    thread.and_then(|t| t.asking()).is_some()
 }
 
 /// A unit test of the core puts the focus on `pane` and changes nothing else: the world of a test

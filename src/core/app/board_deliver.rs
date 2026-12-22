@@ -44,13 +44,15 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
         fresh: false,
     };
     // A fork with no session yet copies the thread of its parent first (FORK-1); while its first
-    // question waits for the copy, or a turn runs, the message waits in its queue.
+    // question waits for the copy, or a turn runs, the message waits in its queue. A fork that
+    // the user does not see blinks, with no bell, as a session does below (ATTN-13).
     if side_chats::is_tab(&key) {
-        return events::agent_msg(
-            app,
-            cmds,
-            agent::Msg::Transcript(transcript::Msg::Ask { key, out }),
-        );
+        let ask = transcript::Msg::Ask {
+            key: key.clone(),
+            out,
+        };
+        events::agent_msg(app, cmds, agent::Msg::Transcript(ask));
+        return app_attention::calls(app, cmds, &key);
     }
     let known = app.state.session(&app.cfg.threads_key(), &key);
     chat::send_now(app, cmds, key, out, known);
@@ -67,7 +69,8 @@ pub(crate) fn board_send(app: &mut App, cmds: &mut Commands, r: usize, msgs: &[M
     }
 }
 
-/// The fuse holds the messages of session `r`: its chat tells the user once (BOARD-37).
+/// The fuse holds the messages of session `r`: its chat tells the user once, and calls the user
+/// as at the end of a turn; a fork blinks with no bell (BOARD-37, ATTN-13).
 pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
     events::agent_msg(
         app,
@@ -79,9 +82,7 @@ pub(super) fn board_held(app: &mut App, cmds: &mut Commands, r: usize) {
             )),
         }),
     );
-    if r < SESSIONS {
-        app_attention::turn_ended(app, cmds, r);
-    }
+    app_attention::calls(app, cmds, &key_of_id(r));
 }
 
 /// A message that a watch printed shows in the chat of its session (BOARD-21).
@@ -125,10 +126,9 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
             item: Item::Question(Box::new(Ask::new(request, vec![q]))),
         }),
     );
-    // A fork's id is not a slot: its tab shows the waiting question with `!` (ASIDE-20).
-    if m.from < SESSIONS {
-        app_attention::turn_ended(app, cmds, m.from);
-    }
+    // A fork blinks with no bell, and its tab shows the waiting question with `!` (ATTN-13,
+    // ASIDE-20).
+    app_attention::calls(app, cmds, &key_of_id(m.from));
 }
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).

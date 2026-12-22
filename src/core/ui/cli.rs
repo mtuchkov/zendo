@@ -193,13 +193,14 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 }
 
 /// The text of the button of agent session `n`: its key, `name` if not empty, `!` while its
-/// Claude Code session waits for the user, and the count of its background processes while the
-/// user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
+/// Claude Code session waits for the user, while a question of the agent of one of its tabs waits
+/// (ASIDE-20), or while the fuse holds the deliveries to it (BOARD-37), and the count of its
+/// background processes while the user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    // A question of the agent of one of its side chats or forks also waits for the user (ASIDE-20).
     let mut mark = if query::agent(app).cli().state(n) == Some(session::State::Waits)
         || super::side_tabs::asks(app, n)
+        || query::agent(app).board_holds(n)
     {
         "!"
     } else {

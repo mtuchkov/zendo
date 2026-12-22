@@ -4430,6 +4430,7 @@ digraph app {
   "core::agent::Agent" -> "core::board_link::msg::Out" [label="uses"];
   "core::agent::Agent" -> "core::board_link::fn" [label="uses"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="has"];
+  "core::agent::Agent" -> "core::board_link::BoardLink" [label="reads"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="uses"];
   "core::agent::Agent" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::agent::Agent" -> "core::chat_input::pane::ChatPane" [label="has"];
@@ -6735,10 +6736,8 @@ digraph app {
   "core::app::questions::fn" -> "core::app::App" [label="reads"];
   "core::app::questions::fn" -> "core::app::App" [label="uses"];
   "core::app::questions::fn" -> "core::chat_input::composer::Composer" [label="reads"];
-  "core::app::questions::fn" -> "core::shared::fn" [label="uses"];
   "core::app::questions::fn" -> "core::shared::Item" [label="uses"];
   "core::app::questions::fn" -> "core::shared::Ask" [label="uses"];
-  "core::app::questions::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::questions::fn" -> "core::transcript::thread::Thread" [label="uses"];
   "core::app::questions::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::questions::fn" -> "core::transcript::Msg" [label="uses"];

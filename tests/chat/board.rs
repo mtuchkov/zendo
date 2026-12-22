@@ -3,7 +3,7 @@
 use crate::common;
 use crate::common::session_key;
 use common::waits::WITHIN;
-use common::{ctrl, key, repo, typ};
+use common::{ctrl, key, rekey, repo, typ};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -17,8 +17,9 @@ use zendo::core::app::query;
 use zendo::core::app::{Focus, Item, new};
 use zendo::core::shared::board::{self as shared_board, FUSE, How};
 use zendo::core::shared::session;
-use zendo::core::{agent, app, board_link, transcript};
+use zendo::core::{agent, app, board_link, side_chats, transcript};
 use zendo::runtime::{Driver as App, clock, test_folder};
+use zendo::text::session_ids as ids;
 use zendo::{board as zendo_board, runtime};
 
 /// The folder of the board of a test: an interrupted earlier run leaves nothing behind.
@@ -486,20 +487,31 @@ async fn an_expired_lease_shows_its_age() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-// BOARD-37: after the fuse, the messages wait, and the chat says so once; a question of the user
-// lets them go.
+// BOARD-37, ASIDE-20: after the fuse, the messages to session 2 and to fork `0-0` of agent
+// session 0 wait, and the chat says so once; while they wait, the button `F8` shows `!`, and so
+// do the tab of the fork and the button `F6` of its parent, as for a question of the fork; a
+// question of the user lets them go, and the three `!` go.
 #[tokio::test]
 async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let root = repo("board-fuse", &[("README.txt", "x\n")]);
     let dir = board_dir("fuse");
     let mut a = app_on(&root, &dir);
+    a.open_panel();
+    let fork = ids::fork(0, 0);
+    a.agent_msg(agent::Msg::Sides(side_chats::Msg::OpenFork {
+        session: 0,
+        id: fork,
+        show: false,
+    }));
     // Arranged (S13a): the fuse counts `FUSE` turns in a row; a real chain of them takes the
     // test over 10 s with the turns of the mock agent, so the test starts at the fuse.
     a.arrange(|app| app.agent.board_mut().turns = FUSE);
+    let s3 = server(&a, 3);
+    tool(&s3, "ask", json!({ "to": "session:2", "text": "again" }));
     tool(
-        &server(&a, 3),
+        &s3,
         "ask",
-        json!({ "to": "session:2", "text": "again" }),
+        json!({ "to": ids::inbox(fork), "text": "and you" }),
     );
     let held = |a: &App| {
         query::agent(a)
@@ -513,8 +525,8 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     };
     drive(
         &mut [&mut a],
-        "the chat says that the fuse holds the message",
-        |x| held(x[0]),
+        "the chat says that the fuse holds the message, and the fuse holds both",
+        |x| held(x[0]) && query::agent(x[0]).board_holds(fork),
     )
     .await;
     steps(&mut [&mut a], 5);
@@ -525,6 +537,16 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
         .filter(|i| matches!(i, Item::Info(t) if t.contains("in a row")))
         .count();
     assert_eq!(infos, 1);
+    let marks = |a: &mut App| {
+        let shown = rekey::screen(&rekey::frame(a));
+        ["F6!", "F8!", "0-0!"].map(|m| shown.contains(m))
+    };
+    assert_eq!(
+        marks(&mut a),
+        [true, true, true],
+        "{}",
+        rekey::screen(&rekey::frame(&mut a))
+    );
     a.switch_session(1);
     a.focus_on(Focus::Claude);
     typ(&mut a, "hello");
@@ -533,6 +555,15 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
         from_board(x[0], 2).len() == 1
     })
     .await;
+    // The tabs of fork `0-0` show only on the chat of its parent.
+    a.switch_session(0);
+    let shown = rekey::screen(&rekey::frame(&mut a));
+    assert!(shown.contains("0-0"), "the tab of the fork shows\n{shown}");
+    assert_eq!(
+        marks(&mut a),
+        [false, false, false],
+        "the fuse holds no more: no `!`\n{shown}"
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }

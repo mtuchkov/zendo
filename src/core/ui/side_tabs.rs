@@ -22,8 +22,9 @@ pub(crate) fn shows(app: &App) -> bool {
 }
 
 /// The texts of the tabs of agent session `n`: the thread by the name of the session, then each tab
-/// with a spinner while its agent works and `!` while its agent asks (ASIDE-9, ASIDE-10,
-/// ASIDE-20). The key of each tab; none: the thread.
+/// with a spinner while its agent works and `!` while its agent asks or the fuse holds the
+/// deliveries to its fork (ASIDE-9, ASIDE-10, ASIDE-20, BOARD-37). The key of each tab; none: the
+/// thread.
 pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<String>)> {
     let name = names::session_name(app, n)
         .filter(|s| !s.is_empty())
@@ -34,11 +35,7 @@ pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<Str
             .and_then(|t| t.busy)
             .map(|b| format!(" {}", SPIN[(now.since(b).as_millis() / 300) as usize % 4]))
             .unwrap_or_default();
-        let asks = if t.is_some_and(|t| t.asking().is_some()) {
-            "!"
-        } else {
-            ""
-        };
+        let asks = if marked(app, s.key()) { "!" } else { "" };
         (
             format!(" {}{asks}{busy} ", s.label()),
             Some(s.key().to_string()),
@@ -49,15 +46,22 @@ pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<Str
         .collect()
 }
 
-/// A question of the agent of one of the tabs of agent session `n` waits for the user (ASIDE-20).
+/// The tab `key` waits for the user: a question of its agent (ASIDE-20), or the deliveries to its
+/// fork that the fuse holds (BOARD-37).
+fn marked(app: &App, key: &str) -> bool {
+    let thread = query::agent(app).threads().get(key);
+    let held = side_info::id_of_key(key).is_some_and(|id| query::agent(app).board_holds(id));
+    thread.is_some_and(|t| t.asking().is_some()) || held
+}
+
+/// One of the tabs of agent session `n` waits for the user (ASIDE-20, BOARD-37).
 pub(crate) fn asks(app: &App, n: usize) -> bool {
     n < SESSIONS
-        && query::agent(app).sides().of(n).iter().any(|s| {
-            query::agent(app)
-                .threads()
-                .get(s.key())
-                .is_some_and(|t| t.asking().is_some())
-        })
+        && query::agent(app)
+            .sides()
+            .of(n)
+            .iter()
+            .any(|s| marked(app, s.key()))
 }
 
 /// Shorten the texts of the tabs until they fit `room` columns, as the session buttons do: the
