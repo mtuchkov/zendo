@@ -1,0 +1,65 @@
+Proposed change of project-structure.toml for #363, step 2 (ADR 0045, docs/zendo/internals/pillars/pillars.md).
+Not applied: it waits for the approval of the user. Apply with `git apply` together with the moves that create the folders;
+the check of tests/project_structure.rs needs each path to exist.
+
+--- a/project-structure.toml
++++ b/project-structure.toml
+@@ -189,6 +189,58 @@
+ - Git for the notes repo runs with no prompts and a time limit; the sync never delays the start or the screen."""
+ 
+ [[entry]]
++path = "src/core/documents"
++about = "The Documents pillar of the core: the note, the tabs, the file tree, find, the writes and the backups."
++
++[[entry]]
++path = "src/core/agent"
++about = "The Agent pillar of the core: the chat, the sessions, the forks, the terminals, the board and the jobs."
++
++[[entry]]
++path = "src/core/codenav"
++about = "The Code navigation pillar of the core: the language servers, the jumps, the hover and the occurrences."
++
++[[entry]]
++path = "src/core/screen"
++about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme and the clipboard."
++
++[[entry]]
++path = "src/core/machine"
++about = "The Machine setup pillar of the core: the questions about the machine, such as trust, syntaxes, watches and a newer zendo."
++
++[[entry]]
++path = "src/core/media"
++about = "The Media pillar of the core: the bell and the music."
++
++[[entry]]
++path = "src/runtime/platform"
++about = "The platform of the runtime, which belongs to no pillar: the engine, the terminal, the test driver and the file layer."
++
++[[entry]]
++path = "src/runtime/documents"
++about = "The handler of the Documents pillar in the runtime: the commands of the documents, of find, of the links and of the tabs."
++
++[[entry]]
++path = "src/runtime/agent"
++about = "The handler of the Agent pillar in the runtime: the commands of the agent, of the board and of the forks."
++
++[[entry]]
++path = "src/runtime/codenav"
++about = "The handler of the Code navigation pillar in the runtime: the language servers."
++
++[[entry]]
++path = "src/runtime/screen"
++about = "The handler of the Screen and input pillar in the runtime: the clipboard, the font list and the mouse."
++
++[[entry]]
++path = "src/runtime/machine"
++about = "The handler of the Machine setup pillar in the runtime: the settings of the run and the syntaxes."
++
++[[entry]]
++path = "src/runtime/media"
++about = "The handler of the Media pillar in the runtime: the music."
++
++[[entry]]
+ path = "resources"
+ label = "Resources"
+ about = "Texts built into the binary: the project-structure.toml format and the instructions for Claude to repair it, to move notes and to consolidate them."
