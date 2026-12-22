@@ -22,6 +22,10 @@ pub(crate) fn leaving_msg(app: &mut App, cmds: &mut Commands, msg: leaving::Msg)
             Out::Quit { again } if again || !app.quit => input::quit(app, cmds),
             Out::Quit { .. } => {}
             Out::EndActions => count::end_actions(app, cmds),
+            // The rule of the quit stays in the root (COMP-9): after the settle of the ending it
+            // asks the terminals of the agent, which are outside the group, before the quit of
+            // the processes, and then tells the docs and the status line; the group asks and
+            // hears the answer as its own message, as `Place` and `Placed` do.
             Out::Settle => {
                 let ends = cli::settle_quit(app, cmds);
                 leaving_msg(app, cmds, leaving::Msg::settled(ends));

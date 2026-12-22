@@ -133,6 +133,8 @@ impl Background {
                 outs.extend((!spots.is_empty()).then_some(Out::Place(spots)));
                 outs
             }
+            // The keys come in the order of the spots of `Out::Place`, one for each group that
+            // waits in `placing`; the root answers in the same step, so the order holds.
             Msg::Placed(keys) => {
                 let placed = mem::take(&mut self.placing).into_iter().zip(keys);
                 self.found(placed.filter_map(|(g, key)| key.map(|key| g.with(key))))

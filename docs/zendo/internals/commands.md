@@ -93,7 +93,7 @@ The answer of a command depends on who owns the result of its work
 COMMAND-8)
 
 - Given a repository whose `.zendo` is a file, and one whose `.zendo` is a folder.
-- When the runtime performs `Leaving` (`agent_log::Cmd::Append`) in each.
+- When the runtime performs `leaving::Cmd::Log(agent_log::Cmd::Append)` in each.
 - Then the first sends one failure that names the log file; the second sends nothing.
 
 **`a_safe_command_gets_no_answer`** (unit test of the runtime; verifies COMMAND-9)
