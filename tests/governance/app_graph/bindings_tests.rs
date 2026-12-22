@@ -360,6 +360,36 @@ fn an_arm_that_returns_in_a_block_gives_no_value() {
     }
 }
 
+// Issue #210: the same in a loop, where an arm leaves with `break` or `continue` in a block,
+// or with a macro that never returns as the statement of a block.
+#[test]
+fn an_arm_that_breaks_or_continues_in_a_block_gives_no_value() {
+    let read = [
+        "runtime::fn → core::a::KeyTarget.action",
+        "runtime::fn → core::a::KeyTarget.pane",
+        "runtime::fn → keys::Pane.name",
+    ];
+    for (ask, other) in [
+        ("{ break; }", "{ continue; }"),
+        ("{ let _m = n; break; }", "{ unreachable!(); }"),
+        ("{ continue }", "{ todo!() }"),
+    ] {
+        let runtime = format!(
+            "use crate::core::a::Cmd;\npub fn f(asks: Vec<Cmd>) -> u8 {{\n\
+             let mut sum = 0;\n\
+             for ask in asks {{\n\
+             let (target, word) = match ask {{\n\
+             Cmd::Write {{ target, word }} => (target, word),\n\
+             Cmd::Ask {{ n }} => {ask},\n\
+             Cmd::Other(..) => {other}, }};\n\
+             sum += target.pane.name() + target.action + word; }}\n\
+             sum }}\n"
+        );
+        let graph = fixture(&[("core::a", REKEY), ("keys", KEYS), ("runtime", &runtime)]);
+        assert_eq!(edges_of(&graph, EdgeKind::Reads), read, "{ask} and {other}");
+    }
+}
+
 // COMP-2, COMP-5, COMP-7 (issue #254, decision of 2026-12-18): what stays free stays free. A
 // component that matches a payload of its own `Msg` reads its own type; a parent that matches a
 // variant of an enum of its child, also with fields, reads nothing of the enum; a parent that
