@@ -1,7 +1,7 @@
 //! Tables with solid borders that fit the width, the body rows striped (NOTE-2, NOTE-34): each form
 //! of table, read into one model (`table_find.rs`), is drawn here the same way (NOTE-46).
 use super::table_find::{Model, Part, find};
-use super::{HashMap, Logical, Mark, Row, count_words, join, raw_inked, split};
+use super::{HashMap, Logical, Mark, Row, count_words, join, logicals, raw_inked, split};
 use std::ops::Range;
 
 pub(super) use super::table_find::is_separator;
@@ -168,7 +168,7 @@ pub(super) fn lines_of(logicals: &[Logical], range: Range<usize>) -> Vec<&str> {
 pub(super) fn block_rows(text: &[String], width: usize) -> Vec<Row> {
     let src: Vec<(String, Mark)> = text.iter().map(|l| (l.clone(), Mark::None)).collect();
     let at = split::Parse { front: false, colors: false, ..split::Parse::start(false) };
-    split::render_logicals(&join(&src, false, false), &src, width, &at, (None, false), HashMap::new()).0.lines
+    logicals::render_logicals(&join(&src, false, false), &src, width, &at, (None, false), HashMap::new()).0.lines
 }
 
 #[cfg(test)]

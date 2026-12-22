@@ -66,27 +66,30 @@ pub(super) fn join(src: &[(String, Mark)], at_start: bool, in_fence: bool) -> Ve
             out.push(new(false));
             continue;
         }
-        let quote_more = t.starts_with('>');
-        let joins = out.last().is_some_and(|l| {
-            let lt = l.text.trim_start();
-            let open = !lt.is_empty() && !l.verbatim && l.table.is_none() && l.mark == *mark && heading(lt).is_none() && !lt.starts_with("```") && !lt.starts_with('|') && !lt.starts_with('<') && !is_rule(lt);
-            let hard_break = l.text.ends_with("  ") || l.text.ends_with('\\');
-            let quote = lt.starts_with('>');
-            open && !hard_break && if quote { quote_more } else { !starts_block(t) }
-        });
-        if joins {
-            let l = out.last_mut().expect("checked");
-            let more = if quote_more { t.trim_start_matches('>').trim() } else { t.trim() };
-            // The line goes onto the end of the paragraph in place: no copy of the paragraph.
-            l.text.truncate(l.text.trim_end().len());
-            l.text.push(' ');
-            l.text.push_str(more);
-            l.n += 1;
-        } else {
-            out.push(new(false));
+        match out.last_mut().filter(|l| continues(l, t, *mark)) {
+            Some(l) => put_onto(l, t),
+            None => out.push(new(false)),
         }
     }
     out
+}
+
+/// Whether the line `t` with the mark `mark` continues the logical line `l` before it.
+fn continues(l: &Logical, t: &str, mark: Mark) -> bool {
+    let lt = l.text.trim_start();
+    let open = !lt.is_empty() && !l.verbatim && l.table.is_none() && l.mark == mark && heading(lt).is_none() && !lt.starts_with("```") && !lt.starts_with('|') && !lt.starts_with('<') && !is_rule(lt);
+    let hard_break = l.text.ends_with("  ") || l.text.ends_with('\\');
+    let quote = lt.starts_with('>');
+    open && !hard_break && if quote { t.starts_with('>') } else { !starts_block(t) }
+}
+
+/// The line `t` onto the end of the logical line `l`: the paragraph grows in place, with no copy.
+fn put_onto(l: &mut Logical, t: &str) {
+    let more = if t.starts_with('>') { t.trim_start_matches('>').trim() } else { t.trim() };
+    l.text.truncate(l.text.trim_end().len());
+    l.text.push(' ');
+    l.text.push_str(more);
+    l.n += 1;
 }
 
 pub(super) fn only_tags(s: &str) -> bool {

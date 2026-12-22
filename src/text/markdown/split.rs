@@ -1,9 +1,9 @@
 //! The blocks of a document (DOC-15, DOC-16): the parts that render alone, so that an edit renders
 //! again only the blocks that it changed (DOC-7).
-use super::{Cuts, Fence, HashMap, Inked, Logical, Mark, Pieces, Rendered, Renderer, bullet, code_lines, code_pieces, count_words, heading, is_rule, join, lines_of, starts, table_at};
+use super::logicals::render_logicals;
+use super::{Cuts, Fence, HashMap, Inked, Mark, Rendered, bullet, code_lines, code_pieces, heading, join};
 use std::ops::Range;
 use std::sync::Arc;
-use std::mem;
 use std::rc::Rc;
 #[cfg(test)]
 use std::cell;
@@ -236,67 +236,6 @@ pub(super) fn skim_from(src: &[(String, Mark)], width: usize, at: &Parse, known:
         return (0, at.after_code());
     }
     known.unwrap_or_else(|| words_from(src, width, &at.light()))
-}
-
-/// The rows of the logical lines `logicals` of `src` at `width`, which the callers keep at 10 at
-/// least but the cells of a table, from the state `at`, with the colors `code` of their code; the
-/// state at their end with no fence, and whether a fence is open there.
-pub(super) fn render_logicals(logicals: &[Logical], src: &[(String, Mark)], width: usize, at: &Parse, (raw_line, live): (Option<usize>, bool), code: Pieces) -> (Inked, Parse, bool) {
-    let firsts: Vec<usize> = logicals.iter().scan(0, |n, l| Some(mem::replace(n, *n + l.n))).collect();
-    let mut starts = Vec::new();
-    // The cursor line in write mode, as an index of the logical lines.
-    let raw_line = raw_line.and_then(|r| logicals.iter().scan(0, |seen, l| Some(mem::replace(seen, *seen + l.n) + l.n)).position(|seen| seen > r));
-    let mut r = Renderer { width, skip_title: at.skip_title, out: Vec::new(), fence: at.fence.is_some(), title_skipped: at.title_skipped, skip_blank: at.skip_blank, code, code_rows: Vec::new(), front_rows: Vec::new() };
-    let mut rows = Vec::with_capacity(src.len());
-    let mut skip_until = 0;
-    // The rows of the logical line before: prose or not.
-    let mut prose: Vec<bool> = Vec::new();
-    let mut open: Option<bool> = None;
-    // The words of the lines of a table, counted in their source: the same at each width (DOC-17).
-    let mut table_words = Vec::new();
-    for (i, logical) in logicals.iter().enumerate() {
-        if let Some(p) = open.take() {
-            prose.resize(r.out.len(), p);
-        }
-        if i < skip_until {
-            continue;
-        }
-        let raw = &logical.text;
-        open = Some(!logical.verbatim && !r.fence && !raw.trim_start().starts_with("```") && !is_rule(raw.trim()));
-        if let Some(table) = logical.table.filter(|n| *n > 0).and_then(|n| table_at(&lines_of(logicals, i..i + n), r.fence, r.width, raw_line.and_then(|l| l.checked_sub(i)), false)) {
-            (skip_until, open) = (i + table.put(&mut r.out, (&mut rows, &mut starts, &mut table_words), &logicals[i..], &firsts[i..]), Some(false));
-            // The state after a table is the one after its lines as text, at any width (DOC-17).
-            (r.title_skipped, r.skip_blank) = (true, false);
-            continue;
-        }
-        // A table that does not fit shows its lines as text, their words on its first row.
-        if let Some(n) = logical.table {
-            let first = if n > 0 { r.out.len() } else { table_words.last().map_or(r.out.len(), |w: &(usize, usize)| w.0) };
-            (open, _) = (Some(false), table_words.push((first, count_words(raw))));
-        }
-        for _ in 0..logical.n {
-            rows.push(r.out.len());
-        }
-        let from = r.out.len();
-        r.line(i, logical);
-        if live {
-            starts::add(&mut r, &mut starts, from, src, (firsts[i], logical.n), raw_line == Some(i));
-        } else {
-            starts::code(&r, &mut starts, from, firsts[i]);
-        }
-    }
-    if let Some(p) = open.take() {
-        prose.resize(r.out.len(), p);
-    }
-    let out = r.out;
-    prose.resize(out.len(), false);
-    let mut words: Vec<usize> = out.iter().zip(&prose).map(|(l, p)| if *p { count_words(&l.text) } else { 0 }).collect();
-    table_words.into_iter().for_each(|(row, n): (usize, usize)| words.iter_mut().take(row + 1).last().into_iter().for_each(|w| *w += n));
-    starts.resize(out.len(), None);
-    let mut code = vec![false; out.len()];
-    r.code_rows.iter().for_each(|(row, _)| code[*row] = true);
-    let end = Parse { front: false, skip_title: at.skip_title, title_skipped: r.title_skipped, skip_blank: r.skip_blank, fence: None, code: false, colors: at.colors, doc: None };
-    (Rendered { lines: out, rows, words, starts, code }, end, r.fence)
 }
 
 #[cfg(test)]

@@ -4174,6 +4174,15 @@ digraph app {
     "text::markdown::kept::words::Light" [label="Light"];
     "text::markdown::kept::words::Place" [label="Place"];
   }
+  subgraph "cluster_text::markdown::logicals" {
+    label="text::markdown::logicals";
+    "text::markdown::logicals::fn" [label="fn", shape=note];
+    "text::markdown::logicals::Pass" [label="Pass"];
+  }
+  subgraph "cluster_text::markdown::renderer" {
+    label="text::markdown::renderer";
+    "text::markdown::renderer::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_text::markdown::spare" {
     label="text::markdown::spare";
     "text::markdown::spare::fn" [label="fn", shape=note];
@@ -14280,6 +14289,7 @@ digraph app {
   "text::loglets::Loglets" -> "text::loglets::SharedLog" [label="has"];
   "text::loglets::Loglets" -> "text::loglets::SharedLog" [label="uses"];
   "text::markdown::blocks::Logical" -> "text::markdown::Mark" [label="has"];
+  "text::markdown::blocks::fn" -> "text::markdown::blocks::Logical" [label="reads"];
   "text::markdown::blocks::fn" -> "text::markdown::blocks::Logical" [label="uses"];
   "text::markdown::blocks::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::blocks::fn" -> "text::markdown::table_find::Finder" [label="uses"];
@@ -14310,12 +14320,12 @@ digraph app {
   "text::markdown::doc_comment::fn" -> "text::markdown::doc_comment::md::fn" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::fence::fn" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::fence::Fence" [label="uses"];
+  "text::markdown::doc_comment::fn" -> "text::markdown::logicals::fn" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Rendered" [label="reads"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Rendered" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Renderer" [label="reads"];
   "text::markdown::doc_comment::fn" -> "text::markdown::Renderer" [label="uses"];
-  "text::markdown::doc_comment::fn" -> "text::markdown::split::fn" [label="uses"];
   "text::markdown::doc_comment::fn" -> "text::markdown::split::Parse" [label="reads"];
   "text::markdown::doc_comment::fn" -> "text::markdown::split::Parse" [label="uses"];
   "text::markdown::doc_comment::md::Scan" -> "text::markdown::blocks::fn" [label="uses"];
@@ -14449,6 +14459,26 @@ digraph app {
   "text::markdown::kept::walk::Spliced" -> "text::markdown::Mark" [label="has"];
   "text::markdown::kept::words::Light" -> "text::markdown::split::Parse" [label="has"];
   "text::markdown::kept::words::Place" -> "text::markdown::split::Parse" [label="has"];
+  "text::markdown::logicals::fn" -> "text::markdown::blocks::Logical" [label="uses"];
+  "text::markdown::logicals::fn" -> "text::markdown::logicals::Pass" [label="uses"];
+  "text::markdown::logicals::fn" -> "text::markdown::Mark" [label="uses"];
+  "text::markdown::logicals::fn" -> "text::markdown::Rendered" [label="uses"];
+  "text::markdown::logicals::fn" -> "text::markdown::Renderer" [label="uses"];
+  "text::markdown::logicals::fn" -> "text::markdown::split::Parse" [label="reads"];
+  "text::markdown::logicals::fn" -> "text::markdown::split::Parse" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::blocks::Logical" [label="has"];
+  "text::markdown::logicals::Pass" -> "text::markdown::blocks::Logical" [label="reads"];
+  "text::markdown::logicals::Pass" -> "text::markdown::blocks::Logical" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::blocks::fn" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::Mark" [label="has"];
+  "text::markdown::logicals::Pass" -> "text::markdown::Rendered" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::fn" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::Renderer" [label="has"];
+  "text::markdown::logicals::Pass" -> "text::markdown::Renderer" [label="reads"];
+  "text::markdown::logicals::Pass" -> "text::markdown::split::Parse" [label="reads"];
+  "text::markdown::logicals::Pass" -> "text::markdown::split::Parse" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::starts::fn" [label="uses"];
+  "text::markdown::logicals::Pass" -> "text::markdown::table::fn" [label="uses"];
   "text::markdown::Rendered" -> "core::ui::ink::fn" [label="uses"];
   "text::markdown::Rendered" -> "core::ui::theme::Theme" [label="uses"];
   "text::markdown::fn" -> "text::editor::fn" [label="uses"];
@@ -14472,24 +14502,22 @@ digraph app {
   "text::markdown::Renderer" -> "text::markdown::blocks::fn" [label="uses"];
   "text::markdown::Renderer" -> "text::markdown::inline::fn" [label="uses"];
   "text::markdown::Renderer" -> "text::markdown::Mark" [label="uses"];
-  "text::markdown::Renderer" -> "text::markdown::fn" [label="uses"];
+  "text::markdown::Renderer" -> "text::markdown::renderer::fn" [label="uses"];
   "text::markdown::Renderer" -> "text::markdown::wrap::fn" [label="uses"];
+  "text::markdown::renderer::fn" -> "text::ink::Hue" [label="uses"];
+  "text::markdown::renderer::fn" -> "text::ink::Ink" [label="uses"];
+  "text::markdown::renderer::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::spare::Spare" -> "text::markdown::spare::fn" [label="uses"];
-  "text::markdown::split::fn" -> "text::markdown::blocks::Logical" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::blocks::fn" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::code::fn" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::fence::Fence" [label="uses"];
+  "text::markdown::split::fn" -> "text::markdown::logicals::fn" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::Mark" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::Rendered" [label="reads"];
   "text::markdown::split::fn" -> "text::markdown::Rendered" [label="uses"];
-  "text::markdown::split::fn" -> "text::markdown::fn" [label="uses"];
-  "text::markdown::split::fn" -> "text::markdown::Renderer" [label="reads"];
-  "text::markdown::split::fn" -> "text::markdown::Renderer" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::split::Splits" [label="uses"];
   "text::markdown::split::fn" -> "text::markdown::split::Parse" [label="reads"];
   "text::markdown::split::fn" -> "text::markdown::split::Parse" [label="uses"];
-  "text::markdown::split::fn" -> "text::markdown::starts::fn" [label="uses"];
-  "text::markdown::split::fn" -> "text::markdown::table::fn" [label="uses"];
   "text::markdown::split::Splits" -> "text::markdown::blocks::fn" [label="uses"];
   "text::markdown::split::Splits" -> "text::markdown::fence::Cuts" [label="has"];
   "text::markdown::split::Splits" -> "text::markdown::fence::Cuts" [label="uses"];
@@ -14512,8 +14540,8 @@ digraph app {
   "text::markdown::table::fn" -> "text::ink::Row" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::blocks::Logical" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::blocks::fn" [label="uses"];
+  "text::markdown::table::fn" -> "text::markdown::logicals::fn" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::Mark" [label="uses"];
-  "text::markdown::table::fn" -> "text::markdown::split::fn" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::split::Parse" [label="uses"];
   "text::markdown::table::fn" -> "text::markdown::table::Table" [label="reads"];
   "text::markdown::table::fn" -> "text::markdown::table::Table" [label="uses"];

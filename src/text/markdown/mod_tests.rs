@@ -41,6 +41,11 @@ fn inline_links_and_code() {
     assert_eq!(s, "see outbox-pattern and  order_log  WHEN done");
 }
 
+/// The rows of the markdown `src` rendered at `width` in the first theme, as text.
+fn table_rows(src: &str, width: usize) -> Vec<String> {
+    render(&plain(src), width, &THEMES[0], false).lines.iter().map(text).collect()
+}
+
 #[test]
 fn bold_italic_underline_and_tables_render() {
     let t = THEMES[0];
@@ -51,19 +56,17 @@ fn bold_italic_underline_and_tables_render() {
     assert!(style_of("f").contains(Modifier::UNDERLINED));
     assert!(spans.iter().any(|s| s.0.contains("snake_case")), "a _ inside a word stays");
     let r = render(&plain("| a | b |\n|---|--:|\n| one | 2 |\n| two words here | 30 |"), 30, &t, false);
-    let text: Vec<String> = r.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    let text: Vec<String> = r.lines.iter().map(text).collect();
     assert!(text[0].starts_with('┌') && text.last().unwrap().starts_with('└'), "{text:#?}");
     assert!(text.iter().all(|l| l.width() <= 30), "fits: {text:#?}");
     assert!(text.iter().any(|l| l.contains("│  2 │")), "right aligned: {text:#?}");
-    let wide = render(&plain("| a | text |\n|---|---|\n| x | When a visit that counts ends, the system shall keep the text |"), 30, &t, false);
-    let rows: Vec<String> = wide.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+    let rows = table_rows("| a | text |\n|---|---|\n| x | When a visit that counts ends, the system shall keep the text |", 30);
     let w0 = rows[0].width();
     assert!(rows.iter().all(|l| l.width() == w0), "every row of a table is as wide as its border: {rows:#?}");
     assert_eq!(r.rows, vec![1, 2, 3, 4], "each source row knows its rendered row");
     // Inline code that wraps keeps the borders in place.
     for w in [30, 34, 40, 46, 52] {
-        let code = render(&plain("| Run | How |\n|---|---|\n| one | LangGraph receives it as `configurable.thread_id`. For a Job, `jobs.thread_id` stores the Execution thread ID. |"), w, &t, false);
-        let rows: Vec<String> = code.lines.iter().map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect()).collect();
+        let rows = table_rows("| Run | How |\n|---|---|\n| one | LangGraph receives it as `configurable.thread_id`. For a Job, `jobs.thread_id` stores the Execution thread ID. |", w);
         let w0 = rows[0].width();
         assert!(rows.iter().all(|l| l.width() == w0 && l.ends_with(['┐', '┤', '│', '┘'])), "width {w}: {rows:#?}");
         assert!(rows.iter().all(|l| !l.contains("│  c") && !l.contains("│  j")), "no pad space at the start of a cell row: {rows:#?}");

@@ -367,8 +367,13 @@ fn check_views(k: &Kept, (a, b): (usize, usize)) -> Result<(), TestCaseError> {
         let walk = (0..views.len()).find(|&i| views[i].0 <= line && line < views[i].0 + views[i].1);
         prop_assert_eq!(k.block_of_line(line), walk, "the block of the line {}", line);
     }
-    // The words before each block and in it are the sums of the words of its rows; of its source
-    // under the state before it, while it is not current.
+    check_words(k, a, rows)
+}
+
+/// The words before each block of `k` and in it are the sums of the words of its rows; of its
+/// source under the state before it, while it is not current. `rows` is the count of the rows of
+/// `k`, and `a` picks a word to find.
+fn check_words(k: &Kept, a: usize, rows: usize) -> Result<(), TestCaseError> {
     let stale = k.stale.unwrap_or(usize::MAX);
     let words: Vec<usize> = k.blocks.iter().enumerate().map(|(i, b)| if i >= stale { b.count() } else { b.words.iter().sum() }).collect();
     let before: Vec<usize> = words.iter().scan(0, |sum, w| Some(mem::replace(sum, *sum + w))).collect();
