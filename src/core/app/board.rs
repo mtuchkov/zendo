@@ -29,12 +29,6 @@ pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
     n.filter(|n| app.agent.cli().running(*n))
 }
 
-/// The fuse holds the deliveries to zendo session `id`: the view marks its button or its tab
-/// with `!` (BOARD-37).
-pub fn board_holds(app: &App, id: usize) -> bool {
-    app.agent.board().holds(id)
-}
-
 /// The board is a subscription while zendo has one: the source watches the journal and the
 /// processes of the posts, and beats.
 pub(crate) fn board_sub(app: &App) -> Option<Sub> {

@@ -7,7 +7,7 @@ use super::{
 use crate::core::app;
 use crate::core::app::query;
 use crate::core::app::work::names;
-use crate::core::app::{SESSIONS, attention, board, side_info};
+use crate::core::app::{SESSIONS, attention, side_info};
 use std::iter;
 
 /// The spinner of a tab whose agent works (ASIDE-10).
@@ -50,7 +50,7 @@ pub(crate) fn tabs(app: &App, n: usize, now: app::At) -> Vec<(String, Option<Str
 /// fork that the fuse holds (BOARD-37).
 fn marked(app: &App, key: &str) -> bool {
     let thread = query::agent(app).threads().get(key);
-    let held = side_info::id_of_key(key).is_some_and(|id| board::board_holds(app, id));
+    let held = side_info::id_of_key(key).is_some_and(|id| query::agent(app).board_holds(id));
     thread.is_some_and(|t| t.asking().is_some()) || held
 }
 

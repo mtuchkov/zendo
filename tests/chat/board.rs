@@ -490,7 +490,7 @@ async fn an_expired_lease_shows_its_age() {
 // BOARD-37, ASIDE-20: after the fuse, the messages to session 2 and to fork `0-0` of agent
 // session 0 wait, and the chat says so once; while they wait, the button `F8` shows `!`, and so
 // do the tab of the fork and the button `F6` of its parent, as for a question of the fork; a
-// question of the user lets them go, and `F8` has no `!` after its delivery.
+// question of the user lets them go, and the three `!` go.
 #[tokio::test]
 async fn the_fuse_holds_a_chain_until_the_user_asks() {
     let root = repo("board-fuse", &[("README.txt", "x\n")]);
@@ -555,7 +555,14 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
         from_board(x[0], 2).len() == 1
     })
     .await;
-    assert!(!marks(&mut a)[1], "the delivery went: `F8` has no `!`");
+    // The tabs of fork `0-0` show only on the chat of its parent.
+    a.switch_session(0);
+    assert_eq!(
+        marks(&mut a),
+        [false, false, false],
+        "the fuse holds no more: no `!`\n{}",
+        rekey::screen(&rekey::frame(&mut a))
+    );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
 }

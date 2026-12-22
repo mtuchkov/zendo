@@ -4430,6 +4430,7 @@ digraph app {
   "core::agent::Agent" -> "core::board_link::msg::Out" [label="uses"];
   "core::agent::Agent" -> "core::board_link::fn" [label="uses"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="has"];
+  "core::agent::Agent" -> "core::board_link::BoardLink" [label="reads"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="uses"];
   "core::agent::Agent" -> "core::chat_input::composer_msg::Msg" [label="uses"];
   "core::agent::Agent" -> "core::chat_input::pane::ChatPane" [label="has"];
@@ -10155,7 +10156,6 @@ digraph app {
   "core::ui::chip_view::fn" -> "text::editor::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::cli::fn" -> "core::app::attention::fn" [label="uses"];
-  "core::ui::cli::fn" -> "core::app::board::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::hold::fn" [label="uses"];
   "core::ui::cli::fn" -> "core::app::App" [label="reads"];
   "core::ui::cli::fn" -> "core::app::App" [label="uses"];
@@ -10691,7 +10691,6 @@ digraph app {
   "core::ui::screen::fn" -> "core::ui::screen::Body" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::agent::Agent" [label="reads"];
   "core::ui::side_tabs::fn" -> "core::app::attention::fn" [label="uses"];
-  "core::ui::side_tabs::fn" -> "core::app::board::fn" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::App" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::query::fn" [label="uses"];
   "core::ui::side_tabs::fn" -> "core::app::side_info::fn" [label="uses"];

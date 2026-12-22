@@ -410,8 +410,9 @@ fn the_read_of_the_posts_marks_none_and_the_question_marks_them() {
 }
 
 // COMP-4, BOARD-37: the fuse marks each session whose deliveries it holds, also a session past
-// the agent sessions (fork `0-0`), on each tick while it holds them, also after it said so once; the
-// question of the user ends the marks, and the deliveries go.
+// the agent sessions (fork `0-0`), on each tick while it holds them, also after it said so once;
+// each tick marks again, so a session that gets no delivery loses its mark; the question of the
+// user ends the marks, and the deliveries go.
 #[test]
 fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
     let mut b = question_and_task();
@@ -442,6 +443,22 @@ fn the_fuse_marks_the_sessions_whose_deliveries_it_holds() {
         marks(&b),
         [2, fork],
         "the marks stay after the fuse said so"
+    );
+    let busy = sessions
+        .iter()
+        .map(|s| Session {
+            ready: s.id != 2,
+            ..s.clone()
+        })
+        .collect();
+    b.update(Msg::Tick {
+        sessions: busy,
+        offline: false,
+    });
+    assert_eq!(
+        marks(&b),
+        [fork],
+        "a session that is not ready gets no delivery: its mark goes"
     );
     b.update(Msg::UserAsked);
     assert!(
