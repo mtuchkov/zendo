@@ -385,3 +385,50 @@ fn a_c_mark_leaves_the_output_of_a_block_as_it_is() {
     let o = r.result().unwrap();
     assert_eq!((o.exit, o.text.as_str()), (Some(0), "one\ntwo"));
 }
+
+// TERM-27, TERM-78: a prompt that does not end with a space (`PS1='~$'`): bash 5.2 paints the
+// pasted command, then a carriage return, the prompt and the command again, so the row of the echo
+// is `~$echo hi`. The bytes are a capture of bash 5.2.26.
+#[test]
+fn a_prompt_with_no_space_leaves_no_echo() {
+    let mut r = Recorder::default();
+    r.feed(b"~$");
+    r.run("echo hi", "echo hi");
+    r.feed(b"\x1b[7mecho hi\x1b[27m\r~$echo hi\r\n\x1b[?2004l\rhi\r\n\x1b[?2004h~$");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "hi");
+}
+
+// TERM-27, TERM-78: a block of two lines with bracketed paste after the prompt `~$`: the row of the
+// second paint that holds the prompt is `~$echo one`. The bytes are a capture of bash 5.2.26.
+#[test]
+fn a_block_after_a_prompt_with_no_space_leaves_no_echo() {
+    let mut r = Recorder::default();
+    r.feed(b"~$");
+    r.run("echo one\necho two", "echo one\necho two");
+    r.feed(b"\x1b[7mecho one\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\x1b[A\r~$echo one\r\n\recho two\r\n\x1b[?2004l\rone\r\ntwo\r\n\x1b[?2004h~$");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "one\ntwo");
+}
+
+// TERM-27, TERM-78: zsh without bracketed paste gets the joined form, and its echo is one empty
+// row: the empty lines that the block prints stay. The bytes are a capture of zsh 5.9 (`zsh -f`,
+// `unset zle_bracketed_paste`).
+#[test]
+fn the_empty_lines_of_a_joined_block_in_zsh_stay() {
+    let bytes = format!("e\x08echo && echo && echo x\r\r\n\r\n\r\nx\r\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m{}\r \r\r\x1b[0m\x1b[27m\x1b[24m\x1b[J$ \x1b[K", " ".repeat(79));
+    assert_eq!(block_result(("echo\necho\necho x", "echo && echo && echo x"), &bytes), "\n\nx");
+}
+
+// TERM-27, TERM-78: the gate of the wrapped echo without a space: no echo line, and a first row with
+// a bare carriage return after text (`50%\r100%`) whose text is not the end of the command: the line
+// stays.
+#[test]
+fn a_progress_row_with_no_space_that_is_not_the_end_of_the_command_stays() {
+    let mut r = Recorder::default();
+    r.feed(b"$ ");
+    r.run("sleep 1", "sleep 1");
+    r.feed(b"50%\r100%\r\n$ ");
+    r.free();
+    assert_eq!(r.result().unwrap().text, "100%");
+}

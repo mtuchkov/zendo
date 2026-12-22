@@ -83,10 +83,18 @@ Tests that verify detailed requirements: `alt_o_again_goes_through_the_terminals
 `a_command_that_runs_gives_output_that_is_not_complete`, `no_result_puts_nothing`,
 `a_long_output_keeps_the_last_500_lines` in `tests/sessions_term/terminal_output.rs` (TERM-28 to
 TERM-33).
-`a_wrapped_command_leaves_no_tail_in_the_result` and `a_wrapped_command_over_three_rows_and_in_pieces`
-in `src/session/output_tests.rs` verify TERM-78; `an_output_equal_to_the_end_of_the_command_stays`
-and `a_progress_row_that_is_not_the_end_of_the_command_stays` verify its limit with TERM-27: output
-that only looks like the end of the command stays.
+`a_wrapped_command_leaves_no_tail_in_the_result`, `a_wrapped_command_over_three_rows_and_in_pieces`,
+`a_prompt_with_no_space_leaves_no_echo` and, for a block of several lines,
+`a_block_of_three_lines_with_bracketed_paste_leaves_no_echo`,
+`a_block_with_a_wrapped_line_with_bracketed_paste_leaves_no_echo`,
+`a_block_of_three_lines_in_zsh_leaves_no_empty_lines`, `a_joined_block_of_three_lines_leaves_no_echo`,
+`a_wrapped_joined_block_leaves_no_echo`, `a_block_after_a_prompt_with_no_space_leaves_no_echo`,
+`marks_without_c_leave_no_echo_of_a_block` and `a_c_mark_leaves_the_output_of_a_block_as_it_is` in
+`src/session/output_tests.rs` verify TERM-78; `an_output_equal_to_the_end_of_the_command_stays`,
+`an_output_equal_to_a_line_of_the_block_stays`, `the_empty_lines_of_a_joined_block_in_zsh_stay`,
+`a_progress_row_that_is_not_the_end_of_the_command_stays` and
+`a_progress_row_with_no_space_that_is_not_the_end_of_the_command_stays` verify its limit with
+TERM-27: output that only looks like the end or a line of the command stays.
 
 TERM-34, TERM-35 and TERM-74 to TERM-77, on the start of the shell and the end of a command, are in
 [The end of a command](terminal-command-end.md), with the history of these requirements.
