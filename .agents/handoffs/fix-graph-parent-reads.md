@@ -6,14 +6,14 @@ This file is the one entry point of the work. Everything that the next session n
 
 ## Start
 
-1. Work in `.worktrees/4`, branch `docs/echo-requirement` (the top of the stack, draft PR #402).
+1. Work in `.worktrees/4`, branch `refactor/chat-input-facts` (the top of the stack, draft PR #404).
    Run `git status` first: an agent that stops with the session can leave work in the tree.
 2. Read AGENTS.md (it loads anyway) and the memory index (it loads anyway); this file replaces all
    working notes of `/data0/tmp`.
 3. Build the status from GitHub, not from a file: `gh pr list --state open --limit 300 --json
    number,baseRefName,headRefName,body` (there are over 140 open PRs) and the issues of #177.
 
-Counter: closed 6/84, done 71/84. The total is every issue of the epic: the sub-issues of #177, the
+Counter: closed 6/84, done 73/84. The total is every issue of the epic: the sub-issues of #177, the
 side issues and the Bugs found during the work (memory `epic-status-report-format`). Report every 5
 minutes as "closed/total, done/total", then the table issue → the PR that closes it (`Closes`, or
 `Refs` for a part) → state, one line per issue, no ranges.
@@ -59,6 +59,10 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
   squash-merge or approve first.
 - **#402** (`docs/echo-requirement`, refs #216): TERM-78 (draft) for the review of the user, with
   an open point on blocks of several lines.
+- **#403** (`refactor/terminal-facts`, closes #312): `Agent::cli()` gone; facts of `Agent`, the
+  view `Terminals::draw`, the input decisions in the terminals.
+- **#404** (`refactor/chat-input-facts`, closes #310): `Agent::chat()` and `info::composer` gone;
+  facts of `Agent`, plain views in `core::shared::input_view`, drafts by a message.
 
 ## Done in the last session (2026-12-18 to 2026-12-20)
 
@@ -116,7 +120,7 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 From `main` up: #195 … #198, #212, #213, #218 … #224, #230, #232, #234 … #236, #239, #241 …
 #249, #253, #256 … #318 (#187), #322, #323, #324 … #353 (#210, #335), #357 (closes #354, refs
 #319), #358 (#233), #359, #361 (#302), `docs/pillars` (ADR 0045, no PR), #365, #367, #368, #370
-(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278), #395 (#280), #396 (#287), #397 (#316), #398 (#314), #399 (#290), #400 (#320), #401 (#295), #402 (#216). Beside, on
+(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278), #395 (#280), #396 (#287), #397 (#316), #398 (#314), #399 (#290), #400 (#320), #401 (#295), #402 (#216), #403 (#312), #404 (#310). Beside, on
 `main`: #199, #200. Beside, on `format/src-18`: #366 (#293); merge it into `main` before #294.
 `gh pr list` gives each base and head.
 
