@@ -13,12 +13,12 @@
 //! The value of an `update` routes too: an `if`, an `if let`, a `while` or a `match` whose
 //! condition calls an `update` of A that gives a value, itself or through helpers of the root that
 //! give a value, routes from A into its branches (`fonts_msg` in `modes.rs`, `key_seq` and
-//! `theme_key` in `input.rs`). The parts of a let-chain after its first `let` belong to the arm,
-//! as a guard does. A
-//! component under a child of the root counts for that child (`terms_io` as `agent`); a component
-//! that two components hold at one depth has no parent but the root (`tea::parents`), so it is a
-//! child of the root. A query (`&self`) counts not. Each pair is listed at its first place: the
-//! least file, then the least line.
+//! `theme_key` in `input.rs`). The parts of a let-chain after its first `let` (guards and later
+//! `let`s) belong to the arm and to the condition, not to the branches that it decides, as a guard
+//! does. A component under a child of the root counts for that child (`terms_io` as `agent`); a
+//! component that two components hold at one depth has no parent but the root (`tea::parents`), so
+//! it is a child of the root. A query (`&self`) counts not. Each pair is listed at its first place:
+//! the least file, then the least line.
 //!
 //! Four rules keep a route to what it routes. What an arm on an out-message does belongs to that
 //! arm only: a route through a helper that routes the out-messages of another child counts for
@@ -35,7 +35,8 @@
 //! method of a struct of the root called through a field (`app.machine.x()`), no call of a method
 //! by its path (`App::m(app)`), nothing in a macro (`matches!`), no assignment to a public field of
 //! a model of B (`app.b.x = ..`), no free function of B that takes `&mut` its model, and a helper
-//! moved into `core::app::step` with a parameter of the root `Msg` that `step::update` calls.
+//! moved into `core::app::step` with a parameter of the root `Msg` that `step::update` reaches by
+//! its calls.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -129,7 +130,9 @@ fn outs(known: &Known, sources: &[Source]) -> BTreeSet<usize> {
 
 /// The functions that enter the update of the root again: `step::update`, the seam of CORE-3, and
 /// each function of `core::app::step` that takes the `Msg` of the root and that `update` reaches by
-/// its calls. What the root does after each message is no route of the caller of one.
+/// its calls. What the root does after each message is no route of the caller of one. A call in an
+/// arm on the root `Msg` or on an out-message goes into a route, not into the calls that this
+/// search follows: the function that it calls is then not set apart, and the key counts more.
 fn entries(known: &Known, sources: &[Source]) -> BTreeSet<Fun> {
     let mut calls: BTreeMap<Fun, BTreeSet<Fun>> = BTreeMap::new();
     let takes = |module: &[String], sig: &syn::Signature| {

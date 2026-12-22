@@ -195,6 +195,26 @@ fn the_parts_of_a_let_chain_after_the_let_belong_to_the_arm() {
         routed(route),
         vec!["src/core/app.rs:6 core/a → core/b".to_string()]
     );
+    // The value of a second `let` runs only after the first pattern matched: it is arm code too.
+    let second = "fn put_some(app: &mut App) -> Option<u8> { app.b.put(); None }\n\
+                  pub fn route(app: &mut App, out: crate::core::a::Out) {\n\
+                  if let crate::core::a::Out::Done = out && let Some(_) = put_some(app) {} }\n";
+    assert_eq!(
+        routed(second),
+        vec!["src/core/app.rs:6 core/a → core/b".to_string()]
+    );
+}
+
+// COMP-8 (issue #301): a guard of a let-chain is a part of the condition, not of the branches that
+// the condition decides, as a guard of a `match` arm decides nothing of its own work: a guard that
+// calls the `update` of `a` and changes `b` is no route from `a` to `b`.
+#[test]
+fn a_guard_of_a_let_chain_does_not_decide_its_own_work() {
+    let route = "fn both(app: &mut App) -> bool { app.a.update(crate::core::a::Msg::Go); \
+                 app.b.put(); true }\n\
+                 pub fn route(app: &mut App, x: Option<u8>) {\n\
+                 if let Some(_) = x && both(app) {} }\n";
+    assert_eq!(routed(route), Vec::<String>::new());
 }
 
 // COMP-8 (issue #301): an arm on an out-message of `a` that only messages `a`, and an `if` on a

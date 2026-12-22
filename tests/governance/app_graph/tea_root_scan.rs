@@ -128,9 +128,10 @@ impl<'a, 'k> Scan<'a, 'k> {
     }
 
     /// A condition `cond` at `line` with its body `then` and its `other` branch. The parts of the
-    /// condition before its first `let` and the values of its `let`s are code of the function; the
-    /// parts after the first `let` and `then` are the branch of the patterns of the `let`s, as a
-    /// guard and its arm. The value of an `update` in the condition decides the branches.
+    /// condition before its first `let` and the value of that `let` are code of the function; the
+    /// parts after the first `let` (later `let` values and guards) and `then` are the branch of the
+    /// patterns of the `let`s, as a guard and its arm. The value of an `update` anywhere in the
+    /// condition decides `then` and `other`, not the condition itself.
     fn conditional(
         &mut self,
         (cond, line): (&syn::Expr, usize),
@@ -140,32 +141,25 @@ impl<'a, 'k> Scan<'a, 'k> {
         let mut parts = Vec::new();
         chain(cond, &mut parts);
         let first = parts.iter().position(|p| matches!(p, syn::Expr::Let(_)));
-        let (before, after) = parts.split_at(first.unwrap_or(parts.len()));
-        let lets: Vec<&syn::ExprLet> = after.iter().filter_map(|p| as_let(p)).collect();
-        let guards: Vec<&syn::Expr> = after
+        let (before, after) = parts.split_at(first.map_or(parts.len(), |i| i + 1));
+        let pats: Vec<&syn::Pat> = parts
             .iter()
-            .copied()
-            .filter(|p| as_let(p).is_none())
+            .filter_map(|p| as_let(p))
+            .map(|l| &*l.pat)
             .collect();
-        let pats: Vec<&syn::Pat> = lets.iter().map(|l| &*l.pat).collect();
-        let mut arm = |s: &mut Scan<'a, 'k>| {
-            guards.iter().for_each(|g| s.visit_expr(g));
-            then(s);
+        let values = |s: &mut Scan<'a, 'k>, of: &[&syn::Expr]| {
+            of.iter().for_each(|p| s.visit_expr(value_of(p)));
         };
-        let values = |s: &mut Scan<'a, 'k>| {
-            before.iter().for_each(|p| s.visit_expr(p));
-            lets.iter().for_each(|l| s.visit_expr(&l.expr));
-        };
-        let mut decided = |s: &mut Scan<'a, 'k>| {
-            values(s);
-            guards.iter().for_each(|g| s.visit_expr(g));
-        };
+        let mut decided = |s: &mut Scan<'a, 'k>| values(s, &parts);
         self.decide(line, &mut decided, &mut |s| {
-            s.branch(&pats, line, &mut arm);
+            s.branch(&pats, line, then);
             other.iter().for_each(|o| s.visit_expr(o));
         });
-        values(self);
-        self.branch(&pats, line, &mut arm);
+        values(self, before);
+        self.branch(&pats, line, &mut |s| {
+            values(s, after);
+            then(s);
+        });
         other.iter().for_each(|o| self.visit_expr(o));
     }
 
@@ -280,6 +274,11 @@ fn chain<'e>(e: &'e syn::Expr, parts: &mut Vec<&'e syn::Expr>) {
         }
         other => parts.push(other),
     }
+}
+
+/// The value of a part of a condition: of a `let` its value, else the part itself.
+fn value_of(e: &syn::Expr) -> &syn::Expr {
+    as_let(e).map_or(e, |l| &*l.expr)
 }
 
 /// The `let` that a part of a condition is.

@@ -58,7 +58,8 @@ pub struct Known<'a> {
 }
 
 /// The module of the update of the root, `core::app::step` (the seam `update` of CORE-3,
-/// `tea_paths.rs`): a function of it that takes the `Msg` of the root enters that update again.
+/// `tea_paths.rs`): `step::update`, and each function of it that takes the `Msg` of the root and
+/// that `step::update` reaches by its calls, enter that update again (`tea_root.rs`, `entries`).
 pub const STEP: [&str; 3] = ["core", "app", "step"];
 
 /// True for a module of `core::app`, the code of the root that the key reads.
