@@ -1,10 +1,10 @@
 //! The rows of the note pane in the model, in read mode and in write mode: up to the screen and
 //! the margin (DOC-10), and the blocks of the window rendered before the view draws them (DOC-25).
-use super::{App, Commands, FITS, Pass, Rect, margin, written_column};
+use super::{App, Commands, FITS, Pass, Rect, keep_read_places, margin, read_places, written_column};
 use std::ops::Range;
 use crate::core::{docs, editor, ui};
 use crate::core::app::{files_apply, fit, info};
-use crate::core::editor::{DocumentBody, DocumentChange, TextPlace, read};
+use crate::core::editor::{DocumentBody, DocumentChange, read};
 use crate::text::{markdown, windows};
 use std::rc::Rc;
 
@@ -14,18 +14,18 @@ use std::rc::Rc;
 pub(super) fn fit_document(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect) -> Option<Rc<editor::Geometry>> {
     let Some(note) = info::note_facts(app) else {
         // A peek that waits for its version keeps the blocks: a key that ends it fits first.
-        if app.docs.writer().seen(pass).document().is_some() && app.docs.library_view().peek.is_none() {
+        if seen(app, pass).document().is_some() && app.docs.library_view().peek.is_none() {
             files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::NoDocument));
         }
         return None;
     };
     let read = ui::read_area(app, area).1;
     let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
-    if app.docs.writer().seen(pass).document().is_none_or(|d| d.key() != key) {
+    if seen(app, pass).document().is_none_or(|d| d.key() != key) {
         let rows = window_of(app, pass, usize::from(read.height));
         send_read(app, cmds, pass, (key, head), read, rows);
     }
-    app.docs.writer().seen(pass).document().map(|d| Rc::clone(d.geometry()))
+    seen(app, pass).document().map(|d| Rc::clone(d.geometry()))
 }
 
 /// A note pane that does not show: the model keeps the rows of the read view for `area`, the main
@@ -41,7 +41,7 @@ pub(super) fn fit_hidden(app: &mut App, cmds: &mut Commands, pass: Pass, area: R
 /// (DOC-25); its new rows, none when it did not.
 pub(super) fn fit_read_window(app: &mut App, cmds: &mut Commands, pass: Pass, area: Rect) -> Option<Rc<editor::Geometry>> {
     let height = usize::from(ui::read_area(app, area).1.height);
-    let near = app.docs.writer().seen(pass).reader().scroll() + height + margin(height) / 2;
+    let near = seen(app, pass).reader().scroll() + height + margin(height) / 2;
     read_rows_current(app, cmds, pass, area, window_of(app, pass, height).start..near, window_of(app, pass, height))
 }
 
@@ -52,48 +52,15 @@ pub(super) fn read_rows_current(app: &mut App, cmds: &mut Commands, pass: Pass, 
     let read = ui::read_area(app, area).1;
     let (key, head) = ui::read_key(app, pass, &note, usize::from(read.width));
     let body = |r: Range<usize>| r.start.saturating_sub(head.len())..r.end.saturating_sub(head.len());
-    let current = app.docs.writer().seen(pass).document().filter(|d| d.key() == key).map(|d| d.kept().current_in(body(check)))?;
+    let current = seen(app, pass).document().filter(|d| d.key() == key).map(|d| d.kept().current_in(body(check)))?;
     if current {
         return None;
     }
     let (rows_of_head, places) = (head.len(), read_places(app, pass, head.len()));
     send_read(app, cmds, pass, (key, head), read, rows);
-    let shown = app.docs.writer().seen(pass).document().map(|d| Rc::clone(d.geometry()))?;
+    let shown = seen(app, pass).document().map(|d| Rc::clone(d.geometry()))?;
     places.into_iter().for_each(|places| keep_read_places(app, cmds, pass, places, (&shown, rows_of_head)));
     Some(shown)
-}
-
-/// The read cursor on its row of the view, and the places in the text of the cursor and of the
-/// other end of the selection: rows of blocks that are current, under `head` rows of the head.
-type ReadPlaces = (usize, (usize, isize), Option<(usize, isize)>);
-
-/// The places of the read cursor and of the other end of the selection, when both are on rows of
-/// blocks that are current, which a render of other blocks keeps (D22-2).
-fn read_places(app: &App, pass: Pass, head: usize) -> Option<ReadPlaces> {
-    let kept = app.docs.writer().seen(pass).document()?.kept();
-    let place = |row: usize| row.checked_sub(head).filter(|&r| kept.current_in(r..r + 1)).and_then(|r| kept.place_of_row(r));
-    let v = app.docs.writer().seen(pass).reader();
-    let anchor = match v.anchor() {
-        Some(a) => Some(place(a.0)?),
-        None => None,
-    };
-    Some((v.row(), place(v.row())?, anchor))
-}
-
-/// After a render of other blocks of the same text, the read cursor and the other end of the
-/// selection go to the new rows of their places, and the cursor keeps its row on the screen: no
-/// map from a row to the text and back, which is not the same on each row of a table (DOC-4,
-/// D22-2). Their place in the text is the one of the new rows.
-fn keep_read_places(app: &mut App, cmds: &mut Commands, pass: Pass, (row, cursor, anchor): ReadPlaces, (shown, head): (&editor::Geometry, usize)) {
-    let Some(kept) = app.docs.writer().seen(pass).document().map(|d| d.kept()) else { return };
-    let Some(now) = kept.row_of_place(cursor).map(|r| head + r) else { return };
-    let anchor = anchor.and_then(|a| kept.row_of_place(a)).map(|r| head + r);
-    let scroll = (app.docs.writer().seen(pass).reader().scroll() + now).saturating_sub(row);
-    super::reader(app, pass, read::Msg::RowsMoved { scroll, row: now, anchor });
-    if let Some(at) = app.docs.writer().seen(pass).reader().at().filter(|at| at.key != shown.key) {
-        let at = TextPlace { key: shown.key, ..at.clone() };
-        files_apply::docs_msg(app, cmds, docs::Msg::Reader(super::of_pass(pass, read::Msg::Remember(at))));
-    }
 }
 
 /// The text that read mode shows under the key `key` with the head rows `head`, for the column
@@ -103,7 +70,7 @@ fn keep_read_places(app: &mut App, cmds: &mut Commands, pass: Pass, (row, cursor
 fn send_read(app: &mut App, cmds: &mut Commands, pass: Pass, (key, head): (u64, Vec<String>), read: Rect, rows: Range<usize>) {
     let Some(note) = info::note_facts(app) else { return };
     let stamp = ui::read_body(app, pass, &note);
-    let same = app.docs.writer().seen(pass).document().is_some_and(|d| (d.key() == key || d.body() == Some(stamp)) && d.path() == note.path);
+    let same = seen(app, pass).document().is_some_and(|d| (d.key() == key || d.body() == Some(stamp)) && d.path() == note.path);
     // A text that the note pane holds is read from its editor (DOC-1).
     let held = ui::held_editor(app, pass, &note).is_some();
     let lines = |app| ui::doc_lines(app, pass, &note).iter().map(|line| (line.clone(), markdown::Mark::None)).collect();
@@ -125,7 +92,7 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
     let col = written_column(app, pass);
     let key = ui::write_key(app, pass, usize::from(col.width));
     let at = ui::live_at(app, pass);
-    match app.docs.writer().seen(pass).written_document().filter(|d| d.key() == key) {
+    match seen(app, pass).written_document().filter(|d| d.key() == key) {
         Some(d) if d.live().is_some_and(|l| (l.cursor, l.raw) == at) => {}
         Some(_) => editor_msg(app, cmds, pass, editor::Msg::Live(at)),
         None => {
@@ -140,7 +107,7 @@ pub(super) fn fit_written(app: &mut App, cmds: &mut Commands, pass: Pass) {
 /// screen and the margin current (DOC-25). True when it did.
 pub(super) fn fit_window(app: &mut App, cmds: &mut Commands, pass: Pass) -> bool {
     let height = usize::from(written_column(app, pass).height);
-    let near = app.docs.writer().seen(pass).reader().scroll() + height + margin(height) / 2;
+    let near = seen(app, pass).reader().scroll() + height + margin(height) / 2;
     written_rows_current(app, cmds, pass, window_of(app, pass, height).start..near, window_of(app, pass, height))
 }
 
@@ -153,7 +120,7 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, pass: Pas
     }
     let col = written_column(app, pass);
     let key = ui::write_key(app, pass, usize::from(col.width));
-    let Some(kept) = app.docs.writer().seen(pass).written_document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
+    let Some(kept) = seen(app, pass).written_document().filter(|d| d.key() == key).map(|d| d.kept()) else { return false };
     // The head is shorter than a screen: rows that are current wherever it ends ask for no plan
     // (BUDGET-1).
     if kept.current_in(check.start.saturating_sub(usize::from(col.height))..check.end) {
@@ -169,9 +136,9 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, pass: Pas
     send(app, cmds, pass, (key, col), body(rows));
     // The text on the screen stays where it was: the scroll moves by the rows that the blocks
     // above the cursor, or above the screen, gained or lost (D22-1).
-    let now = top.and_then(|(row, place)| Some((row, app.docs.writer().seen(pass).written_document()?.kept().row_of_place(place)?)));
+    let now = top.and_then(|(row, place)| Some((row, seen(app, pass).written_document()?.kept().row_of_place(place)?)));
     if let Some((row, now)) = now {
-        let v = app.docs.writer().seen(pass).reader();
+        let v = seen(app, pass).reader();
         let scroll = v.scroll().saturating_add(now).saturating_sub(row);
         let (row, anchor) = (v.row(), v.anchor().map(|a| a.0));
         super::reader(app, pass, read::Msg::RowsMoved { scroll, row, anchor });
@@ -184,9 +151,9 @@ pub(super) fn written_rows_current(app: &mut App, cmds: &mut Commands, pass: Pas
 /// screen as the view put it, else the top row of the screen; none while the screen starts in the
 /// head (D22-1).
 fn written_anchor(app: &App, pass: Pass, head: usize, (vrow, height): (usize, usize)) -> Option<(usize, (usize, isize))> {
-    let (kept, scroll) = (app.docs.writer().seen(pass).written_document()?.kept(), app.docs.writer().seen(pass).reader().scroll());
+    let (kept, scroll) = (seen(app, pass).written_document()?.kept(), seen(app, pass).reader().scroll());
     if (scroll..scroll + height).contains(&vrow) {
-        let place = (app.docs.writer().seen(pass).editor().row, 0);
+        let place = (seen(app, pass).editor().row, 0);
         return Some((kept.row_of_place(place)?, place));
     }
     let row = scroll.checked_sub(head)?;
@@ -197,13 +164,18 @@ fn written_anchor(app: &App, pass: Pass, head: usize, (vrow, height): (usize, us
 /// the model renders from the first block that changed, which the editor names, or with the same
 /// key, makes the blocks of the rows current; no line is copied into the message (DOC-7).
 fn send(app: &mut App, cmds: &mut Commands, pass: Pass, (key, col): (u64, Rect), rows: Range<usize>) {
-    let path = app.docs.writer().seen(pass).path().cloned().unwrap_or_default();
+    let path = seen(app, pass).path().cloned().unwrap_or_default();
     let live = Some(ui::live_at(app, pass));
     // Write mode names no stamp; the size of the note says whether it shows as plain rows.
     let len = info::note_facts(app).filter(|note| note.path == path).map_or(0, |note| note.body.len());
     let body = Some(DocumentBody { plain: plain(app, len), ..Default::default() });
     let change = DocumentChange { key, path, src: Vec::new(), body, width: usize::from(col.width), head: vec![], limit: Some(rows), live };
     editor_msg(app, cmds, pass, editor::Msg::Written(Box::new(change)));
+}
+
+/// What the editor of the pass `pass` shows.
+fn seen(app: &App, pass: Pass) -> editor::Seen<'_> {
+    app.docs.writer().seen(pass)
 }
 
 /// The message `msg` for the editor of the pass: of the note pane behind a float (FLOAT-8), else
@@ -216,7 +188,7 @@ fn editor_msg(app: &mut App, cmds: &mut Commands, pass: Pass, msg: editor::Msg) 
 /// The rows of the view that must be current for a screen of `height` rows: the screen, the margin
 /// after it, and a screen above it, which holds the head (DOC-10, DOC-25).
 fn window_of(app: &App, pass: Pass, height: usize) -> Range<usize> {
-    let scroll = app.docs.writer().seen(pass).reader().scroll();
+    let scroll = seen(app, pass).reader().scroll();
     scroll.saturating_sub(height)..scroll + height + margin(height)
 }
 

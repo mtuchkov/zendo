@@ -12,24 +12,8 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         return;
     }
     let key = info::key(app);
-    let busy = app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some());
     match act {
-        Some(ChatAct::Back) if busy => stop_answer(app, cmds, key),
-        Some(ChatAct::Back) if app.docs.writer().say().is_some() => {
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
-            super::chat::input(app, cmds, ComposerMsg::TakeText);
-            events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext));
-            app.focus = Focus::Note;
-        }
-        Some(ChatAct::Back) => {
-            if app.agent.input_empty(side_info::input_slot(app)) {
-                steps::drop_step_read(app, cmds);
-                events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
-                events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
-                events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips));
-            }
-            app.focus = Focus::Note;
-        }
+        Some(ChatAct::Back) => back(app, cmds, key),
         Some(a @ (ChatAct::NewThread | ChatAct::Handoff)) if side_chat::side_refuses(app, a.name()) => {}
         Some(ChatAct::NewThread) => new_thread(app, cmds, key),
         Some(ChatAct::Handoff) => cli::open_cli(app, cmds),
@@ -42,20 +26,44 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
         Some(ChatAct::ScrollDown) => events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Scroll { up: false, n: fit::view_height(app) / 2 })),
 
         // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
-        // Up and down only move the cursor then: the history is for the plain keys (HISTORY-5).
-        None => match app.keys.get::<ChatAct>(&keys::plain(&k)).filter(|_| keys::typed(&k).is_none()) {
-            Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, cmds, chat_input::EditMsg::Move { up: a == ChatAct::Up, width: fit::input_width(app).max(10) }),
-            Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, cmds, input_act(app, a)),
-            _ => {
-                if let Some(c) = keys::typed(&k) {
-                    chat_input_msg(app, cmds, chat_input::EditMsg::Type { c, dates: app.machine.dates });
-                }
-            }
-        },
+        None => plain_key(app, cmds, &k),
         Some(a) => chat_input_msg(app, cmds, input_act(app, a)),
     }
     at_keys::update_at(app, cmds);
     events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash));
+}
+
+/// `esc` in the chat: the answer of the thread `key` stops; else what the agent says into the
+/// editor ends; else the focus goes to the note, and an empty input closes the chat.
+fn back(app: &mut App, cmds: &mut Commands, key: String) {
+    if app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()) {
+        return stop_answer(app, cmds, key);
+    }
+    if app.docs.writer().say().is_some() {
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
+        super::chat::input(app, cmds, ComposerMsg::TakeText);
+        events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext));
+    } else if app.agent.input_empty(side_info::input_slot(app)) {
+        steps::drop_step_read(app, cmds);
+        events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
+        events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
+        events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips));
+    }
+    app.focus = Focus::Note;
+}
+
+/// A key with no action of the chat edits as its plain key. Up and down only move the cursor then:
+/// the history is for the plain keys (HISTORY-5).
+fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
+    match app.keys.get::<ChatAct>(&keys::plain(k)).filter(|_| keys::typed(k).is_none()) {
+        Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, cmds, chat_input::EditMsg::Move { up: a == ChatAct::Up, width: fit::input_width(app).max(10) }),
+        Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, cmds, input_act(app, a)),
+        _ => {
+            if let Some(c) = keys::typed(k) {
+                chat_input_msg(app, cmds, chat_input::EditMsg::Type { c, dates: app.machine.dates });
+            }
+        }
+    }
 }
 
 /// The queued questions of a thread go back into the chat input, before what it holds.

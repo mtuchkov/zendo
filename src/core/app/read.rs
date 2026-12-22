@@ -77,7 +77,9 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         // `enter` opens the link under the cursor; elsewhere it starts write mode (LINK-8).
         ReadAct::OpenLink if link_open::open_link_at_reader(app, cmds, NoLink::Write) => {}
         ReadAct::OpenLink => files::start_write(app, cmds, false),
-        ReadAct::JumpBack | ReadAct::JumpForward => drop(jumps::go(app, cmds, act == ReadAct::JumpForward)),
+        ReadAct::JumpBack | ReadAct::JumpForward => {
+            jumps::go(app, cmds, act == ReadAct::JumpForward);
+        }
         // `g d` opens the link under the cursor; elsewhere it does nothing (HIST-5).
         ReadAct::FollowLink => drop(link_open::open_link_at_reader(app, cmds, NoLink::Nothing)),
         ReadAct::New => float::open_float(app, cmds),

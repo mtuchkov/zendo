@@ -64,3 +64,72 @@ fn place_of(shown: &editor::Geometry, src: &[String], doc: PathBuf, (cursor, anc
     let in_head = (cursor.0 < shown.head, anchor.is_some_and(|a| a.0 < shown.head));
     TextPlace { doc, key: shown.key, cursor: text, anchor: anchor_text, in_head, lead }
 }
+
+/// The read cursor on its row of the view, and the places in the text of the cursor and of the
+/// other end of the selection: rows of blocks that are current, under `head` rows of the head.
+pub(super) type ReadPlaces = (usize, (usize, isize), Option<(usize, isize)>);
+
+/// The places of the read cursor and of the other end of the selection, when both are on rows of
+/// blocks that are current, which a render of other blocks keeps (D22-2).
+pub(super) fn read_places(app: &App, pass: Pass, head: usize) -> Option<ReadPlaces> {
+    let kept = app.docs.writer().seen(pass).document()?.kept();
+    let place = |row: usize| {
+        row.checked_sub(head)
+            .filter(|&r| kept.current_in(r..r + 1))
+            .and_then(|r| kept.place_of_row(r))
+    };
+    let v = app.docs.writer().seen(pass).reader();
+    let anchor = match v.anchor() {
+        Some(a) => Some(place(a.0)?),
+        None => None,
+    };
+    Some((v.row(), place(v.row())?, anchor))
+}
+
+/// After a render of other blocks of the same text, the read cursor and the other end of the
+/// selection go to the new rows of their places, and the cursor keeps its row on the screen: no
+/// map from a row to the text and back, which is not the same on each row of a table (DOC-4,
+/// D22-2). Their place in the text is the one of the new rows.
+pub(super) fn keep_read_places(
+    app: &mut App,
+    cmds: &mut Commands,
+    pass: Pass,
+    (row, cursor, anchor): ReadPlaces,
+    (shown, head): (&editor::Geometry, usize),
+) {
+    let Some(kept) = app.docs.writer().seen(pass).document().map(|d| d.kept()) else {
+        return;
+    };
+    let Some(now) = kept.row_of_place(cursor).map(|r| head + r) else {
+        return;
+    };
+    let anchor = anchor.and_then(|a| kept.row_of_place(a)).map(|r| head + r);
+    let scroll = (app.docs.writer().seen(pass).reader().scroll() + now).saturating_sub(row);
+    super::reader(
+        app,
+        pass,
+        read::Msg::RowsMoved {
+            scroll,
+            row: now,
+            anchor,
+        },
+    );
+    if let Some(at) = app
+        .docs
+        .writer()
+        .seen(pass)
+        .reader()
+        .at()
+        .filter(|at| at.key != shown.key)
+    {
+        let at = TextPlace {
+            key: shown.key,
+            ..at.clone()
+        };
+        files_apply::docs_msg(
+            app,
+            cmds,
+            docs::Msg::Reader(super::of_pass(pass, read::Msg::Remember(at))),
+        );
+    }
+}

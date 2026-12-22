@@ -1,13 +1,12 @@
 //! Start: the first model and the first commands from the config, with no IO (CORE-6); the
 //! saved state, the documents and the facts of the disk come as messages (CORE-7).
-use super::{App, At, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
+use super::{App, At, Cmd, Commands, Config, KeyHelp, PathBuf, State, THEMES, rekey};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::settings::{Settings, model_of};
-use crate::core::{agent, board_link, docs, jobs, key_seq, leaving as core_leaving, link, logs, look, recaps, rekey as core_rekey};
+use crate::core::{agent, board_link, docs, jobs, key_seq, leaving as core_leaving, link, look, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
-use crate::core::app::{chat, events, files, find, forks, info, leaving, library, lsp, modes, note_tabs, step, syntax_question, terminal, tree};
+use crate::core::app::{chat, events, files, find, leaving, lsp, modes, step, syntax_question, terminal};
 use crate::core::app::cli::codex_hooks;
-use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
 use crate::core::look::Look;
 use crate::core::sound::Sound;
@@ -117,21 +116,38 @@ fn log_trust(app: &mut App, cmds: &mut Commands) {
 /// one that the runtime gives this app (`runtime::app_identity`). The first frame draws from this model and waits for none of them
 /// (CORE-6, CORE-7, ZENDO-2).
 pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u64, connect: bool) -> (App, Vec<Cmd>) {
-    let docs = docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
-    let (keys, key_problems) = user.keymap.clone();
-    let kind = kind_of(&cfg.agent);
-    let naming_off = light_off(&cfg, "name_models");
-    let name_model = model_of(&user.name_models, kind).filter(|_| !naming_off);
     let cmds = &mut Commands::default();
     let Machine { version, dates, fonts, board, measured, dev, release, codex, answers, zendo, after_upgrade, ask_again, plain_past, .. } = machine;
-    // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
-    let config_file = cfg.user_config.clone();
     // Codex runs with the variables of the agents: their `CODEX_HOME` names its config.
     let codex_config = codex.map(|home| codex_home::config_of(&cfg.agent_env.vars, home));
+    let facts = Facts { version, dates, plain_past, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) };
+    let (start, find_api) = agent_start(&cfg, user, at);
+    let mut app = model(cfg, user, (start, facts), (at, identity), Update::of_build(dev, release), Responsiveness::for_process(measured));
+    first_asks(&mut app, cmds, user, (find_api, connect));
+    place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
+    let first = step::finish(&mut app, mem::take(cmds));
+    (app, first)
+}
+
+/// The start of the agent and the ask of the light model (`find_api`), from the config.
+fn agent_start(cfg: &Config, user: &Settings, at: At) -> (agent::Start, link::Msg) {
+    let kind = kind_of(&cfg.agent);
+    let naming_off = light_off(cfg, "name_models");
+    let name_model = model_of(&user.name_models, kind).filter(|_| !naming_off);
     let root = cfg.root.clone();
     let start = agent::Start { name_model, naming_off, root, at: at.instant, env: cfg.agent_env.vars.clone(), shell_env: cfg.agent_env.shell_vars(), programs: cfg.programs.clone() };
     let find_api = link::Msg::FindApi { kind, hints: model_of(&user.hint_models, kind), env: cfg.agent_env.vars.clone() };
-    let mut app = App {
+    (start, find_api)
+}
+
+/// The first model: the config, the documents, the keys, the agent, the facts of the machine, and
+/// the defaults of the rest.
+fn model(cfg: Config, user: &Settings, (start, facts): (agent::Start, Facts), (at, identity): (At, u64), update: Update, responsiveness: Responsiveness) -> App {
+    let docs = docs::Docs::of(cfg.root.clone(), cfg.notes_dir.clone(), at);
+    let (keys, key_problems) = user.keymap.clone();
+    // The buttons and floats save their settings in this file (LOFI-8, ATTN-8, TIPS-7).
+    let config_file = cfg.user_config.clone();
+    App {
         identity,
         now: at,
         cfg,
@@ -145,19 +161,19 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         syntaxes: Default::default(),
         agent: Agent::of(start),
         start_waits: NOTES | DISK,
-        machine: Facts { version, dates, plain_past, codex: CodexTrust::of(codex_config, answers, zendo.unwrap_or_else(|| "zendo".into())) },
+        machine: facts,
         screen: Size::new(80, 24),
         sized: false,
         unfit: false,
         side: Default::default(),
         look: Look::new(THEMES.len()),
         state: Default::default(),
-        update: Update::of_build(dev, release),
+        update,
         focus: Default::default(),
         tab_run: Default::default(),
         status: Default::default(),
         red: Default::default(),
-        responsiveness: Responsiveness::for_process(measured),
+        responsiveness,
         quit: false,
         leaving: Default::default(),
         rekey: Default::default(),
@@ -174,11 +190,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         codenav: lsp::of_config(user),
         fork_waits: Default::default(),
         key_seq: key_seq::KeySeq::default(),
-    };
-    first_asks(&mut app, cmds, user, (find_api, connect));
-    place(&mut app, cmds, fonts, board, (after_upgrade, &ask_again));
-    let first = step::finish(&mut app, mem::take(cmds));
-    (app, first)
+    }
 }
 
 /// The first asks of the start, in their order: the settings of the config file, the saved state,
@@ -215,47 +227,6 @@ fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<Pat
     }
 }
 
-/// The saved state came: the theme, the agent session, the chat inputs as the user left
-/// them (CLAUDE-45). The look at the disk that follows opens the last document of the
-/// session (FILES-55), and the structure file gives the tree its view.
-pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
-    let Saved { mut state, logs } = saved;
-    // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
-    state.tree_view.clear();
-    state.tree_all = false;
-    modes::look_msg(app, cmds, look::Msg::show(theme::index_of(&state.theme)));
-    note_tabs::clean_keys(app, &mut state);
-    app.state = *state;
-    // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).
-    colors::tabs_go(app, cmds);
-    note_tabs::load_tabs(app);
-    app.docs.update(docs::Msg::Logs(logs::Msg::Loaded(logs)), app.now);
-    let drafts = app.state.drafts.clone();
-    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Load(drafts)));
-    library::follow_at_look(app, cmds);
-    let moves = app.state.moves.iter().map(|(old, new)| (PathBuf::from(old), PathBuf::from(new))).collect();
-    super::tree::own_moves(app, cmds, moves);
-    files::look_now(app, cmds);
-    tree::load_structure(app, cmds);
-    forks::restore_forks(app, cmds);
-}
-
-/// The first look at the disk with the saved state came: the start knows the agent session and its
-/// worktree.
-pub(crate) fn knows_session(app: &App) -> bool {
-    app.start_waits & DISK == 0
-}
-
-/// The first documents came.
-pub(crate) fn start_has_notes(app: &mut App, cmds: &mut Commands) {
-    start_step(app, cmds, NOTES);
-}
-
-/// The first look at the disk with the saved state came.
-pub(crate) fn start_has_disk(app: &mut App, cmds: &mut Commands) {
-    start_step(app, cmds, DISK);
-}
-
 /// The light model of the key hints that the runtime found on the machine, which the link tells
 /// after its light model of the names: it asks with low effort (REKEY-6). PROFILE-14: with `hints`
 /// off no key hint comes.
@@ -280,26 +251,9 @@ fn start_recaps(app: &mut App, cmds: &mut Commands, user: &Settings) {
     }
 }
 
-/// One thing of the start came. With the documents and the look: the document on the screen
-/// is not a new recent file, and the tree that was open last time fills; with no document,
-/// zendo starts in it.
-fn start_step(app: &mut App, cmds: &mut Commands, came: u8) {
-    if app.start_waits & came == 0 {
-        return;
-    }
-    app.start_waits &= !came;
-    if app.start_waits != 0 {
-        return;
-    }
-    let seen = app.docs.library_view().current.cloned();
-    find::started(app, cmds, seen);
-    if app.state.tree {
-        info::scan_tree(app, cmds);
-        if app.docs.library_view().current.is_none() {
-            app.focus = Focus::Tree;
-        }
-    }
-}
+#[path = "new_loaded.rs"]
+mod loaded;
+pub(crate) use loaded::{knows_session, start_has_disk, start_has_notes, state_loaded};
 
 #[cfg(test)]
 #[path = "new_tests.rs"]

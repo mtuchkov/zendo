@@ -36,38 +36,53 @@ fn cancels(cmds: app::Commands) -> Vec<(Task, Ticket)> {
 #[test]
 fn the_root_gives_each_cancel_with_its_field() {
     use crate::core::app::Commands;
-    use crate::core::work::Msg as WorkMsg;
     let mut app = tests::app();
     let ticket = app::Latest::<()>::default().start().0;
     // The preview of find.
     let mut cmds = Commands::default();
     app_find::find_said(&mut app, &mut cmds, core_find::Out::Cancel(ticket));
     assert_eq!(cancels(cmds), [(Task::Preview, ticket)]);
-    // The chip window of session 0: a double-click on a chip of a file, then the close.
+    chip_window_cancels(&mut app);
+    head_cancels(&mut app);
+    peek_cancels(&mut app);
+}
+
+/// The chip window of session 0: a double-click on a chip of a file, then the close.
+fn chip_window_cancels(app: &mut App) {
+    use crate::core::app::Commands;
     let mut cmds = Commands::default();
     let content = "@/repo/a.md".to_string();
     use crate::core::chat_input::window::Msg as Window;
-    chip_keys::chip_msg(&mut app, &mut cmds, 0, Window::ClickMessage { content: content.clone() });
-    chip_keys::chip_msg(&mut app, &mut cmds, 0, Window::ClickMessage { content });
+    chip_keys::chip_msg(app, &mut cmds, 0, Window::ClickMessage { content: content.clone() });
+    chip_keys::chip_msg(app, &mut cmds, 0, Window::ClickMessage { content });
     let opened = cmds.into_vec().into_iter().find_map(|c| if let Cmd::Agent(agent::Cmd::ChatInput(ChatCmd::OpenChip { ticket, .. })) = c { Some(ticket) } else { None }).expect("the chip file is asked");
     let mut cmds = Commands::default();
-    chip_keys::chip_msg(&mut app, &mut cmds, 0, Window::Close);
+    chip_keys::chip_msg(app, &mut cmds, 0, Window::Close);
     assert_eq!(cancels(cmds), [(Task::Chip(0), opened)]);
-    // The head of the delta: the pane opens, asks, and closes.
+}
+
+/// The head of the delta: the pane opens, asks, and closes.
+fn head_cancels(app: &mut App) {
+    use crate::core::app::Commands;
+    use crate::core::work::Msg as WorkMsg;
     let mut cmds = Commands::default();
     let work = |app: &mut App, cmds: &mut Commands, msg| files_apply::docs_msg(app, cmds, docs::Msg::Work(msg));
-    work(&mut app, &mut cmds, WorkMsg::Toggle);
-    app_work::ask_head_of(&mut app, &mut cmds, "a.md".into());
+    work(app, &mut cmds, WorkMsg::Toggle);
+    app_work::ask_head_of(app, &mut cmds, "a.md".into());
     let asked = cmds.into_vec().into_iter().find_map(|c| if let Cmd::Docs(docs::Cmd::Work(core_work::Cmd::Read { ticket, .. })) = c { Some(ticket) } else { None }).expect("the head is asked");
     let mut cmds = Commands::default();
-    work(&mut app, &mut cmds, WorkMsg::Toggle);
+    work(app, &mut cmds, WorkMsg::Toggle);
     assert_eq!(cancels(cmds), [(Task::Head, asked)]);
-    // The held key of the other version: the hold starts a read, and the end of the hold cancels it.
+}
+
+/// The held key of the other version: the hold starts a read, and the end of the hold cancels it.
+fn peek_cancels(app: &mut App) {
+    use crate::core::app::Commands;
     use crate::core::shared::Other;
     let mut cmds = Commands::default();
-    let held = app_library::ask(&mut app, &mut cmds, core_library::Msg::PeekHold { other: Other::Main, doc: true });
+    let held = app_library::ask(app, &mut cmds, core_library::Msg::PeekHold { other: Other::Main, doc: true });
     let read = held.into_iter().find_map(|e| if let core_library::Out::Peek(ticket) = e { Some(ticket) } else { None }).expect("a read");
     let mut cmds = Commands::default();
-    app_library::ask(&mut app, &mut cmds, core_library::Msg::PeekKey { up: true, held: true });
+    app_library::ask(app, &mut cmds, core_library::Msg::PeekKey { up: true, held: true });
     assert_eq!(cancels(cmds), [(Task::Peek, read)]);
 }

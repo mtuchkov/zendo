@@ -330,32 +330,36 @@ fn paragraph(i: usize) -> String {
     format!("paragraph {i}: {}", "words that wrap over the rows of a wide pane again and again, ".repeat(24))
 }
 
+/// A view and its threads with 41 items, fitted, and the cycle of the counts of each step: with
+/// `counted` the rows are counted, else the fit guesses them.
+fn fitted_copy(counted: bool, t0: Instant) -> (ChatView, Threads, impl Fn(&mut Threads)) {
+    use crate::core::transcript::{Msg as T, update};
+    let (mut t, mut th) = (ChatView::default(), Threads::default());
+    th.entry_in_test("a").push(app::Item::Info("first".into()), t0);
+    let cycle = move |th: &mut Threads| {
+        if !counted {
+            update(th, T::Budget { key: "a".into(), bytes: 0 }, testing::now());
+        }
+        update(th, T::Fit { key: "a".into(), width: 100 }, testing::now());
+        if counted {
+            update(th, T::Settle { key: "a".into(), rows: 0..usize::MAX }, testing::now());
+        }
+    };
+    cycle(&mut th);
+    send(&mut t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: testing::at(t0) }, &mut th);
+    (0..40).for_each(|i| th.entry_in_test("a").push(app::Item::Agent(paragraph(i)), t0));
+    cycle(&mut th);
+    send(&mut t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: testing::at(t0) }, &mut th);
+    (t, th, cycle)
+}
+
 // PANES-65, LAYOUT-3 (review M-1, P-1): the scroll moves the same in a thread whose items a fit
 // counted all and in one where no fit counted any: its speed comes from counted rows near the view
 // and from guesses by the texts alone.
 #[test]
 fn the_scroll_does_not_depend_on_the_counts_of_the_fits() {
-    use crate::core::transcript::{Msg as T, update};
     let t0 = Instant::now();
-    let copy = |counted: bool| {
-        let (mut t, mut th) = (ChatView::default(), Threads::default());
-        th.entry_in_test("a").push(app::Item::Info("first".into()), t0);
-        let cycle = move |th: &mut Threads| {
-            if !counted {
-                update(th, T::Budget { key: "a".into(), bytes: 0 }, testing::now());
-            }
-            update(th, T::Fit { key: "a".into(), width: 100 }, testing::now());
-            if counted {
-                update(th, T::Settle { key: "a".into(), rows: 0..usize::MAX }, testing::now());
-            }
-        };
-        cycle(&mut th);
-        send(&mut t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: testing::at(t0) }, &mut th);
-        (0..40).for_each(|i| th.entry_in_test("a").push(app::Item::Agent(paragraph(i)), t0));
-        cycle(&mut th);
-        send(&mut t, Msg::Fit { key: "a".into(), width: 100, height: H, hold: false, now: testing::at(t0) }, &mut th);
-        (t, th, cycle)
-    };
+    let copy = |counted: bool| fitted_copy(counted, t0);
     let ((mut a, mut ta, ca), (mut b, mut tb, cb)) = (copy(true), copy(false));
     // Ticks of 10 ms, then late ticks of 300 ms: a step then passes more rows than the region of
     // the last step laid (review Q-2).

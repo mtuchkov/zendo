@@ -1,9 +1,11 @@
 //! The actions of the tabs of the second row: choose, close, the new thread and the terminal that
 //! a tab does not have, and the side chats that end with their thread (ASIDE-4, ASIDE-11,
 //! ASIDE-15, ASIDE-24, HISTORY-12).
-use super::{App, Commands, Focus, Question, SidesMsg, close_side_key, close_tab, is_side, keep_typed, side_session, sides_msg};
-use crate::core::app::{cli, forks, info};
+use super::{App, Commands, Focus, Question, SidesMsg, close_side_key, is_side, keep_typed, side_session, sides_msg};
+use crate::core::app::{ViewMsg, cli, events, forks, info};
 use crate::core::app::forks::io;
+use crate::core::agent::Msg as AgentMsg;
+use crate::core::side_chats::fork_id;
 
 /// `/new` and `/clear` start a new thread: not in a side chat or a fork, and only after a second
 /// press while the checkout or a fork has changes; the side chats and the forks of the old thread
@@ -72,4 +74,21 @@ pub(crate) fn side_refuses(app: &mut App, action: &str) -> bool {
     };
     info::flash(app, what);
     true
+}
+
+/// The chat shows the tab that just opened, with the keys in its input.
+pub(crate) fn show_tab(app: &mut App, cmds: &mut Commands) {
+    events::agent_msg(app, cmds, AgentMsg::View(ViewMsg::Show));
+    app.focus = Focus::Claude;
+}
+
+/// Close the tab that shows; the thread shows again (ASIDE-4, ASIDE-19).
+pub(crate) fn close_side(app: &mut App, cmds: &mut Commands) {
+    let Some(key) = app.agent.sides().shown(side_session(app)).map(str::to_string) else { return };
+    close_tab(app, cmds, &key);
+}
+
+/// Close the tab `key`: a fork as a fork (FORK-8), a side chat as a side chat (ASIDE-4).
+pub(crate) fn close_tab(app: &mut App, cmds: &mut Commands, key: &str) {
+    if fork_id(key).is_some() { forks::close_fork(app, cmds, key) } else { close_side_key(app, cmds, key) }
 }

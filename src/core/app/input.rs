@@ -4,7 +4,7 @@ use crate::core::key_seq::{Msg as KeySeqMsg, Seq};
 use crate::keys::{Act, ChatAct, CodeAct, DeltaAct, GlobalAct, ReadAct, ToolsAct, TranscriptAct, TreeAct, WriteAct};
 use crate::keys;
 use crate::core::{agent, help, jobs, recaps, sound as core_sound};
-use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, fit, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large};
+use crate::core::app::{ComposerMsg, at_keys, chat, chat_keys, cli, code_nav, conflict, count, date_keys, delta, events, find, float, info, modes, mouse, note_tabs, pointer, read, selection, side_info, sound as app_sound, tab, terminal, transcript_keys, tree, version, write, write_large};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io;
 
@@ -15,32 +15,9 @@ pub fn seq_follows(app: &App) -> Option<(keys::Key, Vec<(keys::Key, &'static str
     app.key_seq.follows(&app.keys, pane, code_nav::layer(app, pane))
 }
 
-/// The draw: the focus stays on a pane that is on the screen, left to right in `panes`.
-pub(crate) fn keep_focus_in(app: &mut App, panes: &[Focus]) {
-    if !panes.contains(&app.focus) {
-        app.focus = panes[0];
-    }
-}
-
-/// The focus goes to `pane`, as a click moves it: in the chat the keys go to the input (PANES-46).
-pub(crate) fn focus_on(app: &mut App, cmds: &mut Commands, pane: Focus) {
-    app.focus = pane;
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
-}
-
 /// The quit key: the text of write mode is saved, and the loop ends.
 pub(crate) fn quit(app: &mut App, cmds: &mut Commands) {
     conflict::quit(app, cmds);
-}
-
-/// Tab: the next pane on screen.
-pub(crate) fn next_pane(app: &mut App) {
-    let visible = fit::visible(app);
-    if visible.len() < 2 {
-        return;
-    }
-    let i = visible.iter().position(|f| *f == app.focus).unwrap_or(0);
-    app.focus = visible[(i + 1) % visible.len()];
 }
 
 /// A key, before the commit of the changes of the editors (`undo.rs`). The active panel takes
@@ -156,6 +133,13 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         }
         modes::Route::Held | modes::Route::Took => return,
     }
+    key_panes(app, cmds, k);
+}
+
+/// A key of the panes: the file suggestions and the slash commands of the chat input, the filter
+/// of the tree, a sequence of two keys, then the action of the pane or the global one.
+fn key_panes(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
+    use crate::keys::Pane;
     if app.agent.at_open(side_info::input_slot(app)) && key_pane(app) == Pane::Chat && at_keys::key_at(app, cmds, k) {
         return;
     }
@@ -263,3 +247,7 @@ pub(super) fn help_pane_now(app: &App) -> keys::Pane {
 
 #[path = "overlay_keys.rs"]
 mod overlay_keys;
+
+#[path = "input_focus.rs"]
+mod focus;
+pub(crate) use focus::{focus_on, keep_focus_in, next_pane};

@@ -2,13 +2,10 @@
 //! the session view, the end of a session, and the question on quit.
 use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
 use crate::keys::{Pane, SessionAct};
-use crate::core::shared::session::Message;
-use crate::core::shared::session::agent as agent_slot;
 use crate::core::shared::session;
 use crate::keys as crate_keys;
 use crate::core::{agent as core_agent, board_link, hold, leaving as core_leaving, side_chats, terms_io, transcript};
-use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_chat, side_info, work};
-use crate::core::app::work::names;
+use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_info, work};
 
 /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
 /// does not run. While the chat answers, the session view waits for the end of the turn
@@ -60,22 +57,6 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
 fn thread_of(app: &App, n: usize) -> Option<String> {
     let key = key_of_slot(app, n);
     app.agent.threads().get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key))
-}
-
-/// Start `cmd` in slot `n` on its thread, and show it.
-pub(crate) fn open_now(app: &mut App, cmds: &mut Commands, n: usize, prompt: Option<&str>, cmd: session::Command) {
-    let Some(id) = thread_of(app, n) else { return };
-    // The model counts the session as running at once; a start that fails comes back as a
-    // message (`term_failed`).
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Open { n, command: cmd, id, prompt: prompt.map(str::to_string), root: app.cfg.root.clone() }));
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::View(Some(n))));
-}
-
-/// The program of slot `n` did not start: the terminals show none in its slot, and the status bar
-/// says why (COMMAND-2, FAIL-1).
-pub(crate) fn term_failed(app: &mut App, n: usize, error: &str) {
-    let what = if agent_slot(n) { info::handoff_cli(app).map_or_else(|| info::names(app).cli, |cmd| cmd.program) } else { "the shell".to_string() };
-    info::flash(app, format!("could not start {what}: {error}"));
 }
 
 /// A key in the session view: leave, another session, or a key for Claude Code (SESSIONS-9 to
@@ -206,41 +187,6 @@ pub(crate) fn quit_off(app: &mut App, cmds: &mut Commands) {
     }
 }
 
-/// The slot of the terminal of the thread that the chat shows: of the fork that shows, else of the
-/// agent session (FORK-20). A fork without a terminal has no slot that runs.
-pub(crate) fn active(app: &App) -> usize {
-    match side_chats::fork_id(&info::key(app)) {
-        Some(zid) => fork_slot_running(app, zid).unwrap_or(usize::MAX),
-        None => app.state.session.min(SESSIONS - 1),
-    }
-}
-
-/// The slot of the terminal of the fork `zid` while it runs (FORK-20).
-pub(crate) fn fork_slot_running(app: &App, zid: usize) -> Option<usize> {
-    app.agent.running_fork(zid)
-}
-
-/// A message of the Claude Code session of slot `n`: a Claude session started, so the names keep
-/// it, and the fork or the thread of the slot takes it; any other message is for the thread of
-/// the slot (CLIMSG-1, NAMES-4, FORK-22, ASIDE-24).
-pub(crate) fn cli_message(app: &mut App, cmds: &mut Commands, n: usize, message: Message) {
-    match message {
-        Message::Session { id, clear } if n < SESSIONS => {
-            // `/clear` typed in Claude Code: the thread ends, and its side chats and forks with it
-            // (FORK-22, ASIDE-24).
-            if clear {
-                side_chat::close_children_of(app, cmds, n);
-            }
-            names::claude_session_started(app, cmds, n, id, clear);
-        }
-        Message::Session { id, .. } => fork_cli_started(app, cmds, n, id),
-        message => {
-            let msg = transcript::Msg::Cli { key: key_of_slot(app, n), message };
-            events::agent_msg(app, cmds, core_agent::Msg::Transcript(msg));
-        }
-    }
-}
-
 /// zendo quits: the visit of the open document ends, and the state keeps the place in the last
 /// document of the session (FILES-54). The text of write mode was saved by the quit, before the
 /// exit waited for its write (S76-9). The runtime does these writes before the program ends
@@ -260,7 +206,8 @@ pub(crate) mod codex_hooks;
 pub(crate) mod codex_keys;
 #[path = "cli_forks.rs"]
 mod forks;
-pub(crate) use forks::{cli_ended, fork_cli_started, fork_slot, key_of_slot};
+pub(crate) use forks::{active, cli_message, fork_slot_running, open_now, term_failed};
+pub(crate) use forks::{cli_ended, fork_slot, key_of_slot};
 
 #[cfg(test)]
 #[path = "cli_tests.rs"]

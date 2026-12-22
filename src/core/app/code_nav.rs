@@ -10,7 +10,7 @@ use super::link_open::{ask_link, reader_at};
 use crate::core::link_open::NoLink;
 use super::{App, Commands, Focus, Instant, KeyCode, KeyEvent, Mode, Overlay, Pass, Place, Pointed, Region, Target};
 use crate::keys::{CodeAct, Pane};
-use crate::core::shared::lsp::client::{Answer, Kind, Place as Found, Symbol};
+use crate::core::shared::lsp::client::{Kind, Place as Found};
 
 use crate::keys;
 use crate::core::codenav::Msg;
@@ -125,42 +125,6 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     code_msg(app, cmds, Msg::text(text));
 }
 
-/// The answer of the request of navigation of the kind `kind` about `name` came where the user
-/// asked it. A place opens; more places show in the Symbols tab of the find panel (NAV-6, NAV-29);
-/// no place, or an error of the server, is said in the flash line (NAV-8). An answer that comes
-/// while the find panel is open is dropped quietly.
-pub(crate) fn places(app: &mut App, cmds: &mut Commands, kind: Kind, name: &str, answer: Answer) {
-    if app.overlays.has(Overlay::Find) {
-        return;
-    }
-    let rows = match answer {
-        Answer::Places(places) => places.into_iter().map(|place| search::use_of(name, place)).collect(),
-        Answer::Symbols(rows) => rows,
-        Answer::Failed(why) => return info::flash(app, format!("the language server could not answer: {why}")),
-        _ => return,
-    };
-    match <[Symbol; 1]>::try_from(rows) {
-        Ok([row]) => open_symbol(app, cmds, row),
-        Err(rows) if rows.is_empty() => info::flash(app, no_place(kind)),
-        Err(rows) => search::show(app, cmds, kind, name, rows),
-    }
-}
-
-/// What the flash line says when the server knows no place (NAV-8).
-fn no_place(kind: Kind) -> String {
-    let what = match kind {
-        Kind::Definition => "definition",
-        Kind::TypeDefinition => "type definition",
-        Kind::Implementation => "implementation",
-        Kind::References => "use",
-        Kind::Hover => "hover",
-        Kind::Highlights => "occurrence",
-        Kind::Callers => "caller",
-        Kind::Callees => "callee",
-    };
-    format!("the language server knows no {what} of the name under the cursor")
-}
-
 /// A place opens: in the open document it is a jump; another document opens in its tab, with the
 /// cursor on the name; the way back leads to the place of the cursor now (NAV-2, NAV-3). Write
 /// mode ends first, as for a link (TABS-11).
@@ -174,13 +138,6 @@ pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
         return jumps::jump_to(app, cmds, Place::Name { line, column }, line as u32 + 1, column);
     }
     jumps::open_name(app, cmds, place.path, line, column);
-}
-
-/// A symbol, a caller or a callee opens at its place, as a move of the history (NAV-36); the place
-/// of a call keeps its function, so that the next level of the calls starts there (NAV-33).
-pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
-    open(app, cmds, row.place.clone());
-    code_msg(app, cmds, Msg::landed(row));
 }
 
 /// The layer `code` stands over the keys of `pane` now (NAV-18).
@@ -276,6 +233,12 @@ fn write_place(app: &App, x: usize, y: usize) -> Option<(usize, usize)> {
     let row = app.docs.writer().reader().scroll() + y;
     plan.shown.spans.iter().find(|s| s.row == row).and_then(|s| s.char_at(x))
 }
+
+#[path = "code_places.rs"]
+mod places;
+pub(crate) use places::{open_symbol, places};
+#[cfg(test)]
+use places::no_place;
 
 #[cfg(test)]
 #[path = "code_nav_tests.rs"]

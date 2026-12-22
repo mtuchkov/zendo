@@ -1,10 +1,10 @@
 //! The messages and the out-messages of the agent group in the root, and what the group heard from
 //! the agent that the root does.
-use super::{App, CONTINUE, Cmd, Commands, Event, Item, Outgoing, SESSIONS, SafeCmd, ViewOut, agent};
+use super::{App, Cmd, Commands, Event, Item, SafeCmd, agent};
 use crate::core::agent::{Heard, Out as AgentOut};
 use crate::core::transcript::Msg as TMsg;
-use crate::core::{agent as core_agent, board_link, docs, editor, hold as core_hold, jobs, link, side_chats};
-use crate::core::app::{ComposerMsg, Task, attention, chat, chat_keys, cli, cmd, files, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info, steps, work};
+use crate::core::{agent as core_agent, docs, editor, hold as core_hold, jobs, link, side_chats};
+use crate::core::app::{ComposerMsg, Task, chat_keys, cmd, files_apply, forks, hold as app_hold, info, questions, side_chat, side_info};
 
 /// A message of the agent group: the root does what the group cannot do alone (COMP-3).
 pub fn agent_msg(app: &mut App, cmds: &mut Commands, msg: core_agent::Msg) {
@@ -58,128 +58,9 @@ pub(crate) fn agent_update(app: &mut App, cmds: &mut Commands, msg: core_agent::
     rest
 }
 
-/// The root does the out-messages of the agent group; true when a question went (`agent_step`).
-pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>) -> bool {
-    let mut asked = false;
-    for out in outs {
-        match out {
-            AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
-            AgentOut::Reload => files::reload(app, cmds),
-            AgentOut::DraftsDue => chat::save_drafts(app, cmds),
-            AgentOut::Drafts(drafts) => {
-                app.state.drafts = drafts;
-                cmd::save_state(app, cmds);
-            }
-            AgentOut::StartCli { n, stopped } => cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
-            AgentOut::KeepSession(key) => keep_session(app, cmds, &key),
-            AgentOut::Dispatch { key, out } => chat::dispatch(app, cmds, key, out),
-            // The input of the thread, also while another one is active (CLAUDE-47, ASIDE-12).
-            AgentOut::Queued { key, parts } | AgentOut::Unsent { key, parts } => side_chat::input_of_key(app, cmds, &key, ComposerMsg::PutBack(parts.join("\n"))),
-            AgentOut::OpenSession(key) => open_session(app, cmds, key),
-            AgentOut::CliAnswered(key) => agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::TurnEnded(side_info::id_of_key(&key).unwrap_or(SESSIONS)))),
-            AgentOut::OpenStepFile { place, line } => steps::open_step_file(app, cmds, place, line, None),
-            AgentOut::TurnEnded { key, stop, follows, next } => turn_ended(app, cmds, key, stop, follows, next),
-            AgentOut::Board(out) => super::board::board_said(app, cmds, out),
-            AgentOut::Names(out) => asked |= work::names_said(app, cmds, out),
-            AgentOut::Titles(out) => asked |= work::titles_said(app, cmds, out),
-            // The open of the chat panel opens it; the other out of the view is a key that the
-            // transcript did not use: the caller of the key reads it (`key_transcript`).
-            AgentOut::View(ViewOut::Open) => chat::open_panel(app, cmds),
-            AgentOut::View(_) => {}
-            AgentOut::OpenTerminal(i) => super::terminal::open_terminal(app, cmds, i),
-            // After the open: the command goes into the terminal that runs now.
-            AgentOut::ThenPut { i, command, run } => super::terminal::then_put(app, cmds, i, command, run),
-            AgentOut::ShowSession(n) => chat::switch_session(app, cmds, n),
-            AgentOut::ThenFull(n) => super::terminal::then_full(app, cmds, n),
-            AgentOut::CliMessage(n, message) => cli::cli_message(app, cmds, n, message),
-            AgentOut::CliEnded(n) => cli::cli_ended(app, cmds, n),
-            AgentOut::CliFinished(n) => attention::turn_ended(app, cmds, n),
-            AgentOut::CliFailed { n, error } => cli::term_failed(app, n, &error),
-            // The quit, the open of the terminal of a fork and the mouse read them where they ask.
-            AgentOut::QuitReady(_) | AgentOut::QuitStops(_) | AgentOut::ForkSlot(_) => {}
-            AgentOut::MouseTaken { .. } | AgentOut::Wheel { .. } => {}
-            AgentOut::Jobs(out) => asked |= jobs_said(app, cmds, out),
-            AgentOut::SideNumber { n, ticket } => super::forks::number_answered(app, cmds, n, ticket),
-            AgentOut::SideDirty { dirty, ticket } => super::forks::dirty_answered(app, cmds, dirty, ticket),
-            AgentOut::SideOutside { key, request, title, choices } => super::forks::outside_asked(app, cmds, key, request, title, choices),
-            AgentOut::SideFailed { ticket } => super::forks::question_failed(app, cmds, ticket),
-            // The callers of the side chats read these (`side_chat::sides_msg`).
-            AgentOut::SideOpened { .. } | AgentOut::SideTells(_) | AgentOut::SidePending(_) | AgentOut::SideBoundary(_) | AgentOut::SideRefork(_) | AgentOut::SideAgain => {}
-            // The callers of the chat input read its outs (`chat::input`, `chat_input_msg`).
-            AgentOut::Chat(_) => {}
-            AgentOut::ChipFlash(text) | AgentOut::TermFlash(text) => info::flash(app, text),
-            AgentOut::FilesListed { session, files } => super::at_keys::files_listed(app, cmds, session, files),
-            AgentOut::Dropped { text, files } => chat::dropped(app, cmds, &text, files),
-            AgentOut::LinkAsk(cmd) => cmds.link.push(Cmd::Agent(cmd)),
-            AgentOut::TermsAsk(cmd) => cmds.terms.push(Cmd::Agent(cmd)),
-            AgentOut::Ask(cmd) => cmds.push(Cmd::Agent(cmd)),
-            AgentOut::ChipCancel { session, ticket } => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Chip(session), ticket))),
-            // The light model of the key hints goes to the change of a key (REKEY-6); the answers
-            // of the light model for a name and a title go where the answers of a throwaway session
-            // go (NAMES-10, FLOAT-19).
-            AgentOut::Hints(api) => super::new::hints_found(app, cmds, api),
-            // Cannot be reached: only `ask_light` asks the light model from the root, and it takes
-            // the question that the link did not ask; the group keeps that of an image.
-            AgentOut::Unasked { .. } => {}
-            // The backups keep the light model that explains lost changes (WRITE-20).
-            AgentOut::Light { api, checking } => super::conflict::light(app, cmds, api, checking),
-            AgentOut::Named { n, id, answer } => work::named(app, cmds, n, id, &answer),
-            AgentOut::Titled { opened, old, answer } => work::title_answered(app, cmds, opened, old, &answer),
-            AgentOut::Heard(h) => heard(app, cmds, h),
-        }
-    }
-    asked
-}
-
-/// What the jobs tell the root. True when a review started or a file took its question.
-pub(in crate::core::app) fn jobs_said(app: &mut App, cmds: &mut Commands, out: jobs::Out) -> bool {
-    use crate::core::jobs::Out;
-    match out {
-        // The group told the agent to forget the throwaway session already.
-        Out::Ended { .. } => {}
-        Out::MetaAnswered(job) => work::meta_done(app, cmds, *job),
-        Out::TitleAnswered(job) => work::title_job_answered(app, cmds, *job),
-        Out::NameAnswered(job) => work::name_job_answered(app, cmds, *job),
-        Out::RecapAsked => work::recap_asked(app, cmds),
-        Out::RecapAuto => work::recap_auto(app, cmds),
-        Out::RecapStart { input, auto } => work::start_recap(app, cmds, input, auto),
-        Out::RecapKeep { rel, text, of_hash, of_text, auto } => work::keep_recap(app, cmds, rel, text, of_hash, of_text, auto),
-        Out::RecapFlash(text) => info::flash(app, info::names(app).fill(&text)),
-        // A review or a file waits for the agent.
-        Out::Waits => chat::ensure_agent(app, cmds),
-        Out::ReviewNow => work::review_now(app, cmds),
-        Out::ReviewHint => work::review_hint(app),
-        Out::ReviewStart(rel) => return work::start_review(app, cmds, rel),
-        Out::MetaAsk(rel) => {
-            work::ask_meta(app, cmds, rel);
-            return true;
-        }
-        Out::MetaWrite { rel, text, what } => work::meta_write(app, cmds, rel, text, what),
-        Out::Flash(text) => info::flash(app, text),
-        // The runtime reads the file and git; the recap starts when the input comes.
-        Out::Do(cmd) => cmds.push(Cmd::agent(cmd)),
-    }
-    false
-}
-
-/// Ask the agent to open the session of the thread `key`, with the session that the repository
-/// keeps for it.
-fn open_session(app: &mut App, cmds: &mut Commands, key: String) {
-    let known = app.state.session(&app.cfg.threads_key(), &key);
-    to_agent(app, cmds, agent::Cmd::Open { key, known });
-}
-
-/// The turn of the thread `key` ended: the attention, the board and the files hear of it, and the
-/// next message of the queue goes.
-fn turn_ended(app: &mut App, cmds: &mut Commands, key: String, stop: String, follows: bool, next: Option<Outgoing>) {
-    attention::chat_turn_ended(app, cmds, &key, &stop, follows);
-    if let Some(n) = side_info::id_of_key(&key) {
-        agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::TurnEnded(n)));
-    }
-    files::reload(app, cmds);
-    if let Some(out) = next {
-        chat::dispatch(app, cmds, key, out);
-    }
+/// The text `text` goes back into the input of the thread `key`, also while another one is active.
+fn put_back(app: &mut App, cmds: &mut Commands, key: &str, text: String) {
+    side_chat::input_of_key(app, cmds, key, ComposerMsg::PutBack(text));
 }
 
 /// Keep the session ID of the thread `key` in the repository (CLAUDE-5).
@@ -274,6 +155,12 @@ fn on_exited(app: &mut App, cmds: &mut Commands, text: String) {
     }
     chat_keys::queue_to_input(app, cmds, &key);
 }
+
+#[path = "events_said.rs"]
+mod said;
+pub(crate) use said::agent_said;
+#[cfg(test)]
+pub(in crate::core::app) use said::jobs_said;
 
 #[cfg(test)]
 #[path = "events_tests.rs"]

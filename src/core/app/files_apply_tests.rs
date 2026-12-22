@@ -1,5 +1,6 @@
 //! A move of a file and the answers that are on their way.
-use super::{App, Cmd, Commands, FileOp, Path, PathBuf, Refusal, docs_msg};
+use super::{App, Cmd, Commands, FileOp, PathBuf, Refusal, docs_msg};
+use crate::core::app::Path;
 use crate::core::app::SafeCmd;
 use crate::core::app::msg::Msg;
 use crate::core::app::new::tests;

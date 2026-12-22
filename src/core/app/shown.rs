@@ -172,15 +172,6 @@ impl<'a> Shown<'a> {
         Some(shown_time(took.unwrap_or_else(|| self.now.map_or_else(Default::default, |now| now.since(*started)))))
     }
 
-    /// The text of row `row`; none past the last row.
-    pub fn text(&self, row: usize) -> Option<String> {
-        match self.of(row) {
-            Of::Item(i, k) => Some(item_row(self, &self.rows_of(i), i, k).map(|row| row.text.clone()).unwrap_or_default()),
-            Of::After(k) => Some(self.after_row(k).text.clone()),
-            Of::Past => None,
-        }
-    }
-
     /// The place of row `row`: its item and the row in it.
     pub fn place_of(&self, row: usize) -> RowPlace {
         let len = self.len();
@@ -222,55 +213,6 @@ impl<'a> Shown<'a> {
         out
     }
 
-    /// The item of row `row`, when the row is of an item, with its rows and its first row.
-    fn part_at(&self, row: usize) -> Option<(usize, Cow<'a, ItemInks>, usize)> {
-        let laid = self.laid?;
-        laid.item_of(row).map(|i| (i, self.rows_of(i), laid.first(i)))
-    }
-
-    /// The shell blocks that start in the rows `rows`.
-    pub fn blocks_in(&self, rows: Range<usize>) -> Vec<(usize, usize, String)> {
-        let Some(laid) = self.laid else { return Vec::new() };
-        let blocks = |i: usize| self.rows_of(i).blocks.iter().map(|(a, z, c)| (a + laid.first(i), z + laid.first(i), c.clone())).collect::<Vec<_>>();
-        laid.items_in(rows.clone()).flat_map(blocks).filter(|(a, ..)| rows.contains(a)).collect()
-    }
-
-    /// The command of the shell block over row `row`.
-    pub fn block_at(&self, row: usize) -> Option<String> {
-        let (_, rows, first) = self.part_at(row)?;
-        rows.blocks.iter().find(|(a, b, _)| (a + first..b + first).contains(&row)).map(|(.., c)| c.clone())
-    }
-
-    /// The item and the step at row `row`, when a step is there.
-    pub fn step_at(&self, row: usize) -> Option<(usize, Option<usize>)> {
-        let (i, rows, first) = self.part_at(row)?;
-        rows.steps.iter().find(|(r, _)| r + first == row).map(|(_, u)| (i, *u))
-    }
-
-    /// The last row with text; the first row when none has text.
-    pub fn last_text(&self) -> usize {
-        let text = |t: &str| !t.trim().is_empty();
-        if let Some(k) = (0..self.after.len()).rposition(|k| text(&self.after_row(k).text)) {
-            return self.item_rows() + k;
-        }
-        let Some(laid) = self.laid else { return 0 };
-        let last = |i: usize| {
-            let rows = self.rows_of(i);
-            (0..rows.rows.len()).rev().find(|&k| text(&row_text(self, &rows, i, k))).map(|k| laid.first(i) + k)
-        };
-        (0..laid.len()).rev().find_map(last).unwrap_or(0)
-    }
-
-    /// The rows of the item of row `row` as text, or the rows after the items.
-    pub fn around(&self, row: usize) -> Local {
-        let (first, mut rows) = match self.part_at(row) {
-            Some((i, r, first)) => (first, (0..r.rows.len()).map(|k| row_text(self, &r, i, k)).collect::<Vec<_>>()),
-            None => (self.item_rows(), (0..self.after.len()).map(|k| self.after_row(k).text.clone()).collect()),
-        };
-        rows.insert(0, String::new());
-        rows.push(String::new());
-        Local { first, rows }
-    }
 }
 
 /// The row `k` of the item `i` of `shown`, whose rows are `rows`, with the time in the place of

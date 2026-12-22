@@ -4,19 +4,23 @@
 use super::{App, Commands, Focus, Item, Outgoing, Question, SESSIONS, agent, chips, composer, session_key};
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_info::{side_session, slot_of_key, thread_key};
-use crate::core::side_chats::{Msg as SidesMsg, fork_id, is_side};
+use crate::core::side_chats::{self, Msg as SidesMsg, fork_id, is_side};
 use crate::core::transcript::Msg as TMsg;
-use crate::core::side_chats;
-use crate::core::app::{ComposerMsg, ViewMsg, chat, events, forks, info};
+use crate::core::app::{ComposerMsg, chat, events, forks, info};
 
 /// A message of the side chats; their outs come back to the caller.
 pub(crate) fn sides_msg(app: &mut App, cmds: &mut Commands, msg: SidesMsg) -> Vec<AgentOut> {
     events::agent_update(app, cmds, AgentMsg::Sides(msg))
 }
 
+/// A message of the transcript.
+fn transcript_msg(app: &mut App, cmds: &mut Commands, msg: TMsg) {
+    events::agent_msg(app, cmds, AgentMsg::Transcript(msg));
+}
+
 /// An item in the thread `key`.
 pub(crate) fn say_in(app: &mut App, cmds: &mut Commands, key: &str, item: Item) {
-    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Item { key: key.to_string(), item }));
+    transcript_msg(app, cmds, TMsg::Item { key: key.to_string(), item });
 }
 
 /// A message of the chat input of the thread `key`: of its tab, or of its agent session.
@@ -50,12 +54,6 @@ pub(crate) fn open_side(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     }
 }
 
-/// The chat shows the tab that just opened, with the keys in its input.
-pub(crate) fn show_tab(app: &mut App, cmds: &mut Commands) {
-    events::agent_msg(app, cmds, AgentMsg::View(ViewMsg::Show));
-    app.focus = Focus::Claude;
-}
-
 /// A side chat or a fork that does not open leaves what the user sent in the input that shows.
 pub(crate) fn keep_typed(app: &mut App, cmds: &mut Commands, typed: &str) {
     if !typed.is_empty() {
@@ -63,21 +61,10 @@ pub(crate) fn keep_typed(app: &mut App, cmds: &mut Commands, typed: &str) {
     }
 }
 
-/// Close the tab that shows; the thread shows again (ASIDE-4, ASIDE-19).
-pub(crate) fn close_side(app: &mut App, cmds: &mut Commands) {
-    let Some(key) = app.agent.sides().shown(side_session(app)).map(str::to_string) else { return };
-    close_tab(app, cmds, &key);
-}
-
-/// Close the tab `key`: a fork as a fork (FORK-8), a side chat as a side chat (ASIDE-4).
-pub(crate) fn close_tab(app: &mut App, cmds: &mut Commands, key: &str) {
-    if fork_id(key).is_some() { forks::close_fork(app, cmds, key) } else { close_side_key(app, cmds, key) }
-}
-
 /// Close the tab `key` and end its fork; its input goes with it.
 pub(crate) fn close_side_key(app: &mut App, cmds: &mut Commands, key: &str) {
     events::to_agent(app, cmds, agent::Cmd::Forget { key: key.to_string() });
-    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Remove(key.to_string())));
+    transcript_msg(app, cmds, TMsg::Remove(key.to_string()));
     sides_msg(app, cmds, SidesMsg::Close(key.to_string()));
 }
 
@@ -91,7 +78,7 @@ pub(crate) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
         input_of_key(app, cmds, &key, ComposerMsg::PutBack(out.question));
         return say_in(app, cmds, &key, Item::Error("the thread has no messages yet, so there is nothing to fork".into()));
     }
-    events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Hold { key: key.clone(), out: out.clone() }));
+    transcript_msg(app, cmds, TMsg::Hold { key: key.clone(), out: out.clone() });
     let waits = fork_id(&key).is_some() && app.agent.threads().get(&parent).is_some_and(|t| t.busy.is_some());
     if waits {
         say_in(app, cmds, &key, Item::Info("the fork waits for the end of the turn of the thread".into()));
@@ -106,7 +93,7 @@ pub(crate) fn fork_side(app: &mut App, cmds: &mut Commands, key: String, out: Ou
 /// its thread, a fork with its own (ADR 0032, ADR 0033).
 pub(crate) fn send_fork(app: &mut App, cmds: &mut Commands, key: &str) {
     let Some(parent) = app.agent.sides().session_of(key).map(session_key) else { return };
-    let refork = sides_msg(app, cmds, SidesMsg::TakeRefork(key.to_string())).into_iter().find_map(|o| if let AgentOut::SideRefork(from) = o { Some(from) } else { None });
+    let refork = sides_msg(app, cmds, SidesMsg::TakeRefork(key.to_string())).into_iter().find_map(|o| match o { AgentOut::SideRefork(from) => Some(from), _ => None });
     let from = refork.or_else(|| app.agent.threads().get(&parent).and_then(|t| t.session.clone())).or_else(|| app.state.session(&app.cfg.threads_key(), &parent));
     let Some(from) = from else { return };
     let fork = fork_id(key).is_some();
@@ -129,7 +116,7 @@ pub(crate) fn side_forked(app: &mut App, cmds: &mut Commands, key: &str) {
 
 /// The first question of the tab `key`, while its fork is made; it leaves the tab.
 fn take_pending(app: &mut App, cmds: &mut Commands, key: &str) -> Option<Outgoing> {
-    sides_msg(app, cmds, SidesMsg::TakePending(key.to_string())).into_iter().find_map(|o| if let AgentOut::SidePending(out) = o { Some(*out) } else { None })
+    sides_msg(app, cmds, SidesMsg::TakePending(key.to_string())).into_iter().find_map(|o| match o { AgentOut::SidePending(out) => Some(*out), _ => None })
 }
 
 /// The text of a question to the thread `key`: with the boundary when it is the first one that the
@@ -137,7 +124,7 @@ fn take_pending(app: &mut App, cmds: &mut Commands, key: &str) -> Option<Outgoin
 /// thread of an agent session (FORK-2).
 pub(crate) fn bounded(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
     let text = forks::with_tells(app, cmds, key, text);
-    let boundary = sides_msg(app, cmds, SidesMsg::Bound(key.to_string())).into_iter().find_map(|o| if let AgentOut::SideBoundary(b) = o { Some(b) } else { None });
+    let boundary = sides_msg(app, cmds, SidesMsg::Bound(key.to_string())).into_iter().find_map(|o| match o { AgentOut::SideBoundary(b) => Some(b), _ => None });
     match boundary {
         Some(b) => format!("{b}\n\n{text}"),
         None => text,
@@ -151,7 +138,7 @@ fn unsend_side(app: &mut App, cmds: &mut Commands, key: &str) -> Option<String> 
     let out = take_pending(app, cmds, key)?;
     let msg = AgentMsg::Transcript(TMsg::Unsend { key: key.to_string(), question: out.question });
     let outs = events::agent_update(app, cmds, msg);
-    outs.into_iter().find_map(|o| if let AgentOut::Unsent { parts, .. } = o { Some(parts.join("\n")) } else { None })
+    outs.into_iter().find_map(|o| match o { AgentOut::Unsent { parts, .. } => Some(parts.join("\n")), _ => None })
 }
 
 /// The fork of a tab failed: its questions go back into its input (ASIDE-18).
@@ -167,13 +154,14 @@ pub(crate) fn side_refused(app: &mut App, cmds: &mut Commands, key: &str, text: 
     let Some(thread) = app.agent.sides().session_of(key).map(session_key) else { return };
     let sent = unsend_side(app, cmds, key);
     let waiting = events::agent_update(app, cmds, AgentMsg::Transcript(TMsg::TakeQueue(key.to_string())));
-    let waiting = waiting.into_iter().find_map(|o| if let AgentOut::Queued { parts, .. } = o { Some(parts) } else { None }).unwrap_or_default();
+    let waiting = waiting.into_iter().find_map(|o| match o { AgentOut::Queued { parts, .. } => Some(parts), _ => None }).unwrap_or_default();
     // The draft keeps its chips: their contexts and files go with their labels.
     let draft = chat::take_message(app, cmds, slot_of_key(app, key)).map(|(q, chips)| chips::inline(&q, &chips, composer::shown_chip));
     let text_back: Vec<String> = sent.into_iter().chain(waiting).chain(draft).filter(|t| !t.trim().is_empty()).collect();
     close_side_key(app, cmds, key);
     if !text_back.is_empty() {
-        input_of_key(app, cmds, &thread, ComposerMsg::PutBack(text_back.join("\n")));
+        let back = text_back.join("\n");
+        input_of_key(app, cmds, &thread, ComposerMsg::PutBack(back));
     }
     say_in(app, cmds, &thread, Item::Error(text));
 }
@@ -192,7 +180,7 @@ pub(crate) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
             continue;
         }
         if let Some(old) = app.agent.threads().get(&key).and_then(|t| t.session.clone()) {
-            events::agent_msg(app, cmds, AgentMsg::Transcript(TMsg::Unsession(key.clone())));
+            transcript_msg(app, cmds, TMsg::Unsession(key.clone()));
             sides_msg(app, cmds, SidesMsg::Refork { key, from: old });
         }
     }
@@ -200,4 +188,4 @@ pub(crate) fn reopen_sides(app: &mut App, cmds: &mut Commands) {
 
 #[path = "side_chat_keys.rs"]
 mod keys;
-pub(crate) use keys::{click_side_tab, close_children_of, may_start_thread, side_refuses, step_tab};
+pub(crate) use keys::{click_side_tab, close_children_of, close_side, may_start_thread, show_tab, side_refuses, step_tab};

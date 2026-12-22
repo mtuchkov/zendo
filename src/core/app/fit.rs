@@ -100,7 +100,7 @@ mod model;
 mod place;
 pub(crate) use chat::{fit_shown, pane_height};
 pub(crate) use model::hold_document;
-use place::keep_text_place;
+use place::{keep_read_places, keep_text_place, read_places};
 
 /// Before a move of the cursor by `by` rows, the rows that it reaches are current, with half of the
 /// margin around them, so that the move counts the rows of the whole render; the model makes them

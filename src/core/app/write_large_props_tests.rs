@@ -230,7 +230,18 @@ impl World {
             return;
         }
         let ask = self.pending.remove(at % self.pending.len());
-        let msg = match ask {
+        let msg = self.news_of(ask, how);
+        let quitting = self.app.quit;
+        self.msg(told(msg));
+        // An answer that keeps zendo open during the exit warns as a quit does (WRITE-34).
+        if quitting && !self.app.quit {
+            (self.warned, self.warnings) = (true, true);
+        }
+    }
+
+    /// The news that answers `ask`, in the way `how` picks for its kind.
+    fn news_of(&mut self, ask: large::Cmd, how: u8) -> large::News {
+        match ask {
             large::Cmd::Index { doc, ticket, path, .. } => {
                 let answer = match how {
                     1 => Err(Failure::Failed("no file".into())),
@@ -251,12 +262,6 @@ impl World {
                 let answer = self.save(&path, &draft, how);
                 large::News::Saved { doc, ticket, path, answer }
             }
-        };
-        let quitting = self.app.quit;
-        self.msg(told(msg));
-        // An answer that keeps zendo open during the exit warns as a quit does (WRITE-34).
-        if quitting && !self.app.quit {
-            (self.warned, self.warnings) = (true, true);
         }
     }
 

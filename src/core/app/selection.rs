@@ -1,9 +1,8 @@
 //! The selection in read mode, and what it gives the chat.
-use super::{App, Cmd, Commands, Focus, KeyEvent, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region, Selection, ViewMsg, chips};
+use super::{App, Commands, Focus, KeyModifiers, Mode, Pass, Pointed, PointerContext, PointerMsg, Region, Selection, ViewMsg, chips};
 use crate::text::find_member::NEW_LINE;
-use crate::keys;
-use crate::core::{agent, copies, docs, editor, ui};
-use crate::core::app::{ComposerMsg, chat, code_nav, count, docs_calls, events, files_apply, fit, info, pointer, side_info, work};
+use crate::core::{agent, docs, ui};
+use crate::core::app::{ComposerMsg, chat, code_nav, count, events, files_apply, fit, info, pointer, side_info, work};
 use crate::core::app::code_nav::comments;
 use crate::core::app::code_nav::comments::ScreenCells;
 use crate::core::editor::read;
@@ -18,23 +17,26 @@ pub fn read_selection(app: &App) -> Option<((usize, usize), (usize, usize))> {
 /// The selected rows; without a selection, the paragraph under the cursor.
 pub fn selection_rows(app: &App) -> (usize, usize) {
     let shown = fit::shown(app, Pass::Front);
-    app.docs.writer().reader().selection_rows(&shown.text, &shown.note)
+    let reader = app.docs.writer().reader();
+    reader.selection_rows(&shown.text, &shown.note)
 }
 
 /// The text of the selection, or of the paragraph under the cursor, with no text of an
 /// annotation (DOC-19).
 pub(crate) fn selection_text(app: &App) -> String {
     let shown = fit::shown(app, Pass::Front);
-    app.docs.writer().reader().selection_text(&shown.text, &shown.note)
+    let reader = app.docs.writer().reader();
+    reader.selection_text(&shown.text, &shown.note)
 }
 
 /// The selection as a query of the find panel: each new line of the source as `⏎`; in read
 /// mode, a row that wraps the line before joins with a space (FIND-19).
 pub(crate) fn find_seed(app: &App) -> String {
-    let text = match app.docs.writer().mode() {
+    let writer = app.docs.writer();
+    let text = match writer.mode() {
         _ if app.look.open() => String::new(),
-        Mode::Write => app.docs.writer().editor().selected_text().unwrap_or_default(),
-        Mode::Read if app.docs.writer().reader().table(&fit::shown(app, Pass::Front).text).is_some() => selection_text(app),
+        Mode::Write => writer.editor().selected_text().unwrap_or_default(),
+        Mode::Read if writer.reader().table(&fit::shown(app, Pass::Front).text).is_some() => selection_text(app),
         Mode::Read => read_seed(app),
     };
     text.trim().replace('\n', &NEW_LINE.to_string())
@@ -53,7 +55,8 @@ fn selection_context(app: &App) -> Option<String> {
 /// What the root knows of a release that the pointer does not see: whether the transcript
 /// selects text, and whether a click on the note opens a link (PANES-50, LINK-1, NAV-1).
 pub(crate) fn pointer_context(app: &App) -> PointerContext {
-    let transcript = app.agent.view().transcript().selection().is_some_and(|(from, to)| from != to);
+    let selection = app.agent.view().transcript().selection();
+    let transcript = selection.is_some_and(|(from, to)| from != to);
     let note = info::reads(app, Pass::Front) || code_nav::writes_code(app);
     PointerContext { transcript, note }
 }
@@ -113,26 +116,6 @@ pub(crate) fn selected(app: &mut App, cmds: &mut Commands, text: String, chat: O
     }
 }
 
-/// The text that a step put on the clipboard goes to the copies, and the status bar says so.
-pub(crate) fn clip_out(app: &mut App, cmds: &mut Commands) {
-    let Some(text) = cmds.clip.take() else { return };
-    copies_msg(app, cmds, copies::Msg::Copy(text.clone()));
-    let n = text.chars().count();
-    pointer::pointer_msg(app, cmds, PointerMsg::Copied(text));
-    info::flash(app, format!("copied {n} character{}", if n == 1 { "" } else { "s" }));
-}
-
-/// A message of the copies: their command goes to the runtime, and their words wait for the words
-/// that show (COMP-3, FAIL-1, COMMAND-8).
-pub(crate) fn copies_msg(app: &mut App, cmds: &mut Commands, msg: copies::Msg) {
-    for out in app.copies.update(msg) {
-        match out {
-            copies::Out::Do(ask) => cmds.push(Cmd::Copies(ask)),
-            copies::Out::Tell(text) => info::flash_each(app, [text]),
-        }
-    }
-}
-
 /// Alt and a drag of the mouse: the text goes to the chat input as a chip, with where it comes
 /// from, and the focus goes to the input (PANES-44).
 fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection) {
@@ -153,7 +136,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
         Region::Panel if app.agent.pane_slot().is_some() => format!("Text from the terminal:\n{quoted}"),
         Region::Panel => format!("Text from this chat:\n{quoted}"),
     };
-    let label = super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
+    let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     chat::open_panel(app, cmds);
     if app.agent.view().shown() && app.docs.writer().float().is_none() {
         app.focus = Focus::Claude;
@@ -181,7 +164,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
         return;
     };
     let base = chips::text_label(&selection_text(app));
-    let label = super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base, context: Some(ctx), attach: None, at_end: true }));
+    let label = chat::add_text_chip(app, cmds, base, ctx);
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(read::Msg::Unselect));
     let back = app.focus;
     chat::open_panel(app, cmds);
@@ -215,37 +198,13 @@ pub(crate) fn add_line_to_chat(app: &mut App, cmds: &mut Commands) {
     let rel = app.docs.writer().path().map(|p| info::rel(app, p)).unwrap_or_default();
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1);
-    let label = super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base: chips::text_label(&text), context: Some(ctx), attach: None, at_end: true }));
+    let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     let back = app.focus;
     chat::open_panel(app, cmds);
     if app.agent.view().shown() {
         app.focus = back;
         info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
     }
-}
-
-/// While text is selected in the note in write mode or in the chat input, the keys of
-/// `[selection]` come first: `c` copies and `x` cuts (PANES-37). True when the key did that.
-pub(crate) fn selection_key(app: &mut App, cmds: &mut Commands, pane: keys::Pane, k: &KeyEvent) -> bool {
-    use crate::keys::Pane;
-    use crate::keys::SelectedAct;
-    let Some(act) = app.keys.get::<SelectedAct>(k) else { return false };
-    let cut = act == SelectedAct::Cut;
-    let text = match pane {
-        Pane::Write => {
-            let outs = docs_calls::docs_update(app, cmds, docs::Msg::Editor(editor::Msg::Selected { cut }));
-            outs.into_iter().find_map(|o| if let docs::Out::Editor(editor::Out::Copy(t)) = o { Some(t) } else { None })
-        }
-        Pane::Chat => super::chat::selected(app, cmds, cut),
-        _ => None,
-    };
-    let Some(text) = text else { return false };
-    cmds.copy(text);
-    if pane == Pane::Write && cut {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
-    }
-    count::did(app, cmds, Pane::Selected, act.name());
-    true
 }
 
 /// The selected rows of read mode: a new line before a row that starts a source line.
@@ -273,3 +232,7 @@ fn read_context(app: &App, text: &str, a: usize, b: usize) -> String {
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     format!("Selected text from {rel} (about lines {}–{}):\n{quoted}", lo + 1, hi + 1)
 }
+
+#[path = "selection_copy.rs"]
+mod copy;
+pub(crate) use copy::{clip_out, copies_msg, selection_key};
