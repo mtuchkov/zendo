@@ -1,9 +1,9 @@
 //! The scan of one function of the root for the key `tea_edges_through_the_root` (`tea_root.rs`,
 //! issue #301): which children of the root the function messages or changes, which helpers of the
 //! root it calls, and the places where a child decides what the root does: an arm on an
-//! out-message of the child, and an `if` or a `match` on the value of a helper that calls the
-//! `update` of the child. An arm on the `Msg` of the root is set apart: its routes count, and what
-//! it touches is no part of the function around it.
+//! out-message of the child, and an `if`, an `if let`, a `while` or a `match` on the value of a
+//! helper that calls the `update` of the child. An arm on the `Msg` of the root is set apart: its
+//! routes count, and what it touches is no part of the function around it.
 
 use std::collections::BTreeSet;
 
@@ -127,20 +127,46 @@ impl<'a, 'k> Scan<'a, 'k> {
         known.then_some(Fun::Method(key.0, key.1))
     }
 
-    /// A condition with the `let`s `lets` and the other parts `rest`, and its `body` at `line`:
-    /// the values and the other parts are code of the function, and the body is the branch of the
-    /// patterns of the `let`s.
-    fn lets(
+    /// A condition `cond` at `line` with its body `then` and its `other` branch. The parts of the
+    /// condition before its first `let` and the values of its `let`s are code of the function; the
+    /// parts after the first `let` and `then` are the branch of the patterns of the `let`s, as a
+    /// guard and its arm. The value of an `update` in the condition decides the branches.
+    fn conditional(
         &mut self,
-        lets: &[&syn::ExprLet],
-        rest: &[&syn::Expr],
-        line: usize,
-        body: Part<'_, 'a, 'k>,
+        (cond, line): (&syn::Expr, usize),
+        then: Part<'_, 'a, 'k>,
+        other: Option<&syn::Expr>,
     ) {
-        lets.iter().for_each(|l| self.visit_expr(&l.expr));
-        rest.iter().for_each(|other| self.visit_expr(other));
+        let mut parts = Vec::new();
+        chain(cond, &mut parts);
+        let first = parts.iter().position(|p| matches!(p, syn::Expr::Let(_)));
+        let (before, after) = parts.split_at(first.unwrap_or(parts.len()));
+        let lets: Vec<&syn::ExprLet> = after.iter().filter_map(|p| as_let(p)).collect();
+        let guards: Vec<&syn::Expr> = after
+            .iter()
+            .copied()
+            .filter(|p| as_let(p).is_none())
+            .collect();
         let pats: Vec<&syn::Pat> = lets.iter().map(|l| &*l.pat).collect();
-        self.branch(&pats, line, body);
+        let mut arm = |s: &mut Scan<'a, 'k>| {
+            guards.iter().for_each(|g| s.visit_expr(g));
+            then(s);
+        };
+        let values = |s: &mut Scan<'a, 'k>| {
+            before.iter().for_each(|p| s.visit_expr(p));
+            lets.iter().for_each(|l| s.visit_expr(&l.expr));
+        };
+        let mut decided = |s: &mut Scan<'a, 'k>| {
+            values(s);
+            guards.iter().for_each(|g| s.visit_expr(g));
+        };
+        self.decide(line, &mut decided, &mut |s| {
+            s.branch(&pats, line, &mut arm);
+            other.iter().for_each(|o| s.visit_expr(o));
+        });
+        values(self);
+        self.branch(&pats, line, &mut arm);
+        other.iter().for_each(|o| self.visit_expr(o));
     }
 
     /// A method call on a field of a struct of the root that holds the model of a child: its
@@ -233,41 +259,33 @@ impl<'ast> Visit<'ast> for Scan<'_, '_> {
 
     fn visit_expr_if(&mut self, e: &'ast syn::ExprIf) {
         let line = e.if_token.span.start().line;
-        let (mut lets, mut rest) = (Vec::new(), Vec::new());
-        chain(&e.cond, &mut lets, &mut rest);
-        if lets.is_empty() {
-            let mut branches = |s: &mut Scan| {
-                s.visit_block(&e.then_branch);
-                let other = e.else_branch.iter();
-                other.for_each(|(_, other)| s.visit_expr(other));
-            };
-            self.decide(line, &mut |s| s.visit_expr(&e.cond), &mut branches);
-            return visit::visit_expr_if(self, e);
-        }
-        self.lets(&lets, &rest, line, &mut |s| s.visit_block(&e.then_branch));
-        let other = e.else_branch.iter();
-        other.for_each(|(_, other)| self.visit_expr(other));
+        let other = e.else_branch.as_ref().map(|(_, other)| &**other);
+        let then = &mut |s: &mut Scan| s.visit_block(&e.then_branch);
+        self.conditional((&e.cond, line), then, other);
     }
 
     fn visit_expr_while(&mut self, e: &'ast syn::ExprWhile) {
         let line = e.while_token.span.start().line;
-        let (mut lets, mut rest) = (Vec::new(), Vec::new());
-        chain(&e.cond, &mut lets, &mut rest);
-        if lets.is_empty() {
-            return visit::visit_expr_while(self, e);
-        }
-        self.lets(&lets, &rest, line, &mut |s| s.visit_block(&e.body));
+        let body = &mut |s: &mut Scan| s.visit_block(&e.body);
+        self.conditional((&e.cond, line), body, None);
     }
 }
 
-/// The `let`s of a condition and its other parts, through a chain of `&&`.
-fn chain<'e>(e: &'e syn::Expr, lets: &mut Vec<&'e syn::ExprLet>, rest: &mut Vec<&'e syn::Expr>) {
+/// The parts of a condition in their order, through a chain of `&&`.
+fn chain<'e>(e: &'e syn::Expr, parts: &mut Vec<&'e syn::Expr>) {
     match e {
         syn::Expr::Binary(b) if matches!(b.op, syn::BinOp::And(_)) => {
-            chain(&b.left, lets, rest);
-            chain(&b.right, lets, rest);
+            chain(&b.left, parts);
+            chain(&b.right, parts);
         }
-        syn::Expr::Let(binding) => lets.push(binding),
-        other => rest.push(other),
+        other => parts.push(other),
+    }
+}
+
+/// The `let` that a part of a condition is.
+fn as_let(e: &syn::Expr) -> Option<&syn::ExprLet> {
+    match e {
+        syn::Expr::Let(binding) => Some(binding),
+        _ => None,
     }
 }

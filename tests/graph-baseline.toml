@@ -128,12 +128,14 @@ tea_tests_past_update = 0
 # `update` of it gives; in a `match`, an `if let` also in a chain of `&&`, a `while let`, or the
 # statements after a `let … else`) leads, itself or through the functions of the root that it
 # calls, to a message of B, a call of `update` on a field that holds a model of B, or a call of a
-# method of B that takes `&mut self`; or an `if` or a `match` whose condition calls an `update` of
-# A that gives a value, itself or through helpers of the root that give a value, leads to B in its
-# branches. A component under a child of the root counts for that child; a query of B counts not.
-# What an arm on an out-message of another child does counts for that child only; what an arm on a
-# variant of the `Msg` of the root does, and a call of a function of `core::app::step` that takes
-# that `Msg` (the update of the root entered again), count for no route of the code around them.
+# method of B that takes `&mut self`; or an `if`, an `if let`, a `while` or a `match` whose
+# condition calls an `update` of A that gives a value, itself or through helpers of the root that
+# give a value, leads to B in its branches. The parts of a let-chain after its first `let` belong
+# to the arm. A component under a child of the root counts for that child; a query of B counts
+# not. What an arm on an out-message of another child does counts for that child only; what an arm
+# on a variant of the `Msg` of the root does, and a call of `step::update` or of a function of
+# `core::app::step` that takes that `Msg` and that `step::update` reaches (the update of the root
+# entered again), count for no route of the code around them.
 # The pull requests of the groups of #301 lower it.
 tea_edges_through_the_root = 82
 

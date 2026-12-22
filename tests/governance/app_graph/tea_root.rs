@@ -10,9 +10,11 @@
 //! `…Msg` of B or of a component under B), a call of `update` on a field that holds a model of B,
 //! or a call of a method of B that takes `&mut self` on such a field. An out-message is an enum
 //! `…Out`, or an enum that an `update` of the component gives (`-> E`, `Vec<E>`, `Option<E>`).
-//! The value of an `update` routes too: an `if` or a `match` whose condition calls an `update` of
-//! A that gives a value, itself or through helpers of the root that give a value, routes from A
-//! into its branches (`fonts_msg` in `modes.rs`, `key_seq` and `theme_key` in `input.rs`). A
+//! The value of an `update` routes too: an `if`, an `if let`, a `while` or a `match` whose
+//! condition calls an `update` of A that gives a value, itself or through helpers of the root that
+//! give a value, routes from A into its branches (`fonts_msg` in `modes.rs`, `key_seq` and
+//! `theme_key` in `input.rs`). The parts of a let-chain after its first `let` belong to the arm,
+//! as a guard does. A
 //! component under a child of the root counts for that child (`terms_io` as `agent`); a component
 //! that two components hold at one depth has no parent but the root (`tea::parents`), so it is a
 //! child of the root. A query (`&self`) counts not. Each pair is listed at its first place: the
@@ -22,9 +24,10 @@
 //! arm only: a route through a helper that routes the out-messages of another child counts for
 //! that child. An arm on a variant of the `Msg` of the root is set apart the same way: the root
 //! routes that message by its content, and a message of B in it counts where it is built. A call
-//! of a function of `core::app::step` that takes the `Msg` of the root (`update_into`) enters the
-//! update of the root again: what the root does after each message is no route of the caller. A
-//! method of the root is followed only on `self` and on `app`.
+//! of `step::update`, or of a function of `core::app::step` that takes the `Msg` of the root and
+//! that `step::update` reaches by its calls (`update_into`), enters the update of the root again:
+//! what the root does after each message is no route of the caller. A method of the root is
+//! followed only on `self` and on `app`.
 //!
 //! Known limits (each a hidden route, `.skills/tea-component/SKILL.md` section 11): no local name
 //! bound to `app` or to a field (`let d = &mut app.docs`), no value of an `update` bound by `let`
@@ -32,35 +35,19 @@
 //! method of a struct of the root called through a field (`app.machine.x()`), no call of a method
 //! by its path (`App::m(app)`), nothing in a macro (`matches!`), no assignment to a public field of
 //! a model of B (`app.b.x = ..`), no free function of B that takes `&mut` its model, and a helper
-//! moved into `core::app::step` with a parameter of the root `Msg`.
+//! moved into `core::app::step` with a parameter of the root `Msg` that `step::update` calls.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::iter::successors;
 
 use syn::visit::Visit;
 
 use super::edges::Paths;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::queries::methods;
-use super::tea::{children, enum_of, parents};
-use super::tea_root_known::{Fun, Known, Route, STEP, Touch, functions, of_the_root};
+use super::tea::enum_of;
+use super::tea_root_known::{Fun, Known, Route, STEP, Touch, functions, of_the_root, ups};
 use super::tea_root_scan::Scan;
 use super::{Graph, Item};
-
-/// The child of the root of each component under the root, itself for a child. A component has
-/// one parent (`tea::parents`).
-fn ups(graph: &Graph) -> BTreeMap<String, String> {
-    let parents = parents(graph);
-    let parent = |c: &String| parents.get(c).and_then(|p| p.first()).cloned();
-    let under = children(&parents, "root");
-    let up = |c: &String| {
-        let chain = successors(Some(c.clone()), |at| parent(at).filter(|p| p != "root"));
-        (c.clone(), chain.take(parents.len() + 1).last())
-    };
-    let found = parents.keys().map(up);
-    let found = found.filter_map(|(c, child)| Some((c, child?)));
-    found.filter(|(_, child)| under.contains(child)).collect()
-}
 
 /// The models of the components under the root that each field of a struct of the root holds, by
 /// the name of the field; a field that holds none has no entry.
@@ -140,10 +127,11 @@ fn outs(known: &Known, sources: &[Source]) -> BTreeSet<usize> {
     found
 }
 
-/// The functions of `core::app::step` that take the `Msg` of the root: a call of one enters the
-/// update of the root again, and what the root does after each message is no route of the caller.
+/// The functions that enter the update of the root again: `step::update`, the seam of CORE-3, and
+/// each function of `core::app::step` that takes the `Msg` of the root and that `update` reaches by
+/// its calls. What the root does after each message is no route of the caller of one.
 fn entries(known: &Known, sources: &[Source]) -> BTreeSet<Fun> {
-    let mut found = BTreeSet::new();
+    let mut calls: BTreeMap<Fun, BTreeSet<Fun>> = BTreeMap::new();
     let takes = |module: &[String], sig: &syn::Signature| {
         let typed = sig.inputs.iter().filter_map(|input| match input {
             syn::FnArg::Typed(t) => inner_path(&t.ty),
@@ -156,8 +144,28 @@ fn entries(known: &Known, sources: &[Source]) -> BTreeSet<Fun> {
         walk(&source.tree.items, &source.module, &mut |item, module| {
             let each = functions(known.index, item, module).into_iter();
             let entering = each.filter(|(_, _, sig, _)| takes(module, sig));
-            found.extend(entering.map(|(fun, _, _, _)| fun));
+            entering.for_each(|(fun, this, _, body)| {
+                let mut scan = Scan::new(known, module, this);
+                scan.visit_block(body);
+                calls.insert(fun, scan.touch.calls);
+            });
         });
+    }
+    let update = Fun::Free(STEP.map(str::to_string).to_vec(), "update".to_string());
+    let mut found = BTreeSet::new();
+    let mut next: Vec<Fun> = calls
+        .contains_key(&update)
+        .then_some(update)
+        .into_iter()
+        .collect();
+    while let Some(fun) = next.pop() {
+        let called = calls.get(&fun).into_iter().flatten();
+        next.extend(
+            called
+                .filter(|g| calls.contains_key(*g) && !found.contains(*g))
+                .cloned(),
+        );
+        found.insert(fun);
     }
     found
 }
@@ -259,12 +267,11 @@ pub fn through_the_root(graph: &Graph, index: &Index, sources: &[Source]) -> Vec
     known.entries = entries(&known, sources);
     let (touches, routes, valued) = scan(&known, sources);
     let gives = |g: &Fun| valued.contains(g);
-    let reach = Reach {
+    let mut reach = Reach {
         targets: reach(&touches, |t| &t.targets, &|_| true),
         updates: reach(&touches, |t| &t.updates, &gives),
     };
     // A helper that gives nothing gives no value of an `update` to a condition either.
-    let mut reach = reach;
     reach.updates.retain(|f, _| gives(f));
     let mut found: BTreeMap<(String, String), (String, usize)> = BTreeMap::new();
     for (file, route) in &routes {

@@ -2,10 +2,11 @@
 //! code, and what it finds in a function of the root (`tea_root_scan.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter::successors;
 
 use super::Graph;
 use super::nodes::{Index, Kind, inner_path};
-use super::tea::owner;
+use super::tea::{children, owner, parents};
 use crate::core_update::of_tests;
 
 /// A function of the root: a free function by its module and its name, or a method of a type of
@@ -123,4 +124,19 @@ pub fn functions<'a>(index: &Index, item: &'a syn::Item, module: &[String]) -> V
         }
         _ => Vec::new(),
     }
+}
+
+/// The child of the root of each component under the root, itself for a child. A component has
+/// one parent (`tea::parents`).
+pub fn ups(graph: &Graph) -> BTreeMap<String, String> {
+    let parents = parents(graph);
+    let parent = |c: &String| parents.get(c).and_then(|p| p.first()).cloned();
+    let under = children(&parents, "root");
+    let up = |c: &String| {
+        let chain = successors(Some(c.clone()), |at| parent(at).filter(|p| p != "root"));
+        (c.clone(), chain.take(parents.len() + 1).last())
+    };
+    let found = parents.keys().map(up);
+    let found = found.filter_map(|(c, child)| Some((c, child?)));
+    found.filter(|(_, child)| under.contains(child)).collect()
 }

@@ -160,6 +160,41 @@ fn the_value_of_an_update_that_decides_a_message_is_an_edge() {
                    pub fn route(app: &mut App) {\nif !feed(app) {\napp.b.put(); } }\n\
                    fn write(app: &mut App) { app.a.update(crate::core::a::Msg::Go); }\n";
     assert_eq!(routed(dropped), Vec::<String>::new());
+    // The same where the condition calls the helper that gives nothing itself.
+    let direct = "fn write(app: &mut App) { app.a.update(crate::core::a::Msg::Go); }\n\
+                  pub fn route(app: &mut App, go: bool) {\nif (write(app), go).1 {\n\
+                  app.b.put(); } }\n";
+    assert_eq!(routed(direct), Vec::<String>::new());
+}
+
+// COMP-8 (issue #301): an `if let`, a let-chain and a `while` decide by the value of an `update`
+// as a `match` and a plain `if` do.
+#[test]
+fn an_if_let_and_a_while_on_the_value_of_an_update_are_routes() {
+    let if_let = "pub fn route(app: &mut App) {\n\
+                  if let Some(_) = app.a.update(crate::core::a::Msg::Go).pop() {\napp.b.put(); } }\n";
+    let chain = "pub fn route(app: &mut App, go: bool) {\n\
+                 if go && let Some(_) = app.a.update(crate::core::a::Msg::Go).pop() {\n\
+                 app.b.put(); } }\n";
+    let plain_while = "pub fn route(app: &mut App) {\n\
+                       while app.a.update(crate::core::a::Msg::Go).is_empty() {\napp.b.put(); } }\n";
+    for route in [if_let, chain, plain_while] {
+        let expected = vec!["src/core/app.rs:5 core/a → core/b".to_string()];
+        assert_eq!(routed(route), expected, "{route}");
+    }
+}
+
+// COMP-8 (issue #301): the parts of a let-chain after a `let` on an out-message run only when the
+// pattern matches, as a guard of a `match` arm does: they belong to the arm.
+#[test]
+fn the_parts_of_a_let_chain_after_the_let_belong_to_the_arm() {
+    let route = "fn put_ok(app: &mut App) -> bool { app.b.put(); true }\n\
+                 pub fn route(app: &mut App, out: crate::core::a::Out) {\n\
+                 if let crate::core::a::Out::Done = out && put_ok(app) {} }\n";
+    assert_eq!(
+        routed(route),
+        vec!["src/core/app.rs:6 core/a → core/b".to_string()]
+    );
 }
 
 // COMP-8 (issue #301): an arm on an out-message of `a` that only messages `a`, and an `if` on a
@@ -177,7 +212,7 @@ fn an_arm_that_touches_only_its_own_child_is_no_edge() {
 // COMP-8 (issue #301): an `if let` on an out-message of `a` is an arm, also in a chain of `&&`,
 // and so are the body of a `while let` and the statements after a `let … else` on one.
 #[test]
-fn an_if_let_and_a_let_else_on_an_out_message_are_arms() {
+fn let_patterns_on_an_out_message_are_arms() {
     let if_let = "pub fn route(app: &mut App, out: crate::core::a::Out) {\n\
                   if let crate::core::a::Out::Done = out {\napp.b.put(); } }\n";
     assert_eq!(
@@ -297,20 +332,31 @@ fn a_component_held_by_two_at_one_depth_counts_as_a_child_of_the_root() {
     );
 }
 
-// COMP-8 (issue #301): a call that enters the update of the root again (a function of
-// `core::app::step` that takes the `Msg` of the root, such as `update_into`) is set apart: the
-// work that the root does after each message is no route of `a`. A helper elsewhere that takes the
-// `Msg` counts with what it does outside its arms on that `Msg`.
+// COMP-8 (issue #301): a call that enters the update of the root again (`step::update` and each
+// function of `core::app::step` that takes the `Msg` of the root and that `update` reaches, such as
+// `update_into`) is set apart: the work that the root does after each message is no route of `a`.
+// Another function of `step`, and a helper elsewhere that takes the `Msg`, count with what they do
+// outside their arms on that `Msg`.
 #[test]
 fn a_call_that_enters_the_update_of_the_root_again_is_set_apart() {
-    let step =
-        "use super::{App, Msg};\npub fn update_into(app: &mut App, m: Msg) { app.d.put(); }\n";
+    let step = "use super::{App, Msg};\npub fn update(app: &mut App, m: Msg) { update_into(app, m); }\n\
+                pub fn update_into(app: &mut App, m: Msg) { app.d.put(); }\n\
+                pub fn helper(app: &mut App, m: &Msg) { app.d.put(); }\n";
     let route = "pub fn route(app: &mut App, out: crate::core::a::Out) {\nmatch out {\n\
                  crate::core::a::Out::Done => step::update_into(app, Msg::Key),\n_ => {} } }\n\
                  pub mod step;\n";
     assert_eq!(
         routed_with(route, &[("core::app::step", step)]),
         Vec::<String>::new()
+    );
+    // A function of `step` that the `update` of the root does not call counts.
+    let helper = route.replace(
+        "step::update_into(app, Msg::Key)",
+        "step::helper(app, &Msg::Key)",
+    );
+    assert_eq!(
+        routed_with(&helper, &[("core::app::step", step)]),
+        vec![format!("{ARM} core/a → core/d")]
     );
     let elsewhere = route.replace("step::update_into", "other::update_into");
     let elsewhere = elsewhere.replace("pub mod step;", "pub mod other;");

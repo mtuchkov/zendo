@@ -268,11 +268,11 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   function of B that takes `&mut` its model (`b::f(&mut app.b)`); a call inside a macro
   (`matches!`); a direct call that becomes a variant of the root `Msg` that the root routes by
   its content, where that variant carries no message of B, or a helper that moves into
-  `core::app::step` with a parameter of the root `Msg`; the value of an `update` given back
-  through a `&mut` parameter, or through a helper that gives nothing; and an `update` changed to
-  give nothing, with a query that the root reads right after it in place of its out-message
-  (`app.b.update(m); if app.b.took() {..}`). A route that moves into such a form lowers the key
-  with no change of the design.
+  `core::app::step` with a parameter of the root `Msg` and that `step::update` calls; the value
+  of an `update` given back through a `&mut` parameter, or through a helper that gives nothing;
+  and an `update` changed to give nothing, with a query that the root reads right after it in
+  place of its out-message (`app.b.update(m); if app.b.took() {..}`). A route that moves into
+  such a form lowers the key with no change of the design.
 
 Some rules came up with them:
 
