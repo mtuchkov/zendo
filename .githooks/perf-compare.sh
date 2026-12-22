@@ -27,35 +27,25 @@
 # The step `start`, the start of the app, has no gate: its numbers go to stderr as information.
 # It exits with 2 when rev-a or rev-b gives no numbers, and with 1 when a step is "OVER its gate"
 # or has "no value".
+#
+# Two parts of the run work alone, with no build, for the tests of the script
+# (tests/governance/boyscout/perf_compare.rs):
+#   .githooks/perf-compare.sh --table <name-a> <name-b> <a.perf> <b.perf>
+#       the rows of the table from the lines PERF and PERF-REF of the two files, with the exit
+#       codes of the run;
+#   .githooks/perf-compare.sh --copy <rev> <folder>
+#       the revision in the folder, with the files of the test of this checkout when it has none.
 set -eu
 
-[ $# -eq 2 ] || {
+usage() {
     echo "usage: .githooks/perf-compare.sh <rev-a> <rev-b>" >&2
+    echo "       .githooks/perf-compare.sh --table <name-a> <name-b> <a.perf> <b.perf>" >&2
+    echo "       .githooks/perf-compare.sh --copy <rev> <folder>" >&2
     exit 2
 }
-rev_a=$1
-rev_b=$2
 tab=$(printf '\t')
-top=$(git rev-parse --show-toplevel)
-sha_a=$(git rev-parse --verify "$rev_a^{commit}")
-sha_b=$(git rev-parse --verify "$rev_b^{commit}")
-[ -f "$top/src/runtime/terminal_perf_tests.rs" ] || {
-    echo "perf-compare: this checkout has no src/runtime/terminal_perf_tests.rs" >&2
-    exit 2
-}
 
-echo "perf-compare: make the machine quiet first: post cpu:perf-measurement on the board, ask the other zendo sessions to pause, and run no other cargo (AGENTS.md, Boyscout review)." >&2
-
-work=$(mktemp -d "${TMPDIR:-/tmp}/zendo-perf.XXXXXX")
-cleanup() {
-    case $work in
-        */zendo-perf.?*) [ -d "$work" ] && rm -rf "$work" ;;
-    esac
-}
-trap cleanup EXIT
-trap 'exit 130' INT TERM
-
-# The files of the test of this checkout in the copy $1, which has none.
+# The files of the test of the checkout $top in the copy $1, which has none.
 overlay() {
     for f in "$top"/src/runtime/terminal_perf*_tests.rs; do
         cp "$f" "$1/src/runtime/"
@@ -66,18 +56,24 @@ overlay() {
     mv "$1/terminal_tests.rs.new" "$1/src/runtime/terminal_tests.rs"
 }
 
+# The revision $1 in the new folder $2, with the files of the test of this checkout when it has
+# none.
+copy() {
+    mkdir "$2"
+    git -C "$top" archive "$1" | tar -x -C "$2"
+    [ -f "$2/src/runtime/terminal_perf_tests.rs" ] || {
+        echo "perf-compare: $1 has no perf test; it gets the test of this checkout" >&2
+        overlay "$2"
+    }
+}
+
 # The test on the revision $2 in the copy $work/$1; its lines PERF (the numbers of a step in a run)
 # and PERF-REF (the reference table of a test) go to $work/$1.perf.
 measure() {
-    copy=$work/$1
-    mkdir "$copy"
-    git -C "$top" archive "$2" | tar -x -C "$copy"
-    [ -f "$copy/src/runtime/terminal_perf_tests.rs" ] || {
-        echo "perf-compare: $2 has no perf test; it gets the test of this checkout" >&2
-        overlay "$copy"
-    }
-    echo "perf-compare: $2: build and run in $copy" >&2
-    (cd "$copy" && CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$work/target-$1" ZENDO_PERF_RUNS=3 cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1) >"$work/$1.log" 2>&1 ||
+    folder=$work/$1
+    copy "$2" "$folder"
+    echo "perf-compare: $2: build and run in $folder" >&2
+    (cd "$folder" && CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$work/target-$1" ZENDO_PERF_RUNS=3 cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1) >"$work/$1.log" 2>&1 ||
         echo "perf-compare: the test of $2 failed" >&2
     # The first line of a test follows the name of the test on its line.
     sed -n -e "s/^.*PERF$tab/PERF$tab/p" -e "s/^.*PERF-REF$tab/PERF-REF$tab/p" "$work/$1.log" >"$work/$1.perf"
@@ -87,22 +83,14 @@ measure() {
     }
 }
 
-measure a "$sha_a"
-# The gates come from rev-a: with no numbers of rev-a there is nothing to compare.
-grep -q "^PERF$tab" "$work/a.perf" || {
-    echo "perf-compare: $rev_a gives no numbers, so no step has a gate" >&2
-    exit 2
-}
-measure b "$sha_b"
-grep -q "^PERF$tab" "$work/b.perf" || {
-    echo "perf-compare: $rev_b gives no numbers" >&2
-    exit 2
-}
-
-short_a=$(git rev-parse --short "$sha_a")
-short_b=$(git rev-parse --short "$sha_b")
-printf '[performance]\ncompared = "%s %s -> %s %s"\ntable = """\n' "$rev_a" "$short_a" "$rev_b" "$short_b"
-awk -F '\t' -v name_a="$rev_a" -v name_b="$rev_b" '
+# The rows of the table of part III, with its header, from the lines PERF and PERF-REF of rev-a in
+# the file $3 and of rev-b in the file $4, with the names $1 and $2 of the revisions in the header;
+# the numbers of the step `start` go to stderr. It returns 2 when a file has no line PERF, and 1
+# when a step is "OVER its gate" or has "no value".
+table() {
+    grep -q "^PERF$tab" "$3" || { echo "perf-compare: $1 gives no numbers" >&2; return 2; }
+    grep -q "^PERF$tab" "$4" || { echo "perf-compare: $2 gives no numbers" >&2; return 2; }
+    awk -F '\t' -v name_a="$1" -v name_b="$2" '
 function ms(v) { return sprintf("%.3f ms", v / 1000) }
 function row(ref, gate, verdict) {
     change = ((k in ca) && (k in cb) && ca[k] > 0) ? sprintf("%+.1f %%", (cb[k] - ca[k]) * 100 / ca[k]) : "-"
@@ -144,7 +132,62 @@ END {
         else row(0, 0, "no value")
     }
     exit (bad > 0)
-}' rev=a "$work/a.perf" rev=b "$work/b.perf" >"$work/table" || status=1
+}' rev=a "$3" rev=b "$4"
+}
+
+case ${1-} in
+    --table)
+        [ $# -eq 5 ] || usage
+        shift
+        table "$@"
+        exit
+        ;;
+    --copy)
+        [ $# -eq 3 ] || usage
+        top=$(git rev-parse --show-toplevel)
+        copy "$2" "$3"
+        exit
+        ;;
+esac
+
+[ $# -eq 2 ] || usage
+rev_a=$1
+rev_b=$2
+top=$(git rev-parse --show-toplevel)
+sha_a=$(git rev-parse --verify "$rev_a^{commit}")
+sha_b=$(git rev-parse --verify "$rev_b^{commit}")
+[ -f "$top/src/runtime/terminal_perf_tests.rs" ] || {
+    echo "perf-compare: this checkout has no src/runtime/terminal_perf_tests.rs" >&2
+    exit 2
+}
+
+echo "perf-compare: make the machine quiet first: post cpu:perf-measurement on the board, ask the other zendo sessions to pause, and run no other cargo (AGENTS.md, Boyscout review)." >&2
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/zendo-perf.XXXXXX")
+cleanup() {
+    case $work in
+        */zendo-perf.?*) [ -d "$work" ] && rm -rf "$work" ;;
+    esac
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+measure a "$sha_a"
+# The gates come from rev-a: with no numbers of rev-a there is nothing to compare.
+grep -q "^PERF$tab" "$work/a.perf" || {
+    echo "perf-compare: $rev_a gives no numbers, so no step has a gate" >&2
+    exit 2
+}
+measure b "$sha_b"
+grep -q "^PERF$tab" "$work/b.perf" || {
+    echo "perf-compare: $rev_b gives no numbers" >&2
+    exit 2
+}
+
+short_a=$(git rev-parse --short "$sha_a")
+short_b=$(git rev-parse --short "$sha_b")
+printf '[performance]\ncompared = "%s %s -> %s %s"\ntable = """\n' "$rev_a" "$short_a" "$rev_b" "$short_b"
+table "$rev_a" "$rev_b" "$work/a.perf" "$work/b.perf" >"$work/table" || status=$?
 cat "$work/table"
 printf '"""\n'
 if [ "${status:-0}" -ne 0 ]; then

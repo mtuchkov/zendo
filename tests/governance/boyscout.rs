@@ -37,6 +37,8 @@ fn write(dir: &Path, rel: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
+#[path = "boyscout/perf_compare.rs"]
+mod perf_compare;
 #[path = "boyscout/performance.rs"]
 mod performance;
 
