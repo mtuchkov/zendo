@@ -1187,8 +1187,10 @@ fn a_query_takes_and_gives_facts() {
 // its model is no query: a reference to a type of the child, a type that holds the model or a
 // borrow, a copy of a type that the model holds (but an enum with no field), a type of another
 // component (the view of a grandchild that the child forwards), a type of `shared` that holds a
-// model or another component, a trait object, or a method that changes what it gets. A read on
-// the value of such a method reads the type of that value too (#254).
+// model or another component, a trait object, or a method that changes what it gets. A
+// `DateTime` is a fact only over a zone of chrono: over another type, with no zone, or over a zone
+// that the program declares or names by an alias, it is none. A read on the value of such a method
+// reads the type of that value too (#254).
 #[test]
 fn a_method_that_gives_a_part_of_the_model_is_no_query() {
     counted(&[
@@ -1203,6 +1205,11 @@ fn a_method_that_gives_a_part_of_the_model_is_no_query() {
         "impl B { pub fn f(&self) -> Row { todo!() } }\npub struct Row { pub h: Held }\npub struct Held { pub x: usize }",
         "impl B { pub fn f(&self) -> Box<dyn std::any::Any> { todo!() } }",
         "impl B { pub fn f(&self) -> DateTime<Local> { todo!() } }\npub struct Local { pub b: B }",
+        "impl B { pub fn f(&self) -> DateTime<String> { todo!() } }",
+        "impl B { pub fn f(&self) -> DateTime<Part> { todo!() } }\npub struct Part { pub x: usize }",
+        "impl B { pub fn f(&self) -> DateTime { todo!() } }",
+        "pub type Local = Held;\nimpl B { pub fn f(&self) -> DateTime<Local> { todo!() } }\n\
+         pub struct Held { pub x: usize }",
         "impl B { pub fn f(&self) -> impl Iterator<Item = usize> { todo!() } }",
         "impl B { pub fn f(&self) -> crate::core::c::Part { todo!() } }",
         "impl B { pub fn f(&self) -> crate::core::shared::Bad { todo!() } }",
