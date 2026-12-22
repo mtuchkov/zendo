@@ -6,15 +6,18 @@ This file is the one entry point of the work. Everything that the next session n
 
 ## Start
 
-1. Work in `.worktrees/4`, branch `test/perf-acceptance-stack` (the top of the stack, no PR yet;
-   below it #406 `ci/graph-changes`, #405 `docs/auto-approved-texts`, #404).
+1. Work in `.worktrees/4` on the top of the stack: `refactor/group-exit` (the `leaving` group of
+   #301, in review), below it #410 `refactor/group-look`, #409 `refactor/group-sound`, #408
+   `refactor/root-edges-key`, #407 `test/perf-acceptance-stack`, #406, #405, #404. The local
+   branch `refactor/group-keymap` (f2f061fd, a trial committed without the hooks) is a record of
+   the dropped group 3; never push it.
    Run `git status` first: an agent that stops with the session can leave work in the tree.
 2. Read AGENTS.md (it loads anyway) and the memory index (it loads anyway); this file replaces all
    working notes of `/data0/tmp`.
 3. Build the status from GitHub, not from a file: `gh pr list --state open --limit 300 --json
    number,baseRefName,headRefName,body` (there are over 140 open PRs) and the issues of #177.
 
-Counter: closed 6/84, done 75/84. The total is every issue of the epic: the sub-issues of #177, the
+Counter: closed 6/84, done 77/84. The total is every issue of the epic: the sub-issues of #177, the
 side issues and the Bugs found during the work (memory `epic-status-report-format`). Report every 5
 minutes as "closed/total, done/total", then the table issue → the PR that closes it (`Closes`, or
 `Refs` for a part) → state, one line per issue, no ranges.
@@ -162,9 +165,14 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
      "verifies BUDGET-1" for the review of the user. The critic of boyscout part I of the
      branch (`bs-tea-report`, no finding) never ran: the boyscout of the stack covers it.
    - #210: the format burn-down; about 570 files stay in `tests/unformatted-files.txt`.
-   - #301: the proposal of the groups is a comment on #301 (auto-approved); first the key
-     `tea_edges_through_the_root`, then one PR per group.
-   - #191: the plan of the workspace; `crates/` is a change of the project structure.
+   - #301: the proposal and the decisions are comments on #301 (auto-approved). Key
+     `tea_edges_through_the_root`: #408 (82; baseline-check needs the user's `Exception
+     approved: numbers.tea_edges_through_the_root`), `sound` #409 (80), `look` #410 (77),
+     `keyset` (rekey + help) dropped (it raises three keys), `leaving` (ending, background,
+     agent_log; 72) in review, then `code` (lsp, nav, link_open). The brief of a group is in
+     the session notes; each group follows `src/core/sound.rs` and `src/core/look.rs`.
+   - #191: done as a plan (comment on #191, auto-approved); its PRs P1–P6 can go before the
+     user approves `crates/` (U1); W1–W3 wait for U1 and the gates #160, #363, #301.
 
 Then a boyscout report for each PR, bottom up (`.skills/zendo-boyscout/SKILL.md`), and one perf
 check on the top: `PERF_TEST_FROM=origin/test/perf-acceptance .githooks/perf-compare.sh
