@@ -87,7 +87,9 @@ Not completed: the user has not reviewed this record.
 - Terminal checks: in tmux at 120 × 40 and 200 × 60, the start, edits and saves, the float, the
   terminals and the exit. The checks at 80 × 24 and the acceptance with real Claude did not run.
 
-Open for the user: the time budget on very large notes and lines; the choices of the
-measurements; the questions of ADR 0035 on the terminal of the frame writer; the words for Enter
-inside an indent; the text of the open question of ATTN-1; a run where zendo ignored every key,
-not reproduced; the numbers of the core baseline; the four specifications and their parent.
+Open for the user: the time budget on very large notes and lines, and on `main` the open of the
+chat on a long transcript and of every folder of a large tree, each over the 8 ms of BUDGET-1;
+the choices of the measurements; the questions of ADR 0035 on the terminal of the frame writer;
+the words for Enter inside an indent; the text of the open question of ATTN-1; a run where zendo
+ignored every key, not reproduced; the numbers of the core baseline; the four specifications and
+their parent.

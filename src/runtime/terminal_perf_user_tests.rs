@@ -6,13 +6,16 @@ use super::super::Input;
 use crate::core::app::Msg;
 use crate::testing::waits::WITHIN;
 use chrono::{DateTime, Utc};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
-use ratatui::backend::{ClearType, TestBackend, WindowSize};
+use ratatui::backend::{Backend, ClearType, TestBackend, WindowSize};
 use ratatui::buffer::Cell;
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind,
+};
 use ratatui::layout::{Position, Size};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use std::{hint, thread};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// The size of the terminal of the test.
@@ -25,10 +28,13 @@ pub(super) type Frames = Arc<Mutex<VecDeque<(Instant, String)>>>;
 /// A test terminal that keeps the text of its last 256 frames.
 pub(super) struct Watched(pub(super) TestBackend, pub(super) Frames);
 
-impl ratatui::backend::Backend for Watched {
-    type Error = <TestBackend as ratatui::backend::Backend>::Error;
+impl Backend for Watched {
+    type Error = <TestBackend as Backend>::Error;
 
-    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(&mut self, content: I) -> Result<(), Self::Error> {
+    fn draw<'a, I: Iterator<Item = (u16, u16, &'a Cell)>>(
+        &mut self,
+        content: I,
+    ) -> Result<(), Self::Error> {
         self.0.draw(content)
     }
     fn hide_cursor(&mut self) -> Result<(), Self::Error> {
@@ -56,7 +62,13 @@ impl ratatui::backend::Backend for Watched {
         self.0.window_size()
     }
     fn flush(&mut self) -> Result<(), Self::Error> {
-        let text: String = self.0.buffer().content().chunks(usize::from(WIDTH)).map(|row| row.iter().map(Cell::symbol).collect::<String>() + "\n").collect();
+        let text: String = self
+            .0
+            .buffer()
+            .content()
+            .chunks(usize::from(WIDTH))
+            .map(|row| row.iter().map(Cell::symbol).collect::<String>() + "\n")
+            .collect();
         let mut frames = self.1.lock().unwrap();
         frames.push_back((Instant::now(), text));
         if frames.len() > 256 {
@@ -88,8 +100,18 @@ pub(super) struct User {
 }
 
 impl User {
-    pub(super) fn new(keys: UnboundedSender<Input>, frames: Frames, began: (Instant, DateTime<Utc>)) -> Self {
-        User { keys, frames, results: None, steps: Vec::new(), since: began }
+    pub(super) fn new(
+        keys: UnboundedSender<Input>,
+        frames: Frames,
+        began: (Instant, DateTime<Utc>),
+    ) -> Self {
+        User {
+            keys,
+            frames,
+            results: None,
+            steps: Vec::new(),
+            since: began,
+        }
     }
 
     /// The channel of the messages of the services of the loop.
@@ -103,9 +125,14 @@ impl User {
     pub(super) fn step(&mut self, name: &str, act: impl FnOnce(&Self)) {
         act(self);
         let to = (Instant::now(), Utc::now());
-        self.steps.push(Step { name: name.into(), from: self.since.1, to: to.1, took: to.0.saturating_duration_since(self.since.0) });
+        self.steps.push(Step {
+            name: name.into(),
+            from: self.since.1,
+            to: to.1,
+            took: to.0.saturating_duration_since(self.since.0),
+        });
         while Utc::now().timestamp_millis() == to.1.timestamp_millis() {
-            std::hint::spin_loop();
+            hint::spin_loop();
         }
         self.since = (Instant::now(), Utc::now());
     }
@@ -114,8 +141,12 @@ impl User {
     pub(super) fn settled(&self, after: Instant) {
         let end = Instant::now() + WITHIN;
         while !super::super::tests::waits_so_with(after, true, |_, _| true) {
-            assert!(Instant::now() < end, "the loop settles within {WITHIN:?}; the last frame:\n{}", self.last_frame());
-            std::thread::sleep(Duration::from_millis(1));
+            assert!(
+                Instant::now() < end,
+                "the loop settles within {WITHIN:?}; the last frame:\n{}",
+                self.last_frame()
+            );
+            thread::sleep(Duration::from_millis(1));
         }
     }
 
@@ -141,14 +172,29 @@ impl User {
 
     /// `n` turns of the wheel at the cell `(column, row)`, each in a cycle of its own.
     pub(super) fn wheel(&self, down: bool, n: usize, (column, row): (u16, u16)) {
-        let kind = if down { MouseEventKind::ScrollDown } else { MouseEventKind::ScrollUp };
-        (0..n).for_each(|_| self.send(Event::Mouse(MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE })));
+        let kind = if down {
+            MouseEventKind::ScrollDown
+        } else {
+            MouseEventKind::ScrollUp
+        };
+        (0..n).for_each(|_| {
+            self.send(Event::Mouse(MouseEvent {
+                kind,
+                column,
+                row,
+                modifiers: KeyModifiers::NONE,
+            }))
+        });
     }
 
     /// The message `msg` of a service comes now, as the runtime gives it; then the loop settles.
     pub(super) fn serve(&self, msg: Msg) {
         let sent = Instant::now();
-        let _ = self.results.as_ref().expect("the messages of the services").send(msg);
+        let _ = self
+            .results
+            .as_ref()
+            .expect("the messages of the services")
+            .send(msg);
         self.settled(sent);
     }
 
@@ -156,19 +202,35 @@ impl User {
     /// the failure names `what`.
     pub(super) fn shows(&self, since: Instant, what: &str, seen: impl Fn(&str) -> bool) {
         let end = Instant::now() + WITHIN;
-        let found = || self.frames.lock().unwrap().iter().find(|(at, text)| *at >= since && seen(text)).map(|(at, _)| *at);
+        let found = || {
+            self.frames
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(at, text)| *at >= since && seen(text))
+                .map(|(at, _)| *at)
+        };
         let at = loop {
             if let Some(at) = found() {
                 break at;
             }
-            assert!(Instant::now() < end, "not within {WITHIN:?}: {what}; the last frame:\n{}", self.last_frame());
-            std::thread::sleep(Duration::from_millis(1));
+            assert!(
+                Instant::now() < end,
+                "not within {WITHIN:?}: {what}; the last frame:\n{}",
+                self.last_frame()
+            );
+            thread::sleep(Duration::from_millis(1));
         };
         self.settled(at);
     }
 
     /// The text of the last frame.
     pub(super) fn last_frame(&self) -> String {
-        self.frames.lock().unwrap().back().map(|(_, text)| text.clone()).unwrap_or_default()
+        self.frames
+            .lock()
+            .unwrap()
+            .back()
+            .map(|(_, text)| text.clone())
+            .unwrap_or_default()
     }
 }

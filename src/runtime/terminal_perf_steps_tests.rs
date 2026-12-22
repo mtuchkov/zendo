@@ -1,9 +1,12 @@
 //! The steps of the user in the acceptance test of the time budget: what the user does with a
 //! large document, a long transcript and a large tree, each step with its name.
 use super::user::User;
-use crate::core::shared::agent::Event;
+use crate::atomic;
 use crate::core::app::Msg;
+use crate::core::shared::agent::Event;
+use crate::testing::waits;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
@@ -31,7 +34,11 @@ enum From {
 /// The wheel at `at` and the pages in the mode `mode`, each a run away from `from` and back.
 fn browse(user: &mut User, mode: &str, at: (u16, u16), from: From) {
     let down = matches!(from, From::Top);
-    let (away, back) = if down { (KeyCode::PageDown, KeyCode::PageUp) } else { (KeyCode::PageUp, KeyCode::PageDown) };
+    let (away, back) = if down {
+        (KeyCode::PageDown, KeyCode::PageUp)
+    } else {
+        (KeyCode::PageUp, KeyCode::PageDown)
+    };
     user.step(&format!("{mode}_wheel"), |user| {
         user.wheel(down, TURNS, at);
         user.wheel(!down, TURNS, at);
@@ -47,25 +54,39 @@ fn browse(user: &mut User, mode: &str, at: (u16, u16), from: From) {
 /// typed keys), so its longest cycle can be one of them. The wheel, the pages, the end and the top
 /// in read mode, with pages up from the end; the same keys in write mode; typed keys, and the save.
 pub(super) fn document(user: &mut User, file: &Path) {
-    let name = file.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
+    let name = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+        .to_string();
     user.step("open", |user| {
         let sent = Instant::now();
         user.press(KeyCode::Char('/'), KeyModifiers::ALT);
-        name.chars().take(5).for_each(|c| user.key(KeyCode::Char(c)));
-        user.shows(sent, "the document in the find panel", |text| text.contains(&name));
+        name.chars()
+            .take(5)
+            .for_each(|c| user.key(KeyCode::Char(c)));
+        user.shows(sent, "the document in the find panel", |text| {
+            text.contains(&name)
+        });
         let sent = Instant::now();
         user.key(KeyCode::Enter);
-        user.shows(sent, "the document opens", |text| text.contains("ZFIRST") && loaded(text));
+        user.shows(sent, "the document opens", |text| {
+            text.contains("ZFIRST") && loaded(text)
+        });
     });
     browse(user, "read", NOTE, From::Top);
     user.step("read_ends", |user| {
         let sent = Instant::now();
         user.key(KeyCode::End);
-        user.shows(sent, "the end of the document", |text| text.contains("ZLAST") && loaded(text));
+        user.shows(sent, "the end of the document", |text| {
+            text.contains("ZLAST") && loaded(text)
+        });
         user.keys(KeyCode::PageUp, PAGES);
         let sent = Instant::now();
         user.key(KeyCode::Home);
-        user.shows(sent, "the top of the document", |text| text.contains("ZFIRST") && loaded(text));
+        user.shows(sent, "the top of the document", |text| {
+            text.contains("ZFIRST") && loaded(text)
+        });
     });
     user.step("write_on", |user| user.key(KeyCode::Char('i')));
     browse(user, "write", NOTE, From::Top);
@@ -74,13 +95,18 @@ pub(super) fn document(user: &mut User, file: &Path) {
         user.key(KeyCode::Home);
     });
     let typed = "typed ";
-    let len = std::fs::metadata(file).map(|meta| meta.len()).unwrap_or(0);
-    user.step("write_type", |user| typed.chars().for_each(|c| user.key(KeyCode::Char(c))));
+    let len = fs::metadata(file).map(|meta| meta.len()).unwrap_or(0);
+    user.step("write_type", |user| {
+        typed.chars().for_each(|c| user.key(KeyCode::Char(c)))
+    });
     user.step("write_save", |user| {
         user.key(KeyCode::Esc);
-        let backup = crate::atomic::backup_for(file);
-        let saved = || std::fs::metadata(file).is_ok_and(|meta| meta.len() == len + typed.len() as u64) && !backup.exists();
-        crate::testing::waits::wait_until("the save of the document", saved);
+        let backup = atomic::backup_for(file);
+        let saved = || {
+            fs::metadata(file).is_ok_and(|meta| meta.len() == len + typed.len() as u64)
+                && !backup.exists()
+        };
+        waits::wait_until("the save of the document", saved);
     });
 }
 
@@ -93,7 +119,10 @@ pub(super) fn transcript(user: &mut User, more: Vec<Event>) {
         user.key(KeyCode::Char('c'));
         user.shows(sent, "the chat", |text| text.contains("CHAT"));
     });
-    user.step("chat_stream", |user| more.into_iter().for_each(|event| user.serve(Msg::Agent(crate::core::agent::Msg::Event(event)))));
+    user.step("chat_stream", |user| {
+        more.into_iter()
+            .for_each(|event| user.serve(Msg::agent(event)))
+    });
     browse(user, "chat", CHAT, From::End);
     user.step("transcript_on", |user| user.key(KeyCode::Tab));
     user.step("transcript_ends", |user| {
@@ -115,7 +144,9 @@ pub(super) fn tree(user: &mut User) {
     user.step("tree_scan", |user| {
         let sent = Instant::now();
         user.key(KeyCode::Char('v'));
-        user.shows(sent, "the tree of the text files", |text| scanned(text) && text.contains("text files"));
+        user.shows(sent, "the tree of the text files", |text| {
+            scanned(text) && text.contains("text files")
+        });
     });
     user.step("tree_expand", |user| {
         let sent = Instant::now();
@@ -125,7 +156,9 @@ pub(super) fn tree(user: &mut User) {
     user.step("tree_ends", |user| {
         let sent = Instant::now();
         user.key(KeyCode::End);
-        user.shows(sent, "the end of the tree", |text| text.contains("area_49") || text.contains("zendo-config.toml"));
+        user.shows(sent, "the end of the tree", |text| {
+            text.contains("area_49") || text.contains("zendo-config.toml")
+        });
         user.key(KeyCode::Home);
     });
     user.step("tree_rows", |user| user.keys(KeyCode::Down, PAGES));

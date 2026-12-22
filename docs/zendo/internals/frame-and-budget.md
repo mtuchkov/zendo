@@ -89,6 +89,32 @@ The budget finds a slow `update`; it does not prevent it.
 - Then the telemetry log holds one record, of the first cycle: the paste type with a count of 1
   and 20 ms, and the cursor type with a count of 2.
 
+**`a_document_of_10_mb_stays_within_its_gates`** (release build; verifies BUDGET-1)
+
+- Given a document of 10 MB.
+- When the user opens, browses, types and saves.
+- Then no step exceeds its gate.
+
+**`a_document_of_50_mb_stays_within_its_gates`** (release build; verifies BUDGET-1)
+
+- Given a document of 50 MB.
+- When the user opens, browses, types and saves.
+- Then no step exceeds its gate.
+
+**`a_long_transcript_stays_within_its_gates`** (release build; verifies BUDGET-1)
+
+- Given a transcript like the longest session.
+- When events come and the user browses.
+- Then no step exceeds its gate.
+
+**`the_scan_of_a_large_tree_stays_within_its_gates`** (release build; verifies BUDGET-1)
+
+- Given a folder of 5,000 files.
+- When the user opens every folder and browses.
+- Then no step exceeds its gate.
+
+The gate of each step comes from `AGENTS.md`, section "Boyscout review" (part III).
+
 ## Detailed requirements
 
 | ID | Pattern | Requirement | Source |
