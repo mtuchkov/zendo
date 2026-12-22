@@ -1,9 +1,9 @@
 //! The font list of the theme picker as a component (COMP-1, COMP-4; docs/zendo/fonts-tip.md): the
 //! recommended fonts on the machine, set in the terminal by the recipe of the terminal, without
-//! the agent. It asks the runtime with its own commands, which the root wraps in `Cmd::Fonts`, and
-//! the runtime answers with its messages (COMP-5, COMP-6); the root wraps its safe command in
-//! `SafeCmd::Fonts`, which gets no answer (COMMAND-9). A key or a click that the closed list
-//! does not take goes back to the parent (COMP-3).
+//! the agent. It asks the runtime with its own commands, which its parent, the look group, wraps
+//! in its `Cmd`, and the runtime answers with its messages (COMP-5, COMP-6); the group wraps its
+//! safe command in its `SafeCmd`, which gets no answer (COMMAND-9). A key or a click that the
+//! closed list does not take goes back to the parent (COMP-3).
 use std::iter;
 use std::path::PathBuf;
 
@@ -135,15 +135,10 @@ pub struct Shown {
     /// The button of the list with the font that zendo set last, while the list can show
     /// (FONT-34).
     pub button: Option<String>,
-    /// The fonts of the open list; none while it is closed (FONT-36).
-    pub items: Vec<Item>,
-}
-
-/// A font of the open list.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Item {
-    pub name: String,
-    pub selected: bool,
+    /// The names of the fonts of the open list; none while it is closed (FONT-36).
+    pub items: Vec<String>,
+    /// The selected font of the open list, an index of `items`.
+    pub selected: Option<usize>,
 }
 
 impl FontTip {
@@ -262,18 +257,15 @@ impl FontTip {
                 self.current.as_deref().unwrap_or("choose")
             )
         };
-        let item = |(i, f): (usize, &Font)| Item {
-            name: f.name.clone(),
-            selected: Some(i) == self.list,
-        };
         let items = match self.list {
-            Some(_) => self.installed.iter().enumerate().map(item).collect(),
+            Some(_) => self.installed.iter().map(|f| f.name.clone()).collect(),
             None => Vec::new(),
         };
         Shown {
             tip: self.missing || !self.works,
             button: self.shows_list().then(label),
             items,
+            selected: self.list,
         }
     }
 }

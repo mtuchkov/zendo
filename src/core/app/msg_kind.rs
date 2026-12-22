@@ -29,7 +29,7 @@ impl Msg {
             Msg::LinkOpen(_) => "LinkOpen",
             Msg::StateLoaded(_) => "StateLoaded",
             Msg::Agent(_) => "Agent",
-            Msg::Fonts(_) => "Fonts",
+            Msg::Look(_) => "Look",
             Msg::Sound(_) => "Sound",
             Msg::Version(_) => "Version",
             Msg::Tips(_) => "Tips",

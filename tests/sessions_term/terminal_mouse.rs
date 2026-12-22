@@ -273,7 +273,7 @@ async fn a_press_in_the_chat_pane_leaves_the_focus_while_the_picker_is_open() {
     );
     a.focus_on(Focus::Note);
     a.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::NONE));
-    assert!(query::picker(&a).open(), "the picker is open");
+    assert!(query::look(&a).open(), "the picker is open");
     mouse(&mut a, MouseEventKind::Down(MouseButton::Left), x, y);
     assert_eq!(
         query::focus(&a),

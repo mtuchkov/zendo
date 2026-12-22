@@ -11,7 +11,7 @@ use crate::core::app::{At, Msg, Refreeze, ViewMsg, events, info, modes, selectio
 use crate::core::shared::agent as crate_agent;
 use crate::core::transcript::laid::COUNT_BYTES;
 use crate::core::ui::chat_plan::transcript_holds;
-use crate::core::{agent as core_agent, editor, picker, transcript, ui};
+use crate::core::{agent as core_agent, editor, look, transcript, ui};
 use crate::testing;
 use crate::text::decor::Decor;
 use ratatui::backend::TestBackend;
@@ -915,9 +915,9 @@ fn a_scrolled_view_keeps_its_rows_through_a_new_theme() {
         }
         (0..10).for_each(|_| press(&mut app, KeyCode::PageUp, at));
         let kept = screen(&app, at).0;
-        let other = (query::picker(&app).view().theme + 1) % 2;
+        let other = (query::look(&app).view().theme + 1) % 2;
         step::run(&mut app, |app, cmds| {
-            modes::picker_msg(app, cmds, picker::Msg::Show(other))
+            modes::look_msg(app, cmds, look::Msg::show(other));
         });
         tick(&mut app, at);
         assert_eq!(screen(&app, at).0, kept, "{fronts} items in front");

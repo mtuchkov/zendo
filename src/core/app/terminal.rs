@@ -5,7 +5,7 @@ use super::{App, Commands, Focus, KeyEvent, Mode, Pass, SESSIONS, count};
 use crate::core::app::{ComposerMsg, ViewMsg, events, files_apply, info, input, modes, side_info};
 use crate::core::shared::session::TERMINALS;
 use crate::core::ui::cli;
-use crate::core::{agent, docs, editor, picker, terms_io};
+use crate::core::{agent, docs, editor, look, terms_io};
 use crate::keys::{ChatAct, GlobalAct, SessionAct};
 use crate::text::terminal::shell;
 
@@ -64,7 +64,7 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
     // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
     // a float the screen stays as it is.
     if app.docs.writer().float().is_none() {
-        modes::picker_msg(app, cmds, picker::Msg::Close);
+        modes::look_msg(app, cmds, look::Msg::close());
     }
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
     app.focus = Focus::Claude;
@@ -101,7 +101,7 @@ pub(crate) fn pane_terminal(app: &App, pass: Pass) -> Option<usize> {
     let shown = app.agent.view().shown()
         && app.focus == Focus::Claude
         && app.docs.writer().seen(pass).float().is_none()
-        && !app.picker.open();
+        && !app.look.open();
     app.agent
         .pane_slot()
         .filter(|_| shown && app.agent.full_screen().is_none())

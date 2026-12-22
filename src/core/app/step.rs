@@ -9,7 +9,7 @@ use crate::core::app::code_nav::hover;
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{
     at_keys, attention, background, base_pick, count, decor_ask, delta, events, field_keys, files,
-    files_apply, fit, fonts, info, library, link_open as app_link_open, lsp, new, note_tabs,
+    files_apply, fit, info, library, link_open as app_link_open, lsp, modes, new, note_tabs,
     pointer, rekey, selection, sound, steps, syntax_question, tips, tree, undo, upgrade, version,
     wake, watch_limit, work, write_large,
 };
@@ -159,8 +159,8 @@ fn on_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
         Msg::StateLoaded(saved) => new::state_loaded(app, cmds, saved),
         Msg::Tips(msg) => tips::tips_msg(app, cmds, msg),
         Msg::Sound(msg) => sound::sound_msg(app, cmds, msg),
-        Msg::Fonts(msg) => {
-            fonts::fonts_msg(app, cmds, msg);
+        Msg::Look(msg) => {
+            modes::look_msg(app, cmds, msg);
         }
         // What the services of the runtime tell: the check for a newer zendo (CMD-11: the
         // message names no commit and no key; the top line has the button), the scanner of the

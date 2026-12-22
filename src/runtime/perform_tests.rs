@@ -11,7 +11,7 @@ use crate::core::app::{
 use crate::core::rekey::KeyTarget;
 use crate::core::{
     agent, agent_log, app, attention as core_attention, background, conflicts, copies, docs, fonts,
-    library, link_open, rekey, shared, syntax_ask, tips, work, writes,
+    library, link_open, look, rekey, shared, syntax_ask, tips, work, writes,
 };
 use crate::runtime::perform_backup::reconcile;
 use crate::runtime::perform_fonts;
@@ -1747,9 +1747,12 @@ fn a_look_at_the_fonts_answers_the_font_list() {
         matches!(&seen, fonts::Msg::Seen { installed, missing: true, works: false, current: None } if installed.is_empty()),
         "no font and no recipe: {seen:?}"
     );
-    let answers = perform(Cmd::Fonts(look()), &context(&dir));
+    let answers = perform(Cmd::Look(look::Cmd::Look(look())), &context(&dir));
     assert!(
-        matches!(&answers[..], [Msg::Fonts(fonts::Msg::Seen { .. })]),
+        matches!(
+            &answers[..],
+            [Msg::Look(look::Msg::Fonts(fonts::Msg::Seen { .. }))]
+        ),
         "{answers:?}"
     );
     fs::remove_dir_all(dir.parent().unwrap()).unwrap();

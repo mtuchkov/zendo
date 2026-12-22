@@ -5,7 +5,7 @@
 use super::{ALL_KEY, App, Cmd, Commands, SafeCmd, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf, Place, overlays};
 use crate::core::find::{FromCode, Msg as FindMsg, Out as FindOut};
 use crate::keys;
-use crate::core::{agent, docs, editor, hold, lsp as core_lsp, picker, shared, ui};
+use crate::core::{agent, docs, editor, hold, lsp as core_lsp, look, shared, ui};
 use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, lsp as app_lsp, modes, note_tabs, pointer, selection, version};
 use crate::core::app::code_nav::search;
 use crate::core::docs::FieldAt;
@@ -150,7 +150,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
 /// the preview of the tree or a session on the full screen shows (FIND-6).
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
     note_tabs::sync_active_tab(app, cmds);
-    let shows = !app.picker.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.full_screen().is_none();
+    let shows = !app.look.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.full_screen().is_none();
     let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else { return };
     version::track_session_doc(app, cmds, &path);
     find_msg(app, cmds, FindMsg::Seen(path));
@@ -288,7 +288,7 @@ fn make_find_list(app: &mut App, cmds: &mut Commands) {
 fn ask_all(app: &mut App, cmds: &mut Commands, q: String) {
     close_find(app, cmds);
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
-    modes::picker_msg(app, cmds, picker::Msg::Close);
+    modes::look_msg(app, cmds, look::Msg::close());
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Pin(ALL_KEY.to_string())));
     chat::open_panel(app, cmds);
     chat::ask(app, cmds, q, ALL_KEY.into());

@@ -137,7 +137,7 @@ tea_tests_past_update = 0
 # the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
 # that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
-tea_edges_through_the_root = 80
+tea_edges_through_the_root = 77
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception

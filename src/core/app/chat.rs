@@ -1,6 +1,6 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held};
-use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
+use crate::core::{agent, board_link, docs, editor, look, side_chats, transcript};
 use crate::core::app::{ComposerMsg, ViewMsg, cli, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io;
@@ -41,7 +41,7 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
     }
     ensure_agent(app, cmds);
     if app.docs.writer().mode() != Mode::Write { files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read))) }
-    if app.docs.writer().float().is_none() { modes::picker_msg(app, cmds, picker::Msg::Close) } // the chat takes the screen (PANES-15)
+    if app.docs.writer().float().is_none() { modes::look_msg(app, cmds, look::Msg::close()); } // the chat takes the screen (PANES-15)
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
     if app.docs.writer().float().is_none() {

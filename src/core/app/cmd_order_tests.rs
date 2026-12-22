@@ -134,22 +134,26 @@ fn a_command_of_a_large_document_names_the_task_of_its_part() {
 #[test]
 fn a_set_of_a_font_is_in_order_and_a_look_is_not() {
     use crate::core::fonts::{Cmd as FontsCmd, SafeCmd as FontsSafe};
+    use crate::core::look;
     let set = FontsCmd::Set {
         recipes: "recipes.toml".into(),
         terminal: "kitty".into(),
         family: "Iosevka Term".into(),
         name: "Iosevka Term".into(),
     };
-    assert!(Cmd::Fonts(set).in_order(), "a set of a font");
-    let look = FontsCmd::Look {
+    assert!(Cmd::Look(look::Cmd::Set(set)).in_order(), "a set of a font");
+    let seen = FontsCmd::Look {
         dirs: Vec::new(),
         recipes: "recipes.toml".into(),
         terminal: "kitty".into(),
     };
-    assert!(!Cmd::Fonts(look).in_order(), "a look at the fonts");
+    assert!(
+        !Cmd::Look(look::Cmd::Look(seen)).in_order(),
+        "a look at the fonts"
+    );
     let escape = FontsSafe::Escape("\x1b[1m".into());
     assert!(
-        !Cmd::Safe(SafeCmd::Fonts(escape)).in_order(),
+        !Cmd::Safe(SafeCmd::Look(look::SafeCmd::Fonts(escape))).in_order(),
         "an escape sequence"
     );
 }
@@ -183,7 +187,7 @@ fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
 fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
     use crate::core::app::Task;
     use crate::core::shared::telemetry::{Event, Trigger};
-    use crate::core::{attention, fonts, sound};
+    use crate::core::{attention, fonts, look, sound};
     use chrono::DateTime;
     let follow = SafeCmd::NoteFollowed {
         asked: "/r/docs/new.md".into(),
@@ -200,7 +204,9 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
         SafeCmd::Cancel(Task::Step, Latest::<()>::default().start().0),
         SafeCmd::Record(event),
         SafeCmd::Sound(sound::SafeCmd::Attention(attention::SafeCmd::Ring)),
-        SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into())),
+        SafeCmd::Look(look::SafeCmd::Fonts(fonts::SafeCmd::Escape(
+            "\x1b[1m".into(),
+        ))),
     ];
     for other in others {
         assert!(!Cmd::Safe(other.clone()).in_order(), "{other:?}");

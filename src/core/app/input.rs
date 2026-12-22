@@ -255,7 +255,7 @@ fn run_global(app: &mut App, cmds: &mut Commands, act: GlobalAct, pane: keys::Pa
 /// the picker stays: f1 comes before the keys of the picker, so no key has reached it, and the
 /// picker is the owner of whether it covers the screen.
 pub(super) fn help_pane_now(app: &App) -> keys::Pane {
-    if app.overlays.has(Overlay::Find) || app.picker.open() {
+    if app.overlays.has(Overlay::Find) || app.look.open() {
         return keys::Pane::Global;
     }
     key_pane(app)

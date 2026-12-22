@@ -18,7 +18,7 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
     };
     let dim = Style::new().fg(t.dim);
     let mut lines = vec![Line::styled("THEME", dim), Line::raw("")];
-    let row = query::picker(app).view().list;
+    let row = query::look(app).view().list;
     for (i, th) in THEMES.iter().enumerate() {
         let sel = Some(i) == row;
         let mut spans = vec![
@@ -51,7 +51,7 @@ pub(crate) fn draw_themes(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, a
 /// Under the themes: the tip while a font is missing or the terminal has no working recipe
 /// (FONT-37), and the font list with a working recipe (FONT-34). Keeps the rects of the list.
 fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<Line<'static>>) {
-    let shown = query::font_tip(app).view();
+    let shown = query::look(app).fonts();
     fr.font_items.clear();
     lines.push(Line::raw(""));
     if shown.tip {
@@ -78,10 +78,11 @@ fn font_tip(app: &App, fr: &mut Cache, t: &Theme, inner: Rect, lines: &mut Vec<L
     };
     fr.font_button = row(lines, button.width());
     lines.push(Line::styled(button, Style::new().fg(t.acc)));
-    for item in shown.items {
-        let text = format!("  {} {}", if item.selected { "›" } else { " " }, item.name);
+    for (i, name) in shown.items.into_iter().enumerate() {
+        let selected = Some(i) == shown.selected;
+        let text = format!("  {} {}", if selected { "›" } else { " " }, name);
         fr.font_items.extend(row(lines, text.width()));
-        let style = if item.selected {
+        let style = if selected {
             Style::new().fg(t.fg).bg(t.sel)
         } else {
             Style::new().fg(t.dim)

@@ -1,6 +1,6 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
 use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Overlay, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target, overlays};
-use crate::core::{agent, docs, editor, jobs, key_seq, picker, recaps, terms_io, ui};
+use crate::core::{agent, docs, editor, jobs, key_seq, look, recaps, terms_io, ui};
 use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, input, jumps, modes, note_tabs, pointer, read as app_read, rekey, selection, side_info, sound, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::cli::codex_keys;
@@ -179,7 +179,7 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
     tools::click(app, cmds, p.on(&Target::DocLine));
     // The open theme picker has the click first: its font list and its font button (FONT-36).
-    let held = match modes::picker_click(app, cmds, picker_hit(p)) {
+    let held = match modes::look_msg(app, cmds, picker_hit(p)) {
         modes::Route::Took => return,
         route => route == modes::Route::Held,
     };
@@ -229,14 +229,10 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
-/// What a click hits, as far as the theme picker has to know: a font of its list, or its font
-/// button (FONT-36).
-fn picker_hit(p: &Pointed) -> picker::Hit {
-    match p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None }) {
-        Some(i) => picker::Hit::Font(i),
-        None if p.on(&Target::FontButton) => picker::Hit::Button,
-        None => picker::Hit::Else,
-    }
+/// The click for the theme picker: on a font of its font list, or on its font button (FONT-36).
+fn picker_hit(p: &Pointed) -> look::Msg {
+    let font = p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None });
+    look::Msg::click(font, p.on(&Target::FontButton))
 }
 
 /// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the

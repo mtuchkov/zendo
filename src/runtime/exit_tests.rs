@@ -564,7 +564,7 @@ async fn the_quit_key_with_no_modifier_in_the_theme_picker_saves_first() {
     assert_ne!(query::docs(&app).writer().mode(), Mode::Write, "read mode");
     assert_eq!(writes_of("fails-in-picker"), 1, "the write of `esc` failed");
     key(&mut app, &executor, KeyCode::Char('t'));
-    assert!(query::picker(&app).open(), "the theme picker is open");
+    assert!(query::look(&app).open(), "the theme picker is open");
     key(&mut app, &executor, KeyCode::F(10));
     assert!(query::quit(&app), "the quit key of the theme picker quits");
     assert_eq!(exit_settled(&mut app, &mut executor, &mut answers).await, Exit::Stays);

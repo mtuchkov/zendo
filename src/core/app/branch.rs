@@ -12,7 +12,7 @@ use std::{iter, path};
 pub fn top_branch(app: &App, pass: Pass) -> Option<String> {
     match app.focus {
         Focus::Tree if app.state.tree => view_branch(app),
-        Focus::Note if !app.picker.open() => doc_branch(app, pass),
+        Focus::Note if !app.look.open() => doc_branch(app, pass),
         _ => session_branch(app),
     }
 }

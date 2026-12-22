@@ -1,6 +1,6 @@
 //! Which commands keep their order among the commands of their kind.
 use super::{Cmd, SafeCmd};
-use crate::core::{agent, chat_input, docs, fonts, link_open, rekey};
+use crate::core::{agent, chat_input, docs, link_open, look, rekey};
 
 impl Cmd {
     /// Whether the order of this command among the commands of its kind counts: two writes of
@@ -42,9 +42,9 @@ impl Cmd {
             | Cmd::Sound(_)
             | Cmd::Agent(agent::Cmd::Board(_))
             | Cmd::Pointer(_) => false,
-            Cmd::Fonts(fonts::Cmd::Set { .. }) | Cmd::LoadState { .. } => true,
+            Cmd::Look(look::Cmd::Set(_)) | Cmd::LoadState { .. } => true,
             // The look at the fonts reads.
-            Cmd::Fonts(_) => false,
+            Cmd::Look(look::Cmd::Look(_)) => false,
             Cmd::Safe(safe) => safe.in_order(),
             // The answers of the user and the Codex config change in the order of the asks (CMD-33).
             Cmd::Codex(_) => true,
@@ -86,7 +86,7 @@ impl SafeCmd {
     pub fn in_order(&self) -> bool {
         match self {
             SafeCmd::NoteFollowed { .. } => true,
-            SafeCmd::Cancel(..) | SafeCmd::Record(_) | SafeCmd::Sound(_) | SafeCmd::Fonts(_) => {
+            SafeCmd::Cancel(..) | SafeCmd::Record(_) | SafeCmd::Sound(_) | SafeCmd::Look(_) => {
                 false
             }
         }

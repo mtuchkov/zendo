@@ -177,7 +177,7 @@ pub fn sync_label(app: &App) -> Option<String> {
 }
 
 pub fn theme(app: &App) -> &Theme {
-    &THEMES[app.picker.view().theme]
+    &THEMES[app.look.view().theme]
 }
 
 /// The facts of the document on the screen.
@@ -330,7 +330,7 @@ pub(crate) fn active_doc(app: &App, pass: Pass) -> Option<&PathBuf> {
 /// The note pane reads and has the keys of read mode: in read mode, and no theme picker beside it
 /// takes them (ACTIVE-2, PANES-15).
 pub(crate) fn reads(app: &App, pass: Pass) -> bool {
-    app.docs.writer().seen(pass).mode() == Mode::Read && !app.picker.open()
+    app.docs.writer().seen(pass).mode() == Mode::Read && !app.look.open()
 }
 
 /// The identity of this app among the apps of the process (VIEW-6).

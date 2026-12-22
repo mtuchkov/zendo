@@ -125,7 +125,7 @@ fn a_query_of_a_sibling_is_no_edge_and_a_change_is_one() {
 }
 
 // COMP-8 (issue #301): where the value of a helper that calls the `update` of `a` decides whether
-// the root messages `b` (`fonts_msg` in `modes.rs`), the edge goes from `a` to `b`, at the line of
+// the root messages `b` (`theme_key` in `input.rs`), the edge goes from `a` to `b`, at the line of
 // the `if`.
 #[test]
 fn the_value_of_an_update_that_decides_a_message_is_an_edge() {
@@ -136,7 +136,7 @@ fn the_value_of_an_update_that_decides_a_message_is_an_edge() {
         routed(decide),
         vec!["src/core/app.rs:6 core/a → core/b".to_string()]
     );
-    // The helper may reach the `update` through another helper (`theme_key` → `react` in
+    // The helper may reach the `update` through another helper (`theme_key` → `look_msg` in
     // `modes.rs`); the `update` in an arm on an out-message of another child is no part of it.
     let deeper = "fn feed(app: &mut App) -> bool { more(app) }\n\
                   pub fn route(app: &mut App) {\nif !feed(app) {\napp.b.put(); } }\n\

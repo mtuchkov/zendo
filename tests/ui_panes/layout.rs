@@ -465,10 +465,10 @@ async fn the_rows_of_the_model_follow_the_head_the_text_and_the_width() {
     // `t` opens the theme picker beside the note, and `j` shows the next theme in it.
     key(&mut a, KeyCode::Char('t'));
     let start = model(&a);
-    let theme = query::picker(&a).view().theme;
+    let theme = query::look(&a).view().theme;
     key(&mut a, KeyCode::Char('j'));
     a.send(Msg::Tick);
-    assert_ne!(query::picker(&a).view().theme, theme, "another theme shows");
+    assert_ne!(query::look(&a).view().theme, theme, "another theme shows");
     assert!(
         Rc::ptr_eq(&start, &model(&a)),
         "another theme keeps the rows of the model"

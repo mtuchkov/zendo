@@ -7,8 +7,7 @@ use super::{App, Background, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, conflict, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
 use crate::core::docs::Docs;
-use crate::core::fonts::FontTip;
-use crate::core::picker::ThemePicker;
+use crate::core::look::Look;
 use crate::core::rekey::Rekey;
 use crate::core::shared::state::State;
 use crate::core::sound::Sound;
@@ -41,9 +40,10 @@ pub fn screen(app: &App) -> Size {
     app.screen
 }
 
-/// The theme picker and the theme that shows (PANES-15).
-pub fn picker(app: &App) -> &ThemePicker {
-    &app.picker
+/// The look group: the theme picker and the theme that shows (PANES-15), and the font list of
+/// the theme picker (FONT-34).
+pub fn look(app: &App) -> &Look {
+    &app.look
 }
 
 /// The check for a newer zendo, and the upgrade at the quit.
@@ -105,11 +105,6 @@ pub fn sound(app: &App) -> &Sound {
 /// The background processes (BG-1).
 pub fn bg(app: &App) -> &Background {
     &app.bg
-}
-
-/// The font list of the theme picker (FONT-34).
-pub fn font_tip(app: &App) -> &FontTip {
-    &app.font_tip
 }
 
 /// The key button and the key float (REKEY-1).

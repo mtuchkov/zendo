@@ -107,8 +107,8 @@ fn the_list_opens_at_the_current_font_and_moves_round() {
     ];
     let mut tip = seen(fonts, false, true, Some("Iosevka Term"));
     assert_eq!(tip.update(Msg::Open), []);
-    let selected = |tip: &FontTip| tip.view().items.iter().position(|i| i.selected);
-    let names: Vec<String> = tip.view().items.into_iter().map(|i| i.name).collect();
+    let selected = |tip: &FontTip| tip.view().selected;
+    let names: Vec<String> = tip.view().items;
     assert_eq!(names, ["JetBrains Mono", "Iosevka Term"]);
     assert_eq!(selected(&tip), Some(1));
     assert_eq!(tip.update(Msg::Key(Key::Down)), []);

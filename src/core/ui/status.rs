@@ -18,7 +18,7 @@ use std::time::Duration;
 fn claude(app: &App) -> bool {
     query::agent(app).view().shown()
         && query::focus(app) == Focus::Claude
-        && query::picker(app).view().list.is_none()
+        && query::look(app).view().list.is_none()
         && !query::overlays(app).has(overlays::Overlay::Find)
 }
 
@@ -141,7 +141,7 @@ fn shimmer(name: &str, long: Duration, t: &Theme) -> Vec<Span<'static>> {
 fn keys_of(app: &App, fr: &Cache) -> KeysOf {
     let pass = fr.pass;
     let claude = claude(app);
-    let none_open = query::picker(app).view().list.is_none();
+    let none_open = query::look(app).view().list.is_none();
     let editor = query::docs(app).writer().view(pass);
     let note = match editor.mode {
         Mode::Read if editor.anchor.is_some() => NoteKeys::Select,
@@ -178,7 +178,7 @@ fn keys_of(app: &App, fr: &Cache) -> KeysOf {
 /// The right side without a message: a late agent, the sync, a missing project structure, the
 /// agent, the found files, the words of the writer, the theme, or the words of the note.
 fn status_right(app: &App, fr: &Cache, claude: bool) -> String {
-    let (pass, themes) = (fr.pass, query::picker(app).view());
+    let (pass, themes) = (fr.pass, query::look(app).view());
     // ZENDO-2: the screen is open with no wait for the agent; its failure shows here.
     if info::agent_late(app) {
         return format!("{} does not answer · zendo doctor", info::agent_label(app));

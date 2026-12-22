@@ -43,21 +43,21 @@ fn with_tree(name: &str) -> (PathBuf, App) {
 #[test]
 fn an_open_picker_takes_each_key_and_a_closed_one_leaves_it() {
     let (root, mut a) = with_tree("picker-routes-keys");
-    let first = query::picker(&a).view().theme;
+    let first = query::look(&a).view().theme;
     key(&mut a, KeyCode::Char('j'));
     assert_eq!(
-        query::picker(&a).view().theme,
+        query::look(&a).view().theme,
         first,
         "closed: j is no theme key"
     );
     key(&mut a, KeyCode::Char('t'));
-    assert!(query::picker(&a).open());
+    assert!(query::look(&a).open());
     key(&mut a, KeyCode::Char('z'));
     key(&mut a, KeyCode::Tab);
     assert_eq!(
         (
-            query::picker(&a).open(),
-            query::picker(&a).view().theme,
+            query::look(&a).open(),
+            query::look(&a).view().theme,
             query::focus(&a)
         ),
         (true, first, Focus::Note),
@@ -65,7 +65,7 @@ fn an_open_picker_takes_each_key_and_a_closed_one_leaves_it() {
     );
     key(&mut a, KeyCode::Char('j'));
     assert_ne!(
-        query::picker(&a).view().theme,
+        query::look(&a).view().theme,
         first,
         "j shows the next theme"
     );
@@ -78,7 +78,7 @@ fn an_open_picker_takes_each_key_and_a_closed_one_leaves_it() {
 fn a_global_key_with_ctrl_works_over_the_open_picker() {
     let (root, mut a) = with_tree("picker-routes-global");
     key(&mut a, KeyCode::Char('t'));
-    assert!(query::picker(&a).open());
+    assert!(query::look(&a).open());
     a.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
     assert!(query::quit(&a), "ctrl-q quits over the open picker");
     let _ = fs::remove_dir_all(&root);
@@ -154,14 +154,10 @@ fn a_ctrl_key_with_an_action_of_the_theme_list_goes_to_the_list() {
     let mut a = common::app_with_keys(&root, KEYS);
     a.open_file(root.join("docs/notes/n.md"));
     key(&mut a, KeyCode::Char('t'));
-    let first = query::picker(&a).view().theme;
+    let first = query::look(&a).view().theme;
     a.on_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
-    assert_ne!(
-        query::picker(&a).view().theme,
-        first,
-        "the list takes ctrl-d"
-    );
-    assert!(query::picker(&a).open());
+    assert_ne!(query::look(&a).view().theme, first, "the list takes ctrl-d");
+    assert!(query::look(&a).open());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -213,7 +209,7 @@ fn a_click_on_a_tab_works_while_the_picker_is_open() {
         current(&a)
     );
     key(&mut a, KeyCode::Char('t'));
-    assert!(query::picker(&a).open());
+    assert!(query::look(&a).open());
     let rows = draw(&mut a, 140, 30);
     let x = rows[1]
         .find(" a.md ")

@@ -7,8 +7,8 @@ use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
-    agent as core_agent, agent_log, background, base_pick, codex_trust, copies, docs, fonts,
-    link_open, pointer, rekey, sound, syntax_ask, tips,
+    agent as core_agent, agent_log, background, base_pick, codex_trust, copies, docs, link_open,
+    look, pointer, rekey, sound, syntax_ask, tips,
 };
 use crate::text::decor::Highlight;
 
@@ -42,9 +42,9 @@ pub enum Cmd {
     /// the search, the check and the questions of the light model (NAMES-15, NAMES-21), and the
     /// read of the input of a recap of the jobs (WORK-12).
     Agent(core_agent::Cmd),
-    /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
+    /// A command of the look group for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), or set a font by the recipe (FONT-35).
-    Fonts(fonts::Cmd),
+    Look(look::Cmd),
     /// A command of the sound group for the player of the lofi music (COMP-6).
     Sound(sound::Cmd),
     /// A command of the copies for the runtime (COMP-6): put the text on the clipboard of the
@@ -115,9 +115,9 @@ pub enum SafeCmd {
     Record(telemetry::Event),
     /// A safe command of the sound group: the bell of the terminal (ATTN-1, ATTN-12).
     Sound(sound::SafeCmd),
-    /// A safe command of the font list: the escape sequence of the recipe, which the loop writes
-    /// to the terminal between two frames (FONT-35).
-    Fonts(fonts::SafeCmd),
+    /// A safe command of the look group: the escape sequence of the recipe, which the loop
+    /// writes to the terminal between two frames (FONT-35).
+    Look(look::SafeCmd),
 }
 
 /// Where the paste key puts the clipboard.
