@@ -198,8 +198,6 @@ pub(crate) fn titled(app: &App, n: usize) -> String {
 /// background processes while the user does not see it (CLAUDE-32, NAMES-6, SESSIONS-14, BG-6).
 pub(crate) fn agent_label(app: &App, n: usize, name_part: &str) -> String {
     let key = name(app, n);
-    // A question of the agent of one of its side chats or forks also waits for the user
-    // (ASIDE-20), and so do the deliveries that the fuse holds (BOARD-37).
     let mut mark = if query::agent(app).cli().state(n) == Some(session::State::Waits)
         || super::side_tabs::asks(app, n)
         || query::agent(app).board_holds(n)

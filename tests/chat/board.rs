@@ -526,7 +526,7 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     drive(
         &mut [&mut a],
         "the chat says that the fuse holds the message, and the fuse holds both",
-        |x| held(x[0]) && query::agent(x[0]).board().holds(fork),
+        |x| held(x[0]) && query::agent(x[0]).board_holds(fork),
     )
     .await;
     steps(&mut [&mut a], 5);
@@ -557,11 +557,12 @@ async fn the_fuse_holds_a_chain_until_the_user_asks() {
     .await;
     // The tabs of fork `0-0` show only on the chat of its parent.
     a.switch_session(0);
+    let shown = rekey::screen(&rekey::frame(&mut a));
+    assert!(shown.contains("0-0"), "the tab of the fork shows\n{shown}");
     assert_eq!(
         marks(&mut a),
         [false, false, false],
-        "the fuse holds no more: no `!`\n{}",
-        rekey::screen(&rekey::frame(&mut a))
+        "the fuse holds no more: no `!`\n{shown}"
     );
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&dir);
