@@ -651,3 +651,31 @@ fn a_branch_that_does_not_contain_the_head_does_not_count_for_the_top() {
         "\n  top: does not contain the head of this pull request",
     );
 }
+
+#[test]
+fn a_run_that_names_a_commit_of_the_base_branch_before_its_arrow_fails() {
+    // Skill part III, the check: the commit before "->" is a commit of origin/main or of main. The
+    // base of the top pull request of a stack is the branch below it, whose commits main does not
+    // hold yet.
+    let dir = repo("base-not-main");
+    git(&dir, &["branch", "-q", "lower"]);
+    let reviewed = git(&dir, &["rev-parse", "HEAD"]);
+    evidence(&dir, &reviewed, "agreed", "");
+    let main = git(&dir, &["rev-parse", "--short", "main"]);
+    let lower = git(&dir, &["rev-parse", "--short", "lower"]);
+    let line = compared(&dir);
+    altered(
+        &dir,
+        &line,
+        &line.replace(
+            &format!("origin/main {main}"),
+            &format!("origin/main {lower}"),
+        ),
+    );
+    fails_with(
+        &check_against(&dir, "lower"),
+        &format!(
+            "part III: the commit {lower} before \"->\" in the field compared is not a commit of main"
+        ),
+    );
+}

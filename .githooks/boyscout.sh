@@ -18,8 +18,8 @@
 # front matter of a decision record does not count; ADR 0041); the head still holds a .boyscout
 # file that the base holds; or part III is missing or has a fault. A fault of a table of part III
 # at a head: its run (the commit after "->" in the field compared) is no ancestor of the head, or
-# a Rust file changed after it; the commit before "->" is no commit of the base or of main; it has
-# no step, or a step that is not within its gate (its verdict, or its number of the head above
+# a Rust file changed after it; the commit before "->" is no commit of origin/main or of main; it
+# has no step, or a step that is not within its gate (its verdict, or its number of the head above
 # its gate; "new step" and "removed" pass); or it does not match the tables of references of the
 # head and of main: a step of the head with no row, a row "removed" whose step the head lists, a
 # row of another verdict whose step the head does not list, a row "new step" whose step main
@@ -178,12 +178,13 @@ disagree() {
 
 # "ok", or the first fault of the table of part III of the evidence $1 at the head $2: no run, a
 # run that is not an ancestor of the head, a Rust file of the pull request changed after the run,
-# a commit before "->" in the field compared that is no commit of the base or of main, no step, a
+# a commit before "->" in the field compared that is no commit of origin/main or of main, no step, a
 # step over its gate, a table of references that the check cannot read, and what the rows and the
 # tables of references do not agree on. The table of main is that of the commit before "->", or,
 # where that commit has none, the table of the head: .githooks/perf-compare.sh then gives main the
-# test of the checkout. The commit of main can be newer than the base of the top pull request of a
-# stack, whose base is the branch below it: it counts when origin/main or main holds it.
+# test of the checkout. The commit of main counts only when origin/main or main holds it, not the
+# base: the base of the top pull request of a stack is the branch below it, whose commits main
+# does not hold yet, and the commit of main can be newer than that branch.
 table_faults() {
     compared=$(field performance compared "$1")
     run=$(printf '%s\n' "$compared" | awk '{ print $NF }')
@@ -194,7 +195,7 @@ table_faults() {
     [ -z "$late" ] || { echo "the pull request changed Rust files after the run $run:$late"; return; }
     git cat-file -e "$of_main^{commit}" 2>/dev/null || { echo "the field compared names no commit of main before \"->\""; return; }
     in_main=""
-    for r in "$base" origin/main main; do
+    for r in origin/main main; do
         git merge-base --is-ancestor "$of_main" "$r" 2>/dev/null && in_main=$r && break
     done
     [ -n "$in_main" ] || { echo "the commit $of_main before \"->\" in the field compared is not a commit of main"; return; }
