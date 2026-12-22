@@ -197,7 +197,9 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 - #363 steps 2–6: wait for the user's approval of `fix-graph-parent-reads/pillars-structure.diff`.
 - #216: the part that depends on timing needs a raw capture of the failure on macOS.
 - #290 and #314 stay open with `Refs`: what stays is listed in #420 and #419.
-- The perf check of the top (part III) is in `fix-graph-parent-reads/perf-top.out` when done.
+- The perf check of the top (part III, origin/main 31f37065 → 9ca388e2) is in
+  `fix-graph-parent-reads/perf-top.out`: every step within its gate; the largest change
+  `write_pages` 50 MB +27 % (0.598 → 0.762 ms, gate 1.2 ms).
 - At the very end: ask the user once about merging the chain into `main`; then close by hand the
   issues that the PRs only `Refs` (list below) and #191, #301.
 
