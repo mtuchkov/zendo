@@ -41,6 +41,7 @@ Out of scope, each in a milestone of its own:
   starts when the keys of phase 3 reach the targets of its milestone, issue #160 is closed
   (decision D2 of the plan of #188), and the user approves the folder `crates/` and its decision
   record.
+- The pillars of ADR 0045: the folders and the moves, in [their milestone](pillars-move.md) (#363).
 
 ## Differences from issue #177
 

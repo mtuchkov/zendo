@@ -5,6 +5,7 @@ revision: "1"
 date: "2026-11-21"
 parent: "../internals.md"
 prev: "../file-writes/file-writes.md"
+next: "../pillars.md"
 children:
   - "document-edits.md"
   - "annotations.md"
