@@ -20,6 +20,11 @@ impl Agent {
         self.board.holds(n)
     }
 
+    /// zendo has a message board between the sessions (ADR 0021).
+    pub fn has_board(&self) -> bool {
+        self.board.opened()
+    }
+
     /// The subscription of the board while zendo has one, with the zendo sessions `sessions`: the
     /// source watches the journal and the processes of the live posts of this repository, and
     /// writes the heartbeat with the sessions (ADR 0021, BOARD-22).

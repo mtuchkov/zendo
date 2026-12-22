@@ -74,6 +74,11 @@ impl BoardLink {
         &self.state
     }
 
+    /// zendo has a board: the start told its folder (ADR 0021).
+    pub fn opened(&self) -> bool {
+        self.dir.is_some()
+    }
+
     /// What the source watches while zendo has a board, with the zendo sessions `sessions`: the
     /// journal, the processes of the live posts of this repository, and the heartbeat with the
     /// sessions (ADR 0021, BOARD-22). None without a board.

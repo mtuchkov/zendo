@@ -1110,7 +1110,8 @@ fn board_msg(text: &str) -> board::Msg {
 
 // COMP-2, COMP-3, BOARD-2, BOARD-10, BOARD-21, BOARD-37: what the board tells goes to the root as an
 // out of the group, which names no out of the board; the reply to a question of the board stays in
-// the group.
+// the group. A unit test of the lift; the group gives its outs through `update` in
+// `the_board_answers_through_the_group` and `the_answer_to_a_task_of_the_board_gives_only_its_command`.
 #[test]
 fn the_outs_of_the_board_become_outs_of_the_group() {
     use super::lift::board_said;
@@ -1174,14 +1175,69 @@ fn the_group_gives_the_watch_of_the_board() {
             state: "idle".into(),
         }]
     };
+    assert!(!g.has_board());
     assert!(g.board_watch(sessions()).is_none());
     g.update(
         Msg::board_open(PathBuf::from("/b"), "zendo".into()),
         testing::now(),
     );
+    assert!(g.has_board());
     let watch = g.board_watch(sessions()).expect("a board");
     assert_eq!(watch.dir, Path::new("/b"));
     assert_eq!(watch.repo, "zendo");
     assert!(watch.posts.is_empty());
     assert_eq!(watch.sessions, sessions());
+}
+
+// COMP-3, COMP-4, COMP-7, BOARD-10: the answer to a task of the board that no session took goes to
+// the board, whose command of the journal is the only out of the group: the reply that the board
+// tells stays in the group, and no answer goes to the agent.
+#[test]
+fn the_answer_to_a_task_of_the_board_gives_only_its_command() {
+    use crate::core::board_link::{self, BoardAsk, Session};
+    let mut g = running();
+    g.update(
+        Msg::board_open(PathBuf::from("/b"), "zendo".into()),
+        testing::now(),
+    );
+    let line = board::Line {
+        at: 1,
+        ev: board::Event::Msg(board_msg("a task")),
+    };
+    g.update(
+        Msg::from(board_link::Msg::Events(vec![line])),
+        testing::now(),
+    );
+    let ready = (0..app::SESSIONS)
+        .map(|id| Session {
+            id,
+            thread: None,
+            ready: true,
+            running: true,
+        })
+        .collect();
+    let tick = g.update(Msg::board_tick(ready, false), testing::now());
+    let request = tick.iter().find_map(|o| match o {
+        Out::BoardAsk { request, .. } => Some(*request),
+        _ => None,
+    });
+    let request = request.unwrap_or_else(|| panic!("the board asks which session: {tick:?}"));
+    asked(&mut g, request);
+    let outs = g.update(
+        Msg::Transcript(transcript::Msg::Choose {
+            key: app::session_key(0),
+            choice: transcript::Choice::Answer(String::new()),
+        }),
+        testing::now(),
+    );
+    assert!(
+        matches!(
+            &outs[..],
+            [Out::BoardCmd(Cmd::Board(board_link::Cmd {
+                ask: BoardAsk::Append(_),
+                ..
+            }))]
+        ),
+        "{outs:?}"
+    );
 }

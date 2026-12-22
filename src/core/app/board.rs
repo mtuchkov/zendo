@@ -29,8 +29,12 @@ pub(crate) fn board_slot(app: &App, id: usize) -> Option<usize> {
 }
 
 /// The board is a subscription while zendo has one: the source watches the journal and the
-/// processes of the posts, and beats with the sessions as they are (BOARD-22).
+/// processes of the posts, and beats with the sessions as they are (BOARD-22). The sessions are
+/// built only while zendo has a board.
 pub(crate) fn board_sub(app: &App) -> Option<Sub> {
+    if !app.agent.has_board() {
+        return None;
+    }
     let sessions = zendo_ids(app)
         .into_iter()
         .map(|n| SessionInfo {
