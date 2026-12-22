@@ -178,3 +178,34 @@ fn the_group_lifts_the_answers_to_the_mouse() {
         "{out:?}"
     );
 }
+
+// COMP-1, COMP-4, VIEW-1, SESSIONS-7, TERM-37: the view of the group draws the screen of the
+// program of a slot from the snapshot that came in its message, and gives the place of the cursor;
+// a slot without a program draws nothing.
+#[test]
+fn the_view_of_the_group_draws_the_screen_of_a_slot() {
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Rect;
+    let mut g = Agent::default();
+    terms(
+        &mut g,
+        terms_io::Msg::OpenShell {
+            i: 0,
+            root: "/repo".into(),
+        },
+    );
+    let mut parser = vt100::Parser::new(2.try_into().unwrap(), 8.try_into().unwrap(), 0);
+    parser.process(b"$ ls");
+    let snaps = vec![(shell(0), Snap::of(parser.screen()))];
+    terms(&mut g, terms_io::Msg::News(terms_io::News::Screens(snaps)));
+    let mut term = Terminal::new(TestBackend::new(10, 3)).unwrap();
+    let (area, mut cursor) = (Rect::new(2, 1, 8, 2), None);
+    term.draw(|f| cursor = g.draw(f, shell(0), area)).unwrap();
+    let row: String = (2..10)
+        .map(|x| term.backend().buffer()[(x, 1)].symbol().to_string())
+        .collect();
+    assert_eq!((row.as_str(), cursor), ("$ ls    ", Some((6, 1))));
+    term.draw(|f| cursor = g.draw(f, 0, area)).unwrap();
+    assert_eq!(cursor, None, "no program runs in the slot");
+}

@@ -961,7 +961,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::loglet` | 0.50 | 3 | 6 | text: Op, Op.is_noop |
 | `text::select` | 0.50 | 2 | 4 | text: Range, Range.cols, text::boxtable::fn |
 | `text::syntaxes` | 0.50 | 4 | 8 | text: Carry, Config, text::highlight::fn, text::syntax_refs::fn |
-| `core::terms_io` | 0.53 | 8 | 15 | core/shared: Command, Message, News, Snap; core/terms_io: Mouse, Terminals, Terminals.pane, Terminals.pressed, Terminals.view |
+| `core::terms_io` | 0.53 | 8 | 15 | core/shared: Command, Message, News, Snap; core/terms_io: Mouse, Terminals, Terminals.pane, Terminals.view |
 | `responsiveness` | 0.53 | 8 | 15 | core/shared: Event, Trigger; keys: Pane, keys::actions::fn |
 | `core::conflicts` | 0.56 | 23 | 41 | core/conflicts: Explain, Light, Light.clone, Lost, Row, View, Window.len, core::conflicts::explain::fn, core::conflicts::text::fn, core::conflicts::view::fn; core/shared: Api, BaseHash, BaseHash.clone, Stamp |
 | `text::softstop` | 0.57 | 4 | 7 | text: Table, Table.bottom, Table.lines, Table.top, text::boxtable::fn |

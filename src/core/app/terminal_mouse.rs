@@ -12,20 +12,22 @@ pub(crate) fn mouse_to_program(app: &mut App, cmds: &mut Commands, p: &Pointed) 
     let over = p.region().filter(|(region, _)| *region == Region::Panel).map(|(_, at)| (at.x, at.y, at.width, at.height));
     let mouse = terms_io::Msg::Mouse { kind: p.kind, mods: p.mods, moved: p.moved, over };
     let outs = events::agent_update(app, cmds, agent::Msg::Terms(mouse));
-    outs.into_iter().any(|o| match o {
-        agent::Out::MouseTaken { pressed } => {
+    // The answer of the terminals to the mouse; `Msg::Mouse` gives no other out.
+    let answer = outs.into_iter().find(|o| matches!(o, agent::Out::MouseTaken { .. } | agent::Out::Wheel { .. }));
+    match answer {
+        Some(agent::Out::MouseTaken { pressed }) => {
             if pressed {
                 press_in_session(app, cmds);
             }
             true
         }
-        agent::Out::Wheel { n, up } => {
+        Some(agent::Out::Wheel { n, up }) => {
             let lines = pointer::scroll_lines(app, cmds);
             events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Arrows { n, up, lines }));
             true
         }
         _ => false,
-    })
+    }
 }
 
 /// The mouse on the full screen of a session whose program does not take it: the wheel scrolls
