@@ -21,10 +21,13 @@ pub(super) async fn consolidate(
     let Some(origin) = origin(paths, o) else {
         return false;
     };
-    // Get the folders of the other machines first.
-    let Some(to) = notes_folder(paths, n, o).filter(|_| pull_first(n, o)) else {
+    let Some(to) = notes_folder(paths, n, o) else {
         return false;
     };
+    // Get the folders of the other machines first.
+    if !pull_first(n, o) {
+        return false;
+    }
     let sources = sources_of(n, &origin, &to);
     if sources.is_empty() {
         o.ok(

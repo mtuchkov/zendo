@@ -93,30 +93,8 @@ async fn answer_of(
                     o.more(format!("· {title}"));
                 }
             }
-            Ok(Some(Event::Permission {
-                request,
-                title,
-                kind,
-                diffs,
-                choices,
-                ..
-            })) => {
-                let read = diffs.is_empty() && matches!(kind.as_str(), "read" | "search");
-                let ok = read || (!diffs.is_empty() && diffs.iter().all(|d| allowed(&d.path)));
-                let pick = choices
-                    .iter()
-                    .find(|c| c.allow == ok && !c.always)
-                    .or_else(|| choices.iter().find(|c| c.allow == ok));
-                if read {
-                } else if ok {
-                    o.more(format!("✓ allowed: {title}"));
-                } else {
-                    o.more(format!("✗ refused ({rule}): {title}"));
-                }
-                send(Cmd::Answer {
-                    request,
-                    option: pick.map(|c| c.id.clone()),
-                });
+            Ok(Some(event @ Event::Permission { .. })) => {
+                answer_permission(event, allowed, rule, send, o)
             }
             Ok(Some(Event::Blocked { title, .. })) => {
                 o.more(format!("✗ refused a command: {title}"))
@@ -135,4 +113,43 @@ async fn answer_of(
         }
     }
     Some(answer)
+}
+
+/// Answer the request `event` of the agent for a permission through `send`: a read, and an edit of
+/// paths that `allowed` all accepts, are allowed; every other request is refused with `rule`.
+fn answer_permission(
+    event: Event,
+    allowed: &dyn Fn(&Path) -> bool,
+    rule: &str,
+    send: &dyn Fn(Cmd),
+    o: &Out,
+) {
+    let Event::Permission {
+        request,
+        title,
+        kind,
+        diffs,
+        choices,
+        ..
+    } = event
+    else {
+        return;
+    };
+    let read = diffs.is_empty() && matches!(kind.as_str(), "read" | "search");
+    let ok = read || (!diffs.is_empty() && diffs.iter().all(|d| allowed(&d.path)));
+    let pick = choices
+        .iter()
+        .find(|c| c.allow == ok && !c.always)
+        .or_else(|| choices.iter().find(|c| c.allow == ok));
+    if !read {
+        o.more(if ok {
+            format!("✓ allowed: {title}")
+        } else {
+            format!("✗ refused ({rule}): {title}")
+        });
+    }
+    send(Cmd::Answer {
+        request,
+        option: pick.map(|c| c.id.clone()),
+    });
 }
