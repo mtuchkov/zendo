@@ -4633,6 +4633,7 @@ digraph app {
   "core::agent::lift::fn" -> "core::agent::out::InputOut" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::out::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::agent::Agent" [label="uses"];
+  "core::agent::lift::fn" -> "core::board_link::msg::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::chat_input::composer_msg::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::chat_input::pane::Out" [label="uses"];
   "core::agent::lift::fn" -> "core::chat_input::EditOut" [label="uses"];
@@ -4647,11 +4648,11 @@ digraph app {
   "core::agent::out::Out" -> "core::agent::event::Heard" [label="has"];
   "core::agent::out::Out" -> "core::agent::out::InputOut" [label="has"];
   "core::agent::out::Out" -> "core::app::chat_view::msg::Out" [label="has"];
-  "core::agent::out::Out" -> "core::board_link::msg::Out" [label="has"];
   "core::agent::out::Out" -> "core::jobs::Out" [label="has"];
   "core::agent::out::Out" -> "core::link::cmd::Question" [label="has"];
   "core::agent::out::Out" -> "core::names::Out" [label="has"];
   "core::agent::out::Out" -> "core::shared::agent::api::Api" [label="has"];
+  "core::agent::out::Out" -> "core::shared::board::events::Msg" [label="has"];
   "core::agent::out::Out" -> "core::shared::latest::Ticket" [label="has"];
   "core::agent::out::Out" -> "core::shared::session::message::Message" [label="has"];
   "core::agent::out::Out" -> "core::shared::state::InputDraft" [label="has"];
@@ -4687,6 +4688,7 @@ digraph app {
   "core::agent::Agent" -> "core::board_link::msg::Msg" [label="uses"];
   "core::agent::Agent" -> "core::board_link::msg::Out" [label="uses"];
   "core::agent::Agent" -> "core::board_link::fn" [label="uses"];
+  "core::agent::Agent" -> "core::board_link::BoardWatch" [label="uses"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="has"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="reads"];
   "core::agent::Agent" -> "core::board_link::BoardLink" [label="uses"];
@@ -4723,6 +4725,7 @@ digraph app {
   "core::agent::Agent" -> "core::shared::agent::Cmd" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::Choice" [label="uses"];
   "core::agent::Agent" -> "core::shared::agent::Event" [label="uses"];
+  "core::agent::Agent" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
   "core::agent::Agent" -> "core::shared::history::SavedChip" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::InputView" [label="uses"];
   "core::agent::Agent" -> "core::shared::input_view::Picks" [label="uses"];
@@ -4915,11 +4918,7 @@ digraph app {
   "core::app::board::fn" -> "core::app::side_info::fn" [label="uses"];
   "core::app::board::fn" -> "core::app::sub::Sub" [label="uses"];
   "core::app::board::fn" -> "core::board_link::msg::Session" [label="uses"];
-  "core::app::board::fn" -> "core::board_link::msg::Out" [label="uses"];
-  "core::app::board::fn" -> "core::board_link::BoardWatch" [label="uses"];
-  "core::app::board::fn" -> "core::board_link::BoardLink" [label="reads"];
   "core::app::board::fn" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
-  "core::app::board::fn" -> "core::shared::board::state::State" [label="reads"];
   "core::app::board::fn" -> "core::shared::fn" [label="uses"];
   "core::app::board::fn" -> "core::shared::At" [label="reads"];
   "core::app::board::fn" -> "core::transcript::threads::Threads" [label="reads"];
@@ -8220,10 +8219,12 @@ digraph app {
   "core::board_link::BoardLink" -> "core::board_link::msg::Session" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::msg::Out" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::fn" [label="uses"];
+  "core::board_link::BoardLink" -> "core::board_link::BoardWatch" [label="uses"];
   "core::board_link::BoardLink" -> "core::board_link::posts::fn" [label="uses"];
   "core::board_link::BoardLink" -> "core::shared::board::events::Msg" [label="uses"];
   "core::board_link::BoardLink" -> "core::shared::board::events::How" [label="uses"];
   "core::board_link::BoardLink" -> "core::shared::board::events::Event" [label="uses"];
+  "core::board_link::BoardLink" -> "core::shared::board::session_info::SessionInfo" [label="uses"];
   "core::board_link::BoardLink" -> "core::shared::board::state::State" [label="has"];
   "core::board_link::BoardLink" -> "core::shared::board::state::State" [label="reads"];
   "core::board_link::BoardLink" -> "core::shared::board::state::State" [label="uses"];

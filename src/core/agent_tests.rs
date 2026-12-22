@@ -8,6 +8,7 @@ use crate::core::shared::RecapInput;
 use crate::core::shared::agent;
 use crate::core::shared::agent::Attachment;
 use crate::core::shared::agent::api::Api;
+use crate::core::shared::board;
 use crate::core::shared::profile::Kind;
 use crate::core::shared::session::TERMINALS;
 use crate::core::terms_io::TermCmd;
@@ -1090,4 +1091,97 @@ fn an_image_that_no_light_model_takes_stays_in_the_group() {
     };
     let out = g.update(Msg::Link(ask), testing::now());
     assert!(out.is_empty(), "{out:?}");
+}
+
+/// A message of the board from session 1, for the outs of the board.
+fn board_msg(text: &str) -> board::Msg {
+    board::Msg {
+        id: "m1".into(),
+        repo: "zendo".into(),
+        from: 1,
+        to: None,
+        kind: board::Kind::Task,
+        status: None,
+        in_reply_to: None,
+        reply_to: None,
+        text: text.into(),
+    }
+}
+
+// COMP-2, COMP-3, BOARD-2, BOARD-10, BOARD-21, BOARD-37: what the board tells goes to the root as an
+// out of the group, which names no out of the board; the reply to a question of the board stays in
+// the group.
+#[test]
+fn the_outs_of_the_board_become_outs_of_the_group() {
+    use super::lift::board_said;
+    use crate::core::board_link::Out as B;
+    let won = board_said(B::Won {
+        session: 2,
+        msgs: vec![board_msg("hi")],
+    });
+    assert!(matches!(won, Some(Out::BoardWon { session: 2, msgs }) if msgs.len() == 1));
+    assert!(matches!(board_said(B::Held(3)), Some(Out::BoardHeld(3))));
+    let watched = board_said(B::Watched {
+        session: 1,
+        msg: board_msg("w"),
+    });
+    assert!(matches!(watched, Some(Out::BoardWatched { session: 1, msg }) if msg.text == "w"));
+    let ask = board_said(B::Ask {
+        request: 9,
+        msg: board_msg("t"),
+    });
+    assert!(matches!(ask, Some(Out::BoardAsk { request: 9, msg }) if msg.text == "t"));
+    let context = board_said(B::Context("posts".into()));
+    assert!(matches!(context, Some(Out::BoardContext(text)) if text == "posts"));
+    assert!(board_said(B::Replied).is_none());
+}
+
+// COMP-3, COMP-4, COMP-6, BOARD-17, BOARD-22: the posts of a session and the command of the quit come
+// from the group as its outs: the command as a command of the group, in the order of the outs.
+#[test]
+fn the_board_answers_through_the_group() {
+    use crate::core::board_link::{BoardAsk, Cmd as BoardCmd};
+    let mut g = Agent::default();
+    let context = g.update(Msg::board_context(0, 0), testing::now());
+    assert!(
+        matches!(&context[..], [Out::BoardContext(_)]),
+        "{context:?}"
+    );
+    g.update(
+        Msg::board_open(PathBuf::from("/b"), "zendo".into()),
+        testing::now(),
+    );
+    let quit = g.update(Msg::board_quit(), testing::now());
+    assert!(
+        matches!(
+            &quit[..],
+            [Out::BoardCmd(Cmd::Board(BoardCmd { ask: BoardAsk::Unbeat, dir, .. }))] if dir == Path::new("/b")
+        ),
+        "{quit:?}"
+    );
+}
+
+// COMP-3, ADR 0021, BOARD-3, BOARD-22: the group gives the subscription of the board from its board
+// and the sessions that the root knows; none without a board.
+#[test]
+fn the_group_gives_the_watch_of_the_board() {
+    use board::SessionInfo;
+    let mut g = Agent::default();
+    let sessions = || {
+        vec![SessionInfo {
+            id: 0,
+            name: "one".into(),
+            state: "idle".into(),
+        }]
+    };
+    assert!(g.board_watch(sessions()).is_none());
+    g.update(
+        Msg::board_open(PathBuf::from("/b"), "zendo".into()),
+        testing::now(),
+    );
+    let watch = g.board_watch(sessions()).expect("a board");
+    assert_eq!(watch.dir, Path::new("/b"));
+    assert_eq!(watch.repo, "zendo");
+    assert!(watch.posts.is_empty());
+    assert_eq!(watch.sessions, sessions());
 }

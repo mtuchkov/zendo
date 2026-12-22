@@ -177,7 +177,12 @@ impl Agent {
                 let outs = hold::update(&mut self.hold, msg);
                 self.hold_said(outs, at, out);
             }
-            Msg::Board(msg) => out.extend(self.board.update(msg).into_iter().map(Out::Board)),
+            Msg::Board(msg) => out.extend(
+                self.board
+                    .update(msg)
+                    .into_iter()
+                    .filter_map(lift::board_said),
+            ),
             Msg::Names(msg) => out.extend(self.names.update(msg).into_iter().map(Out::Names)),
             Msg::Titles(msg) => out.extend(self.titles.update(msg).into_iter().map(Out::Titles)),
             Msg::View(msg) => {

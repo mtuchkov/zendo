@@ -51,7 +51,12 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             | AgentOut::Light { .. }
             | AgentOut::Named { .. }
             | AgentOut::Titled { .. }) => asked |= answers_said(app, cmds, out),
-            AgentOut::Board(out) => board::board_said(app, cmds, out),
+            out @ (AgentOut::BoardWon { .. }
+            | AgentOut::BoardHeld(_)
+            | AgentOut::BoardWatched { .. }
+            | AgentOut::BoardAsk { .. }
+            | AgentOut::BoardContext(_)
+            | AgentOut::BoardCmd(_)) => board::board_said(app, cmds, out),
             // The open of the chat panel opens it; the other out of the view is a key that the
             // transcript did not use: the caller of the key reads it (`key_transcript`).
             AgentOut::View(ViewOut::Open) => chat::open_panel(app, cmds),
