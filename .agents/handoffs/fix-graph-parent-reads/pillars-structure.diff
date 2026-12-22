@@ -1,4 +1,4 @@
-Proposed change of project-structure.toml for #363, step 2 (ADR 0045, docs/zendo/internals/pillars/pillars.md).
+Proposed change of project-structure.toml for #363, step 2 (ADR 0045, docs/zendo/internals/pillars.md, docs/milestones/pillars-move.md).
 Not applied: it waits for the approval of the user. Apply with `git apply` together with the moves that create the folders;
 the check of tests/project_structure.rs needs each path to exist.
 
@@ -9,27 +9,27 @@ the check of tests/project_structure.rs needs each path to exist.
  
  [[entry]]
 +path = "src/core/documents"
-+about = "The Documents pillar of the core: the note, the tabs, the file tree, find, the writes and the backups."
++about = "The Documents pillar of the core: the note, the tabs, the file tree, find, the backups. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
 +path = "src/core/agent"
-+about = "The Agent pillar of the core: the chat, the sessions, the forks, the terminals, the board and the jobs."
++about = "The Agent pillar of the core: the chat, the sessions, the terminals, the board. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
 +path = "src/core/codenav"
-+about = "The Code navigation pillar of the core: the language servers, the jumps, the hover and the occurrences."
++about = "The Code navigation pillar of the core: the jumps, the hover, the occurrences. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
 +path = "src/core/screen"
-+about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme and the clipboard."
++about = "The Screen and input pillar of the core: the panes, the keys, the mouse, the status bar, the theme. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
 +path = "src/core/machine"
-+about = "The Machine setup pillar of the core: the questions about the machine, such as trust, syntaxes, watches and a newer zendo."
++about = "The Machine setup pillar of the core: the questions about the machine. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
 +path = "src/core/media"
-+about = "The Media pillar of the core: the bell and the music."
++about = "The Media pillar of the core: the bell and the music. Its charter is the AGENTS.md of the folder."
 +
 +[[entry]]
 +path = "src/runtime/platform"
@@ -37,27 +37,27 @@ the check of tests/project_structure.rs needs each path to exist.
 +
 +[[entry]]
 +path = "src/runtime/documents"
-+about = "The handler of the Documents pillar in the runtime: the commands of the documents, of find, of the links and of the tabs."
++about = "The handler of the Documents pillar in the runtime."
 +
 +[[entry]]
 +path = "src/runtime/agent"
-+about = "The handler of the Agent pillar in the runtime: the commands of the agent, of the board and of the forks."
++about = "The handler of the Agent pillar in the runtime."
 +
 +[[entry]]
 +path = "src/runtime/codenav"
-+about = "The handler of the Code navigation pillar in the runtime: the language servers."
++about = "The handler of the Code navigation pillar in the runtime."
 +
 +[[entry]]
 +path = "src/runtime/screen"
-+about = "The handler of the Screen and input pillar in the runtime: the clipboard, the font list and the mouse."
++about = "The handler of the Screen and input pillar in the runtime."
 +
 +[[entry]]
 +path = "src/runtime/machine"
-+about = "The handler of the Machine setup pillar in the runtime: the settings of the run and the syntaxes."
++about = "The handler of the Machine setup pillar in the runtime."
 +
 +[[entry]]
 +path = "src/runtime/media"
-+about = "The handler of the Media pillar in the runtime: the music."
++about = "The handler of the Media pillar in the runtime."
 +
 +[[entry]]
  path = "resources"
