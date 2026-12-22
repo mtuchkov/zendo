@@ -2,7 +2,7 @@
 //! `enter`, or types an own answer; `esc` stops the turn and cancels the question
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
 use super::{App, Ask, Commands, Item, KeyEvent, Thread};
-use crate::core::app::{attention, events, info};
+use crate::core::app::{attention, events, info, side_info};
 use crate::core::{agent, transcript};
 use crate::keys;
 use crate::keys::QuestionAct;
@@ -32,7 +32,7 @@ pub(crate) fn question_key(
     use crate::core::transcript::Choice;
     use crate::keys::ChatAct;
     let key = info::key(app);
-    let empty = info::composer(app).input().is_empty();
+    let empty = app.agent.input_empty(side_info::input_slot(app));
     let toggle = app.keys.get::<QuestionAct>(k) == Some(QuestionAct::Toggle);
     let Some(a) = app.agent.threads().get(&key).and_then(Thread::asking) else {
         return false;

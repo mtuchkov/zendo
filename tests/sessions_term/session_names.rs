@@ -506,10 +506,10 @@ async fn a_pasted_image_gets_its_name_from_the_light_model() {
         .iter()
         .any(|c| matches!(c, Cmd::Agent(agent::Cmd::Link(link::Cmd::Agent(_)))));
     until(&mut a, "the text in the chat input", |a| {
-        info::composer(a).input().text().contains("login form")
+        common::input::text(a).contains("login form")
     })
     .await;
-    assert_eq!(info::composer(&a).input().text(), "⟦Image: login form⟧ ");
+    assert_eq!(common::input::text(&a), "⟦Image: login form⟧ ");
     let asked = cli.asked();
     let source = &asked[0].message["message"]["content"][0]["source"];
     assert_eq!(

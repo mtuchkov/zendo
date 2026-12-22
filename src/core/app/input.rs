@@ -156,11 +156,11 @@ fn key_screen(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         }
         modes::Route::Held | modes::Route::Took => return,
     }
-    if info::composer(app).at().is_some() && key_pane(app) == Pane::Chat && at_keys::key_at(app, cmds, k) {
+    if app.agent.at_open(side_info::input_slot(app)) && key_pane(app) == Pane::Chat && at_keys::key_at(app, cmds, k) {
         return;
     }
     let (chat, take) = (app.keys.get_or_plain(&k, |a: &ChatAct| matches!(a, ChatAct::Up | ChatAct::Down)), app.keys.get(&k) == Some(GlobalAct::NextPane));
-    let slash = info::composer(app).slash().open && key_pane(app) == Pane::Chat;
+    let slash = app.agent.slash_open(side_info::input_slot(app)) && key_pane(app) == Pane::Chat;
     if slash && super::chat::slash_key(app, cmds, k, chat, take) {
         return;
     }

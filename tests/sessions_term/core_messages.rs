@@ -177,7 +177,7 @@ async fn the_clipboard_comes_as_a_message() {
     );
     app.open_panel();
     app.send_at(pasted(PasteInto::Chat, "a question"), at);
-    assert!(info::composer(&app).input().text().contains("a question"));
+    assert!(common::input::text(&app).contains("a question"));
     let _ = fs::remove_dir_all(root);
 }
 
@@ -213,12 +213,12 @@ async fn the_keys_after_the_paste_key_come_after_the_paste() {
     );
     typ(&mut app, "x");
     assert_eq!(
-        info::composer(&app).input().text(),
+        common::input::text(&app),
         "look at ",
         "the key waits for the paste"
     );
     app.send_at(pasted(PasteInto::Chat), app.now());
-    assert_eq!(info::composer(&app).input().text(), "look at PASTEDx");
+    assert_eq!(common::input::text(&app), "look at PASTEDx");
     let _ = fs::remove_dir_all(root);
 }
 
@@ -281,13 +281,13 @@ async fn the_keys_do_not_wait_for_a_clipboard_that_gives_no_answer() {
         Msg::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE)),
         later(at, 10),
     );
-    assert_eq!(info::composer(&app).input().text(), "");
+    assert_eq!(common::input::text(&app), "");
     assert!(
         wake::next_wake(&app).is_some_and(|wake| wake <= later(at, 2000).instant),
         "the core asks for a wake at the limit"
     );
     app.send_at(Msg::Tick, later(at, 2100));
-    assert_eq!(info::composer(&app).input().text(), "x");
+    assert_eq!(common::input::text(&app), "x");
     let _ = fs::remove_dir_all(root);
 }
 
@@ -1428,7 +1428,7 @@ async fn a_question_that_did_not_go_ends_its_turn_with_the_reason() {
         "{error}"
     );
     assert_eq!(
-        info::composer(&app).input().text(),
+        common::input::text(&app),
         "a question",
         "the question is back in the input"
     );
@@ -1529,10 +1529,7 @@ async fn the_queue_after_a_question_that_did_not_go_waits_in_the_input() {
         )),
         "{cmds:?}"
     );
-    assert_eq!(
-        info::composer(&app).input().text(),
-        "first question\nsecond question"
-    );
+    assert_eq!(common::input::text(&app), "first question\nsecond question");
     let error = query::agent(&app).threads()[key.as_str()]
         .items
         .iter()
@@ -1564,16 +1561,12 @@ async fn a_question_that_did_not_go_comes_back_into_its_session() {
         why: "2026-11-18-a.md: no room".into(),
     }));
     assert_eq!(
-        info::composer(&app).input().text(),
+        common::input::text(&app),
         "a question",
         "the input of session 2"
     );
     app.switch_session(0);
-    assert_eq!(
-        info::composer(&app).input().text(),
-        "",
-        "the input of session 0"
-    );
+    assert_eq!(common::input::text(&app), "", "the input of session 0");
     let _ = fs::remove_dir_all(root);
 }
 

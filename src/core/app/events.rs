@@ -66,6 +66,10 @@ pub(crate) fn agent_said(app: &mut App, cmds: &mut Commands, outs: Vec<AgentOut>
             AgentOut::Flash(text) => info::flash(app, info::names(app).fill(&text)),
             AgentOut::Reload => files::reload(app, cmds),
             AgentOut::DraftsDue => chat::save_drafts(app, cmds),
+            AgentOut::Drafts(drafts) => {
+                app.state.drafts = drafts;
+                cmd::save_state(app, cmds);
+            }
             AgentOut::StartCli { n, stopped } => cli::start_cli(app, cmds, n, stopped.then_some(CONTINUE)),
             AgentOut::KeepSession(key) => keep_session(app, cmds, &key),
             AgentOut::Dispatch { key, out } => chat::dispatch(app, cmds, key, out),

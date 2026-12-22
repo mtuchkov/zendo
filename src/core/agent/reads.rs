@@ -2,7 +2,6 @@
 //! message changes them (COMP-11).
 use super::Agent;
 use crate::core::app::{BoardLink, ChatView, Hold, Threads};
-use crate::core::chat_input::ChatPane;
 use crate::core::jobs::Jobs;
 use crate::core::names;
 use crate::core::side_chats::SideChats;
@@ -124,11 +123,6 @@ impl Agent {
     /// The view of the chat pane.
     pub fn view(&self) -> &ChatView {
         &self.view
-    }
-
-    /// The chat input of each agent session.
-    pub fn chat(&self) -> &ChatPane {
-        &self.chat
     }
 
     /// The message board between the sessions.

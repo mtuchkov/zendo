@@ -134,12 +134,12 @@ async fn ctrl_j_is_a_new_line_and_the_status_bar_says_so() {
     typ(&mut a, "one");
     a.on_key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::CONTROL));
     typ(&mut a, "two");
-    assert_eq!(info::composer(&a).input().text(), "one\ntwo");
+    assert_eq!(common::input::text(&a), "one\ntwo");
     key(&mut a, KeyCode::Left);
     key(&mut a, KeyCode::Left);
     typ(&mut a, "x");
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "one\ntxwo",
         "left moves back one char"
     );
@@ -156,11 +156,9 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     a.open_file(root.join(A));
     a.open_panel();
     until(&mut a, "the slash commands of the agent", |a| {
-        info::composer(a)
-            .slash()
-            .commands
+        common::input::slash_commands(a)
             .iter()
-            .any(|c| c.name == "review")
+            .any(|name| name == "review")
     })
     .await;
     a.focus_on(Focus::Claude);
@@ -179,7 +177,7 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
     a.composer(ComposerMsg::TakeText);
     typ(&mut a, "/rev");
     assert!(
-        info::composer(&a).slash().open,
+        common::input::slash_open(&a),
         "`/` and a part of a name show the commands"
     );
     let screen = draw(&mut a, 160, 30);
@@ -190,8 +188,8 @@ async fn slash_commands_come_from_the_agent_and_go_to_it_as_typed() {
         "{screen:#?}"
     );
     key(&mut a, KeyCode::Tab);
-    assert_eq!(info::composer(&a).input().text(), "/review ");
-    assert!(!info::composer(&a).slash().open);
+    assert_eq!(common::input::text(&a), "/review ");
+    assert!(!common::input::slash_open(&a));
     typ(&mut a, "the risks");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the answer of the command", |a| {
@@ -279,18 +277,14 @@ async fn tab_goes_to_the_transcript_to_select_copy_and_add() {
     key(&mut a, KeyCode::Char('h'));
     key(&mut a, KeyCode::Char('a'));
     assert!(
-        info::composer(&a)
-            .input()
-            .text()
-            .contains("⟦↩ what · 1 line⟧"),
+        common::input::text(&a).contains("⟦↩ what · 1 line⟧"),
         "a chip of the chat (CLAUDE-41): {}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     assert!(
-        info::composer(&a)
-            .chips()
+        common::input::chip_texts(&a)
             .iter()
-            .any(|c| c.context.as_deref().is_some_and(|x| x.contains("> what")))
+            .any(|x| x.contains("> what"))
     );
     the_chip_of_the_chat_has_its_own_color(&mut a);
     key(&mut a, KeyCode::Esc);
@@ -340,7 +334,7 @@ async fn say_here_is_a_chip_with_the_line_and_sends_a_default_question() {
         .unwrap();
     a.reader(read::Msg::Place { row: at, col: 0 });
     a.on_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::ALT));
-    assert_eq!(info::composer(&a).input().text(), "⟦write here :3⟧ ");
+    assert_eq!(common::input::text(&a), "⟦write here :3⟧ ");
     key(&mut a, KeyCode::Enter);
     until(&mut a, "the question in the chat", |a| {
         query::agent(a)
@@ -613,7 +607,7 @@ async fn pasted_images_are_numbered_chips() {
     let png = |n: &str| root.join(format!("docs/{n}.png"));
     paste_image(&mut a, png("paste-1"));
     paste_image(&mut a, png("paste-2"));
-    assert_eq!(info::composer(&a).input().text(), "⟦Image #1⟧ ⟦Image #2⟧ ");
+    assert_eq!(common::input::text(&a), "⟦Image #1⟧ ⟦Image #2⟧ ");
     // Delete the first chip with the key, as the user does.
     a.focus_on(Focus::Claude);
     key(&mut a, KeyCode::Home);
@@ -621,9 +615,9 @@ async fn pasted_images_are_numbered_chips() {
     key(&mut a, KeyCode::End);
     paste_image(&mut a, png("paste-3"));
     assert!(
-        info::composer(&a).input().text().ends_with("⟦Image #1⟧ "),
+        common::input::text(&a).ends_with("⟦Image #1⟧ "),
         "the free number: {}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -645,27 +639,17 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
     fs::write(&png, [0x89, b'P', b'N', b'G']).unwrap();
     paste_image(&mut a, png.clone());
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "⟦Image #1⟧ ",
         "the number until the name comes"
     );
     typ(&mut a, "what is it");
     until(&mut a, "the text in the chat input", |a| {
-        info::composer(a).input().text().contains("red button")
+        common::input::text(a).contains("red button")
     })
     .await;
-    assert_eq!(
-        info::composer(&a).input().text(),
-        "⟦Image: red button⟧ what is it"
-    );
-    assert_eq!(
-        info::composer(&a)
-            .chips()
-            .iter()
-            .map(|c| c.label.as_str())
-            .collect::<Vec<_>>(),
-        ["⟦Image: red button⟧"]
-    );
+    assert_eq!(common::input::text(&a), "⟦Image: red button⟧ what is it");
+    assert_eq!(common::input::chips(&a), ["⟦Image: red button⟧"]);
     assert!(
         query::agent(&a)
             .threads()
@@ -691,9 +675,9 @@ async fn a_pasted_image_gets_its_name_from_the_name_model() {
         .any(|c| matches!(c, Cmd::Agent(agent::Cmd::Link(_))));
     assert!(!asked, "no question without images: {:?}", a.waiting());
     assert!(
-        info::composer(&a).input().text().ends_with("⟦Image #1⟧ "),
+        common::input::text(&a).ends_with("⟦Image #1⟧ "),
         "{}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -744,10 +728,10 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     a.on_paste("a ⟦b⟧".into());
-    assert_eq!(info::composer(&a).input().text(), "a \\⟦b\\⟧");
+    assert_eq!(common::input::text(&a), "a \\⟦b\\⟧");
     assert!(
-        info::composer(&a).chips().is_empty()
-            && chips::chip_ranges(&info::composer(&a).input().text()).is_empty(),
+        common::input::chips(&a).is_empty()
+            && chips::chip_ranges(&common::input::text(&a)).is_empty(),
         "an escaped mark is no chip"
     );
     a.focus_on(Focus::Note);
@@ -759,21 +743,17 @@ async fn marks_in_a_pasted_or_added_text_are_escaped() {
         .unwrap();
     a.reader(read::Msg::Place { row: at, col: 0 });
     a.on_key(KeyEvent::new(KeyCode::Char('a'), KeyModifiers::ALT));
-    let chip = info::composer(&a)
-        .chips()
-        .last()
-        .cloned()
-        .expect("a chip of the line");
+    let label = common::input::chips(&a).pop().expect("a chip of the line");
+    let context = common::input::chip_text(&a, &label);
     assert!(
-        chip.context
+        context
             .as_deref()
             .is_some_and(|c| c.contains("> The \\⟦y\\⟧ mark")),
-        "{chip:?}"
+        "{label}: {context:?}"
     );
     assert!(
-        !chip.label.contains('⟦') || chip.label.matches('⟦').count() == 1,
-        "the label has no mark of its own: {}",
-        chip.label
+        !label.contains('⟦') || label.matches('⟦').count() == 1,
+        "the label has no mark of its own: {label}"
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -786,13 +766,7 @@ async fn zendo_sets_the_model_and_the_effort_when_the_agent_has_no_command() {
     let root = repo("chat-settings", &files());
     let mut a = app(&root);
     a.open_panel();
-    let listed = |a: &App, name: &str| {
-        info::composer(a)
-            .slash()
-            .commands
-            .iter()
-            .any(|c| c.name == name)
-    };
+    let listed = |a: &App, name: &str| common::input::slash_commands(a).iter().any(|n| n == name);
     until(&mut a, "the commands of the agent", |a| {
         ["review", "model", "models", "effort"]
             .iter()

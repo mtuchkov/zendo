@@ -3,7 +3,7 @@
 //! and of the view while the file tree has the focus; the float names the branch of its note.
 use super::version::Other;
 use super::{App, Focus, Mode, Pass, Path, PathBuf, SESSIONS};
-use crate::core::app::info;
+use crate::core::app::side_info;
 use crate::core::shared::state::LastDoc;
 use crate::text::worktree;
 use std::{iter, path};
@@ -46,11 +46,7 @@ pub fn doc_branch(app: &App, pass: Pass) -> Option<String> {
 /// chat input, the recent files, and the last document of each agent session in its checkout.
 pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
     let root = &app.cfg.root;
-    let chips = info::composer(app)
-        .chips()
-        .iter()
-        .filter_map(|c| c.attach.as_ref())
-        .map(|a| a.path().to_path_buf());
+    let chips = app.agent.chip_files(side_info::input_slot(app));
     let recent = app.state.recent.iter().map(|o| root.join(&o.path));
     let docs = app.state.session_docs.iter().map(|(n, last)| {
         root.join(app.docs.worktree_of(*n).unwrap_or_default())
@@ -74,6 +70,7 @@ pub(crate) fn named_paths(app: &App) -> Vec<PathBuf> {
             .map(move |v| tab(n, &v.place))
     });
     let mut paths: Vec<PathBuf> = chips
+        .into_iter()
         .chain(recent)
         .chain(docs)
         .chain(tabs)

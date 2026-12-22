@@ -31,6 +31,7 @@ pub mod chip_text;
 pub mod codex_home;
 pub mod disk;
 pub mod history;
+pub mod input_view;
 pub mod items;
 pub mod large_doc;
 pub mod large_draw;

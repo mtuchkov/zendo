@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod claude;
+pub mod input;
 pub mod lsp;
 pub mod rekey;
 pub mod waits;

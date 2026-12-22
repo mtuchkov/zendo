@@ -77,8 +77,8 @@ pub enum Msg {
     /// The time of the update came: the pane looks whether its drafts changed, and whether they
     /// are due.
     Tick,
-    /// The drafts went to the state.
-    Saved,
+    /// The drafts go to the state: the pane gives them, and they count as saved (CLAUDE-45).
+    Save,
     /// The tab with the input of slot `n` closed: its input goes (ASIDE-12).
     Forget(usize),
     /// Text pasted into the chat: the runtime tells whether it names dropped files (CLAUDE-16).
@@ -123,6 +123,8 @@ pub enum Out {
     },
     /// The drafts changed and then stayed for `DRAFT_PAUSE`: time to save them.
     Due,
+    /// The drafts of the sessions that have something in their input, for the state (CLAUDE-45).
+    Drafts(BTreeMap<usize, InputDraft>),
 }
 
 /// What the input of slot `session` tells: the list of the files goes to the runtime.
@@ -184,7 +186,10 @@ impl ChatPane {
             Msg::LabelImage { path, name } => self.label_image(&path, &name),
             Msg::Load(drafts) => self.load(&drafts),
             Msg::Tick => return Vec::from_iter(self.due(at.instant).then_some(Out::Due)),
-            Msg::Saved => self.mark_saved(),
+            Msg::Save => {
+                self.mark_saved();
+                return vec![Out::Drafts(self.saved.clone())];
+            }
             Msg::Forget(n) => drop(self.tabs.remove(&n)),
             Msg::Pasted(text) => return vec![Out::Do(Cmd::DroppedFiles { text })],
             Msg::News(news) => return self.news(news, at),
@@ -223,7 +228,7 @@ impl ChatPane {
     }
 
     /// The input of slot `n`: of an agent session, or of a tab (ASIDE-12).
-    pub fn composer(&self, n: usize) -> &Composer {
+    pub(in crate::core::chat_input) fn composer(&self, n: usize) -> &Composer {
         match n {
             n if n < SESSIONS => &self.sessions[n].composer,
             n => self.tabs.get(&n).unwrap_or(&self.blank),
@@ -285,7 +290,7 @@ impl ChatPane {
     }
 
     /// The drafts of the sessions that have something in their input.
-    pub fn drafts(&self) -> BTreeMap<usize, InputDraft> {
+    fn drafts(&self) -> BTreeMap<usize, InputDraft> {
         self.sessions
             .iter()
             .enumerate()

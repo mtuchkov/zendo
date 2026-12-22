@@ -22,7 +22,7 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
             app.focus = Focus::Note;
         }
         Some(ChatAct::Back) => {
-            if info::composer(app).input().is_empty() {
+            if app.agent.input_empty(side_info::input_slot(app)) {
                 steps::drop_step_read(app, cmds);
                 events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
                 events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
@@ -68,12 +68,12 @@ pub(crate) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &str) {
 /// in the input and says why (CLAUDE-28, HISTORY-11).
 fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
     // `/side`, `/btw` and `/fork` open a tab in zendo, also while Claude Code runs (ASIDE-16).
-    let typed = info::composer(app).input().text().trim_start().to_string();
+    let typed = app.agent.input_text(side_info::input_slot(app)).trim_start().to_string();
     if side_chats::strip_side(&typed).or(side_chats::strip_fork(&typed)).is_some() {
         remember_input(app, cmds);
         return chat::send_input(app, cmds);
     }
-    if fresh::strip_new(info::composer(app).input().text().trim_start()).is_some() {
+    if fresh::strip_new(&typed).is_some() {
         cli::cli_blocks(app, cmds);
         return;
     }
@@ -95,7 +95,7 @@ fn is_clear(typed: &str) -> bool {
 /// At the answer of the check, nothing goes when the input no longer holds `/clear` or Claude Code
 /// no longer runs.
 pub(crate) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
-    let typed = info::composer(app).input().text().trim_start().to_string();
+    let typed = app.agent.input_text(side_info::input_slot(app)).trim_start().to_string();
     if !is_clear(&typed) || !app.agent.slot_runs(cli::active(app)) {
         return;
     }
@@ -174,7 +174,7 @@ fn input_act(app: &App, act: ChatAct) -> chat_input::EditMsg {
 /// history of the session goes into the common history (HISTORY-2); `/new` goes first into the
 /// history of the new thread (HISTORY-8).
 fn remember_input(app: &mut App, cmds: &mut Commands) {
-    let (text, chips) = info::composer(app).history_entry();
+    let (text, chips) = app.agent.history_entry(side_info::input_slot(app));
     let session = app.state.session.min(SESSIONS - 1);
     if fresh::strip_new(text.trim_start()).is_some() {
         app.state.history.merge(session, app.now.local);

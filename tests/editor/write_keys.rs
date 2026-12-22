@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
-use zendo::core::app::{ComposerMsg, Focus, Mode, fit, info};
+use zendo::core::app::{ComposerMsg, Focus, Mode, fit};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::keys::Pane;
@@ -134,10 +134,9 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         let mode = query::docs(&a).writer().mode();
         alt(&mut a, 'a');
         assert!(
-            info::composer(&a)
-                .chips()
+            common::input::chips(&a)
                 .last()
-                .is_some_and(|c| c.label.contains("The first")),
+                .is_some_and(|label| label.contains("The first")),
             "alt-a, write {write}"
         );
         a.composer(ComposerMsg::ClearChips);
@@ -146,10 +145,7 @@ async fn alt_a_s_b_work_in_read_and_write_mode() {
         alt(&mut a, 's');
         assert!(
             query::docs(&a).writer().say().is_some()
-                && info::composer(&a)
-                    .input()
-                    .text()
-                    .starts_with("⟦write here :"),
+                && common::input::text(&a).starts_with("⟦write here :"),
             "alt-s, write {write}"
         );
         a.editor(editor::Msg::EndSay);

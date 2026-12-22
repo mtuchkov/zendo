@@ -9,9 +9,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use zendo::core::app;
+use zendo::core::app::Msg;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Item};
-use zendo::core::app::{Msg, info};
 use zendo::core::hold::HOLD_AGAIN;
 use zendo::core::shared::session::Command;
 use zendo::runtime::Driver as App;
@@ -241,7 +241,7 @@ async fn keys_in_the_waiting_view() {
     typ(&mut a, "xyz");
     a.on_paste("pasted".into());
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "",
         "no key and no paste goes to the chat input"
     );
@@ -280,7 +280,7 @@ async fn queued_questions_go_to_the_input() {
         "the queued question did not go to the agent"
     );
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "second",
         "the queued question is in the chat input"
     );

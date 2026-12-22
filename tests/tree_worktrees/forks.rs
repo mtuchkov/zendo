@@ -949,11 +949,7 @@ async fn a_new_thread_that_does_not_go_keeps_the_forks() {
         .and_then(|t| t.session.clone());
     send(&mut a, "/new");
     assert_eq!(tabs(&a, 0), ["(fork 0-0)"], "the fork stays");
-    assert_eq!(
-        info::composer(&a).input().text(),
-        "/new",
-        "`/new` stays in the input"
-    );
+    assert_eq!(common::input::text(&a), "/new", "`/new` stays in the input");
     key(&mut a, KeyCode::Esc);
     a.focus_on(Focus::Claude);
     let open_in = |a: &App| {
@@ -1074,7 +1070,7 @@ async fn a_clear_for_claude_code_asks_while_a_fork_has_changes() {
     );
     assert_eq!(tabs(&a, 0).len(), 1, "the fork stays");
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "/clear",
         "the first press sends nothing"
     );
@@ -1206,7 +1202,7 @@ async fn a_waiting_fork_gives_back_its_question_when_the_agent_stops() {
             .get("(fork 0-0)")
             .is_some_and(|t| t.busy.is_none())
     );
-    assert_eq!(info::composer(&a).input().text(), "go on");
+    assert_eq!(common::input::text(&a), "go on");
     remove(&[&root, &dir]);
 }
 
@@ -1254,12 +1250,7 @@ fn session_2_untouched(a: &App) {
 
 /// The input of agent session `n`.
 fn input_of(a: &App, n: usize) -> String {
-    query::agent(a)
-        .chat()
-        .composer(n)
-        .input()
-        .text()
-        .to_string()
+    query::agent(a).input_text(n)
 }
 
 // HISTORY-12: the answer of the check of the checkout of session 0 comes after the user went to

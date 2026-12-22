@@ -121,9 +121,8 @@ fn free_session(app: &App) -> Option<usize> {
             .session(&app.cfg.threads_key(), &session_key(n))
             .is_some()
     };
-    (0..SESSIONS).find(|&n| {
-        !kept(n) && !asked(n) && !app.agent.slot_runs(n) && app.agent.chat().composer(n).is_blank()
-    })
+    (0..SESSIONS)
+        .find(|&n| !kept(n) && !asked(n) && !app.agent.slot_runs(n) && app.agent.input_blank(n))
 }
 
 /// No free session: `/new` and the task at the start of the chat input of the active session,
@@ -141,13 +140,14 @@ fn spec_into_input(app: &mut App, cmds: &mut Commands, path: &Path, rel: &str) {
         cmds,
         agent::Msg::Titles(titles::Msg::KeepName(path.to_path_buf())),
     );
-    let (question, c) = (spec_question(rel), info::composer(app));
-    let text = c.input().text();
+    let (question, n) = (spec_question(rel), side_info::input_slot(app));
+    let text = app.agent.input_text(n);
     // The task is in the input already, with `/new` or without it, and with its instructions.
-    let rules = c
-        .chips()
+    let rules = app
+        .agent
+        .chip_labels(n)
         .iter()
-        .any(|chip| chip.label.contains(SPEC_CHIP) && text.contains(chip.label.as_str()));
+        .any(|label| label.contains(SPEC_CHIP) && text.contains(label.as_str()));
     if rules && text.contains(&question) {
         return info::flash(app, "the task is in the chat input");
     }

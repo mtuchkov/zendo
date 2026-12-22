@@ -40,7 +40,7 @@ fn the_name_of_an_image_reaches_its_chip_in_the_group() {
     };
     let out = g.update(Msg::from(answer), testing::now());
     assert!(out.is_empty(), "{out:?}");
-    assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
+    assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
 }
 
 // COMP-7, COMP-8, HANDOFF-3, HANDOFF-6, HANDOFF-11: a held turn that ends ends the hold; a stopped
@@ -338,7 +338,7 @@ fn a_throwaway_session_names_a_pasted_image_in_the_group() {
         "{sent:?}"
     );
     assert!(g.images.idle());
-    assert_eq!(g.chat.composer(0).chips()[0].label, "⟦Image: red car⟧");
+    assert_eq!(g.chip_labels(0)[0], "⟦Image: red car⟧");
 }
 
 // COMP-7, ADR 0008: the throwaway session of a job that ended goes at the agent, before the root

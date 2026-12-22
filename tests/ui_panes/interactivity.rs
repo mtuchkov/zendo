@@ -10,7 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, fit, info, new, overlays, step};
+use zendo::core::app::{Focus, Task, ToolUse, ViewMsg, fit, new, overlays, step};
 use zendo::core::docs::{EditorPlain, LibraryPlain, PlainMsg, WorkPlain};
 use zendo::core::pointer as core_pointer;
 use zendo::core::shared::FileRequest;
@@ -266,14 +266,12 @@ fn click_a_titled_step_at(
 
 /// The label of the chip window, when it is open.
 fn window_label(a: &App) -> Option<String> {
-    info::composer(a).view().map(|v| v.label.clone())
+    common::input::window_label(a)
 }
 
 /// The lines of the chip window, when it is open.
 fn window_lines(a: &App) -> Option<Vec<String>> {
-    info::composer(a)
-        .view()
-        .map(|v| v.lines.iter().map(|(l, _)| l.clone()).collect())
+    common::input::window_lines(a)
 }
 
 // INTER-15, CLAUDE-49, CLAUDE-51: a click on a step past the end of its file opens the file at its
@@ -420,10 +418,7 @@ async fn a_long_title_keeps_the_count_of_lines_in_sight() {
 
 /// The place of the scroll of the chip window: the line and the byte of its top row.
 fn window_scroll(a: &App) -> (usize, usize) {
-    info::composer(a)
-        .view()
-        .map(|v| (v.scroll, v.at))
-        .expect("the window")
+    common::input::window_scroll(a).expect("the window")
 }
 
 // CLAUDE-50 (W2R-14): the wheel over the chip window scrolls its text a row down and a row up,
@@ -497,12 +492,7 @@ async fn a_step_goes_to_the_question() {
     key(&mut a, KeyCode::Char('o'));
     cursor_on(&mut a, "▾ cargo test");
     key(&mut a, KeyCode::Char('a'));
-    let ctx = info::composer(&a)
-        .chips()
-        .iter()
-        .filter_map(|c| c.context.clone())
-        .collect::<Vec<_>>()
-        .join("\n");
+    let ctx = common::input::chip_texts(&a).join("\n");
     assert!(
         ctx.contains("cargo test")
             && ctx.contains("Exit code: 0")
@@ -533,12 +523,7 @@ async fn a_step_with_a_long_output_gives_its_last_200_lines_to_the_question() {
     key(&mut a, KeyCode::Char('o'));
     cursor_on(&mut a, "▾ cargo test");
     key(&mut a, KeyCode::Char('a'));
-    let ctx = info::composer(&a)
-        .chips()
-        .iter()
-        .filter_map(|c| c.context.clone())
-        .collect::<Vec<_>>()
-        .join("\n");
+    let ctx = common::input::chip_texts(&a).join("\n");
     let outs: Vec<&str> = ctx.lines().filter(|l| l.starts_with("> ")).collect();
     assert_eq!(
         (outs.len(), outs.first().copied(), outs.last().copied()),

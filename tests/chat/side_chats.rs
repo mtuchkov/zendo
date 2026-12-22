@@ -674,9 +674,9 @@ async fn a_stopped_agent_keeps_the_side_chats_read_only() {
         query::agent(&a).agent_down()
     );
     assert!(
-        info::composer(&a).input().is_empty(),
+        common::input::empty(&a),
         "the question went: {:?}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     the_question_goes_to_a_read_only_fork(&root, &old, "and now");
     let _ = fs::remove_dir_all(&root);
@@ -728,7 +728,7 @@ async fn a_failed_fork_keeps_the_question() {
     })
     .await;
     assert_eq!(info::key(&a), side, "the side chat stays");
-    assert_eq!(info::composer(&a).input().text(), "why");
+    assert_eq!(common::input::text(&a), "why");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -741,15 +741,12 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "for the thread");
     alt(&mut a, 'j');
-    assert!(
-        info::composer(&a).input().is_empty(),
-        "the side chat has its own input"
-    );
+    assert!(common::input::empty(&a), "the side chat has its own input");
     typ(&mut a, "for the side");
     alt(&mut a, 'h');
-    assert_eq!(info::composer(&a).input().text(), "for the thread");
+    assert_eq!(common::input::text(&a), "for the thread");
     alt(&mut a, 'l');
-    assert_eq!(info::composer(&a).input().text(), "for the side");
+    assert_eq!(common::input::text(&a), "for the side");
     ctrl(&mut a, 'o');
     assert!(flash(&a).contains("stays in zendo"), "{}", flash(&a));
     ctrl(&mut a, 'n');
@@ -764,7 +761,7 @@ async fn a_side_chat_has_its_own_input_and_its_limits() {
     send(&mut a, "/side one more");
     assert_eq!(query::agent(&a).sides().of(0).len(), 5);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "/side one more",
         "what the user sent stays in the input"
     );

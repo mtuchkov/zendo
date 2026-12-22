@@ -6,7 +6,7 @@ use ratatui::crossterm::event::KeyCode;
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{CHAT_KEY, Focus, Item, info};
+use zendo::core::app::{CHAT_KEY, Focus, Item};
 use zendo::runtime::Driver as App;
 
 fn users(a: &App) -> usize {
@@ -39,7 +39,7 @@ async fn a_question_while_the_agent_answers_waits_in_the_queue() {
     assert_eq!(users(&a), 1, "the second question waits");
     assert_eq!(query::agent(&a).threads()[CHAT_KEY].queue.len(), 1);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "",
         "the input is free for the next one"
     );
@@ -67,7 +67,7 @@ async fn esc_stops_and_puts_the_queue_back_in_the_input() {
     key(&mut a, KeyCode::Enter);
     key(&mut a, KeyCode::Esc);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "second",
         "the queued question is back in the input"
     );

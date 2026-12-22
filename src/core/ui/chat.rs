@@ -7,8 +7,8 @@ use super::{
     transcript_chip_rects, transcript_holds,
 };
 use crate::core::app;
-use crate::core::app::info;
 use crate::core::app::query;
+use crate::core::app::{info, side_info};
 use crate::core::shared::session::TERMINALS;
 use crate::keys::Pane;
 use crate::text::select::Region;
@@ -61,9 +61,8 @@ pub(crate) fn draw_panel(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, ar
     draw_thread(f, app, fr, t, body, w);
     super::background::draw(f, app, fr, t, bg);
     let focused = query::focus(app) == Focus::Claude && !query::agent(app).view().transcript().on();
-    let hint = info::composer(app)
-        .input()
-        .is_empty()
+    let hint = query::agent(app)
+        .input_empty(side_info::input_slot(app))
         .then(|| input_hint(app, pass, &info::key(app)));
     draw_input(f, app, fr, t, (input, focused, hint), (in_h, in_w));
 }
@@ -153,12 +152,8 @@ fn input_hint(app: &App, pass: Pass, key: &str) -> String {
             .key(Pane::Chat, "back")
             .map(|k| format!("{k} stops"));
         send.into_iter().chain(stop).collect::<Vec<_>>().join(" · ")
-    } else if info::composer(app).has_context() {
-        let about = if info::composer(app).about().is_empty() {
-            "it"
-        } else {
-            info::composer(app).about()
-        };
+    } else if let Some(about) = query::agent(app).context_about(side_info::input_slot(app)) {
+        let about = if about.is_empty() { "it" } else { about };
         format!(
             "ask about {about}{}",
             app.keys

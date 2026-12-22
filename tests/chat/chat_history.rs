@@ -28,7 +28,7 @@ async fn send(a: &mut App, q: &str) {
 }
 
 fn input(a: &App) -> String {
-    info::composer(a).input().text()
+    common::input::text(a)
 }
 
 // HISTORY-1, HISTORY-5, HISTORY-6: `up` brings back the messages of the session, newest first;
@@ -122,18 +122,15 @@ async fn up_brings_a_text_chip_back_as_a_chip() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "why ");
     a.on_paste("fn main() {\n    panic!(\"no\");\n}\n".into());
-    let label = info::composer(&a).chips()[0].label.clone();
+    let label = common::input::chips(&a)[0].clone();
     send(&mut a, "now").await;
-    assert!(info::composer(&a).chips().is_empty());
+    assert!(common::input::chips(&a).is_empty());
     key(&mut a, KeyCode::Up);
     assert_eq!(input(&a), format!("why {label} now"));
-    let chips = info::composer(&a).chips();
+    let chips = common::input::chips(&a);
     assert_eq!(chips.len(), 1, "the chip is a chip again");
     assert!(
-        chips[0]
-            .context
-            .as_deref()
-            .is_some_and(|c| c.contains("    panic!(\"no\");")),
+        common::input::chip_text(&a, &chips[0]).is_some_and(|c| c.contains("    panic!(\"no\");")),
         "{chips:?}"
     );
     let _ = fs::remove_dir_all(&root);

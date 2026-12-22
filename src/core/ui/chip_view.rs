@@ -6,7 +6,7 @@ use super::{
 };
 use crate::core::app::chip_keys::tools;
 use crate::core::app::chips::{CLOSE, OPEN, chip_ranges};
-use crate::core::app::{info, overlays};
+use crate::core::app::{info, overlays, query, side_info};
 use crate::text::editor;
 use ratatui::widgets::Padding;
 
@@ -120,7 +120,8 @@ const LABEL_GAP: usize = 2 + CLOSE_BUTTON.len() + 2 + 1;
 /// corner of the chat input, as wide as its longest line up to the text column, as high as its
 /// text up to the top of the transcript. None when the chat has no input or too few rows.
 pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
-    let v = info::composer(app).view()?;
+    let (agent, n) = (query::agent(app), side_info::input_slot(app));
+    let v = agent.chip_window(n)?;
     let rows = super::chat_places(app, chat).rows?;
     let (input, top) = (rows.input, rows.body.y);
     let longest = v
@@ -131,8 +132,8 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
         .min(usize::from(input.right().saturating_sub(4)))
         .max(1) as u16;
     let room = input.y.saturating_sub(top);
-    let h =
-        (v.wrapped_rows(usize::from(inner), usize::from(room)) + 2).min(usize::from(room)) as u16;
+    let h = (agent.chip_window_rows(n, usize::from(inner), usize::from(room)) + 2)
+        .min(usize::from(room)) as u16;
     let w = inner + 4;
     (h >= 3).then(|| Rect {
         x: input.right() - w,
@@ -144,7 +145,8 @@ pub(super) fn chip_view_rect(app: &App, chat: Rect) -> Option<Rect> {
 
 /// The chip window in the area `r` of its layer.
 pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, r: Rect) {
-    let Some(v) = info::composer(app).view().filter(|_| !r.is_empty()) else {
+    let (agent, n) = (query::agent(app), side_info::input_slot(app));
+    let Some(v) = agent.chip_window(n).filter(|_| !r.is_empty()) else {
         return;
     };
     let close = CLOSE_BUTTON;
@@ -168,14 +170,10 @@ pub(crate) fn draw_chip_view(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme
     );
     // The rows of the window come wrapped from the scroll: a frame works in the size of the window,
     // not of its text (BUDGET-1, CLAUDE-50, W2R-1).
-    let lines: Vec<Line> = v
-        .shown(width, height)
-        .map(|(l, dim)| {
-            Line::styled(
-                l.to_string(),
-                Style::new().fg(if dim { t.dim } else { t.fg }),
-            )
-        })
+    let lines: Vec<Line> = agent
+        .chip_window_lines(n, width, height)
+        .into_iter()
+        .map(|(l, dim)| Line::styled(l, Style::new().fg(if dim { t.dim } else { t.fg })))
         .collect();
     f.render_widget(Clear, r);
     f.render_widget(Paragraph::new(lines).block(block), r);
