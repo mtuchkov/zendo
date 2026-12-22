@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use syn::visit::Visit;
 
+use super::edges::Paths;
 use crate::core_update::{cells, of_tests};
 
 /// A source file: its path, its module from `crate` (with no `crate`), and its syntax tree.
@@ -67,6 +68,9 @@ pub struct Index {
     modules: BTreeSet<Vec<String>>,
     uses: BTreeMap<Vec<String>, Vec<Named>>,
     aliases: BTreeMap<Place, Vec<String>>,
+    /// Each path that the type of each alias names: the parts of a tuple, the arguments of a
+    /// generic, so that an alias hides no edge.
+    alias_types: BTreeMap<Place, Vec<Vec<String>>>,
 }
 
 /// The attributes of an item.
@@ -224,6 +228,10 @@ impl Index {
             syn::Item::Use(u) => return vec![u.clone()],
             syn::Item::Type(t) => {
                 let place = (module.to_vec(), t.ident.to_string());
+                let mut paths = Paths::default();
+                paths.visit_type(&t.ty);
+                let types = paths.0.into_iter().map(|(path, _)| path).collect();
+                self.alias_types.insert(place.clone(), types);
                 self.aliases
                     .extend(inner_path(&t.ty).map(|path| (place, path)));
             }
@@ -312,6 +320,42 @@ impl Index {
         this: Option<usize>,
     ) -> Option<usize> {
         self.resolve_seen(module, path, this, &mut BTreeSet::new())
+    }
+
+    /// Each node that `path` names: the node of `resolve`, and where the path goes through a type
+    /// alias, each node that the type of the alias names (a part of a tuple, an argument of a
+    /// generic), also through an alias in it: an alias hides no edge.
+    pub fn resolve_all(
+        &self,
+        module: &[String],
+        path: &[String],
+        this: Option<usize>,
+    ) -> Vec<usize> {
+        let mut seen = BTreeSet::new();
+        let mut found: BTreeSet<usize> = self
+            .resolve_seen(module, path, this, &mut seen)
+            .into_iter()
+            .collect();
+        let mut aliases: Vec<Place> = self.aliases_in(seen);
+        let mut done = BTreeSet::new();
+        while let Some(place) = aliases.pop() {
+            if !done.insert(place.clone()) {
+                continue;
+            }
+            for inner in &self.alias_types[&place] {
+                let mut seen = BTreeSet::new();
+                found.extend(self.resolve_seen(&place.0, inner, None, &mut seen));
+                aliases.extend(self.aliases_in(seen));
+            }
+        }
+        found.into_iter().collect()
+    }
+
+    /// The type aliases among the places `seen` that a lookup went through.
+    fn aliases_in(&self, seen: BTreeSet<Place>) -> Vec<Place> {
+        seen.into_iter()
+            .filter(|place| self.alias_types.contains_key(place))
+            .collect()
     }
 
     fn resolve_seen(
@@ -454,8 +498,13 @@ impl Index {
         {
             return self.free(module);
         }
-        if let Some(path) = self.aliases.get(&(module.to_vec(), name.to_string())) {
+        let place = (module.to_vec(), name.to_string());
+        if let Some(path) = self.aliases.get(&place) {
             return self.resolve_seen(module, path, None, seen);
+        }
+        // An alias of a tuple or of a type of std names no one node: `resolve_all` gives its types.
+        if self.alias_types.contains_key(&place) {
+            return None;
         }
         if let Some((_, full)) = self.uses_of(module).iter().find(|(alias, _)| alias == name) {
             return self.absolute(full.as_deref()?, seen);

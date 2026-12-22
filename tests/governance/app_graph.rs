@@ -824,6 +824,36 @@ fn a_glob_an_alias_and_a_type_below_name_the_declared_type() {
     assert_eq!(edges_of(&graph, EdgeKind::Has), has);
 }
 
+// COMP-2, CORE-1: a type alias hides no edge. A function names the types of a tuple, of a path
+// and of a generic argument the same way written out, through a local alias, and through an alias
+// that a `use` brings from another module.
+#[test]
+fn a_type_alias_names_the_types_that_it_holds() {
+    let held = "(crate::core::b::B, Vec<crate::core::c::C>, Option<crate::core::d::D>)";
+    let written = format!("pub fn f() -> {held} {{ todo!() }}\n");
+    let local = format!("pub type T = {held};\npub fn f() -> T {{ todo!() }}\n");
+    let used = "use crate::core::e::T;\npub fn f() -> T { todo!() }\n";
+    let alias = format!("pub type T = {held};\n");
+    let uses = |a: &str| {
+        let files = [
+            ("core::a", a),
+            ("core::b", "pub struct B;\n"),
+            ("core::c", "pub struct C;\n"),
+            ("core::d", "pub struct D;\n"),
+            ("core::e", alias.as_str()),
+        ];
+        edges_of(&fixture(&files), EdgeKind::Uses)
+    };
+    let want = [
+        "core::a::fn → core::b::B",
+        "core::a::fn → core::c::C",
+        "core::a::fn → core::d::D",
+    ];
+    assert_eq!(uses(&written), want, "written out");
+    assert_eq!(uses(&local), want, "through a local alias");
+    assert_eq!(uses(used), want, "through an alias of another module");
+}
+
 // COMP-2, issue #304: a method under `#[cfg(test)]` in an `impl` of the program is a part of the
 // unit tests, as a function under it is: it names nothing.
 #[test]
