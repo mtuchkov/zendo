@@ -1,6 +1,6 @@
 //! A click on the box of a task checks it, or opens it again, in read mode and in write mode
 //! (TEXT-14).
-use super::{App, Commands, Mode, Pass};
+use super::{App, Commands, Pass};
 use crate::core::app::{files, files_apply, fit, info};
 use crate::core::{docs, editor, ui};
 use crate::text::markdown::{TASK_DONE, TASK_OPEN, task_box, toggle_task};
@@ -8,8 +8,8 @@ use crate::text::select;
 
 /// A click at `dx`, `dy` of the note: true when it hit the box of a task and changed it.
 pub(crate) fn click_task(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) -> bool {
-    let at = app.docs.writer().reader().scroll() + dy;
-    if app.docs.writer().mode() == Mode::Write {
+    let at = app.docs.read_scroll() + dy;
+    if app.docs.writing() {
         return click_task_in_write(app, cmds, at, dx);
     }
     let row = fit::shown(app, Pass::Front)
@@ -54,13 +54,13 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     let first = !spans[..k]
         .iter()
         .any(|s| s.chars.first().map_or(s.end.0, |c| c.0.0) == line);
-    let e = app.docs.writer().editor();
-    let Some(text) = e.lines.get(line).filter(|l| first && task_box(l).is_some()) else {
+    let lines = app.docs.edit_lines();
+    let Some(text) = lines.get(line).filter(|l| first && task_box(l).is_some()) else {
         return false;
     };
     let indent = text.len() - text.trim_start().len();
     let shown = indent.min(8);
-    let on_box = if line == e.row {
+    let on_box = if line == app.docs.edit_cursor().0 {
         (indent + 2..indent + 5).contains(&dx)
     } else {
         (shown..shown + 2).contains(&dx)
@@ -68,7 +68,7 @@ fn click_task_in_write(app: &mut App, cmds: &mut Commands, at: usize, dx: usize)
     if !on_box {
         return false;
     }
-    let text = toggle_task(&app.docs.writer().editor().lines[line]).unwrap_or_default();
+    let text = toggle_task(&app.docs.edit_lines()[line]).unwrap_or_default();
     files_apply::docs_msg(
         app,
         cmds,

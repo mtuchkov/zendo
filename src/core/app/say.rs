@@ -1,7 +1,7 @@
 //! "Here is what I want to say": `ctrl-shift-s` marks a place in the note with an arrow, and the chat asks
 //! the agent to turn the idea of the user into text that connects with the paragraphs around it.
 //! With a selection, the agent writes the selection again.
-use super::{App, Commands, Focus, Mode, Pass, Say, cursor_map};
+use super::{App, Commands, Focus, Pass, Say, cursor_map};
 use crate::core::app::{ComposerMsg, chat, events, files_apply, fit, info, selection, side_info};
 use crate::core::editor::read;
 use crate::core::{agent, docs, editor, ui};
@@ -200,7 +200,7 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
     let Some(path) = super::info::active_doc(app, Pass::Front).cloned() else {
         return info::flash(app, "open a note first");
     };
-    let (mark, range, picked, lines) = if app.docs.writer().mode() == Mode::Write {
+    let (mark, range, picked, lines) = if app.docs.writing() {
         say_in_editor(app)
     } else {
         say_in_read(app)
@@ -256,7 +256,7 @@ pub(crate) fn start_say(app: &mut App, cmds: &mut Commands) {
         },
     ));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         app.focus = Focus::Claude;
     }
 }
@@ -280,7 +280,7 @@ fn say_in_read(app: &App) -> Place {
     let (start, end) = match selection::read_selection(app) {
         Some((a, b)) => (to_src(a), to_src(b)),
         None => {
-            let p = to_src(app.docs.writer().reader().cursor());
+            let p = to_src(app.docs.read_cursor());
             (p, p)
         }
     };
@@ -290,10 +290,13 @@ fn say_in_read(app: &App) -> Place {
 
 /// The same from the editor in write mode.
 fn say_in_editor(app: &App) -> Place {
-    let e = app.docs.writer().editor();
-    match e.selection() {
-        Some((a, b)) => (a, (a.0, b.0), e.selected_text(), e.lines.clone()),
-        None => ((e.row, e.col), (e.row, e.row), None, e.lines.clone()),
+    let lines = app.docs.edit_lines().to_vec();
+    match app.docs.edit_selection() {
+        Some((a, b)) => (a, (a.0, b.0), app.docs.edit_selected_text(), lines),
+        None => {
+            let (row, col) = app.docs.edit_cursor();
+            ((row, col), (row, row), None, lines)
+        }
     }
 }
 

@@ -64,7 +64,7 @@ pub(super) fn write_undo(app: &mut App, cmds: &mut Commands) -> Option<bool> {
 
 pub(crate) fn after_write(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     match step {
-        AfterWrite::Undo if app.docs.writer().editor().external_next() => files_apply::docs_msg(
+        AfterWrite::Undo if app.docs.undoes_external() => files_apply::docs_msg(
             app,
             cmds,
             docs::Msg::Editor(editor::Msg::AsksExternal(true)),
@@ -109,7 +109,7 @@ pub(super) fn click_external_question(app: &mut App, cmds: &mut Commands, p: &Po
 /// Write mode on a document: its stored loglet goes on. A change of the file since the last
 /// save is one external operation (UNDO-4, UNDO-6, UNDO-15).
 pub(crate) fn resume_log(app: &mut App, cmds: &mut Commands) {
-    let Some(path) = app.docs.writer().path().cloned() else {
+    let Some(path) = app.docs.edit_path().cloned() else {
         return;
     };
     let rel = info::rel(app, &path);
@@ -126,7 +126,7 @@ pub(crate) fn keep_log(app: &mut App, cmds: &mut Commands, path: &Path) {
 /// writer, and the step must see it (UNDO-12).
 fn when_written(app: &mut App, cmds: &mut Commands, step: AfterWrite) {
     let then = |path| docs::Msg::Writes(writes::Msg::Then { path, step });
-    let waits = app.docs.writer().path().cloned().is_some_and(|path| {
+    let waits = app.docs.edit_path().cloned().is_some_and(|path| {
         super::docs_calls::docs_update(app, cmds, then(path))
             .iter()
             .any(|o| matches!(o, docs::Out::Writes(writes::Out::Waits)))

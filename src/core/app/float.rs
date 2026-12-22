@@ -1,7 +1,7 @@
 //! The new note in a float (FLOAT-1 to FLOAT-15): a second editor in write mode, with a draft and
 //! a view of its own, that the writer makes active while the float is open, so every key of write
 //! mode works as in the note pane (ACTIVE-2). The screen behind keeps its own state.
-use super::{App, Commands, KeyEvent, Mode};
+use super::{App, Commands, KeyEvent};
 use crate::core::app::{
     count, date_keys, files, files_apply, files_open, find, input, selection, steps, work, write,
 };
@@ -12,10 +12,10 @@ use crate::keys::Pane;
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
 /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
 pub fn open_float(app: &mut App, cmds: &mut Commands) {
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         return;
     }
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         files::save(app, cmds);
     }
     // The new note is the latest wish of the user: a step file that waits opens no more (A5R-30).
@@ -38,11 +38,11 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
         return files_open::place_when_open(app, cmds);
     }
     files::save(app, cmds);
-    let made = app.docs.writer().path().cloned();
+    let made = app.docs.edit_path().cloned();
     if let Some(p) = &made {
         work::title_on_close(app, cmds, p.clone());
     }
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         return;
     }
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::CloseFloat));
@@ -56,7 +56,7 @@ pub fn close_float(app: &mut App, cmds: &mut Commands) {
 
 /// The float is open with the notes off: it shows their error and keeps no text (PROFILE-16).
 pub(crate) fn notes_off(app: &App) -> bool {
-    app.docs.writer().float().is_some_and(|f| f.error.is_some())
+    app.docs.float_failed()
 }
 
 /// A key in the float: the keys of write mode; the keys that open a pane or move the focus do

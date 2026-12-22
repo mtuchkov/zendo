@@ -1,7 +1,7 @@
 //! The attention component in the app (docs/zendo/attention.md): the root tells it whether the
 //! user sees a slot (COMP-3, COMP-7); its group, the sound, makes its call a chime in the music or
 //! the bell (COMP-8).
-use super::{App, Commands, Mode, SESSIONS};
+use super::{App, Commands, SESSIONS};
 use crate::core::app::side_info::{id_of_key, key_of_id};
 use crate::core::app::sound::sound_msg;
 use crate::core::app::{events, files, side_info, terminal};
@@ -163,7 +163,7 @@ pub(crate) fn on_focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     for msg in SoundMsg::focus(focused) {
         sound_msg(app, cmds, msg);
     }
-    if focused && app.docs.writer().mode() == Mode::Write {
+    if focused && app.docs.writing() {
         files::reload(app, cmds);
     }
 }

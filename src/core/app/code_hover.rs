@@ -45,7 +45,7 @@ fn here(app: &App) -> Here {
     };
     Here {
         spot,
-        scroll: app.docs.writer().reader().scroll(),
+        scroll: app.docs.read_scroll(),
         width: fit::text_width(app),
     }
 }
@@ -121,7 +121,7 @@ fn pointed(app: &App, p: &Pointed) -> Option<(Name, usize)> {
         return None;
     };
     let (x, y) = (usize::from(at.x), usize::from(at.y));
-    let row = app.docs.writer().reader().scroll() + y;
+    let row = app.docs.read_scroll() + y;
     let (line, column, text) = if writes_code(app) {
         write_place(app, x, y).map(|(line, column)| {
             (
@@ -177,7 +177,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
 /// The name under the read cursor, and the line and the char of the cursor.
 fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     let (_, text, line, column) = reader_at(app)?;
-    let (row, i) = app.docs.writer().reader().cursor();
+    let (row, i) = app.docs.read_cursor();
     let shown = fit::shown(app, Pass::Front);
     let x: usize = shown
         .text
@@ -191,17 +191,17 @@ fn read_cursor(app: &App) -> Option<(Name, (usize, usize))> {
 
 /// The name under the cursor of write mode, and the line and the char of the cursor.
 fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
-    let e = app.docs.writer().editor();
+    let (row, col) = app.docs.edit_cursor();
     let plan = fit::written(app, Pass::Front);
-    let span = &plan.shown.spans[cursor_span(&plan.shown.spans, (e.row, e.col))?];
+    let span = &plan.shown.spans[cursor_span(&plan.shown.spans, (row, col))?];
     name_of(
-        e.lines.get(e.row)?,
-        e.row,
-        e.col,
+        app.docs.edit_lines().get(row)?,
+        row,
+        col,
         span.row,
-        span.x_of((e.row, e.col)) as u16,
+        span.x_of((row, col)) as u16,
     )
-    .map(|name| (name, (e.row, e.col)))
+    .map(|name| (name, (row, col)))
 }
 
 /// Ask the hover of `name` at the char `column` of the line `line`; the code group asks while the

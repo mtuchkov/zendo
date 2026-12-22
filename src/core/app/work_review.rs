@@ -1,6 +1,6 @@
 //! The review on request in the app: the parent saves the file, starts the agent and sends the
 //! prompt of the reviews component (COMP-3, COMP-7).
-use super::{App, Cmd, Mode, RECAP_PREFIX, RecapJob};
+use super::{App, Cmd, RECAP_PREFIX, RecapJob};
 use crate::core::app::{Commands, events, files, info};
 use crate::core::reviews::{Msg as ReviewMsg, REVIEW_PROMPT};
 pub use crate::core::reviews::{REVIEW_CHORD, REVIEW_LINES, Review, Reviews, parse_review};
@@ -33,7 +33,7 @@ pub(crate) fn review_now(app: &mut App, cmds: &mut Commands) {
             ),
         );
     }
-    if app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty {
+    if app.docs.writing() && app.docs.edit_dirty() {
         files::save(app, cmds);
     }
     let rel = info::rel(app, &path);
@@ -78,7 +78,7 @@ pub fn drop_old_review(app: &mut App, cmds: &mut Commands) {
 
 /// The first press of the review key: say that a second one asks.
 pub(crate) fn review_hint(app: &mut App) {
-    let pane = if app.docs.writer().mode() == app::Mode::Write {
+    let pane = if app.docs.writing() {
         Pane::Write
     } else {
         Pane::Read

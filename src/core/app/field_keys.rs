@@ -1,6 +1,6 @@
 //! The keys of every one-line text field: find, search, the tree filter, a file name. The field
 //! does the text; the app does the clipboard (TEXT-1, TEXT-2, TEXT-3).
-use super::{App, Cmd, Commands, KeyEvent, Mode, Overlay, PasteInto, PathBuf, held};
+use super::{App, Cmd, Commands, KeyEvent, Overlay, PasteInto, PathBuf, held};
 use crate::core::app::{chat, count, docs_calls, files_apply, find, info, input, pointer, undo};
 use crate::core::docs::{FieldAt, FieldMsg};
 use crate::core::{docs, editor};
@@ -106,8 +106,7 @@ pub(crate) fn clipboard(
         (PasteInto::Chat, None, Some(text)) => chat::pasted_into_chat(app, cmds, &text, files),
         (PasteInto::Chat, None, None) => {}
         // After write mode ended, a paste has no text to go into (DOC-1).
-        (PasteInto::Editor, _, Some(_))
-            if app.docs.writer().mode() != Mode::Write && app.docs.writer().float().is_none() => {}
+        (PasteInto::Editor, _, Some(_)) if !app.docs.writing() && !app.docs.float_open() => {}
         (PasteInto::Editor, _, Some(text)) => {
             files_apply::docs_msg(
                 app,

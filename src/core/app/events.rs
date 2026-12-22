@@ -117,7 +117,7 @@ fn heard(app: &mut App, cmds: &mut Commands, heard: Heard) {
 /// ends what the agent said into it, and the thread ends its turn.
 fn turn_end(app: &mut App, cmds: &mut Commands, key: String, stop: String) {
     forks::forks_after_turn(app, cmds, &key);
-    if app.docs.writer().say().is_some_and(|s| s.key == key) {
+    if app.docs.say_key() == Some(key.as_str()) {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
     }
     let end = TMsg::TurnEnd {

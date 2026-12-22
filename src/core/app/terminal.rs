@@ -58,12 +58,12 @@ pub(crate) fn open_terminal(app: &mut App, cmds: &mut Commands, i: usize) {
         );
         return;
     }
-    if app.docs.writer().mode() != Mode::Write {
+    if !app.docs.writing() {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
     }
     // The chat takes the screen: the theme picker closes, its theme stays (PANES-15); behind
     // a float the screen stays as it is.
-    if app.docs.writer().float().is_none() {
+    if !app.docs.float_open() {
         modes::look_msg(app, cmds, look::Msg::close());
     }
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));

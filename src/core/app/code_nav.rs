@@ -44,7 +44,7 @@ pub fn applies(app: &App) -> bool {
 /// The document of the note pane is a file whose server runs: Ready or Reading (LSP-3, LSP-4).
 fn served(app: &App) -> bool {
     let files = app.docs.library_view();
-    let plain = app.docs.writer().float().is_none()
+    let plain = !app.docs.float_open()
         && files.opening.is_none()
         && large::lines(app).is_none()
         && !write_large::writes(app);
@@ -53,7 +53,7 @@ fn served(app: &App) -> bool {
 
 /// Write mode in a file whose server runs: a ctrl-click there opens a definition (NAV-1).
 pub(crate) fn writes_code(app: &App) -> bool {
-    app.docs.writer().mode() == Mode::Write && served(app)
+    app.docs.writing() && served(app)
 }
 
 /// The document of the note pane and the version of its text, for the view of navigation (NAV-28).
@@ -61,7 +61,7 @@ fn text(app: &App) -> Option<(&Path, u64)> {
     app.docs
         .library_view()
         .current
-        .map(|doc| (doc.as_path(), app.docs.writer().editor().version()))
+        .map(|doc| (doc.as_path(), app.docs.edit_version()))
 }
 
 /// The kind of the request that waits for its answer (NAV-7).
@@ -114,11 +114,12 @@ fn name_at(app: &App, line: usize, column: usize) -> String {
 
 /// The name at the char `column` of the line `line`, and its chars in the line.
 fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, usize))> {
-    let text = match app.docs.writer().mode() {
-        Mode::Write => app.docs.writer().editor().lines.get(line).cloned(),
-        _ => reader_at(app)
+    let text = if app.docs.writing() {
+        app.docs.edit_lines().get(line).cloned()
+    } else {
+        reader_at(app)
             .filter(|(_, _, l, _)| *l == line)
-            .map(|(_, text, _, _)| text),
+            .map(|(_, text, _, _)| text)
     }?;
     let (from, to) = hover::word_at(&text, column)?;
     Some((
@@ -136,10 +137,9 @@ pub(crate) fn cancel(app: &mut App, cmds: &mut Commands) -> bool {
 /// Where the user is and what takes the keys now (NAV-7).
 pub(crate) fn spot(app: &App) -> Spot {
     let (session, doc) = link_open::here(app);
-    let writer = app.docs.writer();
-    let writes = writer.mode() == Mode::Write;
-    let version = writes.then(|| writer.editor().version());
-    let (float, find) = (writer.float().is_some(), app.overlays.has(Overlay::Find));
+    let writes = app.docs.writing();
+    let version = writes.then(|| app.docs.edit_version());
+    let (float, find) = (app.docs.float_open(), app.overlays.has(Overlay::Find));
     Spot {
         session,
         doc,
@@ -163,7 +163,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
         .library_view()
         .current
         .filter(|_| app.docs.library_view().opening.is_none())
-        .map(|p| (p.clone(), app.docs.writer().editor().version()));
+        .map(|p| (p.clone(), app.docs.edit_version()));
     code_msg(app, cmds, Msg::text(text));
 }
 
@@ -172,7 +172,7 @@ pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
 /// mode ends first, as for a link (TABS-11).
 pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
     code_msg(app, cmds, Msg::unland());
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         files::finish_write(app, cmds);
     }
     let (line, column) = (place.line, place.column);
@@ -229,10 +229,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
         CodeAct::Symbols => return search::open_query(app, cmds),
     };
     let at = if pane == Pane::Write {
-        Some((
-            app.docs.writer().editor().row,
-            app.docs.writer().editor().col,
-        ))
+        Some(app.docs.edit_cursor())
     } else {
         reader_at(app).map(|(_, _, line, col)| (line, col))
     };
@@ -280,7 +277,7 @@ pub(crate) fn click_read(app: &mut App, cmds: &mut Commands, x: u16, y: u16) -> 
     }
     let row = fit::shown(app, Pass::Front)
         .text
-        .get(app.docs.writer().reader().scroll() + usize::from(y))
+        .get(app.docs.read_scroll() + usize::from(y))
         .cloned()
         .unwrap_or_default();
     let on = select::char_at(&row, usize::from(x))
@@ -312,14 +309,8 @@ pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) ->
         }),
     );
     let (text, path) = (
-        app.docs
-            .writer()
-            .editor()
-            .lines
-            .get(line)
-            .cloned()
-            .unwrap_or_default(),
-        app.docs.writer().path().cloned(),
+        app.docs.edit_lines().get(line).cloned().unwrap_or_default(),
+        app.docs.edit_path().cloned(),
     );
     ask_link(
         app,
@@ -334,7 +325,7 @@ pub(crate) fn click_write(app: &mut App, cmds: &mut Commands, x: u16, y: u16) ->
 /// text of write mode, as the rows of write mode show them.
 fn write_place(app: &App, x: usize, y: usize) -> Option<(usize, usize)> {
     let plan = fit::written(app, Pass::Front);
-    let row = app.docs.writer().reader().scroll() + y;
+    let row = app.docs.read_scroll() + y;
     plan.shown
         .spans
         .iter()

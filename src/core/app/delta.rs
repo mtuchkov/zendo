@@ -26,9 +26,7 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, act: Option<DeltaAct>) {
         Some(DeltaAct::Base) => switch_base(app, cmds),
         Some(DeltaAct::Ask) => app_work::ask_about_delta(app, cmds),
         Some(DeltaAct::Recap) => recap::recap_now(app, cmds),
-        Some(DeltaAct::Write) if app.docs.writer().mode() == Mode::Read => {
-            files::start_write(app, cmds, false)
-        }
+        Some(DeltaAct::Write) if !app.docs.writing() => files::start_write(app, cmds, false),
         Some(DeltaAct::Down) => scroll(app, cmds, false, 1),
         Some(DeltaAct::Up) => scroll(app, cmds, true, 1),
         Some(DeltaAct::PageDown) => scroll(app, cmds, false, page),

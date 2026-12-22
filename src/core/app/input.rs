@@ -1,6 +1,6 @@
 //! Key input: the dispatch to the pane in focus.
 use super::{
-    App, Commands, Focus, KeyEvent, KeyModifiers, Mode, Overlay, Pass, PointerMsg, TabMsg, overlays,
+    App, Commands, Focus, KeyEvent, KeyModifiers, Overlay, Pass, PointerMsg, TabMsg, overlays,
 };
 use crate::core::app::chip_keys::tools;
 use crate::core::app::{
@@ -69,7 +69,7 @@ pub fn open_help(app: &mut App, pane: keys::Pane) {
 pub fn key_pane(app: &App) -> keys::Pane {
     use crate::keys::Pane;
     // The float is an editor in write mode over the panes (ACTIVE-2).
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         Pane::Write
     } else if app.agent.view().shown()
         && app.focus == Focus::Claude
@@ -85,7 +85,7 @@ pub fn key_pane(app: &App) -> keys::Pane {
         Pane::Delta
     } else if app.state.tree && app.focus == Focus::Tree {
         Pane::Tree
-    } else if app.docs.writer().mode() == Mode::Write || write_large::writes(app) {
+    } else if app.docs.writing() || write_large::writes(app) {
         Pane::Write
     } else {
         Pane::Read
@@ -269,7 +269,7 @@ fn slash_types(app: &App, k: &KeyEvent) -> bool {
     let slash = keys::typed(k) == Some('/') && !k.modifiers.contains(KeyModifiers::ALT);
     let field = app.docs.library_view().prompt.is_some()
         || app.docs.library_view().confirm
-        || app.docs.writer().float().is_some()
+        || app.docs.float_open()
         || app.agent.hold().is_some();
     let pane = key_pane(app);
     let typing = matches!(pane, Pane::Write | Pane::Chat)

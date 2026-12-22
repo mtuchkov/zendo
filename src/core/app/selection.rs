@@ -161,8 +161,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     let rel = |a: &App, p: Option<&PathBuf>| p.map(|p| info::rel(a, p)).unwrap_or_default();
     let ctx = match s.region {
         Region::Note if super::info::reads(app, Pass::Front) => {
-            let row =
-                |y: u16| app.docs.writer().reader().scroll() + y.saturating_sub(s.rect.y) as usize;
+            let row = |y: u16| app.docs.read_scroll() + y.saturating_sub(s.rect.y) as usize;
             read_context(
                 app,
                 &text,
@@ -172,12 +171,12 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
         }
         Region::Note => format!(
             "Selected text from {}:\n{quoted}",
-            rel(app, app.docs.writer().path())
+            rel(app, app.docs.edit_path())
         ),
         Region::Delta => format!("Selected text from the delta:\n{quoted}"),
         Region::Hover => format!(
             "Selected text from the hover of a name in {}:\n{quoted}",
-            rel(app, app.docs.writer().path())
+            rel(app, app.docs.edit_path())
         ),
         Region::Panel if app.agent.pane_slot().is_some() => {
             format!("Text from the terminal:\n{quoted}")
@@ -186,7 +185,7 @@ fn mouse_to_chat(app: &mut App, cmds: &mut Commands, text: String, s: Selection)
     };
     let label = chat::add_text_chip(app, cmds, chips::text_label(&text), ctx);
     chat::open_panel(app, cmds);
-    if app.agent.view().shown() && app.docs.writer().float().is_none() {
+    if app.agent.view().shown() && !app.docs.float_open() {
         app.focus = Focus::Claude;
         events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Focus(false)));
     }
@@ -245,7 +244,7 @@ pub fn add_to_chat(app: &mut App, cmds: &mut Commands) {
 pub fn copy_selection(app: &mut App, cmds: &mut Commands) {
     // A selection in a rendered comment, or its line under the cursor, copies its source, with its
     // marks (FILES-123).
-    let cursor = app.docs.writer().reader().cursor();
+    let cursor = app.docs.read_cursor();
     let (a, b) = read_selection(app).unwrap_or((cursor, cursor));
     let source = comments::source_of(app, a, b);
     let text = source.unwrap_or_else(|| selection_text(app));

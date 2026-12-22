@@ -4,7 +4,7 @@
 //! windows for the lines of the new view, which it reads off the loop: a key never waits for the
 //! disk. The actions that need the whole text are refused with a line that says why; write mode
 //! edits over the windows (`write_large`, DOC-32).
-use crate::core::app::{App, Commands, Mode, Pass, files_apply, files_open, info, library, work};
+use crate::core::app::{App, Commands, Pass, files_apply, files_open, info, library, work};
 use crate::core::large;
 use crate::core::shared::large_doc::Move;
 use crate::core::{docs, ui};
@@ -24,9 +24,7 @@ pub(crate) fn height(app: &App) -> usize {
 
 /// The read view of a large document takes the keys of the note pane.
 fn shows(app: &App) -> bool {
-    app.docs.large_shows()
-        && app.docs.writer().mode() != Mode::Write
-        && app.docs.library_view().peek.is_none()
+    app.docs.large_shows() && !app.docs.writing() && app.docs.library_view().peek.is_none()
 }
 
 /// A key of read mode on a large document: true when it is done. The moves go to the view; an

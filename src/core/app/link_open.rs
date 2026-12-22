@@ -160,7 +160,7 @@ pub(super) fn reader_at(app: &App) -> Option<(PathBuf, String, usize, usize)> {
         &shown.rows,
         (&shown.code, &shown.note),
         &src[..],
-        app.docs.writer().reader().cursor(),
+        app.docs.read_cursor(),
     );
     Some((
         note.path.to_path_buf(),
@@ -203,15 +203,15 @@ pub(crate) fn clicked(
 /// `ctrl-enter` in write mode: the link under the editor cursor (LINK-8).
 pub(crate) fn open_link_at_editor(app: &mut App, cmds: &mut Commands) {
     // The float of a new note keeps its text: no link opens from it (LINK-13).
-    if app.docs.writer().float().is_some() {
+    if app.docs.float_open() {
         return info::flash(app, "links open from the note pane, not from the float");
     }
     // A heading or a line of this document is in the text as it is now: the file has it before
     // the runtime looks for the target (JUMP-3).
     files::save(app, cmds);
-    let editor = app.docs.writer().editor();
-    let text = editor.lines.get(editor.row).cloned().unwrap_or_default();
-    let (row, col, doc) = (editor.row, editor.col, app.docs.writer().path().cloned());
+    let (row, col) = app.docs.edit_cursor();
+    let text = app.docs.edit_lines().get(row).cloned().unwrap_or_default();
+    let doc = app.docs.edit_path().cloned();
     ask_link(
         app,
         cmds,

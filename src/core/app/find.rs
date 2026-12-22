@@ -40,7 +40,7 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
     // The recent files can be gone: the look tells, and the list follows its answer.
     files::look_now(app, cmds);
     let seed = selection::find_seed(app);
-    if app.docs.writer().mode() == Mode::Write {
+    if app.docs.writing() {
         files::save(app, cmds);
     }
     events::agent_msg(app, cmds, agent::Msg::Hold(hold::Msg::Leave));
@@ -184,7 +184,7 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
     note_tabs::sync_active_tab(app, cmds);
     let shows = !app.look.open()
-        && app.docs.writer().float().is_none()
+        && !app.docs.float_open()
         && app.focus != Focus::Tree
         && app.agent.full_screen().is_none();
     let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else {

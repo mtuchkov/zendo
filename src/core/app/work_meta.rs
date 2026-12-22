@@ -38,7 +38,7 @@ pub(crate) fn ask_for_meta(app: &mut App, cmds: &mut Commands) {
         .library_view()
         .current
         .cloned()
-        .or_else(|| app.docs.writer().path().cloned())
+        .or_else(|| app.docs.edit_path().cloned())
     else {
         return;
     };
