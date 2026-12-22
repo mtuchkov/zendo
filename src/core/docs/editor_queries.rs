@@ -34,9 +34,7 @@ impl Docs {
         self.writer.asks_external()
     }
 
-    /// When the user opened the float that is open (FLOAT-7, FLOAT-19). A time is a fact by step 4
-    /// of the component skill; the graph of the app lists no `DateTime` among its facts
-    /// (`tests/governance/app_graph/facts.rs`), so it counts this relay as a read of the writer.
+    /// When the user opened the float that is open (FLOAT-7, FLOAT-19).
     pub fn float_opened(&self) -> Option<DateTime<Local>> {
         self.writer.float_opened()
     }

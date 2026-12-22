@@ -8,9 +8,9 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | Key | Count |
 | --- | ---: |
 | `graph_cross_edges` | 1050 |
-| `graph_core_cross_edges` | 713 |
+| `graph_core_cross_edges` | 711 |
 | `graph_split_structs` | 61 |
-| `graph_foreign_reads` | 562 |
+| `graph_foreign_reads` | 560 |
 | `graph_core_to_io` | 0 |
 | `tea_components_without_shape` | 19 |
 | `tea_edges_past_the_parent` | 340 |
@@ -2217,7 +2217,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::agent::Agent → core::board_link::BoardWatch` (uses)
 - `core::agent::Agent → core::hold::fn` (uses)
 - `core::agent::Agent → core::images::fn` (uses)
-- `core::agent::Agent → core::link::AgentLink` (reads)
 - `core::agent::Agent → core::side_chats::names::fn` (uses)
 - `core::agent::Agent → core::side_chats::fn` (uses)
 - `core::agent::Agent → core::terms_io::fn` (uses)
@@ -2780,7 +2779,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::Docs → core::conflicts::view::View` (uses)
 - `core::docs::Docs → core::editor::read::fn` (uses)
 - `core::docs::Docs → core::editor::step::fn` (uses)
-- `core::docs::Docs → core::editor::writer::Writer` (reads)
 - `core::docs::Docs → core::find::view::View` (uses)
 - `core::docs::Docs → core::library::msg::News` (uses)
 - `core::docs::Docs → core::library::view::View` (uses)
@@ -2995,7 +2993,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads)
 - `board::tools_posts::fn → core::shared::board::state_posts::Lease` (reads)
 - `board::watch::Watch → core::shared::board::state::State` (reads)
-- `core::agent::Agent → core::link::AgentLink` (reads)
 - `core::app::after::fn → core::agent::Agent` (reads)
 - `core::app::after::fn → core::docs::Docs` (reads)
 - `core::app::after::fn → core::editor::writer::pass::Seen` (reads)
@@ -3289,7 +3286,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core::docs::cmd::Cmd → core::library::msg::Cmd` (reads)
 - `core::docs::loads::fn → core::library::Library` (reads)
 - `core::docs::loads::fn → core::writes::Writes` (reads)
-- `core::docs::Docs → core::editor::writer::Writer` (reads)
 - `core::docs::Docs → core::library::Library` (reads)
 - `core::docs::Docs → core::logs::Kept` (reads)
 - `core::docs::Docs → core::tabs::sessions::Sessions` (reads)

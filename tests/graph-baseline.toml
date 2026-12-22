@@ -27,18 +27,18 @@ graph_cross_edges = 1050
 # callback and no type parameter, and gives a fact, and each other method of the model with the same
 # name is a query too, also a default method of a trait and a method of a blanket impl; a model that
 # implements `Deref` has no query. A fact is a flag, a number, a char, a text, a path, an instant, a
-# system time, a duration or a date, an option, a result, a tuple, a slice, a `Vec`, a set or a map
-# of facts, or a type of the child or of `shared` by value that holds no borrow, no trait and no
-# function, and reaches no model, no type that the model holds but an enum with no field, and no
-# type of another component through its fields. A read of a public field of the child counts, and so
-# does a method that gives a reference to a type of the child, a copy of a type that the model
-# holds, a type of another component, or a trait. A read by the parent on the value of a call of a
-# view or a query of the child or on a part of it, also through a name bound to it, is a delegation
-# where that value is a fact as above; a read of a borrow, of a copy of a type that a model of the
-# child holds, of a plain value that another method gives, or by any other component counts (#254).
-# A known limit: the graph does not expand macros (#251), so a type that a macro declares with the
-# name of a fact of std passes as that fact.
-graph_core_cross_edges = 713
+# system time, a duration, a date or a time of chrono in a time zone, an option, a result, a tuple,
+# a slice, a `Vec`, a set or a map of facts, or a type of the child or of `shared` by value that
+# holds no borrow, no trait and no function, and reaches no model, no type that the model holds but
+# an enum with no field, and no type of another component through its fields. A read of a public
+# field of the child counts, and so does a method that gives a reference to a type of the child, a
+# copy of a type that the model holds, a type of another component, or a trait. A read by the parent
+# on the value of a call of a view or a query of the child or on a part of it, also through a name
+# bound to it, is a delegation where that value is a fact as above; a read of a borrow, of a copy of
+# a type that a model of the child holds, of a plain value that another method gives, or by any
+# other component counts (#254). A known limit: the graph does not expand macros (#251), so a type
+# that a macro declares with the name of a fact of std passes as that fact.
+graph_core_cross_edges = 711
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -62,7 +62,7 @@ graph_split_structs = 61
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 562
+graph_foreign_reads = 560
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,

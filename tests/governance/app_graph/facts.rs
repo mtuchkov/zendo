@@ -1,7 +1,8 @@
 //! What a fact is: the types that a query takes and gives (pattern 4 of
-//! docs/guides/elm-refactoring.md, `queries.rs`). A fact is a value of std, or a value of a type of
-//! the child or of `shared` that holds no borrow, no trait and no function, and reaches no model,
-//! no type that the model holds but an enum with no field, and no type of another component.
+//! docs/guides/elm-refactoring.md, `queries.rs`). A fact is a value of std or a time of `chrono`
+//! in a time zone, or a value of a type of the child or of `shared` that holds no borrow, no trait
+//! and no function, and reaches no model, no type that the model holds but an enum with no field,
+//! and no type of another component.
 
 use std::collections::BTreeSet;
 
@@ -16,6 +17,11 @@ const FACTS: &str = "bool char str String u8 u16 u32 u64 u128 usize i8 i16 i32 i
 
 /// The types of std that a query may give when each type that they carry is a fact.
 const HOLDERS: &str = "Option Result Vec BTreeSet BTreeMap HashSet HashMap";
+
+/// A time of `chrono` in a time zone is a fact, as an instant is (step 4 of the skill of a
+/// component: "a time, a date"): `DateTime` carries one of these zones.
+const ZONED: &str = "DateTime";
+const ZONES: &str = "Local Utc FixedOffset";
 
 /// True if `name` is a word of `list`.
 fn listed(list: &str, name: &str) -> bool {
@@ -83,8 +89,30 @@ impl Facts<'_> {
         match self.index.resolve(self.module, &names, Some(self.model)) {
             Some(node) => !behind && facts && self.value(node),
             None if listed(FACTS, &name) => std && carried.is_empty(),
+            None if listed(ZONED, &name) => std && self.zoned(&carried),
             None => std && listed(HOLDERS, &name) && facts,
         }
+    }
+
+    /// True if `carried` is one time zone of `chrono`, the argument of a `DateTime`, and no type
+    /// of the program.
+    fn zoned(&self, carried: &[&syn::GenericArgument]) -> bool {
+        let [syn::GenericArgument::Type(syn::Type::Path(zone))] = carried else {
+            return false;
+        };
+        let names: Vec<String> = zone
+            .path
+            .segments
+            .iter()
+            .map(|s| s.ident.to_string())
+            .collect();
+        let last = names.last().map_or("", String::as_str);
+        listed(ZONES, last)
+            && zone.qself.is_none()
+            && self
+                .index
+                .resolve(self.module, &names, Some(self.model))
+                .is_none()
     }
 
     /// True if `node` and each type that it holds belong to the component of the model or to
