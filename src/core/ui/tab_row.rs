@@ -5,7 +5,7 @@ use super::{
 };
 use crate::core::app::note_tabs::colors;
 use crate::core::app::{lsp as app_lsp, note_tabs};
-use crate::core::lsp as core_lsp;
+use crate::core::shared::lsp::shows::Shows;
 use crate::core::tabs::whose::Whose;
 use crate::core::transcript::lay::after;
 use std::time::Instant;
@@ -170,9 +170,9 @@ fn draw_server(f: &mut Frame, app: &App, now: Instant, t: &Theme, area: Rect) ->
 /// The text of the language server on a tab row `width` columns wide: it takes at most half of
 /// the row, so the active tab keeps its room: the whole text while it fits there, else the short
 /// one, else none (NAV-4, LSP-16, TABS-12).
-pub(crate) fn server_text(shows: &core_lsp::Shows, now: Instant, width: u16) -> Option<String> {
+pub(crate) fn server_text(shows: &Shows, now: Instant, width: u16) -> Option<String> {
     let (whole, short) = match shows {
-        core_lsp::Shows::Reading { since, .. } => {
+        Shows::Reading { since, .. } => {
             let spin = after::spin(now.saturating_duration_since(*since));
             (
                 format!("{spin} {}", shows.text(now)),
@@ -181,7 +181,7 @@ pub(crate) fn server_text(shows: &core_lsp::Shows, now: Instant, width: u16) -> 
                     .to_string(),
             )
         }
-        core_lsp::Shows::Waits { .. } => (shows.text(now), shows.short(now)),
+        Shows::Waits { .. } => (shows.text(now), shows.short(now)),
     };
     [whole, short]
         .into_iter()

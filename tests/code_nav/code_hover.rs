@@ -12,6 +12,7 @@ use zendo::core::app;
 use zendo::core::app::code_nav::hover;
 use zendo::core::app::query;
 use zendo::core::app::{Cmd, Focus, Mode, Msg, wake};
+use zendo::core::codenav;
 use zendo::core::lsp::{LspCmd, News, Run, State};
 use zendo::core::shared::lsp::client::{self, Answer, Event};
 use zendo::runtime::Driver as App;
@@ -108,14 +109,14 @@ fn asked(a: &mut App, at: Instant) -> Option<(Run, u64)> {
     a.commands_of(Msg::Tick, at)
         .into_iter()
         .find_map(|cmd| match cmd {
-            Cmd::Lsp(LspCmd::Send(
+            Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(
                 run,
                 client::Cmd::Ask {
                     ticket,
                     kind: client::Kind::Hover,
                     ..
                 },
-            )) => Some((run, ticket)),
+            ))) => Some((run, ticket)),
             _ => None,
         })
 }
@@ -179,7 +180,7 @@ async fn a_short_pause_shows_nothing() {
     let pause = a.now().instant + Duration::from_millis(500);
     let (run, ticket) = asked(&mut a, pause).expect("half a second asks the hover");
     point_at(&mut a, (x, empty + 1));
-    a.send(Msg::Lsp(News::Event(
+    a.send(Msg::code(News::Event(
         run,
         Event::Answer {
             ticket,
@@ -194,7 +195,7 @@ async fn a_short_pause_shows_nothing() {
     point_at(&mut a, (x, y));
     let pause = a.now().instant + Duration::from_millis(500);
     let (run, ticket) = asked(&mut a, pause).expect("half a second asks the hover");
-    a.send(Msg::Lsp(News::Event(
+    a.send(Msg::code(News::Event(
         run,
         Event::Answer {
             ticket,
@@ -468,18 +469,18 @@ async fn a_key_closes_the_hover_and_ends_the_request_that_waits() {
         .commands_of(shift_k, now)
         .into_iter()
         .find_map(|cmd| match cmd {
-            Cmd::Lsp(LspCmd::Send(
+            Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(
                 run,
                 client::Cmd::Ask {
                     ticket,
                     kind: client::Kind::Hover,
                     ..
                 },
-            )) => Some((run, ticket)),
+            ))) => Some((run, ticket)),
             _ => None,
         });
     let (run, ticket) = of_cursor.expect("`K` asks the hover of the cursor");
-    a.send(Msg::Lsp(News::Event(
+    a.send(Msg::code(News::Event(
         run,
         Event::Answer {
             ticket,
@@ -500,7 +501,7 @@ async fn a_key_closes_the_hover_and_ends_the_request_that_waits() {
         Msg::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE)),
         now,
     );
-    let cancels = cmds.iter().any(|cmd| matches!(cmd, Cmd::Lsp(LspCmd::Send(_, client::Cmd::Cancel { ticket })) if *ticket == waits));
+    let cancels = cmds.iter().any(|cmd| matches!(cmd, Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(_, client::Cmd::Cancel { ticket }))) if *ticket == waits));
     assert!(hover::shown(&a).is_none(), "the key closes the hover");
     assert!(
         cancels,

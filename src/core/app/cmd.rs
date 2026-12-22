@@ -1,14 +1,13 @@
 //! What the core asks the runtime to do (chapter 3 of the zendo book): each effect on the outer
 //! world is a command, a value that `update` returns (COMMAND-1, COMMAND-3, COMMAND-4).
 use super::{App, Commands, FileOp, PathBuf, StepOutput, Task, Ticket, version};
-use crate::core::lsp::LspCmd;
 use crate::core::shared::agent_env::Sources;
 use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
-    agent as core_agent, base_pick, codex_trust, copies, docs, leaving, link_open, look, pointer,
-    rekey, sound, syntax_ask, tips,
+    agent as core_agent, base_pick, codenav, codex_trust, copies, docs, leaving, link_open, look,
+    pointer, rekey, sound, syntax_ask, tips,
 };
 use crate::text::decor::Highlight;
 
@@ -94,8 +93,9 @@ pub enum Cmd {
         layers: Sources,
         setting: Setting,
     },
-    /// A look for the languages of a checkout, or a command for a language server (ADR 0037).
-    Lsp(LspCmd),
+    /// A command of the code group: a look for the languages of a checkout, or a command for a
+    /// language server (ADR 0037).
+    Code(codenav::Cmd),
 }
 
 /// A command that gets no answer: it only changes the memory of the runtime, or hands its work

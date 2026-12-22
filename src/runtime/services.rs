@@ -15,6 +15,7 @@ use super::music::Speaker;
 use super::sink::Sink;
 use crate::agent::AgentHandle;
 use crate::core::app::{Cmd, Msg, SafeCmd};
+use crate::core::codenav;
 use crate::core::find::WorkerCmd;
 use crate::core::lsp::LspCmd;
 use crate::core::shared::agent::Event;
@@ -284,7 +285,7 @@ impl Services {
             }
             // The worker of the copies takes them in their order, off the lane (PANES-69).
             Cmd::Copies(ask) => return self.copying.take(ask),
-            Cmd::Lsp(LspCmd::Send(run, command)) => {
+            Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(run, command))) => {
                 self.servers.send(&run, command);
                 return None;
             }

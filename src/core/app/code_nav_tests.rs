@@ -43,5 +43,5 @@ fn without_a_server_the_layer_does_not_apply() {
     assert!(!applies(&app) && !writes_code(&app));
     assert!(!code_key(&mut app, &mut cmds, Pane::Read, &ev(KeyCode::F(12), KeyModifiers::NONE)));
     assert!(!ask(&mut app, &mut cmds, Kind::Definition, 0, 0));
-    assert_eq!(app.nav.waits(), None);
+    assert_eq!(app.codenav.waits(), None);
 }

@@ -8,6 +8,7 @@ pub mod choice;
 pub mod client;
 pub mod entry;
 pub mod position;
+pub mod shows;
 pub mod values;
 
 pub use choice::{Choice, Listed, expand};

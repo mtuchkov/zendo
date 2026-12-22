@@ -70,7 +70,7 @@ owned! {
     syntax_ask::Msg => Msg::Syntax,
     copies::Msg => Msg::Copies,
     version::Msg => Msg::Version,
-    lsp::News => Msg::Lsp,
+    lsp::News => Msg::code,
     pointer::Msg => Msg::Mouse,
     library::News => Msg::docs,
     tree::News => Msg::docs,

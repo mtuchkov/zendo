@@ -1,4 +1,5 @@
-use super::{At, Duration, Instant, Mark, Msg, Occ, Occurrence, Out, PathBuf, REST, Seen};
+use super::{Duration, Instant, Msg, Occ, Occurrence, Out, PathBuf, REST, Seen};
+use crate::core::shared::nav::{At, Mark};
 use crate::core::shared::lsp::client::Access;
 use std::path::Path;
 

@@ -8,15 +8,17 @@
 //! the window, and a change of the tab, the mode, the scroll, the text or the focus (NAV-14). The
 //! pointer on the hover keeps it: the wheel scrolls it, and a drag selects its text, which the
 //! release copies as each mouse selection (NAV-13). A move while the window has no focus counts
-//! for nothing.
+//! for nothing. The code group asks the server and ends a request that is not wanted any more
+//! (`core::codenav`).
 use super::{
-    Answer, App, Commands, Focus, Instant, KeyCode, KeyEvent, Kind, NavMsg, NavOut, Pane, Pass,
-    Pointed, PointerMsg, Region, Spot, Target, Want, reader_at, served, spot, text, write_place,
-    writes_code,
+    App, Commands, Focus, Instant, KeyCode, KeyEvent, Pane, Pass, Pointed, Region, Target,
+    reader_at, served, spot, text, write_place, writes_code,
 };
+use crate::core::app::codenav::code_msg;
 use crate::core::app::write_rows::cursor_span;
-use crate::core::app::{cursor_map, fit, info, lsp, pointer};
-use crate::core::nav::hover::{Here, Msg, Name, Out, Shown};
+use crate::core::app::{cursor_map, fit, info};
+use crate::core::codenav::Msg;
+use crate::core::shared::nav::{Here, Name, Shown, Spot};
 use crate::core::ui;
 use crate::core::ui::code_hover;
 use crate::text::{editor, select};
@@ -48,35 +50,14 @@ fn here(app: &App) -> Here {
     }
 }
 
-/// A message of the hover, through navigation, which holds it.
-fn update(app: &mut App, msg: Msg) -> Out {
-    match app.nav.update(NavMsg::Hover(msg)) {
-        NavOut::Hover(out) => out,
-        _ => Out::Done,
-    }
-}
-
-/// A message of the hover; a request that waits and is not wanted any more ends at its server.
-fn hover_msg(app: &mut App, cmds: &mut Commands, msg: Msg) -> Out {
-    let out = update(app, msg);
-    if matches!(out, Out::Cancelled | Out::Closed { cancelled: true }) {
-        lsp::cancel(app, cmds, Want::Hover);
-    }
-    // A selection in a hover that went ends at once, not at the next step (NAV-13, NAV-14).
-    if matches!(out, Out::Closed { .. }) {
-        pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
-    }
-    out
-}
-
-/// The hover that shows, as the view of navigation gives it (NAV-11, VIEW-1).
+/// The hover that shows, as the view of the code group gives it (NAV-11, VIEW-1).
 pub fn shown(app: &App) -> Option<&Shown> {
-    app.nav.view(text(app)).hover
+    app.codenav.view(text(app)).hover
 }
 
 /// The time at which the pause of the pointer is over (NAV-11).
 pub(crate) fn due_at(app: &App) -> Option<Instant> {
-    app.nav.hover().due_at()
+    app.codenav.hover_due_at()
 }
 
 /// The pointer moved: onto a name, off it, or onto the hover (NAV-11, NAV-14, NAV-16).
@@ -89,20 +70,15 @@ pub(crate) fn moved(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     let over = p.on(&Target::Hover);
     let text = matches!(p.region(), Some((Region::Note, _)));
     // A move off the text with nothing to follow costs nothing: the hover says so.
-    if update(app, Msg::Moving { text, over }) != Out::Locate {
+    if !code_msg(app, cmds, Msg::moving(text, over)).locate {
         return;
     }
     let now = app.now.instant;
     let msg = match applies(app) {
-        true => Msg::Moved {
-            on: pointed(app, p),
-            over,
-            now,
-            at: here(app),
-        },
-        false => Msg::Off { over, now },
+        true => Msg::moved(pointed(app, p), over, now, here(app)),
+        false => Msg::off(over, now),
     };
-    hover_msg(app, cmds, msg);
+    code_msg(app, cmds, msg);
 }
 
 /// The chars `from..to` of the name under the char `column` of `text`: a run of letters, digits and
@@ -194,7 +170,7 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane) {
         read_cursor(app)
     };
     if let Some((name, place)) = found {
-        ask(app, cmds, name, place, false);
+        ask(app, cmds, name, place);
     }
 }
 
@@ -228,54 +204,42 @@ fn write_cursor(app: &App) -> Option<(Name, (usize, usize))> {
     .map(|name| (name, (e.row, e.col)))
 }
 
-/// Ask the hover of `name` at the char `column` of the line `line`, while the server reads no
-/// code: while it does, nothing shows (NAV-15).
-fn ask(
-    app: &mut App,
-    cmds: &mut Commands,
-    name: Name,
-    (line, column): (usize, usize),
-    pointer: bool,
-) {
-    if lsp::ready(app) && lsp::send(app, cmds, Kind::Hover, line, column).is_some() {
-        let at = here(app);
-        update(app, Msg::Asked { name, pointer, at });
-    }
+/// Ask the hover of `name` at the char `column` of the line `line`; the code group asks while the
+/// server reads no code: while it does, nothing shows (NAV-15).
+fn ask(app: &mut App, cmds: &mut Commands, name: Name, place: (usize, usize)) {
+    let Some(path) = app.docs.library_view().current.cloned() else {
+        return;
+    };
+    let msg = Msg::hover(path, place, app.now.instant, name, here(app));
+    code_msg(app, cmds, msg);
 }
 
 /// The end of each step: the hover goes where the user left its place, and a pause that is over
 /// asks its hover (NAV-11, NAV-14). With nothing to follow, the hover asks for no place.
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    if update(app, Msg::Step) == Out::Locate {
+    if code_msg(app, cmds, Msg::hover_step()).locate {
         go_on(app, cmds);
     }
 }
 
-/// The hover goes where it does not apply or the user left its place; a pause that is over asks.
+/// The hover goes where it does not apply or the user left its place; a pause that is over asks,
+/// through the code group.
 fn go_on(app: &mut App, cmds: &mut Commands) {
     if !applies(app) {
-        hover_msg(app, cmds, Msg::Close);
+        code_msg(app, cmds, Msg::close_hover());
         return;
     }
-    hover_msg(app, cmds, Msg::Follow(here(app)));
-    if let Out::Ask(name, place) = update(app, Msg::Due(app.now.instant)) {
-        ask(app, cmds, name, place, true);
-    }
+    code_msg(app, cmds, Msg::hover_at(here(app)));
+    code_msg(app, cmds, Msg::due(app.now.instant));
 }
 
 /// The answer of the server: its markdown shows where it was asked; nothing, or an error, shows
 /// nothing and says nothing (NAV-15, NAV-16).
-pub(crate) fn answered(app: &mut App, answer: Answer) {
+pub(crate) fn answered(app: &mut App, cmds: &mut Commands, text: Option<String>) {
     let at = here(app);
-    let laid = match answer {
-        Answer::Hover(Some(text)) => lay::lay(
-            &text,
-            &lang(app),
-            code_hover::text_size(at.width as u16, 0).0,
-        ),
-        _ => None,
-    };
-    update(app, Msg::Answer(laid, at));
+    let width = code_hover::text_size(at.width as u16, 0).0;
+    let laid = text.and_then(|text| lay::lay(&text, &lang(app), width));
+    code_msg(app, cmds, Msg::hovered(laid, at));
 }
 
 /// The extension of the document of the note pane: the language of the code of its hover.
@@ -292,21 +256,21 @@ pub(crate) fn key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
     if k.kind == KeyEventKind::Release {
         return false;
     }
-    let closed = matches!(hover_msg(app, cmds, Msg::Close), Out::Closed { .. });
+    let closed = code_msg(app, cmds, Msg::close_hover()).closed;
     closed && k.code == KeyCode::Esc && k.modifiers.is_empty() && app.focus == Focus::Note
 }
 
 /// The terminal window lost the focus: the hover goes, and the pause is spent (NAV-14).
 pub(crate) fn focus(app: &mut App, cmds: &mut Commands, focused: bool) {
     if !focused {
-        hover_msg(app, cmds, Msg::Close);
+        code_msg(app, cmds, Msg::close_hover());
     }
 }
 
 /// A press of a button outside the hover closes it (NAV-14).
 pub(crate) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     if !p.on(&Target::Hover) {
-        hover_msg(app, cmds, Msg::Close);
+        code_msg(app, cmds, Msg::close_hover());
     }
 }
 
@@ -316,18 +280,15 @@ pub(crate) fn pressed(app: &mut App, cmds: &mut Commands, p: &Pointed) {
 pub(crate) fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool, n: usize) -> bool {
     if let Some(at) = p.under.iter().find(|u| u.target == Target::Hover) {
         let (_, height) = code_hover::text_size(at.width, at.height);
-        if update(
-            app,
-            Msg::Scroll(if up { -(n as isize) } else { n as isize }, height),
-        ) == Out::Scrolled
-        {
-            // A selection in the hover holds cells, whose text the scroll changes.
-            pointer::pointer_msg(app, cmds, PointerMsg::HoverChanged);
+        // A selection in the hover holds cells, whose text the scroll changes: the code group
+        // ends it (NAV-13).
+        let by = if up { -(n as isize) } else { n as isize };
+        if code_msg(app, cmds, Msg::scroll(by, height)).scrolled {
             return true;
         }
     }
     if p.on(&Target::Pane(Focus::Note)) {
-        hover_msg(app, cmds, Msg::Close);
+        code_msg(app, cmds, Msg::close_hover());
     }
     false
 }

@@ -4,7 +4,8 @@ use crate::core::lsp::msgs::Msg;
 use crate::core::lsp::msgs::News;
 use crate::core::shared::lsp::client::Answer;
 use crate::core::shared::lsp::client::Kind;
-use super::{Duration, IDLE, Lsp, MEASURE_EVERY, Shows};
+use super::{Duration, IDLE, Lsp, MEASURE_EVERY};
+use crate::core::shared::lsp::shows::Shows;
 use crate::core::shared::lsp::client::Event;
 
 // NAV-4, VIEW-1: while the server of the active checkout reads the code, the view gives the tab

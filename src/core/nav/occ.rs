@@ -1,37 +1,16 @@
 //! The model of the occurrences of a name in code (docs/zendo/panes/code-occurrences.md, NAV-28,
 //! NAV-31): where the cursor rests on a name and since when, the request that waits, and the
-//! occurrences that show. The root reads the cursor and asks the server
-//! (`code_occurrences.rs`); the view gives the marks of the occurrences, which the screen gives
-//! their backgrounds.
+//! occurrences that show. The root reads the cursor (`code_occurrences.rs`), the code group asks
+//! the server (`core::codenav`), and the view gives the marks of the occurrences, which the screen
+//! gives their backgrounds.
 use crate::core::shared::lsp::client::{Access, Occurrence};
+use crate::core::shared::nav::{At, Mark};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use std::mem;
 
 /// How long the cursor rests on a name before its occurrences are asked (NAV-28).
 pub const REST: Duration = Duration::from_millis(300);
-
-/// A name under the cursor: the document and the version of its text, the source line and the
-/// chars `from..to` of the name in it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct At {
-    pub doc: PathBuf,
-    pub version: u64,
-    pub line: usize,
-    pub from: usize,
-    pub to: usize,
-}
-
-/// An occurrence that shows: its source line, the chars `from..to` of the name in it, and whether
-/// the name is written there, as `x = 1`: a write has the selection color, a read or a use that the
-/// server does not tell the dim one (NAV-28).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Mark {
-    pub line: usize,
-    pub from: usize,
-    pub to: usize,
-    pub writes: bool,
-}
 
 /// The cursor rests on the name `at` since `since`; `asked`: the request went; `waits`: its answer
 /// has not come.

@@ -5,8 +5,9 @@
 //! so a late answer shows nothing (TICKET-6, NAV-37). `enter` opens a place as a move of the
 //! history (NAV-36), and the place of a call keeps its function for the next level (NAV-33).
 use super::{App, Commands, Focus, Overlay};
+use crate::core::app::codenav::code_msg;
 use crate::core::app::{code_nav, find, info, lsp};
-use crate::core::lsp::{Other, Want};
+use crate::core::codenav::Msg;
 use crate::core::shared::lsp::client::{Answer, Kind, Place as Found, Symbol};
 use std::path::PathBuf;
 
@@ -65,14 +66,19 @@ pub(crate) fn ask(
     cmds: &mut Commands,
     (query, deps, from): (String, bool, PathBuf),
 ) {
-    let other = Other::Symbols {
-        query: query.clone(),
-        deps,
-    };
-    if query.is_empty() || lsp::other(app, cmds, from, other).is_none() {
-        lsp::cancel(app, cmds, Want::Symbols);
+    let went = !query.is_empty()
+        && code_msg(app, cmds, Msg::symbols(from, query, deps, app.now.instant))
+            .asked
+            .is_some();
+    if !went {
+        cancel(app, cmds);
         find::symbols_came(app, cmds, Vec::new());
     }
+}
+
+/// The request of the Symbols tab that waits is not wanted any more (TICKET-6).
+pub(crate) fn cancel(app: &mut App, cmds: &mut Commands) {
+    code_msg(app, cmds, Msg::cancel_symbols());
 }
 
 /// The symbols of the project came for the latest query: the tab shows them while the panel is

@@ -6,6 +6,7 @@
 use super::{App, Config, Facts, Focus, KeyHelp, TabRun, Update};
 use super::{At, Pointer, conflict, overlays, rekey, status, tips};
 use crate::core::agent::Agent;
+use crate::core::codenav::CodeNav;
 use crate::core::docs::Docs;
 use crate::core::leaving::Leaving;
 use crate::core::look::Look;
@@ -107,6 +108,11 @@ pub fn sound(app: &App) -> &Sound {
 /// (BG-1), and the log of the agent (TRUST-10).
 pub fn leaving(app: &App) -> &Leaving {
     &app.leaving
+}
+
+/// The code group: the language servers and code navigation (ADR 0037).
+pub fn codenav(app: &App) -> &CodeNav {
+    &app.codenav
 }
 
 /// The key button and the key float (REKEY-1).

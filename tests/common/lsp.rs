@@ -9,7 +9,7 @@ use std::fs as std_fs;
 use std::os::unix::fs as unix_fs;
 use zendo::core::app;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, cursor_map, lsp};
+use zendo::core::app::{Focus, cursor_map};
 use zendo::core::lsp::State;
 use zendo::runtime::test_folder;
 
@@ -111,7 +111,7 @@ pub fn location(root: &Path, file: &str, line: u32, character: u32) -> Value {
 
 /// The state of the server of `language` in `checkout`.
 pub fn server(a: &App, checkout: &Path, language: &str) -> State {
-    lsp::state(a, checkout, language).clone()
+    query::codenav(a).state(checkout, language).clone()
 }
 
 pub fn rust(a: &App, checkout: &Path) -> State {

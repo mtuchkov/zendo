@@ -171,8 +171,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         link_open: Default::default(),
         step_read: Default::default(),
         write_failed: Vec::new(),
-        lsp: lsp::of_config(user),
-        nav: Default::default(),
+        codenav: lsp::of_config(user),
         fork_waits: Default::default(),
         key_seq: key_seq::KeySeq::default(),
     };

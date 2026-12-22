@@ -7,7 +7,7 @@
 use crate::text::note_hash;
 use std::path::{Path, PathBuf};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting};
-use crate::core::{leaving, look};
+use crate::core::{codenav, leaving, look};
 use crate::setup::config::{self, UserConfig};
 use crate::setup::{logs, state};
 use super::perform_files as files;
@@ -116,7 +116,9 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
             let (look::Cmd::Look(ask) | look::Cmd::Set(ask)) = ask;
             vec![Msg::look(super::perform_fonts::fonts(ask, &context.locks))]
         }
-        Cmd::Lsp(command) => super::lsp_servers::perform(command).map(Msg::Lsp).into_iter().collect(),
+        Cmd::Code(ask) => match ask {
+            codenav::Cmd::Lsp(command) => super::lsp_servers::perform(command).map(Msg::code).into_iter().collect(),
+        },
     }
 }
 

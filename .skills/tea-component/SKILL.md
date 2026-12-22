@@ -114,9 +114,10 @@ type of a child does not wrap it either.
 ## 8. The command and its answer
 
 The component asks with an out-message that carries its command type (`lsp::Out::Do(LspCmd)`); each
-parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`), and the root turns it
-into one variant of its `Cmd` (`Cmd::Lsp(c)`). `src/runtime/perform.rs` gives that variant to one
-function for the owner, which answers with one variant of the root `Msg` (`Msg::Lsp(lsp::News)`).
+parent passes it up in its own `Out` (`agent::Out::Board(board_link::Out)`,
+`codenav::Out::Ask(codenav::Cmd::Lsp(c))`), and the root turns it into one variant of its `Cmd`
+(`Cmd::Code(c)`). `src/runtime/perform.rs` gives that variant to one function for the owner, which
+answers with one variant of the root `Msg` (`Msg::code(lsp::News)`).
 Where the runtime needs data that only the root holds (`app.cfg`), the root variant carries it as a
 field beside the child's command (`Cmd::Tips { ask, layers }`); the child does not name the type of
 that data. Where a command carries a constant of a module of IO (a question or a mark of

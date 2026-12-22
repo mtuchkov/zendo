@@ -23,7 +23,7 @@ use zendo::core::shared::agent as zendo_agent;
 use zendo::core::shared::lsp::client::{self, Answer, Event, Place, Progress, Symbol};
 use zendo::core::shared::lsp::position::Encoding;
 use zendo::core::shared::state;
-use zendo::core::{agent as core_agent, app, side_chats};
+use zendo::core::{agent as core_agent, app, codenav, side_chats};
 use zendo::runtime::{Driver as App, test_folder};
 use zendo::text::editor::DateFormat;
 use zendo::text::fnv;
@@ -409,7 +409,7 @@ fn code_scene(name: &str, files: &[(&str, &str)], doc: &str, w: u16, h: u16) -> 
 /// The start of the server of the crate that the core runs now.
 fn run_of(a: &App) -> Run {
     let wanted = lsp::subs(a).find_map(|sub| {
-        if let app::Sub::Lsp(w) = sub {
+        if let app::Sub::Code(codenav::Sub::Server(w)) = sub {
             Some(w.run)
         } else {
             None
@@ -426,7 +426,7 @@ fn sends(a: &mut App, msg: Msg) -> Vec<client::Cmd> {
     let sent = cmds
         .iter()
         .filter_map(|c| {
-            if let Cmd::Lsp(LspCmd::Send(_, s)) = c {
+            if let Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(_, s))) = c {
                 Some(s.clone())
             } else {
                 None
@@ -442,7 +442,7 @@ fn ready(a: &mut App) -> Vec<client::Cmd> {
     let run = run_of(a);
     sends(
         a,
-        Msg::Lsp(News::Event(
+        Msg::code(News::Event(
             run,
             Event::Ready {
                 encoding: Encoding::Utf16,
@@ -454,7 +454,10 @@ fn ready(a: &mut App) -> Vec<client::Cmd> {
 /// The server of the crate gives `answer` to the request `ticket`.
 fn answer(a: &mut App, ticket: u64, answer: Answer) {
     let run = run_of(a);
-    a.send(Msg::Lsp(News::Event(run, Event::Answer { ticket, answer })));
+    a.send(Msg::code(News::Event(
+        run,
+        Event::Answer { ticket, answer },
+    )));
 }
 
 /// The ticket of the last request of `sent` that `of` takes.
@@ -535,7 +538,7 @@ fn sends_after(a: &mut App, after: Duration) -> Vec<client::Cmd> {
     let sent = cmds
         .iter()
         .filter_map(|c| {
-            if let Cmd::Lsp(LspCmd::Send(_, s)) = c {
+            if let Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(_, s))) = c {
                 Some(s.clone())
             } else {
                 None
@@ -703,7 +706,7 @@ fn server_tab_row() {
     );
     ready(&mut a);
     let run = run_of(&a);
-    a.send(Msg::Lsp(News::Event(
+    a.send(Msg::code(News::Event(
         run.clone(),
         Event::Progress(Progress {
             open: 1,
@@ -712,14 +715,14 @@ fn server_tab_row() {
         }),
     )));
     let reading = frame(&mut a, 100, 8);
-    a.send(Msg::Lsp(News::Event(
+    a.send(Msg::code(News::Event(
         run,
         Event::Ended {
             reason: client::End::Failed("the server ended".into()),
         },
     )));
     let again = run_of(&a);
-    a.send(Msg::Lsp(News::Event(
+    a.send(Msg::code(News::Event(
         again,
         Event::Ended {
             reason: client::End::Failed("the server ended".into()),

@@ -26,10 +26,10 @@ pub mod wake;
 use crate::core::agent::Agent;
 use crate::core::base_pick::BasePick;
 pub(crate) use crate::core::chat_input::composer;
+use crate::core::codenav::CodeNav;
 use crate::core::leaving::Leaving;
 use crate::core::link_open::LinkOpen;
 use crate::core::look::Look;
-use crate::core::lsp::Lsp;
 use crate::core::rekey::Rekey;
 use crate::core::side::SidePanels;
 use crate::core::sound::Sound;
@@ -76,6 +76,7 @@ use overlays::Overlay;
 mod base_pick;
 mod chat_view;
 pub mod code_nav;
+pub(crate) mod codenav;
 pub mod conflict;
 pub mod delta;
 mod docs_calls;
@@ -246,10 +247,9 @@ pub struct App {
     step_read: steps::StepWait,
     /// The files of zendo whose last write failed, and the user saw it (FAIL-1).
     write_failed: Vec<Own>,
-    /// The language servers of the checkouts (ADR 0037).
-    lsp: Lsp,
-    /// Code navigation: its request, its hover and its occurrences (NAV-7, NAV-11, NAV-28).
-    nav: code_nav::Nav,
+    /// The code group: the language servers of the checkouts and code navigation, its request,
+    /// its hover, its occurrences and its comments (ADR 0037, NAV-7, NAV-11, NAV-28).
+    codenav: CodeNav,
     /// The actions that wait for an answer about the checkouts of the forks (TICKET-1).
     fork_waits: forks::pending::Waits,
 }

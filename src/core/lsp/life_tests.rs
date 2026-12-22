@@ -7,7 +7,7 @@ use crate::core::lsp::Want;
 use crate::core::lsp::Wanted;
 use crate::core::lsp::msgs::Msg;
 use crate::core::lsp::msgs::News;
-use crate::core::lsp::shows::Shows;
+use crate::core::shared::lsp::shows::Shows;
 use crate::core::shared::lsp::Language;
 use crate::core::shared::lsp::client::Kind;
 use std::collections::BTreeSet;

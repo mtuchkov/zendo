@@ -716,6 +716,7 @@ fn answers_of_the_runtime() -> Vec<String> {
     let built = |name: String| match name.as_str() {
         "docs" => "Docs".to_string(),
         "agent" => "Agent".to_string(),
+        "code" => "Code".to_string(),
         "leaving" => "Leaving".to_string(),
         "look" => "Look".to_string(),
         "sound" => "Sound".to_string(),
@@ -1119,6 +1120,10 @@ const NAMED: [(&str, &str); 33] = [
     ),
     ("Clipboard", WHY_ONCE),
     (
+        "Code",
+        "the news of the language servers, which the code group takes: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks",
+    ),
+    (
         "Codex",
         "the answer of a question about the machine, the trust of the hooks of zendo in Codex or the font recipe: one check or record of the trust runs at a time, the check of the font recipe runs once, at the start (CMD-31), and the model applies an answer only while it waits for it (TICKET-1)",
     ),
@@ -1146,10 +1151,6 @@ const NAMED: [(&str, &str); 33] = [
     (
         "Look",
         "the answer of a look at the fonts, which one open of the theme picker asks for: a late older look read the same machine; and the end of a set of a font by the recipe, applied once",
-    ),
-    (
-        "Lsp",
-        "the news of the language servers: the languages of a checkout, keyed by the checkout, and the events of one start of a server, which the core takes only from the start that runs; an answer carries the ticket of the client, which the `Latest` of its kind checks",
     ),
     (
         "Mouse",

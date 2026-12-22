@@ -44,7 +44,7 @@ impl Msg {
             Msg::ConfigSet { .. } => "ConfigSet",
             Msg::Rekey(_) => "Rekey",
             Msg::Docs(_) => "Docs",
-            Msg::Lsp(_) => "Lsp",
+            Msg::Code(_) => "Code",
             // The messages that `kind` names itself.
             Msg::Key(_)
             | Msg::Paste(_)

@@ -6,7 +6,7 @@ use super::{App, BoardWatch, PathBuf};
 use crate::core::app::{
     background, board, branch, files, lsp as app_lsp, syntax_question, tree as app_tree,
 };
-use crate::core::lsp as core_lsp;
+use crate::core::codenav;
 use crate::core::shared::disk::Look;
 use crate::core::shared::tree as docs_tree;
 use std::iter;
@@ -30,9 +30,9 @@ pub enum Sub {
     /// The files of the open tree: the source does the scan again from time to time, and tells
     /// when the result is different.
     Tree(docs_tree::Scan),
-    /// A language server of a checkout, while the core wants it to run: a new start is a new
-    /// subscription (LSP-16). Its events come as messages.
-    Lsp(core_lsp::Wanted),
+    /// A subscription of the code group: a language server of a checkout, while the group wants it
+    /// to run; a new start is a new subscription (LSP-16). Its events come as messages.
+    Code(codenav::Sub),
     /// The plugin folder of the syntaxes: the source tells when a syntax comes or changes there
     /// (SYNTAX-5).
     Syntaxes(PathBuf),

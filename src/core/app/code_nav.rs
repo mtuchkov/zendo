@@ -8,14 +8,15 @@
 //! or `alt`, or a function key, so that a key that types stays a key of the text (Design).
 use super::link_open::{ask_link, reader_at};
 use crate::core::link_open::NoLink;
-use super::{App, Commands, Focus, Instant, KeyCode, KeyEvent, Mode, Overlay, Pass, Place, Pointed, PointerMsg, Region, Target};
-use crate::core::lsp::{Other, Want};
+use super::{App, Commands, Focus, Instant, KeyCode, KeyEvent, Mode, Overlay, Pass, Place, Pointed, Region, Target};
 use crate::keys::{CodeAct, Pane};
 use crate::core::shared::lsp::client::{Answer, Kind, Place as Found, Symbol};
 
-pub use crate::core::nav::{Focused, Landed, Msg as NavMsg, Nav, Out as NavOut, Spot};
 use crate::keys;
+use crate::core::codenav::Msg;
 use crate::core::{docs, editor};
+use crate::core::app::codenav::{Taken, code_msg};
+use crate::core::shared::nav::Spot;
 use crate::core::app::{count, files, files_apply, fit, info, input, jumps, link_open, lsp, write_large};
 use crate::core::app::read::large;
 use crate::text::select;
@@ -39,7 +40,7 @@ pub fn applies(app: &App) -> bool {
 fn served(app: &App) -> bool {
     let files = app.docs.library_view();
     let plain = app.docs.writer().float().is_none() && files.opening.is_none() && large::lines(app).is_none() && !write_large::writes(app);
-    plain && files.current.is_some_and(|p| app.lsp.serves(p))
+    plain && files.current.is_some_and(|p| app.codenav.serves(p))
 }
 
 /// Write mode in a file whose server runs: a ctrl-click there opens a definition (NAV-1).
@@ -54,34 +55,28 @@ fn text(app: &App) -> Option<(&Path, u64)> {
 
 /// The kind of the request that waits for its answer (NAV-7).
 pub fn waits(app: &App) -> Option<Kind> {
-    app.nav.waits()
+    app.codenav.waits()
 }
 
 /// Ask the server about the name at the char `column` of the line `line`, both from 0: the
-/// request that waits ends first (NAV-7). While the server is in its first indexing, the flash
-/// line says that the place opens when it answers (NAV-24). False when no server runs for the
-/// file.
+/// request that waits ends first (NAV-7). The server has the text of the note pane first (LSP-17).
+/// While the server is in its first indexing, the flash line says that the place opens when it
+/// answers (NAV-24). False when no server runs for the file.
 pub fn ask(app: &mut App, cmds: &mut Commands, kind: Kind, line: usize, column: usize) -> bool {
     cancel(app, cmds);
     let name = name_at(app, line, column);
-    lsp::ask(app, cmds, kind, line, column).is_some_and(|went| asked(app, kind, name, went))
-}
-
-/// The calls of the function where a call opened: the next level (NAV-33).
-fn ask_calls(app: &mut App, cmds: &mut Commands, kind: Kind, landed: Landed) -> bool {
-    cancel(app, cmds);
+    lsp::follow(app, cmds);
     let Some(path) = app.docs.library_view().current.cloned() else { return false };
-    let other = Other::Calls { item: landed.item, outgoing: kind == Kind::Callees };
-    lsp::other(app, cmds, path, other).is_some_and(|went| asked(app, kind, landed.name, went))
+    let taken = code_msg(app, cmds, Msg::ask(kind, path, (line, column), app.now.instant, name));
+    asked(app, taken)
 }
 
-/// A request of the kind about `name` went: it waits here. While the server of the file is in its
-/// first indexing, the flash line says that the place opens when it answers (NAV-24); a later check of
-/// the server says nothing (NAV-40).
-fn asked(app: &mut App, kind: Kind, name: String, went: lsp::Asked) -> bool {
-    let at = spot(app);
-    app.nav.update(NavMsg::Ask(kind, at, name));
-    if let Some(name) = went.indexing {
+/// A request of navigation went: it waits here. While the server of the file is in its first
+/// indexing, the flash line says that the place opens when it answers (NAV-24); a later check of
+/// the server says nothing (NAV-40). False when no request went.
+fn asked(app: &mut App, taken: Taken) -> bool {
+    let Some(indexing) = taken.asked else { return false };
+    if let Some(name) = indexing {
         info::flash(app, format!("{name} reads the code: the place opens when it answers · esc cancels"));
     }
     true
@@ -106,25 +101,17 @@ fn name_range(app: &App, line: usize, column: usize) -> Option<(String, (usize, 
 /// The request that waits ends with no place, and its server forgets it (NAV-7). True when one
 /// waited.
 pub(crate) fn cancel(app: &mut App, cmds: &mut Commands) -> bool {
-    let waited = app.nav.update(NavMsg::Cancel) == NavOut::Cancelled(true);
-    if waited {
-        lsp::cancel(app, cmds, Want::Places);
-    }
-    waited
+    code_msg(app, cmds, Msg::cancel()).cancelled
 }
 
 /// Where the user is and what takes the keys now (NAV-7).
-fn spot(app: &App) -> Spot {
+pub(crate) fn spot(app: &App) -> Spot {
     let (session, doc) = link_open::here(app);
     let writer = app.docs.writer();
-    let version = (writer.mode() == Mode::Write).then(|| writer.editor().version());
-    let focus = match app.focus {
-        Focus::Tree => Focused::Tree,
-        Focus::Note => Focused::Note,
-        Focus::Delta => Focused::Delta,
-        Focus::Claude => Focused::Claude,
-    };
-    Spot { session, doc, writes: writer.mode() == Mode::Write, float: writer.float().is_some(), find: app.overlays.has(Overlay::Find), focus, version }
+    let writes = writer.mode() == Mode::Write;
+    let version = writes.then(|| writer.editor().version());
+    let (float, find) = (writer.float().is_some(), app.overlays.has(Overlay::Find));
+    Spot { session, doc, writes, float, find, focus: app.focus, version }
 }
 
 /// Each step: a request that waits ends when the user left the document, the tab or the agent
@@ -132,33 +119,22 @@ fn spot(app: &App) -> Spot {
 /// the user or take the keys of another pane (NAV-7).
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     search::follow(app, cmds);
-    let here = spot(app);
-    if app.nav.update(NavMsg::Follow(here)) == NavOut::Cancelled(true) {
-        lsp::cancel(app, cmds, Want::Places);
-    }
+    code_msg(app, cmds, Msg::follow());
     // The place where a call opened holds while its text stays (NAV-33).
     let text = app.docs.library_view().current.filter(|_| app.docs.library_view().opening.is_none()).map(|p| (p.clone(), app.docs.writer().editor().version()));
-    app.nav.update(NavMsg::Text(text));
+    code_msg(app, cmds, Msg::text(text));
 }
 
-/// The answer of the latest request of the kind `want` came. A place opens; more places show in
-/// the Symbols tab of the find panel (NAV-6, NAV-29); no place, or an error of the server, is said
-/// in the flash line (NAV-8). An answer that comes after the user left, or while the find panel
-/// is open, is dropped quietly.
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands, want: Want, answer: Answer) {
-    match want {
-        Want::Hover => return hover::answered(app, answer),
-        Want::Occurrences => return occurrences::answered(app, answer),
-        Want::Symbols => return search::answered(app, cmds, answer),
-        Want::Tokens => return comments::answered(app, cmds, answer),
-        Want::Places => {}
-    }
-    let NavOut::Counts(Some((kind, name))) = app.nav.update(NavMsg::Answer(spot(app))) else { return };
+/// The answer of the request of navigation of the kind `kind` about `name` came where the user
+/// asked it. A place opens; more places show in the Symbols tab of the find panel (NAV-6, NAV-29);
+/// no place, or an error of the server, is said in the flash line (NAV-8). An answer that comes
+/// while the find panel is open is dropped quietly.
+pub(crate) fn places(app: &mut App, cmds: &mut Commands, kind: Kind, name: &str, answer: Answer) {
     if app.overlays.has(Overlay::Find) {
         return;
     }
     let rows = match answer {
-        Answer::Places(places) => places.into_iter().map(|place| search::use_of(&name, place)).collect(),
+        Answer::Places(places) => places.into_iter().map(|place| search::use_of(name, place)).collect(),
         Answer::Symbols(rows) => rows,
         Answer::Failed(why) => return info::flash(app, format!("the language server could not answer: {why}")),
         _ => return,
@@ -166,7 +142,7 @@ pub(crate) fn answered(app: &mut App, cmds: &mut Commands, want: Want, answer: A
     match <[Symbol; 1]>::try_from(rows) {
         Ok([row]) => open_symbol(app, cmds, row),
         Err(rows) if rows.is_empty() => info::flash(app, no_place(kind)),
-        Err(rows) => search::show(app, cmds, kind, &name, rows),
+        Err(rows) => search::show(app, cmds, kind, name, rows),
     }
 }
 
@@ -189,7 +165,7 @@ fn no_place(kind: Kind) -> String {
 /// cursor on the name; the way back leads to the place of the cursor now (NAV-2, NAV-3). Write
 /// mode ends first, as for a link (TABS-11).
 pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
-    app.nav.update(NavMsg::Landed(None));
+    code_msg(app, cmds, Msg::unland());
     if app.docs.writer().mode() == Mode::Write {
         files::finish_write(app, cmds);
     }
@@ -203,9 +179,8 @@ pub(crate) fn open(app: &mut App, cmds: &mut Commands, place: Found) {
 /// A symbol, a caller or a callee opens at its place, as a move of the history (NAV-36); the place
 /// of a call keeps its function, so that the next level of the calls starts there (NAV-33).
 pub(crate) fn open_symbol(app: &mut App, cmds: &mut Commands, row: Symbol) {
-    let landed = row.item.map(|item| Landed { path: row.place.path.clone(), line: row.place.line, column: row.place.column, version: None, name: row.name, item });
-    open(app, cmds, row.place);
-    app.nav.update(NavMsg::Landed(landed));
+    open(app, cmds, row.place.clone());
+    code_msg(app, cmds, Msg::landed(row));
 }
 
 /// The layer `code` stands over the keys of `pane` now (NAV-18).
@@ -247,9 +222,10 @@ pub(crate) fn run(app: &mut App, cmds: &mut Commands, pane: Pane, act: CodeAct) 
     // opened in (NAV-33).
     let path = app.docs.library_view().current.cloned().unwrap_or_default();
     let on = at.and_then(|(line, column)| name_range(app, line, column).map(|(_, range)| (line, range)));
-    let landed = on.filter(|_| matches!(kind, Kind::Callers | Kind::Callees)).map(|(line, range)| app.nav.update(NavMsg::Call(path, line, range)));
-    match (at, landed) {
-        (Some(_), Some(NavOut::Call(Some(landed)))) => drop(ask_calls(app, cmds, kind, landed)),
+    let call = on.filter(|_| matches!(kind, Kind::Callers | Kind::Callees));
+    let taken = call.map(|(line, range)| code_msg(app, cmds, Msg::call(kind, path, line, range)));
+    match (at, taken) {
+        (Some(_), Some(taken)) if !taken.no_level => drop(asked(app, taken)),
         (Some((line, column)), _) => drop(ask(app, cmds, kind, line, column)),
         (None, _) => info::flash(app, "code navigation: the place under the cursor is not known yet; try again"),
     }

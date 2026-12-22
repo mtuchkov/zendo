@@ -9,6 +9,7 @@ pub mod background;
 pub mod base_pick;
 pub mod board_link;
 pub mod chat_input;
+pub mod codenav;
 pub mod codex_trust;
 pub mod conflicts;
 pub mod copies;

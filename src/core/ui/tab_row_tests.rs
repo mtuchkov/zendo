@@ -38,7 +38,7 @@ fn a_name_is_cut_by_its_width_on_the_screen() {
 // fits there, else a short form, else nothing, so that the active tab keeps its room.
 #[test]
 fn the_server_takes_at_most_half_of_the_tab_row() {
-    use crate::core::lsp::Shows;
+    use crate::core::shared::lsp::shows::Shows;
     let now = testing::now().instant;
     let reading = Shows::Reading {
         name: "rust-analyzer".into(),

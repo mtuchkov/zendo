@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use zendo::core::app::query;
 use zendo::core::app::{CHAT_KEY, Focus, jumps, lsp as app_lsp, note_tabs, overlays, wake};
 use zendo::core::lsp::State;
-use zendo::core::{app, lsp as core_lsp};
+use zendo::core::{app, codenav, lsp as core_lsp};
 use zendo::procs;
 use zendo::runtime::lsp_servers::Servers;
 use zendo::runtime::sink::Sink;
@@ -408,12 +408,12 @@ async fn quit_with_a_hung_server(run: usize) -> Result<(), String> {
         p.dir.join("bin/rust-analyzer").display().to_string(),
         p.dir.join("script.json").display().to_string(),
     ];
-    servers.sync(&[app::Sub::Lsp(core_lsp::Wanted {
+    servers.sync(&[app::Sub::Code(codenav::Sub::Server(core_lsp::Wanted {
         run: core_lsp::Run { key, start: 1 },
         command,
         options: None,
         limits: core_lsp::LIMITS,
-    })]);
+    }))]);
     p.logged("its deaf start", |m| m["deaf"] == json!(true))
         .await;
     let pid = p

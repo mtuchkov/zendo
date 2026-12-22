@@ -3,16 +3,20 @@
 //! write mode, the server gives each occurrence of the name in its file, with a ticket; the view
 //! gives each other occurrence a background, one for a read and one for a write, and changes no
 //! text (NAV-28). The core keeps the time of the rest (`core::nav::occ`), from the time of the
-//! messages. Nothing shows while the server reads the code, the cursor is on no name, or the
-//! document, its text or the tab changed (NAV-31).
-use super::{
-    Answer, App, Commands, Focus, Instant, Kind, Mode, NavMsg, NavOut, Pass, Want, reader_at,
-    served, text,
-};
+//! messages, and the code group asks the server. Nothing shows while the server reads the code,
+//! the cursor is on no name, or the document, its text or the tab changed (NAV-31).
+use super::{App, Commands, Focus, Instant, Mode, Pass, reader_at, served, text};
+use crate::core::app::codenav::code_msg;
 use crate::core::app::write_rows::RowSpan;
 use crate::core::app::{cursor_map, fit, info, lsp, write_rows};
-use crate::core::nav::occ::{At, Msg, Out, Seen};
+use crate::core::codenav::Msg;
+use crate::core::shared::nav::At;
 use crate::core::ui;
+use std::path::PathBuf;
+
+/// What the place of the cursor depends on: the document, the version of its text, write mode and
+/// the cursor (NAV-31).
+type Seen = (PathBuf, u64, bool, (usize, usize));
 
 /// The occurrences apply: the note pane has the focus and shows a file whose server runs, with no
 /// float, no overlay and no session on the full screen over it, and no other version of the file
@@ -25,14 +29,6 @@ fn applies(app: &App) -> bool {
         && app.focus == Focus::Note
         && served(app)
         && matches!(app.docs.writer().mode(), Mode::Read | Mode::Write)
-}
-
-/// A message of the occurrences, through navigation, which holds them.
-fn update(app: &mut App, msg: Msg) -> Out {
-    match app.nav.update(NavMsg::Occ(msg)) {
-        NavOut::Occ(out) => out,
-        _ => Out::Done,
-    }
 }
 
 /// The name under the cursor, in read mode or in write mode: a run of letters, digits and `_`, or
@@ -88,58 +84,29 @@ fn seen(app: &App) -> Option<Seen> {
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
     let seen = if applies(app) { seen(app) } else { None };
     let (now, ready) = (app.now.instant, lsp::ready(app));
-    let mut out = update(
-        app,
-        Msg::Seen {
-            seen: seen.clone(),
-            now,
-            ready,
-        },
-    );
-    if out == Out::Look {
+    if code_msg(app, cmds, Msg::seen(seen.clone(), now, ready)).look {
         // A place that is not known yet is looked for again at the next step.
         let (seen, on) = cursor_name(app).map_or((None, None), |on| (seen, on));
-        out = update(
-            app,
-            Msg::Looked {
-                seen,
-                on,
-                now,
-                ready,
-            },
-        );
-    }
-    match out {
-        Out::Ask(at) => drop(lsp::send(app, cmds, Kind::Highlights, at.line, at.from)),
-        Out::Cancelled => lsp::cancel(app, cmds, Want::Occurrences),
-        Out::Done | Out::Look => {}
+        code_msg(app, cmds, Msg::looked(seen, on, now, ready));
     }
 }
 
 /// The time at which the rest of the cursor is over, while the server is ready (NAV-28).
 pub(crate) fn due_at(app: &App) -> Option<Instant> {
-    app.nav.occ().due_at().filter(|_| lsp::ready(app))
-}
-
-/// The answer of the server: the occurrences of the name where the cursor rests.
-pub(crate) fn answered(app: &mut App, answer: Answer) {
-    let list = match answer {
-        Answer::Occurrences(list) => list,
-        _ => Vec::new(),
-    };
-    update(app, Msg::Answer(list));
+    let doc = app.docs.library_view().current;
+    app.codenav.occ_due_at(doc.map(PathBuf::as_path))
 }
 
 /// Occurrences show: of the document of the note pane, in the text that they came for. Only the
 /// tests read it, which wait for the marks before they look at the screen.
 pub fn shows(app: &App) -> bool {
-    !app.nav.view(text(app)).marks.is_empty()
+    !app.codenav.view(text(app)).marks.is_empty()
 }
 
 /// The marks of the occurrences on the rows of read mode: the row, the chars of the name in the
 /// text of the row, and whether it is written there.
 pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
-    let list = app.nav.view(text(app)).marks;
+    let list = app.codenav.view(text(app)).marks;
     let Some(note) = info::note_facts(app).filter(|_| !list.is_empty()) else {
         return Vec::new();
     };
@@ -167,7 +134,7 @@ pub fn read_marks(app: &App, pass: Pass) -> Vec<(usize, usize, usize, bool)> {
 /// The marks of the occurrences on the rows of write mode, from its spans: the row, the cells of
 /// the name, and whether it is written there.
 pub fn write_marks(app: &App, spans: &[RowSpan]) -> Vec<(usize, usize, usize, bool)> {
-    let list = app.nav.view(text(app)).marks;
+    let list = app.codenav.view(text(app)).marks;
     let marks = list.iter().filter_map(|o| {
         let span = &spans[write_rows::cursor_span(spans, (o.line, o.from))?];
         let inside = span.chars.iter().any(|(p, _)| *p == (o.line, o.to - 1));
