@@ -6,14 +6,14 @@ This file is the one entry point of the work. Everything that the next session n
 
 ## Start
 
-1. Work in `.worktrees/4`, branch `refactor/link-facts` (the top of the stack, draft PR #398).
+1. Work in `.worktrees/4`, branch `docs/echo-requirement` (the top of the stack, draft PR #402).
    Run `git status` first: an agent that stops with the session can leave work in the tree.
 2. Read AGENTS.md (it loads anyway) and the memory index (it loads anyway); this file replaces all
    working notes of `/data0/tmp`.
 3. Build the status from GitHub, not from a file: `gh pr list --state open --limit 300 --json
    number,baseRefName,headRefName,body` (there are over 140 open PRs) and the issues of #177.
 
-Counter: closed 6/84, done 70/84. The total is every issue of the epic: the sub-issues of #177, the
+Counter: closed 6/84, done 71/84. The total is every issue of the epic: the sub-issues of #177, the
 side issues and the Bugs found during the work (memory `epic-status-report-format`). Report every 5
 minutes as "closed/total, done/total", then the table issue → the PR that closes it (`Closes`, or
 `Refs` for a part) → state, one line per issue, no ranges.
@@ -47,6 +47,18 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 - **#398** (`refactor/link-facts`, refs #314): the 22 reads of `link_view()` are facts of `Agent`;
   the link decides whether the light model takes an ask. #314 stays open: the throwaway job and
   the image route stay in the root (measured rises), and the wrapped `link::Msg`/`Question`.
+- **#399** (`refactor/editor-plain-view`, refs #290): the editor has a plain view `Screen`; seven
+  screen modules draw from it; `view()`→`reader()`. #290 stays open: the update modules decide from
+  `Reader` (needs a design of where `cursor_map` lives).
+- **#400** (`refactor/music-player-in-runtime`, closes #320): `src/music` → `src/runtime/music`;
+  `baseline-check.sh` follows a move of a program file (Auto approve) and closes three older holes
+  (a held item could gain a program; a quoted key; a nested table).
+- **#401** (`feat/fork-question-blinks`, refs #295): a question and a board message of a fork
+  blink; the old BOARD-37 `!` fixed. Waits for the user: the text of ACT-11/ATTN-13/BOARD-37
+  (proposed in the PR) and whether a question of a fork rings. Commit c361241a says `Closes #295`:
+  squash-merge or approve first.
+- **#402** (`docs/echo-requirement`, refs #216): TERM-78 (draft) for the review of the user, with
+  an open point on blocks of several lines.
 
 ## Done in the last session (2026-12-18 to 2026-12-20)
 
@@ -104,7 +116,7 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 From `main` up: #195 … #198, #212, #213, #218 … #224, #230, #232, #234 … #236, #239, #241 …
 #249, #253, #256 … #318 (#187), #322, #323, #324 … #353 (#210, #335), #357 (closes #354, refs
 #319), #358 (#233), #359, #361 (#302), `docs/pillars` (ADR 0045, no PR), #365, #367, #368, #370
-(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278), #395 (#280), #396 (#287), #397 (#316), #398 (#314). Beside, on
+(#188), #371 … #389 (one leaf ticket each), #390 (Elm guide), #391 (counter fix), #392 (#254), #393 (ADR 0044), #394 (#278), #395 (#280), #396 (#287), #397 (#316), #398 (#314), #399 (#290), #400 (#320), #401 (#295), #402 (#216). Beside, on
 `main`: #199, #200. Beside, on `format/src-18`: #366 (#293); merge it into `main` before #294.
 `gh pr list` gives each base and head.
 
