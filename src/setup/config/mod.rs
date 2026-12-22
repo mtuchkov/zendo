@@ -14,6 +14,7 @@ mod lsp_write;
 pub mod parts;
 mod merge;
 pub mod move_old;
+mod move_old_tables;
 pub mod notes;
 mod paths;
 pub mod profile;
@@ -24,6 +25,8 @@ mod stack;
 mod settings_read;
 mod sizes;
 pub mod trust;
+mod trust_ask;
+mod trust_place;
 mod trust_save;
 mod write;
 

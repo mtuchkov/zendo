@@ -1,6 +1,10 @@
 //! The table headers of a config file (docs/zendo/cli/cli.md, CMD-17): zendo reads a config with
 //! an error block by block, so it finds the headers itself. It follows the strings of TOML over the
 //! lines, with their escapes, so a `[` or a quote in a string, a comment or a list starts nothing.
+//! It also finds the keys of a header or a setting line that may not read, and the setting that
+//! such a line costs.
+
+use std::mem;
 
 /// A string over several lines.
 #[derive(Clone, Copy, PartialEq)]
@@ -229,6 +233,49 @@ pub(super) fn headers(lines: &[&str]) -> Vec<bool> {
         }
     }
     out
+}
+
+/// The setting that a line that does not read costs, from the keys of its name: the first key, as
+/// `notes` for `notes.path`; for an older profile, its table, as `profiles.work` (PROFILE-14).
+pub(super) fn torn_of(keys: &[String]) -> Option<String> {
+    match keys {
+        [first, name, ..] if first == "profiles" => Some(format!("profiles.{name}")),
+        [first, ..] => Some(first.clone()),
+        [] => None,
+    }
+}
+
+/// The keys of a name that may not read, up to the char `end` outside quotes: split at each `.`
+/// outside quotes, as `["profiles", "a.b"]` for `profiles."a.b"`. None when no `end` comes.
+fn keys_until(name: &str, end: char) -> Option<Vec<String>> {
+    let (mut keys, mut key, mut quote) = (Vec::new(), String::new(), None);
+    for c in name.chars() {
+        match (quote, c) {
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(q), _) if c == q => quote = None,
+            (None, c) if c == end => {
+                keys.push(key);
+                return Some(keys.into_iter().filter(|k| !k.is_empty()).collect());
+            }
+            (None, '.') => keys.push(mem::take(&mut key)),
+            (None, ' ' | '\t') => {}
+            _ => key.push(c),
+        }
+    }
+    None
+}
+
+/// The keys of a header that may not read, as `["profiles", "a.b"]` for `[profiles."a.b"`.
+pub(super) fn header_path(line: &str) -> Vec<String> {
+    let name = line.trim().trim_start_matches('\u{feff}').trim_start_matches('[');
+    keys_until(&format!("{name}]"), ']').unwrap_or_default()
+}
+
+/// The keys of the name of a setting line, with quotes: `["profiles", "a.b", "A"]` for
+/// `profiles."a.b".A = "1`; None for a line without `=`, or a comment.
+pub(super) fn line_keys(line: &str) -> Option<Vec<String>> {
+    let line = line.trim_start().trim_start_matches('\u{feff}');
+    (!line.starts_with('#')).then(|| keys_until(line, '=')).flatten().filter(|k| !k.is_empty())
 }
 
 #[cfg(test)]

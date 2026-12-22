@@ -171,6 +171,22 @@ fn an_answer_that_zendo_cannot_save_counts_for_the_run() {
     assert!(said.contains("this run"), "{said}");
 }
 
+/// The answer `y` of `who` in `dir` counts for the run only: zendo writes no config file `path`.
+fn for_the_run_only(who: Owner, dir: &Path, path: &Path) {
+    let (env, said) = run_as(who, dir, Command { checks: false, saves: true }, Some("y\n"));
+    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
+}
+
+/// Without a home folder, the config file `path` is not the file of a user: no record counts, and
+/// zendo saves none.
+fn without_a_home_folder(t: &Path, path: &Path) {
+    std_fs::write(path, record(t)).unwrap();
+    let nobody = Owner { config: path, locks: &path.with_file_name("locks"), home: None, user: Some("u") };
+    assert!(run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, None).0.is_err(), "a record without a home folder");
+    let (free, said) = run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
+    assert!(free.is_ok() && said.contains("this run") && dirs(path) == [t.display().to_string()], "{said}");
+}
+
 // TRUST-5: the home folder and a folder above it hold the other folders of the user, so zendo does
 // not save the trust in them: the answer `y` counts for the run. A folder that the user wrote into
 // `trusted_dirs` by hand counts.
@@ -193,20 +209,12 @@ fn the_trust_of_the_home_folder_is_not_saved() {
     }
     // A home folder that is not there, behind a link: its real folders above are not saved too.
     let ghost = Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&home.join("ghost")), user: Some("u") };
-    let (env, said) = run_as(ghost, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
-    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
+    for_the_run_only(ghost, &t.join("real"), &path);
     // So is a home folder that is a link to nothing.
     unix_fs::symlink(t.join("real/nope"), t.join("dangle")).unwrap();
     let dangle = Owner { config: &path, locks: &path.with_file_name("locks"), home: Some(&t.join("dangle")), user: Some("u") };
-    let (env, said) = run_as(dangle, &t.join("real"), Command { checks: false, saves: true }, Some("y\n"));
-    assert!(env.is_ok() && said.contains("this run") && !path.exists(), "{said}");
-    // Without a home folder, the config file is not the file of a user: no record counts, and
-    // zendo saves none.
-    std_fs::write(&path, record(&t)).unwrap();
-    let nobody = Owner { config: &path, locks: &path.with_file_name("locks"), home: None, user: Some("u") };
-    assert!(run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, None).0.is_err(), "a record without a home folder");
-    let (free, said) = run_as(nobody, &t.join("real/dl"), Command { checks: false, saves: true }, Some("y\n"));
-    assert!(free.is_ok() && said.contains("this run") && dirs(&path) == [t.display().to_string()], "{said}");
+    for_the_run_only(dangle, &t.join("real"), &path);
+    without_a_home_folder(&t, &path);
     std_fs::remove_file(&path).unwrap();
     assert!(at(&home.join("dl/new"), None).0.is_err(), "a folder in the home folder still needs the trust");
     std_fs::write(&path, record(&home)).unwrap();
@@ -400,6 +408,23 @@ fn only_added(before: &[u8], after: &[u8]) -> bool {
     b.is_empty() || a.windows(b.len()).any(|w| w == b)
 }
 
+/// A yes in `main` with the config `file` at `path`: the new record is put in as text, at the end
+/// of the list, and the other settings stay; zendo reads the record at the next start.
+fn put_in_as_text(path: &Path, main: &Path, file: &str) {
+    let after = after_yes(path, main, file.as_bytes());
+    let text = String::from_utf8(after.clone()).unwrap();
+    assert!(only_added(file.as_bytes(), &after), "no byte of the file is gone or moved:\n{file:?}\n{text:?}");
+    let (old, new) = (file.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap(), text.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap());
+    let list = |t: &toml::Table| t.get("trusted_dirs").and_then(|v| v.as_array().cloned()).unwrap_or_default();
+    assert_eq!(list(&new)[..list(&old).len()], list(&old)[..], "{text}");
+    assert_eq!(list(&new).len(), list(&old).len() + 1, "{text}");
+    assert_eq!(list(&new).last().and_then(|r| r.get("dir")).and_then(|d| d.as_str()), Some(main.to_str().unwrap()), "{text}");
+    let rest = |t: &toml::Table| t.iter().filter(|(k, _)| *k != "trusted_dirs").map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>();
+    assert_eq!(rest(&new), rest(&old), "the other settings: {text}");
+    let (again, asked) = run(path, main, false, None);
+    assert!(again.is_ok() && asked.is_empty(), "zendo reads the record: {text}");
+}
+
 // TRUST-5: the forms of a config file where a save of the whole document changed other text: a
 // value over several lines with a line that looks as a table, a byte order mark, mixed line ends,
 // dotted keys that are apart, a comment after the last element, a list without a comma at its end,
@@ -429,18 +454,7 @@ fn a_new_record_is_put_in_as_text() {
         "# top\n# of profiles\n[profiles.p]\nA = \"\"\"x\r\n# y\"\"\"\n",
     ];
     for file in files {
-        let after = after_yes(&path, &main, file.as_bytes());
-        let text = String::from_utf8(after.clone()).unwrap();
-        assert!(only_added(file.as_bytes(), &after), "no byte of the file is gone or moved:\n{file:?}\n{text:?}");
-        let (old, new) = (file.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap(), text.trim_start_matches('\u{feff}').parse::<toml::Table>().unwrap());
-        let list = |t: &toml::Table| t.get("trusted_dirs").and_then(|v| v.as_array().cloned()).unwrap_or_default();
-        assert_eq!(list(&new)[..list(&old).len()], list(&old)[..], "{text}");
-        assert_eq!(list(&new).len(), list(&old).len() + 1, "{text}");
-        assert_eq!(list(&new).last().and_then(|r| r.get("dir")).and_then(|d| d.as_str()), Some(main.to_str().unwrap()), "{text}");
-        let rest = |t: &toml::Table| t.iter().filter(|(k, _)| *k != "trusted_dirs").map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>();
-        assert_eq!(rest(&new), rest(&old), "the other settings: {text}");
-        let (again, asked) = run(&path, &main, false, None);
-        assert!(again.is_ok() && asked.is_empty(), "zendo reads the record: {text}");
+        put_in_as_text(&path, &main, file);
     }
     // The comment of an element stays on its line, and the new record has a line of its own.
     let after = String::from_utf8(after_yes(&path, &main, files[9].as_bytes())).unwrap();
@@ -486,18 +500,22 @@ fn a_record_does_not_change_the_reading_of_the_file() {
             assert_eq!(path_of.as_deref(), Some("/n"), "{name}, then {edit:?}: {problems:?}");
         }
     }
-    // zendo counts the quotes of a line without its escapes: a quote in a name stands in the
-    // record as an escape that is no quote, so a header after the list still starts its table.
+    quotes_in_a_name_are_escapes(&t, &path);
+}
+
+/// zendo counts the quotes of a line without its escapes: a quote in a name stands in the
+/// record as an escape that is no quote, so a header after the list still starts its table.
+fn quotes_in_a_name_are_escapes(t: &Path, path: &Path) {
     let headers = [("trusted_dirs = []\n[notes]#c\npath = \"/n\"\nmachine = \"m\"\n", "notes"), ("trusted_dirs = []\n[profiles.\"a,b\"]\nA = \"1\"\n", "profile")];
     for name in ["a\"b", "x\"#", "x\"[", "q\"]\"\"z"] {
         let (main, _) = repository(&t.join(name));
         for (file, what) in headers {
-            std_fs::write(&path, file).unwrap();
-            assert!(run(&path, &main, false, Some("y\n")).0.is_ok());
-            assert_eq!(dirs(&path), [main.display().to_string()], "{name}: the record names the folder");
-            let saved = std_fs::read_to_string(&path).unwrap();
-            std_fs::write(&path, format!("{saved}[highlight]\noops\n")).unwrap();
-            let (cfg, problems) = UserConfig::read_from(&path);
+            std_fs::write(path, file).unwrap();
+            assert!(run(path, &main, false, Some("y\n")).0.is_ok());
+            assert_eq!(dirs(path), [main.display().to_string()], "{name}: the record names the folder");
+            let saved = std_fs::read_to_string(path).unwrap();
+            std_fs::write(path, format!("{saved}[highlight]\noops\n")).unwrap();
+            let (cfg, problems) = UserConfig::read_from(path);
             let kept = match what {
                 "notes" => cfg.notes_repo().is_some_and(|n| n.path == Path::new("/n")),
                 _ => cfg.profiles.get("a,b").and_then(|p| p.get("A")).is_some_and(|a| a == "1"),

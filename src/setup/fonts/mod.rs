@@ -1,6 +1,7 @@
 //! The recommended fonts (docs/zendo/fonts.md, docs/zendo/fonts-tip.md): the catalog, where the
 //! fonts are on the machine, the install of `zendo setup fonts`, and the tip.
 mod catalog;
+mod catalog_more;
 pub mod recipe;
 mod install;
 mod remote;

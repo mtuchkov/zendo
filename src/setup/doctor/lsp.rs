@@ -2,53 +2,11 @@
 //! init asks for the choice of each language of the repository that has none (LSP-6, LSP-7),
 //! doctor reports the choices and the servers (LSP-9, LSP-10), and `--fix` installs a missing
 //! server only where the choice is on (LSP-11). Only the install uses the network (LSP-13).
-use super::{Out, Path, PathBuf, Paths, config};
+pub(super) use super::lsp_ask::{Asker, ask_in_terminal};
+pub(super) use super::lsp_place::Place;
+use super::{Out, Path, PathBuf, config};
 use crate::core::shared::lsp::{Choice, Language, languages};
 use crate::lsp::{Programs, Server};
-use crate::lsp;
-use std::{env, io};
-use std::cell::OnceCell;
-use std::io::{BufRead, Write};
-
-/// Where the choice of a repository is read and written: the checkout, the config, the files of the
-/// run over it (the profile, the repository file, the overrides; REPO-1), the folder of the lock
-/// files of the writes (WRITE-17), and the home folder for `~/`.
-/// It keeps the languages that it found in the checkout, so a run looks for them once.
-pub(super) struct Place {
-    pub root: PathBuf,
-    pub config: PathBuf,
-    pub sources: config::layers::Sources,
-    pub locks: PathBuf,
-    pub home: PathBuf,
-    /// The user trusts the location (TRUST-3): else no program of a server starts (LSP-19).
-    pub trusted: bool,
-    detected: OnceCell<Vec<String>>,
-}
-
-impl Place {
-    pub(super) fn new(root: PathBuf, config: PathBuf, sources: config::layers::Sources, locks: PathBuf, home: PathBuf) -> Self {
-        Place { root, config, sources, locks, home, trusted: true, detected: Default::default() }
-    }
-
-    /// The place of the run of `paths`.
-    pub(super) fn of(paths: &Paths) -> Self {
-        let home = env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from);
-        let place = Place::new(paths.root.clone(), config::config_path(), paths.env.sources(), paths.locks.clone(), home);
-        // TRUST-6: a run without the trust of the location goes on without it (LSP-19).
-        Place { trusted: paths.env.untrusted.is_none(), ..place }
-    }
-
-    /// The path of `file` as the user knows it: `~/` for the home folder.
-    fn show(&self, file: &Path) -> String {
-        config::lsp_choice::tilde(file, &self.home)
-    }
-
-    /// The languages of `all` that the checkout has, found at the first call of the run.
-    fn detected(&self, all: &[Language]) -> Vec<Language> {
-        let names = self.detected.get_or_init(|| lsp::detected(&self.root, all).into_iter().map(|l| l.name.clone()).collect());
-        all.iter().filter(|l| names.contains(&l.name)).cloned().collect()
-    }
-}
 
 /// The languages of a checkout, each with its choice, and its main checkout.
 struct Found {
@@ -163,17 +121,6 @@ fn install(lang: &Language, programs: &dyn Programs, o: &mut Out) {
     }
 }
 
-/// Who answers the questions of init.
-pub(super) enum Asker<'a, 'b> {
-    /// The user in a terminal (LSP-6).
-    Terminal(&'a mut Ask<'b>),
-    /// No one: init prints the lines of the config (LSP-7).
-    NoTerminal,
-    /// The profile of the folder is not there, so the file of the choice is not known: init asks
-    /// nothing and prints the lines of the config (PROFILE-3, LSP-12).
-    NoProfile,
-}
-
 /// `zendo init`: ask for the choice of each language of the repository that has none (LSP-6);
 /// when no one can answer, or the file of the choice is not known, print the lines of the config
 /// and record nothing (LSP-7).
@@ -201,9 +148,6 @@ pub(super) fn init_lsp(place: &Place, mut asker: Asker, programs: &dyn Programs,
         not_asked(place, &found.main, lang, why, o);
     }
 }
-
-/// A question of init in a terminal: the answer, or none at the end of the input (LSP-6).
-pub(super) type Ask<'a> = dyn FnMut(&str) -> Option<bool> + 'a;
 
 /// The question of init for `lang` (LSP-6).
 fn question(lang: &Language) -> String {
@@ -239,23 +183,6 @@ fn choose(place: &Place, main: &Path, lang: &Language, yes: bool, programs: &dyn
             }
         }
     }
-}
-
-/// Ask `question` on `out`, and read the answer from `input`: only `y` or `yes` is a yes, and an
-/// empty line is a no. The end of the input or an error of the read is no answer (LSP-6).
-pub(super) fn ask(input: &mut dyn BufRead, out: &mut dyn Write, question: &str) -> Option<bool> {
-    let _ = write!(out, "{question}");
-    let _ = out.flush();
-    let mut line = String::new();
-    match input.read_line(&mut line) {
-        Ok(0) | Err(_) => None,
-        Ok(_) => Some(matches!(line.trim(), "y" | "Y" | "yes" | "Yes")),
-    }
-}
-
-/// Ask in the terminal: the question goes to stderr, as the other questions of zendo do.
-pub(super) fn ask_in_terminal(question: &str) -> Option<bool> {
-    ask(&mut io::stdin().lock(), &mut io::stderr(), question)
 }
 
 #[cfg(test)]

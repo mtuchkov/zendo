@@ -4,7 +4,7 @@
 use super::UserConfig;
 use super::read::{Problem, Raw};
 use super::repo_file::IGNORE;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use crate::core::shared::lsp;
 use crate::core::shared::find_rules;
 
@@ -101,51 +101,72 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
         problems.retain(|q| torn.get(IGNORE) != Some(q));
         problems.push(p);
     }
-    let line = |k: &str| at.get(k).copied().unwrap_or(0);
     let mut parts = Parts { good: toml::Table::new(), bad: BTreeMap::new(), problems: Vec::new(), torn_profiles: BTreeMap::new() };
     // A strict setting with a line that does not read has that error only: the check of the rest of
     // it would name an error that the line makes.
     // `[env]` of the config and a setting of the user in a profile file are not used anyway.
     let costs = |k: &str| torn_costs_all(k) && torn.contains_key(k) && used_in(origin, k);
     for (k, v) in all.into_iter().filter(|(k, _)| !costs(k)) {
-        let named = |error: String| Problem { line: Some(line(&k)), error };
-        let error = match (origin, k.as_str()) {
-            // PROFILE-5, PROFILE-24: the variables of the agents are in a profile file only.
-            (Origin::Config, "env") => {
-                problems.push(named("[env] is not used here: put the variables of the agents into [env] of a profile file, ~/.zendo/profiles/<name>.toml; for the CA certificates of the system, set system_ca = true".into()));
-                continue;
-            }
-            (Origin::Config, "profiles") => profiles(v).map(|(v, errors)| {
-                problems.extend(errors.into_iter().map(|e| Problem { line: Some(line(&k)), error: e }));
-                v
-            }).map_err(|e| (e, None)),
-            (o, name) if o != Origin::Config && not_here(o, name) => {
-                problems.push(named(not_used(o, &k)));
-                continue;
-            }
-            (o, name) if o != Origin::Config && !known(name) => {
-                problems.push(named(format!("{k} is no setting of zendo: zendo does not use it")));
-                continue;
-            }
-            // REPO-2: `ignore_repo` of a file of the user is read on its own.
-            (_, IGNORE) => continue,
-            (_, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
-            // A part of `[find]` with an error costs only itself, and zendo names it (CMD-17).
-            (_, "find") if v.is_table() => {
-                problems.extend(find_rules::problems(&v).into_iter().map(&named));
-                Ok(v)
-            }
-            _ => check(&k, v).map_err(|e| (e, None)),
-        };
-        match error {
-            Ok(v) => drop(parts.good.insert(k, v)),
-            Err((e, at)) => {
-                let p = Problem { line: Some(at.unwrap_or(line(&k))), error: if e.starts_with(&k) { e } else { format!("{k}: {e}") } };
+        match setting(origin, &k, v, &at, &mut problems) {
+            None => {}
+            Some(Ok(v)) => drop(parts.good.insert(k, v)),
+            Some(Err((e, at_line))) => {
+                let p = Problem { line: Some(at_line.unwrap_or(line_of(&at, &k))), error: if e.starts_with(&k) { e } else { format!("{k}: {e}") } };
                 problems.push(p.clone());
                 parts.bad.insert(k, p);
             }
         }
     }
+    without_torn(&mut parts, &torn, origin, &costs);
+    problems.sort_by_key(|p| p.line);
+    parts.problems = problems;
+    parts
+}
+
+/// The first line of the setting `k`.
+fn line_of(at: &HashMap<String, usize>, k: &str) -> usize {
+    at.get(k).copied().unwrap_or(0)
+}
+
+/// The check of the setting `k` with the value `v` in a file of `origin`: its value, or its error
+/// with the line of the error when that is not the line of the setting. None for a setting that the
+/// run does not use; its problem, when it has one, goes into `problems`.
+fn setting(origin: Origin, k: &str, v: toml::Value, at: &HashMap<String, usize>, problems: &mut Vec<Problem>) -> Option<Result<toml::Value, (String, Option<usize>)>> {
+    let named = |error: String| Problem { line: Some(line_of(at, k)), error };
+    let error = match (origin, k) {
+        // PROFILE-5, PROFILE-24: the variables of the agents are in a profile file only.
+        (Origin::Config, "env") => {
+            problems.push(named("[env] is not used here: put the variables of the agents into [env] of a profile file, ~/.zendo/profiles/<name>.toml; for the CA certificates of the system, set system_ca = true".into()));
+            return None;
+        }
+        (Origin::Config, "profiles") => profiles(v).map(|(v, errors)| {
+            problems.extend(errors.into_iter().map(|e| Problem { line: Some(line_of(at, k)), error: e }));
+            v
+        }).map_err(|e| (e, None)),
+        (o, name) if o != Origin::Config && not_here(o, name) => {
+            problems.push(named(not_used(o, k)));
+            return None;
+        }
+        (o, name) if o != Origin::Config && !known(name) => {
+            problems.push(named(format!("{k} is no setting of zendo: zendo does not use it")));
+            return None;
+        }
+        // REPO-2: `ignore_repo` of a file of the user is read on its own.
+        (_, IGNORE) => return None,
+        (_, "env") => env(v).map(toml::Value::Table).map_err(|(e, var)| (e, at.get(&format!("env.{var}")).copied())),
+        // A part of `[find]` with an error costs only itself, and zendo names it (CMD-17).
+        (_, "find") if v.is_table() => {
+            problems.extend(find_rules::problems(&v).into_iter().map(&named));
+            Ok(v)
+        }
+        _ => check(k, v).map_err(|e| (e, None)),
+    };
+    Some(error)
+}
+
+/// `parts` without what a line that does not read costs: the variables of an older profile, and
+/// the whole of a strict setting for which `costs` holds (PROFILE-14).
+fn without_torn(parts: &mut Parts, torn: &BTreeMap<String, Problem>, origin: Origin, costs: &dyn Fn(&str) -> bool) {
     // An older profile with a line that does not read gives no variable.
     for (name, p) in torn.iter().filter_map(|(k, p)| k.strip_prefix("profiles.").map(|n| (n.to_string(), p))).filter(|_| origin == Origin::Config) {
         if let Some(toml::Value::Table(all)) = parts.good.get_mut("profiles") {
@@ -158,9 +179,6 @@ pub(super) fn parts(raw: Raw, origin: Origin) -> Parts {
         parts.good.remove(&k);
         parts.bad.entry(k.clone()).or_insert(Problem { error: format!("{k}: {}", p.error), ..p });
     }
-    problems.sort_by_key(|p| p.line);
-    parts.problems = problems;
-    parts
 }
 
 /// A setting that the config reads alone. An entry of `[lsp]` that lacks a key that a language

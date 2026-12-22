@@ -1,6 +1,6 @@
 //! `zendo setup fonts` (docs/zendo/fonts.md), and what `zendo setup` says about the fonts at its
 //! end (docs/zendo/fonts-tip.md).
-use super::{BTreeMap, Out, Path, PathBuf, UserConfig, agent_var, checks, config};
+use super::{BTreeMap, Out, Path, PathBuf, UserConfig, agent_var, config, config_checks};
 use crate::setup::fonts::{self, Outcome, recipe};
 use crate::keys::Pane;
 use crate::setup::answers;
@@ -15,7 +15,7 @@ use std::process::Stdio;
 pub fn setup_fonts(env: &config::AgentEnv) -> bool {
     let mut o = Out::new();
     o.head("zendo setup fonts");
-    checks::agent_env_warnings(env, &mut o);
+    config_checks::agent_env_warnings(env, &mut o);
     let dir = fonts::user_dir();
     println!("  {:<13}{}", "", o.paint("2", &format!("downloading into {}…", dir.display())));
     let mut installed = 0;

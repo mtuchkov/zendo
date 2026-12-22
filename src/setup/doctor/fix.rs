@@ -1,12 +1,10 @@
 //! Fixes by the agent: the project structure file.
-use super::{Cmd, Duration, Event, Instant, Out, Path, Paths, UserConfig, agent, agent_vars, config};
+use super::{Out, Path, Paths, claude_task, config};
 use crate::atomic;
 use crate::docs::{delta, structure};
 use crate::core::shared::structure::Structure;
 use crate::docs::structure::{FIX_PROMPT, FORMAT, Issue};
 use std::fs;
-use std::collections::BTreeSet;
-use tokio::time;
 
 const FILE: &str = Structure::FILE;
 
@@ -127,73 +125,6 @@ fn write_quick_fix(locks: &Path, target: &Path, read: Option<&str>, (fixed, chan
         Ok(Err(())) => o.fail("zendo fixed", format!("cannot write {}: it changed while zendo read it: run the command again", target.display())),
         Err(e) => o.fail("zendo fixed", config::failure(locks, target, &e)),
     }
-}
-
-/// Run one prompt with Claude and wait for the answer. Claude may read files. It may edit only the
-/// paths that `allowed` accepts; zendo refuses every other edit and every command.
-pub(super) async fn claude_task(paths: &Paths, agent_flag: Option<String>, key: &str, prompt: String, allowed: &dyn Fn(&Path) -> bool, (rule, doing): (&str, &str), o: &mut Out) -> Option<String> {
-    // TRUST-1: no agent gets a task in a repository that is not trusted.
-    if paths.env.untrusted.is_some() {
-        o.fail("trust", "the folder is not trusted, so zendo gives no task in it to an agent");
-        return None;
-    }
-    // PROFILE-14: no agent gets a task while `env` or `agent` has an error.
-    if let Some(why) = &paths.agents_off {
-        o.fail("agent", format!("{why}: zendo gives the task to no agent"));
-        return None;
-    }
-    let cfg = UserConfig::load();
-    let (cmd, _) = config::resolve_agent(agent_flag, &cfg);
-    let root = &paths.root;
-    let (h, mut rx) = agent::spawn(cmd, agent_vars(&cfg, paths), root.to_path_buf(), Some(config::data_dir().join("doctor.log")));
-    match time::timeout(Duration::from_secs(60), rx.recv()).await {
-        Ok(Some(Event::Ready { agent, .. })) => o.ok("claude", format!("{agent} {doing}")),
-        _ => {
-            o.fail("claude", "the agent did not start");
-            o.hint("Run `zendo doctor` to see why.");
-            return None;
-        }
-    }
-    h.send(Cmd::Prompt { key: key.into(), known: None, text: prompt, attach: vec![], reads: vec![] });
-    let mut answer = String::new();
-    let mut seen = BTreeSet::new();
-    let end = Instant::now() + Duration::from_secs(600);
-    loop {
-        let left = end.saturating_duration_since(Instant::now());
-        match time::timeout(left, rx.recv()).await {
-            Ok(Some(Event::Text { text, .. })) => answer.push_str(&text),
-            Ok(Some(Event::Tool { id, title, .. })) => {
-                if !title.is_empty() && seen.insert(id) {
-                    o.more(format!("· {title}"));
-                }
-            }
-            Ok(Some(Event::Permission { request, title, kind, diffs, choices, .. })) => {
-                let read = diffs.is_empty() && matches!(kind.as_str(), "read" | "search");
-                let ok = read || (!diffs.is_empty() && diffs.iter().all(|d| allowed(&d.path)));
-                let pick = choices.iter().find(|c| c.allow == ok && !c.always).or_else(|| choices.iter().find(|c| c.allow == ok));
-                if read {
-                } else if ok {
-                    o.more(format!("✓ allowed: {title}"));
-                } else {
-                    o.more(format!("✗ refused ({rule}): {title}"));
-                }
-                h.send(Cmd::Answer { request, option: pick.map(|c| c.id.clone()) });
-            }
-            Ok(Some(Event::Blocked { title, .. })) => o.more(format!("✗ refused a command: {title}")),
-            Ok(Some(Event::Error { text, .. })) => answer.push_str(&format!("\n(error: {text})")),
-            Ok(Some(Event::TurnEnd { .. })) => break,
-            Ok(Some(Event::Exited { text })) => {
-                o.fail("claude", text);
-                return None;
-            }
-            Ok(Some(_)) => {}
-            Ok(None) | Err(_) => {
-                o.fail("claude", "no answer in 10 minutes");
-                return None;
-            }
-        }
-    }
-    Some(answer)
 }
 
 /// Show what changed, what Claude said, and check the file again.

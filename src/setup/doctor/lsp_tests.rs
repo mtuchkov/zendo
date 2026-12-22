@@ -1,4 +1,5 @@
-use super::{Asker, Out, Path, PathBuf, Place, ask, check_lsp, fix_lsp, found, init_lsp};
+use super::{Asker, Out, Path, PathBuf, Place, check_lsp, fix_lsp, found, init_lsp};
+use crate::setup::doctor::lsp_ask::ask;
 use crate::setup::config::{UserConfig, layers, repo_file};
 use crate::lsp::Server;
 use std::cell::RefCell;
@@ -357,11 +358,12 @@ fn the_hint_of_a_choice_names_the_file_that_init_writes() {
 }
 
 /// `p` with the repository file `text` of its main checkout `main`, which the user allowed (REPO-6).
-fn with_team(p: Place, main: &Path, text: &str) -> Place {
+fn with_team(mut p: Place, main: &Path, text: &str) -> Place {
     use crate::setup::config::repo_file::{RepoFile, hash};
     fs::write(main.join("zendo.toml"), text).unwrap();
     let repo = RepoFile { root: main.to_path_buf(), home: p.home.clone(), user: Some("u".into()), allowed: vec![hash(text.as_bytes())] };
-    Place { sources: layers::Sources { profile: None, repo: Some(repo) }, ..p }
+    p.sources = layers::Sources { profile: None, repo: Some(repo) };
+    p
 }
 
 // LSP-2, LSP-6, REPO-1, REPO-3: a language that the repository file adds is a language of doctor

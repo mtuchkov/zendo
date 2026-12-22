@@ -3,6 +3,9 @@
 
 mod agent_checks;
 mod checks;
+mod claude_task;
+mod config_checks;
+mod consolidate;
 mod codex_hooks;
 pub use codex_hooks::Fix;
 use crate::setup::answers::Answers;
@@ -16,28 +19,34 @@ use std::cell::RefCell;
 mod fix;
 mod fonts;
 mod lsp;
+mod lsp_ask;
+mod lsp_place;
 mod notes;
 mod off;
 pub use off::{agents_off, agents_off_here};
 mod project;
 mod release;
 pub use release::{Build, INSTALL_LINE};
+mod settings;
 mod setup;
 mod upgrade;
+mod version;
 
 use agent_checks::{check_adapter, check_claude, check_node, handoff_key, handshake, live_prompt};
 pub use checks::{DoctorFlags, doctor};
 use checks::{checks, explain_log};
 pub use fix::{Problem, structure_problem};
-use fix::{claude_task, counts, fix_structure, same_file};
+use claude_task::claude_task;
+use fix::{counts, fix_structure, same_file};
 pub use fonts::setup_fonts;
 pub use notes::notes;
-use notes::move_notes;
+use notes::{move_notes, notes_repo_check};
 pub use project::{AGENTS_SECTION, Change, IGNORE_MARKS, SECTION_MARKS, TEMPLATE, USER_SECTION, init, project_changes, structure_from_template, user_changes, with_section};
 use project::{apply, user_files};
 pub use setup::setup;
-use setup::{fix_adapter, notes_repo_check};
-pub use upgrade::{help_version, installed_commit, is_zendo_repo, local_clone, update_available, upgrade, version_line};
+use setup::fix_adapter;
+pub use upgrade::{update_available, upgrade};
+pub use version::{help_version, installed_commit, is_zendo_repo, local_clone, version_line};
 use upgrade::AFTER_UPGRADE;
 
 use crate::agent;

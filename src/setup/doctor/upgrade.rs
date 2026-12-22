@@ -1,52 +1,9 @@
 //! Versions and upgrades: from GitHub or from a local clone.
 use super::{BTreeMap, Build, HTTPS_REPO, Out, Path, PathBuf, SSH_REPO, UPDATE_EVERY, after_upgrade, config, run};
-use crate::repo;
+use super::version::{built_dirty, installed_commit, local_clone, version_line};
 use crate::setup::exe;
 use std::{env, fs, process};
 use std::time::{SystemTime, UNIX_EPOCH};
-
-/// The commit this binary was built from: put in by build.rs, else the one
-/// `cargo install --git` recorded.
-pub fn installed_commit() -> Option<String> {
-    if let Some(c) = option_env!("ZENDO_COMMIT") {
-        return Some(c.to_string());
-    }
-    recorded_commit()
-}
-
-pub(super) fn built_dirty() -> bool {
-    option_env!("ZENDO_DIRTY") == Some("1")
-}
-
-/// A folder is the zendo repository: a git work tree with the zendo package and its mock agent.
-pub fn is_zendo_repo(dir: &Path) -> bool {
-    let cargo = fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
-    repo::is_repo(dir) && cargo.lines().any(|l| l.trim() == "name = \"zendo\"") && (dir.join("src/bin/zendo-mock-agent/main.rs").exists() || dir.join("src/bin/zendo-mock-agent.rs").exists())
-}
-
-/// The clone this binary was built from, when it was built from your own copy
-/// (not from cargo's checkout of GitHub) and the copy is still there.
-pub fn local_clone() -> Option<PathBuf> {
-    let src = PathBuf::from(option_env!("ZENDO_SRC")?);
-    let from_cargo = src.components().any(|c| c.as_os_str() == "checkouts") && src.to_string_lossy().contains(".cargo");
-    (!from_cargo && is_zendo_repo(&src)).then_some(src)
-}
-
-pub(super) fn recorded_commit() -> Option<String> {
-    let home = env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".cargo")))?;
-    let roots = [env::var_os("CARGO_INSTALL_ROOT").map(PathBuf::from), Some(home)];
-    for root in roots.into_iter().flatten() {
-        let Ok(text) = fs::read_to_string(root.join(".crates2.json")) else { continue };
-        let Ok(j) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
-        for key in j["installs"].as_object().into_iter().flat_map(|m| m.keys()) {
-            if let Some(src) = key.strip_prefix("zendo ")
-                && let Some(sha) = src.rsplit('#').next().filter(|_| src.contains("#")) {
-                    return Some(sha.trim_end_matches(')').to_string());
-                }
-        }
-    }
-    None
-}
 
 /// A program of the upgrade starts in the data folder of zendo: git and cargo take settings from
 /// the folder where they start, and the folder of the user can be one that the user does not
@@ -96,39 +53,6 @@ pub(super) fn git_env() -> BTreeMap<String, String> {
         env.insert("GIT_SSH_COMMAND".into(), "ssh -o BatchMode=yes -o ConnectTimeout=5".into());
     }
     env
-}
-
-/// `zendo --version`: the version, the commit, uncommitted changes, and the local copy it came from.
-pub fn version_line() -> String {
-    version_line_in(&env::var("HOME").unwrap_or_default())
-}
-
-/// The version line for the home folder `home`, which shows as `~`.
-pub(super) fn version_line_in(home: &str) -> String {
-    let Some(c) = installed_commit() else { return format!("zendo {}", env!("CARGO_PKG_VERSION")) };
-    let mut parts = vec![c[..7.min(c.len())].to_string()];
-    if built_dirty() {
-        parts[0].push_str("+changes");
-    }
-    if let Some(src) = local_clone() {
-        let shown = src.display().to_string();
-        let shown = match shown.strip_prefix(home).filter(|_| !home.is_empty()) {
-            Some(rest) => format!("~{rest}"),
-            None => shown,
-        };
-        parts.push(format!("local: {shown}"));
-    }
-    format!("zendo {} ({})", env!("CARGO_PKG_VERSION"), parts.join(", "))
-}
-
-/// The version for the help: only the version, and the details of `version_line` only for a build
-/// with uncommitted changes (PANES-31).
-pub fn help_version() -> String {
-    help_version_for(built_dirty(), &env::var("HOME").unwrap_or_default())
-}
-
-pub(super) fn help_version_for(dirty: bool, home: &str) -> String {
-    if dirty { version_line_in(home) } else { format!("zendo {}", env!("CARGO_PKG_VERSION")) }
 }
 
 /// For a build from your clone: the clone has `head` and it is in the history of the build.

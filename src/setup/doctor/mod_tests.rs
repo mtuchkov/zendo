@@ -1,8 +1,8 @@
-use super::{AFTER_UPGRADE, BTreeMap, Build, Duration, INSTALL_LINE, Out, Path, PathBuf, Paths, SYSTEM_CA, UPDATE_EVERY, UserConfig, after_upgrade, agent_vars, checks, config, handoff_key, has_api_key, is_claude_agent, is_tls_error, is_zendo_repo, npm_errors, setup, upgrade, version_line, with_system_ca};
+use super::{AFTER_UPGRADE, BTreeMap, Build, Duration, INSTALL_LINE, Out, Path, PathBuf, Paths, SYSTEM_CA, UPDATE_EVERY, UserConfig, after_upgrade, agent_vars, config, config_checks, handoff_key, has_api_key, is_claude_agent, is_tls_error, is_zendo_repo, npm_errors, settings, setup, upgrade, version_line, with_system_ca};
 use crate::setup::doctor::upgrade::cached_head;
-use crate::setup::doctor::upgrade::help_version_for;
+use crate::setup::doctor::version::help_version_for;
 use crate::setup::doctor::upgrade::same_commit;
-use crate::setup::doctor::upgrade::version_line_in;
+use crate::setup::doctor::version::version_line_in;
 use crate::setup::doctor::agent_checks::codex_note;
 use crate::runtime::test_folder;
 use crate::setup::{config as setup_config, sync};
@@ -132,7 +132,7 @@ fn the_system_ca_of_the_config_counts_in_the_same_run() {
 fn the_checks_look_at_the_agent_environment() {
     let env = BTreeMap::from([("NODE_EXTRA_CA_CERTS".to_string(), "/zendo-no-such/ca.pem".to_string()), ("ANTHROPIC_API_KEY".to_string(), "k".to_string())]);
     let mut o = Out::new();
-    checks::check_network(&env, &mut o);
+    config_checks::check_network(&env, &mut o);
     assert!(o.failed, "the CA file of the agent environment is missing");
     assert!(has_api_key(&env));
 }
@@ -144,10 +144,10 @@ fn notes_repo_off_in_a_profile_is_false() {
     let mut o = Out::new();
     let repo = || Some(config::Notes::Repo(config::NotesRepo { path: "/n".into(), machine: "m".into(), sync_seconds: 15 }));
     let mut cfg = UserConfig { notes: repo(), ..Default::default() };
-    assert_eq!(setup::set_notes_repo(&mut cfg, Some("off"), true, &mut o), Some(false));
+    assert_eq!(settings::set_notes_repo(&mut cfg, Some("off"), true, &mut o), Some(false));
     assert!(matches!(cfg.notes, Some(config::Notes::Off)), "{:?}", cfg.notes);
     let mut cfg = UserConfig { notes: repo(), ..Default::default() };
-    setup::set_notes_repo(&mut cfg, Some("off"), false, &mut o);
+    settings::set_notes_repo(&mut cfg, Some("off"), false, &mut o);
     assert!(cfg.notes.is_none());
 }
 
@@ -296,7 +296,7 @@ fn setup_names_the_file_that_wins() {
     let before = setup::settings_of(&paths, &config);
     let after = UserConfig { agent: Some("codex".into()), system_ca: Some(false), tips: Some(false), ..before.copy() };
     let mut o = Out::new();
-    assert!(setup::save_settings(&paths, &config, (&before, &after), &mut o));
+    assert!(settings::save_settings(&paths, &config, (&before, &after), &mut o));
     let text = o.text();
     assert!(text.contains("agent") && text.contains("config.overrides.toml"), "{text}");
     assert!(text.contains("system_ca") && text.contains("main/zendo.toml"), "{text}");
@@ -316,7 +316,7 @@ fn doctor_fix_writes_no_layer() {
     let before = setup::settings_of(&paths, &config);
     assert_eq!((before.width, before.sound), (Some(90), Some(false)), "the run has the settings of the layers");
     let after = UserConfig { agent: Some("codex".into()), ..before.copy() };
-    assert!(setup::save_settings(&paths, &config, (&before, &after), &mut Out::new()));
+    assert!(settings::save_settings(&paths, &config, (&before, &after), &mut Out::new()));
     config::move_old::move_profiles(&paths.locks, &config);
     let text = fs::read_to_string(&config).unwrap();
     assert!(text.contains("agent = \"codex\"") && !text.contains("width") && !text.contains("sound"), "{text}");
@@ -331,10 +331,10 @@ fn doctor_fix_writes_no_layer() {
 fn setup_keeps_the_agent_of_the_config() {
     let (paths, config) = team_run("setup-own-agent", "agent = \"codex\"\n", "agent = \"team-wrapper\"\n");
     assert_eq!(setup::settings_of(&paths, &config).agent.as_deref(), Some("team-wrapper"), "the repository file sets the agent of the run");
-    let mut cfg = setup::start_settings(&paths, &config);
+    let mut cfg = settings::start_settings(&paths, &config);
     let before = cfg.copy();
-    cfg.agent = setup::agent_plan(&paths, &config, &cfg, None).1;
-    assert!(setup::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
+    cfg.agent = settings::agent_plan(&paths, &config, &cfg, None).1;
+    assert!(settings::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
     assert_eq!(fs::read_to_string(&config).unwrap(), "agent = \"codex\"\n");
 }
 
@@ -349,10 +349,10 @@ fn setup_writes_no_key_of_a_later_layer_into_a_table() {
     let clone = config.with_file_name("notes-clone");
     fs::create_dir_all(&clone).unwrap();
     sync::git(&clone, &["init", "-q"], Duration::from_secs(20)).unwrap();
-    let mut cfg = setup::start_settings(&paths, &config);
+    let mut cfg = settings::start_settings(&paths, &config);
     let before = cfg.copy();
-    assert_eq!(setup::set_notes_repo(&mut cfg, Some(clone.to_str().unwrap()), false, &mut Out::new()), Some(true));
-    assert!(setup::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
+    assert_eq!(settings::set_notes_repo(&mut cfg, Some(clone.to_str().unwrap()), false, &mut Out::new()), Some(true));
+    assert!(settings::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
     let text = fs::read_to_string(&config).unwrap();
     assert!(text.contains(&format!("path = \"{}\"", clone.canonicalize().unwrap().display())) && text.contains("machine = \"m\""), "{text}");
     assert!(!text.contains("999") && !text.contains("width"), "{text}");
@@ -369,18 +369,18 @@ fn setup_installs_the_adapter_of_the_agent_of_the_run() {
     fs::create_dir_all(config.with_file_name("profiles")).unwrap();
     fs::write(config.with_file_name("profiles/work.toml"), "agent = \"codex\"\n").unwrap();
     paths.env.profile = Some("work".into());
-    let own = setup::start_settings(&paths, &config);
-    let (profile, agent) = setup::agent_plan(&paths, &config, &own, None);
+    let own = settings::start_settings(&paths, &config);
+    let (profile, agent) = settings::agent_plan(&paths, &config, &own, None);
     assert_eq!((profile.map(|p| p.id), agent), (Some("codex"), None), "the profile of the folder");
     let (paths, config) = team_run("setup-team-agent", "sound = false\n", "agent = \"codex\"\n");
-    let mut cfg = setup::start_settings(&paths, &config);
+    let mut cfg = settings::start_settings(&paths, &config);
     let before = cfg.copy();
-    let (profile, agent) = setup::agent_plan(&paths, &config, &cfg, None);
+    let (profile, agent) = settings::agent_plan(&paths, &config, &cfg, None);
     assert_eq!((profile.map(|p| p.id), agent.clone()), (Some("codex"), None), "the repository file");
     cfg.agent = agent;
-    assert!(setup::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
+    assert!(settings::save_settings(&paths, &config, (&before, &cfg), &mut Out::new()));
     assert_eq!(fs::read_to_string(&config).unwrap(), "sound = false\n", "the config keeps its own agent");
-    let (profile, agent) = setup::agent_plan(&paths, &config, &cfg, Some("claude"));
+    let (profile, agent) = settings::agent_plan(&paths, &config, &cfg, Some("claude"));
     assert_eq!((profile.map(|p| p.id), agent), (Some("claude"), None), "--agent");
-    assert_eq!(setup::agent_plan(&paths, &config, &cfg, Some("my-wrapper")).1.as_deref(), Some("my-wrapper"));
+    assert_eq!(settings::agent_plan(&paths, &config, &cfg, Some("my-wrapper")).1.as_deref(), Some("my-wrapper"));
 }

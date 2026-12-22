@@ -1,5 +1,6 @@
 //! `zendo setup`: install the agent adapter, check the login, set the notes repo.
 use super::{BTreeMap, Duration, Out, Path, PathBuf, Paths, SYSTEM_CA, UserConfig, apply, checks, config, fonts, is_tls_error, lsp, move_notes, npm_errors, run, tls_hints, user_changes, user_files, with_system_ca};
+use super::settings::{agent_plan, save_settings, set_notes_repo, start_settings};
 use crate::repo;
 use crate::setup::sync;
 use std::{env, fs, io};
@@ -79,95 +80,6 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
     install_adapter(profile, &env, system_ca, &mut cfg, o).await && save_settings(paths, &config::config_path(), (&before, &cfg), o)
 }
 
-/// The agent of setup: a profile (claude, codex) from `--agent` or the settings `cfg`, else
-/// claude, whose adapter setup installs; none for a command of the user from `--agent`. And the
-/// value of `agent` that setup saves: that command, the id of a profile other than claude, or none.
-pub(super) fn agent_of(cfg: &UserConfig, flag: Option<&str>) -> (Option<&'static config::Profile>, Option<String>) {
-    if let Some(custom) = flag.filter(|f| config::Profile::by_id(f).is_none()) {
-        return (None, Some(custom.to_string()));
-    }
-    let profile = flag.and_then(config::Profile::by_id).or_else(|| cfg.agent.as_deref().and_then(config::Profile::by_id)).unwrap_or(&config::CLAUDE);
-    (Some(profile), (profile.kind != config::Kind::Claude).then(|| profile.id.to_string()))
-}
-
-/// The adapter that setup installs: the one of `--agent`, else of the agent of the run, from every
-/// layer, as the checks after it see it (PROFILE-11, CMD-15). And the value of `agent` that setup
-/// saves into the settings `own` of the file that it writes: the one of `--agent`, else the value
-/// that the file has (REPO-13).
-pub(super) fn agent_plan(paths: &Paths, config: &Path, own: &UserConfig, flag: Option<&str>) -> (Option<&'static config::Profile>, Option<String>) {
-    let profile = agent_of(&settings_of(paths, config), flag).0;
-    (profile, if flag.is_some() { agent_of(own, flag).1 } else { own.agent.clone() })
-}
-
-/// The settings that setup decides on and changes: those of the file that it writes, the config
-/// or the profile file over the config, without the layers after it, which setup never writes
-/// (PROFILE-17, REPO-13).
-pub(super) fn start_settings(paths: &Paths, config: &Path) -> UserConfig {
-    config::layers::own_in(&paths.locks, config, &paths.settings).cfg
-}
-
-/// The settings of the run of setup or doctor, with every layer, read under the locks of `paths`
-/// (REPO-1).
-pub(super) fn settings_of(paths: &Paths, config: &Path) -> UserConfig {
-    config::layers::load_in(&paths.locks, config, &paths.env.sources()).cfg
-}
-
-/// Save the settings that setup or `zendo doctor --fix` changed from `before` to `after` into the
-/// file of `paths`, the config or the profile file, never the repository file or an overrides file;
-/// only their lines change (PROFILE-17, CMD-19, REPO-13). Then name each of them that a later layer
-/// sets (REPO-12). False when the save fails, which is named.
-pub(super) fn save_settings(paths: &Paths, config: &Path, (before, after): (&UserConfig, &UserConfig), o: &mut Out) -> bool {
-    if let Err(e) = config::layers::save_into(&paths.locks, &paths.settings, before, after) {
-        o.fail("config", e);
-        return false;
-    }
-    name_winners(paths, config, (before, after), o);
-    true
-}
-
-/// Each setting that setup changed from `before` to `after` in its file, and that a later layer
-/// of the run sets too: setup names the file whose value applies (REPO-12).
-pub(super) fn name_winners(paths: &Paths, config: &Path, (before, after): (&UserConfig, &UserConfig), o: &mut Out) {
-    let keys = config::layers::changed(before, after);
-    for (key, file) in config::layers::winners(&paths.locks, config, &paths.env.sources(), &paths.settings, &keys) {
-        o.warn("settings", format!("{key}: {} sets it too, so its value applies, not the one that setup wrote into {}", file.display(), paths.settings.display()));
-    }
-}
-
-/// `paths` with the errors of the strict settings of the files as they are now: a save of setup can
-/// fix one (PROFILE-20).
-pub(super) fn with_saved(paths: &Paths, config: &Path) -> Paths {
-    let run = config::layers::load_run(config, &paths.env.sources());
-    let env = config::AgentEnv { off: config::layers::off_messages(&run, config), ..paths.env.clone() };
-    Paths { env, ..paths.clone() }
-}
-
-/// `--notes-repo`: turn the notes repo on or off; off is `notes = false` in a profile file, which
-/// goes over the notes repo of the config (PROFILE-17, PROFILE-22). `Some(true)` when it was turned
-/// on now; `None` on an error.
-pub(super) fn set_notes_repo(cfg: &mut UserConfig, spec: Option<&str>, profile: bool, o: &mut Out) -> Option<bool> {
-    match spec {
-        None => Some(false),
-        Some("off") => {
-            cfg.notes = profile.then_some(config::Notes::Off);
-            o.ok("notes repo", "off: notes stay in each repository");
-            Some(false)
-        }
-        Some(spec) => match use_notes_repo(spec, cfg.notes_repo()) {
-            Ok(n) => {
-                o.ok("notes repo", format!("{} · this machine: {}", n.path.display(), n.machine));
-                cfg.notes = Some(config::Notes::Repo(n));
-                Some(true)
-            }
-            Err(e) => {
-                o.fail("notes repo", e);
-                o.hint("Give a folder with a git clone, or a git URL: zendo setup --notes-repo git@github.com:you/notes.git");
-                None
-            }
-        },
-    }
-}
-
 /// Step 2: install the adapter once, pinned, outside the repo. No `npm ping`: some company
 /// registries do not answer it, but install works through them.
 async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, String>, system_ca: bool, cfg: &mut UserConfig, o: &mut Out) -> bool {
@@ -203,6 +115,12 @@ async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, Strin
     if o.color {
         print!("\r\x1b[2K");
     }
+    installed(r, profile, (&pkg, &dir), system_ca, o)
+}
+
+/// What setup says about the result `r` of the install of the adapter `profile`, the package `pkg`
+/// into the folder `dir`: true when the adapter is there.
+fn installed(r: Option<(bool, String)>, profile: &config::Profile, (pkg, dir): (&str, &Path), system_ca: bool, o: &mut Out) -> bool {
     match r {
         Some((true, _)) if config::profile::entry_path(profile).exists() => {
             o.ok("adapter", format!("{pkg} in {}", dir.display()));
@@ -257,28 +175,49 @@ pub(super) fn use_notes_repo(spec: &str, old: Option<&config::NotesRepo>) -> Res
     })
 }
 
-pub(super) fn notes_repo_check(n: &config::NotesRepo, o: &mut Out) {
-    if !sync::is_work_tree(&n.path) {
-        o.fail("notes repo", format!("{} is not a git repository", n.path.display()));
-        o.hint("Run `zendo setup --notes-repo <folder or git URL>`, or `zendo setup --notes-repo off`.");
-        return;
+/// The settings of the run of setup or doctor, with every layer, read under the locks of `paths`
+/// (REPO-1).
+pub(super) fn settings_of(paths: &Paths, config: &Path) -> UserConfig {
+    config::layers::load_in(&paths.locks, config, &paths.env.sources()).cfg
+}
+
+/// Each setting that setup changed from `before` to `after` in its file, and that a later layer
+/// of the run sets too: setup names the file whose value applies (REPO-12).
+pub(super) fn name_winners(
+    paths: &Paths,
+    config: &Path,
+    (before, after): (&UserConfig, &UserConfig),
+    o: &mut Out,
+) {
+    let keys = config::layers::changed(before, after);
+    for (key, file) in config::layers::winners(
+        &paths.locks,
+        config,
+        &paths.env.sources(),
+        &paths.settings,
+        &keys,
+    ) {
+        o.warn(
+            "settings",
+            format!(
+                "{key}: {} sets it too, so its value applies, not the one that setup wrote into {}",
+                file.display(),
+                paths.settings.display()
+            ),
+        );
     }
-    let remote = sync::origin_of(&n.path);
-    o.ok("notes repo", format!("{} · {} · sync every {} s", n.path.display(), remote.as_deref().unwrap_or("no remote"), n.sync_seconds));
-    if remote.is_none() {
-        o.warn("notes sync", "no remote: the notes stay on this machine");
-    }
-    if n.path.join(".git/rebase-merge").exists() || n.path.join(".git/rebase-apply").exists() {
-        o.fail("notes sync", "a rebase is in progress in the notes repo");
-        o.hint(format!("Finish it in {}: git status, then git rebase --continue or --abort.", n.path.display()));
-    }
-    // NOTESREP-18: who syncs now, and an index.lock that a killed git left.
-    let lock = sync::lock_path();
-    if let Some(who) = sync::holder(&lock) {
-        o.ok("notes sync", format!("syncing now: {who}"));
-    }
-    if sync::stale_index_lock(&n.path, &lock) {
-        o.fail("notes sync", ".git/index.lock is older than a minute and no zendo syncs: every commit fails");
-        o.hint(format!("Check that no git runs in {}, then remove {}.", n.path.display(), n.path.join(".git/index.lock").display()));
+}
+
+/// `paths` with the errors of the strict settings of the files as they are now: a save of setup can
+/// fix one (PROFILE-20).
+pub(super) fn with_saved(paths: &Paths, config: &Path) -> Paths {
+    let run = config::layers::load_run(config, &paths.env.sources());
+    let env = config::AgentEnv {
+        off: config::layers::off_messages(&run, config),
+        ..paths.env.clone()
+    };
+    Paths {
+        env,
+        ..paths.clone()
     }
 }
