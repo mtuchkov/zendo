@@ -103,10 +103,10 @@ impl Driver {
         }
     }
 
-    /// A message of the music, which the root gives to the music as the player of the runtime
-    /// sends it (COMP-5): the driver names no function of the core for it.
+    /// A message of the music, which the root gives to the sound group as the player of the
+    /// runtime sends it (COMP-5): the driver names no function of the core for it.
     pub fn music_msg(&mut self, msg: music::Msg) {
-        self.send(app::Msg::Music(msg));
+        self.send(app::Msg::sound(msg));
     }
 
     /// A message of the background processes, which the root gives to them as the runtime tells
@@ -115,10 +115,10 @@ impl Driver {
         self.send(app::Msg::Background(msg));
     }
 
-    /// A message of the attention, which the root gives to the attention as the parts of the core
-    /// tell it (COMP-5): the driver names no function of the core for it.
+    /// A message of the attention, which the root gives to the sound group as the parts of the
+    /// core tell it (COMP-5): the driver names no function of the core for it.
     pub fn attention_msg(&mut self, msg: attention::Msg) {
-        self.send(app::Msg::Attention(msg));
+        self.send(app::Msg::sound(msg));
     }
 
     /// A message of the transcripts.

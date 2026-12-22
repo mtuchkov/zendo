@@ -183,7 +183,7 @@ fn a_search_of_a_link_is_in_order_and_an_open_is_not() {
 fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
     use crate::core::app::Task;
     use crate::core::shared::telemetry::{Event, Trigger};
-    use crate::core::{attention, fonts};
+    use crate::core::{attention, fonts, sound};
     use chrono::DateTime;
     let follow = SafeCmd::NoteFollowed {
         asked: "/r/docs/new.md".into(),
@@ -199,7 +199,7 @@ fn only_the_follow_of_a_note_keeps_its_order_among_the_safe_commands() {
     let others = [
         SafeCmd::Cancel(Task::Step, Latest::<()>::default().start().0),
         SafeCmd::Record(event),
-        SafeCmd::Attention(attention::SafeCmd::Ring),
+        SafeCmd::Sound(sound::SafeCmd::Attention(attention::SafeCmd::Ring)),
         SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into())),
     ];
     for other in others {

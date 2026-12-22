@@ -44,6 +44,7 @@ digraph app_top {
   "core/shared" [label="core/shared"];
   "core/side" [label="core/side"];
   "core/side_chats" [label="core/side_chats"];
+  "core/sound" [label="core/sound"];
   "core/status" [label="core/status"];
   "core/syntax_ask" [label="core/syntax_ask"];
   "core/tabs" [label="core/tabs"];
@@ -146,7 +147,6 @@ digraph app_top {
   "core/reviews" -> "core/shared" [label="1"];
   "core/root" -> "core/agent" [label="136"];
   "core/root" -> "core/agent_log" [label="6"];
-  "core/root" -> "core/attention" [label="14"];
   "core/root" -> "core/background" [label="16"];
   "core/root" -> "core/base_pick" [label="11"];
   "core/root" -> "core/board_link" [label="10"];
@@ -170,7 +170,6 @@ digraph app_top {
   "core/root" -> "core/logs" [label="2"];
   "core/root" -> "core/lsp" [label="27"];
   "core/root" -> "core/meta" [label="6"];
-  "core/root" -> "core/music" [label="12"];
   "core/root" -> "core/names" [label="4"];
   "core/root" -> "core/nav" [label="31"];
   "core/root" -> "core/picker" [label="32"];
@@ -178,9 +177,10 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="5"];
-  "core/root" -> "core/shared" [label="403"];
+  "core/root" -> "core/shared" [label="402"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];
+  "core/root" -> "core/sound" [label="17"];
   "core/root" -> "core/status" [label="7"];
   "core/root" -> "core/syntax_ask" [label="8"];
   "core/root" -> "core/tabs" [label="13"];
@@ -200,6 +200,8 @@ digraph app_top {
   "core/shared" -> "text" [label="17"];
   "core/side_chats" -> "core/shared" [label="8"];
   "core/side_chats" -> "text" [label="3"];
+  "core/sound" -> "core/attention" [label="5"];
+  "core/sound" -> "core/music" [label="6"];
   "core/tabs" -> "core/shared" [label="16"];
   "core/terms_io" -> "core/shared" [label="19"];
   "core/terms_io" -> "text" [label="1"];
@@ -270,6 +272,7 @@ digraph app_top {
   "runtime" -> "core/root" [label="104"];
   "runtime" -> "core/shared" [label="95"];
   "runtime" -> "core/side_chats" [label="3"];
+  "runtime" -> "core/sound" [label="2"];
   "runtime" -> "core/status" [label="7"];
   "runtime" -> "core/syntax_ask" [label="4"];
   "runtime" -> "core/tabs" [label="5"];

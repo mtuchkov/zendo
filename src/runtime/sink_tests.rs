@@ -3,7 +3,7 @@ use super::{Owned, Sink};
 use crate::core::app::Msg;
 use crate::core::shared::agent::Event;
 use crate::core::{agent, background, board_link, copies, library, lsp, music, pointer, status};
-use crate::core::{syntax_ask, terms_io, tree, version, watch_limit, writes};
+use crate::core::{sound, syntax_ask, terms_io, tree, version, watch_limit, writes};
 use std::path::PathBuf;
 use tokio::sync::mpsc::{self, UnboundedSender};
 
@@ -18,7 +18,7 @@ fn a_sink_wraps_the_answer_of_its_owner_once() {
     assert!(status.clone().send(status::Msg::WatchFailed("why".into())));
     assert!(matches!(
         loop_end.try_recv(),
-        Ok(Msg::Music(music::Msg::Output(true)))
+        Ok(Msg::Sound(sound::Msg::Music(music::Msg::Output(true))))
     ));
     assert!(matches!(
         loop_end.try_recv(),

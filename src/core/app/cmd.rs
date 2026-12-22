@@ -7,8 +7,8 @@ use crate::core::shared::disk::Source;
 use crate::core::shared::own_text::OwnText;
 use crate::core::shared::telemetry;
 use crate::core::{
-    agent as core_agent, agent_log, attention, background, base_pick, codex_trust, copies, docs,
-    fonts, link_open, music, pointer, rekey, syntax_ask, tips,
+    agent as core_agent, agent_log, background, base_pick, codex_trust, copies, docs, fonts,
+    link_open, pointer, rekey, sound, syntax_ask, tips,
 };
 use crate::text::decor::Highlight;
 
@@ -45,8 +45,8 @@ pub enum Cmd {
     /// A command of the font list for the runtime (COMP-6): look at the fonts and the recipe of
     /// the terminal (FONT-34), or set a font by the recipe (FONT-35).
     Fonts(fonts::Cmd),
-    /// A command of the music for the player of the lofi music (COMP-6).
-    Music(music::Cmd),
+    /// A command of the sound group for the player of the lofi music (COMP-6).
+    Sound(sound::Cmd),
     /// A command of the copies for the runtime (COMP-6): put the text on the clipboard of the
     /// system; only a failure answers (COMMAND-8).
     Copies(copies::Cmd),
@@ -113,8 +113,8 @@ pub enum SafeCmd {
     /// One event of an action of the user for the telemetry log (TELEM-1); its writer owns the
     /// write (TELEM-5, TELEM-11).
     Record(telemetry::Event),
-    /// A safe command of the attention: the bell of the terminal (ATTN-1, ATTN-12).
-    Attention(attention::SafeCmd),
+    /// A safe command of the sound group: the bell of the terminal (ATTN-1, ATTN-12).
+    Sound(sound::SafeCmd),
     /// A safe command of the font list: the escape sequence of the recipe, which the loop writes
     /// to the terminal between two frames (FONT-35).
     Fonts(fonts::SafeCmd),

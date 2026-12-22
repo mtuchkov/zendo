@@ -10,7 +10,9 @@ use crate::core::app::{Cmd, Msg, Own, Task};
 use crate::core::shared::agent;
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::telemetry as shared_telemetry;
-use crate::core::{agent as core_agent, app, docs, find, library, link, music, tips, tree, writes};
+use crate::core::{
+    agent as core_agent, app, docs, find, library, link, music, sound, tips, tree, writes,
+};
 use crate::keys;
 use crate::runtime::{digest, test_folder};
 use crate::telemetry;
@@ -438,11 +440,16 @@ async fn the_music_output_comes_to_the_core_by_itself() {
     // tick of the loop, as a message of the music that the root wraps.
     let (results, mut answers) = unbounded_channel();
     let mut executor = Executor::start_with(hangs, Context::default(), results);
-    executor.run(Cmd::Music(music::Cmd::Start(music::Output::Test)));
+    executor.run(Cmd::Sound(sound::Cmd::Music(music::Cmd::Start(
+        music::Output::Test,
+    ))));
     let told = answers.try_recv().ok();
     executor.finish(LIMIT);
     assert!(
-        matches!(told, Some(Msg::Music(music::Msg::Output(true)))),
+        matches!(
+            told,
+            Some(Msg::Sound(sound::Msg::Music(music::Msg::Output(true))))
+        ),
         "{told:?}"
     );
 }

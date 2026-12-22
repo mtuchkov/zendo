@@ -36,11 +36,11 @@ fn the_app_reads_the_config_file_that_config_names() {
     let mut a = app_with_config(&root, file);
     a.music_msg(music::Msg::Start(music::Output::Test));
     assert_eq!(
-        query::music(&a).state(),
+        query::sound(&a).music().state(),
         music::State::Stopped,
         "music = false"
     );
-    assert!(!query::attention(&a).sound(), "sound = false");
+    assert!(!query::sound(&a).attention().sound(), "sound = false");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -52,10 +52,10 @@ fn without_the_config_file_the_app_starts_with_the_defaults() {
     a.music_msg(music::Msg::Start(music::Output::Test));
     let asks = query::overlays(&a).has(app::overlays::Overlay::MusicQuestion);
     assert!(
-        query::music(&a).state() == music::State::Plays && asks,
+        query::sound(&a).music().state() == music::State::Plays && asks,
         "the music plays and the question comes"
     );
-    assert!(query::attention(&a).sound());
+    assert!(query::sound(&a).attention().sound());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -67,8 +67,8 @@ fn the_settings_go_to_the_config_file_that_config_names() {
     let a = app_with_config(&root, file.clone());
     assert_eq!(
         [
-            query::attention(&a).config(),
-            query::music(&a).config(),
+            query::sound(&a).attention().config(),
+            query::sound(&a).music().config(),
             query::tips(&a).config(),
             &query::rekey(&a).config().to_path_buf()
         ],
@@ -97,8 +97,8 @@ fn a_default_app_names_no_config_file() {
     let none = PathBuf::new();
     assert_eq!(
         [
-            query::attention(&a).config(),
-            query::music(&a).config(),
+            query::sound(&a).attention().config(),
+            query::sound(&a).music().config(),
             query::tips(&a).config(),
             &query::rekey(&a).config().to_path_buf()
         ],
@@ -131,7 +131,7 @@ fn the_buttons_write_the_file_that_sets_the_setting() {
     })
     .unwrap();
     assert!(
-        !query::attention(&a).sound(),
+        !query::sound(&a).attention().sound(),
         "sound = false of the profile"
     );
     a.tips_msg(tips::Msg::Start);

@@ -6,7 +6,7 @@ use std::io::Write;
 use super::{shown, sound};
 use crate::core::app::{Cmd, SafeCmd};
 use crate::runtime::{Executor, frames, pointer};
-use crate::core::{attention, copies, fonts};
+use crate::core::{attention, copies, fonts, sound as core_sound};
 use crate::text::select;
 use std::io;
 use std::sync::Mutex;
@@ -36,7 +36,7 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
     for command in commands {
         match command {
             // An escape sequence of the font recipe (FONT-35) and the bell.
-            Cmd::Safe(safe @ (SafeCmd::Fonts(_) | SafeCmd::Attention(_))) => {
+            Cmd::Safe(safe @ (SafeCmd::Fonts(_) | SafeCmd::Sound(_))) => {
                 bytes(safe, played).iter().for_each(|bytes| write(bytes));
             }
             // The clipboard of the terminal takes the text here; the tool of the system runs
@@ -62,7 +62,7 @@ fn run_to(executor: &Executor, commands: Vec<Cmd>, out: &mut impl Write, played:
 fn bytes(command: SafeCmd, played: fn() -> bool) -> Option<Vec<u8>> {
     match command {
         SafeCmd::Fonts(fonts::SafeCmd::Escape(text)) => Some(text.into_bytes()),
-        SafeCmd::Attention(attention::SafeCmd::Ring) => (!played()).then(|| sound::BELL.to_vec()),
+        SafeCmd::Sound(core_sound::SafeCmd::Attention(attention::SafeCmd::Ring)) => (!played()).then(|| sound::BELL.to_vec()),
         _ => None,
     }
 }

@@ -161,12 +161,19 @@ async fn a_claude_code_turn_rings_and_blinks_while_the_user_is_away() {
     // ATTN-6: zendo has the first word of a hook: the start rang nothing until then.
     report(&mut a, b"i", State::Idle);
     assert_eq!(
-        (query::attention(&a).bells(), app_attention::blink(&a, 0)),
+        (
+            query::sound(&a).attention().bells(),
+            app_attention::blink(&a, 0)
+        ),
         (0, None),
         "no hook reported a turn: no bell"
     );
     turn(&mut a);
-    assert_eq!(query::attention(&a).bells(), 1, "one bell for one turn");
+    assert_eq!(
+        query::sound(&a).attention().bells(),
+        1,
+        "one bell for one turn"
+    );
     assert!(
         app_attention::blink(&a, 0).is_some(),
         "the F6 button blinks"
@@ -190,13 +197,16 @@ async fn a_turn_on_the_screen_rings_only_without_the_focus() {
     start_cli(&mut a);
     turn(&mut a);
     assert_eq!(
-        (query::attention(&a).bells(), app_attention::blink(&a, 0)),
+        (
+            query::sound(&a).attention().bells(),
+            app_attention::blink(&a, 0)
+        ),
         (0, None),
         "the user sees the session"
     );
     a.on_focus(false);
     turn(&mut a);
-    assert_eq!(query::attention(&a).bells(), 1);
+    assert_eq!(query::sound(&a).attention().bells(), 1);
     assert!(app_attention::blink(&a, 0).is_some());
     a.on_focus(true);
     a.tick();
@@ -228,7 +238,7 @@ async fn the_end_of_a_terminal_command_rings_and_blinks() {
     wait(&mut a, "the command ends", |a| {
         !query::agent(a).terminal_busy(0)
     });
-    assert_eq!(query::attention(&a).bells(), 1);
+    assert_eq!(query::sound(&a).attention().bells(), 1);
     assert!(
         app_attention::blink(&a, shell(0)).is_some(),
         "the F5 button blinks"
@@ -247,7 +257,10 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
         stop: "cancelled".into(),
     });
     assert_eq!(
-        (query::attention(&a).bells(), app_attention::blink(&a, 2)),
+        (
+            query::sound(&a).attention().bells(),
+            app_attention::blink(&a, 2)
+        ),
         (0, None),
         "the user stopped it"
     );
@@ -255,7 +268,7 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
         key: session_key(2),
         stop: "end_turn".into(),
     });
-    assert_eq!(query::attention(&a).bells(), 1);
+    assert_eq!(query::sound(&a).attention().bells(), 1);
     assert!(
         app_attention::blink(&a, 2).is_some(),
         "the F8 button blinks"
@@ -265,7 +278,10 @@ async fn the_end_of_a_chat_answer_rings_and_blinks() {
         stop: "end_turn".into(),
     });
     assert_eq!(
-        (query::attention(&a).bells(), app_attention::blink(&a, 0)),
+        (
+            query::sound(&a).attention().bells(),
+            app_attention::blink(&a, 0)
+        ),
         (1, None),
         "the user sees the chat of session 1"
     );
@@ -296,7 +312,7 @@ async fn the_end_of_an_answer_rings_when_only_new_waits() {
         stop: "end_turn".into(),
     });
     assert_eq!(
-        query::attention(&a).bells(),
+        query::sound(&a).attention().bells(),
         1,
         "the answer ended and no question follows"
     );
@@ -400,7 +416,10 @@ async fn the_end_of_a_fork_blinks_its_parent_and_then_its_tab() {
         key: Some(key),
     }));
     a.tick();
-    assert!(!query::attention(&a).blinking(), "the user sees the fork");
+    assert!(
+        !query::sound(&a).attention().blinking(),
+        "the user sees the fork"
+    );
     assert_eq!(
         button_bg_at(&mut a, " 0-0", peak),
         t.acc,
@@ -425,7 +444,7 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
     assert_eq!(buf[at].fg, blue, "blue while the sound is on");
     assert!(!buf[at].modifier.contains(Modifier::CROSSED_OUT));
     click(&mut a, at);
-    assert!(!query::attention(&a).sound());
+    assert!(!query::sound(&a).attention().sound());
     let saved = fs::read_to_string(root.join("config.toml")).unwrap();
     assert!(saved.contains("sound = false"), "{saved}");
     let buf = frame(&mut a, 160, 40);
@@ -438,13 +457,17 @@ async fn the_sound_button_turns_the_bell_off_and_saves_it() {
         key: session_key(3),
         stop: "end_turn".into(),
     });
-    assert_eq!(query::attention(&a).bells(), 0, "no bell while silent");
+    assert_eq!(
+        query::sound(&a).attention().bells(),
+        0,
+        "no bell while silent"
+    );
     assert!(
         app_attention::blink(&a, 3).is_some(),
         "but the button blinks"
     );
     click(&mut a, at);
-    assert!(query::attention(&a).sound());
+    assert!(query::sound(&a).attention().sound());
     assert!(
         fs::read_to_string(root.join("config.toml"))
             .unwrap()

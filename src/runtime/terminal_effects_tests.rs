@@ -5,7 +5,7 @@ use super::run_to;
 use crate::core::app::{Cmd, Msg, Own, SafeCmd};
 use crate::runtime::Executor;
 use crate::runtime::perform::Context;
-use crate::core::{attention, copies, fonts, pointer};
+use crate::core::{attention, copies, fonts, pointer, sound};
 use crate::text::select::{Region, Selection};
 use ratatui::layout::Rect;
 use crate::testing::waits;
@@ -39,7 +39,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, mut answers) = unbounded_channel();
     let executor = Executor::start_with(names, context(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))), Cmd::Copies(copies::Cmd::Copy("hello world".into())), Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, silent);
+    run_to(&executor, vec![Cmd::Safe(SafeCmd::Fonts(fonts::SafeCmd::Escape("\x1b[1m".into()))), Cmd::Copies(copies::Cmd::Copy("hello world".into())), Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(attention::SafeCmd::Ring)))], &mut terminal, silent);
     assert_eq!(String::from_utf8_lossy(&terminal), "\x1b[1m\x1b]52;c;aGVsbG8gd29ybGQ=\x07\x07", "written before `run_to` returns");
     let answer = time::timeout(waits::WITHIN, answers.recv()).await;
     assert!(matches!(&answer, Ok(Some(Msg::Copies(copies::Msg::Failed { tools }))) if *tools == ["zendo-no-such-copy-tool"]), "the worker of the copies gets the copy: {answer:?}");
@@ -49,7 +49,7 @@ async fn the_loop_writes_the_copy_and_the_bell_to_the_terminal_itself() {
     let (results, _answers) = unbounded_channel();
     let executor = Executor::start_with(names, context(), results);
     let mut terminal: Vec<u8> = Vec::new();
-    run_to(&executor, vec![Cmd::Safe(SafeCmd::Attention(attention::SafeCmd::Ring))], &mut terminal, || true);
+    run_to(&executor, vec![Cmd::Safe(SafeCmd::Sound(sound::SafeCmd::Attention(attention::SafeCmd::Ring)))], &mut terminal, || true);
     assert!(terminal.is_empty());
 }
 

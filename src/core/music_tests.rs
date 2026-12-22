@@ -158,8 +158,9 @@ fn a_dead_output_is_not_available() {
     assert_eq!(m.update(Msg::Call), [Out::Ring]);
 }
 
-// COMP-5, COMP-6, LOFI-4: the music asks the player with its own command, which the root wraps
-// in its `Cmd::Music`; the output that the start opens is a type of the music too.
+// COMP-5, COMP-6, LOFI-4: the music asks the player with its own command, which the sound group
+// wraps in `sound::Cmd::Music` and the root in `Cmd::Sound`; the output that the start opens is a
+// type of the music too.
 #[test]
 fn the_music_asks_the_player_with_its_own_command() {
     let mut m = music(Some(true));

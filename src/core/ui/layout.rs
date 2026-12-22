@@ -282,8 +282,9 @@ fn draw_top_right(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area: Rec
         .iter()
         .map(|n| (format!(" {} ", titled(app, *n)), chip(*n)))
         .collect();
-    pieces.push((MUSIC.into(), switch(t, query::music(app).view().lit)));
-    pieces.push((SOUND.into(), switch(t, query::attention(app).sound())));
+    let shown = query::sound(app).view();
+    pieces.push((MUSIC.into(), switch(t, shown.music)));
+    pieces.push((SOUND.into(), switch(t, shown.sound)));
     let width = (pieces.iter().map(|(s, _)| s.width() + 2).sum::<usize>() - 2) as u16;
     let mut x = area.right().saturating_sub(width + 2);
     for (i, (text, style)) in pieces.into_iter().enumerate() {

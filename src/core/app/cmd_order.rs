@@ -39,7 +39,7 @@ impl Cmd {
             Cmd::Lsp(_)
             | Cmd::Agent(agent::Cmd::Term(_))
             | Cmd::Tips { .. }
-            | Cmd::Music(_)
+            | Cmd::Sound(_)
             | Cmd::Agent(agent::Cmd::Board(_))
             | Cmd::Pointer(_) => false,
             Cmd::Fonts(fonts::Cmd::Set { .. }) | Cmd::LoadState { .. } => true,
@@ -86,10 +86,9 @@ impl SafeCmd {
     pub fn in_order(&self) -> bool {
         match self {
             SafeCmd::NoteFollowed { .. } => true,
-            SafeCmd::Cancel(..)
-            | SafeCmd::Record(_)
-            | SafeCmd::Attention(_)
-            | SafeCmd::Fonts(_) => false,
+            SafeCmd::Cancel(..) | SafeCmd::Record(_) | SafeCmd::Sound(_) | SafeCmd::Fonts(_) => {
+                false
+            }
         }
     }
 }

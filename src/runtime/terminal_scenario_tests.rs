@@ -315,7 +315,7 @@ async fn each_event_becomes_one_message() {
             ];
             // The fake disk answers none of the other commands of the start: the cancel of an old load
             // of the notes, the tips, the play of the music, the highlights of an empty frame.
-            let silent = ["Safe(Cancel(", "Tips {", "Music(Play(", "Highlight("];
+            let silent = ["Safe(Cancel(", "Tips {", "Sound(Music(Play(", "Highlight("];
             wait_until_telling(
                 "the start settles",
                 || start_settled(began, (&answered, &silent)),
@@ -458,7 +458,7 @@ fn updates_now() -> Vec<(&'static str, String)> {
 /// message of each answer: the start of the music tells its output, which is the output of a test
 /// (`recorded`), so that it opens on each machine. A test whose disk answers more (`answers`) adds
 /// its commands.
-const STARTS: [(&str, &str); 1] = [("Music(Start(", "Music")];
+const STARTS: [(&str, &str); 1] = [("Sound(Music(Start(", "Sound")];
 
 /// Each command of the record that gets an answer has it: the source of the disk told its facts
 /// once for each look of the record (`looks_of`), as in `each_event_becomes_one_message`, and each
@@ -629,7 +629,12 @@ async fn an_idle_loop_does_not_wake() {
         let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
         // The disk of `begin_never` answers none of the other commands of the start: the tips, the
         // play of the music, the writes of the state, the highlights of an empty frame.
-        let silent = ["Tips {", "Music(Play(", "Write { file: State", "Highlight("];
+        let silent = [
+            "Tips {",
+            "Sound(Music(Play(",
+            "Write { file: State",
+            "Highlight(",
+        ];
         wait_until_telling(
             "the start settles",
             || start_settled(last(), (&STARTS, &silent)),
@@ -709,7 +714,12 @@ async fn the_start_tells_a_fact_of_the_disk_once_whoever_looks_first() {
             held.open();
             let sent = held.sent(1);
             let last = || lock(&shown).last().map_or(began, |(at, ..)| *at);
-            let silent = ["Tips {", "Music(Play(", "Write { file: State", "Highlight("];
+            let silent = [
+                "Tips {",
+                "Sound(Music(Play(",
+                "Write { file: State",
+                "Highlight(",
+            ];
             wait_until_telling(
                 "the start settles",
                 || start_settled(last(), (&STARTS, &silent)),

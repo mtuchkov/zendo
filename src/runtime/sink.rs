@@ -22,15 +22,15 @@
 //! let _ = Sink::<music::Msg>::new(&queue, |_| Msg::Tick);
 //! ```
 //!
-//! The answer of the music goes to the music:
+//! The answer of the music goes to the music, through its group:
 //!
 //! ```
-//! use zendo::core::{app::Msg, music};
+//! use zendo::core::{app::Msg, music, sound};
 //! use zendo::runtime::sink::Sink;
 //!
 //! let (queue, mut loop_end) = tokio::sync::mpsc::unbounded_channel::<Msg>();
 //! Sink::<music::Msg>::new(&queue).send(music::Msg::Output(true));
-//! assert!(matches!(loop_end.try_recv(), Ok(Msg::Music(music::Msg::Output(true)))));
+//! assert!(matches!(loop_end.try_recv(), Ok(Msg::Sound(sound::Msg::Music(music::Msg::Output(true))))));
 //! ```
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -63,7 +63,7 @@ macro_rules! owned {
 }
 
 owned! {
-    music::Msg => Msg::Music,
+    music::Msg => Msg::sound,
     status::Msg => Msg::Status,
     watch_limit::Msg => Msg::WatchLimit,
     background::Msg => Msg::Background,

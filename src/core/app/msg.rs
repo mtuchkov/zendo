@@ -4,8 +4,8 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
-    agent, agent_log, attention, background, base_pick, codex_trust, copies, docs, ending, fonts,
-    link_open, lsp, music, pointer, rekey, status, syntax_ask, tips, version, watch_limit,
+    agent, agent_log, background, base_pick, codex_trust, copies, docs, ending, fonts, link_open,
+    lsp, pointer, rekey, sound, status, syntax_ask, tips, version, watch_limit,
 };
 
 /// What can change the state. A message holds data only (MSG-6).
@@ -80,19 +80,17 @@ pub enum Msg {
     /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
     /// FONT-35).
     Fonts(fonts::Msg),
-    /// A message of the music, which the root passes on to the music (COMP-5): the player of the
-    /// runtime tells with it that its output plays or died (LOFI-3).
-    Music(music::Msg),
+    /// A message of the sound group, which the root passes on to the group (COMP-5): the player
+    /// of the runtime tells with it that the output of the music plays or died (LOFI-3); a test
+    /// sends with it what the parts of the core tell the attention, the bell, a blink, a seen
+    /// slot, the sound button.
+    Sound(sound::Msg),
     /// A message of the version, which the root passes on to the version (COMP-5): the runtime
     /// tells with it the answer of the check for a newer zendo, the newer commit or none.
     Version(version::Msg),
     /// A message of the tips, which the root passes on to the tips (COMP-5): the runtime tells
     /// with it whether the config file wants the tips (TIPS-7).
     Tips(tips::Msg),
-    /// A message of the attention, which the root passes on to the attention (COMP-5): a test
-    /// sends with it what the parts of the core tell the attention, the bell, a blink, a seen
-    /// slot, the sound button.
-    Attention(attention::Msg),
     /// A message of the background processes, which the root passes on to them (COMP-5): the
     /// runtime tells with it a scan of the process tree, a group that got no stop signal, and a
     /// line of a stop that did not go into the log (COMMAND-8).
@@ -166,6 +164,12 @@ impl Msg {
     /// message of the group itself (COMP-5). The root names only its child, the group (COMP-2).
     pub fn agent(msg: impl Into<agent::Msg>) -> Self {
         Msg::Agent(msg.into())
+    }
+
+    /// The message of the root for the sound group: the message of the attention or of the music
+    /// (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn sound(msg: impl Into<sound::Msg>) -> Self {
+        Msg::Sound(msg.into())
     }
 }
 
