@@ -1,19 +1,19 @@
 use anyhow::{Result, bail};
-use zendo::core::app::{App, Config, info, new, query};
-use zendo::setup::config;
-use zendo::text::zendo_dir;
-use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state};
 use std::path::PathBuf;
 use std::time::Duration;
-use tokio::sync::{mpsc, oneshot};
 use std::{env, fs, io, process};
-use zendo::{board, mcp, runtime, tea_demo, telemetry};
+use tokio::sync::{mpsc, oneshot};
 use zendo::board::{Journal, watch};
-use zendo::text::session_ids as ids;
 use zendo::core::app;
+use zendo::core::app::{App, Config, info, new, query};
 use zendo::runtime::{clock, exit, lsp_client, terminal};
 use zendo::setup::answers::Answers;
+use zendo::setup::config;
 use zendo::setup::fonts::recipe;
+use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state};
+use zendo::text::session_ids as ids;
+use zendo::text::zendo_dir;
+use zendo::{board, mcp, runtime, tea_demo, telemetry};
 
 #[path = "main_args.rs"]
 mod args;
@@ -25,7 +25,9 @@ use run::Run;
 /// None for other arguments.
 fn board_watch() -> Result<Option<i32>> {
     let args: Vec<String> = env::args().skip(1).collect();
-    let [b, w, rest @ ..] = args.as_slice() else { return Ok(None) };
+    let [b, w, rest @ ..] = args.as_slice() else {
+        return Ok(None);
+    };
     if b != "board" || w != "watch" {
         return Ok(None);
     }
@@ -34,7 +36,14 @@ fn board_watch() -> Result<Option<i32>> {
     };
     let dir = board::default_dir().ok_or_else(|| anyhow::anyhow!("no folder for the board: zendo needs a full path in the variable HOME, or in ZENDO_BOARD_DIR when it is set"))?;
     let repo = board::repo_of(&env::current_dir()?);
-    let watch = watch::Watch { journal: Journal::at(dir), repo, session, for_id, timeout, poll: Duration::from_millis(500) };
+    let watch = watch::Watch {
+        journal: Journal::at(dir),
+        repo,
+        session,
+        for_id,
+        timeout,
+        poll: Duration::from_millis(500),
+    };
     Ok(Some(watch.run(&mut io::stdout().lock())?))
 }
 
@@ -59,15 +68,39 @@ async fn main() -> Result<()> {
         process::exit(code);
     }
     // TEA-1: the command is the only place where zendo and the tea demo meet.
-    if env::args().nth(1).as_deref() == Some("tea-demo") { return tea_demo::run().await; }
+    if env::args().nth(1).as_deref() == Some("tea-demo") {
+        return tea_demo::run().await;
+    }
     let cfg = match run::parse()? {
         Run::Tui(cfg) => cfg,
-        Run::Setup(paths, agent, notes_repo) => process::exit(if doctor::setup(&paths, agent, notes_repo).await { 0 } else { 1 }),
+        Run::Setup(paths, agent, notes_repo) => {
+            process::exit(if doctor::setup(&paths, agent, notes_repo).await {
+                0
+            } else {
+                1
+            })
+        }
         Run::Fonts(env) => process::exit(if doctor::setup_fonts(&env) { 0 } else { 1 }),
-        Run::Notes(paths, agent, action) => process::exit(if doctor::notes(&paths, agent, &action).await { 0 } else { 1 }),
+        Run::Notes(paths, agent, action) => {
+            process::exit(if doctor::notes(&paths, agent, &action).await {
+                0
+            } else {
+                1
+            })
+        }
         Run::Init(paths, agent) => process::exit(if doctor::init(&paths, agent) { 0 } else { 1 }),
-        Run::Doctor(paths, agent, flags) => process::exit(if doctor::doctor(&paths, agent, flags).await { 0 } else { 1 }),
-        Run::Upgrade(force) => process::exit(if doctor::upgrade(force, exe::build(), true).await { 0 } else { 1 }),
+        Run::Doctor(paths, agent, flags) => {
+            process::exit(if doctor::doctor(&paths, agent, flags).await {
+                0
+            } else {
+                1
+            })
+        }
+        Run::Upgrade(force) => process::exit(if doctor::upgrade(force, exe::build(), true).await {
+            0
+        } else {
+            1
+        }),
     };
     // The path of this binary, before an upgrade replaces it.
     let exe = exe::exe();
@@ -90,9 +123,10 @@ async fn main() -> Result<()> {
     if let Some(why) = &start.given_up {
         eprintln!("{}", exit::last_words(why, start.syncer.is_some()));
     } else if let Some(s) = start.syncer.take()
-        && let Some(label) = s.finish().label() {
-            eprintln!("zendo: {label}");
-        }
+        && let Some(label) = s.finish().label()
+    {
+        eprintln!("zendo: {label}");
+    }
     if let Some(words) = query::exit_words(&app) {
         eprintln!("zendo: {words}");
     }
@@ -121,26 +155,61 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     let (syncer, old_notes) = run::notes_repo(cfg.notes_repo.as_ref(), &cfg.root);
     let (settings, stats, held) = run::settings(&cfg.user_config, &cfg.agent_env);
     let connect = !cfg.offline;
-    let fonts = (fonts::search_dirs(), recipe::path(), recipe::current_terminal());
+    let fonts = (
+        fonts::search_dirs(),
+        recipe::path(),
+        recipe::current_terminal(),
+    );
     // The message board between the sessions, in the folder of the user (ADR 0021).
     let board = board::default_dir().map(|dir| (dir, board::repo_of(&cfg.root)));
     let machine = machine(fonts, board, stats);
-    let (mut app, first) = new::init(cfg, &settings, machine, clock::now(), runtime::app_identity(), connect);
+    let (mut app, first) = new::init(
+        cfg,
+        &settings,
+        machine,
+        clock::now(),
+        runtime::app_identity(),
+        connect,
+    );
     let telemetry = telemetry::Telemetry::for_process(stats);
-    let said = start_notices(query::key_problems(&app), &query::cfg(&app).agent_env.problems, old_notes);
+    let said = start_notices(
+        query::key_problems(&app),
+        &query::cfg(&app).agent_env.problems,
+        old_notes,
+    );
     // PROFILE-19: the strict settings with an error, in red, first.
-    let off: Vec<String> = query::cfg(&app).agent_env.off.values().cloned().chain(held).collect();
+    let off: Vec<String> = query::cfg(&app)
+        .agent_env
+        .off
+        .values()
+        .cloned()
+        .chain(held)
+        .collect();
     info::flash_red(&mut app, off);
     info::flash_each(&mut app, said);
-    Ok((app, terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, ..Default::default() }))
+    Ok((
+        app,
+        terminal::Start {
+            first,
+            update: Some(update_rx),
+            telemetry: Some(telemetry),
+            syncer,
+            ..Default::default()
+        },
+    ))
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent
 /// environment, and the notes outside the notes repo. zendo shows them one after another (ENV-7).
 fn start_notices(keys: usize, env: &[String], old_notes: usize) -> Vec<String> {
     let keys = (keys > 0).then(|| format!("[keys] {keys} problem(s) · zendo doctor"));
-    let notes = (old_notes > 0).then(|| format!("{old_notes} note(s) in docs/notes are not in your notes repo · zendo notes move"));
-    keys.into_iter().chain(env.iter().cloned()).chain(notes).collect()
+    let notes = (old_notes > 0).then(|| {
+        format!("{old_notes} note(s) in docs/notes are not in your notes repo · zendo notes move")
+    });
+    keys.into_iter()
+        .chain(env.iter().cloned())
+        .chain(notes)
+        .collect()
 }
 
 /// `U` in the app: upgrade, then start the new zendo in place of this one, with the same arguments.
@@ -157,7 +226,9 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
-            let err = process::Command::new(&exe).args(env::args_os().skip(1)).exec();
+            let err = process::Command::new(&exe)
+                .args(env::args_os().skip(1))
+                .exec();
             eprintln!("zendo: could not start the new version: {err}");
         }
     }
@@ -165,12 +236,34 @@ async fn upgrade_and_restart(exe: Option<PathBuf>) {
 }
 
 /// The machine of the program: its fonts, its board, and whether it measures.
-fn machine(fonts: (Vec<PathBuf>, PathBuf, String), board: Option<(PathBuf, String)>, measured: bool) -> app::Machine {
-    let codex = Some(codex_trust::home(&env::vars().collect(), &PathBuf::from(env::var_os("HOME").unwrap_or_default())));
+fn machine(
+    fonts: (Vec<PathBuf>, PathBuf, String),
+    board: Option<(PathBuf, String)>,
+    measured: bool,
+) -> app::Machine {
+    let codex = Some(codex_trust::home(
+        &env::vars().collect(),
+        &PathBuf::from(env::var_os("HOME").unwrap_or_default()),
+    ));
     let data = config::data_dir();
-    let (answers, after_upgrade) = (Some(data.join("answers.json")), answers::take_upgrade_mark(&data));
+    let (answers, after_upgrade) = (
+        Some(data.join("answers.json")),
+        answers::take_upgrade_mark(&data),
+    );
     let ask_again = Answers::of_machine().retries();
-    app::Machine { fonts, board, measured, dev: exe::dev_build(), release: exe::release_build(), codex, answers, zendo: exe::exe(), after_upgrade, ask_again, ..runtime::machine() }
+    app::Machine {
+        fonts,
+        board,
+        measured,
+        dev: exe::dev_build(),
+        release: exe::release_build(),
+        codex,
+        answers,
+        zendo: exe::exe(),
+        after_upgrade,
+        ask_again,
+        ..runtime::machine()
+    }
 }
 
 #[cfg(test)]
