@@ -1,9 +1,15 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
-use super::{ALL_KEY, App, Attachment, Commands, Focus, Mode, NEW_KEY, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread};
-use crate::core::{agent, docs, editor, look};
-use crate::core::app::{ViewMsg, cli, events, field_keys, files, files_apply, find, float, info, library, modes, side_info, steps, terminal};
+use super::{
+    ALL_KEY, App, Attachment, Commands, Focus, Mode, NEW_KEY, Pass, Path, PathBuf, Question,
+    SESSIONS, TabMsg, Thread,
+};
 use crate::core::app::chip_keys::tools;
+use crate::core::app::{
+    ViewMsg, cli, events, field_keys, files, files_apply, find, float, info, library, modes,
+    side_info, steps, terminal,
+};
 use crate::core::terms_io;
+use crate::core::{agent, docs, editor, look};
 use crate::keys::Pane;
 use crate::text::zendo_dir;
 use std::collections::BTreeMap;
@@ -31,7 +37,16 @@ fn start_with(app: &mut App, cmds: &mut Commands, start: StartMsg) {
         return;
     }
     let log = zendo_dir::dir(&app.cfg.root).join("agent.log");
-    events::agent_msg(app, cmds, start(app.cfg.agent.clone(), app.cfg.agent_env.vars.clone(), app.cfg.root.clone(), log));
+    events::agent_msg(
+        app,
+        cmds,
+        start(
+            app.cfg.agent.clone(),
+            app.cfg.agent_env.vars.clone(),
+            app.cfg.root.clone(),
+            log,
+        ),
+    );
 }
 
 pub fn open_panel(app: &mut App, cmds: &mut Commands) {
@@ -39,8 +54,12 @@ pub fn open_panel(app: &mut App, cmds: &mut Commands) {
         return info::say_offline(app);
     }
     ensure_agent(app, cmds);
-    if app.docs.writer().mode() != Mode::Write { files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read))) }
-    if app.docs.writer().float().is_none() { modes::look_msg(app, cmds, look::Msg::close()); } // the chat takes the screen (PANES-15)
+    if app.docs.writer().mode() != Mode::Write {
+        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)))
+    }
+    if app.docs.writer().float().is_none() {
+        modes::look_msg(app, cmds, look::Msg::close());
+    } // the chat takes the screen (PANES-15)
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Show));
     // The float keeps the keys, and the screen behind its focus (FLOAT-3, FLOAT-10).
     if app.docs.writer().float().is_none() {
@@ -70,8 +89,17 @@ pub fn switch_session(app: &mut App, cmds: &mut Commands, n: usize) {
     }
     close_picks(app, cmds);
     open_panel(app, cmds);
-    let f = app.keys.hint(Pane::Global, &format!("session_{}", app.state.session), "");
-    info::flash(app, format!("agent session {}{}", app.state.session + 1, if f.is_empty() { f } else { format!(" · {f}") }));
+    let f = app
+        .keys
+        .hint(Pane::Global, &format!("session_{}", app.state.session), "");
+    info::flash(
+        app,
+        format!(
+            "agent session {}{}",
+            app.state.session + 1,
+            if f.is_empty() { f } else { format!(" · {f}") }
+        ),
+    );
 }
 
 /// A paste, before the commit of the changes of the editors (`undo.rs`).
@@ -90,12 +118,21 @@ pub(super) fn paste_in(app: &mut App, cmds: &mut Commands, s: String) {
         Panel::Overlay(_) => return,
         Panel::Pane(_) => false,
     };
-    if let Some(n) = app.agent.full_screen().or_else(|| terminal::pane_terminal(app, Pass::Front)).filter(|_| !float) {
+    if let Some(n) = app
+        .agent
+        .full_screen()
+        .or_else(|| terminal::pane_terminal(app, Pass::Front))
+        .filter(|_| !float)
+    {
         cli::paste_cli(app, cmds, n, &s);
     } else if !float && app.agent.view().shown() && app.focus == Focus::Claude {
         paste_into_chat(app, cmds, s);
     } else if app.docs.writer().mode() == Mode::Write {
-        files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::TypeStr(s.to_string())));
+        files_apply::docs_msg(
+            app,
+            cmds,
+            docs::Msg::Editor(editor::Msg::TypeStr(s.to_string())),
+        );
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Touch));
     }
 }
@@ -120,9 +157,17 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     // The choice of the open document in this input goes with the question, also to a side chat or
     // a fork (TOOLS-3).
     let with_doc = tools::chosen(app);
-    let Some(q) = take_question(app, cmds, absent).map(|v| Question { with_doc, ..v }) else { return };
+    let Some(q) = take_question(app, cmds, absent).map(|v| Question { with_doc, ..v }) else {
+        return;
+    };
     if !app.agent.takes_images() && app.agent.sends_image(side_info::input_slot(app)) {
-        info::flash(app, format!("{} takes no images here: they go as file links", info::agent_label(app)));
+        info::flash(
+            app,
+            format!(
+                "{} takes no images here: they go as file links",
+                info::agent_label(app)
+            ),
+        );
     }
     let scope = info::scope(app, Pass::Front);
     ask_question(app, cmds, q, scope);
@@ -131,13 +176,17 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
 
 /// The open note in write mode with changes, saved: the note that a question saves first.
 fn saved_for_question(app: &mut App, cmds: &mut Commands) -> Option<PathBuf> {
-    let saved = (app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty).then(|| files::save(app, cmds));
+    let saved = (app.docs.writer().mode() == Mode::Write && app.docs.writer().editor().dirty)
+        .then(|| files::save(app, cmds));
     saved.and_then(|()| app.docs.writer().path().cloned())
 }
 
 /// Whether the thread `key` has no session of the agent yet.
 fn without_session(app: &App, key: &str) -> bool {
-    app.agent.threads().get(key).is_none_or(|t| t.session.is_none())
+    app.agent
+        .threads()
+        .get(key)
+        .is_none_or(|t| t.session.is_none())
 }
 
 #[path = "chat_asks.rs"]
@@ -147,8 +196,12 @@ pub(crate) use asks::{ask_about, ask_question, dispatch, open_session, send_now}
 
 #[path = "chat_inputs.rs"]
 mod inputs;
+pub(crate) use inputs::{
+    add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of, next_pick,
+    paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context,
+    take_message, take_question, take_text,
+};
 pub use inputs::{attach, attach_pasted_image};
-pub(crate) use inputs::{add_text_chip, at_key, close_picks, date_key, dropped, input, input_of, label_of, next_pick, paste_into_chat, pasted_into_chat, save_drafts, selected, slash_key, take_attach, take_context, take_message, take_question, take_text};
 
 #[path = "chat_prompt.rs"]
 mod prompt;

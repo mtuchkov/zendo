@@ -3,15 +3,15 @@
 //! runtime what the disk and git say of their worktrees; the root goes on with the action that
 //! waits for each answer (`pending`, `io`).
 use super::{App, Ask, Commands, Item, Path, PathBuf, Question, SESSIONS, agent, session_key};
-use crate::text::session_ids as ids;
 use crate::core::agent::{Msg as AgentMsg, Out as AgentOut};
 use crate::core::app::side_chat::{keep_typed, say_in, sides_msg};
 use crate::core::app::side_info::side_session;
+use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
 use crate::core::side_chats::{MOST, Msg as SidesMsg, fork_id};
+use crate::core::{side_chats, transcript};
+use crate::text::session_ids as ids;
 use io::Then;
 use pending::{WaitMsg, WaitOut, Waiting};
-use crate::core::{side_chats, transcript};
-use crate::core::app::{ComposerMsg, chat, cli, cmd, events, info, questions, side_chat};
 
 #[path = "fork_io.rs"]
 pub mod io;
@@ -24,19 +24,52 @@ pub(crate) fn open_fork(app: &mut App, cmds: &mut Commands, q: Question, scope: 
     chat::ensure_agent(app, cmds);
     let s = side_session(app);
     let why = match () {
-        _ if app.agent.sides().shown(s).and_then(fork_id).is_some() => Some("a fork has no forks of its own"),
-        _ if app.agent.slot_runs(s) => Some("this thread runs in its terminal: make the fork when it is back in zendo"),
-        _ if app.agent.cannot_fork() => Some("this agent cannot copy a session, so it has no forks"),
-        _ if app.agent.sides().of(s).iter().filter(|x| x.fork().is_some()).count() >= MOST => Some("this agent session has 5 forks: close one first"),
+        _ if app.agent.sides().shown(s).and_then(fork_id).is_some() => {
+            Some("a fork has no forks of its own")
+        }
+        _ if app.agent.slot_runs(s) => {
+            Some("this thread runs in its terminal: make the fork when it is back in zendo")
+        }
+        _ if app.agent.cannot_fork() => {
+            Some("this agent cannot copy a session, so it has no forks")
+        }
+        _ if app
+            .agent
+            .sides()
+            .of(s)
+            .iter()
+            .filter(|x| x.fork().is_some())
+            .count()
+            >= MOST =>
+        {
+            Some("this agent session has 5 forks: close one first")
+        }
         _ => None,
     };
     if let Some(why) = why {
         keep_typed(app, cmds, &q.shown);
         return info::flash(app, why);
     }
-    let start = app.state.fork_numbers.get(&numbers_key(app, s)).copied().unwrap_or(0);
-    if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Number { parent: s, q, scope })) {
-        sides_msg(app, cmds, SidesMsg::AskNumber { parent: s, start, ticket });
+    let start = app
+        .state
+        .fork_numbers
+        .get(&numbers_key(app, s))
+        .copied()
+        .unwrap_or(0);
+    if let Some(WaitOut::Asked(ticket)) = app.fork_waits.update(WaitMsg::Wait(Waiting::Number {
+        parent: s,
+        q,
+        scope,
+    })) {
+        sides_msg(
+            app,
+            cmds,
+            SidesMsg::AskNumber {
+                parent: s,
+                start,
+                ticket,
+            },
+        );
     }
 }
 
@@ -48,23 +81,53 @@ fn numbers_key(app: &App, s: usize) -> String {
 
 /// The runtime told the number of the next fork of agent session `parent`: never one that an
 /// earlier fork had, nor one whose worktree is there (FORK-7). The fork shows, and `q` goes to it.
-fn number_told(app: &mut App, cmds: &mut Commands, parent: usize, n: Option<usize>, q: Question, scope: String) {
+fn number_told(
+    app: &mut App,
+    cmds: &mut Commands,
+    parent: usize,
+    n: Option<usize>,
+    q: Question,
+    scope: String,
+) {
     // The user went to another session meanwhile: no fork, and no number used.
     if side_session(app) != parent {
         chat::input_of(app, cmds, parent, ComposerMsg::PutBack(q.shown));
-        return info::flash(app, format!("agent session {} was left before its fork was made: do it again", parent + 1));
+        return info::flash(
+            app,
+            format!(
+                "agent session {} was left before its fork was made: do it again",
+                parent + 1
+            ),
+        );
     }
     let Some(n) = n else {
         keep_typed(app, cmds, &q.shown);
-        return info::flash(app, format!("this agent session made {} forks: no number is left", ids::FORKS));
+        return info::flash(
+            app,
+            format!(
+                "this agent session made {} forks: no number is left",
+                ids::FORKS
+            ),
+        );
     };
     let key = numbers_key(app, parent);
     app.state.fork_numbers.insert(key, n + 1);
     cmd::save_state(app, cmds);
     let attach = chat::take_attach(app, cmds);
-    let opened = sides_msg(app, cmds, SidesMsg::OpenFork { session: parent, id: ids::fork(parent, n), show: true });
+    let opened = sides_msg(
+        app,
+        cmds,
+        SidesMsg::OpenFork {
+            session: parent,
+            id: ids::fork(parent, n),
+            show: true,
+        },
+    );
     chat::input(app, cmds, ComposerMsg::GiveAttach(attach));
-    if !opened.iter().any(|o| matches!(o, AgentOut::SideOpened { .. })) {
+    if !opened
+        .iter()
+        .any(|o| matches!(o, AgentOut::SideOpened { .. }))
+    {
         keep_typed(app, cmds, &q.shown);
         return info::flash(app, "this agent session has 5 forks: close one first");
     }
@@ -78,15 +141,34 @@ fn number_told(app: &mut App, cmds: &mut Commands, parent: usize, n: Option<usiz
 
 /// `/side <q>`, `/btw <q>` or `/fork <q>`: a side chat or a fork (ASIDE-7, FORK-6).
 pub(crate) fn open_tab(app: &mut App, cmds: &mut Commands, q: Question, scope: String) {
-    if side_chats::strip_fork(&q.text).is_some() { open_fork(app, cmds, q, scope) } else { side_chat::open_side(app, cmds, q, scope) }
+    if side_chats::strip_fork(&q.text).is_some() {
+        open_fork(app, cmds, q, scope)
+    } else {
+        side_chat::open_side(app, cmds, q, scope)
+    }
 }
 
 /// The forks that were open come back as tabs, without showing (FORK-5).
 pub(crate) fn restore_forks(app: &mut App, cmds: &mut Commands) {
-    let ids: Vec<usize> = app.state.threads.get(&app.cfg.threads_key()).into_iter().flat_map(|m| m.keys()).filter_map(|k| fork_id(k)).collect();
+    let ids: Vec<usize> = app
+        .state
+        .threads
+        .get(&app.cfg.threads_key())
+        .into_iter()
+        .flat_map(|m| m.keys())
+        .filter_map(|k| fork_id(k))
+        .collect();
     for id in ids {
         let parent = ids::fork_of(id).map_or(0, |(p, _)| p);
-        sides_msg(app, cmds, SidesMsg::OpenFork { session: parent, id, show: false });
+        sides_msg(
+            app,
+            cmds,
+            SidesMsg::OpenFork {
+                session: parent,
+                id,
+                show: false,
+            },
+        );
     }
 }
 
@@ -102,21 +184,45 @@ pub(crate) fn open_fork_session(app: &mut App, cmds: &mut Commands) {
 /// A notice for the thread of the parent of fork `id`; it goes with the next question of the user
 /// there, and starts no turn (FORK-2, FORK-16).
 pub(crate) fn tell_parent(app: &mut App, cmds: &mut Commands, id: usize, what: &str) {
-    let Some((parent, _)) = ids::fork_of(id) else { return };
+    let Some((parent, _)) = ids::fork_of(id) else {
+        return;
+    };
     let shown = ids::show(id);
-    let text = format!("from zendo · fork {shown}: {what} Its worktree is `.worktrees/{shown}`, its inbox `session:{shown}`.");
-    sides_msg(app, cmds, SidesMsg::Tell { session: parent, text });
+    let text = format!(
+        "from zendo · fork {shown}: {what} Its worktree is `.worktrees/{shown}`, its inbox `session:{shown}`."
+    );
+    sides_msg(
+        app,
+        cmds,
+        SidesMsg::Tell {
+            session: parent,
+            text,
+        },
+    );
 }
 
 /// The notices that wait for the thread `key` go with its question: in the text for the agent, and
 /// as lines in the chat before the question (FORK-2).
 pub(crate) fn with_tells(app: &mut App, cmds: &mut Commands, key: &str, text: String) -> String {
-    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else { return text };
-    let tells = sides_msg(app, cmds, SidesMsg::TakeTells(s)).into_iter().find_map(|o| if let AgentOut::SideTells(t) = o { Some(t) } else { None }).unwrap_or_default();
+    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
+        return text;
+    };
+    let tells = sides_msg(app, cmds, SidesMsg::TakeTells(s))
+        .into_iter()
+        .find_map(|o| {
+            if let AgentOut::SideTells(t) = o {
+                Some(t)
+            } else {
+                None
+            }
+        })
+        .unwrap_or_default();
     if tells.is_empty() {
         return text;
     }
-    tells.iter().for_each(|l| say_in(app, cmds, key, Item::Info(l.clone())));
+    tells
+        .iter()
+        .for_each(|l| say_in(app, cmds, key, Item::Info(l.clone())));
     format!("{}\n\n{text}", tells.join("\n"))
 }
 
@@ -146,10 +252,26 @@ pub(crate) fn end_fork(app: &mut App, cmds: &mut Commands, key: &str) {
 /// The forks of the parent `key` whose first question waited for the end of its turn go now
 /// (FORK-13).
 pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
-    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else { return };
-    let waiting: Vec<String> = app.agent.sides().of(s).iter().filter(|x| x.waits()).map(|x| x.key().to_string()).collect();
+    let Some(s) = (0..SESSIONS).find(|n| session_key(*n) == key) else {
+        return;
+    };
+    let waiting: Vec<String> = app
+        .agent
+        .sides()
+        .of(s)
+        .iter()
+        .filter(|x| x.waits())
+        .map(|x| x.key().to_string())
+        .collect();
     for k in waiting {
-        sides_msg(app, cmds, SidesMsg::Waits { key: k.clone(), waits: false });
+        sides_msg(
+            app,
+            cmds,
+            SidesMsg::Waits {
+                key: k.clone(),
+                waits: false,
+            },
+        );
         side_chat::send_fork(app, cmds, &k);
     }
 }
@@ -157,23 +279,45 @@ pub(crate) fn forks_after_turn(app: &mut App, cmds: &mut Commands, key: &str) {
 /// The runtime told the number of the next fork: the action that waits for its ticket goes on
 /// (TICKET-1, FORK-7).
 pub(crate) fn number_answered(app: &mut App, cmds: &mut Commands, n: Option<usize>, ticket: u64) {
-    if let Some(WaitOut::Answered(Waiting::Number { parent, q, scope })) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+    if let Some(WaitOut::Answered(Waiting::Number { parent, q, scope })) =
+        app.fork_waits.update(WaitMsg::Answered(ticket))
+    {
         number_told(app, cmds, parent, n, q, scope);
     }
 }
 
 /// The runtime told the first checkout with changes that are not committed: the action that waits
 /// for its ticket goes on (TICKET-1, FORK-16).
-pub(crate) fn dirty_answered(app: &mut App, cmds: &mut Commands, dirty: Option<PathBuf>, ticket: u64) {
-    if let Some(WaitOut::Answered(Waiting::Dirty(then))) = app.fork_waits.update(WaitMsg::Answered(ticket)) {
+pub(crate) fn dirty_answered(
+    app: &mut App,
+    cmds: &mut Commands,
+    dirty: Option<PathBuf>,
+    ticket: u64,
+) {
+    if let Some(WaitOut::Answered(Waiting::Dirty(then))) =
+        app.fork_waits.update(WaitMsg::Answered(ticket))
+    {
         io::dirty_told(app, cmds, dirty, then);
     }
 }
 
 /// The edit of a fork goes outside its worktree: the user answers it (FORK-10, ASK-2).
-pub(crate) fn outside_asked(app: &mut App, cmds: &mut Commands, key: String, request: u64, title: String, choices: Vec<(String, String)>) {
+pub(crate) fn outside_asked(
+    app: &mut App,
+    cmds: &mut Commands,
+    key: String,
+    request: u64,
+    title: String,
+    choices: Vec<(String, String)>,
+) {
     let text = format!("The fork asks for an edit outside its worktree: {title}");
-    let q = agent::Question { field: "permission".into(), text, choices, many: false, other: None };
+    let q = agent::Question {
+        field: "permission".into(),
+        text,
+        choices,
+        many: false,
+        other: None,
+    };
     questions::on_question(app, cmds, key, Box::new(Ask::new(request, vec![q])));
 }
 
@@ -183,11 +327,19 @@ pub(crate) fn outside_asked(app: &mut App, cmds: &mut Commands, key: String, req
 pub(crate) fn question_failed(app: &mut App, cmds: &mut Commands, ticket: u64) {
     use crate::core::app::ComposerMsg::PutBack;
     match app.fork_waits.update(WaitMsg::Answered(ticket)) {
-        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => drop(chat::input_of(app, cmds, parent, PutBack(q.shown))),
-        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => side_chat::input_of_key(app, cmds, &key, PutBack(q.shown)),
+        Some(WaitOut::Answered(Waiting::Number { parent, q, .. })) => {
+            drop(chat::input_of(app, cmds, parent, PutBack(q.shown)))
+        }
+        Some(WaitOut::Answered(Waiting::Dirty(Then::Ask { key, q, .. }))) => {
+            side_chat::input_of_key(app, cmds, &key, PutBack(q.shown))
+        }
         // A new thread by its key and the close of a fork hold no typed text, and `/clear` for
         // Claude Code stays in its input while zendo looks.
-        Some(WaitOut::Answered(Waiting::Dirty(Then::NewThread { .. } | Then::CloseFork(_) | Then::CliClear { .. }))) | Some(WaitOut::Asked(_)) | None => {}
+        Some(WaitOut::Answered(Waiting::Dirty(
+            Then::NewThread { .. } | Then::CloseFork(_) | Then::CliClear { .. },
+        )))
+        | Some(WaitOut::Asked(_))
+        | None => {}
     }
 }
 

@@ -1,18 +1,21 @@
 //! Files: open, reload, write mode, save, and changes on disk.
-use crate::core::shared::disk::Look;
-use crate::text::note_names;
 use super::{App, Commands, Focus, Mode, Pass, PathBuf, Place, SESSIONS};
-#[cfg(test)]
-use crate::core::shared::Ticket;
-#[cfg(test)]
-use crate::core::shared::note::Note;
-#[cfg(test)]
-use crate::core::library as core_library;
-use crate::core::{agent, docs, editor, look, titles, ui};
-use crate::core::app::{ViewMsg, branch, conflict, cursor_map, events, files_apply, files_open, float, info, library as app_library, modes, note_tabs, steps, undo, version, work, write_large};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
+use crate::core::app::{
+    ViewMsg, branch, conflict, cursor_map, events, files_apply, files_open, float, info,
+    library as app_library, modes, note_tabs, steps, undo, version, work, write_large,
+};
 use crate::core::editor::read;
+#[cfg(test)]
+use crate::core::library as core_library;
+#[cfg(test)]
+use crate::core::shared::Ticket;
+use crate::core::shared::disk::Look;
+#[cfg(test)]
+use crate::core::shared::note::Note;
+use crate::core::{agent, docs, editor, look, titles, ui};
+use crate::text::note_names;
 
 /// Read the documents again: also after the agent may have written a note. The file of the
 /// last save is no change: the editor keeps the empty lines at the end and the cursor (NOTE-3).
@@ -27,8 +30,25 @@ pub fn reload(app: &mut App, cmds: &mut Commands) {
 /// the text of the open document goes on. A file that a second zendo writes now keeps the text
 /// that the library has, as a file whose write waits (S71-23).
 #[cfg(test)]
-pub(crate) fn notes_loaded(app: &mut App, cmds: &mut Commands, ticket: Ticket, notes: Vec<Note>, gone: &[PathBuf], busy: Vec<PathBuf>) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Library(core_library::Msg::Loaded { ticket, notes, gone: gone.to_vec(), waiting: busy.clone(), busy }));
+pub(crate) fn notes_loaded(
+    app: &mut App,
+    cmds: &mut Commands,
+    ticket: Ticket,
+    notes: Vec<Note>,
+    gone: &[PathBuf],
+    busy: Vec<PathBuf>,
+) {
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Library(core_library::Msg::Loaded {
+            ticket,
+            notes,
+            gone: gone.to_vec(),
+            waiting: busy.clone(),
+            busy,
+        }),
+    );
 }
 
 /// Put the reader where `place` says, now or when the text of the open document comes: a
@@ -39,7 +59,9 @@ pub(crate) fn when_open(app: &mut App, cmds: &mut Commands, place: Place) {
 }
 
 pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
-    if !new && write_large::start(app, cmds) { return } // edits over windows (DOC-32)
+    if !new && write_large::start(app, cmds) {
+        return;
+    } // edits over windows (DOC-32)
     // A file that zendo could not read is no new note: its bytes stay (S71-21, FAIL-5).
     if let Some(why) = (!new).then(|| app_library::unwritable(app, cmds)).flatten() {
         return info::flash(app, why);
@@ -53,9 +75,22 @@ pub fn start_write(app: &mut App, cmds: &mut Commands, new: bool) {
     } else if let Some(n) = info::note_facts(app) {
         // Write mode goes on from the text that read mode shows (DOC-1): the text that the note
         // pane holds stays in its editor, with no copy (BUDGET-1).
-        let held = app.docs.writer().float().is_none() && ui::held_editor(app, Pass::Front, &n).is_some();
-        let text = || ui::doc_lines(app, Pass::Front, &n).join("\n").trim_end_matches('\n').to_string();
-        let start = if held { editor::Msg::StartHeld } else { editor::Msg::StartOn { text: text(), path: n.path.to_path_buf() } };
+        let held =
+            app.docs.writer().float().is_none() && ui::held_editor(app, Pass::Front, &n).is_some();
+        let text = || {
+            ui::doc_lines(app, Pass::Front, &n)
+                .join("\n")
+                .trim_end_matches('\n')
+                .to_string()
+        };
+        let start = if held {
+            editor::Msg::StartHeld
+        } else {
+            editor::Msg::StartOn {
+                text: text(),
+                path: n.path.to_path_buf(),
+            }
+        };
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(start));
         undo::resume_log(app, cmds);
         cursor_map::cursor_to_editor(app, cmds);
@@ -81,8 +116,18 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         return;
     }
     // The text is made once, and each part that keeps it shares it (BUDGET-1).
-    let outs = app.docs.update(docs::Msg::Editor(editor::Msg::SaveText), app.now);
-    let Some((body, whole)) = outs.into_iter().find_map(|out| if let docs::Out::Editor(editor::Out::SaveText(saved)) = out { Some(saved) } else { None }) else { return };
+    let outs = app
+        .docs
+        .update(docs::Msg::Editor(editor::Msg::SaveText), app.now);
+    let Some((body, whole)) = outs.into_iter().find_map(|out| {
+        if let docs::Out::Editor(editor::Out::SaveText(saved)) = out {
+            Some(saved)
+        } else {
+            None
+        }
+    }) else {
+        return;
+    };
     let text = body.start(body.len() - 1);
     let empty = text.trim().is_empty() || text.trim() == "#";
     let new = app.docs.writer().path().is_none();
@@ -91,18 +136,38 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
         None if empty => return,
         None => {
             // Without a title: the first line of the body (FLOAT-17).
-            let first = titles::body_of(&text).lines().next().unwrap_or("note").to_string();
+            let first = titles::body_of(&text)
+                .lines()
+                .next()
+                .unwrap_or("note")
+                .to_string();
             let title = note_names::title_of(&body).unwrap_or(first);
             version::new_note_path(app, &title)
         }
     };
     // The model takes the text as saved now: the loglet of the document has it as the text
     // on disk (UNDO-16), and a write that fails comes back as a message.
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Flush { text, whole }));
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Editor(editor::Msg::Flush { text, whole }),
+    );
     undo::keep_log(app, cmds, &path);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }));
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Editor(editor::Msg::Saved { path: path.clone() }),
+    );
     // A new note does not take a file that is there (NOTE-35).
-    files_apply::docs_msg(app, cmds, docs::Msg::Write { path: path.clone(), body: body.clone(), new });
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Write {
+            path: path.clone(),
+            body: body.clone(),
+            new,
+        },
+    );
     // The editor's document is the open one, and a new note keeps its chat tool (TOOLS-5); a float's is not.
     if app.docs.writer().float().is_none() {
         tools::first_save(app, cmds, new, &path);
@@ -114,13 +179,28 @@ pub(crate) fn write_note(app: &mut App, cmds: &mut Commands) {
 /// Ask for the write of `body` to the document `path`. The list of the documents has the
 /// text at once; the command holds what the file had before (WRITE-13).
 pub(crate) fn write_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Write { path, body: body.into(), new: false });
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Write {
+            path,
+            body: body.into(),
+            new: false,
+        },
+    );
 }
 
 /// A job of zendo gave the document `path` the text `body`: the model has it at once, and
 /// an editor that holds the document takes it as a change from outside (SPEC-7, UNDO-13).
 pub(crate) fn change_doc(app: &mut App, cmds: &mut Commands, path: PathBuf, body: String) {
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::External { path: path.clone(), text: body.trim_end_matches('\n').to_string() }));
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Editor(editor::Msg::External {
+            path: path.clone(),
+            text: body.trim_end_matches('\n').to_string(),
+        }),
+    );
     write_doc(app, cmds, path, body);
 }
 
@@ -145,13 +225,21 @@ pub(crate) fn look_now(app: &mut App, cmds: &mut Commands) {
     app_library::look(app, cmds, branches);
 }
 
-
 /// A look at the disk beside the documents, with the notes folder, the open document and the
 /// number of the last look: the source of the disk looks with it (SUB-3).
 pub(crate) fn look(app: &App, branches: Vec<PathBuf>) -> Look {
     let files = app.docs.library_view();
     let (notes, open) = (files.notes_dir.to_path_buf(), files.current.cloned());
-    Look { root: app.cfg.root.clone(), notes, open, branches, sessions: SESSIONS, exist: branch::named_paths(app), stamp: colors::rule_files(app), number: app.docs.last_look() }
+    Look {
+        root: app.cfg.root.clone(),
+        notes,
+        open,
+        branches,
+        sessions: SESSIONS,
+        exist: branch::named_paths(app),
+        stamp: colors::rule_files(app),
+        number: app.docs.last_look(),
+    }
 }
 
 /// A path came on the screen that the looks do not ask about yet, or whose branch the library

@@ -36,7 +36,14 @@ impl Commands {
     /// The commands in the order in which the runtime does them: the root, the library, the
     /// link, the terminals, the music.
     pub fn into_vec(self) -> Vec<Cmd> {
-        let Commands { mut root, files, link, terms, music, .. } = self;
+        let Commands {
+            mut root,
+            files,
+            link,
+            terms,
+            music,
+            ..
+        } = self;
         root.extend(files.into_iter().chain(link).chain(terms).chain(music));
         root
     }

@@ -1,11 +1,16 @@
 //! Keys of the chat input.
-use super::{App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held};
-use crate::keys::ChatAct;
-use crate::keys;
-use crate::core::{agent as core_agent, chat_input, docs, editor, side_chats, transcript};
-use crate::core::app::{ComposerMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info, questions, side_chat, side_info, steps, terminal};
+use super::{
+    App, Cmd, Commands, Focus, KeyEvent, Pass, PasteInto, Question, SESSIONS, agent, fresh, held,
+};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::forks::io;
+use crate::core::app::{
+    ComposerMsg, ViewMsg, at_keys, chat, cli, cmd, events, files_apply, fit, forks, info,
+    questions, side_chat, side_info, steps, terminal,
+};
+use crate::core::{agent as core_agent, chat_input, docs, editor, side_chats, transcript};
+use crate::keys;
+use crate::keys::ChatAct;
 
 pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Option<ChatAct>) {
     if act != Some(ChatAct::Back) && questions::question_key(app, cmds, &k, act) {
@@ -14,40 +19,84 @@ pub(crate) fn key_panel(app: &mut App, cmds: &mut Commands, k: KeyEvent, act: Op
     let key = info::key(app);
     match act {
         Some(ChatAct::Back) => back(app, cmds, key),
-        Some(a @ (ChatAct::NewThread | ChatAct::Handoff)) if side_chat::side_refuses(app, a.name()) => {}
+        Some(a @ (ChatAct::NewThread | ChatAct::Handoff))
+            if side_chat::side_refuses(app, a.name()) => {}
         Some(ChatAct::NewThread) => new_thread(app, cmds, key),
         Some(ChatAct::Handoff) => cli::open_cli(app, cmds),
-        Some(ChatAct::SideOpen) => side_chat::open_side(app, cmds, Question::default(), info::scope(app, Pass::Front)),
+        Some(ChatAct::SideOpen) => side_chat::open_side(
+            app,
+            cmds,
+            Question::default(),
+            info::scope(app, Pass::Front),
+        ),
         Some(ChatAct::SideClose) => side_chat::close_side(app, cmds),
-        Some(ChatAct::Fork) => forks::open_fork(app, cmds, Question::default(), info::scope(app, Pass::Front)),
-        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => side_chat::step_tab(app, cmds, a == ChatAct::SidePrev),
+        Some(ChatAct::Fork) => forks::open_fork(
+            app,
+            cmds,
+            Question::default(),
+            info::scope(app, Pass::Front),
+        ),
+        Some(a @ (ChatAct::SideNext | ChatAct::SidePrev)) => {
+            side_chat::step_tab(app, cmds, a == ChatAct::SidePrev)
+        }
         Some(ChatAct::InsertOutput) => terminal::insert_output(app, cmds),
-        Some(ChatAct::ScrollUp) => events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Scroll { up: true, n: fit::view_height(app) / 2 })),
-        Some(ChatAct::ScrollDown) => events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Scroll { up: false, n: fit::view_height(app) / 2 })),
+        Some(ChatAct::ScrollUp) => events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::View(ViewMsg::Scroll {
+                up: true,
+                n: fit::view_height(app) / 2,
+            }),
+        ),
+        Some(ChatAct::ScrollDown) => events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::View(ViewMsg::Scroll {
+                up: false,
+                n: fit::view_height(app) / 2,
+            }),
+        ),
 
         // A key with a modifier and no action edits as its plain key: `shift-backspace` (TEXT-1).
         None => plain_key(app, cmds, &k),
         Some(a) => chat_input_msg(app, cmds, input_act(app, a)),
     }
     at_keys::update_at(app, cmds);
-    events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::UpdateSlash),
+    );
 }
 
 /// `esc` in the chat: the answer of the thread `key` stops; else what the agent says into the
 /// editor ends; else the focus goes to the note, and an empty input closes the chat.
 fn back(app: &mut App, cmds: &mut Commands, key: String) {
-    if app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()) {
+    if app
+        .agent
+        .threads()
+        .get(&key)
+        .is_some_and(|t| t.busy.is_some())
+    {
         return stop_answer(app, cmds, key);
     }
     if app.docs.writer().say().is_some() {
         files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::EndSay));
         super::chat::input(app, cmds, ComposerMsg::TakeText);
-        events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext));
+        events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::DropContext),
+        );
     } else if app.agent.input_empty(side_info::input_slot(app)) {
         steps::drop_step_read(app, cmds);
         events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Hide));
         events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::Unpin));
-        events::agent_msg(app, cmds, core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips));
+        events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::input(side_info::input_slot(app), ComposerMsg::ClearChips),
+        );
     }
     app.focus = Focus::Note;
 }
@@ -55,12 +104,32 @@ fn back(app: &mut App, cmds: &mut Commands, key: String) {
 /// A key with no action of the chat edits as its plain key. Up and down only move the cursor then:
 /// the history is for the plain keys (HISTORY-5).
 fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
-    match app.keys.get::<ChatAct>(&keys::plain(k)).filter(|_| keys::typed(k).is_none()) {
-        Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(app, cmds, chat_input::EditMsg::Move { up: a == ChatAct::Up, width: fit::input_width(app).max(10) }),
-        Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => chat_input_msg(app, cmds, input_act(app, a)),
+    match app
+        .keys
+        .get::<ChatAct>(&keys::plain(k))
+        .filter(|_| keys::typed(k).is_none())
+    {
+        Some(a @ (ChatAct::Up | ChatAct::Down)) => chat_input_msg(
+            app,
+            cmds,
+            chat_input::EditMsg::Move {
+                up: a == ChatAct::Up,
+                width: fit::input_width(app).max(10),
+            },
+        ),
+        Some(a @ (ChatAct::Left | ChatAct::Right | ChatAct::Backspace | ChatAct::Delete)) => {
+            chat_input_msg(app, cmds, input_act(app, a))
+        }
         _ => {
             if let Some(c) = keys::typed(k) {
-                chat_input_msg(app, cmds, chat_input::EditMsg::Type { c, dates: app.machine.dates });
+                chat_input_msg(
+                    app,
+                    cmds,
+                    chat_input::EditMsg::Type {
+                        c,
+                        dates: app.machine.dates,
+                    },
+                );
             }
         }
     }
@@ -68,7 +137,11 @@ fn plain_key(app: &mut App, cmds: &mut Commands, k: &KeyEvent) {
 
 /// The queued questions of a thread go back into the chat input, before what it holds.
 pub(crate) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &str) {
-    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::TakeQueue(key.to_string())));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Transcript(transcript::Msg::TakeQueue(key.to_string())),
+    );
 }
 
 /// `enter` while Claude Code runs in the session: the input goes to Claude Code (SESSIONS-4).
@@ -76,8 +149,15 @@ pub(crate) fn queue_to_input(app: &mut App, cmds: &mut Commands, key: &str) {
 /// in the input and says why (CLAUDE-28, HISTORY-11).
 fn send_to_claude_code(app: &mut App, cmds: &mut Commands) {
     // `/side`, `/btw` and `/fork` open a tab in zendo, also while Claude Code runs (ASIDE-16).
-    let typed = app.agent.input_text(side_info::input_slot(app)).trim_start().to_string();
-    if side_chats::strip_side(&typed).or(side_chats::strip_fork(&typed)).is_some() {
+    let typed = app
+        .agent
+        .input_text(side_info::input_slot(app))
+        .trim_start()
+        .to_string();
+    if side_chats::strip_side(&typed)
+        .or(side_chats::strip_fork(&typed))
+        .is_some()
+    {
         remember_input(app, cmds);
         return chat::send_input(app, cmds);
     }
@@ -103,12 +183,19 @@ fn is_clear(typed: &str) -> bool {
 /// At the answer of the check, nothing goes when the input no longer holds `/clear` or Claude Code
 /// no longer runs.
 pub(crate) fn clear_in_cli(app: &mut App, cmds: &mut Commands) {
-    let typed = app.agent.input_text(side_info::input_slot(app)).trim_start().to_string();
+    let typed = app
+        .agent
+        .input_text(side_info::input_slot(app))
+        .trim_start()
+        .to_string();
     if !is_clear(&typed) || !app.agent.slot_runs(cli::active(app)) {
         return;
     }
     let session = side_info::side_session(app);
-    let then = io::Then::CliClear { session, key: info::key(app) };
+    let then = io::Then::CliClear {
+        session,
+        key: info::key(app),
+    };
     if !io::confirm_dirty(app, cmds, then) {
         return;
     }
@@ -131,12 +218,17 @@ pub(crate) fn new_thread(app: &mut App, cmds: &mut Commands, key: String) {
         return;
     }
     let session = side_info::side_session(app);
-    let then = io::Then::NewThread { session, key: key.clone() };
+    let then = io::Then::NewThread {
+        session,
+        key: key.clone(),
+    };
     if !io::confirm_dirty(app, cmds, then) {
         return;
     }
     // The messages of the old thread go into the common history (HISTORY-2).
-    app.state.history.merge(app.state.session.min(SESSIONS - 1), app.now.local);
+    app.state
+        .history
+        .merge(app.state.session.min(SESSIONS - 1), app.now.local);
     fresh::fresh_thread(app, cmds, &key);
     info::flash(app, "new thread");
 }
@@ -147,25 +239,48 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) 
     use core_agent::{InputOut, Out};
     let session = side_info::input_slot(app);
     let outs = events::agent_update(app, cmds, core_agent::Msg::edit(session, msg));
-    let outs = outs.into_iter().filter_map(|o| if let Out::Chat(out) = o { Some(out) } else { None });
+    let outs = outs.into_iter().filter_map(|o| {
+        if let Out::Chat(out) = o {
+            Some(out)
+        } else {
+            None
+        }
+    });
     for out in outs.collect::<Vec<_>>() {
         match out {
             InputOut::Paste => {
                 app.held.update(held::Ask::Hold(app.now.instant));
-                cmds.push(Cmd::ReadClipboard { into: PasteInto::Chat });
+                cmds.push(Cmd::ReadClipboard {
+                    into: PasteInto::Chat,
+                });
             }
             InputOut::Templates => at_keys::pick_template(app, cmds),
             InputOut::Below => tools::enter(app, cmds),
             InputOut::Copy(text) => cmds.copy(text),
             // Claude Code takes the input while it runs in the session (SESSIONS-4).
             // A side chat asks its fork in zendo, also then (ASIDE-16).
-            InputOut::Send if app.agent.slot_runs(cli::active(app)) && !side_chats::is_side(&info::key(app)) => send_to_claude_code(app, cmds),
+            InputOut::Send
+                if app.agent.slot_runs(cli::active(app))
+                    && !side_chats::is_side(&info::key(app)) =>
+            {
+                send_to_claude_code(app, cmds)
+            }
             InputOut::Send => {
                 remember_input(app, cmds);
                 chat::send_input(app, cmds);
             }
             // An edit tells no answer of the input.
-            InputOut::Label(_) | InputOut::Text(_) | InputOut::Pick(_) | InputOut::At(_) | InputOut::Slash | InputOut::Question(_) | InputOut::Message(..) | InputOut::Context(_) | InputOut::Attach(_) | InputOut::Copied(_) | InputOut::Took => {}
+            InputOut::Label(_)
+            | InputOut::Text(_)
+            | InputOut::Pick(_)
+            | InputOut::At(_)
+            | InputOut::Slash
+            | InputOut::Question(_)
+            | InputOut::Message(..)
+            | InputOut::Context(_)
+            | InputOut::Attach(_)
+            | InputOut::Copied(_)
+            | InputOut::Took => {}
         }
     }
 }
@@ -173,8 +288,16 @@ fn chat_input_msg(app: &mut App, cmds: &mut Commands, msg: chat_input::EditMsg) 
 /// An action of `[chat]` on the input, with its width and the history of the session.
 fn input_act(app: &App, act: ChatAct) -> chat_input::EditMsg {
     // Only up and down on the edge read the history (HISTORY-5).
-    let history = if matches!(act, ChatAct::Up | ChatAct::Down) { app.state.history.list(app.state.session.min(SESSIONS - 1)) } else { Vec::new() };
-    chat_input::EditMsg::Act { act, width: fit::input_width(app).max(10), history }
+    let history = if matches!(act, ChatAct::Up | ChatAct::Down) {
+        app.state.history.list(app.state.session.min(SESSIONS - 1))
+    } else {
+        Vec::new()
+    };
+    chat_input::EditMsg::Act {
+        act,
+        width: fit::input_width(app).max(10),
+        history,
+    }
 }
 
 /// The message that goes now goes into the history of the active session, with its text

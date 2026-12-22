@@ -50,11 +50,20 @@ pub(super) struct Kept {
 impl Kept {
     /// The rows of `thread`, and the rows `live` after them, as they are now.
     pub(super) fn of(thread: Option<&Thread>, live: &Live) -> Kept {
-        Kept { copy: thread.map(Frozen::of).unwrap_or_default(), live: live.clone() }
+        Kept {
+            copy: thread.map(Frozen::of).unwrap_or_default(),
+            live: live.clone(),
+        }
     }
 
     pub(super) fn shown(&self) -> Shown<'_> {
-        Shown::new(self.copy.laid(), self.copy.items(), &self.live.after, self.live.at).named(&self.live.names)
+        Shown::new(
+            self.copy.laid(),
+            self.copy.items(),
+            &self.live.after,
+            self.live.at,
+        )
+        .named(&self.live.names)
     }
 
     /// The items with a row in `rows` are laid: true when a row moved.
@@ -83,7 +92,9 @@ impl Freeze {
 
     /// The thread and the width of the last fit are not `key` and `width`.
     pub(super) fn moved(&self, key: &str, width: usize) -> bool {
-        self.last.as_ref().is_some_and(|(k, w)| k != key || *w != width)
+        self.last
+            .as_ref()
+            .is_some_and(|(k, w)| k != key || *w != width)
     }
 
     /// The thread of the last fit.
@@ -110,9 +121,16 @@ impl Freeze {
 
     /// What the view of the fit of `key` at `width` gives with no change of the state: the frozen
     /// rows while `hold`, and the number of the rows of `live` below them; else `live` (VIEW-1).
-    pub(super) fn peek<'a>(&'a self, (key, width): (&str, usize), hold: bool, live: Shown<'a>) -> (Shown<'a>, usize) {
+    pub(super) fn peek<'a>(
+        &'a self,
+        (key, width): (&str, usize),
+        hold: bool,
+        live: Shown<'a>,
+    ) -> (Shown<'a>, usize) {
         match &self.rows {
-            Some(old) if hold && !self.moved(key, width) && self.again.is_none() => (old.shown(), live.new_below(&old.shown())),
+            Some(old) if hold && !self.moved(key, width) && self.again.is_none() => {
+                (old.shown(), live.new_below(&old.shown()))
+            }
             _ => (live, 0),
         }
     }

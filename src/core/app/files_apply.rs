@@ -1,9 +1,11 @@
 //! The app side of the file actions: what an out-message of the library changes in the chat, the
 //! sessions, the tree and the focus (ADR 0008).
 use super::{App, Cmd, Commands, FileOp, Focus, KeyEvent, Own, PathBuf, Refusal, SafeCmd};
-use crate::core::{docs, editor};
-use crate::core::app::{Task, cmd, field_keys, files, files_open, info, library, library_said, new, work};
+use crate::core::app::{
+    Task, cmd, field_keys, files, files_open, info, library, library_said, new, work,
+};
 use crate::core::docs::FieldAt;
+use crate::core::{docs, editor};
 use crate::keys::QuestionAct;
 
 /// A message of the docs group: the root does what the group cannot do alone (COMP-3).
@@ -25,7 +27,9 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Editor(editor::Out::Edited | editor::Out::Unused) => {}
         // The docs group keeps the history itself (`Docs::keep_log`), and the save reads its text
         // where it asks for it (`files::save`).
-        docs::Out::Editor(editor::Out::History { .. } | editor::Out::ResumeLog { .. } | editor::Out::SaveText(_)) => {}
+        docs::Out::Editor(
+            editor::Out::History { .. } | editor::Out::ResumeLog { .. } | editor::Out::SaveText(_),
+        ) => {}
         // A move by words counts as work where the read keys move (`read::move_word`), and a click
         // keeps the cursor out of an annotation where the click is (`read::click_annotation`). The
         // message of the annotation has no taker yet: no source of annotations runs (DOC-23, #319).
@@ -33,7 +37,10 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         docs::Out::Find(out) => super::find::find_said(app, cmds, out),
         docs::Out::Tree(out) => super::tree::told(app, cmds, out),
         docs::Out::Work(out) => work::work_said(app, cmds, out),
-        docs::Out::Logs(text) => cmds.push(Cmd::Write { file: Own::Logs, text }),
+        docs::Out::Logs(text) => cmds.push(Cmd::Write {
+            file: Own::Logs,
+            text,
+        }),
         // The answers of the runtime to the writes go to `files::writes_news`, which reads what
         // the writes tell; a step that waits for a write reads it in `undo::when_written`; the
         // callers of the fields read what a key did (`field_key`).
@@ -43,10 +50,14 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         // of the colors change no tab, and the tabs tell `Same` (`colors::whose_said`).
         docs::Out::Tabs(_) => {}
         docs::Out::BackupFailed(path) => super::conflict::backup_failed(app, &path),
-        docs::Out::TabsCancel { session, ticket } => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket))),
+        docs::Out::TabsCancel { session, ticket } => {
+            cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::TabsWhose(session), ticket)))
+        }
         docs::Out::Write(write) => cmds.push(Cmd::Docs(write)),
         docs::Out::Cmd(cmd) => cmds.files.push(cmd),
-        docs::Out::Cancel { task, ticket } => cmds.files.push(Cmd::Safe(SafeCmd::Cancel(task, ticket))),
+        docs::Out::Cancel { task, ticket } => {
+            cmds.files.push(Cmd::Safe(SafeCmd::Cancel(task, ticket)))
+        }
         // What the large documents tell through the group: words for the status line, and the
         // place of an open that a scan counted, whose words that the file has no such line go
         // (A6W-120); `Stays` is read by the sender of the message (`write_large::quit`, `answer`).
@@ -56,7 +67,9 @@ pub(crate) fn docs_said(app: &mut App, cmds: &mut Commands, out: docs::Out) {
         // The commands of the editor go with the commands of the root, in the order of the step,
         // as the root sent them before the docs group (BUDGET-1, DOC-23); the group lifts each
         // (`docs::editor_said`), and one that comes unlifted goes the same way.
-        docs::Out::Do(docs::Cmd::Editor(cmd)) | docs::Out::Editor(editor::Out::Do(cmd)) => cmds.push(Cmd::docs(cmd)),
+        docs::Out::Do(docs::Cmd::Editor(cmd)) | docs::Out::Editor(editor::Out::Do(cmd)) => {
+            cmds.push(Cmd::docs(cmd))
+        }
         // The commands of the find panel go with the commands of the root, in the order of the
         // step, as the root sent them before the docs group (ADR 0017, FIND-3).
         docs::Out::Do(cmd @ docs::Cmd::Find(_)) => cmds.push(Cmd::Docs(cmd)),
@@ -84,19 +97,40 @@ pub fn complete_folder(app: &App, text: &str) -> Option<String> {
 }
 
 /// The runtime did a file operation, or refused it.
-pub(crate) fn file_done(app: &mut App, cmds: &mut Commands, op: FileOp, result: Result<Option<String>, Refusal>) {
+pub(crate) fn file_done(
+    app: &mut App,
+    cmds: &mut Commands,
+    op: FileOp,
+    result: Result<Option<String>, Refusal>,
+) {
     // A move of a folder answered before this move took its names there (B4B-190).
     let op = app.docs.as_now(op);
     // A move of the tree ends at its answer, done or refused (B4B-222).
-    if let FileOp::Move { old, target, done: Some(_) } = &op {
-        docs_msg(app, cmds, docs::Msg::TreeMove { old: old.clone(), target: target.clone(), asked: false });
+    if let FileOp::Move {
+        old,
+        target,
+        done: Some(_),
+    } = &op
+    {
+        docs_msg(
+            app,
+            cmds,
+            docs::Msg::TreeMove {
+                old: old.clone(),
+                target: target.clone(),
+                asked: false,
+            },
+        );
     }
     let moved = matches!(op, FileOp::Move { .. }) && result.is_ok();
     library::done(app, cmds, op, result);
     // FILES-87: the state keeps the moves of zendo for the next run.
     if moved {
         let text = |p: &PathBuf| p.display().to_string();
-        app.state.moves = super::tree::moves(app, cmds).iter().map(|(old, new)| (text(old), text(new))).collect();
+        app.state.moves = super::tree::moves(app, cmds)
+            .iter()
+            .map(|(old, new)| (text(old), text(new)))
+            .collect();
         cmd::save_state(app, cmds);
     }
 }
@@ -113,7 +147,10 @@ pub(crate) fn notes_came(app: &mut App, cmds: &mut Commands) {
 /// A new file opens to write.
 pub(crate) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     info::scan_tree(app, cmds);
-    let rel = path.strip_prefix(&app.cfg.root).unwrap_or(&path).to_path_buf();
+    let rel = path
+        .strip_prefix(&app.cfg.root)
+        .unwrap_or(&path)
+        .to_path_buf();
     super::tree::reveal(app, cmds, rel.clone());
     files::open_file(app, cmds, path);
     app.focus = Focus::Note;
@@ -126,7 +163,9 @@ pub(crate) fn file_made(app: &mut App, cmds: &mut Commands, path: PathBuf) {
 /// made by itself goes back to the old path.
 pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refusal: Refusal) {
     // A backup of the file that waits refused it: its question comes back (S73-8).
-    if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } = &op {
+    if let FileOp::Delete { path } | FileOp::Move { old: path, .. } | FileOp::Make { path, .. } =
+        &op
+    {
         super::conflict::show(app, cmds, path.clone());
     }
     // The name that a move takes can have a backup with no file too (S73-12).
@@ -134,7 +173,9 @@ pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refus
         super::conflict::show(app, cmds, target.clone());
     }
     let why = match refusal {
-        Refusal::Exists => return undo_move(app, cmds, &op, "a file with that name exists".to_string()),
+        Refusal::Exists => {
+            return undo_move(app, cmds, &op, "a file with that name exists".to_string());
+        }
         Refusal::Failed(error) => error,
         // The core asks the backups to look at the two files, so that the question shows
         // (WRITE-26, WRITE-23).
@@ -157,21 +198,45 @@ pub(crate) fn file_refused(app: &mut App, cmds: &mut Commands, op: FileOp, refus
 pub(crate) fn prompt_waits(app: &App) -> Option<String> {
     let path = app.docs.prompt_waits()?;
     let waits = app.docs.moves_under(path) || app.docs.tree_moves_under(path).is_some();
-    waits.then(|| format!("waits for {}", path.strip_prefix(&app.cfg.root).unwrap_or(path).display()))
+    waits.then(|| {
+        format!(
+            "waits for {}",
+            path.strip_prefix(&app.cfg.root).unwrap_or(path).display()
+        )
+    })
 }
 
 /// A file operation that the library asks for goes to the runtime, unless a waiting move or a
 /// conflict holds it.
 pub(crate) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
     if let Some(path) = waits_for_a_move(app, &op) {
-        info::flash(app, format!("the move of {} waits: try again in a moment", info::rel(app, &path)));
+        info::flash(
+            app,
+            format!(
+                "the move of {} waits: try again in a moment",
+                info::rel(app, &path)
+            ),
+        );
         // The question opens again with the typed name, and its line says why (B4B-245, B4B-261).
         library::ask_again(app, cmds, path);
     } else if !super::conflict::holds_op(app, cmds, &op) {
         // The core follows a move of the tree at its answer: until then a file operation of the
         // tree on its names waits (B4B-221, B4B-222).
-        if let FileOp::Move { old, target, done: Some(_) } = &op {
-            docs_msg(app, cmds, docs::Msg::TreeMove { old: old.clone(), target: target.clone(), asked: true });
+        if let FileOp::Move {
+            old,
+            target,
+            done: Some(_),
+        } = &op
+        {
+            docs_msg(
+                app,
+                cmds,
+                docs::Msg::TreeMove {
+                    old: old.clone(),
+                    target: target.clone(),
+                    asked: true,
+                },
+            );
         }
         cmds.push(Cmd::File(op));
     }
@@ -179,8 +244,8 @@ pub(crate) fn file_op(app: &mut App, cmds: &mut Commands, op: FileOp) {
 
 #[path = "files_moves.rs"]
 mod moves;
-use moves::{undo_move, waits_for_a_move};
 pub(crate) use moves::{file_deleted, file_moved, move_file, note_placed};
+use moves::{undo_move, waits_for_a_move};
 
 #[cfg(test)]
 #[path = "files_apply_tests.rs"]

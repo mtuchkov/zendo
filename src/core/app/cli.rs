@@ -1,11 +1,17 @@
 //! The Claude Code sessions of the agent sessions (docs/zendo/sessions.md): open them, the input of
 //! the session view, the end of a session, and the question on quit.
-use super::{App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count, session_key};
-use crate::keys::{Pane, SessionAct};
-use crate::core::shared::session;
-use crate::keys as crate_keys;
-use crate::core::{agent as core_agent, board_link, hold, leaving as core_leaving, side_chats, terms_io, transcript};
+use super::{
+    App, Chip, Cmd, Commands, Item, KeyCode, KeyEvent, PathBuf, SESSIONS, agent, chips, count,
+    session_key,
+};
 use crate::core::app::{ViewMsg, chat, composer, events, find, info, leaving, side_info, work};
+use crate::core::shared::session;
+use crate::core::{
+    agent as core_agent, board_link, hold, leaving as core_leaving, side_chats, terms_io,
+    transcript,
+};
+use crate::keys as crate_keys;
+use crate::keys::{Pane, SessionAct};
 
 /// `ctrl-o`: show the Claude Code session of the active agent session; start it first if it
 /// does not run. While the chat answers, the session view waits for the end of the turn
@@ -15,7 +21,13 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
         return;
     }
     if info::handoff_cli(app).is_none() {
-        return info::flash(app, format!("{} has no command line with a resume", info::agent_label(app)));
+        return info::flash(
+            app,
+            format!(
+                "{} has no command line with a resume",
+                info::agent_label(app)
+            ),
+        );
     }
     let key = info::key(app);
     // A fork goes on in a terminal of its own (FORK-20).
@@ -27,11 +39,27 @@ pub(crate) fn open_cli(app: &mut App, cmds: &mut Commands) {
         None => active(app),
     };
     if app.agent.slot_runs(n) {
-        events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::View(Some(n))));
+        events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::Terms(terms_io::Msg::View(Some(n))),
+        );
         return;
     }
-    if app.agent.threads().get(&key).is_some_and(|t| t.busy.is_some()) {
-        return events::agent_msg(app, cmds, core_agent::Msg::Hold(hold::Msg::Start { n, at: app.now.instant }));
+    if app
+        .agent
+        .threads()
+        .get(&key)
+        .is_some_and(|t| t.busy.is_some())
+    {
+        return events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::Hold(hold::Msg::Start {
+                n,
+                at: app.now.instant,
+            }),
+        );
     }
     start_cli(app, cmds, n, None);
 }
@@ -42,7 +70,9 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
     if info::cli_off(app) {
         return;
     }
-    let Some(cmd) = info::handoff_cli(app) else { return };
+    let Some(cmd) = info::handoff_cli(app) else {
+        return;
+    };
     if thread_of(app, n).is_none() {
         return info::flash(app, "no thread yet: ask something first");
     }
@@ -56,7 +86,11 @@ pub(crate) fn start_cli(app: &mut App, cmds: &mut Commands, n: usize, prompt: Op
 /// The session ID of the thread of slot `n`.
 fn thread_of(app: &App, n: usize) -> Option<String> {
     let key = key_of_slot(app, n);
-    app.agent.threads().get(&key).and_then(|t| t.session.clone()).or_else(|| app.state.session(&app.cfg.threads_key(), &key))
+    app.agent
+        .threads()
+        .get(&key)
+        .and_then(|t| t.session.clone())
+        .or_else(|| app.state.session(&app.cfg.threads_key(), &key))
 }
 
 /// A key in the session view: leave, another session, or a key for Claude Code (SESSIONS-9 to
@@ -67,10 +101,19 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Leave(n)));
     }
     use crate::keys::GlobalAct;
-    let global = app.keys.get::<crate_keys::GlobalAct>(&k).filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
+    let global = app
+        .keys
+        .get::<crate_keys::GlobalAct>(&k)
+        .filter(|a| *a != GlobalAct::TerminalRun && count::session_action(*a));
     count::did_some(app, cmds, Pane::Global, global.map(GlobalAct::name));
     if let Some(a @ (GlobalAct::NextSession | GlobalAct::PrevSession)) = global {
-        return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::StepFull { forward: a == GlobalAct::NextSession }));
+        return events::agent_msg(
+            app,
+            cmds,
+            core_agent::Msg::Terms(terms_io::Msg::StepFull {
+                forward: a == GlobalAct::NextSession,
+            }),
+        );
     }
     if global == Some(GlobalAct::Terminal) {
         return events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Next));
@@ -87,12 +130,25 @@ pub(crate) fn key_cli(app: &mut App, cmds: &mut Commands, n: usize, k: KeyEvent)
         events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Full(m)));
         return chat::switch_session(app, cmds, m);
     }
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Key { n, key: k }));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Terms(terms_io::Msg::Key { n, key: k }),
+    );
 }
 
 /// Paste in the session view.
 pub(crate) fn paste_cli(app: &mut App, cmds: &mut Commands, n: usize, s: &str) {
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Paste { n, text: s.to_string(), soft: false, submit: false }));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Terms(terms_io::Msg::Paste {
+            n,
+            text: s.to_string(),
+            soft: false,
+            submit: false,
+        }),
+    );
 }
 
 /// `enter` in the chat of an agent session whose Claude Code session runs: the question goes to
@@ -106,7 +162,10 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     let (root, absent) = (app.cfg.root.clone(), app.docs.library_view().absent.clone());
     let cli_chip = |c: &Chip| match (&c.context, &c.attach) {
         (Some(ctx), _) => format!("{}{ctx}{}", chips::OPEN, chips::CLOSE),
-        (None, Some(a)) if !absent.contains(a.path()) => format!("@{}", a.path().strip_prefix(&root).unwrap_or(a.path()).display()),
+        (None, Some(a)) if !absent.contains(a.path()) => format!(
+            "@{}",
+            a.path().strip_prefix(&root).unwrap_or(a.path()).display()
+        ),
         _ => c.label.clone(),
     };
     let text = chips::inline(&q, &chips, cli_chip).trim().to_string();
@@ -116,10 +175,35 @@ pub(crate) fn send_to_cli(app: &mut App, cmds: &mut Commands) {
     }
     // Without bracketed paste a new line would send the question: alt-enter is a new line.
     let sent = session::plain(&text);
-    events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::Paste { n, text: text.clone(), soft: true, submit: true }));
-    events::agent_msg(app, cmds, core_agent::Msg::Board(board_link::Msg::UserAsked));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Terms(terms_io::Msg::Paste {
+            n,
+            text: text.clone(),
+            soft: true,
+            submit: true,
+        }),
+    );
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Board(board_link::Msg::UserAsked),
+    );
     let key = info::key(app);
-    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::ToCli { key, sent, shown, info: Some(format!("sent to {}; it queues the message while it works", info::names(app).cli)) }));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Transcript(transcript::Msg::ToCli {
+            key,
+            sent,
+            shown,
+            info: Some(format!(
+                "sent to {}; it queues the message while it works",
+                info::names(app).cli
+            )),
+        }),
+    );
     events::agent_msg(app, cmds, core_agent::Msg::View(ViewMsg::ToEnd));
     chat::save_drafts(app, cmds);
 }
@@ -131,9 +215,20 @@ pub(crate) fn cli_blocks(app: &mut App, cmds: &mut Commands) -> bool {
     if !app.agent.slot_runs(active(app)) || side_chats::is_side(&info::key(app)) {
         return false;
     }
-    let shows = app.keys.key(Pane::Chat, "handoff").map(|k| format!(": {k} shows it")).unwrap_or_default();
+    let shows = app
+        .keys
+        .key(Pane::Chat, "handoff")
+        .map(|k| format!(": {k} shows it"))
+        .unwrap_or_default();
     let (key, cli) = (info::key(app), info::names(app).cli);
-    events::agent_msg(app, cmds, core_agent::Msg::Transcript(transcript::Msg::Item { key: key.to_string(), item: Item::Info(format!("this agent session is open in {cli}{shows}")) }));
+    events::agent_msg(
+        app,
+        cmds,
+        core_agent::Msg::Transcript(transcript::Msg::Item {
+            key: key.to_string(),
+            item: Item::Info(format!("this agent session is open in {cli}{shows}")),
+        }),
+    );
     true
 }
 
@@ -149,9 +244,15 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // The quit stays asked for until the service told the terminals as they are now, and decides
     // with the programs that run at that answer (TERM-18). The background processes get their
     // signal after it, one time.
-    let Some(n) = app.quit.then(|| running_at_answer(app, cmds)).flatten() else { return false };
+    let Some(n) = app.quit.then(|| running_at_answer(app, cmds)).flatten() else {
+        return false;
+    };
     events::agent_msg(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitOver));
-    if !leaving::leaving_msg(app, cmds, core_leaving::Msg::quit_processes(app.keys.key(Pane::Question, "ok"))) {
+    if !leaving::leaving_msg(
+        app,
+        cmds,
+        core_leaving::Msg::quit_processes(app.keys.key(Pane::Question, "ok")),
+    ) {
         return false;
     }
     if n == 0 {
@@ -160,12 +261,25 @@ pub fn settle_quit(app: &mut App, cmds: &mut Commands) -> bool {
     // The terminals decide with the time of the step: a quit within 5 s of the question stops the
     // sessions.
     let outs = events::agent_update(app, cmds, core_agent::Msg::Terms(terms_io::Msg::QuitAgain));
-    if outs.iter().any(|o| matches!(o, core_agent::Out::QuitStops(true))) {
+    if outs
+        .iter()
+        .any(|o| matches!(o, core_agent::Out::QuitStops(true)))
+    {
         return quit_now(app, cmds);
     }
     app.quit = false;
-    let (s, run, them) = if n == 1 { ("", "runs", "it") } else { ("s", "run", "them") };
-    info::flash(app, format!("{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}", info::names(app).cli));
+    let (s, run, them) = if n == 1 {
+        ("", "runs", "it")
+    } else {
+        ("s", "run", "them")
+    };
+    info::flash(
+        app,
+        format!(
+            "{n} {} session{s} or terminal command{s} {run}: quit again to stop {them}",
+            info::names(app).cli
+        ),
+    );
     false
 }
 

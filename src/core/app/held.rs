@@ -14,7 +14,9 @@ pub use model::{Ask, Held, Told};
 /// input can ask for one more answer: the rest waits again.
 pub(crate) fn play_held(app: &mut App, cmds: &mut Commands) {
     let now = app.now;
-    let Told::Input(input) = app.held.update(Ask::Take) else { return };
+    let Told::Input(input) = app.held.update(Ask::Take) else {
+        return;
+    };
     let mut input = input.into_iter();
     while !app.held.waits() {
         let Some((msg, at)) = input.next() else { break };
@@ -22,6 +24,9 @@ pub(crate) fn play_held(app: &mut App, cmds: &mut Commands) {
         let before = mem::take(cmds);
         cmds.root = step::update_into(app, before, msg, at);
     }
-    app.held.update(Ask::Rest { rest: input.collect(), now: now.instant });
+    app.held.update(Ask::Rest {
+        rest: input.collect(),
+        now: now.instant,
+    });
     app.now = now;
 }
