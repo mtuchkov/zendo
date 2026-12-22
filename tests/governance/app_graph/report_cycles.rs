@@ -8,13 +8,16 @@ use std::fmt::Write;
 
 use super::Graph;
 use super::cycles::{Cycles, GRAPHS, components, tops};
+use super::report::ITEMS;
+
+/// The heading of the section.
+const HEADING: &str = "\n## Cycles\n";
 
 /// The text of the section.
 const INTRO: &str = "A cycle is a set of two or more groups that all reach each other through \
-                     the pairs of nodes of the graph: no group of it can be read, tested or moved \
-                     without the others. One fewest cut is the pairs of groups whose removal leaves \
-                     no cycle, with the fewest pairs of nodes; its key counts these pairs of nodes, \
-                     and \"Items of the keys\" lists them.";
+    the pairs of nodes of the graph: no group of it can be read, tested or moved without the \
+    others. One fewest cut is the pairs of groups whose removal leaves no cycle, with the fewest \
+    pairs of nodes; its key counts these pairs of nodes, and \"Items of the keys\" lists them.";
 
 /// The pairs of nodes from `x` into `y`.
 fn count(cycles: &Cycles, x: &str, y: &str) -> usize {
@@ -51,8 +54,9 @@ fn part(title: &str, key: &str, cycles: &Cycles) -> String {
     let total: usize = rows.iter().map(|(n, _)| n).sum();
     let _ = write!(
         out,
-        "\nOne fewest cut (`{key}`); its pairs of nodes: {total}.\n\n| Pair of groups | Pairs |\n| --- | ---: |\n"
+        "\nOne fewest cut (`{key}`); its pairs of nodes: {total}.\n\n"
     );
+    out.push_str("| Pair of groups | Pairs |\n| --- | ---: |\n");
     for (n, (x, y)) in rows {
         let _ = writeln!(out, "| `{x}` → `{y}` | {n} |");
     }
@@ -66,5 +70,14 @@ pub fn section(graph: &Graph) -> String {
         .iter()
         .zip(&found)
         .map(|((key, title, _, _), cycles)| part(title, key, cycles));
-    format!("\n## Cycles\n\n{INTRO}\n{}", parts.collect::<String>())
+    format!("{HEADING}\n{INTRO}\n{}", parts.collect::<String>())
+}
+
+/// The section `Cycles` of a report, up to the items of the keys, if it has one.
+pub fn section_of(report: &str) -> Option<&str> {
+    let start = report.find(HEADING)?;
+    let end = report[start..]
+        .find(ITEMS)
+        .map_or(report.len(), |at| start + at);
+    Some(&report[start..end])
 }

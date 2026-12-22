@@ -2,7 +2,7 @@
 //! other, and the fewest pairs whose removal leaves no cycle, on small sources.
 
 use super::cycles::{BOUND, Between, Cycles, components, fewest, tops};
-use super::{Graph, fixture, keys, report};
+use super::{Graph, fixture, keys, report, report_cycles};
 
 /// The names of `sets`, each set joined with `, `.
 fn sets(cycles: &Cycles) -> Vec<String> {
@@ -137,26 +137,40 @@ fn a_cycle_above_the_bound_fails_with_a_clear_message() {
     );
 }
 
-// Issue #307: the search is exact: on a cycle where no single arc is the cheapest, the cut is the
-// set of arcs with the fewest pairs in total.
-#[test]
-fn the_fewest_cut_is_exact() {
-    let mut between = Between::new();
-    let mut arc = |x: &str, y: &str, n: usize| {
-        let pairs = (0..n).map(|i| (i, i + 100 * x.len() + y.len()));
-        between.insert((x.into(), y.into()), pairs.collect());
+/// The pairs of groups of `arcs`, each `(x, y, n)` with `n` distinct pairs of nodes.
+fn between_of(arcs: &[(&str, &str, usize)]) -> Between {
+    let arc = |&(x, y, n): &(&str, &str, usize)| {
+        let pairs = (0..n).map(|i| (i, i + 1000));
+        ((x.to_string(), y.to_string()), pairs.collect())
     };
-    // a ⇄ b and a ⇄ c: two cycles of two that share `a`.
-    arc("a", "b", 2);
-    arc("b", "a", 3);
-    arc("a", "c", 4);
-    arc("c", "a", 1);
+    arcs.iter().map(arc).collect()
+}
+
+// Issue #307: on two cycles of two that share `a`, the cut takes the cheaper arc of each: 3 pairs.
+#[test]
+fn the_fewest_cut_breaks_each_cycle() {
+    let between = between_of(&[("a", "b", 2), ("b", "a", 3), ("a", "c", 4), ("c", "a", 1)]);
     let set = ["a", "b", "c"].map(String::from);
     let cut = fewest(&set, &between).unwrap();
     assert_eq!(
         cut,
         [("a".to_string(), "b".to_string()), ("c".into(), "a".into())]
     );
+}
+
+// Issue #307: the search is exact where the cheapest arc of each cycle is no fewest cut. Three
+// cycles `u → v → pᵢ → u` share the arc `u → v` (3 pairs): a cut of the cheapest arc of each
+// cycle, each `v → pᵢ` (2 pairs), removes 6 pairs, and the fewest cut removes `u → v` alone.
+#[test]
+fn the_fewest_cut_is_exact_where_the_cheapest_arcs_are_not() {
+    let mut arcs = vec![("u", "v", 3)];
+    for p in ["p1", "p2", "p3"] {
+        arcs.extend([("v", p, 2), (p, "u", 5)]);
+    }
+    let between = between_of(&arcs);
+    let set = ["p1", "p2", "p3", "u", "v"].map(String::from);
+    let cut = fewest(&set, &between).unwrap();
+    assert_eq!(cut, [("u".to_string(), "v".to_string())]);
 }
 
 // Issue #307: the report lists the cycles of both graphs with the pairs of one fewest cut, and
@@ -188,4 +202,18 @@ fn the_report_lists_the_cycles_and_the_fewest_cut() {
     ] {
         assert!(section.contains(line), "{line} in {section}");
     }
+}
+
+// ADR 0047: the test of the graph compares the section `Cycles` of the report with the code; the
+// section ends where "Items of the keys" starts.
+#[test]
+fn the_section_of_the_cycles_is_read_back_from_the_report() {
+    let graph = fixture(&[
+        ("a", "pub struct A { b: crate::b::B }\n"),
+        ("b", "pub struct B { a: Option<crate::a::A> }\n"),
+    ]);
+    let text = report::markdown(&graph, &keys(&graph));
+    let section = report_cycles::section(&graph);
+    assert_eq!(report_cycles::section_of(&text), Some(section.as_str()));
+    assert_eq!(report_cycles::section_of("# No cycles\n"), None);
 }

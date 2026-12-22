@@ -413,8 +413,9 @@ fn updating() -> bool {
 
 // COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each key
 // of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
-// strict at 0, and the summary and the items of tests/app-graph.md are current (ADR 0047). Issue #229: the key
-// `governance_exceptions` is the count of the exceptions of the governance checks.
+// strict at 0, and the summary, the cycles and the items of tests/app-graph.md are current
+// (ADR 0047). Issue #229: the key `governance_exceptions` is the count of the exceptions of the
+// governance checks.
 #[test]
 fn the_numbers_of_the_graph_of_the_app_only_go_down() {
     let table: toml::Table = fs::read_to_string(BASELINE).unwrap().parse().unwrap();
@@ -461,6 +462,12 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         report::summary_of(&written),
         Some(summary.as_str()),
         "the summary of tests/app-graph.md is not the graph of the code: run again with \
+         ZENDO_UPDATE_GRAPH=1"
+    );
+    // ADR 0047: the cycles, their sets and their cuts, are those of the code.
+    assert!(
+        report_cycles::section_of(&written) == Some(report_cycles::section(&graph).as_str()),
+        "the section Cycles of tests/app-graph.md is not the graph of the code: run again with \
          ZENDO_UPDATE_GRAPH=1"
     );
     // ADR 0047: the items of each key, in the order of their weight, are those of the code.

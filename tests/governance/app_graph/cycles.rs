@@ -2,8 +2,8 @@
 //! [ADR 0047](../../../docs/architecture/decisions/0047-a-weight-for-the-edges-of-the-app-graph-and-the-pairs-that-close-its-cycles.md)):
 //! the pairs of nodes between two groups, the sets of two or more groups that all reach each other
 //! through them, and one fewest cut: the pairs of groups whose removal leaves no cycle, with the
-//! fewest pairs of nodes in total (a minimum feedback arc set). Two graphs of groups have a key each:
-//! the components of `src/core`, and the top modules of `src/` without the pairs of
+//! fewest pairs of nodes in total (a minimum feedback arc set). Two graphs of groups have a key
+//! each: the components of `src/core`, and the top modules of `src/` without the pairs of
 //! `graph_core_to_io`, which that key counts already.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{Graph, Item, Node, component, does_io, pairs, top};
 
 /// The most groups of one cycle for which the search of its fewest cut runs: the search is exact,
-/// and its time doubles with each group.
+/// and its time grows as 2ⁿ·n² with the n groups of the cycle.
 pub const BOUND: usize = 20;
 
 /// The distinct pairs of nodes from one group into another, by the pair of groups.
@@ -140,8 +140,8 @@ pub fn fewest(set: &[String], between: &Between) -> Result<Vec<(String, String)>
     if set.len() > BOUND {
         return Err(format!(
             "a cycle of the app graph has {} groups ({}), above the bound of {BOUND} groups of the \
-             exact search of its fewest cut (issue #307): break the cycle with a move of a type, or \
-             give the check a faster search",
+             exact search of its fewest cut (issue #307): break the cycle with a move of a type, \
+             or give the check a faster search",
             set.len(),
             set.join(", ")
         ));

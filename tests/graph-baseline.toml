@@ -170,7 +170,7 @@ graph_core_cross_edges = { reason = "pairs between two components of the core, w
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_foreign_reads = { reason = "reads across top modules or components: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
-graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: phase 3 of the structural refactor lowers it", issue = 188 }
+graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
 tea_edges_past_the_parent = { reason = "edges past the parent; the component pull requests lower it", issue = 187 }
 tea_flat_messages = { reason = "flat variants of a parent; each component lowers it", issue = 187 }

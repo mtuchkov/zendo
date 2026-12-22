@@ -76,7 +76,7 @@ fn each_level_of_the_strength() {
 
 // Issue #307: the distance of a pair is 1 between a parent and its child or into `shared`, 2
 // between two children of one parent, 3 between two other components, 4 between two top modules,
-// and 5 from the core into a module that does IO.
+// 5 from the core into a module that does IO, and 0 inside one group.
 #[test]
 fn each_level_of_the_distance() {
     let code = "pub struct X { s: crate::core::shared::S, a: crate::core::a::P, \
@@ -117,6 +117,18 @@ fn each_level_of_the_distance() {
         pair(&graph, "core::b::Y → core::a::P").1,
         2,
         "two children of the root"
+    );
+    let graph = tree("core::c", "pub struct Z { c: crate::core::c::C }\n");
+    assert_eq!(
+        pair(&graph, "core::c::Z → core::c::C").1,
+        0,
+        "inside one component"
+    );
+    let graph = tree("text", "pub struct Z { l: Line }\n");
+    assert_eq!(
+        pair(&graph, "text::Z → text::Line").1,
+        0,
+        "inside one top module"
     );
 }
 

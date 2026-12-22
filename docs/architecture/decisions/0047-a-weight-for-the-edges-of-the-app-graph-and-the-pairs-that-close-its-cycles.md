@@ -16,9 +16,7 @@ sources:
 
 The graph of the types of `src/`
 ([ADR 0040](0040-code-size-the-files-of-a-folder-and-formatting.md)) counts distinct pairs, and
-each pair counts the same. `graph_cross_edges`, `graph_foreign_reads` and `graph_split_structs`
-are "by design": nothing says which pair to remove first. `tea_edges_past_the_parent` does not say
-which of its pairs matter most.
+each pair counts the same: nothing says which pair of a key to remove first.
 
 The groups of the graph form cycles, which no check counts. A cycle means that no group of it
 can be read, tested or moved without the others. This record decides how a pair gets a weight, how
@@ -32,10 +30,9 @@ Measured on the head of pull request #306, between two components of `src/core`:
   `transcript` 1.
 - 13 of the 20 top modules are one cycle. The fewest pairs to remove for no cycle are 48, and 33
   without the 393 pairs of `graph_core_to_io`: phase 3 alone leaves the cycle.
-- Over the 47 heads of the stack from #230 to #306, the fewest pairs of the components went from
-  117 to 27 and never up; those of the top modules went from 42 to 48 when the music moved the
-  right way (#241), and stayed 33 without the pairs of `graph_core_to_io`.
-- A move of `ui::memo` to `text` on a copy lowered the cuts as the model said before the move.
+- Over the stack from #230 to #306, the fewest pairs of the components went from 117 to 27 and
+  never up; those of the top modules rose from 42 to 48 when the music moved the right way (#241),
+  and stayed 33 without the pairs of `graph_core_to_io`.
 - In the history of `main`, 20 pairs of files of two groups change together 3 times or more, 10 of
   them with `keys/actions.rs`, the table of the action names, and none with a file of `src/core`.
 
@@ -73,7 +70,9 @@ final review of the user.
 
 - On 2026-12-22 the keys start at 17 (`agent` 6, `docs` 5, `jobs` 3, `editor` 2, `transcript` 1,
   each into the root) and at 32 (21 from `text` into `core`, 4 from `responsiveness` into `core`,
-  7 others), with 14 top modules in one cycle.
+  7 others), with 14 top modules in one cycle. A method counts for its type wherever its `impl`
+  is: the `impl` blocks of `Hue`, `Ink` and `Row` in `core/ui/ink.rs` give 5 of the 32 pairs to
+  `text`.
 - With all pairs, the fewest cut of the top modules keeps `core` above the modules that do IO,
   against ADR 0028, and goes up when a model moves into the core. So the key sets the pairs of
   `graph_core_to_io` aside: that key counts them already.
@@ -88,7 +87,7 @@ final review of the user.
 ## Verification
 
 - Tests on small sources check each level of the strength and of the distance, a cycle of two and
-  of three groups, no cycle in a chain, the fewest pairs of a cycle with one weak edge, and the
-  failure above the bound (`tests/governance/app_graph/cycles_tests.rs`, `weight_tests.rs`).
+  of three groups, no cycle in a chain, a cycle with one weak edge, a cut that the cheapest arcs
+  miss, and the bound (`tests/governance/app_graph/cycles_tests.rs`, `weight_tests.rs`).
 - The test of the graph fails when a key differs from `tests/graph-baseline.toml`, and when the
-  order of a list of `tests/app-graph.md` differs from the code.
+  cycles or the items of the keys of `tests/app-graph.md`, in their order, differ from the code.

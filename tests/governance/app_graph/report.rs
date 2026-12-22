@@ -265,7 +265,7 @@ pub fn items(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
 const WEIGHT: &str = ", weight ";
 
 /// The heading of the items of the keys, the last section of the report.
-const ITEMS: &str = "\n## Items of the keys\n";
+pub const ITEMS: &str = "\n## Items of the keys\n";
 
 /// The items of the keys of a report, as `items` writes them, if it has them.
 pub fn items_of(report: &str) -> Option<&str> {
