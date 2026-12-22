@@ -142,7 +142,9 @@ The details:
   gate, the longest cycle of `main` and of the head (the best of the three runs: the least longest
   cycle), the change, and the verdict of the head. Alone, without the variable, the test runs at
   most three times and passes at the first run within its gates. The script stops when `main` or
-  the head gives no numbers.
+  the head gives no numbers. When `main` has no perf test, it gets the test of the checkout;
+  where that test needs an API that `main` has not, `PERF_TEST_FROM=<rev>` names a revision whose
+  test fits `main` and has the same table of references.
 - **The gate.** The reference of a step is its longest cycle on `main`, the best of three runs on
   a quiet machine, rounded up to the next whole millisecond (the table of
   `src/runtime/terminal_perf_reference_tests.rs`); the gate is the reference +20 %. The step
@@ -171,15 +173,15 @@ The details:
   `compared`, and the commit of `main` before it. It fails when the run is no ancestor of the head
   or a Rust file changed after it (a file that a merge brought from the base unchanged does not
   count); when the commit before `->` is no commit of `origin/main` or of `main` (not of the base,
-  which for the top pull request of a stack is the branch below it); on a row whose verdict
-  blocks, or whose number of the head is above its gate; on a step of the table of references of
-  the head with no row, on a row "removed" whose step that table still lists, on a row of another
-  verdict whose step it does not list, and on a row "new step" whose step the table of `main`
-  lists; on a reference other than the one of the script (the table of
-  the head for a "new step", the table of `main` for any other row, or the table of the head where
-  `main` has none) and on a gate other than the reference +20 %. For `top = <n>`, it fails when no
-  branch that contains the head holds `.boyscout/pr-<n>.boyscout` whose table passes these checks
-  at the head of that branch, and it prints the fault of each branch that holds the file.
+  which for the top pull request of a stack is the branch below it); on a row whose verdict blocks,
+  or whose number of the head is above its gate; on a step of the table of references of the head
+  with no row, on a row "removed" whose step that table still lists, on a row of another verdict
+  whose step it does not list, and on a row "new step" whose step the table of `main` lists; on a
+  reference other than the one of the script (the table of the head for a "new step", the table of
+  `main` for any other row, or the table of the head where `main` has none) and on a gate other than
+  the reference +20 %. For `top = <n>`, it fails when no branch that contains the head holds
+  `.boyscout/pr-<n>.boyscout` whose table passes these checks at the head of that branch, and it
+  prints the fault of each branch that holds the file.
 
 ## Findings
 

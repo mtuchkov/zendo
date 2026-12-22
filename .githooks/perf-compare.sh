@@ -8,8 +8,9 @@
 #
 # Each revision goes into a folder of its own (git archive) with a target of its own, in a folder
 # of `mktemp -d` under $TMPDIR (or /tmp), which the script removes at its end; two release builds
-# take some GB there. A revision without the test gets the files of the test of this checkout, with
-# `mod perf` in src/runtime/terminal.rs and `pub(super)` on `waits_so_with` of
+# take some GB there. A revision without the test gets the files of the test of this checkout, or
+# of the revision PERF_TEST_FROM when the test of the checkout needs an API that the revision has
+# not, with `mod perf` in src/runtime/terminal.rs and `pub(super)` on `waits_so_with` of
 # src/runtime/terminal_tests.rs. Each revision runs
 # `cargo test --release --lib -- runtime::terminal::perf --nocapture --test-threads=1` with
 # ZENDO_PERF_RUNS=3: each test runs exactly three times, and each step keeps its best of the three,
@@ -35,7 +36,8 @@
 #       the rows of the table from the lines PERF and PERF-REF of the two files, with the exit
 #       codes of the run;
 #   .githooks/perf-compare.sh --copy <rev> <folder>
-#       the revision in the folder, with the files of the test of this checkout when it has none.
+#       the revision in the folder, with the files of the test of this checkout, or of the
+#       revision PERF_TEST_FROM, when it has none.
 set -eu
 
 usage() {
@@ -46,24 +48,35 @@ usage() {
 }
 tab=$(printf '\t')
 
-# The files of the test of the checkout $top in the copy $1, which has none.
+# The files of the test of the checkout $top, or of the revision PERF_TEST_FROM, in the copy $1,
+# which has none. A revision PERF_TEST_FROM without the test fails with exit 2 before the copy, so
+# that tar, which may take the empty stream of a failed git for an empty archive, gets none; any
+# other failure of the copy stops the script.
 overlay() {
-    for f in "$top"/src/runtime/terminal_perf*_tests.rs; do
-        cp "$f" "$1/src/runtime/"
-    done
+    if [ -n "${PERF_TEST_FROM-}" ]; then
+        git -C "$top" cat-file -e "$PERF_TEST_FROM:src/runtime/terminal_perf_tests.rs" 2>/dev/null || {
+            echo "perf-compare: PERF_TEST_FROM $PERF_TEST_FROM has no perf test" >&2
+            exit 2
+        }
+        git -C "$top" archive "$PERF_TEST_FROM" 'src/runtime/terminal_perf*_tests.rs' | tar -x -C "$1"
+    else
+        for f in "$top"/src/runtime/terminal_perf*_tests.rs; do
+            cp "$f" "$1/src/runtime/"
+        done
+    fi
     grep -q '^mod perf;' "$1/src/runtime/terminal.rs" ||
         printf '\n#[cfg(test)]\n#[path = "terminal_perf_tests.rs"]\nmod perf;\n' >>"$1/src/runtime/terminal.rs"
     sed 's/^fn waits_so_with(/pub(super) fn waits_so_with(/' "$1/src/runtime/terminal_tests.rs" >"$1/terminal_tests.rs.new"
     mv "$1/terminal_tests.rs.new" "$1/src/runtime/terminal_tests.rs"
 }
 
-# The revision $1 in the new folder $2, with the files of the test of this checkout when it has
-# none.
+# The revision $1 in the new folder $2, with the files of the test of this checkout, or of the
+# revision PERF_TEST_FROM, when it has none.
 copy() {
     mkdir "$2"
     git -C "$top" archive "$1" | tar -x -C "$2"
     [ -f "$2/src/runtime/terminal_perf_tests.rs" ] || {
-        echo "perf-compare: $1 has no perf test; it gets the test of this checkout" >&2
+        echo "perf-compare: $1 has no perf test; it gets the test of ${PERF_TEST_FROM:-this checkout}" >&2
         overlay "$2"
     }
 }

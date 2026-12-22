@@ -182,7 +182,8 @@ disagree() {
 # step over its gate, a table of references that the check cannot read, and what the rows and the
 # tables of references do not agree on. The table of main is that of the commit before "->", or,
 # where that commit has none, the table of the head: .githooks/perf-compare.sh then gives main the
-# test of the checkout. The commit of main counts only when origin/main or main holds it, not the
+# test of the checkout, or of the revision PERF_TEST_FROM, whose table of references must then be
+# that of the head. The commit of main counts only when origin/main or main holds it, not the
 # base: the base of the top pull request of a stack is the branch below it, whose commits main
 # does not hold yet, and the commit of main can be newer than that branch.
 table_faults() {

@@ -1,7 +1,7 @@
 //! AGENTS.md, Boyscout review, part III: `.githooks/perf-compare.sh` without a build. `--table`
 //! gives the verdict of each step from the lines PERF and PERF-REF of two runs, with the exit
 //! codes of the run; `--copy` puts a revision into a folder, with the files of the perf test of
-//! the checkout when the revision has none.
+//! the checkout, or of the revision `PERF_TEST_FROM`, when the revision has none.
 
 use super::{git, write};
 use std::path::{Path, PathBuf};
@@ -348,5 +348,92 @@ fn a_revision_with_the_perf_test_keeps_its_own() {
     assert_eq!(
         read(&copied, "src/runtime/terminal_tests.rs"),
         "fn waits_so_with(\n    after: u8,\n) -> bool {\n    true\n}\n"
+    );
+}
+
+/// Part III on a stack whose perf test needs an API that `main` has not: `PERF_TEST_FROM` names
+/// the revision whose perf test a revision without one gets, in place of the test of the checkout.
+#[test]
+fn a_revision_without_the_perf_test_gets_the_test_of_perf_test_from() {
+    let dir = folder("test-from");
+    let old = repo(&dir);
+    write(
+        &dir,
+        "src/runtime/terminal_perf_tests.rs",
+        "// the perf test of the checkout, with a newer API\n",
+    );
+    let out = Command::new("sh")
+        .arg(SCRIPT)
+        .args(["--copy", &old, "copy"])
+        .env("PERF_TEST_FROM", "HEAD")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert!(
+        stderr(&out).contains("it gets the test of HEAD"),
+        "{}",
+        stderr(&out)
+    );
+    let copied = dir.join("copy");
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_perf_tests.rs"),
+        "// the perf test\n"
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_perf_data_tests.rs"),
+        "// its data\n"
+    );
+    assert!(
+        read(&copied, "src/runtime/terminal.rs").contains("mod perf;"),
+        "the copy should declare the perf test"
+    );
+    assert_eq!(
+        read(&copied, "src/runtime/terminal_tests.rs"),
+        "pub(super) fn waits_so_with(\n    after: u8,\n) -> bool {\n    true\n}\n"
+    );
+    let left: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with("copy") && name != "copy")
+        .collect();
+    assert!(
+        left.is_empty(),
+        "nothing should stay beside the copy: {left:?}"
+    );
+}
+
+/// A `PERF_TEST_FROM` without the perf test fails with exit 2 and names it before any copy of the
+/// test, and leaves nothing beside the folder, so a run into a new folder fails the same way.
+#[test]
+fn a_perf_test_from_without_the_test_fails_with_exit_2() {
+    let dir = folder("test-from-none");
+    let old = repo(&dir);
+    let run = |into: &str| {
+        Command::new("sh")
+            .arg(SCRIPT)
+            .args(["--copy", &old, into])
+            .env("PERF_TEST_FROM", &old)
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    for into in ["copy", "copy2"] {
+        let out = run(into);
+        assert_eq!(out.status.code(), Some(2), "{into}: {}", stderr(&out));
+        assert!(
+            stderr(&out).contains(&format!("PERF_TEST_FROM {old} has no perf test")),
+            "{into}: {}",
+            stderr(&out)
+        );
+    }
+    let left: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with("copy") && name != "copy" && name != "copy2")
+        .collect();
+    assert!(
+        left.is_empty(),
+        "nothing should stay beside the copies: {left:?}"
     );
 }

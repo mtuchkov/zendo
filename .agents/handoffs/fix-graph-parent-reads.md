@@ -6,14 +6,15 @@ This file is the one entry point of the work. Everything that the next session n
 
 ## Start
 
-1. Work in `.worktrees/4`, branch `refactor/chat-input-facts` (the top of the stack, draft PR #404).
+1. Work in `.worktrees/4`, branch `test/perf-acceptance-stack` (the top of the stack, no PR yet;
+   below it #406 `ci/graph-changes`, #405 `docs/auto-approved-texts`, #404).
    Run `git status` first: an agent that stops with the session can leave work in the tree.
 2. Read AGENTS.md (it loads anyway) and the memory index (it loads anyway); this file replaces all
    working notes of `/data0/tmp`.
 3. Build the status from GitHub, not from a file: `gh pr list --state open --limit 300 --json
    number,baseRefName,headRefName,body` (there are over 140 open PRs) and the issues of #177.
 
-Counter: closed 6/84, done 73/84. The total is every issue of the epic: the sub-issues of #177, the
+Counter: closed 6/84, done 75/84. The total is every issue of the epic: the sub-issues of #177, the
 side issues and the Bugs found during the work (memory `epic-status-report-format`). Report every 5
 minutes as "closed/total, done/total", then the table issue → the PR that closes it (`Closes`, or
 `Refs` for a part) → state, one line per issue, no ranges.
@@ -152,24 +153,34 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
 8. **#216**: the echo requirement next to TERM-27, for the review of the user; #373 keeps the
    timing part open.
 9. The other open tickets of the epic:
-   - #319: open, `Refs` in #357; its steps 5 and 7 are dropped (decision of 2026-12-15).
-   - #210: the format burn-down; about 628 files stay in `tests/unformatted-files.txt`.
-   - #228: waits for #223 on `main`.
-   - #191 (cut by layer), #301 with #363: after #187 lands.
-   - #369: the perf acceptance tests, branch `test/perf-acceptance` (pushed), no PR.
+   - #319: done; #393 says `Closes #319` (steps 1–4 and 6 in #357 and #393; 5 and 7 dropped).
+   - #228: #406 (`ci/graph-changes`).
+   - #369: merged into the stack on `test/perf-acceptance-stack` (aba2a53c) with the fixes of
+     B-1 to B-5, B-7 and F1; B-6 waits for the user (below). The perf tests have not run in
+     release on the stack yet. Its PR: `Closes #369`, `## Requirement changes` (BUDGET-1:
+     acceptance tests added, `docs/zendo/internals/frame-and-budget.md`), and the label
+     "verifies BUDGET-1" for the review of the user. The critic of boyscout part I of the
+     branch (`bs-tea-report`, no finding) never ran: the boyscout of the stack covers it.
+   - #210: the format burn-down; about 570 files stay in `tests/unformatted-files.txt`.
+   - #301: the proposal of the groups is a comment on #301 (auto-approved); first the key
+     `tea_edges_through_the_root`, then one PR per group.
+   - #191: the plan of the workspace; `crates/` is a change of the project structure.
 
 Then a boyscout report for each PR, bottom up (`.skills/zendo-boyscout/SKILL.md`), and one perf
-check on the top with [perf-compare-local.sh](fix-graph-parent-reads/perf-compare-local.sh). It
-needs two folders: `mkdir -p /data0/tmp/perf-tool && git archive origin/test/perf-acceptance
-src/runtime | tar -x -C /data0/tmp/perf-tool` (the tests of #369 for the old side), and a copy of
-[perf-tool/](fix-graph-parent-reads/perf-tool/) at `/data0/tmp/perf-tool-188` (the tests ported to
-the stack): `mkdir -p /data0/tmp/perf-tool-188 && cp -r
-.agents/handoffs/fix-graph-parent-reads/perf-tool/.
-/data0/tmp/perf-tool-188/`. Run `perf-compare-local.sh origin/main
-HEAD`. Post `cpu:perf-measurement` on the board
-first. Merging into `main` is the user's.
+check on the top: `PERF_TEST_FROM=origin/test/perf-acceptance .githooks/perf-compare.sh
+origin/main HEAD` (`main` has no perf test, and the test of the stack needs its API). Post
+`cpu:perf-measurement` on the board first. Merging into `main` is the user's.
 
 ## Tell the user at the review
+
+- #369, B-6: the `about` of `.boyscout` and `.skills` in `project-structure.toml` do not name
+  part III of the boyscout review; a change of the project structure, for the user.
+- #369: on `main`, opening the chat on a long transcript and expanding every folder take more
+  than the 8 ms of BUDGET-1 (the milestone `tea-architecture.md` holds the gap); the perf tests
+  are lib tests in `src/runtime`, not `tests/perf.rs`.
+- AGENTS.md still asks for a version bump in each commit; ADR 0041 replaced it, and the stack
+  follows ADR 0041.
+- The echo of a block (TERM-78): fish has no capture, so a fish block may keep its echo.
 
 - #370: `parent_doors` ends at 3, not 2 (`keys` stays public, KEYMAP-5).
 - #390: whether a question of a fork also rings (the `note` of ADR 0046), and the term
