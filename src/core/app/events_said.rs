@@ -108,8 +108,12 @@ fn threads_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
             follows,
             next,
         } => turn_ended(app, cmds, key, stop, follows, next),
-        // `agent_said` gives only the outs above.
-        _ => {}
+        // `agent_said` gives only the outs above: another one here is a defect of its routing, not
+        // an out to drop (COMP-3).
+        other => debug_assert!(
+            false,
+            "`agent_said` gave `threads_said` another out: {other:?}"
+        ),
     }
 }
 
@@ -134,8 +138,12 @@ fn terms_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
         AgentOut::CliEnded(n) => cli::cli_ended(app, cmds, n),
         AgentOut::CliFinished(n) => attention::turn_ended(app, cmds, n),
         AgentOut::CliFailed { n, error } => cli::term_failed(app, n, &error),
-        // `agent_said` gives only the outs above.
-        _ => {}
+        // `agent_said` gives only the outs above: another one here is a defect of its routing, not
+        // an out to drop (COMP-3).
+        other => debug_assert!(
+            false,
+            "`agent_said` gave `terms_said` another out: {other:?}"
+        ),
     }
 }
 
@@ -151,8 +159,12 @@ fn forks_said(app: &mut App, cmds: &mut Commands, out: AgentOut) {
             choices,
         } => forks::outside_asked(app, cmds, key, request, title, choices),
         AgentOut::SideFailed { ticket } => forks::question_failed(app, cmds, ticket),
-        // `agent_said` gives only the outs above.
-        _ => {}
+        // `agent_said` gives only the outs above: another one here is a defect of its routing, not
+        // an out to drop (COMP-3).
+        other => debug_assert!(
+            false,
+            "`agent_said` gave `forks_said` another out: {other:?}"
+        ),
     }
 }
 
@@ -178,8 +190,12 @@ fn answers_said(app: &mut App, cmds: &mut Commands, out: AgentOut) -> bool {
             old,
             answer,
         } => work::title_answered(app, cmds, opened, old, &answer),
-        // `agent_said` gives only the outs above.
-        _ => {}
+        // `agent_said` gives only the outs above: another one here is a defect of its routing, not
+        // an out to drop (COMP-3).
+        other => debug_assert!(
+            false,
+            "`agent_said` gave `answers_said` another out: {other:?}"
+        ),
     }
     false
 }
@@ -251,3 +267,7 @@ fn turn_ended(
         chat::dispatch(app, cmds, key, out);
     }
 }
+
+#[cfg(test)]
+#[path = "events_said_tests.rs"]
+mod tests;
