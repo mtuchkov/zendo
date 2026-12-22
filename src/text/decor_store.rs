@@ -16,7 +16,12 @@ pub(super) struct Lru<V> {
 impl<V> Lru<V> {
     /// A store of at most `bound` of weight.
     pub(super) const fn new(bound: usize) -> Self {
-        Lru { map: BTreeMap::new(), weight: 0, bound, tick: 0 }
+        Lru {
+            map: BTreeMap::new(),
+            weight: 0,
+            bound,
+            tick: 0,
+        }
     }
 
     pub(super) fn get(&self, key: u64) -> Option<&V> {
@@ -54,7 +59,8 @@ impl<V> Lru<V> {
 
     /// Drop the entries used the longest time ago, down to three quarters of the bound.
     fn evict(&mut self) {
-        let mut ages: Vec<(u64, u64, usize)> = self.map.iter().map(|(k, e)| (e.2, *k, e.1)).collect();
+        let mut ages: Vec<(u64, u64, usize)> =
+            self.map.iter().map(|(k, e)| (e.2, *k, e.1)).collect();
         ages.sort_unstable();
         for (_, key, weight) in ages {
             if self.weight <= self.bound / 4 * 3 {

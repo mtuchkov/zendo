@@ -28,11 +28,19 @@ fn hunks<'a>(base: &[&str], other: &'a [&'a str]) -> Vec<Hunk<'a>> {
         let (old, new) = (op.old_range(), op.new_range());
         match out.last_mut() {
             _ if matches!(op, DiffOp::Equal { .. }) => {}
-            Some((_, end, was)) if *end == old.start && was.end == new.start => (*end, was.end) = (old.end, new.end),
+            Some((_, end, was)) if *end == old.start && was.end == new.start => {
+                (*end, was.end) = (old.end, new.end)
+            }
             _ => out.push((old.start, old.end, new)),
         }
     }
-    out.into_iter().map(|(start, end, new)| Hunk { start, end, new: &other[new] }).collect()
+    out.into_iter()
+        .map(|(start, end, new)| Hunk {
+            start,
+            end,
+            new: &other[new],
+        })
+        .collect()
 }
 
 /// A run of the base that one side or both change: the base lines `start..end`, and the hunks of
@@ -48,20 +56,37 @@ struct Chunk<'a> {
 /// hunks with no anchor between them, a line of the base that every shortest diff of each side
 /// pairs with the same line (`apart` of the gap): there the diffs could have put the lines in other
 /// places, as git can (S74-15, S74-24).
-fn chunks<'a>(mine: Vec<Hunk<'a>>, theirs: Vec<Hunk<'a>>, apart: impl Fn(Range<usize>) -> bool) -> Vec<Chunk<'a>> {
-    let mut all: Vec<(Hunk, bool)> = mine.into_iter().map(|h| (h, false)).chain(theirs.into_iter().map(|h| (h, true))).collect();
+fn chunks<'a>(
+    mine: Vec<Hunk<'a>>,
+    theirs: Vec<Hunk<'a>>,
+    apart: impl Fn(Range<usize>) -> bool,
+) -> Vec<Chunk<'a>> {
+    let mut all: Vec<(Hunk, bool)> = mine
+        .into_iter()
+        .map(|h| (h, false))
+        .chain(theirs.into_iter().map(|h| (h, true)))
+        .collect();
     all.sort_by_key(|(h, side)| (h.start, h.end, *side));
     let mut out: Vec<Chunk> = Vec::new();
     for (h, theirs) in all {
         let chunk = match out.last_mut() {
             Some(c) if h.start <= c.end || !apart(c.end..h.start) => c,
             _ => {
-                out.push(Chunk { start: h.start, end: h.end, mine: Vec::new(), theirs: Vec::new() });
+                out.push(Chunk {
+                    start: h.start,
+                    end: h.end,
+                    mine: Vec::new(),
+                    theirs: Vec::new(),
+                });
                 out.last_mut().expect("the chunk")
             }
         };
         chunk.end = chunk.end.max(h.end);
-        if theirs { chunk.theirs.push(h) } else { chunk.mine.push(h) }
+        if theirs {
+            chunk.theirs.push(h)
+        } else {
+            chunk.mine.push(h)
+        }
     }
     out
 }
@@ -70,7 +95,12 @@ fn chunks<'a>(mine: Vec<Hunk<'a>>, theirs: Vec<Hunk<'a>>, apart: impl Fn(Range<u
 fn side<'a>(base: &[&'a str], (start, end): (usize, usize), hunks: &[Hunk<'a>]) -> Vec<&'a str> {
     let (mut out, mut at) = (Vec::new(), start);
     for h in hunks {
-        out.extend(base[at..h.start].iter().copied().chain(h.new.iter().copied()));
+        out.extend(
+            base[at..h.start]
+                .iter()
+                .copied()
+                .chain(h.new.iter().copied()),
+        );
         at = h.end;
     }
     out.extend(base[at..end].iter().copied());
@@ -98,11 +128,22 @@ fn merge_with(b: &[&str], m: &[&str], t: &[&str]) -> Option<(String, Vec<Edit>)>
     // other side form one chunk, which asks unless only one side changes or both make the same
     // text (S74-33, S74-35).
     let checks = sm.checks() && st.checks();
-    let apart = |gap: Range<usize>| checks && sm.kept(gap.clone()).into_iter().zip(st.kept(gap)).any(|(m, t)| m && t);
-    let (mut out, mut at, mut edits, mut shift) = (Vec::with_capacity(b.len()), 0, Vec::new(), 0isize);
+    let apart = |gap: Range<usize>| {
+        checks
+            && sm
+                .kept(gap.clone())
+                .into_iter()
+                .zip(st.kept(gap))
+                .any(|(m, t)| m && t)
+    };
+    let (mut out, mut at, mut edits, mut shift) =
+        (Vec::with_capacity(b.len()), 0, Vec::new(), 0isize);
     for c in chunks(hm.clone(), ht.clone(), apart) {
         out.extend(b[at..c.start].iter().copied());
-        let (ours, other) = (side(b, (c.start, c.end), &c.mine), side(b, (c.start, c.end), &c.theirs));
+        let (ours, other) = (
+            side(b, (c.start, c.end), &c.mine),
+            side(b, (c.start, c.end), &c.theirs),
+        );
         let take = match (c.mine.is_empty(), c.theirs.is_empty()) {
             (false, true) => ours.clone(),
             (true, false) => other,
@@ -111,7 +152,13 @@ fn merge_with(b: &[&str], m: &[&str], t: &[&str]) -> Option<(String, Vec<Edit>)>
         };
         let from = c.start.checked_add_signed(shift).expect("a line of mine");
         if take != ours {
-            edits.push((from, from + ours.len(), take.iter().map(|l| l.strip_suffix('\n').unwrap_or(l).to_string()).collect()));
+            edits.push((
+                from,
+                from + ours.len(),
+                take.iter()
+                    .map(|l| l.strip_suffix('\n').unwrap_or(l).to_string())
+                    .collect(),
+            ));
         }
         shift += ours.len() as isize - (c.end - c.start) as isize;
         out.extend(take);

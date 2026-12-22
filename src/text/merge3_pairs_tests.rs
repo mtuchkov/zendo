@@ -4,7 +4,16 @@ use std::cmp::Ordering;
 
 /// The lines of a longest common run of `a` and `b`.
 fn common(a: &[&str], b: &[&str]) -> usize {
-    similar::capture_diff_slices(similar::Algorithm::Myers, a, b).iter().map(|op| if let similar::DiffOp::Equal { len, .. } = op { *len } else { 0 }).sum()
+    similar::capture_diff_slices(similar::Algorithm::Myers, a, b)
+        .iter()
+        .map(|op| {
+            if let similar::DiffOp::Equal { len, .. } = op {
+                *len
+            } else {
+                0
+            }
+        })
+        .sum()
 }
 
 /// Each longest common run of `a` and `b`, as its pairs.
@@ -17,7 +26,9 @@ fn all_runs(a: &[&str], b: &[&str]) -> Vec<Vec<(usize, usize)>> {
             Ordering::Equal if !best.contains(&run) => best.push(run.clone()),
             _ => {}
         }
-        let pairs = (x..a.len()).flat_map(|p| (y..b.len()).map(move |q| (p, q))).filter(|&(p, q)| a[p] == b[q]);
+        let pairs = (x..a.len())
+            .flat_map(|p| (y..b.len()).map(move |q| (p, q)))
+            .filter(|&(p, q)| a[p] == b[q]);
         for (p, q) in pairs {
             let mut next = run.clone();
             next.push((p, q));
@@ -31,7 +42,15 @@ fn all_runs(a: &[&str], b: &[&str]) -> Vec<Vec<(usize, usize)>> {
 // is in every longest common run exactly when the check says so.
 #[test]
 fn the_check_finds_the_pairs_of_every_longest_run() {
-    let texts: Vec<Vec<&str>> = (0..=5).flat_map(|n| (0..1usize << n).map(move |bits| (0..n).map(|k| if bits >> k & 1 == 1 { "a" } else { "" }).collect())).collect();
+    let texts: Vec<Vec<&str>> = (0..=5)
+        .flat_map(|n| {
+            (0..1usize << n).map(move |bits| {
+                (0..n)
+                    .map(|k| if bits >> k & 1 == 1 { "a" } else { "" })
+                    .collect()
+            })
+        })
+        .collect();
     let mut checked = 0;
     for a in &texts {
         for b in &texts {
@@ -52,7 +71,13 @@ fn the_check_finds_the_pairs_of_every_longest_run() {
 fn texts_that_differ_too_much_make_no_tables() {
     let a: Vec<String> = (0..3_000).map(|i| format!("x{i}")).collect();
     let b: Vec<String> = (0..3_000).map(|i| format!("y{i}")).collect();
-    let (a, b): (Vec<&str>, Vec<&str>) = (a.iter().map(String::as_str).collect(), b.iter().map(String::as_str).collect());
+    let (a, b): (Vec<&str>, Vec<&str>) = (
+        a.iter().map(String::as_str).collect(),
+        b.iter().map(String::as_str).collect(),
+    );
     assert!(Runs::of(&a, &b, 0).is_none());
-    assert!(Runs::of(&a[..100], &b[..100], 0).is_some(), "small texts have tables");
+    assert!(
+        Runs::of(&a[..100], &b[..100], 0).is_some(),
+        "small texts have tables"
+    );
 }

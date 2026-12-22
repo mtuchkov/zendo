@@ -5,13 +5,13 @@
 //! `begin` on the loop takes more than a bound with slack for a loaded machine; it prints the
 //! times. Run it in a release build: `cargo test --release --lib decor_probe -- --ignored --nocapture`.
 use super::{Ask, Decor, Highlight, fill, run};
-use crate::text::decor::asks;
-use crate::text::markdown::Kept;
-use std::sync::{Arc, Mutex};
-use crate::text::decor::tests::rust;
-use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::time::{Duration, Instant};
 use crate::testing;
+use crate::text::decor::asks;
+use crate::text::decor::tests::rust;
+use crate::text::markdown::Kept;
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use std::{hint, thread};
 
 /// The longest `begin` on the loop that the probe allows: about twenty times the time that it
@@ -37,11 +37,20 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
     let decor = Arc::new(Mutex::new(Decor::default()));
     let (tx, rx) = channel();
     let start = Instant::now();
-    let mut p = Probe { colored: None, parses: 0, frames: 0, begin: Duration::ZERO, asks: Duration::ZERO };
+    let mut p = Probe {
+        colored: None,
+        parses: 0,
+        frames: 0,
+        begin: Duration::ZERO,
+        asks: Duration::ZERO,
+    };
     let near = |row: usize| row.saturating_sub(100)..row + 100;
     let frame = |p: &mut Probe| {
         let t = Instant::now();
-        let asks: Vec<Ask> = rows(p.frames).into_iter().flat_map(|r| asks(k, near(r))).collect();
+        let asks: Vec<Ask> = rows(p.frames)
+            .into_iter()
+            .flat_map(|r| asks(k, near(r)))
+            .collect();
         p.asks = p.asks.max(t.elapsed());
         let t = Instant::now();
         let runs = decor.lock().unwrap().begin(&Highlight::Frame(asks));
@@ -53,7 +62,11 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
             thread::spawn(move || tx.send(run(&d, id, ask)));
         }
     };
-    let wait = |gap: Duration| if !gap.is_zero() { thread::sleep(gap) };
+    let wait = |gap: Duration| {
+        if !gap.is_zero() {
+            thread::sleep(gap)
+        }
+    };
     frame(&mut p);
     wait(gap);
     frame(&mut p);
@@ -64,7 +77,10 @@ fn probe(k: &Kept, rows: &Rows, gap: Duration) -> Probe {
             Err(RecvTimeoutError::Disconnected) => unreachable!("the probe holds a sender"),
         }
         frame(&mut p);
-        let last: Vec<Ask> = rows(usize::MAX).into_iter().flat_map(|r| asks(k, near(r))).collect();
+        let last: Vec<Ask> = rows(usize::MAX)
+            .into_iter()
+            .flat_map(|r| asks(k, near(r)))
+            .collect();
         let mut d = decor.lock().unwrap();
         if d.parses() == 0 && last.iter().all(|a| d.covers(a)) {
             p.colored = Some(start.elapsed());
@@ -84,19 +100,47 @@ fn decor_probe() {
         let mut k = Kept::code("rs");
         k.update(&rust(n), 80, None);
         let (end, mid) = (n - 60, n / 2);
-        let alone = timed(|| asks(&k, end - 100..end + 100).iter().map(|a| fill(&Mutex::new(Decor::default()), a)).collect::<Vec<_>>());
+        let alone = timed(|| {
+            asks(&k, end - 100..end + 100)
+                .iter()
+                .map(|a| fill(&Mutex::new(Decor::default()), a))
+                .collect::<Vec<_>>()
+        });
         println!("{n} lines: a fill alone to the end, with no frame, {alone:?}");
         let scroll = move |i: usize| vec![end.saturating_sub(50 * i.min(100))];
-        let cases: [(&str, &Rows); 4] = [("end", &move |_| vec![end]), ("[end, mid]", &move |_| vec![end, mid]), ("[mid, end]", &move |_| vec![mid, end]), ("scroll", &scroll)];
+        let cases: [(&str, &Rows); 4] = [
+            ("end", &move |_| vec![end]),
+            ("[end, mid]", &move |_| vec![end, mid]),
+            ("[mid, end]", &move |_| vec![mid, end]),
+            ("scroll", &scroll),
+        ];
         for (name, rows) in cases {
-            for gap in [Duration::ZERO, Duration::from_micros(100), Duration::from_millis(1)] {
+            for gap in [
+                Duration::ZERO,
+                Duration::from_micros(100),
+                Duration::from_millis(1),
+            ] {
                 // The bound on `begin` is a bound on time: the first of three runs within it counts.
                 testing::within_three_runs_now(|| {
                     let p = probe(&k, rows, gap);
-                    println!("{n} lines, {name}, gap {gap:?}: colored {:?}, parses {}, frames {}, max begin {:?}, max asks {:?}", p.colored, p.parses, p.frames, p.begin, p.asks);
-                    assert!(p.colored.is_some(), "{n} lines, {name}, gap {gap:?}: the windows get their colors");
-                    assert!(p.parses <= 2, "{n} lines, {name}, gap {gap:?}: no livelock, {} parses", p.parses);
-                    testing::over(&format!("{n} lines, {name}, gap {gap:?}: begin"), p.begin, BEGIN + Duration::from_nanos(1))
+                    println!(
+                        "{n} lines, {name}, gap {gap:?}: colored {:?}, parses {}, frames {}, max begin {:?}, max asks {:?}",
+                        p.colored, p.parses, p.frames, p.begin, p.asks
+                    );
+                    assert!(
+                        p.colored.is_some(),
+                        "{n} lines, {name}, gap {gap:?}: the windows get their colors"
+                    );
+                    assert!(
+                        p.parses <= 2,
+                        "{n} lines, {name}, gap {gap:?}: no livelock, {} parses",
+                        p.parses
+                    );
+                    testing::over(
+                        &format!("{n} lines, {name}, gap {gap:?}: begin"),
+                        p.begin,
+                        BEGIN + Duration::from_nanos(1),
+                    )
                 });
             }
         }

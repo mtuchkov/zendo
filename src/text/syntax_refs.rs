@@ -7,7 +7,12 @@ use syntect::parsing::{SyntaxDefinition, SyntaxSet};
 
 /// The references of `def` to a syntax that `set` does not have, as the plugin file writes them.
 pub fn missing(def: &SyntaxDefinition, set: &SyntaxSet) -> BTreeSet<String> {
-    def.contexts.values().flat_map(|c| c.patterns.iter()).flat_map(refs).filter_map(|r| absent(r, set)).collect()
+    def.contexts
+        .values()
+        .flat_map(|c| c.patterns.iter())
+        .flat_map(refs)
+        .filter_map(|r| absent(r, set))
+        .collect()
 }
 
 fn refs(p: &Pattern) -> Vec<&ContextReference> {
@@ -25,8 +30,14 @@ fn refs(p: &Pattern) -> Vec<&ContextReference> {
 
 fn absent(r: &ContextReference, set: &SyntaxSet) -> Option<String> {
     match r {
-        ContextReference::ByScope { scope, .. } => set.find_syntax_by_scope(*scope).is_none().then(|| format!("scope:{}", scope.build_string())),
-        ContextReference::File { name, .. } => set.find_syntax_by_name(name).is_none().then(|| name.clone()),
+        ContextReference::ByScope { scope, .. } => set
+            .find_syntax_by_scope(*scope)
+            .is_none()
+            .then(|| format!("scope:{}", scope.build_string())),
+        ContextReference::File { name, .. } => set
+            .find_syntax_by_name(name)
+            .is_none()
+            .then(|| name.clone()),
         _ => None,
     }
 }

@@ -7,7 +7,8 @@ fn key(f: &mut Field, act: Option<&str>, code: KeyCode) -> Typed {
 
 fn typed(text: &str) -> Field {
     let mut f = Field::default();
-    text.chars().for_each(|c| drop(key(&mut f, None, KeyCode::Char(c))));
+    text.chars()
+        .for_each(|c| drop(key(&mut f, None, KeyCode::Char(c))));
     f
 }
 
@@ -37,8 +38,14 @@ fn select_copy_cut_and_type_over() {
     let mut f = typed("one two");
     key(&mut f, Some("select_word_left"), KeyCode::Null);
     assert_eq!(f.selection(), Some((4, 7)));
-    assert_eq!(key(&mut f, Some("copy"), KeyCode::Null), Typed::Copy("two".into()));
-    assert_eq!(key(&mut f, Some("cut"), KeyCode::Null), Typed::Cut("two".into()));
+    assert_eq!(
+        key(&mut f, Some("copy"), KeyCode::Null),
+        Typed::Copy("two".into())
+    );
+    assert_eq!(
+        key(&mut f, Some("cut"), KeyCode::Null),
+        Typed::Cut("two".into())
+    );
     assert_eq!(f.text(), "one ");
     key(&mut f, Some("select_home"), KeyCode::Null);
     key(&mut f, None, KeyCode::Char('x'));
@@ -59,7 +66,13 @@ fn paste_is_one_line() {
 #[test]
 fn other_keys_are_not_taken() {
     let mut f = typed("x");
-    for code in [KeyCode::Enter, KeyCode::Esc, KeyCode::Up, KeyCode::Down, KeyCode::Tab] {
+    for code in [
+        KeyCode::Enter,
+        KeyCode::Esc,
+        KeyCode::Up,
+        KeyCode::Down,
+        KeyCode::Tab,
+    ] {
         assert_eq!(key(&mut f, None, code), Typed::Not, "{code:?}");
     }
     let ctrl = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::CONTROL);
@@ -71,7 +84,10 @@ fn other_keys_are_not_taken() {
 #[test]
 fn delete_word_and_clear() {
     let mut f = typed("one two");
-    assert_eq!(key(&mut f, Some("delete_word"), KeyCode::Null), Typed::Changed);
+    assert_eq!(
+        key(&mut f, Some("delete_word"), KeyCode::Null),
+        Typed::Changed
+    );
     assert_eq!(f.text(), "one ");
     key(&mut f, Some("clear"), KeyCode::Null);
     assert!(f.is_empty());
@@ -84,9 +100,16 @@ fn delete_word_and_clear() {
 fn a_replaced_text_is_one_undo_step_with_its_cursor() {
     let mut f = typed("docs/f/n");
     f.replace_at("docs/gg/n", 7);
-    assert_eq!((f.text(), f.cursor(), f.selection()), ("docs/gg/n", 7, None));
+    assert_eq!(
+        (f.text(), f.cursor(), f.selection()),
+        ("docs/gg/n", 7, None)
+    );
     assert_eq!(key(&mut f, Some("undo"), KeyCode::Null), Typed::Changed);
-    assert_eq!(f.text(), "docs/f/n", "the first undo takes back the new text");
+    assert_eq!(
+        f.text(),
+        "docs/f/n",
+        "the first undo takes back the new text"
+    );
     key(&mut f, Some("undo"), KeyCode::Null);
     assert_ne!(f.text(), "docs/f/n", "the next undo takes back the typing");
     let mut g = typed("ab");
@@ -108,15 +131,27 @@ fn a_key_after_a_replaced_text_never_joins_it() {
     key(&mut f, None, KeyCode::Char('x'));
     assert_eq!(f.text(), "docs/ffx/n");
     key(&mut f, Some("undo"), KeyCode::Null);
-    assert_eq!(f.text(), "docs/ff/n", "the first undo takes back only the key");
+    assert_eq!(
+        f.text(),
+        "docs/ff/n",
+        "the first undo takes back only the key"
+    );
     key(&mut f, Some("undo"), KeyCode::Null);
-    assert_eq!(f.text(), "docs/f/n", "the next undo takes back the new text");
+    assert_eq!(
+        f.text(),
+        "docs/f/n",
+        "the next undo takes back the new text"
+    );
     let mut g = typed("docs/ff/n");
     (0..2).for_each(|_| drop(key(&mut g, None, KeyCode::Left)));
     g.replace_at("docs/f/n", 6);
     key(&mut g, None, KeyCode::Backspace);
     key(&mut g, Some("undo"), KeyCode::Null);
-    assert_eq!(g.text(), "docs/f/n", "the first undo takes back only the backspace");
+    assert_eq!(
+        g.text(),
+        "docs/f/n",
+        "the first undo takes back only the backspace"
+    );
 }
 
 // UNDO-1 (B4B-322): a new text that differs from the typing by one char right after its last
@@ -126,7 +161,11 @@ fn a_replaced_text_never_joins_the_typing_before_it() {
     let mut f = typed("docs/f");
     f.replace_at("docs/ff", 7);
     key(&mut f, Some("undo"), KeyCode::Null);
-    assert_eq!(f.text(), "docs/f", "the first undo takes back only the new text");
+    assert_eq!(
+        f.text(),
+        "docs/f",
+        "the first undo takes back only the new text"
+    );
     key(&mut f, Some("undo"), KeyCode::Null);
     assert_eq!(f.text(), "", "the next undo takes back the typing");
 }

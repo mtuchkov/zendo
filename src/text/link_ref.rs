@@ -3,8 +3,8 @@
 //! the candidates at a column, best first, and the app keeps the first one whose file exists
 //! (LINK-3, ADR 0031).
 use regex::{Captures, Regex};
-use std::sync::LazyLock;
 use std::iter;
+use std::sync::LazyLock;
 
 /// What a link opens.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,7 +14,11 @@ pub enum Target {
     /// The name of a note link `[[name]]` (NOTE-11).
     Note(String),
     /// A path as the text has it, with the line and the column of its reference.
-    Path { path: String, line: Option<u32>, col: Option<u32> },
+    Path {
+        path: String,
+        line: Option<u32>,
+        col: Option<u32>,
+    },
     /// A heading by its slug, `#slug`: of the document of the text where the path is empty
     /// (JUMP-3).
     Heading { path: String, slug: String },
@@ -38,7 +42,8 @@ fn re(s: &str) -> Regex {
     Regex::new(s).expect("a valid pattern")
 }
 
-static MARKDOWN: LazyLock<Regex> = LazyLock::new(|| re(r"\[[^\]\[]*\]\(([^)\s]+(?:\([^)\s]*\))?)\)"));
+static MARKDOWN: LazyLock<Regex> =
+    LazyLock::new(|| re(r"\[[^\]\[]*\]\(([^)\s]+(?:\([^)\s]*\))?)\)"));
 static NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"\[\[([^\]]+)\]\]"));
 static AUTO: LazyLock<Regex> = LazyLock::new(|| re(r"<([^<>\s]+)>"));
 static URL: LazyLock<Regex> = LazyLock::new(|| re(r#"https?://[^\s<>"'`]+"#));
@@ -46,7 +51,8 @@ static PYTHON: LazyLock<Regex> = LazyLock::new(|| re(r#""([^"]+)", line (\d+)"#)
 static PATH: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"([\w.\-+@~/]+)({REF})?")));
 static TARGET: LazyLock<Regex> = LazyLock::new(|| re(&format!(r"^(.+?)({REF})?$")));
 static DIGITS: LazyLock<Regex> = LazyLock::new(|| re(r"\d+"));
-static NAME: LazyLock<Regex> = LazyLock::new(|| re(r"\[(?:`?([A-Za-z_][\w:]*(?:\(\))?!?)`?|[^\]\[]*)\](?:\(([^)\s]*)\))?"));
+static NAME: LazyLock<Regex> =
+    LazyLock::new(|| re(r"\[(?:`?([A-Za-z_][\w:]*(?:\(\))?!?)`?|[^\]\[]*)\](?:\(([^)\s]*)\))?"));
 
 /// The candidate links that cover the char `col` of `text`, best first.
 pub fn links_at(text: &str, col: usize) -> Vec<Found> {
@@ -56,9 +62,21 @@ pub fn links_at(text: &str, col: usize) -> Vec<Found> {
     out.extend(spans.of(&NOTE, |c| Some(Target::Note(c[1].trim().to_string())), true));
     // `<String>` or `<br>` is no autolink: only a target with a `/`, a `.` or a `:` counts, and it
     // must exist, as a path in the text (LINK-3).
-    out.extend(spans.of(&AUTO, |c| c[1].contains(['/', '.', ':']).then(|| target(&c[1])).flatten(), false));
+    out.extend(spans.of(
+        &AUTO,
+        |c| {
+            c[1].contains(['/', '.', ':'])
+                .then(|| target(&c[1]))
+                .flatten()
+        },
+        false,
+    ));
     out.extend(urls(&spans));
-    out.extend(spans.of(&PYTHON, |c| Some(path(&c[1], c[2].parse().ok(), None)), false));
+    out.extend(spans.of(
+        &PYTHON,
+        |c| Some(path(&c[1], c[2].parse().ok(), None)),
+        false,
+    ));
     out.extend(paths(&spans));
     out
 }
@@ -78,12 +96,22 @@ impl Spans<'_> {
     }
 
     /// The matches of `re` that cover the column, with the target that `make` reads.
-    fn of(&self, re: &Regex, make: impl Fn(&Captures) -> Option<Target>, explicit: bool) -> Vec<Found> {
+    fn of(
+        &self,
+        re: &Regex,
+        make: impl Fn(&Captures) -> Option<Target>,
+        explicit: bool,
+    ) -> Vec<Found> {
         re.captures_iter(self.text)
             .filter_map(|c| {
                 let m = c.get(0)?;
                 let (start, end) = self.covers(m.start(), m.end())?;
-                Some(Found { start, end, target: make(&c)?, explicit })
+                Some(Found {
+                    start,
+                    end,
+                    target: make(&c)?,
+                    explicit,
+                })
             })
             .collect()
     }
@@ -95,7 +123,12 @@ fn urls(spans: &Spans) -> Vec<Found> {
         .filter_map(|m| {
             let url = trim_url(m.as_str());
             let (start, end) = spans.covers(m.start(), m.start() + url.len())?;
-            Some(Found { start, end, target: Target::Url(url.to_string()), explicit: false })
+            Some(Found {
+                start,
+                end,
+                target: Target::Url(url.to_string()),
+                explicit: false,
+            })
         })
         .collect()
 }
@@ -121,7 +154,10 @@ fn trim_url(url: &str) -> &str {
 /// Paths: the whole word and its forms without the marks at its end, longest first. A word is a
 /// path only with a `/`, a `.` or a line reference, so that plain words cost no look at the disk.
 fn paths(spans: &Spans) -> Vec<Found> {
-    let in_url = |a: usize| URL.find_iter(spans.text).any(|u| (u.start()..u.end()).contains(&a));
+    let in_url = |a: usize| {
+        URL.find_iter(spans.text)
+            .any(|u| (u.start()..u.end()).contains(&a))
+    };
     PATH.captures_iter(spans.text)
         .filter(|c| !in_url(c.get(0).map_or(0, |m| m.start())))
         .filter_map(|c| {
@@ -129,7 +165,14 @@ fn paths(spans: &Spans) -> Vec<Found> {
             let (start, end) = spans.covers(m.start(), m.end())?;
             let (line, col) = c.get(2).map_or((None, None), |r| line_ref(r.as_str()));
             let path_like = c.get(2).is_some() || word.as_str().contains(['/', '.']);
-            path_like.then(|| forms(word.as_str()).map(move |p| Found { start, end, target: path(p, line, col), explicit: false }))
+            path_like.then(|| {
+                forms(word.as_str()).map(move |p| Found {
+                    start,
+                    end,
+                    target: path(p, line, col),
+                    explicit: false,
+                })
+            })
         })
         .flatten()
         .collect()
@@ -155,7 +198,10 @@ fn target(t: &str) -> Option<Target> {
         return Some(path(&c[1], line, col));
     }
     match t.split_once('#') {
-        Some((p, s)) if !s.is_empty() => Some(Target::Heading { path: p.to_string(), slug: s.to_lowercase() }),
+        Some((p, s)) if !s.is_empty() => Some(Target::Heading {
+            path: p.to_string(),
+            slug: s.to_lowercase(),
+        }),
         Some((p, _)) => (!p.is_empty()).then(|| path(p, None, None)),
         None => (!t.is_empty()).then(|| path(t, None, None)),
     }
@@ -179,13 +225,23 @@ pub fn slug(heading: &str) -> String {
 /// The line and the column of a reference: `:12:5`, `#L12C5` and `(12,5)` have a column;
 /// `:12-20` and `#L12-L20` a range, of which the line is the first.
 fn line_ref(r: &str) -> (Option<u32>, Option<u32>) {
-    let nums: Vec<u32> = DIGITS.find_iter(r).filter_map(|m| m.as_str().parse().ok()).collect();
+    let nums: Vec<u32> = DIGITS
+        .find_iter(r)
+        .filter_map(|m| m.as_str().parse().ok())
+        .collect();
     let has_col = r.contains(['C', ',']) || r.matches(':').count() == 2;
-    (nums.first().copied(), nums.get(1).copied().filter(|_| has_col))
+    (
+        nums.first().copied(),
+        nums.get(1).copied().filter(|_| has_col),
+    )
 }
 
 fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
-    Target::Path { path: p.to_string(), line, col }
+    Target::Path {
+        path: p.to_string(),
+        line,
+        col,
+    }
 }
 
 /// A link to a name in a comment of documentation, `[Note]`, `` [`Note`] `` or
@@ -194,7 +250,10 @@ fn path(p: &str, line: Option<u32>, col: Option<u32>) -> Target {
 /// to a name.
 pub fn name_at(text: &str, col: usize) -> Option<usize> {
     let chars = |b: usize| text[..b].chars().count();
-    let found = NAME.captures_iter(text).find(|c| c.get(0).is_some_and(|m| (chars(m.start())..chars(m.end())).contains(&col)))?;
+    let found = NAME.captures_iter(text).find(|c| {
+        c.get(0)
+            .is_some_and(|m| (chars(m.start())..chars(m.end())).contains(&col))
+    })?;
     let name = match found.get(2) {
         Some(target) if target.as_str().contains(['/', '.', '#']) => return None,
         Some(target) if !target.as_str().is_empty() => target,

@@ -1,9 +1,9 @@
 //! Rows of text with no theme (MODEL-7): the layout gives each row its text and the ranges of its
 //! inks, and the view turns an ink into a style of the theme. A change of the theme changes no row.
 use crate::text::highlight::Kind;
+use std::mem;
 use std::time::Instant;
 use unicode_width::UnicodeWidthStr;
-use std::mem;
 
 /// A color slot of the theme, not a color. `Stripe` is the background of a striped row of a table,
 /// which the theme computes (NOTE-34); `AddBg`, `AddEm`, `DelBg` and `DelEm` are the backgrounds of
@@ -57,7 +57,15 @@ pub struct Ink {
 impl Ink {
     /// Text in the slot `fg`.
     pub const fn of(fg: Hue) -> Ink {
-        Ink { fg, bg: Hue::None, bold: false, italic: false, underline: false, crossed: false, chip: None }
+        Ink {
+            fg,
+            bg: Hue::None,
+            bold: false,
+            italic: false,
+            underline: false,
+            crossed: false,
+            chip: None,
+        }
     }
 
     pub const fn fg(mut self, hue: Hue) -> Ink {
@@ -114,7 +122,13 @@ pub type Piece = (String, Tone);
 
 /// A piece of text in an ink.
 pub fn piece(text: impl Into<String>, ink: Ink) -> Piece {
-    (text.into(), Tone { ink, kind: Kind::Plain })
+    (
+        text.into(),
+        Tone {
+            ink,
+            kind: Kind::Plain,
+        },
+    )
 }
 
 /// The cells that pieces take.
@@ -188,9 +202,15 @@ impl Row {
         let mut rest = self.text.as_str();
         let mut kinds = self.kinds.iter().peekable();
         let cut = |&(a, b, ink): &(usize, usize, Ink)| {
-            let (part, tail) = rest.split_at(rest.char_indices().nth(b - a).map_or(rest.len(), |(i, _)| i));
+            let (part, tail) = rest.split_at(
+                rest.char_indices()
+                    .nth(b - a)
+                    .map_or(rest.len(), |(i, _)| i),
+            );
             rest = tail;
-            let kind = kinds.next_if(|k| (k.0, k.1) == (a, b) && a < b).map_or(Kind::Plain, |k| k.2);
+            let kind = kinds
+                .next_if(|k| (k.0, k.1) == (a, b) && a < b)
+                .map_or(Kind::Plain, |k| k.2);
             (part.to_string(), Tone { ink, kind })
         };
         self.inks.iter().map(cut).collect()
@@ -232,7 +252,9 @@ impl Row {
     /// The row with `time` at the place of its clock, in the ink of the piece that ends there. In
     /// a piece of code, the time is a piece of its own with no kind, and the code keeps its kind.
     pub fn with_clock(mut self, time: &str) -> Row {
-        let Some(at) = self.clock.take() else { return self };
+        let Some(at) = self.clock.take() else {
+            return self;
+        };
         self.insert(at, time)
     }
 
@@ -240,7 +262,10 @@ impl Row {
     /// that ends there.
     pub fn with_places(mut self, fill: impl Fn(Place) -> String) -> Row {
         let places = mem::take(&mut self.places);
-        places.into_iter().rev().fold(self, |row, (at, place)| row.insert(at, &fill(place)))
+        places
+            .into_iter()
+            .rev()
+            .fold(self, |row, (at, place)| row.insert(at, &fill(place)))
     }
 
     /// The row with `time` at the char `at`, in the ink of the piece that ends there.
@@ -249,17 +274,24 @@ impl Row {
             return self;
         }
         let n = time.chars().count();
-        let byte = self.text.char_indices().nth(at).map_or(self.text.len(), |(i, _)| i);
+        let byte = self
+            .text
+            .char_indices()
+            .nth(at)
+            .map_or(self.text.len(), |(i, _)| i);
         self.text.insert_str(byte, time);
         let Some(k) = self.inks.iter().position(|r| r.0 <= at && at <= r.1) else {
             self.inks.push((at, at + n, Ink::default()));
             return self;
         };
         let (a, b, ink) = self.inks[k];
-        self.inks[k + 1..].iter_mut().for_each(|r| (r.0, r.1) = (r.0 + n, r.1 + n));
+        self.inks[k + 1..]
+            .iter_mut()
+            .for_each(|r| (r.0, r.1) = (r.0 + n, r.1 + n));
         if self.kinds.iter().any(|r| r.0 < b && a < r.1) {
             let parts = [(a, at, ink), (at, at + n, ink), (at + n, b + n, ink)];
-            self.inks.splice(k..=k, parts.into_iter().filter(|p| p.0 < p.1));
+            self.inks
+                .splice(k..=k, parts.into_iter().filter(|p| p.0 < p.1));
             let cut = |r: &(usize, usize, Kind)| match (r.0 >= at, r.1 > at) {
                 (true, _) => vec![(r.0 + n, r.1 + n, r.2)],
                 (false, true) => vec![(r.0, at, r.2), (at + n, r.1 + n, r.2)],

@@ -1,10 +1,10 @@
 //! A text that several parts of the model hold with no copy (BUDGET-1): the loglet of a document,
 //! the library, the writes that wait and the command of a write share the text of one save. A
 //! clone counts a reference; a view of the start of the text shares it too.
-use std::sync::Arc;
 use std::fmt;
 use std::fmt::{Debug, Display, Formatter};
 use std::ops::Deref;
+use std::sync::Arc;
 
 /// The text `all[..len]`, shared, and the number of its lines when its maker counted them.
 #[derive(Clone, Default)]
@@ -17,13 +17,20 @@ pub struct Shared {
 impl Shared {
     /// The text with no copy of its bytes.
     pub fn new(text: String) -> Self {
-        Self { len: text.len(), all: Arc::new(text), lines: None }
+        Self {
+            len: text.len(),
+            all: Arc::new(text),
+            lines: None,
+        }
     }
 
     /// The text with the number of its lines as `Note::line_count` counts them, which its maker
     /// knew: a reader takes the count with no read of the text (BUDGET-1).
     pub fn counted(text: String, lines: usize) -> Self {
-        Self { lines: Some(lines), ..Self::new(text) }
+        Self {
+            lines: Some(lines),
+            ..Self::new(text)
+        }
     }
 
     /// The lines of the text, when its maker counted them.
@@ -44,7 +51,11 @@ impl Shared {
     /// The text with the new line after it, of `lines` lines, with no copy, when its bytes hold that
     /// new line: the text of a save after its text with no new line (BUDGET-1).
     pub fn and_new_line(&self, lines: usize) -> Option<Self> {
-        (self.all.as_bytes().get(self.len) == Some(&b'\n')).then(|| Self { all: Arc::clone(&self.all), len: self.len + 1, lines: Some(lines) })
+        (self.all.as_bytes().get(self.len) == Some(&b'\n')).then(|| Self {
+            all: Arc::clone(&self.all),
+            len: self.len + 1,
+            lines: Some(lines),
+        })
     }
 
     /// The bytes that the text has room for.
@@ -60,8 +71,15 @@ impl Shared {
     /// The start of the text up to the byte `end`, with no copy. `end` is on a char boundary of the
     /// text.
     pub fn start(&self, end: usize) -> Self {
-        assert!(self.is_char_boundary(end), "the end of a view is a char boundary of the text");
-        Self { all: Arc::clone(&self.all), len: end, lines: self.lines.filter(|_| end == self.len) }
+        assert!(
+            self.is_char_boundary(end),
+            "the end of a view is a char boundary of the text"
+        );
+        Self {
+            all: Arc::clone(&self.all),
+            len: end,
+            lines: self.lines.filter(|_| end == self.len),
+        }
     }
 
     /// The text without the new lines at its end, with no copy.

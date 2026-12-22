@@ -1,7 +1,7 @@
 use super::{LOOK, ToSource, align, first_at_or_after, to_shown, to_source};
-use proptest::{collection, option};
 use proptest::prelude::ProptestConfig;
 use proptest::test_runner::RngSeed;
+use proptest::{collection, option};
 use std::env;
 
 fn chars(s: &str) -> Vec<char> {
@@ -36,7 +36,9 @@ fn a_table_row_maps_cell_by_cell() {
 #[test]
 fn a_char_past_a_long_url_maps_to_its_place() {
     let url = "x".repeat(3000);
-    let src = chars(&format!("see the [spec](http://e.org/{url}) and more words here"));
+    let src = chars(&format!(
+        "see the [spec](http://e.org/{url}) and more words here"
+    ));
     let shown = chars("see the spec and more words here");
     let map = align(&shown, &src);
     let i = shown.iter().collect::<String>().find("words").unwrap();
@@ -64,7 +66,16 @@ fn scan_align(shown: &[char], source: &[char]) -> Vec<Option<usize>> {
             let look = if c.is_whitespace() { 1 } else { LOOK };
             let near = (j..source.len().min(j + look)).find(|k| source[*k] == c);
             let word = &shown[i..shown.len().min(i + 4)];
-            let far = || (word.len() == 4 && !c.is_whitespace()).then(|| source[j.min(source.len())..].windows(4).position(|w| w == word).map(|k| j + k)).flatten();
+            let far = || {
+                (word.len() == 4 && !c.is_whitespace())
+                    .then(|| {
+                        source[j.min(source.len())..]
+                            .windows(4)
+                            .position(|w| w == word)
+                            .map(|k| j + k)
+                    })
+                    .flatten()
+            };
             let hit = near.or_else(far);
             if let Some(k) = hit {
                 j = k + 1;
