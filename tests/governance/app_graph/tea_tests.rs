@@ -91,13 +91,14 @@ fn items_of(graph: &Graph, key: &str) -> Vec<Item> {
 }
 
 /// The TEA keys.
-const TEA: [&str; 6] = [
+const TEA: [&str; 7] = [
     "tea_components_without_shape",
     "tea_edges_past_the_parent",
     "tea_flat_messages",
     "tea_components_without_alone_test",
     "tea_runtime_past_update",
     "tea_tests_past_update",
+    "tea_edges_through_the_root",
 ];
 
 // COMP-1, COMP-2, COMP-4, COMP-5: a root with two components, each with its own shape and unit

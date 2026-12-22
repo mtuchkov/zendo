@@ -46,7 +46,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 12] = [
+pub const RULES: [(&str, &[&str], &str); 13] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -101,6 +101,11 @@ pub const RULES: [(&str, &[&str], &str); 12] = [
         "tea_tests_past_update",
         &["CORE-3"],
         "send the message or press the key of the user, and read the model through a query that changes nothing (CORE-3)",
+    ),
+    (
+        "tea_edges_through_the_root",
+        &["COMP-8"],
+        "give the two children a parent of their own under the root, which routes the out-messages between them (COMP-8)",
     ),
     (
         "governance_exceptions",

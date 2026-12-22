@@ -62,6 +62,12 @@ mod tea_alone;
 mod tea_flat;
 #[path = "app_graph/tea_paths.rs"]
 mod tea_paths;
+#[path = "app_graph/tea_root.rs"]
+mod tea_root;
+#[path = "app_graph/tea_root_scan.rs"]
+mod tea_root_scan;
+#[path = "app_graph/tea_root_tests.rs"]
+mod tea_root_tests;
 #[path = "app_graph/tea_test_paths.rs"]
 mod tea_test_paths;
 #[path = "app_graph/tea_tests.rs"]

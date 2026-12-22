@@ -18,7 +18,8 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_components_without_alone_test` | 4 |
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
-| `governance_exceptions` | 99 |
+| `tea_edges_through_the_root` | 66 |
+| `governance_exceptions` | 100 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -306,7 +307,7 @@ The 20 types with the largest fan-out.
 | `telemetry` | 0.60 | 6 | 10 | core/shared: Event, Event.wait, Trigger; setup: setup::config::paths::fn |
 | `lsp` | 0.62 | 48 | 78 | core/shared: Access, Answer, CallItem, Cmd, Encoding, End, Event, Kind, Language, Language.name, Limits, Limits.initialize, Limits.stop, Occurrence, Place, Progress, Symbol, Token, Token.kind, Token.modifiers, core::shared::lsp::position::fn; procs: procs::fn |
 | `bin` | 0.67 | 8 | 12 | runtime: Restore, Writer, runtime::terminal::modes::fn, runtime::tty::fn |
-| `session` | 0.67 | 54 | 81 | core/shared: Command, Fact, Message, News, Output, Snap, State, core::shared::session::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::codex_hooks::fn, text::hooks::fn, text::shell::fn, text::terminal::fn |
+| `session` | 0.68 | 58 | 85 | core/shared: Command, Fact, Message, News, Output, Snap, State, core::shared::session::fn; mcp: mcp::fn; setup: setup::exe::fn; text: text::codex_hooks::fn, text::hooks::fn, text::shell::fn, text::terminal::fn |
 | `setup` | 0.77 | 394 | 510 | atomic: Locked, atomic::fn, atomic::in_place::fn, atomic::lock::fn, atomic::update::fn; core/root: Setting; core/shared: AgentEnv, AgentEnv.agents_error, AgentEnv.clone, AgentEnv.off, AgentEnv.problems, AgentEnv.sources, AgentEnv.untrusted, AgentEnv.vars, Choice, Cmd, Entry, Entry.off, Entry.on, Event, FindConfig, Kind, Language, Language.command, Language.install, Language.name, Listed.choice, Listed.through, NotesRepo, NotesRepo.serialize, Profile, Profile.dir, Profile.entry, Profile.package, Profile.version, RepoFile, RepoFile.allowed, RepoFile.home, RepoFile.root, RepoFile.user, Settings, Sources, Sources.profile, Sources.repo, State, Structure, core::shared::find_rules::problems::fn, core::shared::lsp::choice::fn, core::shared::lsp::entry::fn, core::shared::profile::fn, core::shared::settings::fn; core/version: core::version::fn; docs: Issue, Report.issues, Report.parsed, docs::delta::fn, docs::structure::check::fn, docs::structure::fn; keys: KeySeq, KeySpec, Keymap, Pane; lsp: Programs, Server, System, lsp::detect::fn; repo: Limits, repo::fn; runtime: runtime::music::fn, runtime::syntax_load::fn; text: Config, Loglets, text::answers::fn, text::codex_hooks::fn, text::zendo_dir::fn |
 | `core` | 0.92 | 5374 | 5863 | keys: Clash, Key, KeySeq, Keymap, Keymap.act, Keymap.first, Keymap.get, Keymap.get_or_plain, Keymap.has_default_key, Keymap.hint, Keymap.key, Keymap.keys_of, Keymap.legacy, Pane, keys::act::resolve::fn, keys::actions::fn, keys::free::fn, keys::seq::fn; responsiveness: Responsiveness, Responsiveness.drawn, Responsiveness.end, Responsiveness.framed, Responsiveness.frames, Responsiveness.input, Responsiveness.ran, Responsiveness.take, Stamp, Work; text: Annotation, Ask, BlockState, BlockView, BlockView.above, BlockView.code, BlockView.line, BlockView.line_rows, BlockView.lines, BlockView.row, BlockView.rows, BlockView.src, BlockView.starts, BlockView.state, BlockView.text, Code, Code.paint, CodeKinds, CodeKinds.is_code, DateFormat, DateKey, Decor, Decor.diff, Decor.is_empty, DeltaText, DiffAsk, DiffAsk.key, Dir, DocLog, Editor, Editor.after, Editor.anchor, Editor.as_own_document, Editor.backspace, Editor.clear_selection, Editor.clear_text, Editor.clone, Editor.col, Editor.commit, Editor.cursor_visual, Editor.date, Editor.delete, Editor.delete_selection_or, Editor.dirty, Editor.enter, Editor.external_next, Editor.flush, Editor.hard_wrap, Editor.in_fence, Editor.is_empty, Editor.keep_external, Editor.left, Editor.lines, Editor.logged_again, Editor.move_to_end, Editor.on_edge, Editor.opens_fence, Editor.resume, Editor.right, Editor.row, Editor.segments, Editor.select_with, Editor.selected_text, Editor.selection, Editor.set_line, Editor.slashes_to_date, Editor.spare_wanted, Editor.take, Editor.take_spare, Editor.text, Editor.touched_since, Editor.trim_text_end, Editor.type_over, Editor.type_str, Editor.version, Editor.vertical, Editor.want_x, Edits, Edits.edited, Edits.lines, Edits.memory, Edits.replace, Field, Field.chars, Field.cursor, Field.is_empty, Field.key, Field.replace_at, Field.set, Field.starts_with, Field.strip_prefix, Field.text, Field.trim, Found, Found.end, Found.start, Highlight, Hue, Ink, Kept, Kept.anchor_rows, Kept.annotate, Kept.block_of_line, Kept.block_of_word, Kept.blocks_in, Kept.comment, Kept.is_code, Kept.live, Kept.remade, Kept.renders, Kept.reserve, Kept.totals, Kept.view, Kind, Line, LineIndex, LineIndex.block, LineIndex.lines, Lit, Live, Live.block, Live.cursor, Live.gain, Live.line, Live.row, Live.rows, Live.words, Live.words_before, Loglet, Loglets, Loglets.text, Mark, PathQuery, Piece, Place, Range, Read, Read.bytes, Read.kind, Refused, Region, Remade, Remade.from, Remade.number, Remade.to, Rendered.code, Rendered.lines, Rendered.rows, Rendered.starts, Rendered.words, Row, Row.clock, Row.fill, Row.filled, Row.text, Selection, Selection.anchor, Selection.chat, Selection.head, Selection.rect, Selection.region, Shape, Shape.budget, Shared, Shared.as_bytes, Shared.clone, Shared.contains, Shared.place, Shared.split_whitespace, SharedLog, SoftStop, SoftStop.step, Target, Typed, Windows, Windows.first_reads, Windows.held, text::align::fn, text::answers::fn, text::boxtable::fn, text::code::fn, text::codex_hooks::fn, text::counts::fn, text::decor::fn, text::edit::fn, text::editor::fn, text::find_member::fn, text::fnv::fn, text::git_ref::fn, text::ink::fn, text::link_ref::fn, text::markdown::blocks::fn, text::markdown::code::fn, text::markdown::fn, text::markdown::split::fn, text::markdown::wrap::fn, text::merge3::fn, text::note_hash::fn, text::note_names::fn, text::paths::fn, text::select::fn, text::session_ids::fn, text::shell::fn, text::terminal::fn, text::windows::fn, text::worktree::fn, text::zendo_dir::fn |
 | `atomic` | 0.94 | 16 | 17 | setup: setup::config::paths::fn |
@@ -955,6 +956,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `lsp::group` | 0.50 | 2 | 4 | procs: procs::fn |
 | `lsp::messages` | 0.50 | 1 | 2 | core/shared: Kind |
 | `main::args` | 0.50 | 1 | 2 | setup: setup::config::paths::fn |
+| `session::output` | 0.50 | 2 | 4 | core/shared: Output; session: session::echo::fn |
 | `setup::config::settings_read` | 0.50 | 1 | 2 | atomic: atomic::lock::fn |
 | `setup::sync` | 0.50 | 1 | 2 | atomic: atomic::fn |
 | `setup::sync::lock` | 0.50 | 1 | 2 | setup: setup::config::paths::fn |
@@ -979,7 +981,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `core::find::rank` | 0.67 | 2 | 3 | core/shared: Ask |
 | `core::transcript::laid::memory` | 0.67 | 2 | 3 | core/transcript: Entry, Entry.rows |
 | `lsp::detect` | 0.67 | 2 | 3 | core/shared: Language, Language.name |
-| `session::output` | 0.67 | 2 | 3 | core/shared: Output |
+| `session::echo` | 0.67 | 2 | 3 | session: session::output::fn |
 | `setup::config::sizes` | 0.67 | 4 | 6 | setup: setup::config::scan::fn |
 | `setup::fonts::recipe` | 0.67 | 6 | 9 | atomic: atomic::in_place::fn; setup: setup::config::change::fn, setup::config::paths::fn |
 | `tea_demo::core::board::tile` | 0.67 | 6 | 9 | tea_demo: Rng, Rng.below, Seed, Seed.0 |
@@ -4115,6 +4117,75 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/jobs` (names `core::app::jobs::RecapJob`)
 - `core/root` (names `core::board_link::msg::Msg`, `core::chat_input::cmd::Cmd`, `core::chat_input::cmd::News`, `core::chat_input::composer_msg::Msg`, `core::chat_input::pane::Msg`, `core::chat_input::window::Msg`, `core::conflicts::Cmd`, `core::conflicts::Found`, `core::conflicts::Msg`, `core::conflicts::News`, `core::conflicts::Side`, `core::conflicts::Version`, `core::conflicts::Versions`, `core::editor::Cmd`, `core::editor::Msg`, `core::editor::News`, `core::editor::Out`, `core::editor::kinds::Mode`, `core::editor::writer::pass::Pass`, `core::find::cmd::Cmd`, `core::find::cmd::WorkerCmd`, `core::find::msg::Out`, `core::hold::Msg`, `core::images::Msg`, `core::jobs::Msg`, `core::jobs::Out`, `core::large::Cmd`, `core::large::Failure`, `core::large::News`, `core::large::Scan`, `core::large::Stamp`, `core::large::draft::Draft`, `core::large::draft::Saved`, `core::large::draft::Written`, `core::large::registry::Msg`, `core::large::view::View`, `core::library::msg::Cmd`, `core::library::msg::Msg`, `core::library::msg::News`, `core::library::out::Out`, `core::library::worktree::TreeAct`, `core::link::Msg`, `core::link::cmd::Cmd`, `core::link::cmd::News`, `core::link::cmd::Question`, `core::meta::Meta`, `core::side_chats::Msg`, `core::side_chats::forks::Cmd`, `core::side_chats::forks::Told`, `core::tabs::Cmd`, `core::tabs::Msg`, `core::tabs::SessionMsg`, `core::tabs::whose::Files`, `core::tabs::whose::Msg`, `core::tabs::whose::Whose`, `core::terms_io::Msg`, `core::terms_io::News`, `core::terms_io::TermCmd`, `core::titles::TitleJob`, `core::transcript::Msg`, `core::transcript::ask::Choice`, `core::transcript::frozen::Frozen`, `core::transcript::frozen::Msg`, `core::transcript::laid::Laid`, `core::transcript::laid::Work`, `core::transcript::thread::Thread`, `core::transcript::threads::Threads`, `core::tree::msg::Msg`, `core::work::msg::Cmd`, `core::work::msg::Msg`, `core::work::msg::News`, `core::work::msg::Out`, `core::writes::msg::Cmd`, `core::writes::msg::News`)
 
+### `tea_edges_through_the_root`
+
+- `core/agent → core/attention` (routed)
+- `core/agent → core/codex_trust` (routed)
+- `core/agent → core/docs` (routed)
+- `core/agent → core/picker` (routed)
+- `core/agent → core/pointer` (routed)
+- `core/agent → core/rekey` (routed)
+- `core/agent → core/status` (routed)
+- `core/agent_log → core/status` (routed)
+- `core/attention → core/music` (routed)
+- `core/background → core/agent` (routed)
+- `core/background → core/agent_log` (routed)
+- `core/background → core/status` (routed)
+- `core/base_pick → core/docs` (routed)
+- `core/base_pick → core/status` (routed)
+- `core/codex_trust → core/agent` (routed)
+- `core/codex_trust → core/status` (routed)
+- `core/copies → core/status` (routed)
+- `core/docs → core/agent` (routed)
+- `core/docs → core/base_pick` (routed)
+- `core/docs → core/lsp` (routed)
+- `core/docs → core/nav` (routed)
+- `core/docs → core/picker` (routed)
+- `core/docs → core/status` (routed)
+- `core/ending → core/agent` (routed)
+- `core/ending → core/background` (routed)
+- `core/ending → core/docs` (routed)
+- `core/ending → core/status` (routed)
+- `core/fonts → core/picker` (routed)
+- `core/fonts → core/status` (routed)
+- `core/link_open → core/agent` (routed)
+- `core/link_open → core/docs` (routed)
+- `core/link_open → core/lsp` (routed)
+- `core/link_open → core/nav` (routed)
+- `core/link_open → core/picker` (routed)
+- `core/link_open → core/pointer` (routed)
+- `core/link_open → core/status` (routed)
+- `core/lsp → core/docs` (routed)
+- `core/lsp → core/nav` (routed)
+- `core/lsp → core/status` (routed)
+- `core/music → core/attention` (routed)
+- `core/music → core/status` (routed)
+- `core/nav → core/agent` (routed)
+- `core/nav → core/docs` (routed)
+- `core/nav → core/lsp` (routed)
+- `core/nav → core/picker` (routed)
+- `core/nav → core/pointer` (routed)
+- `core/nav → core/status` (routed)
+- `core/picker → core/fonts` (routed)
+- `core/pointer → core/agent` (routed)
+- `core/pointer → core/docs` (routed)
+- `core/pointer → core/link_open` (routed)
+- `core/pointer → core/lsp` (routed)
+- `core/pointer → core/nav` (routed)
+- `core/pointer → core/picker` (routed)
+- `core/pointer → core/status` (routed)
+- `core/rekey → core/help` (routed)
+- `core/rekey → core/status` (routed)
+- `core/syntax_ask → core/agent` (routed)
+- `core/syntax_ask → core/docs` (routed)
+- `core/syntax_ask → core/picker` (routed)
+- `core/syntax_ask → core/status` (routed)
+- `core/version → core/agent` (routed)
+- `core/version → core/docs` (routed)
+- `core/version → core/status` (routed)
+- `core/watch_limit → core/agent` (routed)
+- `core/watch_limit → core/status` (routed)
+
 ### `governance_exceptions`
 
 - `numbers.frame_reads` (issue 160)
@@ -4129,6 +4200,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `numbers.tea_components_without_alone_test` (issue 187)
 - `numbers.tea_components_without_shape` (issue 187)
 - `numbers.tea_edges_past_the_parent` (issue 187)
+- `numbers.tea_edges_through_the_root` (issue 301)
 - `numbers.tea_flat_messages` (issue 187)
 - `tea_flat_messages_kept.core::app::cmd::Cmd::Highlight` (issue 187)
 - `tea_flat_messages_kept.core::app::cmd::Cmd::LoadState` (issue 187)

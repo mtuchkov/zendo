@@ -2,9 +2,10 @@
 //! on the graph. Each component has its model, its messages, its `update` and its view (COMP-1);
 //! an edge between two components starts at the parent of its target (COMP-2, COMP-7, COMP-8); a
 //! parent wraps the message of each child (COMP-5); each component has unit tests of its own
-//! (COMP-4); the runtime calls the core only through its seam (CORE-3). The parent of a component
-//! is the deepest component that holds a model of it in a field; a component that no other one
-//! holds is a child of the root.
+//! (COMP-4); the runtime calls the core only through its seam (CORE-3); the root routes the
+//! out-messages of few pairs of its children, as each group gets a parent (COMP-8, `tea_root.rs`).
+//! The parent of a component is the deepest component that holds a model of it in a field; a
+//! component that no other one holds is a child of the root.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -372,6 +373,10 @@ pub fn keys(
         (
             "tea_tests_past_update",
             super::tea_test_paths::tests_past_update(graph, index, &seam, tests),
+        ),
+        (
+            "tea_edges_through_the_root",
+            super::tea_root::through_the_root(graph, index, sources),
         ),
     ]
 }

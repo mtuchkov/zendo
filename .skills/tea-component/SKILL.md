@@ -54,7 +54,10 @@ children their own messages (COMP-7). The component names no type of its parent,
 root, and reads no model but its own (COMP-2).
 
 Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
-`graph_foreign_reads` (COMP-2). A parent that holds the model of its child, names its `Msg`, `Cmd`
+`graph_foreign_reads` (COMP-2). Where the parent is the root, `tea_edges_through_the_root` (COMP-8,
+#301) counts each pair (A, B) of children of the root where an arm of the root on an `Out` of A, or
+an `if` on the value of the `update` of A, gives B a message or changes it: children that exchange
+out-messages get a parent of their own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd`
 and `Out` and what they carry, calls its `update` and its view, reads it through its queries, and
 reads the value of its view or of a query where that value is a fact (section 11) adds to none of
 them. The types that a view or a query of the child takes as a parameter that is a fact and where no
