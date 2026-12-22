@@ -184,7 +184,7 @@ fn the_report_lists_the_cycles_and_the_fewest_cut() {
         "\nOne fewest cut (`graph_component_cycle_cut`); its pairs of nodes: 1.\n\n",
         "| `b` → `a` | 1 |\n",
         "### Top modules of `src/`, without the pairs of `graph_core_to_io`\n\nNo cycle.\n",
-        "### `graph_component_cycle_cut`\n\n- `core::b::B → core::a::A` (has)\n",
+        "### `graph_component_cycle_cut`\n\n- `core::b::B → core::a::A` (has), weight 4\n",
     ] {
         assert!(section.contains(line), "{line} in {section}");
     }

@@ -58,7 +58,7 @@ final review of the user.
   and `implements`, and 3 for `reads`. A pair shall have the strength of its strongest edge.
 - The distance of a pair shall be 1 between a parent and its child or into `shared`, 2 between two
   children of one parent, 3 between two other components of `src/core`, 4 between two top modules
-  of `src/`, and 5 from `src/core` into a module that does IO (CORE-1).
+  of `src/`, 5 from `src/core` into a module that does IO (CORE-1), and 0 inside one group.
 - The weight of a pair shall be its strength × its distance. The report `tests/app-graph.md` shall
   list the pairs of each key by their weight, the largest first.
 - A cycle is a set of two or more groups that all reach each other through the pairs of the
@@ -89,6 +89,6 @@ final review of the user.
 
 - Tests on small sources check each level of the strength and of the distance, a cycle of two and
   of three groups, no cycle in a chain, the fewest pairs of a cycle with one weak edge, and the
-  failure above the bound (`tests/governance/app_graph/cycles_tests.rs`).
+  failure above the bound (`tests/governance/app_graph/cycles_tests.rs`, `weight_tests.rs`).
 - The test of the graph fails when a key differs from `tests/graph-baseline.toml`, and when the
   order of a list of `tests/app-graph.md` differs from the code.

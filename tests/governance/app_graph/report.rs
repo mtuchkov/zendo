@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use super::nodes::Kind;
+use super::weight::Weights;
 use super::{Graph, Item, component, group, top};
 use std::cmp::Reverse;
 
@@ -241,13 +242,17 @@ fn branch(
 }
 
 /// The items of each key above 0, with no place in the code, so that a swap of two items shows
-/// in the diff of the report; the structs with LCOM4 > 1 come with the parts of their methods.
-fn items(keys: &[(&str, Vec<Item>)]) -> String {
+/// in the diff of the report; the structs with LCOM4 > 1 come with the parts of their methods. The
+/// pairs of nodes of a key come by their weight, the largest first, each with its weight
+/// (`weight.rs`, ADR 0047); the other items keep the order of the key after them.
+pub fn items(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
+    let weights = Weights::of(graph);
+    let line = |(item, weight): (&Item, Option<usize>)| {
+        let weight = weight.map_or(String::new(), |w| format!("{WEIGHT}{w}"));
+        format!("- `{}` ({}){weight}\n", item.what, item.detail)
+    };
     let section = |(key, items): &(&str, Vec<Item>)| {
-        let rows: String = items
-            .iter()
-            .map(|item| format!("- `{}` ({})\n", item.what, item.detail))
-            .collect();
+        let rows: String = weights.ordered(items).into_iter().map(line).collect();
         format!("\n### `{key}`\n\n{rows}")
     };
     keys.iter()
@@ -256,7 +261,18 @@ fn items(keys: &[(&str, Vec<Item>)]) -> String {
         .collect()
 }
 
-/// The items that a report lists for each key, each as `A → B (kinds)`.
+/// The text between the detail of an item and its weight.
+const WEIGHT: &str = ", weight ";
+
+/// The heading of the items of the keys, the last section of the report.
+const ITEMS: &str = "\n## Items of the keys\n";
+
+/// The items of the keys of a report, as `items` writes them, if it has them.
+pub fn items_of(report: &str) -> Option<&str> {
+    report.find(ITEMS).map(|at| &report[at + ITEMS.len()..])
+}
+
+/// The items that a report lists for each key, each as `A → B (kinds)`, without the weight.
 pub fn listed(report: &str) -> BTreeMap<String, BTreeSet<String>> {
     let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut key: Option<String> = None;
@@ -266,6 +282,7 @@ pub fn listed(report: &str) -> BTreeMap<String, BTreeSet<String>> {
         } else if line.starts_with('#') {
             key = None;
         } else if let (Some(key), Some(item)) = (&key, line.strip_prefix("- `")) {
+            let item = item.rsplit_once(WEIGHT).map_or(item, |(item, _)| item);
             let item = item.replacen("` (", " (", 1);
             found.entry(key.clone()).or_default().insert(item);
         }
@@ -299,8 +316,8 @@ pub fn markdown(graph: &Graph, keys: &[(&str, Vec<Item>)]) -> String {
         "\n## Cohesion of the modules\n\nLowest first; a target is a type, or `Type.member` for a read.\n\n".to_string(),
         cohesion(graph, &module),
         super::report_cycles::section(graph),
-        "\n## Items of the keys\n".to_string(),
-        items(keys),
+        ITEMS.to_string(),
+        items(graph, keys),
     ]
     .concat()
 }
