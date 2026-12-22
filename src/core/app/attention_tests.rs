@@ -212,3 +212,82 @@ fn a_closed_fork_ends_its_blink() {
         "no frames for a blink"
     );
 }
+
+/// The agent of `fork` asks the user in its chat (ACT-4).
+fn fork_asks(app: &mut App, fork: usize) {
+    let q = agent::Question {
+        field: "pick".into(),
+        text: "Which one?".into(),
+        choices: vec![("a".into(), "A".into())],
+        many: false,
+        other: None,
+    };
+    let asked = agent::Event::Question {
+        key: side_chats::fork_key(fork),
+        request: 7,
+        questions: vec![q],
+    };
+    let asked = core_agent::Msg::Event(asked);
+    app_step::run(app, |app, cmds| events::agent_msg(app, cmds, asked));
+}
+
+/// A question of the agent waits in the chat of `fork`: its tab shows `!` (ASIDE-20).
+fn fork_waits(app: &App, fork: usize) -> bool {
+    let key = side_chats::fork_key(fork);
+    let thread = app.agent.threads().get(&key);
+    thread.and_then(|t| t.asking()).is_some()
+}
+
+// ACT-11, ATTN-13, ASIDE-20: a question of a fork that the user does not see blinks as the end of
+// its turn does, with no bell: the button of its parent while the chat of the parent is not on
+// the screen, then the tab of the fork, which keeps its `!`.
+#[test]
+fn a_question_of_a_hidden_fork_blinks_its_parent_and_then_its_tab() {
+    let (mut app, fork) = with_fork(1);
+    fork_asks(&mut app, fork);
+    assert!(fork_waits(&app, fork), "the tab of the fork shows `!`");
+    assert_eq!(
+        app.attention.bells(),
+        0,
+        "a question of a fork rings nothing"
+    );
+    let since = app.attention.fork_since(fork);
+    assert!(since.is_some(), "the fork blinks");
+    assert_eq!(
+        button_since(&app, 0),
+        since,
+        "the button of the parent blinks"
+    );
+    assert_eq!(
+        blinks(&app),
+        [0],
+        "the top line has the parent, not the fork"
+    );
+    step(&mut app, |app, cmds| chat::switch_session(app, cmds, 0));
+    let key = side_chats::fork_key(fork);
+    assert_eq!(button_since(&app, 0), None, "the chat of the parent shows");
+    assert_eq!(tab_since(&app, &key), since, "the tab of the fork blinks");
+    assert!(fork_waits(&app, fork), "the tab keeps its `!`");
+}
+
+// ACT-11, ATTN-13, ASIDE-20: a question of a fork that the user sees blinks nothing and rings
+// nothing; its tab shows `!`.
+#[test]
+fn a_question_of_a_seen_fork_does_not_blink() {
+    let (mut app, fork) = with_fork(0);
+    let show = SidesMsg::Show {
+        session: 0,
+        key: Some(side_chats::fork_key(fork)),
+    };
+    step(&mut app, |app, cmds| {
+        side_chat::sides_msg(app, cmds, show);
+    });
+    assert!(sees_fork(&app, fork), "the tab of the fork is open");
+    fork_asks(&mut app, fork);
+    assert!(fork_waits(&app, fork), "the tab of the fork shows `!`");
+    assert_eq!(
+        (app.attention.bells(), app.attention.blinking()),
+        (0, false),
+        "the user sees the fork"
+    );
+}

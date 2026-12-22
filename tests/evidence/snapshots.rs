@@ -91,7 +91,7 @@ fn snap(scenario: &str, root: PathBuf, app: &mut App, w: u16, h: u16) {
 }
 
 /// The scenarios of EVID-30, by the name of their snapshot.
-const SCENARIOS: [&str; 19] = [
+const SCENARIOS: [&str; 20] = [
     "note",
     "tree",
     "chat",
@@ -111,6 +111,7 @@ const SCENARIOS: [&str; 19] = [
     "tab-colors",
     "code-occurrences",
     "fork-blink",
+    "fork-question-blink",
 ];
 
 // EVID-27, EVID-28, EVID-30: the note.
@@ -189,7 +190,39 @@ async fn agent_started(a: &mut App) {
 // accent of the active button and tab.
 #[tokio::test]
 async fn fork_blink() {
-    let (root, mut a) = scene("fork-blink", &[(NOTE, TEXT)], 120, 30);
+    let ended = |key| zendo_agent::Event::TurnEnd {
+        key,
+        stop: "end_turn".into(),
+    };
+    let frames = fork_scene("fork-blink", ended).await;
+    evidence::check("fork-blink", &frames);
+}
+
+// EVID-27, EVID-28, EVID-30, ACT-11, ATTN-13, ASIDE-20: a question of a fork that the user does
+// not see blinks as the end of its turn does: the button `F6` of its parent, then the tab of the
+// fork, which shows `!`. The frames are those of `fork_blink`.
+#[tokio::test]
+async fn fork_question_blink() {
+    let asked = |key| zendo_agent::Event::Question {
+        key,
+        request: 7,
+        questions: vec![zendo_agent::Question {
+            field: "pick".into(),
+            text: "Which one?".into(),
+            choices: vec![("a".into(), "A".into())],
+            many: false,
+            other: None,
+        }],
+    };
+    let frames = fork_scene("fork-question-blink", asked).await;
+    evidence::check("fork-question-blink", &frames);
+}
+
+/// The scenario `name`: fork `0-0` of agent session 1, unseen while the chat shows agent session
+/// 2, gets the event that `event` makes for its thread; the frames 0.5 s later on agent session 2
+/// and then on agent session 1 (ATTN-13).
+async fn fork_scene(name: &str, event: impl FnOnce(String) -> zendo_agent::Event) -> [Frame; 2] {
+    let (root, mut a) = scene(name, &[(NOTE, TEXT)], 120, 30);
     a.open_file(root.join(NOTE));
     a.open_panel();
     a.focus_on(Focus::Claude);
@@ -202,11 +235,7 @@ async fn fork_blink() {
     }));
     a.switch_session(1);
     let at = a.now();
-    let ended = zendo_agent::Event::TurnEnd {
-        key: fork_key(fork),
-        stop: "end_turn".into(),
-    };
-    a.send_at(Msg::agent(ended), at);
+    a.send_at(Msg::agent(event(fork_key(fork))), at);
     let half = app::At {
         instant: at.instant + Duration::from_millis(500),
         local: at.local,
@@ -215,7 +244,7 @@ async fn fork_blink() {
     a.switch_session(0);
     let shown = frame_at(&mut a, half);
     let _ = fs::remove_dir_all(&root);
-    evidence::check("fork-blink", &[hidden, shown]);
+    [hidden, shown]
 }
 
 /// The frame of `app` on a test terminal of 120 × 30 cells at the time `at`.

@@ -6735,10 +6735,8 @@ digraph app {
   "core::app::questions::fn" -> "core::app::App" [label="reads"];
   "core::app::questions::fn" -> "core::app::App" [label="uses"];
   "core::app::questions::fn" -> "core::chat_input::composer::Composer" [label="reads"];
-  "core::app::questions::fn" -> "core::shared::fn" [label="uses"];
   "core::app::questions::fn" -> "core::shared::Item" [label="uses"];
   "core::app::questions::fn" -> "core::shared::Ask" [label="uses"];
-  "core::app::questions::fn" -> "core::transcript::thread::fn" [label="uses"];
   "core::app::questions::fn" -> "core::transcript::thread::Thread" [label="uses"];
   "core::app::questions::fn" -> "core::transcript::threads::Threads" [label="reads"];
   "core::app::questions::fn" -> "core::transcript::Msg" [label="uses"];

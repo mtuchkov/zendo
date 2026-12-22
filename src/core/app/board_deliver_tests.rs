@@ -1,4 +1,4 @@
-use super::board_send;
+use super::{board_ask, board_send};
 use crate::core::app::cmd::Cmd;
 use crate::core::app::new::tests;
 use crate::core::app::side_chat::sides_msg;
@@ -93,4 +93,47 @@ fn a_board_message_waits_behind_the_first_question_of_a_fork() {
         "{asked:#?}"
     );
     assert!(asked[2].contains("rebase it"), "{asked:#?}");
+}
+
+// BOARD-10, ACT-11, ATTN-13, ASIDE-20: a task without a target of a fork asks the user in the chat
+// of the fork; the user does not see the fork, so the button of its parent blinks with no bell,
+// and the tab of the fork shows `!`.
+#[test]
+fn a_task_without_a_target_of_a_hidden_fork_blinks_its_parent() {
+    let mut app = tests::app();
+    let fork = ids::fork(0, 0);
+    let key = side_chats::fork_key(fork);
+    step::run(&mut app, |app, cmds| {
+        chat::open_panel(app, cmds);
+        let open = side_chats::Msg::OpenFork {
+            session: 0,
+            id: fork,
+            show: false,
+        };
+        sides_msg(app, cmds, open);
+        chat::switch_session(app, cmds, 1);
+        let m = board::Msg {
+            id: "m1".into(),
+            repo: "r".into(),
+            from: fork,
+            to: None,
+            kind: board::Kind::Task,
+            status: None,
+            in_reply_to: None,
+            reply_to: None,
+            text: "rebase it".into(),
+        };
+        board_ask(app, cmds, 1 << 40, &m);
+    });
+    let waits = app.agent.threads().get(&key).and_then(|t| t.asking());
+    assert!(waits.is_some(), "the tab of the fork shows `!`");
+    assert_eq!(
+        app.attention.bells(),
+        0,
+        "a question of a fork rings nothing"
+    );
+    assert!(
+        app.attention.fork_since(fork).is_some(),
+        "the fork blinks through its parent"
+    );
 }

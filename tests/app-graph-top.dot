@@ -178,7 +178,7 @@ digraph app_top {
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
   "core/root" -> "core/reviews" [label="5"];
-  "core/root" -> "core/shared" [label="402"];
+  "core/root" -> "core/shared" [label="401"];
   "core/root" -> "core/side" [label="9"];
   "core/root" -> "core/side_chats" [label="27"];
   "core/root" -> "core/status" [label="7"];
@@ -187,7 +187,7 @@ digraph app_top {
   "core/root" -> "core/terms_io" [label="44"];
   "core/root" -> "core/tips" [label="11"];
   "core/root" -> "core/titles" [label="9"];
-  "core/root" -> "core/transcript" [label="74"];
+  "core/root" -> "core/transcript" [label="73"];
   "core/root" -> "core/tree" [label="11"];
   "core/root" -> "core/version" [label="11"];
   "core/root" -> "core/watch_limit" [label="11"];

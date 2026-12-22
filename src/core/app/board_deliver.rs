@@ -125,10 +125,9 @@ pub(super) fn board_ask(app: &mut App, cmds: &mut Commands, request: u64, m: &Ms
             item: Item::Question(Box::new(Ask::new(request, vec![q]))),
         }),
     );
-    // A fork's id is not a slot: its tab shows the waiting question with `!` (ASIDE-20).
-    if m.from < SESSIONS {
-        app_attention::turn_ended(app, cmds, m.from);
-    }
+    // A fork blinks with no bell, and its tab shows the waiting question with `!` (ATTN-13,
+    // ASIDE-20).
+    app_attention::calls(app, cmds, &key_of_id(m.from));
 }
 
 /// The messages go to Claude Code, which queues them while it works (BOARD-8).

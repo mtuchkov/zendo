@@ -125,8 +125,8 @@ pub(crate) fn turn_ended(app: &mut App, cmds: &mut Commands, n: usize) {
     }
 }
 
-/// The turn of the fork `fork` ended: while the user does not see the fork, it blinks through
-/// the slot of its parent (ATTN-13).
+/// The turn of the fork `fork` ended, or a question of it waits: while the user does not see the
+/// fork, it blinks through the slot of its parent (ATTN-13, ACT-11).
 fn fork_turn_ended(app: &mut App, cmds: &mut Commands, fork: usize) {
     let Some(parent) = app.agent.sides().session_of(&key_of_id(fork)) else {
         return;
@@ -149,6 +149,13 @@ pub(crate) fn chat_turn_ended(
     if stop == "cancelled" || queued {
         return;
     }
+    calls(app, cmds, key);
+}
+
+/// The thread `key` calls the user, at the end of its answer or with a question that waits: an
+/// agent session rings and blinks, and a fork blinks as at the end of its turn, with no bell
+/// (ATTN-1, ATTN-2, ATTN-13, ACT-11).
+pub(crate) fn calls(app: &mut App, cmds: &mut Commands, key: &str) {
     match id_of_key(key) {
         Some(n) if n < SESSIONS => turn_ended(app, cmds, n),
         Some(fork) => fork_turn_ended(app, cmds, fork),

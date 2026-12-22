@@ -1,26 +1,25 @@
 //! The questions of the agent in the chat: the user picks a choice with the arrows, `space` and
 //! `enter`, or types an own answer; `esc` stops the turn and cancels the question
 //! (docs/zendo/activity.md: ACT-4, ACT-5, ACT-11).
-use super::{App, Ask, Commands, Item, KeyEvent, SESSIONS, Thread, session_key};
+use super::{App, Ask, Commands, Item, KeyEvent, Thread};
 use crate::core::app::{attention, events, info};
 use crate::core::{agent, transcript};
 use crate::keys;
 use crate::keys::QuestionAct;
 
 /// The agent asks: the question goes into its thread, and the user who does not see the
-/// session hears the bell and sees the blink (ACT-4, ACT-11).
+/// session hears the bell and sees the blink; a fork blinks with no bell (ACT-4, ACT-11,
+/// ATTN-13).
 pub(crate) fn on_question(app: &mut App, cmds: &mut Commands, key: String, ask: Box<Ask>) {
     events::agent_msg(
         app,
         cmds,
         agent::Msg::Transcript(transcript::Msg::Item {
-            key: key.to_string(),
+            key: key.clone(),
             item: Item::Question(ask),
         }),
     );
-    if let Some(n) = (0..SESSIONS).find(|n| session_key(*n) == key) {
-        attention::turn_ended(app, cmds, n);
-    }
+    attention::calls(app, cmds, &key);
 }
 
 /// A key of the chat input while a question waits. True when the key went to the question.
