@@ -42,25 +42,47 @@ pub fn letter(kind: u64) -> char {
 
 /// The occurrences of the answer to `textDocument/documentHighlight`; `line` gives the text of a
 /// line of the file, for the chars. A range over more than one line ends at the end of its first.
-pub fn occurrences(result: &Value, encoding: Encoding, line: &dyn Fn(usize) -> Option<String>) -> Vec<Occurrence> {
+pub fn occurrences(
+    result: &Value,
+    encoding: Encoding,
+    line: &dyn Fn(usize) -> Option<String>,
+) -> Vec<Occurrence> {
     let list = result.as_array().map(Vec::as_slice).unwrap_or_default();
-    list.iter().filter_map(|h| occurrence(h, encoding, line)).collect()
+    list.iter()
+        .filter_map(|h| occurrence(h, encoding, line))
+        .collect()
 }
 
-fn occurrence(h: &Value, encoding: Encoding, line: &dyn Fn(usize) -> Option<String>) -> Option<Occurrence> {
+fn occurrence(
+    h: &Value,
+    encoding: Encoding,
+    line: &dyn Fn(usize) -> Option<String>,
+) -> Option<Occurrence> {
     let (start, end) = (&h["range"]["start"], &h["range"]["end"]);
     let n = usize::try_from(start["line"].as_u64()?).ok()?;
     let units = |v: &Value| u32::try_from(v["character"].as_u64().unwrap_or(0)).unwrap_or(u32::MAX);
-    let to = if end["line"].as_u64() == Some(n as u64) { units(end) } else { u32::MAX };
+    let to = if end["line"].as_u64() == Some(n as u64) {
+        units(end)
+    } else {
+        u32::MAX
+    };
     let text = line(n);
-    let col = |u: u32| text.as_deref().map_or(u as usize, |t| from_server(t, u, encoding));
+    let col = |u: u32| {
+        text.as_deref()
+            .map_or(u as usize, |t| from_server(t, u, encoding))
+    };
     let access = match h["kind"].as_u64() {
         Some(2) => Access::Read,
         Some(3) => Access::Write,
         _ => Access::Text,
     };
     let (from, to) = (col(units(start)), col(to));
-    (to > from).then_some(Occurrence { line: n, from, to, access })
+    (to > from).then_some(Occurrence {
+        line: n,
+        from,
+        to,
+        access,
+    })
 }
 
 /// The first item of the answer to `textDocument/prepareCallHierarchy`: the function at the place.
@@ -102,7 +124,11 @@ fn raw(v: &Value, calls: Option<(bool, &Value)>) -> Option<Raw> {
                 None => (Some(item), &item["uri"], &item["selectionRange"]["start"]),
             }
         }
-        None => (None, &v["location"]["uri"], &v["location"]["range"]["start"]),
+        None => (
+            None,
+            &v["location"]["uri"],
+            &v["location"]["range"]["start"],
+        ),
     };
     let named = item.unwrap_or(v);
     let container = match item {
@@ -134,9 +160,22 @@ pub(super) fn symbols(raws: Vec<Raw>, encoding: Encoding, lines: &Lines) -> Vec<
     raws.into_iter()
         .map(|r| {
             let text = lines(&r.path, r.line);
-            let column = text.as_deref().map_or(r.units as usize, |t| from_server(t, r.units, encoding));
-            let place = Place { path: r.path, line: r.line, column, text: text.unwrap_or_default() };
-            Symbol { kind: letter(r.kind), name: r.name, container: r.container, place, item: r.item.as_ref().map(call_item) }
+            let column = text
+                .as_deref()
+                .map_or(r.units as usize, |t| from_server(t, r.units, encoding));
+            let place = Place {
+                path: r.path,
+                line: r.line,
+                column,
+                text: text.unwrap_or_default(),
+            };
+            Symbol {
+                kind: letter(r.kind),
+                name: r.name,
+                container: r.container,
+                place,
+                item: r.item.as_ref().map(call_item),
+            }
         })
         .collect()
 }
@@ -145,7 +184,11 @@ pub(super) fn symbols(raws: Vec<Raw>, encoding: Encoding, lines: &Lines) -> Vec<
 /// its dependencies where `deps` (NAV-37). `searchScope` and `searchKind` are the extension of
 /// rust-analyzer (`workspaceSymbolScopeKindFiltering`); a server without it reads the query alone.
 pub fn symbol_params(query: &str, deps: bool) -> Value {
-    let scope = if deps { "workspaceAndDependencies" } else { "workspace" };
+    let scope = if deps {
+        "workspaceAndDependencies"
+    } else {
+        "workspace"
+    };
     json!({"query": query, "searchScope": scope, "searchKind": "allSymbols"})
 }
 

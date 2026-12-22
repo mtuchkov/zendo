@@ -27,7 +27,11 @@ pub struct Seen {
 impl Seen {
     /// What a terminal shows at its start: a shell is idle, a session works.
     pub fn start(shell: bool) -> Seen {
-        Seen { state: if shell { State::Idle } else { State::Works }, busy: false, result: None }
+        Seen {
+            state: if shell { State::Idle } else { State::Works },
+            busy: false,
+            result: None,
+        }
     }
 }
 
@@ -73,7 +77,14 @@ pub struct Watch {
 
 impl Watch {
     pub fn new(shell: bool, started: Instant) -> Watch {
-        Watch { shell, started, printed: None, reported: None, worked: false, told: Seen::start(shell) }
+        Watch {
+            shell,
+            started,
+            printed: None,
+            reported: None,
+            worked: false,
+            told: Seen::start(shell),
+        }
     }
 
     /// The program printed at `at`.
@@ -84,7 +95,11 @@ impl Watch {
     /// The changes since the last look.
     pub fn look(&mut self, look: Look) -> Vec<Change> {
         self.reported = look.hook.or(self.reported);
-        let seen = Seen { state: self.state(&look), busy: self.shell && look.busy, result: look.result.clone() };
+        let seen = Seen {
+            state: self.state(&look),
+            busy: self.shell && look.busy,
+            result: look.result.clone(),
+        };
         let told = (seen != self.told).then(|| {
             self.told = seen.clone();
             Change::Seen(seen)
@@ -100,7 +115,9 @@ impl Watch {
         if self.shell {
             return if look.busy { State::Works } else { State::Idle };
         }
-        let quiet = look.now.saturating_duration_since(self.printed.unwrap_or(self.started));
+        let quiet = look
+            .now
+            .saturating_duration_since(self.printed.unwrap_or(self.started));
         match self.reported {
             Some(State::Works) | None if quiet > QUIET => State::Idle,
             None if quiet > QUIET_NO_HOOK => State::Idle,
@@ -113,7 +130,14 @@ impl Watch {
     /// or *waits*, or the shell ran a command and is free again. A state that no hook reported
     /// does not count (ATTN-1, ATTN-6).
     fn finished(&mut self, busy: bool) -> bool {
-        let (works, stopped) = if self.shell { (busy, !busy) } else { (self.reported == Some(State::Works), matches!(self.reported, Some(State::Idle | State::Waits))) };
+        let (works, stopped) = if self.shell {
+            (busy, !busy)
+        } else {
+            (
+                self.reported == Some(State::Works),
+                matches!(self.reported, Some(State::Idle | State::Waits)),
+            )
+        };
         self.worked |= works;
         let end = self.worked && stopped;
         self.worked &= !end;

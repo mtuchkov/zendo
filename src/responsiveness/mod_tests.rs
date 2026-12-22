@@ -2,7 +2,10 @@ use super::{Duration, Instant, Responsiveness, Stamp, Trigger, Utc, Work};
 
 /// The time `instant` with the wall clock of now.
 fn stamp(instant: Instant) -> Stamp {
-    Stamp { instant, wall: Utc::now() }
+    Stamp {
+        instant,
+        wall: Utc::now(),
+    }
 }
 use crate::keys::Pane;
 use std::collections::BTreeSet;
@@ -27,7 +30,10 @@ fn answer(n: usize) -> Work {
 
 /// The events that are ready: the pane, the action and the wait in milliseconds.
 fn ready(r: &mut Responsiveness) -> Vec<(Pane, &'static str, Option<u128>)> {
-    r.take().into_iter().map(|e| (e.pane, e.action, e.wait.map(|w| w.as_millis()))).collect()
+    r.take()
+        .into_iter()
+        .map(|e| (e.pane, e.action, e.wait.map(|w| w.as_millis())))
+        .collect()
 }
 
 /// A frame built with the work `works` in flight, and its write at `at`, as the loop does them.
@@ -57,7 +63,13 @@ fn a_run_gets_the_time_from_its_input_to_its_draw() {
     let t0 = Instant::now();
     run(&mut r, Pane::Read, "add_to_chat", t0, 10);
     run(&mut r, Pane::Global, "toggle_tree", t0, 300);
-    assert_eq!(ready(&mut r), [(Pane::Read, "add_to_chat", Some(10)), (Pane::Global, "toggle_tree", Some(300))]);
+    assert_eq!(
+        ready(&mut r),
+        [
+            (Pane::Read, "add_to_chat", Some(10)),
+            (Pane::Global, "toggle_tree", Some(300))
+        ]
+    );
     assert!(ready(&mut r).is_empty(), "each event comes once");
 }
 
@@ -68,11 +80,24 @@ fn a_count_has_the_pane_the_action_and_the_trigger() {
     let mut r = Responsiveness::on();
     let t0 = Instant::now();
     r.input(t0, &idle());
-    r.ran(Pane::Read, "add_to_chat", Trigger::Mouse, stamp(Instant::now()));
-    r.ran(Pane::Write, "add_to_chat", Trigger::Key, stamp(Instant::now()));
+    r.ran(
+        Pane::Read,
+        "add_to_chat",
+        Trigger::Mouse,
+        stamp(Instant::now()),
+    );
+    r.ran(
+        Pane::Write,
+        "add_to_chat",
+        Trigger::Key,
+        stamp(Instant::now()),
+    );
     r.drew(stamp(t0 + ms(4)), &idle());
     let e: Vec<(Pane, Trigger)> = r.take().into_iter().map(|e| (e.pane, e.trigger)).collect();
-    assert_eq!(e, [(Pane::Read, Trigger::Mouse), (Pane::Write, Trigger::Key)]);
+    assert_eq!(
+        e,
+        [(Pane::Read, Trigger::Mouse), (Pane::Write, Trigger::Key)]
+    );
 }
 
 // USAGE-8: a name that is not an action of the keymap gets no event; RESP-1: an action without an
@@ -84,7 +109,11 @@ fn only_actions_of_the_keymap_count() {
     run(&mut r, Pane::Read, "no_such_action", t0, 5);
     assert!(ready(&mut r).is_empty(), "not an action of the keymap");
     r.ran(Pane::Read, "copy", Trigger::Key, stamp(Instant::now()));
-    assert_eq!(ready(&mut r), [(Pane::Read, "copy", None)], "no input, no time");
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Read, "copy", None)],
+        "no input, no time"
+    );
 }
 
 // RESP-1: an action that starts work in the background waits for the end of that work: the time
@@ -112,9 +141,18 @@ fn work_that_ran_before_the_key_does_not_hold_it() {
     let turn = works([answer(1)]);
     r.drew(stamp(t0), &turn);
     r.input(t0 + ms(10), &turn);
-    r.ran(Pane::Global, "toggle_tree", Trigger::Key, stamp(Instant::now()));
+    r.ran(
+        Pane::Global,
+        "toggle_tree",
+        Trigger::Key,
+        stamp(Instant::now()),
+    );
     r.drew(stamp(t0 + ms(12)), &turn);
-    assert_eq!(ready(&mut r), [(Pane::Global, "toggle_tree", Some(2))], "2 ms, not the turn");
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Global, "toggle_tree", Some(2))],
+        "2 ms, not the turn"
+    );
 }
 
 // RESP-1: a question that waits in the queue of a busy thread waits for its own answer; the
@@ -132,9 +170,17 @@ fn a_queued_question_waits_for_its_own_answer() {
     r.drew(stamp(t0 + ms(105)), &works([answer(1), answer(2)]));
     // The first turn ends and the queued question goes to the agent in the same event.
     r.drew(stamp(t0 + ms(1000)), &works([answer(2)]));
-    assert_eq!(ready(&mut r), [(Pane::Chat, "send", Some(1000))], "1 s, not both answers");
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Chat, "send", Some(1000))],
+        "1 s, not both answers"
+    );
     r.drew(stamp(t0 + ms(3100)), &idle());
-    assert_eq!(ready(&mut r), [(Pane::Chat, "send", Some(3000))], "the queued question waited 3 s for its answer");
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Chat, "send", Some(3000))],
+        "the queued question waited 3 s for its answer"
+    );
 }
 
 // RESP-1: two inputs before one draw: each action waits only for the work that its own input
@@ -145,11 +191,20 @@ fn each_input_of_one_frame_waits_for_its_own_work() {
     let t0 = Instant::now();
     r.drew(stamp(t0), &idle());
     r.input(t0, &idle());
-    r.ran(Pane::Global, "toggle_tree", Trigger::Key, stamp(Instant::now()));
+    r.ran(
+        Pane::Global,
+        "toggle_tree",
+        Trigger::Key,
+        stamp(Instant::now()),
+    );
     r.input(t0 + ms(1), &idle());
     r.ran(Pane::Chat, "send", Trigger::Key, stamp(Instant::now()));
     r.drew(stamp(t0 + ms(3)), &works([answer(1)]));
-    assert_eq!(ready(&mut r), [(Pane::Global, "toggle_tree", Some(3))], "the tree did not wait for the answer; the question waits");
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Global, "toggle_tree", Some(3))],
+        "the tree did not wait for the answer; the question waits"
+    );
 }
 
 // RESP-1: a new search of the same panel ends the wait for the old one: the typing of the user
@@ -197,7 +252,10 @@ fn an_action_without_its_result_at_the_exit_has_no_time() {
     r.input(t0 + ms(9), &works([answer(1)]));
     r.ran(Pane::Read, "copy", Trigger::Key, stamp(Instant::now()));
     r.end(stamp(Instant::now()));
-    assert_eq!(ready(&mut r), [(Pane::Chat, "send", None), (Pane::Read, "copy", None)]);
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Chat, "send", None), (Pane::Read, "copy", None)]
+    );
 }
 
 // TELEM-12: off (`stats = false`): no event.
@@ -225,7 +283,11 @@ fn an_older_frame_does_not_end_a_newer_input() {
     r.framed(&idle());
     let second = r.frames();
     r.drawn(stamp(t0 + ms(50)), first);
-    assert_eq!(ready(&mut r), [(Pane::Global, "toggle_tree", Some(50))], "the first frame shows only the first input");
+    assert_eq!(
+        ready(&mut r),
+        [(Pane::Global, "toggle_tree", Some(50))],
+        "the first frame shows only the first input"
+    );
     r.drawn(stamp(t0 + ms(90)), second);
     assert_eq!(ready(&mut r), [(Pane::Read, "add_to_chat", Some(80))]);
 }
@@ -243,7 +305,10 @@ fn a_frame_from_before_the_end_of_the_work_does_not_end_the_wait() {
     r.framed(&idle());
     let found = r.frames();
     r.drawn(stamp(t0 + ms(40)), searching);
-    assert!(ready(&mut r).is_empty(), "the written frame shows the search that runs");
+    assert!(
+        ready(&mut r).is_empty(),
+        "the written frame shows the search that runs"
+    );
     r.drawn(stamp(t0 + ms(60)), found);
     assert_eq!(ready(&mut r), [(Pane::Global, "find", Some(60))]);
 }

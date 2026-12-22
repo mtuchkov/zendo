@@ -52,14 +52,42 @@ pub(crate) type Disk<'a> = &'a dyn Fn(Step) -> io::Result<()>;
 
 /// The steps on the disk, synced: when a step ends, its data is on the disk.
 pub(crate) fn disk(step: Step) -> io::Result<()> {
-    let write = |mut file: File, content: &[u8]| file.write_all(content).and_then(|()| file.sync_all());
+    let write =
+        |mut file: File, content: &[u8]| file.write_all(content).and_then(|()| file.sync_all());
     match step {
-        Step::Backup(path, content) => write(OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?, content),
-        Step::Put(path, content) => write(OpenOptions::new().write(true).create(true).truncate(true).open(path)?, content),
+        Step::Backup(path, content) => write(
+            OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(path)?,
+            content,
+        ),
+        Step::Put(path, content) => write(
+            OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(path)?,
+            content,
+        ),
         Step::Link(from, to) => fs::hard_link(from, to),
-        Step::Folder(path) => match File::open(path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))).and_then(|f| f.sync_all()) {
+        Step::Folder(path) => match File::open(
+            path.parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+        )
+        .and_then(|f| f.sync_all())
+        {
             // A file system that cannot sync a folder orders its names itself.
-            Err(e) if matches!(e.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported) => Ok(()),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::InvalidInput | io::ErrorKind::Unsupported
+                ) =>
+            {
+                Ok(())
+            }
             synced => synced,
         },
     }
@@ -75,13 +103,22 @@ pub fn in_place(locks: &Path, path: &Path, contents: impl AsRef<[u8]>) -> io::Re
 
 impl Locked {
     pub(super) fn new(path: PathBuf, backup: PathBuf, far: bool, lock: File) -> Self {
-        Self { path, backup, far, _lock: lock }
+        Self {
+            path,
+            backup,
+            far,
+            _lock: lock,
+        }
     }
 
     /// The name of `path` in a message: with its folder when the backup is far from the name
     /// that the user gave (FAIL-6, S71-25).
     pub(super) fn shown(&self, path: &Path) -> String {
-        if self.far { path.display().to_string() } else { name(path) }
+        if self.far {
+            path.display().to_string()
+        } else {
+            name(path)
+        }
     }
 
     /// The bytes of the file; none when there is no file. A backup that waits is an error: the
@@ -98,7 +135,12 @@ impl Locked {
         self.write_with(old, contents, &disk)
     }
 
-    pub(crate) fn write_with(&self, old: Option<&[u8]>, contents: &[u8], disk: Disk) -> io::Result<()> {
+    pub(crate) fn write_with(
+        &self,
+        old: Option<&[u8]>,
+        contents: &[u8],
+        disk: Disk,
+    ) -> io::Result<()> {
         super::stop::alive()?;
         no_backup(&self.backup, &self.shown(&self.backup))?;
         no_link_to_no_file(&self.backup)?;
@@ -122,7 +164,9 @@ impl Locked {
     /// (WRITE-30). A part of a backup is no version: it goes.
     fn back_up(&self, old: &[u8], disk: Disk) -> io::Result<()> {
         match disk(Step::Backup(&self.backup, old)) {
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(waits(&self.shown(&self.backup))),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                return Err(waits(&self.shown(&self.backup)));
+            }
             made => made,
         }
         .and_then(|()| same_access(&self.path, &self.backup))
@@ -143,7 +187,12 @@ impl Locked {
     /// for the user (FAIL-6, FAIL-7).
     fn half_written(&self, error: &io::Error, failed: &io::Error) -> io::Error {
         let (file, backup) = (self.shown(&self.path), self.shown(&self.backup));
-        io::Error::new(error.kind(), format!("half written ({error}; the restore: {failed}): {backup} holds the content from before the write; copy it over {file}, then delete {backup}"))
+        io::Error::new(
+            error.kind(),
+            format!(
+                "half written ({error}; the restore: {failed}): {backup} holds the content from before the write; copy it over {file}, then delete {backup}"
+            ),
+        )
     }
 }
 
@@ -159,7 +208,8 @@ pub(crate) fn backup_of(path: &Path) -> PathBuf {
 /// folder do not show it, and do not take it as a change from outside (WRITE-24). The `name~` of
 /// another editor is a file of the user.
 pub fn is_backup(path: &Path) -> bool {
-    path.file_name().is_some_and(|name| name.as_encoded_bytes().ends_with(b"~~") && name.len() > 2)
+    path.file_name()
+        .is_some_and(|name| name.as_encoded_bytes().ends_with(b"~~") && name.len() > 2)
 }
 
 /// A backup that this write did not make waits for a choice, or for the recovery of a write
@@ -168,7 +218,11 @@ pub fn is_backup(path: &Path) -> bool {
 /// its own error (FAIL-6).
 fn no_backup(backup: &Path, shown: &str) -> io::Result<()> {
     found(fs::symlink_metadata(backup))?;
-    if super::holds_backup(backup) { Err(waits(shown)) } else { Ok(()) }
+    if super::holds_backup(backup) {
+        Err(waits(shown))
+    } else {
+        Ok(())
+    }
 }
 
 /// Before a write of the file or of its backup, under its lock: a `name~~` that is a link to no
@@ -193,7 +247,12 @@ pub(super) fn to_no_file(path: &Path) -> bool {
 /// No view lists it (WRITE-24): the message says where it is and the step (FAIL-6, S73-5).
 pub(super) fn waits(name: &str) -> io::Error {
     let file = name.strip_suffix("~~").unwrap_or(name);
-    io::Error::new(io::ErrorKind::AlreadyExists, format!("{name} holds a version of {file} from a write of zendo that did not end or from a conflict: open {file} in zendo to choose the version that stays, or compare the two outside zendo and delete {name}"))
+    io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!(
+            "{name} holds a version of {file} from a write of zendo that did not end or from a conflict: open {file} in zendo to choose the version that stays, or compare the two outside zendo and delete {name}"
+        ),
+    )
 }
 
 /// The backup takes the group of the file, where the user may give it, and the permissions of

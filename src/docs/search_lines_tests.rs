@@ -1,10 +1,16 @@
 use super::Note;
+use crate::docs::search;
 use chrono::Local;
 use std::path::PathBuf;
-use crate::docs::search;
 
 fn note(body: &str) -> Note {
-    Note::new(PathBuf::from("x.md"), "x".into(), None, Local::now(), body.to_string())
+    Note::new(
+        PathBuf::from("x.md"),
+        "x".into(),
+        None,
+        Local::now(),
+        body.to_string(),
+    )
 }
 
 fn lines_of(notes: &[Note], q: &str) -> Vec<Vec<usize>> {

@@ -18,7 +18,11 @@ fn the_kernel_knows_a_running_group() {
     use std::os::unix::process::CommandExt;
     // A group of the test's own: the leader of the group that the test runs in can be gone, as
     // in a run from a shell that ended.
-    let mut child = process::Command::new("sleep").arg("60").process_group(0).spawn().expect("sleep starts");
+    let mut child = process::Command::new("sleep")
+        .arg("60")
+        .process_group(0)
+        .spawn()
+        .expect("sleep starts");
     let group = child.id();
     let runs = group_exists(group);
     child.kill().unwrap();

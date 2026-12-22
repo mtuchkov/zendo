@@ -1,7 +1,7 @@
 pub mod agent;
 pub mod atomic;
-pub mod core;
 pub mod board;
+pub mod core;
 pub mod docs;
 pub mod keys;
 pub mod lsp;
@@ -14,7 +14,7 @@ pub mod session;
 pub mod setup;
 pub mod tea_demo;
 pub mod telemetry;
-pub mod text;
 pub mod test_folder;
 #[cfg(test)]
 pub(crate) mod testing;
+pub mod text;

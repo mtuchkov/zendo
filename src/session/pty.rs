@@ -1,52 +1,33 @@
 //! One Claude Code process in a pseudo terminal, with its screen in a terminal emulator.
 
-use super::output::Recorder;
-use super::messages::Inbox;
-use super::teller::{Hooks, Id, Tell, Teller};
 use super::Resume;
+use super::messages::Inbox;
+use super::output::Recorder;
+use super::teller::{Hooks, Id, Tell, Teller};
 use crate::core::shared::session::Command;
-use crate::text::{codex_hooks, hooks};
-use portable_pty::{CommandBuilder, MasterPty, PtySize};
-use std::num::NonZeroU16;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
 use crate::mcp;
 use crate::setup::exe;
+use crate::text::{codex_hooks, hooks};
+use portable_pty::{CommandBuilder, MasterPty, PtySize};
 use rustix::io::fcntl_dupfd_cloexec;
-use std::{fs, io as std_io};
 use std::collections::BTreeMap;
+use std::num::NonZeroU16;
 use std::os::fd::BorrowedFd;
-use std::sync::atomic::{AtomicBool, Ordering};
-use tokio::sync::Notify;
+use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::Weak;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+use std::{fs, io as std_io};
+use tokio::sync::Notify;
 
 /// Lines of the screen kept after they scroll off it.
 const SCROLLBACK: usize = 2000;
 
-/// Answers to the queries of the program: the cursor position and the device attributes; and the
-/// result of the last command of a shell (TERM-23).
-#[derive(Default)]
-pub struct Replies(pub(super) Vec<u8>, pub(super) Recorder);
-
-impl vt100::Callbacks for Replies {
-    fn unhandled_csi(&mut self, screen: &mut vt100::Screen, i1: Option<u8>, _i2: Option<u8>, params: &[&[u16]], c: char) {
-        match (i1, c, params.first().and_then(|p| p.first())) {
-            (None, 'n', Some(6)) => {
-                let (row, col) = screen.cursor_position();
-                self.0.extend(format!("\x1b[{};{}R", row + 1, col + 1).bytes());
-            }
-            (None, 'n', Some(5)) => self.0.extend(b"\x1b[0n"),
-            (None, 'c', None | Some(0)) => self.0.extend(b"\x1b[?62;22c"),
-            _ => {}
-        }
-    }
-}
-
-use super::screen::Shared;
+use super::screen::{Replies, Shared};
 use super::shells::{agent_env_for_shell, for_terminal};
 
 type Screen = Arc<Shared>;
@@ -78,7 +59,12 @@ pub struct Cli {
 }
 
 fn pty_size((rows, cols): (u16, u16)) -> PtySize {
-    PtySize { rows, cols, pixel_width: 0, pixel_height: 0 }
+    PtySize {
+        rows,
+        cols,
+        pixel_width: 0,
+        pixel_height: 0,
+    }
 }
 
 fn nz(n: u16) -> NonZeroU16 {
@@ -90,7 +76,14 @@ impl Cli {
     /// `env` (ENV-1). Claude Code gets the hooks, and Codex when its config trusts them; a tool
     /// without them has its state from the activity of its terminal (CODEXCLI-2, CODEXCLI-3,
     /// CODEXCLI-5).
-    pub fn spawn((cmd, env): (&Command, &BTreeMap<String, String>), resume: Resume, (cwd, dir): (&Path, &Path), (n, zid): (usize, usize), size: (u16, u16), wakes: (Arc<Notify>, Tell)) -> std_io::Result<Cli> {
+    pub fn spawn(
+        (cmd, env): (&Command, &BTreeMap<String, String>),
+        resume: Resume,
+        (cwd, dir): (&Path, &Path),
+        (n, zid): (usize, usize),
+        size: (u16, u16),
+        wakes: (Arc<Notify>, Tell),
+    ) -> std_io::Result<Cli> {
         fs::create_dir_all(dir)?;
         let state_file = dir.join(format!("{}.state", n + 1));
         let _ = fs::remove_file(&state_file);
@@ -114,15 +107,28 @@ impl Cli {
         b.env("TERM", "xterm-256color");
         // The messages come from the hooks of Claude Code (CLIMSG-1); Codex tells only a new
         // conversation (FORK-22).
-        let inbox = if codex { Some(Inbox::codex(messages)) } else { cmd.claude.then(|| Inbox::new(messages)) };
-        let hooks = Hooks { state: state_file, inbox };
+        let inbox = if codex {
+            Some(Inbox::codex(messages))
+        } else {
+            cmd.claude.then(|| Inbox::new(messages))
+        };
+        let hooks = Hooks {
+            state: state_file,
+            inbox,
+        };
         Cli::start(b, size, wakes, Some(hooks))
     }
 
     /// Start the shell `program` of a terminal in `cwd`, with the variables of the agents `env`
     /// (ENV-1) and with `home` as the home directory if it is given (TERM-12). The shell starts as it
     /// is: zendo gives it no startup file and no variable for its startup files (TERM-77).
-    pub fn spawn_shell((program, env): (&str, &BTreeMap<String, String>), cwd: &Path, home: Option<&Path>, size: (u16, u16), wakes: (Arc<Notify>, Tell)) -> std_io::Result<Cli> {
+    pub fn spawn_shell(
+        (program, env): (&str, &BTreeMap<String, String>),
+        cwd: &Path,
+        home: Option<&Path>,
+        size: (u16, u16),
+        wakes: (Arc<Notify>, Tell),
+    ) -> std_io::Result<Cli> {
         let mut b = CommandBuilder::new(program);
         agent_env_for_shell(&mut b, env);
         for_terminal(&mut b, cwd, home);
@@ -131,21 +137,65 @@ impl Cli {
 
     /// Start the program of `b` in a terminal of `size`: a session with `hooks`, a shell with
     /// none. Its threads wake the loop with `notify` for its screen, and tell its changes to `tell`.
-    fn start(b: CommandBuilder, size: (u16, u16), (notify, tell): (Arc<Notify>, Tell), hooks: Option<Hooks>) -> std_io::Result<Cli> {
+    fn start(
+        b: CommandBuilder,
+        size: (u16, u16),
+        (notify, tell): (Arc<Notify>, Tell),
+        hooks: Option<Hooks>,
+    ) -> std_io::Result<Cli> {
         let err = |e: anyhow::Error| std_io::Error::other(e.to_string());
-        let pair = portable_pty::native_pty_system().openpty(pty_size(size)).map_err(err)?;
+        let pair = portable_pty::native_pty_system()
+            .openpty(pty_size(size))
+            .map_err(err)?;
         let child = pair.slave.spawn_command(b).map_err(err)?;
         drop(pair.slave);
-        let parser = vt100::Parser::new_with_callbacks(nz(size.0), nz(size.1), SCROLLBACK, Replies::default());
-        let screen: Screen = Arc::new(Shared { parser: Mutex::new(parser), waiting: Default::default() });
+        let parser = vt100::Parser::new_with_callbacks(
+            nz(size.0),
+            nz(size.1),
+            SCROLLBACK,
+            Replies::default(),
+        );
+        let screen: Screen = Arc::new(Shared {
+            parser: Mutex::new(parser),
+            waiting: Default::default(),
+        });
         let (started, id, pid) = (Instant::now(), tell.id, child.process_id());
-        let (last_output, watched, wants) = (Arc::new(Mutex::new(started)), Arc::default(), Arc::default());
+        let (last_output, watched, wants) = (
+            Arc::new(Mutex::new(started)),
+            Arc::default(),
+            Arc::default(),
+        );
         let state_file = hooks.as_ref().map(|hooks| hooks.state.clone());
-        let teller = Teller::new((state_file.is_none(), started), tell, hooks, pid, Arc::clone(&wants));
+        let teller = Teller::new(
+            (state_file.is_none(), started),
+            tell,
+            hooks,
+            pid,
+            Arc::clone(&wants),
+        );
         #[cfg(test)]
         let (looks, gate) = (teller.looks(), teller.gate());
-        let threads = super::pty_io::start(pair.master.as_ref(), (screen.clone(), last_output.clone()), (notify, Arc::clone(&watched)), (child, teller))?;
-        Ok(Cli { id, pid, master: pair.master, threads, screen, last_output, state_file, wants, watched, #[cfg(test)] looks, #[cfg(test)] gate })
+        let threads = super::pty_io::start(
+            pair.master.as_ref(),
+            (screen.clone(), last_output.clone()),
+            (notify, Arc::clone(&watched)),
+            (child, teller),
+        )?;
+        Ok(Cli {
+            id,
+            pid,
+            master: pair.master,
+            threads,
+            screen,
+            last_output,
+            state_file,
+            wants,
+            watched,
+            #[cfg(test)]
+            looks,
+            #[cfg(test)]
+            gate,
+        })
     }
 
     /// The terminal among the ones that ran.
@@ -172,7 +222,9 @@ impl Cli {
     /// look tells nothing.
     pub fn busy_now(&self) -> Option<bool> {
         let shell = self.state_file.is_none();
-        shell.then(|| super::teller::runs_a_command(self.foreground(), self.pid)).flatten()
+        shell
+            .then(|| super::teller::runs_a_command(self.foreground(), self.pid))
+            .flatten()
     }
 
     /// The foreground process group of the terminal (`teller::foreground`).
@@ -183,7 +235,9 @@ impl Cli {
     /// The file of the master of the terminal.
     fn master_file(&self) -> Option<BorrowedFd<'_>> {
         // SAFETY: `self.master` owns the file and keeps it open while the borrow of `self` lasts.
-        self.master.as_raw_fd().map(|raw| unsafe { BorrowedFd::borrow_raw(raw) })
+        self.master
+            .as_raw_fd()
+            .map(|raw| unsafe { BorrowedFd::borrow_raw(raw) })
     }
 
     /// Run `f` with the recorder of the results of the commands.
@@ -215,7 +269,8 @@ impl Cli {
     pub fn scroll(&self, up: bool) {
         let mut p = self.screen.lock();
         let now = p.screen().scrollback();
-        p.screen_mut().set_scrollback(if up { now + 3 } else { now.saturating_sub(3) });
+        p.screen_mut()
+            .set_scrollback(if up { now + 3 } else { now.saturating_sub(3) });
     }
 
     pub fn resize(&self, size: (u16, u16)) {
@@ -229,12 +284,19 @@ impl Cli {
         // The group in the foreground before the stop changes it.
         let foreground = self.foreground();
         // A copy of the master: the end of the exit reads the foreground of the terminal again.
-        let master = self.master_file().and_then(|file| fcntl_dupfd_cloexec(file, 0).ok());
+        let master = self
+            .master_file()
+            .and_then(|file| fcntl_dupfd_cloexec(file, 0).ok());
         let _ = self.threads.stop.send(());
         if let Some(state) = &self.state_file {
             let _ = fs::remove_file(state);
         }
-        super::stops::Stopped { pid: self.pid, master, foreground, reaped: Arc::clone(&self.threads.reaped) }
+        super::stops::Stopped {
+            pid: self.pid,
+            master,
+            foreground,
+            reaped: Arc::clone(&self.threads.reaped),
+        }
     }
 
     /// A program of a test, `sh -c script`, in a terminal whose changes go nowhere.
@@ -242,13 +304,20 @@ impl Cli {
     pub(super) fn of_script(script: &str) -> Cli {
         let mut b = CommandBuilder::new("sh");
         b.args(["-c", script]);
-        Cli::start(b, (24, 80), (Arc::default(), Tell::nowhere()), None).expect("a program in a terminal")
+        Cli::start(b, (24, 80), (Arc::default(), Tell::nowhere()), None)
+            .expect("a program in a terminal")
     }
 }
 
 /// The options and the variables of Claude Code: the MCP server of this zendo session (SESSIONS-21),
 /// and the hooks that report the state and the messages (CLIMSG-2).
-fn claude_options(b: &mut CommandBuilder, dir: &Path, (n, zid): (usize, usize), state_file: &Path, messages: &Path) -> std_io::Result<()> {
+fn claude_options(
+    b: &mut CommandBuilder,
+    dir: &Path,
+    (n, zid): (usize, usize),
+    state_file: &Path,
+    messages: &Path,
+) -> std_io::Result<()> {
     let settings = dir.join("hooks.json");
     fs::write(&settings, hooks::settings())?;
     // `--mcp-config` takes several files, so the option `--settings` must follow it, not a prompt.

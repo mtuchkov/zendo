@@ -1,17 +1,19 @@
-use super::{Arc, Cli, CommandBuilder, Hooks, Inbox, Instant, Path, Tell, agent_env_for_shell, for_terminal};
-use std::time::Duration;
-use crate::testing;
-use crate::runtime::{budget as runtime_budget, test_folder};
+use super::{
+    Arc, Cli, CommandBuilder, Hooks, Inbox, Instant, Path, Tell, agent_env_for_shell, for_terminal,
+};
 use crate::core::shared::session::{Message, State};
+use crate::runtime::{budget as runtime_budget, test_folder};
+use crate::testing;
 use crate::testing::waits;
 use rustix::process;
 use rustix::process::{Pid, Signal};
-use std::{fs, thread};
 use std::cell::RefCell;
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::sync::{Weak, mpsc};
 use std::sync::mpsc::Receiver;
+use std::sync::{Weak, mpsc};
+use std::time::Duration;
+use std::{fs, thread};
 use tokio::sync::Notify;
 
 // TERM-76: the terminal of zendo is not a VTE terminal: the shell does not get `VTE_VERSION`, so
@@ -22,20 +24,37 @@ fn a_shell_gets_no_vte_version() {
     b.env("VTE_VERSION", "7806");
     for_terminal(&mut b, Path::new("/"), None);
     assert_eq!(b.get_env("VTE_VERSION"), None);
-    assert_eq!(b.get_env("TERM").and_then(|t| t.to_str()), Some("xterm-256color"));
+    assert_eq!(
+        b.get_env("TERM").and_then(|t| t.to_str()),
+        Some("xterm-256color")
+    );
 }
 
 // ENV-1, TERM-77: the shell of a terminal gets the variables of the agents, but not the ones that
 // select its startup files: those stay as zendo has them.
 #[test]
 fn a_shell_gets_the_agent_env_without_the_startup_variables() {
-    let env = [("CLAUDE_CONFIG_DIR", "/work"), ("ZDOTDIR", "/z"), ("ENV", "/e"), ("BASH_ENV", "/b")];
-    let env = env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let env = [
+        ("CLAUDE_CONFIG_DIR", "/work"),
+        ("ZDOTDIR", "/z"),
+        ("ENV", "/e"),
+        ("BASH_ENV", "/b"),
+    ];
+    let env = env
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
     let mut b = CommandBuilder::new("sh");
     let before = ["ZDOTDIR", "ENV", "BASH_ENV"].map(|k| b.get_env(k).map(OsStr::to_os_string));
     agent_env_for_shell(&mut b, &env);
-    assert_eq!(b.get_env("CLAUDE_CONFIG_DIR").and_then(|v| v.to_str()), Some("/work"));
-    assert_eq!(["ZDOTDIR", "ENV", "BASH_ENV"].map(|k| b.get_env(k).map(OsStr::to_os_string)), before);
+    assert_eq!(
+        b.get_env("CLAUDE_CONFIG_DIR").and_then(|v| v.to_str()),
+        Some("/work")
+    );
+    assert_eq!(
+        ["ZDOTDIR", "ENV", "BASH_ENV"].map(|k| b.get_env(k).map(OsStr::to_os_string)),
+        before
+    );
 }
 
 /// The budget of a step of the loop, in this build: a build with debug checks is slower than the
@@ -56,7 +75,12 @@ fn writer_of(path: &Path, what: &str) -> fs::File {
     use rustix::fs::{Mode, OFlags, open};
     let mut writer = None;
     waits::wait_until(what, || {
-        writer = open(path, OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC, Mode::empty()).ok();
+        writer = open(
+            path,
+            OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .ok();
         writer.is_some()
     });
     writer.map(fs::File::from).expect("the fifo is open")
@@ -64,7 +88,10 @@ fn writer_of(path: &Path, what: &str) -> fs::File {
 
 /// Lets a program that waits at the fifo `path` go on: it reads the end of the file.
 fn open_gate(path: &Path) {
-    drop(writer_of(path, &format!("a program waits at the gate {}", path.display())));
+    drop(writer_of(
+        path,
+        &format!("a program waits at the gate {}", path.display()),
+    ));
 }
 
 /// A clean folder of the test `name`: an interrupted earlier run leaves nothing.
@@ -84,7 +111,9 @@ fn kill(pid: u32) {
 
 /// Waits until the file `path` has at least `len` bytes, at most `WITHIN`.
 fn grown(path: &Path, len: usize, what: &str) {
-    waits::wait_until(what, || fs::metadata(path).is_ok_and(|m| usize::try_from(m.len()).unwrap_or(0) >= len));
+    waits::wait_until(what, || {
+        fs::metadata(path).is_ok_and(|m| usize::try_from(m.len()).unwrap_or(0) >= len)
+    });
 }
 
 // S81-33, BUDGET-1: a paste into a terminal whose program does not read waits in the queue of
@@ -93,17 +122,31 @@ fn grown(path: &Path, len: usize, what: &str) {
 #[test]
 fn a_paste_waits_for_a_program_that_does_not_read() {
     let dir = folder("zendo-pty-paste");
-    let lines: String = (0..1600).map(|n| format!("line {n:05} of the paste, with some words after it\n")).collect();
+    let lines: String = (0..1600)
+        .map(|n| format!("line {n:05} of the paste, with some words after it\n"))
+        .collect();
     let mut run = 0;
     // The bound on the time of the write: the first of three runs within it counts.
     testing::within_three_runs_now(|| {
         run += 1;
-        let (gate, out) = (dir.join(format!("gate-{run}")), dir.join(format!("got-{run}.txt")));
+        let (gate, out) = (
+            dir.join(format!("gate-{run}")),
+            dir.join(format!("got-{run}.txt")),
+        );
         fifo(&gate);
         let mut b = CommandBuilder::new("sh");
-        b.args(["-c", &format!("read x < '{}'; cat > '{}'", gate.display(), out.display())]);
+        b.args([
+            "-c",
+            &format!("read x < '{}'; cat > '{}'", gate.display(), out.display()),
+        ]);
         b.cwd(&dir);
-        let cli = Cli::start(b, (24, 80), (Arc::new(Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
+        let cli = Cli::start(
+            b,
+            (24, 80),
+            (Arc::new(Notify::new()), Tell::nowhere()),
+            None,
+        )
+        .expect("a program in a terminal");
         // The time of this thread without its waits for a CPU, as the budget measures the loop: on a
         // loaded machine the write counts its own work and any wait for the program, not the turns of
         // other programs.
@@ -125,7 +168,11 @@ fn a_paste_waits_for_a_program_that_does_not_read() {
         assert!(returned, "the end of the input waited for the program");
         let cli = writer.join().unwrap();
         grown(&out, lines.len(), "the program reads the whole paste");
-        assert_eq!(fs::read_to_string(&out).ok().as_deref(), Some(lines.as_str()), "every byte, in order");
+        assert_eq!(
+            fs::read_to_string(&out).ok().as_deref(),
+            Some(lines.as_str()),
+            "every byte, in order"
+        );
         drop(cli);
         testing::over("the write of the paste", took, budget())
     });
@@ -141,11 +188,27 @@ fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     let (got, ready, gate) = (dir.join("got"), dir.join("ready"), dir.join("gate"));
     fifo(&gate);
     let mut b = CommandBuilder::new("sh");
-    let paste: Vec<u8> = (0..1600).flat_map(|n| format!("line {n:05} of the paste, with some words after it\r").into_bytes()).collect();
+    let paste: Vec<u8> = (0..1600)
+        .flat_map(|n| format!("line {n:05} of the paste, with some words after it\r").into_bytes())
+        .collect();
     let want = paste.len() + 6;
-    b.args(["-c", &format!("stty raw -echo; : > '{}'; read x < '{}'; printf '\\033[6n'; head -c {want} > '{}'", ready.display(), gate.display(), got.display())]);
+    b.args([
+        "-c",
+        &format!(
+            "stty raw -echo; : > '{}'; read x < '{}'; printf '\\033[6n'; head -c {want} > '{}'",
+            ready.display(),
+            gate.display(),
+            got.display()
+        ),
+    ]);
     b.cwd(&dir);
-    let cli = Cli::start(b, (24, 80), (Arc::new(Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
+    let cli = Cli::start(
+        b,
+        (24, 80),
+        (Arc::new(Notify::new()), Tell::nowhere()),
+        None,
+    )
+    .expect("a program in a terminal");
     // The paste fills the input of the terminal before the question: most of it waits in the
     // queue, and the answer waits behind it (S81-46). The terminal is raw before the paste.
     waits::wait_until("the terminal of the program is raw", || ready.exists());
@@ -153,7 +216,10 @@ fn the_answer_to_a_question_of_the_program_comes_after_the_input_before_it() {
     open_gate(&gate);
     grown(&got, want, "the program reads the paste and the answer");
     let expected = [paste.as_slice(), b"\x1b[1;1R"].concat();
-    assert!(fs::read(&got).is_ok_and(|bytes| bytes == expected), "the whole paste, then the answer");
+    assert!(
+        fs::read(&got).is_ok_and(|bytes| bytes == expected),
+        "the whole paste, then the answer"
+    );
     drop(cli);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -167,20 +233,35 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     let dir = folder("zendo-pty-closed");
     let gate = dir.join("gate");
     fifo(&gate);
-    let paste: String = (0..1600).map(|n| format!("line {n:05} of the paste, with some words after it\n")).collect();
+    let paste: String = (0..1600)
+        .map(|n| format!("line {n:05} of the paste, with some words after it\n"))
+        .collect();
     let start = |script: &str| {
         let mut b = CommandBuilder::new("sh");
         b.args(["-c", script]);
-        let cli = Cli::start(b, (24, 80), (Arc::new(Notify::new()), Tell::nowhere()), None).expect("a program in a terminal");
+        let cli = Cli::start(
+            b,
+            (24, 80),
+            (Arc::new(Notify::new()), Tell::nowhere()),
+            None,
+        )
+        .expect("a program in a terminal");
         cli.write(paste.as_bytes());
         cli
     };
     // The programs do not end by themselves: only the stop, the drop and the gate of the test end
     // them or their input (S81-44); the test ends the programs after the check.
-    let (stopped, ends, dropped) = (start("sleep 1000"), start(&format!("read x < '{}'", gate.display())), start("sleep 1000"));
+    let (stopped, ends, dropped) = (
+        start("sleep 1000"),
+        start(&format!("read x < '{}'", gate.display())),
+        start("sleep 1000"),
+    );
     let left = [stopped.pid(), dropped.pid()].map(|pid| pid.expect("a program"));
     let threads = [stopped.threads(), ends.threads(), dropped.threads()];
-    assert!(threads.iter().all(|t| t.strong_count() == 4), "the terminal and its three threads hold each flag");
+    assert!(
+        threads.iter().all(|t| t.strong_count() == 4),
+        "the terminal and its three threads hold each flag"
+    );
     stopped.stop();
     drop(dropped);
     open_gate(&gate);
@@ -192,22 +273,41 @@ fn the_input_of_a_closed_terminal_goes_with_it() {
     }
     let held = left_over();
     left.into_iter().for_each(kill);
-    assert_eq!(held, [0, 1, 0], "a stopped terminal, a program that ended and a dropped terminal keep no thread");
+    assert_eq!(
+        held,
+        [0, 1, 0],
+        "a stopped terminal, a program that ended and a dropped terminal keep no thread"
+    );
     drop(ends);
     let _ = fs::remove_dir_all(&dir);
 }
 
 /// A terminal of `script` whose changes come to the test, keyed `id`; with `hooks`, a session.
-fn told(script: &str, id: u64, hooks: Option<Hooks>) -> (Cli, Receiver<(u64, super::super::watch::Change)>) {
+fn told(
+    script: &str,
+    id: u64,
+    hooks: Option<Hooks>,
+) -> (Cli, Receiver<(u64, super::super::watch::Change)>) {
     let mut b = CommandBuilder::new("sh");
     b.args(["-c", script]);
     let (to, changes) = mpsc::channel();
-    let tell = Tell { id, to, wake: Arc::default() };
-    (Cli::start(b, (24, 80), (Arc::default(), tell), hooks).expect("a program in a terminal"), changes)
+    let tell = Tell {
+        id,
+        to,
+        wake: Arc::default(),
+    };
+    (
+        Cli::start(b, (24, 80), (Arc::default(), tell), hooks).expect("a program in a terminal"),
+        changes,
+    )
 }
 
 /// The changes that came within `wait`, until one matches `until`.
-fn changes_until(changes: &Receiver<(u64, super::super::watch::Change)>, wait: Duration, until: impl Fn(&super::super::watch::Change) -> bool) -> Vec<(u64, super::super::watch::Change)> {
+fn changes_until(
+    changes: &Receiver<(u64, super::super::watch::Change)>,
+    wait: Duration,
+    until: impl Fn(&super::super::watch::Change) -> bool,
+) -> Vec<(u64, super::super::watch::Change)> {
     let end = Instant::now() + wait;
     let mut got = Vec::new();
     while let Ok(change) = changes.recv_timeout(end.saturating_duration_since(Instant::now())) {
@@ -231,7 +331,11 @@ fn a_stop_does_not_wait_for_the_program() {
     testing::within_three_runs_now(|| {
         let _ = fs::remove_file(&mark);
         // The program writes the mark after its trap: then it ignores the hang-up.
-        let (cli, changes) = told(&format!("trap '' HUP; echo > '{}'; sleep 1000", mark.display()), 7, None);
+        let (cli, changes) = told(
+            &format!("trap '' HUP; echo > '{}'; sleep 1000", mark.display()),
+            7,
+            None,
+        );
         let pid = cli.pid().expect("a program");
         waits::wait_until("the program ignores the hang-up", || mark.exists());
         // The time of this thread without its waits for a CPU, as for the paste above.
@@ -239,9 +343,15 @@ fn a_stop_does_not_wait_for_the_program() {
         let start = runtime_budget::start();
         cli.stop();
         let took = runtime_budget::end().saturating_duration_since(start);
-        let got = changes_until(&changes, waits::WITHIN, |c| matches!(c, super::super::watch::Change::Ended));
-        assert!(matches!(got.last(), Some((7, super::super::watch::Change::Ended))), "{got:?}");
-        let gone = Pid::from_raw(i32::try_from(pid).unwrap_or(0)).is_none_or(|pid| process::test_kill_process(pid).is_err());
+        let got = changes_until(&changes, waits::WITHIN, |c| {
+            matches!(c, super::super::watch::Change::Ended)
+        });
+        assert!(
+            matches!(got.last(), Some((7, super::super::watch::Change::Ended))),
+            "{got:?}"
+        );
+        let gone = Pid::from_raw(i32::try_from(pid).unwrap_or(0))
+            .is_none_or(|pid| process::test_kill_process(pid).is_err());
         assert!(gone, "the program ended");
         testing::over("the stop", took, budget())
     });
@@ -255,29 +365,51 @@ fn a_stop_does_not_wait_for_the_program() {
 fn a_session_tells_its_hooks_and_its_end() {
     use super::super::watch::Change;
     let dir = folder("zendo-pty-told");
-    let (state, messages, turn, end) = (dir.join("1.state"), dir.join("1.messages"), dir.join("turn"), dir.join("end"));
+    let (state, messages, turn, end) = (
+        dir.join("1.state"),
+        dir.join("1.messages"),
+        dir.join("turn"),
+        dir.join("end"),
+    );
     [&turn, &end].into_iter().for_each(|gate| fifo(gate));
     let prompt = r#"{"hook_event_name":"UserPromptSubmit","prompt":"hello"}"#;
-    let script = format!("printf works > '{s}'; read x < '{t}'; printf '%s\\n' '{prompt}' >> '{m}'; printf idle > '{s}'; read x < '{e}'", s = state.display(), m = messages.display(), t = turn.display(), e = end.display());
-    let hooks = Hooks { state: state.clone(), inbox: Some(Inbox::new(messages)) };
+    let script = format!(
+        "printf works > '{s}'; read x < '{t}'; printf '%s\\n' '{prompt}' >> '{m}'; printf idle > '{s}'; read x < '{e}'",
+        s = state.display(),
+        m = messages.display(),
+        t = turn.display(),
+        e = end.display()
+    );
+    let hooks = Hooks {
+        state: state.clone(),
+        inbox: Some(Inbox::new(messages)),
+    };
     let (cli, changes) = told(&script, 3, Some(hooks));
     // Two looks after the word is in the file: the second began after it, and read it.
-    waits::wait_until("the hook writes works", || fs::read_to_string(&state).is_ok_and(|w| w == "works"));
+    waits::wait_until("the hook writes works", || {
+        fs::read_to_string(&state).is_ok_and(|w| w == "works")
+    });
     let looked = cli.looks();
     waits::wait_until("two looks at the word works", || cli.looks() >= looked + 2);
     open_gate(&turn);
     let told = RefCell::new(Vec::new());
     let has = |got: &[(u64, Change)], f: &dyn Fn(&Change) -> bool| got.iter().any(|(_, c)| f(c));
     let idle = |c: &Change| matches!(c, Change::Seen(seen) if seen.state == State::Idle);
-    let message = |c: &Change| matches!(c, Change::Messages(m) if *m == [Message::Prompt("hello".into())]);
-    waits::wait_until("the state idle, the end of the turn and the message", || {
-        told.borrow_mut().extend(changes.try_iter());
-        let got = told.borrow();
-        has(&got, &idle) && has(&got, &|c| matches!(c, Change::Finished)) && has(&got, &message)
-    });
+    let message =
+        |c: &Change| matches!(c, Change::Messages(m) if *m == [Message::Prompt("hello".into())]);
+    waits::wait_until(
+        "the state idle, the end of the turn and the message",
+        || {
+            told.borrow_mut().extend(changes.try_iter());
+            let got = told.borrow();
+            has(&got, &idle) && has(&got, &|c| matches!(c, Change::Finished)) && has(&got, &message)
+        },
+    );
     open_gate(&end);
     let mut got = told.into_inner();
-    got.extend(changes_until(&changes, waits::WITHIN, |c| matches!(c, Change::Ended)));
+    got.extend(changes_until(&changes, waits::WITHIN, |c| {
+        matches!(c, Change::Ended)
+    }));
     let kinds: Vec<String> = got.iter().map(|(id, c)| format!("{id} {c:?}")).collect();
     assert!(got.iter().all(|(id, _)| *id == 3), "{kinds:?}");
     assert!(matches!(got.last(), Some((_, Change::Ended))), "{kinds:?}");
@@ -290,13 +422,17 @@ fn a_session_tells_its_hooks_and_its_end() {
 #[test]
 fn a_quiet_terminal_tells_nothing() {
     let (cli, changes) = told("printf ready; sleep 1000", 1, None);
-    waits::wait_until("the program printed", || cli.with_screen(|s| s.contents()).contains("ready"));
+    waits::wait_until("the program printed", || {
+        cli.with_screen(|s| s.contents()).contains("ready")
+    });
     // Two looks after the output: the second began after it, and knew it.
     let printed = cli.looks();
     waits::wait_until("two looks after the output", || cli.looks() >= printed + 2);
     let before: Vec<_> = changes.try_iter().collect();
     let quiet = cli.looks();
-    waits::wait_until("fifteen looks at the quiet terminal", || cli.looks() >= quiet + 15);
+    waits::wait_until("fifteen looks at the quiet terminal", || {
+        cli.looks() >= quiet + 15
+    });
     let after: Vec<_> = changes.try_iter().collect();
     assert!(after.is_empty(), "before {before:?}, then {after:?}");
     cli.stop();
@@ -312,8 +448,18 @@ fn a_look_that_blocks_does_not_stop_the_screen() {
     // Its read blocks while the test holds the fifo open and writes nothing.
     fifo(&state);
     fifo(&gate);
-    let hooks = Hooks { state: state.clone(), inbox: None };
-    let (cli, _changes) = told(&format!("printf first; read x < '{}'; printf second; sleep 1000", gate.display()), 9, Some(hooks));
+    let hooks = Hooks {
+        state: state.clone(),
+        inbox: None,
+    };
+    let (cli, _changes) = told(
+        &format!(
+            "printf first; read x < '{}'; printf second; sleep 1000",
+            gate.display()
+        ),
+        9,
+        Some(hooks),
+    );
     let held = writer_of(&state, "a look opens the file of the state");
     open_gate(&gate);
     let until = Instant::now() + waits::WITHIN;

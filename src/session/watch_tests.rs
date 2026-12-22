@@ -8,12 +8,27 @@ fn at(start: Instant, ms: u64) -> Instant {
 
 /// A look at `now` with the hook word `hook`, the busy flag and the result of a shell.
 fn look(now: Instant, hook: Option<State>, busy: bool) -> Look {
-    Look { now, hook, busy, result: None, wants_ready: false }
+    Look {
+        now,
+        hook,
+        busy,
+        result: None,
+        wants_ready: false,
+    }
 }
 
 /// The states that `changes` tell.
 fn states(changes: &[Change]) -> Vec<State> {
-    changes.iter().filter_map(|c| if let Change::Seen(seen) = c { Some(seen.state) } else { None }).collect()
+    changes
+        .iter()
+        .filter_map(|c| {
+            if let Change::Seen(seen) = c {
+                Some(seen.state)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 #[test]
@@ -23,10 +38,25 @@ fn a_quiet_session_becomes_idle_once() {
     let start = Instant::now();
     let mut watch = Watch::new(false, start);
     watch.printed(at(start, 100));
-    assert!(watch.look(look(at(start, 200), Some(State::Works), false)).is_empty(), "works is what the start shows");
-    let told: Vec<Vec<State>> = (3..100).map(|n| states(&watch.look(look(at(start, n * 100), None, false)))).collect();
-    assert_eq!(told.iter().flatten().collect::<Vec<_>>(), [&State::Idle], "{told:?}");
-    assert_eq!(told.iter().position(|s| !s.is_empty()), Some(32 - 3), "idle at the first look after 3 s of quiet");
+    assert!(
+        watch
+            .look(look(at(start, 200), Some(State::Works), false))
+            .is_empty(),
+        "works is what the start shows"
+    );
+    let told: Vec<Vec<State>> = (3..100)
+        .map(|n| states(&watch.look(look(at(start, n * 100), None, false))))
+        .collect();
+    assert_eq!(
+        told.iter().flatten().collect::<Vec<_>>(),
+        [&State::Idle],
+        "{told:?}"
+    );
+    assert_eq!(
+        told.iter().position(|s| !s.is_empty()),
+        Some(32 - 3),
+        "idle at the first look after 3 s of quiet"
+    );
 }
 
 #[test]
@@ -37,9 +67,15 @@ fn a_session_with_no_hook_is_idle_after_one_quiet_second() {
     let mut watch = Watch::new(false, start);
     watch.printed(at(start, 100));
     assert!(states(&watch.look(look(at(start, 600), None, false))).is_empty());
-    assert_eq!(states(&watch.look(look(at(start, 1200), None, false))), [State::Idle]);
+    assert_eq!(
+        states(&watch.look(look(at(start, 1200), None, false))),
+        [State::Idle]
+    );
     watch.printed(at(start, 1300));
-    assert_eq!(states(&watch.look(look(at(start, 1350), None, false))), [State::Works]);
+    assert_eq!(
+        states(&watch.look(look(at(start, 1350), None, false))),
+        [State::Works]
+    );
 }
 
 #[test]
@@ -52,8 +88,18 @@ fn a_hook_word_is_told_and_the_end_of_a_turn_once() {
     drop(watch.look(look(at(start, 100), Some(State::Works), false)));
     let changes = watch.look(look(at(start, 200), Some(State::Waits), false));
     assert_eq!(states(&changes), [State::Waits]);
-    assert_eq!(changes.iter().filter(|c| matches!(c, Change::Finished)).count(), 1);
-    assert!(watch.look(look(at(start, 300), Some(State::Waits), false)).is_empty());
+    assert_eq!(
+        changes
+            .iter()
+            .filter(|c| matches!(c, Change::Finished))
+            .count(),
+        1
+    );
+    assert!(
+        watch
+            .look(look(at(start, 300), Some(State::Waits), false))
+            .is_empty()
+    );
 }
 
 #[test]
@@ -62,12 +108,38 @@ fn a_shell_tells_its_busy_state_and_the_end_of_a_command() {
     // command ended: told once.
     let start = Instant::now();
     let mut watch = Watch::new(true, start);
-    assert!(watch.look(look(at(start, 100), None, false)).is_empty(), "a free shell is idle, as at its start");
+    assert!(
+        watch.look(look(at(start, 100), None, false)).is_empty(),
+        "a free shell is idle, as at its start"
+    );
     let busy = watch.look(look(at(start, 200), None, true));
-    assert!(matches!(&busy[..], [Change::Seen(Seen { state: State::Works, busy: true, .. })]), "{busy:?}");
+    assert!(
+        matches!(
+            &busy[..],
+            [Change::Seen(Seen {
+                state: State::Works,
+                busy: true,
+                ..
+            })]
+        ),
+        "{busy:?}"
+    );
     assert!(watch.look(look(at(start, 300), None, true)).is_empty());
     let free = watch.look(look(at(start, 400), None, false));
-    assert!(matches!(&free[..], [Change::Seen(Seen { state: State::Idle, busy: false, .. }), Change::Finished]), "{free:?}");
+    assert!(
+        matches!(
+            &free[..],
+            [
+                Change::Seen(Seen {
+                    state: State::Idle,
+                    busy: false,
+                    ..
+                }),
+                Change::Finished
+            ]
+        ),
+        "{free:?}"
+    );
 }
 
 #[test]
@@ -76,14 +148,25 @@ fn the_ready_prompt_is_told_only_while_text_waits_for_it() {
     // 3 s after the start: the terminal tells it only while text waits for it.
     let start = Instant::now();
     let mut watch = Watch::new(true, start);
-    let ready = |watch: &mut Watch, ms: u64, wants_ready: bool| watch.look(Look { wants_ready, ..look(at(start, ms), None, false) }).iter().any(|c| matches!(c, Change::Ready));
+    let ready = |watch: &mut Watch, ms: u64, wants_ready: bool| {
+        watch
+            .look(Look {
+                wants_ready,
+                ..look(at(start, ms), None, false)
+            })
+            .iter()
+            .any(|c| matches!(c, Change::Ready))
+    };
     assert!(!ready(&mut watch, 100, true), "no output yet");
     watch.printed(at(start, 200));
     assert!(!ready(&mut watch, 300, true), "100 ms of quiet");
     assert!(!ready(&mut watch, 400, false), "nothing waits");
     assert!(ready(&mut watch, 400, true));
     let mut silent = Watch::new(true, start);
-    assert!(!ready(&mut silent, 2900, true) && ready(&mut silent, 3100, true), "3 s after the start");
+    assert!(
+        !ready(&mut silent, 2900, true) && ready(&mut silent, 3100, true),
+        "3 s after the start"
+    );
 }
 
 #[test]
@@ -91,8 +174,27 @@ fn a_new_result_is_told() {
     // TERM-23, TERM-30: the result of the command of a shell is told when it changes.
     let start = Instant::now();
     let mut watch = Watch::new(true, start);
-    let output = output::Output { command: "ls".into(), exit: None, text: "a".into(), dropped: 0, done: false };
-    let changes = watch.look(Look { result: Some(output.clone()), ..look(at(start, 100), None, false) });
-    assert!(matches!(&changes[..], [Change::Seen(Seen { result: Some(r), .. })] if *r == output), "{changes:?}");
-    assert!(watch.look(Look { result: Some(output), ..look(at(start, 200), None, false) }).is_empty());
+    let output = output::Output {
+        command: "ls".into(),
+        exit: None,
+        text: "a".into(),
+        dropped: 0,
+        done: false,
+    };
+    let changes = watch.look(Look {
+        result: Some(output.clone()),
+        ..look(at(start, 100), None, false)
+    });
+    assert!(
+        matches!(&changes[..], [Change::Seen(Seen { result: Some(r), .. })] if *r == output),
+        "{changes:?}"
+    );
+    assert!(
+        watch
+            .look(Look {
+                result: Some(output),
+                ..look(at(start, 200), None, false)
+            })
+            .is_empty()
+    );
 }

@@ -10,16 +10,34 @@ fn marks(r: &mut Recorder, chunks: &[&[u8]]) {
 #[test]
 fn marks_give_the_output_and_the_exit_code() {
     let mut r = Recorder::default();
-    marks(&mut r, &[b"\x1b]133;A\x07$ \x1b]133;B\x07", b"echo hi; false\r\n", b"\x1b]133;C\x07\x1b[31mhi\x1b[0m\r\n", b"\x1b]133;D;1\x07\x1b]133;A\x07$ "]);
+    marks(
+        &mut r,
+        &[
+            b"\x1b]133;A\x07$ \x1b]133;B\x07",
+            b"echo hi; false\r\n",
+            b"\x1b]133;C\x07\x1b[31mhi\x1b[0m\r\n",
+            b"\x1b]133;D;1\x07\x1b]133;A\x07$ ",
+        ],
+    );
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str(), o.done), ("echo hi; false", Some(1), "hi", true));
+    assert_eq!(
+        (o.command.as_str(), o.exit, o.text.as_str(), o.done),
+        ("echo hi; false", Some(1), "hi", true)
+    );
 }
 
 // TERM-26: a mark that comes in two reads, and the ESC \ end of a mark.
 #[test]
 fn a_mark_in_two_reads() {
     let mut r = Recorder::default();
-    marks(&mut r, &[b"\x1b]133;B\x07ls\r\n\x1b]1", b"33;C\x1b\\a\r\nb\r\n\x1b]133;D;0", b"\x07"]);
+    marks(
+        &mut r,
+        &[
+            b"\x1b]133;B\x07ls\r\n\x1b]1",
+            b"33;C\x1b\\a\r\nb\r\n\x1b]133;D;0",
+            b"\x07",
+        ],
+    );
     assert_eq!(r.result().unwrap().text, "a\nb");
     assert_eq!(r.result().unwrap().exit, Some(0));
 }
@@ -44,7 +62,10 @@ fn without_marks_enter_to_free() {
     assert!(r.waits());
     r.free();
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str(), o.done), ("$ echo plain", None, "plain", true));
+    assert_eq!(
+        (o.command.as_str(), o.exit, o.text.as_str(), o.done),
+        ("$ echo plain", None, "plain", true)
+    );
 }
 
 // TERM-27: a command that is quiet for a long time (`sleep 1; echo first`) ends only when the
@@ -83,7 +104,10 @@ fn without_marks_a_free_quiet_terminal_ends_the_command() {
     assert!(r.waits(), "busy");
     r.poll_free(false, ms(5), ms(410));
     r.poll_free(false, ms(5), ms(720));
-    assert_eq!(r.result().map(|o| (o.text, o.done)), Some(("second".to_string(), true)));
+    assert_eq!(
+        r.result().map(|o| (o.text, o.done)),
+        Some(("second".to_string(), true))
+    );
 }
 
 /// The prompt of `sh` with the marks of zendo: the end of the last command, then A and B (TERM-34).
@@ -100,7 +124,10 @@ fn marks_without_c_start_the_output_at_enter() {
     r.run("echo hi; false", "echo hi; false");
     marks(&mut r, &[b"echo hi; false\r\nhi\r\n", &sh_prompt(1)]);
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str(), o.done), ("echo hi; false", Some(1), "hi", true));
+    assert_eq!(
+        (o.command.as_str(), o.exit, o.text.as_str(), o.done),
+        ("echo hi; false", Some(1), "hi", true)
+    );
 }
 
 // TERM-27, TERM-75: with marks, a command that is quiet and starts no program (a loop of the
@@ -109,15 +136,24 @@ fn marks_without_c_start_the_output_at_enter() {
 fn marks_without_c_end_a_quiet_command_and_a_late_d_gives_the_exit_code() {
     let mut r = Recorder::default();
     r.feed(&sh_prompt(0));
-    r.run("while :; do :; done; echo first", "while :; do :; done; echo first");
+    r.run(
+        "while :; do :; done; echo first",
+        "while :; do :; done; echo first",
+    );
     let t0 = r.waits_since().expect("the command waits");
     let ms = |n| t0 + Duration::from_millis(n);
     r.feed(b"while :; do :; done; echo first\r\nfirst\r\n");
     r.poll_free(false, ms(5), ms(10));
     r.poll_free(false, ms(5), ms(400));
-    assert_eq!(r.result().map(|o| (o.text, o.exit, o.done)), Some(("first".into(), None, true)));
+    assert_eq!(
+        r.result().map(|o| (o.text, o.exit, o.done)),
+        Some(("first".into(), None, true))
+    );
     r.feed(&sh_prompt(3));
-    assert_eq!(r.result().map(|o| (o.text, o.exit)), Some(("first".into(), Some(3))));
+    assert_eq!(
+        r.result().map(|o| (o.text, o.exit)),
+        Some(("first".into(), Some(3)))
+    );
 }
 
 // TERM-27, TERM-34: the user types the command; the command is the text after the B mark, without
@@ -131,7 +167,10 @@ fn marks_without_c_take_the_typed_command() {
     r.enter("# ");
     marks(&mut r, &[b"\r\n", &sh_prompt(0)]);
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str()), ("echo hi", Some(0), "hi"));
+    assert_eq!(
+        (o.command.as_str(), o.exit, o.text.as_str()),
+        ("echo hi", Some(0), "hi")
+    );
 }
 
 // TERM-26: bash, the first command after the start: the C mark comes after enter, and the output
@@ -143,7 +182,10 @@ fn a_c_mark_after_enter_starts_the_output_again() {
     r.enter("$ echo hi");
     marks(&mut r, &[b"\r\n\x1b]133;C\x07hi\r\n\x1b]133;D;0\x07"]);
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str()), ("echo hi", Some(0), "hi"));
+    assert_eq!(
+        (o.command.as_str(), o.exit, o.text.as_str()),
+        ("echo hi", Some(0), "hi")
+    );
 }
 
 // TERM-32: of a long output, the last 500 lines and the number of the lines dropped.
@@ -151,15 +193,28 @@ fn a_c_mark_after_enter_starts_the_output_again() {
 fn a_long_output_keeps_the_last_lines() {
     let mut r = Recorder::default();
     let out: String = (1..=600).map(|n| format!("{n}\r\n")).collect();
-    marks(&mut r, &[b"\x1b]133;B\x07seq 1 600\r\n\x1b]133;C\x07", out.as_bytes(), b"\x1b]133;D;0\x07"]);
+    marks(
+        &mut r,
+        &[
+            b"\x1b]133;B\x07seq 1 600\r\n\x1b]133;C\x07",
+            out.as_bytes(),
+            b"\x1b]133;D;0\x07",
+        ],
+    );
     let o = r.result().unwrap();
-    assert_eq!((o.dropped, o.text.lines().next(), o.text.lines().last()), (100, Some("101"), Some("600")));
+    assert_eq!(
+        (o.dropped, o.text.lines().next(), o.text.lines().last()),
+        (100, Some("101"), Some("600"))
+    );
 }
 
 // TERM-33: the text without ANSI codes: colors, OSC titles, carriage returns and backspaces.
 #[test]
 fn plain_text() {
-    assert_eq!(plain(b"\x1b[1;32mok\x1b[0m\x1b]0;title\x07 done\r\n10%\r50%\r\nab\x08c"), "ok done\n50%\nac");
+    assert_eq!(
+        plain(b"\x1b[1;32mok\x1b[0m\x1b]0;title\x07 done\r\n10%\r50%\r\nab\x08c"),
+        "ok done\n50%\nac"
+    );
 }
 
 // TERM-27, TERM-78: a command wider than the terminal, in a readline shell without marks: readline
@@ -171,10 +226,21 @@ fn a_wrapped_command_leaves_no_tail_in_the_result() {
     let command = format!("echo {}", "a".repeat(60));
     r.feed(b"$ ");
     r.run(&command, &command);
-    r.feed(format!("{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ", &command[..40], &command[40..], "a".repeat(60)).as_bytes());
+    r.feed(
+        format!(
+            "{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ",
+            &command[..40],
+            &command[40..],
+            "a".repeat(60)
+        )
+        .as_bytes(),
+    );
     r.free();
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.text.as_str()), (command.as_str(), "a".repeat(60).as_str()));
+    assert_eq!(
+        (o.command.as_str(), o.text.as_str()),
+        (command.as_str(), "a".repeat(60).as_str())
+    );
 }
 
 // TERM-27, TERM-78: the first line of the output is not dropped when it only looks like the end of
@@ -206,7 +272,13 @@ fn a_progress_row_that_is_not_the_end_of_the_command_stays() {
 #[test]
 fn a_wrapped_command_over_three_rows_and_in_pieces() {
     let command = format!("echo {}", "b".repeat(90));
-    let echo = format!("{} \r{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ", &command[..40], &command[40..80], &command[80..], "b".repeat(90));
+    let echo = format!(
+        "{} \r{} \r{}\r\n\x1b[?2004l\r{}\r\n$ ",
+        &command[..40],
+        &command[40..80],
+        &command[80..],
+        "b".repeat(90)
+    );
     let cut = [40, 41, 42, 82, 83].map(|n| n.min(echo.len()));
     let mut pieces = vec![&echo[..cut[0]]];
     pieces.extend(cut.windows(2).map(|w| &echo[w[0]..w[1]]));
@@ -266,7 +338,10 @@ fn a_b_mark_without_c_ends_when_the_terminal_is_quiet() {
     r.enter("$ echo hi");
     quiet_end(&mut r, b"\r\nhi\r\n$ ");
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.text.as_str(), o.exit, o.done), ("echo hi", "hi", None, true));
+    assert_eq!(
+        (o.command.as_str(), o.text.as_str(), o.exit, o.done),
+        ("echo hi", "hi", None, true)
+    );
 }
 
 // TERM-74: an A mark while the command runs (the D mark got lost) ends the command with its
@@ -274,16 +349,31 @@ fn a_b_mark_without_c_ends_when_the_terminal_is_quiet() {
 #[test]
 fn an_a_mark_in_the_output_ends_the_command() {
     let mut r = Recorder::default();
-    marks(&mut r, &[b"\x1b]133;B\x07ls\r\n\x1b]133;C\x07a\r\nb\r\n", b"\x1b]133;A\x07$ \x1b]133;B\x07"]);
+    marks(
+        &mut r,
+        &[
+            b"\x1b]133;B\x07ls\r\n\x1b]133;C\x07a\r\nb\r\n",
+            b"\x1b]133;A\x07$ \x1b]133;B\x07",
+        ],
+    );
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.text.as_str(), o.exit, o.done), ("ls", "a\nb", None, true));
+    assert_eq!(
+        (o.command.as_str(), o.text.as_str(), o.exit, o.done),
+        ("ls", "a\nb", None, true)
+    );
 }
 
 // TERM-74: a B mark while the command runs (a prompt with B only) ends the command too.
 #[test]
 fn a_b_mark_in_the_output_ends_the_command() {
     let mut r = Recorder::default();
-    marks(&mut r, &[b"\x1b]133;B\x07ls\r\n\x1b]133;C\x07a\r\n", b"$ \x1b]133;B\x07"]);
+    marks(
+        &mut r,
+        &[
+            b"\x1b]133;B\x07ls\r\n\x1b]133;C\x07a\r\n",
+            b"$ \x1b]133;B\x07",
+        ],
+    );
     let o = r.result().unwrap();
     assert_eq!((o.text.as_str(), o.exit, o.done), ("a", None, true));
 }
@@ -305,7 +395,16 @@ fn block_result((block, sent): (&str, &str), bytes: &str) -> String {
 #[test]
 fn a_block_of_three_lines_with_bracketed_paste_leaves_no_echo() {
     let bytes = "\x1b[7mecho one\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\r\n\r\x1b[7mecho three\x1b[27m\x1b[A\x1b[A\r$ echo one\r\n\recho two\r\n\recho three\r\n\x1b[?2004l\rone\r\ntwo\r\nthree\r\n\x1b[?2004h$ ";
-    assert_eq!(block_result(("echo one\necho two\necho three", "echo one\necho two\necho three"), bytes), "one\ntwo\nthree");
+    assert_eq!(
+        block_result(
+            (
+                "echo one\necho two\necho three",
+                "echo one\necho two\necho three"
+            ),
+            bytes
+        ),
+        "one\ntwo\nthree"
+    );
 }
 
 // TERM-27, TERM-78: a block of two lines with bracketed paste whose first line wraps, in bash 5.2:
@@ -314,9 +413,14 @@ fn a_block_of_three_lines_with_bracketed_paste_leaves_no_echo() {
 #[test]
 fn a_block_with_a_wrapped_line_with_bracketed_paste_leaves_no_echo() {
     let (a7, a33, a40) = ("a".repeat(7), "a".repeat(33), "a".repeat(40));
-    let bytes = format!("\x1b[7mecho {a33}\x1b[27m\x1b[7ma\x1b[27m\r\x1b[7m{a7}\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\x1b[A\x1b[A\r$ echo {a40}\r\n\recho two\r\n\x1b[?2004l\r{a40}\r\ntwo\r\n\x1b[?2004h$ ");
+    let bytes = format!(
+        "\x1b[7mecho {a33}\x1b[27m\x1b[7ma\x1b[27m\r\x1b[7m{a7}\x1b[27m\r\n\r\x1b[7mecho two\x1b[27m\x1b[A\x1b[A\r$ echo {a40}\r\n\recho two\r\n\x1b[?2004l\r{a40}\r\ntwo\r\n\x1b[?2004h$ "
+    );
     let block = format!("echo {a40}\necho two");
-    assert_eq!(block_result((&block, &block), &bytes), format!("{a40}\ntwo"));
+    assert_eq!(
+        block_result((&block, &block), &bytes),
+        format!("{a40}\ntwo")
+    );
 }
 
 // TERM-27, TERM-78: a block of three lines with bracketed paste in zsh 5.9: zsh ends each row of
@@ -324,12 +428,28 @@ fn a_block_with_a_wrapped_line_with_bracketed_paste_leaves_no_echo() {
 // are a capture of zsh 5.9 (`zsh -f`) at 80 columns.
 #[test]
 fn a_block_of_three_lines_in_zsh_leaves_no_empty_lines() {
-    let redraw = |s: &str| s.chars().map(|c| format!("\x1b[27m{c}")).collect::<String>();
+    let redraw = |s: &str| {
+        s.chars()
+            .map(|c| format!("\x1b[27m{c}"))
+            .collect::<String>()
+    };
     let bytes = format!(
         "\x1b[7mecho one\x1b[27m\r\r\n\x1b[7mecho two\x1b[27m\x1b[K\r\r\n\x1b[7mecho three\x1b[27m\x1b[K\x1b[A\x1b[A\x1b[8D{}\x1b[1B\r{}\x1b[1B\r{}\x1b[?2004l\r\r\none\r\ntwo\r\nthree\r\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m{}\r \r\r\x1b[0m\x1b[27m\x1b[24m\x1b[J$ \x1b[K\x1b[?2004h",
-        redraw("echo one"), redraw("echo two"), redraw("echo three"), " ".repeat(79)
+        redraw("echo one"),
+        redraw("echo two"),
+        redraw("echo three"),
+        " ".repeat(79)
     );
-    assert_eq!(block_result(("echo one\necho two\necho three", "echo one\necho two\necho three"), &bytes), "one\ntwo\nthree");
+    assert_eq!(
+        block_result(
+            (
+                "echo one\necho two\necho three",
+                "echo one\necho two\necho three"
+            ),
+            &bytes
+        ),
+        "one\ntwo\nthree"
+    );
 }
 
 // TERM-27, TERM-78: a block of three lines without bracketed paste: the shell gets the joined form
@@ -337,8 +457,18 @@ fn a_block_of_three_lines_in_zsh_leaves_no_empty_lines() {
 // typed joined form.
 #[test]
 fn a_joined_block_of_three_lines_leaves_no_echo() {
-    let bytes = "echo one && echo two && echo three\r\n\x1b[?2004l\rone\r\ntwo\r\nthree\r\n\x1b[?2004h$ ";
-    assert_eq!(block_result(("echo one\necho two\necho three", "echo one && echo two && echo three"), bytes), "one\ntwo\nthree");
+    let bytes =
+        "echo one && echo two && echo three\r\n\x1b[?2004l\rone\r\ntwo\r\nthree\r\n\x1b[?2004h$ ";
+    assert_eq!(
+        block_result(
+            (
+                "echo one\necho two\necho three",
+                "echo one && echo two && echo three"
+            ),
+            bytes
+        ),
+        "one\ntwo\nthree"
+    );
 }
 
 // TERM-27, TERM-78: a joined block of two lines that wraps: bash 5.2 writes the first character of
@@ -347,8 +477,12 @@ fn a_joined_block_of_three_lines_leaves_no_echo() {
 #[test]
 fn a_wrapped_joined_block_leaves_no_echo() {
     let (a7, a34, a40) = ("a".repeat(7), "a".repeat(34), "a".repeat(40));
-    let bytes = format!("echo {a34}\r{a7} && echo two\r\n\x1b[?2004l\r{a40}\r\ntwo\r\n\x1b[?2004h$ ");
-    let (block, sent) = (format!("echo {a40}\necho two"), format!("echo {a40} && echo two"));
+    let bytes =
+        format!("echo {a34}\r{a7} && echo two\r\n\x1b[?2004l\r{a40}\r\ntwo\r\n\x1b[?2004h$ ");
+    let (block, sent) = (
+        format!("echo {a40}\necho two"),
+        format!("echo {a40} && echo two"),
+    );
     assert_eq!(block_result((&block, &sent), &bytes), format!("{a40}\ntwo"));
 }
 
@@ -358,7 +492,10 @@ fn a_wrapped_joined_block_leaves_no_echo() {
 #[test]
 fn an_output_equal_to_a_line_of_the_block_stays() {
     let bytes = "\x1b[7mecho 'echo b'\x1b[27m\r\n\r\x1b[7mecho b\x1b[27m\x1b[A\r$ echo 'echo b'\r\n\recho b\r\n\x1b[?2004l\recho b\r\nb\r\n\x1b[?2004h$ ";
-    assert_eq!(block_result(("echo 'echo b'\necho b", "echo 'echo b'\necho b"), bytes), "echo b\nb");
+    assert_eq!(
+        block_result(("echo 'echo b'\necho b", "echo 'echo b'\necho b"), bytes),
+        "echo b\nb"
+    );
 }
 
 // TERM-26, TERM-78: `sh` with marks and no C mark gets the joined form of a block: the output starts
@@ -369,9 +506,15 @@ fn marks_without_c_leave_no_echo_of_a_block() {
     let mut r = Recorder::default();
     r.feed(&sh_prompt(0));
     r.run("echo one\necho two", "echo one && echo two");
-    marks(&mut r, &[b"echo one && echo two\r\none\r\ntwo\r\n", &sh_prompt(0)]);
+    marks(
+        &mut r,
+        &[b"echo one && echo two\r\none\r\ntwo\r\n", &sh_prompt(0)],
+    );
     let o = r.result().unwrap();
-    assert_eq!((o.command.as_str(), o.exit, o.text.as_str()), ("echo one\necho two", Some(0), "one\ntwo"));
+    assert_eq!(
+        (o.command.as_str(), o.exit, o.text.as_str()),
+        ("echo one\necho two", Some(0), "one\ntwo")
+    );
 }
 
 // TERM-26, TERM-78: with a C mark the output starts at C, and the echo of the block before it is not
@@ -416,8 +559,14 @@ fn a_block_after_a_prompt_with_no_space_leaves_no_echo() {
 // `unset zle_bracketed_paste`).
 #[test]
 fn the_empty_lines_of_a_joined_block_in_zsh_stay() {
-    let bytes = format!("e\x08echo && echo && echo x\r\r\n\r\n\r\nx\r\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m{}\r \r\r\x1b[0m\x1b[27m\x1b[24m\x1b[J$ \x1b[K", " ".repeat(79));
-    assert_eq!(block_result(("echo\necho\necho x", "echo && echo && echo x"), &bytes), "\n\nx");
+    let bytes = format!(
+        "e\x08echo && echo && echo x\r\r\n\r\n\r\nx\r\n\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m{}\r \r\r\x1b[0m\x1b[27m\x1b[24m\x1b[J$ \x1b[K",
+        " ".repeat(79)
+    );
+    assert_eq!(
+        block_result(("echo\necho\necho x", "echo && echo && echo x"), &bytes),
+        "\n\nx"
+    );
 }
 
 // TERM-27, TERM-78: the gate of the wrapped echo without a space: no echo line, and a first row with

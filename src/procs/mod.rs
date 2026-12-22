@@ -3,10 +3,10 @@
 //! `core::shared::procs`; this module reads the list from the system.
 use crate::core::shared::procs::Proc;
 use rustix::process::{Pid, Signal, getpgrp, kill_process_group};
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-use std::process as std_process;
 #[cfg(target_os = "linux")]
 use std::path::Path;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use std::process as std_process;
 
 mod linux;
 #[cfg(target_os = "macos")]
@@ -101,7 +101,9 @@ pub fn stop(pgid: u32, force: bool) -> bool {
     if !may_stop(pgid, own_group()) {
         return false;
     }
-    let Some(pid) = i32::try_from(pgid).ok().and_then(Pid::from_raw) else { return false };
+    let Some(pid) = i32::try_from(pgid).ok().and_then(Pid::from_raw) else {
+        return false;
+    };
     let _ = kill_process_group(pid, if force { Signal::KILL } else { Signal::TERM });
     true
 }

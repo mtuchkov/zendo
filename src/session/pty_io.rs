@@ -3,17 +3,17 @@
 //! thread waits for the terminal with `poll` and a time limit, so it ends when the terminal stops
 //! or its program is gone, and the input that waits goes with it.
 use super::screen::Shared;
-use super::teller::{Teller, Tell};
+use super::teller::{Tell, Teller};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 use rustix::io::{Errno, fcntl_dupfd_cloexec, read, write};
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, mpsc};
-use std::time::{Duration, Instant};
-use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
-use std::{io as std_io, mem, thread};
 use std::thread::Builder;
+use std::time::{Duration, Instant};
+use std::{io as std_io, mem, thread};
 use tokio::sync::Notify;
 
 /// The input of the program: the keys, the pastes and the answers to its queries, in order.
@@ -41,8 +41,15 @@ pub(super) struct Threads {
 /// facts of the terminal, and the wait for its program `child`, which tells its end (ASYNC-1,
 /// ASYNC-7). The thread of the output only reads the terminal: a look at a file that hangs stops
 /// only the thread of the looks (S81-56).
-pub(super) fn start(master: &dyn portable_pty::MasterPty, (screen, last): (Arc<Shared>, Arc<Mutex<Instant>>), wake: Wake, (child, teller): (Box<dyn portable_pty::Child + Send + Sync>, Teller)) -> std_io::Result<Threads> {
-    let raw = master.as_raw_fd().ok_or_else(|| std_io::Error::other("the terminal has no file"))?;
+pub(super) fn start(
+    master: &dyn portable_pty::MasterPty,
+    (screen, last): (Arc<Shared>, Arc<Mutex<Instant>>),
+    wake: Wake,
+    (child, teller): (Box<dyn portable_pty::Child + Send + Sync>, Teller),
+) -> std_io::Result<Threads> {
+    let raw = master
+        .as_raw_fd()
+        .ok_or_else(|| std_io::Error::other("the terminal has no file"))?;
     // SAFETY: `master` owns the file `raw` and keeps it open during this call; the threads get
     // copies of their own, which they close.
     let output = fcntl_dupfd_cloexec(unsafe { BorrowedFd::borrow_raw(raw) }, 0)?;
@@ -54,23 +61,40 @@ pub(super) fn start(master: &dyn portable_pty::MasterPty, (screen, last): (Arc<S
     let alive = Arc::new(AtomicBool::new(true));
     let (input, queue) = mpsc::channel();
     let keeps = Arc::clone(&alive);
-    Builder::new().name("zendo-pty-input".into()).spawn(move || write_input(&input_file, &queue, &keeps))?;
+    Builder::new()
+        .name("zendo-pty-input".into())
+        .spawn(move || write_input(&input_file, &queue, &keeps))?;
     let (stop, stops) = mpsc::channel();
     let ends = teller.ender();
     let reaped = Arc::new(AtomicBool::new(false));
     let marks = Arc::clone(&reaped);
-    Builder::new().name("zendo-pty-wait".into()).spawn(move || wait_child(child, &stops, (&ends, &marks)))?;
+    Builder::new()
+        .name("zendo-pty-wait".into())
+        .spawn(move || wait_child(child, &stops, (&ends, &marks)))?;
     let (looked, printed, keeps) = (Arc::clone(&screen), Arc::clone(&last), Arc::clone(&alive));
-    Builder::new().name("zendo-pty-look".into()).spawn(move || look(&look_file, (&looked, &printed), teller, &keeps))?;
+    Builder::new()
+        .name("zendo-pty-look".into())
+        .spawn(move || look(&look_file, (&looked, &printed), teller, &keeps))?;
     let (answers, keeps) = (input.clone(), Arc::clone(&alive));
-    Builder::new().name("zendo-pty-output".into()).spawn(move || read_output(&output, (&screen, &last), &answers, (&wake, &keeps)))?;
-    Ok(Threads { input, alive, stop, reaped })
+    Builder::new()
+        .name("zendo-pty-output".into())
+        .spawn(move || read_output(&output, (&screen, &last), &answers, (&wake, &keeps)))?;
+    Ok(Threads {
+        input,
+        alive,
+        stop,
+        reaped,
+    })
 }
 
 /// Waits for the end of the program, and tells it; a stop of the terminal stops the program, off
 /// the loop: a hang-up, then a kill when it does not end soon. A terminal that went with no stop
 /// leaves its program to end by itself.
-fn wait_child(mut child: Box<dyn portable_pty::Child + Send + Sync>, stops: &Receiver<()>, (ends, reaped): (&Tell, &AtomicBool)) {
+fn wait_child(
+    mut child: Box<dyn portable_pty::Child + Send + Sync>,
+    stops: &Receiver<()>,
+    (ends, reaped): (&Tell, &AtomicBool),
+) {
     while matches!(child.try_wait(), Ok(None)) {
         match stops.recv_timeout(WAIT) {
             Ok(()) => {
@@ -88,7 +112,10 @@ fn wait_child(mut child: Box<dyn portable_pty::Child + Send + Sync>, stops: &Rec
 /// Waits at most `WAIT` until the terminal can take or give bytes.
 fn wait(file: &OwnedFd, flags: PollFlags) {
     let mut fds = [PollFd::new(file, flags)];
-    let limit = Timespec { tv_sec: 0, tv_nsec: i64::try_from(WAIT.as_nanos()).unwrap_or(0) };
+    let limit = Timespec {
+        tv_sec: 0,
+        tv_nsec: i64::try_from(WAIT.as_nanos()).unwrap_or(0),
+    };
     let _ = poll(&mut fds, Some(&limit));
 }
 
@@ -116,7 +143,12 @@ fn write_input(file: &OwnedFd, queue: &Receiver<Vec<u8>>, alive: &AtomicBool) {
 
 /// The looks of `teller` at the facts of the terminal, each `WAIT`, while the terminal lives: the
 /// time of the last output comes from the thread of the output.
-fn look(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), mut teller: Teller, alive: &AtomicBool) {
+fn look(
+    file: &OwnedFd,
+    (screen, last): (&Shared, &Mutex<Instant>),
+    mut teller: Teller,
+    alive: &AtomicBool,
+) {
     let mut seen = *last.lock().unwrap();
     while alive.load(Ordering::SeqCst) {
         let at = *last.lock().unwrap();
@@ -132,7 +164,12 @@ fn look(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), mut teller: 
 /// Feed the output of the program to its screen, and answer its queries. The output wakes the
 /// terminal loop while the model watches the screen. The end of the output ends the input and the
 /// looks too, and wakes the loop.
-fn read_output(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), answers: &Input, (wake, alive): (&Wake, &AtomicBool)) {
+fn read_output(
+    file: &OwnedFd,
+    (screen, last): (&Shared, &Mutex<Instant>),
+    answers: &Input,
+    (wake, alive): (&Wake, &AtomicBool),
+) {
     let mut buf = [0u8; 8192];
     while alive.load(Ordering::SeqCst) {
         match read(file, &mut buf) {
@@ -148,7 +185,12 @@ fn read_output(file: &OwnedFd, (screen, last): (&Shared, &Mutex<Instant>), answe
 }
 
 /// The bytes go to the screen; the answers to the queries of the program go to its input.
-fn fed(bytes: &[u8], (screen, last): (&Shared, &Mutex<Instant>), answers: &Input, (notify, watching): &Wake) {
+fn fed(
+    bytes: &[u8],
+    (screen, last): (&Shared, &Mutex<Instant>),
+    answers: &Input,
+    (notify, watching): &Wake,
+) {
     let replies = shown(bytes, screen, || {
         *last.lock().unwrap() = Instant::now();
     });

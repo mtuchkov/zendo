@@ -5,9 +5,8 @@
 //! while the user is in zendo. The rest of zendo sees only this type: open, write, resize, stop, the
 //! screen, and the state.
 
-mod messages;
-mod transcript;
 mod echo;
+mod messages;
 mod output;
 mod pty;
 mod pty_io;
@@ -15,16 +14,17 @@ mod screen;
 mod shells;
 mod stops;
 mod teller;
+mod transcript;
 mod watch;
 
 pub use pty::Cli;
-#[cfg(test)]
-pub(crate) use teller::Gate;
-use watch::{Change, Seen};
-use std::{io, mem};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, Sender};
+use std::{io, mem};
+#[cfg(test)]
+pub(crate) use teller::Gate;
 use tokio::sync::Notify;
+use watch::{Change, Seen};
 
 /// A change that a terminal told, with its id.
 type Told = (teller::Id, Change);
@@ -76,7 +76,20 @@ impl Default for Sessions {
             (0..SLOTS).map(|_| None).collect()
         }
         let (to, changes) = mpsc::channel();
-        Sessions { notify: Arc::default(), changed: Arc::default(), to, changes, next: 0, seen: none(), stopped: Vec::new(), slots: none(), pending: none(), snapped: none(), told: none(), watched: vec![false; SLOTS] }
+        Sessions {
+            notify: Arc::default(),
+            changed: Arc::default(),
+            to,
+            changes,
+            next: 0,
+            seen: none(),
+            stopped: Vec::new(),
+            slots: none(),
+            pending: none(),
+            snapped: none(),
+            told: none(),
+            watched: vec![false; SLOTS],
+        }
     }
 }
 
@@ -91,7 +104,9 @@ impl Sessions {
 
     /// The text on the screen of session `n`.
     pub fn text(&self, n: usize) -> String {
-        self.cli(n).map(|c| c.with_screen(|s| s.contents())).unwrap_or_default()
+        self.cli(n)
+            .map(|c| c.with_screen(|s| s.contents()))
+            .unwrap_or_default()
     }
 
     /// The text that the program of slot `n` printed, with the lines that left its screen.
@@ -101,7 +116,14 @@ impl Sessions {
 
     /// Start the Claude Code session of slot `n` with its session ID, if it does not run: of an agent
     /// session, or of the fork with the zendo session id `zid` (FORK-20).
-    pub fn open(&mut self, (n, zid): (usize, usize), cmd: (&Command, &BTreeMap<String, String>), resume: Resume, root: &Path, size: (u16, u16)) -> io::Result<()> {
+    pub fn open(
+        &mut self,
+        (n, zid): (usize, usize),
+        cmd: (&Command, &BTreeMap<String, String>),
+        resume: Resume,
+        root: &Path,
+        size: (u16, u16),
+    ) -> io::Result<()> {
         if self.running(n) {
             return Ok(());
         }
@@ -114,7 +136,14 @@ impl Sessions {
     /// The wakes of a new terminal: its screen, and its changes with an id of its own.
     fn wakes(&mut self) -> (Arc<Notify>, teller::Tell) {
         self.next += 1;
-        (self.notify.clone(), teller::Tell { id: self.next, to: self.to.clone(), wake: self.changed.clone() })
+        (
+            self.notify.clone(),
+            teller::Tell {
+                id: self.next,
+                to: self.to.clone(),
+                wake: self.changed.clone(),
+            },
+        )
     }
 
     /// Slot `n` has the new terminal `cli`.
@@ -129,7 +158,14 @@ impl Sessions {
     pub fn write(&self, n: usize, bytes: &[u8]) {
         if let Some(c) = self.cli(n) {
             if !agent(n) && bytes.contains(&b'\r') {
-                let line = c.with_screen(|s| s.contents_between(s.cursor_position().0, 0, s.cursor_position().0, s.size().1.get()));
+                let line = c.with_screen(|s| {
+                    s.contents_between(
+                        s.cursor_position().0,
+                        0,
+                        s.cursor_position().0,
+                        s.size().1.get(),
+                    )
+                });
                 c.with_recorder(|r| r.enter(&line));
             }
             c.write(bytes);
@@ -175,7 +211,11 @@ impl Sessions {
     pub fn paste(&self, n: usize, text: &str, soft: bool, submit: bool) {
         let Some(c) = self.cli(n) else { return };
         let bracketed = c.with_screen(|s| s.bracketed_paste());
-        let body = if soft && !bracketed { text.replace('\n', "\x1b\r") } else { text.to_string() };
+        let body = if soft && !bracketed {
+            text.replace('\n', "\x1b\r")
+        } else {
+            text.to_string()
+        };
         self.write(n, &terminal::paste(&body, bracketed));
         if submit {
             self.write(n, b"\r");
@@ -184,12 +224,23 @@ impl Sessions {
 
     /// The snapshots of the watched screens that changed since the last call.
     pub fn screens(&mut self) -> Vec<(usize, Snap)> {
-        let due = |(n, c): (usize, &Cli)| (self.watched[n] && self.snapped[n] != Some(c.last_output())).then(|| (n, c.last_output(), c.with_screen(Snap::of)));
-        let new: Vec<(usize, Instant, Snap)> = self.slots.iter().enumerate().filter_map(|(n, c)| c.as_ref().map(|c| (n, c))).filter_map(due).collect();
-        new.into_iter().map(|(n, at, snap)| {
-            self.snapped[n] = Some(at);
-            (n, snap)
-        }).collect()
+        let due = |(n, c): (usize, &Cli)| {
+            (self.watched[n] && self.snapped[n] != Some(c.last_output()))
+                .then(|| (n, c.last_output(), c.with_screen(Snap::of)))
+        };
+        let new: Vec<(usize, Instant, Snap)> = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(n, c)| c.as_ref().map(|c| (n, c)))
+            .filter_map(due)
+            .collect();
+        new.into_iter()
+            .map(|(n, at, snap)| {
+                self.snapped[n] = Some(at);
+                (n, snap)
+            })
+            .collect()
     }
 
     /// What the model does not know yet: the facts of the slots, the programs that ended, the
@@ -198,12 +249,20 @@ impl Sessions {
     pub fn news(&mut self) -> Option<News> {
         let mut news = News::default();
         while let Ok((id, change)) = self.changes.try_recv() {
-            let Some(n) = self.slots.iter().position(|c| c.as_ref().is_some_and(|c| c.id() == id)) else { continue };
+            let Some(n) = self
+                .slots
+                .iter()
+                .position(|c| c.as_ref().is_some_and(|c| c.id() == id))
+            else {
+                continue;
+            };
             match change {
                 Change::Seen(seen) => self.seen[n] = Some(seen),
                 Change::Finished => news.finished.push(n),
                 Change::Ready => self.write_pending(n),
-                Change::Messages(messages) => news.messages.extend(messages.into_iter().map(|m| (n, m))),
+                Change::Messages(messages) => {
+                    news.messages.extend(messages.into_iter().map(|m| (n, m)))
+                }
                 Change::Ended => {
                     (self.slots[n], self.pending[n], self.seen[n]) = (None, None, None);
                     news.ended.push(n);
@@ -211,7 +270,10 @@ impl Sessions {
             }
         }
         let facts: Vec<Option<Fact>> = (0..SLOTS).map(|n| self.fact(n)).collect();
-        let same = facts == self.told && news.ended.is_empty() && news.finished.is_empty() && news.messages.is_empty();
+        let same = facts == self.told
+            && news.ended.is_empty()
+            && news.finished.is_empty()
+            && news.messages.is_empty();
         (!same).then(|| {
             self.told.clone_from(&facts);
             News { facts, ..news }
@@ -228,7 +290,10 @@ impl Sessions {
     pub fn tell(&mut self) -> News {
         let news = self.news().unwrap_or_default();
         self.told = (0..SLOTS).map(|n| self.fresh(n)).collect();
-        News { facts: self.told.clone(), ..news }
+        News {
+            facts: self.told.clone(),
+            ..news
+        }
     }
 
     /// The facts of slot `n`, with whether its shell runs a command now.
@@ -239,7 +304,13 @@ impl Sessions {
     fn fact(&self, n: usize) -> Option<Fact> {
         let (c, seen) = (self.cli(n)?, self.seen[n].clone()?);
         let pending = self.pending[n].as_ref().map(|(text, _)| text.clone());
-        Some(Fact { state: seen.state, pid: c.pid(), busy: seen.busy, pending, result: seen.result })
+        Some(Fact {
+            state: seen.state,
+            pid: c.pid(),
+            busy: seen.busy,
+            pending,
+            result: seen.result,
+        })
     }
 
     /// The gate of the looks at the terminal of slot `n`: while a test holds it, no look runs.

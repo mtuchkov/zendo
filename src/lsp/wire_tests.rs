@@ -13,7 +13,10 @@ fn all(frames: &mut Frames) -> Vec<Item> {
 #[test]
 fn a_frame_holds_the_length_of_its_body() {
     let bytes = frame(&json!({"a": "é"}));
-    assert_eq!(String::from_utf8(bytes).unwrap(), "Content-Length: 10\r\n\r\n{\"a\":\"é\"}");
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        "Content-Length: 10\r\n\r\n{\"a\":\"é\"}"
+    );
 }
 
 #[test]
@@ -27,14 +30,20 @@ fn a_frame_comes_whole_from_pieces_of_any_size() {
             frames.push(piece);
             got.extend(all(&mut frames));
         }
-        assert_eq!(got, [Ok(json!({"id": 1, "result": "漢"})), Ok(json!({"id": 2}))], "pieces of {size} bytes");
+        assert_eq!(
+            got,
+            [Ok(json!({"id": 1, "result": "漢"})), Ok(json!({"id": 2}))],
+            "pieces of {size} bytes"
+        );
     }
 }
 
 #[test]
 fn other_headers_are_skipped() {
     let mut frames = Frames::default();
-    frames.push(b"Content-Type: application/vscode-jsonrpc; charset=utf-8\r\ncontent-length: 2\r\n\r\n{}");
+    frames.push(
+        b"Content-Type: application/vscode-jsonrpc; charset=utf-8\r\ncontent-length: 2\r\n\r\n{}",
+    );
     assert_eq!(all(&mut frames), [Ok(json!({}))]);
 }
 
@@ -46,8 +55,14 @@ fn a_broken_message_is_told_and_the_next_one_comes() {
     frames.push(&frame(&json!({"id": 3})));
     let got = all(&mut frames);
     assert_eq!(got.len(), 3, "{got:?}");
-    assert!(got[0].as_ref().is_err_and(|e| e.contains("no JSON")), "{got:?}");
-    assert!(got[1].as_ref().is_err_and(|e| e.contains("Content-Length")), "{got:?}");
+    assert!(
+        got[0].as_ref().is_err_and(|e| e.contains("no JSON")),
+        "{got:?}"
+    );
+    assert!(
+        got[1].as_ref().is_err_and(|e| e.contains("Content-Length")),
+        "{got:?}"
+    );
     assert_eq!(got[2], Ok(json!({"id": 3})));
 }
 
@@ -69,7 +84,10 @@ async fn the_pump_sends_each_message_and_ends_with_its_input() {
     pump(&bytes[..], tx).await;
     let got: Vec<Item> = iter::from_fn(|| rx.try_recv().ok()).collect();
     assert_eq!(got.len(), 3);
-    assert_eq!((&got[0], got[1].is_err(), &got[2]), (&Ok(json!({"id": 1})), true, &Ok(json!({"id": 2}))));
+    assert_eq!(
+        (&got[0], got[1].is_err(), &got[2]),
+        (&Ok(json!({"id": 1})), true, &Ok(json!({"id": 2})))
+    );
 }
 
 #[test]
@@ -79,5 +97,8 @@ fn a_log_line_before_a_header_costs_no_frame() {
     frames.push(&frame(&json!({"id": 1})));
     frames.push(b"warning: another line\r\n");
     frames.push(&frame(&json!({"id": 2})));
-    assert_eq!(all(&mut frames), [Ok(json!({"id": 1})), Ok(json!({"id": 2}))]);
+    assert_eq!(
+        all(&mut frames),
+        [Ok(json!({"id": 1})), Ok(json!({"id": 2}))]
+    );
 }

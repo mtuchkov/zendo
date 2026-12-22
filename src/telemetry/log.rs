@@ -8,8 +8,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Instant;
 use std::thread;
+use std::time::Instant;
 
 /// The largest file of the log, and the most that a failed write keeps (TELEM-3, TELEM-11).
 pub(super) const MAX_FILE: u64 = 1 << 20;
@@ -23,7 +23,11 @@ pub(super) type Append = Box<dyn FnMut(&Path, &str) -> io::Result<()> + Send>;
 /// Append `text` to `file`; the folder comes when it is missing.
 pub(super) fn append(file: &Path, text: &str) -> io::Result<()> {
     file.parent().map_or(Ok(()), fs::create_dir_all)?;
-    OpenOptions::new().create(true).append(true).open(file)?.write_all(text.as_bytes())
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)?
+        .write_all(text.as_bytes())
 }
 
 /// The files of the log that one process writes.
@@ -43,7 +47,16 @@ pub(super) struct Roll {
 
 impl Roll {
     pub(super) fn new(dir: PathBuf, pid: u32, append: Append) -> Roll {
-        Roll { dir, pid, file: None, size: 0, next: 0, kept: VecDeque::new(), bytes: 0, append }
+        Roll {
+            dir,
+            pid,
+            file: None,
+            size: 0,
+            next: 0,
+            kept: VecDeque::new(),
+            bytes: 0,
+            append,
+        }
     }
 
     /// The bytes of the lines that wait for the next write.
@@ -78,7 +91,9 @@ impl Roll {
     /// After a failed write: at most 1 MB of lines stay, the newest (TELEM-11).
     fn trim(&mut self) {
         while self.bytes > MAX_FILE {
-            let Some(old) = self.kept.pop_front() else { break };
+            let Some(old) = self.kept.pop_front() else {
+                break;
+            };
             self.bytes -= old.len() as u64 + 1;
         }
     }
@@ -101,7 +116,12 @@ impl Roll {
     /// A new file: the oldest files of all processes go, so that at most 50 stay with it (TELEM-4).
     fn roll(&mut self) -> PathBuf {
         prune(&self.dir, FILES - 1);
-        let name = format!("{}-{}-{}.jsonl", Utc::now().format("%Y%m%dT%H%M%S%.3fZ"), self.pid, self.next);
+        let name = format!(
+            "{}-{}-{}.jsonl",
+            Utc::now().format("%Y%m%dT%H%M%S%.3fZ"),
+            self.pid,
+            self.next
+        );
         let file = self.dir.join(name);
         (self.file, self.size, self.next) = (Some(file.clone()), 0, self.next + 1);
         file
@@ -111,7 +131,14 @@ impl Roll {
 /// Delete the oldest files of the log in `dir` until at most `keep` stay. A file that another
 /// process deleted first is not an error.
 fn prune(dir: &Path, keep: usize) {
-    let mut files: Vec<PathBuf> = fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+                .collect()
+        })
+        .unwrap_or_default();
     files.sort();
     let over = files.len().saturating_sub(keep);
     files.iter().take(over).for_each(|f| {
@@ -142,7 +169,13 @@ impl Writer {
                 let _ = done_tx.send(roll.write(batch));
             }
         });
-        Writer { lines, done, open: 0, kept: false, gone: false }
+        Writer {
+            lines,
+            done,
+            open: 0,
+            kept: false,
+            gone: false,
+        }
     }
 
     pub(super) fn send(&mut self, lines: Vec<String>) {
@@ -154,7 +187,10 @@ impl Writer {
     /// Take the answers of the open writes, waiting for them at most until `until`.
     pub(super) fn settle(&mut self, until: Instant) {
         while self.open > 0 {
-            match self.done.recv_timeout(until.saturating_duration_since(Instant::now())) {
+            match self
+                .done
+                .recv_timeout(until.saturating_duration_since(Instant::now()))
+            {
                 Ok(ok) => (self.open, self.kept) = (self.open - 1, !ok),
                 Err(mpsc::RecvTimeoutError::Timeout) => break,
                 Err(mpsc::RecvTimeoutError::Disconnected) => (self.open, self.gone) = (0, true),

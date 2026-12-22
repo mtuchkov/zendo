@@ -1,16 +1,16 @@
 //! The write in place on real files, each test in a folder of its own, with its lock files in a
 //! folder of their own beside it.
 use super::{Path, PathBuf, Permissions, Step, backup_of, disk, fs, in_place, io, is_backup};
-use std::os::unix::fs::MetadataExt;
-use std::os::unix::fs::PermissionsExt;
-use crate::atomic::lock;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::atomic;
+use crate::atomic::lock;
 use crate::runtime::test_folder;
 use rustix::process;
 use rustix::process::Gid;
 use std::os::unix::fs as unix_fs;
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::PermissionsExt;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The folder of the files of the test `name`, and the folder of its lock files; an earlier run
 /// of the test leaves nothing.
@@ -23,7 +23,11 @@ fn dirs(name: &str) -> (PathBuf, PathBuf) {
 
 /// The names of the files in `d`.
 fn names(d: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = fs::read_dir(d)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     v.sort();
     v
 }
@@ -36,7 +40,9 @@ fn read(path: &Path) -> String {
 /// The path of a step.
 fn path_of<'a>(step: &Step<'a>) -> &'a Path {
     match step {
-        Step::Backup(path, _) | Step::Put(path, _) | Step::Folder(path) | Step::Link(path, _) => path,
+        Step::Backup(path, _) | Step::Put(path, _) | Step::Folder(path) | Step::Link(path, _) => {
+            path
+        }
     }
 }
 
@@ -46,8 +52,12 @@ fn stops_halfway(target: &Path, times: usize) -> impl Fn(Step) -> io::Result<()>
     move |step: Step| {
         let stops = !matches!(step, Step::Folder(_)) && path_of(&step) == target && take_one(&left);
         match step {
-            Step::Backup(path, content) if stops => disk(Step::Backup(path, &content[..content.len() / 2]))?,
-            Step::Put(path, content) if stops => disk(Step::Put(path, &content[..content.len() / 2]))?,
+            Step::Backup(path, content) if stops => {
+                disk(Step::Backup(path, &content[..content.len() / 2]))?
+            }
+            Step::Put(path, content) if stops => {
+                disk(Step::Put(path, &content[..content.len() / 2]))?
+            }
             step => return disk(step),
         }
         Err(io::Error::other("the disk is full"))
@@ -73,11 +83,22 @@ fn a_write_keeps_the_identity_of_the_file() {
     fs::set_permissions(&file, Permissions::from_mode(0o600)).unwrap();
     fs::hard_link(&file, &link).unwrap();
     in_place(&locks, &file, "new\n").unwrap();
-    assert_eq!(read(&link), "new\n", "the second link shows the new content");
-    assert_eq!(fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(
+        read(&link),
+        "new\n",
+        "the second link shows the new content"
+    );
+    assert_eq!(
+        fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     assert_eq!(names(&d), ["link.md", "note.md"], "no backup stays");
     in_place(&locks, &d.join("new.md"), "first\n").unwrap();
-    assert_eq!(read(&d.join("new.md")), "first\n", "a new file takes the write");
+    assert_eq!(
+        read(&d.join("new.md")),
+        "first\n",
+        "a new file takes the write"
+    );
 }
 
 #[test]
@@ -104,10 +125,23 @@ fn the_backup_has_the_permissions_of_the_file() {
         }
         Ok(())
     };
-    lock(&locks, &file).unwrap().write_with(Some(b"old"), b"new", &look).unwrap();
-    assert_eq!(*made.lock().unwrap(), Some(0o600), "the backup is private when it is made");
-    assert_eq!(seen.lock().unwrap().clone(), Some(("old".to_string(), 0o640)));
-    assert_eq!((read(&file), names(&d)), ("new".to_string(), vec!["secret.md".to_string()]));
+    lock(&locks, &file)
+        .unwrap()
+        .write_with(Some(b"old"), b"new", &look)
+        .unwrap();
+    assert_eq!(
+        *made.lock().unwrap(),
+        Some(0o600),
+        "the backup is private when it is made"
+    );
+    assert_eq!(
+        seen.lock().unwrap().clone(),
+        Some(("old".to_string(), 0o640))
+    );
+    assert_eq!(
+        (read(&file), names(&d)),
+        ("new".to_string(), vec!["secret.md".to_string()])
+    );
 }
 
 #[test]
@@ -118,8 +152,16 @@ fn the_backup_has_the_group_of_the_file() {
     fs::write(&file, "one").unwrap();
     let mine = fs::metadata(&file).unwrap().gid();
     // The groups of the user, from the system on Linux and on macOS.
-    let groups: Vec<u32> = process::getgroups().unwrap_or_default().into_iter().map(Gid::as_raw).collect();
-    let Some(other) = groups.into_iter().find(|g| *g != mine).filter(|g| unix_fs::chown(&file, None, Some(*g)).is_ok()) else {
+    let groups: Vec<u32> = process::getgroups()
+        .unwrap_or_default()
+        .into_iter()
+        .map(Gid::as_raw)
+        .collect();
+    let Some(other) = groups
+        .into_iter()
+        .find(|g| *g != mine)
+        .filter(|g| unix_fs::chown(&file, None, Some(*g)).is_ok())
+    else {
         eprintln!("the user has no second group: the test has nothing to check");
         return;
     };
@@ -130,7 +172,10 @@ fn the_backup_has_the_group_of_the_file() {
         }
         disk(step)
     };
-    lock(&locks, &file).unwrap().write_with(Some(b"one"), b"two", &look).unwrap();
+    lock(&locks, &file)
+        .unwrap()
+        .write_with(Some(b"one"), b"two", &look)
+        .unwrap();
     assert_eq!(*seen.lock().unwrap(), Some(other));
 }
 
@@ -152,8 +197,14 @@ fn the_backup_is_on_the_disk_before_the_file_changes() {
         steps.lock().unwrap().push(name);
         disk(step)
     };
-    lock(&locks, &file).unwrap().write_with(Some(b"one"), b"two", &record).unwrap();
-    assert_eq!(*steps.lock().unwrap(), ["backup", "folder", "put", "folder"]);
+    lock(&locks, &file)
+        .unwrap()
+        .write_with(Some(b"one"), b"two", &record)
+        .unwrap();
+    assert_eq!(
+        *steps.lock().unwrap(),
+        ["backup", "folder", "put", "folder"]
+    );
 }
 
 #[test]
@@ -169,7 +220,11 @@ fn a_failed_write_restores_the_file() {
     let new = d.join("new.md");
     let locked = lock(&locks, &new).unwrap();
     assert_eq!(locked.read().unwrap(), None, "no file");
-    assert!(locked.write_with(None, b"first", &stops_halfway(&new, 1)).is_err());
+    assert!(
+        locked
+            .write_with(None, b"first", &stops_halfway(&new, 1))
+            .is_err()
+    );
     assert_eq!(names(&d), ["note.md"], "the new file goes");
 }
 
@@ -180,12 +235,26 @@ fn a_file_that_cannot_be_put_back_keeps_its_backup() {
     // user (FAIL-6, S71-14).
     let (d, locks) = dirs("keep-backup");
     let file = d.join("note.md");
-    let error = write_on_a_full_disk(&locks, &file, &file, 2).unwrap_err().to_string();
-    assert!(error.contains("half written") && error.contains("note.md~~ holds") && error.contains("copy it over note.md"), "{error}");
+    let error = write_on_a_full_disk(&locks, &file, &file, 2)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("half written")
+            && error.contains("note.md~~ holds")
+            && error.contains("copy it over note.md"),
+        "{error}"
+    );
     assert_eq!(read(&backup_of(&file)), "one");
     let error = in_place(&locks, &file, "three").unwrap_err().to_string();
-    assert!(error.contains("note.md~~"), "FAIL-6, the failure names the backup: {error}");
-    assert_eq!(read(&backup_of(&file)), "one", "the backup keeps the old content");
+    assert!(
+        error.contains("note.md~~"),
+        "FAIL-6, the failure names the backup: {error}"
+    );
+    assert_eq!(
+        read(&backup_of(&file)),
+        "one",
+        "the backup keeps the old content"
+    );
 }
 
 #[test]
@@ -198,12 +267,24 @@ fn a_backup_that_waits_stops_the_write() {
     fs::write(backup_of(&file), "theirs").unwrap();
     let error = in_place(&locks, &file, "two").unwrap_err().to_string();
     // FAIL-6 (S73-5): the refusal names the backup, says where it comes from and the step.
-    assert!(error.contains("note.md~~") && !error.contains("another editor") && error.contains("open note.md in zendo"), "{error}");
-    assert_eq!((read(&file), read(&backup_of(&file))), ("one".to_string(), "theirs".to_string()));
+    assert!(
+        error.contains("note.md~~")
+            && !error.contains("another editor")
+            && error.contains("open note.md in zendo"),
+        "{error}"
+    );
+    assert_eq!(
+        (read(&file), read(&backup_of(&file))),
+        ("one".to_string(), "theirs".to_string())
+    );
     let new = d.join("new.md");
     fs::write(backup_of(&new), "theirs").unwrap();
     assert!(in_place(&locks, &new, "two").is_err());
-    assert_eq!(names(&d), ["new.md~~", "note.md", "note.md~~"], "no empty file stays");
+    assert_eq!(
+        names(&d),
+        ["new.md~~", "note.md", "note.md~~"],
+        "no empty file stays"
+    );
 }
 
 #[test]
@@ -220,9 +301,15 @@ fn a_backup_in_the_way_is_never_written_over() {
         }
         disk(step)
     };
-    let error = lock(&locks, &file).unwrap().write_with(Some(b"one"), b"two", &racing).unwrap_err();
+    let error = lock(&locks, &file)
+        .unwrap()
+        .write_with(Some(b"one"), b"two", &racing)
+        .unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::AlreadyExists, "{error}");
-    assert_eq!((read(&file), read(&backup)), ("one".to_string(), "theirs".to_string()));
+    assert_eq!(
+        (read(&file), read(&backup)),
+        ("one".to_string(), "theirs".to_string())
+    );
 }
 
 #[test]
@@ -249,7 +336,10 @@ fn a_write_in_a_folder_that_takes_no_backup_fails() {
     let written = in_place(&locks, &file, "two");
     fs::set_permissions(&d, Permissions::from_mode(0o755)).unwrap();
     assert!(written.is_err(), "the write went without a backup");
-    assert_eq!((read(&file), names(&d)), ("one".to_string(), vec!["note.md".to_string()]));
+    assert_eq!(
+        (read(&file), names(&d)),
+        ("one".to_string(), vec!["note.md".to_string()])
+    );
 }
 
 #[test]
@@ -261,14 +351,36 @@ fn a_write_through_a_dangling_link_writes_its_target() {
     unix_fs::symlink("notes/a.md", d.join("a.md")).unwrap();
     // A write that fails takes the new target away again, not the link (WRITE-6).
     let locked = lock(&locks, &d.join("a.md")).unwrap();
-    assert!(locked.write_with(None, b"half", &stops_halfway(&d.join("notes/a.md"), 1)).is_err());
+    assert!(
+        locked
+            .write_with(None, b"half", &stops_halfway(&d.join("notes/a.md"), 1))
+            .is_err()
+    );
     drop(locked);
-    assert!(fs::symlink_metadata(d.join("a.md")).unwrap().file_type().is_symlink(), "the link stays after a failed write");
+    assert!(
+        fs::symlink_metadata(d.join("a.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the link stays after a failed write"
+    );
     assert_eq!(names(&d.join("notes")), Vec::<String>::new());
     in_place(&locks, &d.join("a.md"), "new").unwrap();
-    assert!(fs::symlink_metadata(d.join("a.md")).unwrap().file_type().is_symlink(), "the link stays");
+    assert!(
+        fs::symlink_metadata(d.join("a.md"))
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the link stays"
+    );
     assert_eq!(read(&d.join("notes/a.md")), "new");
-    assert_eq!((names(&d), names(&d.join("notes"))), (vec!["a.md".to_string(), "notes".to_string()], vec!["a.md".to_string()]));
+    assert_eq!(
+        (names(&d), names(&d.join("notes"))),
+        (
+            vec!["a.md".to_string(), "notes".to_string()],
+            vec!["a.md".to_string()]
+        )
+    );
 }
 
 #[test]
@@ -282,8 +394,15 @@ fn the_backup_of_another_editor_does_not_stop_a_write() {
     fs::write(&file, "one").unwrap();
     fs::write(d.join("note.md~"), "emacs").unwrap();
     in_place(&locks, &file, "two").unwrap();
-    assert_eq!((read(&file), read(&d.join("note.md~"))), ("two".to_string(), "emacs".to_string()));
-    assert_eq!(names(&d), ["note.md", "note.md~"], "no backup of zendo stays");
+    assert_eq!(
+        (read(&file), read(&d.join("note.md~"))),
+        ("two".to_string(), "emacs".to_string())
+    );
+    assert_eq!(
+        names(&d),
+        ["note.md", "note.md~"],
+        "no backup of zendo stays"
+    );
 }
 
 // WRITE-24 (S73-7): a backup of zendo is a name that ends in `~~` after a name of its own; a file
@@ -293,8 +412,14 @@ fn a_backup_is_a_name_with_two_tildes_at_its_end() {
     assert!(is_backup(Path::new("/r/a.md~~")));
     assert!(is_backup(Path::new("a~~~")));
     assert!(!is_backup(Path::new("/r/~~")), "a file named ~~");
-    assert!(!is_backup(Path::new("x~~/a.md")), "a file in a folder that ends in ~~");
-    assert!(!is_backup(Path::new("a.md~")), "the backup of another editor");
+    assert!(
+        !is_backup(Path::new("x~~/a.md")),
+        "a file in a folder that ends in ~~"
+    );
+    assert!(
+        !is_backup(Path::new("a.md~")),
+        "the backup of another editor"
+    );
 }
 
 // WRITE-17, WRITE-23: the end of a write lets its lock go, also while a program that a thread of
@@ -308,7 +433,10 @@ fn the_end_of_a_write_lets_the_lock_go_while_a_program_holds_a_copy() {
     let locked = lock(&locks, &file).unwrap();
     let copy = locked._lock.try_clone().unwrap();
     drop(locked);
-    assert!(atomic::try_lock(&locks, &file).unwrap().is_some(), "the lock is free");
+    assert!(
+        atomic::try_lock(&locks, &file).unwrap().is_some(),
+        "the lock is free"
+    );
     drop(copy);
 }
 
@@ -334,26 +462,48 @@ fn a_save_removes_a_backup_link_to_no_file_and_no_other_backup() {
     fs::write(&path, "old\n").unwrap();
     unix_fs::symlink(d.join("gone"), backup_of(&path)).unwrap();
     let locked = lock(&locks, &path).unwrap();
-    assert_eq!(locked.read().unwrap().as_deref(), Some(&b"old\n"[..]), "a read takes the link for no backup");
+    assert_eq!(
+        locked.read().unwrap().as_deref(),
+        Some(&b"old\n"[..]),
+        "a read takes the link for no backup"
+    );
     drop(locked);
-    assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "a read removes nothing");
+    assert!(
+        fs::symlink_metadata(backup_of(&path)).is_ok(),
+        "a read removes nothing"
+    );
     in_place(&locks, &path, "new\n").expect("the save writes the file");
     assert_eq!(read(&path), "new\n");
-    assert!(fs::symlink_metadata(backup_of(&path)).is_err(), "the link is gone");
-    assert!(fs::symlink_metadata(d.join("gone")).is_err(), "the target of no link is made");
+    assert!(
+        fs::symlink_metadata(backup_of(&path)).is_err(),
+        "the link is gone"
+    );
+    assert!(
+        fs::symlink_metadata(d.join("gone")).is_err(),
+        "the target of no link is made"
+    );
     // A link through a file names no file either.
     fs::write(d.join("plain"), "a file\n").unwrap();
     unix_fs::symlink(d.join("plain/x"), backup_of(&path)).unwrap();
     in_place(&locks, &path, "new\n").expect("the save over a link through a file");
-    assert!(fs::symlink_metadata(backup_of(&path)).is_err(), "the link through a file is gone");
+    assert!(
+        fs::symlink_metadata(backup_of(&path)).is_err(),
+        "the link through a file is gone"
+    );
     fs::write(d.join("there.txt"), "kept\n").unwrap();
     let waits = |backup: &dyn Fn(&Path)| {
         let _ = fs::remove_file(backup_of(&path));
         backup(&backup_of(&path));
         let saved = in_place(&locks, &path, "newer\n");
-        assert_eq!(saved.map_err(|e| e.kind()), Err(io::ErrorKind::AlreadyExists));
+        assert_eq!(
+            saved.map_err(|e| e.kind()),
+            Err(io::ErrorKind::AlreadyExists)
+        );
         assert_eq!(read(&path), "new\n", "the file keeps its text");
-        assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "the backup stays");
+        assert!(
+            fs::symlink_metadata(backup_of(&path)).is_ok(),
+            "the backup stays"
+        );
     };
     waits(&|b| unix_fs::symlink(d.join("there.txt"), b).unwrap());
     waits(&|b| unix_fs::symlink(b, b).unwrap());
@@ -397,9 +547,15 @@ fn a_save_whose_link_to_no_file_does_not_go_fails_with_its_error() {
         let _read_only = ReadOnly::of(&fixed);
         in_place(&locks, &path, "new\n")
     };
-    assert_eq!(saved.map_err(|e| e.kind()), Err(io::ErrorKind::PermissionDenied));
+    assert_eq!(
+        saved.map_err(|e| e.kind()),
+        Err(io::ErrorKind::PermissionDenied)
+    );
     assert_eq!(read(&path), "old\n", "the file keeps its text");
-    assert!(fs::symlink_metadata(backup_of(&path)).is_ok(), "the link stays");
+    assert!(
+        fs::symlink_metadata(backup_of(&path)).is_ok(),
+        "the link stays"
+    );
 }
 
 // WRITE-26: a look at `name~~` that fails stops the read with the error of the system, not
@@ -413,5 +569,9 @@ fn a_backup_name_that_is_too_long_fails_the_read_with_its_error() {
     fs::write(&file, "text\n").unwrap();
     let locked = lock(&locks, &file).unwrap();
     let read = locked.read().map_err(|e| e.raw_os_error());
-    assert_eq!(read, Err(Some(Errno::NAMETOOLONG.raw_os_error())), "the error of the name");
+    assert_eq!(
+        read,
+        Err(Some(Errno::NAMETOOLONG.raw_os_error())),
+        "the error of the name"
+    );
 }

@@ -29,7 +29,11 @@ pub fn files(result: &Value) -> Vec<PathBuf> {
         Value::Array(list) => list.iter().collect(),
         other => vec![other],
     };
-    let mut out: Vec<PathBuf> = list.into_iter().filter_map(spot).map(|(path, _, _)| path).collect();
+    let mut out: Vec<PathBuf> = list
+        .into_iter()
+        .filter_map(spot)
+        .map(|(path, _, _)| path)
+        .collect();
     out.sort();
     out.dedup();
     out
@@ -50,8 +54,15 @@ fn spot(v: &Value) -> Option<(PathBuf, usize, u32)> {
 fn place(v: &Value, encoding: Encoding, lines: &Lines) -> Option<Place> {
     let (path, line, units) = spot(v)?;
     let text = lines(&path, line);
-    let column = text.as_deref().map_or(units as usize, |text| from_server(text, units, encoding));
-    Some(Place { path, line, column, text: text.unwrap_or_default() })
+    let column = text
+        .as_deref()
+        .map_or(units as usize, |text| from_server(text, units, encoding));
+    Some(Place {
+        path,
+        line,
+        column,
+        text: text.unwrap_or_default(),
+    })
 }
 
 /// The markdown of a hover: a `MarkupContent` of markdown gives its value, one of plain text a
@@ -60,7 +71,11 @@ fn place(v: &Value, encoding: Encoding, lines: &Lines) -> Option<Place> {
 /// the hover has nothing to show (NAV-15).
 pub fn hover_text(result: &Value) -> Option<String> {
     let text = match &result["contents"] {
-        Value::Array(parts) => parts.iter().filter_map(part).collect::<Vec<_>>().join("\n\n"),
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(part)
+            .collect::<Vec<_>>()
+            .join("\n\n"),
         one => part(one)?,
     };
     (!text.trim().is_empty()).then_some(text)

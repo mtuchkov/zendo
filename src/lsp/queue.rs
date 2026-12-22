@@ -5,11 +5,11 @@
 //! with each key while the server does not read.
 
 use std::collections::VecDeque;
+use std::io;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::Notify;
-use std::io;
-use std::io::ErrorKind;
 
 /// What a frame is, for the queue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,10 +54,22 @@ impl Queue {
         if state.closed || state.broken {
             return Err(ErrorKind::BrokenPipe.into());
         }
-        let last = about.and_then(|path| state.items.iter_mut().rev().find(|e| e.about.as_deref() == Some(path)));
+        let last = about.and_then(|path| {
+            state
+                .items
+                .iter_mut()
+                .rev()
+                .find(|e| e.about.as_deref() == Some(path))
+        });
         match last {
-            Some(entry) if what == What::Change && entry.what == What::Change => entry.bytes = bytes,
-            _ => state.items.push_back(Entry { about: about.map(Path::to_path_buf), what, bytes }),
+            Some(entry) if what == What::Change && entry.what == What::Change => {
+                entry.bytes = bytes
+            }
+            _ => state.items.push_back(Entry {
+                about: about.map(Path::to_path_buf),
+                what,
+                bytes,
+            }),
         }
         drop(state);
         self.0.1.notify_one();

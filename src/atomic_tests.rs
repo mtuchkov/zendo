@@ -1,16 +1,18 @@
 use super::{Path, io, write, write_when, write_with};
-use std::io::Write;
-use std::path::PathBuf;
 use crate::runtime::test_folder;
-use std::{env, fs as std_fs};
 #[cfg(unix)]
 use std::fs::Permissions;
+use std::io::Write;
 #[cfg(unix)]
 use std::os::unix::fs as unix_fs;
+use std::path::PathBuf;
+use std::{env, fs as std_fs};
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.
 fn dir(name: &str) -> PathBuf {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-atomic-{name}-{}", test_folder::tag())));
+    let d = test_folder::own(
+        env::temp_dir().join(format!("zendo-atomic-{name}-{}", test_folder::tag())),
+    );
     let _ = std_fs::remove_dir_all(&d);
     std_fs::create_dir_all(&d).unwrap();
     d
@@ -18,7 +20,11 @@ fn dir(name: &str) -> PathBuf {
 
 /// The names of the files in `d`.
 fn names(d: &Path) -> Vec<String> {
-    let mut v: Vec<String> = std_fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let mut v: Vec<String> = std_fs::read_dir(d)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     v.sort();
     v
 }
@@ -35,7 +41,10 @@ fn a_failed_write_keeps_the_file() {
         Err(io::Error::other("the disk is full"))
     });
     assert!(err.is_err(), "the error comes back");
-    assert_eq!(std_fs::read_to_string(&file).unwrap(), "sound = true\nmusic = true\n");
+    assert_eq!(
+        std_fs::read_to_string(&file).unwrap(),
+        "sound = true\nmusic = true\n"
+    );
     assert_eq!(names(&d), ["config.toml"], "no temporary file stays");
     let _ = std_fs::remove_dir_all(&d);
 }
@@ -64,9 +73,22 @@ fn a_link_stays_a_link() {
     std_fs::write(d.join("dotfiles/config.toml"), "old\n").unwrap();
     unix_fs::symlink("dotfiles/config.toml", d.join("config.toml")).unwrap();
     write(&d.join("config.toml"), "new\n").unwrap();
-    assert!(std_fs::symlink_metadata(d.join("config.toml")).unwrap().file_type().is_symlink(), "the link stays");
-    assert_eq!(std_fs::read_to_string(d.join("dotfiles/config.toml")).unwrap(), "new\n");
-    assert_eq!(names(&d.join("dotfiles")), ["config.toml"], "no temporary file beside the target");
+    assert!(
+        std_fs::symlink_metadata(d.join("config.toml"))
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "the link stays"
+    );
+    assert_eq!(
+        std_fs::read_to_string(d.join("dotfiles/config.toml")).unwrap(),
+        "new\n"
+    );
+    assert_eq!(
+        names(&d.join("dotfiles")),
+        ["config.toml"],
+        "no temporary file beside the target"
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 
@@ -80,7 +102,10 @@ fn the_file_keeps_its_permissions() {
     std_fs::write(&file, "token = 1\n").unwrap();
     std_fs::set_permissions(&file, Permissions::from_mode(0o600)).unwrap();
     write(&file, "token = 2\n").unwrap();
-    assert_eq!(std_fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(
+        std_fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     let _ = std_fs::remove_dir_all(&d);
 }
 

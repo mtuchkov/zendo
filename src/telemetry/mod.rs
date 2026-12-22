@@ -6,12 +6,12 @@
 mod log;
 
 use crate::core::shared::telemetry::{Event, Trigger};
+use crate::setup::config;
 use chrono::{SecondsFormat, Utc};
+use std::env::consts::OS;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use crate::setup::config;
 use std::{fs, io, process, thread};
-use std::env::consts::OS;
 
 /// The time between two writes of the log (TELEM-8).
 pub const EVERY: Duration = Duration::from_secs(15);
@@ -73,7 +73,15 @@ pub struct Telemetry {
 impl Default for Telemetry {
     /// Off: an app records only when its start turns the log on.
     fn default() -> Self {
-        Telemetry { dir: None, pid: 0, waiting: Vec::new(), measured: Vec::new(), sent: Instant::now(), every: EVERY, writer: None }
+        Telemetry {
+            dir: None,
+            pid: 0,
+            waiting: Vec::new(),
+            measured: Vec::new(),
+            sent: Instant::now(),
+            every: EVERY,
+            writer: None,
+        }
     }
 }
 
@@ -89,11 +97,20 @@ impl Telemetry {
     }
 
     /// As `start`, with the function that appends text to a file.
-    pub fn writing(data: &Path, pid: u32, append: impl FnMut(&Path, &str) -> io::Result<()> + Send + 'static) -> Telemetry {
+    pub fn writing(
+        data: &Path,
+        pid: u32,
+        append: impl FnMut(&Path, &str) -> io::Result<()> + Send + 'static,
+    ) -> Telemetry {
         remove_old(data);
         let dir = data.join("telemetry");
         let writer = log::Writer::spawn(log::Roll::new(dir.clone(), pid, Box::new(append)));
-        Telemetry { dir: Some(dir), pid, writer: Some(writer), ..Telemetry::default() }
+        Telemetry {
+            dir: Some(dir),
+            pid,
+            writer: Some(writer),
+            ..Telemetry::default()
+        }
     }
 
     /// The log of this process in the data folder of zendo; off with `stats = false` (TELEM-12).
@@ -154,7 +171,8 @@ impl Telemetry {
         if !self.waiting.is_empty() || !self.measured.is_empty() || w.lost() {
             return Some(self.sent + self.every);
         }
-        w.unsettled().then(|| next_after(self.sent, self.every, now))
+        w.unsettled()
+            .then(|| next_after(self.sent, self.every, now))
     }
 
     /// Give the events to the writer when the last write is 15 seconds old, also to write again
@@ -162,7 +180,9 @@ impl Telemetry {
     pub fn tick(&mut self, now: Instant) {
         let Some(w) = &mut self.writer else { return };
         w.settle(Instant::now());
-        if (!self.waiting.is_empty() || !self.measured.is_empty() || w.lost()) && now.saturating_duration_since(self.sent) >= self.every {
+        if (!self.waiting.is_empty() || !self.measured.is_empty() || w.lost())
+            && now.saturating_duration_since(self.sent) >= self.every
+        {
             self.send(now);
         }
     }
@@ -208,9 +228,24 @@ fn remove_old(data: &Path) {
 #[doc(hidden)]
 pub fn read(data: &Path) -> Vec<serde_json::Value> {
     let dir = data.join("telemetry");
-    let mut files: Vec<PathBuf> = fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "jsonl")).collect()).unwrap_or_default();
+    let mut files: Vec<PathBuf> = fs::read_dir(&dir)
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
+                .collect()
+        })
+        .unwrap_or_default();
     files.sort();
-    files.iter().filter_map(|f| fs::read_to_string(f).ok()).flat_map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect::<Vec<_>>()).collect()
+    files
+        .iter()
+        .filter_map(|f| fs::read_to_string(f).ok())
+        .flat_map(|t| {
+            t.lines()
+                .filter_map(|l| serde_json::from_str(l).ok())
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// For a test: the events of the log in `data` (`read`) as soon as `done` holds for them, read
@@ -218,7 +253,11 @@ pub fn read(data: &Path) -> Vec<serde_json::Value> {
 /// the exit waits for it only up to its limit (TELEM-9), so a test waits for the write, not for a
 /// machine fast enough to end it within the limit.
 #[doc(hidden)]
-pub fn read_when(data: &Path, most: Duration, done: impl Fn(&[serde_json::Value]) -> bool) -> Vec<serde_json::Value> {
+pub fn read_when(
+    data: &Path,
+    most: Duration,
+    done: impl Fn(&[serde_json::Value]) -> bool,
+) -> Vec<serde_json::Value> {
     let until = Instant::now() + most;
     let mut events = read(data);
     while !done(&events) && Instant::now() < until {

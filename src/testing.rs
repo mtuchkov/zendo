@@ -16,14 +16,22 @@ pub(crate) fn now() -> At {
 
 /// The time of `instant`, for a message of a test.
 pub(crate) fn at(instant: Instant) -> At {
-    At { instant, local: chrono::Local::now() }
+    At {
+        instant,
+        local: chrono::Local::now(),
+    }
 }
 
 /// A time for a test that needs a date: its calendar time is noon of `day` in the local zone, and
 /// its instant is the instant of now.
 pub(crate) fn noon(day: chrono::NaiveDate) -> At {
-    let noon = day.and_hms_opt(12, 0, 0).and_then(|t| t.and_local_timezone(chrono::Local).single());
-    At { local: noon.expect("noon of a day is a local time"), ..now() }
+    let noon = day
+        .and_hms_opt(12, 0, 0)
+        .and_then(|t| t.and_local_timezone(chrono::Local).single());
+    At {
+        local: noon.expect("noon of a day is a local time"),
+        ..now()
+    }
 }
 
 /// A new identity of an app of a test, for `app::new::init`: no two apps of the process get the
@@ -36,7 +44,9 @@ pub(crate) fn identity() -> u64 {
 /// WHERE a test checks a bound on the time of a run, it runs the timed work at most three times
 /// (AGENTS.md, Tests): `run` runs one after the other, and the first run within its bounds counts.
 /// Each run checks what does not hang on time itself, and returns what it found over a bound.
-pub(crate) async fn within_three_runs<F: Future<Output = Result<(), String>>>(mut run: impl FnMut() -> F) {
+pub(crate) async fn within_three_runs<F: Future<Output = Result<(), String>>>(
+    mut run: impl FnMut() -> F,
+) {
     let mut over = Vec::new();
     for _ in 0..3 {
         match run().await {
@@ -55,7 +65,9 @@ pub(crate) fn within_three_runs_now(mut run: impl FnMut() -> Result<(), String>)
 
 /// The error of a run over the bound `bound`, named `what`: none within it.
 pub(crate) fn over(what: &str, took: Duration, bound: Duration) -> Result<(), String> {
-    (took < bound).then_some(()).ok_or_else(|| format!("{what}: {took:?}, the bound {bound:?}"))
+    (took < bound)
+        .then_some(())
+        .ok_or_else(|| format!("{what}: {took:?}, the bound {bound:?}"))
 }
 
 #[cfg(test)]

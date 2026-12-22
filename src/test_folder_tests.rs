@@ -2,9 +2,9 @@
 //! earlier run at its start.
 use super::{PathBuf, TAKEN, lock_of, locks, own, real_parent, tag, temp, waits_for};
 use crate::testing::waits;
-use std::{env, fs as std_fs};
 use std::os::unix::fs as unix_fs;
 use std::thread::Builder;
+use std::{env, fs as std_fs};
 
 // The name of a folder is the same in each run, so the start of a test finds what an earlier
 // run left; the end of the test, here the end of its thread, removes the folder, also after a
@@ -12,26 +12,41 @@ use std::thread::Builder;
 #[test]
 fn a_test_removes_what_an_earlier_run_left_and_its_folder_at_its_end() {
     let run = |fails: bool| {
-        Builder::new().name("a test of the folders".into()).spawn(move || {
-            let dir = temp("zendo-test-folder");
-            let left = dir.join("left").exists();
-            std_fs::create_dir_all(&dir).unwrap();
-            std_fs::write(dir.join("left"), "").unwrap();
-            assert_eq!(temp("zendo-test-folder"), dir, "the same folder for the same test");
-            assert!(dir.join("left").exists(), "a second call in the test removes nothing");
-            assert!(!fails, "the test fails");
-            (dir, left)
-        })
+        Builder::new()
+            .name("a test of the folders".into())
+            .spawn(move || {
+                let dir = temp("zendo-test-folder");
+                let left = dir.join("left").exists();
+                std_fs::create_dir_all(&dir).unwrap();
+                std_fs::write(dir.join("left"), "").unwrap();
+                assert_eq!(
+                    temp("zendo-test-folder"),
+                    dir,
+                    "the same folder for the same test"
+                );
+                assert!(
+                    dir.join("left").exists(),
+                    "a second call in the test removes nothing"
+                );
+                assert!(!fails, "the test fails");
+                (dir, left)
+            })
     };
     let (dir, left) = run(false).unwrap().join().unwrap();
-    assert!(!left && !dir.exists(), "the end of the test removes its folder");
+    assert!(
+        !left && !dir.exists(),
+        "the end of the test removes its folder"
+    );
     // An interrupted run leaves its folder: no end of the test ran.
     std_fs::create_dir_all(&dir).unwrap();
     std_fs::write(dir.join("left"), "").unwrap();
     TAKEN.lock().unwrap().as_mut().unwrap().remove(&dir);
     let (again, left) = run(false).unwrap().join().unwrap();
     assert_eq!(again, dir, "the next run has the same folder");
-    assert!(!left, "the start of the test removes what the earlier run left");
+    assert!(
+        !left,
+        "the start of the test removes what the earlier run left"
+    );
     TAKEN.lock().unwrap().as_mut().unwrap().remove(&dir);
     assert!(run(true).unwrap().join().is_err(), "the test failed");
     assert!(!dir.exists(), "a test that fails removes its folder too");
@@ -40,7 +55,14 @@ fn a_test_removes_what_an_earlier_run_left_and_its_folder_at_its_end() {
 // Two tests, and the same test in two checkouts or two test programs, have folders of their own.
 #[test]
 fn each_test_has_a_number_of_its_own() {
-    let of = |name: &str| Builder::new().name(name.into()).spawn(tag).unwrap().join().unwrap();
+    let of = |name: &str| {
+        Builder::new()
+            .name(name.into())
+            .spawn(tag)
+            .unwrap()
+            .join()
+            .unwrap()
+    };
     assert_eq!(of("one"), of("one"));
     assert_ne!(of("one"), of("two"));
 }
@@ -70,12 +92,25 @@ fn a_second_run_of_a_test_waits_for_the_first() {
     });
     // The lock of the folder holds the second run back: it waits for that lock, so it has sent
     // nothing.
-    waits::wait_until("the second run waits for the lock of the folder", || waits_for(&lock_of(&dir)));
-    assert_eq!(got.1.try_recv(), Err(TryRecvError::Empty), "the second run waits");
-    assert!(dir.join("in use").exists(), "the files of the first run stay while it runs");
+    waits::wait_until("the second run waits for the lock of the folder", || {
+        waits_for(&lock_of(&dir))
+    });
+    assert_eq!(
+        got.1.try_recv(),
+        Err(TryRecvError::Empty),
+        "the second run waits"
+    );
+    assert!(
+        dir.join("in use").exists(),
+        "the files of the first run stay while it runs"
+    );
     end.0.send(()).unwrap();
     first.unwrap().join().unwrap();
-    assert_eq!(got.1.recv_timeout(waits::WITHIN), Ok(false), "the second run goes on after the first, in a clean folder");
+    assert_eq!(
+        got.1.recv_timeout(waits::WITHIN),
+        Ok(false),
+        "the second run goes on after the first, in a clean folder"
+    );
     second.unwrap().join().unwrap();
 }
 
@@ -99,9 +134,16 @@ fn the_locks_of_a_checkout_are_in_one_folder() {
     let mut beside = dir.into_os_string();
     beside.push(".lock");
     assert!(!PathBuf::from(beside).exists(), "no lock beside the folder");
-    assert!(lock.exists() && lock.parent() == Some(locks().as_path()), "the lock in the folder of the locks: {lock:?}");
+    assert!(
+        lock.exists() && lock.parent() == Some(locks().as_path()),
+        "the lock in the folder of the locks: {lock:?}"
+    );
     assert_eq!(locks().parent(), Some(env::temp_dir().as_path()));
-    assert!(locks().file_name().is_some_and(|n| n.to_string_lossy().starts_with("zendo-test-locks-")));
+    assert!(
+        locks()
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("zendo-test-locks-"))
+    );
 }
 
 // AGENTS.md, Tests (D27-6): a folder whose parent is not there yet, as at the first run, also
@@ -115,12 +157,19 @@ fn a_folder_under_a_new_parent_comes_by_its_real_path() {
             let (real, link) = (base.join("real"), base.join("link"));
             std_fs::create_dir_all(&real).unwrap();
             unix_fs::symlink(&real, &link).unwrap();
-            assert_eq!(own(link.join("new/folder")), real.join("new/folder"), "the path in the real parent");
+            assert_eq!(
+                own(link.join("new/folder")),
+                real.join("new/folder"),
+                "the path in the real parent"
+            );
             assert!(real.join("new").is_dir(), "the parent is made");
             (real, link)
         })
         .unwrap()
         .join()
         .unwrap();
-    assert!(!real.exists() && std_fs::symlink_metadata(&link).is_err(), "the end of the test removes its folders");
+    assert!(
+        !real.exists() && std_fs::symlink_metadata(&link).is_err(),
+        "the end of the test removes its folders"
+    );
 }

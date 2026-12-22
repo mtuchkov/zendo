@@ -1,8 +1,7 @@
 //! Full-text search across notes. `#tag` filters by tag.
 
-use crate::text::find_member::NEW_LINE;
 use crate::core::shared::note::Note;
-
+use crate::text::find_member::NEW_LINE;
 
 #[derive(Clone, Debug)]
 pub struct Snippet {
@@ -33,12 +32,29 @@ pub fn search(notes: &[Note], query: &str) -> Vec<Group> {
             .map(|(i, n)| Group {
                 note: i,
                 count: 1,
-                snippets: vec![Snippet { line: 0, text: n.tags().iter().map(|t| format!("#{t}")).collect::<Vec<_>>().join(" "), hits: vec![] }],
+                snippets: vec![Snippet {
+                    line: 0,
+                    text: n
+                        .tags()
+                        .iter()
+                        .map(|t| format!("#{t}"))
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                    hits: vec![],
+                }],
             })
             .collect();
     }
-    let mut groups = if q.contains(NEW_LINE) { super::search_lines::search(notes, q) } else { by_line(notes, &q.to_lowercase()) };
-    groups.sort_by(|a, b| b.count.cmp(&a.count).then(notes[b.note].modified.cmp(&notes[a.note].modified)));
+    let mut groups = if q.contains(NEW_LINE) {
+        super::search_lines::search(notes, q)
+    } else {
+        by_line(notes, &q.to_lowercase())
+    };
+    groups.sort_by(|a, b| {
+        b.count
+            .cmp(&a.count)
+            .then(notes[b.note].modified.cmp(&notes[a.note].modified))
+    });
     groups
 }
 
@@ -56,13 +72,24 @@ fn by_line(notes: &[Note], needle: &str) -> Vec<Group> {
             count += hits.len();
             let is_title = ln == 0 && line.starts_with("# ");
             if snippets.len() < 2 && !is_title {
-                let text = line.trim().trim_start_matches(['#', '-', '*', ' ']).to_string();
+                let text = line
+                    .trim()
+                    .trim_start_matches(['#', '-', '*', ' '])
+                    .to_string();
                 let hits = find_all(&text, needle);
-                snippets.push(Snippet { line: ln, text, hits });
+                snippets.push(Snippet {
+                    line: ln,
+                    text,
+                    hits,
+                });
             }
         }
         if count > 0 {
-            groups.push(Group { note: i, count, snippets });
+            groups.push(Group {
+                note: i,
+                count,
+                snippets,
+            });
         }
     }
     groups
@@ -94,7 +121,12 @@ pub(super) fn find_all(hay: &str, needle_lower: &str) -> Vec<(usize, usize)> {
         let s = from + pos;
         let e = s + needle_lower.len();
         let os = orig(s, true);
-        let oe = map.iter().rev().find(|(l, _, _)| *l < e).map(|(_, _, e)| *e).unwrap_or(hay.len());
+        let oe = map
+            .iter()
+            .rev()
+            .find(|(l, _, _)| *l < e)
+            .map(|(_, _, e)| *e)
+            .unwrap_or(hay.len());
         out.push((os, oe));
         from = e;
     }

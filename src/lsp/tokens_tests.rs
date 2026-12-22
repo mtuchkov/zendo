@@ -19,17 +19,31 @@ fn line(k: usize) -> Option<String> {
 }
 
 fn token(line: usize, start: usize, length: usize, kind: &str, modifiers: &[&str]) -> Token {
-    Token { line, start, length, kind: kind.into(), modifiers: modifiers.iter().map(|m| m.to_string()).collect() }
+    Token {
+        line,
+        start,
+        length,
+        kind: kind.into(),
+        modifiers: modifiers.iter().map(|m| m.to_string()).collect(),
+    }
 }
 
 /// The tokens of `TEXT` in UTF-8 bytes: two doc comments, a plain comment, a keyword, a struct
 /// that is declared.
-const DATA: [u32; 25] = [0, 0, 10, 1, 2, 1, 0, 8, 1, 2, 1, 0, 8, 1, 0, 1, 0, 3, 0, 0, 0, 11, 5, 2, 1];
+const DATA: [u32; 25] = [
+    0, 0, 10, 1, 2, 1, 0, 8, 1, 2, 1, 0, 8, 1, 0, 1, 0, 3, 0, 0, 0, 11, 5, 2, 1,
+];
 
 #[test]
 fn the_legend_comes_from_the_capabilities() {
     let l = legend();
-    assert_eq!((l.types.len(), l.modifiers), (3, vec!["declaration".to_string(), "documentation".to_string()]));
+    assert_eq!(
+        (l.types.len(), l.modifiers),
+        (
+            3,
+            vec!["declaration".to_string(), "documentation".to_string()]
+        )
+    );
     assert_eq!(Legend::of(&json!({})), Legend::default());
 }
 
@@ -48,9 +62,22 @@ fn tokens_decode_with_the_legend_in_chars() {
 
 #[test]
 fn a_token_with_a_type_out_of_the_legend_is_skipped() {
-    let tokens = decode(&[0, 0, 2, 9, 0, 0, 4, 2, 0, 0], &legend(), Encoding::Utf16, &line);
-    assert_eq!(tokens, [token(0, 4, 2, "keyword", &[])], "the start of the next token counts from the skipped one");
-    assert_eq!(decode(&[0, 0, 2], &legend(), Encoding::Utf16, &line), [], "an incomplete token is no token");
+    let tokens = decode(
+        &[0, 0, 2, 9, 0, 0, 4, 2, 0, 0],
+        &legend(),
+        Encoding::Utf16,
+        &line,
+    );
+    assert_eq!(
+        tokens,
+        [token(0, 4, 2, "keyword", &[])],
+        "the start of the next token counts from the skipped one"
+    );
+    assert_eq!(
+        decode(&[0, 0, 2], &legend(), Encoding::Utf16, &line),
+        [],
+        "an incomplete token is no token"
+    );
 }
 
 // FILES-119, FILES-120: the lines of the comments of documentation are runs of lines whose token
@@ -59,8 +86,21 @@ fn a_token_with_a_type_out_of_the_legend_is_skipped() {
 #[test]
 fn the_documentation_comments_are_ranges_of_lines() {
     let tokens = decode(&DATA, &legend(), Encoding::Utf8, &line);
-    assert_eq!(comment_lines(&tokens, &line), iter::once(0..2).collect::<Vec<_>>());
-    let text = ["/// a", "    /// b", "fn f() {}", "// c", "x(); /// d", "/** e */ fn g() {}", "/// let y = 1;", " * f", " */"];
+    assert_eq!(
+        comment_lines(&tokens, &line),
+        iter::once(0..2).collect::<Vec<_>>()
+    );
+    let text = [
+        "/// a",
+        "    /// b",
+        "fn f() {}",
+        "// c",
+        "x(); /// d",
+        "/** e */ fn g() {}",
+        "/// let y = 1;",
+        " * f",
+        " */",
+    ];
     let at = |k: usize| text.get(k).map(|s| s.to_string());
     let doc = ["documentation"];
     let tokens = [
@@ -82,8 +122,20 @@ fn the_documentation_comments_are_ranges_of_lines() {
 
 #[test]
 fn numbers_out_of_range_give_no_panic() {
-    let tokens = decode(&[0, u32::MAX, u32::MAX, 0, 0, 0, 5, 1, 0, 0], &legend(), Encoding::Utf8, &line);
-    assert_eq!(tokens, [token(0, 9, 0, "keyword", &[]), token(0, 9, 0, "keyword", &[])], "a start beyond the line is its end");
+    let tokens = decode(
+        &[0, u32::MAX, u32::MAX, 0, 0, 0, 5, 1, 0, 0],
+        &legend(),
+        Encoding::Utf8,
+        &line,
+    );
+    assert_eq!(
+        tokens,
+        [
+            token(0, 9, 0, "keyword", &[]),
+            token(0, 9, 0, "keyword", &[])
+        ],
+        "a start beyond the line is its end"
+    );
 }
 
 #[test]

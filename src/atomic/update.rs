@@ -12,7 +12,11 @@ use std::{cell, thread};
 /// is in place, with the backup, as `Locked::write` does (WRITE-8). A backup that waits stops the
 /// change before the edit (WRITE-26). The outer error is the error of the file; the inner one is
 /// the error of `edit`, and then the file does not change.
-pub fn update<E>(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, E>) -> io::Result<Result<(), E>> {
+pub fn update<E>(
+    locks: &Path,
+    path: &Path,
+    edit: impl FnOnce(Option<&[u8]>) -> Result<Option<Vec<u8>>, E>,
+) -> io::Result<Result<(), E>> {
     let locked = super::lock(locks, path)?;
     let old = locked.read()?;
     match edit(old.as_deref()) {
@@ -29,7 +33,13 @@ pub fn update<E>(locks: &Path, path: &Path, edit: impl FnOnce(Option<&[u8]>) -> 
 /// a time, so the meeting does not hang on the speed of the machine. A `writer` that ends with no
 /// pause lets the write go on too. Returns what `writer` returned.
 #[cfg(test)]
-pub(crate) fn meet_halfway<T: Send>(locks: &Path, path: &Path, partial: Option<&[u8]>, theirs: &[u8], writer: impl FnOnce() -> T + Send) -> T {
+pub(crate) fn meet_halfway<T: Send>(
+    locks: &Path,
+    path: &Path,
+    partial: Option<&[u8]>,
+    theirs: &[u8],
+    writer: impl FnOnce() -> T + Send,
+) -> T {
     use super::Step;
     use std::sync::mpsc::channel;
     let (go, started) = channel();
@@ -66,7 +76,9 @@ pub(crate) fn meet_halfway<T: Send>(locks: &Path, path: &Path, partial: Option<&
             }
             step => super::disk(step),
         };
-        locked.write_with(old.as_deref(), theirs, &disk).expect("the write of the second zendo");
+        locked
+            .write_with(old.as_deref(), theirs, &disk)
+            .expect("the write of the second zendo");
         drop(locked);
         drop(free);
         run.join().expect("the writer")

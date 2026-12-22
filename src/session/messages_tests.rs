@@ -1,19 +1,28 @@
 use super::{Inbox, Stamp};
 use crate::core::shared::session::Message;
-use std::io::Write;
 use crate::runtime::test_folder;
-use std::{env, fs};
 use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::{env, fs};
 
 fn inbox(name: &str) -> (PathBuf, Inbox) {
-    let path = test_folder::own(env::temp_dir().join(format!("zendo-inbox-{name}-{}.messages", test_folder::tag())));
+    let path = test_folder::own(env::temp_dir().join(format!(
+        "zendo-inbox-{name}-{}.messages",
+        test_folder::tag()
+    )));
     let _ = fs::remove_file(&path);
     (path.clone(), Inbox::new(path))
 }
 
 fn append(path: &Path, text: &str) {
-    OpenOptions::new().create(true).append(true).open(path).unwrap().write_all(text.as_bytes()).unwrap();
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .unwrap()
+        .write_all(text.as_bytes())
+        .unwrap();
 }
 
 // CLIMSG-1: a prompt and an answer, each once, in their order.
@@ -21,8 +30,17 @@ fn append(path: &Path, text: &str) {
 fn takes_the_new_prompts_and_answers_once() {
     let (path, mut inbox) = inbox("once");
     assert!(inbox.take().is_empty(), "no file yet");
-    append(&path, "{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"hi\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"hello\"}\n");
-    assert_eq!(inbox.take(), vec![Message::Prompt("hi".into()), Message::Answer("hello".into())]);
+    append(
+        &path,
+        "{\"hook_event_name\":\"UserPromptSubmit\",\"prompt\":\"hi\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"hello\"}\n",
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Prompt("hi".into()),
+            Message::Answer("hello".into())
+        ]
+    );
     assert!(inbox.take().is_empty(), "each message once");
     let _ = fs::remove_file(&path);
 }
@@ -42,7 +60,10 @@ fn a_line_without_its_end_waits() {
 #[test]
 fn a_stop_without_an_answer_gives_nothing() {
     let (path, mut inbox) = inbox("none");
-    append(&path, "{\"hook_event_name\":\"Stop\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"\"}\n{\"hook_event_name\":\"PreToolUse\"}\nnot json\n");
+    append(
+        &path,
+        "{\"hook_event_name\":\"Stop\"}\n{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"\"}\n{\"hook_event_name\":\"PreToolUse\"}\nnot json\n",
+    );
     assert!(inbox.take().is_empty());
     let _ = fs::remove_file(&path);
 }
@@ -51,24 +72,46 @@ fn a_stop_without_an_answer_gives_nothing() {
 #[test]
 fn a_session_start_gives_the_session_id() {
     let (path, mut inbox) = inbox("start");
-    append(&path, "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s2\",\"source\":\"clear\"}\n{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s3\",\"source\":\"resume\"}\n{\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n");
-    assert_eq!(inbox.take(), vec![Message::Session { id: "s2".into(), clear: true }, Message::Session { id: "s3".into(), clear: false }]);
+    append(
+        &path,
+        "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s2\",\"source\":\"clear\"}\n{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s3\",\"source\":\"resume\"}\n{\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}\n",
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Session {
+                id: "s2".into(),
+                clear: true
+            },
+            Message::Session {
+                id: "s3".into(),
+                clear: false
+            }
+        ]
+    );
     let _ = fs::remove_file(&path);
 }
 
 /// A transcript file of Claude Code beside the inbox `name`, with `history` in it.
 fn transcript(name: &str, history: &str) -> PathBuf {
-    let path = test_folder::own(env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", test_folder::tag())));
+    let path = test_folder::own(
+        env::temp_dir().join(format!("zendo-inbox-{name}-{}.jsonl", test_folder::tag())),
+    );
     fs::write(&path, history).unwrap();
     path
 }
 
 fn hook(event: &str, transcript: &Path, rest: &str) -> String {
-    format!("{{\"hook_event_name\":\"{event}\",\"transcript_path\":\"{}\"{rest}}}\n", transcript.display())
+    format!(
+        "{{\"hook_event_name\":\"{event}\",\"transcript_path\":\"{}\"{rest}}}\n",
+        transcript.display()
+    )
 }
 
 fn said(text: &str) -> String {
-    format!("{{\"type\":\"assistant\",\"isSidechain\":false,\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}\n")
+    format!(
+        "{{\"type\":\"assistant\",\"isSidechain\":false,\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"text\",\"text\":\"{text}\"}}]}}}}\n"
+    )
 }
 
 const BASH: &str = "{\"type\":\"assistant\",\"isSidechain\":false,\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"Bash\",\"input\":{\"command\":\"ls -la\",\"description\":\"List the files\"}}]}}\n";
@@ -80,18 +123,55 @@ const BASH: &str = "{\"type\":\"assistant\",\"isSidechain\":false,\"message\":{\
 fn the_text_and_the_tool_calls_of_a_turn_come_from_the_transcript() {
     let (path, mut inbox) = inbox("transcript");
     let t = transcript("transcript", &said("old history"));
-    append(&path, &hook("SessionStart", &t, ",\"session_id\":\"s1\",\"source\":\"resume\""));
-    assert_eq!(inbox.take(), vec![Message::Session { id: "s1".into(), clear: false }], "no history");
+    append(
+        &path,
+        &hook(
+            "SessionStart",
+            &t,
+            ",\"session_id\":\"s1\",\"source\":\"resume\"",
+        ),
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![Message::Session {
+            id: "s1".into(),
+            clear: false
+        }],
+        "no history"
+    );
     append(&path, &hook("UserPromptSubmit", &t, ",\"prompt\":\"go\""));
     append(&t, &said("I look first."));
     append(&t, BASH);
-    append(&t, "{\"type\":\"assistant\",\"isSidechain\":false,\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"hm\"}]}}\n");
-    append(&t, "{\"type\":\"user\",\"isSidechain\":false,\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"a b\"}]}}\n");
-    append(&t, &said("from a subagent").replace("\"isSidechain\":false", "\"isSidechain\":true"));
-    let tool = Message::Tool { id: "t1".into(), title: "Bash: List the files".into(), kind: "execute".into() };
-    assert_eq!(inbox.take(), vec![Message::Prompt("go".into()), Message::Text("I look first.".into()), tool]);
+    append(
+        &t,
+        "{\"type\":\"assistant\",\"isSidechain\":false,\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"hm\"}]}}\n",
+    );
+    append(
+        &t,
+        "{\"type\":\"user\",\"isSidechain\":false,\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"a b\"}]}}\n",
+    );
+    append(
+        &t,
+        &said("from a subagent").replace("\"isSidechain\":false", "\"isSidechain\":true"),
+    );
+    let tool = Message::Tool {
+        id: "t1".into(),
+        title: "Bash: List the files".into(),
+        kind: "execute".into(),
+    };
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Prompt("go".into()),
+            Message::Text("I look first.".into()),
+            tool
+        ]
+    );
     append(&t, "{\"type\":\"assistant\",");
-    assert!(inbox.take().is_empty(), "a line of the transcript without its end waits");
+    assert!(
+        inbox.take().is_empty(),
+        "a line of the transcript without its end waits"
+    );
     let _ = (fs::remove_file(&path), fs::remove_file(&t));
 }
 
@@ -101,17 +181,46 @@ fn the_text_and_the_tool_calls_of_a_turn_come_from_the_transcript() {
 fn the_final_answer_shows_once() {
     let (path, mut inbox) = inbox("final");
     let t = transcript("final", "");
-    append(&path, &hook("SessionStart", &t, ",\"session_id\":\"s1\",\"source\":\"resume\""));
+    append(
+        &path,
+        &hook(
+            "SessionStart",
+            &t,
+            ",\"session_id\":\"s1\",\"source\":\"resume\"",
+        ),
+    );
     inbox.take();
     append(&path, &hook("UserPromptSubmit", &t, ",\"prompt\":\"one\""));
     append(&t, &said("Done one."));
-    append(&path, &hook("Stop", &t, ",\"last_assistant_message\":\"Done one.\""));
-    assert_eq!(inbox.take(), vec![Message::Prompt("one".into()), Message::Text("Done one.".into())]);
+    append(
+        &path,
+        &hook("Stop", &t, ",\"last_assistant_message\":\"Done one.\""),
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Prompt("one".into()),
+            Message::Text("Done one.".into())
+        ]
+    );
     append(&path, &hook("UserPromptSubmit", &t, ",\"prompt\":\"two\""));
-    append(&path, &hook("Stop", &t, ",\"last_assistant_message\":\"Done two.\""));
-    assert_eq!(inbox.take(), vec![Message::Prompt("two".into()), Message::Answer("Done two.".into())]);
+    append(
+        &path,
+        &hook("Stop", &t, ",\"last_assistant_message\":\"Done two.\""),
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Prompt("two".into()),
+            Message::Answer("Done two.".into())
+        ]
+    );
     append(&t, &said("Done two."));
-    assert!(inbox.take().is_empty(), "the transcript has the answer later: {:?}", inbox);
+    assert!(
+        inbox.take().is_empty(),
+        "the transcript has the answer later: {:?}",
+        inbox
+    );
     let _ = (fs::remove_file(&path), fs::remove_file(&t));
 }
 
@@ -121,15 +230,42 @@ fn the_final_answer_shows_once() {
 fn a_clear_moves_to_the_new_transcript() {
     let (path, mut inbox) = inbox("clear");
     let (old, new) = (transcript("clear-old", ""), transcript("clear-new", ""));
-    append(&path, &hook("SessionStart", &old, ",\"session_id\":\"s1\",\"source\":\"resume\""));
+    append(
+        &path,
+        &hook(
+            "SessionStart",
+            &old,
+            ",\"session_id\":\"s1\",\"source\":\"resume\"",
+        ),
+    );
     inbox.take();
     append(&new, &said("In the new conversation."));
-    append(&path, &hook("SessionStart", &new, ",\"session_id\":\"s2\",\"source\":\"clear\""));
-    assert_eq!(inbox.take(), vec![Message::Session { id: "s2".into(), clear: true }, Message::Text("In the new conversation.".into())]);
+    append(
+        &path,
+        &hook(
+            "SessionStart",
+            &new,
+            ",\"session_id\":\"s2\",\"source\":\"clear\"",
+        ),
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Session {
+                id: "s2".into(),
+                clear: true
+            },
+            Message::Text("In the new conversation.".into())
+        ]
+    );
     append(&old, &said("late, in the old one"));
     append(&new, &said("More."));
     assert_eq!(inbox.take(), vec![Message::Text("More.".into())]);
-    let _ = (fs::remove_file(&path), fs::remove_file(&old), fs::remove_file(&new));
+    let _ = (
+        fs::remove_file(&path),
+        fs::remove_file(&old),
+        fs::remove_file(&new),
+    );
 }
 
 // CLIMSG-11: a line of the transcript in a format that zendo does not know gives nothing, and the
@@ -138,12 +274,31 @@ fn a_clear_moves_to_the_new_transcript() {
 fn an_unknown_transcript_line_gives_nothing() {
     let (path, mut inbox) = inbox("unknown");
     let t = transcript("unknown", "");
-    append(&path, &hook("SessionStart", &t, ",\"session_id\":\"s1\",\"source\":\"resume\""));
+    append(
+        &path,
+        &hook(
+            "SessionStart",
+            &t,
+            ",\"session_id\":\"s1\",\"source\":\"resume\"",
+        ),
+    );
     inbox.take();
-    append(&t, "not json at all\n{\"type\":\"assistant\",\"message\":\"a string\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"new_kind\"}]}}\n");
+    append(
+        &t,
+        "not json at all\n{\"type\":\"assistant\",\"message\":\"a string\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"new_kind\"}]}}\n",
+    );
     append(&path, &hook("UserPromptSubmit", &t, ",\"prompt\":\"go\""));
-    append(&path, &hook("Stop", &t, ",\"last_assistant_message\":\"Done.\""));
-    assert_eq!(inbox.take(), vec![Message::Prompt("go".into()), Message::Answer("Done.".into())]);
+    append(
+        &path,
+        &hook("Stop", &t, ",\"last_assistant_message\":\"Done.\""),
+    );
+    assert_eq!(
+        inbox.take(),
+        vec![
+            Message::Prompt("go".into()),
+            Message::Answer("Done.".into())
+        ]
+    );
     let _ = (fs::remove_file(&path), fs::remove_file(&t));
 }
 
@@ -167,14 +322,42 @@ fn a_file_that_stayed_is_not_read_again() {
 // tells with `clear` and with `startup`; a resume is none. zendo reads no transcript of Codex.
 #[test]
 fn codex_tells_a_new_conversation_with_clear_and_startup() {
-    let path = test_folder::own(env::temp_dir().join(format!("zendo-inbox-codex-{}.messages", test_folder::tag())));
+    let path = test_folder::own(
+        env::temp_dir().join(format!("zendo-inbox-codex-{}.messages", test_folder::tag())),
+    );
     let _ = fs::remove_file(&path);
     let transcript = path.with_extension("jsonl");
     fs::write(&transcript, "{\"type\":\"session_meta\"}\n").unwrap();
     let mut inbox = Inbox::codex(path.clone());
-    let line = |id: &str, source: &str| format!("{{\"hook_event_name\":\"SessionStart\",\"session_id\":\"{id}\",\"source\":\"{source}\",\"transcript_path\":\"{}\"}}\n", transcript.display());
-    append(&path, &[line("t1", "resume"), line("t2", "startup"), line("t3", "clear")].concat());
-    let expected = vec![Message::Session { id: "t1".into(), clear: false }, Message::Session { id: "t2".into(), clear: true }, Message::Session { id: "t3".into(), clear: true }];
+    let line = |id: &str, source: &str| {
+        format!(
+            "{{\"hook_event_name\":\"SessionStart\",\"session_id\":\"{id}\",\"source\":\"{source}\",\"transcript_path\":\"{}\"}}\n",
+            transcript.display()
+        )
+    };
+    append(
+        &path,
+        &[
+            line("t1", "resume"),
+            line("t2", "startup"),
+            line("t3", "clear"),
+        ]
+        .concat(),
+    );
+    let expected = vec![
+        Message::Session {
+            id: "t1".into(),
+            clear: false,
+        },
+        Message::Session {
+            id: "t2".into(),
+            clear: true,
+        },
+        Message::Session {
+            id: "t3".into(),
+            clear: true,
+        },
+    ];
     assert_eq!(inbox.take(), expected);
     let _ = fs::remove_file(&path);
     let _ = fs::remove_file(&transcript);

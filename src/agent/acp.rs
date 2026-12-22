@@ -1,8 +1,15 @@
 //! The ACP connection: one background task that talks to the agent process.
-use super::{AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate, BTreeMap, CancelNotification, Choice, Client, Cmd, Command, ContentBlock, DiffView, Event, FromStr, HashMap, InitializeRequest, Mutex, Ordering, PathBuf, PermissionOptionKind, PromptRequest, ProtocolVersion, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate, ToolCallContent, ToolKind, UnboundedReceiver, UnboundedSender, Write, blocks, close_session, model_session, open_session};
+use super::{
+    AcpAgent, Agent, Answer, Arc, AtomicU64, AvailableCommandInput, AvailableCommandsUpdate,
+    BTreeMap, Choice, Client, Command, ContentBlock, DiffView, Event, FromStr, HashMap, Mutex,
+    Ordering, PathBuf, PermissionOptionKind, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, SelectedPermissionOutcome, SessionId, SessionNotification,
+    SessionUpdate, ToolCallContent, ToolKind, UnboundedSender, Write,
+};
 use agent_client_protocol::v1::ConnectionTo;
-use agent_client_protocol::v1::schema::{ClientCapabilities, CreateElicitationRequest, ElicitationCapabilities, ElicitationFormCapabilities, PermissionOptionId};
-use std::collections::{HashSet, hash_map};
+use agent_client_protocol::v1::schema::{CreateElicitationRequest, PermissionOptionId};
+use agent_client_protocol::{Responder, V1};
+use std::collections::HashSet;
 use std::fs::OpenOptions;
 
 pub(super) struct Shared {
@@ -45,21 +52,28 @@ pub(super) fn kind_name(k: &ToolKind) -> String {
     format!("{k:?}").to_lowercase()
 }
 
+/// Start the agent `command` with the variables `env`, answer what it asks, and give the
+/// connection to `serve` until it ends.
 pub(super) async fn run(
     command: String,
     env: BTreeMap<String, String>,
-    cwd: PathBuf,
     log: Option<PathBuf>,
-    cmds: UnboundedReceiver<Cmd>,
     shared: Arc<Shared>,
+    serve: impl AsyncFnOnce(ConnectionTo<Agent>) -> Result<(), agent_client_protocol::Error>,
 ) -> Result<(), agent_client_protocol::Error> {
     let mut agent = AcpAgent::new(AcpAgent::from_str(&command)?.into_config().envs(env));
     if let Some(path) = log {
-        let file = Arc::new(Mutex::new(OpenOptions::new().create(true).append(true).open(path).ok()));
+        let file = Arc::new(Mutex::new(
+            OpenOptions::new().create(true).append(true).open(path).ok(),
+        ));
         agent = agent.with_debug(move |line, dir| {
             if let Some(f) = file.lock().unwrap().as_mut() {
                 // The local time of each line dates a stuck turn.
-                let _ = writeln!(f, "{} {dir:?} {line}", chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f"));
+                let _ = writeln!(
+                    f,
+                    "{} {dir:?} {line}",
+                    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f")
+                );
             }
         });
     }
@@ -78,25 +92,7 @@ pub(super) async fn run(
         )
         .on_receive_request(
             async move |req: RequestPermissionRequest, responder, _cx| {
-                let s = &on_ask;
-                let key = s.key_of(&req.session_id);
-                let f = &req.tool_call.fields;
-                let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
-                // Policy: zendo never lets the agent run shell commands, nor a read-only fork
-                // change anything (ASIDE-2).
-                if matches!(f.kind, Some(ToolKind::Execute)) || s.read_only.lock().unwrap().contains(&*req.session_id.0) {
-                    s.emit(Event::Blocked { key, title });
-                    return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
-                }
-                let kind = f.kind.as_ref().map(kind_name).unwrap_or_default();
-                let (diffs, choices) = (diffs_of(&req), choices_of(&req));
-                let request = s.next.fetch_add(1, Ordering::Relaxed);
-                let answer: Answer = Box::new(move |option: Option<String>| {
-                    let _ = responder.respond(RequestPermissionResponse::new(outcome(option.map(Into::into))));
-                });
-                s.answers.lock().unwrap().insert(request, answer);
-                s.emit(Event::Permission { key, request, title, kind, diffs, choices });
-                Ok(())
+                on_permission(&on_ask, req, responder)
             },
             agent_client_protocol::on_receive_request!(),
         )
@@ -107,8 +103,46 @@ pub(super) async fn run(
             },
             agent_client_protocol::on_receive_request!(),
         )
-        .connect_with(agent, async move |cx: ConnectionTo<Agent>| serve(cx, shared, cmds, cwd).await)
+        .connect_with(agent, serve)
         .await
+}
+
+/// A permission request of the agent: blocked at once, or an `Event::Permission` whose answer goes
+/// back through `responder`.
+fn on_permission(
+    s: &Shared,
+    req: RequestPermissionRequest,
+    responder: Responder<RequestPermissionResponse, V1>,
+) -> Result<(), agent_client_protocol::Error> {
+    let key = s.key_of(&req.session_id);
+    let f = &req.tool_call.fields;
+    let title = f.title.clone().unwrap_or_else(|| "use a tool".into());
+    // Policy: zendo never lets the agent run shell commands, nor a read-only fork
+    // change anything (ASIDE-2).
+    if matches!(f.kind, Some(ToolKind::Execute))
+        || s.read_only.lock().unwrap().contains(&*req.session_id.0)
+    {
+        s.emit(Event::Blocked { key, title });
+        return responder.respond(RequestPermissionResponse::new(outcome(reject_option(&req))));
+    }
+    let kind = f.kind.as_ref().map(kind_name).unwrap_or_default();
+    let (diffs, choices) = (diffs_of(&req), choices_of(&req));
+    let request = s.next.fetch_add(1, Ordering::Relaxed);
+    let answer: Answer = Box::new(move |option: Option<String>| {
+        let _ = responder.respond(RequestPermissionResponse::new(outcome(
+            option.map(Into::into),
+        )));
+    });
+    s.answers.lock().unwrap().insert(request, answer);
+    s.emit(Event::Permission {
+        key,
+        request,
+        title,
+        kind,
+        diffs,
+        choices,
+    });
+    Ok(())
 }
 
 /// A session update: the text, thoughts and tool calls of a turn, or the replay of a loaded thread.
@@ -127,7 +161,11 @@ fn on_notification(s: &Shared, n: SessionNotification) {
             _ => return,
         };
         if let ContentBlock::Text(t) = block {
-            s.emit(Event::Replay { key, user, text: t.text });
+            s.emit(Event::Replay {
+                key,
+                user,
+                text: t.text,
+            });
         }
         return;
     }
@@ -172,7 +210,17 @@ fn outcome(option: Option<PermissionOptionId>) -> RequestPermissionOutcome {
 
 /// The option that rejects the request, once or always.
 fn reject_option(req: &RequestPermissionRequest) -> Option<PermissionOptionId> {
-    [PermissionOptionKind::RejectOnce, PermissionOptionKind::RejectAlways].iter().find_map(|k| req.options.iter().find(|o| o.kind == *k).map(|o| o.option_id.clone()))
+    [
+        PermissionOptionKind::RejectOnce,
+        PermissionOptionKind::RejectAlways,
+    ]
+    .iter()
+    .find_map(|k| {
+        req.options
+            .iter()
+            .find(|o| o.kind == *k)
+            .map(|o| o.option_id.clone())
+    })
 }
 
 fn diffs_of(req: &RequestPermissionRequest) -> Vec<DiffView> {
@@ -181,7 +229,11 @@ fn diffs_of(req: &RequestPermissionRequest) -> Vec<DiffView> {
         .iter()
         .flatten()
         .filter_map(|c| match c {
-            ToolCallContent::Diff(d) => Some(DiffView { path: d.path.clone(), old: d.old_text.clone(), new: d.new_text.clone() }),
+            ToolCallContent::Diff(d) => Some(DiffView {
+                path: d.path.clone(),
+                old: d.old_text.clone(),
+                new: d.new_text.clone(),
+            }),
             _ => None,
         })
         .collect()
@@ -193,112 +245,14 @@ fn choices_of(req: &RequestPermissionRequest) -> Vec<Choice> {
         .map(|o| Choice {
             id: o.option_id.0.to_string(),
             name: o.name.clone(),
-            allow: matches!(o.kind, PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways),
-            always: matches!(o.kind, PermissionOptionKind::AllowAlways | PermissionOptionKind::RejectAlways),
+            allow: matches!(
+                o.kind,
+                PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways
+            ),
+            always: matches!(
+                o.kind,
+                PermissionOptionKind::AllowAlways | PermissionOptionKind::RejectAlways
+            ),
         })
         .collect()
-}
-
-/// What zendo tells the agent that it can show: questions with choices, and the output and the exit
-/// code of a command (ADR 0014, ACT-4, ACT-6).
-fn capabilities() -> ClientCapabilities {
-    let mut meta = serde_json::Map::new();
-    meta.insert("terminal_output".into(), serde_json::Value::Bool(true));
-    let form = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
-    ClientCapabilities::new().elicitation(form).meta(meta)
-}
-
-/// The connection: the handshake, then the commands of zendo until it closes.
-/// A turn runs beside the commands of zendo; its end, or its error, goes to the app.
-fn start_turn(cx: &ConnectionTo<Agent>, shared: &Arc<Shared>, key: String, req: PromptRequest) -> Result<(), agent_client_protocol::Error> {
-    let (cx2, s) = (cx.clone(), shared.clone());
-    cx.spawn(async move {
-        match cx2.send_request(req).block_task().await {
-            Ok(r) => s.emit(Event::TurnEnd { key, stop: format!("{:?}", r.stop_reason).to_lowercase() }),
-            Err(e) => {
-                s.emit(Event::Error { key: Some(key.clone()), text: e.to_string() });
-                s.emit(Event::TurnEnd { key, stop: "error".into() });
-            }
-        }
-        Ok(())
-    })
-}
-
-/// The handshake: what the agent can do, which the app gets in `Event::Ready`. Returns whether it
-/// loads, takes images, closes and forks sessions.
-async fn handshake(cx: &ConnectionTo<Agent>, shared: &Shared) -> Result<(bool, bool, bool, bool), agent_client_protocol::Error> {
-    let init = cx.send_request(InitializeRequest::new(ProtocolVersion::V1).client_capabilities(capabilities())).block_task().await?;
-    let (caps, sessions) = (&init.agent_capabilities, &init.agent_capabilities.session_capabilities);
-    let (can_load, can_image, can_fork) = (caps.load_session, caps.prompt_capabilities.image, sessions.fork.is_some());
-    let name = init.agent_info.as_ref().map(|i| i.name.clone()).unwrap_or_else(|| "agent".into());
-    shared.emit(Event::Ready { agent: name, can_load, can_image, can_fork });
-    Ok((can_load, can_image, sessions.close.is_some(), can_fork))
-}
-
-async fn serve(cx: ConnectionTo<Agent>, shared: Arc<Shared>, mut cmds: UnboundedReceiver<Cmd>, cwd: PathBuf) -> Result<(), agent_client_protocol::Error> {
-    let (can_load, can_image, can_close, can_fork) = handshake(&cx, &shared).await?;
-
-    let mut sessions: HashMap<String, SessionId> = HashMap::new();
-    loop {
-        let cmd = tokio::select! {
-            c = cmds.recv() => match c { Some(c) => c, None => return Ok(()) },
-            _ = cx.terminated() => return Ok(()),
-        };
-        match cmd {
-            Cmd::Prompt { ref key, .. } | Cmd::Open { ref key, .. } | Cmd::Model { ref key, .. } if super::fork::refuses(&shared, &sessions, &cmd) => super::fork::gone(&shared, key),
-            Cmd::Prompt { key, known, text, attach, .. } => {
-                let id = match sessions.get(&key) {
-                    Some(id) => id.clone(),
-                    None => {
-                        let id = open_session(&cx, &shared, &key, known, can_load, &cwd).await?;
-                        sessions.insert(key.clone(), id.clone());
-                        id
-                    }
-                };
-                match shared.intercept(&id, &text) {
-                    Some(action) => super::settings::run(&cx, &shared, key, id, action)?,
-                    None => start_turn(&cx, &shared, key, PromptRequest::new(id, blocks(text, &attach, can_image)))?,
-                }
-            }
-            Cmd::Open { key, known } => {
-                if let hash_map::Entry::Vacant(e) = sessions.entry(key) {
-                    let id = open_session(&cx, &shared, e.key(), known, can_load, &cwd).await?;
-                    e.insert(id);
-                }
-            }
-            Cmd::Answer { request, option } => {
-                if let Some(answer) = shared.answers.lock().unwrap().remove(&request) {
-                    answer(option);
-                }
-            }
-            Cmd::Reply { request, picks } => {
-                if let Some(reply) = shared.replies.lock().unwrap().remove(&request) {
-                    reply(picks);
-                }
-            }
-            Cmd::Cancel { key } => {
-                if let Some(id) = sessions.get(&key) {
-                    cx.send_notification(CancelNotification::new(id.clone()))?;
-                }
-            }
-            Cmd::Forget { key } => {
-                if let Some(old) = sessions.remove(&key) {
-                    // Closed first: a read-only fork stays read-only until it is gone (ASIDE-2).
-                    close_session(&cx, old.clone(), can_close).await;
-                    shared.forget(&old);
-                }
-            }
-            Cmd::Fork { key, from, servers_of, read_only } => {
-                let can = super::fork::Can { fork: can_fork, close: can_close, cwd: &cwd };
-                super::fork::adopt(&cx, &shared, &mut sessions, can, super::fork::Fork { key, from, servers_of, read_only }).await;
-            }
-            Cmd::Model { key, model } => {
-                let id = model_session(&cx, &shared, &key, &model, &cwd).await?;
-                if let Some(old) = sessions.insert(key, id) {
-                    shared.forget(&old);
-                    close_session(&cx, old, can_close).await;
-                }
-            }
-        }
-    }
 }

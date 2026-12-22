@@ -3,12 +3,21 @@ use chrono::Local;
 use std::path::PathBuf;
 
 fn note(body: &str) -> Note {
-    Note::new(PathBuf::from("x.md"), "x".into(), None, Local::now(), body.to_string())
+    Note::new(
+        PathBuf::from("x.md"),
+        "x".into(),
+        None,
+        Local::now(),
+        body.to_string(),
+    )
 }
 
 #[test]
 fn finds_case_insensitive_with_ranges() {
-    let notes = vec![note("# A\nThe Idempotency-Key header\nnot here"), note("nothing")];
+    let notes = vec![
+        note("# A\nThe Idempotency-Key header\nnot here"),
+        note("nothing"),
+    ];
     let g = search(&notes, "idempot");
     assert_eq!(g.len(), 1);
     let s = &g[0].snippets[0];

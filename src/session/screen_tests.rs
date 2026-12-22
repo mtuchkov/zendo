@@ -8,11 +8,18 @@ use std::num::NonZeroU16;
 // has it whole, and the view of the user stays where it was.
 #[test]
 fn the_printed_text_keeps_the_lines_that_scrolled_off() {
-    let mut parser = vt100::Parser::new(NonZeroU16::new(3).expect("rows"), NonZeroU16::new(10).expect("columns"), 100);
+    let mut parser = vt100::Parser::new(
+        NonZeroU16::new(3).expect("rows"),
+        NonZeroU16::new(10).expect("columns"),
+        100,
+    );
     parser.process(b"mock cli: resume s1\r\n");
     (1..=20).for_each(|n| parser.process(format!("tick {n}\r\n").as_bytes()));
     parser.screen_mut().set_scrollback(2);
-    assert!(!parser.screen().contents().contains("resume s1"), "the line scrolled off the screen");
+    assert!(
+        !parser.screen().contents().contains("resume s1"),
+        "the line scrolled off the screen"
+    );
     let text = printed(parser.screen_mut());
     assert!(text.starts_with("mock cli: resume s1\ntick 1\n"), "{text}");
     assert!(text.ends_with("tick 20"), "{text}");

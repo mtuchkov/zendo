@@ -9,8 +9,8 @@ use rustix::process::{Pid, Signal, getsid, kill_process, kill_process_group};
 use std::os::fd::{AsFd, OwnedFd};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 use std::thread;
+use std::time::{Duration, Instant};
 
 /// A program that a stop asked to end: its pid, which is also its process group and its session,
 /// a copy of the master of its terminal, the group in the foreground at the stop, and whether its
@@ -24,7 +24,8 @@ pub struct Stopped {
 
 impl Stopped {
     fn pid(&self) -> Option<Pid> {
-        self.pid.and_then(|pid| Pid::from_raw(i32::try_from(pid).ok()?))
+        self.pid
+            .and_then(|pid| Pid::from_raw(i32::try_from(pid).ok()?))
     }
 
     fn ended(&self) -> bool {
@@ -35,9 +36,15 @@ impl Stopped {
     /// stop when the terminal has no session any more. Only a group of the session of the program
     /// counts: an id that another session took is not ours (S81-81).
     fn foreground(&self) -> Option<Pid> {
-        let now = self.master.as_ref().and_then(|fd| super::teller::foreground(fd.as_fd()));
+        let now = self
+            .master
+            .as_ref()
+            .and_then(|fd| super::teller::foreground(fd.as_fd()));
         let group = now.or(self.foreground).and_then(Pid::from_raw)?;
-        let ours = getsid(Some(group)).ok().zip(self.pid()).is_some_and(|(sid, pid)| sid == pid);
+        let ours = getsid(Some(group))
+            .ok()
+            .zip(self.pid())
+            .is_some_and(|(sid, pid)| sid == pid);
         (ours && Some(group) != self.pid()).then_some(group)
     }
 
@@ -68,7 +75,12 @@ impl Sessions {
     /// program and groups are gone is forgotten (S81-81).
     pub fn stop_all(&mut self) {
         self.stopped.retain(Stopped::left);
-        let stopped: Vec<Stopped> = self.slots.iter_mut().filter_map(Option::take).map(Cli::stop).collect();
+        let stopped: Vec<Stopped> = self
+            .slots
+            .iter_mut()
+            .filter_map(Option::take)
+            .map(Cli::stop)
+            .collect();
         self.stopped.extend(stopped);
     }
 

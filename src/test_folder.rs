@@ -6,8 +6,8 @@
 //! a checkout are files in one folder of their own (`locks`), which a cleanup removes as a whole.
 use std::cell::RefCell;
 use std::collections::HashSet;
-use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::fs::{File, OpenOptions, TryLockError};
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::{env, fs, thread};
@@ -40,10 +40,20 @@ fn remove(path: &Path) {
 /// The number of the test of this thread: of the checkout, of the test program without the
 /// hash of its build, and of the name of the thread, which is the name of the test.
 pub fn tag() -> u64 {
-    let program = env::current_exe().ok().and_then(|exe| Some(exe.file_stem()?.to_string_lossy().into_owned())).unwrap_or_default();
-    let program = program.rsplit_once('-').map_or(program.as_str(), |(name, _)| name).to_string();
+    let program = env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.file_stem()?.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    let program = program
+        .rsplit_once('-')
+        .map_or(program.as_str(), |(name, _)| name)
+        .to_string();
     let test = thread::current().name().unwrap_or_default().to_string();
-    BuildHasherDefault::<DefaultHasher>::default().hash_one((env!("CARGO_MANIFEST_DIR"), program, test))
+    BuildHasherDefault::<DefaultHasher>::default().hash_one((
+        env!("CARGO_MANIFEST_DIR"),
+        program,
+        test,
+    ))
 }
 
 /// `path` belongs to the test of this thread. At the first call for the path the test waits for a
@@ -56,7 +66,11 @@ pub fn tag() -> u64 {
 /// fixes bring back a test with a linked root.
 pub fn own(path: PathBuf) -> PathBuf {
     let path = real_parent(path);
-    let new = TAKEN.lock().unwrap().get_or_insert_default().insert(path.clone());
+    let new = TAKEN
+        .lock()
+        .unwrap()
+        .get_or_insert_default()
+        .insert(path.clone());
     if new {
         let lock = lock(&path);
         remove(&path);
@@ -69,21 +83,33 @@ pub fn own(path: PathBuf) -> PathBuf {
 /// `path` in the real folder of its parent, which it makes first: a first run and a later run take
 /// the lock of one path. The path stays as it is when its parent cannot be made.
 fn real_parent(path: PathBuf) -> PathBuf {
-    let real = |parent: &Path| fs::create_dir_all(parent).and_then(|()| parent.canonicalize()).ok();
-    let found = path.parent().and_then(real).zip(path.file_name()).map(|(p, name)| p.join(name));
+    let real = |parent: &Path| {
+        fs::create_dir_all(parent)
+            .and_then(|()| parent.canonicalize())
+            .ok()
+    };
+    let found = path
+        .parent()
+        .and_then(real)
+        .zip(path.file_name())
+        .map(|(p, name)| p.join(name));
     found.unwrap_or(path)
 }
 
 /// The folder of the locks of the tests of this checkout, in the temporary folder of the system
 /// (D27-8).
 pub fn locks() -> PathBuf {
-    let checkout = BuildHasherDefault::<DefaultHasher>::default().hash_one(env!("CARGO_MANIFEST_DIR"));
+    let checkout =
+        BuildHasherDefault::<DefaultHasher>::default().hash_one(env!("CARGO_MANIFEST_DIR"));
     env::temp_dir().join(format!("zendo-test-locks-{checkout:016x}"))
 }
 
 /// The lock file of `path`, in the folder of the locks.
 fn lock_of(path: &Path) -> PathBuf {
-    locks().join(format!("{:016x}.lock", BuildHasherDefault::<DefaultHasher>::default().hash_one(path)))
+    locks().join(format!(
+        "{:016x}.lock",
+        BuildHasherDefault::<DefaultHasher>::default().hash_one(path)
+    ))
 }
 
 /// The lock of `path`, taken when no other run holds it. The file stays: a run that waits for it
@@ -91,7 +117,12 @@ fn lock_of(path: &Path) -> PathBuf {
 fn lock(path: &Path) -> Option<File> {
     let name = lock_of(path);
     fs::create_dir_all(locks()).ok()?;
-    let file = OpenOptions::new().create(true).truncate(false).write(true).open(&name).ok()?;
+    let file = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&name)
+        .ok()?;
     match file.try_lock() {
         Ok(()) => Some(file),
         Err(TryLockError::WouldBlock) => wait_for(file, name),
