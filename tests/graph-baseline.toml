@@ -3,7 +3,8 @@
 # item fails it until its number here goes down. The report tests/app-graph.md lists the items of
 # each key in its section "Items of the keys"; `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a
 # struct, an enum or a trait of src/, or the free code of a module (its functions, constants and
-# statics); std and the other crates are no node.
+# statics); std and the other crates are no node. A type alias is no node: the code that names it
+# names each type of the alias (a part of a tuple, an argument of a generic).
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
@@ -11,7 +12,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1043
+graph_cross_edges = 1064
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -37,7 +38,7 @@ graph_cross_edges = 1043
 # child holds, of a plain value that another method gives, or by any other component counts (#254).
 # A known limit: the graph does not expand macros (#251), so a type that a macro declares with the
 # name of a fact of std passes as that fact.
-graph_core_cross_edges = 802
+graph_core_cross_edges = 806
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -143,7 +144,7 @@ tea_edges_through_the_root = 62
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 100
+governance_exceptions = 99
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]

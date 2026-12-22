@@ -824,6 +824,97 @@ fn a_glob_an_alias_and_a_type_below_name_the_declared_type() {
     assert_eq!(edges_of(&graph, EdgeKind::Has), has);
 }
 
+/// The edges `uses` of the fixture whose module `core::a` has the text `a`, beside the modules of
+/// the tests of the type aliases: the structs B, C, D, F, g::T and r::Row, the constant k::N, the
+/// alias `e::T` of a tuple, and the alias `h::U` of a tuple that holds `e::T`.
+fn uses_with_aliases(a: &str) -> Vec<String> {
+    let files = [
+        ("core::a", a),
+        ("core::b", "pub struct B;\n"),
+        ("core::c", "pub struct C;\n"),
+        ("core::d", "pub struct D;\n"),
+        ("core::e", &format!("pub type T = {HELD};\n")),
+        ("core::f", "pub struct F;\n"),
+        ("core::g", "pub struct T;\n"),
+        (
+            "core::h",
+            "pub type U = (crate::core::e::T, crate::core::f::F);\n",
+        ),
+        ("core::r", "pub struct Row;\n"),
+        ("core::k", "pub const N: usize = 1;\n"),
+    ];
+    edges_of(&fixture(&files), EdgeKind::Uses)
+}
+
+/// The type of the tests of the type aliases: a tuple of a path, of a `Vec` and of an `Option`.
+const HELD: &str = "(crate::core::b::B, Vec<crate::core::c::C>, Option<crate::core::d::D>)";
+
+// COMP-2, CORE-1: a type alias hides no edge. A function names the types of a tuple, of a path
+// and of a generic argument the same way written out, through a local alias, through an alias
+// that a `use` brings from another module, and through an alias that holds another alias.
+#[test]
+fn a_type_alias_names_the_types_that_it_holds() {
+    let written = format!("pub fn f() -> {HELD} {{ todo!() }}\n");
+    let local = format!("pub type T = {HELD};\npub fn f() -> T {{ todo!() }}\n");
+    let used = "use crate::core::e::T;\npub fn f() -> T { todo!() }\n";
+    let want = [
+        "core::a::fn → core::b::B",
+        "core::a::fn → core::c::C",
+        "core::a::fn → core::d::D",
+    ];
+    assert_eq!(uses_with_aliases(&written), want, "written out");
+    assert_eq!(uses_with_aliases(&local), want, "through a local alias");
+    assert_eq!(
+        uses_with_aliases(used),
+        want,
+        "through an alias of another module"
+    );
+    let nested = "use crate::core::h::U;\npub fn f() -> U { todo!() }\n";
+    let with_f = [&want[..], &["core::a::fn → core::f::F"]].concat();
+    assert_eq!(
+        uses_with_aliases(nested),
+        with_f,
+        "through an alias in an alias"
+    );
+    let generic = "pub type V = Vec<crate::core::c::C>;\npub fn f() -> V { todo!() }\n";
+    assert_eq!(
+        uses_with_aliases(generic),
+        ["core::a::fn → core::c::C"],
+        "through an alias of a generic of std"
+    );
+}
+
+// COMP-2: an alias names only the types of its own type: a lookup that meets an alias of a tuple
+// stops at it, and goes on to no glob that brings a type of the same name (a `use` of the same
+// name beside the alias does not compile); a type parameter of an alias names no type of the code,
+// also when a type that the module sees has its name.
+#[test]
+fn a_type_alias_names_no_other_type() {
+    let glob = "use crate::core::g::*;\npub type T = (u8, u16);\npub fn f() -> T { todo!() }\n";
+    assert_eq!(uses_with_aliases(glob), Vec::<String>::new(), "a glob");
+    let parameter = "use crate::core::r::Row;\npub type W<Row> = Vec<Row>;\n\
+                     pub fn f() -> W<crate::core::c::C> { todo!() }\n";
+    assert_eq!(
+        uses_with_aliases(parameter),
+        ["core::a::fn → core::c::C"],
+        "a type parameter of the alias"
+    );
+    let boxed = "use crate::core::r::Row;\npub type W<Row> = Box<Row>;\n\
+                 pub fn f() -> W<crate::core::c::C> { todo!() }\n";
+    assert_eq!(
+        uses_with_aliases(boxed),
+        ["core::a::fn → core::c::C"],
+        "a type parameter of the alias in a box"
+    );
+    let constant = "use crate::core::k::N;\npub type Q<const N: usize> = [crate::core::c::C; N];\n\
+                    pub fn f() -> Q<2> { todo!() }\n";
+    assert_eq!(
+        uses_with_aliases(constant),
+        ["core::a::fn → core::c::C"],
+        "a constant parameter of the alias"
+    );
+}
+
 // COMP-2, issue #304: a method under `#[cfg(test)]` in an `impl` of the program is a part of the
 // unit tests, as a function under it is: it names nothing.
 #[test]

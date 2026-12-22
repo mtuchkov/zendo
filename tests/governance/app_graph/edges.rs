@@ -184,7 +184,7 @@ impl Builder<'_> {
         paths: Paths,
     ) {
         for (path, line) in paths.0 {
-            if let Some(to) = self.index.resolve(module, &path, this) {
+            for to in self.index.resolve_all(module, &path, this) {
                 // A constant in a field type (`[u8; N]`) is a use: a type has no free code.
                 let free = self.index.nodes[to].kind == Kind::Free;
                 let kind = if free { EdgeKind::Uses } else { kind };

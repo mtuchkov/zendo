@@ -13,7 +13,7 @@
   - Limits: 300 code lines per file and 70 lines per function.
 - **Builds.** Use CARGO_INCREMENTAL=0, and run one cargo build at a time.
 - **Safety.** No `rm -rf` on a variable. No `git checkout -- .`, `git stash` or `git reset --hard`. No stress loops, and no `pgrep -f` waits.
-- **Full check before each commit:** `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc && .githooks/format-check.sh`.
+- **Full check before each commit:** `cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo test --doc && cargo +1.100.1 fmt --all -- --check`.
 - **Commit.** Use a Conventional Commit, checked with `.githooks/commit-msg`, with no Co-Authored-By line and no AI tool named.
 - **Report:** the hash, what changed, each baseline number before → after, and anything not done.
 

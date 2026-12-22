@@ -1,8 +1,8 @@
 ---
-status: "approved"
+status: "completed"
 approved: "2026-12-13"
 date: "2026-12-11"
-note: "From issue #180 and the plan v12 of issue #177. Measured on a copy of main at 0.163.8 (31f37065) with rustfmt 1.11.0 and clippy 0.1.100 of Rust 1.100.1. On 2026-12-12 the user approved the defaults of the decision table in chat, with the plan of issue #177. Changed by the user on 2026-12-13: an app-wide cohesion test replaces the folder limit (issue #223)."
+note: "From issue #180 and the plan v12 of issue #177. Measured on a copy of main at 0.163.8 (31f37065) with rustfmt 1.11.0 and clippy 0.1.100 of Rust 1.100.1. On 2026-12-12 the user approved the defaults of the decision table in chat, with the plan of issue #177. Changed by the user on 2026-12-13: an app-wide cohesion test replaces the folder limit (issue #223). Completed with issue #210 on 2026-12-22: the list of the unformatted files is empty and gone, with its script and its check, and CI checks the format with `cargo +1.100.1 fmt --all -- --check`."
 sources:
   - "AGENTS.md (Code)"
   - "tests/code_size.rs, clippy.toml, Cargo.toml [lints.clippy]"
@@ -77,11 +77,11 @@ The user chose the default of each row of the table:
   at 0 leaves the file and its check turns strict. `ZENDO_UPDATE_GRAPH=1` writes its metrics into
   `tests/app-graph.md` and `tests/app-graph.dot`.
 - The code shall have the default format of `rustfmt`, width 100, with no `rustfmt.toml`.
-- CI shall check each file of `src/`, `tests/` and `build.rs` that is not in
-  `tests/unformatted-files.txt` with `rustfmt` of Rust 1.100.1: the output of
-  `rustfmt --edition 2024 --emit stdout` for the file shall equal the file.
-- If the pinned `rustfmt` is missing, then the script of `.githooks/` shall fail and name the
-  command that installs it.
+- CI shall check each file of `src/`, `tests/` and `build.rs` with `rustfmt` of Rust 1.100.1:
+  `cargo +1.100.1 fmt --all -- --check` shall find no file that it changes. `cargo +1.100.1 fmt`
+  formats the code.
+- If the pinned `rustfmt` is missing, then the check shall fail and name the toolchain that it
+  needs.
 
 ## Consequences
 
@@ -99,3 +99,6 @@ The user chose the default of each row of the table:
   lines of code, and the format check fails on a file that `rustfmt` changes.
 - Refactor 4.2: tests on small sources check each edge kind, LCOM4 and the groups, and the test of
   the graph fails when a key differs from `tests/graph-baseline.toml`.
+- Issue #210: `tests/governance/workflows.rs` checks that the list of the unformatted files, its
+  script and its check are gone, and that the job `format` of CI runs
+  `cargo +1.100.1 fmt --all -- --check`.

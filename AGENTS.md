@@ -109,15 +109,10 @@ Rules:
   the cognitive complexity of each function (`clippy.toml`); CI runs
   `cargo clippy --all-targets -- -D warnings`.
 - The code shall have the default format of `rustfmt` of Rust 1.100.1, width 100, with no
-  `rustfmt.toml`. `tests/unformatted-files.txt` lists the files that do not have it yet, and
-  shall gain no line. WHEN a change adds, moves or splits a file, or formats a listed file, the
-  agent shall format that file with `.githooks/format-check.sh --fix <file>`, which also deletes
-  its line from the list.
-- `.githooks/format-check.sh` checks the format in CI (job `format`), not in `cargo test`;
-  `cargo test` checks only the list (`tests/governance/format_list.rs`). The agent shall run the
-  script before a push. It needs `rustup toolchain install 1.100.1 --profile minimal -c rustfmt`.
-- WHILE the list names a file, the agent shall not run `cargo fmt` and shall not format a file on
-  save: both format the listed files that other pull requests change.
+  `rustfmt.toml`. The agent shall format the code with `cargo +1.100.1 fmt`.
+- `cargo +1.100.1 fmt --all -- --check` checks the format in CI (job `format`), not in
+  `cargo test`. The agent shall run it before a push. It needs
+  `rustup toolchain install 1.100.1 --profile minimal -c rustfmt`.
 - WHEN the agent refactors code to fit the limits, the agent shall reduce the cyclomatic complexity:
   fewer branches and less nesting in each function, not only shorter functions.
 - The agent shall prefer iterators, from the standard library or its own, to nested loops.

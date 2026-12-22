@@ -2,14 +2,12 @@
 //! more names outside a `use` item (`crate::core::docs::News`, `std::fs::read`) to a short name
 //! with an explicit `use` item, never a glob, and each wrap of the docs group
 //! (`Msg::Docs(docs::News::Library(n))`) to the constructor of the root (`Msg::docs(n)`). It edits
-//! the text by the spans of syn, so a file of `tests/unformatted-files.txt` keeps its layout, and
-//! then formats each other file that it changed with the pinned rustfmt
-//! (`.githooks/format-check.sh --fix`). A second run changes nothing.
+//! the text by the spans of syn, and then formats the code with the pinned rustfmt
+//! (`cargo +1.100.1 fmt`). A second run changes nothing.
 //!
 //! Run it with `ZENDO_REWRITE_PATHS=1 cargo test --test governance rewrite_the_paths_of_the_checkout`.
 //! clippy `absolute_paths` (`clippy.toml`) holds the code to its result.
 
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::{env, fs, process};
 
@@ -80,24 +78,13 @@ fn checkout() -> (Vec<(String, String)>, Known) {
     (files, known)
 }
 
-/// The files that the rewrite formats: those that it changed and that the list of the files that
-/// wait for rustfmt does not name.
-pub fn to_format<'a>(changed: &'a [String], unformatted: &str) -> Vec<&'a String> {
-    let listed: BTreeSet<&str> = unformatted.lines().map(str::trim).collect();
-    changed
-        .iter()
-        .filter(|path| !listed.contains(path.as_str()))
-        .collect()
-}
-
 /// `ZENDO_REWRITE_PATHS=1` asks for the rewrite of the checkout.
 fn rewriting() -> bool {
     env::var("ZENDO_REWRITE_PATHS").is_ok_and(|v| v == "1")
 }
 
 // Issue #304: the dev command. With `ZENDO_REWRITE_PATHS=1` it rewrites the files of `src/`,
-// `tests/` and `build.rs`, and formats each changed file that is not on the list of the files
-// that wait for rustfmt; else it does nothing.
+// `tests/` and `build.rs`, and formats the code with the pinned rustfmt; else it does nothing.
 #[test]
 fn rewrite_the_paths_of_the_checkout() {
     if !rewriting() {
@@ -114,15 +101,14 @@ fn rewrite_the_paths_of_the_checkout() {
         (paths, wraps) = (paths + done.paths, wraps + done.wraps);
         changed.push(path.clone());
     }
-    let unformatted = fs::read_to_string("tests/unformatted-files.txt").unwrap();
-    for chunk in to_format(&changed, &unformatted).chunks(100) {
-        let status = process::Command::new(".githooks/format-check.sh")
-            .arg("--fix")
-            .args(chunk)
-            .status()
-            .unwrap();
-        assert!(status.success(), "the pinned rustfmt failed on {chunk:?}");
-    }
+    let status = process::Command::new("cargo")
+        .args(["+1.100.1", "fmt", "--all"])
+        .status()
+        .unwrap();
+    assert!(
+        status.success(),
+        "the pinned rustfmt failed: cargo +1.100.1 fmt --all"
+    );
     println!(
         "short paths: {paths} paths and {wraps} wraps in {} files",
         changed.len()
