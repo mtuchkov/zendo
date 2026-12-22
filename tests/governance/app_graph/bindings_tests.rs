@@ -331,6 +331,35 @@ fn a_tuple_bound_from_a_match_takes_the_types_of_its_arms() {
     assert_eq!(edges_of(&graph, EdgeKind::Reads), Vec::<String>::new());
 }
 
+// COMP-2, CORE-3 (issue #210, `rekey` of `src/runtime/perform_settings.rs`): an arm that returns
+// in a block, as rustfmt writes `=> { return n; }`, gives no value, as the same arm with no block
+// does: the tuple that the `match` binds keeps the types of the other arms, and the reads through
+// its names are the same in both forms.
+#[test]
+fn an_arm_that_returns_in_a_block_gives_no_value() {
+    let read = [
+        "runtime::fn → core::a::KeyTarget.action",
+        "runtime::fn → core::a::KeyTarget.pane",
+        "runtime::fn → keys::Pane.name",
+    ];
+    for (ask, other) in [
+        ("{ return n; }", "panic!(\"no\")"),
+        ("{ return n }", "{ panic!(\"no\"); }"),
+        ("{ let m = n; return m; }", "{ panic!(\"no\") }"),
+    ] {
+        let runtime = format!(
+            "use crate::core::a::Cmd;\npub fn f(ask: Cmd) -> u8 {{\n\
+             let (target, word) = match ask {{\n\
+             Cmd::Write {{ target, word }} => (target, word),\n\
+             Cmd::Ask {{ n }} => {ask},\n\
+             Cmd::Other(..) => {other}, }};\n\
+             target.pane.name() + target.action + word }}\n"
+        );
+        let graph = fixture(&[("core::a", REKEY), ("keys", KEYS), ("runtime", &runtime)]);
+        assert_eq!(edges_of(&graph, EdgeKind::Reads), read, "{ask} and {other}");
+    }
+}
+
 // COMP-2, COMP-5, COMP-7 (issue #254, decision of 2026-12-18): what stays free stays free. A
 // component that matches a payload of its own `Msg` reads its own type; a parent that matches a
 // variant of an enum of its child, also with fields, reads nothing of the enum; a parent that

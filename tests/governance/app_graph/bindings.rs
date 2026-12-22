@@ -140,6 +140,19 @@ fn diverges(mac: &syn::Macro) -> bool {
     name.is_some_and(|n| never.contains(&n.as_str()))
 }
 
+/// Whether the statement `stmt` leaves its block, so that the block gives no value: a `return`, a
+/// `break`, a `continue`, or a macro that never returns, as rustfmt writes `=> { return n; }`.
+fn leaves(stmt: &syn::Stmt) -> bool {
+    match stmt {
+        syn::Stmt::Expr(syn::Expr::Return(_) | syn::Expr::Break(_) | syn::Expr::Continue(_), _) => {
+            true
+        }
+        syn::Stmt::Expr(syn::Expr::Macro(m), _) => diverges(&m.mac),
+        syn::Stmt::Macro(m) => diverges(&m.mac),
+        _ => false,
+    }
+}
+
 impl Patterns<'_> {
     /// What `pat` binds from a value `value`.
     pub fn bind(&self, pat: &syn::Pat, value: &Value, out: &mut Bound) {
@@ -255,6 +268,7 @@ impl Patterns<'_> {
             syn::Expr::Group(g) => self.value(&g.expr, scope, chain),
             syn::Expr::Block(b) => match b.block.stmts.as_slice() {
                 [syn::Stmt::Expr(e, None)] => self.value(e, scope, chain),
+                stmts if stmts.iter().any(leaves) => Value::Never,
                 _ => Value::Unknown,
             },
             syn::Expr::Match(m) => self.arms(m, scope, chain),

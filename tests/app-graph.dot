@@ -10682,6 +10682,7 @@ digraph app {
   "core::ui::fn" -> "core::ui::overlays::fn" [label="uses"];
   "core::ui::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::ui::fn" -> "core::ui::screen::Base" [label="uses"];
+  "core::ui::fn" -> "core::ui::screen::Rows" [label="reads"];
   "core::ui::fn" -> "core::ui::screen::Body" [label="uses"];
   "core::ui::fn" -> "core::ui::screen::fn" [label="uses"];
   "core::ui::fn" -> "core::ui::status::fn" [label="uses"];
@@ -12410,6 +12411,7 @@ digraph app {
   "runtime::perform_settings::fn" -> "core::rekey::msg::Msg" [label="uses"];
   "runtime::perform_settings::fn" -> "core::rekey::msg::KeysNow" [label="uses"];
   "runtime::perform_settings::fn" -> "core::rekey::msg::Cmd" [label="uses"];
+  "runtime::perform_settings::fn" -> "core::rekey::KeyTarget" [label="reads"];
   "runtime::perform_settings::fn" -> "core::shared::agent::api::Api" [label="uses"];
   "runtime::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="reads"];
   "runtime::perform_settings::fn" -> "core::shared::agent_env::Sources" [label="uses"];
@@ -12417,6 +12419,7 @@ digraph app {
   "runtime::perform_settings::fn" -> "core::syntax_ask::Cmd" [label="uses"];
   "runtime::perform_settings::fn" -> "core::tips::Msg" [label="uses"];
   "runtime::perform_settings::fn" -> "core::tips::Cmd" [label="uses"];
+  "runtime::perform_settings::fn" -> "keys::pane::Pane" [label="reads"];
   "runtime::perform_settings::fn" -> "runtime::perform::Context" [label="reads"];
   "runtime::perform_settings::fn" -> "runtime::perform::Context" [label="uses"];
   "runtime::perform_settings::fn" -> "runtime::syntax_load::fn" [label="uses"];
