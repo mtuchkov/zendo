@@ -5,89 +5,90 @@
 //!
 //! The root routes an out-message of A to B where an arm in a function of a module of
 //! `core::app` (a `match`, an `if let`, or the statements after a `let … else`) matches a variant
-//! of an `Out` of A, or of a component under A, and the arm leads, directly or through the
+//! of an out-message of A, or of a component under A, and the arm leads, directly or through the
 //! functions of the root that it calls (transitively), to a message of B (a path into an enum
 //! `…Msg` of B or of a component under B), a call of `update` on a field that holds a model of B,
-//! or a call of a method of B that takes `&mut self` on such a field. The value
-//! of an `update` routes too: an `if` whose condition calls a helper of the root that calls the
-//! `update` of A, and whose branches lead to B (`fonts_msg` in `modes.rs`). A component under a
-//! child of the root counts for that child, so `terms_io` counts as `agent`; a read through a
-//! method that takes `&self` (a query) counts not. What an arm on an out-message does belongs to
-//! that arm only, not to the function around it: a route through a helper that routes the
-//! out-messages of another child counts for that child. A call into a function that takes the
-//! `Msg` of the root (its `update`) is not followed: the root routes that message by its content,
-//! and a message of B in it counts where it is built. Each pair is listed at the first place that
-//! routes it.
+//! or a call of a method of B that takes `&mut self` on such a field. An out-message is an enum
+//! `…Out`, or an enum that an `update` of the component gives (`-> E`, `Vec<E>`, `Option<E>`). The
+//! value of an `update` routes too: an `if` or a `match` whose condition calls the `update` of A,
+//! or a helper of the root that calls it (also through other helpers), where that `update` gives
+//! a value (an `update` that gives nothing decides nothing), routes from A into its branches
+//! (`fonts_msg` in `modes.rs`, `key_seq` and `theme_key` in `input.rs`). A component under a child
+//! of the root counts for that child, so `terms_io` counts as `agent`; a component that two
+//! components hold at the same depth has no parent but the root (`tea::parents`), so it is a child
+//! of the root of its own. A read through a method that takes `&self` (a query) counts not. Each
+//! pair is listed at the first place that routes it: the least file, then the least line.
 //!
-//! Known limits: the scan follows no local name bound to a field (`let d = &mut app.docs`), no
-//! value of an `update` bound by `let` before the `if`, and only the helpers that call the `update`
-//! of A themselves for the condition of an `if`.
+//! Three rules keep a route to what it routes. What an arm on an out-message does belongs to that
+//! arm only, not to the function around it: a route through a helper that routes the out-messages
+//! of another child counts for that child. An arm on a variant of the `Msg` of the root is set
+//! apart the same way: the root routes that message by its content, and a message of B in it
+//! counts where it is built. A method of the root is followed only on `self` and on `app`.
+//!
+//! Known limits (each a hidden route, `.skills/tea-component/SKILL.md` section 11): the scan
+//! follows no local name bound to `app` or to a field (`let d = &mut app.docs`), no value of an
+//! `update` bound by `let` before the `if` or the `match` (`let used = fonts_msg(..)`), no method
+//! of a struct of the root called through a field (`app.machine.x()`), no call by path of a
+//! method (`App::m(app)`, `Self::m(..)`), and nothing in a macro (`matches!`). It counts no
+//! assignment to a public field of a model of B (`app.b.x = ..`) and no free function of B that
+//! takes `&mut` a model of B (`b::f(&mut app.b)`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter::successors;
 
 use syn::visit::Visit;
 
-use super::nodes::{Index, Source, inner_path, walk};
+use super::edges::Paths;
+use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::queries::methods;
-use super::tea::{children, enum_of, owner, parents};
-use super::tea_root_scan::{Fun, Known, Route, Scan, Touch};
+use super::tea::{children, enum_of, parents};
+use super::tea_root_known::{Fun, Known, Route, Touch, of_the_root};
+use super::tea_root_scan::Scan;
 use super::{Graph, Item};
 use crate::core_update::of_tests;
 
-/// True for a module of `core::app`, the code of the root that the key reads.
-fn of_the_root(module: &[String]) -> bool {
-    module.starts_with(&["core".to_string(), "app".to_string()])
-}
-
-/// The child of the root of each component under the root, itself for a child.
+/// The child of the root of each component under the root, itself for a child. A component has
+/// one parent (`tea::parents`).
 fn ups(graph: &Graph) -> BTreeMap<String, String> {
     let parents = parents(graph);
-    let first = |c: &str| {
-        let parent = parents.get(c).and_then(|p| p.iter().next());
-        parent.map_or("root", String::as_str).to_string()
-    };
+    let parent = |c: &String| parents.get(c).and_then(|p| p.first()).cloned();
+    let under = children(&parents, "root");
     let up = |c: &String| {
-        let mut at = c.clone();
-        for _ in 0..=parents.len() {
-            let next = first(&at);
-            if next == "root" {
-                break;
-            }
-            at = next;
-        }
-        (c.clone(), at)
+        let chain = successors(Some(c.clone()), |at| parent(at).filter(|p| p != "root"));
+        (c.clone(), chain.take(parents.len() + 1).last())
     };
-    let under: BTreeSet<String> = children(&parents, "root");
-    parents
-        .keys()
-        .map(up)
-        .filter(|(_, child)| under.contains(child))
-        .collect()
+    let found = parents.keys().map(up);
+    let found = found.filter_map(|(c, child)| Some((c, child?)));
+    found.filter(|(_, child)| under.contains(child)).collect()
 }
 
-/// The models of the children of the root, and of the components under them, that each field of
-/// a struct of the root holds, by the name of the field.
+/// The models of the components under the root that each field of a struct of the root holds, by
+/// the name of the field; a field that holds none has no entry.
 fn fields(known: &Known, sources: &[Source]) -> BTreeMap<String, BTreeSet<usize>> {
     let mut found: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
-    let under =
-        |n: &usize| owner(&known.graph.nodes[*n].module).is_some_and(|c| known.up.contains_key(c));
+    let model = |module: &[String], ty: &syn::Type| {
+        let node = inner_path(ty).and_then(|p| known.index.resolve(module, &p, None))?;
+        let held = known.graph.models.contains(&node) && known.child_of(node).is_some();
+        held.then_some(node)
+    };
     for source in sources.iter().filter(|s| of_the_root(&s.module)) {
         walk(&source.tree.items, &source.module, &mut |item, module| {
             let syn::Item::Struct(s) = item else { return };
-            for field in &s.fields {
-                let Some(name) = &field.ident else { continue };
-                let node =
-                    inner_path(&field.ty).and_then(|p| known.index.resolve(module, &p, None));
-                let model = node.filter(|n| known.graph.models.contains(n) && under(n));
-                found.entry(name.to_string()).or_default().extend(model);
-            }
+            let named = s
+                .fields
+                .iter()
+                .filter_map(|f| Some((f.ident.as_ref()?, &f.ty)));
+            let held = named.filter_map(|(name, ty)| Some((name.to_string(), model(module, ty)?)));
+            held.for_each(|(name, node)| {
+                found.entry(name).or_default().insert(node);
+            });
         });
     }
     found
 }
 
-/// The methods that take `&mut self` on a model, each with its model, and the methods of the
-/// types of the root.
+/// The methods that take `&mut self` on a model, each with its model, the methods of the types of
+/// the root, and the models whose `update` gives a value.
 fn changers_and_methods(known: &mut Known, sources: &[Source]) {
     let by_mut = |sig: &syn::Signature| {
         let receiver = sig.receiver();
@@ -101,15 +102,51 @@ fn changers_and_methods(known: &mut Known, sources: &[Source]) {
     let rooted = |(module, _, _): (&[String], usize, &syn::ItemImpl), _: &syn::Signature| {
         of_the_root(module)
     };
+    let gives = |(_, node, _): (&[String], usize, &syn::ItemImpl), sig: &syn::Signature| {
+        let valued = !matches!(sig.output, syn::ReturnType::Default);
+        models(node) && sig.ident == "update" && valued
+    };
+    let valued = methods(known.index, sources, &gives);
     known.methods = methods(known.index, sources, &rooted);
     known.changers = changers;
+    known.valued = valued.into_iter().map(|(node, _)| node).collect();
 }
 
-/// A function of the root: its name, the type of its block `impl`, its signature and its body.
+/// The out-messages of the components under the root: each enum `…Out` of one of them, and each
+/// enum of one of them that an `update` of it gives, a free one or a method of a model.
+fn outs(known: &Known, sources: &[Source]) -> BTreeSet<usize> {
+    let under = |n: usize| known.child_of(n).is_some();
+    let named = (0..known.graph.nodes.len()).filter(|&n| {
+        let node = &known.graph.nodes[n];
+        node.kind == Kind::Enum && node.name.ends_with("Out") && under(n)
+    });
+    let mut found: BTreeSet<usize> = named.collect();
+    let mut given = |module: &[String], sig: &syn::Signature, this: Option<usize>| {
+        let mut paths = Paths::default();
+        paths.visit_return_type(&sig.output);
+        let nodes = paths.0.iter();
+        let nodes = nodes.filter_map(|(p, _)| known.index.resolve(module, p, this));
+        let enums = nodes.filter(|&n| known.graph.nodes[n].kind == Kind::Enum && under(n));
+        found.extend(enums);
+    };
+    for source in sources {
+        walk(&source.tree.items, &source.module, &mut |item, module| {
+            for (_, this, sig, _) in functions(known.index, item, module) {
+                let model = this.is_none_or(|t| known.graph.models.contains(&t));
+                if sig.ident == "update" && model {
+                    given(module, sig, this);
+                }
+            }
+        });
+    }
+    found
+}
+
+/// A function: its name, the type of its block `impl`, its signature and its body.
 type Function<'a> = (Fun, Option<usize>, &'a syn::Signature, &'a syn::Block);
 
-/// The functions of an item of the root.
-fn functions<'a>(known: &Known, item: &'a syn::Item, module: &[String]) -> Vec<Function<'a>> {
+/// The functions of an item.
+fn functions<'a>(index: &Index, item: &'a syn::Item, module: &[String]) -> Vec<Function<'a>> {
     match item {
         syn::Item::Fn(f) => {
             let fun = Fun::Free(module.to_vec(), f.sig.ident.to_string());
@@ -117,7 +154,7 @@ fn functions<'a>(known: &Known, item: &'a syn::Item, module: &[String]) -> Vec<F
         }
         syn::Item::Impl(block) => {
             let path = inner_path(&block.self_ty);
-            let Some(this) = path.and_then(|p| known.index.resolve(module, &p, None)) else {
+            let Some(this) = path.and_then(|p| index.resolve(module, &p, None)) else {
                 return Vec::new();
             };
             let fns = block.items.iter().filter_map(|inner| match inner {
@@ -134,60 +171,41 @@ fn functions<'a>(known: &Known, item: &'a syn::Item, module: &[String]) -> Vec<F
     }
 }
 
-/// True if `sig` takes the `Msg` of the root, `root`: the function is the `update` of the root,
-/// and a call of it gives a message to the root, which routes it by its content. The scan does
-/// not follow such a call, else each route that gives the root a message would reach each child.
-fn of_the_update(known: &Known, module: &[String], sig: &syn::Signature, root: usize) -> bool {
-    let typed = sig.inputs.iter().filter_map(|input| match input {
-        syn::FnArg::Typed(t) => inner_path(&t.ty),
-        syn::FnArg::Receiver(_) => None,
-    });
-    typed
-        .filter_map(|p| known.index.resolve(module, &p, None))
-        .any(|n| n == root)
-}
-
 /// What each function of the root touches, and all routes of the root, each with its file.
 fn scan(known: &Known, sources: &[Source]) -> (BTreeMap<Fun, Touch>, Vec<(String, Route)>) {
     let (mut touches, mut routes) = (BTreeMap::<Fun, Touch>::new(), Vec::new());
-    let root = enum_of(known.graph, known.index, "root", "Msg");
     for source in sources.iter().filter(|s| of_the_root(&s.module)) {
         walk(&source.tree.items, &source.module, &mut |item, module| {
-            for (fun, this, sig, body) in functions(known, item, module) {
+            let each = functions(known.index, item, module).into_iter();
+            each.for_each(|(fun, this, _, body)| {
                 let mut each = Scan::new(known, module, this);
                 each.visit_block(body);
                 routes.extend(each.routes.into_iter().map(|r| (source.file.clone(), r)));
-                if root.is_some_and(|root| of_the_update(known, module, sig, root)) {
-                    continue;
-                }
                 let touch = touches.entry(fun).or_default();
                 touch.targets.extend(each.touch.targets);
                 touch.updates.extend(each.touch.updates);
                 touch.calls.extend(each.touch.calls);
-            }
+            });
         });
     }
     (touches, routes)
 }
 
-/// The children of the root that each function of the root reaches, through the functions that it
-/// calls too: a fixpoint.
-fn reach(touches: &BTreeMap<Fun, Touch>) -> BTreeMap<Fun, BTreeSet<String>> {
-    let mut reach: BTreeMap<Fun, BTreeSet<String>> = touches
-        .iter()
-        .map(|(f, t)| (f.clone(), t.targets.clone()))
-        .collect();
+/// The children of the root that each function of the root reaches by `of` (what it gives a
+/// message or changes, or whose `update` it calls), through the functions that it calls too: a
+/// fixpoint.
+fn reach(
+    touches: &BTreeMap<Fun, Touch>,
+    of: fn(&Touch) -> &BTreeSet<String>,
+) -> BTreeMap<Fun, BTreeSet<String>> {
+    let own = touches.iter().map(|(f, t)| (f.clone(), of(t).clone()));
+    let mut reach: BTreeMap<Fun, BTreeSet<String>> = own.collect();
     let mut changed = true;
     while changed {
         changed = false;
         for (fun, touch) in touches {
-            let more: BTreeSet<String> = touch
-                .calls
-                .iter()
-                .filter_map(|g| reach.get(g))
-                .flatten()
-                .cloned()
-                .collect();
+            let called = touch.calls.iter().filter_map(|g| reach.get(g)).flatten();
+            let more: BTreeSet<String> = called.cloned().collect();
             let at = reach.entry(fun.clone()).or_default();
             let before = at.len();
             at.extend(more);
@@ -197,31 +215,31 @@ fn reach(touches: &BTreeMap<Fun, Touch>) -> BTreeMap<Fun, BTreeSet<String>> {
     reach
 }
 
+/// What each function of the root reaches: the children that it gives a message or changes, and
+/// the children whose `update` it calls.
+struct Reach {
+    targets: BTreeMap<Fun, BTreeSet<String>>,
+    updates: BTreeMap<Fun, BTreeSet<String>>,
+}
+
 /// The children of the root that a route comes from, and the ones that its branch reaches.
-fn ends(
-    route: &Route,
-    touches: &BTreeMap<Fun, Touch>,
-    reach: &BTreeMap<Fun, BTreeSet<String>>,
-) -> (BTreeSet<String>, BTreeSet<String>) {
-    let updated = route.cond.calls.iter().filter_map(|g| touches.get(g));
+fn ends(route: &Route, reach: &Reach) -> (BTreeSet<String>, BTreeSet<String>) {
+    let updated = route.cond.calls.iter().filter_map(|g| reach.updates.get(g));
     let from = route.from.iter().chain(&route.cond.updates);
-    let from = from
-        .chain(updated.flat_map(|t| &t.updates))
-        .cloned()
-        .collect();
+    let from = from.chain(updated.flatten());
     let called = route
         .touch
         .calls
         .iter()
-        .filter_map(|g| reach.get(g))
-        .flatten();
-    let to = route.touch.targets.iter().chain(called).cloned().collect();
-    (from, to)
+        .filter_map(|g| reach.targets.get(g));
+    let to = route.touch.targets.iter().chain(called.flatten());
+    (from.cloned().collect(), to.cloned().collect())
 }
 
 /// COMP-8: the pairs (A, B) of the children of the root where the root routes an out-message or
 /// the value of an `update` of A to B, each at the first place that routes it.
 pub fn through_the_root(graph: &Graph, index: &Index, sources: &[Source]) -> Vec<Item> {
+    let app = ["crate", "core", "app", "App"].map(str::to_string);
     let mut known = Known {
         graph,
         index,
@@ -229,24 +247,29 @@ pub fn through_the_root(graph: &Graph, index: &Index, sources: &[Source]) -> Vec
         fields: BTreeMap::new(),
         changers: BTreeSet::new(),
         methods: BTreeSet::new(),
-        app: index.resolve(
-            &[],
-            &["crate", "core", "app", "App"].map(str::to_string),
-            None,
-        ),
+        outs: BTreeSet::new(),
+        valued: BTreeSet::new(),
+        app: index.resolve(&[], &app, None),
+        root_msg: enum_of(graph, index, "root", "Msg"),
     };
     known.fields = fields(&known, sources);
+    known.outs = outs(&known, sources);
     changers_and_methods(&mut known, sources);
     let (touches, routes) = scan(&known, sources);
-    let reach = reach(&touches);
+    let reach = Reach {
+        targets: reach(&touches, |t| &t.targets),
+        updates: reach(&touches, |t| &t.updates),
+    };
     let mut found: BTreeMap<(String, String), (String, usize)> = BTreeMap::new();
     for (file, route) in &routes {
-        let (from, to) = ends(route, &touches, &reach);
+        let (from, to) = ends(route, &reach);
         let pairs = from.iter().flat_map(|a| to.iter().map(move |b| (a, b)));
         for (a, b) in pairs.filter(|(a, b)| a != b) {
             let here = (file.clone(), route.line);
-            let at = found.entry((a.clone(), b.clone())).or_insert(here.clone());
-            *at = (*at).clone().min(here);
+            found
+                .entry((a.clone(), b.clone()))
+                .and_modify(|at| *at = at.clone().min(here.clone()))
+                .or_insert(here);
         }
     }
     let item = |((a, b), (file, line)): ((String, String), (String, usize))| Item {

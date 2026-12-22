@@ -55,10 +55,11 @@ root, and reads no model but its own (COMP-2).
 
 Keys: `tea_edges_past_the_parent` (COMP-2, COMP-7, COMP-8), `graph_core_cross_edges` and
 `graph_foreign_reads` (COMP-2). Where the parent is the root, `tea_edges_through_the_root` (COMP-8,
-#301) counts each pair (A, B) of children of the root where an arm of the root on an `Out` of A, or
-an `if` on the value of the `update` of A, gives B a message or changes it: children that exchange
-out-messages get a parent of their own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd`
-and `Out` and what they carry, calls its `update` and its view, reads it through its queries, and
+#301) counts each pair (A, B) of children of the root where an arm of the root on an out-message of
+A (an `Out`, or what the `update` of A gives), or an `if` or a `match` on the value of the `update`
+of A, gives B a message or changes it: children that exchange out-messages get a parent of their
+own under the root. A parent that holds the model of its child, names its `Msg`, `Cmd` and `Out`
+and what they carry, calls its `update` and its view, reads it through its queries, and
 reads the value of its view or of a query where that value is a fact (section 11) adds to none of
 them. The types that a view or a query of the child takes as a parameter that is a fact and where no
 type that it reaches is held by a model of the child, but an enum with no field, with what they
@@ -258,6 +259,16 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   place to drop the edge of its parent.
 - `graph_split_structs` does not see a read inside a macro (`vec![self.a]`): a read that moves out
   of a macro changes the count with no change of the design. Say so in the pull request (#251).
+- `tea_edges_through_the_root` (#301) does not see a route of the root in these forms: the value
+  of an `update` bound by a `let` before the `if` or the `match` that decides
+  (`let used = fonts_msg(..); if !used {..}`); a local name bound to `app` or to a field
+  (`let a = &mut *app;`, `let d = &mut app.docs;`); a method of a struct of the root called
+  through a field (`app.machine.x()`) or a method called by its path (`App::m(app)`,
+  `Self::m(..)`); an assignment to a public field of the model of B (`app.b.x = ..`); a free
+  function of B that takes `&mut` its model (`b::f(&mut app.b)`); a call inside a macro
+  (`matches!`); and a direct call that becomes a variant of the root `Msg` that the root routes by
+  its content, where that variant carries no message of B. A route that moves into such a form
+  lowers the key with no change of the design.
 
 Some rules came up with them:
 

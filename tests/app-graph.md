@@ -18,7 +18,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_components_without_alone_test` | 4 |
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
-| `tea_edges_through_the_root` | 66 |
+| `tea_edges_through_the_root` | 89 |
 | `governance_exceptions` | 100 |
 <!-- end of summary -->
 
@@ -4121,11 +4121,17 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 - `core/agent → core/attention` (routed)
 - `core/agent → core/codex_trust` (routed)
+- `core/agent → core/copies` (routed)
 - `core/agent → core/docs` (routed)
+- `core/agent → core/lsp` (routed)
+- `core/agent → core/nav` (routed)
 - `core/agent → core/picker` (routed)
 - `core/agent → core/pointer` (routed)
 - `core/agent → core/rekey` (routed)
+- `core/agent → core/side` (routed)
 - `core/agent → core/status` (routed)
+- `core/agent → core/syntax_ask` (routed)
+- `core/agent → core/tips` (routed)
 - `core/agent_log → core/status` (routed)
 - `core/attention → core/music` (routed)
 - `core/background → core/agent` (routed)
@@ -4141,6 +4147,7 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/docs → core/lsp` (routed)
 - `core/docs → core/nav` (routed)
 - `core/docs → core/picker` (routed)
+- `core/docs → core/pointer` (routed)
 - `core/docs → core/status` (routed)
 - `core/ending → core/agent` (routed)
 - `core/ending → core/background` (routed)
@@ -4148,6 +4155,17 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/ending → core/status` (routed)
 - `core/fonts → core/picker` (routed)
 - `core/fonts → core/status` (routed)
+- `core/key_seq → core/agent` (routed)
+- `core/key_seq → core/codex_trust` (routed)
+- `core/key_seq → core/docs` (routed)
+- `core/key_seq → core/help` (routed)
+- `core/key_seq → core/link_open` (routed)
+- `core/key_seq → core/lsp` (routed)
+- `core/key_seq → core/nav` (routed)
+- `core/key_seq → core/picker` (routed)
+- `core/key_seq → core/pointer` (routed)
+- `core/key_seq → core/status` (routed)
+- `core/key_seq → core/version` (routed)
 - `core/link_open → core/agent` (routed)
 - `core/link_open → core/docs` (routed)
 - `core/link_open → core/lsp` (routed)
@@ -4166,7 +4184,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `core/nav → core/picker` (routed)
 - `core/nav → core/pointer` (routed)
 - `core/nav → core/status` (routed)
+- `core/picker → core/agent` (routed)
+- `core/picker → core/docs` (routed)
 - `core/picker → core/fonts` (routed)
+- `core/picker → core/help` (routed)
+- `core/picker → core/music` (routed)
+- `core/picker → core/status` (routed)
 - `core/pointer → core/agent` (routed)
 - `core/pointer → core/docs` (routed)
 - `core/pointer → core/link_open` (routed)

@@ -124,15 +124,16 @@ tea_tests_past_update = 0
 
 # Distinct directed pairs (A, B) of the children of the root (`core::app`, `App`) where the root
 # routes an out-message of A to B (COMP-8, issue #301): an arm in a function of `core::app` on a
-# variant of an `Out` of A or of a component under A (a `match`, an `if let`, or the statements
-# after a `let … else`) leads, itself or through the functions of the root that it calls, to a
-# message of B, a call of `update` on a field that holds a model of B, or a call of a method of B
-# that takes `&mut self`; or an `if` whose condition calls a helper of the root that calls the
-# `update` of A leads to B in its branches. A component under a child of the root counts for that
-# child; a query of B counts not, nor a call into a function that takes the `Msg` of the root, and
-# what an arm on an out-message of another child does counts for that child only. The pull requests
-# of the groups of #301 lower it.
-tea_edges_through_the_root = 66
+# variant of an out-message of A or of a component under A (an enum `…Out`, or an enum that an
+# `update` of it gives; in a `match`, an `if let`, or the statements after a `let … else`) leads,
+# itself or through the functions of the root that it calls, to a message of B, a call of `update`
+# on a field that holds a model of B, or a call of a method of B that takes `&mut self`; or an `if`
+# or a `match` whose condition calls, also through helpers of the root, an `update` of A that gives
+# a value leads to B in its branches. A component under a child of the root counts for that child;
+# a query of B counts not. What an arm on an out-message of another child does counts for that child
+# only, and what an arm on a variant of the `Msg` of the root does counts for no route of the
+# function around it. The pull requests of the groups of #301 lower it.
+tea_edges_through_the_root = 89
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception

@@ -1,11 +1,18 @@
 //! The tests of the key `tea_edges_through_the_root` (issue #301) on small fixtures: a root `App`
-//! that holds the children `a` and `b`, where `a` holds `c`; each test gives the root one route.
+//! that holds the children `a`, `b` and `d`, where `a` holds `c`; each test gives the root one
+//! route, and the tests of the rules that cut the count break when their rule goes.
 
 use super::keys;
-use super::tea_tests::{APP, tree};
+use super::tea_tests::tree;
 
 /// The key of the tests.
 const KEY: &str = "tea_edges_through_the_root";
+
+/// The root, in three lines: it holds `a`, `b` and `d`, and its message wraps theirs.
+const APP: &str = "pub struct App { a: crate::core::a::A, b: crate::core::b::B, d: crate::core::d::D }\n\
+                   pub enum Msg { A(crate::core::a::Msg), B(crate::core::b::Msg), Key }\n\
+                   impl App { pub fn update(&mut self, m: Msg) {} \
+                   pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
 
 /// A component with its model `name`, which holds `holds`: its messages, its out-messages, its
 /// `update`, a query `size`, a method `put` that changes it, and its view.
@@ -20,18 +27,30 @@ fn part(name: &str, holds: &str) -> String {
 
 /// The items of the key, each `file:line what`, where the root adds `route` to its module.
 fn routed(route: &str) -> Vec<String> {
+    routed_with(route, &[])
+}
+
+/// The items of the key where the root adds `route` to its module, with the modules of `other` in
+/// place of the components of the same module or beside them.
+fn routed_with(route: &str, other: &[(&str, &str)]) -> Vec<String> {
     let app = format!("{APP}{route}");
-    let (a, b, c) = (
+    let (a, b, c, d) = (
         part("A", "c: crate::core::c::C"),
         part("B", ""),
         part("C", ""),
+        part("D", ""),
     );
-    let changed = [
+    let base = [
         ("core::app", app.as_str()),
         ("core::a", a.as_str()),
         ("core::b", b.as_str()),
         ("core::c", c.as_str()),
+        ("core::d", d.as_str()),
     ];
+    let kept = base
+        .iter()
+        .filter(|(m, _)| !other.iter().any(|(o, _)| o == m));
+    let changed: Vec<(&str, &str)> = kept.chain(other).copied().collect();
     let graph = tree(&changed, &[]);
     let found = keys(&graph).into_iter().find(|(key, _)| *key == KEY);
     let items = found.map(|(_, items)| items).unwrap_or_default();
@@ -117,6 +136,24 @@ fn the_value_of_an_update_that_decides_a_message_is_an_edge() {
         routed(decide),
         vec!["src/core/app.rs:6 core/a → core/b".to_string()]
     );
+    // The helper may reach the `update` through another helper (`theme_key` → `react` in
+    // `modes.rs`); the `update` in an arm on an out-message of another child is no part of it.
+    let deeper = "fn feed(app: &mut App) -> bool { more(app) }\n\
+                  pub fn route(app: &mut App) {\nif !feed(app) {\napp.b.put(); } }\n\
+                  fn more(app: &mut App) -> bool { app.a.update(crate::core::a::Msg::Go); \
+                  match o { crate::core::d::Out::Done => { app.d.update(crate::core::d::Msg::Go); } _ => {} } true }\n";
+    assert_eq!(
+        routed(deeper),
+        vec!["src/core/app.rs:6 core/a → core/b".to_string()]
+    );
+    // An `update` that gives nothing decides nothing: a helper that also flashes the status line
+    // gives a value of its own.
+    let d = "pub struct D;\npub enum Msg { Go }\n\
+             impl D { pub fn update(&mut self, m: Msg) {} \
+             pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let unit = "fn feed(app: &mut App) -> bool { app.d.update(crate::core::d::Msg::Go); true }\n\
+                pub fn route(app: &mut App) {\nif !feed(app) {\napp.b.put(); } }\n";
+    assert_eq!(routed_with(unit, &[("core::d", d)]), Vec::<String>::new());
 }
 
 // COMP-8 (issue #301): an arm on an out-message of `a` that only messages `a`, and an `if` on a
@@ -146,5 +183,98 @@ fn an_if_let_and_a_let_else_on_an_out_message_are_arms() {
     assert_eq!(
         routed(let_else),
         vec!["src/core/app.rs:5 core/a → core/b".to_string()]
+    );
+}
+
+// COMP-8 (issue #301): a `match` on the value of a helper that calls the `update` of `a` is a route
+// from `a` into its arms, as an `if` on that value is.
+#[test]
+fn a_match_on_the_value_of_an_update_is_a_route() {
+    let decide = "fn feed(app: &mut App) -> bool { app.a.update(crate::core::a::Msg::Go); true }\n\
+                  pub fn route(app: &mut App) {\nmatch feed(app) {\n\
+                  true => app.b.put(),\nfalse => {} } }\n";
+    assert_eq!(
+        routed(decide),
+        vec!["src/core/app.rs:6 core/a → core/b".to_string()]
+    );
+}
+
+// COMP-8 (issue #301): the out-message of a child is the enum that its `update` gives, whatever its
+// name: an arm on `Step`, which the `update` of `b` gives, is a route from `b`.
+#[test]
+fn the_out_message_of_a_child_is_what_its_update_gives() {
+    let b = "pub struct B;\npub enum Msg { Go }\npub enum Step { Act, Wait }\n\
+             impl B { pub fn update(&mut self, m: Msg) -> Option<Step> { None } \
+             pub fn view(&self) -> crate::view::Ui { todo!() } }\n";
+    let route = "pub fn route(app: &mut App, s: crate::core::b::Step) {\nmatch s {\n\
+                 crate::core::b::Step::Act => app.d.put(),\n_ => {} } }\n";
+    assert_eq!(
+        routed_with(route, &[("core::b", b)]),
+        vec![format!("{ARM} core/b → core/d")]
+    );
+}
+
+// COMP-8 (issue #301): a helper that takes the `Msg` of the root counts with all that it does but
+// its arms on the variants of that `Msg`: the root routes such a message by its content, so the
+// arm that gives the message of `b` to `b` is no route of `a`, and the change of `d` before the
+// `match` is one.
+#[test]
+fn the_arms_on_the_message_of_the_root_are_not_followed() {
+    let route = "pub fn route(app: &mut App, out: crate::core::a::Out) {\nmatch out {\n\
+                 crate::core::a::Out::Done => dispatch(app, Msg::Key),\n_ => {} } }\n\
+                 fn dispatch(app: &mut App, m: Msg) {\napp.d.put();\nmatch m {\n\
+                 Msg::B(x) => { app.b.update(x); }\n_ => {} } }\n";
+    assert_eq!(routed(route), vec![format!("{ARM} core/a → core/d")]);
+}
+
+// COMP-8 (issue #301): what an arm on the out-message of `b` does counts for `b` only, also in a
+// helper that an arm of `a` calls: `a` reaches `b`, and `b` reaches `d`, but `a` does not reach `d`.
+#[test]
+fn an_arm_on_another_child_counts_for_that_child_only() {
+    let route = "pub fn route(app: &mut App, out: crate::core::a::Out) {\nmatch out {\n\
+                 crate::core::a::Out::Done => tell(app),\n_ => {} } }\n\
+                 fn tell(app: &mut App) {\nfor out in app.b.update(crate::core::b::Msg::Go) {\n\
+                 match out {\ncrate::core::b::Out::Done => app.d.put(),\n_ => {} } } }\n";
+    let expected = [
+        format!("{ARM} core/a → core/b"),
+        "src/core/app.rs:11 core/b → core/d".to_string(),
+    ];
+    assert_eq!(routed(route), expected);
+}
+
+// COMP-8 (issue #301): a method of the root is followed only on `self` and on `app`: the call of
+// `more` on another name is no route.
+#[test]
+fn a_method_of_the_root_is_followed_only_on_self_and_app() {
+    let other = "pub fn route(app: &mut App, out: crate::core::a::Out) {\nmatch out {\n\
+                 crate::core::a::Out::Done => { let x = &mut *app; x.more(); }\n_ => {} } }\n\
+                 impl App { fn more(&mut self) { self.b.put(); } }\n";
+    assert_eq!(routed(other), Vec::<String>::new());
+    let on_app = other.replace("let x = &mut *app; x.more();", "app.more();");
+    assert_eq!(routed(&on_app), a_to_b());
+}
+
+// COMP-8 (issue #301): a pair is listed at its first place: the least file, then the least line.
+#[test]
+fn a_pair_is_listed_at_its_first_place() {
+    let route = "pub fn route(app: &mut App, out: crate::core::a::Out) {\nmatch out {\n\
+                 crate::core::a::Out::Done => app.b.put(),\n\
+                 crate::core::a::Out::Asked => app.b.put() } }\n";
+    let other = "use super::App;\n\
+                 pub fn more(app: &mut App, out: crate::core::a::Out) { match out {\n\
+                 crate::core::a::Out::Done => app.b.put(),\n_ => {} } }\n";
+    assert_eq!(routed_with(route, &[("core::app::other", other)]), a_to_b());
+}
+
+// COMP-8 (issue #301): a component that two components hold at the same depth has no parent but
+// the root (`tea::parents`), so it counts as a child of the root of its own.
+#[test]
+fn a_component_held_by_two_at_one_depth_counts_as_a_child_of_the_root() {
+    let b = part("B", "c: crate::core::c::C");
+    let route = "pub fn route(app: &mut App, out: crate::core::c::Out) {\nmatch out {\n\
+                 crate::core::c::Out::Done => app.d.put(),\n_ => {} } }\n";
+    assert_eq!(
+        routed_with(route, &[("core::b", &b)]),
+        vec![format!("{ARM} core/c → core/d")]
     );
 }
