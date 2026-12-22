@@ -110,8 +110,9 @@ fn uses_of(expr: &str) -> Vec<String> {
 }
 
 // COMP-2 (issue #251): a call of a function by its name alone and a constant inside a common
-// macro of std are a use, as outside it, also a name of the format string (`{LIMIT}`, `{:w$}`);
-// a local name, also one that the pattern of `matches!` binds, and a named argument are none.
+// macro of std are a use, as outside it, also a name of the format string (`{LIMIT}`, `{:w$}`,
+// `{LIMIT:?}`); a local name, also one that the pattern of `matches!` binds, a named argument, an
+// escaped brace (`{{LIMIT}}`, `{{:LIMIT$}}`), a position (`{0}`) and a width by position (`{:1$}`) are none.
 #[test]
 fn a_name_inside_a_macro_of_std_is_the_name_outside_it() {
     let both = ["runtime::fn → keys::fn", "runtime::fn → text::fn"];
@@ -127,6 +128,15 @@ fn a_name_inside_a_macro_of_std_is_the_name_outside_it() {
     for form in forms {
         assert_eq!(uses_of(form), both, "{form}");
     }
+    let text = ["runtime::fn → text::fn"];
+    for form in [
+        "format!(\"{{LIMIT}} {0} {:1$}\", width(n), n)",
+        "format!(\"{{{{LIMIT}}}} {}\", width(n))",
+        "format!(\"{{:LIMIT$}} {}\", width(n))",
+    ] {
+        assert_eq!(uses_of(form), text, "{form}");
+    }
+    assert_eq!(uses_of("format!(\"{LIMIT:?} {}\", width(n))"), both);
     let named = uses_of("format!(\"{LIMIT}\", LIMIT = width(n))");
     assert_eq!(named, ["runtime::fn → text::fn"], "a named argument");
     let outside = uses_of("match Some(n) { Some(width) if width > LIMIT => true, _ => false }");
