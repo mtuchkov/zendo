@@ -2758,13 +2758,17 @@ digraph app {
   }
   subgraph "cluster_main" {
     label="main";
-    "main::Run" [label="Run"];
     "main::fn" [label="fn", shape=note];
   }
   subgraph "cluster_main::args" {
     label="main::args";
     "main::args::fn" [label="fn", shape=note];
     "main::args::Args" [label="Args"];
+  }
+  subgraph "cluster_main::run" {
+    label="main::run";
+    "main::run::Run" [label="Run"];
+    "main::run::fn" [label="fn", shape=note];
   }
   subgraph "cluster_mcp" {
     label="mcp";
@@ -11757,11 +11761,6 @@ digraph app {
   "lsp::tokens::fn" -> "lsp::tokens::Legend" [label="uses"];
   "lsp::wire::fn" -> "lsp::wire::Frames" [label="uses"];
   "lsp::wire::Frames" -> "lsp::wire::fn" [label="uses"];
-  "main::Run" -> "core::app::app_config::Config" [label="has"];
-  "main::Run" -> "core::shared::agent_env::AgentEnv" [label="has"];
-  "main::Run" -> "setup::doctor::checks::DoctorFlags" [label="has"];
-  "main::Run" -> "setup::doctor::Paths" [label="has"];
-  "main::fn" -> "atomic::lock::fn" [label="uses"];
   "main::fn" -> "board::journal::Journal" [label="uses"];
   "main::fn" -> "board::fn" [label="uses"];
   "main::fn" -> "board::watch::Watch" [label="uses"];
@@ -11774,20 +11773,14 @@ digraph app {
   "main::fn" -> "core::app::new::Machine" [label="uses"];
   "main::fn" -> "core::app::query::fn" [label="uses"];
   "main::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
-  "main::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
   "main::fn" -> "core::shared::codex_home::fn" [label="uses"];
-  "main::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
-  "main::fn" -> "keys::fn" [label="uses"];
-  "main::fn" -> "main::Run" [label="uses"];
-  "main::fn" -> "main::args::fn" [label="uses"];
+  "main::fn" -> "main::run::Run" [label="uses"];
+  "main::fn" -> "main::run::fn" [label="uses"];
   "main::fn" -> "mcp::fn" [label="uses"];
-  "main::fn" -> "repo::Limits" [label="uses"];
-  "main::fn" -> "repo::fn" [label="uses"];
   "main::fn" -> "runtime::clock::fn" [label="uses"];
   "main::fn" -> "runtime::exit::fn" [label="uses"];
   "main::fn" -> "runtime::lsp_client::fn" [label="uses"];
   "main::fn" -> "runtime::fn" [label="uses"];
-  "main::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "main::fn" -> "runtime::terminal::fn" [label="uses"];
   "main::fn" -> "runtime::terminal::modes::fn" [label="uses"];
   "main::fn" -> "runtime::terminal::panic::Restore" [label="uses"];
@@ -11795,26 +11788,10 @@ digraph app {
   "main::fn" -> "runtime::terminal::start::Start" [label="uses"];
   "main::fn" -> "setup::answers::Answers" [label="uses"];
   "main::fn" -> "setup::answers::fn" [label="uses"];
-  "main::fn" -> "setup::config::agent_env::fn" [label="uses"];
-  "main::fn" -> "setup::config::layers::Layered" [label="reads"];
-  "main::fn" -> "setup::config::layers::fn" [label="uses"];
-  "main::fn" -> "setup::config::fn" [label="uses"];
-  "main::fn" -> "setup::config::UserConfig" [label="reads"];
-  "main::fn" -> "setup::config::UserConfig" [label="uses"];
-  "main::fn" -> "setup::config::move_old::fn" [label="uses"];
-  "main::fn" -> "setup::config::notes::fn" [label="uses"];
   "main::fn" -> "setup::config::paths::fn" [label="uses"];
-  "main::fn" -> "setup::config::settings_read::fn" [label="uses"];
-  "main::fn" -> "setup::config::trust::Owner" [label="uses"];
-  "main::fn" -> "setup::config::trust::Terminal" [label="uses"];
-  "main::fn" -> "setup::config::trust::Command" [label="uses"];
-  "main::fn" -> "setup::config::trust::fn" [label="uses"];
   "main::fn" -> "setup::doctor::checks::fn" [label="uses"];
-  "main::fn" -> "setup::doctor::checks::DoctorFlags" [label="uses"];
   "main::fn" -> "setup::doctor::fonts::fn" [label="uses"];
-  "main::fn" -> "setup::doctor::Paths" [label="uses"];
   "main::fn" -> "setup::doctor::notes::fn" [label="uses"];
-  "main::fn" -> "setup::doctor::off::fn" [label="uses"];
   "main::fn" -> "setup::doctor::project::fn" [label="uses"];
   "main::fn" -> "setup::doctor::setup::fn" [label="uses"];
   "main::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
@@ -11822,8 +11799,6 @@ digraph app {
   "main::fn" -> "setup::fonts::fn" [label="uses"];
   "main::fn" -> "setup::fonts::recipe::fn" [label="uses"];
   "main::fn" -> "setup::state::fn" [label="uses"];
-  "main::fn" -> "setup::sync::fn" [label="uses"];
-  "main::fn" -> "setup::sync::syncer::Syncer" [label="uses"];
   "main::fn" -> "tea_demo::runtime::fn" [label="uses"];
   "main::fn" -> "telemetry::Telemetry" [label="uses"];
   "main::fn" -> "text::session_ids::fn" [label="uses"];
@@ -11831,6 +11806,44 @@ digraph app {
   "main::args::fn" -> "main::args::Args" [label="reads"];
   "main::args::fn" -> "main::args::Args" [label="uses"];
   "main::args::fn" -> "setup::config::paths::fn" [label="uses"];
+  "main::run::Run" -> "core::app::app_config::Config" [label="has"];
+  "main::run::Run" -> "core::shared::agent_env::AgentEnv" [label="has"];
+  "main::run::Run" -> "setup::doctor::checks::DoctorFlags" [label="has"];
+  "main::run::Run" -> "setup::doctor::Paths" [label="has"];
+  "main::run::fn" -> "atomic::lock::fn" [label="uses"];
+  "main::run::fn" -> "core::app::app_config::Config" [label="uses"];
+  "main::run::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "main::run::fn" -> "core::shared::agent_env::AgentEnv" [label="uses"];
+  "main::run::fn" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
+  "main::run::fn" -> "core::shared::settings::Settings" [label="uses"];
+  "main::run::fn" -> "keys::fn" [label="uses"];
+  "main::run::fn" -> "main::args::fn" [label="uses"];
+  "main::run::fn" -> "main::args::Args" [label="reads"];
+  "main::run::fn" -> "main::args::Args" [label="uses"];
+  "main::run::fn" -> "main::run::Run" [label="uses"];
+  "main::run::fn" -> "repo::Limits" [label="uses"];
+  "main::run::fn" -> "repo::fn" [label="uses"];
+  "main::run::fn" -> "runtime::syntax_load::fn" [label="uses"];
+  "main::run::fn" -> "setup::answers::Answers" [label="uses"];
+  "main::run::fn" -> "setup::config::agent_env::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::layers::Layered" [label="reads"];
+  "main::run::fn" -> "setup::config::layers::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::UserConfig" [label="reads"];
+  "main::run::fn" -> "setup::config::UserConfig" [label="uses"];
+  "main::run::fn" -> "setup::config::move_old::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::notes::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::paths::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::settings_read::fn" [label="uses"];
+  "main::run::fn" -> "setup::config::trust::Owner" [label="uses"];
+  "main::run::fn" -> "setup::config::trust::Terminal" [label="uses"];
+  "main::run::fn" -> "setup::config::trust::Command" [label="uses"];
+  "main::run::fn" -> "setup::config::trust::fn" [label="uses"];
+  "main::run::fn" -> "setup::doctor::checks::DoctorFlags" [label="uses"];
+  "main::run::fn" -> "setup::doctor::Paths" [label="uses"];
+  "main::run::fn" -> "setup::doctor::off::fn" [label="uses"];
+  "main::run::fn" -> "setup::sync::fn" [label="uses"];
+  "main::run::fn" -> "setup::sync::syncer::Syncer" [label="uses"];
   "mcp::fn" -> "board::journal::Journal" [label="uses"];
   "mcp::fn" -> "board::fn" [label="uses"];
   "mcp::fn" -> "board::schema::fn" [label="uses"];

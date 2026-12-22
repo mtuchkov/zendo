@@ -229,13 +229,13 @@ digraph app_top {
   "lsp" -> "procs" [label="2"];
   "main" -> "atomic" [label="1"];
   "main" -> "board" [label="4"];
-  "main" -> "core/root" [label="7"];
-  "main" -> "core/shared" [label="4"];
+  "main" -> "core/root" [label="8"];
+  "main" -> "core/shared" [label="6"];
   "main" -> "keys" [label="1"];
   "main" -> "mcp" [label="1"];
   "main" -> "repo" [label="2"];
   "main" -> "runtime" [label="10"];
-  "main" -> "setup" [label="33"];
+  "main" -> "setup" [label="35"];
   "main" -> "tea_demo" [label="1"];
   "main" -> "telemetry" [label="1"];
   "main" -> "text" [label="2"];

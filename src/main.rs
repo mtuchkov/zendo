@@ -1,140 +1,25 @@
 use anyhow::{Result, bail};
 use zendo::core::app::{App, Config, info, new, query};
-use zendo::setup::config::{UserConfig, layers, self};
+use zendo::setup::config;
 use zendo::text::zendo_dir;
-use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state, sync};
-use std::path::{Path, PathBuf};
+use zendo::setup::{answers, codex_trust, doctor, exe, fonts, state};
+use std::path::PathBuf;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use std::{env, fs, io, process};
-use zendo::{atomic, board, mcp, repo, runtime, tea_demo, telemetry};
+use zendo::{board, mcp, runtime, tea_demo, telemetry};
 use zendo::board::{Journal, watch};
 use zendo::text::session_ids as ids;
 use zendo::core::app;
-use zendo::keys::DEFAULT_KEYMAP;
-use zendo::runtime::{clock, exit, lsp_client, syntax_load, terminal};
+use zendo::runtime::{clock, exit, lsp_client, terminal};
 use zendo::setup::answers::Answers;
 use zendo::setup::fonts::recipe;
-use zendo::setup::sync::Syncer;
 
 #[path = "main_args.rs"]
 mod args;
-use args::{HELP, read_args};
-
-enum Run {
-    Tui(Config),
-    Setup(doctor::Paths, Option<String>, Option<String>),
-    /// `zendo setup fonts` (FONT-7).
-    Fonts(config::AgentEnv),
-    Notes(doctor::Paths, Option<String>, String),
-    Init(doctor::Paths, Option<String>),
-    Doctor(doctor::Paths, Option<String>, doctor::DoctorFlags),
-    Upgrade(bool),
-}
-
-/// The repository of `start`: the nearest git repository at or above it, within `limits`
-/// (ZENDO-9). IF there is no such folder, THEN the home folder (a scratchpad), or `start` without
-/// a home.
-fn repo_root(start: &Path, home: Option<&Path>, limits: &repo::Limits) -> PathBuf {
-    repo::root_within(start, limits).unwrap_or_else(|| home.map_or_else(|| start.to_path_buf(), Path::to_path_buf))
-}
-
-fn parse() -> Result<Run> {
-    let cwd = env::current_dir()?;
-    let home = env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
-    let root = repo_root(&cwd, home.as_deref(), &repo::Limits::from_env());
-    let a = read_args()?;
-    // Without a full path in HOME, the config and the data of zendo would be in the current
-    // folder, where a repository can write them (TRUST-11).
-    if !home.as_deref().is_some_and(Path::is_absolute) {
-        bail!("zendo needs the variable HOME with the full path of your home folder");
-    }
-    config::move_old::move_old_settings();
-    let repo_notes = if Path::new(&a.notes).is_absolute() { PathBuf::from(&a.notes) } else { root.join(&a.notes) };
-    let user = UserConfig::load();
-    // One agent environment for the whole run, after the question about the trust (TRUST-2); a
-    // profile that is not there stops zendo (PROFILE-3).
-    match a.sub {
-        "notes" if a.action.is_empty() => bail!("zendo notes needs move or consolidate\n\n{HELP}"),
-        "doctor" if a.with_agent && !a.fix => bail!("--agent needs --fix\n\n{HELP}"),
-        _ => {}
-    }
-    // `zendo init` reads no `.envrc` and starts no agent, so it needs no agent environment; it
-    // needs the profile of the run, for the choice of a language server (LSP-12, PROFILE-23).
-    let env = match a.sub {
-        "upgrade" | "keymap" => config::AgentEnv::default(),
-        "init" => config::init_env(&user, a.profile.as_deref(), &cwd, home.as_deref().unwrap_or(Path::new("/")), &config::config_path(), config::trust::user_name().as_deref()),
-        sub => {
-            let cmd = config::trust::Command { checks: matches!(sub, "doctor" | "setup"), saves: sub != "doctor" || a.fix };
-            run_env(&user, &cwd, home.as_deref(), a.profile.as_deref(), cmd)?
-        }
-    };
-    // The settings of the run: the profile file, the repository file and the overrides files over
-    // the config (PROFILE-11, REPO-1).
-    config::layers::use_sources(env.sources());
-    let run = UserConfig::load();
-    // A settings file that a second zendo holds: the run has the text read before, or the defaults;
-    // the trust question named the config already (A3R-23, A3R-32).
-    config::untold_notices().iter().for_each(|n| eprintln!("zendo: {n}"));
-    let (notes_cfg, notes_off, notes_dir) = notes_of_run(&run, &env, a.notes_set, &root, &repo_notes);
-    if let (Some(e), "notes") = (&notes_off, a.sub) {
-        bail!("{e}");
-    }
-    // TRUST-6: without the trust, no program of the checks starts in the folder: an agent, npm and
-    // npx take settings and programs from the folder where they start.
-    if env.untrusted.is_some() {
-        let dir = config::data_dir();
-        fs::create_dir_all(&dir).and_then(|()| env::set_current_dir(&dir)).map_err(|e| anyhow::anyhow!("cannot work in {}: {e}", dir.display()))?;
-    }
-    let agents_off = matches!(a.sub, "doctor" | "setup" | "notes").then(|| doctor::agents_off_here(&env, a.sub == "doctor", &Answers::of_machine())).flatten();
-    let settings = config::layers::settings_file(&config::config_path(), a.profile.as_deref());
-    let paths = doctor::Paths { root: root.clone(), notes_dir: notes_dir.clone(), repo_notes, env: env.clone(), agents_off, settings, locks: atomic::user_locks(), answers: Answers::of_machine() };
-    Ok(match a.sub {
-        "setup" if a.fonts => Run::Fonts(env),
-        "setup" => Run::Setup(paths, a.agent, a.notes_repo),
-        "notes" => Run::Notes(paths, a.agent, a.action),
-        "init" => Run::Init(paths, a.agent),
-        "doctor" => Run::Doctor(paths, a.agent, doctor::DoctorFlags { live: a.live, fix: a.fix, agent: a.with_agent }),
-        "upgrade" => Run::Upgrade(a.live),
-        "keymap" => {
-            print!("{}", DEFAULT_KEYMAP);
-            process::exit(0);
-        }
-        _ => {
-            let (agent, _) = config::resolve_agent(a.agent, &run);
-            // PROFILE-14: `env` or `agent` with an error starts no agent: the run is offline.
-            let offline = a.offline || env.agents_error().is_some();
-            Run::Tui(Config { root, notes_dir, agent, agent_env: env, offline, notes_repo: notes_cfg, notes_off, user_config: config::config_path(), programs: Default::default() })
-        }
-    })
-}
-
-/// The notes of the run: its notes repo, the error that turned the notes off, and the notes folder.
-/// `notes` with an error turns the notes off, with no other notes repo (PROFILE-14); `--notes DIR`
-/// goes over both.
-fn notes_of_run(run: &UserConfig, env: &config::AgentEnv, notes_set: bool, root: &Path, repo_notes: &Path) -> (Option<config::NotesRepo>, Option<String>, PathBuf) {
-    let off = env.off.get("notes").cloned().filter(|_| !notes_set);
-    let repo = run.notes_repo().cloned().filter(|_| !notes_set && off.is_none());
-    let dir = match (&repo, &off) {
-        (Some(n), _) => config::notes::location(&n.path, &n.machine, root),
-        (None, Some(_)) => config::data_dir().join("notes-off"),
-        (None, None) => repo_notes.to_path_buf(),
-    };
-    (repo, off, dir)
-}
-
-/// The agent environment of this run of the command `cmd`. zendo asks about the trust only in a
-/// terminal (TRUST-2).
-fn run_env(user: &UserConfig, dir: &Path, home: Option<&Path>, profile: Option<&str>, cmd: config::trust::Command) -> Result<config::AgentEnv> {
-    use std::io::IsTerminal;
-    let (stdin, mut err) = (io::stdin(), io::stderr());
-    let mut input = stdin.lock();
-    let terminal = (stdin.is_terminal() && err.is_terminal()).then_some(config::trust::Terminal { input: &mut input, out: &mut err });
-    // TRUST-9: the trust belongs to the user of the run.
-    let name = config::trust::user_name();
-    let who = config::trust::Owner { config: &config::config_path(), locks: &atomic::user_locks(), home, user: name.as_deref() };
-    config::trust::run_env(user, who, dir, profile, cmd, terminal).map_err(anyhow::Error::msg)
-}
+#[path = "main_run.rs"]
+mod run;
+use run::Run;
 
 /// `zendo board watch --session N [--for ID] [--timeout S]`: the watch of the board (BOARD-20).
 /// None for other arguments.
@@ -175,7 +60,7 @@ async fn main() -> Result<()> {
     }
     // TEA-1: the command is the only place where zendo and the tea demo meet.
     if env::args().nth(1).as_deref() == Some("tea-demo") { return tea_demo::run().await; }
-    let cfg = match parse()? {
+    let cfg = match run::parse()? {
         Run::Tui(cfg) => cfg,
         Run::Setup(paths, agent, notes_repo) => process::exit(if doctor::setup(&paths, agent, notes_repo).await { 0 } else { 1 }),
         Run::Fonts(env) => process::exit(if doctor::setup_fonts(&env) { 0 } else { 1 }),
@@ -233,46 +118,21 @@ async fn open_app(cfg: Config) -> Result<(App, terminal::Start)> {
     if !cfg.offline {
         let _ = fs::remove_file(zendo_dir::dir(&cfg.root).join("agent.log"));
     }
-    // The notes repo: this folder, its location file, and the sync in the background.
-    let syncer = match &cfg.notes_repo {
-        Some(n) => match config::notes::prepare(&n.path, &n.machine, &cfg.root) {
-            Ok(dir) => Some(Syncer::of_user(n.path.clone(), dir, &n.machine, Duration::from_secs(n.sync_seconds.max(1)))),
-            Err(e) => {
-                eprintln!("zendo: cannot use the notes repo {}: {e}", n.path.display());
-                process::exit(1);
-            }
-        },
-        None => None,
-    };
-    let old_notes = if cfg.notes_repo.is_some() && repo::is_repo(&cfg.root) {
-        sync::notes_in(&cfg.root.join("docs/notes")).len()
-    } else {
-        0
-    };
-    // The config is the one read before the screen (CORE-6): the files of the run over the config
-    // (PROFILE-11, REPO-1).
-    let user = layers::load_run(&cfg.user_config, &cfg.agent_env.sources()).cfg;
-    syntax_load::init(user.highlight.as_ref(), &cfg.user_config.with_file_name("syntaxes"));
+    let (syncer, old_notes) = run::notes_repo(cfg.notes_repo.as_ref(), &cfg.root);
+    let (settings, stats, held) = run::settings(&cfg.user_config, &cfg.agent_env);
     let connect = !cfg.offline;
     let fonts = (fonts::search_dirs(), recipe::path(), recipe::current_terminal());
     // The message board between the sessions, in the folder of the user (ADR 0021).
     let board = board::default_dir().map(|dir| (dir, board::repo_of(&cfg.root)));
-    let stats = UserConfig::load().stats();
     let machine = machine(fonts, board, stats);
-    let (mut app, first) = new::init(cfg, &config::settings_of(&user, &start_locks()), machine, clock::now(), runtime::app_identity(), connect);
+    let (mut app, first) = new::init(cfg, &settings, machine, clock::now(), runtime::app_identity(), connect);
     let telemetry = telemetry::Telemetry::for_process(stats);
     let said = start_notices(query::key_problems(&app), &query::cfg(&app).agent_env.problems, old_notes);
     // PROFILE-19: the strict settings with an error, in red, first.
-    let off: Vec<String> = query::cfg(&app).agent_env.off.values().cloned().chain(config::held_notices()).collect();
+    let off: Vec<String> = query::cfg(&app).agent_env.off.values().cloned().chain(held).collect();
     info::flash_red(&mut app, off);
     info::flash_each(&mut app, said);
     Ok((app, terminal::Start { first, update: Some(update_rx), telemetry: Some(telemetry), syncer, ..Default::default() }))
-}
-
-/// The folder of the locks under which the program reads the keymap file at its start: the folder
-/// of the locks of its writes, so a write of a second zendo is met halfway (WRITE-17, A3R-92).
-fn start_locks() -> PathBuf {
-    atomic::user_locks()
 }
 
 /// What zendo says once at the start, a message for each problem: of the keys, of the agent
