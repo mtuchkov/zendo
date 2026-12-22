@@ -14,13 +14,13 @@
 //!   before the next reads give nothing. Meanwhile a stop or a cancel waits too, so a restart of
 //!   the server (LSP-16) can come that much later.
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use std::fs;
-use tokio::{task, time};
 use tokio::sync::mpsc;
+use tokio::{task, time};
 
 /// The largest file whose text zendo reads for the columns of an answer: 4 MB.
 pub(super) const MAX_TEXT: u64 = 4 << 20;
@@ -60,12 +60,19 @@ impl Drop for Free {
 impl Disk {
     /// A disk with the reader `reader` and the limits for a request and for an answer.
     pub fn with(reader: Reader, limits: (Duration, Duration)) -> Disk {
-        Disk { reader, limits, busy: Arc::new(AtomicBool::new(false)) }
+        Disk {
+            reader,
+            limits,
+            busy: Arc::new(AtomicBool::new(false)),
+        }
     }
 
     /// The text of the file of a request, within the limit of a request.
     pub async fn request(&self, path: &Path) -> Option<Arc<str>> {
-        self.read(vec![path.to_path_buf()], self.limits.0).await.pop().map(|(_, text)| text)
+        self.read(vec![path.to_path_buf()], self.limits.0)
+            .await
+            .pop()
+            .map(|(_, text)| text)
     }
 
     /// The texts of the files of an answer that came within the limit of an answer.
@@ -108,9 +115,15 @@ impl Disk {
 /// a larger file, so that no read waits for a writer or reads without end.
 fn read_small(path: &Path) -> Option<Arc<str>> {
     use std::io::Read;
-    let meta = fs::metadata(path).ok().filter(|m| m.is_file() && m.len() <= MAX_TEXT)?;
+    let meta = fs::metadata(path)
+        .ok()
+        .filter(|m| m.is_file() && m.len() <= MAX_TEXT)?;
     let mut text = String::with_capacity(meta.len() as usize);
-    fs::File::open(path).ok()?.take(MAX_TEXT + 1).read_to_string(&mut text).ok()?;
+    fs::File::open(path)
+        .ok()?
+        .take(MAX_TEXT + 1)
+        .read_to_string(&mut text)
+        .ok()?;
     (text.len() as u64 <= MAX_TEXT).then(|| Arc::from(text))
 }
 

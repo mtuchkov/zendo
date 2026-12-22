@@ -6,9 +6,9 @@
 
 mod answers;
 mod conn;
+pub mod detect;
 mod disk;
 mod group;
-pub mod detect;
 mod messages;
 pub mod programs;
 pub mod progress;

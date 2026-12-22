@@ -17,7 +17,9 @@ pub fn tree(base: &Path, root: u32) -> Option<Vec<Proc>> {
     let mut out = Vec::new();
     let mut todo = vec![root];
     while let Some(pid) = todo.pop() {
-        let Some(p) = process(base, pid, uptime) else { continue };
+        let Some(p) = process(base, pid, uptime) else {
+            continue;
+        };
         todo.extend(children(base, pid));
         out.push(p);
     }
@@ -34,27 +36,44 @@ pub fn leader_runs(base: &Path, pid: u32) -> bool {
 /// The start of the process `pid` in clock ticks after boot, the field 22 of its `stat`.
 pub fn start(base: &Path, pid: u32) -> Option<u64> {
     let stat = fs::read_to_string(base.join(format!("{pid}/stat"))).ok()?;
-    stat.rsplit_once(')')?.1.split_whitespace().nth(19)?.parse().ok()
+    stat.rsplit_once(')')?
+        .1
+        .split_whitespace()
+        .nth(19)?
+        .parse()
+        .ok()
 }
 
 /// True when the text `stat` of a process names a zombie: it ended, and its parent did not wait
 /// for it yet.
 fn zombie(stat: &str) -> bool {
-    stat.rsplit_once(')').is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'))
+    stat.rsplit_once(')')
+        .is_some_and(|(_, rest)| rest.trim_start().starts_with('Z'))
 }
 
 /// The seconds since boot.
 fn uptime(base: &Path) -> Option<f64> {
-    fs::read_to_string(base.join("uptime")).ok()?.split_whitespace().next()?.parse().ok()
+    fs::read_to_string(base.join("uptime"))
+        .ok()?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
 }
 
 /// The children of each thread of `pid`; none when it ended.
 fn children(base: &Path, pid: u32) -> Vec<u32> {
-    let Ok(tasks) = fs::read_dir(base.join(format!("{pid}/task"))) else { return Vec::new() };
+    let Ok(tasks) = fs::read_dir(base.join(format!("{pid}/task"))) else {
+        return Vec::new();
+    };
     tasks
         .flatten()
         .filter_map(|t| fs::read_to_string(t.path().join("children")).ok())
-        .flat_map(|s| s.split_whitespace().filter_map(|c| c.parse().ok()).collect::<Vec<u32>>())
+        .flat_map(|s| {
+            s.split_whitespace()
+                .filter_map(|c| c.parse().ok())
+                .collect::<Vec<u32>>()
+        })
         .collect()
 }
 
@@ -70,10 +89,20 @@ fn process(base: &Path, pid: u32, uptime: f64) -> Option<Proc> {
     let (ppid, pgid) = (fields.get(1)?.parse().ok()?, fields.get(2)?.parse().ok()?);
     let start = fields.get(19)?.parse::<u64>().ok()? as f64 / TICKS;
     let cmdline = fs::read(base.join(format!("{pid}/cmdline"))).ok()?;
-    let args = String::from_utf8_lossy(&cmdline).split('\0').filter(|a| !a.is_empty()).collect::<Vec<_>>().join(" ");
+    let args = String::from_utf8_lossy(&cmdline)
+        .split('\0')
+        .filter(|a| !a.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     // As `etime` of `ps`: the whole seconds of the exact age.
     let secs = (uptime - start).max(0.0) as u64;
-    (!args.is_empty()).then_some(Proc { pid, ppid, pgid, secs, args })
+    (!args.is_empty()).then_some(Proc {
+        pid,
+        ppid,
+        pgid,
+        secs,
+        args,
+    })
 }
 
 #[cfg(test)]

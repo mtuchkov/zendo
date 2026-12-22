@@ -19,12 +19,18 @@ impl Works {
             _ => return None,
         };
         let value = &params["value"];
-        let percent = value["percentage"].as_u64().and_then(|p| u32::try_from(p).ok());
+        let percent = value["percentage"]
+            .as_u64()
+            .and_then(|p| u32::try_from(p).ok());
         let at = self.open.iter().position(|(t, _, _)| *t == token);
         match (value["kind"].as_str()?, at) {
             ("begin", _) => {
                 at.map(|k| self.open.remove(k));
-                self.open.push((token, value["title"].as_str().unwrap_or_default().to_string(), percent));
+                self.open.push((
+                    token,
+                    value["title"].as_str().unwrap_or_default().to_string(),
+                    percent,
+                ));
             }
             ("report", Some(k)) => {
                 let (token, title, old) = self.open.remove(k);
@@ -43,7 +49,11 @@ impl Works {
 
     fn state(&self) -> Progress {
         let last = self.open.last();
-        Progress { open: self.open.len(), title: last.map(|(_, t, _)| t.clone()), percent: last.and_then(|(_, _, p)| *p) }
+        Progress {
+            open: self.open.len(),
+            title: last.map(|(_, t, _)| t.clone()),
+            percent: last.and_then(|(_, _, p)| *p),
+        }
     }
 }
 
