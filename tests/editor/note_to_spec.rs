@@ -9,7 +9,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::path::{Path, PathBuf};
 use std::{fs, slice};
 use zendo::core::app::query;
-use zendo::core::app::{Chip, ComposerMsg, Focus, Item, Mode, info, version};
+use zendo::core::app::{ComposerMsg, Focus, Item, Mode, version};
 use zendo::core::shared::session;
 use zendo::core::terms_io;
 use zendo::core::{agent, app as core_app, editor, titles, transcript};
@@ -175,7 +175,7 @@ async fn the_spec_task_goes_to_the_lowest_free_session() {
     assert!(q.len() == 1 && q[0].contains(NOTE), "{q:?}");
     assert_eq!(asked_in(&a, 0), ["first question"]);
     assert_eq!(
-        query::agent(&a).chat().composer(1).input().text(),
+        query::agent(&a).input_text(1),
         "draft",
         "the draft of session 1 stays"
     );
@@ -223,23 +223,21 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
         "the task in the input names the file: it keeps its name"
     );
     assert_eq!(query::state(&a).session, 0, "the active session");
-    let text = info::composer(&a).input().text();
+    let text = common::input::text(&a);
     assert!(
         text.starts_with(&format!("/new {}", spec_question(NOTE))) && text.ends_with("\ndraft"),
         "{text:?}"
     );
-    let chips = info::composer(&a).chips().to_vec();
+    let chips = common::input::chips(&a);
     assert_eq!(chips.len(), 1, "the instructions are one chip: {chips:?}");
     assert!(
-        text.contains(&chips[0].label)
-            && chips[0]
-                .context
-                .as_deref()
+        text.contains(&chips[0])
+            && common::input::chip_text(&a, &chips[0])
                 .is_some_and(|c| c.contains("Do not change the note")),
         "{chips:?}"
     );
     assert!(
-        !info::composer(&a).has_context(),
+        !common::input::has_context(&a),
         "no context apart from the task"
     );
     assert_eq!(
@@ -254,7 +252,7 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
     );
     s_on_note(&mut a);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         text,
         "the task is in the input one time"
     );
@@ -266,17 +264,17 @@ async fn no_free_session_puts_new_and_the_task_into_the_input() {
 
 /// The user takes `/new` away to ask in this thread: `s` still adds no second task.
 fn s_adds_no_second_task_without_new(a: &mut App) {
-    let text = info::composer(a).input().text().to_string();
+    let text = common::input::text(a).to_string();
     a.composer(ComposerMsg::TakeText);
     a.composer(ComposerMsg::TypeStr(text.chars().skip(5).collect()));
-    let without_new = info::composer(a).input().text();
+    let without_new = common::input::text(a);
     assert!(
         without_new.starts_with(&spec_question(NOTE)),
         "{without_new:?}"
     );
     s_on_note(a);
     assert_eq!(
-        info::composer(a).input().text(),
+        common::input::text(a),
         without_new,
         "the task is in the input one time, also without `/new`"
     );
@@ -286,15 +284,15 @@ fn s_adds_no_second_task_without_new(a: &mut App) {
 fn the_next_question_goes_without_the_task(a: &mut App) {
     a.composer(ComposerMsg::TakeText);
     assert!(
-        info::composer(a).is_blank(),
+        common::input::blank(a),
         "an input without the task is empty"
     );
     a.focus_on(Focus::Claude);
     typ(a, "another question");
-    let q = info::composer(a).input().text().to_string();
+    let q = common::input::text(a).to_string();
     a.composer(ComposerMsg::TakeQuestion(Default::default()));
     assert!(
-        q == "another question" && !info::composer(a).has_context(),
+        q == "another question" && !common::input::has_context(a),
         "the next question goes alone: {q:?}"
     );
 }
@@ -345,11 +343,11 @@ async fn no_task_goes_into_the_input_of_a_claude_code_session() {
         "no task names the file: a title can still rename it"
     );
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "",
         "no task in the input of Claude Code"
     );
-    assert!(info::composer(&a).is_blank());
+    assert!(common::input::blank(&a));
     // CODEXCLI-4: the mock agent is another agent: the text names the program of its hand-off.
     let said = query::agent(&a)
         .threads()
@@ -784,7 +782,7 @@ async fn enter_sends_the_task_of_the_input_to_a_new_thread() {
         "the task goes to a new thread:\n{prompt}"
     );
     assert!(
-        info::composer(&a).is_blank(),
+        common::input::blank(&a),
         "the input is empty after the task went"
     );
     a.stop_all();
@@ -803,21 +801,20 @@ async fn a_task_without_its_instructions_is_put_again() {
     let mut a = app(&root);
     a.open_file(root.join(NOTE));
     s_on_note(&mut a);
-    let label = info::composer(&a).chips()[0].label.clone();
-    let text = info::composer(&a).input().text().to_string();
+    let label = common::input::chips(&a)[0].clone();
+    let text = common::input::text(&a).to_string();
     a.composer(ComposerMsg::TakeText);
     let bare = text.replace(&label, "");
     a.composer(ComposerMsg::TypeStr(bare));
     s_on_note(&mut a);
-    let text = info::composer(&a).input().text();
-    let with_rules = |c: &Chip| {
-        text.contains(c.label.as_str())
-            && c.context
-                .as_deref()
+    let text = common::input::text(&a);
+    let with_rules = |label: &String| {
+        text.contains(label.as_str())
+            && common::input::chip_text(&a, label)
                 .is_some_and(|x| x.contains("Do not change the note"))
     };
     assert!(
-        info::composer(&a).chips().iter().any(with_rules),
+        common::input::chips(&a).iter().any(with_rules),
         "the task has its instructions again: {text:?}"
     );
     a.stop_all();

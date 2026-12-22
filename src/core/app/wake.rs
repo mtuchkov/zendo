@@ -178,7 +178,7 @@ pub fn timers(app: &App) -> [(&'static str, Option<Instant>); 23] {
         ("edge", edge),
         ("flash", flash),
         ("autosave", autosave),
-        ("drafts", app.agent.chat().due_at()),
+        ("drafts", app.agent.drafts_due_at()),
         ("hold", hold),
         ("peek", version::peek_ends_at(app)),
         ("tree", tree::tree_stale_at(app)),

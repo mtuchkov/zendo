@@ -7,7 +7,9 @@
 mod cmd;
 pub mod composer;
 mod composer_msg;
+mod facts;
 mod pane;
+mod shown;
 pub mod tools;
 pub mod window;
 use crate::core::shared::history::Sent;

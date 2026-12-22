@@ -21,6 +21,7 @@ pub(super) fn chat_said(o: ChatOut) -> Option<Out> {
         ChatOut::FilesListed { session, files } => Out::FilesListed { session, files },
         ChatOut::Dropped { text, files } => Out::Dropped { text, files },
         ChatOut::Due => Out::DraftsDue,
+        ChatOut::Drafts(drafts) => Out::Drafts(drafts),
     })
 }
 

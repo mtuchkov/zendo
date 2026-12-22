@@ -6,7 +6,9 @@ use super::{
 };
 use crate::core::app::chip_keys::tools;
 use crate::core::app::query;
-use crate::core::app::{AT_ROWS, AtPick, Slash, info};
+use crate::core::app::{AT_ROWS, side_info};
+use crate::core::shared::input_view::{InputView, Picks};
+use std::path::PathBuf;
 
 /// The input box: the text with its chips, or the hint `hint` while it is empty. The cursor shows
 /// while the input is `focused`.
@@ -50,19 +52,13 @@ pub(super) fn draw_input(
         }
         return;
     }
-    let text = info::composer(app).input();
-    let segs = text.segments(in_w);
-    let (vrow, vx) = text.cursor_visual(&segs, in_w);
-    let top = vrow.saturating_sub(in_h as usize - 1);
-    let shown: Vec<(usize, usize, usize)> = segs
+    let absent = query::docs(app).library_view().absent;
+    let view =
+        query::agent(app).input_view(side_info::input_slot(app), in_w, in_h as usize, absent);
+    let rows: Vec<(&str, usize, usize)> = view
+        .rows
         .iter()
-        .skip(top)
-        .take(in_h as usize)
-        .map(|sg| (sg.line, sg.start, sg.end))
-        .collect();
-    let rows: Vec<(&str, usize, usize)> = shown
-        .iter()
-        .map(|&(line, start, end)| (text.lines[line].as_str(), start, end))
+        .map(|&(line, start, end)| (view.lines[&line].as_str(), start, end))
         .collect();
     fr.chip_rects = chip_rects(text_area, &rows);
     f.render_widget(
@@ -73,11 +69,12 @@ pub(super) fn draw_input(
             ..box_in
         },
     );
-    f.render_widget(Paragraph::new(input_lines(app, t, &shown)), text_area);
+    f.render_widget(Paragraph::new(input_lines(t, &view)), text_area);
     if typing {
+        let (row, x) = view.cursor;
         f.set_cursor_position((
-            text_area.x + (vx as u16).min(text_area.width.saturating_sub(1)),
-            text_area.y + (vrow - top) as u16,
+            text_area.x + (x as u16).min(text_area.width.saturating_sub(1)),
+            text_area.y + row as u16,
         ));
     }
 }
@@ -96,14 +93,13 @@ fn fit_hint(hint: String, room: usize) -> String {
 
 /// The rows of the text of the input that show, each the part `start..end` of its line `line`,
 /// with its chips; the chip in focus is lit.
-fn input_lines(app: &App, t: &Theme, shown: &[(usize, usize, usize)]) -> Vec<Line<'static>> {
+fn input_lines(t: &Theme, view: &InputView) -> Vec<Line<'static>> {
     let chip = chip_styles(t);
-    let hot = info::composer(app).chip_in_focus();
-    let gone = info::composer(app).gone(query::docs(app).library_view().absent);
-    shown
+    let (hot, gone) = (view.hot, &view.gone);
+    view.rows
         .iter()
         .map(|&(line, start, end)| {
-            let text: String = info::composer(app).input().lines[line]
+            let text: String = view.lines[&line]
                 .chars()
                 .skip(start)
                 .take(end - start)
@@ -121,7 +117,7 @@ fn input_lines(app: &App, t: &Theme, shown: &[(usize, usize, usize)]) -> Vec<Lin
                 Style::new().fg(t.fg),
                 chip,
                 hot,
-                &gone,
+                gone,
             ))
         })
         .collect()
@@ -129,23 +125,44 @@ fn input_lines(app: &App, t: &Theme, shown: &[(usize, usize, usize)]) -> Vec<Lin
 
 /// The suggestions of `@` or of `/`, while one of them is open.
 pub(super) fn draw_picks(f: &mut Frame, app: &App, t: &Theme, picks: Rect) {
-    if let Some(p) = info::composer(app).at() {
-        draw_at(f, t, picks, p);
-    } else if info::composer(app).slash().open {
-        draw_slash(f, t, picks, info::composer(app).slash());
+    match query::agent(app).picks(side_info::input_slot(app)) {
+        Some(Picks::At {
+            query,
+            templates,
+            hits,
+            sel,
+            first,
+            total,
+        }) => {
+            draw_at(f, t, picks, (&query, templates), (&hits, sel, first, total));
+        }
+        Some(Picks::Slash {
+            hits,
+            sel,
+            first,
+            total,
+        }) => draw_slash(f, t, picks, (&hits, sel, first, total)),
+        None => {}
     }
 }
 
-/// The file suggestions of `@`: 4 at a time, a page that follows the selection.
-fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &AtPick) {
+/// The file suggestions of `@query`, or of the templates: 4 at a time, the page `hits` of the
+/// selection `sel`, whose first hit is the hit `start` of `total`.
+fn draw_at(
+    f: &mut Frame,
+    t: &Theme,
+    area: Rect,
+    (query, templates): (&str, bool),
+    (hits, sel, start, total): (&[PathBuf], usize, usize, usize),
+) {
     let dim = Style::new().fg(t.dim);
-    if p.hits.is_empty() {
+    if total == 0 {
         f.render_widget(
             Paragraph::new(Line::styled(
                 format!(
                     "  no {} matches @{}",
-                    if p.templates { "template" } else { "file" },
-                    p.query
+                    if templates { "template" } else { "file" },
+                    query
                 ),
                 dim,
             )),
@@ -154,14 +171,11 @@ fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &AtPick) {
         return;
     }
     let rows = AT_ROWS;
-    let start = p.sel / rows * rows;
     let w = area.width as usize;
-    let lines: Vec<Line> = p
-        .hits
+    let lines: Vec<Line> = hits
         .iter()
         .enumerate()
-        .skip(start)
-        .take(rows)
+        .map(|(k, rel)| (start + k, rel))
         .map(|(i, rel)| {
             let text = rel.display().to_string();
             let room = w.saturating_sub(4);
@@ -179,17 +193,17 @@ fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &AtPick) {
             } else {
                 text
             };
-            let page = if i == start && p.hits.len() > rows {
-                format!(" {}/{}", start / rows + 1, p.hits.len().div_ceil(rows))
+            let page = if i == start && total > rows {
+                format!(" {}/{}", start / rows + 1, total.div_ceil(rows))
             } else {
                 String::new()
             };
             let line = Line::from(vec![
-                Span::styled(if i == p.sel { "› " } else { "  " }, Style::new().fg(t.acc)),
+                Span::styled(if i == sel { "› " } else { "  " }, Style::new().fg(t.acc)),
                 Span::styled(text, Style::new().fg(t.fg)),
                 Span::styled(page, dim),
             ]);
-            if i == p.sel {
+            if i == sel {
                 line.style(Style::new().bg(t.sel))
             } else {
                 line
@@ -199,38 +213,39 @@ fn draw_at(f: &mut Frame, t: &Theme, area: Rect, p: &AtPick) {
     f.render_widget(Paragraph::new(lines), area);
 }
 
-/// The slash commands of the agent that match: 4 at a time, a page that follows the selection.
-fn draw_slash(f: &mut Frame, t: &Theme, area: Rect, s: &Slash) {
+/// The slash commands of the agent that match, each its name and its description: 4 at a time,
+/// the page `hits` of the selection `sel`, whose first hit is the hit `start` of `total`.
+fn draw_slash(
+    f: &mut Frame,
+    t: &Theme,
+    area: Rect,
+    (hits, sel, start, total): (&[(String, String)], usize, usize, usize),
+) {
     let dim = Style::new().fg(t.dim);
-    if s.hits.is_empty() {
+    if total == 0 {
         f.render_widget(
             Paragraph::new(Line::styled("  no command of the agent matches", dim)),
             area,
         );
         return;
     }
-    let rows = AT_ROWS;
-    let start = s.sel / rows * rows;
     let w = area.width as usize;
-    let lines: Vec<Line> = s
-        .hits
+    let lines: Vec<Line> = hits
         .iter()
         .enumerate()
-        .skip(start)
-        .take(rows)
-        .map(|(i, c)| {
-            let name = format!("/{}", c.name);
-            let about: String = c
-                .description
+        .map(|(k, hit)| (start + k, hit))
+        .map(|(i, (name, description))| {
+            let name = format!("/{name}");
+            let about: String = description
                 .chars()
                 .take(w.saturating_sub(name.width() + 6))
                 .collect();
             let line = Line::from(vec![
-                Span::styled(if i == s.sel { "› " } else { "  " }, Style::new().fg(t.acc)),
+                Span::styled(if i == sel { "› " } else { "  " }, Style::new().fg(t.acc)),
                 Span::styled(name, Style::new().fg(t.fg)),
                 Span::styled(format!("  {about}"), dim),
             ]);
-            if i == s.sel {
+            if i == sel {
                 line.style(Style::new().bg(t.sel))
             } else {
                 line

@@ -10,6 +10,7 @@ use std::time::Duration;
 use zendo::core::app::query;
 use zendo::core::app::{Focus, Mode, info, overlays};
 use zendo::core::shared::agent as zendo_agent;
+use zendo::core::shared::input_view::Picks;
 use zendo::core::{agent as core_agent, app as core_app, docs, library, music, tips};
 use zendo::runtime::{Driver, clock};
 
@@ -259,7 +260,7 @@ async fn a_key_with_a_modifier_and_no_action_does_what_the_plain_key_does() {
     typ(&mut a, "ab");
     press(&mut a, KeyCode::Backspace, KeyModifiers::SHIFT);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "a",
         "shift-backspace in the chat input"
     );
@@ -319,14 +320,10 @@ async fn a_modified_arrow_moves_in_the_chat_input_without_the_history() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "draft");
     press(&mut a, KeyCode::Up, KeyModifiers::CONTROL);
-    assert_eq!(
-        info::composer(&a).input().text(),
-        "draft",
-        "ctrl-up keeps the draft"
-    );
+    assert_eq!(common::input::text(&a), "draft", "ctrl-up keeps the draft");
     press(&mut a, KeyCode::Up, KeyModifiers::NONE);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "old message",
         "up takes the message before"
     );
@@ -353,12 +350,15 @@ async fn a_modified_arrow_moves_the_choice_of_the_suggestions() {
     }));
     typ(&mut a, "/");
     assert!(
-        info::composer(&a).slash().open && info::composer(&a).slash().hits.len() > 1,
+        matches!(common::input::picks(&a), Some(Picks::Slash { total, .. }) if total > 1),
         "the suggestions of /"
     );
     press(&mut a, KeyCode::Down, KeyModifiers::CONTROL);
     assert_eq!(
-        info::composer(&a).slash().sel,
+        match common::input::picks(&a) {
+            Some(Picks::Slash { sel, .. }) => sel,
+            _ => usize::MAX,
+        },
         1,
         "ctrl-down chooses the next one"
     );

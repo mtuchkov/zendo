@@ -100,7 +100,7 @@ async fn ask(a: &mut App, q: &str) -> String {
 }
 
 fn input(a: &App) -> String {
-    info::composer(a).input().text()
+    common::input::text(a)
 }
 
 // TOOLS-1 to TOOLS-5: the tool `open document` is under the chat input and off; the question goes

@@ -151,7 +151,7 @@ fn a_fork_closes_only_at_the_look_that_waits() {
 
 /// The text of the chat input of agent session 0.
 fn typed(app: &App) -> String {
-    app.agent.chat().composer(0).input().text().to_string()
+    app.agent.input_text(0)
 }
 
 // FAIL-1, FORK-6, HISTORY-12: a question about the checkouts that fails gives the text that the

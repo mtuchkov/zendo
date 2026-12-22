@@ -5,8 +5,8 @@ use crate::common;
 use common::{app, ctrl, draw, key, repo, typ};
 use ratatui::crossterm::event::KeyCode;
 use std::fs;
+use zendo::core::app::Focus;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, info};
 use zendo::core::editor::Mode;
 use zendo::core::tree;
 
@@ -59,14 +59,7 @@ async fn ctrl_t_suggests_only_templates() {
     a.open_panel();
     a.focus_on(Focus::Claude);
     ctrl(&mut a, 't');
-    let hits: Vec<String> = info::composer(&a)
-        .at()
-        .as_ref()
-        .expect("the suggestions")
-        .hits
-        .iter()
-        .map(|p| p.display().to_string())
-        .collect();
+    let hits: Vec<String> = common::input::at_hits(&a).expect("the suggestions");
     assert_eq!(hits.len(), 2, "{hits:?}");
     assert!(
         hits.iter().all(|h| h.starts_with("docs/templates/")),
@@ -74,14 +67,14 @@ async fn ctrl_t_suggests_only_templates() {
     );
     typ(&mut a, "spec");
     key(&mut a, KeyCode::Tab);
-    assert!(info::composer(&a).at().is_none());
-    let chip = info::composer(&a).chips().last().expect("a chip");
-    let ctx = chip.context.as_deref().unwrap_or_default();
+    assert!(common::input::at_hits(&a).is_none());
+    let label = common::input::chips(&a).pop().expect("a chip");
+    let ctx = common::input::chip_text(&a, &label).unwrap_or_default();
     assert!(
         ctx.contains("docs/templates/spec.md") && ctx.contains("docs/specs"),
         "{ctx}"
     );
-    assert!(chip.attach.is_some());
+    assert!(common::input::chip_file(&a, &label).is_some());
     let _ = fs::remove_dir_all(&root);
 }
 

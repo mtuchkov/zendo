@@ -164,9 +164,9 @@ fn the_messages_of_the_driver_go_through_update() {
     d.sent = false;
     let () = d.composer(app::ComposerMsg::TypeStr("a question".into()));
     assert!(d.sent, "the text came as a message: the next draw sends `Frame` first");
-    assert_eq!(app::info::composer(&d).input().text(), "a question", "the input has the text");
+    assert_eq!(query::agent(&d).input_text(app::side_info::input_slot(&d)), "a question", "the input has the text");
     d.composer(app::ComposerMsg::TakeText);
-    assert!(app::info::composer(&d).is_blank(), "the text left the input");
+    assert!(query::agent(&d).input_blank(app::side_info::input_slot(&d)), "the text left the input");
     let _ = fs::remove_dir_all(&root);
 }
 

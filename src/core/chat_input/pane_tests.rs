@@ -76,6 +76,24 @@ fn the_drafts_are_due_two_seconds_after_the_last_change() {
     assert!(!p.due(t0 + Duration::from_secs(9)), "saved");
 }
 
+// CLAUDE-45, COMP-3: `Save` gives the drafts for the state, and they count as saved: no save is
+// due after it.
+#[test]
+fn save_gives_the_drafts_for_the_state() {
+    let mut p = ChatPane::default();
+    let t0 = Instant::now();
+    p.composer_mut(1).update(ComposerMsg::TypeStr("a".into()));
+    assert!(!p.due(t0), "the change starts the pause");
+    assert!(p.due_at().is_some());
+    let outs = p.up(Msg::Save);
+    let [Out::Drafts(drafts)] = &outs[..] else {
+        panic!("the drafts: {outs:?}");
+    };
+    assert_eq!(drafts.keys().copied().collect::<Vec<_>>(), [1]);
+    assert_eq!(drafts[&1].text, "a");
+    assert_eq!(p.due_at(), None, "saved");
+}
+
 // CLAUDE-45: a draft that comes back at the start is the text that the user left, and opens no
 // suggestion of the slash commands: `enter` sends it as it is (the review of S12 step 5, P14-7).
 #[test]

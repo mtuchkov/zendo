@@ -2,8 +2,8 @@ use super::{input, take_attach, take_message, take_text};
 use crate::core::app::SafeCmd;
 use crate::core::app::new::tests;
 use crate::core::app::{
-    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, events, info,
-    session_key,
+    App, Cmd, Commands, ComposerMsg, Outgoing, Task, chat_keys, chip_keys, events, session_key,
+    side_info,
 };
 use crate::core::chat_input::Cmd as ChatCmd;
 use crate::core::chat_input::window;
@@ -106,11 +106,11 @@ fn background_changes_go_to_the_input_of_their_session() {
         }),
     );
     assert_eq!(
-        info::composer(&a).input().text(),
+        a.agent.input_text(side_info::input_slot(&a)),
         "",
         "the active session does not change"
     );
-    let first = a.agent.chat().composer(0).input().text();
+    let first = a.agent.input_text(0);
     assert!(
         first.contains("queued") && first.contains("⟦Image: red car⟧"),
         "{first}"

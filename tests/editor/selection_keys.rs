@@ -7,7 +7,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info};
+use zendo::core::app::{Focus, Mode, fit};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::keys::{KeyConfig, Keymap, Pane};
@@ -99,7 +99,7 @@ async fn x_cuts_the_selection_in_the_chat_input() {
     }
     key(&mut a, KeyCode::Char('x'));
     assert_eq!(
-        (info::composer(&a).input().text().as_str(), a.clip()),
+        (common::input::text(&a).as_str(), a.clip()),
         ("hello ", Some("world"))
     );
     let _ = fs::remove_dir_all(&root);

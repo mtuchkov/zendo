@@ -1094,9 +1094,9 @@ async fn say_in_the_float_leaves_the_focus_behind() {
         KeyModifiers::CONTROL | KeyModifiers::SHIFT,
     ));
     assert!(
-        info::composer(&a).input().text().contains("write here"),
+        common::input::text(&a).contains("write here"),
         "say ran: {:?}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     key(&mut a, KeyCode::Esc);
     assert_eq!(query::focus(&a), Focus::Note);

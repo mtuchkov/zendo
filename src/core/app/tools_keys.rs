@@ -19,9 +19,8 @@ pub fn count(app: &App) -> usize {
 
 /// The tool with the cursor, while the tools show (TOOLS-7, TOOLS-11).
 pub fn cursor(app: &App) -> Option<usize> {
-    info::composer(app)
-        .tools()
-        .cursor()
+    app.agent
+        .tools_cursor(side_info::input_slot(app))
         .filter(|_| count(app) > 0)
 }
 
@@ -29,7 +28,7 @@ pub fn cursor(app: &App) -> Option<usize> {
 /// show (TOOLS-1, TOOLS-3).
 pub fn doc_line(app: &App) -> Option<bool> {
     let id = doc_id(app)?;
-    Some(info::composer(app).tools().doc_selected(&id))
+    Some(app.agent.doc_selected(side_info::input_slot(app), &id))
 }
 
 fn tools_msg(app: &mut App, cmds: &mut Commands, msg: Msg) {
@@ -51,7 +50,7 @@ pub(crate) fn doc_msg(app: &mut App, cmds: &mut Commands, toggle: bool) {
             .for_each(|id| tools_msg(app, cmds, Msg::ToggleDoc { id }));
     }
     tools_msg(app, cmds, Msg::SyncDoc { id: opened(app) });
-    if count(app) == 0 && info::composer(app).tools().cursor().is_some() {
+    if count(app) == 0 && app.agent.tools_cursor(side_info::input_slot(app)).is_some() {
         tools_msg(app, cmds, Msg::Leave);
     }
 }
@@ -59,13 +58,13 @@ pub(crate) fn doc_msg(app: &mut App, cmds: &mut Commands, toggle: bool) {
 /// The user selected the open document in the input that shows: the question goes with it, also
 /// a `/side`, `/btw` or `/fork` question, where the tool does not show (TOOLS-3).
 pub(crate) fn chosen(app: &App) -> bool {
-    open_doc(app).is_some_and(|id| info::composer(app).tools().doc_selected(&id))
+    open_doc(app).is_some_and(|id| app.agent.doc_selected(side_info::input_slot(app), &id))
 }
 
 /// A click: on the tool, the cursor stays where it is; elsewhere, the cursor leaves the tools, so
 /// that the keys go where the click put the focus (TOOLS-4, PANES-46).
 pub(crate) fn click(app: &mut App, cmds: &mut Commands, on_tool: bool) {
-    if !on_tool && info::composer(app).tools().cursor().is_some() {
+    if !on_tool && app.agent.tools_cursor(side_info::input_slot(app)).is_some() {
         tools_msg(app, cmds, Msg::Leave);
     }
 }
@@ -160,7 +159,10 @@ fn holding(app: &App, at: &Path) -> Vec<usize> {
 /// command, no document (TOOLS-1).
 fn doc_id(app: &App) -> Option<String> {
     let scope = info::scope(app, Pass::Screen);
-    let slash = info::composer(app).input().text().starts_with('/');
+    let slash = app
+        .agent
+        .input_text(side_info::input_slot(app))
+        .starts_with('/');
     open_doc(app).filter(|_| scope != ALL_KEY && !slash)
 }
 

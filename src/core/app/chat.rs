@@ -1,7 +1,7 @@
 //! The chat: the agent, threads, questions, answers to proposals, attachments.
 use super::{ALL_KEY, App, AtKey, Attachment, ChatMsg, Chip, Commands, Focus, KeyEvent, Mode, NEW_KEY, Outgoing, Pass, Path, PathBuf, Question, SESSIONS, TabMsg, Thread, chips, fresh, held};
 use crate::core::{agent, board_link, docs, editor, picker, side_chats, transcript};
-use crate::core::app::{ComposerMsg, ViewMsg, cli, cmd, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
+use crate::core::app::{ComposerMsg, ViewMsg, cli, events, field_keys, files, files_apply, find, float, forks, info, library, modes, side_chat, side_info, steps, terminal, undo, work};
 use crate::core::app::chip_keys::tools;
 use crate::core::terms_io;
 use crate::keys::{ChatAct, Pane};
@@ -172,7 +172,8 @@ pub fn attach(app: &mut App, cmds: &mut Commands, a: Attachment) {
 /// Put an image from the clipboard into the chat input as the chip `Image #n`, with the lowest
 /// number that no chip in the input has (CLAUDE-17).
 pub fn attach_pasted_image(app: &mut App, cmds: &mut Commands, path: PathBuf) {
-    let free = |n: &usize| !info::composer(app).chips().iter().any(|c| c.label == format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
+    let labels = app.agent.chip_labels(side_info::input_slot(app));
+    let free = |n: &usize| !labels.contains(&format!("{}Image #{n}{}", chips::OPEN, chips::CLOSE));
     let n = (1..).find(free).expect("a free number");
     attach_as(app, cmds, format!("Image #{n}"), Attachment::Image(path.clone()));
     work::name_image(app, cmds, path);
@@ -255,7 +256,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
     // a fork (TOOLS-3).
     let with_doc = tools::chosen(app);
     let Some(q) = input(app, cmds, ComposerMsg::TakeQuestion(absent)).into_iter().find_map(|o| if let agent::Out::Chat(agent::InputOut::Question(v)) = o { Some(Question { with_doc, ..v }) } else { None }) else { return };
-    if !app.agent.takes_images() && info::composer(app).sends_image() {
+    if !app.agent.takes_images() && app.agent.sends_image(side_info::input_slot(app)) {
         info::flash(app, format!("{} takes no images here: they go as file links", info::agent_label(app)));
     }
     let scope = info::scope(app, Pass::Front);
@@ -265,9 +266,7 @@ pub(crate) fn send_input(app: &mut App, cmds: &mut Commands) {
 
 /// The chat inputs of the sessions go to the state with the rest of it (CLAUDE-45).
 pub(crate) fn save_drafts(app: &mut App, cmds: &mut Commands) {
-    app.state.drafts = app.agent.chat().drafts();
-    cmd::save_state(app, cmds);
-    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Saved));
+    events::agent_msg(app, cmds, agent::Msg::Chat(ChatMsg::Save));
 }
 
 fn attach_as(app: &mut App, cmds: &mut Commands, label: String, a: Attachment) {

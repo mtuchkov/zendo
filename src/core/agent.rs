@@ -5,6 +5,7 @@
 //! below the root.
 mod cmd;
 mod event;
+mod input;
 mod lift;
 mod reads;
 mod start;
@@ -32,6 +33,8 @@ use crate::core::jobs::Jobs;
 use crate::core::side_chats::SideChats;
 use crate::core::titles::Titles;
 use chrono::{DateTime, Local};
+use crate::core::shared::state::InputDraft;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// The models of the agent group.
@@ -209,6 +212,8 @@ pub enum Out {
     Dropped { text: String, files: Option<Vec<PathBuf>> },
     /// The drafts of the chat inputs are due for their save.
     DraftsDue,
+    /// The drafts of the chat inputs of the sessions, for the state (CLAUDE-45).
+    Drafts(BTreeMap<usize, InputDraft>),
     /// A command of the link for the runtime, which the root wraps (COMP-6): it goes after the
     /// asks of the library.
     LinkAsk(Cmd),

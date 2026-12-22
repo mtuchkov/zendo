@@ -8,7 +8,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::{Path, PathBuf};
 use std::{fs, process};
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Item, ViewMsg, info};
+use zendo::core::app::{Focus, Item, ViewMsg};
 use zendo::core::terms_io;
 use zendo::core::{agent, app};
 use zendo::runtime::Driver as App;
@@ -74,7 +74,7 @@ fn to_input(a: &mut App) {
 }
 
 fn input(a: &App) -> String {
-    info::composer(a).input().lines.join("\n")
+    common::input::text(a)
 }
 
 fn done(root: &Path, a: &mut App) {

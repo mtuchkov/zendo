@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::fs;
 use std::path::PathBuf;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, Mode, fit, info, overlays};
+use zendo::core::app::{Focus, Mode, fit, overlays};
 use zendo::core::editor::read;
 use zendo::core::{editor, library};
 use zendo::keys::{Keymap, Pane};
@@ -57,7 +57,7 @@ fn chatting(name: &str) -> (PathBuf, App) {
 }
 
 fn input(a: &App) -> String {
-    info::composer(a).input().text()
+    common::input::text(a)
 }
 
 // TEXT-4: ctrl-x cuts the selection in the chat input.
@@ -119,7 +119,7 @@ async fn the_chat_closes_a_fence_and_enter_stays_in_the_block() {
     let (root, mut a) = chatting("text-chat-fence");
     typ(&mut a, "see ```rust");
     assert!(
-        !info::composer(&a).in_code(),
+        !common::input::in_code(&a),
         "a fence is at the start of a line"
     );
     ctrl(&mut a, 'u');
@@ -408,6 +408,6 @@ async fn enter_in_the_chat_date_selector_does_not_send() {
     key(&mut a, KeyCode::Up);
     key(&mut a, KeyCode::Enter);
     assert_ne!(input(&a), "", "not sent");
-    assert!(info::composer(&a).input().date.is_none());
+    assert!(!common::input::date_open(&a));
     let _ = fs::remove_dir_all(&root);
 }

@@ -2,7 +2,7 @@
 //! (PANES-29).
 use super::{App, Cache, Color, Theme};
 use crate::core::app::query;
-use crate::core::app::{info, overlays};
+use crate::core::app::{info, overlays, side_info};
 use crate::keys::Pane;
 
 /// A hint: the key, the text, and the actions of the key.
@@ -167,7 +167,8 @@ fn chat_keys(app: &App, t: &Theme, of: &KeysOf) -> Option<Bar> {
 /// The keys of the input of the chat: the keys of `[selection]` first while text is selected
 /// there (PANES-37).
 fn input_keys(app: &App) -> Hints {
-    let mut v = selected(app, info::composer(app).input().selection().is_some());
+    let on = query::agent(app).input_selected(side_info::input_slot(app));
+    let mut v = selected(app, on);
     v.extend(hints(
         app,
         Pane::Chat,

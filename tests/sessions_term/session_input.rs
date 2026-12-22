@@ -42,28 +42,21 @@ async fn each_session_keeps_its_own_chat_input() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "one ");
     a.on_paste("line a\nline b\n".into());
-    assert_eq!(info::composer(&a).chips().len(), 1);
+    assert_eq!(common::input::chips(&a).len(), 1);
     a.switch_session(1);
     a.focus_on(Focus::Claude);
-    assert_eq!(
-        info::composer(&a).input().text(),
-        "",
-        "session 1 starts empty"
-    );
-    assert!(info::composer(&a).chips().is_empty());
+    assert_eq!(common::input::text(&a), "", "session 1 starts empty");
+    assert!(common::input::chips(&a).is_empty());
     typ(&mut a, "two");
     a.switch_session(0);
+    assert_eq!(common::input::text(&a), "one ⟦line a line b · 2 lines⟧ ");
     assert_eq!(
-        info::composer(&a).input().text(),
-        "one ⟦line a line b · 2 lines⟧ "
-    );
-    assert_eq!(
-        info::composer(&a).chips().len(),
+        common::input::chips(&a).len(),
         1,
         "the chip and its text stay with session 0"
     );
     a.switch_session(1);
-    assert_eq!(info::composer(&a).input().text(), "two");
+    assert_eq!(common::input::text(&a), "two");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -88,20 +81,18 @@ async fn the_input_of_a_session_comes_back_after_a_restart() {
     fs::remove_file(root.join(B)).unwrap();
     let mut a = app(&root);
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "later",
         "the active session comes back with its input"
     );
     a.switch_session(0);
-    let text = info::composer(&a).input().text();
+    let text = common::input::text(&a);
     assert!(
         text.starts_with("why ⟦otes/b.md⟧ ⟦x y · 2 lines⟧"),
         "{text}"
     );
     assert!(
-        info::composer(&a).chips()[1]
-            .context
-            .as_deref()
+        common::input::chip_text(&a, &common::input::chips(&a)[1])
             .is_some_and(|c| c.contains("> y")),
         "the chip keeps its text"
     );

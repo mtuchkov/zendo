@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEvent, 
 use std::fs;
 use std::time::Duration;
 use zendo::core::app::query;
-use zendo::core::app::{Focus, fit, info};
+use zendo::core::app::{Focus, fit};
 use zendo::core::editor;
 use zendo::core::editor::read;
 use zendo::runtime::Driver;
@@ -207,9 +207,9 @@ async fn alt_and_a_drag_put_the_selection_into_the_chat() {
     );
     draw(&mut a, 140, 30);
     assert_eq!(a.clip(), None, "not on the clipboard");
-    let chip = info::composer(&a).chips().last().expect("a chip");
-    assert!(chip.label.contains("Before the"), "{}", chip.label);
-    let ctx = chip.context.clone().unwrap_or_default();
+    let label = common::input::chips(&a).pop().expect("a chip");
+    assert!(label.contains("Before the"), "{label}");
+    let ctx = common::input::chip_text(&a, &label).unwrap_or_default();
     assert!(ctx.contains(NOTE) && ctx.contains("> Before the"), "{ctx}");
     assert!(
         query::agent(&a).view().shown() && query::focus(&a) == Focus::Claude,

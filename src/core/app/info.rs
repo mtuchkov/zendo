@@ -1,7 +1,7 @@
 //! Small getters of the app state.
 use super::{
-    ALL_KEY, App, Commands, Composer, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Pass, Path,
-    PathBuf, SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
+    ALL_KEY, App, Commands, DEFAULT_WORDS, Duration, Instant, Mode, NEW_KEY, Pass, Path, PathBuf,
+    SESSIONS, SPLIT_PROMPT, THEMES, Theme, WAITS_FOR_NOTES, session_key,
 };
 use crate::core::app::handoff::handoff_command;
 use crate::core::app::{ComposerMsg, chat, cmd, events, fit, side_info, version};
@@ -192,12 +192,6 @@ pub fn note_index(app: &App) -> Option<usize> {
 pub fn rel(app: &App, p: &Path) -> String {
     let root = app.docs.library_view().root;
     p.strip_prefix(root).unwrap_or(p).display().to_string()
-}
-
-/// The chat input that shows: of the tab of a side chat or a fork, else of the active agent
-/// session (ADR 0011, ASIDE-12).
-pub fn composer(app: &App) -> &Composer {
-    app.agent.chat().composer(side_info::input_slot(app))
 }
 
 /// The thread that the chat shows: the tab of a side chat or a fork, else the thread of the active

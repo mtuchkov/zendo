@@ -3,7 +3,7 @@
 //! from the bottom to the top (OVERLAY-2). An overlay that closes leaves the stack, and the one
 //! under it is active again (OVERLAY-3).
 use super::App;
-use crate::core::app::info;
+use crate::core::app::side_info;
 use crate::core::side;
 
 /// An overlay that takes every key and every click while it is open.
@@ -131,7 +131,10 @@ impl Overlays {
 /// (`rekey::Out`, `music::Out`).
 pub(crate) fn open_now(app: &App) -> [(Overlay, bool); 12] {
     [
-        (Overlay::ChipView, info::composer(app).view().is_some()),
+        (
+            Overlay::ChipView,
+            app.agent.chip_window_open(side_info::input_slot(app)),
+        ),
         (Overlay::WorktreeConfirm, app.docs.library_view().confirm),
         (
             Overlay::FilePrompt,

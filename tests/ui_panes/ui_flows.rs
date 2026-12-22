@@ -117,15 +117,14 @@ async fn a_in_the_tree_adds_the_file_to_the_chat() {
     key(&mut a, KeyCode::Char('a'));
     assert_eq!(query::focus(&a), Focus::Tree);
     assert!(
-        info::composer(&a)
-            .chips()
+        common::input::chips(&a)
             .last()
-            .is_some_and(|c| c.attach.is_some())
+            .is_some_and(|label| common::input::chip_file(&a, label).is_some())
     );
     assert!(
-        info::composer(&a).input().text().contains("endo/zendo.md"),
+        common::input::text(&a).contains("endo/zendo.md"),
         "{}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -158,27 +157,24 @@ async fn at_adds_a_file_chip_that_moves_and_goes_as_one() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "see @zend");
     assert!(
-        info::composer(&a)
-            .at()
-            .as_ref()
-            .is_some_and(|p| p.hits[0].ends_with("zendo/zendo.md")),
+        common::input::at_hits(&a).is_some_and(|hits| hits[0].ends_with("zendo/zendo.md")),
         "{:?}",
-        info::composer(&a).at()
+        common::input::at_hits(&a)
     );
     key(&mut a, KeyCode::Tab);
-    let text = info::composer(&a).input().text();
+    let text = common::input::text(&a);
     assert!(text.starts_with("see ⟦endo/zendo.md⟧ "), "{text}");
     key(&mut a, KeyCode::Left);
     key(&mut a, KeyCode::Left);
     assert_eq!(
-        info::composer(&a).input().col,
+        common::input::cursor(&a).1,
         4,
         "one left over the space, one over the whole chip"
     );
     key(&mut a, KeyCode::Right);
     key(&mut a, KeyCode::Backspace);
-    assert_eq!(info::composer(&a).input().text(), "see  ");
-    assert!(info::composer(&a).chips().is_empty());
+    assert_eq!(common::input::text(&a), "see  ");
+    assert!(common::input::chips(&a).is_empty());
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -192,14 +188,8 @@ async fn a_pasted_text_is_a_chip_that_starts_with_its_text() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "why");
     a.on_paste("fn main() {\n    panic!(\"no\");\n}\n".into());
-    assert_eq!(
-        info::composer(&a).input().text(),
-        "why ⟦fn main() { pan… · 3 lines⟧ "
-    );
-    let ctx = info::composer(&a).chips()[0]
-        .context
-        .clone()
-        .unwrap_or_default();
+    assert_eq!(common::input::text(&a), "why ⟦fn main() { pan… · 3 lines⟧ ");
+    let ctx = common::input::chip_text(&a, &common::input::chips(&a)[0]).unwrap_or_default();
     // The source line names no label: a label has marks (CLAUDE-61).
     assert!(
         ctx.starts_with("Text that the user pasted:") && ctx.contains("    panic!(\"no\");"),
@@ -208,11 +198,11 @@ async fn a_pasted_text_is_a_chip_that_starts_with_its_text() {
     key(&mut a, KeyCode::Backspace);
     key(&mut a, KeyCode::Backspace);
     assert!(
-        info::composer(&a).chips().is_empty(),
+        common::input::chips(&a).is_empty(),
         "backspace removes the chip as one unit"
     );
     a.on_paste("short".into());
-    assert_eq!(info::composer(&a).input().text(), "why short");
+    assert_eq!(common::input::text(&a), "why short");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -230,14 +220,12 @@ async fn say_marks_the_place_until_the_answer_ends() {
     a.reader(read::Msg::Place { row: at, col: 0 });
     ctrl_shift(&mut a, 's');
     assert_eq!(
-        info::composer(&a).input().text(),
+        common::input::text(&a),
         "⟦write here :3⟧ ",
         "a chip with the line of the mark"
     );
     assert!(
-        info::composer(&a).chips()[0]
-            .context
-            .as_deref()
+        common::input::chip_text(&a, &common::input::chips(&a)[0])
             .is_some_and(|c| c.contains("line 3"))
     );
     a.focus_on(Focus::Note);
@@ -449,12 +437,9 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     draw(&mut a, 120, 30);
     ctrl_shift(&mut a, 's');
     assert!(
-        info::composer(&a)
-            .input()
-            .text()
-            .starts_with("⟦write here :3⟧"),
+        common::input::text(&a).starts_with("⟦write here :3⟧"),
         "{}",
-        info::composer(&a).input().text()
+        common::input::text(&a)
     );
     a.focus_on(Focus::Note);
     let screen = draw(&mut a, 120, 30);
@@ -470,14 +455,10 @@ async fn say_and_add_to_chat_work_in_write_mode() {
     a.composer(ComposerMsg::TakeText);
     a.composer(ComposerMsg::ClearChips);
     ctrl_shift(&mut a, 'a');
-    let chip = info::composer(&a)
-        .chips()
-        .last()
-        .expect("the line as a chip");
-    assert!(chip.label.contains("The first parag"), "{}", chip.label);
+    let label = common::input::chips(&a).pop().expect("the line as a chip");
+    assert!(label.contains("The first parag"), "{label}");
     assert!(
-        chip.context
-            .as_deref()
+        common::input::chip_text(&a, &label)
             .unwrap_or_default()
             .contains("> The first paragraph of the idea.")
     );
@@ -545,10 +526,7 @@ async fn alt_shift_selects_words_in_read_mode_and_the_chat() {
     a.focus_on(Focus::Claude);
     typ(&mut a, "one two");
     a.on_key(KeyEvent::new(KeyCode::Char('H'), alt_shift));
-    assert_eq!(
-        info::composer(&a).input().selected_text().as_deref(),
-        Some("two")
-    );
+    assert_eq!(common::input::selection(&a).as_deref(), Some("two"));
     let _ = fs::remove_dir_all(&root);
 }
 

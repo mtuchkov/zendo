@@ -182,13 +182,10 @@ async fn a_double_click_on_a_chip_shows_its_text_over_the_input() {
     draw_buf(&mut a, 160, 30);
     let (r, _) = a.screen().chip_rects()[0].clone();
     click(&mut a, r.x + 1, r.y);
-    assert!(
-        info::composer(&a).view().is_none(),
-        "one click changes nothing"
-    );
+    assert!(!common::input::window_open(&a), "one click changes nothing");
     click(&mut a, r.x + 1, r.y);
     assert!(
-        info::composer(&a).view().is_some(),
+        common::input::window_open(&a),
         "a double-click opens the window"
     );
     let (rows, buf) = draw_buf(&mut a, 160, 30);
@@ -220,22 +217,14 @@ async fn a_double_click_on_a_chip_shows_its_text_over_the_input() {
         bg,
         "the dimmed color of the chip"
     );
-    let before = info::composer(&a).input().text();
+    let before = common::input::text(&a);
     typ(&mut a, "x");
     key(&mut a, KeyCode::Down);
-    assert_eq!(
-        info::composer(&a).input().text(),
-        before,
-        "other keys do nothing"
-    );
-    assert!(info::composer(&a).view().is_some());
+    assert_eq!(common::input::text(&a), before, "other keys do nothing");
+    assert!(common::input::window_open(&a));
     key(&mut a, KeyCode::Esc);
-    assert!(info::composer(&a).view().is_none(), "esc closes the window");
-    assert_eq!(
-        info::composer(&a).input().text(),
-        before,
-        "and changes nothing else"
-    );
+    assert!(!common::input::window_open(&a), "esc closes the window");
+    assert_eq!(common::input::text(&a), before, "and changes nothing else");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -280,9 +269,9 @@ async fn a_double_click_on_an_image_chip_opens_it_outside() {
     });
     a.on_paste(bin.display().to_string());
     double_click_chip(&mut a, 0);
-    assert!(info::composer(&a).view().is_none());
+    assert!(!common::input::window_open(&a));
     double_click_chip(&mut a, 1);
-    assert!(info::composer(&a).view().is_none());
+    assert!(!common::input::window_open(&a));
     let opened = OPENED.lock().unwrap().clone();
     assert!(opened.contains(&png) && opened.contains(&bin), "{opened:?}");
     let _ = fs::remove_dir_all(&root);
