@@ -325,7 +325,7 @@ impl Terminal {
     /// in the cells of the last frame (MOUSE-2).
     pub(super) fn take(&mut self, command: Cmd) -> Result<Option<core_pointer::Msg>, Box<Cmd>> {
         match command {
-            Cmd::Safe(app::SafeCmd::Sound(_) | app::SafeCmd::Fonts(_)) => Ok(None),
+            Cmd::Safe(app::SafeCmd::Sound(_) | app::SafeCmd::Look(_)) => Ok(None),
             Cmd::Copies(copies::Cmd::Copy(text)) => {
                 self.copied = Some(text);
                 Ok(None)

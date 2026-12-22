@@ -49,18 +49,18 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
     // `t`: the theme picker.
     press(&mut a, KeyCode::Char('t'), KeyModifiers::NONE);
 
-    let first = query::picker(&a).view().theme;
+    let first = query::look(&a).view().theme;
     press(&mut a, KeyCode::Char('j'), KeyModifiers::NONE);
     assert_eq!(
-        query::picker(&a).view().theme,
+        query::look(&a).view().theme,
         first,
         "j is not the key any more"
     );
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
-    assert_ne!(query::picker(&a).view().theme, first);
+    assert_ne!(query::look(&a).view().theme, first);
     press(&mut a, KeyCode::Esc, KeyModifiers::NONE);
     assert_eq!(
-        (query::picker(&a).open(), query::picker(&a).view().theme),
+        (query::look(&a).open(), query::look(&a).view().theme),
         (false, first),
         "esc is fixed"
     );
@@ -69,9 +69,9 @@ fn the_theme_list_takes_its_keys_from_the_keymap() {
 
     press(&mut a, KeyCode::Char('d'), KeyModifiers::CONTROL);
     press(&mut a, KeyCode::Char('o'), KeyModifiers::CONTROL);
-    assert!(!query::picker(&a).open());
+    assert!(!query::look(&a).open());
     assert_ne!(
-        query::picker(&a).view().theme,
+        query::look(&a).view().theme,
         first,
         "ctrl-o keeps the theme"
     );

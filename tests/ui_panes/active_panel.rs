@@ -378,7 +378,7 @@ async fn the_chat_closes_the_theme_picker() {
     key(&mut a, KeyCode::Char('j'));
     let shown = info::theme(&a).name;
     press(&mut a, KeyCode::F(7), KeyModifiers::ALT);
-    assert!(!query::picker(&a).open(), "the chat closed the picker");
+    assert!(!query::look(&a).open(), "the chat closed the picker");
     assert_eq!(
         info::theme(&a).name,
         shown,
@@ -389,10 +389,7 @@ async fn the_chat_closes_the_theme_picker() {
     key(&mut a, KeyCode::Char('t'));
     press(&mut a, KeyCode::Char('n'), KeyModifiers::ALT);
     a.open_panel();
-    assert!(
-        query::picker(&a).open(),
-        "the picker behind the float stays"
-    );
+    assert!(query::look(&a).open(), "the picker behind the float stays");
     a.stop_all();
     let _ = fs::remove_dir_all(&root);
 }
@@ -413,7 +410,7 @@ async fn a_file_closes_the_theme_picker_and_keeps_the_preview() {
     let shown = info::theme(&a).name;
     a.open_file(root.join(b));
     assert_eq!(
-        (query::picker(&a).open(), info::theme(&a).name),
+        (query::look(&a).open(), info::theme(&a).name),
         (false, shown)
     );
     let _ = fs::remove_dir_all(&root);

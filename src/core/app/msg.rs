@@ -4,7 +4,7 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
-    agent, agent_log, background, base_pick, codex_trust, copies, docs, ending, fonts, link_open,
+    agent, agent_log, background, base_pick, codex_trust, copies, docs, ending, link_open, look,
     lsp, pointer, rekey, sound, status, syntax_ask, tips, version, watch_limit,
 };
 
@@ -76,10 +76,9 @@ pub enum Msg {
     /// failed (COMMAND-7); a test opens with it the chat panel and shows the chat of an agent
     /// session (decision D3 of #188).
     Agent(agent::Msg),
-    /// A message of the font list, which the root passes on to the font list (COMP-5): the
-    /// runtime tells with it the fonts that it found and the end of a set of a font (FONT-34,
-    /// FONT-35).
-    Fonts(fonts::Msg),
+    /// A message of the look group, which the root passes on to the group (COMP-5): the runtime
+    /// tells with it the fonts that it found and the end of a set of a font (FONT-34, FONT-35).
+    Look(look::Msg),
     /// A message of the sound group, which the root passes on to the group (COMP-5): the player
     /// of the runtime tells with it that the output of the music plays or died (LOFI-3); a test
     /// sends with it what the parts of the core tell the attention, the bell, a blink, a seen
@@ -164,6 +163,12 @@ impl Msg {
     /// message of the group itself (COMP-5). The root names only its child, the group (COMP-2).
     pub fn agent(msg: impl Into<agent::Msg>) -> Self {
         Msg::Agent(msg.into())
+    }
+
+    /// The message of the root for the look group: the message of the theme picker or of its
+    /// font list (COMP-5). The root names only its child, the group (COMP-2).
+    pub fn look(msg: impl Into<look::Msg>) -> Self {
+        Msg::Look(msg.into())
     }
 
     /// The message of the root for the sound group: the message of the attention or of the music

@@ -30,6 +30,7 @@ digraph app_top {
   "core/link" [label="core/link"];
   "core/link_open" [label="core/link_open"];
   "core/logs" [label="core/logs"];
+  "core/look" [label="core/look"];
   "core/lsp" [label="core/lsp"];
   "core/meta" [label="core/meta"];
   "core/music" [label="core/music"];
@@ -135,6 +136,8 @@ digraph app_top {
   "core/link_open" -> "core/shared" [label="5"];
   "core/link_open" -> "text" [label="4"];
   "core/logs" -> "text" [label="8"];
+  "core/look" -> "core/fonts" [label="9"];
+  "core/look" -> "core/picker" [label="7"];
   "core/lsp" -> "core/shared" [label="17"];
   "core/names" -> "core/shared" [label="3"];
   "core/nav" -> "core/shared" [label="8"];
@@ -158,7 +161,6 @@ digraph app_top {
   "core/root" -> "core/editor" [label="274"];
   "core/root" -> "core/ending" [label="7"];
   "core/root" -> "core/find" [label="11"];
-  "core/root" -> "core/fonts" [label="12"];
   "core/root" -> "core/help" [label="6"];
   "core/root" -> "core/hold" [label="7"];
   "core/root" -> "core/jobs" [label="16"];
@@ -168,11 +170,11 @@ digraph app_top {
   "core/root" -> "core/link" [label="5"];
   "core/root" -> "core/link_open" [label="11"];
   "core/root" -> "core/logs" [label="2"];
+  "core/root" -> "core/look" [label="33"];
   "core/root" -> "core/lsp" [label="27"];
   "core/root" -> "core/meta" [label="6"];
   "core/root" -> "core/names" [label="4"];
   "core/root" -> "core/nav" [label="31"];
-  "core/root" -> "core/picker" [label="32"];
   "core/root" -> "core/pointer" [label="19"];
   "core/root" -> "core/recaps" [label="6"];
   "core/root" -> "core/rekey" [label="21"];
@@ -265,6 +267,7 @@ digraph app_top {
   "runtime" -> "core/library" [label="10"];
   "runtime" -> "core/link" [label="8"];
   "runtime" -> "core/link_open" [label="6"];
+  "runtime" -> "core/look" [label="2"];
   "runtime" -> "core/lsp" [label="8"];
   "runtime" -> "core/music" [label="7"];
   "runtime" -> "core/pointer" [label="4"];

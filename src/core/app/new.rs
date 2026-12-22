@@ -3,14 +3,14 @@
 use super::{App, At, Background, ChatMsg, Cmd, Commands, Config, Focus, KeyHelp, PathBuf, State, THEMES, rekey, theme};
 use crate::core::shared::agent::api::Api;
 use crate::core::shared::settings::{Settings, model_of};
-use crate::core::{agent, agent_log, board_link, docs, fonts as core_fonts, jobs, key_seq, link, logs, picker, recaps, rekey as core_rekey};
+use crate::core::{agent, agent_log, board_link, docs, jobs, key_seq, link, logs, look, recaps, rekey as core_rekey};
 use crate::core::agent::Agent;
-use crate::core::app::{chat, events, files, find, fonts as app_fonts, forks, info, library, lsp, note_tabs, step, syntax_question, terminal, tree};
+use crate::core::app::{chat, events, files, find, forks, info, library, lsp, modes, note_tabs, step, syntax_question, terminal, tree};
 use crate::core::app::cli::codex_hooks;
 use crate::core::app::note_tabs::colors;
 use crate::core::codex_trust::CodexTrust;
+use crate::core::look::Look;
 use crate::core::sound::Sound;
-use crate::core::picker::ThemePicker;
 use crate::core::tips::Tips;
 use crate::core::ui::COLUMN;
 use crate::core::version::Update;
@@ -163,7 +163,7 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         sized: false,
         unfit: false,
         side: Default::default(),
-        picker: ThemePicker::new(THEMES.len()),
+        look: Look::new(THEMES.len()),
         state: Default::default(),
         update: Update::of_build(dev, release),
         focus: Default::default(),
@@ -173,7 +173,6 @@ pub fn init(cfg: Config, user: &Settings, machine: Machine, at: At, identity: u6
         responsiveness: Responsiveness::for_process(measured),
         quit: false,
         ending: Default::default(),
-        font_tip: Default::default(),
         rekey: Default::default(),
         base_pick: Default::default(),
         tips: Tips::default().with_config(config_file).picked(at.local.timestamp_subsec_nanos()),
@@ -224,7 +223,7 @@ fn place(app: &mut App, cmds: &mut Commands, (dirs, recipes, terminal): (Vec<Pat
     let asks = |mark: &str| after_upgrade || again.iter().any(|q| q == mark);
     let (trust, recipe) = (asks(CODEX_TRUST), asks(&answers::recipe_mark(&terminal)));
     codex_hooks::ask_at_start(app, cmds, (trust, recipe), recipes.clone(), terminal.clone());
-    app_fonts::fonts_msg(app, cmds, core_fonts::Msg::Place { dirs, recipes, terminal });
+    modes::look_msg(app, cmds, look::Msg::place(dirs, recipes, terminal));
     if let Some((dir, repo)) = board {
         events::agent_msg(app, cmds, agent::Msg::Board(board_link::Msg::Open { dir, repo }));
     }
@@ -238,7 +237,7 @@ pub(crate) fn state_loaded(app: &mut App, cmds: &mut Commands, saved: Saved) {
     // Each start shows the structure view, else docs; the view of the last run goes (FILES-66).
     state.tree_view.clear();
     state.tree_all = false;
-    app.picker.update(picker::Msg::Show(theme::index_of(&state.theme)));
+    modes::look_msg(app, cmds, look::Msg::show(theme::index_of(&state.theme)));
     note_tabs::clean_keys(app, &mut state);
     app.state = *state;
     // The tabs of the state replace the tabs of the model, and their questions (TICKET-7).

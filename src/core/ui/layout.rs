@@ -96,7 +96,7 @@ pub fn shown_sides(app: &App, width: u16) -> Vec<Side> {
                 && query::docs(app).library_view().current.is_some()
                 && query::agent(app).view().pinned().is_none()
         }
-        Side::Theme => query::picker(app).view().list.is_some(),
+        Side::Theme => query::look(app).view().list.is_some(),
     };
     let all = [Side::Tree, Side::Chat, Side::Delta, Side::Theme];
     let open = all.map(|side| (side, shows(side)));
@@ -170,7 +170,7 @@ pub(crate) fn draw_top(f: &mut Frame, app: &App, fr: &mut Cache, t: &Theme, area
     let right = draw_top_right(f, app, fr, t, area);
 
     // CMD-11: a newer zendo shows as a message and the upgrade button, left of the other buttons.
-    if query::update(app).view().latest.is_some() && query::picker(app).view().list.is_none() {
+    if query::update(app).view().latest.is_some() && query::look(app).view().list.is_none() {
         let w = (UPGRADE_HINT.width() + 1 + UPGRADE.width()) as u16;
         let x = area.right().saturating_sub(right + 5 + w);
         if x > area.x + (lead + left.width()) as u16 + 4 {

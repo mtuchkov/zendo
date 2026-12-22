@@ -27,10 +27,9 @@ use crate::core::agent::Agent;
 use crate::core::base_pick::BasePick;
 pub(crate) use crate::core::chat_input::composer;
 use crate::core::ending::Ending;
-use crate::core::fonts::FontTip;
 use crate::core::link_open::LinkOpen;
+use crate::core::look::Look;
 use crate::core::lsp::Lsp;
-use crate::core::picker::ThemePicker;
 use crate::core::rekey::Rekey;
 use crate::core::side::SidePanels;
 use crate::core::sound::Sound;
@@ -52,7 +51,6 @@ pub(crate) mod files_open;
 pub(crate) mod find;
 pub mod fit;
 pub mod float;
-mod fonts;
 mod fresh;
 pub mod handoff;
 mod held;
@@ -178,8 +176,9 @@ pub struct App {
     unfit: bool,
     /// The open side panels in the order of their opening (SIDE-6).
     side: SidePanels,
-    /// The theme picker and the theme that shows (PANES-15).
-    picker: ThemePicker,
+    /// The look group: the theme picker and the theme that shows (PANES-15), and the font list
+    /// of the theme picker (FONT-34 to FONT-38).
+    look: Look,
     state: State,
     /// The check for a newer zendo, and the upgrade at the quit.
     update: Update,
@@ -220,8 +219,6 @@ pub struct App {
     /// The lines of the log of the start, and whether one did not go into the log (TRUST-10,
     /// COMMAND-8).
     agent_log: agent_log::AgentLog,
-    /// The font list of the theme picker (FONT-34 to FONT-38).
-    font_tip: FontTip,
     /// The question of the limit of the watches of the tree (FILES-104 to FILES-108).
     watch_limit: WatchLimit,
     /// The question about the extensions that no syntax covers (SYNTAX-2).

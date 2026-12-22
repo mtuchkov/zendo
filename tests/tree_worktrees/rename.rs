@@ -238,8 +238,7 @@ fn performed(
     let before = |c: &Cmd| {
         matches!(
             c,
-            Cmd::Safe(SafeCmd::Cancel(..) | SafeCmd::Fonts(_) | SafeCmd::Sound(_))
-                | Cmd::Pointer(_)
+            Cmd::Safe(SafeCmd::Cancel(..) | SafeCmd::Look(_) | SafeCmd::Sound(_)) | Cmd::Pointer(_)
         )
     };
     commands

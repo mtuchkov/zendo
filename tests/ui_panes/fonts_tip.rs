@@ -76,7 +76,7 @@ const LINE: &str = "file = \"$ROOT/term.conf\"\nprefix = \"font\"\nline = \"font
 
 fn picker(a: &mut App) -> String {
     key(a, KeyCode::Char('t'));
-    assert!(query::picker(a).open());
+    assert!(query::look(a).open());
     draw(a, 160, 40).join("\n")
 }
 
@@ -136,7 +136,7 @@ fn the_font_list_sets_the_font_by_the_recipe() {
         fs::read_to_string(root.join("term.conf")).unwrap(),
         "theme = dark\nfont = Iosevka Term\n"
     );
-    assert!(query::picker(&a).open(), "the picker stays open");
+    assert!(query::look(&a).open(), "the picker stays open");
     assert!(
         draw(&mut a, 160, 40)
             .join("\n")

@@ -2,11 +2,11 @@
 use super::{Api, App, Cmd, Commands, Config, Machine, PathBuf, init};
 use crate::core::app::Focus;
 use crate::core::app::msg::Msg;
-use crate::core::app::{chat, fonts as app_fonts, side_chat, step};
-use crate::core::fonts as core_fonts;
+use crate::core::app::{chat, modes, side_chat, step};
 use crate::core::shared::settings::Settings;
 use crate::core::shared::state::State;
 use crate::core::{agent as core_agent, docs, link, side_chats};
+use crate::core::{fonts as core_fonts, look};
 use crate::testing;
 use crate::text::session_ids as ids;
 use std::path::Path;
@@ -162,14 +162,14 @@ fn init_takes_the_facts_of_the_machine() {
     assert_eq!(app.machine.version, "zendo 1");
     let mut app = app;
     let mut cmds = Commands::default();
-    app_fonts::fonts_msg(&mut app, &mut cmds, core_fonts::Msg::Look);
-    let look = core_fonts::Cmd::Look {
+    modes::look_msg(&mut app, &mut cmds, look::Msg::open());
+    let seen = core_fonts::Cmd::Look {
         dirs: vec![PathBuf::from("/fonts")],
         recipes: PathBuf::from("/recipes.toml"),
         terminal: "kitty".into(),
     };
     assert!(
-        matches!(&cmds.root[..], [Cmd::Fonts(ask)] if *ask == look),
+        matches!(&cmds.root[..], [Cmd::Look(look::Cmd::Look(ask))] if *ask == seen),
         "the font list looks at the fonts of the machine: {:?}",
         cmds.root
     );

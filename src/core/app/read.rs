@@ -1,7 +1,7 @@
 //! Read mode: the cursor line and its keys.
 use super::{App, Commands, Pass, PointerMsg, version};
 use crate::keys::{Pane, ReadAct};
-use crate::core::{agent, docs, editor, picker, version as core_version};
+use crate::core::{agent, docs, editor, look, version as core_version};
 use crate::core::app::{ViewMsg, chat, cmd, conflict, delta, docs_calls, events, files, files_apply, fit, float, info, input, jumps, library, link_open, modes, note_tabs, pointer, say, selection, spec, steps, upgrade, work};
 use crate::core::app::work::{recap, review};
 use crate::core::editor::read;
@@ -83,7 +83,9 @@ fn read_action(app: &mut App, cmds: &mut Commands, act: ReadAct, page: isize) {
         ReadAct::New => float::open_float(app, cmds),
         ReadAct::Notes => modes::open_notes(app, cmds),
         ReadAct::Chat => chat::toggle_chat(app, cmds),
-        ReadAct::Theme => modes::picker_msg(app, cmds, picker::Msg::Open),
+        ReadAct::Theme => {
+            modes::look_msg(app, cmds, look::Msg::open());
+        }
         ReadAct::Help => input::open_help(app, Pane::Read),
         ReadAct::Delta => work::toggle_delta(app, cmds),
         ReadAct::Tree => modes::toggle_tree(app, cmds),

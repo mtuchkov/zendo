@@ -168,7 +168,7 @@ fn missing_here(app: &App, path: &str) -> bool {
 /// one that the model holds as open, with its text: no fact of a look decides (TABS-4).
 pub fn shown_tab(app: &App, pass: Pass) -> Option<String> {
     let files = app.docs.library_view();
-    let shows = !app.picker.open()
+    let shows = !app.look.open()
         && app.docs.writer().seen(pass).float().is_none()
         && app.agent.full_screen().is_none()
         && files.peek.is_none()

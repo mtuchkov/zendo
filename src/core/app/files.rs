@@ -6,7 +6,7 @@ use super::{App, Commands, Focus, Mode, Overlay, Pass, PathBuf, Place, SESSIONS}
 use crate::core::shared::Ticket;
 #[cfg(test)]
 use crate::core::shared::note::Note;
-use crate::core::{agent, docs, editor, hold, jobs, library as core_library, picker, recaps, shared, tips as core_tips, titles, ui, writes};
+use crate::core::{agent, docs, editor, hold, jobs, library as core_library, look, recaps, shared, tips as core_tips, titles, ui, writes};
 use crate::core::app::{ViewMsg, attention, board, branch, conflict, cursor_map, events, files_apply, files_open, find, float, info, library as app_library, modes, new, note_tabs, steps, tips as app_tips, tree, undo, version, wake, work, worktree, write_large};
 use crate::core::app::chip_keys::tools;
 use crate::core::app::note_tabs::colors;
@@ -302,7 +302,7 @@ pub fn open_file(app: &mut App, cmds: &mut Commands, path: PathBuf) {
     }
     // A file that opens closes the theme picker; the theme that shows stays, not saved. It closes
     // first: the open asks for the wrap of the screen without it (DOC-14).
-    modes::picker_msg(app, cmds, picker::Msg::Close);
+    modes::look_msg(app, cmds, look::Msg::close());
     let path = version::session_path(app, &path);
     conflict::show(app, cmds, path.clone());
     // The current document again shows at its top now (`Out::Again`); another one when its open

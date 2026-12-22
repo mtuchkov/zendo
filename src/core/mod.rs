@@ -27,6 +27,7 @@ pub mod library;
 pub mod link;
 pub mod link_open;
 pub mod logs;
+pub mod look;
 pub mod lsp;
 pub mod meta;
 pub mod music;

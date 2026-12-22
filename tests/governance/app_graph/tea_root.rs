@@ -12,10 +12,10 @@
 //! `…Out`, or an enum that an `update` of the component gives (`-> E`, `Vec<E>`, `Option<E>`).
 //! The value of an `update` routes too: an `if`, an `if let`, a `while` or a `match` whose
 //! condition calls an `update` of A that gives a value, itself or through helpers of the root that
-//! give a value, routes from A into its branches (`fonts_msg` in `modes.rs`, `key_seq` and
-//! `theme_key` in `input.rs`). The parts of a let-chain after its first `let` (guards and later
-//! `let`s) belong to the arm; a part of a condition is decided by the parts before it, never by
-//! itself, as a nested `if` and a `match` guard are. A component under a child of the root counts
+//! give a value, routes from A into its branches (`key_seq` and `theme_key` in `input.rs`). The
+//! parts of a let-chain after its first `let` (guards and later `let`s) belong to the arm; a part
+//! of a condition is decided by the parts before it, never by itself, as a nested `if` and a
+//! `match` guard are. A component under a child of the root counts
 //! for that child (`terms_io` as `agent`); a component that two components hold at one depth has no
 //! parent but the root (`tea::parents`), so it is a child of the root. A query (`&self`) counts
 //! not. Each pair is listed at its first place: the least file, then the least line.

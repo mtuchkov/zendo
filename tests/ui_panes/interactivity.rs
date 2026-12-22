@@ -797,7 +797,7 @@ async fn the_theme_picker_after_a_click_on_the_file_of_a_step_stays() {
         "the click keeps the focus on the note"
     );
     key(&mut a, KeyCode::Char('t'));
-    assert!(query::picker(&a).open(), "the picker stays open");
+    assert!(query::look(&a).open(), "the picker stays open");
     assert_eq!(driver_doc(&a), before, "the file of the step does not open");
     let _ = fs::remove_dir_all(&root);
 }

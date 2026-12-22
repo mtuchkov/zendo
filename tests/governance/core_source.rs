@@ -806,8 +806,8 @@ fn each_event_goes_through_update() {
 }
 
 /// The lines of each component of `src/core` that name its parent, the root, or a sibling: the
-/// parents (`agent`, `docs`, `jobs`, `sound`) and the modules of the root (`app`, `ui`, `work`) are
-/// not components.
+/// parents (`agent`, `docs`, `jobs`, `look`, `sound`) and the modules of the root (`app`, `ui`,
+/// `work`) are not components.
 fn neighbors() -> Vec<(String, usize)> {
     let (files, components) = component_files();
     // The aliases of `src/core/mod.rs` (`pub use editor::read as reader`) name their component.
@@ -839,7 +839,7 @@ fn component_files() -> (Vec<PathBuf>, Vec<String>) {
         .filter(|(path, _)| path.parent() == Some(core))
         .collect();
     let stem = |path: &Path| path.file_stem().unwrap().to_string_lossy().into_owned();
-    let parents = ["mod", "agent", "docs", "jobs", "shared", "sound"];
+    let parents = ["mod", "agent", "docs", "jobs", "look", "shared", "sound"];
     let components: Vec<String> = top
         .iter()
         .map(|(path, _)| stem(path))
@@ -899,7 +899,7 @@ fn names_a_neighbor(
     match (root, first.as_deref()) {
         (Some("app"), _) => true,
         (Some("core"), Some(name)) => {
-            ["app", "agent", "docs", "jobs", "sound"].contains(&name)
+            ["app", "agent", "docs", "jobs", "look", "sound"].contains(&name)
                 || (components.iter().any(|c| c == name)
                     && name != me
                     && !name.starts_with(&format!("{me}_")))

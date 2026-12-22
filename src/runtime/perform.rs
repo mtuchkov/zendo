@@ -7,6 +7,7 @@
 use crate::text::note_hash;
 use std::path::{Path, PathBuf};
 use crate::core::app::{Cmd, FileOp, Msg, Own, PasteInto, Refusal, SafeCmd, Setting};
+use crate::core::look;
 use crate::setup::config::{self, UserConfig};
 use crate::setup::{logs, state};
 use super::perform_files as files;
@@ -108,7 +109,11 @@ pub fn perform(command: Cmd, context: &Context) -> Vec<Msg> {
         Cmd::Background(ask) => background(&context.root, ask).into_iter().map(Msg::Background).collect(),
         Cmd::AgentLog(ask) => logged(&context.root, ask).map(Msg::AgentLog).into_iter().collect(),
         Cmd::Agent(ask) => agent_group(ask, context).into_iter().map(Msg::agent).collect(),
-        Cmd::Fonts(ask) => vec![Msg::Fonts(super::perform_fonts::fonts(ask, &context.locks))],
+        Cmd::Look(ask) => {
+            // The look at the fonts and the set of a font are both commands of the font list.
+            let (look::Cmd::Look(ask) | look::Cmd::Set(ask)) = ask;
+            vec![Msg::look(super::perform_fonts::fonts(ask, &context.locks))]
+        }
         Cmd::Lsp(command) => super::lsp_servers::perform(command).map(Msg::Lsp).into_iter().collect(),
     }
 }
@@ -122,7 +127,7 @@ fn safe(command: SafeCmd, context: &Context) {
     match command {
         SafeCmd::NoteFollowed { asked } => context.placed.lock().unwrap().remove(&asked),
         SafeCmd::Record(_) => {}
-        SafeCmd::Sound(_) | SafeCmd::Fonts(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
+        SafeCmd::Sound(_) | SafeCmd::Look(_) => unreachable!("handled before perform: the loop writes it to the terminal"),
         SafeCmd::Cancel(..) => unreachable!("handled before perform: the executor aborts the task"),
     }
 }
