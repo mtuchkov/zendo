@@ -1,13 +1,13 @@
 //! The recipe of the terminal font (docs/zendo/fonts-recipe-format.md): one recipe for each
 //! terminal in `~/.zendo/terminal-fonts.toml`, written by the agent; zendo sets a font only by it.
-use serde::Deserialize;
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::setup::config;
-use std::{env, fs, process, str};
+use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::{env, fs, process, str};
 
 /// How to set a font in one terminal.
 #[derive(Default, Deserialize, Debug, PartialEq)]
@@ -54,7 +54,11 @@ impl Recipes {
 
     /// The files that the recipes write, with `~/` as the home folder (A3R-12).
     pub fn files(&self) -> Vec<PathBuf> {
-        self.0.values().filter_map(|r| r.file.as_deref()).map(expand).collect()
+        self.0
+            .values()
+            .filter_map(|r| r.file.as_deref())
+            .map(expand)
+            .collect()
     }
 }
 
@@ -65,10 +69,23 @@ impl Recipe {
         if !self.has_way() {
             return Err("the recipe has no way to set a font".into());
         }
-        let size = if self.texts().any(|t| t.contains("{size}")) { Some(self.current_size(run)?) } else { None };
-        let fill = |t: &str| t.replace("{font}", family).replace("{size}", size.as_deref().unwrap_or(""));
+        let size = if self.texts().any(|t| t.contains("{size}")) {
+            Some(self.current_size(run)?)
+        } else {
+            None
+        };
+        let fill = |t: &str| {
+            t.replace("{font}", family)
+                .replace("{size}", size.as_deref().unwrap_or(""))
+        };
         if let (Some(file), Some(line)) = (&self.file, &self.line) {
-            write_line(locks, &expand(file), self.prefix.as_deref(), self.whole, &fill(line))?;
+            write_line(
+                locks,
+                &expand(file),
+                self.prefix.as_deref(),
+                self.whole,
+                &fill(line),
+            )?;
         }
         if let Some(cmd) = &self.command {
             run.run(&cmd.iter().map(|a| fill(a)).collect::<Vec<_>>())?;
@@ -85,35 +102,71 @@ impl Recipe {
         if !self.has_way() {
             return Err("the recipe has no way to set a font".into());
         }
-        let file = self.file.as_deref().map(expand).filter(|f| !f.exists()).map(|f| format!("{} is not there", f.display()));
-        let commands = [&self.command, &self.reload, &self.size].into_iter().flatten().filter_map(|c| c.first());
-        let missing = commands.filter(|c| if c.contains('/') { !expand(c).exists() } else { !on_path(c) }).map(|c| format!("`{c}` is not on the PATH"));
+        let file = self
+            .file
+            .as_deref()
+            .map(expand)
+            .filter(|f| !f.exists())
+            .map(|f| format!("{} is not there", f.display()));
+        let commands = [&self.command, &self.reload, &self.size]
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.first());
+        let missing = commands
+            .filter(|c| {
+                if c.contains('/') {
+                    !expand(c).exists()
+                } else {
+                    !on_path(c)
+                }
+            })
+            .map(|c| format!("`{c}` is not on the PATH"));
         let problems: Vec<String> = file.into_iter().chain(missing).collect();
-        if problems.is_empty() { Ok(()) } else { Err(problems.join("; ")) }
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(problems.join("; "))
+        }
     }
 
     fn has_way(&self) -> bool {
-        (self.file.is_some() && self.line.is_some()) || self.command.as_ref().is_some_and(|c| !c.is_empty()) || self.escape.is_some()
+        (self.file.is_some() && self.line.is_some())
+            || self.command.as_ref().is_some_and(|c| !c.is_empty())
+            || self.escape.is_some()
     }
 
     /// The texts that can hold `{font}` and `{size}`.
     fn texts(&self) -> impl Iterator<Item = &String> {
-        self.line.iter().chain(self.command.iter().flatten()).chain(self.escape.iter())
+        self.line
+            .iter()
+            .chain(self.command.iter().flatten())
+            .chain(self.escape.iter())
     }
 
     /// The last number that the `size` command prints (FONT-41, FONT-43).
     fn current_size(&self, run: &dyn Run) -> Result<String, String> {
-        let cmd = self.size.as_ref().ok_or("the recipe has `{size}` but no `size` command")?;
+        let cmd = self
+            .size
+            .as_ref()
+            .ok_or("the recipe has `{size}` but no `size` command")?;
         let out = run.run(cmd)?;
-        let mut numbers = out.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter(|w| w.chars().any(|c| c.is_ascii_digit()));
-        numbers.next_back().map(|n| n.trim_matches('.').to_string()).ok_or_else(|| format!("the `size` command printed no size: {}", out.trim()))
+        let mut numbers = out
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .filter(|w| w.chars().any(|c| c.is_ascii_digit()));
+        numbers
+            .next_back()
+            .map(|n| n.trim_matches('.').to_string())
+            .ok_or_else(|| format!("the `size` command printed no size: {}", out.trim()))
     }
 }
 
 /// `~/` at the start of a path is the home folder.
 fn expand(path: &str) -> PathBuf {
     match path.strip_prefix("~/") {
-        Some(rest) => env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(rest),
+        Some(rest) => env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default()
+            .join(rest),
         None => PathBuf::from(path),
     }
 }
@@ -121,13 +174,20 @@ fn expand(path: &str) -> PathBuf {
 /// Replace the first line that starts with `prefix`, or add the line at the end; with `whole`,
 /// the line is the whole file (FONT-40). The text is read, edited and written in place under the
 /// lock of the file in `locks` (ADR 0029, WRITE-17).
-fn write_line(locks: &Path, path: &Path, prefix: Option<&str>, whole: bool, line: &str) -> Result<(), String> {
+fn write_line(
+    locks: &Path,
+    path: &Path,
+    prefix: Option<&str>,
+    whole: bool,
+    line: &str,
+) -> Result<(), String> {
     if whole {
         return atomic::in_place(locks, path, line).map_err(|e| config::failure(locks, path, &e));
     }
     let prefix = prefix.ok_or("the recipe has a file without a `prefix`")?;
     config::change_file(locks, path, |bytes| {
-        let text = str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         Ok(Some(with_line(text, prefix, line).into_bytes()))
     })
 }
@@ -160,9 +220,15 @@ fn with_line(text: &str, prefix: &str, line: &str) -> String {
 /// WRITE-17).
 pub fn remember(locks: &Path, path: &Path, terminal: &str, family: &str) -> Result<(), String> {
     config::change_file(locks, path, |bytes| {
-        let text = str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-        let table = doc.get_mut(terminal).and_then(|t| t.as_table_mut()).ok_or_else(|| format!("no recipe for {terminal}"))?;
+        let text = str::from_utf8(bytes.ok_or_else(|| format!("{} is not there", path.display()))?)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut doc: toml_edit::DocumentMut = text
+            .parse()
+            .map_err(|e: toml_edit::TomlError| e.to_string())?;
+        let table = doc
+            .get_mut(terminal)
+            .and_then(|t| t.as_table_mut())
+            .ok_or_else(|| format!("no recipe for {terminal}"))?;
         table["font"] = toml_edit::value(family);
         Ok(Some(doc.to_string().into_bytes()))
     })
@@ -181,9 +247,18 @@ const KNOWN: [(&str, &str); 6] = [
 /// The name of the terminal: `TERM_PROGRAM`, else a variable of a known terminal, else `TERM`.
 pub fn terminal(var: &dyn Fn(&str) -> Option<String>) -> String {
     let get = |k: &str| var(k).filter(|v| !v.is_empty());
-    let known = || KNOWN.iter().find(|(k, _)| get(k).is_some()).map(|(_, n)| n.to_string());
+    let known = || {
+        KNOWN
+            .iter()
+            .find(|(k, _)| get(k).is_some())
+            .map(|(_, n)| n.to_string())
+    };
     // A shell of zendo has a terminal of its own; zendo names the one of the user (CMD-31).
-    get("ZENDO_TERMINAL").or_else(|| get("TERM_PROGRAM").map(|p| p.to_lowercase())).or_else(known).or_else(|| get("TERM")).unwrap_or_else(|| "unknown".into())
+    get("ZENDO_TERMINAL")
+        .or_else(|| get("TERM_PROGRAM").map(|p| p.to_lowercase()))
+        .or_else(known)
+        .or_else(|| get("TERM"))
+        .unwrap_or_else(|| "unknown".into())
 }
 
 /// The terminal of this process.
@@ -193,7 +268,10 @@ pub fn current_terminal() -> String {
 
 /// The recipe of `terminal` in the file `recipes` is there and works.
 pub fn works(recipes: &Path, terminal: &str) -> bool {
-    Recipes::load(recipes).ok().and_then(|all| all.get(terminal).map(|r| r.check(&on_path).is_ok())).unwrap_or(false)
+    Recipes::load(recipes)
+        .ok()
+        .and_then(|all| all.get(terminal).map(|r| r.check(&on_path).is_ok()))
+        .unwrap_or(false)
 }
 
 /// The program is on the `PATH`.
@@ -207,10 +285,17 @@ pub struct System;
 impl Run for System {
     fn run(&self, argv: &[String]) -> Result<String, String> {
         let (program, args) = argv.split_first().ok_or("an empty command")?;
-        let out = process::Command::new(program).args(args).stdin(Stdio::null()).output().map_err(|e| format!("`{program}`: {e}"))?;
+        let out = process::Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("`{program}`: {e}"))?;
         match out.status.success() {
             true => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
-            false => Err(format!("`{program}`: {}", String::from_utf8_lossy(&out.stderr).trim())),
+            false => Err(format!(
+                "`{program}`: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            )),
         }
     }
 }

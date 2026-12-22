@@ -1,8 +1,8 @@
 //! The files of the font releases: a source of bytes by range, the network through `curl`, and a
 //! zip archive read by ranges, so that only the members that zendo needs come over the network.
-use std::{io, process};
 use flate2::read::DeflateDecoder;
 use std::process::Stdio;
+use std::{io, process};
 
 /// Bytes that can be read by range: a file on a server, or bytes in memory.
 pub trait Source {
@@ -23,7 +23,10 @@ impl Source for Bytes {
         Ok(self.0.len() as u64)
     }
     fn range(&mut self, start: u64, len: u64) -> io::Result<Vec<u8>> {
-        let end = start.checked_add(len).filter(|e| *e <= self.0.len() as u64).ok_or_else(|| bad("a range past the end"))?;
+        let end = start
+            .checked_add(len)
+            .filter(|e| *e <= self.0.len() as u64)
+            .ok_or_else(|| bad("a range past the end"))?;
         Ok(self.0[start as usize..end as usize].to_vec())
     }
 }
@@ -34,7 +37,10 @@ pub struct Curl;
 
 impl Net for Curl {
     fn open(&mut self, url: &str) -> io::Result<Box<dyn Source>> {
-        Ok(Box::new(CurlFile { url: url.to_string(), size: None }))
+        Ok(Box::new(CurlFile {
+            url: url.to_string(),
+            size: None,
+        }))
     }
 }
 
@@ -46,14 +52,30 @@ struct CurlFile {
 impl CurlFile {
     fn curl(&self, args: &[&str]) -> io::Result<Vec<u8>> {
         let out = process::Command::new("curl")
-            .args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "--max-time", "600"])
+            .args([
+                "-fsSL",
+                "--retry",
+                "2",
+                "--connect-timeout",
+                "20",
+                "--max-time",
+                "600",
+            ])
             .args(args)
             .arg(&self.url)
             .stdin(Stdio::null())
             .output()
-            .map_err(|e| if e.kind() == io::ErrorKind::NotFound { bad("curl is not installed") } else { e })?;
+            .map_err(|e| {
+                if e.kind() == io::ErrorKind::NotFound {
+                    bad("curl is not installed")
+                } else {
+                    e
+                }
+            })?;
         if !out.status.success() {
-            return Err(bad(String::from_utf8_lossy(&out.stderr).trim().trim_start_matches("curl: ")));
+            return Err(bad(String::from_utf8_lossy(&out.stderr)
+                .trim()
+                .trim_start_matches("curl: ")));
         }
         Ok(out.stdout)
     }
@@ -65,7 +87,9 @@ impl Source for CurlFile {
             return Ok(n);
         }
         // The headers of every hop of the redirects; the last `content-range` is of the file.
-        let head = String::from_utf8_lossy(&self.curl(&["-r", "0-0", "-o", "/dev/null", "-D", "-"])?).into_owned();
+        let head =
+            String::from_utf8_lossy(&self.curl(&["-r", "0-0", "-o", "/dev/null", "-D", "-"])?)
+                .into_owned();
         let n = total(&head).ok_or_else(|| bad("the server does not give the size of the file"))?;
         self.size = Some(n);
         Ok(n)
@@ -84,7 +108,13 @@ impl Source for CurlFile {
 
 /// The size of the file from the last `content-range: bytes 0-0/<size>` header.
 fn total(head: &str) -> Option<u64> {
-    head.lines().rfind(|l| l.to_ascii_lowercase().starts_with("content-range:"))?.rsplit('/').next()?.trim().parse().ok()
+    head.lines()
+        .rfind(|l| l.to_ascii_lowercase().starts_with("content-range:"))?
+        .rsplit('/')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 fn bad(s: impl Into<String>) -> io::Error {
@@ -123,18 +153,33 @@ impl Zip {
         let size = src.size()?;
         let tail_len = size.min(TAIL);
         let tail = src.range(size - tail_len, tail_len)?;
-        let end = tail.windows(4).rposition(|w| w == END).ok_or_else(|| bad("not a zip archive"))?;
-        let (len, at) = u32_at(&tail, end + 12).zip(u32_at(&tail, end + 16)).ok_or_else(|| bad("a broken zip archive"))?;
+        let end = tail
+            .windows(4)
+            .rposition(|w| w == END)
+            .ok_or_else(|| bad("not a zip archive"))?;
+        let (len, at) = u32_at(&tail, end + 12)
+            .zip(u32_at(&tail, end + 16))
+            .ok_or_else(|| bad("a broken zip archive"))?;
         let dir = src.range(at, len)?;
-        Ok(Zip { src, entries: entries(&dir) })
+        Ok(Zip {
+            src,
+            entries: entries(&dir),
+        })
     }
 
     /// The bytes of a member.
     pub fn read(&mut self, name: &str) -> io::Result<Vec<u8>> {
-        let e = self.entries.iter().find(|e| e.name == name).ok_or_else(|| bad(format!("{name} is not in the archive")))?;
+        let e = self
+            .entries
+            .iter()
+            .find(|e| e.name == name)
+            .ok_or_else(|| bad(format!("{name} is not in the archive")))?;
         let (method, size, offset) = (e.method, e.size, e.offset);
         let head = self.src.range(offset, 30)?;
-        let skip = u16_at(&head, 26).zip(u16_at(&head, 28)).map(|(n, x)| 30 + n + x).ok_or_else(|| bad("a broken zip member"))?;
+        let skip = u16_at(&head, 26)
+            .zip(u16_at(&head, 28))
+            .map(|(n, x)| 30 + n + x)
+            .ok_or_else(|| bad("a broken zip member"))?;
         let data = self.src.range(offset + skip, size)?;
         match method {
             0 => Ok(data),
@@ -162,9 +207,18 @@ fn entries(dir: &[u8]) -> Vec<Entry> {
 
 /// The entry at `i`, and where the next one starts.
 fn entry(dir: &[u8], i: usize) -> Option<(Entry, usize)> {
-    let (n, x, c) = (u16_at(dir, i + 28)? as usize, u16_at(dir, i + 30)? as usize, u16_at(dir, i + 32)? as usize);
+    let (n, x, c) = (
+        u16_at(dir, i + 28)? as usize,
+        u16_at(dir, i + 30)? as usize,
+        u16_at(dir, i + 32)? as usize,
+    );
     let name = String::from_utf8_lossy(dir.get(i + 46..i + 46 + n)?).into_owned();
-    let e = Entry { name, method: u16_at(dir, i + 10)? as u16, size: u32_at(dir, i + 20)?, offset: u32_at(dir, i + 42)? };
+    let e = Entry {
+        name,
+        method: u16_at(dir, i + 10)? as u16,
+        size: u32_at(dir, i + 20)?,
+        offset: u32_at(dir, i + 42)?,
+    };
     Some((e, i + 46 + n + x + c))
 }
 

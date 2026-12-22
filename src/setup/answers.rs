@@ -1,12 +1,12 @@
 //! The answers of the user to the questions of doctor and of the trust of the hooks of zendo, each
 //! with the fingerprint of the state that it was about (CMD-32): a question comes again only when
 //! the state differs. One file in the data folder of zendo, `answers.json`.
-use std::path::{Path, PathBuf};
 use crate::atomic;
 use crate::setup::config;
 pub use crate::text::answers::{CODEX_TRUST, FONT_RECIPE, PROFILE_ENV, fingerprint, recipe_mark};
-use std::{fs, io};
 use std::convert::Infallible;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 /// The file of the answers and the folder of its lock; none: nothing is remembered, as in a test.
 /// Each change reads, edits and writes the file under its lock, so that two writers at the same
@@ -25,18 +25,26 @@ impl Answers {
 
     /// The answers of this machine, in the data folder of zendo, under the locks of the user.
     pub fn of_machine() -> Self {
-        Answers::at(config::data_dir().join("answers.json"), atomic::user_locks())
+        Answers::at(
+            config::data_dir().join("answers.json"),
+            atomic::user_locks(),
+        )
     }
 
     /// The answers in the file; nothing when there is none.
     fn all(&self) -> serde_json::Value {
-        self.0.as_ref().map(|(path, _)| read(path)).unwrap_or_default()
+        self.0
+            .as_ref()
+            .map(|(path, _)| read(path))
+            .unwrap_or_default()
     }
 
     /// The answer to `question` for the state `fingerprint`, if the user gave one.
     pub fn get(&self, question: &str, fingerprint: &str) -> Option<bool> {
         let answer = &self.all()[question];
-        (answer["fingerprint"].as_str() == Some(fingerprint)).then(|| answer["yes"].as_bool()).flatten()
+        (answer["fingerprint"].as_str() == Some(fingerprint))
+            .then(|| answer["yes"].as_bool())
+            .flatten()
     }
 
     /// The user said no to `question` for the state `fingerprint`. For the trust and the font recipe
@@ -52,7 +60,14 @@ impl Answers {
 
     /// The questions whose yes did not persist: they come again at the next start (CMD-33).
     pub fn retries(&self) -> Vec<String> {
-        self.all()[RETRY].as_array().map(|all| all.iter().filter_map(|q| q.as_str().map(str::to_string)).collect()).unwrap_or_default()
+        self.all()[RETRY]
+            .as_array()
+            .map(|all| {
+                all.iter()
+                    .filter_map(|q| q.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The yes to `question` did not persist, as a record of trust that failed (CMD-33).
@@ -80,18 +95,25 @@ impl Answers {
 
     /// Remember the answer `yes` to `question` for the state `fingerprint`.
     pub fn remember(&self, question: &str, fingerprint: &str, yes: bool) -> io::Result<()> {
-        self.edit(|all| all[question] = serde_json::json!({ "fingerprint": fingerprint, "yes": yes }))
+        self.edit(|all| {
+            all[question] = serde_json::json!({ "fingerprint": fingerprint, "yes": yes })
+        })
     }
 
     /// Change the answers with `change`: read, edit and write under the lock of the file. A file
     /// that is not JSON counts as empty; one that does not change is not written.
     fn edit(&self, change: impl FnOnce(&mut serde_json::Value)) -> io::Result<()> {
-        let Some((path, locks)) = self.0.as_ref() else { return Ok(()) };
+        let Some((path, locks)) = self.0.as_ref() else {
+            return Ok(());
+        };
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
         atomic::update(locks, path, |old| {
-            let before: serde_json::Value = old.and_then(|b| serde_json::from_slice(b).ok()).filter(serde_json::Value::is_object).unwrap_or_else(|| serde_json::json!({}));
+            let before: serde_json::Value = old
+                .and_then(|b| serde_json::from_slice(b).ok())
+                .filter(serde_json::Value::is_object)
+                .unwrap_or_else(|| serde_json::json!({}));
             let mut all = before.clone();
             change(&mut all);
             Ok::<_, Infallible>((all != before).then(|| all.to_string().into_bytes()))
@@ -120,7 +142,10 @@ pub fn take_upgrade_mark(dir: &Path) -> bool {
 
 /// The answers in the file at `path`; nothing when it is not there or not JSON.
 fn read(path: &Path) -> serde_json::Value {
-    fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

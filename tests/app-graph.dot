@@ -3313,8 +3313,12 @@ digraph app {
   subgraph "cluster_setup::config::move_old" {
     label="setup::config::move_old";
     "setup::config::move_old::Moved" [label="Moved"];
-    "setup::config::move_old::Old" [label="Old"];
     "setup::config::move_old::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::config::move_old_tables" {
+    label="setup::config::move_old_tables";
+    "setup::config::move_old_tables::fn" [label="fn", shape=note];
+    "setup::config::move_old_tables::Old" [label="Old"];
   }
   subgraph "cluster_setup::config::notes" {
     label="setup::config::notes";
@@ -3381,6 +3385,14 @@ digraph app {
     "setup::config::trust::Command" [label="Command"];
     "setup::config::trust::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_setup::config::trust_ask" {
+    label="setup::config::trust_ask";
+    "setup::config::trust_ask::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::config::trust_place" {
+    label="setup::config::trust_place";
+    "setup::config::trust_place::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_setup::config::trust_save" {
     label="setup::config::trust_save";
     "setup::config::trust_save::fn" [label="fn", shape=note];
@@ -3407,10 +3419,22 @@ digraph app {
     "setup::doctor::checks::fn" [label="fn", shape=note];
     "setup::doctor::checks::DoctorFlags" [label="DoctorFlags"];
   }
+  subgraph "cluster_setup::doctor::claude_task" {
+    label="setup::doctor::claude_task";
+    "setup::doctor::claude_task::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_setup::doctor::codex_hooks" {
     label="setup::doctor::codex_hooks";
     "setup::doctor::codex_hooks::Fix" [label="Fix"];
     "setup::doctor::codex_hooks::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::doctor::config_checks" {
+    label="setup::doctor::config_checks";
+    "setup::doctor::config_checks::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::doctor::consolidate" {
+    label="setup::doctor::consolidate";
+    "setup::doctor::consolidate::fn" [label="fn", shape=note];
   }
   subgraph "cluster_setup::doctor::fix" {
     label="setup::doctor::fix";
@@ -3425,10 +3449,17 @@ digraph app {
   }
   subgraph "cluster_setup::doctor::lsp" {
     label="setup::doctor::lsp";
-    "setup::doctor::lsp::Place" [label="Place"];
     "setup::doctor::lsp::Found" [label="Found"];
     "setup::doctor::lsp::fn" [label="fn", shape=note];
-    "setup::doctor::lsp::Asker" [label="Asker"];
+  }
+  subgraph "cluster_setup::doctor::lsp_ask" {
+    label="setup::doctor::lsp_ask";
+    "setup::doctor::lsp_ask::Asker" [label="Asker"];
+    "setup::doctor::lsp_ask::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::doctor::lsp_place" {
+    label="setup::doctor::lsp_place";
+    "setup::doctor::lsp_place::Place" [label="Place"];
   }
   subgraph "cluster_setup::doctor::notes" {
     label="setup::doctor::notes";
@@ -3447,6 +3478,10 @@ digraph app {
     label="setup::doctor::release";
     "setup::doctor::release::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_setup::doctor::settings" {
+    label="setup::doctor::settings";
+    "setup::doctor::settings::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_setup::doctor::setup" {
     label="setup::doctor::setup";
     "setup::doctor::setup::fn" [label="fn", shape=note];
@@ -3454,6 +3489,10 @@ digraph app {
   subgraph "cluster_setup::doctor::upgrade" {
     label="setup::doctor::upgrade";
     "setup::doctor::upgrade::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::doctor::version" {
+    label="setup::doctor::version";
+    "setup::doctor::version::fn" [label="fn", shape=note];
   }
   subgraph "cluster_setup::exe" {
     label="setup::exe";
@@ -3470,6 +3509,10 @@ digraph app {
   subgraph "cluster_setup::fonts::catalog" {
     label="setup::fonts::catalog";
     "setup::fonts::catalog::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_setup::fonts::catalog_more" {
+    label="setup::fonts::catalog_more";
+    "setup::fonts::catalog_more::fn" [label="fn", shape=note];
   }
   subgraph "cluster_setup::fonts::install" {
     label="setup::fonts::install";
@@ -12031,7 +12074,7 @@ digraph app {
   "runtime::lsp_servers::fn" -> "setup::config::agent_env::fn" [label="uses"];
   "runtime::lsp_servers::fn" -> "setup::config::lsp_choice::fn" [label="uses"];
   "runtime::fn" -> "core::app::new::Machine" [label="uses"];
-  "runtime::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
+  "runtime::fn" -> "setup::doctor::version::fn" [label="uses"];
   "runtime::fn" -> "text::editor::date::DateFormat" [label="uses"];
   "runtime::music::fn" -> "runtime::music::Control" [label="uses"];
   "runtime::music::fn" -> "runtime::music::output::fn" [label="uses"];
@@ -13076,13 +13119,18 @@ digraph app {
   "setup::config::move_old::fn" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::move_old::Moved" [label="reads"];
   "setup::config::move_old::fn" -> "setup::config::move_old::Moved" [label="uses"];
-  "setup::config::move_old::fn" -> "setup::config::move_old::Old" [label="uses"];
+  "setup::config::move_old::fn" -> "setup::config::move_old_tables::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::paths::fn" [label="uses"];
-  "setup::config::move_old::fn" -> "setup::config::read::Block" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::read::fn" [label="uses"];
-  "setup::config::move_old::fn" -> "setup::config::read::Raw" [label="reads"];
   "setup::config::move_old::fn" -> "setup::config::scan::fn" [label="uses"];
   "setup::config::move_old::fn" -> "setup::config::settings_read::fn" [label="uses"];
+  "setup::config::move_old_tables::fn" -> "setup::config::move_old_tables::Old" [label="uses"];
+  "setup::config::move_old_tables::fn" -> "setup::config::read::Block" [label="reads"];
+  "setup::config::move_old_tables::fn" -> "setup::config::read::Block" [label="uses"];
+  "setup::config::move_old_tables::fn" -> "setup::config::read::fn" [label="uses"];
+  "setup::config::move_old_tables::fn" -> "setup::config::read::Raw" [label="reads"];
+  "setup::config::move_old_tables::fn" -> "setup::config::read::Raw" [label="uses"];
+  "setup::config::move_old_tables::fn" -> "setup::config::scan::fn" [label="uses"];
   "setup::config::notes::Notes" -> "core::shared::notes_repo::NotesRepo" [label="has"];
   "setup::config::notes::Notes" -> "core::shared::notes_repo::NotesRepo" [label="reads"];
   "setup::config::notes::Notes" -> "core::shared::notes_repo::NotesRepo" [label="uses"];
@@ -13126,6 +13174,7 @@ digraph app {
   "setup::config::read::Reader" -> "setup::config::read::Block" [label="reads"];
   "setup::config::read::Reader" -> "setup::config::read::Block" [label="uses"];
   "setup::config::read::Reader" -> "setup::config::read::fn" [label="uses"];
+  "setup::config::read::Reader" -> "setup::config::scan::fn" [label="uses"];
   "setup::config::read::Raw" -> "setup::config::read::Problem" [label="has"];
   "setup::config::repo_file::fn" -> "core::shared::agent_env::RepoFile" [label="reads"];
   "setup::config::repo_file::fn" -> "core::shared::agent_env::RepoFile" [label="uses"];
@@ -13185,25 +13234,31 @@ digraph app {
   "setup::config::trust::fn" -> "setup::config::consent_ask::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::envrc::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::layers::Layered" [label="reads"];
+  "setup::config::trust::fn" -> "setup::config::layers::Layered" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::layers::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::config::trust::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::parts::Origin" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::paths::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::repo_file::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::repo_file::Use" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::settings_read::fn" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::trust::Trust" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::trust::Owner" [label="reads"];
   "setup::config::trust::fn" -> "setup::config::trust::Owner" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::trust::Terminal" [label="reads"];
   "setup::config::trust::fn" -> "setup::config::trust::Terminal" [label="uses"];
   "setup::config::trust::fn" -> "setup::config::trust::Command" [label="reads"];
   "setup::config::trust::fn" -> "setup::config::trust::Command" [label="uses"];
-  "setup::config::trust::fn" -> "setup::config::trust_save::fn" [label="uses"];
+  "setup::config::trust::fn" -> "setup::config::trust_ask::fn" [label="uses"];
+  "setup::config::trust_ask::fn" -> "setup::config::paths::fn" [label="uses"];
+  "setup::config::trust_ask::fn" -> "setup::config::settings_read::fn" [label="uses"];
+  "setup::config::trust_ask::fn" -> "setup::config::trust::Owner" [label="reads"];
+  "setup::config::trust_ask::fn" -> "setup::config::trust::Owner" [label="uses"];
+  "setup::config::trust_ask::fn" -> "setup::config::trust::Terminal" [label="reads"];
+  "setup::config::trust_ask::fn" -> "setup::config::trust::Terminal" [label="uses"];
+  "setup::config::trust_ask::fn" -> "setup::config::trust_save::fn" [label="uses"];
   "setup::config::trust_save::fn" -> "setup::config::change::fn" [label="uses"];
   "setup::config::trust_save::fn" -> "setup::config::read::fn" [label="uses"];
   "setup::config::trust_save::fn" -> "setup::config::trust::Trust" [label="uses"];
+  "setup::config::trust_save::fn" -> "setup::config::trust_place::fn" [label="uses"];
   "setup::config::trust_save::fn" -> "setup::config::trust_save::Record" [label="reads"];
   "setup::config::trust_save::fn" -> "setup::config::trust_save::Record" [label="uses"];
   "setup::config::trust_save::fn" -> "setup::config::write::fn" [label="uses"];
@@ -13240,54 +13295,74 @@ digraph app {
   "setup::doctor::checks::fn" -> "runtime::syntax_load::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::config::UserConfig" [label="uses"];
-  "setup::doctor::checks::fn" -> "setup::config::Source" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::agent_checks::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::checks::DoctorFlags" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::doctor::checks::DoctorFlags" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::codex_hooks::Fix" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::codex_hooks::fn" [label="uses"];
+  "setup::doctor::checks::fn" -> "setup::doctor::config_checks::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::fix::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::fix::Problem" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::fonts::fn" [label="uses"];
-  "setup::doctor::checks::fn" -> "setup::doctor::lsp::Place" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::lsp::fn" [label="uses"];
+  "setup::doctor::checks::fn" -> "setup::doctor::lsp_place::Place" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::Out" [label="reads"];
   "setup::doctor::checks::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::checks::fn" -> "setup::doctor::notes::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::off::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::project::fn" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::project::Change" [label="uses"];
   "setup::doctor::checks::fn" -> "setup::doctor::setup::fn" [label="uses"];
+  "setup::doctor::claude_task::fn" -> "core::shared::agent::Cmd" [label="uses"];
+  "setup::doctor::claude_task::fn" -> "core::shared::agent::Event" [label="uses"];
+  "setup::doctor::claude_task::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "setup::doctor::claude_task::fn" -> "setup::config::UserConfig" [label="uses"];
+  "setup::doctor::claude_task::fn" -> "setup::doctor::Paths" [label="reads"];
+  "setup::doctor::claude_task::fn" -> "setup::doctor::Paths" [label="uses"];
+  "setup::doctor::claude_task::fn" -> "setup::doctor::fn" [label="uses"];
+  "setup::doctor::claude_task::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "setup::answers::Answers" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "setup::codex_trust::fn" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "setup::doctor::codex_hooks::Fix" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::codex_hooks::fn" -> "text::answers::fn" [label="uses"];
+  "setup::doctor::config_checks::fn" -> "setup::config::UserConfig" [label="reads"];
+  "setup::doctor::config_checks::fn" -> "setup::config::UserConfig" [label="uses"];
+  "setup::doctor::config_checks::fn" -> "setup::config::Source" [label="uses"];
+  "setup::doctor::config_checks::fn" -> "setup::doctor::fn" [label="uses"];
+  "setup::doctor::config_checks::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::claude_task::fn" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::fix::fn" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::Paths" [label="reads"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::Paths" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::fn" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::doctor::notes::fn" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::sync::git::fn" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::sync::git::State" [label="uses"];
+  "setup::doctor::consolidate::fn" -> "setup::sync::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "atomic::update::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "atomic::fn" [label="uses"];
-  "setup::doctor::fix::fn" -> "core::shared::agent::Cmd" [label="uses"];
-  "setup::doctor::fix::fn" -> "core::shared::agent::Event" [label="uses"];
-  "setup::doctor::fix::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::fix::fn" -> "core::shared::structure::Structure" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::delta::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::structure::check::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "docs::structure::check::Report" [label="reads"];
   "setup::doctor::fix::fn" -> "docs::structure::fn" [label="uses"];
-  "setup::doctor::fix::fn" -> "setup::config::UserConfig" [label="uses"];
+  "setup::doctor::fix::fn" -> "setup::doctor::claude_task::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::doctor::fix::Problem" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::fix::fn" -> "setup::doctor::Paths" [label="uses"];
-  "setup::doctor::fix::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::fix::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::fix::Problem" -> "docs::structure::check::Issue" [label="has"];
   "setup::doctor::fonts::fn" -> "keys::pane::Pane" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::answers::Answers" [label="reads"];
   "setup::doctor::fonts::fn" -> "setup::answers::Answers" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::config::UserConfig" [label="uses"];
-  "setup::doctor::fonts::fn" -> "setup::doctor::checks::fn" [label="uses"];
+  "setup::doctor::fonts::fn" -> "setup::doctor::config_checks::fn" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::doctor::fonts::Session" [label="reads"];
   "setup::doctor::fonts::fn" -> "setup::doctor::fonts::Session" [label="uses"];
   "setup::doctor::fonts::fn" -> "setup::doctor::fonts::Step" [label="uses"];
@@ -13307,11 +13382,6 @@ digraph app {
   "setup::doctor::fonts::Session" -> "setup::fonts::catalog::fn" [label="uses"];
   "setup::doctor::fonts::Session" -> "setup::fonts::recipe::Recipes" [label="uses"];
   "setup::doctor::fonts::Session" -> "setup::fonts::recipe::fn" [label="uses"];
-  "setup::doctor::lsp::Place" -> "core::shared::agent_env::AgentEnv" [label="reads"];
-  "setup::doctor::lsp::Place" -> "core::shared::lsp::entry::Language" [label="uses"];
-  "setup::doctor::lsp::Place" -> "lsp::detect::fn" [label="uses"];
-  "setup::doctor::lsp::Place" -> "setup::doctor::Paths" [label="reads"];
-  "setup::doctor::lsp::Place" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::lsp::Found" -> "core::shared::lsp::choice::Choice" [label="has"];
   "setup::doctor::lsp::Found" -> "core::shared::lsp::entry::Language" [label="has"];
   "setup::doctor::lsp::fn" -> "core::shared::lsp::choice::Choice" [label="uses"];
@@ -13320,11 +13390,16 @@ digraph app {
   "setup::doctor::lsp::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
   "setup::doctor::lsp::fn" -> "lsp::programs::Server" [label="uses"];
   "setup::doctor::lsp::fn" -> "lsp::programs::Programs" [label="uses"];
-  "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Place" [label="reads"];
-  "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Place" [label="uses"];
   "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Found" [label="uses"];
-  "setup::doctor::lsp::fn" -> "setup::doctor::lsp::Asker" [label="uses"];
+  "setup::doctor::lsp::fn" -> "setup::doctor::lsp_ask::Asker" [label="uses"];
+  "setup::doctor::lsp::fn" -> "setup::doctor::lsp_place::Place" [label="reads"];
+  "setup::doctor::lsp::fn" -> "setup::doctor::lsp_place::Place" [label="uses"];
   "setup::doctor::lsp::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::lsp_place::Place" -> "core::shared::agent_env::AgentEnv" [label="reads"];
+  "setup::doctor::lsp_place::Place" -> "core::shared::lsp::entry::Language" [label="uses"];
+  "setup::doctor::lsp_place::Place" -> "lsp::detect::fn" [label="uses"];
+  "setup::doctor::lsp_place::Place" -> "setup::doctor::Paths" [label="reads"];
+  "setup::doctor::lsp_place::Place" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::Paths" -> "core::shared::agent_env::AgentEnv" [label="has"];
   "setup::doctor::Paths" -> "setup::answers::Answers" [label="has"];
   "setup::doctor::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
@@ -13338,6 +13413,8 @@ digraph app {
   "setup::doctor::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::fn" -> "setup::doctor::upgrade::fn" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::config::UserConfig" [label="uses"];
+  "setup::doctor::notes::fn" -> "setup::doctor::claude_task::fn" [label="uses"];
+  "setup::doctor::notes::fn" -> "setup::doctor::consolidate::fn" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::doctor::fix::fn" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::notes::fn" -> "setup::doctor::Paths" [label="uses"];
@@ -13349,7 +13426,6 @@ digraph app {
   "setup::doctor::notes::fn" -> "setup::sync::lock::fn" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::sync::lock::SyncLock" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::sync::fn" [label="uses"];
-  "setup::doctor::notes::fn" -> "setup::sync::Location" [label="uses"];
   "setup::doctor::notes::fn" -> "setup::sync::stage::fn" [label="uses"];
   "setup::doctor::off::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::off::fn" -> "setup::answers::Answers" [label="uses"];
@@ -13364,9 +13440,10 @@ digraph app {
   "setup::doctor::project::fn" -> "lsp::programs::System" [label="uses"];
   "setup::doctor::project::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::project::fn" -> "setup::config::UserConfig" [label="uses"];
-  "setup::doctor::project::fn" -> "setup::doctor::lsp::Place" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::lsp::fn" [label="uses"];
-  "setup::doctor::project::fn" -> "setup::doctor::lsp::Asker" [label="uses"];
+  "setup::doctor::project::fn" -> "setup::doctor::lsp_ask::Asker" [label="uses"];
+  "setup::doctor::project::fn" -> "setup::doctor::lsp_ask::fn" [label="uses"];
+  "setup::doctor::project::fn" -> "setup::doctor::lsp_place::Place" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::project::fn" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::project::fn" -> "setup::doctor::fn" [label="uses"];
@@ -13375,6 +13452,12 @@ digraph app {
   "setup::doctor::release::fn" -> "core::version::fn" [label="uses"];
   "setup::doctor::release::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::release::fn" -> "setup::exe::Build" [label="uses"];
+  "setup::doctor::settings::fn" -> "setup::config::UserConfig" [label="reads"];
+  "setup::doctor::settings::fn" -> "setup::config::UserConfig" [label="uses"];
+  "setup::doctor::settings::fn" -> "setup::doctor::Paths" [label="reads"];
+  "setup::doctor::settings::fn" -> "setup::doctor::Paths" [label="uses"];
+  "setup::doctor::settings::fn" -> "setup::doctor::Out" [label="uses"];
+  "setup::doctor::settings::fn" -> "setup::doctor::setup::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "setup::doctor::setup::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::config::agent_env::fn" [label="uses"];
@@ -13382,7 +13465,7 @@ digraph app {
   "setup::doctor::setup::fn" -> "setup::config::UserConfig" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::checks::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::fonts::fn" [label="uses"];
-  "setup::doctor::setup::fn" -> "setup::doctor::lsp::Place" [label="uses"];
+  "setup::doctor::setup::fn" -> "setup::doctor::lsp_place::Place" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::Paths" [label="reads"];
   "setup::doctor::setup::fn" -> "setup::doctor::Paths" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::fn" [label="uses"];
@@ -13390,19 +13473,23 @@ digraph app {
   "setup::doctor::setup::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::notes::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::doctor::project::fn" [label="uses"];
+  "setup::doctor::setup::fn" -> "setup::doctor::settings::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::sync::git::fn" [label="uses"];
-  "setup::doctor::setup::fn" -> "setup::sync::lock::fn" [label="uses"];
   "setup::doctor::setup::fn" -> "setup::sync::fn" [label="uses"];
-  "setup::doctor::upgrade::fn" -> "repo::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::Out" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::doctor::release::fn" [label="uses"];
+  "setup::doctor::upgrade::fn" -> "setup::doctor::version::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::exe::fn" [label="uses"];
   "setup::doctor::upgrade::fn" -> "setup::exe::Build" [label="uses"];
+  "setup::doctor::version::fn" -> "repo::fn" [label="uses"];
   "setup::exe::fn" -> "setup::exe::Build" [label="uses"];
+  "setup::fonts::catalog::fn" -> "setup::fonts::catalog_more::fn" [label="uses"];
   "setup::fonts::catalog::fn" -> "setup::fonts::Font" [label="uses"];
   "setup::fonts::catalog::fn" -> "setup::fonts::Part" [label="uses"];
   "setup::fonts::catalog::fn" -> "setup::fonts::Origin" [label="uses"];
+  "setup::fonts::catalog_more::fn" -> "setup::fonts::Part" [label="uses"];
+  "setup::fonts::catalog_more::fn" -> "setup::fonts::Origin" [label="uses"];
   "setup::fonts::install::fn" -> "setup::fonts::install::Outcome" [label="uses"];
   "setup::fonts::install::fn" -> "setup::fonts::Font" [label="reads"];
   "setup::fonts::install::fn" -> "setup::fonts::Font" [label="uses"];

@@ -10,5 +10,9 @@ fn an_empty_or_relative_xdg_folder_counts_as_not_set() {
     assert_eq!(dir(None), home.join(".local/share"));
     assert_eq!(dir(Some("")), home.join(".local/share"), "empty");
     assert_eq!(dir(Some("data")), home.join(".local/share"), "relative");
-    assert_eq!(dir(Some("/srv/data")), PathBuf::from("/srv/data"), "absolute");
+    assert_eq!(
+        dir(Some("/srv/data")),
+        PathBuf::from("/srv/data"),
+        "absolute"
+    );
 }

@@ -11,48 +11,58 @@ mod keys_write;
 pub mod layers;
 pub mod lsp_choice;
 mod lsp_write;
-pub mod parts;
 mod merge;
 pub mod move_old;
+mod move_old_tables;
 pub mod notes;
+pub mod parts;
 mod paths;
 pub mod profile;
 mod read;
 pub mod repo_file;
 mod scan;
-mod stack;
 mod settings_read;
 mod sizes;
+mod stack;
 pub mod trust;
+mod trust_ask;
+mod trust_place;
 mod trust_save;
 mod write;
 
-pub use change::{failure, left_backup, left_backups};
+use crate::core::app::Setting;
+use crate::core::shared::find_rules::FindConfig;
+use crate::core::shared::lsp;
+use crate::core::shared::settings::{Settings, model_of};
+use crate::keys::KeyConfig;
+use crate::text::highlight;
+use crate::{atomic, keys};
+pub use agent_env::{
+    AgentEnv, SYSTEM_CA, add_system_ca, init_env, main_checkout, profile_of, select_profile,
+};
 pub(crate) use change::{change_file, change_in_folder};
-pub use agent_env::{AgentEnv, SYSTEM_CA, add_system_ca, init_env, main_checkout, profile_of, select_profile};
+pub use change::{failure, left_backup, left_backups};
 pub use envrc::read_envrc;
 pub use keys_write::write_keys;
 pub use lsp_write::write_choice;
 pub use notes::{Notes, NotesRepo};
-pub use paths::{adapter_dir, adapter_entry, adapter_installed_version, build_dir, config_dir, config_path, data_dir, old_config_to_toml, quote};
-pub(crate) use paths::xdg;
 use paths::home;
+pub(crate) use paths::xdg;
+pub use paths::{
+    adapter_dir, adapter_entry, adapter_installed_version, build_dir, config_dir, config_path,
+    data_dir, old_config_to_toml, quote,
+};
 pub use profile::{CLAUDE, CODEX, Kind, Names, Profile, kind_of};
 pub use read::Problem;
-pub(crate) use settings_read::{chosen, read_settings, read_settings_up_to, refuse_blind, refuse_unread};
-pub use settings_read::{held_notices, untold_notices};
 use serde::{Deserialize, Serialize};
+pub(crate) use settings_read::{
+    chosen, read_settings, read_settings_up_to, refuse_blind, refuse_unread,
+};
+pub use settings_read::{held_notices, untold_notices};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use crate::core::shared::lsp;
-use crate::{atomic, keys};
-use crate::core::shared::find_rules::FindConfig;
-use crate::keys::KeyConfig;
-use crate::text::highlight;
-use crate::core::app::Setting;
-use crate::core::shared::settings::{Settings, model_of};
-use std::{env, fs, io};
 use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::{env, fs, io};
 
 pub const ADAPTER: &str = CLAUDE.package;
 pub const ADAPTER_VERSION: &str = CLAUDE.version;
@@ -146,16 +156,29 @@ impl UserConfig {
 
     /// As `keymap_file`, read under the shared lock of zendo in `locks` (WRITE-17, A3R-21).
     pub fn keymap_file_in(&self, locks: &Path) -> Result<Option<KeyConfig>, String> {
-        let Some(path) = self.keymap_path() else { return Ok(None) };
-        let bytes = read_settings(locks, &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
-        let text = String::from_utf8(bytes).map_err(|e| format!("keymap {}: {e}", path.display()))?;
-        toml::from_str(&text).map(Some).map_err(|e| format!("keymap {}: {}", path.display(), e.to_string().lines().next().unwrap_or("")))
+        let Some(path) = self.keymap_path() else {
+            return Ok(None);
+        };
+        let bytes =
+            read_settings(locks, &path).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        let text =
+            String::from_utf8(bytes).map_err(|e| format!("keymap {}: {e}", path.display()))?;
+        toml::from_str(&text).map(Some).map_err(|e| {
+            format!(
+                "keymap {}: {}",
+                path.display(),
+                e.to_string().lines().next().unwrap_or("")
+            )
+        })
     }
 
     /// The path of the keymap file that the config names; `~/` is the home folder.
     pub fn keymap_path(&self) -> Option<PathBuf> {
         let path = self.keymap.as_deref()?;
-        Some(path.strip_prefix("~/").map_or_else(|| PathBuf::from(path), |rest| home().join(rest)))
+        Some(
+            path.strip_prefix("~/")
+                .map_or_else(|| PathBuf::from(path), |rest| home().join(rest)),
+        )
     }
 
     /// The keymap of the user: the keymap file, then `[keys]`. Also what is wrong in them.
@@ -204,7 +227,13 @@ impl UserConfig {
     pub fn read_in(locks: &Path, path: &Path) -> (Self, Vec<Problem>) {
         match read_settings(locks, path) {
             Err(e) if e.kind() == ErrorKind::NotFound => (Self::default(), Vec::new()),
-            Err(e) => (Self::default(), vec![Problem { line: None, error: e.to_string() }]),
+            Err(e) => (
+                Self::default(),
+                vec![Problem {
+                    line: None,
+                    error: e.to_string(),
+                }],
+            ),
             Ok(bytes) => read::read_text(&String::from_utf8_lossy(&bytes)),
         }
     }
@@ -223,7 +252,11 @@ impl UserConfig {
             let mut cfg = Self::of_bytes(bytes);
             let before = cfg.copy();
             change(&mut cfg);
-            Ok(Some(change::with_head(path, bytes, cfg.edited(bytes, &before)?)))
+            Ok(Some(change::with_head(
+                path,
+                bytes,
+                cfg.edited(bytes, &before)?,
+            )))
         })
     }
 
@@ -237,7 +270,9 @@ impl UserConfig {
 
     /// The settings of the file text `bytes`; the defaults for no file.
     pub(super) fn of_bytes(bytes: Option<&[u8]>) -> Self {
-        bytes.map(|b| read::read_text(&String::from_utf8_lossy(b)).0).unwrap_or_default()
+        bytes
+            .map(|b| read::read_text(&String::from_utf8_lossy(b)).0)
+            .unwrap_or_default()
     }
 
     /// The file text `bytes` (none: no file) with the settings that differ from `before`: only
@@ -245,7 +280,11 @@ impl UserConfig {
     pub(super) fn edited(&self, bytes: Option<&[u8]>, before: &Self) -> Result<Vec<u8>, String> {
         match bytes {
             Some(bytes) => write::edit_bytes(bytes, before, self),
-            None => Ok([CONFIG_HEAD.as_bytes(), &write::edit_bytes(&[], before, self)?].concat()),
+            None => Ok([
+                CONFIG_HEAD.as_bytes(),
+                &write::edit_bytes(&[], before, self)?,
+            ]
+            .concat()),
         }
     }
 
@@ -272,7 +311,11 @@ pub fn settings_of(cfg: &UserConfig, locks: &Path) -> Settings {
         width: cfg.width,
         sound: cfg.sound,
         music: cfg.music,
-        declined: cfg.highlight.as_ref().and_then(|h| h.declined.clone()).unwrap_or_default(),
+        declined: cfg
+            .highlight
+            .as_ref()
+            .and_then(|h| h.declined.clone())
+            .unwrap_or_default(),
         find: cfg.find.clone(),
         lsp: cfg.lsp.clone(),
     }

@@ -1,16 +1,21 @@
 use super::{BTreeMap, Fix, Out, PathBuf, ask, codex_hooks};
 use crate::runtime::test_folder;
-use crate::setup::codex_trust;
 use crate::setup::answers::{Answers, CODEX_TRUST};
+use crate::setup::codex_trust;
 use std::{env, fs};
 
 /// A Codex home of its own for a test, with a folder of locks; an earlier run leaves nothing.
 fn home(name: &str) -> (PathBuf, BTreeMap<String, String>) {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-doctor-codex-{name}-{}", test_folder::tag())));
+    let d = test_folder::own(
+        env::temp_dir().join(format!("zendo-doctor-codex-{name}-{}", test_folder::tag())),
+    );
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(d.join("codex")).unwrap();
     fs::create_dir_all(d.join("locks")).unwrap();
-    let env = BTreeMap::from([("CODEX_HOME".to_string(), d.join("codex").display().to_string())]);
+    let env = BTreeMap::from([(
+        "CODEX_HOME".to_string(),
+        d.join("codex").display().to_string(),
+    )]);
     (d, env)
 }
 
@@ -21,12 +26,20 @@ fn doctor_reports_the_trust_of_the_hooks() {
     let (d, env) = home("report");
     let mut o = Out::new();
     codex_hooks(&env, &d.join("locks"), &Answers::none(), Fix::No, &mut o);
-    assert!(o.text().contains("Codex does not trust the hooks of zendo"), "{}", o.text());
+    assert!(
+        o.text().contains("Codex does not trust the hooks of zendo"),
+        "{}",
+        o.text()
+    );
     assert!(!d.join("codex/config.toml").exists(), "no file changes");
     codex_trust::record(&d.join("locks"), &d.join("codex/config.toml")).unwrap();
     let mut o = Out::new();
     codex_hooks(&env, &d.join("locks"), &Answers::none(), Fix::No, &mut o);
-    assert!(o.text().contains("Codex trusts the hooks of zendo"), "{}", o.text());
+    assert!(
+        o.text().contains("Codex trusts the hooks of zendo"),
+        "{}",
+        o.text()
+    );
 }
 
 // CODEXCLI-10: in a terminal, `--fix` asks, and records the trust when the user agrees; a no records
@@ -36,11 +49,26 @@ fn fix_asks_and_records_the_trust() {
     let (d, env) = home("fix");
     let config = d.join("codex/config.toml");
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &Answers::none(), Fix::Ask(&mut || false), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &Answers::none(),
+        Fix::Ask(&mut || false),
+        &mut o,
+    );
     assert!(!codex_trust::is_trusted(&config));
     let mut asked = 0;
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &Answers::none(), Fix::Ask(&mut || { asked += 1; true }), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &Answers::none(),
+        Fix::Ask(&mut || {
+            asked += 1;
+            true
+        }),
+        &mut o,
+    );
     assert_eq!(asked, 1);
     assert!(codex_trust::is_trusted(&config), "{}", o.text());
     assert!(o.text().contains("recorded"), "{}", o.text());
@@ -51,7 +79,13 @@ fn fix_asks_and_records_the_trust() {
 fn fix_without_a_terminal_skips_the_record() {
     let (d, env) = home("skip");
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &Answers::none(), Fix::NoTerminal, &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &Answers::none(),
+        Fix::NoTerminal,
+        &mut o,
+    );
     assert!(!d.join("codex/config.toml").exists());
     assert!(o.text().contains("zendo doctor --fix"), "{}", o.text());
 }
@@ -75,14 +109,45 @@ fn fix_asks_again_only_when_the_state_changes() {
     fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut asked = 0;
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || { asked += 1; false }), &mut o);
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || { asked += 1; false }), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || {
+            asked += 1;
+            false
+        }),
+        &mut o,
+    );
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || {
+            asked += 1;
+            false
+        }),
+        &mut o,
+    );
     assert_eq!(asked, 1, "the same state: no second question");
     assert!(o.text().contains("asks again"), "{}", o.text());
-    let other = "[hooks.state.\"/<session-flags>/config.toml:stop:0:0\"]\ntrusted_hash = \"sha256:1\"\n";
+    let other =
+        "[hooks.state.\"/<session-flags>/config.toml:stop:0:0\"]\ntrusted_hash = \"sha256:1\"\n";
     fs::write(&config, other).unwrap();
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || { asked += 1; false }), &mut o);
-    assert_eq!(asked, 2, "a record of trust changed: the question comes again");
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || {
+            asked += 1;
+            false
+        }),
+        &mut o,
+    );
+    assert_eq!(
+        asked, 2,
+        "a record of trust changed: the question comes again"
+    );
 }
 
 // CMD-32: a yes is not kept: the record of trust is its memory. When the record goes, no run records
@@ -94,13 +159,31 @@ fn a_removed_trust_is_asked_for_again() {
     let config = d.join("codex/config.toml");
     fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || true), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || true),
+        &mut o,
+    );
     assert!(codex_trust::is_trusted(&config));
     fs::write(&config, "model = \"gpt\"\n").unwrap();
     codex_hooks(&env, &d.join("locks"), &answers, Fix::NoTerminal, &mut o);
-    assert!(!codex_trust::is_trusted(&config), "no record without a question");
+    assert!(
+        !codex_trust::is_trusted(&config),
+        "no record without a question"
+    );
     let mut asked = 0;
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || { asked += 1; false }), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || {
+            asked += 1;
+            false
+        }),
+        &mut o,
+    );
     assert_eq!(asked, 1);
 }
 
@@ -113,12 +196,27 @@ fn a_kept_no_goes_when_the_hooks_are_trusted() {
     let config = d.join("codex/config.toml");
     fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || false), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || false),
+        &mut o,
+    );
     codex_trust::record(&d.join("locks"), &config).unwrap();
     codex_hooks(&env, &d.join("locks"), &answers, Fix::No, &mut o);
     fs::write(&config, "model = \"gpt\"\n").unwrap();
     let mut asked = 0;
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || { asked += 1; false }), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || {
+            asked += 1;
+            false
+        }),
+        &mut o,
+    );
     assert_eq!(asked, 1, "the trust went: the question comes again");
 }
 
@@ -131,7 +229,13 @@ fn a_failed_record_leaves_a_mark() {
     let config = d.join("codex/config.toml");
     fs::write(&config, "model = [\n").unwrap();
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || true), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || true),
+        &mut o,
+    );
     assert_eq!(answers.retries(), [CODEX_TRUST]);
     fs::write(&config, "").unwrap();
     codex_trust::record(&d.join("locks"), &config).unwrap();
@@ -145,7 +249,11 @@ fn a_failed_record_leaves_a_mark() {
 fn the_question_of_the_trust_reads_its_answer() {
     let mut out = Vec::new();
     assert!(ask(&mut "y\n".as_bytes(), &mut out));
-    assert!(String::from_utf8(out).unwrap().contains("Trust the hooks of zendo in Codex?"));
+    assert!(
+        String::from_utf8(out)
+            .unwrap()
+            .contains("Trust the hooks of zendo in Codex?")
+    );
     assert!(!ask(&mut "n\n".as_bytes(), &mut Vec::new()));
     assert!(!ask(&mut "".as_bytes(), &mut Vec::new()));
 }
@@ -157,6 +265,12 @@ fn a_no_drops_the_mark() {
     let answers = Answers::at(d.join("answers.json"), d.join("locks"));
     answers.mark_retry(CODEX_TRUST).unwrap();
     let mut o = Out::new();
-    codex_hooks(&env, &d.join("locks"), &answers, Fix::Ask(&mut || false), &mut o);
+    codex_hooks(
+        &env,
+        &d.join("locks"),
+        &answers,
+        Fix::Ask(&mut || false),
+        &mut o,
+    );
     assert!(answers.retries().is_empty());
 }

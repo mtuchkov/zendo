@@ -3,24 +3,57 @@
 
 use super::UserConfig;
 use super::read::read_text;
-use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_assume, prop_oneof, proptest};
-use std::env;
-use std::collections::HashSet;
+use proptest::prelude::{
+    Just, ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_assume,
+    prop_oneof, proptest,
+};
 use proptest::test_runner::RngSeed;
+use std::collections::HashSet;
+use std::env;
 
 /// A setting or a table of a generated file: its lines, without the line end of its last line.
 type Item = String;
 
 fn key() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9_]{0,5}".prop_filter("no key of zendo or of the tables of the test", |k| {
-        let taken = ["sound", "music", "width", "agent", "notes", "profiles", "trusted_dirs", "name_models", "keys", "env", "stats", "usage", "keymap", "system_ca", "highlight", "lsp"];
-        !taken.contains(&k.as_str()) && !["dir", "user", "since", "meta", "a", "path", "machine", "claude", "sync_seconds"].contains(&k.as_str())
+        let taken = [
+            "sound",
+            "music",
+            "width",
+            "agent",
+            "notes",
+            "profiles",
+            "trusted_dirs",
+            "name_models",
+            "keys",
+            "env",
+            "stats",
+            "usage",
+            "keymap",
+            "system_ca",
+            "highlight",
+            "lsp",
+        ];
+        !taken.contains(&k.as_str())
+            && ![
+                "dir",
+                "user",
+                "since",
+                "meta",
+                "a",
+                "path",
+                "machine",
+                "claude",
+                "sync_seconds",
+            ]
+            .contains(&k.as_str())
     })
 }
 
 /// A text in double quotes, with escapes of quotes and of `\`, and chars that look as TOML.
 fn basic() -> impl Strategy<Value = String> {
-    "[a-z \\[\\]#,=.{}'\"\\\\-]{0,12}".prop_map(|s| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")))
+    "[a-z \\[\\]#,=.{}'\"\\\\-]{0,12}"
+        .prop_map(|s| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")))
 }
 
 /// A text in single quotes, with chars that look as TOML.
@@ -30,21 +63,48 @@ fn literal() -> impl Strategy<Value = String> {
 
 /// A text over several lines, of either kind, whose lines look as headers, comments and quotes.
 fn long() -> impl Strategy<Value = String> {
-    let line = prop_oneof![Just("[notes]".to_string()), Just("# c".to_string()), "[a-z \\[\\]#,=.'\"-]{0,10}"];
+    let line = prop_oneof![
+        Just("[notes]".to_string()),
+        Just("# c".to_string()),
+        "[a-z \\[\\]#,=.'\"-]{0,10}"
+    ];
     (prop::collection::vec(line, 0..4), any::<bool>()).prop_map(|(lines, basic)| {
-        let (q, other) = if basic { ("\"\"\"", "'''") } else { ("'''", "\"\"\"") };
-        let body: Vec<String> = lines.iter().map(|l| l.replace(q, other).replace('\\', "/").replace("\"\"", "\"").replace("''", "'")).collect();
+        let (q, other) = if basic {
+            ("\"\"\"", "'''")
+        } else {
+            ("'''", "\"\"\"")
+        };
+        let body: Vec<String> = lines
+            .iter()
+            .map(|l| {
+                l.replace(q, other)
+                    .replace('\\', "/")
+                    .replace("\"\"", "\"")
+                    .replace("''", "'")
+            })
+            .collect();
         format!("{q}\n{}\n{q}", body.join("\n"))
     })
 }
 
 /// A value of TOML in one line.
 fn value() -> impl Strategy<Value = String> {
-    let leaf = prop_oneof![any::<i32>().prop_map(|n| n.to_string()), any::<bool>().prop_map(|b| b.to_string()), basic(), literal()];
+    let leaf = prop_oneof![
+        any::<i32>().prop_map(|n| n.to_string()),
+        any::<bool>().prop_map(|b| b.to_string()),
+        basic(),
+        literal()
+    ];
     leaf.prop_recursive(2, 8, 4, |inner| {
         prop_oneof![
             prop::collection::vec(inner.clone(), 0..4).prop_map(|v| format!("[{}]", v.join(", "))),
-            prop::collection::btree_map(key(), inner, 0..3).prop_map(|v| format!("{{ {} }}", v.iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join(", "))),
+            prop::collection::btree_map(key(), inner, 0..3).prop_map(|v| format!(
+                "{{ {} }}",
+                v.iter()
+                    .map(|(k, v)| format!("{k} = {v}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
         ]
     })
 }
@@ -58,10 +118,14 @@ fn list() -> impl Strategy<Value = String> {
         Just("  # c".to_string()),
         Just(String::new()),
     ];
-    (prop::collection::vec(element, 0..5), prop::option::of(value())).prop_map(|(lines, last)| {
-        let last = last.map(|v| format!("\n  {v}")).unwrap_or_default();
-        format!("[\n{}{last}\n]", lines.join("\n"))
-    })
+    (
+        prop::collection::vec(element, 0..5),
+        prop::option::of(value()),
+    )
+        .prop_map(|(lines, last)| {
+            let last = last.map(|v| format!("\n  {v}")).unwrap_or_default();
+            format!("[\n{}{last}\n]", lines.join("\n"))
+        })
 }
 
 /// A setting that zendo does not know, of any form.
@@ -80,30 +144,53 @@ fn root() -> impl Strategy<Value = Vec<Item>> {
     prop::collection::vec(prop_oneof![known, unknown()], 0..6).prop_map(|items| {
         // A setting of zendo once: the first of a name stays.
         let mut seen = HashSet::new();
-        items.into_iter().filter(|i| seen.insert(i.split(" = ").next().unwrap_or("").to_string())).collect()
+        items
+            .into_iter()
+            .filter(|i| seen.insert(i.split(" = ").next().unwrap_or("").to_string()))
+            .collect()
     })
 }
 
 /// A record of the trust, and maybe a table under it.
 fn record() -> impl Strategy<Value = Item> {
-    (basic(), basic(), prop::option::of(unknown()), any::<bool>()).prop_map(|(dir, user, extra, meta)| {
-        let extra = extra.map(|e| format!("\n{e}")).unwrap_or_default();
-        let meta = if meta { "\n[trusted_dirs.meta]\na = 1" } else { "" };
-        format!("[[trusted_dirs]]\ndir = {dir}\nuser = {user}{extra}{meta}")
-    })
+    (basic(), basic(), prop::option::of(unknown()), any::<bool>()).prop_map(
+        |(dir, user, extra, meta)| {
+            let extra = extra.map(|e| format!("\n{e}")).unwrap_or_default();
+            let meta = if meta {
+                "\n[trusted_dirs.meta]\na = 1"
+            } else {
+                ""
+            };
+            format!("[[trusted_dirs]]\ndir = {dir}\nuser = {user}{extra}{meta}")
+        },
+    )
 }
 
 /// The tables of zendo, each once.
 fn tables() -> impl Strategy<Value = Vec<Item>> {
-    let notes = (basic(), basic(), prop::option::of(unknown())).prop_map(|(p, m, e)| format!("[notes]\npath = {p}\nmachine = {m}{}", e.map(|e| format!("\n{e}")).unwrap_or_default()));
+    let notes = (basic(), basic(), prop::option::of(unknown())).prop_map(|(p, m, e)| {
+        format!(
+            "[notes]\npath = {p}\nmachine = {m}{}",
+            e.map(|e| format!("\n{e}")).unwrap_or_default()
+        )
+    });
     let name = prop_oneof![key(), basic()];
     let profile = (name, prop::collection::vec((key(), basic()), 0..3)).prop_map(|(p, vars)| {
         let mut seen = HashSet::new();
-        let vars: Vec<String> = vars.into_iter().filter(|(k, _)| seen.insert(k.clone())).map(|(k, v)| format!("{k} = {v}")).collect();
+        let vars: Vec<String> = vars
+            .into_iter()
+            .filter(|(k, _)| seen.insert(k.clone()))
+            .map(|(k, v)| format!("{k} = {v}"))
+            .collect();
         format!("[profiles.{p}]\n{}", vars.join("\n"))
     });
     let models = basic().prop_map(|m| format!("[name_models]\nclaude = {m}"));
-    (prop::option::of(notes), prop::option::of(profile), prop::option::of(models), prop::collection::vec(record(), 0..3))
+    (
+        prop::option::of(notes),
+        prop::option::of(profile),
+        prop::option::of(models),
+        prop::collection::vec(record(), 0..3),
+    )
         .prop_map(|(n, p, m, r)| n.into_iter().chain(p).chain(m).chain(r).collect())
 }
 
@@ -122,21 +209,43 @@ impl File {
         if let Some((at, line)) = typo {
             items.insert(at.min(items.len()), line.to_string());
         }
-        let text = format!("{}{}{}", if self.bom { "\u{feff}" } else { "" }, items.join("\n"), if self.end { "\n" } else { "" });
-        if self.crlf { text.replace('\n', "\r\n") } else { text }
+        let text = format!(
+            "{}{}{}",
+            if self.bom { "\u{feff}" } else { "" },
+            items.join("\n"),
+            if self.end { "\n" } else { "" }
+        );
+        if self.crlf {
+            text.replace('\n', "\r\n")
+        } else {
+            text
+        }
     }
 }
 
 fn file() -> impl Strategy<Value = File> {
     let gap = prop_oneof![Just(None), Just(Some("")), Just(Some("# a comment"))];
-    (root(), tables(), prop::collection::vec(gap, 8), any::<bool>(), any::<bool>(), any::<bool>()).prop_map(|(root, tables, gaps, crlf, bom, end)| {
-        let mut items = Vec::new();
-        for (i, item) in root.into_iter().chain(tables).enumerate() {
-            items.extend(gaps[i % gaps.len()].map(str::to_string));
-            items.push(item);
-        }
-        File { items, crlf, bom, end }
-    })
+    (
+        root(),
+        tables(),
+        prop::collection::vec(gap, 8),
+        any::<bool>(),
+        any::<bool>(),
+        any::<bool>(),
+    )
+        .prop_map(|(root, tables, gaps, crlf, bom, end)| {
+            let mut items = Vec::new();
+            for (i, item) in root.into_iter().chain(tables).enumerate() {
+                items.extend(gaps[i % gaps.len()].map(str::to_string));
+                items.push(item);
+            }
+            File {
+                items,
+                crlf,
+                bom,
+                end,
+            }
+        })
 }
 
 /// What zendo reads, as a value to compare.
@@ -148,7 +257,9 @@ fn reading(text: &str) -> (toml::Value, usize) {
 /// What a strict TOML reader reads, for zendo. TOML lets a reader take a line end in a text as
 /// `\n`, and zendo does.
 fn strict(text: &str) -> toml::Value {
-    let cfg: UserConfig = toml::from_str(&text.trim_start_matches('\u{feff}').replace("\r\n", "\n")).expect("the file is valid TOML");
+    let cfg: UserConfig =
+        toml::from_str(&text.trim_start_matches('\u{feff}').replace("\r\n", "\n"))
+            .expect("the file is valid TOML");
     toml::Value::try_from(&cfg).unwrap()
 }
 
@@ -157,15 +268,26 @@ fn strict(text: &str) -> toml::Value {
 /// own table (PROFILE-14).
 fn without_torn(f: &File, at: usize, valid: &str) -> toml::Value {
     let mut v = reading(valid).0;
-    let header = f.items[..at].iter().rev().find_map(|i| i.lines().next().filter(|l| l.starts_with('[')));
-    let Some(header) = header.and_then(|h| toml::from_str::<toml::Table>(&format!("{h}\n")).ok()) else { return v };
+    let header = f.items[..at]
+        .iter()
+        .rev()
+        .find_map(|i| i.lines().next().filter(|l| l.starts_with('[')));
+    let Some(header) = header.and_then(|h| toml::from_str::<toml::Table>(&format!("{h}\n")).ok())
+    else {
+        return v;
+    };
     let Some(t) = v.as_table_mut() else { return v };
     match header.iter().next() {
         Some((k, toml::Value::Table(profiles))) if k == "profiles" => {
-            if let (Some(toml::Value::Table(all)), Some(name)) = (t.get_mut("profiles"), profiles.keys().next()) {
+            if let (Some(toml::Value::Table(all)), Some(name)) =
+                (t.get_mut("profiles"), profiles.keys().next())
+            {
                 all.remove(name);
             }
-            if t.get("profiles").and_then(toml::Value::as_table).is_some_and(toml::Table::is_empty) {
+            if t.get("profiles")
+                .and_then(toml::Value::as_table)
+                .is_some_and(toml::Table::is_empty)
+            {
                 t.remove("profiles");
             }
         }
@@ -175,7 +297,9 @@ fn without_torn(f: &File, at: usize, valid: &str) -> toml::Value {
     v
 }
 
-const TYPOS: [&str; 8] = ["oops", "= 1", "x y = 1", "a = \"x", "a = 'x", "]", "oops = [", "oops = {"];
+const TYPOS: [&str; 8] = [
+    "oops", "= 1", "x y = 1", "a = \"x", "a = 'x", "]", "oops = [", "oops = {",
+];
 
 proptest! {
     // A fixed seed keeps `cargo test` the same at each run; `PROPTEST_SEED=<n>` tries other files.

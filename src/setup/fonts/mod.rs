@@ -1,17 +1,18 @@
 //! The recommended fonts (docs/zendo/fonts.md, docs/zendo/fonts-tip.md): the catalog, where the
 //! fonts are on the machine, the install of `zendo setup fonts`, and the tip.
 mod catalog;
-pub mod recipe;
+mod catalog_more;
 mod install;
+pub mod recipe;
 mod remote;
 
 pub use catalog::FONTS;
 pub use install::{Outcome, install};
 pub use remote::{Bytes, Curl, Net, Source, Zip};
 
+use crate::setup::config;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use crate::setup::config;
 use std::{env, fs};
 
 /// A recommended font: the files that `zendo setup fonts` installs for it.
@@ -41,7 +42,9 @@ pub enum Origin<'a> {
 const DEPTH: usize = 5;
 
 fn home() -> PathBuf {
-    env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// The font folder of the user: `~/Library/Fonts` on macOS, `~/.local/share/fonts` elsewhere.
@@ -54,7 +57,11 @@ pub fn user_dir() -> PathBuf {
 
 /// The folders where a font can be on this machine: the folder of the user first.
 pub fn search_dirs() -> Vec<PathBuf> {
-    let system: &[&str] = if cfg!(target_os = "macos") { &["/Library/Fonts", "/System/Library/Fonts"] } else { &["/usr/share/fonts", "/usr/local/share/fonts"] };
+    let system: &[&str] = if cfg!(target_os = "macos") {
+        &["/Library/Fonts", "/System/Library/Fonts"]
+    } else {
+        &["/usr/share/fonts", "/usr/local/share/fonts"]
+    };
     let mut dirs = vec![user_dir(), home().join(".fonts")];
     dirs.extend(system.iter().map(PathBuf::from));
     dirs
@@ -80,7 +87,9 @@ pub fn names_in(dirs: &[PathBuf]) -> HashSet<String> {
 /// The font is on the machine: a folder has its Regular style, from zendo or from elsewhere.
 pub fn on_machine(font: &Font, names: &HashSet<String>) -> bool {
     let regular = format!("{}-regular", font.prefix.to_lowercase());
-    ["ttf", "otf"].iter().any(|ext| names.contains(&format!("{regular}.{ext}")))
+    ["ttf", "otf"]
+        .iter()
+        .any(|ext| names.contains(&format!("{regular}.{ext}")))
 }
 
 /// The recommended fonts that are not on the machine.
@@ -101,7 +110,9 @@ pub fn tip(theme_key: Option<&str>) -> String {
         Some(k) => format!("press `{k}` in read mode"),
         None => "give the action `theme` of read mode a key".to_string(),
     };
-    format!("To change the font, open the theme picker in zendo: {open}. Its font list sets the font of your terminal.")
+    format!(
+        "To change the font, open the theme picker in zendo: {open}. Its font list sets the font of your terminal."
+    )
 }
 
 /// The file where `zendo setup` keeps the list of fonts that it named the last time (FONT-18).
@@ -120,7 +131,10 @@ pub fn note(fonts: &[Font], named: &Path, theme_key: Option<&str>) -> Option<Str
         let _ = fs::create_dir_all(dir);
     }
     let _ = fs::write(named, &now);
-    Some(format!("Recommended fonts: run `zendo setup fonts` to get them.\n{}", tip(theme_key)))
+    Some(format!(
+        "Recommended fonts: run `zendo setup fonts` to get them.\n{}",
+        tip(theme_key)
+    ))
 }
 
 #[cfg(test)]

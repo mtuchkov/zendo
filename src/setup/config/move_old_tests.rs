@@ -1,14 +1,17 @@
 use super::{Moved, Path, move_profiles, profile_file};
-use crate::setup::config::layers::load;
 use crate::atomic;
 use crate::runtime::test_folder;
+use crate::setup::config::layers::load;
 use std::fs;
 use std::path::PathBuf;
 
 /// A clean folder of the test `name` with a config file `config` and profile files `profiles`.
 fn files(name: &str, config: &str, profiles: &[(&str, &str)]) -> PathBuf {
     // A folder of the project, not of the system (the test writes no file outside the project).
-    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/test-files/move-old-{name}-{}", test_folder::tag())));
+    let dir = test_folder::own(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "target/test-files/move-old-{name}-{}",
+        test_folder::tag()
+    )));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("profiles")).unwrap();
     fs::write(dir.join("config.toml"), config).unwrap();
@@ -32,16 +35,39 @@ fn read(path: &Path) -> String {
 // other line of the config stays.
 #[test]
 fn an_older_profile_moves_into_its_file() {
-    let config = files("move", "# mine\nsound = false\n\n# the work account\n[profiles.work]\n# the folder\nA = \"1\"\nB = 2\n\n# home next\n[profiles.home]\nC = \"3\"\n", &[("home", "width = 90\n[env]\nC = \"mine\"\n")]);
+    let config = files(
+        "move",
+        "# mine\nsound = false\n\n# the work account\n[profiles.work]\n# the folder\nA = \"1\"\nB = 2\n\n# home next\n[profiles.home]\nC = \"3\"\n",
+        &[("home", "width = 90\n[env]\nC = \"mine\"\n")],
+    );
     let m = move_profiles(&locks(&config), &config);
-    assert_eq!((m.moved, m.kept), (vec!["work".to_string(), "home".into()], vec![]));
-    assert_eq!(read(&config), "# mine\nsound = false\n\n# the work account\n\n# home next\n");
-    assert_eq!(read(&profile_file(&config, "work")), "[env]\n# the folder\nA = \"1\"\nB = 2\n");
+    assert_eq!(
+        (m.moved, m.kept),
+        (vec!["work".to_string(), "home".into()], vec![])
+    );
+    assert_eq!(
+        read(&config),
+        "# mine\nsound = false\n\n# the work account\n\n# home next\n"
+    );
+    assert_eq!(
+        read(&profile_file(&config, "work")),
+        "[env]\n# the folder\nA = \"1\"\nB = 2\n"
+    );
     let l = load(&config, Some("work"));
-    assert_eq!(l.env.map(|e| e.into_iter().collect::<Vec<_>>()), Some(vec![("A".into(), "1".into()), ("B".into(), "2".into())]));
+    assert_eq!(
+        l.env.map(|e| e.into_iter().collect::<Vec<_>>()),
+        Some(vec![("A".into(), "1".into()), ("B".into(), "2".into())])
+    );
     let l = load(&config, Some("home"));
-    assert_eq!((l.cfg.width, l.env.map(|e| e["C"].clone())), (Some(90), Some("mine".into())));
-    assert_eq!(move_profiles(&locks(&config), &config), Moved::default(), "nothing more to move");
+    assert_eq!(
+        (l.cfg.width, l.env.map(|e| e["C"].clone())),
+        (Some(90), Some("mine".into()))
+    );
+    assert_eq!(
+        move_profiles(&locks(&config), &config),
+        Moved::default(),
+        "nothing more to move"
+    );
 }
 
 // PROFILE-18: a table with a variable that is no text, number, `true` or `false`, or with a table
@@ -52,7 +78,10 @@ fn a_table_that_cannot_move_as_it_is_stays() {
     let config = files("stay", text, &[]);
     let m = move_profiles(&locks(&config), &config);
     assert_eq!(m.moved, Vec::<String>::new());
-    assert_eq!(m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["work", "home"]);
+    assert_eq!(
+        m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+        ["work", "home"]
+    );
     assert!(m.kept[0].1.contains('T'), "{:?}", m.kept);
     assert_eq!(read(&config), text, "the config stays");
     assert!(!profile_file(&config, "work").exists());
@@ -67,13 +96,20 @@ fn a_table_stays_when_its_file_cannot_be_written() {
     let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1));
     assert_eq!(read(&config), "[profiles.work]\r\nA = \"1\"\r\n");
-    assert_eq!(load(&config, Some("work")).env.map(|e| e["A"].clone()), Some("1".into()));
+    assert_eq!(
+        load(&config, Some("work")).env.map(|e| e["A"].clone()),
+        Some("1".into())
+    );
 }
 
 // PROFILE-18: a profile file that does not read takes no variable: the table stays.
 #[test]
 fn a_broken_profile_file_keeps_the_table() {
-    let config = files("broken", "[profiles.work]\nA = \"1\"\n", &[("work", "[env]\nB = \"2\n")]);
+    let config = files(
+        "broken",
+        "[profiles.work]\nA = \"1\"\n",
+        &[("work", "[env]\nB = \"2\n")],
+    );
     let m = move_profiles(&locks(&config), &config);
     assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{m:?}");
     assert_eq!(read(&profile_file(&config, "work")), "[env]\nB = \"2\n");
@@ -83,7 +119,11 @@ fn a_broken_profile_file_keeps_the_table() {
 // writes twice stays, with both, and zendo names it.
 #[test]
 fn a_comment_of_the_header_stays_and_a_table_written_twice_stays() {
-    let config = files("header", "# mine\n[profiles.work] # my work account\nA = \"1\" # see [x] # y\n", &[]);
+    let config = files(
+        "header",
+        "# mine\n[profiles.work] # my work account\nA = \"1\" # see [x] # y\n",
+        &[],
+    );
     let m = move_profiles(&locks(&config), &config);
     assert_eq!(m.moved, ["work"]);
     assert_eq!(read(&config), "# mine\n# my work account\n");
@@ -91,7 +131,13 @@ fn a_comment_of_the_header_stays_and_a_table_written_twice_stays() {
     let text = "[profiles.work]\nA = \"1\"\n[profiles.work]\nA = \"2\"\n";
     let config = files("twice", text, &[]);
     let m = move_profiles(&locks(&config), &config);
-    assert_eq!((m.moved.len(), m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>()), (0, vec!["work"]));
+    assert_eq!(
+        (
+            m.moved.len(),
+            m.kept.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>()
+        ),
+        (0, vec!["work"])
+    );
     assert!(m.kept[0].1.contains("more than one place"), "{:?}", m.kept);
     assert_eq!(read(&config), text);
 }
@@ -123,9 +169,16 @@ fn a_profile_written_in_two_places_stays() {
 // `[profiles."a.b"]` beside `[profiles.a]`, is no table under it: both move.
 #[test]
 fn a_quoted_name_with_a_dot_is_another_profile() {
-    let config = files("dotted", "[profiles.a]\nA = \"1\"\n[profiles.\"a.b\"]\nB = \"2\"\n", &[]);
+    let config = files(
+        "dotted",
+        "[profiles.a]\nA = \"1\"\n[profiles.\"a.b\"]\nB = \"2\"\n",
+        &[],
+    );
     let m = move_profiles(&locks(&config), &config);
-    assert_eq!((m.moved, m.kept), (vec!["a".to_string(), "a.b".into()], vec![]));
+    assert_eq!(
+        (m.moved, m.kept),
+        (vec!["a".to_string(), "a.b".into()], vec![])
+    );
 }
 
 // PROFILE-18: a profile that the config writes twice with an escaped or quoted name, with other
@@ -141,7 +194,10 @@ fn a_profile_with_other_values_elsewhere_stays() {
         let before = load(&config, Some("work")).env;
         let m = move_profiles(&locks(&config), &config);
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
-        assert_eq!((read(&config), load(&config, Some("work")).env), (text.to_string(), before));
+        assert_eq!(
+            (read(&config), load(&config, Some("work")).env),
+            (text.to_string(), before)
+        );
     }
 }
 
@@ -159,9 +215,16 @@ fn a_profile_with_a_path_for_a_name_stays() {
 // PROFILE-18: a profile with a table under it stays, and zendo says why.
 #[test]
 fn a_profile_with_a_table_under_it_says_so() {
-    let config = files("deeper", "[profiles.a]\nA = \"1\"\n[profiles.a.deep]\nB = \"2\"\n", &[]);
+    let config = files(
+        "deeper",
+        "[profiles.a]\nA = \"1\"\n[profiles.a.deep]\nB = \"2\"\n",
+        &[],
+    );
     let m = move_profiles(&locks(&config), &config);
-    assert_eq!(m.kept, [("a".to_string(), "it has a table under it".to_string())]);
+    assert_eq!(
+        m.kept,
+        [("a".to_string(), "it has a table under it".to_string())]
+    );
 }
 
 // PROFILE-18: two profiles whose names differ only in case can be one file on a file system that
@@ -211,15 +274,26 @@ fn names_that_may_be_one_file_stay() {
         assert_eq!((m.moved.len(), m.kept.len()), (0, 1), "{text}: {m:?}");
         assert_eq!(read(&config), text);
     }
-    let config = files("stem", "[profiles.work]\nA = \"1\"\n", &[("Work", "width = 90\n")]);
+    let config = files(
+        "stem",
+        "[profiles.work]\nA = \"1\"\n",
+        &[("Work", "width = 90\n")],
+    );
     assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     let config = files("suffix", "[profiles.work]\nA = \"1\"\n", &[]);
-    fs::write(config.with_file_name("profiles").join("Work.TOML"), "width = 90\n").unwrap();
+    fs::write(
+        config.with_file_name("profiles").join("Work.TOML"),
+        "width = 90\n",
+    )
+    .unwrap();
     assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
     let config = files("target-bytes", "[profiles.work]\nA = \"1\"\n", &[]);
     fs::write(profile_file(&config, "work"), b"# caf\xe9\nwidth = 90\n").unwrap();
     assert_eq!(move_profiles(&locks(&config), &config).kept.len(), 1);
-    assert_eq!(fs::read(profile_file(&config, "work")).unwrap(), b"# caf\xe9\nwidth = 90\n");
+    assert_eq!(
+        fs::read(profile_file(&config, "work")).unwrap(),
+        b"# caf\xe9\nwidth = 90\n"
+    );
 }
 
 // ADR 0029, WRITE-5, WRITE-17, PROFILE-18, FAIL-6: the config without the moved table is written
@@ -228,18 +302,40 @@ fn names_that_may_be_one_file_stay() {
 #[cfg(unix)]
 #[test]
 fn the_config_of_a_move_is_written_in_place_under_the_lock() {
-    let config = files("in-place", "sound = true\n[profiles.work]\nA = \"1\"\n", &[]);
+    let config = files(
+        "in-place",
+        "sound = true\n[profiles.work]\nA = \"1\"\n",
+        &[],
+    );
     let link = config.with_file_name("second.toml");
     fs::hard_link(&config, &link).unwrap();
     let held = atomic::lock(&locks(&config), &config).unwrap();
     let m = move_profiles(&locks(&config), &config);
-    assert!(m.moved.is_empty() && m.kept.len() == 1 && m.kept[0].1.contains("config.toml"), "{m:?}");
-    assert!(m.kept[0].1.contains("a second zendo holds its lock") && m.kept[0].1.contains("then try again"), "the reason and the step: {m:?}");
-    assert_eq!(read(&config), "sound = true\n[profiles.work]\nA = \"1\"\n", "the config stays");
-    assert!(!profile_file(&config, "work").exists(), "no profile file while the config waits");
+    assert!(
+        m.moved.is_empty() && m.kept.len() == 1 && m.kept[0].1.contains("config.toml"),
+        "{m:?}"
+    );
+    assert!(
+        m.kept[0].1.contains("a second zendo holds its lock")
+            && m.kept[0].1.contains("then try again"),
+        "the reason and the step: {m:?}"
+    );
+    assert_eq!(
+        read(&config),
+        "sound = true\n[profiles.work]\nA = \"1\"\n",
+        "the config stays"
+    );
+    assert!(
+        !profile_file(&config, "work").exists(),
+        "no profile file while the config waits"
+    );
     drop(held);
     assert_eq!(move_profiles(&locks(&config), &config).moved, ["work"]);
-    assert_eq!(read(&link), "sound = true\n", "the second link sees the config without the table");
+    assert_eq!(
+        read(&link),
+        "sound = true\n",
+        "the second link sees the config without the table"
+    );
 }
 
 // PROFILE-18, WRITE-17, A3R-1, A3R-20: a move while a second zendo writes the config halfway: the
@@ -250,7 +346,13 @@ fn the_config_of_a_move_is_written_in_place_under_the_lock() {
 fn a_move_keeps_a_change_of_a_config_written_halfway() {
     let config = files("halfway", "width = 80\n[profiles.work]\nA = \"1\"\n", &[]);
     let theirs = b"width = 80\nsound = false\n[profiles.work]\nA = \"1\"\n";
-    let m = atomic::meet_halfway(&locks(&config), &config, Some(b"width = 80\n"), theirs, || move_profiles(&locks(&config), &config));
+    let m = atomic::meet_halfway(
+        &locks(&config),
+        &config,
+        Some(b"width = 80\n"),
+        theirs,
+        || move_profiles(&locks(&config), &config),
+    );
     assert_eq!(m.moved, ["work"], "{m:?}");
     assert_eq!(read(&config), "width = 80\nsound = false\n");
     assert!(read(&profile_file(&config, "work")).contains("A = \"1\""));

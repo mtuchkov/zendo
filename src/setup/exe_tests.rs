@@ -4,7 +4,8 @@ use std::{env, fs};
 
 /// A folder of its own for a test; an earlier run of the test leaves nothing.
 fn dir(name: &str) -> PathBuf {
-    let d = test_folder::own(env::temp_dir().join(format!("zendo-exe-{name}-{}", test_folder::tag())));
+    let d =
+        test_folder::own(env::temp_dir().join(format!("zendo-exe-{name}-{}", test_folder::tag())));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d

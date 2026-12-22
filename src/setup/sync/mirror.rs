@@ -2,13 +2,13 @@
 //! is read under the shared lock of the writer of zendo, for the short time of the read (WRITE-17):
 //! the stage holds whole notes only, and git never reads a note that a write changes in place. The
 //! stage is a folder of zendo itself, in `.git/zendo`: no file of the user changes here.
+use crate::atomic;
 use std::fs::{self, FileType, Metadata, OpenOptions};
 use std::io::{self, Write};
+use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
-use crate::atomic;
-use std::os::unix::fs as unix_fs;
 
 /// A copy of a note changed this recently gets a time that no note has (`put`): the clock of a
 /// file system can give two writes of one note the same time.
@@ -25,8 +25,13 @@ pub(super) fn mirror(real: &Path, stage: &Path, locks: &Path) -> io::Result<()> 
     // matches no file.
     fs::create_dir_all(stage)?;
     prune(real, stage)?;
-    let changed: Vec<(PathBuf, FileType)> = entries(real).into_iter().filter(|(rel, kind)| !kind.is_dir() && !fresh(&real.join(rel), &stage.join(rel), kind)).collect();
-    changed.iter().try_for_each(|(rel, kind)| copy(&real.join(rel), &stage.join(rel), kind, locks))?;
+    let changed: Vec<(PathBuf, FileType)> = entries(real)
+        .into_iter()
+        .filter(|(rel, kind)| !kind.is_dir() && !fresh(&real.join(rel), &stage.join(rel), kind))
+        .collect();
+    changed
+        .iter()
+        .try_for_each(|(rel, kind)| copy(&real.join(rel), &stage.join(rel), kind, locks))?;
     // A note that went away during the copies goes from the stage too (B4B-11).
     prune(real, stage)
 }
@@ -34,7 +39,9 @@ pub(super) fn mirror(real: &Path, stage: &Path, locks: &Path) -> io::Result<()> 
 /// The entries below `root` by their path from it: not the backups of zendo, a `.git`, or a
 /// repository inside, and not the links that the walk would follow.
 fn entries(root: &Path) -> Vec<(PathBuf, FileType)> {
-    let nested = |e: &ignore::DirEntry| e.depth() > 0 && e.file_type().is_some_and(|k| k.is_dir()) && e.path().join(".git").exists();
+    let nested = |e: &ignore::DirEntry| {
+        e.depth() > 0 && e.file_type().is_some_and(|k| k.is_dir()) && e.path().join(".git").exists()
+    };
     ignore::WalkBuilder::new(root)
         .standard_filters(false)
         .follow_links(false)
@@ -42,20 +49,37 @@ fn entries(root: &Path) -> Vec<(PathBuf, FileType)> {
         .build()
         .flatten()
         .filter(|e| e.depth() > 0 && !atomic::is_backup(e.path()))
-        .filter_map(|e| Some((e.path().strip_prefix(root).ok()?.to_path_buf(), e.file_type()?)))
+        .filter_map(|e| {
+            Some((
+                e.path().strip_prefix(root).ok()?.to_path_buf(),
+                e.file_type()?,
+            ))
+        })
         .collect()
 }
 
 /// Each entry of the stage that the folder of notes does not have as the same kind goes.
 fn prune(real: &Path, stage: &Path) -> io::Result<()> {
-    let same = |rel: &Path, kind: &FileType| fs::symlink_metadata(real.join(rel)).is_ok_and(|m| kind_of(&m.file_type()) == kind_of(kind));
-    let gone: Vec<PathBuf> = entries(stage).into_iter().filter(|(rel, kind)| !same(rel, kind)).map(|(rel, _)| stage.join(rel)).collect();
+    let same = |rel: &Path, kind: &FileType| {
+        fs::symlink_metadata(real.join(rel)).is_ok_and(|m| kind_of(&m.file_type()) == kind_of(kind))
+    };
+    let gone: Vec<PathBuf> = entries(stage)
+        .into_iter()
+        .filter(|(rel, kind)| !same(rel, kind))
+        .map(|(rel, _)| stage.join(rel))
+        .collect();
     gone.iter().try_for_each(|path| found(remove(path)))
 }
 
 /// 0 a folder, 1 a link, 2 a file or anything else.
 fn kind_of(kind: &FileType) -> u8 {
-    if kind.is_dir() { 0 } else if kind.is_symlink() { 1 } else { 2 }
+    if kind.is_dir() {
+        0
+    } else if kind.is_symlink() {
+        1
+    } else {
+        2
+    }
 }
 
 fn remove(path: &Path) -> io::Result<()> {
@@ -76,9 +100,12 @@ fn found(result: io::Result<()>) -> io::Result<()> {
 /// The copy in the stage is as the file: a link with the same target, a file of the same size and
 /// time.
 fn fresh(real: &Path, stage: &Path, kind: &FileType) -> bool {
-    let Ok(copy) = fs::symlink_metadata(stage) else { return false };
+    let Ok(copy) = fs::symlink_metadata(stage) else {
+        return false;
+    };
     if kind.is_symlink() {
-        return copy.file_type().is_symlink() && fs::read_link(real).ok() == fs::read_link(stage).ok();
+        return copy.file_type().is_symlink()
+            && fs::read_link(real).ok() == fs::read_link(stage).ok();
     }
     let same = |m: Metadata| m.len() == copy.len() && m.modified().ok() == copy.modified().ok();
     copy.is_file() && fs::symlink_metadata(real).is_ok_and(same)
@@ -125,15 +152,25 @@ fn put(stage: &Path, bytes: &[u8], meta: &Metadata) -> io::Result<()> {
     if fs::symlink_metadata(stage).is_ok_and(|m| !m.is_file()) {
         remove(stage)?;
     }
-    let mut file = OpenOptions::new().write(true).create(true).truncate(true).open(stage)?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(stage)?;
     file.write_all(bytes)?;
     file.set_permissions(fs::Permissions::from_mode((meta.mode() & 0o7777) | 0o600))?;
     let time = meta.modified()?;
     // A copy of a note of just now gets a time of the next day: no note has it, so the next copy
     // reads the note again, and git, which takes a file newer than its index as changed, reads
     // the copy (B4B-73). The time 0 would hide a save of the same size in the same second.
-    let recent = SystemTime::now().duration_since(time).map_or(true, |age| age < RECENT);
-    file.set_modified(if recent { SystemTime::now() + Duration::from_secs(86_400) } else { time })
+    let recent = SystemTime::now()
+        .duration_since(time)
+        .map_or(true, |age| age < RECENT);
+    file.set_modified(if recent {
+        SystemTime::now() + Duration::from_secs(86_400)
+    } else {
+        time
+    })
 }
 
 #[cfg(test)]
