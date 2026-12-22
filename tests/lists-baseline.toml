@@ -106,8 +106,7 @@
 # function and item of the file names no color (tests/governance/ink_source.rs, MODEL-7).
 [mixed_layouts]
 
-# The burn-down lists of other checks: tests/unformatted-files.txt holds the files that
-# .githooks/format-check.sh does not check yet (ADR 0040); #210 empties it and removes it
-# (tests/governance/format_list.rs).
+# The burn-down lists of other checks. #210 emptied and removed the last one,
+# tests/unformatted-files.txt (ADR 0040): CI checks the format with
+# `cargo +1.100.1 fmt --all -- --check`.
 [burn_down_lists]
-"tests/unformatted-files.txt" = { reason = "the .rs files that do not have the format of rustfmt yet", issue = 210 }

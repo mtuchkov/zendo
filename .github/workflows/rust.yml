@@ -24,10 +24,8 @@ jobs:
     - name: Lint (clippy, with the limits of AGENTS.md)
       run: cargo clippy --all-targets -- -D warnings
 
-  # The format check of ADR 0040 (.githooks/format-check.sh): each file of src/, tests/ and
-  # build.rs that tests/unformatted-files.txt does not name has the format of rustfmt of Rust
-  # 1.100.1, and the list gains no line against the merge base of a pull request, or against the
-  # commit before a push. The merge base needs the whole history.
+  # The format check of ADR 0040: each file of src/, tests/ and build.rs has the format of rustfmt
+  # of Rust 1.100.1 (issue #210 ended the list of the files that waited for it).
   format:
 
     runs-on: ubuntu-latest
@@ -37,24 +35,10 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
-      with:
-        fetch-depth: 0
     - name: Install rustfmt of Rust 1.100.1
       run: rustup toolchain install 1.100.1 --profile minimal -c rustfmt
-    - name: Test the format check
-      run: .githooks/format-check.sh --self-test
-    - name: Check the format, and that the list gains no line
-      env:
-        EVENT: ${{ github.event_name }}
-        BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      run: |
-        if [ "$EVENT" = pull_request ]; then
-          base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-        else
-          base=$(git rev-parse HEAD^)
-        fi
-        .githooks/format-check.sh --base "$base"
+    - name: Check the format
+      run: cargo +1.100.1 fmt --all -- --check
 
   # The check of the baselines (.githooks/baseline-check.sh, issues #223, #227): no number of a
   # baseline of tests/ (each file tests/*-baseline.toml) goes above its value at the merge base

@@ -449,6 +449,38 @@ fn no_workflow_or_hook_checks_the_version_of_a_commit() {
     );
 }
 
+/// The burn-down of the format of ADR 0040, which issue #210 ends: the list of the unformatted
+/// files, the script that checked the other files, and the check of the list.
+const FORMAT_BURN_DOWN: [&str; 3] = [
+    "tests/unformatted-files.txt",
+    ".githooks/format-check.sh",
+    "tests/governance/format_list.rs",
+];
+
+// ADR 0040, issue #210: the list of the unformatted files is empty and gone, with its script and
+// its check, and the job `format` of CI checks each file with the pinned rustfmt.
+#[test]
+fn ci_checks_the_format_of_each_file_with_the_pinned_rustfmt() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let left: Vec<&str> = FORMAT_BURN_DOWN
+        .into_iter()
+        .filter(|f| root.join(f).exists())
+        .collect();
+    assert!(
+        left.is_empty(),
+        "the burn-down of the format is over (ADR 0040, #210): delete {left:?}"
+    );
+    let text = rust_yml();
+    let format = jobs(&text).into_iter().find(|j| j.name == "format");
+    let commands = format.map(|j| commands(&j.lines)).unwrap_or_default();
+    assert!(
+        commands
+            .iter()
+            .any(|c| c == "cargo +1.100.1 fmt --all -- --check"),
+        "{WORKFLOW}: the job `format` runs `cargo +1.100.1 fmt --all -- --check` (ADR 0040): {commands:?}"
+    );
+}
+
 // Plan of issue #190 (D5), issue #205: the required checks name their jobs apart, so the job of
 // `Commit messages` is not a second `lint` beside the job `lint` of `rust.yml`.
 #[test]

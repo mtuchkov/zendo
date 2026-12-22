@@ -81,7 +81,7 @@ These lists exist only during the milestone:
 
 | List | What it holds | Removed when |
 | ---- | ------------- | ------------ |
-| `tests/unformatted-files.txt` | The sorted paths of `src/`, `tests/` and `build.rs` that are not formatted yet. A pull request that moves or splits such a file formats it and deletes its line. | The list is empty: CI then runs `cargo fmt --all -- --check`. |
+| `tests/unformatted-files.txt` | The sorted paths of `src/`, `tests/` and `build.rs` that were not formatted yet. | Removed by issue #210: CI runs `cargo +1.100.1 fmt --all -- --check`, and `cargo +1.100.1 fmt` formats the code. |
 | `tests/graph-baseline.toml`, `tests/app-graph.md` | Cohesion keys; each only goes down. | Not in this milestone: a key at 0 leaves the file and turns strict. |
 | The allowed top-level files of `tests/` | The test programs of phase 1, in the check of Refactor 1.1. | No pull request that opened before Refactor 1.1 is still open. |
 

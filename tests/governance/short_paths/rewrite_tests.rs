@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Known, rewrite, to_format};
+use super::{Known, rewrite};
 
 fn known() -> Known {
     let set = |names: &[&str]| {
@@ -84,16 +84,13 @@ fn a_path_in_a_use_stays_and_its_name_serves_the_paths() {
     assert_eq!(after(text, "crate::core::app"), want);
 }
 
-// Issue #304: the rewrite edits only the text of the paths, so a file that waits for rustfmt
-// keeps its layout, and the run formats only the changed files that the list does not name.
+// Issue #304: the rewrite edits only the text of the paths: the rest of a file keeps its layout.
 #[test]
-fn a_file_on_the_unformatted_list_keeps_its_layout() {
+fn the_rewrite_keeps_the_layout_of_the_rest_of_a_file() {
     let text =
         "fn  f( )  ->  crate::core::docs::Docs   {   crate::core::docs::Docs::default( )   }\n";
     let want = "use crate::core::docs::Docs;\n\nfn  f( )  ->  Docs   {   Docs::default( )   }\n";
     assert_eq!(after(text, "crate::core::app"), want);
-    let changed = ["src/a.rs".to_string(), "src/b.rs".to_string()];
-    assert_eq!(to_format(&changed, "src/a.rs\nsrc/c.rs\n"), [&changed[1]]);
 }
 
 // Issue #304: a second run of the rewrite changes nothing.

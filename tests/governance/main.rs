@@ -11,7 +11,6 @@ mod core_update;
 mod doc_limits;
 mod exceptions;
 mod external_programs;
-mod format_list;
 mod graph_changes;
 mod handoffs;
 mod ink_source;

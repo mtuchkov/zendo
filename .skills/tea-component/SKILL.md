@@ -200,11 +200,10 @@ other component (COMP-4); it names only the component, its children and `core::s
 
 A move changes no snapshot. A new panel gets a snapshot scenario (`AGENTS.md`, section Visual
 evidence: `SCENARIOS` of `tests/evidence/snapshots.rs`). A moved file is each file of the component
-(`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type left: each
-that `tests/unformatted-files.txt` lists is formatted (`.githooks/format-check.sh --fix <file>`),
-and its line goes. The check reads only the files that git tracks: `git add` each new file before
-you run `.githooks/format-check.sh`, else it does not see the file. `tests/governance/app_graph.rs`
-checks that this skill names each key `tea_*` and no key that the baseline does not have.
+(`src/core/<name>.rs`, its `_tests.rs` and its folder) and each file that a moved type left: format
+them with `cargo +1.100.1 fmt`, and check with `cargo +1.100.1 fmt --all -- --check`, as CI does.
+`tests/governance/app_graph.rs` checks that this skill names each key `tea_*` and no key that the
+baseline does not have.
 
 ## 11. A count goes down only by a change of the design
 

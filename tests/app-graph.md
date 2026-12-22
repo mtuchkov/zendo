@@ -19,7 +19,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 62 |
-| `governance_exceptions` | 100 |
+| `governance_exceptions` | 99 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -4263,7 +4263,6 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `alone_programs.project_structure` (by design 2026-12-12)
 - `alone_programs.write_mode_copies` (by design 2026-12-12)
 - `alone_programs.zz_scan` (by design 2026-12-12)
-- `burn_down_lists.tests/unformatted-files.txt` (issue 210)
 - `external_programs.src/agent/acp.rs` (by design 2026-11-20)
 - `external_programs.src/agent/api/cli.rs` (by design 2026-11-20)
 - `external_programs.src/bin/` (by design 2026-11-20)

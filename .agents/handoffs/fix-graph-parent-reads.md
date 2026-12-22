@@ -108,7 +108,7 @@ minutes as "closed/total, done/total", then the table issue → the PR that clos
 1. An implementer with TDD, from [briefs.md](fix-graph-parent-reads/briefs.md).
 2. My own full check on the exact tree, never during another build in the worktree:
    `CARGO_INCREMENTAL=0 cargo clippy --all-targets -- -D warnings && cargo nextest run && cargo
-   test --doc && .githooks/format-check.sh && .githooks/baseline-check.sh --base 5faa5228 --body
+   test --doc && cargo +1.100.1 fmt --all -- --check && .githooks/baseline-check.sh --base 5faa5228 --body
    <approvals>`, where `<approvals>` is a copy of
    [stack-approvals.md](fix-graph-parent-reads/stack-approvals.md) (the approval lines that the
    stack inherits from #370) plus the lines of the PR. A doc-only commit (Markdown and notes, no
@@ -164,7 +164,8 @@ Items 1 to 4 of the earlier list (#391, #254, ADR 0044, #278) are done (above).
      acceptance tests added, `docs/zendo/internals/frame-and-budget.md`), and the label
      "verifies BUDGET-1" for the review of the user. The critic of boyscout part I of the
      branch (`bs-tea-report`, no finding) never ran: the boyscout of the stack covers it.
-   - #210: the format burn-down; about 570 files stay in `tests/unformatted-files.txt`.
+   - #210: the format burn-down; the list of the unformatted files is empty and gone, and CI
+     runs `cargo +1.100.1 fmt --all -- --check`.
    - #301: the proposal and the decisions are comments on #301 (auto-approved). Key
      `tea_edges_through_the_root`: #408 (82; baseline-check needs the user's `Exception
      approved: numbers.tea_edges_through_the_root`), `sound` #409 (80), `look` #410 (77),
@@ -223,5 +224,5 @@ origin/main HEAD` (`main` has no perf test, and the test of the stack needs its 
 - **Word count of a spec.** `tests/governance/doc_limits.rs` counts tokens with a letter or a digit
   after the
   front matter; `wc -w` counts more.
-- Never `--fix` a file of `tests/unformatted-files.txt`.
+- Format the code with `cargo +1.100.1 fmt`; CI checks it with `cargo +1.100.1 fmt --all -- --check`.
 - The last commit of the work deletes this file and its folder: `main` has no handoff.
