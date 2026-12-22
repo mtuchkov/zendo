@@ -6,8 +6,8 @@ use std::iter;
 /// A row of the plain text that the echo of a command leaves.
 #[derive(Clone, Copy)]
 enum Row<'a> {
-    /// The first line of the command after the prompt, which can end with any character (`~$`);
-    /// or the tail of the line that a wrapped row keeps (`wrapped`).
+    /// The row that holds the prompt: the first line of a block, or the whole joined form, after a
+    /// prompt that can end with any character (`~$`); or the tail of it that a wrapped row keeps.
     Prompted(&'a str),
     /// A later line of the command, alone or after a continuation prompt that ends with a space;
     /// or the tail of a wrapped row.
@@ -58,14 +58,16 @@ fn forms<'a>(block: &[&'a str], joined: &'a str, pasted: bool) -> Vec<Vec<Row<'a
         .map(|l| row(l, Row::Painted));
     let rest = || block[1..].iter().map(|l| row(l, Row::Line));
     let lines = || iter::once(row(block[0], Row::Prompted)).chain(rest());
-    let blanks = if pasted { block.len() } else { 1 };
-    vec![
+    let mut forms = vec![
         first_paint.chain(lines()).collect(),
         lines().collect(),
         vec![Row::Prompted(joined)],
-        vec![Row::Blank; blanks],
-        vec![Row::Blank],
-    ]
+    ];
+    if pasted {
+        forms.push(vec![Row::Blank; block.len()]);
+    }
+    forms.push(vec![Row::Blank]);
+    forms
 }
 
 /// The first lines of the output are the rows of `form`; `rows` are the raw rows of the lines.
@@ -91,7 +93,8 @@ impl Row<'_> {
     }
 }
 
-/// `line` ends with `want`, after a prompt of any form.
+/// `line` ends with `want`, after a prompt of any form. Row 0 after `run` is the echo; only a
+/// shell that echoes nothing at all can lose a first output line that ends with the command.
 fn after_prompt(line: &str, want: &str) -> bool {
     !want.is_empty() && line.trim_end().ends_with(want)
 }
