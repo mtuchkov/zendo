@@ -2,7 +2,11 @@ use super::{Instant, Item, Outgoing, Thread};
 use std::time::Duration;
 
 fn tools(started: Instant) -> Item {
-    Item::Tools { uses: Vec::new(), started, took: None }
+    Item::Tools {
+        uses: Vec::new(),
+        started,
+        took: None,
+    }
 }
 
 fn took(it: &Item) -> Option<Duration> {
@@ -17,7 +21,10 @@ fn took(it: &Item) -> Option<Duration> {
 #[test]
 fn the_time_of_a_tool_run_stops_when_the_next_item_comes() {
     let (mut t, now) = (Thread::default(), Instant::now());
-    t.push(tools(now - Duration::from_secs(5)), now - Duration::from_secs(5));
+    t.push(
+        tools(now - Duration::from_secs(5)),
+        now - Duration::from_secs(5),
+    );
     t.push(Item::Agent("next".into()), now);
     let frozen = took(&t.items[0]).expect("the time of the tool run stops");
     assert_eq!(frozen, Duration::from_secs(5));
@@ -27,7 +34,11 @@ fn the_time_of_a_tool_run_stops_when_the_next_item_comes() {
 #[test]
 fn a_stopped_time_does_not_change() {
     let mut t = Thread::default();
-    t.items.push(Item::Tools { uses: Vec::new(), started: Instant::now(), took: Some(Duration::from_secs(2)) });
+    t.items.push(Item::Tools {
+        uses: Vec::new(),
+        started: Instant::now(),
+        took: Some(Duration::from_secs(2)),
+    });
     t.push(Item::Agent("next".into()), Instant::now());
     assert_eq!(took(&t.items[0]), Some(Duration::from_secs(2)));
 }
@@ -42,7 +53,16 @@ fn the_last_tool_run_still_runs() {
 }
 
 fn out(q: &str, n: usize) -> Outgoing {
-    Outgoing { question: q.into(), text: q.into(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n, fresh: false }
+    Outgoing {
+        question: q.into(),
+        text: q.into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n,
+        fresh: false,
+    }
 }
 
 // RESP-1: the questions that wait for an answer: the one of the turn, then the queue, each with its
@@ -64,7 +84,16 @@ fn each_question_without_an_answer_has_its_own_number() {
 
 /// A question of the queue: `/new` with or without text, or a plain question.
 fn queued(text: &str, fresh: bool, sent: Option<&str>) -> Outgoing {
-    Outgoing { question: text.into(), text: text.into(), attach: Vec::new(), reads: Vec::new(), sent: sent.map(str::to_string), command: false, n: 0, fresh }
+    Outgoing {
+        question: text.into(),
+        text: text.into(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: sent.map(str::to_string),
+        command: false,
+        n: 0,
+        fresh,
+    }
 }
 
 // HISTORY-10: the next question goes to the thread as the queue leaves it: behind `/new` with no
@@ -72,17 +101,35 @@ fn queued(text: &str, fresh: bool, sent: Option<&str>) -> Outgoing {
 // that `/new`.
 #[test]
 fn the_next_question_sees_the_thread_behind_a_queued_new() {
-    let mut t = Thread { primed: true, ..Thread::default() };
+    let mut t = Thread {
+        primed: true,
+        ..Thread::default()
+    };
     t.files.push(Some("a.md".into()));
-    assert!(t.primed_for_next() && t.sent_lately_for_next("a.md"), "no `/new`: this thread");
+    assert!(
+        t.primed_for_next() && t.sent_lately_for_next("a.md"),
+        "no `/new`: this thread"
+    );
     t.queue.push(queued("one more", false, None));
-    assert!(t.primed_for_next() && t.sent_lately_for_next("a.md"), "a question in the queue: this thread");
+    assert!(
+        t.primed_for_next() && t.sent_lately_for_next("a.md"),
+        "a question in the queue: this thread"
+    );
     t.queue.push(queued("", true, None));
-    assert!(!t.primed_for_next() && !t.sent_lately_for_next("a.md"), "behind `/new`: a new thread");
+    assert!(
+        !t.primed_for_next() && !t.sent_lately_for_next("a.md"),
+        "behind `/new`: a new thread"
+    );
     t.queue.push(queued("first", false, Some("b.md")));
-    assert!(t.primed_for_next() && t.sent_lately_for_next("b.md") && !t.sent_lately_for_next("a.md"), "behind its first question");
+    assert!(
+        t.primed_for_next() && t.sent_lately_for_next("b.md") && !t.sent_lately_for_next("a.md"),
+        "behind its first question"
+    );
     t.queue.push(queued("a task", true, None));
-    assert!(t.primed_for_next() && !t.sent_lately_for_next("b.md"), "`/new <text>` starts the next thread itself");
+    assert!(
+        t.primed_for_next() && !t.sent_lately_for_next("b.md"),
+        "`/new <text>` starts the next thread itself"
+    );
 }
 
 // ATTN-5, HISTORY-9: `/new` with no text is no question that waits.

@@ -4,18 +4,25 @@
 //! model keeps (DOC-2). The parent maps the keys and counts the moves as work (COMP-7). The read
 //! view tells its parent with the out-messages of the editor (COMP-3).
 use super::{Out, Pos, Writer};
-use std::rc::Rc;
-use std::time::Instant;
 use std::fmt;
 use std::fmt::{Debug, Formatter};
+use std::rc::Rc;
+use std::time::Instant;
 
 /// A message of the read view.
 #[derive(Clone)]
 pub enum Msg {
     /// The cursor to row `row`, char `col`; to the start of row `row`; with the scroll too.
-    Place { row: usize, col: usize },
+    Place {
+        row: usize,
+        col: usize,
+    },
     Jump(usize),
-    SetPlace { scroll: usize, row: usize, col: usize },
+    SetPlace {
+        scroll: usize,
+        row: usize,
+        col: usize,
+    },
     /// The view at the top; the cursor and the view at the start of the note.
     ToTop,
     ToStart,
@@ -24,29 +31,55 @@ pub enum Msg {
     Unselect,
     ToggleSelect,
     /// The cursor `by` rows, a char, or a word, in the rows of the document in the model (DOC-2).
-    MoveRows { by: isize },
-    MoveCol { right: bool },
-    MoveWord { right: bool },
+    MoveRows {
+        by: isize,
+    },
+    MoveCol {
+        right: bool,
+    },
+    MoveWord {
+        right: bool,
+    },
     /// A turn of the wheel: `n` rows.
-    Wheel { up: bool, n: usize },
+    Wheel {
+        up: bool,
+        n: usize,
+    },
     /// After the action `act` from the place `before`, at the time of the update: a long move stops
     /// softly at a heading.
-    SoftStop { act: &'static str, before: Pos },
+    SoftStop {
+        act: &'static str,
+        before: Pos,
+    },
     /// The text changes under the view: the cursor keeps its row on the screen.
     KeepScreenRow,
     /// The place of the cursor in the text, as the rows show it now (DOC-4).
     Remember(super::reader::TextPlace),
     /// New rows of the document: the cursor and the other end of the selection on their rows.
-    PutBack { cursor: Pos, anchor: Option<Pos> },
+    PutBack {
+        cursor: Pos,
+        anchor: Option<Pos>,
+    },
     /// The screen shows `height` rows of `rows`: the cursor stays in the text, and the view
     /// follows it (LAYOUT-3).
-    Fit { rows: Rc<super::Geometry>, height: usize },
+    Fit {
+        rows: Rc<super::Geometry>,
+        height: usize,
+    },
     /// Write mode: the view of `height` rows follows the row `vrow` of the cursor of the editor,
     /// in `total` rows.
-    Follow { vrow: usize, height: usize, total: usize },
+    Follow {
+        vrow: usize,
+        height: usize,
+        total: usize,
+    },
     /// A render of other blocks moved the rows: the scroll, the row of the cursor and of the
     /// other end of the selection are these now (DOC-4).
-    RowsMoved { scroll: usize, row: usize, anchor: Option<usize> },
+    RowsMoved {
+        scroll: usize,
+        row: usize,
+        anchor: Option<usize>,
+    },
     /// A message for the view of the screen, the one of the note pane, also while a float is
     /// open: the fit of the screen behind the float sends it (FLOAT-8).
     Screen(Box<Msg>),
@@ -72,14 +105,31 @@ pub fn update(writer: &mut Writer, msg: Msg, now: Instant) -> Vec<Out> {
         Msg::Click(row) => return click(writer, row),
         msg => msg,
     };
-    let Some(msg) = corrected(writer.reader_mut(), msg) else { return Vec::new() };
-    let rows = writer.document().map(|d| Rc::clone(d.geometry())).unwrap_or_default();
+    let Some(msg) = corrected(writer.reader_mut(), msg) else {
+        return Vec::new();
+    };
+    let rows = writer
+        .document()
+        .map(|d| Rc::clone(d.geometry()))
+        .unwrap_or_default();
     let v = writer.reader_mut();
     let before = v.cursor();
-    let keeps = matches!(msg, Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow);
+    let keeps = matches!(
+        msg,
+        Msg::Remember(_) | Msg::PutBack { .. } | Msg::KeepScreenRow
+    );
     let selection = matches!(msg, Msg::Select | Msg::Unselect | Msg::ToggleSelect);
-    let places = matches!(msg, Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart);
-    let up = matches!(msg, Msg::MoveRows { by } if by < 0) || matches!(msg, Msg::MoveCol { right: false } | Msg::MoveWord { right: false } | Msg::Wheel { up: true, .. });
+    let places = matches!(
+        msg,
+        Msg::Place { .. } | Msg::Jump(_) | Msg::SetPlace { .. } | Msg::ToTop | Msg::ToStart
+    );
+    let up = matches!(msg, Msg::MoveRows { by } if by < 0)
+        || matches!(
+            msg,
+            Msg::MoveCol { right: false }
+                | Msg::MoveWord { right: false }
+                | Msg::Wheel { up: true, .. }
+        );
     let out = apply(v, &rows.text, msg, now);
     v.off_notes(&rows.text, &rows.note, !up);
     if selection {
@@ -95,7 +145,10 @@ pub fn update(writer: &mut Writer, msg: Msg, now: Instant) -> Vec<Out> {
 /// whose content did not come yet gives no message.
 fn click(writer: &Writer, row: usize) -> Vec<Out> {
     let annotation = writer.document().and_then(|d| d.kept().annotation_at(row));
-    annotation.map(|a| Out::OnAnnotation { click: a.click }).into_iter().collect()
+    annotation
+        .map(|a| Out::OnAnnotation { click: a.click })
+        .into_iter()
+        .collect()
 }
 
 /// The corrections of the view for the screen: they read no rows of the model, and the place of
@@ -106,14 +159,27 @@ fn corrected(v: &mut super::Reader, msg: Msg) -> Option<Msg> {
             v.off_notes(&rows.text, &rows.note, true);
             v.fit(&rows.text, height);
         }
-        Msg::Follow { vrow, height, total } => v.follow(vrow, height, total),
-        Msg::RowsMoved { scroll, row, anchor } => v.rows_moved(scroll, row, anchor),
+        Msg::Follow {
+            vrow,
+            height,
+            total,
+        } => v.follow(vrow, height, total),
+        Msg::RowsMoved {
+            scroll,
+            row,
+            anchor,
+        } => v.rows_moved(scroll, row, anchor),
         other => return Some(other),
     }
     None
 }
 
-fn apply<T: super::Texts + ?Sized>(v: &mut super::Reader, rows: &T, msg: Msg, now: Instant) -> Vec<Out> {
+fn apply<T: super::Texts + ?Sized>(
+    v: &mut super::Reader,
+    rows: &T,
+    msg: Msg,
+    now: Instant,
+) -> Vec<Out> {
     match msg {
         Msg::Place { row, col } => v.place(row, col),
         Msg::Jump(row) => v.jump(row),
@@ -132,7 +198,11 @@ fn apply<T: super::Texts + ?Sized>(v: &mut super::Reader, rows: &T, msg: Msg, no
         Msg::Remember(at) => v.remember(at),
         Msg::PutBack { cursor, anchor } => v.put_back(cursor, anchor),
         // `corrected` and `update` take these.
-        Msg::Fit { .. } | Msg::Follow { .. } | Msg::RowsMoved { .. } | Msg::Screen(_) | Msg::Click(_) => {}
+        Msg::Fit { .. }
+        | Msg::Follow { .. }
+        | Msg::RowsMoved { .. }
+        | Msg::Screen(_)
+        | Msg::Click(_) => {}
     }
     Vec::new()
 }

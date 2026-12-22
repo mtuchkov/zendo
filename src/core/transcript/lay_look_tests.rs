@@ -5,10 +5,10 @@ use super::{Blocks, Hue, Ink, Item, Row, after, agent_laid, item_inked, markdown
 use crate::core::shared::agent::{Question, ToolInfo, ToolState};
 use crate::core::shared::{Ask, Outgoing, ToolUse};
 use crate::core::transcript::Thread;
-use crate::text::highlight::Kind;
-use crate::text::ink::Place;
 use crate::text::decor;
 use crate::text::decor::Decor;
+use crate::text::highlight::Kind;
+use crate::text::ink::Place;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -17,10 +17,18 @@ use std::time::Instant;
 pub(crate) fn agent_inked(s: &str, w: usize) -> (Vec<Row>, Blocks) {
     let (rows, blocks, code) = agent_laid(s, w);
     let decor = Mutex::new(Decor::default());
-    code.asks(0, 0..rows.len()).iter().for_each(|ask| { let _ = decor::fill(&decor, ask); });
+    code.asks(0, 0..rows.len()).iter().for_each(|ask| {
+        let _ = decor::fill(&decor, ask);
+    });
     let decor = decor.into_inner().unwrap_or_default();
     let lit = code.lit(&decor, 0, 0..rows.len());
-    (rows.iter().enumerate().map(|(k, row)| code.paint(&lit, k, row).unwrap_or_else(|| row.clone())).collect(), blocks)
+    (
+        rows.iter()
+            .enumerate()
+            .map(|(k, row)| code.paint(&lit, k, row).unwrap_or_else(|| row.clone()))
+            .collect(),
+        blocks,
+    )
 }
 
 /// An ink as words: the slot of the text, the slot of its background, its flags.
@@ -29,7 +37,12 @@ fn ink(i: Ink) -> String {
     if i.bg != Hue::None {
         out.push_str(&format!(" on {:?}", i.bg));
     }
-    let flags = [(i.bold, " bold"), (i.italic, " italic"), (i.underline, " underline"), (i.crossed, " crossed")];
+    let flags = [
+        (i.bold, " bold"),
+        (i.italic, " italic"),
+        (i.underline, " underline"),
+        (i.crossed, " crossed"),
+    ];
     flags.iter().filter(|f| f.0).for_each(|f| out.push_str(f.1));
     out.extend(i.chip.map(|k| format!(" chip {k}")));
     out
@@ -39,7 +52,18 @@ fn ink(i: Ink) -> String {
 /// chars of one ink and one kind, if it has chars.
 fn look(row: &Row) -> String {
     let chars: Vec<char> = row.text.chars().collect();
-    let of = |at: usize| (row.inks.iter().find(|r| r.0 <= at && at < r.1).map_or(Ink::default(), |r| r.2), row.kinds.iter().find(|r| r.0 <= at && at < r.1).map_or(Kind::Plain, |r| r.2));
+    let of = |at: usize| {
+        (
+            row.inks
+                .iter()
+                .find(|r| r.0 <= at && at < r.1)
+                .map_or(Ink::default(), |r| r.2),
+            row.kinds
+                .iter()
+                .find(|r| r.0 <= at && at < r.1)
+                .map_or(Kind::Plain, |r| r.2),
+        )
+    };
     let mut runs: Vec<(usize, usize, (Ink, Kind))> = Vec::new();
     for at in 0..chars.len() {
         match runs.last_mut() {
@@ -55,14 +79,35 @@ fn look(row: &Row) -> String {
         Place::QuietShort(_) => "{quiet short}".to_string(),
         Place::Key(action) => format!("{{key {action}}}"),
     };
-    let marks = row.clock.map(|at| (at, "{clock}".to_string())).into_iter().chain(row.places.iter().map(|(at, place)| (*at, name(place))));
+    let marks = row
+        .clock
+        .map(|at| (at, "{clock}".to_string()))
+        .into_iter()
+        .chain(row.places.iter().map(|(at, place)| (*at, name(place))));
     for (at, mark) in marks.collect::<Vec<_>>().into_iter().rev() {
         text.insert_str(chars[..at].iter().map(|c| c.len_utf8()).sum(), &mark);
     }
-    let fill = if row.fill == Ink::default() { String::new() } else { format!(" fill {}", ink(row.fill)) };
-    let kind = |k: Kind| if k == Kind::Plain { String::new() } else { format!(" {k:?}") };
-    let runs: Vec<String> = runs.iter().map(|(a, b, (i, k))| format!("{a}..{b} {}{}", ink(*i), kind(*k))).collect();
-    let runs = if runs.is_empty() { String::new() } else { format!("    {}\n", runs.join("; ")) };
+    let fill = if row.fill == Ink::default() {
+        String::new()
+    } else {
+        format!(" fill {}", ink(row.fill))
+    };
+    let kind = |k: Kind| {
+        if k == Kind::Plain {
+            String::new()
+        } else {
+            format!(" {k:?}")
+        }
+    };
+    let runs: Vec<String> = runs
+        .iter()
+        .map(|(a, b, (i, k))| format!("{a}..{b} {}{}", ink(*i), kind(*k)))
+        .collect();
+    let runs = if runs.is_empty() {
+        String::new()
+    } else {
+        format!("    {}\n", runs.join("; "))
+    };
     format!("|{text}|{fill}\n{runs}")
 }
 
@@ -72,8 +117,15 @@ pub(crate) fn looks(rows: &[Row]) -> String {
 
 /// The look against the text of the test, with the first line that differs.
 pub(crate) fn assert_look(got: &str, want: &str) {
-    let first = got.lines().zip(want.lines()).position(|(g, w)| g != w).map(|i| (i + 1, got.lines().nth(i), want.lines().nth(i)));
-    assert!(got == want, "the look changed at {first:?}; the look now:\n{got}");
+    let first = got
+        .lines()
+        .zip(want.lines())
+        .position(|(g, w)| g != w)
+        .map(|i| (i + 1, got.lines().nth(i), want.lines().nth(i)));
+    assert!(
+        got == want,
+        "the look changed at {first:?}; the look now:\n{got}"
+    );
 }
 
 const MARKDOWN: &str = "# One\n## Two\n### Three\n#### Four\n- an item with `code`\n  - [ ] a task\n> a quote with **bold**\n\n| a | b |\n| - | - |\n| 1 | `2` |\n| 3 | 4 |\n\n```rust\nlet x = 1; // one\n```\nSo *it* and **bold** and a [[link]] and #tag WHEN it SHALL.\n";
@@ -127,23 +179,62 @@ fn the_look_of_markdown_is_written_out() {
 }
 
 fn tool(kind: &str, state: ToolState, open: bool, info: ToolInfo) -> ToolUse {
-    ToolUse { id: kind.into(), title: format!("{kind} a thing"), kind: kind.into(), state, info, open, ..Default::default() }
+    ToolUse {
+        id: kind.into(),
+        title: format!("{kind} a thing"),
+        kind: kind.into(),
+        state,
+        info,
+        open,
+        ..Default::default()
+    }
 }
 
 fn items() -> Vec<(&'static str, Item)> {
     let now = Instant::now();
-    let shell = ToolInfo { input: Some("ls".into()), output: vec!["a".into(), "b".into()], ..Default::default() };
-    let failed = ToolInfo { error: Some("no such file".into()), ..Default::default() };
-    let uses = vec![tool("read", ToolState::Done, false, ToolInfo::default()), tool("execute", ToolState::Done, true, shell), tool("think", ToolState::Running, true, ToolInfo::default()), tool("edit", ToolState::Failed, false, failed)];
-    let question = |many| Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())], many, other: None };
+    let shell = ToolInfo {
+        input: Some("ls".into()),
+        output: vec!["a".into(), "b".into()],
+        ..Default::default()
+    };
+    let failed = ToolInfo {
+        error: Some("no such file".into()),
+        ..Default::default()
+    };
+    let uses = vec![
+        tool("read", ToolState::Done, false, ToolInfo::default()),
+        tool("execute", ToolState::Done, true, shell),
+        tool("think", ToolState::Running, true, ToolInfo::default()),
+        tool("edit", ToolState::Failed, false, failed),
+    ];
+    let question = |many| Question {
+        field: "f".into(),
+        text: "Which one?".into(),
+        choices: vec![("a".into(), "A".into()), ("b".into(), "B".into())],
+        many,
+        other: None,
+    };
     let mut asked = Ask::new(1, vec![question(false), question(true)]);
     asked.cursor = 1;
     let mut answered = Ask::new(2, vec![question(false)]);
     (answered.done, answered.picks[0].values) = (true, vec!["b".into()]);
     vec![
-        ("user", Item::User("see ⟦src/a.rs⟧⟦↩ from the chat⟧ now".into())),
-        ("agent", Item::Agent("Run `ls`:\n```sh\nls -la\n```\n## Done".into())),
-        ("tools", Item::Tools { uses, started: now, took: None }),
+        (
+            "user",
+            Item::User("see ⟦src/a.rs⟧⟦↩ from the chat⟧ now".into()),
+        ),
+        (
+            "agent",
+            Item::Agent("Run `ls`:\n```sh\nls -la\n```\n## Done".into()),
+        ),
+        (
+            "tools",
+            Item::Tools {
+                uses,
+                started: now,
+                took: None,
+            },
+        ),
         ("question", Item::Question(Box::new(asked))),
         ("answer", Item::Question(Box::new(answered))),
         ("error", Item::Error("it failed".into())),
@@ -219,7 +310,13 @@ fn the_look_of_the_items_is_written_out() {
     let mut got = String::new();
     for (name, it) in items() {
         let laid = item_inked(&it, 40);
-        got.push_str(&format!("{name}: blocks {:?} steps {:?} chips {:?}\n{}", laid.blocks, laid.steps, laid.chips, looks(&laid.rows)));
+        got.push_str(&format!(
+            "{name}: blocks {:?} steps {:?} chips {:?}\n{}",
+            laid.blocks,
+            laid.steps,
+            laid.chips,
+            looks(&laid.rows)
+        ));
     }
     assert_look(&got, ITEMS_LOOK);
 }
@@ -228,26 +325,116 @@ fn the_look_of_the_items_is_written_out() {
 fn after_rows() -> Vec<(&'static str, Vec<Row>)> {
     use crate::core::shared::session::State;
     let now = Instant::now();
+    let queued = |question: &str| Outgoing {
+        question: question.into(),
+        text: String::new(),
+        attach: Vec::new(),
+        reads: Vec::new(),
+        sent: None,
+        command: false,
+        n: 1,
+        fresh: false,
+    };
+    let queue = Thread {
+        queue: vec![
+            queued("a short one"),
+            queued("see ⟦src/a.rs⟧ and a question that wraps"),
+        ],
+        ..Thread::default()
+    };
+    let mut rows = turn_rows(now);
+    rows.extend([
+        ("queue", after::queue(&queue, 40)),
+        (
+            "works",
+            vec![
+                after::session("claude", State::Works, Some(now), Some("handoff")),
+                after::session("claude", State::Works, None, None),
+            ],
+        ),
+        (
+            "waits",
+            vec![after::session(
+                "claude",
+                State::Waits,
+                Some(now),
+                Some("handoff"),
+            )],
+        ),
+        (
+            "idle",
+            vec![after::session("claude", State::Idle, Some(now), None)],
+        ),
+        (
+            "said",
+            after::said(
+                &[
+                    "Ask about this note.".into(),
+                    String::new(),
+                    "Shell commands are blocked, and this line wraps.".into(),
+                ],
+                40,
+            ),
+        ),
+        ("down", after::down("the agent ended", 40)),
+        (
+            "starting",
+            vec![
+                after::starting("claude-code-acp", Some(now)),
+                after::starting("claude-code-acp", None),
+            ],
+        ),
+    ]);
+    rows
+}
+
+/// The rows after the items of a turn that runs: it thinks, it reads, it asks.
+fn turn_rows(now: Instant) -> Vec<(&'static str, Vec<Row>)> {
     let turn = |items: Vec<Item>, news| {
-        let mut th = Thread { busy: Some(now), news, ..Thread::default() };
+        let mut th = Thread {
+            busy: Some(now),
+            news,
+            ..Thread::default()
+        };
         items.into_iter().for_each(|it| th.push(it, now));
         after::status(&th, 80, now).into_iter().collect::<Vec<_>>()
     };
-    let read = ToolUse { kind: "read".into(), state: ToolState::Running, info: ToolInfo { place: Some("docs/a.md".into()), ..Default::default() }, ..Default::default() };
-    let question = Question { field: "f".into(), text: "Which one?".into(), choices: vec![("a".into(), "A".into())], many: false, other: None };
-    let queued = |question: &str| Outgoing { question: question.into(), text: String::new(), attach: Vec::new(), reads: Vec::new(), sent: None, command: false, n: 1, fresh: false };
-    let queue = Thread { queue: vec![queued("a short one"), queued("see ⟦src/a.rs⟧ and a question that wraps")], ..Thread::default() };
+    let read = ToolUse {
+        kind: "read".into(),
+        state: ToolState::Running,
+        info: ToolInfo {
+            place: Some("docs/a.md".into()),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let question = Question {
+        field: "f".into(),
+        text: "Which one?".into(),
+        choices: vec![("a".into(), "A".into())],
+        many: false,
+        other: None,
+    };
     vec![
         ("thinking", turn(Vec::new(), None)),
-        ("reading", turn(vec![Item::Tools { uses: vec![read], started: now, took: None }], Some(now))),
-        ("asking", turn(vec![Item::Question(Box::new(Ask::new(1, vec![question])))], None)),
-        ("queue", after::queue(&queue, 40)),
-        ("works", vec![after::session("claude", State::Works, Some(now), Some("handoff")), after::session("claude", State::Works, None, None)]),
-        ("waits", vec![after::session("claude", State::Waits, Some(now), Some("handoff"))]),
-        ("idle", vec![after::session("claude", State::Idle, Some(now), None)]),
-        ("said", after::said(&["Ask about this note.".into(), String::new(), "Shell commands are blocked, and this line wraps.".into()], 40)),
-        ("down", after::down("the agent ended", 40)),
-        ("starting", vec![after::starting("claude-code-acp", Some(now)), after::starting("claude-code-acp", None)]),
+        (
+            "reading",
+            turn(
+                vec![Item::Tools {
+                    uses: vec![read],
+                    started: now,
+                    took: None,
+                }],
+                Some(now),
+            ),
+        ),
+        (
+            "asking",
+            turn(
+                vec![Item::Question(Box::new(Ask::new(1, vec![question])))],
+                None,
+            ),
+        ),
     ]
 }
 
@@ -305,6 +492,9 @@ starting:
 // key: no time and no key is in a row of the model.
 #[test]
 fn the_look_of_the_rows_after_the_items_is_written_out() {
-    let got: String = after_rows().into_iter().map(|(name, rows)| format!("{name}:\n{}", looks(&rows))).collect();
+    let got: String = after_rows()
+        .into_iter()
+        .map(|(name, rows)| format!("{name}:\n{}", looks(&rows)))
+        .collect();
     assert_look(&got, AFTER_LOOK);
 }

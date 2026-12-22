@@ -6,10 +6,10 @@ use super::super::{COUNT_BYTES, Laid};
 use super::{W, block};
 use crate::core::shared::{Item, Items};
 use crate::core::transcript::lay::item_inked;
-use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert_eq, prop_oneof, proptest};
-use std::env;
 use proptest::collection;
+use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert_eq, prop_oneof, proptest};
 use proptest::test_runner::RngSeed;
+use std::env;
 
 #[derive(Clone, Debug)]
 enum Op {
@@ -43,21 +43,48 @@ fn op() -> impl Strategy<Value = Op> {
 
 /// What holds for the laid rows `laid` of `items` after each message.
 fn check(laid: &Laid, items: &Items, what: &str) {
-    assert_eq!((laid.len(), laid.fronts), (items.len(), items.fronts()), "the entries, {what}");
+    assert_eq!(
+        (laid.len(), laid.fronts),
+        (items.len(), items.fronts()),
+        "the entries, {what}"
+    );
     let (mut held, mut live, mut last) = (0, 0, 0);
     for (i, e) in laid.entries.iter().enumerate() {
         assert_eq!(e.stamp, items.stamp(i), "the stamp of item {i}, {what}");
-        assert_eq!(laid.first(i + 1) - laid.first(i), e.count + 1, "the sum of item {i}, {what}");
+        assert_eq!(
+            laid.first(i + 1) - laid.first(i),
+            e.count + 1,
+            "the sum of item {i}, {what}"
+        );
         let place = i as isize - laid.fronts as isize;
-        assert!(e.sure || laid.guesses.iter().any(|g| g.contains(&place)), "item {i} waits for its count in no range, {what}");
+        assert!(
+            e.sure || laid.guesses.iter().any(|g| g.contains(&place)),
+            "item {i} waits for its count in no range, {what}"
+        );
         if let Some(rows) = &e.rows {
-            assert_eq!((&**rows, e.count, e.sure), (&item_inked(&items[i], laid.width), rows.rows.len(), true), "the rows of item {i}, {what}");
+            assert_eq!(
+                (&**rows, e.count, e.sure),
+                (&item_inked(&items[i], laid.width), rows.rows.len(), true),
+                "the rows of item {i}, {what}"
+            );
             (held, live) = (held + rows.rows.len(), live + 1);
-            last += if e.used + 1 >= laid.memory.tick { rows.rows.len() } else { 0 };
+            last += if e.used + 1 >= laid.memory.tick {
+                rows.rows.len()
+            } else {
+                0
+            };
         }
     }
-    assert_eq!((laid.memory.held, laid.memory.live), (held, live), "the count of the rows held, {what}");
-    assert!(held <= laid.memory.spare + last, "{held} rows held, {last} of the last cycles, over the limit of {}, {what}", laid.memory.spare);
+    assert_eq!(
+        (laid.memory.held, laid.memory.live),
+        (held, live),
+        "the count of the rows held, {what}"
+    );
+    assert!(
+        held <= laid.memory.spare + last,
+        "{held} rows held, {last} of the last cycles, over the limit of {}, {what}",
+        laid.memory.spare
+    );
     assert_eq!(laid.work.miscounted, 0, "{what}");
 }
 
@@ -125,18 +152,29 @@ proptest! {
 #[test]
 fn the_cycles_keep_the_rows_within_the_limit() {
     let items: Items = (0..300).map(|i| block(&format!("{i}"), 10)).collect();
-    let mut laid = Laid { budget: 1024, ..Laid::default() };
+    let mut laid = Laid {
+        budget: 1024,
+        ..Laid::default()
+    };
     laid.memory.spare = 50;
     let mut most = 0;
     for cycle in 0.. {
         let before = laid.work.laid;
         laid.fit(W, &items);
-        assert!(laid.work.laid - before <= 10 && cycle < 100, "a cycle lays the part of its budget");
+        assert!(
+            laid.work.laid - before <= 10 && cycle < 100,
+            "a cycle lays the part of its budget"
+        );
         most = most.max(laid.held());
         if !laid.counts_left() {
             break;
         }
     }
     assert!(most <= 50 + 2 * 100, "{most} rows held at most");
-    assert_eq!(((0..300).filter(|i| !laid.sure(*i)).count(), laid.rows()), (0, 300 * 11), "{:?}", laid.guesses);
+    assert_eq!(
+        ((0..300).filter(|i| !laid.sure(*i)).count(), laid.rows()),
+        (0, 300 * 11),
+        "{:?}",
+        laid.guesses
+    );
 }

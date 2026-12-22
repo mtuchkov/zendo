@@ -54,7 +54,12 @@ pub struct Hover {
 pub enum Msg {
     /// The pointer moved: onto the name `on` at the char `column` of its line, or off any name;
     /// `over`: onto the hover. The time is `now` (NAV-11, NAV-14, NAV-16).
-    Moved { on: Option<(Name, usize)>, over: bool, now: Instant, at: Here },
+    Moved {
+        on: Option<(Name, usize)>,
+        over: bool,
+        now: Instant,
+        at: Here,
+    },
     /// The time is `now`: a pause that is over asks its hover once (NAV-11).
     Due(Instant),
     /// The request of the hover of `name` went, from the pointer or the cursor (NAV-12).
@@ -93,7 +98,9 @@ pub enum Out {
     /// The request that waited is not wanted any more: the parent cancels it at its server.
     Cancelled,
     /// The hover that showed went (NAV-14); `cancelled`: the request that waited as well.
-    Closed { cancelled: bool },
+    Closed {
+        cancelled: bool,
+    },
     /// The hover took the wheel: its scroll changed, or it stands at its end (NAV-13).
     Scrolled,
 }
@@ -127,7 +134,9 @@ impl Hover {
 
     /// The hover shows, waits for its answer, or waits for the end of a pause.
     fn busy(&self) -> bool {
-        self.showing.is_some() || self.asked.is_some() || self.rest.as_ref().is_some_and(|r| !r.asked)
+        self.showing.is_some()
+            || self.asked.is_some()
+            || self.rest.as_ref().is_some_and(|r| !r.asked)
     }
 
     /// No pause, spent or not, no request and no hover: a move off the text changes nothing.
@@ -137,33 +146,66 @@ impl Hover {
 
     /// The time at which the pause of the pointer is over, while it is not yet asked (NAV-11).
     pub fn due_at(&self) -> Option<Instant> {
-        self.rest.as_ref().filter(|r| !r.asked).map(|r| r.since + PAUSE)
+        self.rest
+            .as_ref()
+            .filter(|r| !r.asked)
+            .map(|r| r.since + PAUSE)
     }
 
     /// The pointer on the hover keeps it; off the name of a hover of the pointer, the hover goes;
     /// on another name a new pause starts; a request of the pointer for a name that it left ends
     /// (NAV-14, NAV-16).
-    fn moved(&mut self, on: Option<(Name, usize)>, over: bool, now: Instant, at: Option<Here>) -> Out {
+    fn moved(
+        &mut self,
+        on: Option<(Name, usize)>,
+        over: bool,
+        now: Instant,
+        at: Option<Here>,
+    ) -> Out {
         if over && self.showing.is_some() {
             return Out::Done;
         }
         let on_it = |name: &Name| on.as_ref().is_some_and(|(n, _)| n == name);
-        let showed = self.showing.as_ref().is_some_and(|s| s.pointer && !on_it(&s.name));
+        let showed = self
+            .showing
+            .as_ref()
+            .is_some_and(|s| s.pointer && !on_it(&s.name));
         if showed {
             self.showing = None;
         }
-        let left = self.asked.as_ref().is_some_and(|a| a.pointer && !on_it(&a.name));
-        if !self.rest.as_ref().is_some_and(|r| on_it(&r.name) && Some(&r.at) == at.as_ref()) {
-            self.rest = on.zip(at).map(|((name, column), at)| Rest { name, column, since: now, asked: false, at });
+        let left = self
+            .asked
+            .as_ref()
+            .is_some_and(|a| a.pointer && !on_it(&a.name));
+        if !self
+            .rest
+            .as_ref()
+            .is_some_and(|r| on_it(&r.name) && Some(&r.at) == at.as_ref())
+        {
+            self.rest = on.zip(at).map(|((name, column), at)| Rest {
+                name,
+                column,
+                since: now,
+                asked: false,
+                at,
+            });
         }
         self.ends(showed, left)
     }
 
     fn due(&mut self, now: Instant) -> Out {
-        match self.rest.as_mut().filter(|r| !r.asked && now >= r.since + PAUSE) {
+        match self
+            .rest
+            .as_mut()
+            .filter(|r| !r.asked && now >= r.since + PAUSE)
+        {
             Some(rest) => {
                 rest.asked = true;
-                Out::Ask(rest.name.clone(), (rest.name.line, rest.column), rest.at.clone())
+                Out::Ask(
+                    rest.name.clone(),
+                    (rest.name.line, rest.column),
+                    rest.at.clone(),
+                )
             }
             None => Out::Done,
         }
@@ -171,10 +213,23 @@ impl Hover {
 
     /// The answer shows where it was asked; an empty one shows nothing (NAV-15, NAV-16).
     fn answer(&mut self, laid: Option<Laid>, here: &Here) {
-        let Some(asked) = self.asked.take().filter(|a| a.at == *here) else { return };
+        let Some(asked) = self.asked.take().filter(|a| a.at == *here) else {
+            return;
+        };
         if let Some((rows, width)) = laid.filter(|(rows, _)| !rows.is_empty()) {
-            let shown = Shown { row: asked.name.row, x: asked.name.x, rows, width, scroll: 0 };
-            self.showing = Some(Showing { shown, name: asked.name, pointer: asked.pointer, at: asked.at });
+            let shown = Shown {
+                row: asked.name.row,
+                x: asked.name.x,
+                rows,
+                width,
+                scroll: 0,
+            };
+            self.showing = Some(Showing {
+                shown,
+                name: asked.name,
+                pointer: asked.pointer,
+                at: asked.at,
+            });
         }
     }
 
@@ -188,8 +243,13 @@ impl Hover {
     }
 
     fn scroll(&mut self, by: isize, height: usize) -> Out {
-        let Some(s) = self.showing.as_mut().map(|s| &mut s.shown) else { return Out::Done };
-        s.scroll = s.scroll.saturating_add_signed(by).min(s.rows.len().saturating_sub(height));
+        let Some(s) = self.showing.as_mut().map(|s| &mut s.shown) else {
+            return Out::Done;
+        };
+        s.scroll = s
+            .scroll
+            .saturating_add_signed(by)
+            .min(s.rows.len().saturating_sub(height));
         Out::Scrolled
     }
 
@@ -210,7 +270,9 @@ impl Hover {
     fn ends(&mut self, showed: bool, left: bool) -> Out {
         let out = self.drop_asked(left);
         match showed {
-            true => Out::Closed { cancelled: out == Out::Cancelled },
+            true => Out::Closed {
+                cancelled: out == Out::Cancelled,
+            },
             false => out,
         }
     }

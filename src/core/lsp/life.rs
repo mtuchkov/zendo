@@ -1,6 +1,10 @@
 //! The life of the servers: which ones run after a step, their events, their failures and their
 //! new starts (LSP-3, LSP-15, LSP-16, LSP-19, LSP-20, LSP-21).
-use super::{AGAIN_AFTER, Answer, BTreeMap, ENOUGH_MEMORY, First, IDLE, Instant, Key, Lsp, LspCmd, MEASURE_EVERY, MOST_ENOUGH, MOST_SHORT, NO_ANSWER, Out, Run, Seen, Server, State, client, server_name};
+use super::{
+    AGAIN_AFTER, Answer, BTreeMap, ENOUGH_MEMORY, First, IDLE, Instant, Key, Lsp, LspCmd,
+    MEASURE_EVERY, MOST_ENOUGH, MOST_SHORT, NO_ANSWER, Out, Run, Seen, Server, State, client,
+    server_name,
+};
 use std::mem;
 
 /// Why a server failed.
@@ -15,12 +19,17 @@ impl Lsp {
     /// The end of a step: the servers follow what the parent sees and the time.
     pub(super) fn follow(&mut self, seen: Seen, out: &mut Vec<Out>) {
         let now = seen.now;
-        self.servers.values_mut().for_each(|s| s.first = s.first.at(now));
+        self.servers
+            .values_mut()
+            .for_each(|s| s.first = s.first.at(now));
         // LSP-19: no look and no server outside the location that the user trusts.
-        self.active = seen.active.filter(|a| seen.allowed && a.starts_with(&seen.root));
+        self.active = seen
+            .active
+            .filter(|a| seen.allowed && a.starts_with(&seen.root));
         if !seen.allowed {
             let all: Vec<Key> = self.servers.keys().cloned().collect();
-            all.iter().for_each(|key| self.stop(key, "the folder is not trusted", out));
+            all.iter()
+                .for_each(|key| self.stop(key, "the folder is not trusted", out));
             return;
         }
         self.look(out);
@@ -41,8 +50,16 @@ impl Lsp {
         };
         self.looked.insert(active.clone(), None);
         // A language with no folder on can never be on (LSP-3): the runtime looks for no file of it.
-        let langs = self.langs.iter().filter(|l| !l.on.is_empty()).cloned().collect();
-        out.push(Out::Do(LspCmd::Look { checkout: active, langs }));
+        let langs = self
+            .langs
+            .iter()
+            .filter(|l| !l.on.is_empty())
+            .cloned()
+            .collect();
+        out.push(Out::Do(LspCmd::Look {
+            checkout: active,
+            langs,
+        }));
     }
 
     /// Each language that is on and found in the active checkout has its server (LSP-20, LSP-21);
@@ -51,9 +68,17 @@ impl Lsp {
         let Some(active) = self.active.clone() else {
             return;
         };
-        let names = self.looked.get(&active).cloned().flatten().unwrap_or_default();
+        let names = self
+            .looked
+            .get(&active)
+            .cloned()
+            .flatten()
+            .unwrap_or_default();
         for language in names {
-            let key = Key { checkout: active.clone(), language };
+            let key = Key {
+                checkout: active.clone(),
+                language,
+            };
             match self.servers.get_mut(&key) {
                 Some(server) => server.used = now,
                 None => self.begin(key, now),
@@ -65,7 +90,15 @@ impl Lsp {
     fn begin(&mut self, key: Key, now: Instant) {
         let count = self.counts.entry(key.clone()).or_default();
         count.starts += 1;
-        let server = Server { start: count.starts, state: State::Starting, used: now, opened: BTreeMap::new(), asks: BTreeMap::new(), heard: now, first: First::Before };
+        let server = Server {
+            start: count.starts,
+            state: State::Starting,
+            used: now,
+            opened: BTreeMap::new(),
+            asks: BTreeMap::new(),
+            heard: now,
+            first: First::Before,
+        };
         self.servers.insert(key, server);
     }
 
@@ -79,13 +112,19 @@ impl Lsp {
                 _ => None,
             })
             .collect();
-        due.into_iter().for_each(|(key, used)| self.begin(key, used));
+        due.into_iter()
+            .for_each(|(key, used)| self.begin(key, used));
     }
 
     /// A server with a request that has no answer for `NO_ANSWER` does not answer: it stops, and
     /// counts as failed (LSP-16).
     fn time_out(&mut self, now: Instant, out: &mut Vec<Out>) {
-        let silent: Vec<Key> = self.servers.iter().filter(|(_, s)| s.silent_at().is_some_and(|at| now >= at)).map(|(k, _)| k.clone()).collect();
+        let silent: Vec<Key> = self
+            .servers
+            .iter()
+            .filter(|(_, s)| s.silent_at().is_some_and(|at| now >= at))
+            .map(|(k, _)| k.clone())
+            .collect();
         for key in silent {
             if let Some(run) = self.run_of(&key) {
                 out.push(Out::Do(LspCmd::Send(run, client::Cmd::Stop)));
@@ -99,8 +138,14 @@ impl Lsp {
         if self.enough_memory() {
             return;
         }
-        let idle: Vec<Key> = self.servers.iter().filter(|(k, s)| Some(&k.checkout) != self.active.as_ref() && now >= s.used + IDLE).map(|(k, _)| k.clone()).collect();
-        idle.iter().for_each(|key| self.stop(key, "no request for some minutes", out));
+        let idle: Vec<Key> = self
+            .servers
+            .iter()
+            .filter(|(k, s)| Some(&k.checkout) != self.active.as_ref() && now >= s.used + IDLE)
+            .map(|(k, _)| k.clone())
+            .collect();
+        idle.iter()
+            .for_each(|key| self.stop(key, "no request for some minutes", out));
     }
 
     /// While a server of another checkout runs, the core asks for the free memory at most once in
@@ -115,7 +160,9 @@ impl Lsp {
 
     /// A server of a checkout other than the active one runs.
     pub(super) fn other_runs(&self) -> bool {
-        self.servers.keys().any(|k| Some(&k.checkout) != self.active.as_ref())
+        self.servers
+            .keys()
+            .any(|k| Some(&k.checkout) != self.active.as_ref())
     }
 
     /// The free memory is enough (LSP-15): unknown counts as short.
@@ -129,7 +176,12 @@ impl Lsp {
             return;
         };
         for ticket in server.asks.into_keys() {
-            self.answered(key, ticket, Answer::Failed(format!("the server stopped: {why}")), out);
+            self.answered(
+                key,
+                ticket,
+                Answer::Failed(format!("the server stopped: {why}")),
+                out,
+            );
         }
     }
 
@@ -138,9 +190,18 @@ impl Lsp {
     /// active checkout stay (LSP-15).
     fn keep_most(&mut self, out: &mut Vec<Out>) {
         let runs = |s: &Server| !matches!(s.state, State::Failed { .. });
-        let most = if self.enough_memory() { MOST_ENOUGH } else { MOST_SHORT };
+        let most = if self.enough_memory() {
+            MOST_ENOUGH
+        } else {
+            MOST_SHORT
+        };
         while self.servers.values().filter(|s| runs(s)).count() > most {
-            let other = self.servers.iter().filter(|(k, s)| runs(s) && Some(&k.checkout) != self.active.as_ref()).min_by_key(|(_, s)| s.used).map(|(k, _)| k.clone());
+            let other = self
+                .servers
+                .iter()
+                .filter(|(k, s)| runs(s) && Some(&k.checkout) != self.active.as_ref())
+                .min_by_key(|(_, s)| s.used)
+                .map(|(k, _)| k.clone());
             let Some(key) = other else { return };
             self.stop(&key, "too many servers run", out);
         }
@@ -148,23 +209,49 @@ impl Lsp {
 
     /// The start of the server of `key` that runs now.
     pub(super) fn run_of(&self, key: &Key) -> Option<Run> {
-        self.servers.get(key).map(|s| Run { key: key.clone(), start: s.start })
+        self.servers.get(key).map(|s| Run {
+            key: key.clone(),
+            start: s.start,
+        })
     }
 
     /// An event of the server of the start `run`; the events of an earlier start, and of a server
     /// that failed or stopped, do not count.
-    pub(super) fn event(&mut self, run: Run, event: client::Event, at: Instant, out: &mut Vec<Out>) {
-        let current = self.servers.get(&run.key).is_some_and(|s| s.start == run.start && !matches!(s.state, State::Failed { .. }));
+    pub(super) fn event(
+        &mut self,
+        run: Run,
+        event: client::Event,
+        at: Instant,
+        out: &mut Vec<Out>,
+    ) {
+        let current = self
+            .servers
+            .get(&run.key)
+            .is_some_and(|s| s.start == run.start && !matches!(s.state, State::Failed { .. }));
         if !current {
             return;
         }
         match event {
-            client::Event::Ready { .. } => self.set_state(&run.key, |s| if matches!(s, State::Starting) { State::Ready } else { s }),
+            client::Event::Ready { .. } => self.set_state(&run.key, |s| {
+                if matches!(s, State::Starting) {
+                    State::Ready
+                } else {
+                    s
+                }
+            }),
             client::Event::Progress(p) => self.progress(&run.key, p, at),
-            client::Event::Answer { ticket, answer } => self.answered(&run.key, ticket, answer, out),
-            client::Event::Ended { reason: client::End::Stopped } => self.stop(&run.key, "zendo stopped it", out),
-            client::Event::Ended { reason: client::End::Missing(why) } => self.fail(&run.key, Why::Missing(why), at, out),
-            client::Event::Ended { reason: client::End::Failed(why) } => self.fail(&run.key, Why::Failed(why), at, out),
+            client::Event::Answer { ticket, answer } => {
+                self.answered(&run.key, ticket, answer, out)
+            }
+            client::Event::Ended {
+                reason: client::End::Stopped,
+            } => self.stop(&run.key, "zendo stopped it", out),
+            client::Event::Ended {
+                reason: client::End::Missing(why),
+            } => self.fail(&run.key, Why::Missing(why), at, out),
+            client::Event::Ended {
+                reason: client::End::Failed(why),
+            } => self.fail(&run.key, Why::Failed(why), at, out),
         }
     }
 
@@ -184,8 +271,16 @@ impl Lsp {
             }
         }
         self.set_state(key, |s| match (s, p.reading()) {
-            (State::Reading { since, .. }, true) => State::Reading { title: p.title, percent: p.percent, since },
-            (_, true) => State::Reading { title: p.title, percent: p.percent, since: at },
+            (State::Reading { since, .. }, true) => State::Reading {
+                title: p.title,
+                percent: p.percent,
+                since,
+            },
+            (_, true) => State::Reading {
+                title: p.title,
+                percent: p.percent,
+                since: at,
+            },
             (State::Reading { .. }, false) => State::Ready,
             (s, false) => s,
         });
@@ -197,7 +292,11 @@ impl Lsp {
     pub(super) fn fail(&mut self, key: &Key, why: Why, now: Instant, out: &mut Vec<Out>) {
         let count = self.counts.entry(key.clone()).or_default();
         count.failures += 1;
-        let next = if count.failures == 1 { now } else { now + AGAIN_AFTER };
+        let next = if count.failures == 1 {
+            now
+        } else {
+            now + AGAIN_AFTER
+        };
         let reason = match &why {
             Why::Missing(w) | Why::Failed(w) => w.clone(),
             Why::Silent => format!("no answer in {} s", NO_ANSWER.as_secs()),
@@ -208,12 +307,21 @@ impl Lsp {
         let asks = mem::take(&mut server.asks);
         server.opened.clear();
         // Its next start indexes again; meanwhile it reads no code (NAV-24, NAV-35).
-        (server.state, server.first) = (State::Failed { reason: reason.clone(), next }, First::Before);
+        (server.state, server.first) = (
+            State::Failed {
+                reason: reason.clone(),
+                next,
+            },
+            First::Before,
+        );
         for ticket in asks.into_keys() {
             self.answered(key, ticket, Answer::Failed(reason.clone()), out);
         }
         if self.told.insert(key.language.clone()) {
-            let name = self.lang(&key.language).map(server_name).unwrap_or_else(|| key.language.clone());
+            let name = self
+                .lang(&key.language)
+                .map(server_name)
+                .unwrap_or_else(|| key.language.clone());
             out.push(Out::Say(said(&name, &key.language, &why)));
         }
     }
@@ -225,8 +333,12 @@ fn said(name: &str, language: &str, why: &Why) -> String {
         Why::Missing(w) => {
             format!("{name} is missing, so code navigation of {language} is off: {w}")
         }
-        Why::Failed(w) => format!("{name} failed, so code navigation of {language} is off until it starts again: {w}"),
-        Why::Silent => format!("{name} does not answer, so code navigation of {language} is off until it starts again"),
+        Why::Failed(w) => format!(
+            "{name} failed, so code navigation of {language} is off until it starts again: {w}"
+        ),
+        Why::Silent => format!(
+            "{name} does not answer, so code navigation of {language} is off until it starts again"
+        ),
     }
 }
 

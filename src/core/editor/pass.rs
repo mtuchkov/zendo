@@ -35,12 +35,16 @@ impl Writer {
 impl<'a> Seen<'a> {
     /// The float, in front; the screen has none.
     pub fn float(&self) -> Option<&'a Float> {
-        self.writer.float.as_ref().filter(|_| self.pass == Pass::Front)
+        self.writer
+            .float
+            .as_ref()
+            .filter(|_| self.pass == Pass::Front)
     }
 
     /// The draft of the editor: the float in front while one is open, else the note pane.
     fn draft(&self) -> &'a Draft {
-        self.float().map_or(&self.writer.draft, |float| &float.draft)
+        self.float()
+            .map_or(&self.writer.draft, |float| &float.draft)
     }
 
     /// The number of the float among the floats that the writer opened (VIEW-6).
@@ -50,12 +54,17 @@ impl<'a> Seen<'a> {
 
     /// The mode of the editor: write mode in the float, else the mode of the note pane (ACTIVE-2).
     pub fn mode(&self) -> Mode {
-        if self.float().is_some() { Mode::Write } else { self.writer.mode }
+        if self.float().is_some() {
+            Mode::Write
+        } else {
+            self.writer.mode
+        }
     }
 
     /// The reader of the editor: the cursor, the selection and the scroll.
     pub fn reader(&self) -> &'a Reader {
-        self.float().map_or(&self.writer.reader, |float| &float.reader)
+        self.float()
+            .map_or(&self.writer.reader, |float| &float.reader)
     }
 
     pub fn editor(&self) -> &'a Editor {
@@ -87,7 +96,9 @@ impl<'a> Seen<'a> {
 
     pub fn idle(&self, now: Instant) -> Duration {
         // A text that no key changed is idle since ever.
-        self.draft().last_edit.map_or(Duration::MAX, |at| now.saturating_duration_since(at))
+        self.draft()
+            .last_edit
+            .map_or(Duration::MAX, |at| now.saturating_duration_since(at))
     }
 
     /// What no pass changes: the document of the read view, the held text and the arrow of "say
@@ -99,7 +110,8 @@ impl<'a> Seen<'a> {
     /// The document of write mode of the editor: the one of the float in front, else the one of
     /// the note pane (DOC-7).
     pub fn written_document(&self) -> Option<&'a Document> {
-        self.float().map_or(self.writer.document(), |float| float.document.as_ref())
+        self.float()
+            .map_or(self.writer.document(), |float| float.document.as_ref())
     }
 
     pub fn held(&self) -> Option<(&'a Path, &'a Editor)> {

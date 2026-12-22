@@ -2,16 +2,18 @@
 //! names that a move of a file or a folder answered before them gives them (B4B-153, B4B-172,
 //! B4B-190).
 use super::moves::{Moves, under};
-use std::path::{Path, PathBuf};
 use crate::core::app;
+use std::path::{Path, PathBuf};
 
 impl Moves {
     /// The name where the file of `path` is before the waiting moves, the last first, take it to
     /// `path`, also through the moves of its folders.
     pub(super) fn source_of(&self, path: &Path) -> PathBuf {
-        self.0.iter().rev().fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.new) {
-            Ok(rest) => under(&ask.old, rest),
-            Err(_) => at,
+        self.0.iter().rev().fold(path.to_path_buf(), |at, ask| {
+            match at.strip_prefix(&ask.new) {
+                Ok(rest) => under(&ask.old, rest),
+                Err(_) => at,
+            }
         })
     }
 
@@ -19,19 +21,28 @@ impl Moves {
     /// runtime take it to `path`: a save under the new name goes there, into one queue with the
     /// saves under the old name, in their order (B4B-153); none when no such move goes to `path`.
     pub(super) fn sent_source(&self, path: &Path) -> Option<PathBuf> {
-        let at = self.0.iter().rev().filter(|ask| ask.sent).fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.new) {
-            Ok(rest) => under(&ask.old, rest),
-            Err(_) => at,
-        });
+        let at = self
+            .0
+            .iter()
+            .rev()
+            .filter(|ask| ask.sent)
+            .fold(path.to_path_buf(), |at, ask| {
+                match at.strip_prefix(&ask.new) {
+                    Ok(rest) => under(&ask.old, rest),
+                    Err(_) => at,
+                }
+            });
         (at != path).then_some(at)
     }
 
     /// The name where the waiting moves, in their order, take the file of `path`, also through
     /// the moves of its folders.
     pub(super) fn last_name(&self, path: &Path) -> PathBuf {
-        self.0.iter().fold(path.to_path_buf(), |at, ask| match at.strip_prefix(&ask.old) {
-            Ok(rest) => under(&ask.new, rest),
-            Err(_) => at,
+        self.0.iter().fold(path.to_path_buf(), |at, ask| {
+            match at.strip_prefix(&ask.old) {
+                Ok(rest) => under(&ask.new, rest),
+                Err(_) => at,
+            }
         })
     }
 
@@ -66,7 +77,10 @@ impl Moves {
 
     /// The names of the waiting move that the runtime has as `old` and `new`, as they are now.
     fn now(&self, old: &Path, new: &Path) -> Option<(PathBuf, PathBuf)> {
-        self.0.iter().find(|ask| ask.sent && ask.as_sent.0 == old && ask.as_sent.1 == new).map(|ask| (ask.old.clone(), ask.new.clone()))
+        self.0
+            .iter()
+            .find(|ask| ask.sent && ask.as_sent.0 == old && ask.as_sent.1 == new)
+            .map(|ask| (ask.old.clone(), ask.new.clone()))
     }
 }
 
@@ -85,7 +99,10 @@ impl Moves {
     /// `path` would reach: `path` is in one of its names, or holds one of them (B4B-221, B4B-222).
     pub(super) fn tree_under(&self, path: &Path) -> Option<PathBuf> {
         let meets = |name: &PathBuf| path.starts_with(name) || name.starts_with(path);
-        self.3.iter().find(|(old, target)| meets(old) || meets(target)).map(|(old, _)| old.clone())
+        self.3
+            .iter()
+            .find(|(old, target)| meets(old) || meets(target))
+            .map(|(old, _)| old.clone())
     }
 }
 
@@ -102,9 +119,17 @@ impl super::Docs {
     pub(crate) fn as_now(&self, op: app::FileOp) -> app::FileOp {
         use crate::core::app::FileOp;
         match op {
-            FileOp::Move { old, target, done: None } => {
+            FileOp::Move {
+                old,
+                target,
+                done: None,
+            } => {
                 let (old, target) = self.moving.now(&old, &target).unwrap_or((old, target));
-                FileOp::Move { old, target, done: None }
+                FileOp::Move {
+                    old,
+                    target,
+                    done: None,
+                }
             }
             other => other,
         }

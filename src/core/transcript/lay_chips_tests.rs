@@ -16,11 +16,23 @@ fn a_chip_is_told_by_its_mark_not_by_its_look() {
     let [file, ..] = chip_inks();
     let contents = vec!["a".to_string(), "b".to_string()];
     let rows = vec![
-        Row::of(vec![piece(" ", file.chip(0)), piece("a ", file.chip(0)), piece(" ", file.chip(1)), piece("b", file.chip(1))]),
-        Row::of(vec![piece(" ", file.chip(1)), piece(" x ", file), piece(" ", file)]),
+        Row::of(vec![
+            piece(" ", file.chip(0)),
+            piece("a ", file.chip(0)),
+            piece(" ", file.chip(1)),
+            piece("b", file.chip(1)),
+        ]),
+        Row::of(vec![
+            piece(" ", file.chip(1)),
+            piece(" x ", file),
+            piece(" ", file),
+        ]),
     ];
     let places = chip_places(&rows, &contents);
-    assert_eq!(places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(), vec![(0, 0, 1), (0, 1, 2), (0, 3, 1), (0, 4, 1), (1, 0, 1)]);
+    assert_eq!(
+        places.iter().map(|p| (p.0, p.1, p.2)).collect::<Vec<_>>(),
+        vec![(0, 0, 1), (0, 1, 2), (0, 3, 1), (0, 4, 1), (1, 0, 1)]
+    );
     assert_eq!(texts(&places), ["a", "a", "b", "b", "b"]);
 }
 
@@ -33,6 +45,17 @@ fn the_chips_of_a_message_are_where_they_were_laid() {
     assert_eq!(texts(&places), ["x", "x", "y", "y", "x", "x"]);
     let (_, places) = lay::user_inked("⟦abcdefghijklmnopq⟧ ⟦x⟧", 12);
     let long = "abcdefghijklmnopq".to_string();
-    let want = [(0, 3, 1, &long), (1, 3, 8, &long), (2, 3, 8, &long), (3, 3, 1, &long), (3, 5, 1, &"x".to_string()), (3, 6, 2, &"x".to_string())];
-    assert_eq!(places, want.map(|(r, x, w, t)| (r, x, w, t.clone())), "the last space of the long chip is on a row of its own");
+    let want = [
+        (0, 3, 1, &long),
+        (1, 3, 8, &long),
+        (2, 3, 8, &long),
+        (3, 3, 1, &long),
+        (3, 5, 1, &"x".to_string()),
+        (3, 6, 2, &"x".to_string()),
+    ];
+    assert_eq!(
+        places,
+        want.map(|(r, x, w, t)| (r, x, w, t.clone())),
+        "the last space of the long chip is on a row of its own"
+    );
 }

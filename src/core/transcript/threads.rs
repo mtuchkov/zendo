@@ -2,8 +2,8 @@
 //! The transcript component (`crate::core::transcript`) changes them; the view of the chat pane
 //! is `ChatView`. The threads do not see the app.
 use super::Thread;
-use std::collections::HashMap;
 use crate::core::shared::Items;
+use std::collections::HashMap;
 use std::ops;
 
 #[derive(Default)]
@@ -30,7 +30,10 @@ impl Threads {
             super::Msg::Fit { key, width } => {
                 self.width = width;
                 // The chat shows one thread: the others keep no rows (MODEL-7, BUDGET-1).
-                self.map.iter_mut().filter(|(k, _)| **k != key).for_each(|(_, t)| t.laid.hide());
+                self.map
+                    .iter_mut()
+                    .filter(|(k, _)| **k != key)
+                    .for_each(|(_, t)| t.laid.hide());
                 if let Some(t) = self.map.get_mut(&key) {
                     t.fit(width);
                 }
@@ -77,7 +80,10 @@ impl Threads {
         let lists = &mut self.lists;
         self.map.entry(key.to_string()).or_insert_with(|| {
             *lists += 1;
-            Thread { items: Items::new(*lists), ..Thread::default() }
+            Thread {
+                items: Items::new(*lists),
+                ..Thread::default()
+            }
         })
     }
 

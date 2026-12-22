@@ -1,0 +1,99 @@
+//! The messages of the docs group: what goes to its children, and the news of the runtime.
+use super::{FieldAt, FieldMsg, Follow, PlainMsg};
+use crate::core::editor::read;
+use crate::core::{conflicts, editor, find, large, library, logs, tabs, tree, work, writes};
+use crate::text::shared as text_shared;
+use std::path::PathBuf;
+
+/// A message of the docs group: the message of one child (COMP-5).
+#[derive(Debug)]
+pub enum Msg {
+    /// A message of the library of documents.
+    Library(library::Msg),
+    Editor(editor::Msg),
+    Reader(read::Msg),
+    Find(find::Msg),
+    /// A message of the file tree.
+    Tree(tree::Msg),
+    Work(work::Msg),
+    Writes(writes::Msg),
+    Logs(logs::Msg),
+    /// A message of the tabs of the agent sessions.
+    Tabs(tabs::Msg),
+    /// The disk refused a move during a quit, with these words: the words after the exit name it
+    /// (FAIL-6, B4B-90).
+    MoveRefused(String),
+    /// A message of the large documents (A6b draft).
+    Large(large::Msg),
+    /// What the runtime tells the group, which the root gives on (COMP-6).
+    News(News),
+    /// The tree asked for the move of `old` to `target` with `asked`, else its answer came
+    /// (B4B-221, B4B-222).
+    TreeMove {
+        old: PathBuf,
+        target: PathBuf,
+        asked: bool,
+    },
+    /// A key or a paste in the one-line field `at` (TEXT-1, TEXT-3).
+    Field {
+        at: FieldAt,
+        msg: FieldMsg,
+    },
+    /// Write `body` to the document `path`: the library has the text at once, and the
+    /// write holds what the file had before (WRITE-13); `new` for the first save of a new note.
+    Write {
+        path: PathBuf,
+        body: text_shared::Shared,
+        new: bool,
+    },
+    /// A message of the backups that wait (WRITE-23).
+    Conflicts(conflicts::Msg),
+    /// The document `rel` is on disk: the history of the editor goes to the store (UNDO-4).
+    KeepLog {
+        rel: String,
+    },
+    /// The model takes the file `old` as `new` now: the library and the visit follow it, and the
+    /// editors that hold it and its writes that wait as `follow` says (FILES-13, NOTE-35).
+    Moved {
+        old: PathBuf,
+        new: PathBuf,
+        follow: Follow,
+    },
+}
+
+/// What the runtime tells the docs group: the root gives it on in `Msg::News` (COMP-6).
+#[derive(Debug)]
+pub enum News {
+    /// What the runtime tells the editor: the room for the text of the next save, the answer of a
+    /// source of annotations (BUDGET-1, DOC-24).
+    Editor(editor::News),
+    /// The answer of a scan, a read or a save of a large document (A6b draft).
+    Large(large::News),
+    /// What the runtime tells the backups: what it found at a file and its backup, or did with
+    /// them, and the answer of the light model about the lost changes (WRITE-23, WRITE-20).
+    Conflicts(conflicts::News),
+    /// What the runtime tells the tabs (TABS-21, TABS-22).
+    Tabs(tabs::News),
+    /// What the runtime tells the writes: a write ended or failed, the requests of a path ended,
+    /// or the file changed outside, which merges into the text that waits (WRITE-12, S76-21).
+    Writes(writes::News),
+    /// What the runtime tells the work: a diff of the delta pane, the text of its changes, or the
+    /// text of its base (WORK-8, WORK-14).
+    Work(work::News),
+    /// What the runtime tells the find panel: the answers of its worker, the titles of files, the
+    /// file of its preview (FIND-36).
+    Find(find::News),
+    /// What the runtime tells the file tree: the answer of a scan, `project-structure.toml`
+    /// (ADR 0009).
+    Tree(tree::News),
+    /// What the runtime tells the library: the documents of a load, the answer of an open, what a
+    /// look found, the hashes and the marks, the folders of a question, the changes of a worktree,
+    /// the label of the sync (ADR 0008).
+    Library(library::News),
+    /// The one news that is a request of a test, not a fact of the runtime: a step of a test with
+    /// no key, which the test driver sends as a key sends it (decision D3 of #188). It carries the
+    /// message of one child, narrowed to the requests that a test sends (`PlainMsg`), in plain
+    /// data, as the root `Msg` is `Send`; the group takes it as that message, and the children
+    /// pass its requests up.
+    Plain(Box<PlainMsg>),
+}

@@ -3,14 +3,14 @@
 //! renders again only the blocks that changed (DOC-7), and the lines of a code file (DOC-8); a
 //! change of read mode puts the rows of the whole document together from the rows of before and
 //! the blocks that changed (`geometry_make.rs`).
-use crate::text::editor::Editor;
-use crate::text::markdown::{Kept, Live, Mark};
-use std::rc::Rc;
 use crate::core::ui;
 use crate::text::code;
+use crate::text::editor::Editor;
+use crate::text::markdown::{Kept, Live, Mark};
 use std::mem;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// The rows of the read view of a document at one width.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -67,12 +67,39 @@ impl Document {
     /// rows that must be current, and the same key makes each block of those rows current (DOC-10,
     /// DOC-25).
     pub(crate) fn update(before: Option<Document>, change: Change) -> Document {
-        let Change { key, path, src, body, width, head, limit, live } = change;
+        let Change {
+            key,
+            path,
+            src,
+            body,
+            width,
+            head,
+            limit,
+            live,
+        } = change;
         // No lines with the stamp of the text of before: a new head or width of that text, which
         // is not compared or copied (BUDGET-1).
-        let same = src.is_empty() && body.is_some_and(|b| before.as_ref().is_some_and(|d| d.path == path && d.body == Some(b.stamp)));
+        let same = src.is_empty()
+            && body.is_some_and(|b| {
+                before
+                    .as_ref()
+                    .is_some_and(|d| d.path == path && d.body == Some(b.stamp))
+            });
         let text = if same { Text::Same } else { Text::Lines(&src) };
-        Self::changed(before, text, Change { key, path, src: Vec::new(), body, width, head, limit, live })
+        Self::changed(
+            before,
+            text,
+            Change {
+                key,
+                path,
+                src: Vec::new(),
+                body,
+                width,
+                head,
+                limit,
+                live,
+            },
+        )
     }
 
     /// Read mode of the text that the editor `editor` of the note pane holds, as `update`: the
@@ -90,17 +117,43 @@ impl Document {
     }
 
     fn changed(before: Option<Document>, text: Text, change: Change) -> Document {
-        let Change { key, path, body, width, head, limit, live, .. } = change;
+        let Change {
+            key,
+            path,
+            body,
+            width,
+            head,
+            limit,
+            live,
+            ..
+        } = change;
         // A new note, with no file yet, is a note (FLOAT-17).
-        let code = !path.as_os_str().is_empty() && (code::is_code(&path) || body.is_some_and(|b| b.plain));
-        let fresh = || (if code { Kept::code(&code::lang_of(&path)) } else { Kept::new(true) }).named(&path);
-        let (made, lives) = before.as_ref().map_or((0, 0), |d| (d.geometries(), d.lives));
-        let same = before.as_ref().filter(|d| d.key == key && d.path == path).map(|d| d.extended);
+        let code =
+            !path.as_os_str().is_empty() && (code::is_code(&path) || body.is_some_and(|b| b.plain));
+        let fresh = || {
+            (if code {
+                Kept::code(&code::lang_of(&path))
+            } else {
+                Kept::new(true)
+            })
+            .named(&path)
+        };
+        let (made, lives) = before
+            .as_ref()
+            .map_or((0, 0), |d| (d.geometries(), d.lives));
+        let same = before
+            .as_ref()
+            .filter(|d| d.key == key && d.path == path)
+            .map(|d| d.extended);
         // A note that grows past the budget, or shrinks under it, renders anew in its kind.
         let mut before = before.filter(|d| d.path == path && d.kept.is_code() == code);
         let since = before.as_ref().and_then(|d| d.version);
         // The rows of read mode of before: of the read view, or kept through write mode.
-        let base = before.as_mut().and_then(|d| Some(mem::take(&mut d.geometry)).filter(|g| g.blocks.is_some()).or_else(|| d.read_rows.take()));
+        let base = before.as_mut().and_then(|d| {
+            Some(mem::take(&mut d.geometry))
+                .filter(|g| g.blocks.is_some())
+                .or_else(|| d.read_rows.take())
+        });
         let mut kept = before.map_or_else(fresh, |d| d.kept);
         // Write mode shows no annotation (DOC-19).
         let (read, editor) = match text {
@@ -109,10 +162,48 @@ impl Document {
             _ => (true, None),
         };
         kept.show_annotations(read);
-        let below_head = |rows: Range<usize>| rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len());
+        let below_head = |rows: Range<usize>| {
+            rows.start.saturating_sub(head.len())..rows.end.saturating_sub(head.len())
+        };
         // Write mode shows the source: no comment of documentation renders (FILES-23, FILES-119).
         kept.show_comments(read, limit.clone().map(below_head));
-        let extended = match (limit.map(below_head), same) {
+        let extended =
+            Document::render(&mut kept, text, (limit.map(below_head), same), width, since);
+        let (version, body) = (
+            editor.map(Editor::version),
+            body.filter(|_| read).map(|b| b.stamp),
+        );
+        let (geometry, read_rows) = make::rows_of(&mut kept, base, &head, (key, extended), read);
+        let made = made + usize::from(read);
+        let mut d = Document {
+            path,
+            kept,
+            key,
+            body,
+            version,
+            head,
+            extended,
+            geometry,
+            read_rows,
+            made,
+            live: None,
+            lives,
+        };
+        d.relive(live);
+        d
+    }
+
+    /// The blocks of `kept` for a change to `text`: the rows `rows` of the same key extend its blocks,
+    /// `same` times extended before; else the rows above them are skimmed, and the text renders up to
+    /// their end. How often the blocks are extended now.
+    fn render(
+        kept: &mut Kept,
+        text: Text,
+        (rows, same): (Option<Range<usize>>, Option<usize>),
+        width: usize,
+        since: Option<u64>,
+    ) -> usize {
+        match (rows, same) {
             (Some(rows), Some(n)) => {
                 kept.extend(rows);
                 n + 1
@@ -124,26 +215,18 @@ impl Document {
                 match text {
                     Text::Same => kept.rekey(width, limit),
                     Text::Lines(src) => kept.update(src, width, limit),
-                    Text::Editor(e) | Text::Held(e) => kept.update_lines(&e.lines, since.and_then(|v| e.touched_since(v)).map(|s| (s.same, s.after)), width, limit),
+                    Text::Editor(e) | Text::Held(e) => kept.update_lines(
+                        &e.lines,
+                        since
+                            .and_then(|v| e.touched_since(v))
+                            .map(|s| (s.same, s.after)),
+                        width,
+                        limit,
+                    ),
                 }
                 0
             }
-        };
-        let (version, body) = (editor.map(Editor::version), body.filter(|_| read).map(|b| b.stamp));
-        // Read mode: the rows of the whole document, from the ones of before that stay (DOC-2);
-        // write mode keeps them for the way back.
-        let (geometry, read_rows) = if read {
-            let rows = make::geometry(base, &kept, &head, rows_key(key, extended), (extended > 0).then(|| rows_key(key, extended - 1)));
-            // The changes of the blocks from here on are the changes of these rows.
-            kept.anchor_rows();
-            (Rc::new(rows), None)
-        } else {
-            (Rc::default(), base)
-        };
-        let made = made + usize::from(read);
-        let mut d = Document { path, kept, key, body, version, head, extended, geometry, read_rows, made, live: None, lives };
-        d.relive(live);
-        d
+        }
     }
 
     /// Write mode: the document with the live block of the cursor line `cursor`, with that line as
@@ -173,7 +256,20 @@ impl Document {
     /// The document `path` with the blocks that its open made: its geometry comes with the first
     /// change, which finds the blocks the same (DOC-9).
     pub(crate) fn of(path: PathBuf, kept: Kept) -> Document {
-        Document { path, kept, key: Geometry::default().key, body: None, version: None, head: Vec::new(), extended: 0, geometry: Rc::default(), read_rows: None, made: 0, live: None, lives: 0 }
+        Document {
+            path,
+            kept,
+            key: Geometry::default().key,
+            body: None,
+            version: None,
+            head: Vec::new(),
+            extended: 0,
+            geometry: Rc::default(),
+            read_rows: None,
+            made: 0,
+            live: None,
+            lives: 0,
+        }
     }
 
     /// The file of the document.
@@ -255,7 +351,11 @@ pub use notes::{Annotated, Comments, Moved};
 /// text change when the blocks that are not current render (DOC-25), and the place of the cursor
 /// in the text goes on to the new rows.
 fn rows_key(key: u64, extended: usize) -> u64 {
-    if extended == 0 { key } else { ui::stamp((key, extended)) }
+    if extended == 0 {
+        key
+    } else {
+        ui::stamp((key, extended))
+    }
 }
 
 /// The source of the text of a change: lines, the text of before, the editor that holds the text

@@ -1,8 +1,8 @@
 //! The rows of a run of tool calls in the chat with no theme: its line, the failed steps, and the
 //! open steps with their input and output (docs/zendo/activity.md: ACT-6, ACT-8;
 //! docs/zendo/interactivity.md: INTER-2; MODEL-7).
-use crate::core::shared::agent::ToolState;
 use crate::core::shared::ToolUse;
+use crate::core::shared::agent::ToolState;
 use crate::text::ink::{Hue, Ink, Row, piece};
 use crate::text::markdown;
 use std::time::Duration;
@@ -32,7 +32,16 @@ fn summary(uses: &[ToolUse]) -> String {
             None => counts.push((v, 1)),
         }
     }
-    counts.iter().map(|(k, n)| if *n == 1 { format!("{k} · ") } else { format!("{k} {n} · ") }).collect()
+    counts
+        .iter()
+        .map(|(k, n)| {
+            if *n == 1 {
+                format!("{k} · ")
+            } else {
+                format!("{k} {n} · ")
+            }
+        })
+        .collect()
 }
 
 /// The time of a run of tools as its line shows it.
@@ -43,8 +52,18 @@ pub(crate) fn shown_time(took: Duration) -> String {
 /// The line of one step: its mark, its title, its exit code, and the error of a failed step.
 fn step_text(u: &ToolUse) -> (&'static str, String) {
     let failed = u.state == ToolState::Failed;
-    let mark = if u.open { "  ▾ " } else if failed { "  ✗ " } else { "  · " };
-    let mut text = if u.title.is_empty() { u.info.place.clone().unwrap_or_default() } else { u.title.clone() };
+    let mark = if u.open {
+        "  ▾ "
+    } else if failed {
+        "  ✗ "
+    } else {
+        "  · "
+    };
+    let mut text = if u.title.is_empty() {
+        u.info.place.clone().unwrap_or_default()
+    } else {
+        u.title.clone()
+    };
     if let Some(code) = u.info.exit {
         text.push_str(&format!(" · exit {code}"));
     }
@@ -60,7 +79,18 @@ fn step_body(u: &ToolUse, dim: Ink, w: usize) -> Vec<Row> {
     const FIRST: usize = 8;
     let shell = u.kind == "execute";
     let out = &u.info.output;
-    let mut lines: Vec<String> = u.info.input.iter().map(|i| if shell { format!("$ {i}") } else { format!("in: {i}") }).collect();
+    let mut lines: Vec<String> = u
+        .info
+        .input
+        .iter()
+        .map(|i| {
+            if shell {
+                format!("$ {i}")
+            } else {
+                format!("in: {i}")
+            }
+        })
+        .collect();
     if shell {
         lines.extend(out.iter().skip(out.len().saturating_sub(3)).cloned());
     } else {
@@ -71,9 +101,19 @@ fn step_body(u: &ToolUse, dim: Ink, w: usize) -> Vec<Row> {
         lines.extend(u.info.error.clone());
     }
     if lines.is_empty() {
-        lines.push(if u.state.ended() { "(no output)" } else { "(no output yet)" }.to_string());
+        lines.push(
+            if u.state.ended() {
+                "(no output)"
+            } else {
+                "(no output yet)"
+            }
+            .to_string(),
+        );
     }
-    lines.into_iter().flat_map(|l| markdown::wrap_rows(vec![piece(l, dim)], w, "    │ ", "    │ ")).collect()
+    lines
+        .into_iter()
+        .flat_map(|l| markdown::wrap_rows(vec![piece(l, dim)], w, "    │ ", "    │ "))
+        .collect()
 }
 
 /// The rows of a run of tool calls with no theme, and the rows of its steps. A failed step shows
@@ -83,7 +123,10 @@ fn step_body(u: &ToolUse, dim: Ink, w: usize) -> Vec<Row> {
 pub(crate) fn tool_rows(uses: &[ToolUse], w: usize) -> (Vec<Row>, Vec<(usize, Option<usize>)>) {
     let dim = Ink::of(Hue::Dim);
     let head = summary(uses);
-    let mut out = vec![Row { clock: Some(head.chars().count()), ..Row::whole(&head, dim) }];
+    let mut out = vec![Row {
+        clock: Some(head.chars().count()),
+        ..Row::whole(&head, dim)
+    }];
     let mut rows = vec![(0, None)];
     for (j, u) in uses.iter().enumerate() {
         if !(u.open || u.state == ToolState::Failed) {

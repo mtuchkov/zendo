@@ -18,11 +18,23 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
         }
         Msg::Next(key) => {
             let t = threads.entry(&key);
-            return (!t.queue.is_empty()).then(|| Out::Dispatch { out: t.queue.remove(0), key }).into_iter().collect();
+            return (!t.queue.is_empty())
+                .then(|| Out::Dispatch {
+                    out: t.queue.remove(0),
+                    key,
+                })
+                .into_iter()
+                .collect();
         }
         Msg::TakeQueue(key) => {
-            let parts: Vec<String> = threads.get_mut(&key).map(|t| t.queue.drain(..).map(|o| o.question).collect()).unwrap_or_default();
-            return (!parts.is_empty()).then_some(Out::Queued { key, parts }).into_iter().collect();
+            let parts: Vec<String> = threads
+                .get_mut(&key)
+                .map(|t| t.queue.drain(..).map(|o| o.question).collect())
+                .unwrap_or_default();
+            return (!parts.is_empty())
+                .then_some(Out::Queued { key, parts })
+                .into_iter()
+                .collect();
         }
         Msg::Open(key) => {
             let t = threads.entry(&key);
@@ -48,7 +60,9 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
                 (t.session, t.opened) = (None, false);
             }
         }
-        Msg::Choose { key, choice } => return ask::choose(threads, &key, choice).into_iter().collect(),
+        Msg::Choose { key, choice } => {
+            return ask::choose(threads, &key, choice).into_iter().collect();
+        }
         Msg::Step { key, item, step } => ask::toggle_step(threads, &key, item, step),
         Msg::OpenStepFile { place, line } => return vec![Out::OpenStepFile { place, line }],
         Msg::Rename { old, new } => threads.rename(&old, new),
@@ -60,13 +74,21 @@ pub(super) fn life(threads: &mut Threads, msg: Msg, now: Instant) -> Vec<Out> {
 /// The first question of a tab leaves its thread: the other items stay, the turn ends, and the
 /// question goes back with the queue.
 pub(super) fn unsend(threads: &mut Threads, key: String, question: String) -> Vec<Out> {
-    let Some(mut t) = threads.remove(&key) else { return Vec::new() };
-    let parts = iter::once(question.clone()).chain(t.queue.drain(..).map(|o| o.question)).collect();
-    let kept: Vec<Item> = t.items.iter().filter(|i| !matches!(i, Item::User(q) if *q == question)).cloned().collect();
+    let Some(mut t) = threads.remove(&key) else {
+        return Vec::new();
+    };
+    let parts = iter::once(question.clone())
+        .chain(t.queue.drain(..).map(|o| o.question))
+        .collect();
+    let kept: Vec<Item> = t
+        .items
+        .iter()
+        .filter(|i| !matches!(i, Item::User(q) if *q == question))
+        .cloned()
+        .collect();
     let mut items = Items::new(threads.entry(&key).items.number());
     kept.into_iter().for_each(|i| items.push(i));
     (t.items, t.busy, t.turn, t.news) = (items, None, None, None);
     *threads.entry(&key) = t;
     vec![Out::Unsent { key, parts }]
 }
-

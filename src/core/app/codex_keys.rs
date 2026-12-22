@@ -1,9 +1,9 @@
 //! The keys and the clicks of the popups of the machine: the trust of the hooks of zendo in Codex
 //! (CODEXCLI-6), the font recipe (CMD-31) and the syntaxes (SYNTAX-2).
 use super::{App, Commands, KeyCode, KeyEvent};
-use crate::core::codex_trust::{Answer, Msg as TrustMsg};
-use crate::core::app::{overlays, syntax_question};
 use crate::core::app::target::Pointed;
+use crate::core::app::{overlays, syntax_question};
+use crate::core::codex_trust::{Answer, Msg as TrustMsg};
 
 /// A key of the popup `top` of the machine.
 pub(crate) fn key(app: &mut App, cmds: &mut Commands, top: overlays::Overlay, k: &KeyEvent) {
@@ -49,13 +49,25 @@ pub(crate) fn click(app: &mut App, cmds: &mut Commands, top: overlays::Overlay, 
     use crate::core::app::target::Target;
     match top {
         Overlay::RecipeQuestion => {
-            if let Some(yes) = p.find(|t| if let Target::RecipeAnswer(yes) = t { Some(*yes) } else { None }) {
+            if let Some(yes) = p.find(|t| {
+                if let Target::RecipeAnswer(yes) = t {
+                    Some(*yes)
+                } else {
+                    None
+                }
+            }) {
                 super::codex_hooks::trust_msg(app, cmds, TrustMsg::RecipeAnswer(yes));
             }
         }
         Overlay::SyntaxQuestion => syntax_question::click(app, cmds, p),
         _ => {
-            if let Some(chosen) = p.find(|t| if let Target::CodexAnswer(a) = t { Some(*a) } else { None }) {
+            if let Some(chosen) = p.find(|t| {
+                if let Target::CodexAnswer(a) = t {
+                    Some(*a)
+                } else {
+                    None
+                }
+            }) {
                 super::codex_hooks::trust_msg(app, cmds, TrustMsg::Answer(chosen));
             }
         }

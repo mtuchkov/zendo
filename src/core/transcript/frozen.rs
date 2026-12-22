@@ -27,14 +27,20 @@ pub struct Frozen {
 impl Frozen {
     /// The rows of `thread` as they are now. The items are shared, not copied.
     pub fn of(thread: &Thread) -> Frozen {
-        Frozen { laid: thread.laid().clone(), items: thread.items.clone() }
+        Frozen {
+            laid: thread.laid().clone(),
+            items: thread.items.clone(),
+        }
     }
 
     /// The items `items` laid at the width `w` by one cycle that counts `budget` bytes: the rows
     /// of a thread for the tests of their readers.
     #[cfg(test)]
     pub(crate) fn laid_by(items: Items, w: usize, budget: usize) -> Frozen {
-        Frozen { laid: Laid::cycled(&items, w, budget), items }
+        Frozen {
+            laid: Laid::cycled(&items, w, budget),
+            items,
+        }
     }
 
     pub fn laid(&self) -> &Laid {

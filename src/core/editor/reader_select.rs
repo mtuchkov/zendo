@@ -30,7 +30,10 @@ impl Reader {
 
     /// The table of the selection in the rows near it, the first of them, and the selection in
     /// them.
-    fn table_near<'a, T: Texts + ?Sized>(&self, text: &'a T) -> Option<(usize, Cow<'a, [String]>, Range)> {
+    fn table_near<'a, T: Texts + ?Sized>(
+        &self,
+        text: &'a T,
+    ) -> Option<(usize, Cow<'a, [String]>, Range)> {
         let (anchor, cursor) = (self.anchor?, self.cursor());
         let (lo, rows) = near(text, anchor.0);
         let t = boxtable::in_table(&rows, rel(lo, anchor), rel(lo, cursor))?;
@@ -40,12 +43,16 @@ impl Reader {
     /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
     /// on to the next cell (PANES-42). `before` is the cursor before the key `act`.
     pub fn soft_stop<T: Texts + ?Sized>(&mut self, text: &T, act: &str, before: Pos, now: Instant) {
-        let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else { return };
+        let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else {
+            return;
+        };
         // The rows that a table at the other end holds, from the first of them, which stays while
         // the other end stays. A cursor that no stop holds keeps the place of the key.
         let (lo, rows) = near(text, anchor.0);
         let target = rel(lo, self.cursor());
-        let (row, col) = self.stop.step(&rows, rel(lo, anchor), rel(lo, before), target, dir, now);
+        let (row, col) = self
+            .stop
+            .step(&rows, rel(lo, anchor), rel(lo, before), target, dir, now);
         if (row, col) != target {
             (self.row, self.col) = (row + lo, col);
         }
@@ -56,11 +63,17 @@ impl Reader {
 
     /// The selected rows; without a selection, the paragraph under the cursor, which a blank row
     /// or a row of an annotation (`note`, DOC-19) ends.
-    pub fn selection_rows<T: Texts + ?Sized, F: Flags + ?Sized>(&self, text: &T, note: &F) -> (usize, usize) {
+    pub fn selection_rows<T: Texts + ?Sized, F: Flags + ?Sized>(
+        &self,
+        text: &T,
+        note: &F,
+    ) -> (usize, usize) {
         if let Some(((a, _), (b, _))) = self.selection() {
             return (a, b);
         }
-        let blank = |i: usize| note.flag(i) == Some(true) || text.text(i).is_none_or(|l| l.trim().is_empty());
+        let blank = |i: usize| {
+            note.flag(i) == Some(true) || text.text(i).is_none_or(|l| l.trim().is_empty())
+        };
         let (mut a, mut b) = (self.row, self.row);
         while a > 0 && !blank(a - 1) {
             a -= 1;
@@ -78,7 +91,11 @@ impl Reader {
             let r = r1 + i;
             let chars: Vec<char> = line.trim_end().chars().collect();
             let from = if r == r1 { c1.min(chars.len()) } else { 0 };
-            let to = if r == r2 { (c2 + 1).min(chars.len()) } else { chars.len() };
+            let to = if r == r2 {
+                (c2 + 1).min(chars.len())
+            } else {
+                chars.len()
+            };
             chars[from..to.max(from)].iter().collect::<String>()
         };
         let lines = text.texts(r1..r2.min(text.count().saturating_sub(1)) + 1);
@@ -87,19 +104,40 @@ impl Reader {
 
     /// Each selected row that is no row of an annotation (`note`), with its selected text: an
     /// annotation is no text (DOC-19).
-    pub fn selected_text<T: Texts + ?Sized, F: Flags + ?Sized>(&self, text: &T, note: &F) -> Option<Vec<(usize, String)>> {
+    pub fn selected_text<T: Texts + ?Sized, F: Flags + ?Sized>(
+        &self,
+        text: &T,
+        note: &F,
+    ) -> Option<Vec<(usize, String)>> {
         let (r1, parts) = self.selected_rows(text)?;
-        Some(parts.into_iter().enumerate().map(|(i, p)| (r1 + i, p)).filter(|(r, _)| note.flag(*r) != Some(true)).collect())
+        Some(
+            parts
+                .into_iter()
+                .enumerate()
+                .map(|(i, p)| (r1 + i, p))
+                .filter(|(r, _)| note.flag(*r) != Some(true))
+                .collect(),
+        )
     }
 
     /// The text of the selection; without a selection, of the paragraph under the cursor; no text
     /// of an annotation (`note`).
-    pub fn selection_text<T: Texts + ?Sized, F: Flags + ?Sized>(&self, text: &T, note: &F) -> String {
+    pub fn selection_text<T: Texts + ?Sized, F: Flags + ?Sized>(
+        &self,
+        text: &T,
+        note: &F,
+    ) -> String {
         if let Some((_, rows, t)) = self.table_near(text) {
             return t.text(&rows).trim().to_string();
         }
         if let Some(parts) = self.selected_text(text, note) {
-            return parts.into_iter().map(|(_, p)| p).collect::<Vec<_>>().join("\n").trim().to_string();
+            return parts
+                .into_iter()
+                .map(|(_, p)| p)
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim()
+                .to_string();
         }
         let last = text.count().saturating_sub(1);
         let (a, b) = self.selection_rows(text, note);

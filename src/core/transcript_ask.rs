@@ -23,7 +23,15 @@ pub enum Choice {
 pub(super) fn choose(threads: &mut Threads, key: &str, choice: Choice) -> Option<Out> {
     let items = &mut threads.get_mut(key)?.items;
     let waits = |it: &Item| matches!(it, Item::Question(a) if !a.done);
-    items.change(items.last_question()?, waits, |it| if let Item::Question(a) = it { choose_in(a, choice) } else { None }).flatten()
+    items
+        .change(items.last_question()?, waits, |it| {
+            if let Item::Question(a) = it {
+                choose_in(a, choice)
+            } else {
+                None
+            }
+        })
+        .flatten()
 }
 
 /// The question `a` takes `choice`.
@@ -36,7 +44,10 @@ fn choose_in(a: &mut Ask, choice: Choice) -> Option<Out> {
         Choice::Answer(own) => return answer(a, own),
         Choice::Cancel => {
             a.done = true;
-            return Some(Out::Reply { request: a.request, picks: None });
+            return Some(Out::Reply {
+                request: a.request,
+                picks: None,
+            });
         }
     }
     None
@@ -45,16 +56,24 @@ fn choose_in(a: &mut Ask, choice: Choice) -> Option<Out> {
 /// `o` or a click on a step of the item `item` of the thread `key`: open or close step `step`; on
 /// the line of a run, all of its steps (INTER-2).
 pub(super) fn toggle_step(threads: &mut Threads, key: &str, item: usize, step: Option<usize>) {
-    threads.entry(key).items.change(item, |it| matches!(it, Item::Tools { .. }), |it| {
-        let Item::Tools { uses, .. } = it else { return };
-        match step {
-            Some(j) => uses.iter_mut().skip(j).take(1).for_each(|u| u.open = !u.open),
-            None => {
-                let open = !uses.iter().any(|u| u.open);
-                uses.iter_mut().for_each(|u| u.open = open);
+    threads.entry(key).items.change(
+        item,
+        |it| matches!(it, Item::Tools { .. }),
+        |it| {
+            let Item::Tools { uses, .. } = it else { return };
+            match step {
+                Some(j) => uses
+                    .iter_mut()
+                    .skip(j)
+                    .take(1)
+                    .for_each(|u| u.open = !u.open),
+                None => {
+                    let open = !uses.iter().any(|u| u.open);
+                    uses.iter_mut().for_each(|u| u.open = open);
+                }
             }
-        }
-    });
+        },
+    );
 }
 
 /// The choice under the cursor goes in or out, in a question with many answers.
@@ -62,7 +81,13 @@ fn toggle(a: &mut Ask) {
     if !a.current().is_some_and(|q| q.many) {
         return;
     }
-    let Some(v) = a.current().and_then(|q| q.choices.get(a.cursor)).map(|(v, _)| v.clone()) else { return };
+    let Some(v) = a
+        .current()
+        .and_then(|q| q.choices.get(a.cursor))
+        .map(|(v, _)| v.clone())
+    else {
+        return;
+    };
     let values = &mut a.picks[a.at].values;
     match values.iter().position(|x| *x == v) {
         Some(i) => drop(values.remove(i)),
@@ -76,12 +101,16 @@ fn answer(a: &mut Ask, own: String) -> Option<Out> {
     if !own.is_empty() {
         pick.own = own;
     } else if pick.values.is_empty() {
-        pick.values.extend(q.choices.get(a.cursor).map(|(v, _)| v.clone()));
+        pick.values
+            .extend(q.choices.get(a.cursor).map(|(v, _)| v.clone()));
     }
     (a.at, a.cursor) = (a.at + 1, 0);
     if a.at < a.questions.len() {
         return None;
     }
     a.done = true;
-    Some(Out::Reply { request: a.request, picks: Some(a.picks.clone()) })
+    Some(Out::Reply {
+        request: a.request,
+        picks: Some(a.picks.clone()),
+    })
 }

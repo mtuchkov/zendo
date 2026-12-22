@@ -2,13 +2,15 @@
 //! a change of a document from outside reaches each editor that holds it.
 use super::{Draft, Writer};
 use crate::core::editor::{Document, DocumentChange, Mode, Pass, Reader};
-use std::path::{Path, PathBuf};
 use ratatui::layout::Rect;
+use std::path::{Path, PathBuf};
 
 impl Writer {
     /// The draft of the active editor: the float while one is open, else the note pane.
     pub(super) fn active(&self) -> &Draft {
-        self.float.as_ref().map_or(&self.draft, |float| &float.draft)
+        self.float
+            .as_ref()
+            .map_or(&self.draft, |float| &float.draft)
     }
 
     pub(in crate::core::editor) fn active_mut(&mut self) -> &mut Draft {
@@ -90,8 +92,15 @@ impl Writer {
     /// The live blocks that the documents of write mode rendered so far: a test counts the work of
     /// a key (DOC-7).
     pub fn live_renders(&self) -> usize {
-        let float = self.float.as_ref().and_then(|float| float.document.as_ref());
-        self.document.iter().chain(float).map(Document::live_renders).sum()
+        let float = self
+            .float
+            .as_ref()
+            .and_then(|float| float.document.as_ref());
+        self.document
+            .iter()
+            .chain(float)
+            .map(Document::live_renders)
+            .sum()
     }
 
     /// The float stands over `rect` of the screen (FLOAT-8).
@@ -103,7 +112,10 @@ impl Writer {
 
     /// One update of the editor of the screen: while it runs, the note pane is the active
     /// editor, also with a float open, which is back as it was after it (FLOAT-8).
-    pub(in crate::core::editor) fn on_screen<R>(&mut self, update: impl FnOnce(&mut Writer) -> R) -> R {
+    pub(in crate::core::editor) fn on_screen<R>(
+        &mut self,
+        update: impl FnOnce(&mut Writer) -> R,
+    ) -> R {
         let float = self.float.take();
         let out = update(self);
         self.float = float;
@@ -115,13 +127,21 @@ impl Writer {
     fn holding<'a>(&'a mut self, path: &'a Path) -> impl Iterator<Item = &'a mut Draft> + 'a {
         let pane = (self.mode == Mode::Write).then_some(&mut self.draft);
         let float = self.float.as_mut().map(|float| &mut float.draft);
-        pane.into_iter().chain(float).filter(move |draft| draft.path.as_deref() == Some(path))
+        pane.into_iter()
+            .chain(float)
+            .filter(move |draft| draft.path.as_deref() == Some(path))
     }
 
     /// The documents that the editors hold: the one of the float, and the one of the note pane.
     pub fn written_docs(&self) -> Vec<PathBuf> {
         let pane = self.draft.path.clone();
-        pane.into_iter().chain(self.float.as_ref().and_then(|float| float.draft.path.clone())).collect()
+        pane.into_iter()
+            .chain(
+                self.float
+                    .as_ref()
+                    .and_then(|float| float.draft.path.clone()),
+            )
+            .collect()
     }
 
     /// The document `path` changed outside the editors: each one that writes it takes the change
@@ -152,13 +172,17 @@ impl Writer {
     pub fn unsaved_of(&self, path: &Path) -> Option<(String, String)> {
         let pane = (self.mode == Mode::Write).then_some(&self.draft);
         let float = self.float.as_ref().map(|float| &float.draft);
-        let draft = pane.into_iter().chain(float).find(|draft| draft.path.as_deref() == Some(path))?;
+        let draft = pane
+            .into_iter()
+            .chain(float)
+            .find(|draft| draft.path.as_deref() == Some(path))?;
         Some((draft.editor.logged().to_string(), draft.editor.text()))
     }
 
     /// The write of `path` failed: each editor that writes it keeps its text as not saved
     /// (WRITE-3).
     pub(in crate::core::editor) fn not_written(&mut self, path: &Path) {
-        self.holding(path).for_each(|draft| draft.editor.dirty = true);
+        self.holding(path)
+            .for_each(|draft| draft.editor.dirty = true);
     }
 }

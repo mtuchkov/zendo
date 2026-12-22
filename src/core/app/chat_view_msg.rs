@@ -10,16 +10,27 @@ use std::time::Instant;
 pub enum Msg {
     /// Before the counts of a fit: the transcript keeps the places of its cursor, or, when it got
     /// the keys since the last fit (`hold`), freezes its rows as they are (PANES-46, PANES-51).
-    BeforeFit { hold: bool },
+    BeforeFit {
+        hold: bool,
+    },
     /// The fit: the laid rows of the thread `key` at `width`, with the rows after its items and
     /// the clocks at `now`, in a view of `height` rows. While `hold`, the rows stay as they were
     /// (PANES-51), and the view follows the cursor.
-    Fit { key: String, width: usize, height: usize, hold: bool, now: At },
+    Fit {
+        key: String,
+        width: usize,
+        height: usize,
+        hold: bool,
+        now: At,
+    },
     /// The rows after the items of the thread of the chat pane, with no theme and with places for
     /// what changes with the time and the keymap: the state of the turn, the queue, the agent
     /// (MODEL-7, VIEW-8); and the names of their keys in the keymap, which the steps of `update`
     /// read, as the draw reads the keymap (KEYMAP-11).
-    After { rows: Vec<Row>, names: Vec<(&'static str, String)> },
+    After {
+        rows: Vec<Row>,
+        names: Vec<(&'static str, String)>,
+    },
     /// The same for the end of the thread in the session view that waits (HANDOFF-1).
     Tail(Vec<Row>),
     /// An event of the agent comes: the cursor keeps the places of its rows, which the event can
@@ -38,7 +49,10 @@ pub enum Msg {
     Unpin,
     /// A timer message at `now`: the scroll to the end moves, in a view of `height` rows
     /// (PANES-60, PANES-65).
-    Follow { height: usize, now: Instant },
+    Follow {
+        height: usize,
+        now: Instant,
+    },
     /// The view shows the end of the thread at once, with the rows that come before the next fit
     /// (PANES-66).
     ToEnd,
@@ -49,14 +63,29 @@ pub enum Msg {
     /// once when it shows again (PANES-66).
     Away,
     /// Scroll by `n` rows: up is away from the end.
-    Scroll { up: bool, n: usize },
+    Scroll {
+        up: bool,
+        n: usize,
+    },
     /// The wheel while the transcript has the keys: the view and the cursor move by `n` rows, as
     /// in read mode, so the view that follows the cursor goes on to the first row (PANES-14, PANES-59).
-    Wheel { up: bool, n: usize },
+    Wheel {
+        up: bool,
+        n: usize,
+    },
     /// A click on row `y` and column `x` of a view of `h` rows (PANES-46).
-    Click { y: usize, h: usize, x: usize },
+    Click {
+        y: usize,
+        h: usize,
+        x: usize,
+    },
     /// A drag to row `y` and column `x` of a view of `h` rows; `free`: a free selection (PANES-50).
-    Drag { y: usize, h: usize, x: usize, free: bool },
+    Drag {
+        y: usize,
+        h: usize,
+        x: usize,
+        free: bool,
+    },
     /// The edge scroll of a drag moves the selection by `by` rows (PANES-52).
     EdgeScroll(isize),
     /// The parent laid the rows of the last `Settle`: the fit, the step or the read goes on.
@@ -66,9 +95,16 @@ pub enum Msg {
     /// The selection of the transcript goes.
     Unselect,
     /// The cursor of the transcript goes to row `row`, char `col`.
-    Place { row: usize, col: usize },
+    Place {
+        row: usize,
+        col: usize,
+    },
     /// The action `act` of the transcript, with `page` rows a page, at `now`.
-    Key { act: &'static str, page: isize, now: Instant },
+    Key {
+        act: &'static str,
+        page: isize,
+        now: Instant,
+    },
     /// The next draw freezes the rows again (PANES-54, PANES-56).
     Refreeze(Refreeze),
 }
@@ -94,12 +130,29 @@ impl ChatView {
             self.asked = None;
         }
         // A scroll of the user, or the keys, stop the scroll to the end (PANES-61).
-        if matches!(msg, Msg::ToEnd | Msg::Scroll { .. } | Msg::Wheel { .. } | Msg::Click { .. } | Msg::Drag { .. } | Msg::EdgeScroll(_) | Msg::Focus(true) | Msg::Key { .. } | Msg::Hide) {
+        if matches!(
+            msg,
+            Msg::ToEnd
+                | Msg::Scroll { .. }
+                | Msg::Wheel { .. }
+                | Msg::Click { .. }
+                | Msg::Drag { .. }
+                | Msg::EdgeScroll(_)
+                | Msg::Focus(true)
+                | Msg::Key { .. }
+                | Msg::Hide
+        ) {
             self.follow = None;
         }
         match msg {
             Msg::BeforeFit { hold } => self.before_fit(hold, threads),
-            Msg::Fit { key, width, height, hold, now } => {
+            Msg::Fit {
+                key,
+                width,
+                height,
+                hold,
+                now,
+            } => {
                 self.live.at = Some(now);
                 self.view_rows(&key, width, hold, threads);
                 return self.fit_rows(height, hold, threads);
@@ -149,8 +202,13 @@ impl ChatView {
             }
             Msg::EdgeScroll(by) => self.transcript.move_rows(by, &rows),
             Msg::Wheel { up, n } => {
-                self.transcript.move_rows(if up { -(n as isize) } else { n as isize }, &rows);
-                self.scroll = if up { self.scroll + n } else { self.scroll.saturating_sub(n) };
+                self.transcript
+                    .move_rows(if up { -(n as isize) } else { n as isize }, &rows);
+                self.scroll = if up {
+                    self.scroll + n
+                } else {
+                    self.scroll.saturating_sub(n)
+                };
             }
             Msg::Focus(on) => {
                 self.kept = None;
@@ -158,7 +216,12 @@ impl ChatView {
             }
             Msg::Unselect => self.transcript.unselect(),
             Msg::Place { row, col } => self.transcript.place(row, col),
-            Msg::Key { act, page, now } => return (!self.transcript.key(act, page, now, &rows)).then_some(Out::Unused).into_iter().collect(),
+            Msg::Key { act, page, now } => {
+                return (!self.transcript.key(act, page, now, &rows))
+                    .then_some(Out::Unused)
+                    .into_iter()
+                    .collect();
+            }
             Msg::Refreeze(why) => self.freeze.refreeze(why),
             _ => {}
         }

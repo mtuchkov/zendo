@@ -3,11 +3,11 @@
 //! the app: it reads the laid rows of the thread in the model of the threads (MODEL-7), and asks
 //! them to lay the items of its window.
 use super::{RowPlace, Shown, Threads};
+use crate::core::app;
 use crate::text::ink::Row;
+use crate::text::select;
 use frozen::{Freeze, Kept, Live};
 pub use transcript::Transcript;
-use crate::core::app;
-use crate::text::select;
 
 #[derive(Default)]
 pub struct ChatView {
@@ -52,7 +52,9 @@ fn rows_of<'a>(freeze: &'a Freeze, live: &'a Live, threads: &'a Threads) -> Show
         return kept.shown().laying();
     }
     match freeze.key().and_then(|key| threads.get(key)) {
-        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at).named(&live.names).laying(),
+        Some(th) => Shown::new(th.laid(), &th.items, &live.after, live.at)
+            .named(&live.names)
+            .laying(),
         None => Shown::lines(&live.after, live.at).named(&live.names),
     }
 }
@@ -90,7 +92,11 @@ impl ChatView {
 
     /// Scroll by `n` rows: up is away from the end.
     fn scroll_by(&mut self, up: bool, n: usize) {
-        self.scroll = if up { self.scroll + n } else { self.scroll.saturating_sub(n) };
+        self.scroll = if up {
+            self.scroll + n
+        } else {
+            self.scroll.saturating_sub(n)
+        };
     }
 
     /// The draw of the chat pane: the first row of `total` rows in a view of `h` rows. While the
@@ -105,7 +111,11 @@ impl ChatView {
         let max = total.saturating_sub(h);
         let bottom = max - self.scroll.min(max);
         let row = self.transcript.cursor().0;
-        let start = if on { bottom.min(row).max((row + 1).saturating_sub(h)).min(max) } else { bottom };
+        let start = if on {
+            bottom.min(row).max((row + 1).saturating_sub(h)).min(max)
+        } else {
+            bottom
+        };
         self.scroll = max - start;
         start
     }
@@ -133,7 +143,17 @@ impl ChatView {
         if self.scroll == 0 {
             self.follow = None;
         }
-        self.fit_rounds(settle::Then::Fit { h, on, round: 0, start, top, pinned: self.scroll == 0 }, threads)
+        self.fit_rounds(
+            settle::Then::Fit {
+                h,
+                on,
+                round: 0,
+                start,
+                top,
+                pinned: self.scroll == 0,
+            },
+            threads,
+        )
     }
 
     /// The row and the char of the transcript at row `y` and column `x` of a view of `h` rows.
@@ -163,7 +183,10 @@ impl ChatView {
         let (old, again) = self.freeze.take(key, width);
         // The rows freeze again from the thread: the cursor and the selection keep their places,
         // which the sums of the old frozen rows and of the new ones both have.
-        let places = old.as_ref().filter(|_| !moved && again.is_some()).map(|old| self.transcript.places(&old.shown()));
+        let places = old
+            .as_ref()
+            .filter(|_| !moved && again.is_some())
+            .map(|old| self.transcript.places(&old.shown()));
         self.freeze.rows = match old.filter(|_| hold && !moved && again.is_none()) {
             Some(old) => Some(old),
             // Frozen rows have sums of their own: the rows that the thread gets do not move them.
@@ -202,7 +225,10 @@ impl ChatView {
     /// PANES-51).
     fn before_fit(&mut self, hold: bool, threads: &Threads) {
         if hold && !self.freeze.holds() && self.freeze.key().is_some() {
-            self.freeze.rows = Some(Kept::of(self.freeze.key().and_then(|key| threads.get(key)), &self.live));
+            self.freeze.rows = Some(Kept::of(
+                self.freeze.key().and_then(|key| threads.get(key)),
+                &self.live,
+            ));
         }
         if !self.freeze.holds() {
             self.keep_places(threads);
@@ -213,7 +239,13 @@ impl ChatView {
     /// frozen rows while `hold`, with the number of the rows of the thread below them; else the
     /// laid rows of the thread, with the rows after its items, and the clocks and the places at
     /// `now` (VIEW-1, VIEW-8).
-    pub fn drawn<'a>(&'a self, (key, width): (&str, usize), hold: bool, threads: &'a Threads, now: app::At) -> (Shown<'a>, usize) {
+    pub fn drawn<'a>(
+        &'a self,
+        (key, width): (&str, usize),
+        hold: bool,
+        threads: &'a Threads,
+        now: app::At,
+    ) -> (Shown<'a>, usize) {
         let rows = match threads.get(key) {
             Some(th) => Shown::new(th.laid(), &th.items, &self.live.after, Some(now)),
             None => Shown::lines(&self.live.after, Some(now)),
@@ -225,7 +257,10 @@ impl ChatView {
     /// of the thread, then the rows after them, with the clocks and the places at `now`
     /// (HANDOFF-1, VIEW-8).
     pub fn tail<'a>(&'a self, key: &str, threads: &'a Threads, now: app::At) -> Shown<'a> {
-        match threads.get(key).filter(|th| !th.items.is_empty() || th.busy.is_some()) {
+        match threads
+            .get(key)
+            .filter(|th| !th.items.is_empty() || th.busy.is_some())
+        {
             Some(th) => Shown::new(th.laid(), &th.items, &self.tail, Some(now)),
             None => Shown::lines(&self.tail, Some(now)),
         }
@@ -236,10 +271,10 @@ impl ChatView {
 pub(crate) mod follow;
 #[path = "frozen.rs"]
 pub(crate) mod frozen;
-#[path = "chat_settle.rs"]
-mod settle;
 #[path = "chat_view_msg.rs"]
 pub(crate) mod msg;
+#[path = "chat_settle.rs"]
+mod settle;
 pub use msg::{Msg, Out};
 #[path = "transcript.rs"]
 pub(crate) mod transcript;

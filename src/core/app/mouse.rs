@@ -1,19 +1,25 @@
 //! The mouse: clicks, drags, the wheel, and pane widths.
-use super::{App, Commands, Focus, Mode, MouseButton, MouseEventKind, Overlay, Pass, Pointed, PointerMsg, Rect, Region, SESSIONS, Selection, TabMsg, Target, overlays};
-use crate::core::{agent, docs, editor, jobs, key_seq, look, recaps, terms_io, ui};
-use crate::core::app::{ChipMove, chip_keys, cmd, count, delta, events, files_apply, find, fit, float, input, jumps, modes, note_tabs, pointer, read as app_read, rekey, selection, side_info, sound, steps, tasks, terminal_mouse, transcript_mouse, tree, undo, work};
-use crate::core::app::chip_keys::tools;
-use crate::core::app::cli::codex_keys;
-use crate::core::chat_input::window;
+use super::{
+    App, Commands, Focus, Mode, MouseButton, MouseEventKind, Pass, Pointed, PointerMsg, Rect,
+    Region, SESSIONS, Selection, TabMsg, Target,
+};
+use crate::core::app::{
+    cmd, delta, events, files_apply, fit, jumps, pointer, read as app_read, selection, steps,
+    tasks, terminal_mouse, transcript_mouse, work,
+};
 use crate::core::editor::read as editor_read;
-use crate::keys::Pane;
+use crate::core::{agent, docs, editor, jobs, key_seq, recaps, terms_io, ui};
 use crate::text::select;
 
 /// A press, a release or the wheel is input of the user: the recaps wait, a run of `tab` ends, and
 /// the sequence of keys that waits drops (NAV-19).
 fn input_of_mouse(app: &mut App, cmds: &mut Commands) {
     app.key_seq.update(key_seq::Msg::Drop, &app.keys);
-    events::agent_msg(app, cmds, agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)));
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::Jobs(jobs::Msg::Recaps(recaps::Msg::Input)),
+    );
     app.tab_run.update(TabMsg::End);
 }
 
@@ -48,7 +54,8 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         return terminal_mouse::mouse_cli(app, cmds, n, &p);
     }
     match p.kind {
-        MouseEventKind::Down(MouseButton::Left) if jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
+        MouseEventKind::Down(MouseButton::Left)
+            if jumps::click_back(app, cmds, &p) || start_drag(app, cmds, &p) => {}
         MouseEventKind::Down(MouseButton::Left) => {
             click(app, cmds, &p);
             pointer::pointer_msg(app, cmds, PointerMsg::Hold(p.mods));
@@ -56,55 +63,21 @@ pub(super) fn mouse_in(app: &mut App, cmds: &mut Commands, p: Pointed) {
         // A drag moves a pane edge in the grab, else the selection (PANES-10).
         MouseEventKind::Drag(MouseButton::Left) => selection::drag_selection(app, cmds, &p),
         MouseEventKind::Up(MouseButton::Left) => selection::end_selection(app, cmds, p.mods),
-        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp),
+        MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+            wheel(app, cmds, &p, p.kind == MouseEventKind::ScrollUp)
+        }
         _ => {}
-    }
-}
-
-/// The top overlay takes the mouse: only its buttons count, also where they lie outside the
-/// float (OVERLAY-2; TIPS-3, REKEY-12, REKEY-25, REKEY-29, LOFI-12, UNDO-12, FILES-91,
-/// CODEXCLI-6, CMD-31). A click on its background, off its layer, is a click off it (MOUSE-5,
-/// PANES-47). True when the overlay took the event.
-fn overlay_mouse(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let down = p.kind == MouseEventKind::Down(MouseButton::Left);
-    let Some(top) = app.overlays.top() else { return false };
-    let off = down && p.on(&Target::Backdrop(top)) && !p.on(&Target::Layer(top));
-    match top {
-        Overlay::Help if off => app.overlays.update(overlays::Msg::Close(Overlay::Help)),
-        Overlay::Find if off => find::close_find(app, cmds),
-        // A click off the float closes it, as `esc` does (PANES-47).
-        Overlay::Float if off => float::close_float(app, cmds),
-        // The chip window takes the mouse: the wheel scrolls it, clicks do nothing (CLAUDE-50).
-        Overlay::ChipView => wheel_rows(p).into_iter().for_each(|by| chip_keys::scroll_chip_view(app, cmds, ChipMove::Rows(by))),
-        // The wheel moves the list of the changes of the question of a backup (S77-3).
-        Overlay::Conflict if !down => wheel_rows(p).into_iter().for_each(|by| super::conflict::scroll_conflict(app, cmds, by)),
-        // The wheel over the list of the find panel moves its selection.
-        Overlay::Find if !down && p.on(&Target::FindList) && wheel_rows(p).is_some() => find::wheel_find(app, cmds, wheel_rows(p) == Some(-1)),
-        Overlay::Help | Overlay::Find | Overlay::Float | Overlay::WorktreeConfirm | Overlay::FilePrompt => return false,
-        _ if !down => {}
-        question => click_question(app, cmds, question, p),
-    }
-    true
-}
-
-/// A click while a question is the top overlay: only its buttons count.
-fn click_question(app: &mut App, cmds: &mut Commands, question: Overlay, p: &Pointed) {
-    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-    match question {
-        Overlay::Tips => super::tips::click_tips(app, cmds, p),
-        Overlay::KeyFloat => rekey::click_key_float(app, cmds, p),
-        Overlay::MusicQuestion => sound::click_music(app, cmds, p),
-        Overlay::WatchLimit => super::watch_limit::click_watch_limit(app, cmds, p),
-        Overlay::BasePick => super::base_pick::click_window(app, cmds, p),
-        Overlay::Conflict => super::conflict::click_conflict(app, cmds, p),
-        Overlay::CodexTrust | Overlay::RecipeQuestion | Overlay::SyntaxQuestion => codex_keys::click(app, cmds, question, p),
-        _ => undo::click_external_question(app, cmds, p),
     }
 }
 
 /// The rows that a turn of the wheel moves a window: one, up or down; none for another event.
 fn wheel_rows(p: &Pointed) -> Option<isize> {
-    [(MouseEventKind::ScrollUp, -1), (MouseEventKind::ScrollDown, 1)].into_iter().find_map(|(kind, by)| (p.kind == kind).then_some(by))
+    [
+        (MouseEventKind::ScrollUp, -1),
+        (MouseEventKind::ScrollDown, 1),
+    ]
+    .into_iter()
+    .find_map(|(kind, by)| (p.kind == kind).then_some(by))
 }
 
 pub fn pane_key(f: Focus) -> Option<&'static str> {
@@ -119,7 +92,9 @@ pub fn pane_key(f: Focus) -> Option<&'static str> {
 /// Change a pane width by `by` columns, from its width on the screen.
 pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
     let Some(key) = pane_key(pane) else { return };
-    let now = ui::layout(app, Pass::Front).pane(pane).map_or(40, |area| area.width);
+    let now = ui::layout(app, Pass::Front)
+        .pane(pane)
+        .map_or(40, |area| area.width);
     let w = (now as i32 + by).clamp(20, max_width(app, pane) as i32) as u16;
     app.state.widths.insert(key.into(), w);
     cmd::save_state(app, cmds);
@@ -129,19 +104,42 @@ pub fn resize(app: &mut App, cmds: &mut Commands, pane: Focus, by: i32) {
 fn max_width(app: &App, pane: Focus) -> u16 {
     let lay = ui::layout(app, Pass::Front);
     let total: u16 = lay.panes().iter().map(|(_, r)| r.width).sum();
-    let others: u16 = lay.panes().iter().filter(|(p, _)| *p != pane && *p != Focus::Note).map(|(_, r)| r.width).sum();
-    let note = if lay.pane(Focus::Note).is_some() { 50 } else { 0 };
+    let others: u16 = lay
+        .panes()
+        .iter()
+        .filter(|(p, _)| *p != pane && *p != Focus::Note)
+        .map(|(_, r)| r.width)
+        .sum();
+    let note = if lay.pane(Focus::Note).is_some() {
+        50
+    } else {
+        0
+    };
     total.saturating_sub(others + note).max(20)
 }
 
 /// A press on the edge between two panes, or one column beside it, starts a drag; returns true
 /// when it did (PANES-10). The drag changes the width that the pane has now.
 fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    let Some(right) = p.find(|t| if let Target::Edge(pane) = t { Some(*pane) } else { None }) else { return false };
+    let Some(right) = p.find(|t| {
+        if let Target::Edge(pane) = t {
+            Some(*pane)
+        } else {
+            None
+        }
+    }) else {
+        return false;
+    };
     let lay = ui::layout(app, Pass::Front);
-    let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else { return false };
+    let Some(&[(left, lr), (_, rr)]) = lay.panes().windows(2).find(|w| w[1].0 == right) else {
+        return false;
+    };
     // The note fills the rest: resize the other pane of the edge.
-    let grab = if right == Focus::Note { (left, lr.width, true) } else { (right, rr.width, false) };
+    let grab = if right == Focus::Note {
+        (left, lr.width, true)
+    } else {
+        (right, rr.width, false)
+    };
     pointer::pointer_msg(app, cmds, PointerMsg::Grab(grab));
     true
 }
@@ -150,68 +148,32 @@ fn start_drag(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
 pub(crate) fn drag_to(app: &mut App, pane: Focus, w: i32) {
     let Some(key) = pane_key(pane) else { return };
     let max = max_width(app, pane);
-    app.state.widths.insert(key.into(), (w.max(0) as u16).clamp(20, max));
+    app.state
+        .widths
+        .insert(key.into(), (w.max(0) as u16).clamp(20, max));
 }
 
-/// A click in the tree: a view letter (FILES-73), `[+]` or `[-]`, a row. True when it hit one.
-fn click_tree(app: &mut App, cmds: &mut Commands, p: &Pointed) -> bool {
-    if let Some(v) = p.find(|t| if let Target::TreeView(v) = t { Some(*v) } else { None }) {
-        app.focus = Focus::Tree;
-        count::did_by_mouse(app, cmds, Pane::Tree, "view");
-        tree::show_tree_view(app, cmds, v);
-    } else if let Some(open) = p.find(|t| if let Target::TreeFold(open) = t { Some(*open) } else { None }) {
-        tree::fold_all(app, cmds, open);
-    } else if let Some(to) = p.find(|t| if let Target::TreeMove(to) = t { Some(to.clone()) } else { None }) {
-        // FILES-86: `[→]` selects and opens the new place of a move; `[←]` selects the old one.
-        tree::go_to(app, cmds, to);
-    } else if let Some(i) = p.find(|t| if let Target::TreeRow(i) = t { Some(*i) } else { None }) {
-        super::tree::select_row(app, cmds, i);
-        count::did_by_mouse(app, cmds, Pane::Tree, "preview");
-        tree::tree_activate(app, cmds, false);
-    } else {
-        return false;
-    }
-    true
-}
-
-/// A click: a row of the tree opens, a click in a text starts a selection and moves the focus.
-fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-    tools::click(app, cmds, p.on(&Target::DocLine));
-    // The open theme picker has the click first: its font list and its font button (FONT-36).
-    let held = match modes::look_msg(app, cmds, picker_hit(p)) {
-        modes::Route::Took => return,
-        route => route == modes::Route::Held,
+/// A press in a region of the screen: a selection starts, and a task, a row of the transcript, a
+/// step or the reader takes the click.
+fn press(app: &mut App, cmds: &mut Commands, p: &Pointed) {
+    let Some((region, at)) = p.region() else {
+        return;
     };
-    if super::base_pick::click(app, cmds, p) || rekey::click_key(app, cmds, p) || note_tabs::click_tab(app, cmds, p) {
-        return;
-    }
-    if !held {
-        focus_pane_at(app, cmds, p);
-    }
-    if click_button(app, cmds, p) || click_panel_button(app, cmds, p) {
-        return;
-    }
-    if let Some(label) = p.find(|t| if let Target::Chip(label) = t { Some(label.clone()) } else { None }) {
-        app.focus = Focus::Claude;
-        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickChip { label });
-    }
-    if let Some(content) = p.find(|t| if let Target::MessageChip(content) = t { Some(content.clone()) } else { None }) {
-        return chip_keys::chip_msg(app, cmds, side_info::input_slot(app), window::Msg::ClickMessage { content });
-    }
-    if p.on(&Target::DocLine) {
-        return tools::doc_msg(app, cmds, true);
-    }
-    if click_tree(app, cmds, p) {
-        return;
-    }
-    let Some((region, at)) = p.region() else { return };
     // The border of the hover covers the code: a press there is on the hover (NAV-14).
     if p.on(&Target::Hover) && region != Region::Hover {
         return;
     }
     // The selection is in the cells of its region, whose first cell is (0, 0) (MOUSE-2).
-    pointer::pointer_msg(app, cmds, PointerMsg::Press(Some(Selection::start(region, Rect::new(0, 0, at.width, at.height), at.x, at.y))));
+    pointer::pointer_msg(
+        app,
+        cmds,
+        PointerMsg::Press(Some(Selection::start(
+            region,
+            Rect::new(0, 0, at.width, at.height),
+            at.x,
+            at.y,
+        ))),
+    );
     let (dx, dy) = (usize::from(at.x), usize::from(at.y));
     if region == Region::Note && tasks::click_task(app, cmds, dy, dx) {
         pointer::pointer_msg(app, cmds, PointerMsg::Clear);
@@ -229,20 +191,6 @@ fn click(app: &mut App, cmds: &mut Commands, p: &Pointed) {
     }
 }
 
-/// The click for the theme picker: on a font of its font list, or on its font button (FONT-36).
-fn picker_hit(p: &Pointed) -> look::Msg {
-    let font = p.find(|t| if let Target::FontItem(i) = t { Some(*i) } else { None });
-    look::Msg::click(font, p.on(&Target::FontButton))
-}
-
-/// A click in a pane moves the focus there, as `tab` does; in the chat pane the keys go to the
-/// input, and to the transcript only for a click in it (PANES-46).
-fn focus_pane_at(app: &mut App, cmds: &mut Commands, p: &Pointed) {
-    if let Some(pane) = p.find(|t| if let Target::Pane(pane) = t { Some(*pane) } else { None }) {
-        input::focus_on(app, cmds, pane);
-    }
-}
-
 /// A click in the note in read mode: the cursor goes to the char under the pointer.
 fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     work::interact(app, cmds, 1);
@@ -250,8 +198,19 @@ fn place_reader(app: &mut App, cmds: &mut Commands, dy: usize, dx: usize) {
     if app_read::click_annotation(app, cmds, at) {
         return;
     }
-    let row = fit::shown(app, Pass::Front).text.get(at).cloned().unwrap_or_default();
-    files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Place { row: at, col: select::col_at(&row, dx) }));
+    let row = fit::shown(app, Pass::Front)
+        .text
+        .get(at)
+        .cloned()
+        .unwrap_or_default();
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Reader(editor_read::Msg::Place {
+            row: at,
+            col: select::col_at(&row, dx),
+        }),
+    );
     files_apply::docs_msg(app, cmds, docs::Msg::Reader(editor_read::Msg::Unselect));
 }
 
@@ -265,7 +224,9 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         return;
     }
     pointer::pointer_msg(app, cmds, PointerMsg::Clear);
-    if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(())).is_some() {
+    if p.find(|t| matches!(t, Target::TreeRow(_)).then_some(()))
+        .is_some()
+    {
         super::tree::scroll(app, cmds, up, n);
         return;
     }
@@ -273,7 +234,11 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         // The wheel over a terminal in the chat pane scrolls through the lines that left it.
         Some(Region::Panel) if app.agent.pane_slot().is_some() => {
             let n = app.agent.pane_slot().unwrap_or_default();
-            events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::Scroll { n, up }));
+            events::agent_msg(
+                app,
+                cmds,
+                agent::Msg::Terms(terms_io::Msg::Scroll { n, up }),
+            );
         }
         Some(Region::Panel) => transcript_mouse::wheel_rows(app, cmds, up, n),
         Some(Region::Delta) => {
@@ -281,7 +246,14 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
         }
         Some(Region::Note) if app.docs.writer().mode() == Mode::Write => {
             let width = fit::text_width(app);
-            files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Vertical { delta: if up { -(n as isize) } else { n as isize }, width }));
+            files_apply::docs_msg(
+                app,
+                cmds,
+                docs::Msg::Editor(editor::Msg::Vertical {
+                    delta: if up { -(n as isize) } else { n as isize },
+                    width,
+                }),
+            );
         }
         Some(Region::Note) => app_read::wheel(app, cmds, up, n),
         Some(Region::Hover) | None => {}
@@ -290,4 +262,7 @@ fn wheel(app: &mut App, cmds: &mut Commands, p: &Pointed, up: bool) {
 
 #[path = "mouse_buttons.rs"]
 mod buttons;
-use buttons::{click_button, click_panel_button};
+
+#[path = "mouse_clicks.rs"]
+mod clicks;
+use clicks::{click, overlay_mouse};

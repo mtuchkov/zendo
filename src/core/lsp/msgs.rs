@@ -9,7 +9,10 @@ use crate::core::shared::lsp::client;
 pub enum LspCmd {
     /// Look at the disk for what the choice of the languages `langs` in `checkout` needs (LSP-2,
     /// LSP-3, LSP-8); the answer is `News::Found`.
-    Look { checkout: PathBuf, langs: Vec<Language> },
+    Look {
+        checkout: PathBuf,
+        langs: Vec<Language>,
+    },
     /// A command for the server of a start, while it runs.
     Send(Run, client::Cmd),
     /// Measure the free memory of the machine (LSP-15); the answer is `News::Memory`.
@@ -42,9 +45,17 @@ impl Looked {
     /// The languages whose choice is on for the main checkout and that the checkout has, in the
     /// order of the look (LSP-3, LSP-8).
     pub fn on(&self) -> Vec<String> {
-        let Some(main) = &self.main else { return Vec::new() };
-        let on = |(name, listed): &&(String, lsp::Listed)| listed.choice(main) == lsp::Choice::On && self.has.contains(name);
-        self.listed.iter().filter(on).map(|(name, _)| name.clone()).collect()
+        let Some(main) = &self.main else {
+            return Vec::new();
+        };
+        let on = |(name, listed): &&(String, lsp::Listed)| {
+            listed.choice(main) == lsp::Choice::On && self.has.contains(name)
+        };
+        self.listed
+            .iter()
+            .filter(on)
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 }
 
@@ -87,7 +98,11 @@ pub enum Msg {
     },
     /// A request of the server of `path` at no place: the calls of an item (NAV-33) or the symbols
     /// of the project (NAV-29), at `at`.
-    Other { path: PathBuf, other: Other, at: Instant },
+    Other {
+        path: PathBuf,
+        other: Other,
+        at: Instant,
+    },
     /// The request of the kind that waits is not wanted any more (NAV-7).
     Cancel(Want),
 }
@@ -96,7 +111,10 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Other {
     /// The calls of the function of `item`: those out of it where `outgoing` (NAV-33).
-    Calls { item: client::CallItem, outgoing: bool },
+    Calls {
+        item: client::CallItem,
+        outgoing: bool,
+    },
     /// The symbols of the project whose name matches `query`, with the dependencies where `deps`
     /// (NAV-29, NAV-37).
     Symbols { query: String, deps: bool },
@@ -112,7 +130,9 @@ pub enum Out {
     Say(String),
     /// A request went to its server; `indexing` names the server while it is in its first
     /// indexing, which holds the answer back (NAV-24).
-    Asked { indexing: Option<String> },
+    Asked {
+        indexing: Option<String>,
+    },
     /// The answer of the latest request of the kind (TICKET-1, TICKET-2).
     Answered(Want, Answer),
 }

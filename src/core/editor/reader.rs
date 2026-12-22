@@ -1,13 +1,12 @@
 //! The reader of the note: the read cursor, the selection, and the scroll (ADR 0008). The reader does
 //! not see the app: its methods take the rows of the document that the model keeps (DOC-2).
+pub use super::reader_place::TextPlace;
 use super::{Flags, Texts};
 use crate::core::shared::JUMP_LEAD;
 use crate::text::softstop::SoftStop;
-pub use super::reader_place::TextPlace;
 
 /// A position in the rendered rows: (row, col in chars).
 pub type Pos = (usize, usize);
-
 
 #[derive(Default)]
 pub struct Reader {
@@ -58,7 +57,6 @@ impl Reader {
         self.cursor_y
     }
 
-
     /// The cursor on a char; up and down keep its column.
     pub fn place(&mut self, row: usize, col: usize) {
         (self.row, self.col, self.want) = (row, col, col);
@@ -96,7 +94,11 @@ impl Reader {
     }
 
     pub fn toggle_select(&mut self) {
-        self.anchor = if self.anchor.is_some() { None } else { Some((self.row, self.col)) };
+        self.anchor = if self.anchor.is_some() {
+            None
+        } else {
+            Some((self.row, self.col))
+        };
     }
 
     /// Move the cursor by rows; the column stays where it can.
@@ -108,13 +110,25 @@ impl Reader {
 
     /// The cursor goes over the rows of annotations `note` and never into them (DOC-22): from such
     /// a row it goes on to the next row of text in the direction of its move, else back.
-    pub fn off_notes<T: Texts + ?Sized, F: Flags + ?Sized>(&mut self, text: &T, note: &F, down: bool) {
+    pub fn off_notes<T: Texts + ?Sized, F: Flags + ?Sized>(
+        &mut self,
+        text: &T,
+        note: &F,
+        down: bool,
+    ) {
         if note.flag(self.row) != Some(true) {
             return;
         }
-        let below = (self.row..).map_while(|r| note.flag(r).map(|f| (r, f))).find(|(_, f)| !f).map(|(r, _)| r);
+        let below = (self.row..)
+            .map_while(|r| note.flag(r).map(|f| (r, f)))
+            .find(|(_, f)| !f)
+            .map(|(r, _)| r);
         let above = (0..self.row).rev().find(|&r| note.flag(r) == Some(false));
-        if let Some(row) = if down { below.or(above) } else { above.or(below) } {
+        if let Some(row) = if down {
+            below.or(above)
+        } else {
+            above.or(below)
+        } {
             self.row = row;
             self.col = self.want.min(len_of(text, row).saturating_sub(1));
         }
@@ -141,7 +155,9 @@ impl Reader {
 
     /// The char `back` chars before the cursor is a space, or there is none.
     fn space<T: Texts + ?Sized>(&self, text: &T, back: usize) -> bool {
-        text.text(self.row).and_then(|r| r.chars().nth(self.col - back)).is_none_or(char::is_whitespace)
+        text.text(self.row)
+            .and_then(|r| r.chars().nth(self.col - back))
+            .is_none_or(char::is_whitespace)
     }
 
     /// One char to the side; true when the cursor moved.
@@ -173,8 +189,16 @@ impl Reader {
 
     /// The wheel: the view and the cursor move by `n` rows.
     pub fn wheel(&mut self, up: bool, n: usize) {
-        self.scroll = if up { self.scroll.saturating_sub(n) } else { self.scroll + n };
-        self.row = if up { self.row.saturating_sub(n) } else { self.row + n };
+        self.scroll = if up {
+            self.scroll.saturating_sub(n)
+        } else {
+            self.scroll + n
+        };
+        self.row = if up {
+            self.row.saturating_sub(n)
+        } else {
+            self.row + n
+        };
     }
 
     /// The selection, start before end, both ends in it.

@@ -30,7 +30,10 @@ pub enum Msg {
     Asked(Text),
     /// The answer of the server for the text that it was asked for: the lines of its comments, or
     /// none for an error; `held`: the text that the note pane holds now.
-    Answer { lines: Option<Vec<Range<usize>>>, held: Option<Text> },
+    Answer {
+        lines: Option<Vec<Range<usize>>>,
+        held: Option<Text>,
+    },
 }
 
 /// What the comments ask of the root.
@@ -70,7 +73,9 @@ impl Comments {
     /// `ContentModified` while the server reads the code; a server that always fails is not asked
     /// in a loop.
     fn answer(&mut self, lines: Option<Vec<Range<usize>>>, held: Option<Text>) -> Out {
-        let Some(asked) = self.asked.clone() else { return Out::Done };
+        let Some(asked) = self.asked.clone() else {
+            return Out::Done;
+        };
         match lines {
             Some(lines) if held.as_ref() == Some(&asked) => Out::Give(asked, lines),
             Some(_) => Out::Done,
@@ -86,15 +91,25 @@ impl Comments {
     /// A text whose places the document lacks is asked for once, while its server reads no code;
     /// while its server does not run, the comments clear, and the next start asks again.
     fn follow(&mut self, seen: Seen) -> Out {
-        let Some(doc) = seen.doc else { return Out::Done };
+        let Some(doc) = seen.doc else {
+            return Out::Done;
+        };
         if self.asked.as_ref().is_some_and(|(path, _)| *path != doc.0) || !seen.served {
             self.asked = None;
         }
         if !seen.served {
-            return if seen.shows { Out::Clear(doc.0) } else { Out::Done };
+            return if seen.shows {
+                Out::Clear(doc.0)
+            } else {
+                Out::Done
+            };
         }
         let known = seen.has == Some(doc.1) || self.asked.as_ref() == Some(&doc);
-        if seen.ready && !known { Out::Ask(doc) } else { Out::Done }
+        if seen.ready && !known {
+            Out::Ask(doc)
+        } else {
+            Out::Done
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 //! The shells of the terminals, as the model knows them (docs/zendo/terminal/terminal.md).
 use super::{QuitAsk, SESSIONS, TERMINALS, TermCmd, Terminals, agent, shell};
-use crate::core::shared::session::output::Output;
 use crate::core::shared::session::QUIT_AGAIN;
+use crate::core::shared::session::output::Output;
 use std::time::Instant;
 
 impl Terminals {
@@ -12,21 +12,35 @@ impl Terminals {
 
     /// The slot that the fork `zid` has, also while its terminal does not run.
     pub fn slot_of_fork(&self, zid: usize) -> Option<usize> {
-        self.forks.iter().position(|f| *f == Some(zid)).map(|k| SESSIONS + TERMINALS + k)
+        self.forks
+            .iter()
+            .position(|f| *f == Some(zid))
+            .map(|k| SESSIONS + TERMINALS + k)
     }
 
     /// The zendo session id of slot `n`: an agent session, or the fork of a fork slot.
     pub fn zendo_id(&self, n: usize) -> usize {
-        n.checked_sub(SESSIONS + TERMINALS).and_then(|k| self.forks.get(k).copied().flatten()).unwrap_or(n)
+        n.checked_sub(SESSIONS + TERMINALS)
+            .and_then(|k| self.forks.get(k).copied().flatten())
+            .unwrap_or(n)
     }
 
     /// The slot of the terminal of the fork `zid`: its slot, else a slot that never had a fork,
     /// else one whose terminal ended, never the slot that waits for the end of a turn (`held`);
     /// none when all are taken (FORK-20).
-    pub(in crate::core::terms_io) fn fork_slot(&mut self, zid: usize, held: Option<usize>) -> Option<usize> {
+    pub(in crate::core::terms_io) fn fork_slot(
+        &mut self,
+        zid: usize,
+        held: Option<usize>,
+    ) -> Option<usize> {
         let first = SESSIONS + TERMINALS;
         let ended = |k: &usize| self.slots[first + k].is_none() && Some(first + k) != held;
-        let k = self.forks.iter().position(|f| *f == Some(zid)).or_else(|| self.forks.iter().position(Option::is_none)).or_else(|| (0..self.forks.len()).find(ended))?;
+        let k = self
+            .forks
+            .iter()
+            .position(|f| *f == Some(zid))
+            .or_else(|| self.forks.iter().position(Option::is_none))
+            .or_else(|| (0..self.forks.len()).find(ended))?;
         self.forks[k] = Some(zid);
         Some(first + k)
     }
@@ -40,15 +54,28 @@ impl Terminals {
     /// does not, then a new `[>]`; `None` when all five run a command (TERM-1, TERM-4).
     pub fn free_terminal(&self) -> Option<usize> {
         let running = |i: usize| self.running(shell(i));
-        (0..TERMINALS).filter(|i| *i == 0 || running(*i)).find(|i| !self.busy(*i)).or_else(|| (1..TERMINALS).find(|i| !running(*i)))
+        (0..TERMINALS)
+            .filter(|i| *i == 0 || running(*i))
+            .find(|i| !self.busy(*i))
+            .or_else(|| (1..TERMINALS).find(|i| !running(*i)))
     }
 
     /// Put `command` into the shell of terminal `i` when its prompt is ready; `run`: and press
     /// `enter` (TERM-1, TERM-21).
-    pub(in crate::core::terms_io) fn put(&mut self, i: usize, command: &str, run: bool, asks: &mut Vec<TermCmd>) {
+    pub(in crate::core::terms_io) fn put(
+        &mut self,
+        i: usize,
+        command: &str,
+        run: bool,
+        asks: &mut Vec<TermCmd>,
+    ) {
         if let Some(slot) = self.slots[shell(i)].as_mut() {
             slot.fact.pending = Some(command.to_string());
-            asks.push(TermCmd::Put { i, command: command.to_string(), run });
+            asks.push(TermCmd::Put {
+                i,
+                command: command.to_string(),
+                run,
+            });
         }
     }
 
@@ -72,7 +99,12 @@ impl Terminals {
     /// TERM-29).
     pub fn results(&self) -> Vec<usize> {
         let rest = (SESSIONS..SESSIONS + TERMINALS).filter(|n| !self.viewed.contains(n));
-        self.viewed.iter().copied().chain(rest).filter(|n| self.result(*n).is_some()).collect()
+        self.viewed
+            .iter()
+            .copied()
+            .chain(rest)
+            .filter(|n| self.result(*n).is_some())
+            .collect()
     }
 
     /// The quit decides whether a command runs in a terminal: with a terminal that runs, the quit
@@ -83,7 +115,10 @@ impl Terminals {
     /// answer to an earlier ask (TICKET-1). The count of the programs that run: zero when no slot
     /// runs (the slots hold the agent sessions and the terminals), else the count at the answer,
     /// also when news of an older look came after it; none while the answer has not come.
-    pub(in crate::core::terms_io) fn fresh_for_quit(&mut self, asks: &mut Vec<TermCmd>) -> Option<usize> {
+    pub(in crate::core::terms_io) fn fresh_for_quit(
+        &mut self,
+        asks: &mut Vec<TermCmd>,
+    ) -> Option<usize> {
         if self.slots.iter().all(Option::is_none) {
             return Some(0);
         }
@@ -108,8 +143,14 @@ impl Terminals {
 
     /// The quit decided with sessions that run (SESSIONS-6, SESSIONS-19): a quit within 5 s of the
     /// question stops each session, and says so; the first one asks, at `now`.
-    pub(in crate::core::terms_io) fn quit_again(&mut self, now: Instant, asks: &mut Vec<TermCmd>) -> bool {
-        let again = self.quit_asked.is_some_and(|t| now.saturating_duration_since(t) < QUIT_AGAIN);
+    pub(in crate::core::terms_io) fn quit_again(
+        &mut self,
+        now: Instant,
+        asks: &mut Vec<TermCmd>,
+    ) -> bool {
+        let again = self
+            .quit_asked
+            .is_some_and(|t| now.saturating_duration_since(t) < QUIT_AGAIN);
         if again {
             self.stop_all(asks);
         } else {

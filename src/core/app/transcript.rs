@@ -104,7 +104,13 @@ impl Transcript {
             "page_up" => self.move_rows(-page, rows),
             "top" => self.move_rows(-(isize::MAX / 4), rows),
             "bottom" => self.move_rows(isize::MAX / 4, rows),
-            "select" => self.anchor = if self.anchor.is_some() { None } else { Some((self.row, self.col)) },
+            "select" => {
+                self.anchor = if self.anchor.is_some() {
+                    None
+                } else {
+                    Some((self.row, self.col))
+                }
+            }
             "back" if self.anchor.is_some() => self.anchor = None,
             "back" | "input" => self.on = false,
             _ => return false,
@@ -177,7 +183,9 @@ impl Transcript {
     }
 
     fn space(&self, rows: &Shown) -> bool {
-        rows.text(self.row).and_then(|r| r.chars().nth(self.col)).is_none_or(char::is_whitespace)
+        rows.text(self.row)
+            .and_then(|r| r.chars().nth(self.col))
+            .is_none_or(char::is_whitespace)
     }
 
     /// To the start of the next word, or of this or the previous word.
@@ -193,7 +201,13 @@ impl Transcript {
             return;
         }
         while step(self) && self.space(rows) {}
-        while self.col > 0 && !self.row_text(self.row, rows).chars().nth(self.col - 1).is_none_or(char::is_whitespace) {
+        while self.col > 0
+            && !self
+                .row_text(self.row, rows)
+                .chars()
+                .nth(self.col - 1)
+                .is_none_or(char::is_whitespace)
+        {
             self.move_col(-1, rows);
         }
     }
@@ -215,17 +229,36 @@ impl Transcript {
     pub fn table(&self, rows: &Shown) -> Option<Table> {
         let anchor = self.anchor.filter(|_| !self.free)?;
         let local = rows.around(anchor.0);
-        let range = boxtable::in_table(&local.rows, local.inside(anchor), local.inside((self.row, self.col)))?;
+        let range = boxtable::in_table(
+            &local.rows,
+            local.inside(anchor),
+            local.inside((self.row, self.col)),
+        )?;
         Some(Table { local, range })
     }
 
     /// A selection in a table: the cursor stops at the edge of its cell, and two quick presses go
     /// on to the next cell (PANES-42).
-    pub(super) fn soft_stop(&mut self, act: &str, before: (usize, usize), now: Instant, rows: &Shown) {
-        let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else { return };
+    pub(super) fn soft_stop(
+        &mut self,
+        act: &str,
+        before: (usize, usize),
+        now: Instant,
+        rows: &Shown,
+    ) {
+        let (Some(dir), Some(anchor)) = (Dir::of(act), self.anchor) else {
+            return;
+        };
         let local = rows.around(anchor.0);
         let target = local.inside((self.row, self.col));
-        let to = self.stop.step(&local.rows, local.inside(anchor), local.inside(before), target, dir, now);
+        let to = self.stop.step(
+            &local.rows,
+            local.inside(anchor),
+            local.inside(before),
+            target,
+            dir,
+            now,
+        );
         if to != target {
             (self.row, self.col) = local.outside(to);
         }
@@ -239,9 +272,14 @@ impl Transcript {
         if let Some(t) = table {
             return t.range.chars(&t.local.rows, t.local.inside((i, 0)).0);
         }
-        let ((r1, c1), (r2, c2)) = self.selection().filter(|((r1, _), (r2, _))| (*r1..=*r2).contains(&i))?;
+        let ((r1, c1), (r2, c2)) = self
+            .selection()
+            .filter(|((r1, _), (r2, _))| (*r1..=*r2).contains(&i))?;
         let n = Self::len(i, rows);
-        Some((if i == r1 { c1 } else { 0 }, if i == r2 { c2 + 1 } else { n.max(1) }))
+        Some((
+            if i == r1 { c1 } else { 0 },
+            if i == r2 { c2 + 1 } else { n.max(1) },
+        ))
     }
 
     /// The selected text; without a selection, the message under the cursor (the rows between
@@ -252,17 +290,33 @@ impl Transcript {
         }
         let ((r1, c1), (r2, c2)) = self.selection().unwrap_or_else(|| {
             let blank = |i: usize| rows.text(i).is_none_or(|l| l.trim().is_empty());
-            let a = (0..=self.row).rev().take_while(|i| !blank(*i)).last().unwrap_or(self.row);
-            let b = (self.row..rows.len()).take_while(|i| !blank(*i)).last().unwrap_or(self.row);
+            let a = (0..=self.row)
+                .rev()
+                .take_while(|i| !blank(*i))
+                .last()
+                .unwrap_or(self.row);
+            let b = (self.row..rows.len())
+                .take_while(|i| !blank(*i))
+                .last()
+                .unwrap_or(self.row);
             ((a, 0), (b, usize::MAX - 1))
         });
         let texts = (r1..=r2.min(rows.len().saturating_sub(1))).map(|r| {
             let chars: Vec<char> = self.row_text(r, rows).trim_end().chars().collect();
             let from = if r == r1 { c1.min(chars.len()) } else { 0 };
-            let to = if r == r2 { (c2 + 1).min(chars.len()) } else { chars.len() };
+            let to = if r == r2 {
+                (c2 + 1).min(chars.len())
+            } else {
+                chars.len()
+            };
             chars[from..to.max(from)].iter().collect::<String>()
         });
-        texts.map(|r| r.trim_start_matches(" › ").to_string()).collect::<Vec<_>>().join("\n").trim().to_string()
+        texts
+            .map(|r| r.trim_start_matches(" › ").to_string())
+            .collect::<Vec<_>>()
+            .join("\n")
+            .trim()
+            .to_string()
     }
 }
 
@@ -271,8 +325,8 @@ mod places;
 pub use places::Places;
 
 #[cfg(test)]
-#[path = "transcript_tests.rs"]
-mod tests;
-#[cfg(test)]
 #[path = "transcript_rows_tests.rs"]
 mod rows_tests;
+#[cfg(test)]
+#[path = "transcript_tests.rs"]
+mod tests;

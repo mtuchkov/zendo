@@ -108,7 +108,11 @@ pub trait LineRows {
         let (mut lo, mut hi) = (0, n.min(self.count()));
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            if self.row(mid).is_some_and(&pred) { lo = mid + 1 } else { hi = mid }
+            if self.row(mid).is_some_and(&pred) {
+                lo = mid + 1
+            } else {
+                hi = mid
+            }
         }
         lo
     }

@@ -10,15 +10,15 @@ use std::time::{Duration, Instant};
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop, prop_oneof};
 
-use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
-use crate::core::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
-use crate::text::windows::LineIndex;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use crate::testing;
-use crate::core::{docs, library};
 use crate::core::app::new::tests;
 use crate::core::app::read::large as read_large;
+use crate::core::app::{App, BaseHash, Cmd, Commands, Focus, Msg, cli, conflict, files, step};
+use crate::core::large::{self, Failure, Saved, Scan, Sized, Stamp, Step, Waiting, Written};
+use crate::core::{docs, library};
+use crate::testing;
+use crate::text::windows::LineIndex;
 use proptest::test_runner::{RngSeed, TestRunner};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::{cell, env};
 
 /// The budget of the windows: the files are larger.
@@ -31,13 +31,30 @@ fn told(news: large::News) -> Msg {
 }
 
 /// The words of a message that names edits that are not in the file.
-const LOSS: [&str; 5] = ["quit again", "dropped", "not saved", "in no file", "changed on the disk"];
+const LOSS: [&str; 5] = [
+    "quit again",
+    "dropped",
+    "not saved",
+    "in no file",
+    "changed on the disk",
+];
 
 fn scan_of(text: &str) -> Scan {
     let mut index = LineIndex::new(1024);
     index.push(text.as_bytes());
-    let sums = text.as_bytes().chunks(1024).map(|block| block.iter().map(|byte| u64::from(*byte)).sum()).collect();
-    Scan { index, sums, stamp: Stamp { len: text.len() as u64, ..Stamp::default() } }
+    let sums = text
+        .as_bytes()
+        .chunks(1024)
+        .map(|block| block.iter().map(|byte| u64::from(*byte)).sum())
+        .collect();
+    Scan {
+        index,
+        sums,
+        stamp: Stamp {
+            len: text.len() as u64,
+            ..Stamp::default()
+        },
+    }
 }
 
 /// What the test does next.
@@ -98,10 +115,29 @@ fn paths() -> [PathBuf; 2] {
 
 impl World {
     fn new() -> Self {
-        let disk = paths().into_iter().map(|path| (path, (0..8_000).map(|n| format!("line {n:06}\n")).collect())).collect();
+        let disk = paths()
+            .into_iter()
+            .map(|path| (path, (0..8_000).map(|n| format!("line {n:06}\n")).collect()))
+            .collect();
         let app = tests::app();
-        let mut world = Self { app, clock: Instant::now(), disk, pending: Vec::new(), said: Vec::new(), typed: BTreeMap::new(), event: 0, exited: false, warned: false, flash: None, keys: false, warnings: false };
-        world.msg(Msg::Resize { width: 100, height: 30 });
+        let mut world = Self {
+            app,
+            clock: Instant::now(),
+            disk,
+            pending: Vec::new(),
+            said: Vec::new(),
+            typed: BTreeMap::new(),
+            event: 0,
+            exited: false,
+            warned: false,
+            flash: None,
+            keys: false,
+            warnings: false,
+        };
+        world.msg(Msg::Resize {
+            width: 100,
+            height: 30,
+        });
         world.open(&paths()[0]);
         world
     }
@@ -123,9 +159,21 @@ impl World {
     fn take(&mut self, cmds: Vec<Cmd>) {
         for cmd in cmds {
             match cmd {
-                Cmd::Safe(SafeCmd::Cancel(task, ticket)) => self.pending.retain(|ask| Cmd::docs(ask.clone()).task() != Some((task, ticket))),
+                Cmd::Safe(SafeCmd::Cancel(task, ticket)) => self
+                    .pending
+                    .retain(|ask| Cmd::docs(ask.clone()).task() != Some((task, ticket))),
                 Cmd::Docs(docs::Cmd::Large(ask)) => self.pending.push(ask),
-                Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument { ticket, path, visible, .. })) => self.msg(Msg::docs(library::News::LargeOpened { ticket, path, budget: BUDGET, height: visible.height })),
+                Cmd::Docs(docs::Cmd::Library(library::Cmd::OpenDocument {
+                    ticket,
+                    path,
+                    visible,
+                    ..
+                })) => self.msg(Msg::docs(library::News::LargeOpened {
+                    ticket,
+                    path,
+                    budget: BUDGET,
+                    height: visible.height,
+                })),
                 _ => {}
             }
         }
@@ -144,9 +192,16 @@ impl World {
         let path = path.to_path_buf();
         self.run(|app, cmds| files::open_file(app, cmds, path));
         self.app.focus = Focus::Note;
-        let Some(doc) = self.app.docs.large_view().map(large::View::doc) else { return };
+        let Some(doc) = self.app.docs.large_view().map(large::View::doc) else {
+            return;
+        };
         let mut answers = 0;
-        while let Some(at) = self.pending.iter().position(|ask| super::tests::doc_of(ask) == doc).filter(|_| answers < 100) {
+        while let Some(at) = self
+            .pending
+            .iter()
+            .position(|ask| super::tests::doc_of(ask) == doc)
+            .filter(|_| answers < 100)
+        {
             self.answer(at, 0);
             answers += 1;
         }
@@ -186,10 +241,22 @@ impl World {
             Event::Touch => self.run(read_large::touched),
             Event::Outside(n) => {
                 let text = self.disk.get_mut(&paths()[*n]).expect("the file");
-                *text = if text.contains("line 000007") { text.replacen("line 000007", "LINE 000007", 1) } else { text.replacen("LINE 000007", "line 000007", 1) };
+                *text = if text.contains("line 000007") {
+                    text.replacen("line 000007", "LINE 000007", 1)
+                } else {
+                    text.replacen("LINE 000007", "line 000007", 1)
+                };
             }
             Event::Switch => {
-                let other = paths().into_iter().find(|path| self.app.docs.large_view().is_none_or(|view| view.path() != path)).expect("a file");
+                let other = paths()
+                    .into_iter()
+                    .find(|path| {
+                        self.app
+                            .docs
+                            .large_view()
+                            .is_none_or(|view| view.path() != path)
+                    })
+                    .expect("a file");
                 self.open(&other);
             }
             Event::Quit => self.quit(quit_after_warning),
@@ -209,7 +276,9 @@ impl World {
         let before = self.first_line();
         self.key(KeyCode::Char(c));
         let after = self.first_line();
-        if let Some((path, line)) = after.filter(|after| Some(after) != before.as_ref() && super::writes(&self.app)) {
+        if let Some((path, line)) =
+            after.filter(|after| Some(after) != before.as_ref() && super::writes(&self.app))
+        {
             self.typed.insert(path, (self.event, line));
             self.keys = true;
         }
@@ -218,7 +287,11 @@ impl World {
     /// The quit; a second quit right after a quit that kept zendo open always quits (WRITE-34).
     fn quit(&mut self, after_warning: bool) {
         self.run(conflict::quit);
-        assert!(!after_warning || self.app.quit, "a second quit after a warning quits: {:?}", self.said.last());
+        assert!(
+            !after_warning || self.app.quit,
+            "a second quit after a warning quits: {:?}",
+            self.said.last()
+        );
         self.warned = !self.app.quit;
         self.warnings |= self.warned;
     }
@@ -230,28 +303,7 @@ impl World {
             return;
         }
         let ask = self.pending.remove(at % self.pending.len());
-        let msg = match ask {
-            large::Cmd::Index { doc, ticket, path, .. } => {
-                let answer = match how {
-                    1 => Err(Failure::Failed("no file".into())),
-                    2 => Err(Failure::Changed),
-                    _ => Ok(Box::new(scan_of(&self.disk[&path]))),
-                };
-                large::News::Indexed { doc, ticket, answer, grown: false, more: false }
-            }
-            large::Cmd::Read { doc, part, ticket, path, read, check } => {
-                let text = &self.disk[&path];
-                let sums = scan_of(text).sums;
-                let same = check.stamp.len == text.len() as u64 && check.sums.iter().enumerate().all(|(n, sum)| sums.get(check.first as usize + n) == Some(sum));
-                let bytes = || text.as_bytes()[read.bytes.start as usize..read.bytes.end as usize].to_vec();
-                let answer = if how == 1 { Err(Failure::Failed("no read".into())) } else if same { Ok(bytes()) } else { Err(Failure::Changed) };
-                large::News::Read { doc, part, ticket, read, answer, grown: false }
-            }
-            large::Cmd::Save { doc, ticket, path, draft } => {
-                let answer = self.save(&path, &draft, how);
-                large::News::Saved { doc, ticket, path, answer }
-            }
-        };
+        let msg = self.news_of(ask, how);
         let quitting = self.app.quit;
         self.msg(told(msg));
         // An answer that keeps zendo open during the exit warns as a quit does (WRITE-34).
@@ -260,23 +312,114 @@ impl World {
         }
     }
 
+    /// The news that answers `ask`, in the way `how` picks for its kind.
+    fn news_of(&mut self, ask: large::Cmd, how: u8) -> large::News {
+        match ask {
+            large::Cmd::Index {
+                doc, ticket, path, ..
+            } => {
+                let answer = match how {
+                    1 => Err(Failure::Failed("no file".into())),
+                    2 => Err(Failure::Changed),
+                    _ => Ok(Box::new(scan_of(&self.disk[&path]))),
+                };
+                large::News::Indexed {
+                    doc,
+                    ticket,
+                    answer,
+                    grown: false,
+                    more: false,
+                }
+            }
+            large::Cmd::Read {
+                doc,
+                part,
+                ticket,
+                path,
+                read,
+                check,
+            } => {
+                let text = &self.disk[&path];
+                let sums = scan_of(text).sums;
+                let same = check.stamp.len == text.len() as u64
+                    && check
+                        .sums
+                        .iter()
+                        .enumerate()
+                        .all(|(n, sum)| sums.get(check.first as usize + n) == Some(sum));
+                let bytes =
+                    || text.as_bytes()[read.bytes.start as usize..read.bytes.end as usize].to_vec();
+                let answer = if how == 1 {
+                    Err(Failure::Failed("no read".into()))
+                } else if same {
+                    Ok(bytes())
+                } else {
+                    Err(Failure::Changed)
+                };
+                large::News::Read {
+                    doc,
+                    part,
+                    ticket,
+                    read,
+                    answer,
+                    grown: false,
+                }
+            }
+            large::Cmd::Save {
+                doc,
+                ticket,
+                path,
+                draft,
+            } => {
+                let answer = self.save(&path, &draft, how);
+                large::News::Saved {
+                    doc,
+                    ticket,
+                    path,
+                    answer,
+                }
+            }
+        }
+    }
+
     /// The save of `draft` over the file: it writes only over the bytes of its base.
     fn save(&mut self, path: &Path, draft: &large::Draft, how: u8) -> Result<Saved, String> {
         let text = self.disk[path].clone();
         let scan = scan_of(&text);
-        let sized = Some(Sized { len: 1, hash: BaseHash::of("x") });
+        let sized = Some(Sized {
+            len: 1,
+            hash: BaseHash::of("x"),
+        });
         match how {
-            1 => return Ok(Saved::Waits(Waiting { path: path.to_path_buf(), backup: path.with_extension("log~~"), file: sized.clone(), kept: sized })),
+            1 => {
+                return Ok(Saved::Waits(Waiting {
+                    path: path.to_path_buf(),
+                    backup: path.with_extension("log~~"),
+                    file: sized.clone(),
+                    kept: sized,
+                }));
+            }
             2 => return Err("the disk is full".into()),
             _ => {}
         }
-        if draft.base().stamp().len != scan.stamp.len || draft.base().sums() != scan.sums.as_slice() {
+        if draft.base().stamp().len != scan.stamp.len || draft.base().sums() != scan.sums.as_slice()
+        {
             return Ok(Saved::Changed);
         }
-        let saved = String::from_utf8(draft.edits().apply(text.as_bytes()).expect("the edits are over the file")).unwrap();
+        let saved = String::from_utf8(
+            draft
+                .edits()
+                .apply(text.as_bytes())
+                .expect("the edits are over the file"),
+        )
+        .unwrap();
         let written = scan_of(&saved);
         self.disk.insert(path.to_path_buf(), saved);
-        Ok(Saved::Written(Written { len: written.stamp.len, block: written.index.block(), sums: written.sums }))
+        Ok(Saved::Written(Written {
+            len: written.stamp.len,
+            block: written.index.block(),
+            sums: written.sums,
+        }))
     }
 
     /// The exit ends once zendo quits and no write waits; it never waits once no save and no scan
@@ -286,8 +429,15 @@ impl World {
             return;
         }
         let done = cli::writes_done(&self.app);
-        let open = self.pending.iter().any(|ask| matches!(ask, large::Cmd::Save { .. } | large::Cmd::Index { .. }));
-        assert!(done || open, "the exit waits for no request: {:?}", self.pending);
+        let open = self
+            .pending
+            .iter()
+            .any(|ask| matches!(ask, large::Cmd::Save { .. } | large::Cmd::Index { .. }));
+        assert!(
+            done || open,
+            "the exit waits for no request: {:?}",
+            self.pending
+        );
         if done {
             self.exited = true;
             self.check_keys();
@@ -299,8 +449,18 @@ impl World {
         for (path, (at, line)) in &self.typed {
             let in_file = self.disk[path].lines().next() == Some(line.as_str());
             let name = path.file_name().unwrap_or_default().to_string_lossy();
-            let named = self.said.iter().any(|(when, said, open)| *open && when >= at && said.contains(name.as_ref()) && LOSS.iter().any(|loss| said.contains(loss)));
-            assert!(in_file || named, "the keys of {} are lost with no message: {line:?}; said {:?}", path.display(), self.said);
+            let named = self.said.iter().any(|(when, said, open)| {
+                *open
+                    && when >= at
+                    && said.contains(name.as_ref())
+                    && LOSS.iter().any(|loss| said.contains(loss))
+            });
+            assert!(
+                in_file || named,
+                "the keys of {} are lost with no message: {line:?}; said {:?}",
+                path.display(),
+                self.said
+            );
         }
     }
 
@@ -335,29 +495,43 @@ impl World {
 // and a share of them reaches a warning of a quit: the cases test what they mean to.
 #[test]
 fn no_key_is_lost_without_a_word_and_the_exit_never_hangs() {
-    let seed = env::var("PROPTEST_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(0x5eed);
-    let config = ProptestConfig { cases: 400, failure_persistence: None, rng_seed: RngSeed::Fixed(seed), ..ProptestConfig::default() };
+    let seed = env::var("PROPTEST_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0x5eed);
+    let config = ProptestConfig {
+        cases: 400,
+        failure_persistence: None,
+        rng_seed: RngSeed::Fixed(seed),
+        ..ProptestConfig::default()
+    };
     let mut runner = TestRunner::new(config);
     let (cases, keys, warnings) = (cell::Cell::new(0), cell::Cell::new(0), cell::Cell::new(0));
     let answers = prop::collection::vec((0usize..8, 0u8..3), 0..12);
-    let ran = runner.run(&(prop::collection::vec(event(), 0..40), answers), |(events, exit)| {
-        let mut world = World::new();
-        for event in &events {
-            if world.exited {
-                break;
+    let ran = runner.run(
+        &(prop::collection::vec(event(), 0..40), answers),
+        |(events, exit)| {
+            let mut world = World::new();
+            for event in &events {
+                if world.exited {
+                    break;
+                }
+                world.apply(event);
             }
-            world.apply(event);
-        }
-        world.finish(&exit);
-        cases.set(cases.get() + 1);
-        keys.set(keys.get() + usize::from(world.keys));
-        warnings.set(warnings.get() + usize::from(world.warnings));
-        Ok(())
-    });
+            world.finish(&exit);
+            cases.set(cases.get() + 1);
+            keys.set(keys.get() + usize::from(world.keys));
+            warnings.set(warnings.get() + usize::from(world.warnings));
+            Ok(())
+        },
+    );
     if let Err(failure) = ran {
         panic!("{failure}");
     }
     let (cases, keys, warnings) = (cases.get(), keys.get(), warnings.get());
     println!("cases {cases}: with keys {keys}, with a warning of a quit {warnings}");
-    assert!(keys * 2 >= cases && warnings * 4 >= cases, "cases {cases}: with keys {keys}, with a warning {warnings}");
+    assert!(
+        keys * 2 >= cases && warnings * 4 >= cases,
+        "cases {cases}: with keys {keys}, with a warning {warnings}"
+    );
 }

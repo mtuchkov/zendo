@@ -2,10 +2,12 @@
 //! a view of its own, that the writer makes active while the float is open, so every key of write
 //! mode works as in the note pane (ACTIVE-2). The screen behind keeps its own state.
 use super::{App, Commands, KeyEvent, Mode};
-use crate::keys::Pane;
-use crate::keys;
+use crate::core::app::{
+    count, date_keys, files, files_apply, files_open, find, input, selection, steps, work, write,
+};
 use crate::core::{docs, editor};
-use crate::core::app::{count, date_keys, files, files_apply, files_open, find, input, selection, steps, work, write};
+use crate::keys;
+use crate::keys::Pane;
 
 /// `alt-n`, `n`: a new note in a float over the screen; the open file in write mode is saved
 /// first (FLOAT-1, FLOAT-4, FLOAT-5). Nothing while a float is open (FLOAT-11).
@@ -18,7 +20,13 @@ pub fn open_float(app: &mut App, cmds: &mut Commands) {
     }
     // The new note is the latest wish of the user: a step file that waits opens no more (A5R-30).
     steps::drop_step_read(app, cmds);
-    files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::OpenFloat { error: app.cfg.notes_off.clone() }));
+    files_apply::docs_msg(
+        app,
+        cmds,
+        docs::Msg::Editor(editor::Msg::OpenFloat {
+            error: app.cfg.notes_off.clone(),
+        }),
+    );
 }
 
 /// `esc`: save the note, ask the name model for its title, and give back the screen as it was.
@@ -60,7 +68,9 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         count::did(app, cmds, Pane::Global, "help");
         return input::open_help(app, Pane::Write);
     }
-    if date_keys::date_key(app, cmds, Pane::Write, &k) || selection::selection_key(app, cmds, Pane::Write, &k) {
+    if date_keys::date_key(app, cmds, Pane::Write, &k)
+        || selection::selection_key(app, cmds, Pane::Write, &k)
+    {
         return;
     }
     let local = app.keys.get::<keys::WriteAct>(&k);
@@ -76,15 +86,27 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         };
     }
     // The keys that open a pane or move the focus do nothing in the float (FLOAT-10).
-    let inert = |a: &WriteAct| matches!(a, WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat);
-    count::did_some(app, cmds, Pane::Write, local.filter(|a| !inert(a)).map(WriteAct::name));
+    let inert = |a: &WriteAct| {
+        matches!(
+            a,
+            WriteAct::Chat | WriteAct::Delta | WriteAct::ToggleTree | WriteAct::AddToChat
+        )
+    };
+    count::did_some(
+        app,
+        cmds,
+        Pane::Write,
+        local.filter(|a| !inert(a)).map(WriteAct::name),
+    );
     match (local, global) {
         (Some(WriteAct::Done), _) => close_float(app, cmds),
         (Some(a), _) if inert(&a) => {}
         (Some(_), _) | (None, None) => write::key_write(app, cmds, k, local),
         // The quit saves the note of the float and keeps the float open until the exit ends: a
         // write that fails at the exit leaves its text in the float (WRITE-7, S76-1).
-        (None, Some(GlobalAct::Quit)) => drop(input::global_key(app, cmds, GlobalAct::Quit, Pane::Write)),
+        (None, Some(GlobalAct::Quit)) => {
+            input::global_key(app, cmds, GlobalAct::Quit, Pane::Write);
+        }
         // The global keys that open no pane and move no focus work (KEYMAP-3, FLOAT-10).
         (None, Some(a @ (GlobalAct::Wider | GlobalAct::Narrower | GlobalAct::Music))) => {
             input::global_key(app, cmds, a, Pane::Write);
@@ -92,8 +114,6 @@ pub(crate) fn key_float(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (None, Some(_)) => {}
     }
 }
-
-
 
 #[cfg(test)]
 #[path = "float_tests.rs"]

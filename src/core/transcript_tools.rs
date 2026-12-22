@@ -6,7 +6,12 @@ use std::time::Instant;
 
 /// A new tool call joins the run of tools at the end; an update changes the known call, and a
 /// call only goes forward.
-pub(super) fn tool_call(threads: &mut Threads, key: &str, mut new: ToolUse, now: Instant) -> Option<Out> {
+pub(super) fn tool_call(
+    threads: &mut Threads,
+    key: &str,
+    mut new: ToolUse,
+    now: Instant,
+) -> Option<Out> {
     let done = new.state == ToolState::Done;
     new.started = Some(now);
     let t = threads.entry(key);
@@ -24,7 +29,9 @@ pub(super) fn tool_call(threads: &mut Threads, key: &str, mut new: ToolUse, now:
 /// The update `new` of the known call in the run of tools `it`.
 fn update_tool(it: &mut Item, new: ToolUse) {
     let Item::Tools { uses, .. } = it else { return };
-    let Some(u) = uses.iter_mut().find(|u| u.id == new.id) else { return };
+    let Some(u) = uses.iter_mut().find(|u| u.id == new.id) else {
+        return;
+    };
     if !new.title.is_empty() {
         u.title = new.title;
     }
@@ -41,7 +48,21 @@ fn update_tool(it: &mut Item, new: ToolUse) {
 /// The new call `new` joins the run of tools at the end of the thread, or starts one.
 pub(super) fn join_tool(t: &mut Thread, new: ToolUse, now: Instant) {
     if !matches!(t.items.last(), Some(Item::Tools { .. })) {
-        return t.push(Item::Tools { uses: vec![new], started: now, took: None }, now);
+        return t.push(
+            Item::Tools {
+                uses: vec![new],
+                started: now,
+                took: None,
+            },
+            now,
+        );
     }
-    t.items.change_last(|_| true, |it| if let Item::Tools { uses, .. } = it { uses.push(new) });
+    t.items.change_last(
+        |_| true,
+        |it| {
+            if let Item::Tools { uses, .. } = it {
+                uses.push(new)
+            }
+        },
+    );
 }

@@ -5,9 +5,9 @@
 //! gives their backgrounds.
 use crate::core::shared::lsp::client::{Access, Occurrence};
 use crate::core::shared::nav::{At, Mark};
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use std::mem;
 
 /// How long the cursor rests on a name before its occurrences are asked (NAV-28).
 pub const REST: Duration = Duration::from_millis(300);
@@ -42,10 +42,19 @@ pub enum Msg {
     /// The cursor is seen as `seen` (none: the occurrences do not apply) at `now`; `ready`: the
     /// server reads no code. The name of a cursor seen the same is known; a cursor seen anew asks
     /// the parent to look for the name under it (`Out::Look`).
-    Seen { seen: Option<Seen>, now: Instant, ready: bool },
+    Seen {
+        seen: Option<Seen>,
+        now: Instant,
+        ready: bool,
+    },
     /// The parent looked: the cursor seen as `seen` is on the name `on`, or on none, at `now`. A
     /// pause that is over asks once while the server is ready (NAV-28, NAV-31).
-    Looked { seen: Option<Seen>, on: Option<At>, now: Instant, ready: bool },
+    Looked {
+        seen: Option<Seen>,
+        on: Option<At>,
+        now: Instant,
+        ready: bool,
+    },
     /// The answer of the server for the name where the cursor rests.
     Answer(Vec<Occurrence>),
 }
@@ -70,14 +79,30 @@ impl Occ {
                 Some(Some(on)) => self.looked(seen, on, now, ready),
                 None => self.looked(None, None, now, ready),
             },
-            Msg::Looked { seen, on, now, ready } => self.looked(seen, on, now, ready),
+            Msg::Looked {
+                seen,
+                on,
+                now,
+                ready,
+            } => self.looked(seen, on, now, ready),
             Msg::Answer(list) => {
-                let Some(rest) = self.rest.as_mut().filter(|r| r.waits) else { return Out::Done };
+                let Some(rest) = self.rest.as_mut().filter(|r| r.waits) else {
+                    return Out::Done;
+                };
                 rest.waits = false;
                 let at = rest.at.clone();
                 // Each other occurrence: the one under the cursor has the cursor (NAV-28).
-                let mark = |o: Occurrence| Mark { line: o.line, from: o.from, to: o.to, writes: o.access == Access::Write };
-                let others: Vec<Mark> = list.into_iter().filter(|o| !(o.line == at.line && o.from < at.to && at.from < o.to)).map(mark).collect();
+                let mark = |o: Occurrence| Mark {
+                    line: o.line,
+                    from: o.from,
+                    to: o.to,
+                    writes: o.access == Access::Write,
+                };
+                let others: Vec<Mark> = list
+                    .into_iter()
+                    .filter(|o| !(o.line == at.line && o.from < at.to && at.from < o.to))
+                    .map(mark)
+                    .collect();
                 self.shown = (!others.is_empty()).then_some((at, others));
                 Out::Done
             }
@@ -94,14 +119,25 @@ impl Occ {
         if self.rest.as_ref().map(|r| &r.at) != on.as_ref() {
             let waited = self.rest.take().is_some_and(|r| r.waits);
             self.shown = None;
-            self.rest = on.map(|at| Rest { at, since: now, asked: false, waits: false });
+            self.rest = on.map(|at| Rest {
+                at,
+                since: now,
+                asked: false,
+                waits: false,
+            });
             return if waited { Out::Cancelled } else { Out::Done };
         }
-        let Some(rest) = self.rest.as_mut() else { return Out::Done };
+        let Some(rest) = self.rest.as_mut() else {
+            return Out::Done;
+        };
         if !ready {
             // While the server reads the code nothing shows, and the pause asks when it is ready.
             (self.shown, rest.asked) = (None, false);
-            return if mem::replace(&mut rest.waits, false) { Out::Cancelled } else { Out::Done };
+            return if mem::replace(&mut rest.waits, false) {
+                Out::Cancelled
+            } else {
+                Out::Done
+            };
         }
         if rest.asked || now < rest.since + REST {
             return Out::Done;
@@ -112,12 +148,18 @@ impl Occ {
 
     /// The name under the cursor, where the cursor was seen as `seen` last.
     fn known(&self, seen: &Seen) -> Option<&Option<At>> {
-        self.seen.as_ref().filter(|(was, _)| was == seen).map(|(_, on)| on)
+        self.seen
+            .as_ref()
+            .filter(|(was, _)| was == seen)
+            .map(|(_, on)| on)
     }
 
     /// The time at which the pause of the cursor is over, while its request has not gone.
     pub fn due_at(&self) -> Option<Instant> {
-        self.rest.as_ref().filter(|r| !r.asked).map(|r| r.since + REST)
+        self.rest
+            .as_ref()
+            .filter(|r| !r.asked)
+            .map(|r| r.since + REST)
     }
 
     /// The marks of the occurrences that show in the text `text` of the note pane, its document

@@ -22,7 +22,14 @@ pub struct TextPlace {
 impl TextPlace {
     /// A place with no text of its lines and no decoration.
     pub fn at(doc: PathBuf, key: u64, cursor: Pos) -> Self {
-        TextPlace { doc, key, cursor, anchor: None, in_head: (false, false), lead: (0, 0) }
+        TextPlace {
+            doc,
+            key,
+            cursor,
+            anchor: None,
+            in_head: (false, false),
+            lead: (0, 0),
+        }
     }
 }
 
@@ -56,7 +63,9 @@ impl Reader {
         let Some(at) = self.at.as_mut() else { return };
         match anchor {
             None => (at.anchor, at.in_head.1) = (None, false),
-            Some(a) if a == cursor && at.anchor.is_none() => (at.anchor, at.in_head.1) = (Some(at.cursor), at.in_head.0),
+            Some(a) if a == cursor && at.anchor.is_none() => {
+                (at.anchor, at.in_head.1) = (Some(at.cursor), at.in_head.0)
+            }
             Some(_) => {}
         }
     }

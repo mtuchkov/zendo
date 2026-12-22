@@ -34,15 +34,24 @@ pub struct Reviews {
 pub fn parse_review(s: &str) -> (String, Vec<(usize, String)>) {
     let mut summary = Vec::new();
     let mut lines = Vec::new();
-    for l in s.lines().map(str::trim).filter(|l| !l.is_empty() && *l != "END") {
-        match l.strip_prefix("LINE ").and_then(|rest| rest.split_once(':')) {
+    for l in s
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && *l != "END")
+    {
+        match l
+            .strip_prefix("LINE ")
+            .and_then(|rest| rest.split_once(':'))
+        {
             Some((n, why)) => {
                 let n: String = n.trim().chars().take_while(char::is_ascii_digit).collect();
                 if let Ok(n) = n.parse::<usize>().map(|n| n.saturating_sub(1)) {
                     lines.push((n, why.trim().to_string()));
                 }
             }
-            None if lines.is_empty() => summary.push(l.strip_prefix("SUMMARY:").unwrap_or(l).trim()),
+            None if lines.is_empty() => {
+                summary.push(l.strip_prefix("SUMMARY:").unwrap_or(l).trim())
+            }
             None => {}
         }
     }
@@ -60,7 +69,11 @@ pub enum Msg {
     /// The agent is free: the next review that waits starts.
     Next,
     /// The review turn of `rel` ended with the answer `buf`, or failed with `failed`.
-    Done { rel: String, buf: String, failed: Option<String> },
+    Done {
+        rel: String,
+        buf: String,
+        failed: Option<String>,
+    },
     /// The open file is `here`: the review of another file goes.
     Here(Option<String>),
 }
@@ -96,7 +109,14 @@ impl Reviews {
     /// The message changes the reviews; `at`: the time of the message (MSG-3).
     pub fn update(&mut self, msg: Msg, at: At) -> Vec<Out> {
         match msg {
-            Msg::Key if self.armed.take().is_some_and(|t| at.since(t) < REVIEW_CHORD) => return vec![Out::Now],
+            Msg::Key
+                if self
+                    .armed
+                    .take()
+                    .is_some_and(|t| at.since(t) < REVIEW_CHORD) =>
+            {
+                return vec![Out::Now];
+            }
             Msg::Key => {
                 self.armed = Some(at.instant);
                 return vec![Out::Hint];
@@ -110,15 +130,31 @@ impl Reviews {
             Msg::Done { rel, buf, failed } => {
                 let (summary, lines) = parse_review(&buf);
                 if summary.is_empty() && lines.is_empty() {
-                    let why = failed.as_deref().and_then(|e| e.lines().next()).unwrap_or("no answer").to_string();
+                    let why = failed
+                        .as_deref()
+                        .and_then(|e| e.lines().next())
+                        .unwrap_or("no answer")
+                        .to_string();
                     return vec![Out::Flash(format!("review failed: {why}"))];
                 }
                 let n = lines.len();
-                self.shown = Some(Review { rel, summary, lines, at: at.local });
-                return vec![Out::Flash(format!("review ready: {n} confusing line{}", if n == 1 { "" } else { "s" }))];
+                self.shown = Some(Review {
+                    rel,
+                    summary,
+                    lines,
+                    at: at.local,
+                });
+                return vec![Out::Flash(format!(
+                    "review ready: {n} confusing line{}",
+                    if n == 1 { "" } else { "s" }
+                ))];
             }
             Msg::Here(here) => {
-                if self.shown.as_ref().is_some_and(|r| Some(r.rel.as_str()) != here.as_deref()) {
+                if self
+                    .shown
+                    .as_ref()
+                    .is_some_and(|r| Some(r.rel.as_str()) != here.as_deref())
+                {
                     self.shown = None;
                 }
             }

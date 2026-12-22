@@ -6,10 +6,10 @@
 use super::{Document, make, rows_key};
 use crate::core::shared::Ticket;
 use crate::text::markdown::Annotation;
-use std::rc::Rc;
 use std::mem;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 /// The answer of a source of annotations: of the document `path`, to the ask `ticket`, for the text
 /// of the version `version` (DOC-24).
@@ -45,7 +45,10 @@ impl Moved {
     /// The row of the body `row` of before in the rows now: moved by each annotation above it that
     /// changed its size; a row of such an annotation stays.
     pub fn row(&self, row: usize) -> usize {
-        self.shifts.iter().filter(|(at, _)| *at <= row).fold(row, |r, (_, by)| r.saturating_add_signed(*by))
+        self.shifts
+            .iter()
+            .filter(|(at, _)| *at <= row)
+            .fold(row, |r, (_, by)| r.saturating_add_signed(*by))
     }
 }
 
@@ -69,7 +72,10 @@ impl Document {
     pub(in crate::core::editor) fn comment(&mut self, comments: Comments) -> Moved {
         let head = self.head.len();
         let rows = comments.rows.start.saturating_sub(head)..comments.rows.end.saturating_sub(head);
-        if !self.kept.comment(comments.lines, comments.version, Some(rows)) {
+        if !self
+            .kept
+            .comment(comments.lines, comments.version, Some(rows))
+        {
             return Moved::default();
         }
         self.reannotated(Vec::new())
@@ -84,13 +90,25 @@ impl Document {
         if same || self.geometry.blocks.is_none() {
             return Moved { shifts, keys: None };
         }
-        let keys = (rows_key(self.key, self.extended), rows_key(self.key, self.extended + 1));
+        let keys = (
+            rows_key(self.key, self.extended),
+            rows_key(self.key, self.extended + 1),
+        );
         self.extended += 1;
         let base = mem::take(&mut self.geometry);
-        self.geometry = Rc::new(make::geometry(Some(base), &self.kept, &self.head, keys.1, Some(keys.0)));
+        self.geometry = Rc::new(make::geometry(
+            Some(base),
+            &self.kept,
+            &self.head,
+            keys.1,
+            Some(keys.0),
+        ));
         self.kept.anchor_rows();
         self.made += 1;
-        Moved { shifts, keys: Some(keys) }
+        Moved {
+            shifts,
+            keys: Some(keys),
+        }
     }
 }
 

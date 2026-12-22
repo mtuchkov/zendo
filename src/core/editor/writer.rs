@@ -1,12 +1,12 @@
 //! Write mode: the draft in the editor, the new note in a float, the mark of "say it here", and the
 //! files that wait for a title or front matter (ADR 0008). The writer does not see the app.
 use super::{Float, Mode, Reader, Say};
+use crate::core::ui;
 use crate::text::editor::Editor;
+use crate::text::markdown;
 use chrono::{DateTime, Local};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use crate::core::ui;
-use crate::text::markdown;
 
 /// A text in the editor and its file. The float and the screen behind it each have one.
 pub struct Draft {
@@ -25,12 +25,22 @@ pub struct Draft {
 impl Draft {
     /// An empty editor, as before write mode.
     fn empty() -> Self {
-        Self { editor: document(""), path: None, last_edit: None, saved_at: None, asks_external: false, hash: None }
+        Self {
+            editor: document(""),
+            path: None,
+            last_edit: None,
+            saved_at: None,
+            asks_external: false,
+            hash: None,
+        }
     }
 
     /// A new note: an empty title line, the cursor on the first line of the body (FLOAT-17).
     pub fn new_note() -> Self {
-        Self { editor: new_note_editor(), ..Self::empty() }
+        Self {
+            editor: new_note_editor(),
+            ..Self::empty()
+        }
     }
 }
 
@@ -73,7 +83,16 @@ pub struct Writer {
 
 impl Default for Writer {
     fn default() -> Self {
-        Self { draft: Draft::empty(), reader: Reader::default(), mode: Mode::default(), float: None, say: None, document: None, floats: 0, asks: Default::default() }
+        Self {
+            draft: Draft::empty(),
+            reader: Reader::default(),
+            mode: Mode::default(),
+            float: None,
+            say: None,
+            document: None,
+            floats: 0,
+            asks: Default::default(),
+        }
     }
 }
 
@@ -102,21 +121,38 @@ impl Writer {
         }
         let same_path = self.draft.path.as_deref() == Some(path.as_path());
         // The same text keeps its version, and the key of read mode with it: no line is hashed.
-        if same_path && self.draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')) {
+        if same_path
+            && self
+                .draft
+                .editor
+                .lines
+                .iter()
+                .map(String::as_str)
+                .eq(text.split('\n'))
+        {
             return;
         }
         let before = self.draft.editor.version();
         let editor = document(text).after(before);
         if same_path {
-            self.reader.text_changed(&self.draft.editor.lines, &editor.lines);
+            self.reader
+                .text_changed(&self.draft.editor.lines, &editor.lines);
         }
         let hash = Some((editor.version(), ui::stamp_lines(&editor.lines)));
-        self.draft = Draft { editor, path: Some(path), hash, ..Draft::empty() };
+        self.draft = Draft {
+            editor,
+            path: Some(path),
+            hash,
+            ..Draft::empty()
+        };
     }
 
     /// The hash of the lines of the held text, while the text is the one that it was made of.
     pub fn held_hash(&self) -> Option<u64> {
-        self.draft.hash.filter(|(version, _)| *version == self.draft.editor.version()).map(|(_, hash)| hash)
+        self.draft
+            .hash
+            .filter(|(version, _)| *version == self.draft.editor.version())
+            .map(|(_, hash)| hash)
     }
 
     /// Read mode: the document `path` that the note pane holds has the new text `text`, from
@@ -133,13 +169,22 @@ impl Writer {
     }
 
     pub(in crate::core::editor) fn change_document(&mut self, change: super::DocumentChange) {
-        if self.document.as_ref().is_some_and(|d| d.path() != change.path.as_path()) {
+        if self
+            .document
+            .as_ref()
+            .is_some_and(|d| d.path() != change.path.as_path())
+        {
             self.end_asks();
         }
         // The text that the note pane holds is read from its editor, with no line copied (DOC-1).
-        let held = change.body.is_some_and(|b| b.held) && self.draft.path.as_deref() == Some(change.path.as_path());
+        let held = change.body.is_some_and(|b| b.held)
+            && self.draft.path.as_deref() == Some(change.path.as_path());
         let before = self.document.take();
-        self.document = Some(if held { super::Document::held(before, change, &self.draft.editor) } else { super::Document::update(before, change) });
+        self.document = Some(if held {
+            super::Document::held(before, change, &self.draft.editor)
+        } else {
+            super::Document::update(before, change)
+        });
     }
 
     /// The blocks that the document of the model rendered so far: a test counts the work of a
@@ -151,7 +196,9 @@ impl Writer {
     /// The geometries that the document of the model made so far: a test counts the work of a
     /// change (DOC-7).
     pub fn geometries(&self) -> usize {
-        self.document.as_ref().map_or(0, super::Document::geometries)
+        self.document
+            .as_ref()
+            .map_or(0, super::Document::geometries)
     }
 
     pub(in crate::core::editor) fn take_blocks(&mut self, path: PathBuf, kept: markdown::Kept) {
@@ -185,7 +232,15 @@ impl Writer {
     pub(in crate::core::editor) fn start_on(&mut self, text: &str, path: PathBuf) {
         let draft = self.active_mut();
         let before = draft.editor.version();
-        let same = draft.hash.filter(|(v, _)| *v == before && draft.editor.lines.iter().map(String::as_str).eq(text.split('\n')));
+        let same = draft.hash.filter(|(v, _)| {
+            *v == before
+                && draft
+                    .editor
+                    .lines
+                    .iter()
+                    .map(String::as_str)
+                    .eq(text.split('\n'))
+        });
         draft.editor = document(text).after(before);
         draft.hash = same.map(|(_, hash)| (draft.editor.version(), hash));
         draft.path = Some(path);
@@ -215,9 +270,20 @@ impl Writer {
 
     /// The file or the folder `old` is `new` now: the document of the editor follows it (B4B-190).
     pub(in crate::core::editor) fn moved(&mut self, old: &Path, new: &Path) {
-        let float = self.float.iter_mut().flat_map(|float| float.draft.path.iter_mut());
+        let float = self
+            .float
+            .iter_mut()
+            .flat_map(|float| float.draft.path.iter_mut());
         let paths = self.draft.path.iter_mut().chain(float);
-        let moved = |path: &Path| path.strip_prefix(old).ok().map(|rest| if rest.as_os_str().is_empty() { new.to_path_buf() } else { new.join(rest) });
+        let moved = |path: &Path| {
+            path.strip_prefix(old).ok().map(|rest| {
+                if rest.as_os_str().is_empty() {
+                    new.to_path_buf()
+                } else {
+                    new.join(rest)
+                }
+            })
+        };
         paths.for_each(|path| *path = moved(path).unwrap_or_else(|| path.clone()));
     }
 

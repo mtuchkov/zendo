@@ -14,7 +14,21 @@ fn the_query_line_names_what_code_asked() {
 // NAV-29: a use has the name, the text of its line in place of a container, and its place.
 #[test]
 fn a_use_shows_the_name_and_its_line() {
-    let place = Found { path: "/r/src/main.rs".into(), line: 4, column: 12, text: "    let _ = Store::new();".into() };
+    let place = Found {
+        path: "/r/src/main.rs".into(),
+        line: 4,
+        column: 12,
+        text: "    let _ = Store::new();".into(),
+    };
     let row = use_of("Store", place.clone());
-    assert_eq!((row.kind, row.name.as_str(), row.container.as_str(), row.place, row.item), ('·', "Store", "let _ = Store::new();", place, None));
+    assert_eq!(
+        (
+            row.kind,
+            row.name.as_str(),
+            row.container.as_str(),
+            row.place,
+            row.item
+        ),
+        ('·', "Store", "let _ = Store::new();", place, None)
+    );
 }

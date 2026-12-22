@@ -4,7 +4,16 @@ use crate::text::boxtable;
 use std::time::Instant;
 
 fn text() -> Vec<String> {
-    ["one two  three", "", "a long second paragraph", "its end", "", "last"].map(String::from).to_vec()
+    [
+        "one two  three",
+        "",
+        "a long second paragraph",
+        "its end",
+        "",
+        "last",
+    ]
+    .map(String::from)
+    .to_vec()
 }
 
 // ADR 0008: up and down keep the column that the cursor wants; a short row does not lose it.
@@ -59,7 +68,11 @@ fn the_selection_runs_from_the_anchor_to_the_cursor() {
     r.select();
     r.place(2, 7);
     r.select();
-    assert_eq!(r.selection(), Some(((2, 7), (3, 2))), "a second start does not move the anchor");
+    assert_eq!(
+        r.selection(),
+        Some(((2, 7), (3, 2))),
+        "a second start does not move the anchor"
+    );
     assert_eq!(r.selection_text(&t, &[]), "second paragraph\nits");
     assert_eq!(r.selection_rows(&t, &[]), (2, 3));
     r.toggle_select();
@@ -72,7 +85,10 @@ fn without_a_selection_the_text_is_the_paragraph() {
     let (t, mut r) = (text(), Reader::default());
     r.place(3, 0);
     assert_eq!(r.selection_rows(&t, &[]), (2, 3));
-    assert_eq!(r.selection_text(&t, &[]), "a long second paragraph\nits end");
+    assert_eq!(
+        r.selection_text(&t, &[]),
+        "a long second paragraph\nits end"
+    );
 }
 
 // ADR 0008: the draw keeps the cursor in the text and the cursor in the view.
@@ -83,10 +99,18 @@ fn the_view_follows_the_cursor() {
     r.place(500, 40);
     r.fit(&t, 20);
     assert_eq!(r.cursor(), (99, 5), "the last row and its last char");
-    assert_eq!((r.scroll(), r.cursor_y()), (80, 19), "the view ends with the text");
+    assert_eq!(
+        (r.scroll(), r.cursor_y()),
+        (80, 19),
+        "the view ends with the text"
+    );
     r.place(50, 5);
     r.fit(&t, 20);
-    assert_eq!((r.scroll(), r.cursor_y()), (47, 3), "a margin of three rows");
+    assert_eq!(
+        (r.scroll(), r.cursor_y()),
+        (47, 3),
+        "a margin of three rows"
+    );
     r.wheel(false, 10);
     assert_eq!((r.row(), r.scroll()), (60, 57));
 }
@@ -101,7 +125,11 @@ fn a_mode_change_keeps_the_screen_row_of_the_cursor() {
     r.follow(60, 20, 100);
     assert_eq!((r.cursor_y(), r.scroll()), (y, 60 - y));
     r.follow(70, 20, 100);
-    assert_eq!(r.cursor_y(), 16, "the next draw follows with the margin again");
+    assert_eq!(
+        r.cursor_y(),
+        16,
+        "the next draw follows with the margin again"
+    );
 }
 
 // ADR 0008: a jump puts the row in the view, with a margin above it.
@@ -126,9 +154,18 @@ fn a_scroll_past_the_rows_follows_with_no_overflow() {
 
 /// 200 rows of text, then a table with box borders on the rows 200 to 204, then 400 rows of text.
 fn table_far_down() -> Vec<String> {
-    let table = ["┌─────┬─────┐", "│ a   │ b   │", "├─────┼─────┤", "│ c   │ d   │", "└─────┴─────┘"];
+    let table = [
+        "┌─────┬─────┐",
+        "│ a   │ b   │",
+        "├─────┼─────┤",
+        "│ c   │ d   │",
+        "└─────┴─────┘",
+    ];
     let text = |n: usize| (0..n).map(|i| format!("row {i}"));
-    text(200).chain(table.map(String::from)).chain(text(400)).collect()
+    text(200)
+        .chain(table.map(String::from))
+        .chain(text(400))
+        .collect()
 }
 
 // PANES-34, PANES-35: a selection that starts in a cell of a table, with the cursor more than the
@@ -159,7 +196,16 @@ fn a_far_cursor_moves_by_one_row_out_of_the_table() {
         r.place(from, 1);
         let before = r.cursor();
         r.move_rows(&t, by);
-        r.soft_stop(&t, if by < 0 { "select_up" } else { "select_down" }, before, Instant::now());
-        assert_eq!(r.cursor().0, from.saturating_add_signed(by), "from the row {from} by {by}");
+        r.soft_stop(
+            &t,
+            if by < 0 { "select_up" } else { "select_down" },
+            before,
+            Instant::now(),
+        );
+        assert_eq!(
+            r.cursor().0,
+            from.saturating_add_signed(by),
+            "from the row {from} by {by}"
+        );
     }
 }

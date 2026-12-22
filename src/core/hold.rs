@@ -53,9 +53,17 @@ pub enum Out {
 /// The waiting view gets a message; none: no waiting view.
 pub fn update(hold: &mut Option<Hold>, msg: Msg) -> Vec<Out> {
     match msg {
-        Msg::Start { n, at } => *hold = Some(Hold { n, pressed: at, stopped: None }),
+        Msg::Start { n, at } => {
+            *hold = Some(Hold {
+                n,
+                pressed: at,
+                stopped: None,
+            })
+        }
         Msg::Again(at) => {
-            let Some(h) = hold.as_mut().filter(|h| h.stopped.is_none()) else { return Vec::new() };
+            let Some(h) = hold.as_mut().filter(|h| h.stopped.is_none()) else {
+                return Vec::new();
+            };
             if at.saturating_duration_since(h.pressed) > HOLD_AGAIN {
                 h.pressed = at;
             } else {
@@ -66,14 +74,26 @@ pub fn update(hold: &mut Option<Hold>, msg: Msg) -> Vec<Out> {
         Msg::Leave => *hold = None,
         Msg::TurnEnded(n) if hold.is_some_and(|h| h.n == n) => {
             let h = hold.take().expect("a waiting view");
-            return vec![Out::Start { n, stopped: h.stopped.is_some() }];
+            return vec![Out::Start {
+                n,
+                stopped: h.stopped.is_some(),
+            }];
         }
         Msg::TurnEnded(_) => {}
         Msg::Tick(at) => {
-            let late = hold.filter(|h| h.stopped.is_some_and(|t| at.saturating_duration_since(t) > HOLD_AGAIN));
+            let late = hold.filter(|h| {
+                h.stopped
+                    .is_some_and(|t| at.saturating_duration_since(t) > HOLD_AGAIN)
+            });
             if let Some(h) = late {
                 *hold = None;
-                return vec![Out::Late(h.n), Out::Start { n: h.n, stopped: true }];
+                return vec![
+                    Out::Late(h.n),
+                    Out::Start {
+                        n: h.n,
+                        stopped: true,
+                    },
+                ];
             }
         }
     }

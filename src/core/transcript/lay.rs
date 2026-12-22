@@ -2,12 +2,12 @@
 //! run of tools and of a question reads no theme and no clock. The view gives the rows their
 //! colors and the time of a run.
 use crate::core::shared::{Item, Items};
+use crate::core::ui;
+use crate::text::decor::{Code, Lit};
 use crate::text::ink::{Hue, Ink, Piece, Row, piece, width_of};
 use crate::text::{markdown, shell};
-use crate::text::decor::{Code, Lit};
 use chips::{chip_inks, chip_places, message_pieces};
 use std::borrow::Cow;
-use crate::core::ui;
 
 /// The shell blocks of a thread: their first row, the row after them, their command.
 pub(crate) type Blocks = Vec<(usize, usize, String)>;
@@ -36,7 +36,8 @@ pub struct ItemInks {
 impl ItemInks {
     /// The row `k` of the item, `row`, with the kinds of its code in `lit`, when it has some.
     pub fn painted<'r>(&self, lit: Option<&Lit>, k: usize, row: Cow<'r, Row>) -> Cow<'r, Row> {
-        lit.and_then(|lit| self.code.paint(lit, k, &row)).map_or(row, Cow::Owned)
+        lit.and_then(|lit| self.code.paint(lit, k, &row))
+            .map_or(row, Cow::Owned)
     }
 }
 
@@ -51,30 +52,59 @@ pub fn chat_doc(items: Option<&Items>, i: usize) -> u64 {
 /// The rows of an item at the width `w`. The row of a run of tools keeps a place for its time.
 pub(crate) fn item_inked(it: &Item, w: usize) -> ItemInks {
     let dim = Ink::of(Hue::Dim);
-    let rows = |rows| ItemInks { rows, ..Default::default() };
+    let rows = |rows| ItemInks {
+        rows,
+        ..Default::default()
+    };
     match it {
         Item::User(s) => {
             let (rows, chips) = user_inked(question_of(s), w);
-            ItemInks { rows, chips, ..Default::default() }
+            ItemInks {
+                rows,
+                chips,
+                ..Default::default()
+            }
         }
         Item::Agent(s) => {
             let (rows, blocks, code) = agent_laid(s, w);
-            ItemInks { rows, blocks, code, ..Default::default() }
+            ItemInks {
+                rows,
+                blocks,
+                code,
+                ..Default::default()
+            }
         }
         Item::Tools { uses, .. } => {
             let (rows, steps) = steps::tool_rows(uses, w);
-            ItemInks { rows, steps, ..Default::default() }
+            ItemInks {
+                rows,
+                steps,
+                ..Default::default()
+            }
         }
-        Item::Blocked(s) => rows(markdown::wrap_rows(vec![piece(format!("blocked a shell command: {s}"), dim)], w, "", "")),
+        Item::Blocked(s) => rows(markdown::wrap_rows(
+            vec![piece(format!("blocked a shell command: {s}"), dim)],
+            w,
+            "",
+            "",
+        )),
         Item::Info(s) => rows(vec![Row::whole(s, dim.italic())]),
-        Item::Error(s) => rows(markdown::wrap_rows(vec![piece(s.clone(), Ink::of(Hue::Del))], w, "", "")),
+        Item::Error(s) => rows(markdown::wrap_rows(
+            vec![piece(s.clone(), Ink::of(Hue::Del))],
+            w,
+            "",
+            "",
+        )),
         Item::Question(a) => rows(questions::rows(a, w)),
     }
 }
 
 /// The question in a message that zendo sent: a replayed message has the context before it.
 pub(crate) fn question_of(s: &str) -> &str {
-    s.rsplit_once("\nQuestion: ").map(|(_, q)| q).or_else(|| s.strip_prefix("Question: ")).unwrap_or(s)
+    s.rsplit_once("\nQuestion: ")
+        .map(|(_, q)| q)
+        .or_else(|| s.strip_prefix("Question: "))
+        .unwrap_or(s)
 }
 
 /// A message of the user: a block of the selection color, with `›` in the accent color; and the
@@ -86,7 +116,10 @@ pub(crate) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
     if let Some(first) = wrapped.first_mut().and_then(|row| row.first_mut()) {
         first.1.ink = Ink::of(Hue::Acc).bold();
     }
-    let rows: Vec<Row> = wrapped.into_iter().map(|row| tinted(row, Hue::Sel, w)).collect();
+    let rows: Vec<Row> = wrapped
+        .into_iter()
+        .map(|row| tinted(row, Hue::Sel, w))
+        .collect();
     let places = chip_places(&rows, &contents);
     (rows, places)
 }
@@ -94,7 +127,10 @@ pub(crate) fn user_inked(s: &str, w: usize) -> (Vec<Row>, MessageChips) {
 /// The pieces of a row on the background `hue`, across the whole width `w`; a piece with a
 /// background of its own, such as a chip, keeps it.
 fn tinted(mut pieces: Vec<Piece>, hue: Hue, w: usize) -> Row {
-    pieces.iter_mut().filter(|p| p.1.ink.bg == Hue::None).for_each(|p| p.1.ink.bg = hue);
+    pieces
+        .iter_mut()
+        .filter(|p| p.1.ink.bg == Hue::None)
+        .for_each(|p| p.1.ink.bg = hue);
     let used = width_of(&pieces);
     if used < w {
         pieces.push(piece(" ".repeat(w - used), Ink::default().bg(hue)));
@@ -106,14 +142,20 @@ fn tinted(mut pieces: Vec<Piece>, hue: Hue, w: usize) -> Row {
 fn put_play(row: &mut Row, w: usize) {
     let mut pieces = row.pieces();
     while width_of(&pieces) + 2 > w {
-        let Some(last) = pieces.last_mut().filter(|last| last.0.ends_with(' ')) else { break };
+        let Some(last) = pieces.last_mut().filter(|last| last.0.ends_with(' ')) else {
+            break;
+        };
         last.0.pop();
     }
     let pad = w.saturating_sub(width_of(&pieces) + 2);
     let tone = pieces.last().map(|p| p.1).unwrap_or_default();
     pieces.push((" ".repeat(pad), tone));
     pieces.push(piece(PLAY, Ink::of(Hue::Add).bold()));
-    *row = Row { fill: row.fill, clock: row.clock, ..Row::of(pieces) };
+    *row = Row {
+        fill: row.fill,
+        clock: row.clock,
+        ..Row::of(pieces)
+    };
 }
 
 /// A message of the agent, as the view shows it after the answer of the highlight of its code.

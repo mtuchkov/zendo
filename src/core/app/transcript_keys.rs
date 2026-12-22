@@ -1,10 +1,12 @@
 //! The keys of the chat transcript that need more than the transcript: `y` copies, and `a` adds
 //! the text to the chat input as a chip of its own color.
 use super::{App, CHAT_MARK, Commands, Refreeze, chips};
-use crate::keys::TranscriptAct;
-use crate::core::{agent, app};
-use crate::core::app::{ComposerMsg, ViewMsg, ViewOut, events, fit, info, link_open, selection, steps};
+use crate::core::app::{
+    ComposerMsg, ViewMsg, ViewOut, events, fit, info, link_open, selection, steps,
+};
 use crate::core::link_open::NoLink;
+use crate::core::{agent, app};
+use crate::keys::TranscriptAct;
 
 /// The keys of the transcript.
 pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<TranscriptAct>) {
@@ -12,17 +14,29 @@ pub(crate) fn key_transcript(app: &mut App, cmds: &mut Commands, act: Option<Tra
     let Some(act) = act else { return };
     // `bottom` takes the new rows into the frozen transcript (PANES-54).
     if act == TranscriptAct::Bottom {
-        return events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Refreeze(Refreeze::End)));
+        return events::agent_msg(
+            app,
+            cmds,
+            agent::Msg::View(ViewMsg::Refreeze(Refreeze::End)),
+        );
     }
     // `enter` opens the link under the cursor; elsewhere it goes back to the input (LINK-8).
     let act = match act {
-        TranscriptAct::OpenLink if link_open::open_link_at_transcript(app, cmds, NoLink::Input) => return,
+        TranscriptAct::OpenLink if link_open::open_link_at_transcript(app, cmds, NoLink::Input) => {
+            return;
+        }
         TranscriptAct::OpenLink => TranscriptAct::Input,
         other => other,
     };
-    let key = agent::Msg::View(ViewMsg::Key { act: act.name(), page, now: app.now.instant });
+    let key = agent::Msg::View(ViewMsg::Key {
+        act: act.name(),
+        page,
+        now: app.now.instant,
+    });
     let outs = events::agent_update(app, cmds, key);
-    let unused = outs.iter().any(|o| matches!(o, agent::Out::View(ViewOut::Unused)));
+    let unused = outs
+        .iter()
+        .any(|o| matches!(o, agent::Out::View(ViewOut::Unused)));
     app::agent_said(app, cmds, outs);
     if !unused {
         return;
@@ -54,7 +68,22 @@ fn transcript_to_chat(app: &mut App, cmds: &mut Commands) {
     }
     let quoted: String = text.lines().map(|l| format!("> {l}\n")).collect();
     let ctx = format!("Text from this chat:\n{quoted}");
-    let label = super::chat::label_of(super::chat::input(app, cmds, ComposerMsg::AddChip { base: format!("{CHAT_MARK} {}", chips::text_label(&text)), context: Some(ctx), attach: None, at_end: true }));
+    let label = super::chat::label_of(super::chat::input(
+        app,
+        cmds,
+        ComposerMsg::AddChip {
+            base: format!("{CHAT_MARK} {}", chips::text_label(&text)),
+            context: Some(ctx),
+            attach: None,
+            at_end: true,
+        },
+    ));
     events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Unselect));
-    info::flash(app, format!("{} is in the chat", label.trim_matches([chips::OPEN, chips::CLOSE])));
+    info::flash(
+        app,
+        format!(
+            "{} is in the chat",
+            label.trim_matches([chips::OPEN, chips::CLOSE])
+        ),
+    );
 }

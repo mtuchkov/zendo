@@ -5,7 +5,10 @@
 pub enum Setting {
     Sound(bool),
     /// `word` is what the status bar says about the change.
-    Music { on: bool, word: String },
+    Music {
+        on: bool,
+        word: String,
+    },
     TipsOff,
     /// Add the extensions to `[highlight] declined` (SYNTAX-4).
     Declined(Vec<String>),

@@ -4,29 +4,47 @@
 //! changed are the ones of before (`Remade`), and so are the blocks from `Remade::to`; the blocks
 //! between whose rows are the rows of before are found from `to` back, and stop at the first block
 //! that differs: the work follows the blocks that the change touched, not the length (BUDGET-1).
-use super::{Column, Geometry};
+use super::{Column, Geometry, rows_key};
 use crate::text::markdown::{Kept, Remade};
+use std::iter;
 use std::ops::Range;
 use std::rc::Rc;
-use std::iter;
 
 /// The geometry of the blocks `kept` under the head rows `head`, with the key `key`, after the
 /// geometry `base` of before. `before` is the key of the rows of before when the change rendered a
 /// window of the same text: the rows above the first one that changed are the same (DOC-25).
-pub(super) fn geometry(base: Option<Rc<Geometry>>, kept: &Kept, head: &[String], key: u64, before: Option<u64>) -> Geometry {
+pub(super) fn geometry(
+    base: Option<Rc<Geometry>>,
+    kept: &Kept,
+    head: &[String],
+    key: u64,
+    before: Option<u64>,
+) -> Geometry {
     let remade = kept.remade();
     let first = head.len();
     // The rows of before are of the blocks of an update before, whose changes since are known (as
     // through write mode); a new head takes the place of the head of before.
     let since = base.as_ref().and_then(|b| kept.remade_since(b.blocks?));
-    let base = base.zip(since).filter(|(b, _)| b.text.len() >= b.head).map(|(b, since)| (reheaded(b, head), since));
+    let base = base
+        .zip(since)
+        .filter(|(b, _)| b.text.len() >= b.head)
+        .map(|(b, since)| (reheaded(b, head), since));
     let (text, rows, code, note) = match (base, kept.noted()) {
         (Some((base, since)), Some(blocks)) if since == remade => noted(base, kept, first, blocks),
         (Some((base, since)), _) => patched(base, kept, first, since),
         (None, _) => whole(kept, head),
     };
     let kept_rows = before.map(|k| (k, first + kept.changed()));
-    Geometry { key, text, rows, head: first, code, note, kept: kept_rows, blocks: Some(remade.number) }
+    Geometry {
+        key,
+        text,
+        rows,
+        head: first,
+        code,
+        note,
+        kept: kept_rows,
+        blocks: Some(remade.number),
+    }
 }
 
 /// The rows, the row of each source line, and whether each row is code and an annotation.
@@ -54,8 +72,12 @@ fn whole(kept: &Kept, head: &[String]) -> Rows {
     let (first, all) = (head.len(), 0..kept.block_count());
     let text = head.iter().chain(kept.text_rows()).cloned().collect();
     let rows = kept.rows_in(all.clone()).map(|r| r + first).collect();
-    let code = iter::repeat_n(false, first).chain(kept.code_rows_in(all.clone())).collect();
-    let note = iter::repeat_n(false, first).chain(kept.note_rows_in(all)).collect();
+    let code = iter::repeat_n(false, first)
+        .chain(kept.code_rows_in(all.clone()))
+        .collect();
+    let note = iter::repeat_n(false, first)
+        .chain(kept.note_rows_in(all))
+        .collect();
     (text, rows, code, note)
 }
 
@@ -72,13 +94,19 @@ fn patched(base: Rc<Geometry>, kept: &Kept, first: usize, remade: Remade) -> Row
     let (tail_rows, tail_lines) = (kept.totals().0 - row1, kept.line_count() - line1);
     let (old_rows, old_lines) = (g.text.len() - tail_rows, g.rows.len() - tail_lines);
     let (old, now) = (old_rows, first + row1);
-    g.text.splice(first + row0..old_rows, kept.text_rows_in(from..to).cloned());
-    g.code.splice(first + row0..old_rows, kept.code_rows_in(from..to));
-    g.note.splice(first + row0..old_rows, kept.note_rows_in(from..to));
-    g.rows.splice(line0..old_lines, kept.rows_in(from..to).map(|r| r + first));
+    g.text
+        .splice(first + row0..old_rows, kept.text_rows_in(from..to).cloned());
+    g.code
+        .splice(first + row0..old_rows, kept.code_rows_in(from..to));
+    g.note
+        .splice(first + row0..old_rows, kept.note_rows_in(from..to));
+    g.rows
+        .splice(line0..old_lines, kept.rows_in(from..to).map(|r| r + first));
     let lines = g.rows.len();
     if old != now {
-        g.rows[lines - tail_lines..].iter_mut().for_each(|r| *r = *r - old + now);
+        g.rows[lines - tail_lines..]
+            .iter_mut()
+            .for_each(|r| *r = *r - old + now);
     }
     (g.text, g.rows, g.code, g.note)
 }
@@ -97,11 +125,18 @@ fn noted(base: Rc<Geometry>, kept: &Kept, first: usize, blocks: &[(usize, isize)
         g.text.splice(at..at + len, block_text.cloned());
         g.code.splice(at..at + len, block_code);
         g.note.splice(at..at + len, block_note);
-        g.rows[moved..line].iter_mut().for_each(|r| *r = r.saturating_add_signed(gained));
-        g.rows[line..end_line].iter_mut().zip(block_rows).for_each(|(slot, r)| *slot = first + r);
+        g.rows[moved..line]
+            .iter_mut()
+            .for_each(|r| *r = r.saturating_add_signed(gained));
+        g.rows[line..end_line]
+            .iter_mut()
+            .zip(block_rows)
+            .for_each(|(slot, r)| *slot = first + r);
         (moved, gained) = (end_line, gained + by);
     }
-    g.rows[moved..].iter_mut().for_each(|r| *r = r.saturating_add_signed(gained));
+    g.rows[moved..]
+        .iter_mut()
+        .for_each(|r| *r = r.saturating_add_signed(gained));
     (g.text, g.rows, g.code, g.note)
 }
 
@@ -112,30 +147,75 @@ fn same_end(g: &Geometry, kept: &Kept, first: usize, touched: Range<usize>) -> u
     let (rows, lines) = (kept.totals().0, kept.line_count());
     // The rows of before past the prefix that the change kept: the end can take no more.
     let (line0, row0) = kept.start_of(touched.start);
-    let (room_rows, room_lines) = ((g.text.len() - first).saturating_sub(row0), g.rows.len().saturating_sub(line0));
+    let (room_rows, room_lines) = (
+        (g.text.len() - first).saturating_sub(row0),
+        g.rows.len().saturating_sub(line0),
+    );
     let differs = |&i: &usize| {
         let (line, row) = kept.start_of(i);
         let tail = (rows - row, lines - line);
         tail.0 > room_rows || tail.1 > room_lines || !block_same(g, kept, i, tail)
     };
-    touched.clone().rev().find(differs).map_or(touched.start, |i| i + 1)
+    touched
+        .clone()
+        .rev()
+        .find(differs)
+        .map_or(touched.start, |i| i + 1)
 }
 
 /// Whether the block `i` of `kept`, the last `tail_rows` rows and `tail_lines` source lines from
 /// its start, has the rows of `g` at the same distance from its end.
-fn block_same(g: &Geometry, kept: &Kept, i: usize, (tail_rows, tail_lines): (usize, usize)) -> bool {
+fn block_same(
+    g: &Geometry,
+    kept: &Kept,
+    i: usize,
+    (tail_rows, tail_lines): (usize, usize),
+) -> bool {
     let block = i..i + 1;
     let (line, row) = kept.start_of(i);
     let (end_line, end_row) = kept.start_of(i + 1);
     let at = g.text.len() - tail_rows;
     let rows: Range<usize> = at..at + (end_row - row);
     let line_at = g.rows.len() - tail_lines;
-    let text = kept.text_rows_in(block.clone()).eq(g.text.range(rows.clone()));
-    let code = kept.code_rows_in(block.clone()).eq(g.code.range(rows.clone()).copied());
-    let note = kept.note_rows_in(block.clone()).eq(g.note.range(rows).copied());
+    let text = kept
+        .text_rows_in(block.clone())
+        .eq(g.text.range(rows.clone()));
+    let code = kept
+        .code_rows_in(block.clone())
+        .eq(g.code.range(rows.clone()).copied());
+    let note = kept
+        .note_rows_in(block.clone())
+        .eq(g.note.range(rows).copied());
     // The rows of its lines, from its first row.
-    let old = g.rows[line_at..line_at + (end_line - line)].iter().map(|r| r.wrapping_sub(at));
+    let old = g.rows[line_at..line_at + (end_line - line)]
+        .iter()
+        .map(|r| r.wrapping_sub(at));
     text && code && note && kept.rows_in(block).map(|r| r - row).eq(old)
+}
+
+/// Read mode: the rows of the whole document, from the ones of before that stay (DOC-2); write mode
+/// keeps them for the way back.
+pub(super) fn rows_of(
+    kept: &mut Kept,
+    base: Option<Rc<Geometry>>,
+    head: &[String],
+    (key, extended): (u64, usize),
+    read: bool,
+) -> (Rc<Geometry>, Option<Rc<Geometry>>) {
+    if read {
+        let rows = geometry(
+            base,
+            kept,
+            head,
+            rows_key(key, extended),
+            (extended > 0).then(|| rows_key(key, extended - 1)),
+        );
+        // The changes of the blocks from here on are the changes of these rows.
+        kept.anchor_rows();
+        (Rc::new(rows), None)
+    } else {
+        (Rc::default(), base)
+    }
 }
 
 #[cfg(test)]

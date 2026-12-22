@@ -4,10 +4,10 @@
 //! freezes its rows while it has the keys. The session view that waits for a turn shows the end of
 //! the same thread at its own width (HANDOFF-1).
 use super::{App, Focus, Pass, ViewMsg};
-use crate::core::transcript::{Msg as TranscriptMsg, laid};
-use crate::core::{agent, ui};
 use crate::core::app::{after, info};
+use crate::core::transcript::{Msg as TranscriptMsg, laid};
 use crate::core::ui::{ScreenLayout, cli};
+use crate::core::{agent, ui};
 
 /// What the chat of the screen shows: the transcript in the chat pane, `width` by `height`, or the
 /// end of the thread in the session view that waits, `height` rows of `width`.
@@ -17,11 +17,20 @@ enum Shows {
 }
 
 fn shows(app: &App, lay: &ScreenLayout) -> Option<Shows> {
-    if let Some(body) = lay.pane(Focus::Claude).and_then(|area| ui::chat_places(app, area).rows.map(|rows| rows.body)) {
-        return Some(Shows::Pane { width: usize::from(body.width), height: usize::from(body.height) });
+    if let Some(body) = lay
+        .pane(Focus::Claude)
+        .and_then(|area| ui::chat_places(app, area).rows.map(|rows| rows.body))
+    {
+        return Some(Shows::Pane {
+            width: usize::from(body.width),
+            height: usize::from(body.height),
+        });
     }
     let tail = cli::hold_rows(lay.area);
-    matches!(lay.base, ui::Base::Hold).then(|| Shows::Tail { width: usize::from(tail.width), height: usize::from(tail.height) })
+    matches!(lay.base, ui::Base::Hold).then(|| Shows::Tail {
+        width: usize::from(tail.width),
+        height: usize::from(tail.height),
+    })
 }
 
 /// The rows of the transcript in the chat pane, while the pane shows it.
@@ -48,12 +57,24 @@ pub(super) fn fit_chat(app: &mut App, pass: Pass, lay: &ScreenLayout) {
         Some(Shows::Pane { width, height }) => {
             let hold = ui::transcript_holds(app);
             view(app, ViewMsg::BeforeFit { hold });
-            transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            transcript(
+                app,
+                TranscriptMsg::Fit {
+                    key: key.clone(),
+                    width,
+                },
+            );
             fit_view(app, pass, &key, (width, height), hold);
         }
         Some(Shows::Tail { width, height }) => {
             view(app, ViewMsg::Away);
-            transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+            transcript(
+                app,
+                TranscriptMsg::Fit {
+                    key: key.clone(),
+                    width,
+                },
+            );
             lay_after(app, pass, Shows::Tail { width, height });
             settle_tail(app, &key, height);
         }
@@ -71,24 +92,55 @@ fn lay_after(app: &mut App, pass: Pass, shows: Shows) {
             let names = after::key_names(app, &rows);
             view(app, ViewMsg::After { rows, names });
         }
-        Shows::Tail { width, .. } => view(app, ViewMsg::Tail(after::thread_after(app, pass, width))),
+        Shows::Tail { width, .. } => {
+            view(app, ViewMsg::Tail(after::thread_after(app, pass, width)))
+        }
     }
 }
 
 /// The view of the chat pane follows the rows of the thread `key`, `w` wide, in a view of `h`
 /// rows: it lays the items of its window.
 fn fit_view(app: &mut App, pass: Pass, key: &str, (w, h): (usize, usize), hold: bool) {
-    lay_after(app, pass, Shows::Pane { width: w, height: h });
-    view(app, ViewMsg::Fit { key: key.to_string(), width: w, height: h, hold, now: app.now });
+    lay_after(
+        app,
+        pass,
+        Shows::Pane {
+            width: w,
+            height: h,
+        },
+    );
+    view(
+        app,
+        ViewMsg::Fit {
+            key: key.to_string(),
+            width: w,
+            height: h,
+            hold,
+            now: app.now,
+        },
+    );
 }
 
 /// The items of the last `h` rows of the thread `key` are laid, until no row moves.
 fn settle_tail(app: &mut App, key: &str, h: usize) {
     for _ in 0..laid::settles(h) {
-        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
+        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else {
+            return;
+        };
         let (moves, n) = (laid.moves(), laid.rows());
-        transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: n.saturating_sub(h)..n });
-        if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
+        transcript(
+            app,
+            TranscriptMsg::Settle {
+                key: key.to_string(),
+                rows: n.saturating_sub(h)..n,
+            },
+        );
+        if app
+            .agent
+            .threads()
+            .get(key)
+            .is_none_or(|t| t.laid().moves() == moves)
+        {
             return;
         }
     }
@@ -100,11 +152,31 @@ fn settle_tail(app: &mut App, key: &str, h: usize) {
 /// corrects it (PANES-58, PANES-60).
 fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
     for _ in 0..laid::settles(h) {
-        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else { return };
+        let Some(laid) = app.agent.threads().get(key).map(|t| t.laid()) else {
+            return;
+        };
         let view = app.agent.view();
-        let (moves, start) = (laid.moves(), view.start_rows(&view.drawn((key, w), false, app.agent.threads(), app.now).0, h, false));
-        transcript(app, TranscriptMsg::Settle { key: key.to_string(), rows: laid::around(start, h) });
-        if app.agent.threads().get(key).is_none_or(|t| t.laid().moves() == moves) {
+        let (moves, start) = (
+            laid.moves(),
+            view.start_rows(
+                &view.drawn((key, w), false, app.agent.threads(), app.now).0,
+                h,
+                false,
+            ),
+        );
+        transcript(
+            app,
+            TranscriptMsg::Settle {
+                key: key.to_string(),
+                rows: laid::around(start, h),
+            },
+        );
+        if app
+            .agent
+            .threads()
+            .get(key)
+            .is_none_or(|t| t.laid().moves() == moves)
+        {
             return;
         }
     }
@@ -113,7 +185,10 @@ fn settle_window(app: &mut App, key: &str, (w, h): (usize, usize)) {
 /// The thread `key` has rows at the width `width`, or has none: a thread that the message made, or
 /// that showed at no width yet, gets its rows with a fit.
 fn laid_at(app: &App, key: &str, width: usize) -> bool {
-    app.agent.threads().get(key).is_none_or(|t| t.laid().width() == width)
+    app.agent
+        .threads()
+        .get(key)
+        .is_none_or(|t| t.laid().width() == width)
 }
 
 /// The cycle of the thread that the chat shows before a draw after events that left the layout as
@@ -132,7 +207,13 @@ pub(crate) fn fit_shown(app: &mut App) {
         Some(Shows::Pane { width, height }) => {
             let hold = ui::transcript_holds(app);
             if hold || !laid_at(app, &key, width) {
-                transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+                transcript(
+                    app,
+                    TranscriptMsg::Fit {
+                        key: key.clone(),
+                        width,
+                    },
+                );
             }
             lay_after(app, Pass::Screen, Shows::Pane { width, height });
             if !hold {
@@ -142,7 +223,13 @@ pub(crate) fn fit_shown(app: &mut App) {
         Some(Shows::Tail { width, height }) => {
             view(app, ViewMsg::Away);
             if !laid_at(app, &key, width) {
-                transcript(app, TranscriptMsg::Fit { key: key.clone(), width });
+                transcript(
+                    app,
+                    TranscriptMsg::Fit {
+                        key: key.clone(),
+                        width,
+                    },
+                );
             }
             lay_after(app, Pass::Screen, Shows::Tail { width, height });
             settle_tail(app, &key, height);

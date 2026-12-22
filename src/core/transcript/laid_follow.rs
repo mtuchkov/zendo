@@ -8,10 +8,10 @@
 use super::{Entry, Laid};
 use crate::core::shared::{Item, Items};
 use crate::core::transcript::lay;
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
-use std::cmp::Ordering;
 
 /// The bytes of the items that one cycle counts: about a millisecond.
 pub const COUNT_BYTES: usize = 16 * 1024;
@@ -44,7 +44,9 @@ fn guess(it: &Item, w: usize) -> (usize, usize) {
             let q = lay::question_of(s);
             (q.len(), 1 + q.len() / w.clamp(1, 64))
         }
-        Item::Agent(s) | Item::Blocked(s) | Item::Error(s) => (s.len(), 1 + s.len() / w.clamp(1, 64)),
+        Item::Agent(s) | Item::Blocked(s) | Item::Error(s) => {
+            (s.len(), 1 + s.len() / w.clamp(1, 64))
+        }
     }
 }
 
@@ -57,7 +59,15 @@ pub fn guessed(it: &Item, w: usize) -> usize {
 /// An entry for `it` with a guess of its rows.
 fn entry(it: &Item, stamp: u64, w: usize) -> Entry {
     let (size, count) = guess(it, w);
-    Entry { stamp, count, sure: false, counted: false, size, used: 0, rows: None }
+    Entry {
+        stamp,
+        count,
+        sure: false,
+        counted: false,
+        size,
+        used: 0,
+        rows: None,
+    }
 }
 
 impl Laid {
@@ -79,11 +89,22 @@ impl Laid {
         }
         if width != self.width {
             let memory = self.memory.emptied();
-            *self = Laid { width, fronts: items.fronts(), budget: self.budget, moves: self.moves, memory, work: self.work, ..Laid::default() };
+            *self = Laid {
+                width,
+                fronts: items.fronts(),
+                budget: self.budget,
+                moves: self.moves,
+                memory,
+                work: self.work,
+                ..Laid::default()
+            };
         }
         self.follow_fronts(items);
         if !self.follow_changes(items) {
-            let from = items.changed_since(self.seen).unwrap_or(0).min(self.entries.len());
+            let from = items
+                .changed_since(self.seen)
+                .unwrap_or(0)
+                .min(self.entries.len());
             self.follow_from(from, items);
         }
         self.seen = items.last_change();
@@ -110,12 +131,19 @@ impl Laid {
     /// The items `items` wait for their count. The ranges stay few: past a limit they join.
     fn wait(&mut self, items: Range<usize>) {
         let r = self.place(items.start)..self.place(items.end);
-        match self.guesses.iter_mut().find(|g| g.start <= r.end && r.start <= g.end) {
+        match self
+            .guesses
+            .iter_mut()
+            .find(|g| g.start <= r.end && r.start <= g.end)
+        {
             Some(g) => *g = g.start.min(r.start)..g.end.max(r.end),
-            None => self.guesses.insert(self.guesses.partition_point(|g| g.start < r.start), r),
+            None => self
+                .guesses
+                .insert(self.guesses.partition_point(|g| g.start < r.start), r),
         }
         if self.guesses.len() > 32 {
-            let whole = self.guesses[0].start..self.guesses.iter().map(|g| g.end).max().unwrap_or(0);
+            let whole =
+                self.guesses[0].start..self.guesses.iter().map(|g| g.end).max().unwrap_or(0);
             self.guesses.clear();
             self.guesses.push(whole);
         }
@@ -141,7 +169,9 @@ impl Laid {
     /// last item: only their entries change, whatever the length of the thread (BUDGET-1). False
     /// when an item went between two others, or the log does not hold the changes.
     fn follow_changes(&mut self, items: &Items) -> bool {
-        let Some(changes) = items.changes_since(self.seen) else { return false };
+        let Some(changes) = items.changes_since(self.seen) else {
+            return false;
+        };
         let (old, mut len, mut changed) = (self.entries.len(), self.entries.len(), Vec::new());
         for i in changes {
             match i.cmp(&len) {
@@ -154,8 +184,13 @@ impl Laid {
             return false;
         }
         self.work.visited += changed.len() + len - old;
-        changed.into_iter().filter(|i| *i < old).for_each(|i| self.change(i, items));
-        self.entries.extend((old..len).filter_map(|i| Some(entry(items.get(i)?, items.stamp(i), self.width))));
+        changed
+            .into_iter()
+            .filter(|i| *i < old)
+            .for_each(|i| self.change(i, items));
+        self.entries.extend(
+            (old..len).filter_map(|i| Some(entry(items.get(i)?, items.stamp(i), self.width))),
+        );
         if len > old {
             self.resum(old);
             self.wait(old..len);
@@ -166,13 +201,16 @@ impl Laid {
     /// The item `i` changed in its place: its rows go, and it keeps the count of its rows until
     /// a cycle counts it, so the rows of the others stay.
     fn change(&mut self, i: usize, items: &Items) {
-        let (Some(it), stamp) = (items.get(i), items.stamp(i)) else { return };
+        let (Some(it), stamp) = (items.get(i), items.stamp(i)) else {
+            return;
+        };
         if self.entries[i].stamp == stamp {
             return;
         }
         self.memory.gone(&self.entries[i]);
         let e = &mut self.entries[i];
-        (e.stamp, e.sure, e.counted, e.size, e.rows) = (stamp, false, false, guess(it, self.width).0, None);
+        (e.stamp, e.sure, e.counted, e.size, e.rows) =
+            (stamp, false, false, guess(it, self.width).0, None);
         self.wait(i..i + 1);
     }
 
@@ -180,21 +218,35 @@ impl Laid {
     /// same stamp stays, the others are new, with a guess of their rows; the sums follow.
     fn follow_from(&mut self, from: usize, items: &Items) {
         self.work.visited += items.len().saturating_sub(from);
-        let mut old: HashMap<u64, (usize, Entry)> = self.entries.drain(from..).enumerate().map(|(k, e)| (e.stamp, (from + k, e))).collect();
+        let mut old: HashMap<u64, (usize, Entry)> = self
+            .entries
+            .drain(from..)
+            .enumerate()
+            .map(|(k, e)| (e.stamp, (from + k, e)))
+            .collect();
         for (i, it) in (from..items.len()).filter_map(|i| Some((i, items.get(i)?))) {
             match old.remove(&items.stamp(i)) {
                 Some((was, e)) => {
                     self.entries.push_back(e);
                     self.moved(was, i);
                 }
-                None => self.entries.push_back(entry(it, items.stamp(i), self.width)),
+                None => self
+                    .entries
+                    .push_back(entry(it, items.stamp(i), self.width)),
             }
         }
         old.into_values().for_each(|(_, e)| self.memory.gone(&e));
         self.resum(from);
         // The places of the items from `from` changed: the ranges that reach them join.
         let place = self.place(from);
-        let start = self.guesses.iter().filter(|g| g.end > place).map(|g| g.start).min().unwrap_or(place).min(place);
+        let start = self
+            .guesses
+            .iter()
+            .filter(|g| g.end > place)
+            .map(|g| g.start)
+            .min()
+            .unwrap_or(place)
+            .min(place);
         self.guesses.retain(|g| g.end <= place);
         if from < self.entries.len() {
             self.guesses.push(start..self.place(self.entries.len()));
@@ -209,13 +261,19 @@ impl Laid {
         while left > 0
             && let Some(g) = self.guesses.pop()
         {
-            let index = |place: isize| (place + self.fronts as isize).clamp(0, self.entries.len() as isize) as usize;
+            let index = |place: isize| {
+                (place + self.fronts as isize).clamp(0, self.entries.len() as isize) as usize
+            };
             let (low, high) = (index(g.start), index(g.end));
             let mut i = high;
             while i > low && left > 0 {
                 i -= 1;
                 let e = &self.entries[i];
-                left -= if e.sure { STEP_BYTES } else { e.size.max(STEP_BYTES) } as isize;
+                left -= if e.sure {
+                    STEP_BYTES
+                } else {
+                    e.size.max(STEP_BYTES)
+                } as isize;
                 self.work.visited += 1;
                 self.count(i, items);
             }
@@ -259,7 +317,11 @@ impl Laid {
     /// The items with a row in `rows` are laid, and the sums follow their counts: the rows below
     /// an item whose count was a guess move, the rows above it stay. True when a row moved; the
     /// caller keeps its rows with `place_of` before and `row_of` after.
-    pub(in crate::core::transcript) fn settle(&mut self, rows: Range<usize>, items: &Items) -> bool {
+    pub(in crate::core::transcript) fn settle(
+        &mut self,
+        rows: Range<usize>,
+        items: &Items,
+    ) -> bool {
         let window = self.items_in(rows);
         window.clone().for_each(|i| self.lay(i, items));
         let moved = self.reconcile(window);

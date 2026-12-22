@@ -7,16 +7,16 @@
 //! answers the reads of the transcript, so that an event of the agent costs in its item.
 use super::Item;
 use std::collections::VecDeque;
+use std::ops;
 use std::rc::Rc;
 use std::time::Instant;
-use std::ops;
 
 #[path = "items_index.rs"]
 mod index;
-use index::{Facts, Index, walked};
-pub use index::told_size;
 #[cfg(test)]
 pub use index::items_walked;
+pub use index::told_size;
+use index::{Facts, Index, walked};
 
 /// The changes that the log keeps; a stamp older than them gets all items as changed.
 pub(crate) const CHANGES: usize = 1024;
@@ -54,7 +54,10 @@ pub struct Told {
 impl Items {
     /// An empty list with the number `number`.
     pub fn new(number: u64) -> Self {
-        Items { number, ..Items::default() }
+        Items {
+            number,
+            ..Items::default()
+        }
     }
 
     /// The number of the list: a new thread of a key gets a new number.
@@ -90,7 +93,10 @@ impl Items {
 
     /// The items from the item `from`.
     pub fn iter_from(&self, from: usize) -> impl Iterator<Item = &Item> {
-        self.list.range(from.min(self.list.len())..).map(|it| &**it).inspect(|_| walked(1))
+        self.list
+            .range(from.min(self.list.len())..)
+            .map(|it| &**it)
+            .inspect(|_| walked(1))
     }
 
     /// A copy of the items, for a test.
@@ -154,7 +160,10 @@ impl Items {
         let (place, stamp) = (self.place(i), self.changed(i));
         walked(self.list.len() - i);
         for k in (i..self.list.len()).rev() {
-            self.index.moved(self.place(k), &Facts::of(&self.list[k], Some(self.sizes[k])));
+            self.index.moved(
+                self.place(k),
+                &Facts::of(&self.list[k], Some(self.sizes[k])),
+            );
         }
         self.index.inserted(place);
         self.index.set(place, &facts, true);
@@ -164,19 +173,31 @@ impl Items {
     }
 
     /// `change` of the item `i` when `is` holds for it: then its stamp rises.
-    pub fn change<R>(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R) -> Option<R> {
+    pub fn change<R>(
+        &mut self,
+        i: usize,
+        is: impl FnOnce(&Item) -> bool,
+        change: impl FnOnce(&mut Item) -> R,
+    ) -> Option<R> {
         self.change_sized(i, is, change, |_, it| told_size(it))
     }
 
     /// `change` of the item `i` when `is` holds for it; `size` tells the new size of the item from
     /// its old size.
-    fn change_sized<R>(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R, size: impl FnOnce(usize, &Item) -> usize) -> Option<R> {
+    fn change_sized<R>(
+        &mut self,
+        i: usize,
+        is: impl FnOnce(&Item) -> bool,
+        change: impl FnOnce(&mut Item) -> R,
+        size: impl FnOnce(usize, &Item) -> usize,
+    ) -> Option<R> {
         if !self.get(i).is_some_and(is) {
             return None;
         }
         let place = self.place(i);
         self.stamps[i] = self.changed(i);
-        self.index.set(place, &Facts::of(&self.list[i], Some(self.sizes[i])), false);
+        self.index
+            .set(place, &Facts::of(&self.list[i], Some(self.sizes[i])), false);
         let out = change(Rc::make_mut(&mut self.list[i]));
         let facts = Facts::of(&self.list[i], Some(size(self.sizes[i], &self.list[i])));
         self.index.set(place, &facts, true);
@@ -185,7 +206,11 @@ impl Items {
     }
 
     /// `change` of the last item when `is` holds for it.
-    pub fn change_last<R>(&mut self, is: impl FnOnce(&Item) -> bool, change: impl FnOnce(&mut Item) -> R) -> Option<R> {
+    pub fn change_last<R>(
+        &mut self,
+        is: impl FnOnce(&Item) -> bool,
+        change: impl FnOnce(&mut Item) -> R,
+    ) -> Option<R> {
         let last = self.list.len().checked_sub(1)?;
         self.change(last, is, change)
     }
@@ -194,8 +219,13 @@ impl Items {
     /// it: the cost of the text, not of the message. True when it went.
     pub fn append(&mut self, i: usize, is: impl FnOnce(&Item) -> bool, text: &str) -> bool {
         let message = |it: &Item| matches!(it, Item::User(_) | Item::Agent(_)) && is(it);
-        let add = |it: &mut Item| if let Item::User(s) | Item::Agent(s) = it { s.push_str(text) };
-        self.change_sized(i, message, add, |size, _| size + text.chars().count()).is_some()
+        let add = |it: &mut Item| {
+            if let Item::User(s) | Item::Agent(s) = it {
+                s.push_str(text)
+            }
+        };
+        self.change_sized(i, message, add, |size, _| size + text.chars().count())
+            .is_some()
     }
 
     /// The stamp of the item `i`: the stamp of its last change.
@@ -221,7 +251,11 @@ impl Items {
             return Some(0);
         }
         let from = self.log.partition_point(|(stamp, _)| *stamp <= seen);
-        self.log.range(from..).map(|(_, place)| *place).min().map(|place| self.at(place))
+        self.log
+            .range(from..)
+            .map(|(_, place)| *place)
+            .min()
+            .map(|place| self.at(place))
     }
 }
 
@@ -240,7 +274,10 @@ impl Items {
     /// The last run of tools of the turn with a step that has not ended: after the last question
     /// of the user (ACT-1).
     pub fn running_run(&self) -> Option<usize> {
-        self.index.stepping().filter(|p| self.index.user().is_none_or(|u| u < *p)).map(|p| self.at(p))
+        self.index
+            .stepping()
+            .filter(|p| self.index.user().is_none_or(|u| u < *p))
+            .map(|p| self.at(p))
     }
 
     /// The last question of the agent, answered or not (ACT-4).
@@ -274,7 +311,11 @@ impl Items {
         let from = self.index.marked().unwrap_or(i64::MIN);
         let last = self.place(self.list.len()) - 1;
         let complete = self.index.agents(from, 2).any(|p| !busy || p != last);
-        Told { asked: self.index.asked(from), complete, size: self.index.size() }
+        Told {
+            asked: self.index.asked(from),
+            complete,
+            size: self.index.size(),
+        }
     }
 }
 

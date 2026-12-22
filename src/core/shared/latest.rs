@@ -28,7 +28,11 @@ pub struct Latest<T> {
 
 impl<T> Latest<T> {
     pub fn new(value: T) -> Self {
-        Self { value, waiting: None, next: 0 }
+        Self {
+            value,
+            waiting: None,
+            next: 0,
+        }
     }
 
     pub fn value(&self) -> &T {

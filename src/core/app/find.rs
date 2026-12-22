@@ -2,18 +2,24 @@
 //! panel, a component of the docs group (`core::find`): its keys, its open and close, and what it
 //! tells, and the library that its lists are made of; the worker searches off the UI thread
 //! (ADR 0017).
-use super::{ALL_KEY, App, Cmd, Commands, SafeCmd, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf, Place, overlays};
-use crate::core::find::{FromCode, Msg as FindMsg, Out as FindOut};
-use crate::keys;
-use crate::core::{agent, docs, editor, hold, look, shared, ui};
-use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes, note_tabs, pointer, selection, version};
+use super::{
+    ALL_KEY, App, Cmd, Commands, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf,
+    Place, SafeCmd, overlays,
+};
 use crate::core::app::code_nav::search;
+use crate::core::app::{
+    Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes,
+    note_tabs, pointer, selection, version,
+};
 use crate::core::docs::FieldAt;
-use crate::core::terms_io;
+use crate::core::find::{FromCode, Msg as FindMsg, Out as FindOut};
 use crate::core::shared::find_rules::FindRules;
 use crate::core::shared::lsp::client::Symbol;
-use crate::core::shared::state;
 use crate::core::shared::settings::Settings;
+use crate::core::shared::state;
+use crate::core::terms_io;
+use crate::core::{agent, docs, editor, hold, look, shared, ui};
+use crate::keys;
 use std::iter;
 
 /// The most recent files that zendo keeps for a repository.
@@ -40,13 +46,26 @@ pub(crate) fn open_find_with(app: &mut App, cmds: &mut Commands, code: Option<Fr
     events::agent_msg(app, cmds, agent::Msg::Hold(hold::Msg::Leave));
     let view = app.agent.full_screen();
     events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(None)));
-    let roots: Vec<PathBuf> = iter::once(app.cfg.root.clone()).chain(info::repo_notes_outside(app)).collect();
+    let roots: Vec<PathBuf> = iter::once(app.cfg.root.clone())
+        .chain(info::repo_notes_outside(app))
+        .collect();
     let patterns = id_patterns(app);
     // The syntax plugins are the folder `syntaxes` beside the config (FIND-50).
     let plugins = app.cfg.user_config.with_file_name("syntaxes");
     app.overlays.update(overlays::Msg::Open(Overlay::Find));
     app.find_back = Some((app.focus, view));
-    find_msg(app, cmds, FindMsg::Open { seed, patterns, roots: (roots, notes_dirs(app)), plugins, settings: (app.cfg.user_config.clone(), app.cfg.agent_env.sources()), code: code.map(Box::new) });
+    find_msg(
+        app,
+        cmds,
+        FindMsg::Open {
+            seed,
+            patterns,
+            roots: (roots, notes_dirs(app)),
+            plugins,
+            settings: (app.cfg.user_config.clone(), app.cfg.agent_env.sources()),
+            code: code.map(Box::new),
+        },
+    );
 }
 
 /// The first open of the find panel has the rules of `[find]` of the start; each walk reads them
@@ -77,8 +96,14 @@ pub(crate) fn key_find(app: &mut App, cmds: &mut Commands, k: KeyEvent) {
         (_, Some(ListAct::Regex), _) => FindMsg::Regex,
         (_, Some(ListAct::Deps), _) => FindMsg::Deps,
         (_, Some(ListAct::Sort), _) => FindMsg::Sort,
-        (_, _, Some(ReadAct::PageDown)) => FindMsg::Page { down: true, rows: page_rows(app) },
-        (_, _, Some(ReadAct::PageUp)) => FindMsg::Page { down: false, rows: page_rows(app) },
+        (_, _, Some(ReadAct::PageDown)) => FindMsg::Page {
+            down: true,
+            rows: page_rows(app),
+        },
+        (_, _, Some(ReadAct::PageUp)) => FindMsg::Page {
+            down: false,
+            rows: page_rows(app),
+        },
         // The query line of the places that code found takes no text: the panel takes the key.
         _ if line_took(app, cmds, &k) => return,
         _ if field_keys::field_key(app, cmds, &k, FieldAt::Find) == Some(true) => FindMsg::Run,
@@ -96,16 +121,24 @@ fn line_took(app: &mut App, cmds: &mut Commands, k: &KeyEvent) -> bool {
         Some(FieldAct::End) => Some(true),
         _ => None,
     };
-    let outs = app.docs.update(docs::Msg::Find(FindMsg::LineKey { edge }), app.now);
-    let took = outs.iter().any(|out| matches!(out, docs::Out::Find(FindOut::Took)));
-    outs.into_iter().for_each(|out| files_apply::docs_said(app, cmds, out));
+    let outs = app
+        .docs
+        .update(docs::Msg::Find(FindMsg::LineKey { edge }), app.now);
+    let took = outs
+        .iter()
+        .any(|out| matches!(out, docs::Out::Find(FindOut::Took)));
+    outs.into_iter()
+        .for_each(|out| files_apply::docs_said(app, cmds, out));
     took
 }
 
 /// The key is a page key of `[read]` that types nothing: the panel takes it before a global key.
 pub(crate) fn pages(app: &App, k: &KeyEvent) -> bool {
     use crate::keys::ReadAct;
-    matches!(app.keys.get::<ReadAct>(k), Some(ReadAct::PageDown | ReadAct::PageUp)) && !keys::types_text(k)
+    matches!(
+        app.keys.get::<ReadAct>(k),
+        Some(ReadAct::PageDown | ReadAct::PageUp)
+    ) && !keys::types_text(k)
 }
 
 /// The rows of the list of the panel on the screen: a page.
@@ -150,8 +183,13 @@ pub(crate) fn click_find_button(app: &mut App, cmds: &mut Commands, order: bool)
 /// the preview of the tree or a session on the full screen shows (FIND-6).
 pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
     note_tabs::sync_active_tab(app, cmds);
-    let shows = !app.look.open() && app.docs.writer().float().is_none() && app.focus != Focus::Tree && app.agent.full_screen().is_none();
-    let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else { return };
+    let shows = !app.look.open()
+        && app.docs.writer().float().is_none()
+        && app.focus != Focus::Tree
+        && app.agent.full_screen().is_none();
+    let Some(path) = app.docs.library_view().current.cloned().filter(|_| shows) else {
+        return;
+    };
     version::track_session_doc(app, cmds, &path);
     find_msg(app, cmds, FindMsg::Seen(path));
 }
@@ -160,7 +198,13 @@ pub(crate) fn track_recent(app: &mut App, cmds: &mut Commands) {
 pub(crate) fn add_recent(app: &mut App, cmds: &mut Commands, path: &Path) {
     let rel = info::rel(app, path);
     app.state.recent.retain(|o| o.path != rel);
-    app.state.recent.insert(0, state::Opened { path: rel, at: app.now.local });
+    app.state.recent.insert(
+        0,
+        state::Opened {
+            path: rel,
+            at: app.now.local,
+        },
+    );
     app.state.recent.truncate(RECENT);
     cmd::save_state(app, cmds);
 }
@@ -233,7 +277,9 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
 /// the panel takes the default when none is left (FIND-34, FIND-35).
 fn id_patterns(app: &App) -> Vec<regex::Regex> {
     let set = app.docs.tag_patterns();
-    set.into_iter().filter_map(|p| regex::Regex::new(&p).ok()).collect()
+    set.into_iter()
+        .filter_map(|p| regex::Regex::new(&p).ok())
+        .collect()
 }
 
 /// A message of the find panel, which the docs group gives to it.
@@ -265,7 +311,9 @@ pub fn finding(app: &App) -> bool {
 
 /// The notes folders: of the notes, and of the notes repo outside the repository (FIND-18, FIND-30).
 fn notes_dirs(app: &App) -> Vec<PathBuf> {
-    iter::once(app.cfg.notes_dir.clone()).chain(info::repo_notes_outside(app)).collect()
+    iter::once(app.cfg.notes_dir.clone())
+        .chain(info::repo_notes_outside(app))
+        .collect()
 }
 
 /// The lists of every mode for the query, which the panel makes from the library: the recent
@@ -281,7 +329,16 @@ fn make_find_list(app: &mut App, cmds: &mut Commands) {
     let notes = app.docs.titles();
     let open = app.docs.library_view().current.cloned();
     // The recent files past the places that zendo keeps sort after the others, by their place (FIND-61).
-    find_msg(app, cmds, FindMsg::List { recent, notes, open, places: RECENT });
+    find_msg(
+        app,
+        cmds,
+        FindMsg::List {
+            recent,
+            notes,
+            open,
+            places: RECENT,
+        },
+    );
 }
 
 /// After `?` in Notes mode: the panel closes, and the agent is asked about all notes (FIND-41).
@@ -289,7 +346,11 @@ fn ask_all(app: &mut App, cmds: &mut Commands, q: String) {
     close_find(app, cmds);
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(editor::Msg::Mode(Mode::Read)));
     modes::look_msg(app, cmds, look::Msg::close());
-    events::agent_msg(app, cmds, agent::Msg::View(ViewMsg::Pin(ALL_KEY.to_string())));
+    events::agent_msg(
+        app,
+        cmds,
+        agent::Msg::View(ViewMsg::Pin(ALL_KEY.to_string())),
+    );
     chat::open_panel(app, cmds);
     chat::ask(app, cmds, q, ALL_KEY.into());
 }
