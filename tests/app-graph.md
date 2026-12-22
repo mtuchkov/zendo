@@ -12,6 +12,8 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `graph_split_structs` | 56 |
 | `graph_foreign_reads` | 585 |
 | `graph_core_to_io` | 0 |
+| `graph_component_cycle_cut` | 17 |
+| `graph_top_cycle_cut` | 32 |
 | `tea_components_without_shape` | 19 |
 | `tea_edges_past_the_parent` | 343 |
 | `tea_flat_messages` | 26 |
@@ -19,7 +21,7 @@ Written by `tests/governance/app_graph.rs` with `ZENDO_UPDATE_GRAPH=1` (ADR 0040
 | `tea_runtime_past_update` | 0 |
 | `tea_tests_past_update` | 0 |
 | `tea_edges_through_the_root` | 62 |
-| `governance_exceptions` | 99 |
+| `governance_exceptions` | 101 |
 <!-- end of summary -->
 
 ## Top modules of `src/`
@@ -1153,1788 +1155,1822 @@ Lowest first; a target is a type, or `Type.member` for a read.
 | `text::windows::index` | 1.00 | 1 | 1 |  |
 | `text::windows::ring` | 1.00 | 2 | 2 |  |
 
+## Cycles
+
+A cycle is a set of two or more groups that all reach each other through the pairs of nodes of the graph: no group of it can be read, tested or moved without the others. One fewest cut is the pairs of groups whose removal leaves no cycle, with the fewest pairs of nodes; its key counts these pairs of nodes, and "Items of the keys" lists them.
+
+### Components of `src/core`
+
+- 6 groups, 656 pairs inside: `agent`, `docs`, `editor`, `jobs`, `root`, `transcript`
+
+One fewest cut (`graph_component_cycle_cut`); its pairs of nodes: 17.
+
+| Pair of groups | Pairs |
+| --- | ---: |
+| `agent` → `root` | 6 |
+| `docs` → `root` | 5 |
+| `editor` → `root` | 2 |
+| `jobs` → `root` | 3 |
+| `transcript` → `root` | 1 |
+
+### Top modules of `src/`, without the pairs of `graph_core_to_io`
+
+- 14 groups, 1248 pairs inside: `agent`, `atomic`, `board`, `core`, `docs`, `lsp`, `mcp`, `procs`, `responsiveness`, `runtime`, `session`, `setup`, `telemetry`, `text`
+
+One fewest cut (`graph_top_cycle_cut`); its pairs of nodes: 32.
+
+| Pair of groups | Pairs |
+| --- | ---: |
+| `atomic` → `setup` | 1 |
+| `docs` → `setup` | 2 |
+| `responsiveness` → `core` | 4 |
+| `setup` → `runtime` | 2 |
+| `text` → `core` | 21 |
+| `text` → `docs` | 1 |
+| `text` → `setup` | 1 |
+
 ## Items of the keys
 
 ### `graph_cross_edges`
 
-- `agent::acp::Shared → core::shared::agent::questions::Pick` (has)
-- `agent::acp::Shared → core::shared::agent::Event` (has, uses)
-- `agent::acp::Shared → core::shared::agent::Command` (has, uses)
-- `agent::acp::fn → core::shared::agent::DiffView` (uses)
-- `agent::acp::fn → core::shared::agent::Choice` (uses)
-- `agent::acp::fn → core::shared::agent::Event` (uses)
-- `agent::acp::fn → core::shared::agent::Command` (uses)
-- `agent::api::ask::fn → core::shared::agent::api::Api` (uses)
-- `agent::api::cli::fn → core::shared::agent::api::Api` (reads, uses)
-- `agent::api::fn → core::shared::agent::api::Api` (reads, uses)
-- `agent::api::fn → core::shared::profile::Kind` (uses)
-- `agent::fork::fn → core::shared::agent::Cmd` (uses)
-- `agent::fork::fn → core::shared::agent::Event` (uses)
-- `agent::fork::fn → mcp::fn` (uses)
-- `agent::fn → core::shared::agent::attach::Attachment` (uses)
-- `agent::fn → core::shared::agent::attach::fn` (uses)
-- `agent::fn → core::shared::agent::Cmd` (uses)
-- `agent::fn → core::shared::agent::Event` (uses)
-- `agent::fn → text::clipboard::fn` (uses)
-- `agent::AgentHandle → core::shared::agent::Cmd` (has, uses)
-- `agent::questions::fn → core::shared::agent::questions::Question` (uses)
-- `agent::questions::fn → core::shared::agent::questions::Pick` (uses)
-- `agent::questions::fn → core::shared::agent::Event` (uses)
-- `agent::sessions::fn → core::shared::agent::Event` (uses)
-- `agent::sessions::fn → mcp::fn` (uses)
-- `agent::settings::fn → core::shared::agent::Event` (uses)
-- `agent::settings::fn → core::shared::agent::Command` (uses)
-- `agent::tool_events::fn → core::shared::agent::tool::ToolState` (uses)
-- `agent::tool_events::fn → core::shared::agent::tool::ToolInfo` (uses)
-- `agent::tool_events::fn → core::shared::agent::Event` (uses)
-- `agent::tool_events::Parts → core::shared::agent::tool::ToolState` (has)
-- `atomic::lock::fn → setup::config::paths::fn` (uses)
-- `bin::zendo-mock-panic::main::fn → runtime::frames::Writer` (uses)
-- `bin::zendo-mock-panic::main::fn → runtime::terminal::modes::fn` (uses)
-- `bin::zendo-mock-panic::main::fn → runtime::terminal::panic::Restore` (uses)
-- `bin::zendo-mock-panic::main::fn → runtime::tty::fn` (uses)
-- `board::beats::Beat → core::shared::board::session_info::SessionInfo` (has)
-- `board::journal::fn → core::shared::board::events::Line` (uses)
-- `board::journal::Journal → atomic::fn` (uses)
-- `board::journal::Journal → core::shared::board::compact::fn` (uses)
-- `board::journal::Journal → core::shared::board::events::How` (uses)
-- `board::journal::Journal → core::shared::board::events::Event` (uses)
-- `board::journal::Journal → core::shared::board::events::Line` (uses)
-- `board::journal::Journal → core::shared::board::state::State` (uses)
-- `board::journal::Journal → core::shared::board::fn` (uses)
-- `board::journal::Journal → text::session_ids::fn` (uses)
-- `board::fn → procs::fn` (uses)
-- `board::tools::fn → core::shared::board::events::Kind` (uses)
-- `board::tools::fn → core::shared::board::events::Status` (uses)
-- `board::tools::fn → core::shared::board::events::Msg` (reads, uses)
-- `board::tools::fn → core::shared::board::events::Event` (uses)
-- `board::tools::fn → core::shared::board::state::State` (reads, uses)
-- `board::tools::fn → text::session_ids::fn` (uses)
-- `board::tools_posts::fn → core::shared::board::events::Post` (reads, uses)
-- `board::tools_posts::fn → core::shared::board::events::Event` (uses)
-- `board::tools_posts::fn → core::shared::board::state::State` (uses)
-- `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads, uses)
-- `board::tools_posts::fn → core::shared::board::state_posts::Lease` (reads)
-- `board::tools_posts::fn → core::shared::fn` (uses)
-- `board::watch::Watch → core::shared::board::events::Kind` (uses)
-- `board::watch::Watch → core::shared::board::events::How` (uses)
-- `board::watch::Watch → core::shared::board::state::State` (reads, uses)
-- `board::watch::fn → core::shared::board::events::Msg` (uses)
-- `board::watch::fn → text::session_ids::fn` (uses)
-- `core::app::after::fn → keys::Keymap` (reads)
-- `core::app::after::fn → keys::pane::Pane` (uses)
-- `core::app::after::fn → text::ink::Place` (uses)
-- `core::app::after::fn → text::ink::Row` (uses)
-- `core::app::at_keys::fn → keys::Keymap` (reads)
-- `core::app::base_pick::fn → keys::Keymap` (reads)
-- `core::app::base_pick::fn → text::git_ref::fn` (uses)
-- `core::app::board_deliver::fn → text::session_ids::fn` (uses)
-- `core::app::branch::fn → text::worktree::fn` (uses)
-- `core::app::chat::fn → keys::Keymap` (reads)
-- `core::app::chat::fn → keys::pane::Pane` (uses)
-- `core::app::chat::fn → text::zendo_dir::fn` (uses)
-- `core::app::chat::inputs::fn → text::editor::date::DateKey` (uses)
-- `core::app::chat_keys::fn → keys::Keymap` (reads)
-- `core::app::chat_keys::fn → keys::act::resolve::fn` (uses)
-- `core::app::chat::prompt::fn → text::editor::Editor` (reads)
-- `core::app::chat_view::ChatView → text::ink::Row` (has, uses)
-- `core::app::chat_view::ChatView → text::select::fn` (uses)
-- `core::app::chat_view::msg::Msg → text::ink::Row` (has)
-- `core::app::chip_keys::fn → keys::Keymap` (reads)
-- `core::app::cli::fn → keys::Keymap` (reads)
-- `core::app::cli::fn → keys::pane::Pane` (uses)
-- `core::app::cli::forks::fn → text::session_ids::fn` (uses)
-- `core::app::cmd::Cmd → text::decor::run::Highlight` (has)
-- `core::app::code_nav::comments::fn → text::code::fn` (uses)
-- `core::app::code_nav::comments::fn → text::link_ref::fn` (uses)
-- `core::app::code_nav::comments::fn → text::select::fn` (uses)
-- `core::app::code_nav::hover::fn → keys::pane::Pane` (uses)
-- `core::app::code_nav::hover::fn → text::editor::fn` (uses)
-- `core::app::code_nav::hover::fn → text::editor::Editor` (reads)
-- `core::app::code_nav::hover::fn → text::select::Region` (uses)
-- `core::app::code_nav::hover::fn → text::select::fn` (uses)
-- `core::app::code_nav::hover::lay::fn → text::ink::Row` (uses)
-- `core::app::code_nav::hover::lay::fn → text::markdown::code::fn` (uses)
-- `core::app::code_nav::hover::lay::fn → text::markdown::Rendered` (reads)
-- `core::app::code_nav::hover::lay::fn → text::markdown::fn` (uses)
-- `core::app::code_nav::fn → keys::Keymap` (reads)
-- `core::app::code_nav::fn → keys::pane::Pane` (uses)
-- `core::app::code_nav::fn → keys::act::resolve::fn` (uses)
-- `core::app::code_nav::fn → text::select::fn` (uses)
-- `core::app::cli::codex_hooks::fn → text::codex_hooks::fn` (uses)
-- `core::app::cli::codex_keys::fn → keys::Keymap` (reads)
-- `core::app::conflict::fn → keys::Keymap` (reads)
-- `core::app::count::fn → keys::pane::Pane` (uses)
-- `core::app::count::fn → responsiveness::Work` (uses)
-- `core::app::count::fn → responsiveness::Stamp` (uses)
-- `core::app::count::fn → responsiveness::Responsiveness` (reads)
-- `core::app::count::fn → text::select::Region` (uses)
-- `core::app::cursor_map::fn → text::align::fn` (uses)
-- `core::app::date_keys::fn → keys::Keymap` (reads)
-- `core::app::date_keys::fn → keys::pane::Pane` (uses)
-- `core::app::date_keys::fn → text::editor::date::DateKey` (uses)
-- `core::app::decor_ask::fn → text::decor::fn` (uses)
-- `core::app::decor_ask::fn → text::decor::run::Highlight` (uses)
-- `core::app::delta::fn → text::decor::delta::DiffAsk` (uses)
-- `core::app::delta::fn → text::editor::Editor` (reads)
-- `core::app::field_keys::fn → keys::Keymap` (reads)
-- `core::app::field_keys::fn → keys::pane::Pane` (uses)
-- `core::app::field_keys::fn → text::field::Typed` (uses)
-- `core::app::files::fn → text::note_names::fn` (uses)
-- `core::app::files_apply::fn → keys::Keymap` (reads)
-- `core::app::find::fn → keys::Keymap` (reads)
-- `core::app::find::fn → keys::act::resolve::fn` (uses)
-- `core::app::fit::fn → text::decor::Decor` (uses)
-- `core::app::fit::model::fn → text::editor::Editor` (reads)
-- `core::app::fit::model::fn → text::markdown::Mark` (uses)
-- `core::app::fit::model::fn → text::windows::fn` (uses)
-- `core::app::float::fn → keys::Keymap` (reads)
-- `core::app::float::fn → keys::pane::Pane` (uses)
-- `core::app::forks::io::fn → text::session_ids::fn` (uses)
-- `core::app::forks::fn → text::session_ids::fn` (uses)
-- `core::app::chat_view::frozen::Live → text::ink::Row` (has)
-- `core::app::hold::fn → keys::Keymap` (reads)
-- `core::app::hold::fn → keys::pane::Pane` (uses)
-- `core::app::info::fn → text::code::fn` (uses)
-- `core::app::input::fn → keys::key::Key` (uses)
-- `core::app::input::fn → keys::Keymap` (reads)
-- `core::app::input::fn → keys::pane::Pane` (uses)
-- `core::app::input::fn → keys::act::resolve::fn` (uses)
-- `core::app::library::fn → text::shared::Shared` (uses)
-- `core::app::link_open::fn → keys::pane::Pane` (uses)
-- `core::app::App → keys::Keymap` (has)
-- `core::app::App → responsiveness::Responsiveness` (has)
-- `core::app::modes::fn → keys::Keymap` (reads)
-- `core::app::mouse::fn → text::select::Region` (uses)
-- `core::app::mouse::fn → text::select::fn` (uses)
-- `core::app::mouse::fn → text::select::Selection` (uses)
-- `core::app::mouse::buttons::fn → keys::pane::Pane` (uses)
-- `core::app::mouse::clicks::fn → keys::pane::Pane` (uses)
-- `core::app::new::Saved → text::loglets::Loglets` (has)
-- `core::app::new::fn → responsiveness::Responsiveness` (uses)
-- `core::app::new::fn → text::answers::fn` (uses)
-- `core::app::new::Facts → text::editor::date::DateFormat` (has)
-- `core::app::new::Machine → text::editor::date::DateFormat` (has)
-- `core::app::input::overlay_keys::fn → keys::Keymap` (reads)
-- `core::app::input::overlay_keys::fn → keys::pane::Pane` (uses)
-- `core::app::questions::fn → keys::Keymap` (reads)
-- `core::app::read::fn → keys::pane::Pane` (uses)
-- `core::app::say::fn → text::code::fn` (uses)
-- `core::app::selection::fn → text::find_member::fn` (uses)
-- `core::app::selection::fn → text::select::Region` (uses)
-- `core::app::selection::fn → text::select::Selection` (reads, uses)
-- `core::app::selection::copy::fn → keys::Keymap` (reads)
-- `core::app::selection::copy::fn → keys::pane::Pane` (uses)
-- `core::app::shown::Shown → keys::Keymap` (has, uses)
-- `core::app::shown::Shown → keys::pane::Pane` (uses)
-- `core::app::shown::Shown → text::decor::Ask` (uses)
-- `core::app::shown::Shown → text::decor::Decor` (has, uses)
-- `core::app::shown::Shown → text::ink::Row` (has, uses)
-- `core::app::shown::Shown → text::markdown::Rendered` (reads)
-- `core::app::shown::Shown → text::markdown::fn` (uses)
-- `core::app::shown::fn → text::ink::Row` (uses)
-- `core::app::sound::fn → keys::Keymap` (reads)
-- `core::app::sound::fn → keys::pane::Pane` (uses)
-- `core::app::spec::fn → keys::Keymap` (reads)
-- `core::app::spec::fn → keys::pane::Pane` (uses)
-- `core::app::step::fn → keys::Keymap` (reads)
-- `core::app::syntax_question::fn → keys::Keymap` (reads)
-- `core::app::tab::fn → keys::pane::Pane` (uses)
-- `core::app::tab::model::TabRun → keys::pane::Pane` (uses)
-- `core::app::tab::model::Msg → keys::pane::Pane` (has)
-- `core::app::target::Target → text::select::Region` (has)
-- `core::app::target::Pointed → text::select::Region` (uses)
-- `core::app::tasks::fn → text::markdown::blocks::fn` (uses)
-- `core::app::tasks::fn → text::select::fn` (uses)
-- `core::app::terminal::fn → keys::Keymap` (reads)
-- `core::app::terminal::fn → keys::pane::Pane` (uses)
-- `core::app::terminal::fn → text::terminal::fn` (uses)
-- `core::app::terminal_mouse::fn → text::select::Region` (uses)
-- `core::app::terminal_mouse::fn → text::select::Selection` (uses)
-- `core::app::tips::fn → keys::Keymap` (reads)
-- `core::app::chat_view::transcript::Transcript → text::boxtable::fn` (uses)
-- `core::app::chat_view::transcript::Transcript → text::softstop::Dir` (uses)
-- `core::app::chat_view::transcript::Transcript → text::softstop::SoftStop` (has, reads)
-- `core::app::chat_view::transcript::Table → text::boxtable::Range` (has)
-- `core::app::tree::fn → keys::Keymap` (reads)
-- `core::app::tree::fn → keys::pane::Pane` (uses)
-- `core::app::undo::fn → keys::Keymap` (reads)
-- `core::app::undo::fn → keys::pane::Pane` (uses)
-- `core::app::version::fn → keys::Keymap` (reads)
-- `core::app::version::fn → text::paths::fn` (uses)
-- `core::app::version::fn → text::worktree::fn` (uses)
-- `core::app::watch_limit::fn → keys::Keymap` (reads)
-- `core::app::work::fn → text::decor::delta::DeltaText` (uses)
-- `core::app::work::fn → text::editor::Editor` (reads)
-- `core::app::work::fn → text::fnv::fn` (uses)
-- `core::app::work::fn → text::worktree::fn` (uses)
-- `core::app::work::meta::fn → text::fnv::fn` (uses)
-- `core::app::work::recap::fn → text::fnv::fn` (uses)
-- `core::app::work::review::fn → keys::Keymap` (reads)
-- `core::app::work::review::fn → keys::pane::Pane` (uses)
-- `core::app::work::review::fn → text::fnv::fn` (uses)
-- `core::app::work::title::fn → text::fnv::fn` (uses)
-- `core::app::work::title::fn → text::note_names::fn` (uses)
-- `core::app::worktree::fn → keys::Keymap` (reads)
-- `core::app::worktree::fn → keys::pane::Pane` (uses)
-- `core::app::worktree::fn → text::fnv::fn` (uses)
-- `core::app::write::fn → keys::Keymap` (reads)
-- `core::app::write::fn → keys::act::resolve::fn` (uses)
-- `core::app::write::fn → text::code::fn` (uses)
-- `core::app::write_large::fn → keys::act::resolve::fn` (uses)
-- `core::app::write_rows::RowSpan → text::editor::fn` (uses)
-- `core::base_pick::BasePick → text::git_ref::fn` (uses)
-- `core::base_pick::fn → text::field::Field` (reads)
-- `core::base_pick::fn → text::field::Typed` (uses)
-- `core::base_pick::window::Window → text::field::Field` (has, reads, uses)
-- `core::chat_input::composer::Composer → text::edit::fn` (uses)
-- `core::chat_input::composer::Composer → text::editor::Editor` (has, reads, uses)
-- `core::chat_input::composer_msg::Msg → text::editor::date::DateKey` (has)
-- `core::chat_input::EditMsg → text::editor::date::DateFormat` (has)
-- `core::codenav::msgs::Msg → text::ink::Row` (uses)
-- `core::docs::loads::Loads → text::shared::Shared` (has, uses)
-- `core::docs::loads::fn → text::shared::Shared` (uses)
-- `core::docs::moves::Moves → text::shared::Shared` (has, uses)
-- `core::docs::moves::fn → text::shared::Shared` (uses)
-- `core::docs::msg::Msg → text::shared::Shared` (has)
-- `core::docs::out::Out → text::field::Typed` (has)
-- `core::docs::Docs → text::ink::Row` (uses)
-- `core::docs::Docs → text::markdown::kept::Kept` (uses)
-- `core::docs::Docs → text::merge3::fn` (uses)
-- `core::docs::Docs → text::shared::Shared` (uses)
-- `core::editor::edits::fn → text::edit::fn` (uses)
-- `core::editor::edits::fn → text::editor::Editor` (reads, uses)
-- `core::editor::geometry::Document → text::code::fn` (uses)
-- `core::editor::geometry::Document → text::editor::Editor` (reads, uses)
-- `core::editor::geometry::Document → text::markdown::kept::Kept` (has, reads, uses)
-- `core::editor::geometry::Document → text::markdown::kept::live::Live` (has, uses)
-- `core::editor::geometry::Document → text::markdown::kept::notes::Annotation` (uses)
-- `core::editor::geometry::Document → text::markdown::kept::sums::Remade` (reads)
-- `core::editor::geometry::Text → text::editor::Editor` (has)
-- `core::editor::geometry::Text → text::markdown::Mark` (has)
-- `core::editor::geometry::Change → text::markdown::Mark` (has)
-- `core::editor::geometry::make::fn → text::markdown::kept::Kept` (uses)
-- `core::editor::geometry::make::fn → text::markdown::kept::sums::Remade` (reads, uses)
-- `core::editor::geometry::notes::Annotated → text::markdown::kept::notes::Annotation` (has)
-- `core::editor::writer::pass::Seen → text::editor::Editor` (uses)
-- `core::editor::reader::Reader → text::boxtable::fn` (uses)
-- `core::editor::reader::Reader → text::boxtable::Range` (uses)
-- `core::editor::reader::Reader → text::softstop::Dir` (uses)
-- `core::editor::reader::Reader → text::softstop::SoftStop` (has, reads)
-- `core::editor::reader::select::fn → text::boxtable::fn` (uses)
-- `core::editor::step::fn → text::edit::fn` (uses)
-- `core::editor::step::fn → text::editor::Editor` (reads, uses)
-- `core::editor::writer::Draft → text::editor::Editor` (has)
-- `core::editor::writer::fn → text::editor::Editor` (uses)
-- `core::editor::writer::Writer → text::editor::Editor` (reads, uses)
-- `core::editor::writer::Writer → text::markdown::kept::Kept` (uses)
-- `core::editor::Msg → text::editor::date::DateFormat` (has)
-- `core::editor::Msg → text::editor::date::DateKey` (has)
-- `core::editor::Msg → text::loglet::Loglet` (has)
-- `core::editor::Msg → text::markdown::kept::Kept` (has)
-- `core::editor::Msg → text::shared::Shared` (has)
-- `core::editor::Out → text::loglet::Loglet` (has)
-- `core::editor::Out → text::shared::Shared` (has)
-- `core::find::list::fn → text::find_member::fn` (uses)
-- `core::find::msg::News → text::markdown::kept::Kept` (has)
-- `core::find::msg::Out → text::field::Typed` (has)
-- `core::find::query::fn → text::find_member::fn` (uses)
-- `core::find::view::View → text::field::Field` (has)
-- `core::find::view::Preview → text::markdown::kept::Kept` (has)
-- `core::find::Find → text::code_kinds::CodeKinds` (has, reads, uses)
-- `core::find::Find → text::field::Field` (has, reads, uses)
-- `core::find::Find → text::find_member::fn` (uses)
-- `core::find::Find → text::markdown::kept::Kept` (has, uses)
-- `core::help::KeyHelp → keys::pane::Pane` (has, uses)
-- `core::help::Msg → keys::pane::Pane` (has)
-- `core::key_seq::Waiting → keys::key::Key` (has)
-- `core::key_seq::Waiting → keys::pane::Pane` (has)
-- `core::key_seq::KeySeq → keys::key::Key` (uses)
-- `core::key_seq::KeySeq → keys::Keymap` (uses)
-- `core::key_seq::KeySeq → keys::pane::Pane` (uses)
-- `core::key_seq::Msg → keys::pane::Pane` (has)
-- `core::key_seq::Seq → keys::pane::Pane` (has)
-- `core::key_seq::fn → keys::key::Key` (uses)
-- `core::key_seq::fn → keys::Keymap` (uses)
-- `core::key_seq::fn → keys::pane::Pane` (uses)
-- `core::large::answer::fn → text::windows::Kind` (uses)
-- `core::large::answer::fn → text::windows::Read` (reads, uses)
-- `core::large::answer::fn → text::windows::Windows` (uses)
-- `core::large::draft::Written → text::windows::index::LineIndex` (reads)
-- `core::large::draft::Draft → text::windows::edits::Edits` (has, reads, uses)
-- `core::large::draft::Draft → text::windows::index::LineIndex` (reads)
-- `core::large::editing::fn → text::windows::edits::Piece` (uses)
-- `core::large::editing::fn → text::windows::edits::Edits` (uses)
-- `core::large::owner::Scanned → text::windows::Windows` (has)
-- `core::large::owner::Large → text::windows::look::Line` (uses)
-- `core::large::owner::Large → text::windows::Shape` (has, reads, uses)
-- `core::large::owner::Large → text::windows::Kind` (uses)
-- `core::large::owner::Large → text::windows::Read` (has, reads, uses)
-- `core::large::owner::Large → text::windows::Refused` (uses)
-- `core::large::owner::Large → text::windows::Windows` (reads, uses)
-- `core::large::registry::Msg → text::windows::Shape` (has)
-- `core::large::registry::LargeDocs → text::windows::fn` (uses)
-- `core::large::registry::LargeDocs → text::windows::Shape` (uses)
-- `core::large::write::Writing → text::windows::edits::Edits` (reads)
-- `core::large::Scan → text::windows::index::LineIndex` (has)
-- `core::large::Cmd → text::windows::Read` (has)
-- `core::large::News → text::windows::Read` (has)
-- `core::library::msg::Msg → text::shared::Shared` (has)
-- `core::library::msg::Cmd → text::shared::Shared` (has)
-- `core::library::msg::News → text::markdown::kept::Kept` (has)
-- `core::library::msg::News → text::shared::Shared` (has)
-- `core::library::out::Out → text::field::Typed` (has)
-- `core::library::prompt::FilePrompt → text::field::Field` (has, reads, uses)
-- `core::library::prompt::fn → text::field::Field` (uses)
-- `core::library::Library → text::field::Field` (reads)
-- `core::library::Library → text::note_names::fn` (uses)
-- `core::library::Library → text::shared::Shared` (uses)
-- `core::library::Library → text::worktree::fn` (uses)
-- `core::link_open::LinkAsk → text::link_ref::Target` (uses)
-- `core::link_open::LinkAsk → text::link_ref::Found` (has, reads, uses)
-- `core::link_open::fn → text::link_ref::Found` (uses)
-- `core::link_open::fn → text::link_ref::fn` (uses)
-- `core::logs::Logs → text::loglet::Loglet` (uses)
-- `core::logs::Logs → text::loglets::DocLog` (uses)
-- `core::logs::Logs → text::loglets::SharedLog` (has, uses)
-- `core::logs::Logs → text::loglets::Loglets` (uses)
-- `core::logs::Logs → text::shared::Shared` (uses)
-- `core::logs::Kept → text::loglet::Loglet` (has)
-- `core::logs::Kept → text::shared::Shared` (has)
-- `core::logs::Msg → text::loglets::Loglets` (has)
-- `core::nav::hover::Hover → text::ink::Row` (uses)
-- `core::nav::hover::Msg → text::ink::Row` (has)
-- `core::pointer::msg::Msg → text::select::Selection` (has)
-- `core::pointer::msg::Cmd → text::select::Selection` (has)
-- `core::pointer::msg::Out → text::select::Selection` (has)
-- `core::pointer::Shown → text::select::Selection` (has)
-- `core::pointer::Gesture → text::select::Region` (uses)
-- `core::pointer::Gesture → text::select::Selection` (has, reads, uses)
-- `core::rekey::hints::fn → keys::actions::fn` (uses)
-- `core::rekey::hints::fn → keys::key::Key` (uses)
-- `core::rekey::hints::fn → keys::Keymap` (uses)
-- `core::rekey::hints::fn → keys::pane::Pane` (reads, uses)
-- `core::rekey::hints::fn → keys::seq::KeySeq` (reads, uses)
-- `core::rekey::msg::KeysNow → keys::Keymap` (has)
-- `core::rekey::msg::Cmd → keys::seq::KeySeq` (has)
-- `core::rekey::msg::Out → keys::Keymap` (has)
-- `core::rekey::view::fn → keys::Keymap` (uses)
-- `core::rekey::view::fn → keys::pane::Pane` (reads)
-- `core::rekey::view::fn → keys::seq::fn` (uses)
-- `core::rekey::view::fn → keys::seq::KeySeq` (reads, uses)
-- `core::rekey::KeyTarget → keys::pane::Pane` (has)
-- `core::rekey::KeyTarget → keys::seq::KeySeq` (has)
-- `core::rekey::FloatButton → keys::seq::KeySeq` (has)
-- `core::rekey::KeyFloat → keys::key::Key` (has, uses)
-- `core::rekey::KeyFloat → keys::seq::KeySeq` (has, uses)
-- `core::rekey::Rekey → keys::free::Clash` (uses)
-- `core::rekey::Rekey → keys::free::fn` (uses)
-- `core::rekey::Rekey → keys::key::Key` (uses)
-- `core::rekey::Rekey → keys::Keymap` (reads, uses)
-- `core::rekey::Rekey → keys::seq::KeySeq` (uses)
-- `core::shared::base_hash::BaseHash → text::shared::Shared` (has, reads, uses)
-- `core::shared::base_hash::fn → text::note_hash::fn` (uses)
-- `core::shared::board::compact::fn → text::session_ids::fn` (uses)
-- `core::shared::board::deliver::fn → text::session_ids::fn` (uses)
-- `core::shared::board::events::Msg → text::session_ids::fn` (uses)
-- `core::shared::board::state::State → text::session_ids::fn` (uses)
-- `core::shared::find_grep::Ask → text::find_member::fn` (uses)
-- `core::shared::find_grep::Ask → text::find_member::PathQuery` (uses)
-- `core::shared::find_grep::Out → text::code_kinds::CodeKinds` (has)
-- `core::shared::large_doc::Part → text::windows::Kind` (uses)
-- `core::shared::nav::Shown → text::ink::Row` (has)
-- `core::shared::note::Note → text::note_hash::fn` (uses)
-- `core::shared::note::Note → text::note_names::fn` (uses)
-- `core::shared::note::Note → text::shared::Shared` (has, reads, uses)
-- `core::shared::own_text::OwnText → text::loglets::Loglets` (has, reads)
-- `core::shared::settings::Settings → keys::KeySpec` (uses)
-- `core::shared::settings::Settings → keys::Keymap` (has, uses)
-- `core::shared::telemetry::Event → keys::pane::Pane` (has)
-- `core::shared::tree::Tree → text::field::Field` (has)
-- `core::shared::tree::Tree → text::git_ref::fn` (uses)
-- `core::shared::wrap::fn → text::code::fn` (uses)
-- `core::side_chats::names::fn → text::session_ids::fn` (uses)
-- `core::side_chats::Side → text::session_ids::fn` (uses)
-- `core::side_chats::SideChats → text::session_ids::fn` (uses)
-- `core::terms_io::terminals::Terminals → text::terminal::fn` (uses)
-- `core::transcript::lay::fn → text::decor::chat::Code` (uses)
-- `core::transcript::lay::fn → text::ink::Hue` (uses)
-- `core::transcript::lay::fn → text::ink::Ink` (uses)
-- `core::transcript::lay::fn → text::ink::Tone` (uses)
-- `core::transcript::lay::fn → text::ink::fn` (uses)
-- `core::transcript::lay::fn → text::ink::Row` (reads, uses)
-- `core::transcript::lay::fn → text::markdown::Rendered` (reads)
-- `core::transcript::lay::fn → text::markdown::fn` (uses)
-- `core::transcript::lay::fn → text::markdown::split::fn` (uses)
-- `core::transcript::lay::fn → text::markdown::wrap::fn` (uses)
-- `core::transcript::lay::fn → text::shell::fn` (uses)
-- `core::transcript::lay::ItemInks → text::decor::chat::Code` (has, reads)
-- `core::transcript::lay::ItemInks → text::decor::paint::Lit` (uses)
-- `core::transcript::lay::ItemInks → text::ink::Row` (has, uses)
-- `core::transcript::lay::after::fn → text::ink::Hue` (uses)
-- `core::transcript::lay::after::fn → text::ink::Ink` (uses)
-- `core::transcript::lay::after::fn → text::ink::fn` (uses)
-- `core::transcript::lay::after::fn → text::ink::Place` (uses)
-- `core::transcript::lay::after::fn → text::ink::Row` (reads, uses)
-- `core::transcript::lay::after::fn → text::markdown::wrap::fn` (uses)
-- `core::transcript::lay::after::Part → text::ink::Tone` (has)
-- `core::transcript::lay::after::Part → text::ink::Place` (has)
-- `core::transcript::lay::chips::fn → text::ink::Hue` (uses)
-- `core::transcript::lay::chips::fn → text::ink::Ink` (uses)
-- `core::transcript::lay::chips::fn → text::ink::Tone` (uses)
-- `core::transcript::lay::chips::fn → text::ink::fn` (uses)
-- `core::transcript::lay::chips::fn → text::ink::Row` (uses)
-- `core::transcript::lay::questions::fn → text::ink::Hue` (uses)
-- `core::transcript::lay::questions::fn → text::ink::Ink` (uses)
-- `core::transcript::lay::questions::fn → text::ink::fn` (uses)
-- `core::transcript::lay::questions::fn → text::ink::Row` (uses)
-- `core::transcript::lay::questions::fn → text::markdown::wrap::fn` (uses)
-- `core::transcript::lay::steps::fn → text::ink::Hue` (uses)
-- `core::transcript::lay::steps::fn → text::ink::Ink` (uses)
-- `core::transcript::lay::steps::fn → text::ink::fn` (uses)
-- `core::transcript::lay::steps::fn → text::ink::Row` (uses)
-- `core::transcript::lay::steps::fn → text::markdown::wrap::fn` (uses)
-- `core::tree::msg::Out → text::field::Typed` (has)
-- `core::tree::view::View → text::field::Field` (has)
-- `core::tree::FileTree → text::field::Field` (uses)
-- `core::tree::FileTree → text::field::Typed` (uses)
-- `core::ui::back_button::fn → text::select::Region` (uses)
-- `core::ui::base_pick::fn → text::field::Field` (reads)
-- `core::ui::caret::fn → keys::pane::Pane` (uses)
-- `core::ui::chat::fn → keys::Keymap` (reads)
-- `core::ui::chat::fn → keys::pane::Pane` (uses)
-- `core::ui::chat::fn → text::select::Region` (uses)
-- `core::ui::chat::fn → text::terminal::fn` (uses)
-- `core::ui::chip_view::fn → text::editor::fn` (uses)
-- `core::ui::cli::fn → keys::Keymap` (reads)
-- `core::ui::cli::fn → keys::pane::Pane` (uses)
-- `core::ui::cli::fn → text::decor::Decor` (uses)
-- `core::ui::cli::fn → text::select::Region` (uses)
-- `core::ui::cli::fn → text::session_ids::fn` (uses)
-- `core::ui::code_hover::fn → text::select::Region` (uses)
-- `core::ui::code_pane::fn → text::code::fn` (uses)
-- `core::ui::codex_trust::fn → keys::Keymap` (reads)
-- `core::ui::codex_trust::fn → keys::pane::Pane` (uses)
-- `core::ui::delta_pane::fn → keys::Keymap` (reads)
-- `core::ui::delta_pane::fn → keys::pane::Pane` (uses)
-- `core::ui::delta_pane::fn → text::decor::Decor` (reads)
-- `core::ui::delta_pane::fn → text::select::Region` (uses)
-- `core::ui::field::fn → text::field::Field` (uses)
-- `core::ui::find::fn → keys::Keymap` (reads)
-- `core::ui::find::fn → keys::pane::Pane` (uses)
-- `core::ui::find::fn → text::decor::Decor` (uses)
-- `core::ui::find::fn → text::field::Field` (reads)
-- `core::ui::find_query::fn → keys::Keymap` (reads)
-- `core::ui::find_query::fn → keys::pane::Pane` (uses)
-- `core::ui::find_query::fn → text::field::Field` (reads)
-- `core::ui::find_symbols::fn → text::field::Field` (reads)
-- `core::ui::float::fn → keys::Keymap` (reads)
-- `core::ui::float::fn → keys::pane::Pane` (uses)
-- `core::ui::float::fn → text::editor::fn` (uses)
-- `core::ui::frame::Frame → text::decor::Decor` (has, uses)
-- `core::ui::frame::Frame → text::select::Region` (has)
-- `core::ui::ink::fn → text::ink::Row` (uses)
-- `core::ui::layout::fn → text::editor::Editor` (reads)
-- `core::ui::layout::fn → text::note_names::fn` (uses)
-- `core::ui::layout::fn → text::worktree::fn` (uses)
-- `core::ui::memo::fn → text::counts::fn` (uses)
-- `core::ui::fn → text::decor::Decor` (uses)
-- `core::ui::fn → text::select::Selection` (uses)
-- `core::ui::overlay_keys::fn → keys::actions::fn` (uses)
-- `core::ui::overlay_keys::fn → keys::Keymap` (reads)
-- `core::ui::overlay_keys::fn → keys::pane::Pane` (uses)
-- `core::ui::overlay_keys::Row → keys::actions::fn` (uses)
-- `core::ui::overlay_keys::Row → keys::pane::Pane` (has)
-- `core::ui::paint::fn → keys::Keymap` (reads)
-- `core::ui::paint::fn → keys::pane::Pane` (uses)
-- `core::ui::paint::fn → text::editor::fn` (uses)
-- `core::ui::read::fn → text::boxtable::fn` (uses)
-- `core::ui::read::fn → text::boxtable::Range` (uses)
-- `core::ui::read::fn → text::note_names::fn` (uses)
-- `core::ui::read::fn → text::select::Region` (uses)
-- `core::ui::read::fn → text::worktree::fn` (uses)
-- `core::ui::read_hints::fn → keys::Keymap` (reads)
-- `core::ui::read_hints::fn → keys::pane::Pane` (uses)
-- `core::ui::read_large::fn → text::select::Region` (uses)
-- `core::ui::read_marks::fn → text::boxtable::Range` (uses)
-- `core::ui::read_plan::fn → text::decor::Decor` (uses)
-- `core::ui::read_plan::fn → text::editor::Editor` (uses)
-- `core::ui::read_window::ReadOf → text::decor::Decor` (has)
-- `core::ui::read_window::ReadOf → text::markdown::kept::Kept` (has)
-- `core::ui::read_window::fn → text::decor::Decor` (reads)
-- `core::ui::read_window::fn → text::decor::paint::Lit` (uses)
-- `core::ui::read_window::fn → text::markdown::kept::Kept` (reads, uses)
-- `core::ui::read_window::fn → text::markdown::kept::view::BlockState` (uses)
-- `core::ui::read_window::fn → text::markdown::kept::view::BlockView` (reads, uses)
-- `core::ui::rekey::fn → keys::Keymap` (reads)
-- `core::ui::rekey::fn → keys::pane::Pane` (uses)
-- `core::ui::rekey::fn → keys::seq::fn` (uses)
-- `core::ui::rekey::fn → keys::seq::KeySeq` (uses)
-- `core::ui::status_keys::fn → keys::Keymap` (reads)
-- `core::ui::status_keys::fn → keys::pane::Pane` (uses)
-- `core::ui::status_seq::fn → keys::pane::Pane` (uses)
-- `core::ui::thread::fn → text::decor::Decor` (uses)
-- `core::ui::tree::fn → keys::Keymap` (reads)
-- `core::ui::tree::fn → keys::pane::Pane` (uses)
-- `core::ui::watch_limit::fn → keys::Keymap` (reads)
-- `core::ui::watch_limit::fn → keys::pane::Pane` (uses)
-- `core::ui::write::fn → text::decor::Decor` (uses)
-- `core::ui::write::fn → text::editor::Editor` (reads)
-- `core::ui::write::fn → text::select::Region` (uses)
-- `core::ui::write::write_shown::WriteRows → text::ink::Row` (has)
-- `core::ui::write::write_shown::fn → text::decor::Decor` (uses)
-- `core::ui::write::write_shown::fn → text::editor::fn` (uses)
-- `core::ui::write::write_shown::fn → text::editor::Editor` (reads)
-- `core::ui::write::write_window::WindowOf → text::decor::Decor` (has)
-- `core::ui::write::write_window::WindowOf → text::markdown::kept::Kept` (has)
-- `core::ui::write::write_window::WindowOf → text::markdown::kept::live::Live` (has)
-- `core::ui::write::write_window::Window → text::ink::Row` (has)
-- `core::ui::write::write_window::fn → text::decor::Decor` (reads)
-- `core::ui::write::write_window::fn → text::decor::paint::Lit` (uses)
-- `core::ui::write::write_window::fn → text::ink::Hue` (uses)
-- `core::ui::write::write_window::fn → text::ink::Ink` (uses)
-- `core::ui::write::write_window::fn → text::ink::fn` (uses)
-- `core::ui::write::write_window::fn → text::ink::Row` (reads, uses)
-- `core::ui::write::write_window::fn → text::markdown::kept::Kept` (reads, uses)
-- `core::ui::write::write_window::fn → text::markdown::kept::live::Live` (reads, uses)
-- `core::ui::write::write_window::fn → text::markdown::kept::view::BlockState` (uses)
-- `core::ui::write::write_window::fn → text::markdown::kept::view::BlockView` (reads, uses)
-- `core::ui::write::write_window::fn → text::markdown::Rendered` (reads)
-- `core::ui::write::write_window::Part → text::markdown::kept::live::Live` (reads, uses)
-- `core::ui::write::write_window::Part → text::markdown::kept::view::BlockView` (reads, uses)
-- `core::work::msg::Msg → text::decor::delta::DiffAsk` (has)
-- `core::work::msg::Msg → text::decor::delta::DeltaText` (has)
-- `core::work::msg::Cmd → text::decor::delta::DiffAsk` (has)
-- `core::work::msg::Cmd → text::decor::delta::DeltaText` (has)
-- `core::work::Work → text::decor::delta::DiffAsk` (reads)
-- `core::work::Work → text::ink::Row` (has, uses)
-- `core::work::Work → text::markdown::Rendered` (reads)
-- `core::work::Work → text::markdown::fn` (uses)
-- `core::writes::base::Base → text::shared::Shared` (has)
-- `core::writes::msg::Cmd → text::shared::Shared` (has)
-- `core::writes::msg::News → text::shared::Shared` (has)
-- `core::writes::msg::Msg → text::shared::Shared` (has)
-- `core::writes::msg::Out → text::shared::Shared` (has)
-- `core::writes::Waiting → text::shared::Shared` (has, uses)
-- `core::writes::Writes → text::merge3::fn` (uses)
-- `core::writes::Writes → text::shared::Shared` (has, uses)
-- `docs::delta::fn → text::ink::Hue` (uses)
-- `docs::delta::fn → text::ink::Ink` (uses)
-- `docs::delta::fn → text::ink::Tone` (uses)
-- `docs::delta::fn → text::ink::fn` (uses)
-- `docs::delta::fn → text::ink::Row` (uses)
-- `docs::delta::fn → text::markdown::wrap::fn` (uses)
-- `docs::disk::fn → atomic::in_place::fn` (uses)
-- `docs::disk::fn → atomic::lock::fn` (uses)
-- `docs::disk::fn → core::shared::disk::StructureNow` (uses)
-- `docs::disk::fn → core::shared::disk::Source` (uses)
-- `docs::disk::fn → core::shared::disk::Opened` (uses)
-- `docs::disk::fn → core::shared::recap_input::RecapInput` (uses)
-- `docs::disk::fn → core::shared::structure::Structure` (uses)
-- `docs::disk::fn → setup::doctor::fix::fn` (uses)
-- `docs::disk::fn → setup::doctor::fix::Problem` (uses)
-- `docs::disk::fn → text::fnv::fn` (uses)
-- `docs::disk::fn → text::worktree::fn` (uses)
-- `docs::notes::fn → atomic::lock::fn` (uses)
-- `docs::notes::fn → core::shared::note::Note` (uses)
-- `docs::notes::fn → repo::fn` (uses)
-- `docs::search::fn → core::shared::note::Note` (uses)
-- `docs::search::fn → text::find_member::fn` (uses)
-- `docs::search_lines::fn → core::shared::note::Note` (uses)
-- `docs::search_lines::fn → text::find_member::fn` (uses)
-- `docs::structure::check::fn → core::shared::structure::Structure` (reads, uses)
-- `docs::structure::check::fn → core::shared::structure::fn` (uses)
-- `docs::structure::check::Report → core::shared::structure::Structure` (has)
-- `docs::structure::fn → core::shared::structure::Structure` (uses)
-- `docs::tree::fn → core::shared::tree::scan::Scan` (reads, uses)
-- `docs::tree::worktree::fn → repo::fn` (uses)
-- `lsp::answers::fn → core::shared::lsp::position::Encoding` (uses)
-- `lsp::answers::fn → core::shared::lsp::position::fn` (uses)
-- `lsp::answers::fn → core::shared::lsp::values::Place` (uses)
-- `lsp::conn::Conn → core::shared::lsp::client::Kind` (uses)
-- `lsp::conn::Conn → core::shared::lsp::client::Cmd` (uses)
-- `lsp::conn::Conn → core::shared::lsp::client::Answer` (uses)
-- `lsp::conn::Conn → core::shared::lsp::client::Event` (has, uses)
-- `lsp::conn::Conn → core::shared::lsp::position::Encoding` (has, uses)
-- `lsp::conn::Conn → core::shared::lsp::position::fn` (uses)
-- `lsp::detect::fn → core::shared::lsp::entry::Language` (reads, uses)
-- `lsp::group::Group → procs::fn` (uses)
-- `lsp::group::fn → procs::fn` (uses)
-- `lsp::messages::fn → core::shared::lsp::client::Kind` (uses)
-- `lsp::progress::Works → core::shared::lsp::values::Progress` (uses)
-- `lsp::session::fn → core::shared::lsp::client::Limits` (reads)
-- `lsp::session::fn → core::shared::lsp::client::Cmd` (uses)
-- `lsp::session::fn → core::shared::lsp::client::End` (uses)
-- `lsp::session::fn → core::shared::lsp::client::Event` (uses)
-- `lsp::session::fn → core::shared::lsp::position::Encoding` (uses)
-- `lsp::start::Start → core::shared::lsp::client::Limits` (has)
-- `lsp::symbols::fn → core::shared::lsp::position::Encoding` (uses)
-- `lsp::symbols::fn → core::shared::lsp::position::fn` (uses)
-- `lsp::symbols::fn → core::shared::lsp::values::Place` (uses)
-- `lsp::symbols::fn → core::shared::lsp::values::Access` (uses)
-- `lsp::symbols::fn → core::shared::lsp::values::Occurrence` (uses)
-- `lsp::symbols::fn → core::shared::lsp::values::CallItem` (uses)
-- `lsp::symbols::fn → core::shared::lsp::values::Symbol` (uses)
-- `lsp::tokens::fn → core::shared::lsp::position::Encoding` (uses)
-- `lsp::tokens::fn → core::shared::lsp::position::fn` (uses)
-- `lsp::tokens::fn → core::shared::lsp::values::Token` (reads, uses)
-- `main::fn → board::journal::Journal` (uses)
-- `main::fn → board::fn` (uses)
-- `main::fn → board::watch::Watch` (uses)
-- `main::fn → board::watch::fn` (uses)
-- `main::fn → core::app::app_config::Config` (reads, uses)
-- `main::fn → core::app::info::fn` (uses)
-- `main::fn → core::app::App` (uses)
-- `main::fn → core::app::new::fn` (uses)
-- `main::fn → core::app::new::Machine` (uses)
-- `main::fn → core::app::query::fn` (uses)
-- `main::fn → core::shared::codex_home::fn` (uses)
-- `main::fn → mcp::fn` (uses)
-- `main::fn → runtime::clock::fn` (uses)
-- `main::fn → runtime::exit::fn` (uses)
-- `main::fn → runtime::lsp_client::fn` (uses)
-- `main::fn → runtime::fn` (uses)
-- `main::fn → runtime::terminal::fn` (uses)
-- `main::fn → runtime::terminal::modes::fn` (uses)
-- `main::fn → runtime::terminal::panic::Restore` (uses)
-- `main::fn → runtime::terminal::start::fn` (uses)
-- `main::fn → runtime::terminal::start::Start` (uses)
-- `main::fn → setup::answers::Answers` (uses)
-- `main::fn → setup::answers::fn` (uses)
-- `main::fn → setup::config::paths::fn` (uses)
-- `main::fn → setup::doctor::checks::fn` (uses)
-- `main::fn → setup::doctor::fonts::fn` (uses)
-- `main::fn → setup::doctor::notes::fn` (uses)
-- `main::fn → setup::doctor::project::fn` (uses)
-- `main::fn → setup::doctor::setup::fn` (uses)
-- `main::fn → setup::doctor::upgrade::fn` (uses)
-- `main::fn → setup::exe::fn` (uses)
-- `main::fn → setup::fonts::fn` (uses)
-- `main::fn → setup::fonts::recipe::fn` (uses)
-- `main::fn → setup::state::fn` (uses)
-- `main::fn → tea_demo::runtime::fn` (uses)
-- `main::fn → telemetry::Telemetry` (uses)
-- `main::fn → text::session_ids::fn` (uses)
-- `main::fn → text::zendo_dir::fn` (uses)
-- `main::args::fn → setup::config::paths::fn` (uses)
-- `main::run::Run → core::app::app_config::Config` (has)
-- `main::run::Run → core::shared::agent_env::AgentEnv` (has)
-- `main::run::Run → setup::doctor::checks::DoctorFlags` (has)
-- `main::run::Run → setup::doctor::Paths` (has)
-- `main::run::fn → atomic::lock::fn` (uses)
-- `main::run::fn → core::app::app_config::Config` (uses)
-- `main::run::fn → core::shared::agent_env::AgentEnv` (reads, uses)
-- `main::run::fn → core::shared::notes_repo::NotesRepo` (uses)
-- `main::run::fn → core::shared::settings::Settings` (uses)
-- `main::run::fn → keys::fn` (uses)
-- `main::run::fn → repo::Limits` (uses)
-- `main::run::fn → repo::fn` (uses)
-- `main::run::fn → runtime::syntax_load::fn` (uses)
-- `main::run::fn → setup::answers::Answers` (uses)
-- `main::run::fn → setup::config::agent_env::fn` (uses)
-- `main::run::fn → setup::config::layers::Layered` (reads)
-- `main::run::fn → setup::config::layers::fn` (uses)
-- `main::run::fn → setup::config::fn` (uses)
-- `main::run::fn → setup::config::UserConfig` (reads, uses)
-- `main::run::fn → setup::config::move_old::fn` (uses)
-- `main::run::fn → setup::config::notes::fn` (uses)
-- `main::run::fn → setup::config::paths::fn` (uses)
-- `main::run::fn → setup::config::settings_read::fn` (uses)
-- `main::run::fn → setup::config::trust::Owner` (uses)
-- `main::run::fn → setup::config::trust::Terminal` (uses)
-- `main::run::fn → setup::config::trust::Command` (uses)
-- `main::run::fn → setup::config::trust::fn` (uses)
-- `main::run::fn → setup::doctor::checks::DoctorFlags` (uses)
-- `main::run::fn → setup::doctor::Paths` (uses)
-- `main::run::fn → setup::doctor::off::fn` (uses)
-- `main::run::fn → setup::sync::fn` (uses)
-- `main::run::fn → setup::sync::syncer::Syncer` (uses)
-- `mcp::fn → board::journal::Journal` (uses)
-- `mcp::fn → board::fn` (uses)
-- `mcp::fn → board::schema::fn` (uses)
-- `mcp::fn → board::tools::Ctx` (uses)
-- `mcp::fn → board::tools::fn` (uses)
-- `mcp::fn → core::shared::fn` (uses)
-- `mcp::fn → core::side_chats::names::fn` (uses)
-- `mcp::fn → core::transcript::thread::fn` (uses)
-- `mcp::fn → setup::exe::fn` (uses)
-- `mcp::fn → text::session_ids::fn` (uses)
-- `procs::linux::fn → core::shared::procs::Proc` (uses)
-- `procs::macos::fn → core::shared::procs::Proc` (uses)
-- `procs::fn → core::shared::procs::Proc` (uses)
-- `responsiveness::Run → core::shared::telemetry::Trigger` (has)
-- `responsiveness::Run → core::shared::telemetry::Event` (uses)
-- `responsiveness::Run → keys::pane::Pane` (has)
-- `responsiveness::Responsiveness → core::shared::telemetry::Trigger` (uses)
-- `responsiveness::Responsiveness → core::shared::telemetry::Event` (has, uses)
-- `responsiveness::Responsiveness → keys::actions::fn` (uses)
-- `responsiveness::Responsiveness → keys::pane::Pane` (uses)
-- `runtime::disk_look::fn → atomic::in_place::fn` (uses)
-- `runtime::disk_look::fn → atomic::lock::fn` (uses)
-- `runtime::disk_look::fn → docs::notes::fn` (uses)
-- `runtime::disk_look::fn → docs::structure::fn` (uses)
-- `runtime::disk_look::fn → docs::tree::worktree::fn` (uses)
-- `runtime::disk_look::fn → repo::fn` (uses)
-- `runtime::disk_look::fn → text::zendo_dir::fn` (uses)
-- `runtime::driver::Driver → core::app::count::fn` (uses)
-- `runtime::driver::Driver → core::app::find::fn` (uses)
-- `runtime::driver::Driver → core::app::fit::fn` (uses)
-- `runtime::driver::Driver → core::app::lsp::fn` (uses)
-- `runtime::driver::Driver → core::app::new::fn` (uses)
-- `runtime::driver::Driver → core::app::side_info::fn` (uses)
-- `runtime::driver::Driver → core::app::step::fn` (uses)
-- `runtime::driver::Driver → core::app::sub::fn` (uses)
-- `runtime::driver::Driver → core::leaving::Leaving` (reads)
-- `runtime::driver::Driver → setup::config::layers::Layered` (reads)
-- `runtime::driver::Driver → setup::config::layers::fn` (uses)
-- `runtime::driver::Driver → setup::config::fn` (uses)
-- `runtime::driver::Driver → setup::config::UserConfig` (reads)
-- `runtime::driver::Driver → telemetry::Telemetry` (reads, uses)
-- `runtime::driver::Driver → text::decor::Decor` (uses)
-- `runtime::driver_screen::Screen → text::select::Region` (uses)
-- `runtime::executor::Executor → atomic::stop::fn` (uses)
-- `runtime::executor::Executor → telemetry::Telemetry` (uses)
-- `runtime::executor::Executor → text::decor::Decor` (uses)
-- `runtime::executor::Executor → text::decor::run::Highlight` (uses)
-- `runtime::exit::fn → core::app::cli::fn` (uses)
-- `runtime::exit::fn → core::app::step::fn` (uses)
-- `runtime::exit_words::fn → core::writes::view::View` (reads)
-- `runtime::exit_words::fn → core::writes::Writes` (reads)
-- `runtime::find::file::fn → docs::notes::fn` (uses)
-- `runtime::find::file::fn → docs::search_lines::fn` (uses)
-- `runtime::find::file::fn → text::note_names::fn` (uses)
-- `runtime::find::fn → atomic::in_place::fn` (uses)
-- `runtime::find::fn → text::code_kinds::CodeKinds` (reads)
-- `runtime::find::TextFiles → text::code_kinds::CodeKinds` (has)
-- `runtime::find::pages::Pager → text::find_member::PathQuery` (has)
-- `runtime::find::pages::Look → docs::tree::fn` (uses)
-- `runtime::find::pages::Look → text::find_member::fn` (uses)
-- `runtime::find::pages::Look → text::find_member::PathQuery` (has)
-- `runtime::find::read::fn → text::find_member::fn` (uses)
-- `runtime::find::worker::fn → setup::config::layers::Layered` (reads)
-- `runtime::find::worker::fn → setup::config::layers::fn` (uses)
-- `runtime::find::worker::fn → setup::config::UserConfig` (reads)
-- `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads, uses)
-- `runtime::find::worker::State → text::find_member::fn` (uses)
-- `runtime::folder_watch::fn → atomic::in_place::fn` (uses)
-- `runtime::large_save::fn → atomic::in_place::Step` (uses)
-- `runtime::large_save::fn → atomic::in_place::fn` (uses)
-- `runtime::large_save::fn → atomic::lock::fn` (uses)
-- `runtime::large_save::fn → text::windows::edits::Edits` (reads)
-- `runtime::line_scan::fn → text::windows::index::LineIndex` (uses)
-- `runtime::link_resolve::fn → atomic::in_place::fn` (uses)
-- `runtime::link_resolve::fn → docs::link_find::Bases` (reads, uses)
-- `runtime::link_resolve::fn → docs::link_find::fn` (uses)
-- `runtime::link_resolve::fn → text::link_ref::Target` (uses)
-- `runtime::link_resolve::fn → text::link_ref::Found` (uses)
-- `runtime::link_resolve::fn → text::link_ref::fn` (uses)
-- `runtime::lsp_client::fn → lsp::session::fn` (uses)
-- `runtime::lsp_client::fn → lsp::start::Start` (uses)
-- `runtime::lsp_servers::Servers → lsp::start::Start` (uses)
-- `runtime::lsp_servers::fn → lsp::detect::fn` (uses)
-- `runtime::lsp_servers::fn → setup::config::agent_env::fn` (uses)
-- `runtime::lsp_servers::fn → setup::config::lsp_choice::fn` (uses)
-- `runtime::fn → setup::doctor::version::fn` (uses)
-- `runtime::fn → text::editor::date::DateFormat` (uses)
-- `runtime::perform::Context → text::clipboard::fn` (uses)
-- `runtime::perform::Context → text::decor::Decor` (has)
-- `runtime::perform::Context → text::windows::fn` (uses)
-- `runtime::perform::fn → procs::fn` (uses)
-- `runtime::perform::fn → setup::logs::fn` (uses)
-- `runtime::perform::fn → setup::state::fn` (uses)
-- `runtime::perform::fn → text::clipboard::fn` (uses)
-- `runtime::perform::fn → text::zendo_dir::fn` (uses)
-- `runtime::perform_backup::fn → atomic::in_place::Locked` (uses)
-- `runtime::perform_backup::fn → atomic::lock::fn` (uses)
-- `runtime::perform_board::Cursor → board::journal::Place` (has)
-- `runtime::perform_board::fn → board::journal::Journal` (uses)
-- `runtime::perform_board::fn → board::journal::Place` (uses)
-- `runtime::perform_docs::fn → docs::disk::fn` (uses)
-- `runtime::perform_docs::fn → docs::notes::fn` (uses)
-- `runtime::perform_docs::fn → docs::tree::fn` (uses)
-- `runtime::perform_docs::fn → text::clipboard::fn` (uses)
-- `runtime::perform_docs::fn → text::fnv::fn` (uses)
-- `runtime::perform_docs::fn → text::note_hash::fn` (uses)
-- `runtime::perform_docs::fn → text::shared::fn` (uses)
-- `runtime::perform_files::fn → atomic::in_place::Locked` (uses)
-- `runtime::perform_files::fn → atomic::in_place::fn` (uses)
-- `runtime::perform_files::fn → atomic::stop::fn` (uses)
-- `runtime::perform_files::fn → docs::disk::fn` (uses)
-- `runtime::perform_files::fn → docs::notes::fn` (uses)
-- `runtime::perform_files::fn → text::code::fn` (uses)
-- `runtime::perform_files::fn → text::markdown::kept::Kept` (uses)
-- `runtime::perform_files::fn → text::markdown::fn` (uses)
-- `runtime::perform_files::fn → text::shared::Shared` (reads)
-- `runtime::perform_fonts::fn → setup::fonts::catalog::fn` (uses)
-- `runtime::perform_fonts::fn → setup::fonts::fn` (uses)
-- `runtime::perform_fonts::fn → setup::fonts::recipe::Recipes` (uses)
-- `runtime::perform_fonts::fn → setup::fonts::recipe::fn` (uses)
-- `runtime::perform_fonts::fn → setup::fonts::recipe::System` (uses)
-- `runtime::perform_forks::fn → setup::answers::Answers` (uses)
-- `runtime::perform_forks::fn → setup::codex_trust::fn` (uses)
-- `runtime::perform_forks::fn → setup::fonts::recipe::fn` (uses)
-- `runtime::perform_forks::fn → text::answers::fn` (uses)
-- `runtime::perform_forks::fn → text::session_ids::fn` (uses)
-- `runtime::perform_link::fn → docs::link_find::Bases` (uses)
-- `runtime::perform_settings::fn → agent::api::ask::LightAsk` (uses)
-- `runtime::perform_settings::fn → agent::api::ask::fn` (uses)
-- `runtime::perform_settings::fn → agent::api::fn` (uses)
-- `runtime::perform_settings::fn → keys::pane::Pane` (reads)
-- `runtime::perform_settings::fn → setup::config::file_choice::fn` (uses)
-- `runtime::perform_settings::fn → setup::config::keys_write::fn` (uses)
-- `runtime::perform_settings::fn → setup::config::layers::Layered` (reads)
-- `runtime::perform_settings::fn → setup::config::layers::fn` (uses)
-- `runtime::perform_settings::fn → setup::config::fn` (uses)
-- `runtime::perform_settings::fn → setup::config::UserConfig` (reads, uses)
-- `runtime::perform_view::fn → docs::delta::Delta` (reads)
-- `runtime::perform_view::fn → docs::delta::fn` (uses)
-- `runtime::perform_view::fn → text::decor::delta::DiffAsk` (reads, uses)
-- `runtime::perform_view::fn → text::decor::delta::DeltaText` (reads)
-- `runtime::perform_view::fn → text::decor::delta::Diff` (uses)
-- `runtime::perform_view::fn → text::decor::fill::Filled` (uses)
-- `runtime::perform_view::fn → text::decor::run::Highlight` (uses)
-- `runtime::perform_view::fn → text::decor::run::fn` (uses)
-- `runtime::pointer::fn → text::select::Selection` (reads, uses)
-- `runtime::range_read::fn → text::windows::Read` (reads)
-- `runtime::range_scan::fn → text::windows::index::LineIndex` (reads, uses)
-- `runtime::range_scan::Going → text::windows::index::LineIndex` (has, reads)
-- `runtime::services::Services → agent::fn` (uses)
-- `runtime::services::Services → agent::AgentHandle` (has, uses)
-- `runtime::services::Services → session::Resume` (uses)
-- `runtime::services::Services → session::Sessions` (has, reads, uses)
-- `runtime::services::Services → telemetry::Telemetry` (has, reads)
-- `runtime::sources_polled::fn → procs::fn` (uses)
-- `runtime::sources_polled::BoardEye → board::beats::Beat` (uses)
-- `runtime::sources_polled::BoardEye → board::journal::Journal` (uses)
-- `runtime::sources_polled::BoardEye → board::fn` (uses)
-- `runtime::syntax_load::fn → setup::config::paths::fn` (uses)
-- `runtime::syntax_load::fn → text::highlight::Config` (uses)
-- `runtime::syntax_load::fn → text::syntaxes::Engine` (reads, uses)
-- `runtime::syntax_load::fn → text::syntaxes::fn` (uses)
-- `runtime::syntax_load::Loader → text::highlight::Config` (has, uses)
-- `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (has, reads, uses)
-- `runtime::tab_whose::fn → text::paths::fn` (uses)
-- `runtime::terminal::fn → core::app::step::fn` (uses)
-- `runtime::terminal::fn → core::app::sub::fn` (uses)
-- `runtime::terminal::fn → core::app::wake::fn` (uses)
-- `runtime::terminal::effects::fn → text::clipboard::fn` (uses)
-- `runtime::terminal::frame::fn → core::app::count::fn` (uses)
-- `runtime::terminal::frame::fn → core::app::fit::fn` (uses)
-- `runtime::terminal::modes::fn → core::ui::caret::fn` (uses)
-- `runtime::terminal::panic::fn → atomic::fn` (uses)
-- `runtime::terminal::start::fn → atomic::lock::fn` (uses)
-- `runtime::terminal::start::Start → setup::sync::syncer::Syncer` (has)
-- `runtime::terminal::start::Start → telemetry::Telemetry` (has)
-- `runtime::tree_git::fn → atomic::in_place::fn` (uses)
-- `runtime::tree_git::fn → docs::tree::fn` (uses)
-- `runtime::tree_git::fn → setup::sync::git::fn` (uses)
-- `runtime::tree_git_base::fn → setup::sync::git::fn` (uses)
-- `runtime::tree_git_base::fn → text::git_ref::fn` (uses)
-- `runtime::tree_git_read::fn → repo::fn` (uses)
-- `runtime::tree_git_read::fn → setup::sync::git::fn` (uses)
-- `runtime::tree_git_read::fn → text::git_ref::fn` (uses)
-- `runtime::tree_git_read::fn → text::worktree::fn` (uses)
-- `runtime::tree_git_submodule::fn → setup::sync::git::fn` (uses)
-- `runtime::tree_walk::Walk → atomic::in_place::fn` (uses)
-- `runtime::tree_walk::Walk → docs::tree::fn` (uses)
-- `runtime::tree_watch::fn → docs::tree::fn` (uses)
-- `runtime::tree_watch::Known → docs::tree::fn` (uses)
-- `runtime::uncovered::fn → docs::disk::fn` (uses)
-- `runtime::uncovered::fn → docs::tree::fn` (uses)
-- `runtime::uncovered::fn → repo::fn` (uses)
-- `runtime::uncovered::fn → text::highlight::fn` (uses)
-- `runtime::write_locked::fn → atomic::in_place::Locked` (uses)
-- `runtime::write_locked::fn → atomic::in_place::Step` (uses)
-- `runtime::write_locked::fn → atomic::lock::fn` (uses)
-- `session::messages::Inbox → core::shared::session::message::Message` (uses)
-- `session::messages::fn → core::shared::session::message::Message` (uses)
-- `session::Sessions → core::shared::session::facts::Fact` (has, uses)
-- `session::Sessions → core::shared::session::facts::News` (uses)
-- `session::Sessions → core::shared::session::facts::Snap` (uses)
-- `session::Sessions → core::shared::session::Command` (uses)
-- `session::Sessions → core::shared::session::fn` (uses)
-- `session::Sessions → text::shell::fn` (uses)
-- `session::Sessions → text::terminal::fn` (uses)
-- `session::output::Recorder → core::shared::session::output::Output` (has, uses)
-- `session::pty::fn → mcp::fn` (uses)
-- `session::pty::fn → setup::exe::fn` (uses)
-- `session::pty::fn → text::hooks::fn` (uses)
-- `session::pty::Cli → core::shared::session::Command` (uses)
-- `session::pty::Cli → text::codex_hooks::fn` (uses)
-- `session::teller::fn → core::shared::session::State` (uses)
-- `session::teller::Teller → core::shared::session::message::Message` (uses)
-- `session::teller::Teller → core::shared::session::output::Output` (has, uses)
-- `session::teller::Teller → core::shared::session::State` (uses)
-- `session::transcript::Tail → core::shared::session::message::Message` (uses)
-- `session::transcript::fn → core::shared::session::message::Message` (uses)
-- `session::watch::Seen → core::shared::session::output::Output` (has)
-- `session::watch::Seen → core::shared::session::State` (has, uses)
-- `session::watch::Change → core::shared::session::message::Message` (has)
-- `session::watch::Look → core::shared::session::output::Output` (has)
-- `session::watch::Look → core::shared::session::State` (has)
-- `session::watch::Watch → core::shared::session::State` (has, uses)
-- `setup::answers::Answers → atomic::lock::fn` (uses)
-- `setup::answers::Answers → atomic::update::fn` (uses)
-- `setup::answers::fn → atomic::fn` (uses)
-- `setup::codex_trust::fn → atomic::update::fn` (uses)
-- `setup::codex_trust::fn → text::answers::fn` (uses)
-- `setup::codex_trust::fn → text::codex_hooks::fn` (uses)
-- `setup::config::agent_env::fn → core::shared::agent_env::AgentEnv` (uses)
-- `setup::config::agent_env::fn → repo::Limits` (uses)
-- `setup::config::agent_env::fn → repo::fn` (uses)
-- `setup::config::change::fn → atomic::lock::fn` (uses)
-- `setup::config::change::fn → atomic::update::fn` (uses)
-- `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads, uses)
-- `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads, uses)
-- `setup::config::keys_write::fn → keys::KeySpec` (uses)
-- `setup::config::keys_write::fn → keys::pane::Pane` (uses)
-- `setup::config::keys_write::fn → keys::seq::KeySeq` (uses)
-- `setup::config::layers::fn → atomic::lock::fn` (uses)
-- `setup::config::layers::fn → core::shared::agent_env::Sources` (reads, uses)
-- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Choice` (uses)
-- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Listed` (reads)
-- `setup::config::lsp_choice::fn → core::shared::lsp::choice::fn` (uses)
-- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Entry` (reads, uses)
-- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Language` (uses)
-- `setup::config::lsp_write::fn → core::shared::agent_env::Sources` (uses)
-- `setup::config::lsp_write::fn → core::shared::lsp::entry::Entry` (reads, uses)
-- `setup::config::fn → core::app::cmd::setting::Setting` (uses)
-- `setup::config::fn → core::shared::profile::Profile` (uses)
-- `setup::config::fn → core::shared::profile::fn` (uses)
-- `setup::config::fn → core::shared::settings::Settings` (uses)
-- `setup::config::UserConfig → atomic::in_place::fn` (uses)
-- `setup::config::UserConfig → atomic::lock::fn` (uses)
-- `setup::config::UserConfig → core::shared::find_rules::FindConfig` (has)
-- `setup::config::UserConfig → core::shared::lsp::entry::Entry` (has)
-- `setup::config::UserConfig → core::shared::notes_repo::NotesRepo` (uses)
-- `setup::config::UserConfig → core::shared::profile::Kind` (uses)
-- `setup::config::UserConfig → core::shared::settings::fn` (uses)
-- `setup::config::UserConfig → keys::KeySpec` (has, uses)
-- `setup::config::UserConfig → keys::Keymap` (uses)
-- `setup::config::UserConfig → text::highlight::Config` (has)
-- `setup::config::move_old::fn → atomic::lock::fn` (uses)
-- `setup::config::notes::Notes → core::shared::notes_repo::NotesRepo` (has, reads, uses)
-- `setup::config::parts::fn → core::shared::find_rules::problems::fn` (uses)
-- `setup::config::parts::fn → core::shared::lsp::entry::fn` (uses)
-- `setup::config::paths::fn → atomic::lock::fn` (uses)
-- `setup::config::profile::fn → core::shared::profile::Profile` (reads, uses)
-- `setup::config::repo_file::fn → core::shared::agent_env::RepoFile` (reads, uses)
-- `setup::config::settings_read::fn → atomic::lock::fn` (uses)
-- `setup::config::trust::fn → core::shared::agent_env::AgentEnv` (reads, uses)
-- `setup::config::trust::fn → core::shared::agent_env::Sources` (reads, uses)
-- `setup::config::trust::fn → core::shared::agent_env::RepoFile` (uses)
-- `setup::doctor::agent_checks::fn → core::shared::agent::Cmd` (uses)
-- `setup::doctor::agent_checks::fn → core::shared::agent::Event` (uses)
-- `setup::doctor::agent_checks::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::agent_checks::fn → keys::pane::Pane` (uses)
-- `setup::doctor::checks::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::checks::fn → core::shared::structure::Structure` (uses)
-- `setup::doctor::checks::fn → docs::structure::fn` (uses)
-- `setup::doctor::checks::fn → lsp::programs::System` (uses)
-- `setup::doctor::checks::fn → repo::fn` (uses)
-- `setup::doctor::checks::fn → runtime::music::fn` (uses)
-- `setup::doctor::checks::fn → runtime::syntax_load::fn` (uses)
-- `setup::doctor::claude_task::fn → core::shared::agent::Cmd` (uses)
-- `setup::doctor::claude_task::fn → core::shared::agent::Event` (uses)
-- `setup::doctor::claude_task::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::codex_hooks::fn → text::answers::fn` (uses)
-- `setup::doctor::fix::fn → atomic::update::fn` (uses)
-- `setup::doctor::fix::fn → atomic::fn` (uses)
-- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads, uses)
-- `setup::doctor::fix::fn → docs::delta::fn` (uses)
-- `setup::doctor::fix::fn → docs::structure::check::fn` (uses)
-- `setup::doctor::fix::fn → docs::structure::check::Report` (reads)
-- `setup::doctor::fix::fn → docs::structure::fn` (uses)
-- `setup::doctor::fix::Problem → docs::structure::check::Issue` (has)
-- `setup::doctor::fonts::fn → keys::pane::Pane` (uses)
-- `setup::doctor::fonts::fn → text::answers::fn` (uses)
-- `setup::doctor::lsp::Found → core::shared::lsp::choice::Choice` (has)
-- `setup::doctor::lsp::Found → core::shared::lsp::entry::Language` (has)
-- `setup::doctor::lsp::fn → core::shared::lsp::choice::Choice` (uses)
-- `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads, uses)
-- `setup::doctor::lsp::fn → core::shared::lsp::entry::fn` (uses)
-- `setup::doctor::lsp::fn → lsp::programs::Server` (uses)
-- `setup::doctor::lsp::fn → lsp::programs::Programs` (uses)
-- `setup::doctor::lsp_place::Place → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::lsp_place::Place → core::shared::lsp::entry::Language` (uses)
-- `setup::doctor::lsp_place::Place → lsp::detect::fn` (uses)
-- `setup::doctor::Paths → core::shared::agent_env::AgentEnv` (has)
-- `setup::doctor::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::fn → core::shared::profile::Kind` (uses)
-- `setup::doctor::fn → core::shared::profile::fn` (uses)
-- `setup::doctor::off::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::off::fn → text::answers::fn` (uses)
-- `setup::doctor::project::fn → atomic::update::fn` (uses)
-- `setup::doctor::project::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::project::fn → core::shared::structure::Structure` (uses)
-- `setup::doctor::project::fn → lsp::programs::System` (uses)
-- `setup::doctor::project::fn → repo::fn` (uses)
-- `setup::doctor::release::fn → core::version::fn` (uses)
-- `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::setup::fn → repo::fn` (uses)
-- `setup::doctor::version::fn → repo::fn` (uses)
-- `setup::fonts::recipe::fn → atomic::in_place::fn` (uses)
-- `setup::logs::fn → text::loglets::Loglets` (uses)
-- `setup::logs::fn → text::zendo_dir::fn` (uses)
-- `setup::state::fn → core::shared::state::State` (uses)
-- `setup::state::fn → text::zendo_dir::fn` (uses)
-- `setup::sync::git::fn → atomic::lock::fn` (uses)
-- `setup::sync::killed::fn → atomic::fn` (uses)
-- `setup::sync::land::fn → atomic::in_place::Locked` (uses)
-- `setup::sync::land::fn → atomic::lock::fn` (uses)
-- `setup::sync::land::fn → atomic::fn` (uses)
-- `setup::sync::land::Change → atomic::in_place::fn` (uses)
-- `setup::sync::mirror::fn → atomic::in_place::fn` (uses)
-- `setup::sync::mirror::fn → atomic::lock::fn` (uses)
-- `setup::sync::fn → atomic::fn` (uses)
-- `setup::sync::stage::fn → atomic::lock::fn` (uses)
-- `setup::sync::stage::Stage → atomic::fn` (uses)
-- `setup::sync::syncer::Worker → atomic::lock::fn` (uses)
-- `telemetry::fn → core::shared::telemetry::Trigger` (uses)
-- `telemetry::fn → core::shared::telemetry::Event` (reads, uses)
-- `telemetry::Telemetry → core::shared::telemetry::Event` (has, uses)
-- `telemetry::Telemetry → setup::config::paths::fn` (uses)
-- `text::clipboard::fn → setup::config::paths::fn` (uses)
-- `text::code::themed::fn → core::ui::theme::Theme` (uses)
-- `text::decor::fn → core::ui::memo::fn` (uses)
-- `text::decor::fill::fn → core::ui::memo::fn` (uses)
-- `text::decor::last::fn → core::ui::memo::fn` (uses)
-- `text::decor::text::fn → core::ui::memo::fn` (uses)
-- `text::find_member::fn → core::shared::find_rules::Verdict` (uses)
-- `text::find_member::fn → core::shared::find_rules::FindRules` (uses)
-- `text::highlight::Kind → core::ui::theme::Theme` (reads, uses)
-- `text::ink::Hue → core::ui::theme::Theme` (reads, uses)
-- `text::ink::Hue → core::ui::theme::fn` (uses)
-- `text::ink::Hue → docs::delta::fn` (uses)
-- `text::ink::Ink → core::ui::theme::Theme` (uses)
-- `text::ink::Row → core::ui::theme::Theme` (uses)
-- `text::markdown::change::fn → core::ui::memo::Fast` (uses)
-- `text::markdown::fence::Fence → core::ui::memo::fn` (uses)
-- `text::markdown::kept::Kept → core::ui::memo::fn` (uses)
-- `text::markdown::Rendered → core::ui::ink::fn` (uses)
-- `text::markdown::Rendered → core::ui::theme::Theme` (uses)
-- `text::markdown::themed::fn → core::ui::ink::fn` (uses)
-- `text::markdown::themed::fn → core::ui::theme::Theme` (uses)
-- `text::session_ids::fn → core::shared::fn` (uses)
-- `text::terminal::fn → core::shared::fn` (uses)
+- `agent::api::cli::fn → core::shared::agent::api::Api` (reads, uses), weight 12
+- `agent::api::fn → core::shared::agent::api::Api` (reads, uses), weight 12
+- `board::tools::fn → core::shared::board::events::Msg` (reads, uses), weight 12
+- `board::tools::fn → core::shared::board::state::State` (reads, uses), weight 12
+- `board::tools_posts::fn → core::shared::board::events::Post` (reads, uses), weight 12
+- `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads, uses), weight 12
+- `board::tools_posts::fn → core::shared::board::state_posts::Lease` (reads), weight 12
+- `board::watch::Watch → core::shared::board::state::State` (reads, uses), weight 12
+- `core::app::after::fn → keys::Keymap` (reads), weight 12
+- `core::app::at_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::base_pick::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat::prompt::fn → text::editor::Editor` (reads), weight 12
+- `core::app::chip_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::cli::fn → keys::Keymap` (reads), weight 12
+- `core::app::code_nav::hover::fn → text::editor::Editor` (reads), weight 12
+- `core::app::code_nav::hover::lay::fn → text::markdown::Rendered` (reads), weight 12
+- `core::app::code_nav::fn → keys::Keymap` (reads), weight 12
+- `core::app::cli::codex_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::conflict::fn → keys::Keymap` (reads), weight 12
+- `core::app::count::fn → responsiveness::Responsiveness` (reads), weight 12
+- `core::app::date_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::delta::fn → text::editor::Editor` (reads), weight 12
+- `core::app::field_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::files_apply::fn → keys::Keymap` (reads), weight 12
+- `core::app::find::fn → keys::Keymap` (reads), weight 12
+- `core::app::fit::model::fn → text::editor::Editor` (reads), weight 12
+- `core::app::float::fn → keys::Keymap` (reads), weight 12
+- `core::app::hold::fn → keys::Keymap` (reads), weight 12
+- `core::app::input::fn → keys::Keymap` (reads), weight 12
+- `core::app::modes::fn → keys::Keymap` (reads), weight 12
+- `core::app::input::overlay_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::questions::fn → keys::Keymap` (reads), weight 12
+- `core::app::selection::fn → text::select::Selection` (reads, uses), weight 12
+- `core::app::selection::copy::fn → keys::Keymap` (reads), weight 12
+- `core::app::shown::Shown → text::markdown::Rendered` (reads), weight 12
+- `core::app::sound::fn → keys::Keymap` (reads), weight 12
+- `core::app::spec::fn → keys::Keymap` (reads), weight 12
+- `core::app::step::fn → keys::Keymap` (reads), weight 12
+- `core::app::syntax_question::fn → keys::Keymap` (reads), weight 12
+- `core::app::terminal::fn → keys::Keymap` (reads), weight 12
+- `core::app::tips::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat_view::transcript::Transcript → text::softstop::SoftStop` (has, reads), weight 12
+- `core::app::tree::fn → keys::Keymap` (reads), weight 12
+- `core::app::undo::fn → keys::Keymap` (reads), weight 12
+- `core::app::version::fn → keys::Keymap` (reads), weight 12
+- `core::app::watch_limit::fn → keys::Keymap` (reads), weight 12
+- `core::app::work::fn → text::editor::Editor` (reads), weight 12
+- `core::app::work::review::fn → keys::Keymap` (reads), weight 12
+- `core::app::worktree::fn → keys::Keymap` (reads), weight 12
+- `core::app::write::fn → keys::Keymap` (reads), weight 12
+- `core::base_pick::fn → text::field::Field` (reads), weight 12
+- `core::base_pick::window::Window → text::field::Field` (has, reads, uses), weight 12
+- `core::chat_input::composer::Composer → text::editor::Editor` (has, reads, uses), weight 12
+- `core::editor::edits::fn → text::editor::Editor` (reads, uses), weight 12
+- `core::editor::geometry::Document → text::editor::Editor` (reads, uses), weight 12
+- `core::editor::geometry::Document → text::markdown::kept::Kept` (has, reads, uses), weight 12
+- `core::editor::geometry::Document → text::markdown::kept::sums::Remade` (reads), weight 12
+- `core::editor::geometry::make::fn → text::markdown::kept::sums::Remade` (reads, uses), weight 12
+- `core::editor::reader::Reader → text::softstop::SoftStop` (has, reads), weight 12
+- `core::editor::step::fn → text::editor::Editor` (reads, uses), weight 12
+- `core::editor::writer::Writer → text::editor::Editor` (reads, uses), weight 12
+- `core::find::Find → text::code_kinds::CodeKinds` (has, reads, uses), weight 12
+- `core::find::Find → text::field::Field` (has, reads, uses), weight 12
+- `core::large::answer::fn → text::windows::Read` (reads, uses), weight 12
+- `core::large::draft::Written → text::windows::index::LineIndex` (reads), weight 12
+- `core::large::draft::Draft → text::windows::edits::Edits` (has, reads, uses), weight 12
+- `core::large::draft::Draft → text::windows::index::LineIndex` (reads), weight 12
+- `core::large::owner::Large → text::windows::Shape` (has, reads, uses), weight 12
+- `core::large::owner::Large → text::windows::Read` (has, reads, uses), weight 12
+- `core::large::owner::Large → text::windows::Windows` (reads, uses), weight 12
+- `core::large::write::Writing → text::windows::edits::Edits` (reads), weight 12
+- `core::library::prompt::FilePrompt → text::field::Field` (has, reads, uses), weight 12
+- `core::library::Library → text::field::Field` (reads), weight 12
+- `core::link_open::LinkAsk → text::link_ref::Found` (has, reads, uses), weight 12
+- `core::pointer::Gesture → text::select::Selection` (has, reads, uses), weight 12
+- `core::rekey::hints::fn → keys::pane::Pane` (reads, uses), weight 12
+- `core::rekey::hints::fn → keys::seq::KeySeq` (reads, uses), weight 12
+- `core::rekey::view::fn → keys::pane::Pane` (reads), weight 12
+- `core::rekey::view::fn → keys::seq::KeySeq` (reads, uses), weight 12
+- `core::rekey::Rekey → keys::Keymap` (reads, uses), weight 12
+- `core::shared::base_hash::BaseHash → text::shared::Shared` (has, reads, uses), weight 12
+- `core::shared::note::Note → text::shared::Shared` (has, reads, uses), weight 12
+- `core::shared::own_text::OwnText → text::loglets::Loglets` (has, reads), weight 12
+- `core::transcript::lay::fn → text::ink::Row` (reads, uses), weight 12
+- `core::transcript::lay::fn → text::markdown::Rendered` (reads), weight 12
+- `core::transcript::lay::ItemInks → text::decor::chat::Code` (has, reads), weight 12
+- `core::transcript::lay::after::fn → text::ink::Row` (reads, uses), weight 12
+- `core::ui::base_pick::fn → text::field::Field` (reads), weight 12
+- `core::ui::chat::fn → keys::Keymap` (reads), weight 12
+- `core::ui::cli::fn → keys::Keymap` (reads), weight 12
+- `core::ui::codex_trust::fn → keys::Keymap` (reads), weight 12
+- `core::ui::delta_pane::fn → keys::Keymap` (reads), weight 12
+- `core::ui::delta_pane::fn → text::decor::Decor` (reads), weight 12
+- `core::ui::find::fn → keys::Keymap` (reads), weight 12
+- `core::ui::find::fn → text::field::Field` (reads), weight 12
+- `core::ui::find_query::fn → keys::Keymap` (reads), weight 12
+- `core::ui::find_query::fn → text::field::Field` (reads), weight 12
+- `core::ui::find_symbols::fn → text::field::Field` (reads), weight 12
+- `core::ui::float::fn → keys::Keymap` (reads), weight 12
+- `core::ui::layout::fn → text::editor::Editor` (reads), weight 12
+- `core::ui::overlay_keys::fn → keys::Keymap` (reads), weight 12
+- `core::ui::paint::fn → keys::Keymap` (reads), weight 12
+- `core::ui::read_hints::fn → keys::Keymap` (reads), weight 12
+- `core::ui::read_window::fn → text::decor::Decor` (reads), weight 12
+- `core::ui::read_window::fn → text::markdown::kept::Kept` (reads, uses), weight 12
+- `core::ui::read_window::fn → text::markdown::kept::view::BlockView` (reads, uses), weight 12
+- `core::ui::rekey::fn → keys::Keymap` (reads), weight 12
+- `core::ui::status_keys::fn → keys::Keymap` (reads), weight 12
+- `core::ui::tree::fn → keys::Keymap` (reads), weight 12
+- `core::ui::watch_limit::fn → keys::Keymap` (reads), weight 12
+- `core::ui::write::fn → text::editor::Editor` (reads), weight 12
+- `core::ui::write::write_shown::fn → text::editor::Editor` (reads), weight 12
+- `core::ui::write::write_window::fn → text::decor::Decor` (reads), weight 12
+- `core::ui::write::write_window::fn → text::ink::Row` (reads, uses), weight 12
+- `core::ui::write::write_window::fn → text::markdown::kept::Kept` (reads, uses), weight 12
+- `core::ui::write::write_window::fn → text::markdown::kept::live::Live` (reads, uses), weight 12
+- `core::ui::write::write_window::fn → text::markdown::kept::view::BlockView` (reads, uses), weight 12
+- `core::ui::write::write_window::fn → text::markdown::Rendered` (reads), weight 12
+- `core::ui::write::write_window::Part → text::markdown::kept::live::Live` (reads, uses), weight 12
+- `core::ui::write::write_window::Part → text::markdown::kept::view::BlockView` (reads, uses), weight 12
+- `core::work::Work → text::decor::delta::DiffAsk` (reads), weight 12
+- `core::work::Work → text::markdown::Rendered` (reads), weight 12
+- `docs::structure::check::fn → core::shared::structure::Structure` (reads, uses), weight 12
+- `docs::tree::fn → core::shared::tree::scan::Scan` (reads, uses), weight 12
+- `lsp::detect::fn → core::shared::lsp::entry::Language` (reads, uses), weight 12
+- `lsp::session::fn → core::shared::lsp::client::Limits` (reads), weight 12
+- `lsp::tokens::fn → core::shared::lsp::values::Token` (reads, uses), weight 12
+- `main::fn → core::app::app_config::Config` (reads, uses), weight 12
+- `main::run::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
+- `main::run::fn → setup::config::layers::Layered` (reads), weight 12
+- `main::run::fn → setup::config::UserConfig` (reads, uses), weight 12
+- `runtime::driver::Driver → core::leaving::Leaving` (reads), weight 12
+- `runtime::driver::Driver → setup::config::layers::Layered` (reads), weight 12
+- `runtime::driver::Driver → setup::config::UserConfig` (reads), weight 12
+- `runtime::driver::Driver → telemetry::Telemetry` (reads, uses), weight 12
+- `runtime::exit_words::fn → core::writes::view::View` (reads), weight 12
+- `runtime::exit_words::fn → core::writes::Writes` (reads), weight 12
+- `runtime::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
+- `runtime::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
+- `runtime::find::worker::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads, uses), weight 12
+- `runtime::large_save::fn → text::windows::edits::Edits` (reads), weight 12
+- `runtime::link_resolve::fn → docs::link_find::Bases` (reads, uses), weight 12
+- `runtime::perform_files::fn → text::shared::Shared` (reads), weight 12
+- `runtime::perform_settings::fn → keys::pane::Pane` (reads), weight 12
+- `runtime::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
+- `runtime::perform_settings::fn → setup::config::UserConfig` (reads, uses), weight 12
+- `runtime::perform_view::fn → docs::delta::Delta` (reads), weight 12
+- `runtime::perform_view::fn → text::decor::delta::DiffAsk` (reads, uses), weight 12
+- `runtime::perform_view::fn → text::decor::delta::DeltaText` (reads), weight 12
+- `runtime::pointer::fn → text::select::Selection` (reads, uses), weight 12
+- `runtime::range_read::fn → text::windows::Read` (reads), weight 12
+- `runtime::range_scan::fn → text::windows::index::LineIndex` (reads, uses), weight 12
+- `runtime::range_scan::Going → text::windows::index::LineIndex` (has, reads), weight 12
+- `runtime::services::Services → session::Sessions` (has, reads, uses), weight 12
+- `runtime::services::Services → telemetry::Telemetry` (has, reads), weight 12
+- `runtime::syntax_load::fn → text::syntaxes::Engine` (reads, uses), weight 12
+- `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (has, reads, uses), weight 12
+- `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads, uses), weight 12
+- `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads, uses), weight 12
+- `setup::config::layers::fn → core::shared::agent_env::Sources` (reads, uses), weight 12
+- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Listed` (reads), weight 12
+- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Entry` (reads, uses), weight 12
+- `setup::config::lsp_write::fn → core::shared::lsp::entry::Entry` (reads, uses), weight 12
+- `setup::config::notes::Notes → core::shared::notes_repo::NotesRepo` (has, reads, uses), weight 12
+- `setup::config::profile::fn → core::shared::profile::Profile` (reads, uses), weight 12
+- `setup::config::repo_file::fn → core::shared::agent_env::RepoFile` (reads, uses), weight 12
+- `setup::config::trust::fn → core::shared::agent_env::AgentEnv` (reads, uses), weight 12
+- `setup::config::trust::fn → core::shared::agent_env::Sources` (reads, uses), weight 12
+- `setup::doctor::agent_checks::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::checks::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::claude_task::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads, uses), weight 12
+- `setup::doctor::fix::fn → docs::structure::check::Report` (reads), weight 12
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads, uses), weight 12
+- `setup::doctor::lsp_place::Place → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::off::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::project::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `telemetry::fn → core::shared::telemetry::Event` (reads, uses), weight 12
+- `text::highlight::Kind → core::ui::theme::Theme` (reads, uses), weight 12
+- `text::ink::Hue → core::ui::theme::Theme` (reads, uses), weight 12
+- `agent::acp::Shared → core::shared::agent::questions::Pick` (has), weight 8
+- `agent::acp::Shared → core::shared::agent::Event` (has, uses), weight 8
+- `agent::acp::Shared → core::shared::agent::Command` (has, uses), weight 8
+- `agent::acp::fn → core::shared::agent::DiffView` (uses), weight 8
+- `agent::acp::fn → core::shared::agent::Choice` (uses), weight 8
+- `agent::acp::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::acp::fn → core::shared::agent::Command` (uses), weight 8
+- `agent::api::ask::fn → core::shared::agent::api::Api` (uses), weight 8
+- `agent::api::fn → core::shared::profile::Kind` (uses), weight 8
+- `agent::fork::fn → core::shared::agent::Cmd` (uses), weight 8
+- `agent::fork::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::fork::fn → mcp::fn` (uses), weight 8
+- `agent::fn → core::shared::agent::attach::Attachment` (uses), weight 8
+- `agent::fn → core::shared::agent::attach::fn` (uses), weight 8
+- `agent::fn → core::shared::agent::Cmd` (uses), weight 8
+- `agent::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::fn → text::clipboard::fn` (uses), weight 8
+- `agent::AgentHandle → core::shared::agent::Cmd` (has, uses), weight 8
+- `agent::questions::fn → core::shared::agent::questions::Question` (uses), weight 8
+- `agent::questions::fn → core::shared::agent::questions::Pick` (uses), weight 8
+- `agent::questions::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::sessions::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::sessions::fn → mcp::fn` (uses), weight 8
+- `agent::settings::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::settings::fn → core::shared::agent::Command` (uses), weight 8
+- `agent::tool_events::fn → core::shared::agent::tool::ToolState` (uses), weight 8
+- `agent::tool_events::fn → core::shared::agent::tool::ToolInfo` (uses), weight 8
+- `agent::tool_events::fn → core::shared::agent::Event` (uses), weight 8
+- `agent::tool_events::Parts → core::shared::agent::tool::ToolState` (has), weight 8
+- `atomic::lock::fn → setup::config::paths::fn` (uses), weight 8
+- `bin::zendo-mock-panic::main::fn → runtime::frames::Writer` (uses), weight 8
+- `bin::zendo-mock-panic::main::fn → runtime::terminal::modes::fn` (uses), weight 8
+- `bin::zendo-mock-panic::main::fn → runtime::terminal::panic::Restore` (uses), weight 8
+- `bin::zendo-mock-panic::main::fn → runtime::tty::fn` (uses), weight 8
+- `board::beats::Beat → core::shared::board::session_info::SessionInfo` (has), weight 8
+- `board::journal::fn → core::shared::board::events::Line` (uses), weight 8
+- `board::journal::Journal → atomic::fn` (uses), weight 8
+- `board::journal::Journal → core::shared::board::compact::fn` (uses), weight 8
+- `board::journal::Journal → core::shared::board::events::How` (uses), weight 8
+- `board::journal::Journal → core::shared::board::events::Event` (uses), weight 8
+- `board::journal::Journal → core::shared::board::events::Line` (uses), weight 8
+- `board::journal::Journal → core::shared::board::state::State` (uses), weight 8
+- `board::journal::Journal → core::shared::board::fn` (uses), weight 8
+- `board::journal::Journal → text::session_ids::fn` (uses), weight 8
+- `board::fn → procs::fn` (uses), weight 8
+- `board::tools::fn → core::shared::board::events::Kind` (uses), weight 8
+- `board::tools::fn → core::shared::board::events::Status` (uses), weight 8
+- `board::tools::fn → core::shared::board::events::Event` (uses), weight 8
+- `board::tools::fn → text::session_ids::fn` (uses), weight 8
+- `board::tools_posts::fn → core::shared::board::events::Event` (uses), weight 8
+- `board::tools_posts::fn → core::shared::board::state::State` (uses), weight 8
+- `board::tools_posts::fn → core::shared::fn` (uses), weight 8
+- `board::watch::Watch → core::shared::board::events::Kind` (uses), weight 8
+- `board::watch::Watch → core::shared::board::events::How` (uses), weight 8
+- `board::watch::fn → core::shared::board::events::Msg` (uses), weight 8
+- `board::watch::fn → text::session_ids::fn` (uses), weight 8
+- `core::app::after::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::after::fn → text::ink::Place` (uses), weight 8
+- `core::app::after::fn → text::ink::Row` (uses), weight 8
+- `core::app::base_pick::fn → text::git_ref::fn` (uses), weight 8
+- `core::app::board_deliver::fn → text::session_ids::fn` (uses), weight 8
+- `core::app::branch::fn → text::worktree::fn` (uses), weight 8
+- `core::app::chat::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::chat::fn → text::zendo_dir::fn` (uses), weight 8
+- `core::app::chat::inputs::fn → text::editor::date::DateKey` (uses), weight 8
+- `core::app::chat_keys::fn → keys::act::resolve::fn` (uses), weight 8
+- `core::app::chat_view::ChatView → text::ink::Row` (has, uses), weight 8
+- `core::app::chat_view::ChatView → text::select::fn` (uses), weight 8
+- `core::app::chat_view::msg::Msg → text::ink::Row` (has), weight 8
+- `core::app::cli::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::cli::forks::fn → text::session_ids::fn` (uses), weight 8
+- `core::app::cmd::Cmd → text::decor::run::Highlight` (has), weight 8
+- `core::app::code_nav::comments::fn → text::code::fn` (uses), weight 8
+- `core::app::code_nav::comments::fn → text::link_ref::fn` (uses), weight 8
+- `core::app::code_nav::comments::fn → text::select::fn` (uses), weight 8
+- `core::app::code_nav::hover::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::code_nav::hover::fn → text::editor::fn` (uses), weight 8
+- `core::app::code_nav::hover::fn → text::select::Region` (uses), weight 8
+- `core::app::code_nav::hover::fn → text::select::fn` (uses), weight 8
+- `core::app::code_nav::hover::lay::fn → text::ink::Row` (uses), weight 8
+- `core::app::code_nav::hover::lay::fn → text::markdown::code::fn` (uses), weight 8
+- `core::app::code_nav::hover::lay::fn → text::markdown::fn` (uses), weight 8
+- `core::app::code_nav::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::code_nav::fn → keys::act::resolve::fn` (uses), weight 8
+- `core::app::code_nav::fn → text::select::fn` (uses), weight 8
+- `core::app::cli::codex_hooks::fn → text::codex_hooks::fn` (uses), weight 8
+- `core::app::count::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::count::fn → responsiveness::Work` (uses), weight 8
+- `core::app::count::fn → responsiveness::Stamp` (uses), weight 8
+- `core::app::count::fn → text::select::Region` (uses), weight 8
+- `core::app::cursor_map::fn → text::align::fn` (uses), weight 8
+- `core::app::date_keys::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::date_keys::fn → text::editor::date::DateKey` (uses), weight 8
+- `core::app::decor_ask::fn → text::decor::fn` (uses), weight 8
+- `core::app::decor_ask::fn → text::decor::run::Highlight` (uses), weight 8
+- `core::app::delta::fn → text::decor::delta::DiffAsk` (uses), weight 8
+- `core::app::field_keys::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::field_keys::fn → text::field::Typed` (uses), weight 8
+- `core::app::files::fn → text::note_names::fn` (uses), weight 8
+- `core::app::find::fn → keys::act::resolve::fn` (uses), weight 8
+- `core::app::fit::fn → text::decor::Decor` (uses), weight 8
+- `core::app::fit::model::fn → text::markdown::Mark` (uses), weight 8
+- `core::app::fit::model::fn → text::windows::fn` (uses), weight 8
+- `core::app::float::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::forks::io::fn → text::session_ids::fn` (uses), weight 8
+- `core::app::forks::fn → text::session_ids::fn` (uses), weight 8
+- `core::app::chat_view::frozen::Live → text::ink::Row` (has), weight 8
+- `core::app::hold::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::info::fn → text::code::fn` (uses), weight 8
+- `core::app::input::fn → keys::key::Key` (uses), weight 8
+- `core::app::input::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::input::fn → keys::act::resolve::fn` (uses), weight 8
+- `core::app::library::fn → text::shared::Shared` (uses), weight 8
+- `core::app::link_open::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::App → keys::Keymap` (has), weight 8
+- `core::app::App → responsiveness::Responsiveness` (has), weight 8
+- `core::app::mouse::fn → text::select::Region` (uses), weight 8
+- `core::app::mouse::fn → text::select::fn` (uses), weight 8
+- `core::app::mouse::fn → text::select::Selection` (uses), weight 8
+- `core::app::mouse::buttons::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::mouse::clicks::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::new::Saved → text::loglets::Loglets` (has), weight 8
+- `core::app::new::fn → responsiveness::Responsiveness` (uses), weight 8
+- `core::app::new::fn → text::answers::fn` (uses), weight 8
+- `core::app::new::Facts → text::editor::date::DateFormat` (has), weight 8
+- `core::app::new::Machine → text::editor::date::DateFormat` (has), weight 8
+- `core::app::input::overlay_keys::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::read::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::say::fn → text::code::fn` (uses), weight 8
+- `core::app::selection::fn → text::find_member::fn` (uses), weight 8
+- `core::app::selection::fn → text::select::Region` (uses), weight 8
+- `core::app::selection::copy::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::shown::Shown → keys::Keymap` (has, uses), weight 8
+- `core::app::shown::Shown → keys::pane::Pane` (uses), weight 8
+- `core::app::shown::Shown → text::decor::Ask` (uses), weight 8
+- `core::app::shown::Shown → text::decor::Decor` (has, uses), weight 8
+- `core::app::shown::Shown → text::ink::Row` (has, uses), weight 8
+- `core::app::shown::Shown → text::markdown::fn` (uses), weight 8
+- `core::app::shown::fn → text::ink::Row` (uses), weight 8
+- `core::app::sound::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::spec::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::tab::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::tab::model::TabRun → keys::pane::Pane` (uses), weight 8
+- `core::app::tab::model::Msg → keys::pane::Pane` (has), weight 8
+- `core::app::target::Target → text::select::Region` (has), weight 8
+- `core::app::target::Pointed → text::select::Region` (uses), weight 8
+- `core::app::tasks::fn → text::markdown::blocks::fn` (uses), weight 8
+- `core::app::tasks::fn → text::select::fn` (uses), weight 8
+- `core::app::terminal::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::terminal::fn → text::terminal::fn` (uses), weight 8
+- `core::app::terminal_mouse::fn → text::select::Region` (uses), weight 8
+- `core::app::terminal_mouse::fn → text::select::Selection` (uses), weight 8
+- `core::app::chat_view::transcript::Transcript → text::boxtable::fn` (uses), weight 8
+- `core::app::chat_view::transcript::Transcript → text::softstop::Dir` (uses), weight 8
+- `core::app::chat_view::transcript::Table → text::boxtable::Range` (has), weight 8
+- `core::app::tree::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::undo::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::version::fn → text::paths::fn` (uses), weight 8
+- `core::app::version::fn → text::worktree::fn` (uses), weight 8
+- `core::app::work::fn → text::decor::delta::DeltaText` (uses), weight 8
+- `core::app::work::fn → text::fnv::fn` (uses), weight 8
+- `core::app::work::fn → text::worktree::fn` (uses), weight 8
+- `core::app::work::meta::fn → text::fnv::fn` (uses), weight 8
+- `core::app::work::recap::fn → text::fnv::fn` (uses), weight 8
+- `core::app::work::review::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::work::review::fn → text::fnv::fn` (uses), weight 8
+- `core::app::work::title::fn → text::fnv::fn` (uses), weight 8
+- `core::app::work::title::fn → text::note_names::fn` (uses), weight 8
+- `core::app::worktree::fn → keys::pane::Pane` (uses), weight 8
+- `core::app::worktree::fn → text::fnv::fn` (uses), weight 8
+- `core::app::write::fn → keys::act::resolve::fn` (uses), weight 8
+- `core::app::write::fn → text::code::fn` (uses), weight 8
+- `core::app::write_large::fn → keys::act::resolve::fn` (uses), weight 8
+- `core::app::write_rows::RowSpan → text::editor::fn` (uses), weight 8
+- `core::base_pick::BasePick → text::git_ref::fn` (uses), weight 8
+- `core::base_pick::fn → text::field::Typed` (uses), weight 8
+- `core::chat_input::composer::Composer → text::edit::fn` (uses), weight 8
+- `core::chat_input::composer_msg::Msg → text::editor::date::DateKey` (has), weight 8
+- `core::chat_input::EditMsg → text::editor::date::DateFormat` (has), weight 8
+- `core::codenav::msgs::Msg → text::ink::Row` (uses), weight 8
+- `core::docs::loads::Loads → text::shared::Shared` (has, uses), weight 8
+- `core::docs::loads::fn → text::shared::Shared` (uses), weight 8
+- `core::docs::moves::Moves → text::shared::Shared` (has, uses), weight 8
+- `core::docs::moves::fn → text::shared::Shared` (uses), weight 8
+- `core::docs::msg::Msg → text::shared::Shared` (has), weight 8
+- `core::docs::out::Out → text::field::Typed` (has), weight 8
+- `core::docs::Docs → text::ink::Row` (uses), weight 8
+- `core::docs::Docs → text::markdown::kept::Kept` (uses), weight 8
+- `core::docs::Docs → text::merge3::fn` (uses), weight 8
+- `core::docs::Docs → text::shared::Shared` (uses), weight 8
+- `core::editor::edits::fn → text::edit::fn` (uses), weight 8
+- `core::editor::geometry::Document → text::code::fn` (uses), weight 8
+- `core::editor::geometry::Document → text::markdown::kept::live::Live` (has, uses), weight 8
+- `core::editor::geometry::Document → text::markdown::kept::notes::Annotation` (uses), weight 8
+- `core::editor::geometry::Text → text::editor::Editor` (has), weight 8
+- `core::editor::geometry::Text → text::markdown::Mark` (has), weight 8
+- `core::editor::geometry::Change → text::markdown::Mark` (has), weight 8
+- `core::editor::geometry::make::fn → text::markdown::kept::Kept` (uses), weight 8
+- `core::editor::geometry::notes::Annotated → text::markdown::kept::notes::Annotation` (has), weight 8
+- `core::editor::writer::pass::Seen → text::editor::Editor` (uses), weight 8
+- `core::editor::reader::Reader → text::boxtable::fn` (uses), weight 8
+- `core::editor::reader::Reader → text::boxtable::Range` (uses), weight 8
+- `core::editor::reader::Reader → text::softstop::Dir` (uses), weight 8
+- `core::editor::reader::select::fn → text::boxtable::fn` (uses), weight 8
+- `core::editor::step::fn → text::edit::fn` (uses), weight 8
+- `core::editor::writer::Draft → text::editor::Editor` (has), weight 8
+- `core::editor::writer::fn → text::editor::Editor` (uses), weight 8
+- `core::editor::writer::Writer → text::markdown::kept::Kept` (uses), weight 8
+- `core::editor::Msg → text::editor::date::DateFormat` (has), weight 8
+- `core::editor::Msg → text::editor::date::DateKey` (has), weight 8
+- `core::editor::Msg → text::loglet::Loglet` (has), weight 8
+- `core::editor::Msg → text::markdown::kept::Kept` (has), weight 8
+- `core::editor::Msg → text::shared::Shared` (has), weight 8
+- `core::editor::Out → text::loglet::Loglet` (has), weight 8
+- `core::editor::Out → text::shared::Shared` (has), weight 8
+- `core::find::list::fn → text::find_member::fn` (uses), weight 8
+- `core::find::msg::News → text::markdown::kept::Kept` (has), weight 8
+- `core::find::msg::Out → text::field::Typed` (has), weight 8
+- `core::find::query::fn → text::find_member::fn` (uses), weight 8
+- `core::find::view::View → text::field::Field` (has), weight 8
+- `core::find::view::Preview → text::markdown::kept::Kept` (has), weight 8
+- `core::find::Find → text::find_member::fn` (uses), weight 8
+- `core::find::Find → text::markdown::kept::Kept` (has, uses), weight 8
+- `core::help::KeyHelp → keys::pane::Pane` (has, uses), weight 8
+- `core::help::Msg → keys::pane::Pane` (has), weight 8
+- `core::key_seq::Waiting → keys::key::Key` (has), weight 8
+- `core::key_seq::Waiting → keys::pane::Pane` (has), weight 8
+- `core::key_seq::KeySeq → keys::key::Key` (uses), weight 8
+- `core::key_seq::KeySeq → keys::Keymap` (uses), weight 8
+- `core::key_seq::KeySeq → keys::pane::Pane` (uses), weight 8
+- `core::key_seq::Msg → keys::pane::Pane` (has), weight 8
+- `core::key_seq::Seq → keys::pane::Pane` (has), weight 8
+- `core::key_seq::fn → keys::key::Key` (uses), weight 8
+- `core::key_seq::fn → keys::Keymap` (uses), weight 8
+- `core::key_seq::fn → keys::pane::Pane` (uses), weight 8
+- `core::large::answer::fn → text::windows::Kind` (uses), weight 8
+- `core::large::answer::fn → text::windows::Windows` (uses), weight 8
+- `core::large::editing::fn → text::windows::edits::Piece` (uses), weight 8
+- `core::large::editing::fn → text::windows::edits::Edits` (uses), weight 8
+- `core::large::owner::Scanned → text::windows::Windows` (has), weight 8
+- `core::large::owner::Large → text::windows::look::Line` (uses), weight 8
+- `core::large::owner::Large → text::windows::Kind` (uses), weight 8
+- `core::large::owner::Large → text::windows::Refused` (uses), weight 8
+- `core::large::registry::Msg → text::windows::Shape` (has), weight 8
+- `core::large::registry::LargeDocs → text::windows::fn` (uses), weight 8
+- `core::large::registry::LargeDocs → text::windows::Shape` (uses), weight 8
+- `core::large::Scan → text::windows::index::LineIndex` (has), weight 8
+- `core::large::Cmd → text::windows::Read` (has), weight 8
+- `core::large::News → text::windows::Read` (has), weight 8
+- `core::library::msg::Msg → text::shared::Shared` (has), weight 8
+- `core::library::msg::Cmd → text::shared::Shared` (has), weight 8
+- `core::library::msg::News → text::markdown::kept::Kept` (has), weight 8
+- `core::library::msg::News → text::shared::Shared` (has), weight 8
+- `core::library::out::Out → text::field::Typed` (has), weight 8
+- `core::library::prompt::fn → text::field::Field` (uses), weight 8
+- `core::library::Library → text::note_names::fn` (uses), weight 8
+- `core::library::Library → text::shared::Shared` (uses), weight 8
+- `core::library::Library → text::worktree::fn` (uses), weight 8
+- `core::link_open::LinkAsk → text::link_ref::Target` (uses), weight 8
+- `core::link_open::fn → text::link_ref::Found` (uses), weight 8
+- `core::link_open::fn → text::link_ref::fn` (uses), weight 8
+- `core::logs::Logs → text::loglet::Loglet` (uses), weight 8
+- `core::logs::Logs → text::loglets::DocLog` (uses), weight 8
+- `core::logs::Logs → text::loglets::SharedLog` (has, uses), weight 8
+- `core::logs::Logs → text::loglets::Loglets` (uses), weight 8
+- `core::logs::Logs → text::shared::Shared` (uses), weight 8
+- `core::logs::Kept → text::loglet::Loglet` (has), weight 8
+- `core::logs::Kept → text::shared::Shared` (has), weight 8
+- `core::logs::Msg → text::loglets::Loglets` (has), weight 8
+- `core::nav::hover::Hover → text::ink::Row` (uses), weight 8
+- `core::nav::hover::Msg → text::ink::Row` (has), weight 8
+- `core::pointer::msg::Msg → text::select::Selection` (has), weight 8
+- `core::pointer::msg::Cmd → text::select::Selection` (has), weight 8
+- `core::pointer::msg::Out → text::select::Selection` (has), weight 8
+- `core::pointer::Shown → text::select::Selection` (has), weight 8
+- `core::pointer::Gesture → text::select::Region` (uses), weight 8
+- `core::rekey::hints::fn → keys::actions::fn` (uses), weight 8
+- `core::rekey::hints::fn → keys::key::Key` (uses), weight 8
+- `core::rekey::hints::fn → keys::Keymap` (uses), weight 8
+- `core::rekey::msg::KeysNow → keys::Keymap` (has), weight 8
+- `core::rekey::msg::Cmd → keys::seq::KeySeq` (has), weight 8
+- `core::rekey::msg::Out → keys::Keymap` (has), weight 8
+- `core::rekey::view::fn → keys::Keymap` (uses), weight 8
+- `core::rekey::view::fn → keys::seq::fn` (uses), weight 8
+- `core::rekey::KeyTarget → keys::pane::Pane` (has), weight 8
+- `core::rekey::KeyTarget → keys::seq::KeySeq` (has), weight 8
+- `core::rekey::FloatButton → keys::seq::KeySeq` (has), weight 8
+- `core::rekey::KeyFloat → keys::key::Key` (has, uses), weight 8
+- `core::rekey::KeyFloat → keys::seq::KeySeq` (has, uses), weight 8
+- `core::rekey::Rekey → keys::free::Clash` (uses), weight 8
+- `core::rekey::Rekey → keys::free::fn` (uses), weight 8
+- `core::rekey::Rekey → keys::key::Key` (uses), weight 8
+- `core::rekey::Rekey → keys::seq::KeySeq` (uses), weight 8
+- `core::shared::base_hash::fn → text::note_hash::fn` (uses), weight 8
+- `core::shared::board::compact::fn → text::session_ids::fn` (uses), weight 8
+- `core::shared::board::deliver::fn → text::session_ids::fn` (uses), weight 8
+- `core::shared::board::events::Msg → text::session_ids::fn` (uses), weight 8
+- `core::shared::board::state::State → text::session_ids::fn` (uses), weight 8
+- `core::shared::find_grep::Ask → text::find_member::fn` (uses), weight 8
+- `core::shared::find_grep::Ask → text::find_member::PathQuery` (uses), weight 8
+- `core::shared::find_grep::Out → text::code_kinds::CodeKinds` (has), weight 8
+- `core::shared::large_doc::Part → text::windows::Kind` (uses), weight 8
+- `core::shared::nav::Shown → text::ink::Row` (has), weight 8
+- `core::shared::note::Note → text::note_hash::fn` (uses), weight 8
+- `core::shared::note::Note → text::note_names::fn` (uses), weight 8
+- `core::shared::settings::Settings → keys::KeySpec` (uses), weight 8
+- `core::shared::settings::Settings → keys::Keymap` (has, uses), weight 8
+- `core::shared::telemetry::Event → keys::pane::Pane` (has), weight 8
+- `core::shared::tree::Tree → text::field::Field` (has), weight 8
+- `core::shared::tree::Tree → text::git_ref::fn` (uses), weight 8
+- `core::shared::wrap::fn → text::code::fn` (uses), weight 8
+- `core::side_chats::names::fn → text::session_ids::fn` (uses), weight 8
+- `core::side_chats::Side → text::session_ids::fn` (uses), weight 8
+- `core::side_chats::SideChats → text::session_ids::fn` (uses), weight 8
+- `core::terms_io::terminals::Terminals → text::terminal::fn` (uses), weight 8
+- `core::transcript::lay::fn → text::decor::chat::Code` (uses), weight 8
+- `core::transcript::lay::fn → text::ink::Hue` (uses), weight 8
+- `core::transcript::lay::fn → text::ink::Ink` (uses), weight 8
+- `core::transcript::lay::fn → text::ink::Tone` (uses), weight 8
+- `core::transcript::lay::fn → text::ink::fn` (uses), weight 8
+- `core::transcript::lay::fn → text::markdown::fn` (uses), weight 8
+- `core::transcript::lay::fn → text::markdown::split::fn` (uses), weight 8
+- `core::transcript::lay::fn → text::markdown::wrap::fn` (uses), weight 8
+- `core::transcript::lay::fn → text::shell::fn` (uses), weight 8
+- `core::transcript::lay::ItemInks → text::decor::paint::Lit` (uses), weight 8
+- `core::transcript::lay::ItemInks → text::ink::Row` (has, uses), weight 8
+- `core::transcript::lay::after::fn → text::ink::Hue` (uses), weight 8
+- `core::transcript::lay::after::fn → text::ink::Ink` (uses), weight 8
+- `core::transcript::lay::after::fn → text::ink::fn` (uses), weight 8
+- `core::transcript::lay::after::fn → text::ink::Place` (uses), weight 8
+- `core::transcript::lay::after::fn → text::markdown::wrap::fn` (uses), weight 8
+- `core::transcript::lay::after::Part → text::ink::Tone` (has), weight 8
+- `core::transcript::lay::after::Part → text::ink::Place` (has), weight 8
+- `core::transcript::lay::chips::fn → text::ink::Hue` (uses), weight 8
+- `core::transcript::lay::chips::fn → text::ink::Ink` (uses), weight 8
+- `core::transcript::lay::chips::fn → text::ink::Tone` (uses), weight 8
+- `core::transcript::lay::chips::fn → text::ink::fn` (uses), weight 8
+- `core::transcript::lay::chips::fn → text::ink::Row` (uses), weight 8
+- `core::transcript::lay::questions::fn → text::ink::Hue` (uses), weight 8
+- `core::transcript::lay::questions::fn → text::ink::Ink` (uses), weight 8
+- `core::transcript::lay::questions::fn → text::ink::fn` (uses), weight 8
+- `core::transcript::lay::questions::fn → text::ink::Row` (uses), weight 8
+- `core::transcript::lay::questions::fn → text::markdown::wrap::fn` (uses), weight 8
+- `core::transcript::lay::steps::fn → text::ink::Hue` (uses), weight 8
+- `core::transcript::lay::steps::fn → text::ink::Ink` (uses), weight 8
+- `core::transcript::lay::steps::fn → text::ink::fn` (uses), weight 8
+- `core::transcript::lay::steps::fn → text::ink::Row` (uses), weight 8
+- `core::transcript::lay::steps::fn → text::markdown::wrap::fn` (uses), weight 8
+- `core::tree::msg::Out → text::field::Typed` (has), weight 8
+- `core::tree::view::View → text::field::Field` (has), weight 8
+- `core::tree::FileTree → text::field::Field` (uses), weight 8
+- `core::tree::FileTree → text::field::Typed` (uses), weight 8
+- `core::ui::back_button::fn → text::select::Region` (uses), weight 8
+- `core::ui::caret::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::chat::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::chat::fn → text::select::Region` (uses), weight 8
+- `core::ui::chat::fn → text::terminal::fn` (uses), weight 8
+- `core::ui::chip_view::fn → text::editor::fn` (uses), weight 8
+- `core::ui::cli::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::cli::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::cli::fn → text::select::Region` (uses), weight 8
+- `core::ui::cli::fn → text::session_ids::fn` (uses), weight 8
+- `core::ui::code_hover::fn → text::select::Region` (uses), weight 8
+- `core::ui::code_pane::fn → text::code::fn` (uses), weight 8
+- `core::ui::codex_trust::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::delta_pane::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::delta_pane::fn → text::select::Region` (uses), weight 8
+- `core::ui::field::fn → text::field::Field` (uses), weight 8
+- `core::ui::find::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::find::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::find_query::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::float::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::float::fn → text::editor::fn` (uses), weight 8
+- `core::ui::frame::Frame → text::decor::Decor` (has, uses), weight 8
+- `core::ui::frame::Frame → text::select::Region` (has), weight 8
+- `core::ui::ink::fn → text::ink::Row` (uses), weight 8
+- `core::ui::layout::fn → text::note_names::fn` (uses), weight 8
+- `core::ui::layout::fn → text::worktree::fn` (uses), weight 8
+- `core::ui::memo::fn → text::counts::fn` (uses), weight 8
+- `core::ui::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::fn → text::select::Selection` (uses), weight 8
+- `core::ui::overlay_keys::fn → keys::actions::fn` (uses), weight 8
+- `core::ui::overlay_keys::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::overlay_keys::Row → keys::actions::fn` (uses), weight 8
+- `core::ui::overlay_keys::Row → keys::pane::Pane` (has), weight 8
+- `core::ui::paint::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::paint::fn → text::editor::fn` (uses), weight 8
+- `core::ui::read::fn → text::boxtable::fn` (uses), weight 8
+- `core::ui::read::fn → text::boxtable::Range` (uses), weight 8
+- `core::ui::read::fn → text::note_names::fn` (uses), weight 8
+- `core::ui::read::fn → text::select::Region` (uses), weight 8
+- `core::ui::read::fn → text::worktree::fn` (uses), weight 8
+- `core::ui::read_hints::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::read_large::fn → text::select::Region` (uses), weight 8
+- `core::ui::read_marks::fn → text::boxtable::Range` (uses), weight 8
+- `core::ui::read_plan::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::read_plan::fn → text::editor::Editor` (uses), weight 8
+- `core::ui::read_window::ReadOf → text::decor::Decor` (has), weight 8
+- `core::ui::read_window::ReadOf → text::markdown::kept::Kept` (has), weight 8
+- `core::ui::read_window::fn → text::decor::paint::Lit` (uses), weight 8
+- `core::ui::read_window::fn → text::markdown::kept::view::BlockState` (uses), weight 8
+- `core::ui::rekey::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::rekey::fn → keys::seq::fn` (uses), weight 8
+- `core::ui::rekey::fn → keys::seq::KeySeq` (uses), weight 8
+- `core::ui::status_keys::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::status_seq::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::thread::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::tree::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::watch_limit::fn → keys::pane::Pane` (uses), weight 8
+- `core::ui::write::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::write::fn → text::select::Region` (uses), weight 8
+- `core::ui::write::write_shown::WriteRows → text::ink::Row` (has), weight 8
+- `core::ui::write::write_shown::fn → text::decor::Decor` (uses), weight 8
+- `core::ui::write::write_shown::fn → text::editor::fn` (uses), weight 8
+- `core::ui::write::write_window::WindowOf → text::decor::Decor` (has), weight 8
+- `core::ui::write::write_window::WindowOf → text::markdown::kept::Kept` (has), weight 8
+- `core::ui::write::write_window::WindowOf → text::markdown::kept::live::Live` (has), weight 8
+- `core::ui::write::write_window::Window → text::ink::Row` (has), weight 8
+- `core::ui::write::write_window::fn → text::decor::paint::Lit` (uses), weight 8
+- `core::ui::write::write_window::fn → text::ink::Hue` (uses), weight 8
+- `core::ui::write::write_window::fn → text::ink::Ink` (uses), weight 8
+- `core::ui::write::write_window::fn → text::ink::fn` (uses), weight 8
+- `core::ui::write::write_window::fn → text::markdown::kept::view::BlockState` (uses), weight 8
+- `core::work::msg::Msg → text::decor::delta::DiffAsk` (has), weight 8
+- `core::work::msg::Msg → text::decor::delta::DeltaText` (has), weight 8
+- `core::work::msg::Cmd → text::decor::delta::DiffAsk` (has), weight 8
+- `core::work::msg::Cmd → text::decor::delta::DeltaText` (has), weight 8
+- `core::work::Work → text::ink::Row` (has, uses), weight 8
+- `core::work::Work → text::markdown::fn` (uses), weight 8
+- `core::writes::base::Base → text::shared::Shared` (has), weight 8
+- `core::writes::msg::Cmd → text::shared::Shared` (has), weight 8
+- `core::writes::msg::News → text::shared::Shared` (has), weight 8
+- `core::writes::msg::Msg → text::shared::Shared` (has), weight 8
+- `core::writes::msg::Out → text::shared::Shared` (has), weight 8
+- `core::writes::Waiting → text::shared::Shared` (has, uses), weight 8
+- `core::writes::Writes → text::merge3::fn` (uses), weight 8
+- `core::writes::Writes → text::shared::Shared` (has, uses), weight 8
+- `docs::delta::fn → text::ink::Hue` (uses), weight 8
+- `docs::delta::fn → text::ink::Ink` (uses), weight 8
+- `docs::delta::fn → text::ink::Tone` (uses), weight 8
+- `docs::delta::fn → text::ink::fn` (uses), weight 8
+- `docs::delta::fn → text::ink::Row` (uses), weight 8
+- `docs::delta::fn → text::markdown::wrap::fn` (uses), weight 8
+- `docs::disk::fn → atomic::in_place::fn` (uses), weight 8
+- `docs::disk::fn → atomic::lock::fn` (uses), weight 8
+- `docs::disk::fn → core::shared::disk::StructureNow` (uses), weight 8
+- `docs::disk::fn → core::shared::disk::Source` (uses), weight 8
+- `docs::disk::fn → core::shared::disk::Opened` (uses), weight 8
+- `docs::disk::fn → core::shared::recap_input::RecapInput` (uses), weight 8
+- `docs::disk::fn → core::shared::structure::Structure` (uses), weight 8
+- `docs::disk::fn → setup::doctor::fix::fn` (uses), weight 8
+- `docs::disk::fn → setup::doctor::fix::Problem` (uses), weight 8
+- `docs::disk::fn → text::fnv::fn` (uses), weight 8
+- `docs::disk::fn → text::worktree::fn` (uses), weight 8
+- `docs::notes::fn → atomic::lock::fn` (uses), weight 8
+- `docs::notes::fn → core::shared::note::Note` (uses), weight 8
+- `docs::notes::fn → repo::fn` (uses), weight 8
+- `docs::search::fn → core::shared::note::Note` (uses), weight 8
+- `docs::search::fn → text::find_member::fn` (uses), weight 8
+- `docs::search_lines::fn → core::shared::note::Note` (uses), weight 8
+- `docs::search_lines::fn → text::find_member::fn` (uses), weight 8
+- `docs::structure::check::fn → core::shared::structure::fn` (uses), weight 8
+- `docs::structure::check::Report → core::shared::structure::Structure` (has), weight 8
+- `docs::structure::fn → core::shared::structure::Structure` (uses), weight 8
+- `docs::tree::worktree::fn → repo::fn` (uses), weight 8
+- `lsp::answers::fn → core::shared::lsp::position::Encoding` (uses), weight 8
+- `lsp::answers::fn → core::shared::lsp::position::fn` (uses), weight 8
+- `lsp::answers::fn → core::shared::lsp::values::Place` (uses), weight 8
+- `lsp::conn::Conn → core::shared::lsp::client::Kind` (uses), weight 8
+- `lsp::conn::Conn → core::shared::lsp::client::Cmd` (uses), weight 8
+- `lsp::conn::Conn → core::shared::lsp::client::Answer` (uses), weight 8
+- `lsp::conn::Conn → core::shared::lsp::client::Event` (has, uses), weight 8
+- `lsp::conn::Conn → core::shared::lsp::position::Encoding` (has, uses), weight 8
+- `lsp::conn::Conn → core::shared::lsp::position::fn` (uses), weight 8
+- `lsp::group::Group → procs::fn` (uses), weight 8
+- `lsp::group::fn → procs::fn` (uses), weight 8
+- `lsp::messages::fn → core::shared::lsp::client::Kind` (uses), weight 8
+- `lsp::progress::Works → core::shared::lsp::values::Progress` (uses), weight 8
+- `lsp::session::fn → core::shared::lsp::client::Cmd` (uses), weight 8
+- `lsp::session::fn → core::shared::lsp::client::End` (uses), weight 8
+- `lsp::session::fn → core::shared::lsp::client::Event` (uses), weight 8
+- `lsp::session::fn → core::shared::lsp::position::Encoding` (uses), weight 8
+- `lsp::start::Start → core::shared::lsp::client::Limits` (has), weight 8
+- `lsp::symbols::fn → core::shared::lsp::position::Encoding` (uses), weight 8
+- `lsp::symbols::fn → core::shared::lsp::position::fn` (uses), weight 8
+- `lsp::symbols::fn → core::shared::lsp::values::Place` (uses), weight 8
+- `lsp::symbols::fn → core::shared::lsp::values::Access` (uses), weight 8
+- `lsp::symbols::fn → core::shared::lsp::values::Occurrence` (uses), weight 8
+- `lsp::symbols::fn → core::shared::lsp::values::CallItem` (uses), weight 8
+- `lsp::symbols::fn → core::shared::lsp::values::Symbol` (uses), weight 8
+- `lsp::tokens::fn → core::shared::lsp::position::Encoding` (uses), weight 8
+- `lsp::tokens::fn → core::shared::lsp::position::fn` (uses), weight 8
+- `main::fn → board::journal::Journal` (uses), weight 8
+- `main::fn → board::fn` (uses), weight 8
+- `main::fn → board::watch::Watch` (uses), weight 8
+- `main::fn → board::watch::fn` (uses), weight 8
+- `main::fn → core::app::info::fn` (uses), weight 8
+- `main::fn → core::app::App` (uses), weight 8
+- `main::fn → core::app::new::fn` (uses), weight 8
+- `main::fn → core::app::new::Machine` (uses), weight 8
+- `main::fn → core::app::query::fn` (uses), weight 8
+- `main::fn → core::shared::codex_home::fn` (uses), weight 8
+- `main::fn → mcp::fn` (uses), weight 8
+- `main::fn → runtime::clock::fn` (uses), weight 8
+- `main::fn → runtime::exit::fn` (uses), weight 8
+- `main::fn → runtime::lsp_client::fn` (uses), weight 8
+- `main::fn → runtime::fn` (uses), weight 8
+- `main::fn → runtime::terminal::fn` (uses), weight 8
+- `main::fn → runtime::terminal::modes::fn` (uses), weight 8
+- `main::fn → runtime::terminal::panic::Restore` (uses), weight 8
+- `main::fn → runtime::terminal::start::fn` (uses), weight 8
+- `main::fn → runtime::terminal::start::Start` (uses), weight 8
+- `main::fn → setup::answers::Answers` (uses), weight 8
+- `main::fn → setup::answers::fn` (uses), weight 8
+- `main::fn → setup::config::paths::fn` (uses), weight 8
+- `main::fn → setup::doctor::checks::fn` (uses), weight 8
+- `main::fn → setup::doctor::fonts::fn` (uses), weight 8
+- `main::fn → setup::doctor::notes::fn` (uses), weight 8
+- `main::fn → setup::doctor::project::fn` (uses), weight 8
+- `main::fn → setup::doctor::setup::fn` (uses), weight 8
+- `main::fn → setup::doctor::upgrade::fn` (uses), weight 8
+- `main::fn → setup::exe::fn` (uses), weight 8
+- `main::fn → setup::fonts::fn` (uses), weight 8
+- `main::fn → setup::fonts::recipe::fn` (uses), weight 8
+- `main::fn → setup::state::fn` (uses), weight 8
+- `main::fn → tea_demo::runtime::fn` (uses), weight 8
+- `main::fn → telemetry::Telemetry` (uses), weight 8
+- `main::fn → text::session_ids::fn` (uses), weight 8
+- `main::fn → text::zendo_dir::fn` (uses), weight 8
+- `main::args::fn → setup::config::paths::fn` (uses), weight 8
+- `main::run::Run → core::app::app_config::Config` (has), weight 8
+- `main::run::Run → core::shared::agent_env::AgentEnv` (has), weight 8
+- `main::run::Run → setup::doctor::checks::DoctorFlags` (has), weight 8
+- `main::run::Run → setup::doctor::Paths` (has), weight 8
+- `main::run::fn → atomic::lock::fn` (uses), weight 8
+- `main::run::fn → core::app::app_config::Config` (uses), weight 8
+- `main::run::fn → core::shared::notes_repo::NotesRepo` (uses), weight 8
+- `main::run::fn → core::shared::settings::Settings` (uses), weight 8
+- `main::run::fn → keys::fn` (uses), weight 8
+- `main::run::fn → repo::Limits` (uses), weight 8
+- `main::run::fn → repo::fn` (uses), weight 8
+- `main::run::fn → runtime::syntax_load::fn` (uses), weight 8
+- `main::run::fn → setup::answers::Answers` (uses), weight 8
+- `main::run::fn → setup::config::agent_env::fn` (uses), weight 8
+- `main::run::fn → setup::config::layers::fn` (uses), weight 8
+- `main::run::fn → setup::config::fn` (uses), weight 8
+- `main::run::fn → setup::config::move_old::fn` (uses), weight 8
+- `main::run::fn → setup::config::notes::fn` (uses), weight 8
+- `main::run::fn → setup::config::paths::fn` (uses), weight 8
+- `main::run::fn → setup::config::settings_read::fn` (uses), weight 8
+- `main::run::fn → setup::config::trust::Owner` (uses), weight 8
+- `main::run::fn → setup::config::trust::Terminal` (uses), weight 8
+- `main::run::fn → setup::config::trust::Command` (uses), weight 8
+- `main::run::fn → setup::config::trust::fn` (uses), weight 8
+- `main::run::fn → setup::doctor::checks::DoctorFlags` (uses), weight 8
+- `main::run::fn → setup::doctor::Paths` (uses), weight 8
+- `main::run::fn → setup::doctor::off::fn` (uses), weight 8
+- `main::run::fn → setup::sync::fn` (uses), weight 8
+- `main::run::fn → setup::sync::syncer::Syncer` (uses), weight 8
+- `mcp::fn → board::journal::Journal` (uses), weight 8
+- `mcp::fn → board::fn` (uses), weight 8
+- `mcp::fn → board::schema::fn` (uses), weight 8
+- `mcp::fn → board::tools::Ctx` (uses), weight 8
+- `mcp::fn → board::tools::fn` (uses), weight 8
+- `mcp::fn → core::shared::fn` (uses), weight 8
+- `mcp::fn → core::side_chats::names::fn` (uses), weight 8
+- `mcp::fn → core::transcript::thread::fn` (uses), weight 8
+- `mcp::fn → setup::exe::fn` (uses), weight 8
+- `mcp::fn → text::session_ids::fn` (uses), weight 8
+- `procs::linux::fn → core::shared::procs::Proc` (uses), weight 8
+- `procs::macos::fn → core::shared::procs::Proc` (uses), weight 8
+- `procs::fn → core::shared::procs::Proc` (uses), weight 8
+- `responsiveness::Run → core::shared::telemetry::Trigger` (has), weight 8
+- `responsiveness::Run → core::shared::telemetry::Event` (uses), weight 8
+- `responsiveness::Run → keys::pane::Pane` (has), weight 8
+- `responsiveness::Responsiveness → core::shared::telemetry::Trigger` (uses), weight 8
+- `responsiveness::Responsiveness → core::shared::telemetry::Event` (has, uses), weight 8
+- `responsiveness::Responsiveness → keys::actions::fn` (uses), weight 8
+- `responsiveness::Responsiveness → keys::pane::Pane` (uses), weight 8
+- `runtime::disk_look::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::disk_look::fn → atomic::lock::fn` (uses), weight 8
+- `runtime::disk_look::fn → docs::notes::fn` (uses), weight 8
+- `runtime::disk_look::fn → docs::structure::fn` (uses), weight 8
+- `runtime::disk_look::fn → docs::tree::worktree::fn` (uses), weight 8
+- `runtime::disk_look::fn → repo::fn` (uses), weight 8
+- `runtime::disk_look::fn → text::zendo_dir::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::count::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::find::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::fit::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::lsp::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::new::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::side_info::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::step::fn` (uses), weight 8
+- `runtime::driver::Driver → core::app::sub::fn` (uses), weight 8
+- `runtime::driver::Driver → setup::config::layers::fn` (uses), weight 8
+- `runtime::driver::Driver → setup::config::fn` (uses), weight 8
+- `runtime::driver::Driver → text::decor::Decor` (uses), weight 8
+- `runtime::driver_screen::Screen → text::select::Region` (uses), weight 8
+- `runtime::executor::Executor → atomic::stop::fn` (uses), weight 8
+- `runtime::executor::Executor → telemetry::Telemetry` (uses), weight 8
+- `runtime::executor::Executor → text::decor::Decor` (uses), weight 8
+- `runtime::executor::Executor → text::decor::run::Highlight` (uses), weight 8
+- `runtime::exit::fn → core::app::cli::fn` (uses), weight 8
+- `runtime::exit::fn → core::app::step::fn` (uses), weight 8
+- `runtime::find::file::fn → docs::notes::fn` (uses), weight 8
+- `runtime::find::file::fn → docs::search_lines::fn` (uses), weight 8
+- `runtime::find::file::fn → text::note_names::fn` (uses), weight 8
+- `runtime::find::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::find::TextFiles → text::code_kinds::CodeKinds` (has), weight 8
+- `runtime::find::pages::Pager → text::find_member::PathQuery` (has), weight 8
+- `runtime::find::pages::Look → docs::tree::fn` (uses), weight 8
+- `runtime::find::pages::Look → text::find_member::fn` (uses), weight 8
+- `runtime::find::pages::Look → text::find_member::PathQuery` (has), weight 8
+- `runtime::find::read::fn → text::find_member::fn` (uses), weight 8
+- `runtime::find::worker::fn → setup::config::layers::fn` (uses), weight 8
+- `runtime::find::worker::State → text::find_member::fn` (uses), weight 8
+- `runtime::folder_watch::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::large_save::fn → atomic::in_place::Step` (uses), weight 8
+- `runtime::large_save::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::large_save::fn → atomic::lock::fn` (uses), weight 8
+- `runtime::line_scan::fn → text::windows::index::LineIndex` (uses), weight 8
+- `runtime::link_resolve::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::link_resolve::fn → docs::link_find::fn` (uses), weight 8
+- `runtime::link_resolve::fn → text::link_ref::Target` (uses), weight 8
+- `runtime::link_resolve::fn → text::link_ref::Found` (uses), weight 8
+- `runtime::link_resolve::fn → text::link_ref::fn` (uses), weight 8
+- `runtime::lsp_client::fn → lsp::session::fn` (uses), weight 8
+- `runtime::lsp_client::fn → lsp::start::Start` (uses), weight 8
+- `runtime::lsp_servers::Servers → lsp::start::Start` (uses), weight 8
+- `runtime::lsp_servers::fn → lsp::detect::fn` (uses), weight 8
+- `runtime::lsp_servers::fn → setup::config::agent_env::fn` (uses), weight 8
+- `runtime::lsp_servers::fn → setup::config::lsp_choice::fn` (uses), weight 8
+- `runtime::fn → setup::doctor::version::fn` (uses), weight 8
+- `runtime::fn → text::editor::date::DateFormat` (uses), weight 8
+- `runtime::perform::Context → text::clipboard::fn` (uses), weight 8
+- `runtime::perform::Context → text::decor::Decor` (has), weight 8
+- `runtime::perform::Context → text::windows::fn` (uses), weight 8
+- `runtime::perform::fn → procs::fn` (uses), weight 8
+- `runtime::perform::fn → setup::logs::fn` (uses), weight 8
+- `runtime::perform::fn → setup::state::fn` (uses), weight 8
+- `runtime::perform::fn → text::clipboard::fn` (uses), weight 8
+- `runtime::perform::fn → text::zendo_dir::fn` (uses), weight 8
+- `runtime::perform_backup::fn → atomic::in_place::Locked` (uses), weight 8
+- `runtime::perform_backup::fn → atomic::lock::fn` (uses), weight 8
+- `runtime::perform_board::Cursor → board::journal::Place` (has), weight 8
+- `runtime::perform_board::fn → board::journal::Journal` (uses), weight 8
+- `runtime::perform_board::fn → board::journal::Place` (uses), weight 8
+- `runtime::perform_docs::fn → docs::disk::fn` (uses), weight 8
+- `runtime::perform_docs::fn → docs::notes::fn` (uses), weight 8
+- `runtime::perform_docs::fn → docs::tree::fn` (uses), weight 8
+- `runtime::perform_docs::fn → text::clipboard::fn` (uses), weight 8
+- `runtime::perform_docs::fn → text::fnv::fn` (uses), weight 8
+- `runtime::perform_docs::fn → text::note_hash::fn` (uses), weight 8
+- `runtime::perform_docs::fn → text::shared::fn` (uses), weight 8
+- `runtime::perform_files::fn → atomic::in_place::Locked` (uses), weight 8
+- `runtime::perform_files::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::perform_files::fn → atomic::stop::fn` (uses), weight 8
+- `runtime::perform_files::fn → docs::disk::fn` (uses), weight 8
+- `runtime::perform_files::fn → docs::notes::fn` (uses), weight 8
+- `runtime::perform_files::fn → text::code::fn` (uses), weight 8
+- `runtime::perform_files::fn → text::markdown::kept::Kept` (uses), weight 8
+- `runtime::perform_files::fn → text::markdown::fn` (uses), weight 8
+- `runtime::perform_fonts::fn → setup::fonts::catalog::fn` (uses), weight 8
+- `runtime::perform_fonts::fn → setup::fonts::fn` (uses), weight 8
+- `runtime::perform_fonts::fn → setup::fonts::recipe::Recipes` (uses), weight 8
+- `runtime::perform_fonts::fn → setup::fonts::recipe::fn` (uses), weight 8
+- `runtime::perform_fonts::fn → setup::fonts::recipe::System` (uses), weight 8
+- `runtime::perform_forks::fn → setup::answers::Answers` (uses), weight 8
+- `runtime::perform_forks::fn → setup::codex_trust::fn` (uses), weight 8
+- `runtime::perform_forks::fn → setup::fonts::recipe::fn` (uses), weight 8
+- `runtime::perform_forks::fn → text::answers::fn` (uses), weight 8
+- `runtime::perform_forks::fn → text::session_ids::fn` (uses), weight 8
+- `runtime::perform_link::fn → docs::link_find::Bases` (uses), weight 8
+- `runtime::perform_settings::fn → agent::api::ask::LightAsk` (uses), weight 8
+- `runtime::perform_settings::fn → agent::api::ask::fn` (uses), weight 8
+- `runtime::perform_settings::fn → agent::api::fn` (uses), weight 8
+- `runtime::perform_settings::fn → setup::config::file_choice::fn` (uses), weight 8
+- `runtime::perform_settings::fn → setup::config::keys_write::fn` (uses), weight 8
+- `runtime::perform_settings::fn → setup::config::layers::fn` (uses), weight 8
+- `runtime::perform_settings::fn → setup::config::fn` (uses), weight 8
+- `runtime::perform_view::fn → docs::delta::fn` (uses), weight 8
+- `runtime::perform_view::fn → text::decor::delta::Diff` (uses), weight 8
+- `runtime::perform_view::fn → text::decor::fill::Filled` (uses), weight 8
+- `runtime::perform_view::fn → text::decor::run::Highlight` (uses), weight 8
+- `runtime::perform_view::fn → text::decor::run::fn` (uses), weight 8
+- `runtime::services::Services → agent::fn` (uses), weight 8
+- `runtime::services::Services → agent::AgentHandle` (has, uses), weight 8
+- `runtime::services::Services → session::Resume` (uses), weight 8
+- `runtime::sources_polled::fn → procs::fn` (uses), weight 8
+- `runtime::sources_polled::BoardEye → board::beats::Beat` (uses), weight 8
+- `runtime::sources_polled::BoardEye → board::journal::Journal` (uses), weight 8
+- `runtime::sources_polled::BoardEye → board::fn` (uses), weight 8
+- `runtime::syntax_load::fn → setup::config::paths::fn` (uses), weight 8
+- `runtime::syntax_load::fn → text::highlight::Config` (uses), weight 8
+- `runtime::syntax_load::fn → text::syntaxes::fn` (uses), weight 8
+- `runtime::syntax_load::Loader → text::highlight::Config` (has, uses), weight 8
+- `runtime::tab_whose::fn → text::paths::fn` (uses), weight 8
+- `runtime::terminal::fn → core::app::step::fn` (uses), weight 8
+- `runtime::terminal::fn → core::app::sub::fn` (uses), weight 8
+- `runtime::terminal::fn → core::app::wake::fn` (uses), weight 8
+- `runtime::terminal::effects::fn → text::clipboard::fn` (uses), weight 8
+- `runtime::terminal::frame::fn → core::app::count::fn` (uses), weight 8
+- `runtime::terminal::frame::fn → core::app::fit::fn` (uses), weight 8
+- `runtime::terminal::modes::fn → core::ui::caret::fn` (uses), weight 8
+- `runtime::terminal::panic::fn → atomic::fn` (uses), weight 8
+- `runtime::terminal::start::fn → atomic::lock::fn` (uses), weight 8
+- `runtime::terminal::start::Start → setup::sync::syncer::Syncer` (has), weight 8
+- `runtime::terminal::start::Start → telemetry::Telemetry` (has), weight 8
+- `runtime::tree_git::fn → atomic::in_place::fn` (uses), weight 8
+- `runtime::tree_git::fn → docs::tree::fn` (uses), weight 8
+- `runtime::tree_git::fn → setup::sync::git::fn` (uses), weight 8
+- `runtime::tree_git_base::fn → setup::sync::git::fn` (uses), weight 8
+- `runtime::tree_git_base::fn → text::git_ref::fn` (uses), weight 8
+- `runtime::tree_git_read::fn → repo::fn` (uses), weight 8
+- `runtime::tree_git_read::fn → setup::sync::git::fn` (uses), weight 8
+- `runtime::tree_git_read::fn → text::git_ref::fn` (uses), weight 8
+- `runtime::tree_git_read::fn → text::worktree::fn` (uses), weight 8
+- `runtime::tree_git_submodule::fn → setup::sync::git::fn` (uses), weight 8
+- `runtime::tree_walk::Walk → atomic::in_place::fn` (uses), weight 8
+- `runtime::tree_walk::Walk → docs::tree::fn` (uses), weight 8
+- `runtime::tree_watch::fn → docs::tree::fn` (uses), weight 8
+- `runtime::tree_watch::Known → docs::tree::fn` (uses), weight 8
+- `runtime::uncovered::fn → docs::disk::fn` (uses), weight 8
+- `runtime::uncovered::fn → docs::tree::fn` (uses), weight 8
+- `runtime::uncovered::fn → repo::fn` (uses), weight 8
+- `runtime::uncovered::fn → text::highlight::fn` (uses), weight 8
+- `runtime::write_locked::fn → atomic::in_place::Locked` (uses), weight 8
+- `runtime::write_locked::fn → atomic::in_place::Step` (uses), weight 8
+- `runtime::write_locked::fn → atomic::lock::fn` (uses), weight 8
+- `session::messages::Inbox → core::shared::session::message::Message` (uses), weight 8
+- `session::messages::fn → core::shared::session::message::Message` (uses), weight 8
+- `session::Sessions → core::shared::session::facts::Fact` (has, uses), weight 8
+- `session::Sessions → core::shared::session::facts::News` (uses), weight 8
+- `session::Sessions → core::shared::session::facts::Snap` (uses), weight 8
+- `session::Sessions → core::shared::session::Command` (uses), weight 8
+- `session::Sessions → core::shared::session::fn` (uses), weight 8
+- `session::Sessions → text::shell::fn` (uses), weight 8
+- `session::Sessions → text::terminal::fn` (uses), weight 8
+- `session::output::Recorder → core::shared::session::output::Output` (has, uses), weight 8
+- `session::pty::fn → mcp::fn` (uses), weight 8
+- `session::pty::fn → setup::exe::fn` (uses), weight 8
+- `session::pty::fn → text::hooks::fn` (uses), weight 8
+- `session::pty::Cli → core::shared::session::Command` (uses), weight 8
+- `session::pty::Cli → text::codex_hooks::fn` (uses), weight 8
+- `session::teller::fn → core::shared::session::State` (uses), weight 8
+- `session::teller::Teller → core::shared::session::message::Message` (uses), weight 8
+- `session::teller::Teller → core::shared::session::output::Output` (has, uses), weight 8
+- `session::teller::Teller → core::shared::session::State` (uses), weight 8
+- `session::transcript::Tail → core::shared::session::message::Message` (uses), weight 8
+- `session::transcript::fn → core::shared::session::message::Message` (uses), weight 8
+- `session::watch::Seen → core::shared::session::output::Output` (has), weight 8
+- `session::watch::Seen → core::shared::session::State` (has, uses), weight 8
+- `session::watch::Change → core::shared::session::message::Message` (has), weight 8
+- `session::watch::Look → core::shared::session::output::Output` (has), weight 8
+- `session::watch::Look → core::shared::session::State` (has), weight 8
+- `session::watch::Watch → core::shared::session::State` (has, uses), weight 8
+- `setup::answers::Answers → atomic::lock::fn` (uses), weight 8
+- `setup::answers::Answers → atomic::update::fn` (uses), weight 8
+- `setup::answers::fn → atomic::fn` (uses), weight 8
+- `setup::codex_trust::fn → atomic::update::fn` (uses), weight 8
+- `setup::codex_trust::fn → text::answers::fn` (uses), weight 8
+- `setup::codex_trust::fn → text::codex_hooks::fn` (uses), weight 8
+- `setup::config::agent_env::fn → core::shared::agent_env::AgentEnv` (uses), weight 8
+- `setup::config::agent_env::fn → repo::Limits` (uses), weight 8
+- `setup::config::agent_env::fn → repo::fn` (uses), weight 8
+- `setup::config::change::fn → atomic::lock::fn` (uses), weight 8
+- `setup::config::change::fn → atomic::update::fn` (uses), weight 8
+- `setup::config::keys_write::fn → keys::KeySpec` (uses), weight 8
+- `setup::config::keys_write::fn → keys::pane::Pane` (uses), weight 8
+- `setup::config::keys_write::fn → keys::seq::KeySeq` (uses), weight 8
+- `setup::config::layers::fn → atomic::lock::fn` (uses), weight 8
+- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Choice` (uses), weight 8
+- `setup::config::lsp_choice::fn → core::shared::lsp::choice::fn` (uses), weight 8
+- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Language` (uses), weight 8
+- `setup::config::lsp_write::fn → core::shared::agent_env::Sources` (uses), weight 8
+- `setup::config::fn → core::app::cmd::setting::Setting` (uses), weight 8
+- `setup::config::fn → core::shared::profile::Profile` (uses), weight 8
+- `setup::config::fn → core::shared::profile::fn` (uses), weight 8
+- `setup::config::fn → core::shared::settings::Settings` (uses), weight 8
+- `setup::config::UserConfig → atomic::in_place::fn` (uses), weight 8
+- `setup::config::UserConfig → atomic::lock::fn` (uses), weight 8
+- `setup::config::UserConfig → core::shared::find_rules::FindConfig` (has), weight 8
+- `setup::config::UserConfig → core::shared::lsp::entry::Entry` (has), weight 8
+- `setup::config::UserConfig → core::shared::notes_repo::NotesRepo` (uses), weight 8
+- `setup::config::UserConfig → core::shared::profile::Kind` (uses), weight 8
+- `setup::config::UserConfig → core::shared::settings::fn` (uses), weight 8
+- `setup::config::UserConfig → keys::KeySpec` (has, uses), weight 8
+- `setup::config::UserConfig → keys::Keymap` (uses), weight 8
+- `setup::config::UserConfig → text::highlight::Config` (has), weight 8
+- `setup::config::move_old::fn → atomic::lock::fn` (uses), weight 8
+- `setup::config::parts::fn → core::shared::find_rules::problems::fn` (uses), weight 8
+- `setup::config::parts::fn → core::shared::lsp::entry::fn` (uses), weight 8
+- `setup::config::paths::fn → atomic::lock::fn` (uses), weight 8
+- `setup::config::settings_read::fn → atomic::lock::fn` (uses), weight 8
+- `setup::config::trust::fn → core::shared::agent_env::RepoFile` (uses), weight 8
+- `setup::doctor::agent_checks::fn → core::shared::agent::Cmd` (uses), weight 8
+- `setup::doctor::agent_checks::fn → core::shared::agent::Event` (uses), weight 8
+- `setup::doctor::agent_checks::fn → keys::pane::Pane` (uses), weight 8
+- `setup::doctor::checks::fn → core::shared::structure::Structure` (uses), weight 8
+- `setup::doctor::checks::fn → docs::structure::fn` (uses), weight 8
+- `setup::doctor::checks::fn → lsp::programs::System` (uses), weight 8
+- `setup::doctor::checks::fn → repo::fn` (uses), weight 8
+- `setup::doctor::checks::fn → runtime::music::fn` (uses), weight 8
+- `setup::doctor::checks::fn → runtime::syntax_load::fn` (uses), weight 8
+- `setup::doctor::claude_task::fn → core::shared::agent::Cmd` (uses), weight 8
+- `setup::doctor::claude_task::fn → core::shared::agent::Event` (uses), weight 8
+- `setup::doctor::codex_hooks::fn → text::answers::fn` (uses), weight 8
+- `setup::doctor::fix::fn → atomic::update::fn` (uses), weight 8
+- `setup::doctor::fix::fn → atomic::fn` (uses), weight 8
+- `setup::doctor::fix::fn → docs::delta::fn` (uses), weight 8
+- `setup::doctor::fix::fn → docs::structure::check::fn` (uses), weight 8
+- `setup::doctor::fix::fn → docs::structure::fn` (uses), weight 8
+- `setup::doctor::fix::Problem → docs::structure::check::Issue` (has), weight 8
+- `setup::doctor::fonts::fn → keys::pane::Pane` (uses), weight 8
+- `setup::doctor::fonts::fn → text::answers::fn` (uses), weight 8
+- `setup::doctor::lsp::Found → core::shared::lsp::choice::Choice` (has), weight 8
+- `setup::doctor::lsp::Found → core::shared::lsp::entry::Language` (has), weight 8
+- `setup::doctor::lsp::fn → core::shared::lsp::choice::Choice` (uses), weight 8
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::fn` (uses), weight 8
+- `setup::doctor::lsp::fn → lsp::programs::Server` (uses), weight 8
+- `setup::doctor::lsp::fn → lsp::programs::Programs` (uses), weight 8
+- `setup::doctor::lsp_place::Place → core::shared::lsp::entry::Language` (uses), weight 8
+- `setup::doctor::lsp_place::Place → lsp::detect::fn` (uses), weight 8
+- `setup::doctor::Paths → core::shared::agent_env::AgentEnv` (has), weight 8
+- `setup::doctor::fn → core::shared::profile::Kind` (uses), weight 8
+- `setup::doctor::fn → core::shared::profile::fn` (uses), weight 8
+- `setup::doctor::off::fn → text::answers::fn` (uses), weight 8
+- `setup::doctor::project::fn → atomic::update::fn` (uses), weight 8
+- `setup::doctor::project::fn → core::shared::structure::Structure` (uses), weight 8
+- `setup::doctor::project::fn → lsp::programs::System` (uses), weight 8
+- `setup::doctor::project::fn → repo::fn` (uses), weight 8
+- `setup::doctor::release::fn → core::version::fn` (uses), weight 8
+- `setup::doctor::setup::fn → repo::fn` (uses), weight 8
+- `setup::doctor::version::fn → repo::fn` (uses), weight 8
+- `setup::fonts::recipe::fn → atomic::in_place::fn` (uses), weight 8
+- `setup::logs::fn → text::loglets::Loglets` (uses), weight 8
+- `setup::logs::fn → text::zendo_dir::fn` (uses), weight 8
+- `setup::state::fn → core::shared::state::State` (uses), weight 8
+- `setup::state::fn → text::zendo_dir::fn` (uses), weight 8
+- `setup::sync::git::fn → atomic::lock::fn` (uses), weight 8
+- `setup::sync::killed::fn → atomic::fn` (uses), weight 8
+- `setup::sync::land::fn → atomic::in_place::Locked` (uses), weight 8
+- `setup::sync::land::fn → atomic::lock::fn` (uses), weight 8
+- `setup::sync::land::fn → atomic::fn` (uses), weight 8
+- `setup::sync::land::Change → atomic::in_place::fn` (uses), weight 8
+- `setup::sync::mirror::fn → atomic::in_place::fn` (uses), weight 8
+- `setup::sync::mirror::fn → atomic::lock::fn` (uses), weight 8
+- `setup::sync::fn → atomic::fn` (uses), weight 8
+- `setup::sync::stage::fn → atomic::lock::fn` (uses), weight 8
+- `setup::sync::stage::Stage → atomic::fn` (uses), weight 8
+- `setup::sync::syncer::Worker → atomic::lock::fn` (uses), weight 8
+- `telemetry::fn → core::shared::telemetry::Trigger` (uses), weight 8
+- `telemetry::Telemetry → core::shared::telemetry::Event` (has, uses), weight 8
+- `telemetry::Telemetry → setup::config::paths::fn` (uses), weight 8
+- `text::clipboard::fn → setup::config::paths::fn` (uses), weight 8
+- `text::code::themed::fn → core::ui::theme::Theme` (uses), weight 8
+- `text::decor::fn → core::ui::memo::fn` (uses), weight 8
+- `text::decor::fill::fn → core::ui::memo::fn` (uses), weight 8
+- `text::decor::last::fn → core::ui::memo::fn` (uses), weight 8
+- `text::decor::text::fn → core::ui::memo::fn` (uses), weight 8
+- `text::find_member::fn → core::shared::find_rules::Verdict` (uses), weight 8
+- `text::find_member::fn → core::shared::find_rules::FindRules` (uses), weight 8
+- `text::ink::Hue → core::ui::theme::fn` (uses), weight 8
+- `text::ink::Hue → docs::delta::fn` (uses), weight 8
+- `text::ink::Ink → core::ui::theme::Theme` (uses), weight 8
+- `text::ink::Row → core::ui::theme::Theme` (uses), weight 8
+- `text::markdown::change::fn → core::ui::memo::Fast` (uses), weight 8
+- `text::markdown::fence::Fence → core::ui::memo::fn` (uses), weight 8
+- `text::markdown::kept::Kept → core::ui::memo::fn` (uses), weight 8
+- `text::markdown::Rendered → core::ui::ink::fn` (uses), weight 8
+- `text::markdown::Rendered → core::ui::theme::Theme` (uses), weight 8
+- `text::markdown::themed::fn → core::ui::ink::fn` (uses), weight 8
+- `text::markdown::themed::fn → core::ui::theme::Theme` (uses), weight 8
+- `text::session_ids::fn → core::shared::fn` (uses), weight 8
+- `text::terminal::fn → core::shared::fn` (uses), weight 8
 
 ### `graph_core_cross_edges`
 
-- `core::agent::out::Out → core::app::chat_view::msg::Out` (has)
-- `core::agent::view::fn → core::app::chat_view::ChatView` (uses)
-- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses)
-- `core::agent::view::fn → core::app::chat_view::msg::Out` (uses)
-- `core::agent::view::fn → core::transcript::fn` (uses)
-- `core::agent::Agent → core::app::chat_view::ChatView` (has, uses)
-- `core::agent::Agent → core::board_link::fn` (uses)
-- `core::agent::Agent → core::board_link::BoardWatch` (uses)
-- `core::agent::Agent → core::hold::fn` (uses)
-- `core::agent::Agent → core::images::fn` (uses)
-- `core::agent::Agent → core::side_chats::names::fn` (uses)
-- `core::agent::Agent → core::side_chats::fn` (uses)
-- `core::agent::Agent → core::terms_io::fn` (uses)
-- `core::agent::Agent → core::transcript::thread::fn` (uses)
-- `core::agent::Agent → core::transcript::fn` (uses)
-- `core::agent::Msg → core::app::chat_view::msg::Msg` (has)
-- `core::agent::fn → core::transcript::thread::fn` (uses)
-- `core::app::after::fn → core::agent::Agent` (reads)
-- `core::app::after::fn → core::docs::Docs` (reads)
-- `core::app::after::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::after::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::after::fn → core::editor::writer::Writer` (reads)
-- `core::app::after::fn → core::transcript::lay::after::fn` (uses)
-- `core::app::after::fn → core::transcript::threads::Threads` (reads)
-- `core::app::at_keys::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::attention::fn → core::agent::Agent` (reads)
-- `core::app::attention::fn → core::side_chats::SideChats` (reads)
-- `core::app::attention::fn → core::terms_io::Msg` (uses)
-- `core::app::background::fn → core::agent::Agent` (reads)
-- `core::app::background::fn → core::transcript::thread::fn` (uses)
-- `core::app::background::fn → core::transcript::thread::Thread` (reads, uses)
-- `core::app::background::fn → core::transcript::threads::Threads` (reads)
-- `core::app::background::fn → core::transcript::Msg` (uses)
-- `core::app::board::fn → core::agent::Agent` (reads)
-- `core::app::board::fn → core::board_link::msg::Session` (uses)
-- `core::app::board::fn → core::transcript::threads::Threads` (reads)
-- `core::app::board_deliver::fn → core::agent::Agent` (reads)
-- `core::app::board_deliver::fn → core::docs::Docs` (reads)
-- `core::app::board_deliver::fn → core::library::view::View` (reads)
-- `core::app::board_deliver::fn → core::side_chats::names::fn` (uses)
-- `core::app::board_deliver::fn → core::terms_io::Msg` (uses)
-- `core::app::board_deliver::fn → core::transcript::threads::Threads` (reads)
-- `core::app::board_deliver::fn → core::transcript::Msg` (uses)
-- `core::app::branch::fn → core::docs::Docs` (reads)
-- `core::app::branch::fn → core::editor::kinds::Mode` (uses)
-- `core::app::branch::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::branch::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::branch::fn → core::editor::writer::Writer` (reads)
-- `core::app::branch::fn → core::library::view::View` (reads)
-- `core::app::branch::fn → core::tree::view::View` (reads)
-- `core::app::chat::fn → core::agent::Agent` (reads)
-- `core::app::chat::fn → core::docs::Docs` (reads)
-- `core::app::chat::fn → core::editor::kinds::Mode` (uses)
-- `core::app::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat::fn → core::editor::Msg` (uses)
-- `core::app::chat::fn → core::library::view::View` (reads)
-- `core::app::chat::fn → core::terms_io::Msg` (uses)
-- `core::app::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat::asks::fn → core::side_chats::names::fn` (uses)
-- `core::app::chat::asks::fn → core::transcript::Msg` (uses)
-- `core::app::chat::inputs::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::chat::inputs::fn → core::chat_input::pane::Msg` (uses)
-- `core::app::chat_keys::fn → core::agent::Agent` (reads)
-- `core::app::chat_keys::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::chat_keys::fn → core::chat_input::EditMsg` (uses)
-- `core::app::chat_keys::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat_keys::fn → core::editor::Msg` (uses)
-- `core::app::chat_keys::fn → core::side_chats::names::fn` (uses)
-- `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat_keys::fn → core::transcript::Msg` (uses)
-- `core::app::chat::prompt::fn → core::agent::Agent` (reads)
-- `core::app::chat::prompt::fn → core::docs::Docs` (reads)
-- `core::app::chat::prompt::fn → core::editor::kinds::Mode` (uses)
-- `core::app::chat::prompt::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat::prompt::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::chat::prompt::fn → core::editor::writer::Writer` (reads)
-- `core::app::chat::prompt::fn → core::library::view::View` (reads)
-- `core::app::chat::prompt::fn → core::transcript::thread::fn` (uses)
-- `core::app::chat::prompt::fn → core::transcript::thread::Thread` (uses)
-- `core::app::chat::prompt::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat_view::settle::Then → core::transcript::laid::RowPlace` (has)
-- `core::app::chat_view::ChatView → core::transcript::laid::RowPlace` (has, uses)
-- `core::app::chat_view::ChatView → core::transcript::laid::follow::fn` (uses)
-- `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads, uses)
-- `core::app::chat_view::fn → core::transcript::threads::Threads` (reads, uses)
-- `core::app::chip_keys::fn → core::chat_input::composer::chip_view::chip_rows::ChipMove` (uses)
-- `core::app::chip_keys::fn → core::chat_input::window::Msg` (uses)
-- `core::app::cli::fn → core::agent::Agent` (reads)
-- `core::app::cli::fn → core::docs::Docs` (reads)
-- `core::app::cli::fn → core::hold::Msg` (uses)
-- `core::app::cli::fn → core::library::view::View` (reads)
-- `core::app::cli::fn → core::side_chats::names::fn` (uses)
-- `core::app::cli::fn → core::terms_io::Msg` (uses)
-- `core::app::cli::fn → core::transcript::threads::Threads` (reads)
-- `core::app::cli::fn → core::transcript::Msg` (uses)
-- `core::app::cli::fn → core::writes::Writes` (reads)
-- `core::app::cli::forks::fn → core::agent::Agent` (reads)
-- `core::app::cli::forks::fn → core::side_chats::names::fn` (uses)
-- `core::app::cli::forks::fn → core::terms_io::Msg` (uses)
-- `core::app::cli::forks::fn → core::transcript::thread::fn` (uses)
-- `core::app::cli::forks::fn → core::transcript::Msg` (uses)
-- `core::app::cmd::Cmd → core::chat_input::cmd::Cmd` (uses)
-- `core::app::cmd::Cmd → core::docs::cmd::Cmd` (reads)
-- `core::app::code_nav::comments::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::comments::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::comments::fn → core::editor::geometry::notes::Comments` (uses)
-- `core::app::code_nav::comments::fn → core::editor::kinds::Mode` (uses)
-- `core::app::code_nav::comments::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads)
-- `core::app::code_nav::comments::fn → core::editor::Msg` (uses)
-- `core::app::code_nav::comments::fn → core::library::view::View` (reads)
-- `core::app::code_nav::hover::fn → core::codenav::View` (reads)
-- `core::app::code_nav::hover::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::hover::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::hover::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads)
-- `core::app::code_nav::hover::fn → core::library::view::View` (reads)
-- `core::app::code_nav::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::fn → core::editor::Msg` (uses)
-- `core::app::code_nav::fn → core::library::view::View` (reads)
-- `core::app::code_nav::occurrences::fn → core::codenav::View` (reads)
-- `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::occurrences::fn → core::library::view::View` (reads)
-- `core::app::code_nav::search::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::search::fn → core::find::view::View` (reads)
-- `core::app::code_nav::search::fn → core::library::view::View` (reads)
-- `core::app::cli::codex_hooks::fn → core::terms_io::Msg` (uses)
-- `core::app::conflict::fn → core::conflicts::explain::Light` (uses)
-- `core::app::conflict::fn → core::conflicts::view::View` (reads)
-- `core::app::conflict::fn → core::conflicts::Side` (uses)
-- `core::app::conflict::fn → core::conflicts::Msg` (uses)
-- `core::app::conflict::fn → core::docs::Docs` (reads)
-- `core::app::conflict::fn → core::writes::msg::Msg` (uses)
-- `core::app::conflict::fn → core::writes::view::View` (reads)
-- `core::app::conflict::fn → core::writes::Writes` (reads)
-- `core::app::count::fn → core::agent::Agent` (reads)
-- `core::app::count::fn → core::docs::Docs` (reads)
-- `core::app::count::fn → core::find::view::View` (reads)
-- `core::app::count::fn → core::transcript::threads::Threads` (reads)
-- `core::app::cursor_map::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Texts` (uses)
-- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Flags` (uses)
-- `core::app::cursor_map::fn → core::editor::geometry::column::lines::LineRows` (uses)
-- `core::app::cursor_map::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::cursor_map::fn → core::editor::read::Msg` (uses)
-- `core::app::cursor_map::fn → core::editor::Msg` (uses)
-- `core::app::date_keys::fn → core::editor::Msg` (uses)
-- `core::app::date_keys::fn → core::editor::Out` (uses)
-- `core::app::decor_ask::fn → core::agent::Agent` (reads)
-- `core::app::decor_ask::fn → core::docs::Docs` (reads)
-- `core::app::decor_ask::fn → core::editor::kinds::Mode` (uses)
-- `core::app::decor_ask::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::decor_ask::fn → core::editor::reader::Reader` (reads)
-- `core::app::decor_ask::fn → core::editor::writer::Writer` (reads)
-- `core::app::decor_ask::fn → core::find::view::View` (reads)
-- `core::app::delta::fn → core::docs::Docs` (reads)
-- `core::app::delta::fn → core::editor::kinds::Mode` (uses)
-- `core::app::delta::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::delta::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::delta::fn → core::editor::writer::Writer` (reads)
-- `core::app::delta::fn → core::library::view::View` (reads)
-- `core::app::delta::fn → core::work::msg::Msg` (uses)
-- `core::app::events::fn → core::agent::Agent` (reads)
-- `core::app::events::fn → core::agent::fn` (uses)
-- `core::app::events::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::events::fn → core::editor::Msg` (uses)
-- `core::app::events::fn → core::hold::Msg` (uses)
-- `core::app::events::fn → core::jobs::Msg` (uses)
-- `core::app::events::fn → core::side_chats::names::fn` (uses)
-- `core::app::events::fn → core::transcript::threads::Threads` (reads)
-- `core::app::events::fn → core::transcript::Msg` (uses)
-- `core::app::events::said::fn → core::hold::fn` (uses)
-- `core::app::events::said::fn → core::jobs::Out` (uses)
-- `core::app::field_keys::fn → core::docs::Docs` (reads)
-- `core::app::field_keys::fn → core::editor::Msg` (uses)
-- `core::app::field_keys::fn → core::tree::view::View` (reads)
-- `core::app::files::fn → core::docs::Docs` (reads)
-- `core::app::files::fn → core::editor::kinds::Mode` (uses)
-- `core::app::files::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::files::fn → core::editor::read::Msg` (uses)
-- `core::app::files::fn → core::editor::Msg` (uses)
-- `core::app::files::fn → core::editor::Out` (uses)
-- `core::app::files::fn → core::library::view::View` (reads)
-- `core::app::files::fn → core::titles::fn` (uses)
-- `core::app::files_apply::fn → core::docs::cmd::Cmd` (reads)
-- `core::app::files_apply::fn → core::editor::Out` (uses)
-- `core::app::files_apply::moves::fn → core::logs::Msg` (uses)
-- `core::app::files_apply::moves::fn → core::titles::Msg` (uses)
-- `core::app::files_apply::moves::fn → core::transcript::Msg` (uses)
-- `core::app::files_apply::moves::fn → core::writes::msg::Msg` (uses)
-- `core::app::files::news::fn → core::hold::Msg` (uses)
-- `core::app::files::news::fn → core::jobs::Msg` (uses)
-- `core::app::files::news::fn → core::library::msg::News` (uses)
-- `core::app::files::news::fn → core::recaps::Msg` (uses)
-- `core::app::files::news::fn → core::writes::msg::Msg` (uses)
-- `core::app::files::news::fn → core::writes::msg::Out` (uses)
-- `core::app::files_open::fn → core::chat_input::window::Msg` (uses)
-- `core::app::files_open::fn → core::docs::cmd::Cmd` (reads)
-- `core::app::files_open::fn → core::docs::Docs` (reads)
-- `core::app::files_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::files_open::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::files_open::fn → core::editor::read::Msg` (uses)
-- `core::app::files_open::fn → core::editor::reader_place::TextPlace` (uses)
-- `core::app::files_open::fn → core::library::view::View` (reads)
-- `core::app::find::fn → core::docs::Docs` (reads)
-- `core::app::find::fn → core::editor::kinds::Mode` (uses)
-- `core::app::find::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::find::fn → core::editor::Msg` (uses)
-- `core::app::find::fn → core::find::msg::Msg` (uses)
-- `core::app::find::fn → core::find::msg::Out` (uses)
-- `core::app::find::fn → core::find::view::View` (reads)
-- `core::app::find::fn → core::hold::Msg` (uses)
-- `core::app::find::fn → core::library::view::View` (reads)
-- `core::app::find::fn → core::terms_io::Msg` (uses)
-- `core::app::fit::fn → core::docs::Docs` (reads)
-- `core::app::fit::fn → core::editor::geometry::Geometry` (uses)
-- `core::app::fit::fn → core::editor::kinds::Mode` (uses)
-- `core::app::fit::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::fn → core::editor::read::Msg` (uses)
-- `core::app::fit::fn → core::editor::writer::Writer` (reads)
-- `core::app::fit::fn → core::editor::Msg` (uses)
-- `core::app::fit::fn → core::terms_io::Msg` (uses)
-- `core::app::fit::chat::fn → core::agent::Agent` (reads)
-- `core::app::fit::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::chat::fn → core::transcript::laid::follow::fn` (uses)
-- `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::fit::chat::fn → core::transcript::Msg` (uses)
-- `core::app::fit::model::fn → core::docs::Docs` (reads)
-- `core::app::fit::model::fn → core::editor::geometry::Geometry` (uses)
-- `core::app::fit::model::fn → core::editor::geometry::Body` (uses)
-- `core::app::fit::model::fn → core::editor::geometry::Change` (uses)
-- `core::app::fit::model::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::model::fn → core::editor::writer::pass::Seen` (reads, uses)
-- `core::app::fit::model::fn → core::editor::read::Msg` (uses)
-- `core::app::fit::model::fn → core::editor::reader::Reader` (reads)
-- `core::app::fit::model::fn → core::editor::writer::Writer` (reads)
-- `core::app::fit::model::fn → core::editor::Msg` (uses)
-- `core::app::fit::model::fn → core::library::view::View` (reads)
-- `core::app::fit::place::fn → core::docs::Docs` (reads)
-- `core::app::fit::place::fn → core::editor::geometry::Geometry` (reads, uses)
-- `core::app::fit::place::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::fit::place::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::place::fn → core::editor::read::Msg` (uses)
-- `core::app::fit::place::fn → core::editor::reader::Reader` (reads)
-- `core::app::fit::place::fn → core::editor::reader_place::TextPlace` (reads, uses)
-- `core::app::fit::place::fn → core::editor::writer::Writer` (reads)
-- `core::app::float::fn → core::editor::Msg` (uses)
-- `core::app::forks::io::Then → core::side_chats::names::fn` (uses)
-- `core::app::forks::io::fn → core::agent::Agent` (reads)
-- `core::app::forks::io::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::forks::io::fn → core::side_chats::fn` (uses)
-- `core::app::forks::io::fn → core::side_chats::SideChats` (reads)
-- `core::app::forks::io::fn → core::side_chats::Msg` (uses)
-- `core::app::forks::fn → core::agent::Agent` (reads)
-- `core::app::forks::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::forks::fn → core::side_chats::names::fn` (uses)
-- `core::app::forks::fn → core::side_chats::fn` (uses)
-- `core::app::forks::fn → core::side_chats::SideChats` (reads)
-- `core::app::forks::fn → core::side_chats::Msg` (uses)
-- `core::app::forks::fn → core::transcript::thread::fn` (uses)
-- `core::app::forks::fn → core::transcript::Msg` (uses)
-- `core::app::fresh::fn → core::transcript::thread::fn` (uses)
-- `core::app::fresh::fn → core::transcript::Msg` (uses)
-- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Msg` (uses)
-- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (has, reads, uses)
-- `core::app::chat_view::frozen::Kept → core::transcript::thread::Thread` (uses)
-- `core::app::hold::fn → core::agent::Agent` (reads)
-- `core::app::hold::fn → core::hold::Msg` (uses)
-- `core::app::info::fn → core::agent::Agent` (reads)
-- `core::app::info::fn → core::base_pick::BasePick` (reads)
-- `core::app::info::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::info::fn → core::docs::Docs` (reads)
-- `core::app::info::fn → core::editor::kinds::Mode` (uses)
-- `core::app::info::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::info::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::info::fn → core::editor::writer::Writer` (reads)
-- `core::app::info::fn → core::library::view::View` (reads)
-- `core::app::info::fn → core::side_chats::SideChats` (reads)
-- `core::app::info::fn → core::transcript::thread::fn` (uses)
-- `core::app::input::fn → core::agent::Agent` (reads)
-- `core::app::input::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::input::fn → core::docs::Docs` (reads)
-- `core::app::input::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::input::fn → core::jobs::Msg` (uses)
-- `core::app::input::fn → core::key_seq::KeySeq` (reads)
-- `core::app::input::fn → core::key_seq::Seq` (uses)
-- `core::app::input::fn → core::library::view::View` (reads)
-- `core::app::input::fn → core::recaps::Msg` (uses)
-- `core::app::input::fn → core::terms_io::Msg` (uses)
-- `core::app::input::fn → core::tree::view::View` (reads)
-- `core::app::jobs::RecapJob → core::meta::Meta` (has)
-- `core::app::jobs::RecapJob → core::titles::TitleJob` (has)
-- `core::app::jumps::fn → core::docs::Docs` (reads)
-- `core::app::jumps::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::jumps::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::jumps::fn → core::library::view::View` (reads)
-- `core::app::jumps::fn → core::tabs::SessionMsg` (uses)
-- `core::app::jumps::fn → core::tabs::Out` (uses)
-- `core::app::jumps::fn → core::tabs::history::Went` (reads)
-- `core::app::library::fn → core::library::msg::Msg` (uses)
-- `core::app::library::fn → core::library::out::Out` (uses)
-- `core::app::library_said::fn → core::library::out::Out` (uses)
-- `core::app::link_open::fn → core::agent::Agent` (reads)
-- `core::app::link_open::fn → core::docs::Docs` (reads)
-- `core::app::link_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::link_open::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::link_open::fn → core::editor::read::Msg` (uses)
-- `core::app::link_open::fn → core::editor::writer::Writer` (reads)
-- `core::app::link_open::fn → core::library::view::View` (reads)
-- `core::app::lsp::fn → core::codenav::CodeNav` (reads)
-- `core::app::lsp::fn → core::docs::Docs` (reads)
-- `core::app::lsp::fn → core::library::view::View` (reads)
-- `core::app::mouse::fn → core::agent::Agent` (reads)
-- `core::app::mouse::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::mouse::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::mouse::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::mouse::fn → core::editor::read::Msg` (uses)
-- `core::app::mouse::fn → core::editor::Msg` (uses)
-- `core::app::mouse::fn → core::jobs::Msg` (uses)
-- `core::app::mouse::fn → core::recaps::Msg` (uses)
-- `core::app::mouse::fn → core::terms_io::Msg` (uses)
-- `core::app::mouse::buttons::fn → core::terms_io::Msg` (uses)
-- `core::app::mouse::clicks::fn → core::chat_input::composer::chip_view::chip_rows::ChipMove` (uses)
-- `core::app::mouse::clicks::fn → core::chat_input::window::Msg` (uses)
-- `core::app::new::fn → core::agent::start::Start` (uses)
-- `core::app::new::fn → core::jobs::Msg` (uses)
-- `core::app::new::fn → core::recaps::Msg` (uses)
-- `core::app::new::loaded::fn → core::chat_input::pane::Msg` (uses)
-- `core::app::new::loaded::fn → core::docs::Docs` (reads)
-- `core::app::new::loaded::fn → core::library::view::View` (reads)
-- `core::app::new::loaded::fn → core::logs::Msg` (uses)
-- `core::app::note_tabs::fn → core::docs::Docs` (reads)
-- `core::app::note_tabs::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::note_tabs::fn → core::editor::writer::Writer` (reads)
-- `core::app::note_tabs::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::fn → core::tabs::Tabs` (reads, uses)
-- `core::app::note_tabs::fn → core::tabs::Msg` (uses)
-- `core::app::note_tabs::fn → core::tabs::SessionMsg` (uses)
-- `core::app::note_tabs::fn → core::tabs::Out` (uses)
-- `core::app::note_tabs::fn → core::tabs::View` (reads, uses)
-- `core::app::overlays::fn → core::agent::Agent` (reads)
-- `core::app::overlays::fn → core::base_pick::BasePick` (reads)
-- `core::app::overlays::fn → core::conflicts::view::View` (reads)
-- `core::app::overlays::fn → core::docs::Docs` (reads)
-- `core::app::overlays::fn → core::library::view::View` (reads)
-- `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
-- `core::app::questions::fn → core::agent::Agent` (reads)
-- `core::app::questions::fn → core::transcript::thread::Thread` (uses)
-- `core::app::questions::fn → core::transcript::threads::Threads` (reads)
-- `core::app::questions::fn → core::transcript::Msg` (uses)
-- `core::app::questions::fn → core::transcript::ask::Choice` (uses)
-- `core::app::read::fn → core::agent::Agent` (reads)
-- `core::app::read::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::read::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::read::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::fn → core::editor::read::Msg` (uses)
-- `core::app::read::fn → core::editor::Msg` (uses)
-- `core::app::read::fn → core::editor::Out` (uses)
-- `core::app::read::large::fn → core::docs::Docs` (reads)
-- `core::app::read::large::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::large::fn → core::large::registry::Msg` (uses)
-- `core::app::read::large::fn → core::library::view::View` (reads)
-- `core::app::say::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::say::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::say::fn → core::editor::kinds::Say` (uses)
-- `core::app::say::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::say::fn → core::editor::read::Msg` (uses)
-- `core::app::say::fn → core::editor::Msg` (uses)
-- `core::app::selection::fn → core::agent::Agent` (reads)
-- `core::app::selection::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::selection::fn → core::docs::Docs` (reads)
-- `core::app::selection::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::selection::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::selection::fn → core::editor::read::Msg` (uses)
-- `core::app::selection::fn → core::editor::reader::Reader` (reads)
-- `core::app::selection::fn → core::editor::writer::Writer` (reads)
-- `core::app::selection::fn → core::library::view::View` (reads)
-- `core::app::selection::copy::fn → core::editor::Msg` (uses)
-- `core::app::selection::copy::fn → core::editor::Out` (uses)
-- `core::app::shown::Shown → core::transcript::laid::RowPlace` (uses)
-- `core::app::shown::Shown → core::transcript::laid::Laid` (has, uses)
-- `core::app::shown::Shown → core::transcript::lay::fn` (uses)
-- `core::app::shown::Shown → core::transcript::lay::ItemInks` (uses)
-- `core::app::shown::Shown → core::transcript::lay::after::fn` (uses)
-- `core::app::shown::Shown → core::transcript::lay::steps::fn` (uses)
-- `core::app::shown::fn → core::transcript::lay::ItemInks` (reads, uses)
-- `core::app::side_chat::fn → core::agent::Agent` (reads)
-- `core::app::side_chat::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::side_chat::fn → core::side_chats::names::fn` (uses)
-- `core::app::side_chat::fn → core::side_chats::fn` (uses)
-- `core::app::side_chat::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_chat::fn → core::side_chats::Msg` (uses)
-- `core::app::side_chat::fn → core::transcript::thread::fn` (uses)
-- `core::app::side_chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::side_chat::fn → core::transcript::Msg` (uses)
-- `core::app::side_chat::keys::fn → core::agent::Agent` (reads)
-- `core::app::side_chat::keys::fn → core::side_chats::names::fn` (uses)
-- `core::app::side_chat::keys::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_chat::keys::fn → core::side_chats::Msg` (uses)
-- `core::app::side_info::fn → core::agent::Agent` (reads)
-- `core::app::side_info::fn → core::side_chats::names::fn` (uses)
-- `core::app::side_info::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_info::fn → core::transcript::thread::fn` (uses)
-- `core::app::spec::fn → core::agent::Agent` (reads)
-- `core::app::spec::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::spec::fn → core::docs::Docs` (reads)
-- `core::app::spec::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::spec::fn → core::library::view::View` (reads)
-- `core::app::spec::fn → core::terms_io::Msg` (uses)
-- `core::app::spec::fn → core::titles::Msg` (uses)
-- `core::app::spec::fn → core::transcript::thread::fn` (uses)
-- `core::app::spec::fn → core::transcript::threads::Threads` (reads)
-- `core::app::step::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::steps::fn → core::agent::Agent` (reads)
-- `core::app::steps::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::steps::fn → core::docs::Docs` (reads)
-- `core::app::steps::fn → core::library::view::View` (reads)
-- `core::app::steps::fn → core::transcript::threads::Threads` (reads)
-- `core::app::steps::fn → core::transcript::Msg` (uses)
-- `core::app::sub::Sub → core::board_link::BoardWatch` (has)
-- `core::app::sub::Sub → core::codenav::outs::Sub` (has)
-- `core::app::syntax_question::fn → core::agent::Agent` (reads)
-- `core::app::syntax_question::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::note_tabs::colors::fn → core::docs::Docs` (reads)
-- `core::app::note_tabs::colors::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::note_tabs::colors::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::colors::fn → core::tabs::SessionMsg` (uses)
-- `core::app::note_tabs::colors::fn → core::tabs::whose::Whose` (uses)
-- `core::app::note_tabs::colors::fn → core::tabs::whose::Files` (uses)
-- `core::app::note_tabs::colors::fn → core::tabs::whose::Msg` (uses)
-- `core::app::note_tabs::colors::fn → core::tree::view::View` (reads)
-- `core::app::tasks::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::tasks::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::tasks::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::tasks::fn → core::editor::Msg` (uses)
-- `core::app::terminal::fn → core::agent::Agent` (reads)
-- `core::app::terminal::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::terminal::fn → core::docs::Docs` (reads)
-- `core::app::terminal::fn → core::editor::kinds::Mode` (uses)
-- `core::app::terminal::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::terminal::fn → core::editor::writer::Writer` (reads)
-- `core::app::terminal::fn → core::editor::Msg` (uses)
-- `core::app::terminal::fn → core::terms_io::Msg` (uses)
-- `core::app::terminal_mouse::fn → core::terms_io::Msg` (uses)
-- `core::app::chip_keys::tools::fn → core::agent::Agent` (reads)
-- `core::app::chip_keys::tools::fn → core::chat_input::tools::Msg` (uses)
-- `core::app::chip_keys::tools::fn → core::chat_input::window::Msg` (uses)
-- `core::app::chip_keys::tools::fn → core::docs::Docs` (reads)
-- `core::app::chip_keys::tools::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chip_keys::tools::fn → core::library::view::View` (reads)
-- `core::app::chip_keys::tools::fn → core::side_chats::SideChats` (reads)
-- `core::app::chip_keys::tools::fn → core::transcript::thread::fn` (uses)
-- `core::app::transcript_keys::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::transcript_mouse::fn → core::agent::Agent` (reads)
-- `core::app::chat_view::transcript::places::Places → core::transcript::laid::RowPlace` (has)
-- `core::app::tree::fn → core::docs::Docs` (reads)
-- `core::app::tree::fn → core::tree::msg::Msg` (uses)
-- `core::app::tree::fn → core::tree::msg::Out` (uses)
-- `core::app::tree::fn → core::tree::view::View` (reads)
-- `core::app::undo::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::undo::fn → core::editor::Msg` (uses)
-- `core::app::undo::fn → core::editor::Out` (uses)
-- `core::app::undo::fn → core::writes::msg::Msg` (uses)
-- `core::app::undo::fn → core::writes::msg::Out` (uses)
-- `core::app::version::fn → core::docs::Docs` (reads)
-- `core::app::version::fn → core::library::view::View` (reads)
-- `core::app::wake::fn → core::agent::Agent` (reads)
-- `core::app::wake::fn → core::chat_input::pane::Msg` (uses)
-- `core::app::wake::fn → core::docs::Docs` (reads)
-- `core::app::wake::fn → core::hold::fn` (uses)
-- `core::app::wake::fn → core::library::view::View` (reads)
-- `core::app::wake::fn → core::transcript::lay::after::fn` (uses)
-- `core::app::wake::fn → core::transcript::threads::Threads` (reads)
-- `core::app::wake::fn → core::tree::view::View` (reads)
-- `core::app::watch_limit::fn → core::terms_io::Msg` (uses)
-- `core::app::work::fn → core::chat_input::composer_msg::Msg` (uses)
-- `core::app::work::fn → core::docs::Docs` (reads)
-- `core::app::work::fn → core::editor::kinds::Mode` (uses)
-- `core::app::work::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::work::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::work::fn → core::editor::writer::Writer` (reads)
-- `core::app::work::fn → core::find::view::View` (reads)
-- `core::app::work::fn → core::jobs::Msg` (uses)
-- `core::app::work::fn → core::library::view::View` (reads)
-- `core::app::work::fn → core::recaps::Msg` (uses)
-- `core::app::work::fn → core::work::msg::Msg` (uses)
-- `core::app::work::fn → core::work::msg::Out` (uses)
-- `core::app::work::meta::fn → core::docs::Docs` (reads)
-- `core::app::work::meta::fn → core::jobs::Msg` (uses)
-- `core::app::work::meta::fn → core::library::view::View` (reads)
-- `core::app::work::meta::fn → core::meta::fn` (uses)
-- `core::app::work::meta::fn → core::meta::Msg` (uses)
-- `core::app::work::meta::fn → core::meta::Meta` (uses)
-- `core::app::work::names::fn → core::agent::Agent` (reads)
-- `core::app::work::names::fn → core::jobs::Msg` (uses)
-- `core::app::work::names::fn → core::names::fn` (uses)
-- `core::app::work::names::fn → core::names::Names` (reads)
-- `core::app::work::names::fn → core::names::Msg` (uses)
-- `core::app::work::names::fn → core::names::Out` (uses)
-- `core::app::work::names::fn → core::transcript::thread::fn` (uses)
-- `core::app::work::names::fn → core::transcript::threads::Threads` (reads)
-- `core::app::work::names::fn → core::transcript::Msg` (uses)
-- `core::app::work::recap::fn → core::docs::Docs` (reads)
-- `core::app::work::recap::fn → core::jobs::Msg` (uses)
-- `core::app::work::recap::fn → core::library::view::View` (reads)
-- `core::app::work::recap::fn → core::meta::Msg` (uses)
-- `core::app::work::recap::fn → core::recaps::Msg` (uses)
-- `core::app::work::recap::fn → core::reviews::Msg` (uses)
-- `core::app::work::review::fn → core::agent::Agent` (reads)
-- `core::app::work::review::fn → core::docs::Docs` (reads)
-- `core::app::work::review::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::work::review::fn → core::jobs::Jobs` (reads)
-- `core::app::work::review::fn → core::jobs::Msg` (uses)
-- `core::app::work::review::fn → core::library::view::View` (reads)
-- `core::app::work::review::fn → core::reviews::Review` (uses)
-- `core::app::work::review::fn → core::reviews::fn` (uses)
-- `core::app::work::review::fn → core::reviews::Reviews` (reads)
-- `core::app::work::review::fn → core::reviews::Msg` (uses)
-- `core::app::work::title::fn → core::agent::Agent` (reads)
-- `core::app::work::title::fn → core::docs::Docs` (reads)
-- `core::app::work::title::fn → core::editor::Msg` (uses)
-- `core::app::work::title::fn → core::jobs::Jobs` (reads)
-- `core::app::work::title::fn → core::jobs::Msg` (uses)
-- `core::app::work::title::fn → core::meta::fn` (uses)
-- `core::app::work::title::fn → core::titles::fn` (uses)
-- `core::app::work::title::fn → core::titles::TitleJob` (reads, uses)
-- `core::app::work::title::fn → core::titles::Titles` (reads)
-- `core::app::work::title::fn → core::titles::Msg` (uses)
-- `core::app::work::title::fn → core::titles::Out` (uses)
-- `core::app::worktree::fn → core::agent::Agent` (reads)
-- `core::app::worktree::fn → core::docs::Docs` (reads)
-- `core::app::worktree::fn → core::jobs::Msg` (uses)
-- `core::app::worktree::fn → core::transcript::thread::fn` (uses)
-- `core::app::worktree::fn → core::transcript::threads::Threads` (reads)
-- `core::app::worktree::fn → core::tree::view::View` (reads)
-- `core::app::write::fn → core::editor::Msg` (uses)
-- `core::app::write::fn → core::editor::Out` (uses)
-- `core::app::write_large::fn → core::docs::Docs` (reads)
-- `core::app::write_large::fn → core::large::registry::Msg` (uses)
-- `core::app::write_large::fn → core::library::view::View` (reads)
-- `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::write_rows::fn → core::editor::Msg` (uses)
-- `core::codenav::outs::Sub → core::lsp::Wanted` (has)
-- `core::codenav::CodeNav → core::lsp::State` (uses)
-- `core::codenav::CodeNav → core::lsp::Lsp` (reads)
-- `core::codenav::CodeNav → core::nav::View` (reads)
-- `core::docs::cmd::Cmd → core::app::task::Task` (uses)
-- `core::docs::cmd::Cmd → core::conflicts::Cmd` (reads)
-- `core::docs::cmd::Cmd → core::library::msg::Cmd` (reads)
-- `core::docs::library_feed::fn → core::library::msg::News` (uses)
-- `core::docs::loads::fn → core::app::task::Task` (uses)
-- `core::docs::loads::fn → core::editor::step::fn` (uses)
-- `core::docs::loads::fn → core::library::Library` (reads)
-- `core::docs::loads::fn → core::writes::Writes` (reads)
-- `core::docs::msg::Msg → core::editor::read::Msg` (has)
-- `core::docs::msg::News → core::library::msg::News` (has, uses)
-- `core::docs::out::Out → core::app::cmd::Cmd` (has)
-- `core::docs::out::Out → core::app::task::Task` (has, uses)
-- `core::docs::Docs → core::app::cmd::Cmd` (uses)
-- `core::docs::Docs → core::conflicts::view::View` (uses)
-- `core::docs::Docs → core::editor::read::fn` (uses)
-- `core::docs::Docs → core::editor::step::fn` (uses)
-- `core::docs::Docs → core::find::view::View` (uses)
-- `core::docs::Docs → core::library::msg::News` (uses)
-- `core::docs::Docs → core::library::view::View` (uses)
-- `core::docs::Docs → core::library::Library` (reads)
-- `core::docs::Docs → core::logs::Kept` (reads)
-- `core::docs::Docs → core::tabs::sessions::Sessions` (reads)
-- `core::docs::Docs → core::tree::view::View` (uses)
-- `core::docs::Docs → core::work::view::View` (uses)
-- `core::docs::Docs → core::work::Work` (reads)
-- `core::docs::Docs → core::writes::Writes` (reads)
-- `core::editor::geometry::fn → core::ui::memo::fn` (uses)
-- `core::editor::writer::Writer → core::ui::memo::fn` (uses)
-- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, reads, uses)
-- `core::jobs::Msg → core::app::jobs::RecapJob` (has)
-- `core::jobs::Out → core::app::jobs::RecapJob` (has)
-- `core::sound::Sound → core::attention::Attention` (reads)
-- `core::transcript::lay::fn → core::ui::memo::fn` (uses)
-- `core::ui::back_button::fn → core::docs::Docs` (reads)
-- `core::ui::back_button::fn → core::editor::kinds::Mode` (uses)
-- `core::ui::back_button::fn → core::editor::screen::Screen` (reads)
-- `core::ui::back_button::fn → core::editor::writer::Writer` (reads)
-- `core::ui::base_pick::fn → core::base_pick::BasePick` (reads)
-- `core::ui::base_pick::fn → core::base_pick::window::Stage` (uses)
-- `core::ui::base_pick::fn → core::base_pick::window::Window` (uses)
-- `core::ui::caret::fn → core::docs::Docs` (reads)
-- `core::ui::caret::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::caret::fn → core::editor::writer::Writer` (reads)
-- `core::ui::chat::fn → core::agent::Agent` (reads)
-- `core::ui::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::ui::chat_input::fn → core::docs::Docs` (reads)
-- `core::ui::chat_input::fn → core::library::view::View` (reads)
-- `core::ui::chat_plan::fn → core::agent::Agent` (reads)
-- `core::ui::chip_view::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::cli::fn → core::transcript::thread::fn` (uses)
-- `core::ui::code_hover::fn → core::docs::Docs` (reads)
-- `core::ui::code_hover::fn → core::editor::reader::Reader` (reads)
-- `core::ui::code_hover::fn → core::editor::writer::Writer` (reads)
-- `core::ui::conflict::fn → core::conflicts::text::Row` (uses)
-- `core::ui::conflict::fn → core::conflicts::view::View` (reads)
-- `core::ui::conflict::fn → core::conflicts::view::Window` (reads)
-- `core::ui::conflict::fn → core::conflicts::view::fn` (uses)
-- `core::ui::conflict::fn → core::docs::Docs` (reads)
-- `core::ui::delta_pane::fn → core::docs::Docs` (reads)
-- `core::ui::delta_pane::fn → core::library::view::View` (reads)
-- `core::ui::delta_pane::fn → core::work::base::Base` (reads)
-- `core::ui::delta_pane::fn → core::work::view::View` (reads)
-- `core::ui::find::fn → core::docs::Docs` (reads)
-- `core::ui::find::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::find::fn → core::find::view::View` (reads)
-- `core::ui::find::fn → core::find::view::Row` (reads, uses)
-- `core::ui::find_query::fn → core::docs::Docs` (reads)
-- `core::ui::find_query::fn → core::find::view::View` (reads)
-- `core::ui::find_symbols::fn → core::docs::Docs` (reads)
-- `core::ui::find_symbols::fn → core::find::view::View` (reads)
-- `core::ui::float::fn → core::docs::Docs` (reads)
-- `core::ui::float::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::float::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::float::fn → core::editor::writer::Writer` (reads)
-- `core::ui::frame::Frame → core::editor::writer::pass::Pass` (has)
-- `core::ui::layers::fn → core::docs::Docs` (reads)
-- `core::ui::layers::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::layers::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::layers::fn → core::editor::writer::Writer` (reads)
-- `core::ui::layout::fn → core::agent::Agent` (reads)
-- `core::ui::layout::fn → core::docs::Docs` (reads)
-- `core::ui::layout::fn → core::editor::kinds::Mode` (uses)
-- `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::layout::fn → core::editor::writer::Writer` (reads)
-- `core::ui::layout::fn → core::library::view::View` (reads)
-- `core::ui::layout::fn → core::work::view::View` (reads)
-- `core::ui::fn → core::docs::Docs` (reads)
-- `core::ui::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::fn → core::editor::writer::Writer` (reads)
-- `core::ui::fn → core::pointer::Shown` (reads)
-- `core::ui::overlays::fn → core::docs::Docs` (reads)
-- `core::ui::overlays::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::overlays::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read::fn → core::docs::Docs` (reads)
-- `core::ui::read::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::read::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::read::fn → core::editor::screen::Screen` (reads, uses)
-- `core::ui::read::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read::fn → core::library::view::View` (reads)
-- `core::ui::read_large::fn → core::docs::Docs` (reads)
-- `core::ui::read_large::fn → core::editor::kinds::Mode` (uses)
-- `core::ui::read_large::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read_marks::fn → core::editor::screen::Screen` (reads, uses)
-- `core::ui::read_plan::fn → core::docs::Docs` (reads)
-- `core::ui::read_plan::fn → core::editor::geometry::Geometry` (uses)
-- `core::ui::read_plan::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::read_plan::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::read_plan::fn → core::editor::screen::Screen` (reads)
-- `core::ui::read_plan::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read_plan::fn → core::library::view::View` (reads)
-- `core::ui::rekey::fn → core::rekey::view::Look` (uses)
-- `core::ui::rekey::fn → core::rekey::view::Shown` (reads)
-- `core::ui::review::fn → core::agent::Agent` (reads)
-- `core::ui::review::fn → core::jobs::Jobs` (reads)
-- `core::ui::review::fn → core::reviews::Reviews` (reads)
-- `core::ui::screen::fn → core::agent::Agent` (reads)
-- `core::ui::screen::fn → core::docs::Docs` (reads)
-- `core::ui::screen::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::screen::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::screen::fn → core::editor::writer::Writer` (reads)
-- `core::ui::side_tabs::fn → core::agent::Agent` (reads)
-- `core::ui::side_tabs::fn → core::side_chats::SideChats` (reads)
-- `core::ui::side_tabs::fn → core::transcript::threads::Threads` (reads)
-- `core::ui::status::fn → core::agent::Agent` (reads)
-- `core::ui::status::fn → core::docs::Docs` (reads)
-- `core::ui::status::fn → core::editor::kinds::Mode` (uses)
-- `core::ui::status::fn → core::editor::screen::Screen` (reads)
-- `core::ui::status::fn → core::editor::writer::Writer` (reads)
-- `core::ui::status::fn → core::find::view::View` (reads)
-- `core::ui::status::fn → core::library::prompt::FilePrompt` (uses)
-- `core::ui::status::fn → core::library::view::View` (reads)
-- `core::ui::status::fn → core::pointer::Shown` (reads)
-- `core::ui::status::fn → core::rekey::view::Shown` (reads)
-- `core::ui::status::fn → core::work::view::View` (reads)
-- `core::ui::tab_row::fn → core::tabs::whose::Whose` (uses)
-- `core::ui::tab_row::fn → core::transcript::lay::after::fn` (uses)
-- `core::ui::thread::fn → core::agent::Agent` (reads)
-- `core::ui::thread_chips::themed::fn → core::transcript::lay::chips::fn` (uses)
-- `core::ui::tips::fn → core::tips::fn` (uses)
-- `core::ui::tree::fn → core::docs::Docs` (reads)
-- `core::ui::tree::fn → core::library::view::View` (reads)
-- `core::ui::tree::fn → core::tree::view::View` (reads, uses)
-- `core::ui::tree_strip::fn → core::docs::Docs` (reads)
-- `core::ui::tree_strip::fn → core::tree::view::View` (reads)
-- `core::ui::write::fn → core::agent::Agent` (reads)
-- `core::ui::write::fn → core::docs::Docs` (reads)
-- `core::ui::write::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::write::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::write::fn → core::editor::screen::Screen` (reads)
-- `core::ui::write::fn → core::editor::writer::Writer` (reads)
-- `core::ui::write::write_shown::fn → core::docs::Docs` (reads)
-- `core::ui::write::write_shown::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::write::write_shown::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::write::write_shown::fn → core::editor::screen::Screen` (reads)
-- `core::ui::write::write_shown::fn → core::editor::writer::Writer` (reads)
+- `core::app::after::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::after::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::after::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::attention::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::background::fn → core::transcript::thread::Thread` (reads, uses), weight 9
+- `core::app::background::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::board::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::board_deliver::fn → core::library::view::View` (reads), weight 9
+- `core::app::board_deliver::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::branch::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::branch::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::branch::fn → core::library::view::View` (reads), weight 9
+- `core::app::branch::fn → core::tree::view::View` (reads), weight 9
+- `core::app::chat::fn → core::library::view::View` (reads), weight 9
+- `core::app::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat::prompt::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::chat::prompt::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::chat::prompt::fn → core::library::view::View` (reads), weight 9
+- `core::app::chat::prompt::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads, uses), weight 9
+- `core::app::chat_view::fn → core::transcript::threads::Threads` (reads, uses), weight 9
+- `core::app::cli::fn → core::library::view::View` (reads), weight 9
+- `core::app::cli::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::cli::fn → core::writes::Writes` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::occurrences::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::occurrences::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::search::fn → core::find::view::View` (reads), weight 9
+- `core::app::code_nav::search::fn → core::library::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::conflicts::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::writes::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::writes::Writes` (reads), weight 9
+- `core::app::count::fn → core::find::view::View` (reads), weight 9
+- `core::app::count::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::cursor_map::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::decor_ask::fn → core::find::view::View` (reads), weight 9
+- `core::app::delta::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::delta::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::delta::fn → core::library::view::View` (reads), weight 9
+- `core::app::events::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::field_keys::fn → core::tree::view::View` (reads), weight 9
+- `core::app::files::fn → core::library::view::View` (reads), weight 9
+- `core::app::files_open::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::files_open::fn → core::library::view::View` (reads), weight 9
+- `core::app::find::fn → core::find::view::View` (reads), weight 9
+- `core::app::find::fn → core::library::view::View` (reads), weight 9
+- `core::app::fit::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::writer::pass::Seen` (reads, uses), weight 9
+- `core::app::fit::model::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::fit::model::fn → core::library::view::View` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::geometry::Geometry` (reads, uses), weight 9
+- `core::app::fit::place::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::reader_place::TextPlace` (reads, uses), weight 9
+- `core::app::fit::place::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::forks::io::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::forks::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (has, reads, uses), weight 9
+- `core::app::info::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::info::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::info::fn → core::library::view::View` (reads), weight 9
+- `core::app::info::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::input::fn → core::library::view::View` (reads), weight 9
+- `core::app::input::fn → core::tree::view::View` (reads), weight 9
+- `core::app::jumps::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::jumps::fn → core::library::view::View` (reads), weight 9
+- `core::app::jumps::fn → core::tabs::history::Went` (reads), weight 9
+- `core::app::link_open::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::link_open::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::link_open::fn → core::library::view::View` (reads), weight 9
+- `core::app::lsp::fn → core::library::view::View` (reads), weight 9
+- `core::app::mouse::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::mouse::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::new::loaded::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::note_tabs::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::note_tabs::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::fn → core::tabs::Tabs` (reads, uses), weight 9
+- `core::app::note_tabs::fn → core::tabs::View` (reads, uses), weight 9
+- `core::app::overlays::fn → core::conflicts::view::View` (reads), weight 9
+- `core::app::overlays::fn → core::library::view::View` (reads), weight 9
+- `core::app::questions::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::read::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::read::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::read::large::fn → core::library::view::View` (reads), weight 9
+- `core::app::say::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::selection::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::selection::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::selection::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::selection::fn → core::library::view::View` (reads), weight 9
+- `core::app::shown::fn → core::transcript::lay::ItemInks` (reads, uses), weight 9
+- `core::app::side_chat::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::side_chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::side_chat::keys::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::side_info::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::spec::fn → core::library::view::View` (reads), weight 9
+- `core::app::spec::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::steps::fn → core::library::view::View` (reads), weight 9
+- `core::app::steps::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::note_tabs::colors::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::colors::fn → core::tree::view::View` (reads), weight 9
+- `core::app::tasks::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::tasks::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::terminal::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::chip_keys::tools::fn → core::library::view::View` (reads), weight 9
+- `core::app::chip_keys::tools::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::tree::fn → core::tree::view::View` (reads), weight 9
+- `core::app::version::fn → core::library::view::View` (reads), weight 9
+- `core::app::wake::fn → core::library::view::View` (reads), weight 9
+- `core::app::wake::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::wake::fn → core::tree::view::View` (reads), weight 9
+- `core::app::work::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::work::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::work::fn → core::find::view::View` (reads), weight 9
+- `core::app::work::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::meta::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::names::fn → core::names::Names` (reads), weight 9
+- `core::app::work::names::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::work::recap::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::review::fn → core::jobs::Jobs` (reads), weight 9
+- `core::app::work::review::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::review::fn → core::reviews::Reviews` (reads), weight 9
+- `core::app::work::title::fn → core::jobs::Jobs` (reads), weight 9
+- `core::app::work::title::fn → core::titles::TitleJob` (reads, uses), weight 9
+- `core::app::work::title::fn → core::titles::Titles` (reads), weight 9
+- `core::app::worktree::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::worktree::fn → core::tree::view::View` (reads), weight 9
+- `core::app::write_large::fn → core::library::view::View` (reads), weight 9
+- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, reads, uses), weight 9
+- `core::ui::back_button::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::back_button::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::caret::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::ui::chat_input::fn → core::library::view::View` (reads), weight 9
+- `core::ui::code_hover::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::ui::code_hover::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::conflict::fn → core::conflicts::view::View` (reads), weight 9
+- `core::ui::conflict::fn → core::conflicts::view::Window` (reads), weight 9
+- `core::ui::delta_pane::fn → core::library::view::View` (reads), weight 9
+- `core::ui::delta_pane::fn → core::work::base::Base` (reads), weight 9
+- `core::ui::delta_pane::fn → core::work::view::View` (reads), weight 9
+- `core::ui::find::fn → core::find::view::View` (reads), weight 9
+- `core::ui::find::fn → core::find::view::Row` (reads, uses), weight 9
+- `core::ui::find_query::fn → core::find::view::View` (reads), weight 9
+- `core::ui::find_symbols::fn → core::find::view::View` (reads), weight 9
+- `core::ui::float::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::float::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layers::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::layers::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::layout::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layout::fn → core::library::view::View` (reads), weight 9
+- `core::ui::layout::fn → core::work::view::View` (reads), weight 9
+- `core::ui::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::overlays::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::read::fn → core::editor::screen::Screen` (reads, uses), weight 9
+- `core::ui::read::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read::fn → core::library::view::View` (reads), weight 9
+- `core::ui::read_large::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read_marks::fn → core::editor::screen::Screen` (reads, uses), weight 9
+- `core::ui::read_plan::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read_plan::fn → core::library::view::View` (reads), weight 9
+- `core::ui::review::fn → core::jobs::Jobs` (reads), weight 9
+- `core::ui::review::fn → core::reviews::Reviews` (reads), weight 9
+- `core::ui::screen::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::screen::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::side_tabs::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::ui::side_tabs::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::ui::status::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::status::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::status::fn → core::find::view::View` (reads), weight 9
+- `core::ui::status::fn → core::library::view::View` (reads), weight 9
+- `core::ui::status::fn → core::work::view::View` (reads), weight 9
+- `core::ui::tree::fn → core::library::view::View` (reads), weight 9
+- `core::ui::tree::fn → core::tree::view::View` (reads, uses), weight 9
+- `core::ui::tree_strip::fn → core::tree::view::View` (reads), weight 9
+- `core::ui::write::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::write::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::write::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::after::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::after::fn → core::transcript::lay::after::fn` (uses), weight 6
+- `core::app::at_keys::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::attention::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::background::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::background::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::board::fn → core::board_link::msg::Session` (uses), weight 6
+- `core::app::board_deliver::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::board_deliver::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::board_deliver::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::branch::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::branch::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::chat::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat::fn → core::editor::Msg` (uses), weight 6
+- `core::app::chat::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::chat::asks::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::chat::asks::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::chat::inputs::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::chat::inputs::fn → core::chat_input::pane::Msg` (uses), weight 6
+- `core::app::chat_keys::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::chat_keys::fn → core::chat_input::EditMsg` (uses), weight 6
+- `core::app::chat_keys::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat_keys::fn → core::editor::Msg` (uses), weight 6
+- `core::app::chat_keys::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::chat_keys::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::chat::prompt::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::chat::prompt::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat::prompt::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::chat::prompt::fn → core::transcript::thread::Thread` (uses), weight 6
+- `core::app::chat_view::settle::Then → core::transcript::laid::RowPlace` (has), weight 6
+- `core::app::chat_view::ChatView → core::transcript::laid::RowPlace` (has, uses), weight 6
+- `core::app::chat_view::ChatView → core::transcript::laid::follow::fn` (uses), weight 6
+- `core::app::chip_keys::fn → core::chat_input::composer::chip_view::chip_rows::ChipMove` (uses), weight 6
+- `core::app::chip_keys::fn → core::chat_input::window::Msg` (uses), weight 6
+- `core::app::cli::fn → core::hold::Msg` (uses), weight 6
+- `core::app::cli::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::cli::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::cli::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::cli::forks::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::cli::forks::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::cli::forks::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::cli::forks::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::cmd::Cmd → core::chat_input::cmd::Cmd` (uses), weight 6
+- `core::app::code_nav::comments::fn → core::editor::geometry::notes::Comments` (uses), weight 6
+- `core::app::code_nav::comments::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::code_nav::comments::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::code_nav::comments::fn → core::editor::Msg` (uses), weight 6
+- `core::app::code_nav::hover::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::code_nav::fn → core::editor::Msg` (uses), weight 6
+- `core::app::code_nav::occurrences::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::cli::codex_hooks::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::conflict::fn → core::conflicts::explain::Light` (uses), weight 6
+- `core::app::conflict::fn → core::conflicts::Side` (uses), weight 6
+- `core::app::conflict::fn → core::conflicts::Msg` (uses), weight 6
+- `core::app::conflict::fn → core::writes::msg::Msg` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Texts` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Flags` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::geometry::column::lines::LineRows` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::Msg` (uses), weight 6
+- `core::app::date_keys::fn → core::editor::Msg` (uses), weight 6
+- `core::app::date_keys::fn → core::editor::Out` (uses), weight 6
+- `core::app::decor_ask::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::decor_ask::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::delta::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::delta::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::delta::fn → core::work::msg::Msg` (uses), weight 6
+- `core::app::events::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::events::fn → core::editor::Msg` (uses), weight 6
+- `core::app::events::fn → core::hold::Msg` (uses), weight 6
+- `core::app::events::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::events::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::events::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::events::said::fn → core::hold::fn` (uses), weight 6
+- `core::app::events::said::fn → core::jobs::Out` (uses), weight 6
+- `core::app::field_keys::fn → core::editor::Msg` (uses), weight 6
+- `core::app::files::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::files::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::files::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::files::fn → core::editor::Msg` (uses), weight 6
+- `core::app::files::fn → core::editor::Out` (uses), weight 6
+- `core::app::files::fn → core::titles::fn` (uses), weight 6
+- `core::app::files_apply::fn → core::editor::Out` (uses), weight 6
+- `core::app::files_apply::moves::fn → core::logs::Msg` (uses), weight 6
+- `core::app::files_apply::moves::fn → core::titles::Msg` (uses), weight 6
+- `core::app::files_apply::moves::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::files_apply::moves::fn → core::writes::msg::Msg` (uses), weight 6
+- `core::app::files::news::fn → core::hold::Msg` (uses), weight 6
+- `core::app::files::news::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::files::news::fn → core::library::msg::News` (uses), weight 6
+- `core::app::files::news::fn → core::recaps::Msg` (uses), weight 6
+- `core::app::files::news::fn → core::writes::msg::Msg` (uses), weight 6
+- `core::app::files::news::fn → core::writes::msg::Out` (uses), weight 6
+- `core::app::files_open::fn → core::chat_input::window::Msg` (uses), weight 6
+- `core::app::files_open::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::files_open::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::files_open::fn → core::editor::reader_place::TextPlace` (uses), weight 6
+- `core::app::find::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::find::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::find::fn → core::editor::Msg` (uses), weight 6
+- `core::app::find::fn → core::find::msg::Msg` (uses), weight 6
+- `core::app::find::fn → core::find::msg::Out` (uses), weight 6
+- `core::app::find::fn → core::hold::Msg` (uses), weight 6
+- `core::app::find::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::fit::fn → core::editor::geometry::Geometry` (uses), weight 6
+- `core::app::fit::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::fit::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::fit::fn → core::editor::Msg` (uses), weight 6
+- `core::app::fit::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::fit::chat::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::chat::fn → core::transcript::laid::follow::fn` (uses), weight 6
+- `core::app::fit::chat::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::geometry::Geometry` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::geometry::Body` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::geometry::Change` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::Msg` (uses), weight 6
+- `core::app::fit::place::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::place::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::float::fn → core::editor::Msg` (uses), weight 6
+- `core::app::forks::io::Then → core::side_chats::names::fn` (uses), weight 6
+- `core::app::forks::io::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::forks::io::fn → core::side_chats::fn` (uses), weight 6
+- `core::app::forks::io::fn → core::side_chats::Msg` (uses), weight 6
+- `core::app::forks::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::forks::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::forks::fn → core::side_chats::fn` (uses), weight 6
+- `core::app::forks::fn → core::side_chats::Msg` (uses), weight 6
+- `core::app::forks::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::forks::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::fresh::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::fresh::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Msg` (uses), weight 6
+- `core::app::chat_view::frozen::Kept → core::transcript::thread::Thread` (uses), weight 6
+- `core::app::hold::fn → core::hold::Msg` (uses), weight 6
+- `core::app::info::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::info::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::info::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::info::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::input::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::input::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::input::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::input::fn → core::recaps::Msg` (uses), weight 6
+- `core::app::input::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::jobs::RecapJob → core::meta::Meta` (has), weight 6
+- `core::app::jobs::RecapJob → core::titles::TitleJob` (has), weight 6
+- `core::app::jumps::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::jumps::fn → core::tabs::SessionMsg` (uses), weight 6
+- `core::app::jumps::fn → core::tabs::Out` (uses), weight 6
+- `core::app::library::fn → core::library::msg::Msg` (uses), weight 6
+- `core::app::library::fn → core::library::out::Out` (uses), weight 6
+- `core::app::library_said::fn → core::library::out::Out` (uses), weight 6
+- `core::app::link_open::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::link_open::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::mouse::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::mouse::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::mouse::fn → core::editor::Msg` (uses), weight 6
+- `core::app::mouse::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::mouse::fn → core::recaps::Msg` (uses), weight 6
+- `core::app::mouse::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::mouse::buttons::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::mouse::clicks::fn → core::chat_input::composer::chip_view::chip_rows::ChipMove` (uses), weight 6
+- `core::app::mouse::clicks::fn → core::chat_input::window::Msg` (uses), weight 6
+- `core::app::new::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::new::fn → core::recaps::Msg` (uses), weight 6
+- `core::app::new::loaded::fn → core::chat_input::pane::Msg` (uses), weight 6
+- `core::app::new::loaded::fn → core::logs::Msg` (uses), weight 6
+- `core::app::note_tabs::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::fn → core::tabs::Msg` (uses), weight 6
+- `core::app::note_tabs::fn → core::tabs::SessionMsg` (uses), weight 6
+- `core::app::note_tabs::fn → core::tabs::Out` (uses), weight 6
+- `core::app::questions::fn → core::transcript::thread::Thread` (uses), weight 6
+- `core::app::questions::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::questions::fn → core::transcript::ask::Choice` (uses), weight 6
+- `core::app::read::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::read::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::read::fn → core::editor::Msg` (uses), weight 6
+- `core::app::read::fn → core::editor::Out` (uses), weight 6
+- `core::app::read::large::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::read::large::fn → core::large::registry::Msg` (uses), weight 6
+- `core::app::say::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::say::fn → core::editor::kinds::Say` (uses), weight 6
+- `core::app::say::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::say::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::say::fn → core::editor::Msg` (uses), weight 6
+- `core::app::selection::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::selection::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::selection::fn → core::editor::read::Msg` (uses), weight 6
+- `core::app::selection::copy::fn → core::editor::Msg` (uses), weight 6
+- `core::app::selection::copy::fn → core::editor::Out` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::laid::RowPlace` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::laid::Laid` (has, uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::fn` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::ItemInks` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::after::fn` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::steps::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::side_chat::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::side_chats::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::side_chats::Msg` (uses), weight 6
+- `core::app::side_chat::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::side_chat::keys::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::side_chat::keys::fn → core::side_chats::Msg` (uses), weight 6
+- `core::app::side_info::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::side_info::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::spec::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::spec::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::spec::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::spec::fn → core::titles::Msg` (uses), weight 6
+- `core::app::spec::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::step::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::steps::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::steps::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::sub::Sub → core::board_link::BoardWatch` (has), weight 6
+- `core::app::syntax_question::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::tabs::SessionMsg` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::tabs::whose::Whose` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::tabs::whose::Files` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::tabs::whose::Msg` (uses), weight 6
+- `core::app::tasks::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::tasks::fn → core::editor::Msg` (uses), weight 6
+- `core::app::terminal::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::terminal::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::terminal::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::terminal::fn → core::editor::Msg` (uses), weight 6
+- `core::app::terminal::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::terminal_mouse::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::chip_keys::tools::fn → core::chat_input::tools::Msg` (uses), weight 6
+- `core::app::chip_keys::tools::fn → core::chat_input::window::Msg` (uses), weight 6
+- `core::app::chip_keys::tools::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chip_keys::tools::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::transcript_keys::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::chat_view::transcript::places::Places → core::transcript::laid::RowPlace` (has), weight 6
+- `core::app::tree::fn → core::tree::msg::Msg` (uses), weight 6
+- `core::app::tree::fn → core::tree::msg::Out` (uses), weight 6
+- `core::app::undo::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::undo::fn → core::editor::Msg` (uses), weight 6
+- `core::app::undo::fn → core::editor::Out` (uses), weight 6
+- `core::app::undo::fn → core::writes::msg::Msg` (uses), weight 6
+- `core::app::undo::fn → core::writes::msg::Out` (uses), weight 6
+- `core::app::wake::fn → core::chat_input::pane::Msg` (uses), weight 6
+- `core::app::wake::fn → core::hold::fn` (uses), weight 6
+- `core::app::wake::fn → core::transcript::lay::after::fn` (uses), weight 6
+- `core::app::watch_limit::fn → core::terms_io::Msg` (uses), weight 6
+- `core::app::work::fn → core::chat_input::composer_msg::Msg` (uses), weight 6
+- `core::app::work::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::app::work::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::work::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::work::fn → core::recaps::Msg` (uses), weight 6
+- `core::app::work::fn → core::work::msg::Msg` (uses), weight 6
+- `core::app::work::fn → core::work::msg::Out` (uses), weight 6
+- `core::app::work::meta::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::work::meta::fn → core::meta::fn` (uses), weight 6
+- `core::app::work::meta::fn → core::meta::Msg` (uses), weight 6
+- `core::app::work::meta::fn → core::meta::Meta` (uses), weight 6
+- `core::app::work::names::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::work::names::fn → core::names::fn` (uses), weight 6
+- `core::app::work::names::fn → core::names::Msg` (uses), weight 6
+- `core::app::work::names::fn → core::names::Out` (uses), weight 6
+- `core::app::work::names::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::work::names::fn → core::transcript::Msg` (uses), weight 6
+- `core::app::work::recap::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::work::recap::fn → core::meta::Msg` (uses), weight 6
+- `core::app::work::recap::fn → core::recaps::Msg` (uses), weight 6
+- `core::app::work::recap::fn → core::reviews::Msg` (uses), weight 6
+- `core::app::work::review::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::work::review::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::work::review::fn → core::reviews::Review` (uses), weight 6
+- `core::app::work::review::fn → core::reviews::fn` (uses), weight 6
+- `core::app::work::review::fn → core::reviews::Msg` (uses), weight 6
+- `core::app::work::title::fn → core::editor::Msg` (uses), weight 6
+- `core::app::work::title::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::work::title::fn → core::meta::fn` (uses), weight 6
+- `core::app::work::title::fn → core::titles::fn` (uses), weight 6
+- `core::app::work::title::fn → core::titles::Msg` (uses), weight 6
+- `core::app::work::title::fn → core::titles::Out` (uses), weight 6
+- `core::app::worktree::fn → core::jobs::Msg` (uses), weight 6
+- `core::app::worktree::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::write::fn → core::editor::Msg` (uses), weight 6
+- `core::app::write::fn → core::editor::Out` (uses), weight 6
+- `core::app::write_large::fn → core::large::registry::Msg` (uses), weight 6
+- `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::write_rows::fn → core::editor::Msg` (uses), weight 6
+- `core::editor::geometry::fn → core::ui::memo::fn` (uses), weight 6
+- `core::editor::writer::Writer → core::ui::memo::fn` (uses), weight 6
+- `core::jobs::Msg → core::app::jobs::RecapJob` (has), weight 6
+- `core::jobs::Out → core::app::jobs::RecapJob` (has), weight 6
+- `core::transcript::lay::fn → core::ui::memo::fn` (uses), weight 6
+- `core::ui::back_button::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::ui::caret::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::chat::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::chip_view::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::cli::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::ui::conflict::fn → core::conflicts::text::Row` (uses), weight 6
+- `core::ui::conflict::fn → core::conflicts::view::fn` (uses), weight 6
+- `core::ui::find::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::float::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::frame::Frame → core::editor::writer::pass::Pass` (has), weight 6
+- `core::ui::layers::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::layout::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::ui::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::overlays::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::read::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::read_large::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::ui::read_plan::fn → core::editor::geometry::Geometry` (uses), weight 6
+- `core::ui::read_plan::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::screen::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::status::fn → core::editor::kinds::Mode` (uses), weight 6
+- `core::ui::status::fn → core::library::prompt::FilePrompt` (uses), weight 6
+- `core::ui::tab_row::fn → core::tabs::whose::Whose` (uses), weight 6
+- `core::ui::tab_row::fn → core::transcript::lay::after::fn` (uses), weight 6
+- `core::ui::thread_chips::themed::fn → core::transcript::lay::chips::fn` (uses), weight 6
+- `core::ui::write::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::write::write_shown::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::after::fn → core::agent::Agent` (reads), weight 3
+- `core::app::after::fn → core::docs::Docs` (reads), weight 3
+- `core::app::attention::fn → core::agent::Agent` (reads), weight 3
+- `core::app::background::fn → core::agent::Agent` (reads), weight 3
+- `core::app::board::fn → core::agent::Agent` (reads), weight 3
+- `core::app::board_deliver::fn → core::agent::Agent` (reads), weight 3
+- `core::app::board_deliver::fn → core::docs::Docs` (reads), weight 3
+- `core::app::branch::fn → core::docs::Docs` (reads), weight 3
+- `core::app::chat::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chat::fn → core::docs::Docs` (reads), weight 3
+- `core::app::chat_keys::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chat::prompt::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chat::prompt::fn → core::docs::Docs` (reads), weight 3
+- `core::app::cli::fn → core::agent::Agent` (reads), weight 3
+- `core::app::cli::fn → core::docs::Docs` (reads), weight 3
+- `core::app::cli::forks::fn → core::agent::Agent` (reads), weight 3
+- `core::app::cmd::Cmd → core::docs::cmd::Cmd` (reads), weight 3
+- `core::app::code_nav::comments::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::hover::fn → core::codenav::View` (reads), weight 3
+- `core::app::code_nav::hover::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::occurrences::fn → core::codenav::View` (reads), weight 3
+- `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::search::fn → core::docs::Docs` (reads), weight 3
+- `core::app::conflict::fn → core::docs::Docs` (reads), weight 3
+- `core::app::count::fn → core::agent::Agent` (reads), weight 3
+- `core::app::count::fn → core::docs::Docs` (reads), weight 3
+- `core::app::decor_ask::fn → core::agent::Agent` (reads), weight 3
+- `core::app::decor_ask::fn → core::docs::Docs` (reads), weight 3
+- `core::app::delta::fn → core::docs::Docs` (reads), weight 3
+- `core::app::events::fn → core::agent::Agent` (reads), weight 3
+- `core::app::field_keys::fn → core::docs::Docs` (reads), weight 3
+- `core::app::files::fn → core::docs::Docs` (reads), weight 3
+- `core::app::files_apply::fn → core::docs::cmd::Cmd` (reads), weight 3
+- `core::app::files_open::fn → core::docs::cmd::Cmd` (reads), weight 3
+- `core::app::files_open::fn → core::docs::Docs` (reads), weight 3
+- `core::app::find::fn → core::docs::Docs` (reads), weight 3
+- `core::app::fit::fn → core::docs::Docs` (reads), weight 3
+- `core::app::fit::chat::fn → core::agent::Agent` (reads), weight 3
+- `core::app::fit::model::fn → core::docs::Docs` (reads), weight 3
+- `core::app::fit::place::fn → core::docs::Docs` (reads), weight 3
+- `core::app::forks::io::fn → core::agent::Agent` (reads), weight 3
+- `core::app::forks::fn → core::agent::Agent` (reads), weight 3
+- `core::app::hold::fn → core::agent::Agent` (reads), weight 3
+- `core::app::info::fn → core::agent::Agent` (reads), weight 3
+- `core::app::info::fn → core::base_pick::BasePick` (reads), weight 3
+- `core::app::info::fn → core::docs::Docs` (reads), weight 3
+- `core::app::input::fn → core::agent::Agent` (reads), weight 3
+- `core::app::input::fn → core::docs::Docs` (reads), weight 3
+- `core::app::input::fn → core::key_seq::KeySeq` (reads), weight 3
+- `core::app::jumps::fn → core::docs::Docs` (reads), weight 3
+- `core::app::link_open::fn → core::agent::Agent` (reads), weight 3
+- `core::app::link_open::fn → core::docs::Docs` (reads), weight 3
+- `core::app::lsp::fn → core::codenav::CodeNav` (reads), weight 3
+- `core::app::lsp::fn → core::docs::Docs` (reads), weight 3
+- `core::app::mouse::fn → core::agent::Agent` (reads), weight 3
+- `core::app::new::loaded::fn → core::docs::Docs` (reads), weight 3
+- `core::app::note_tabs::fn → core::docs::Docs` (reads), weight 3
+- `core::app::overlays::fn → core::agent::Agent` (reads), weight 3
+- `core::app::overlays::fn → core::base_pick::BasePick` (reads), weight 3
+- `core::app::overlays::fn → core::docs::Docs` (reads), weight 3
+- `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads), weight 3
+- `core::app::questions::fn → core::agent::Agent` (reads), weight 3
+- `core::app::read::fn → core::agent::Agent` (reads), weight 3
+- `core::app::read::large::fn → core::docs::Docs` (reads), weight 3
+- `core::app::selection::fn → core::agent::Agent` (reads), weight 3
+- `core::app::selection::fn → core::docs::Docs` (reads), weight 3
+- `core::app::side_chat::fn → core::agent::Agent` (reads), weight 3
+- `core::app::side_chat::keys::fn → core::agent::Agent` (reads), weight 3
+- `core::app::side_info::fn → core::agent::Agent` (reads), weight 3
+- `core::app::spec::fn → core::agent::Agent` (reads), weight 3
+- `core::app::spec::fn → core::docs::Docs` (reads), weight 3
+- `core::app::steps::fn → core::agent::Agent` (reads), weight 3
+- `core::app::steps::fn → core::docs::Docs` (reads), weight 3
+- `core::app::syntax_question::fn → core::agent::Agent` (reads), weight 3
+- `core::app::note_tabs::colors::fn → core::docs::Docs` (reads), weight 3
+- `core::app::terminal::fn → core::agent::Agent` (reads), weight 3
+- `core::app::terminal::fn → core::docs::Docs` (reads), weight 3
+- `core::app::chip_keys::tools::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chip_keys::tools::fn → core::docs::Docs` (reads), weight 3
+- `core::app::transcript_mouse::fn → core::agent::Agent` (reads), weight 3
+- `core::app::tree::fn → core::docs::Docs` (reads), weight 3
+- `core::app::version::fn → core::docs::Docs` (reads), weight 3
+- `core::app::wake::fn → core::agent::Agent` (reads), weight 3
+- `core::app::wake::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::meta::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::names::fn → core::agent::Agent` (reads), weight 3
+- `core::app::work::recap::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::review::fn → core::agent::Agent` (reads), weight 3
+- `core::app::work::review::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::title::fn → core::agent::Agent` (reads), weight 3
+- `core::app::work::title::fn → core::docs::Docs` (reads), weight 3
+- `core::app::worktree::fn → core::agent::Agent` (reads), weight 3
+- `core::app::worktree::fn → core::docs::Docs` (reads), weight 3
+- `core::app::write_large::fn → core::docs::Docs` (reads), weight 3
+- `core::codenav::CodeNav → core::lsp::Lsp` (reads), weight 3
+- `core::codenav::CodeNav → core::nav::View` (reads), weight 3
+- `core::docs::cmd::Cmd → core::conflicts::Cmd` (reads), weight 3
+- `core::docs::cmd::Cmd → core::library::msg::Cmd` (reads), weight 3
+- `core::docs::loads::fn → core::library::Library` (reads), weight 3
+- `core::docs::loads::fn → core::writes::Writes` (reads), weight 3
+- `core::docs::Docs → core::library::Library` (reads), weight 3
+- `core::docs::Docs → core::logs::Kept` (reads), weight 3
+- `core::docs::Docs → core::tabs::sessions::Sessions` (reads), weight 3
+- `core::docs::Docs → core::work::Work` (reads), weight 3
+- `core::docs::Docs → core::writes::Writes` (reads), weight 3
+- `core::sound::Sound → core::attention::Attention` (reads), weight 3
+- `core::ui::back_button::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::base_pick::fn → core::base_pick::BasePick` (reads), weight 3
+- `core::ui::caret::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::chat::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::chat_input::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::chat_plan::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::code_hover::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::conflict::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::delta_pane::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::find::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::find_query::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::find_symbols::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::float::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::layers::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::layout::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::layout::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::fn → core::pointer::Shown` (reads), weight 3
+- `core::ui::overlays::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::read::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::read_large::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::read_plan::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::rekey::fn → core::rekey::view::Shown` (reads), weight 3
+- `core::ui::review::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::screen::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::screen::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::side_tabs::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::status::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::status::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::status::fn → core::pointer::Shown` (reads), weight 3
+- `core::ui::status::fn → core::rekey::view::Shown` (reads), weight 3
+- `core::ui::thread::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::tree::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::tree_strip::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::write::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::write::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::write::write_shown::fn → core::docs::Docs` (reads), weight 3
+- `core::agent::out::Out → core::app::chat_view::msg::Out` (has), weight 2
+- `core::agent::view::fn → core::app::chat_view::ChatView` (uses), weight 2
+- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses), weight 2
+- `core::agent::view::fn → core::app::chat_view::msg::Out` (uses), weight 2
+- `core::agent::view::fn → core::transcript::fn` (uses), weight 2
+- `core::agent::Agent → core::app::chat_view::ChatView` (has, uses), weight 2
+- `core::agent::Agent → core::board_link::fn` (uses), weight 2
+- `core::agent::Agent → core::board_link::BoardWatch` (uses), weight 2
+- `core::agent::Agent → core::hold::fn` (uses), weight 2
+- `core::agent::Agent → core::images::fn` (uses), weight 2
+- `core::agent::Agent → core::side_chats::names::fn` (uses), weight 2
+- `core::agent::Agent → core::side_chats::fn` (uses), weight 2
+- `core::agent::Agent → core::terms_io::fn` (uses), weight 2
+- `core::agent::Agent → core::transcript::thread::fn` (uses), weight 2
+- `core::agent::Agent → core::transcript::fn` (uses), weight 2
+- `core::agent::Msg → core::app::chat_view::msg::Msg` (has), weight 2
+- `core::agent::fn → core::transcript::thread::fn` (uses), weight 2
+- `core::app::events::fn → core::agent::fn` (uses), weight 2
+- `core::app::input::fn → core::key_seq::Seq` (uses), weight 2
+- `core::app::new::fn → core::agent::start::Start` (uses), weight 2
+- `core::app::sub::Sub → core::codenav::outs::Sub` (has), weight 2
+- `core::codenav::outs::Sub → core::lsp::Wanted` (has), weight 2
+- `core::codenav::CodeNav → core::lsp::State` (uses), weight 2
+- `core::docs::cmd::Cmd → core::app::task::Task` (uses), weight 2
+- `core::docs::library_feed::fn → core::library::msg::News` (uses), weight 2
+- `core::docs::loads::fn → core::app::task::Task` (uses), weight 2
+- `core::docs::loads::fn → core::editor::step::fn` (uses), weight 2
+- `core::docs::msg::Msg → core::editor::read::Msg` (has), weight 2
+- `core::docs::msg::News → core::library::msg::News` (has, uses), weight 2
+- `core::docs::out::Out → core::app::cmd::Cmd` (has), weight 2
+- `core::docs::out::Out → core::app::task::Task` (has, uses), weight 2
+- `core::docs::Docs → core::app::cmd::Cmd` (uses), weight 2
+- `core::docs::Docs → core::conflicts::view::View` (uses), weight 2
+- `core::docs::Docs → core::editor::read::fn` (uses), weight 2
+- `core::docs::Docs → core::editor::step::fn` (uses), weight 2
+- `core::docs::Docs → core::find::view::View` (uses), weight 2
+- `core::docs::Docs → core::library::msg::News` (uses), weight 2
+- `core::docs::Docs → core::library::view::View` (uses), weight 2
+- `core::docs::Docs → core::tree::view::View` (uses), weight 2
+- `core::docs::Docs → core::work::view::View` (uses), weight 2
+- `core::ui::base_pick::fn → core::base_pick::window::Stage` (uses), weight 2
+- `core::ui::base_pick::fn → core::base_pick::window::Window` (uses), weight 2
+- `core::ui::rekey::fn → core::rekey::view::Look` (uses), weight 2
+- `core::ui::tips::fn → core::tips::fn` (uses), weight 2
 
 ### `graph_split_structs`
 
@@ -2997,591 +3033,646 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 ### `graph_foreign_reads`
 
-- `agent::api::cli::fn → core::shared::agent::api::Api` (reads)
-- `agent::api::fn → core::shared::agent::api::Api` (reads)
-- `board::tools::fn → core::shared::board::events::Msg` (reads)
-- `board::tools::fn → core::shared::board::state::State` (reads)
-- `board::tools_posts::fn → core::shared::board::events::Post` (reads)
-- `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads)
-- `board::tools_posts::fn → core::shared::board::state_posts::Lease` (reads)
-- `board::watch::Watch → core::shared::board::state::State` (reads)
-- `core::app::after::fn → core::agent::Agent` (reads)
-- `core::app::after::fn → core::docs::Docs` (reads)
-- `core::app::after::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::after::fn → core::editor::writer::Writer` (reads)
-- `core::app::after::fn → core::transcript::threads::Threads` (reads)
-- `core::app::after::fn → keys::Keymap` (reads)
-- `core::app::at_keys::fn → keys::Keymap` (reads)
-- `core::app::attention::fn → core::agent::Agent` (reads)
-- `core::app::attention::fn → core::side_chats::SideChats` (reads)
-- `core::app::background::fn → core::agent::Agent` (reads)
-- `core::app::background::fn → core::transcript::thread::Thread` (reads)
-- `core::app::background::fn → core::transcript::threads::Threads` (reads)
-- `core::app::base_pick::fn → keys::Keymap` (reads)
-- `core::app::board::fn → core::agent::Agent` (reads)
-- `core::app::board::fn → core::transcript::threads::Threads` (reads)
-- `core::app::board_deliver::fn → core::agent::Agent` (reads)
-- `core::app::board_deliver::fn → core::docs::Docs` (reads)
-- `core::app::board_deliver::fn → core::library::view::View` (reads)
-- `core::app::board_deliver::fn → core::transcript::threads::Threads` (reads)
-- `core::app::branch::fn → core::docs::Docs` (reads)
-- `core::app::branch::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::branch::fn → core::editor::writer::Writer` (reads)
-- `core::app::branch::fn → core::library::view::View` (reads)
-- `core::app::branch::fn → core::tree::view::View` (reads)
-- `core::app::chat::fn → core::agent::Agent` (reads)
-- `core::app::chat::fn → core::docs::Docs` (reads)
-- `core::app::chat::fn → core::library::view::View` (reads)
-- `core::app::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat::fn → keys::Keymap` (reads)
-- `core::app::chat_keys::fn → core::agent::Agent` (reads)
-- `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat_keys::fn → keys::Keymap` (reads)
-- `core::app::chat::prompt::fn → core::agent::Agent` (reads)
-- `core::app::chat::prompt::fn → core::docs::Docs` (reads)
-- `core::app::chat::prompt::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::chat::prompt::fn → core::editor::writer::Writer` (reads)
-- `core::app::chat::prompt::fn → core::library::view::View` (reads)
-- `core::app::chat::prompt::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat::prompt::fn → text::editor::Editor` (reads)
-- `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads)
-- `core::app::chat_view::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chip_keys::fn → keys::Keymap` (reads)
-- `core::app::cli::fn → core::agent::Agent` (reads)
-- `core::app::cli::fn → core::docs::Docs` (reads)
-- `core::app::cli::fn → core::library::view::View` (reads)
-- `core::app::cli::fn → core::transcript::threads::Threads` (reads)
-- `core::app::cli::fn → core::writes::Writes` (reads)
-- `core::app::cli::fn → keys::Keymap` (reads)
-- `core::app::cli::forks::fn → core::agent::Agent` (reads)
-- `core::app::cmd::Cmd → core::docs::cmd::Cmd` (reads)
-- `core::app::code_nav::comments::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::comments::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads)
-- `core::app::code_nav::comments::fn → core::library::view::View` (reads)
-- `core::app::code_nav::hover::fn → core::codenav::View` (reads)
-- `core::app::code_nav::hover::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::hover::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads)
-- `core::app::code_nav::hover::fn → core::library::view::View` (reads)
-- `core::app::code_nav::hover::fn → text::editor::Editor` (reads)
-- `core::app::code_nav::hover::lay::fn → text::markdown::Rendered` (reads)
-- `core::app::code_nav::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::fn → core::library::view::View` (reads)
-- `core::app::code_nav::fn → keys::Keymap` (reads)
-- `core::app::code_nav::occurrences::fn → core::codenav::View` (reads)
-- `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::code_nav::occurrences::fn → core::library::view::View` (reads)
-- `core::app::code_nav::search::fn → core::docs::Docs` (reads)
-- `core::app::code_nav::search::fn → core::find::view::View` (reads)
-- `core::app::code_nav::search::fn → core::library::view::View` (reads)
-- `core::app::cli::codex_keys::fn → keys::Keymap` (reads)
-- `core::app::conflict::fn → core::conflicts::view::View` (reads)
-- `core::app::conflict::fn → core::docs::Docs` (reads)
-- `core::app::conflict::fn → core::writes::view::View` (reads)
-- `core::app::conflict::fn → core::writes::Writes` (reads)
-- `core::app::conflict::fn → keys::Keymap` (reads)
-- `core::app::count::fn → core::agent::Agent` (reads)
-- `core::app::count::fn → core::docs::Docs` (reads)
-- `core::app::count::fn → core::find::view::View` (reads)
-- `core::app::count::fn → core::transcript::threads::Threads` (reads)
-- `core::app::count::fn → responsiveness::Responsiveness` (reads)
-- `core::app::cursor_map::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::date_keys::fn → keys::Keymap` (reads)
-- `core::app::decor_ask::fn → core::agent::Agent` (reads)
-- `core::app::decor_ask::fn → core::docs::Docs` (reads)
-- `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::decor_ask::fn → core::editor::reader::Reader` (reads)
-- `core::app::decor_ask::fn → core::editor::writer::Writer` (reads)
-- `core::app::decor_ask::fn → core::find::view::View` (reads)
-- `core::app::delta::fn → core::docs::Docs` (reads)
-- `core::app::delta::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::delta::fn → core::editor::writer::Writer` (reads)
-- `core::app::delta::fn → core::library::view::View` (reads)
-- `core::app::delta::fn → text::editor::Editor` (reads)
-- `core::app::events::fn → core::agent::Agent` (reads)
-- `core::app::events::fn → core::transcript::threads::Threads` (reads)
-- `core::app::field_keys::fn → core::docs::Docs` (reads)
-- `core::app::field_keys::fn → core::tree::view::View` (reads)
-- `core::app::field_keys::fn → keys::Keymap` (reads)
-- `core::app::files::fn → core::docs::Docs` (reads)
-- `core::app::files::fn → core::library::view::View` (reads)
-- `core::app::files_apply::fn → core::docs::cmd::Cmd` (reads)
-- `core::app::files_apply::fn → keys::Keymap` (reads)
-- `core::app::files_open::fn → core::docs::cmd::Cmd` (reads)
-- `core::app::files_open::fn → core::docs::Docs` (reads)
-- `core::app::files_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::files_open::fn → core::library::view::View` (reads)
-- `core::app::find::fn → core::docs::Docs` (reads)
-- `core::app::find::fn → core::find::view::View` (reads)
-- `core::app::find::fn → core::library::view::View` (reads)
-- `core::app::find::fn → keys::Keymap` (reads)
-- `core::app::fit::fn → core::docs::Docs` (reads)
-- `core::app::fit::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::fn → core::editor::writer::Writer` (reads)
-- `core::app::fit::chat::fn → core::agent::Agent` (reads)
-- `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::fit::model::fn → core::docs::Docs` (reads)
-- `core::app::fit::model::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::model::fn → core::editor::reader::Reader` (reads)
-- `core::app::fit::model::fn → core::editor::writer::Writer` (reads)
-- `core::app::fit::model::fn → core::library::view::View` (reads)
-- `core::app::fit::model::fn → text::editor::Editor` (reads)
-- `core::app::fit::place::fn → core::docs::Docs` (reads)
-- `core::app::fit::place::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::fit::place::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::place::fn → core::editor::reader::Reader` (reads)
-- `core::app::fit::place::fn → core::editor::reader_place::TextPlace` (reads)
-- `core::app::fit::place::fn → core::editor::writer::Writer` (reads)
-- `core::app::float::fn → keys::Keymap` (reads)
-- `core::app::forks::io::fn → core::agent::Agent` (reads)
-- `core::app::forks::io::fn → core::side_chats::SideChats` (reads)
-- `core::app::forks::fn → core::agent::Agent` (reads)
-- `core::app::forks::fn → core::side_chats::SideChats` (reads)
-- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (reads)
-- `core::app::hold::fn → core::agent::Agent` (reads)
-- `core::app::hold::fn → keys::Keymap` (reads)
-- `core::app::info::fn → core::agent::Agent` (reads)
-- `core::app::info::fn → core::base_pick::BasePick` (reads)
-- `core::app::info::fn → core::docs::Docs` (reads)
-- `core::app::info::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::info::fn → core::editor::writer::Writer` (reads)
-- `core::app::info::fn → core::library::view::View` (reads)
-- `core::app::info::fn → core::side_chats::SideChats` (reads)
-- `core::app::input::fn → core::agent::Agent` (reads)
-- `core::app::input::fn → core::docs::Docs` (reads)
-- `core::app::input::fn → core::key_seq::KeySeq` (reads)
-- `core::app::input::fn → core::library::view::View` (reads)
-- `core::app::input::fn → core::tree::view::View` (reads)
-- `core::app::input::fn → keys::Keymap` (reads)
-- `core::app::jumps::fn → core::docs::Docs` (reads)
-- `core::app::jumps::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::jumps::fn → core::library::view::View` (reads)
-- `core::app::jumps::fn → core::tabs::history::Went` (reads)
-- `core::app::link_open::fn → core::agent::Agent` (reads)
-- `core::app::link_open::fn → core::docs::Docs` (reads)
-- `core::app::link_open::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::link_open::fn → core::editor::writer::Writer` (reads)
-- `core::app::link_open::fn → core::library::view::View` (reads)
-- `core::app::lsp::fn → core::codenav::CodeNav` (reads)
-- `core::app::lsp::fn → core::docs::Docs` (reads)
-- `core::app::lsp::fn → core::library::view::View` (reads)
-- `core::app::modes::fn → keys::Keymap` (reads)
-- `core::app::mouse::fn → core::agent::Agent` (reads)
-- `core::app::mouse::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::mouse::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::new::loaded::fn → core::docs::Docs` (reads)
-- `core::app::new::loaded::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::fn → core::docs::Docs` (reads)
-- `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::note_tabs::fn → core::editor::writer::Writer` (reads)
-- `core::app::note_tabs::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::fn → core::tabs::Tabs` (reads)
-- `core::app::note_tabs::fn → core::tabs::View` (reads)
-- `core::app::input::overlay_keys::fn → keys::Keymap` (reads)
-- `core::app::overlays::fn → core::agent::Agent` (reads)
-- `core::app::overlays::fn → core::base_pick::BasePick` (reads)
-- `core::app::overlays::fn → core::conflicts::view::View` (reads)
-- `core::app::overlays::fn → core::docs::Docs` (reads)
-- `core::app::overlays::fn → core::library::view::View` (reads)
-- `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads)
-- `core::app::questions::fn → core::agent::Agent` (reads)
-- `core::app::questions::fn → core::transcript::threads::Threads` (reads)
-- `core::app::questions::fn → keys::Keymap` (reads)
-- `core::app::read::fn → core::agent::Agent` (reads)
-- `core::app::read::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::read::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::read::large::fn → core::docs::Docs` (reads)
-- `core::app::read::large::fn → core::library::view::View` (reads)
-- `core::app::say::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::selection::fn → core::agent::Agent` (reads)
-- `core::app::selection::fn → core::docs::Docs` (reads)
-- `core::app::selection::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::selection::fn → core::editor::reader::Reader` (reads)
-- `core::app::selection::fn → core::editor::writer::Writer` (reads)
-- `core::app::selection::fn → core::library::view::View` (reads)
-- `core::app::selection::fn → text::select::Selection` (reads)
-- `core::app::selection::copy::fn → keys::Keymap` (reads)
-- `core::app::shown::Shown → text::markdown::Rendered` (reads)
-- `core::app::shown::fn → core::transcript::lay::ItemInks` (reads)
-- `core::app::side_chat::fn → core::agent::Agent` (reads)
-- `core::app::side_chat::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::side_chat::keys::fn → core::agent::Agent` (reads)
-- `core::app::side_chat::keys::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_info::fn → core::agent::Agent` (reads)
-- `core::app::side_info::fn → core::side_chats::SideChats` (reads)
-- `core::app::sound::fn → keys::Keymap` (reads)
-- `core::app::spec::fn → core::agent::Agent` (reads)
-- `core::app::spec::fn → core::docs::Docs` (reads)
-- `core::app::spec::fn → core::library::view::View` (reads)
-- `core::app::spec::fn → core::transcript::threads::Threads` (reads)
-- `core::app::spec::fn → keys::Keymap` (reads)
-- `core::app::step::fn → keys::Keymap` (reads)
-- `core::app::steps::fn → core::agent::Agent` (reads)
-- `core::app::steps::fn → core::docs::Docs` (reads)
-- `core::app::steps::fn → core::library::view::View` (reads)
-- `core::app::steps::fn → core::transcript::threads::Threads` (reads)
-- `core::app::syntax_question::fn → core::agent::Agent` (reads)
-- `core::app::syntax_question::fn → keys::Keymap` (reads)
-- `core::app::note_tabs::colors::fn → core::docs::Docs` (reads)
-- `core::app::note_tabs::colors::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::colors::fn → core::tree::view::View` (reads)
-- `core::app::tasks::fn → core::editor::geometry::Geometry` (reads)
-- `core::app::tasks::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::terminal::fn → core::agent::Agent` (reads)
-- `core::app::terminal::fn → core::docs::Docs` (reads)
-- `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::terminal::fn → core::editor::writer::Writer` (reads)
-- `core::app::terminal::fn → keys::Keymap` (reads)
-- `core::app::tips::fn → keys::Keymap` (reads)
-- `core::app::chip_keys::tools::fn → core::agent::Agent` (reads)
-- `core::app::chip_keys::tools::fn → core::docs::Docs` (reads)
-- `core::app::chip_keys::tools::fn → core::library::view::View` (reads)
-- `core::app::chip_keys::tools::fn → core::side_chats::SideChats` (reads)
-- `core::app::chat_view::transcript::Transcript → text::softstop::SoftStop` (reads)
-- `core::app::transcript_mouse::fn → core::agent::Agent` (reads)
-- `core::app::tree::fn → core::docs::Docs` (reads)
-- `core::app::tree::fn → core::tree::view::View` (reads)
-- `core::app::tree::fn → keys::Keymap` (reads)
-- `core::app::undo::fn → keys::Keymap` (reads)
-- `core::app::version::fn → core::docs::Docs` (reads)
-- `core::app::version::fn → core::library::view::View` (reads)
-- `core::app::version::fn → keys::Keymap` (reads)
-- `core::app::wake::fn → core::agent::Agent` (reads)
-- `core::app::wake::fn → core::docs::Docs` (reads)
-- `core::app::wake::fn → core::library::view::View` (reads)
-- `core::app::wake::fn → core::transcript::threads::Threads` (reads)
-- `core::app::wake::fn → core::tree::view::View` (reads)
-- `core::app::watch_limit::fn → keys::Keymap` (reads)
-- `core::app::work::fn → core::docs::Docs` (reads)
-- `core::app::work::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::work::fn → core::editor::writer::Writer` (reads)
-- `core::app::work::fn → core::find::view::View` (reads)
-- `core::app::work::fn → core::library::view::View` (reads)
-- `core::app::work::fn → text::editor::Editor` (reads)
-- `core::app::work::meta::fn → core::docs::Docs` (reads)
-- `core::app::work::meta::fn → core::library::view::View` (reads)
-- `core::app::work::names::fn → core::agent::Agent` (reads)
-- `core::app::work::names::fn → core::names::Names` (reads)
-- `core::app::work::names::fn → core::transcript::threads::Threads` (reads)
-- `core::app::work::recap::fn → core::docs::Docs` (reads)
-- `core::app::work::recap::fn → core::library::view::View` (reads)
-- `core::app::work::review::fn → core::agent::Agent` (reads)
-- `core::app::work::review::fn → core::docs::Docs` (reads)
-- `core::app::work::review::fn → core::jobs::Jobs` (reads)
-- `core::app::work::review::fn → core::library::view::View` (reads)
-- `core::app::work::review::fn → core::reviews::Reviews` (reads)
-- `core::app::work::review::fn → keys::Keymap` (reads)
-- `core::app::work::title::fn → core::agent::Agent` (reads)
-- `core::app::work::title::fn → core::docs::Docs` (reads)
-- `core::app::work::title::fn → core::jobs::Jobs` (reads)
-- `core::app::work::title::fn → core::titles::TitleJob` (reads)
-- `core::app::work::title::fn → core::titles::Titles` (reads)
-- `core::app::worktree::fn → core::agent::Agent` (reads)
-- `core::app::worktree::fn → core::docs::Docs` (reads)
-- `core::app::worktree::fn → core::transcript::threads::Threads` (reads)
-- `core::app::worktree::fn → core::tree::view::View` (reads)
-- `core::app::worktree::fn → keys::Keymap` (reads)
-- `core::app::write::fn → keys::Keymap` (reads)
-- `core::app::write_large::fn → core::docs::Docs` (reads)
-- `core::app::write_large::fn → core::library::view::View` (reads)
-- `core::base_pick::fn → text::field::Field` (reads)
-- `core::base_pick::window::Window → text::field::Field` (reads)
-- `core::chat_input::composer::Composer → text::editor::Editor` (reads)
-- `core::codenav::CodeNav → core::lsp::Lsp` (reads)
-- `core::codenav::CodeNav → core::nav::View` (reads)
-- `core::docs::cmd::Cmd → core::conflicts::Cmd` (reads)
-- `core::docs::cmd::Cmd → core::library::msg::Cmd` (reads)
-- `core::docs::loads::fn → core::library::Library` (reads)
-- `core::docs::loads::fn → core::writes::Writes` (reads)
-- `core::docs::Docs → core::library::Library` (reads)
-- `core::docs::Docs → core::logs::Kept` (reads)
-- `core::docs::Docs → core::tabs::sessions::Sessions` (reads)
-- `core::docs::Docs → core::work::Work` (reads)
-- `core::docs::Docs → core::writes::Writes` (reads)
-- `core::editor::edits::fn → text::editor::Editor` (reads)
-- `core::editor::geometry::Document → text::editor::Editor` (reads)
-- `core::editor::geometry::Document → text::markdown::kept::Kept` (reads)
-- `core::editor::geometry::Document → text::markdown::kept::sums::Remade` (reads)
-- `core::editor::geometry::make::fn → text::markdown::kept::sums::Remade` (reads)
-- `core::editor::reader::Reader → text::softstop::SoftStop` (reads)
-- `core::editor::step::fn → text::editor::Editor` (reads)
-- `core::editor::writer::Writer → text::editor::Editor` (reads)
-- `core::find::Find → text::code_kinds::CodeKinds` (reads)
-- `core::find::Find → text::field::Field` (reads)
-- `core::jobs::Jobs → core::app::jobs::RecapJob` (reads)
-- `core::large::answer::fn → text::windows::Read` (reads)
-- `core::large::draft::Written → text::windows::index::LineIndex` (reads)
-- `core::large::draft::Draft → text::windows::edits::Edits` (reads)
-- `core::large::draft::Draft → text::windows::index::LineIndex` (reads)
-- `core::large::owner::Large → text::windows::Shape` (reads)
-- `core::large::owner::Large → text::windows::Read` (reads)
-- `core::large::owner::Large → text::windows::Windows` (reads)
-- `core::large::write::Writing → text::windows::edits::Edits` (reads)
-- `core::library::prompt::FilePrompt → text::field::Field` (reads)
-- `core::library::Library → text::field::Field` (reads)
-- `core::link_open::LinkAsk → text::link_ref::Found` (reads)
-- `core::pointer::Gesture → text::select::Selection` (reads)
-- `core::rekey::hints::fn → keys::pane::Pane` (reads)
-- `core::rekey::hints::fn → keys::seq::KeySeq` (reads)
-- `core::rekey::view::fn → keys::pane::Pane` (reads)
-- `core::rekey::view::fn → keys::seq::KeySeq` (reads)
-- `core::rekey::Rekey → keys::Keymap` (reads)
-- `core::shared::base_hash::BaseHash → text::shared::Shared` (reads)
-- `core::shared::note::Note → text::shared::Shared` (reads)
-- `core::shared::own_text::OwnText → text::loglets::Loglets` (reads)
-- `core::sound::Sound → core::attention::Attention` (reads)
-- `core::transcript::lay::fn → text::ink::Row` (reads)
-- `core::transcript::lay::fn → text::markdown::Rendered` (reads)
-- `core::transcript::lay::ItemInks → text::decor::chat::Code` (reads)
-- `core::transcript::lay::after::fn → text::ink::Row` (reads)
-- `core::ui::back_button::fn → core::docs::Docs` (reads)
-- `core::ui::back_button::fn → core::editor::screen::Screen` (reads)
-- `core::ui::back_button::fn → core::editor::writer::Writer` (reads)
-- `core::ui::base_pick::fn → core::base_pick::BasePick` (reads)
-- `core::ui::base_pick::fn → text::field::Field` (reads)
-- `core::ui::caret::fn → core::docs::Docs` (reads)
-- `core::ui::caret::fn → core::editor::writer::Writer` (reads)
-- `core::ui::chat::fn → core::agent::Agent` (reads)
-- `core::ui::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::ui::chat::fn → keys::Keymap` (reads)
-- `core::ui::chat_input::fn → core::docs::Docs` (reads)
-- `core::ui::chat_input::fn → core::library::view::View` (reads)
-- `core::ui::chat_plan::fn → core::agent::Agent` (reads)
-- `core::ui::cli::fn → keys::Keymap` (reads)
-- `core::ui::code_hover::fn → core::docs::Docs` (reads)
-- `core::ui::code_hover::fn → core::editor::reader::Reader` (reads)
-- `core::ui::code_hover::fn → core::editor::writer::Writer` (reads)
-- `core::ui::codex_trust::fn → keys::Keymap` (reads)
-- `core::ui::conflict::fn → core::conflicts::view::View` (reads)
-- `core::ui::conflict::fn → core::conflicts::view::Window` (reads)
-- `core::ui::conflict::fn → core::docs::Docs` (reads)
-- `core::ui::delta_pane::fn → core::docs::Docs` (reads)
-- `core::ui::delta_pane::fn → core::library::view::View` (reads)
-- `core::ui::delta_pane::fn → core::work::base::Base` (reads)
-- `core::ui::delta_pane::fn → core::work::view::View` (reads)
-- `core::ui::delta_pane::fn → keys::Keymap` (reads)
-- `core::ui::delta_pane::fn → text::decor::Decor` (reads)
-- `core::ui::find::fn → core::docs::Docs` (reads)
-- `core::ui::find::fn → core::find::view::View` (reads)
-- `core::ui::find::fn → core::find::view::Row` (reads)
-- `core::ui::find::fn → keys::Keymap` (reads)
-- `core::ui::find::fn → text::field::Field` (reads)
-- `core::ui::find_query::fn → core::docs::Docs` (reads)
-- `core::ui::find_query::fn → core::find::view::View` (reads)
-- `core::ui::find_query::fn → keys::Keymap` (reads)
-- `core::ui::find_query::fn → text::field::Field` (reads)
-- `core::ui::find_symbols::fn → core::docs::Docs` (reads)
-- `core::ui::find_symbols::fn → core::find::view::View` (reads)
-- `core::ui::find_symbols::fn → text::field::Field` (reads)
-- `core::ui::float::fn → core::docs::Docs` (reads)
-- `core::ui::float::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::float::fn → core::editor::writer::Writer` (reads)
-- `core::ui::float::fn → keys::Keymap` (reads)
-- `core::ui::layers::fn → core::docs::Docs` (reads)
-- `core::ui::layers::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::layers::fn → core::editor::writer::Writer` (reads)
-- `core::ui::layout::fn → core::agent::Agent` (reads)
-- `core::ui::layout::fn → core::docs::Docs` (reads)
-- `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::layout::fn → core::editor::writer::Writer` (reads)
-- `core::ui::layout::fn → core::library::view::View` (reads)
-- `core::ui::layout::fn → core::work::view::View` (reads)
-- `core::ui::layout::fn → text::editor::Editor` (reads)
-- `core::ui::fn → core::docs::Docs` (reads)
-- `core::ui::fn → core::editor::writer::Writer` (reads)
-- `core::ui::fn → core::pointer::Shown` (reads)
-- `core::ui::overlay_keys::fn → keys::Keymap` (reads)
-- `core::ui::overlays::fn → core::docs::Docs` (reads)
-- `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::overlays::fn → core::editor::writer::Writer` (reads)
-- `core::ui::paint::fn → keys::Keymap` (reads)
-- `core::ui::read::fn → core::docs::Docs` (reads)
-- `core::ui::read::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::read::fn → core::editor::screen::Screen` (reads)
-- `core::ui::read::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read::fn → core::library::view::View` (reads)
-- `core::ui::read_hints::fn → keys::Keymap` (reads)
-- `core::ui::read_large::fn → core::docs::Docs` (reads)
-- `core::ui::read_large::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read_marks::fn → core::editor::screen::Screen` (reads)
-- `core::ui::read_plan::fn → core::docs::Docs` (reads)
-- `core::ui::read_plan::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::read_plan::fn → core::editor::screen::Screen` (reads)
-- `core::ui::read_plan::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read_plan::fn → core::library::view::View` (reads)
-- `core::ui::read_window::fn → text::decor::Decor` (reads)
-- `core::ui::read_window::fn → text::markdown::kept::Kept` (reads)
-- `core::ui::read_window::fn → text::markdown::kept::view::BlockView` (reads)
-- `core::ui::rekey::fn → core::rekey::view::Shown` (reads)
-- `core::ui::rekey::fn → keys::Keymap` (reads)
-- `core::ui::review::fn → core::agent::Agent` (reads)
-- `core::ui::review::fn → core::jobs::Jobs` (reads)
-- `core::ui::review::fn → core::reviews::Reviews` (reads)
-- `core::ui::screen::fn → core::agent::Agent` (reads)
-- `core::ui::screen::fn → core::docs::Docs` (reads)
-- `core::ui::screen::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::screen::fn → core::editor::writer::Writer` (reads)
-- `core::ui::side_tabs::fn → core::agent::Agent` (reads)
-- `core::ui::side_tabs::fn → core::side_chats::SideChats` (reads)
-- `core::ui::side_tabs::fn → core::transcript::threads::Threads` (reads)
-- `core::ui::status::fn → core::agent::Agent` (reads)
-- `core::ui::status::fn → core::docs::Docs` (reads)
-- `core::ui::status::fn → core::editor::screen::Screen` (reads)
-- `core::ui::status::fn → core::editor::writer::Writer` (reads)
-- `core::ui::status::fn → core::find::view::View` (reads)
-- `core::ui::status::fn → core::library::view::View` (reads)
-- `core::ui::status::fn → core::pointer::Shown` (reads)
-- `core::ui::status::fn → core::rekey::view::Shown` (reads)
-- `core::ui::status::fn → core::work::view::View` (reads)
-- `core::ui::status_keys::fn → keys::Keymap` (reads)
-- `core::ui::thread::fn → core::agent::Agent` (reads)
-- `core::ui::tree::fn → core::docs::Docs` (reads)
-- `core::ui::tree::fn → core::library::view::View` (reads)
-- `core::ui::tree::fn → core::tree::view::View` (reads)
-- `core::ui::tree::fn → keys::Keymap` (reads)
-- `core::ui::tree_strip::fn → core::docs::Docs` (reads)
-- `core::ui::tree_strip::fn → core::tree::view::View` (reads)
-- `core::ui::watch_limit::fn → keys::Keymap` (reads)
-- `core::ui::write::fn → core::agent::Agent` (reads)
-- `core::ui::write::fn → core::docs::Docs` (reads)
-- `core::ui::write::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::write::fn → core::editor::screen::Screen` (reads)
-- `core::ui::write::fn → core::editor::writer::Writer` (reads)
-- `core::ui::write::fn → text::editor::Editor` (reads)
-- `core::ui::write::write_shown::fn → core::docs::Docs` (reads)
-- `core::ui::write::write_shown::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::write::write_shown::fn → core::editor::screen::Screen` (reads)
-- `core::ui::write::write_shown::fn → core::editor::writer::Writer` (reads)
-- `core::ui::write::write_shown::fn → text::editor::Editor` (reads)
-- `core::ui::write::write_window::fn → text::decor::Decor` (reads)
-- `core::ui::write::write_window::fn → text::ink::Row` (reads)
-- `core::ui::write::write_window::fn → text::markdown::kept::Kept` (reads)
-- `core::ui::write::write_window::fn → text::markdown::kept::live::Live` (reads)
-- `core::ui::write::write_window::fn → text::markdown::kept::view::BlockView` (reads)
-- `core::ui::write::write_window::fn → text::markdown::Rendered` (reads)
-- `core::ui::write::write_window::Part → text::markdown::kept::live::Live` (reads)
-- `core::ui::write::write_window::Part → text::markdown::kept::view::BlockView` (reads)
-- `core::work::Work → text::decor::delta::DiffAsk` (reads)
-- `core::work::Work → text::markdown::Rendered` (reads)
-- `docs::structure::check::fn → core::shared::structure::Structure` (reads)
-- `docs::tree::fn → core::shared::tree::scan::Scan` (reads)
-- `lsp::detect::fn → core::shared::lsp::entry::Language` (reads)
-- `lsp::session::fn → core::shared::lsp::client::Limits` (reads)
-- `lsp::tokens::fn → core::shared::lsp::values::Token` (reads)
-- `main::fn → core::app::app_config::Config` (reads)
-- `main::run::fn → core::shared::agent_env::AgentEnv` (reads)
-- `main::run::fn → setup::config::layers::Layered` (reads)
-- `main::run::fn → setup::config::UserConfig` (reads)
-- `runtime::disk_look::fn → core::shared::disk::Look` (reads)
-- `runtime::driver::Driver → core::app::app_config::Config` (reads)
-- `runtime::driver::Driver → core::leaving::Leaving` (reads)
-- `runtime::driver::Driver → core::shared::agent_env::AgentEnv` (reads)
-- `runtime::driver::Driver → core::shared::At` (reads)
-- `runtime::driver::Driver → setup::config::layers::Layered` (reads)
-- `runtime::driver::Driver → setup::config::UserConfig` (reads)
-- `runtime::driver::Driver → telemetry::Telemetry` (reads)
-- `runtime::exit_words::fn → core::docs::Docs` (reads)
-- `runtime::exit_words::fn → core::writes::view::View` (reads)
-- `runtime::exit_words::fn → core::writes::Writes` (reads)
-- `runtime::find::file::fn → core::shared::find_grep::Hit` (reads)
-- `runtime::find::fn → text::code_kinds::CodeKinds` (reads)
-- `runtime::find::pages::Look → core::shared::find_grep::Ask` (reads)
-- `runtime::find::worker::fn → setup::config::layers::Layered` (reads)
-- `runtime::find::worker::fn → setup::config::UserConfig` (reads)
-- `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads)
-- `runtime::large_save::fn → core::large::draft::Base` (reads)
-- `runtime::large_save::fn → core::large::Stamp` (reads)
-- `runtime::large_save::fn → text::windows::edits::Edits` (reads)
-- `runtime::link_resolve::fn → docs::link_find::Bases` (reads)
-- `runtime::lsp_servers::Servers → core::lsp::Key` (reads)
-- `runtime::lsp_servers::Servers → core::lsp::Run` (reads)
-- `runtime::lsp_servers::Servers → core::lsp::Wanted` (reads)
-- `runtime::perform::fn → core::chat_input::cmd::News` (reads)
-- `runtime::perform::fn → core::jobs::Msg` (reads)
-- `runtime::perform::fn → core::shared::own_text::OwnText` (reads)
-- `runtime::perform::fn → core::side_chats::forks::Told` (reads)
-- `runtime::perform_backup::fn → core::conflicts::Version` (reads)
-- `runtime::perform_backup::fn → core::conflicts::Versions` (reads)
-- `runtime::perform_docs::fn → core::conflicts::News` (reads)
-- `runtime::perform_docs::fn → core::editor::News` (reads)
-- `runtime::perform_docs::fn → core::large::News` (reads)
-- `runtime::perform_docs::fn → core::library::msg::News` (reads)
-- `runtime::perform_docs::fn → core::tabs::News` (reads)
-- `runtime::perform_docs::fn → core::tree::News` (reads)
-- `runtime::perform_docs::fn → core::work::msg::News` (reads)
-- `runtime::perform_files::fn → core::shared::tree::base::AtBase` (reads)
-- `runtime::perform_files::fn → text::shared::Shared` (reads)
-- `runtime::perform_forks::fn → core::side_chats::forks::ForkEdit` (reads)
-- `runtime::perform_link::fn → core::link_open::LinkAsk` (reads)
-- `runtime::perform_link::fn → core::link_open::CodeLine` (reads)
-- `runtime::perform_settings::fn → core::link::cmd::Find` (reads)
-- `runtime::perform_settings::fn → core::rekey::KeyTarget` (reads)
-- `runtime::perform_settings::fn → core::shared::agent_env::Sources` (reads)
-- `runtime::perform_settings::fn → keys::pane::Pane` (reads)
-- `runtime::perform_settings::fn → setup::config::layers::Layered` (reads)
-- `runtime::perform_settings::fn → setup::config::UserConfig` (reads)
-- `runtime::perform_view::fn → docs::delta::Delta` (reads)
-- `runtime::perform_view::fn → text::decor::delta::DiffAsk` (reads)
-- `runtime::perform_view::fn → text::decor::delta::DeltaText` (reads)
-- `runtime::pointer::fn → text::select::Selection` (reads)
-- `runtime::range_read::fn → core::large::Stamp` (reads)
-- `runtime::range_read::fn → core::large::Check` (reads)
-- `runtime::range_read::fn → text::windows::Read` (reads)
-- `runtime::range_scan::fn → core::large::Stamp` (reads)
-- `runtime::range_scan::fn → core::large::Scan` (reads)
-- `runtime::range_scan::fn → text::windows::index::LineIndex` (reads)
-- `runtime::range_scan::Going → text::windows::index::LineIndex` (reads)
-- `runtime::services::Services → session::Sessions` (reads)
-- `runtime::services::Services → telemetry::Telemetry` (reads)
-- `runtime::sources::Sources → core::board_link::BoardWatch` (reads)
-- `runtime::sources::Sources → core::shared::disk::Look` (reads)
-- `runtime::sources::Sources → core::shared::tree::scan::Scan` (reads)
-- `runtime::sources_polled::BoardEye → core::board_link::BoardWatch` (reads)
-- `runtime::syntax_load::fn → text::syntaxes::Engine` (reads)
-- `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (reads)
-- `runtime::tab_whose::fn → core::tabs::whose::Files` (reads)
-- `runtime::terminal::caret::fn → core::ui::caret::Caret` (reads)
-- `runtime::tree_git::fn → core::shared::tree::scan::Scan` (reads)
-- `runtime::tree_git::fn → core::shared::tree::scan::Scanned` (reads)
-- `runtime::tree_git_read::fn → core::shared::tree::base::BaseSaid` (reads)
-- `runtime::tree_git_read::fn → core::shared::tree::base::AtBase` (reads)
-- `runtime::tree_walk::Walk → core::shared::tree::scan::Scan` (reads)
-- `runtime::tree_watch::fn → core::shared::tree::scan::Scan` (reads)
-- `runtime::tree_watch::Known → core::shared::tree::scan::Scan` (reads)
-- `runtime::writer::fn → core::conflicts::Cmd` (reads)
-- `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads)
-- `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads)
-- `setup::config::layers::fn → core::shared::agent_env::Sources` (reads)
-- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Listed` (reads)
-- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Entry` (reads)
-- `setup::config::lsp_write::fn → core::shared::lsp::entry::Entry` (reads)
-- `setup::config::notes::Notes → core::shared::notes_repo::NotesRepo` (reads)
-- `setup::config::profile::fn → core::shared::profile::Profile` (reads)
-- `setup::config::repo_file::fn → core::shared::agent_env::RepoFile` (reads)
-- `setup::config::trust::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::config::trust::fn → core::shared::agent_env::Sources` (reads)
-- `setup::doctor::agent_checks::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::checks::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::claude_task::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads)
-- `setup::doctor::fix::fn → docs::structure::check::Report` (reads)
-- `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads)
-- `setup::doctor::lsp_place::Place → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::off::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::project::fn → core::shared::agent_env::AgentEnv` (reads)
-- `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads)
-- `telemetry::fn → core::shared::telemetry::Event` (reads)
-- `text::highlight::Kind → core::ui::theme::Theme` (reads)
-- `text::ink::Hue → core::ui::theme::Theme` (reads)
+- `agent::api::cli::fn → core::shared::agent::api::Api` (reads), weight 12
+- `agent::api::fn → core::shared::agent::api::Api` (reads), weight 12
+- `board::tools::fn → core::shared::board::events::Msg` (reads), weight 12
+- `board::tools::fn → core::shared::board::state::State` (reads), weight 12
+- `board::tools_posts::fn → core::shared::board::events::Post` (reads), weight 12
+- `board::tools_posts::fn → core::shared::board::state_posts::PostState` (reads), weight 12
+- `board::tools_posts::fn → core::shared::board::state_posts::Lease` (reads), weight 12
+- `board::watch::Watch → core::shared::board::state::State` (reads), weight 12
+- `core::app::after::fn → keys::Keymap` (reads), weight 12
+- `core::app::at_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::base_pick::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat::prompt::fn → text::editor::Editor` (reads), weight 12
+- `core::app::chip_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::cli::fn → keys::Keymap` (reads), weight 12
+- `core::app::code_nav::hover::fn → text::editor::Editor` (reads), weight 12
+- `core::app::code_nav::hover::lay::fn → text::markdown::Rendered` (reads), weight 12
+- `core::app::code_nav::fn → keys::Keymap` (reads), weight 12
+- `core::app::cli::codex_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::conflict::fn → keys::Keymap` (reads), weight 12
+- `core::app::count::fn → responsiveness::Responsiveness` (reads), weight 12
+- `core::app::date_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::delta::fn → text::editor::Editor` (reads), weight 12
+- `core::app::field_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::files_apply::fn → keys::Keymap` (reads), weight 12
+- `core::app::find::fn → keys::Keymap` (reads), weight 12
+- `core::app::fit::model::fn → text::editor::Editor` (reads), weight 12
+- `core::app::float::fn → keys::Keymap` (reads), weight 12
+- `core::app::hold::fn → keys::Keymap` (reads), weight 12
+- `core::app::input::fn → keys::Keymap` (reads), weight 12
+- `core::app::modes::fn → keys::Keymap` (reads), weight 12
+- `core::app::input::overlay_keys::fn → keys::Keymap` (reads), weight 12
+- `core::app::questions::fn → keys::Keymap` (reads), weight 12
+- `core::app::selection::fn → text::select::Selection` (reads), weight 12
+- `core::app::selection::copy::fn → keys::Keymap` (reads), weight 12
+- `core::app::shown::Shown → text::markdown::Rendered` (reads), weight 12
+- `core::app::sound::fn → keys::Keymap` (reads), weight 12
+- `core::app::spec::fn → keys::Keymap` (reads), weight 12
+- `core::app::step::fn → keys::Keymap` (reads), weight 12
+- `core::app::syntax_question::fn → keys::Keymap` (reads), weight 12
+- `core::app::terminal::fn → keys::Keymap` (reads), weight 12
+- `core::app::tips::fn → keys::Keymap` (reads), weight 12
+- `core::app::chat_view::transcript::Transcript → text::softstop::SoftStop` (reads), weight 12
+- `core::app::tree::fn → keys::Keymap` (reads), weight 12
+- `core::app::undo::fn → keys::Keymap` (reads), weight 12
+- `core::app::version::fn → keys::Keymap` (reads), weight 12
+- `core::app::watch_limit::fn → keys::Keymap` (reads), weight 12
+- `core::app::work::fn → text::editor::Editor` (reads), weight 12
+- `core::app::work::review::fn → keys::Keymap` (reads), weight 12
+- `core::app::worktree::fn → keys::Keymap` (reads), weight 12
+- `core::app::write::fn → keys::Keymap` (reads), weight 12
+- `core::base_pick::fn → text::field::Field` (reads), weight 12
+- `core::base_pick::window::Window → text::field::Field` (reads), weight 12
+- `core::chat_input::composer::Composer → text::editor::Editor` (reads), weight 12
+- `core::editor::edits::fn → text::editor::Editor` (reads), weight 12
+- `core::editor::geometry::Document → text::editor::Editor` (reads), weight 12
+- `core::editor::geometry::Document → text::markdown::kept::Kept` (reads), weight 12
+- `core::editor::geometry::Document → text::markdown::kept::sums::Remade` (reads), weight 12
+- `core::editor::geometry::make::fn → text::markdown::kept::sums::Remade` (reads), weight 12
+- `core::editor::reader::Reader → text::softstop::SoftStop` (reads), weight 12
+- `core::editor::step::fn → text::editor::Editor` (reads), weight 12
+- `core::editor::writer::Writer → text::editor::Editor` (reads), weight 12
+- `core::find::Find → text::code_kinds::CodeKinds` (reads), weight 12
+- `core::find::Find → text::field::Field` (reads), weight 12
+- `core::large::answer::fn → text::windows::Read` (reads), weight 12
+- `core::large::draft::Written → text::windows::index::LineIndex` (reads), weight 12
+- `core::large::draft::Draft → text::windows::edits::Edits` (reads), weight 12
+- `core::large::draft::Draft → text::windows::index::LineIndex` (reads), weight 12
+- `core::large::owner::Large → text::windows::Shape` (reads), weight 12
+- `core::large::owner::Large → text::windows::Read` (reads), weight 12
+- `core::large::owner::Large → text::windows::Windows` (reads), weight 12
+- `core::large::write::Writing → text::windows::edits::Edits` (reads), weight 12
+- `core::library::prompt::FilePrompt → text::field::Field` (reads), weight 12
+- `core::library::Library → text::field::Field` (reads), weight 12
+- `core::link_open::LinkAsk → text::link_ref::Found` (reads), weight 12
+- `core::pointer::Gesture → text::select::Selection` (reads), weight 12
+- `core::rekey::hints::fn → keys::pane::Pane` (reads), weight 12
+- `core::rekey::hints::fn → keys::seq::KeySeq` (reads), weight 12
+- `core::rekey::view::fn → keys::pane::Pane` (reads), weight 12
+- `core::rekey::view::fn → keys::seq::KeySeq` (reads), weight 12
+- `core::rekey::Rekey → keys::Keymap` (reads), weight 12
+- `core::shared::base_hash::BaseHash → text::shared::Shared` (reads), weight 12
+- `core::shared::note::Note → text::shared::Shared` (reads), weight 12
+- `core::shared::own_text::OwnText → text::loglets::Loglets` (reads), weight 12
+- `core::transcript::lay::fn → text::ink::Row` (reads), weight 12
+- `core::transcript::lay::fn → text::markdown::Rendered` (reads), weight 12
+- `core::transcript::lay::ItemInks → text::decor::chat::Code` (reads), weight 12
+- `core::transcript::lay::after::fn → text::ink::Row` (reads), weight 12
+- `core::ui::base_pick::fn → text::field::Field` (reads), weight 12
+- `core::ui::chat::fn → keys::Keymap` (reads), weight 12
+- `core::ui::cli::fn → keys::Keymap` (reads), weight 12
+- `core::ui::codex_trust::fn → keys::Keymap` (reads), weight 12
+- `core::ui::delta_pane::fn → keys::Keymap` (reads), weight 12
+- `core::ui::delta_pane::fn → text::decor::Decor` (reads), weight 12
+- `core::ui::find::fn → keys::Keymap` (reads), weight 12
+- `core::ui::find::fn → text::field::Field` (reads), weight 12
+- `core::ui::find_query::fn → keys::Keymap` (reads), weight 12
+- `core::ui::find_query::fn → text::field::Field` (reads), weight 12
+- `core::ui::find_symbols::fn → text::field::Field` (reads), weight 12
+- `core::ui::float::fn → keys::Keymap` (reads), weight 12
+- `core::ui::layout::fn → text::editor::Editor` (reads), weight 12
+- `core::ui::overlay_keys::fn → keys::Keymap` (reads), weight 12
+- `core::ui::paint::fn → keys::Keymap` (reads), weight 12
+- `core::ui::read_hints::fn → keys::Keymap` (reads), weight 12
+- `core::ui::read_window::fn → text::decor::Decor` (reads), weight 12
+- `core::ui::read_window::fn → text::markdown::kept::Kept` (reads), weight 12
+- `core::ui::read_window::fn → text::markdown::kept::view::BlockView` (reads), weight 12
+- `core::ui::rekey::fn → keys::Keymap` (reads), weight 12
+- `core::ui::status_keys::fn → keys::Keymap` (reads), weight 12
+- `core::ui::tree::fn → keys::Keymap` (reads), weight 12
+- `core::ui::watch_limit::fn → keys::Keymap` (reads), weight 12
+- `core::ui::write::fn → text::editor::Editor` (reads), weight 12
+- `core::ui::write::write_shown::fn → text::editor::Editor` (reads), weight 12
+- `core::ui::write::write_window::fn → text::decor::Decor` (reads), weight 12
+- `core::ui::write::write_window::fn → text::ink::Row` (reads), weight 12
+- `core::ui::write::write_window::fn → text::markdown::kept::Kept` (reads), weight 12
+- `core::ui::write::write_window::fn → text::markdown::kept::live::Live` (reads), weight 12
+- `core::ui::write::write_window::fn → text::markdown::kept::view::BlockView` (reads), weight 12
+- `core::ui::write::write_window::fn → text::markdown::Rendered` (reads), weight 12
+- `core::ui::write::write_window::Part → text::markdown::kept::live::Live` (reads), weight 12
+- `core::ui::write::write_window::Part → text::markdown::kept::view::BlockView` (reads), weight 12
+- `core::work::Work → text::decor::delta::DiffAsk` (reads), weight 12
+- `core::work::Work → text::markdown::Rendered` (reads), weight 12
+- `docs::structure::check::fn → core::shared::structure::Structure` (reads), weight 12
+- `docs::tree::fn → core::shared::tree::scan::Scan` (reads), weight 12
+- `lsp::detect::fn → core::shared::lsp::entry::Language` (reads), weight 12
+- `lsp::session::fn → core::shared::lsp::client::Limits` (reads), weight 12
+- `lsp::tokens::fn → core::shared::lsp::values::Token` (reads), weight 12
+- `main::fn → core::app::app_config::Config` (reads), weight 12
+- `main::run::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `main::run::fn → setup::config::layers::Layered` (reads), weight 12
+- `main::run::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::disk_look::fn → core::shared::disk::Look` (reads), weight 12
+- `runtime::driver::Driver → core::app::app_config::Config` (reads), weight 12
+- `runtime::driver::Driver → core::leaving::Leaving` (reads), weight 12
+- `runtime::driver::Driver → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `runtime::driver::Driver → core::shared::At` (reads), weight 12
+- `runtime::driver::Driver → setup::config::layers::Layered` (reads), weight 12
+- `runtime::driver::Driver → setup::config::UserConfig` (reads), weight 12
+- `runtime::driver::Driver → telemetry::Telemetry` (reads), weight 12
+- `runtime::exit_words::fn → core::docs::Docs` (reads), weight 12
+- `runtime::exit_words::fn → core::writes::view::View` (reads), weight 12
+- `runtime::exit_words::fn → core::writes::Writes` (reads), weight 12
+- `runtime::find::file::fn → core::shared::find_grep::Hit` (reads), weight 12
+- `runtime::find::fn → text::code_kinds::CodeKinds` (reads), weight 12
+- `runtime::find::pages::Look → core::shared::find_grep::Ask` (reads), weight 12
+- `runtime::find::worker::fn → setup::config::layers::Layered` (reads), weight 12
+- `runtime::find::worker::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::find::worker::State → text::code_kinds::CodeKinds` (reads), weight 12
+- `runtime::large_save::fn → core::large::draft::Base` (reads), weight 12
+- `runtime::large_save::fn → core::large::Stamp` (reads), weight 12
+- `runtime::large_save::fn → text::windows::edits::Edits` (reads), weight 12
+- `runtime::link_resolve::fn → docs::link_find::Bases` (reads), weight 12
+- `runtime::lsp_servers::Servers → core::lsp::Key` (reads), weight 12
+- `runtime::lsp_servers::Servers → core::lsp::Run` (reads), weight 12
+- `runtime::lsp_servers::Servers → core::lsp::Wanted` (reads), weight 12
+- `runtime::perform::fn → core::chat_input::cmd::News` (reads), weight 12
+- `runtime::perform::fn → core::jobs::Msg` (reads), weight 12
+- `runtime::perform::fn → core::shared::own_text::OwnText` (reads), weight 12
+- `runtime::perform::fn → core::side_chats::forks::Told` (reads), weight 12
+- `runtime::perform_backup::fn → core::conflicts::Version` (reads), weight 12
+- `runtime::perform_backup::fn → core::conflicts::Versions` (reads), weight 12
+- `runtime::perform_docs::fn → core::conflicts::News` (reads), weight 12
+- `runtime::perform_docs::fn → core::editor::News` (reads), weight 12
+- `runtime::perform_docs::fn → core::large::News` (reads), weight 12
+- `runtime::perform_docs::fn → core::library::msg::News` (reads), weight 12
+- `runtime::perform_docs::fn → core::tabs::News` (reads), weight 12
+- `runtime::perform_docs::fn → core::tree::News` (reads), weight 12
+- `runtime::perform_docs::fn → core::work::msg::News` (reads), weight 12
+- `runtime::perform_files::fn → core::shared::tree::base::AtBase` (reads), weight 12
+- `runtime::perform_files::fn → text::shared::Shared` (reads), weight 12
+- `runtime::perform_forks::fn → core::side_chats::forks::ForkEdit` (reads), weight 12
+- `runtime::perform_link::fn → core::link_open::LinkAsk` (reads), weight 12
+- `runtime::perform_link::fn → core::link_open::CodeLine` (reads), weight 12
+- `runtime::perform_settings::fn → core::link::cmd::Find` (reads), weight 12
+- `runtime::perform_settings::fn → core::rekey::KeyTarget` (reads), weight 12
+- `runtime::perform_settings::fn → core::shared::agent_env::Sources` (reads), weight 12
+- `runtime::perform_settings::fn → keys::pane::Pane` (reads), weight 12
+- `runtime::perform_settings::fn → setup::config::layers::Layered` (reads), weight 12
+- `runtime::perform_settings::fn → setup::config::UserConfig` (reads), weight 12
+- `runtime::perform_view::fn → docs::delta::Delta` (reads), weight 12
+- `runtime::perform_view::fn → text::decor::delta::DiffAsk` (reads), weight 12
+- `runtime::perform_view::fn → text::decor::delta::DeltaText` (reads), weight 12
+- `runtime::pointer::fn → text::select::Selection` (reads), weight 12
+- `runtime::range_read::fn → core::large::Stamp` (reads), weight 12
+- `runtime::range_read::fn → core::large::Check` (reads), weight 12
+- `runtime::range_read::fn → text::windows::Read` (reads), weight 12
+- `runtime::range_scan::fn → core::large::Stamp` (reads), weight 12
+- `runtime::range_scan::fn → core::large::Scan` (reads), weight 12
+- `runtime::range_scan::fn → text::windows::index::LineIndex` (reads), weight 12
+- `runtime::range_scan::Going → text::windows::index::LineIndex` (reads), weight 12
+- `runtime::services::Services → session::Sessions` (reads), weight 12
+- `runtime::services::Services → telemetry::Telemetry` (reads), weight 12
+- `runtime::sources::Sources → core::board_link::BoardWatch` (reads), weight 12
+- `runtime::sources::Sources → core::shared::disk::Look` (reads), weight 12
+- `runtime::sources::Sources → core::shared::tree::scan::Scan` (reads), weight 12
+- `runtime::sources_polled::BoardEye → core::board_link::BoardWatch` (reads), weight 12
+- `runtime::syntax_load::fn → text::syntaxes::Engine` (reads), weight 12
+- `runtime::syntax_load::Loader → text::syntaxes::Syntaxes` (reads), weight 12
+- `runtime::tab_whose::fn → core::tabs::whose::Files` (reads), weight 12
+- `runtime::terminal::caret::fn → core::ui::caret::Caret` (reads), weight 12
+- `runtime::tree_git::fn → core::shared::tree::scan::Scan` (reads), weight 12
+- `runtime::tree_git::fn → core::shared::tree::scan::Scanned` (reads), weight 12
+- `runtime::tree_git_read::fn → core::shared::tree::base::BaseSaid` (reads), weight 12
+- `runtime::tree_git_read::fn → core::shared::tree::base::AtBase` (reads), weight 12
+- `runtime::tree_walk::Walk → core::shared::tree::scan::Scan` (reads), weight 12
+- `runtime::tree_watch::fn → core::shared::tree::scan::Scan` (reads), weight 12
+- `runtime::tree_watch::Known → core::shared::tree::scan::Scan` (reads), weight 12
+- `runtime::writer::fn → core::conflicts::Cmd` (reads), weight 12
+- `setup::config::consent_ask::fn → core::shared::agent_env::RepoFile` (reads), weight 12
+- `setup::config::file_choice::fn → core::shared::agent_env::Sources` (reads), weight 12
+- `setup::config::layers::fn → core::shared::agent_env::Sources` (reads), weight 12
+- `setup::config::lsp_choice::fn → core::shared::lsp::choice::Listed` (reads), weight 12
+- `setup::config::lsp_choice::fn → core::shared::lsp::entry::Entry` (reads), weight 12
+- `setup::config::lsp_write::fn → core::shared::lsp::entry::Entry` (reads), weight 12
+- `setup::config::notes::Notes → core::shared::notes_repo::NotesRepo` (reads), weight 12
+- `setup::config::profile::fn → core::shared::profile::Profile` (reads), weight 12
+- `setup::config::repo_file::fn → core::shared::agent_env::RepoFile` (reads), weight 12
+- `setup::config::trust::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::config::trust::fn → core::shared::agent_env::Sources` (reads), weight 12
+- `setup::doctor::agent_checks::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::checks::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::claude_task::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::fix::fn → core::shared::structure::Structure` (reads), weight 12
+- `setup::doctor::fix::fn → docs::structure::check::Report` (reads), weight 12
+- `setup::doctor::lsp::fn → core::shared::lsp::entry::Language` (reads), weight 12
+- `setup::doctor::lsp_place::Place → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::off::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::project::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `setup::doctor::setup::fn → core::shared::agent_env::AgentEnv` (reads), weight 12
+- `telemetry::fn → core::shared::telemetry::Event` (reads), weight 12
+- `text::highlight::Kind → core::ui::theme::Theme` (reads), weight 12
+- `text::ink::Hue → core::ui::theme::Theme` (reads), weight 12
+- `core::app::after::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::after::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::after::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::attention::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::background::fn → core::transcript::thread::Thread` (reads), weight 9
+- `core::app::background::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::board::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::board_deliver::fn → core::library::view::View` (reads), weight 9
+- `core::app::board_deliver::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::branch::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::branch::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::branch::fn → core::library::view::View` (reads), weight 9
+- `core::app::branch::fn → core::tree::view::View` (reads), weight 9
+- `core::app::chat::fn → core::library::view::View` (reads), weight 9
+- `core::app::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat::prompt::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::chat::prompt::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::chat::prompt::fn → core::library::view::View` (reads), weight 9
+- `core::app::chat::prompt::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_view::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::cli::fn → core::library::view::View` (reads), weight 9
+- `core::app::cli::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::cli::fn → core::writes::Writes` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::occurrences::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::code_nav::occurrences::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::search::fn → core::find::view::View` (reads), weight 9
+- `core::app::code_nav::search::fn → core::library::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::conflicts::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::writes::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::writes::Writes` (reads), weight 9
+- `core::app::count::fn → core::find::view::View` (reads), weight 9
+- `core::app::count::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::cursor_map::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::decor_ask::fn → core::find::view::View` (reads), weight 9
+- `core::app::delta::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::delta::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::delta::fn → core::library::view::View` (reads), weight 9
+- `core::app::events::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::field_keys::fn → core::tree::view::View` (reads), weight 9
+- `core::app::files::fn → core::library::view::View` (reads), weight 9
+- `core::app::files_open::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::files_open::fn → core::library::view::View` (reads), weight 9
+- `core::app::find::fn → core::find::view::View` (reads), weight 9
+- `core::app::find::fn → core::library::view::View` (reads), weight 9
+- `core::app::fit::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::fit::model::fn → core::library::view::View` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::reader_place::TextPlace` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::forks::io::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::forks::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (reads), weight 9
+- `core::app::info::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::info::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::info::fn → core::library::view::View` (reads), weight 9
+- `core::app::info::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::input::fn → core::library::view::View` (reads), weight 9
+- `core::app::input::fn → core::tree::view::View` (reads), weight 9
+- `core::app::jumps::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::jumps::fn → core::library::view::View` (reads), weight 9
+- `core::app::jumps::fn → core::tabs::history::Went` (reads), weight 9
+- `core::app::link_open::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::link_open::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::link_open::fn → core::library::view::View` (reads), weight 9
+- `core::app::lsp::fn → core::library::view::View` (reads), weight 9
+- `core::app::mouse::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::mouse::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::new::loaded::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::note_tabs::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::note_tabs::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::fn → core::tabs::Tabs` (reads), weight 9
+- `core::app::note_tabs::fn → core::tabs::View` (reads), weight 9
+- `core::app::overlays::fn → core::conflicts::view::View` (reads), weight 9
+- `core::app::overlays::fn → core::library::view::View` (reads), weight 9
+- `core::app::questions::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::read::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::read::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::read::large::fn → core::library::view::View` (reads), weight 9
+- `core::app::say::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::selection::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::selection::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::selection::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::selection::fn → core::library::view::View` (reads), weight 9
+- `core::app::shown::fn → core::transcript::lay::ItemInks` (reads), weight 9
+- `core::app::side_chat::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::side_chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::side_chat::keys::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::side_info::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::spec::fn → core::library::view::View` (reads), weight 9
+- `core::app::spec::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::steps::fn → core::library::view::View` (reads), weight 9
+- `core::app::steps::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::note_tabs::colors::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::colors::fn → core::tree::view::View` (reads), weight 9
+- `core::app::tasks::fn → core::editor::geometry::Geometry` (reads), weight 9
+- `core::app::tasks::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::terminal::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::chip_keys::tools::fn → core::library::view::View` (reads), weight 9
+- `core::app::chip_keys::tools::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::tree::fn → core::tree::view::View` (reads), weight 9
+- `core::app::version::fn → core::library::view::View` (reads), weight 9
+- `core::app::wake::fn → core::library::view::View` (reads), weight 9
+- `core::app::wake::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::wake::fn → core::tree::view::View` (reads), weight 9
+- `core::app::work::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::work::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::work::fn → core::find::view::View` (reads), weight 9
+- `core::app::work::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::meta::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::names::fn → core::names::Names` (reads), weight 9
+- `core::app::work::names::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::work::recap::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::review::fn → core::jobs::Jobs` (reads), weight 9
+- `core::app::work::review::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::review::fn → core::reviews::Reviews` (reads), weight 9
+- `core::app::work::title::fn → core::jobs::Jobs` (reads), weight 9
+- `core::app::work::title::fn → core::titles::TitleJob` (reads), weight 9
+- `core::app::work::title::fn → core::titles::Titles` (reads), weight 9
+- `core::app::worktree::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::worktree::fn → core::tree::view::View` (reads), weight 9
+- `core::app::write_large::fn → core::library::view::View` (reads), weight 9
+- `core::jobs::Jobs → core::app::jobs::RecapJob` (reads), weight 9
+- `core::ui::back_button::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::back_button::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::caret::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::ui::chat_input::fn → core::library::view::View` (reads), weight 9
+- `core::ui::code_hover::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::ui::code_hover::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::conflict::fn → core::conflicts::view::View` (reads), weight 9
+- `core::ui::conflict::fn → core::conflicts::view::Window` (reads), weight 9
+- `core::ui::delta_pane::fn → core::library::view::View` (reads), weight 9
+- `core::ui::delta_pane::fn → core::work::base::Base` (reads), weight 9
+- `core::ui::delta_pane::fn → core::work::view::View` (reads), weight 9
+- `core::ui::find::fn → core::find::view::View` (reads), weight 9
+- `core::ui::find::fn → core::find::view::Row` (reads), weight 9
+- `core::ui::find_query::fn → core::find::view::View` (reads), weight 9
+- `core::ui::find_symbols::fn → core::find::view::View` (reads), weight 9
+- `core::ui::float::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::float::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layers::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::layers::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::layout::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layout::fn → core::library::view::View` (reads), weight 9
+- `core::ui::layout::fn → core::work::view::View` (reads), weight 9
+- `core::ui::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::overlays::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::read::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::read::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read::fn → core::library::view::View` (reads), weight 9
+- `core::ui::read_large::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read_marks::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read_plan::fn → core::library::view::View` (reads), weight 9
+- `core::ui::review::fn → core::jobs::Jobs` (reads), weight 9
+- `core::ui::review::fn → core::reviews::Reviews` (reads), weight 9
+- `core::ui::screen::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::screen::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::side_tabs::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::ui::side_tabs::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::ui::status::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::status::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::status::fn → core::find::view::View` (reads), weight 9
+- `core::ui::status::fn → core::library::view::View` (reads), weight 9
+- `core::ui::status::fn → core::work::view::View` (reads), weight 9
+- `core::ui::tree::fn → core::library::view::View` (reads), weight 9
+- `core::ui::tree::fn → core::tree::view::View` (reads), weight 9
+- `core::ui::tree_strip::fn → core::tree::view::View` (reads), weight 9
+- `core::ui::write::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::write::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::write::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::after::fn → core::agent::Agent` (reads), weight 3
+- `core::app::after::fn → core::docs::Docs` (reads), weight 3
+- `core::app::attention::fn → core::agent::Agent` (reads), weight 3
+- `core::app::background::fn → core::agent::Agent` (reads), weight 3
+- `core::app::board::fn → core::agent::Agent` (reads), weight 3
+- `core::app::board_deliver::fn → core::agent::Agent` (reads), weight 3
+- `core::app::board_deliver::fn → core::docs::Docs` (reads), weight 3
+- `core::app::branch::fn → core::docs::Docs` (reads), weight 3
+- `core::app::chat::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chat::fn → core::docs::Docs` (reads), weight 3
+- `core::app::chat_keys::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chat::prompt::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chat::prompt::fn → core::docs::Docs` (reads), weight 3
+- `core::app::cli::fn → core::agent::Agent` (reads), weight 3
+- `core::app::cli::fn → core::docs::Docs` (reads), weight 3
+- `core::app::cli::forks::fn → core::agent::Agent` (reads), weight 3
+- `core::app::cmd::Cmd → core::docs::cmd::Cmd` (reads), weight 3
+- `core::app::code_nav::comments::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::hover::fn → core::codenav::View` (reads), weight 3
+- `core::app::code_nav::hover::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::occurrences::fn → core::codenav::View` (reads), weight 3
+- `core::app::code_nav::occurrences::fn → core::docs::Docs` (reads), weight 3
+- `core::app::code_nav::search::fn → core::docs::Docs` (reads), weight 3
+- `core::app::conflict::fn → core::docs::Docs` (reads), weight 3
+- `core::app::count::fn → core::agent::Agent` (reads), weight 3
+- `core::app::count::fn → core::docs::Docs` (reads), weight 3
+- `core::app::decor_ask::fn → core::agent::Agent` (reads), weight 3
+- `core::app::decor_ask::fn → core::docs::Docs` (reads), weight 3
+- `core::app::delta::fn → core::docs::Docs` (reads), weight 3
+- `core::app::events::fn → core::agent::Agent` (reads), weight 3
+- `core::app::field_keys::fn → core::docs::Docs` (reads), weight 3
+- `core::app::files::fn → core::docs::Docs` (reads), weight 3
+- `core::app::files_apply::fn → core::docs::cmd::Cmd` (reads), weight 3
+- `core::app::files_open::fn → core::docs::cmd::Cmd` (reads), weight 3
+- `core::app::files_open::fn → core::docs::Docs` (reads), weight 3
+- `core::app::find::fn → core::docs::Docs` (reads), weight 3
+- `core::app::fit::fn → core::docs::Docs` (reads), weight 3
+- `core::app::fit::chat::fn → core::agent::Agent` (reads), weight 3
+- `core::app::fit::model::fn → core::docs::Docs` (reads), weight 3
+- `core::app::fit::place::fn → core::docs::Docs` (reads), weight 3
+- `core::app::forks::io::fn → core::agent::Agent` (reads), weight 3
+- `core::app::forks::fn → core::agent::Agent` (reads), weight 3
+- `core::app::hold::fn → core::agent::Agent` (reads), weight 3
+- `core::app::info::fn → core::agent::Agent` (reads), weight 3
+- `core::app::info::fn → core::base_pick::BasePick` (reads), weight 3
+- `core::app::info::fn → core::docs::Docs` (reads), weight 3
+- `core::app::input::fn → core::agent::Agent` (reads), weight 3
+- `core::app::input::fn → core::docs::Docs` (reads), weight 3
+- `core::app::input::fn → core::key_seq::KeySeq` (reads), weight 3
+- `core::app::jumps::fn → core::docs::Docs` (reads), weight 3
+- `core::app::link_open::fn → core::agent::Agent` (reads), weight 3
+- `core::app::link_open::fn → core::docs::Docs` (reads), weight 3
+- `core::app::lsp::fn → core::codenav::CodeNav` (reads), weight 3
+- `core::app::lsp::fn → core::docs::Docs` (reads), weight 3
+- `core::app::mouse::fn → core::agent::Agent` (reads), weight 3
+- `core::app::new::loaded::fn → core::docs::Docs` (reads), weight 3
+- `core::app::note_tabs::fn → core::docs::Docs` (reads), weight 3
+- `core::app::overlays::fn → core::agent::Agent` (reads), weight 3
+- `core::app::overlays::fn → core::base_pick::BasePick` (reads), weight 3
+- `core::app::overlays::fn → core::docs::Docs` (reads), weight 3
+- `core::app::overlays::fn → core::watch_limit::WatchLimit` (reads), weight 3
+- `core::app::questions::fn → core::agent::Agent` (reads), weight 3
+- `core::app::read::fn → core::agent::Agent` (reads), weight 3
+- `core::app::read::large::fn → core::docs::Docs` (reads), weight 3
+- `core::app::selection::fn → core::agent::Agent` (reads), weight 3
+- `core::app::selection::fn → core::docs::Docs` (reads), weight 3
+- `core::app::side_chat::fn → core::agent::Agent` (reads), weight 3
+- `core::app::side_chat::keys::fn → core::agent::Agent` (reads), weight 3
+- `core::app::side_info::fn → core::agent::Agent` (reads), weight 3
+- `core::app::spec::fn → core::agent::Agent` (reads), weight 3
+- `core::app::spec::fn → core::docs::Docs` (reads), weight 3
+- `core::app::steps::fn → core::agent::Agent` (reads), weight 3
+- `core::app::steps::fn → core::docs::Docs` (reads), weight 3
+- `core::app::syntax_question::fn → core::agent::Agent` (reads), weight 3
+- `core::app::note_tabs::colors::fn → core::docs::Docs` (reads), weight 3
+- `core::app::terminal::fn → core::agent::Agent` (reads), weight 3
+- `core::app::terminal::fn → core::docs::Docs` (reads), weight 3
+- `core::app::chip_keys::tools::fn → core::agent::Agent` (reads), weight 3
+- `core::app::chip_keys::tools::fn → core::docs::Docs` (reads), weight 3
+- `core::app::transcript_mouse::fn → core::agent::Agent` (reads), weight 3
+- `core::app::tree::fn → core::docs::Docs` (reads), weight 3
+- `core::app::version::fn → core::docs::Docs` (reads), weight 3
+- `core::app::wake::fn → core::agent::Agent` (reads), weight 3
+- `core::app::wake::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::meta::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::names::fn → core::agent::Agent` (reads), weight 3
+- `core::app::work::recap::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::review::fn → core::agent::Agent` (reads), weight 3
+- `core::app::work::review::fn → core::docs::Docs` (reads), weight 3
+- `core::app::work::title::fn → core::agent::Agent` (reads), weight 3
+- `core::app::work::title::fn → core::docs::Docs` (reads), weight 3
+- `core::app::worktree::fn → core::agent::Agent` (reads), weight 3
+- `core::app::worktree::fn → core::docs::Docs` (reads), weight 3
+- `core::app::write_large::fn → core::docs::Docs` (reads), weight 3
+- `core::codenav::CodeNav → core::lsp::Lsp` (reads), weight 3
+- `core::codenav::CodeNav → core::nav::View` (reads), weight 3
+- `core::docs::cmd::Cmd → core::conflicts::Cmd` (reads), weight 3
+- `core::docs::cmd::Cmd → core::library::msg::Cmd` (reads), weight 3
+- `core::docs::loads::fn → core::library::Library` (reads), weight 3
+- `core::docs::loads::fn → core::writes::Writes` (reads), weight 3
+- `core::docs::Docs → core::library::Library` (reads), weight 3
+- `core::docs::Docs → core::logs::Kept` (reads), weight 3
+- `core::docs::Docs → core::tabs::sessions::Sessions` (reads), weight 3
+- `core::docs::Docs → core::work::Work` (reads), weight 3
+- `core::docs::Docs → core::writes::Writes` (reads), weight 3
+- `core::sound::Sound → core::attention::Attention` (reads), weight 3
+- `core::ui::back_button::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::base_pick::fn → core::base_pick::BasePick` (reads), weight 3
+- `core::ui::caret::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::chat::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::chat_input::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::chat_plan::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::code_hover::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::conflict::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::delta_pane::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::find::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::find_query::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::find_symbols::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::float::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::layers::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::layout::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::layout::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::fn → core::pointer::Shown` (reads), weight 3
+- `core::ui::overlays::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::read::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::read_large::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::read_plan::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::rekey::fn → core::rekey::view::Shown` (reads), weight 3
+- `core::ui::review::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::screen::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::screen::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::side_tabs::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::status::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::status::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::status::fn → core::pointer::Shown` (reads), weight 3
+- `core::ui::status::fn → core::rekey::view::Shown` (reads), weight 3
+- `core::ui::thread::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::tree::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::tree_strip::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::write::fn → core::agent::Agent` (reads), weight 3
+- `core::ui::write::fn → core::docs::Docs` (reads), weight 3
+- `core::ui::write::write_shown::fn → core::docs::Docs` (reads), weight 3
+
+### `graph_component_cycle_cut`
+
+- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, reads, uses), weight 9
+- `core::editor::geometry::fn → core::ui::memo::fn` (uses), weight 6
+- `core::editor::writer::Writer → core::ui::memo::fn` (uses), weight 6
+- `core::jobs::Msg → core::app::jobs::RecapJob` (has), weight 6
+- `core::jobs::Out → core::app::jobs::RecapJob` (has), weight 6
+- `core::transcript::lay::fn → core::ui::memo::fn` (uses), weight 6
+- `core::agent::out::Out → core::app::chat_view::msg::Out` (has), weight 2
+- `core::agent::view::fn → core::app::chat_view::ChatView` (uses), weight 2
+- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses), weight 2
+- `core::agent::view::fn → core::app::chat_view::msg::Out` (uses), weight 2
+- `core::agent::Agent → core::app::chat_view::ChatView` (has, uses), weight 2
+- `core::agent::Msg → core::app::chat_view::msg::Msg` (has), weight 2
+- `core::docs::cmd::Cmd → core::app::task::Task` (uses), weight 2
+- `core::docs::loads::fn → core::app::task::Task` (uses), weight 2
+- `core::docs::out::Out → core::app::cmd::Cmd` (has), weight 2
+- `core::docs::out::Out → core::app::task::Task` (has, uses), weight 2
+- `core::docs::Docs → core::app::cmd::Cmd` (uses), weight 2
+
+### `graph_top_cycle_cut`
+
+- `text::highlight::Kind → core::ui::theme::Theme` (reads, uses), weight 12
+- `text::ink::Hue → core::ui::theme::Theme` (reads, uses), weight 12
+- `atomic::lock::fn → setup::config::paths::fn` (uses), weight 8
+- `docs::disk::fn → setup::doctor::fix::fn` (uses), weight 8
+- `docs::disk::fn → setup::doctor::fix::Problem` (uses), weight 8
+- `responsiveness::Run → core::shared::telemetry::Trigger` (has), weight 8
+- `responsiveness::Run → core::shared::telemetry::Event` (uses), weight 8
+- `responsiveness::Responsiveness → core::shared::telemetry::Trigger` (uses), weight 8
+- `responsiveness::Responsiveness → core::shared::telemetry::Event` (has, uses), weight 8
+- `setup::doctor::checks::fn → runtime::music::fn` (uses), weight 8
+- `setup::doctor::checks::fn → runtime::syntax_load::fn` (uses), weight 8
+- `text::clipboard::fn → setup::config::paths::fn` (uses), weight 8
+- `text::code::themed::fn → core::ui::theme::Theme` (uses), weight 8
+- `text::decor::fn → core::ui::memo::fn` (uses), weight 8
+- `text::decor::fill::fn → core::ui::memo::fn` (uses), weight 8
+- `text::decor::last::fn → core::ui::memo::fn` (uses), weight 8
+- `text::decor::text::fn → core::ui::memo::fn` (uses), weight 8
+- `text::find_member::fn → core::shared::find_rules::Verdict` (uses), weight 8
+- `text::find_member::fn → core::shared::find_rules::FindRules` (uses), weight 8
+- `text::ink::Hue → core::ui::theme::fn` (uses), weight 8
+- `text::ink::Hue → docs::delta::fn` (uses), weight 8
+- `text::ink::Ink → core::ui::theme::Theme` (uses), weight 8
+- `text::ink::Row → core::ui::theme::Theme` (uses), weight 8
+- `text::markdown::change::fn → core::ui::memo::Fast` (uses), weight 8
+- `text::markdown::fence::Fence → core::ui::memo::fn` (uses), weight 8
+- `text::markdown::kept::Kept → core::ui::memo::fn` (uses), weight 8
+- `text::markdown::Rendered → core::ui::ink::fn` (uses), weight 8
+- `text::markdown::Rendered → core::ui::theme::Theme` (uses), weight 8
+- `text::markdown::themed::fn → core::ui::ink::fn` (uses), weight 8
+- `text::markdown::themed::fn → core::ui::theme::Theme` (uses), weight 8
+- `text::session_ids::fn → core::shared::fn` (uses), weight 8
+- `text::terminal::fn → core::shared::fn` (uses), weight 8
 
 ### `tea_components_without_shape`
 
@@ -3607,349 +3698,349 @@ Lowest first; a target is a type, or `Type.member` for a read.
 
 ### `tea_edges_past_the_parent`
 
-- `core::agent::out::Out → core::app::chat_view::msg::Out` (has)
-- `core::agent::view::fn → core::app::chat_view::ChatView` (uses)
-- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses)
-- `core::agent::view::fn → core::app::chat_view::msg::Out` (uses)
-- `core::agent::Agent → core::app::chat_view::ChatView` (has, uses)
-- `core::agent::Msg → core::app::chat_view::msg::Msg` (has)
-- `core::app::after::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::after::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::after::fn → core::editor::writer::Writer` (reads)
-- `core::app::after::fn → core::transcript::lay::after::fn` (uses)
-- `core::app::after::fn → core::transcript::threads::Threads` (reads)
-- `core::app::attention::fn → core::side_chats::SideChats` (reads)
-- `core::app::background::fn → core::transcript::thread::fn` (uses)
-- `core::app::background::fn → core::transcript::thread::Thread` (reads, uses)
-- `core::app::background::fn → core::transcript::threads::Threads` (reads)
-- `core::app::board::fn → core::transcript::threads::Threads` (reads)
-- `core::app::board_deliver::fn → core::library::view::View` (reads)
-- `core::app::board_deliver::fn → core::side_chats::names::fn` (uses)
-- `core::app::board_deliver::fn → core::transcript::threads::Threads` (reads)
-- `core::app::branch::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::branch::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::branch::fn → core::editor::writer::Writer` (reads)
-- `core::app::branch::fn → core::library::view::View` (reads)
-- `core::app::branch::fn → core::tree::view::View` (reads)
-- `core::app::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat::fn → core::library::view::View` (reads)
-- `core::app::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat::asks::fn → core::side_chats::names::fn` (uses)
-- `core::app::chat_keys::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat_keys::fn → core::side_chats::names::fn` (uses)
-- `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat::prompt::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chat::prompt::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::chat::prompt::fn → core::editor::writer::Writer` (reads)
-- `core::app::chat::prompt::fn → core::library::view::View` (reads)
-- `core::app::chat::prompt::fn → core::transcript::thread::fn` (uses)
-- `core::app::chat::prompt::fn → core::transcript::thread::Thread` (uses)
-- `core::app::chat::prompt::fn → core::transcript::threads::Threads` (reads)
-- `core::app::chat_view::settle::Then → core::transcript::laid::RowPlace` (has)
-- `core::app::chat_view::ChatView → core::transcript::laid::RowPlace` (has, uses)
-- `core::app::chat_view::ChatView → core::transcript::laid::follow::fn` (uses)
-- `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads, uses)
-- `core::app::chat_view::fn → core::transcript::threads::Threads` (reads, uses)
-- `core::app::cli::fn → core::library::view::View` (reads)
-- `core::app::cli::fn → core::side_chats::names::fn` (uses)
-- `core::app::cli::fn → core::transcript::threads::Threads` (reads)
-- `core::app::cli::fn → core::writes::Writes` (reads)
-- `core::app::cli::forks::fn → core::side_chats::names::fn` (uses)
-- `core::app::cli::forks::fn → core::transcript::thread::fn` (uses)
-- `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::comments::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads)
-- `core::app::code_nav::comments::fn → core::library::view::View` (reads)
-- `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::hover::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads)
-- `core::app::code_nav::hover::fn → core::library::view::View` (reads)
-- `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::fn → core::library::view::View` (reads)
-- `core::app::code_nav::occurrences::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::code_nav::occurrences::fn → core::library::view::View` (reads)
-- `core::app::code_nav::search::fn → core::find::view::View` (reads)
-- `core::app::code_nav::search::fn → core::library::view::View` (reads)
-- `core::app::conflict::fn → core::conflicts::view::View` (reads)
-- `core::app::conflict::fn → core::writes::view::View` (reads)
-- `core::app::conflict::fn → core::writes::Writes` (reads)
-- `core::app::count::fn → core::find::view::View` (reads)
-- `core::app::count::fn → core::transcript::threads::Threads` (reads)
-- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Texts` (uses)
-- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Flags` (uses)
-- `core::app::cursor_map::fn → core::editor::geometry::column::lines::LineRows` (uses)
-- `core::app::cursor_map::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::date_keys::fn → core::editor::Out` (uses)
-- `core::app::decor_ask::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::decor_ask::fn → core::editor::reader::Reader` (reads)
-- `core::app::decor_ask::fn → core::editor::writer::Writer` (reads)
-- `core::app::decor_ask::fn → core::find::view::View` (reads)
-- `core::app::delta::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::delta::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::delta::fn → core::editor::writer::Writer` (reads)
-- `core::app::delta::fn → core::library::view::View` (reads)
-- `core::app::events::fn → core::side_chats::names::fn` (uses)
-- `core::app::events::fn → core::transcript::threads::Threads` (reads)
-- `core::app::events::said::fn → core::hold::fn` (uses)
-- `core::app::events::said::fn → core::jobs::Out` (uses)
-- `core::app::field_keys::fn → core::tree::view::View` (reads)
-- `core::app::files::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::files::fn → core::editor::Out` (uses)
-- `core::app::files::fn → core::library::view::View` (reads)
-- `core::app::files::fn → core::titles::fn` (uses)
-- `core::app::files_apply::fn → core::editor::Out` (uses)
-- `core::app::files::news::fn → core::library::msg::News` (uses)
-- `core::app::files::news::fn → core::writes::msg::Out` (uses)
-- `core::app::files_open::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::files_open::fn → core::library::view::View` (reads)
-- `core::app::find::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::find::fn → core::find::msg::Out` (uses)
-- `core::app::find::fn → core::find::view::View` (reads)
-- `core::app::find::fn → core::library::view::View` (reads)
-- `core::app::fit::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::fn → core::editor::writer::Writer` (reads)
-- `core::app::fit::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::chat::fn → core::transcript::laid::follow::fn` (uses)
-- `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::fit::model::fn → core::editor::geometry::Body` (uses)
-- `core::app::fit::model::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::model::fn → core::editor::writer::pass::Seen` (reads, uses)
-- `core::app::fit::model::fn → core::editor::reader::Reader` (reads)
-- `core::app::fit::model::fn → core::editor::writer::Writer` (reads)
-- `core::app::fit::model::fn → core::library::view::View` (reads)
-- `core::app::fit::place::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::fit::place::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::fit::place::fn → core::editor::reader::Reader` (reads)
-- `core::app::fit::place::fn → core::editor::writer::Writer` (reads)
-- `core::app::forks::io::Then → core::side_chats::names::fn` (uses)
-- `core::app::forks::io::fn → core::side_chats::fn` (uses)
-- `core::app::forks::io::fn → core::side_chats::SideChats` (reads)
-- `core::app::forks::fn → core::side_chats::names::fn` (uses)
-- `core::app::forks::fn → core::side_chats::fn` (uses)
-- `core::app::forks::fn → core::side_chats::SideChats` (reads)
-- `core::app::forks::fn → core::transcript::thread::fn` (uses)
-- `core::app::fresh::fn → core::transcript::thread::fn` (uses)
-- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Msg` (uses)
-- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (has, reads, uses)
-- `core::app::chat_view::frozen::Kept → core::transcript::thread::Thread` (uses)
-- `core::app::info::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::info::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::info::fn → core::editor::writer::Writer` (reads)
-- `core::app::info::fn → core::library::view::View` (reads)
-- `core::app::info::fn → core::side_chats::SideChats` (reads)
-- `core::app::info::fn → core::transcript::thread::fn` (uses)
-- `core::app::input::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::input::fn → core::library::view::View` (reads)
-- `core::app::input::fn → core::tree::view::View` (reads)
-- `core::app::jumps::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::jumps::fn → core::library::view::View` (reads)
-- `core::app::jumps::fn → core::tabs::Out` (uses)
-- `core::app::jumps::fn → core::tabs::history::Went` (reads)
-- `core::app::library::fn → core::library::out::Out` (uses)
-- `core::app::library_said::fn → core::library::out::Out` (uses)
-- `core::app::link_open::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::link_open::fn → core::editor::writer::Writer` (reads)
-- `core::app::link_open::fn → core::library::view::View` (reads)
-- `core::app::lsp::fn → core::library::view::View` (reads)
-- `core::app::mouse::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::mouse::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::new::loaded::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::note_tabs::fn → core::editor::writer::Writer` (reads)
-- `core::app::note_tabs::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::fn → core::tabs::Tabs` (reads, uses)
-- `core::app::note_tabs::fn → core::tabs::Out` (uses)
-- `core::app::note_tabs::fn → core::tabs::View` (reads, uses)
-- `core::app::overlays::fn → core::conflicts::view::View` (reads)
-- `core::app::overlays::fn → core::library::view::View` (reads)
-- `core::app::questions::fn → core::transcript::thread::Thread` (uses)
-- `core::app::questions::fn → core::transcript::threads::Threads` (reads)
-- `core::app::read::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::read::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::fn → core::editor::Out` (uses)
-- `core::app::read::large::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::read::large::fn → core::library::view::View` (reads)
-- `core::app::say::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::selection::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::selection::fn → core::editor::reader::Reader` (reads)
-- `core::app::selection::fn → core::editor::writer::Writer` (reads)
-- `core::app::selection::fn → core::library::view::View` (reads)
-- `core::app::selection::copy::fn → core::editor::Out` (uses)
-- `core::app::shown::Shown → core::transcript::laid::RowPlace` (uses)
-- `core::app::shown::Shown → core::transcript::laid::Laid` (has, uses)
-- `core::app::shown::Shown → core::transcript::lay::fn` (uses)
-- `core::app::shown::Shown → core::transcript::lay::ItemInks` (uses)
-- `core::app::shown::Shown → core::transcript::lay::after::fn` (uses)
-- `core::app::shown::Shown → core::transcript::lay::steps::fn` (uses)
-- `core::app::shown::fn → core::transcript::lay::ItemInks` (reads, uses)
-- `core::app::side_chat::fn → core::side_chats::names::fn` (uses)
-- `core::app::side_chat::fn → core::side_chats::fn` (uses)
-- `core::app::side_chat::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_chat::fn → core::transcript::thread::fn` (uses)
-- `core::app::side_chat::fn → core::transcript::threads::Threads` (reads)
-- `core::app::side_chat::keys::fn → core::side_chats::names::fn` (uses)
-- `core::app::side_chat::keys::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_info::fn → core::side_chats::names::fn` (uses)
-- `core::app::side_info::fn → core::side_chats::SideChats` (reads)
-- `core::app::side_info::fn → core::transcript::thread::fn` (uses)
-- `core::app::spec::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::spec::fn → core::library::view::View` (reads)
-- `core::app::spec::fn → core::transcript::thread::fn` (uses)
-- `core::app::spec::fn → core::transcript::threads::Threads` (reads)
-- `core::app::step::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::steps::fn → core::library::view::View` (reads)
-- `core::app::steps::fn → core::transcript::threads::Threads` (reads)
-- `core::app::sub::Sub → core::board_link::BoardWatch` (has)
-- `core::app::syntax_question::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::note_tabs::colors::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::note_tabs::colors::fn → core::library::view::View` (reads)
-- `core::app::note_tabs::colors::fn → core::tabs::whose::Whose` (uses)
-- `core::app::note_tabs::colors::fn → core::tree::view::View` (reads)
-- `core::app::tasks::fn → core::editor::geometry::column::Column` (reads)
-- `core::app::tasks::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::terminal::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::terminal::fn → core::editor::writer::Writer` (reads)
-- `core::app::chip_keys::tools::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::chip_keys::tools::fn → core::library::view::View` (reads)
-- `core::app::chip_keys::tools::fn → core::side_chats::SideChats` (reads)
-- `core::app::chip_keys::tools::fn → core::transcript::thread::fn` (uses)
-- `core::app::chat_view::transcript::places::Places → core::transcript::laid::RowPlace` (has)
-- `core::app::tree::fn → core::tree::msg::Out` (uses)
-- `core::app::tree::fn → core::tree::view::View` (reads)
-- `core::app::undo::fn → core::editor::Out` (uses)
-- `core::app::undo::fn → core::writes::msg::Out` (uses)
-- `core::app::version::fn → core::library::view::View` (reads)
-- `core::app::wake::fn → core::hold::fn` (uses)
-- `core::app::wake::fn → core::library::view::View` (reads)
-- `core::app::wake::fn → core::transcript::lay::after::fn` (uses)
-- `core::app::wake::fn → core::transcript::threads::Threads` (reads)
-- `core::app::wake::fn → core::tree::view::View` (reads)
-- `core::app::work::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::work::fn → core::editor::writer::pass::Seen` (reads)
-- `core::app::work::fn → core::editor::writer::Writer` (reads)
-- `core::app::work::fn → core::find::view::View` (reads)
-- `core::app::work::fn → core::library::view::View` (reads)
-- `core::app::work::fn → core::work::msg::Out` (uses)
-- `core::app::work::meta::fn → core::library::view::View` (reads)
-- `core::app::work::meta::fn → core::meta::fn` (uses)
-- `core::app::work::names::fn → core::names::fn` (uses)
-- `core::app::work::names::fn → core::names::Names` (reads)
-- `core::app::work::names::fn → core::names::Out` (uses)
-- `core::app::work::names::fn → core::transcript::thread::fn` (uses)
-- `core::app::work::names::fn → core::transcript::threads::Threads` (reads)
-- `core::app::work::recap::fn → core::library::view::View` (reads)
-- `core::app::work::review::fn → core::editor::writer::pass::Pass` (uses)
-- `core::app::work::review::fn → core::jobs::Jobs` (reads)
-- `core::app::work::review::fn → core::library::view::View` (reads)
-- `core::app::work::review::fn → core::reviews::Review` (uses)
-- `core::app::work::review::fn → core::reviews::fn` (uses)
-- `core::app::work::review::fn → core::reviews::Reviews` (reads)
-- `core::app::work::title::fn → core::jobs::Jobs` (reads)
-- `core::app::work::title::fn → core::meta::fn` (uses)
-- `core::app::work::title::fn → core::titles::fn` (uses)
-- `core::app::work::title::fn → core::titles::Titles` (reads)
-- `core::app::work::title::fn → core::titles::Out` (uses)
-- `core::app::worktree::fn → core::transcript::thread::fn` (uses)
-- `core::app::worktree::fn → core::transcript::threads::Threads` (reads)
-- `core::app::worktree::fn → core::tree::view::View` (reads)
-- `core::app::write::fn → core::editor::Out` (uses)
-- `core::app::write_large::fn → core::library::view::View` (reads)
-- `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses)
-- `core::docs::cmd::Cmd → core::app::task::Task` (uses)
-- `core::docs::loads::fn → core::app::task::Task` (uses)
-- `core::docs::out::Out → core::app::cmd::Cmd` (has)
-- `core::docs::out::Out → core::app::task::Task` (has, uses)
-- `core::docs::Docs → core::app::cmd::Cmd` (uses)
-- `core::editor::geometry::fn → core::ui::memo::fn` (uses)
-- `core::editor::writer::Writer → core::ui::memo::fn` (uses)
-- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, reads, uses)
-- `core::jobs::Msg → core::app::jobs::RecapJob` (has)
-- `core::jobs::Out → core::app::jobs::RecapJob` (has)
-- `core::transcript::lay::fn → core::ui::memo::fn` (uses)
-- `core::ui::back_button::fn → core::editor::screen::Screen` (reads)
-- `core::ui::back_button::fn → core::editor::writer::Writer` (reads)
-- `core::ui::caret::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::caret::fn → core::editor::writer::Writer` (reads)
-- `core::ui::chat::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::chat::fn → core::transcript::threads::Threads` (reads)
-- `core::ui::chat_input::fn → core::library::view::View` (reads)
-- `core::ui::chip_view::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::cli::fn → core::transcript::thread::fn` (uses)
-- `core::ui::code_hover::fn → core::editor::reader::Reader` (reads)
-- `core::ui::code_hover::fn → core::editor::writer::Writer` (reads)
-- `core::ui::conflict::fn → core::conflicts::text::Row` (uses)
-- `core::ui::conflict::fn → core::conflicts::view::View` (reads)
-- `core::ui::conflict::fn → core::conflicts::view::Window` (reads)
-- `core::ui::conflict::fn → core::conflicts::view::fn` (uses)
-- `core::ui::delta_pane::fn → core::library::view::View` (reads)
-- `core::ui::delta_pane::fn → core::work::base::Base` (reads)
-- `core::ui::delta_pane::fn → core::work::view::View` (reads)
-- `core::ui::find::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::find::fn → core::find::view::View` (reads)
-- `core::ui::find::fn → core::find::view::Row` (reads, uses)
-- `core::ui::find_query::fn → core::find::view::View` (reads)
-- `core::ui::find_symbols::fn → core::find::view::View` (reads)
-- `core::ui::float::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::float::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::float::fn → core::editor::writer::Writer` (reads)
-- `core::ui::frame::Frame → core::editor::writer::pass::Pass` (has)
-- `core::ui::layers::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::layers::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::layers::fn → core::editor::writer::Writer` (reads)
-- `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::layout::fn → core::editor::writer::Writer` (reads)
-- `core::ui::layout::fn → core::library::view::View` (reads)
-- `core::ui::layout::fn → core::work::view::View` (reads)
-- `core::ui::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::fn → core::editor::writer::Writer` (reads)
-- `core::ui::overlays::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::overlays::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::read::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::read::fn → core::editor::screen::Screen` (reads, uses)
-- `core::ui::read::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read::fn → core::library::view::View` (reads)
-- `core::ui::read_large::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read_marks::fn → core::editor::screen::Screen` (reads, uses)
-- `core::ui::read_plan::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::read_plan::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::read_plan::fn → core::editor::screen::Screen` (reads)
-- `core::ui::read_plan::fn → core::editor::writer::Writer` (reads)
-- `core::ui::read_plan::fn → core::library::view::View` (reads)
-- `core::ui::review::fn → core::jobs::Jobs` (reads)
-- `core::ui::review::fn → core::reviews::Reviews` (reads)
-- `core::ui::screen::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::screen::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::screen::fn → core::editor::writer::Writer` (reads)
-- `core::ui::side_tabs::fn → core::side_chats::SideChats` (reads)
-- `core::ui::side_tabs::fn → core::transcript::threads::Threads` (reads)
-- `core::ui::status::fn → core::editor::screen::Screen` (reads)
-- `core::ui::status::fn → core::editor::writer::Writer` (reads)
-- `core::ui::status::fn → core::find::view::View` (reads)
-- `core::ui::status::fn → core::library::prompt::FilePrompt` (uses)
-- `core::ui::status::fn → core::library::view::View` (reads)
-- `core::ui::status::fn → core::work::view::View` (reads)
-- `core::ui::tab_row::fn → core::tabs::whose::Whose` (uses)
-- `core::ui::tab_row::fn → core::transcript::lay::after::fn` (uses)
-- `core::ui::thread_chips::themed::fn → core::transcript::lay::chips::fn` (uses)
-- `core::ui::tree::fn → core::library::view::View` (reads)
-- `core::ui::tree::fn → core::tree::view::View` (reads, uses)
-- `core::ui::tree_strip::fn → core::tree::view::View` (reads)
-- `core::ui::write::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::write::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::write::fn → core::editor::screen::Screen` (reads)
-- `core::ui::write::fn → core::editor::writer::Writer` (reads)
-- `core::ui::write::write_shown::fn → core::editor::writer::pass::Pass` (uses)
-- `core::ui::write::write_shown::fn → core::editor::writer::pass::Seen` (reads)
-- `core::ui::write::write_shown::fn → core::editor::screen::Screen` (reads)
-- `core::ui::write::write_shown::fn → core::editor::writer::Writer` (reads)
+- `core::app::after::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::after::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::after::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::attention::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::background::fn → core::transcript::thread::Thread` (reads, uses), weight 9
+- `core::app::background::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::board::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::board_deliver::fn → core::library::view::View` (reads), weight 9
+- `core::app::board_deliver::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::branch::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::branch::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::branch::fn → core::library::view::View` (reads), weight 9
+- `core::app::branch::fn → core::tree::view::View` (reads), weight 9
+- `core::app::chat::fn → core::library::view::View` (reads), weight 9
+- `core::app::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_keys::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat::prompt::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::chat::prompt::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::chat::prompt::fn → core::library::view::View` (reads), weight 9
+- `core::app::chat::prompt::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::chat_view::ChatView → core::transcript::threads::Threads` (reads, uses), weight 9
+- `core::app::chat_view::fn → core::transcript::threads::Threads` (reads, uses), weight 9
+- `core::app::cli::fn → core::library::view::View` (reads), weight 9
+- `core::app::cli::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::cli::fn → core::writes::Writes` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::code_nav::comments::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::code_nav::hover::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::code_nav::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::occurrences::fn → core::library::view::View` (reads), weight 9
+- `core::app::code_nav::search::fn → core::find::view::View` (reads), weight 9
+- `core::app::code_nav::search::fn → core::library::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::conflicts::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::writes::view::View` (reads), weight 9
+- `core::app::conflict::fn → core::writes::Writes` (reads), weight 9
+- `core::app::count::fn → core::find::view::View` (reads), weight 9
+- `core::app::count::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::decor_ask::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::decor_ask::fn → core::find::view::View` (reads), weight 9
+- `core::app::delta::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::delta::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::delta::fn → core::library::view::View` (reads), weight 9
+- `core::app::events::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::field_keys::fn → core::tree::view::View` (reads), weight 9
+- `core::app::files::fn → core::library::view::View` (reads), weight 9
+- `core::app::files_open::fn → core::library::view::View` (reads), weight 9
+- `core::app::find::fn → core::find::view::View` (reads), weight 9
+- `core::app::find::fn → core::library::view::View` (reads), weight 9
+- `core::app::fit::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::fit::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::writer::pass::Seen` (reads, uses), weight 9
+- `core::app::fit::model::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::fit::model::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::fit::model::fn → core::library::view::View` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::fit::place::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::forks::io::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::forks::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Frozen` (has, reads, uses), weight 9
+- `core::app::info::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::info::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::info::fn → core::library::view::View` (reads), weight 9
+- `core::app::info::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::input::fn → core::library::view::View` (reads), weight 9
+- `core::app::input::fn → core::tree::view::View` (reads), weight 9
+- `core::app::jumps::fn → core::library::view::View` (reads), weight 9
+- `core::app::jumps::fn → core::tabs::history::Went` (reads), weight 9
+- `core::app::link_open::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::link_open::fn → core::library::view::View` (reads), weight 9
+- `core::app::lsp::fn → core::library::view::View` (reads), weight 9
+- `core::app::mouse::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::new::loaded::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::note_tabs::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::note_tabs::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::fn → core::tabs::Tabs` (reads, uses), weight 9
+- `core::app::note_tabs::fn → core::tabs::View` (reads, uses), weight 9
+- `core::app::overlays::fn → core::conflicts::view::View` (reads), weight 9
+- `core::app::overlays::fn → core::library::view::View` (reads), weight 9
+- `core::app::questions::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::read::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::read::large::fn → core::library::view::View` (reads), weight 9
+- `core::app::selection::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::app::selection::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::selection::fn → core::library::view::View` (reads), weight 9
+- `core::app::shown::fn → core::transcript::lay::ItemInks` (reads, uses), weight 9
+- `core::app::side_chat::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::side_chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::side_chat::keys::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::side_info::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::spec::fn → core::library::view::View` (reads), weight 9
+- `core::app::spec::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::steps::fn → core::library::view::View` (reads), weight 9
+- `core::app::steps::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::note_tabs::colors::fn → core::library::view::View` (reads), weight 9
+- `core::app::note_tabs::colors::fn → core::tree::view::View` (reads), weight 9
+- `core::app::tasks::fn → core::editor::geometry::column::Column` (reads), weight 9
+- `core::app::terminal::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::terminal::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::chip_keys::tools::fn → core::library::view::View` (reads), weight 9
+- `core::app::chip_keys::tools::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::app::tree::fn → core::tree::view::View` (reads), weight 9
+- `core::app::version::fn → core::library::view::View` (reads), weight 9
+- `core::app::wake::fn → core::library::view::View` (reads), weight 9
+- `core::app::wake::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::wake::fn → core::tree::view::View` (reads), weight 9
+- `core::app::work::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::app::work::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::work::fn → core::find::view::View` (reads), weight 9
+- `core::app::work::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::meta::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::names::fn → core::names::Names` (reads), weight 9
+- `core::app::work::names::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::work::recap::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::review::fn → core::jobs::Jobs` (reads), weight 9
+- `core::app::work::review::fn → core::library::view::View` (reads), weight 9
+- `core::app::work::review::fn → core::reviews::Reviews` (reads), weight 9
+- `core::app::work::title::fn → core::jobs::Jobs` (reads), weight 9
+- `core::app::work::title::fn → core::titles::Titles` (reads), weight 9
+- `core::app::worktree::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::app::worktree::fn → core::tree::view::View` (reads), weight 9
+- `core::app::write_large::fn → core::library::view::View` (reads), weight 9
+- `core::jobs::Jobs → core::app::jobs::RecapJob` (has, reads, uses), weight 9
+- `core::ui::back_button::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::back_button::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::caret::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::chat::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::ui::chat_input::fn → core::library::view::View` (reads), weight 9
+- `core::ui::code_hover::fn → core::editor::reader::Reader` (reads), weight 9
+- `core::ui::code_hover::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::conflict::fn → core::conflicts::view::View` (reads), weight 9
+- `core::ui::conflict::fn → core::conflicts::view::Window` (reads), weight 9
+- `core::ui::delta_pane::fn → core::library::view::View` (reads), weight 9
+- `core::ui::delta_pane::fn → core::work::base::Base` (reads), weight 9
+- `core::ui::delta_pane::fn → core::work::view::View` (reads), weight 9
+- `core::ui::find::fn → core::find::view::View` (reads), weight 9
+- `core::ui::find::fn → core::find::view::Row` (reads, uses), weight 9
+- `core::ui::find_query::fn → core::find::view::View` (reads), weight 9
+- `core::ui::find_symbols::fn → core::find::view::View` (reads), weight 9
+- `core::ui::float::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::float::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layers::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::layers::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layout::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::layout::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::layout::fn → core::library::view::View` (reads), weight 9
+- `core::ui::layout::fn → core::work::view::View` (reads), weight 9
+- `core::ui::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::overlays::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::overlays::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::read::fn → core::editor::screen::Screen` (reads, uses), weight 9
+- `core::ui::read::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read::fn → core::library::view::View` (reads), weight 9
+- `core::ui::read_large::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read_marks::fn → core::editor::screen::Screen` (reads, uses), weight 9
+- `core::ui::read_plan::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::read_plan::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::read_plan::fn → core::library::view::View` (reads), weight 9
+- `core::ui::review::fn → core::jobs::Jobs` (reads), weight 9
+- `core::ui::review::fn → core::reviews::Reviews` (reads), weight 9
+- `core::ui::screen::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::screen::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::side_tabs::fn → core::side_chats::SideChats` (reads), weight 9
+- `core::ui::side_tabs::fn → core::transcript::threads::Threads` (reads), weight 9
+- `core::ui::status::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::status::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::status::fn → core::find::view::View` (reads), weight 9
+- `core::ui::status::fn → core::library::view::View` (reads), weight 9
+- `core::ui::status::fn → core::work::view::View` (reads), weight 9
+- `core::ui::tree::fn → core::library::view::View` (reads), weight 9
+- `core::ui::tree::fn → core::tree::view::View` (reads, uses), weight 9
+- `core::ui::tree_strip::fn → core::tree::view::View` (reads), weight 9
+- `core::ui::write::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::write::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::write::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::writer::pass::Seen` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::screen::Screen` (reads), weight 9
+- `core::ui::write::write_shown::fn → core::editor::writer::Writer` (reads), weight 9
+- `core::app::after::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::after::fn → core::transcript::lay::after::fn` (uses), weight 6
+- `core::app::background::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::board_deliver::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::branch::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat::asks::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::chat_keys::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat_keys::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::chat::prompt::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chat::prompt::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::chat::prompt::fn → core::transcript::thread::Thread` (uses), weight 6
+- `core::app::chat_view::settle::Then → core::transcript::laid::RowPlace` (has), weight 6
+- `core::app::chat_view::ChatView → core::transcript::laid::RowPlace` (has, uses), weight 6
+- `core::app::chat_view::ChatView → core::transcript::laid::follow::fn` (uses), weight 6
+- `core::app::cli::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::cli::forks::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::cli::forks::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::code_nav::comments::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::code_nav::hover::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::code_nav::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::code_nav::occurrences::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Texts` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::geometry::column::lines::Flags` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::geometry::column::lines::LineRows` (uses), weight 6
+- `core::app::cursor_map::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::date_keys::fn → core::editor::Out` (uses), weight 6
+- `core::app::decor_ask::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::delta::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::events::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::events::said::fn → core::hold::fn` (uses), weight 6
+- `core::app::events::said::fn → core::jobs::Out` (uses), weight 6
+- `core::app::files::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::files::fn → core::editor::Out` (uses), weight 6
+- `core::app::files::fn → core::titles::fn` (uses), weight 6
+- `core::app::files_apply::fn → core::editor::Out` (uses), weight 6
+- `core::app::files::news::fn → core::library::msg::News` (uses), weight 6
+- `core::app::files::news::fn → core::writes::msg::Out` (uses), weight 6
+- `core::app::files_open::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::find::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::find::fn → core::find::msg::Out` (uses), weight 6
+- `core::app::fit::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::chat::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::chat::fn → core::transcript::laid::follow::fn` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::geometry::Body` (uses), weight 6
+- `core::app::fit::model::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::fit::place::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::forks::io::Then → core::side_chats::names::fn` (uses), weight 6
+- `core::app::forks::io::fn → core::side_chats::fn` (uses), weight 6
+- `core::app::forks::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::forks::fn → core::side_chats::fn` (uses), weight 6
+- `core::app::forks::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::fresh::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::chat_view::frozen::Kept → core::transcript::frozen::Msg` (uses), weight 6
+- `core::app::chat_view::frozen::Kept → core::transcript::thread::Thread` (uses), weight 6
+- `core::app::info::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::info::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::input::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::jumps::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::jumps::fn → core::tabs::Out` (uses), weight 6
+- `core::app::library::fn → core::library::out::Out` (uses), weight 6
+- `core::app::library_said::fn → core::library::out::Out` (uses), weight 6
+- `core::app::link_open::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::mouse::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::fn → core::tabs::Out` (uses), weight 6
+- `core::app::questions::fn → core::transcript::thread::Thread` (uses), weight 6
+- `core::app::read::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::read::fn → core::editor::Out` (uses), weight 6
+- `core::app::read::large::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::say::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::selection::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::selection::copy::fn → core::editor::Out` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::laid::RowPlace` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::laid::Laid` (has, uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::fn` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::ItemInks` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::after::fn` (uses), weight 6
+- `core::app::shown::Shown → core::transcript::lay::steps::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::side_chats::fn` (uses), weight 6
+- `core::app::side_chat::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::side_chat::keys::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::side_info::fn → core::side_chats::names::fn` (uses), weight 6
+- `core::app::side_info::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::spec::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::spec::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::step::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::sub::Sub → core::board_link::BoardWatch` (has), weight 6
+- `core::app::syntax_question::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::note_tabs::colors::fn → core::tabs::whose::Whose` (uses), weight 6
+- `core::app::tasks::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::terminal::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chip_keys::tools::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::chip_keys::tools::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::chat_view::transcript::places::Places → core::transcript::laid::RowPlace` (has), weight 6
+- `core::app::tree::fn → core::tree::msg::Out` (uses), weight 6
+- `core::app::undo::fn → core::editor::Out` (uses), weight 6
+- `core::app::undo::fn → core::writes::msg::Out` (uses), weight 6
+- `core::app::wake::fn → core::hold::fn` (uses), weight 6
+- `core::app::wake::fn → core::transcript::lay::after::fn` (uses), weight 6
+- `core::app::work::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::work::fn → core::work::msg::Out` (uses), weight 6
+- `core::app::work::meta::fn → core::meta::fn` (uses), weight 6
+- `core::app::work::names::fn → core::names::fn` (uses), weight 6
+- `core::app::work::names::fn → core::names::Out` (uses), weight 6
+- `core::app::work::names::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::work::review::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::app::work::review::fn → core::reviews::Review` (uses), weight 6
+- `core::app::work::review::fn → core::reviews::fn` (uses), weight 6
+- `core::app::work::title::fn → core::meta::fn` (uses), weight 6
+- `core::app::work::title::fn → core::titles::fn` (uses), weight 6
+- `core::app::work::title::fn → core::titles::Out` (uses), weight 6
+- `core::app::worktree::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::app::write::fn → core::editor::Out` (uses), weight 6
+- `core::app::write_rows::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::editor::geometry::fn → core::ui::memo::fn` (uses), weight 6
+- `core::editor::writer::Writer → core::ui::memo::fn` (uses), weight 6
+- `core::jobs::Msg → core::app::jobs::RecapJob` (has), weight 6
+- `core::jobs::Out → core::app::jobs::RecapJob` (has), weight 6
+- `core::transcript::lay::fn → core::ui::memo::fn` (uses), weight 6
+- `core::ui::caret::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::chat::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::chip_view::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::cli::fn → core::transcript::thread::fn` (uses), weight 6
+- `core::ui::conflict::fn → core::conflicts::text::Row` (uses), weight 6
+- `core::ui::conflict::fn → core::conflicts::view::fn` (uses), weight 6
+- `core::ui::find::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::float::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::frame::Frame → core::editor::writer::pass::Pass` (has), weight 6
+- `core::ui::layers::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::overlays::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::read::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::read_plan::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::screen::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::status::fn → core::library::prompt::FilePrompt` (uses), weight 6
+- `core::ui::tab_row::fn → core::tabs::whose::Whose` (uses), weight 6
+- `core::ui::tab_row::fn → core::transcript::lay::after::fn` (uses), weight 6
+- `core::ui::thread_chips::themed::fn → core::transcript::lay::chips::fn` (uses), weight 6
+- `core::ui::write::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::ui::write::write_shown::fn → core::editor::writer::pass::Pass` (uses), weight 6
+- `core::agent::out::Out → core::app::chat_view::msg::Out` (has), weight 2
+- `core::agent::view::fn → core::app::chat_view::ChatView` (uses), weight 2
+- `core::agent::view::fn → core::app::chat_view::msg::Msg` (uses), weight 2
+- `core::agent::view::fn → core::app::chat_view::msg::Out` (uses), weight 2
+- `core::agent::Agent → core::app::chat_view::ChatView` (has, uses), weight 2
+- `core::agent::Msg → core::app::chat_view::msg::Msg` (has), weight 2
+- `core::docs::cmd::Cmd → core::app::task::Task` (uses), weight 2
+- `core::docs::loads::fn → core::app::task::Task` (uses), weight 2
+- `core::docs::out::Out → core::app::cmd::Cmd` (has), weight 2
+- `core::docs::out::Out → core::app::task::Task` (has, uses), weight 2
+- `core::docs::Docs → core::app::cmd::Cmd` (uses), weight 2
 
 ### `tea_flat_messages`
 
@@ -4059,10 +4150,12 @@ Lowest first; a target is a type, or `Type.member` for a read.
 - `numbers.model_changers` (issue 160)
 - `numbers.parent_doors` (by design 2026-12-16)
 - `numbers.test_arrange` (issue 160)
+- `numbers.graph_component_cycle_cut` (issue 187)
 - `numbers.graph_core_cross_edges` (issue 187)
 - `numbers.graph_cross_edges` (by design 2026-12-13)
 - `numbers.graph_foreign_reads` (by design 2026-12-13)
 - `numbers.graph_split_structs` (by design 2026-12-13)
+- `numbers.graph_top_cycle_cut` (issue 188)
 - `numbers.tea_components_without_alone_test` (issue 187)
 - `numbers.tea_components_without_shape` (issue 187)
 - `numbers.tea_edges_past_the_parent` (issue 187)

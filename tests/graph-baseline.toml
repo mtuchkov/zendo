@@ -73,6 +73,20 @@ graph_foreign_reads = 585
 # A key leaves a baseline at 0 (.githooks/baseline-check.sh): the line goes after the merge.
 graph_core_to_io = 0
 
+# The cycles of the graph (issue #307, ADR 0047, tests/governance/app_graph/cycles.rs). A cycle is
+# a set of two or more groups that all reach each other through the distinct pairs of nodes, of
+# any kind, between them. A key counts the pairs of nodes of one fewest cut: the pairs of groups
+# whose removal leaves no cycle, with the fewest pairs of nodes in total; the section `Cycles` of
+# tests/app-graph.md lists the sets and the cut. The search is exact and fails above 20 groups in
+# one cycle. A pair that closes a cycle names a parent, the root or a module above (COMP-2, COMP-7).
+
+# The groups are the components of src/core, `shared` too.
+graph_component_cycle_cut = 17
+
+# The groups are the top modules of src/, without the pairs of graph_core_to_io, which that key
+# counts already: with them, the cut would keep the core above the modules that do IO (ADR 0028).
+graph_top_cycle_cut = 32
+
 # The TEA keys (tests/governance/app_graph/tea.rs, tea_alone.rs, tea_paths.rs and
 # tea_test_paths.rs). The parent of a component is the deepest component that holds a model of it
 # in a field of a struct; a component that no other one holds is a child of the root. `shared` is
@@ -147,7 +161,7 @@ tea_edges_through_the_root = 62
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception
 # itself, and it only goes down: an exception that the user approves raises it in the same pull
 # request (.githooks/baseline-check.sh). The report tests/app-graph.md lists each exception.
-governance_exceptions = 99
+governance_exceptions = 101
 
 # Each number above 0, with its reason and its end (issue #229, tests/governance/exceptions.rs).
 [numbers]
@@ -155,6 +169,8 @@ graph_cross_edges = { reason = "pairs between two top modules of src/: a ratchet
 graph_core_cross_edges = { reason = "pairs between two components of the core, which the component pull requests lower", issue = 187 }
 graph_split_structs = { reason = "structs with LCOM4 > 1: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
 graph_foreign_reads = { reason = "reads across top modules or components: a ratchet of the tests, which no plan drives to 0", by_design = "2026-12-13" }
+graph_component_cycle_cut = { reason = "pairs that close a cycle of the components of the core: the component pull requests lower it", issue = 187 }
+graph_top_cycle_cut = { reason = "pairs that close a cycle of the top modules of src/ past the pairs of graph_core_to_io: the moves of `Theme`, `memo` and the paths of the config lower it", issue = 188 }
 tea_components_without_shape = { reason = "components that lack a part of their shape; the component pull requests lower it", issue = 187 }
 tea_edges_past_the_parent = { reason = "edges past the parent; the component pull requests lower it", issue = 187 }
 tea_flat_messages = { reason = "flat variants of a parent; each component lowers it", issue = 187 }

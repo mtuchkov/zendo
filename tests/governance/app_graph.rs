@@ -18,6 +18,10 @@ use syn::visit;
 mod bindings;
 #[path = "app_graph/bindings_tests.rs"]
 mod bindings_tests;
+#[path = "app_graph/cycles.rs"]
+mod cycles;
+#[path = "app_graph/cycles_tests.rs"]
+mod cycles_tests;
 #[path = "app_graph/delegations.rs"]
 mod delegations;
 #[path = "app_graph/delegations_tests.rs"]
@@ -46,6 +50,8 @@ mod queries;
 mod reads;
 #[path = "app_graph/report.rs"]
 mod report;
+#[path = "app_graph/report_cycles.rs"]
+mod report_cycles;
 #[path = "app_graph/report_top.rs"]
 mod report_top;
 #[path = "app_graph/returns.rs"]
@@ -82,6 +88,10 @@ mod tea_test_paths;
 mod tea_tests;
 #[path = "app_graph/type_marks.rs"]
 mod type_marks;
+#[path = "app_graph/weight.rs"]
+mod weight;
+#[path = "app_graph/weight_tests.rs"]
+mod weight_tests;
 
 use edges::{Edge, EdgeKind};
 use nodes::{Index, Node, Source};
@@ -320,6 +330,7 @@ pub fn keys(graph: &Graph) -> Vec<(&'static str, Vec<Item>)> {
         ("graph_foreign_reads", foreign),
         ("graph_core_to_io", to_io),
     ];
+    keys.extend(cycles::keys(graph));
     keys.extend(tea);
     keys
 }
@@ -402,8 +413,9 @@ fn updating() -> bool {
 
 // COMP-1, COMP-2, COMP-4, COMP-5, COMP-7, COMP-8, CORE-1, CORE-3 (ADR 0040, issue #223): each key
 // of tests/graph-baseline.toml is the exact count of the graph of the app, a key with no line is
-// strict at 0, and the summary of tests/app-graph.md is current. Issue #229: the key
-// `governance_exceptions` is the count of the exceptions of the governance checks.
+// strict at 0, and the summary, the cycles and the items of tests/app-graph.md are current
+// (ADR 0047). Issue #229: the key `governance_exceptions` is the count of the exceptions of the
+// governance checks.
 #[test]
 fn the_numbers_of_the_graph_of_the_app_only_go_down() {
     let table: toml::Table = fs::read_to_string(BASELINE).unwrap().parse().unwrap();
@@ -451,6 +463,18 @@ fn the_numbers_of_the_graph_of_the_app_only_go_down() {
         Some(summary.as_str()),
         "the summary of tests/app-graph.md is not the graph of the code: run again with \
          ZENDO_UPDATE_GRAPH=1"
+    );
+    // ADR 0047: the cycles, their sets and their cuts, are those of the code.
+    assert!(
+        report_cycles::section_of(&written) == Some(report_cycles::section(&graph).as_str()),
+        "the section Cycles of tests/app-graph.md is not the graph of the code: run again with \
+         ZENDO_UPDATE_GRAPH=1"
+    );
+    // ADR 0047: the items of each key, in the order of their weight, are those of the code.
+    assert!(
+        report::items_of(&written) == Some(report::items(&graph, &keys).as_str()),
+        "the items of the keys in tests/app-graph.md are not those of the code, in the order of \
+         their weight: run again with ZENDO_UPDATE_GRAPH=1"
     );
     let top_file = fs::read_to_string("tests/app-graph-top.dot").unwrap_or_default();
     assert!(

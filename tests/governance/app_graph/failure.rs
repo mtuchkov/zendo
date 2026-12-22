@@ -46,7 +46,7 @@ pub const SENTENCES: [(&str, &str); 8] = [
 ];
 
 /// Each key with the requirements that it checks, and the fix of an item that has none of its own.
-pub const RULES: [(&str, &[&str], &str); 13] = [
+pub const RULES: [(&str, &[&str], &str); 15] = [
     (
         "graph_cross_edges",
         &["COMP-2"],
@@ -71,6 +71,16 @@ pub const RULES: [(&str, &[&str], &str); 13] = [
         "graph_core_to_io",
         &["CORE-1"],
         "return a command that the runtime performs, and take its result as a message (CORE-1)",
+    ),
+    (
+        "graph_component_cycle_cut",
+        &["COMP-2", "COMP-7"],
+        "move the type that the pair names into the component that names it or into `shared`, or send an out-message to the parent (COMP-3), so that the pair closes no cycle",
+    ),
+    (
+        "graph_top_cycle_cut",
+        &["COMP-2"],
+        "move the type that the pair names into the top module that names it, so that the top modules form layers with no cycle (ADR 0028)",
     ),
     (
         "tea_components_without_shape",
