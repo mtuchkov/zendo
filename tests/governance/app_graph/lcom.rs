@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 use syn::visit;
 use syn::visit::Visit;
 
+use super::macros;
+
 /// A method with a receiver: the fields of `self` that it uses and the methods of `self` that it
 /// calls.
 #[derive(Default, Debug)]
@@ -47,6 +49,12 @@ impl<'ast> Visit<'ast> for Method {
             self.calls.insert(name.ident.to_string());
         }
         visit::visit_expr_call(self, call);
+    }
+
+    // A field and a call inside a common macro of std count as outside it (`macros.rs`).
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        macros::visit(self, mac);
+        visit::visit_macro(self, mac);
     }
 }
 

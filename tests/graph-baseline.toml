@@ -4,7 +4,10 @@
 # each key in its section "Items of the keys"; `ZENDO_UPDATE_GRAPH=1` writes it again. A node is a
 # struct, an enum or a trait of src/, or the free code of a module (its functions, constants and
 # statics); std and the other crates are no node. A type alias is no node: the code that names it
-# names each type of the alias (a part of a tuple, an argument of a generic).
+# names each type of the alias (a part of a tuple, an argument of a generic). The graph counts the
+# reads, the calls and the names inside the common macros of std (`vec!`, the format family,
+# `write!`, the asserts, `matches!`) as outside them; a macro of the program or of another crate
+# gives only the paths of its tokens (#251).
 
 # Distinct pairs (A, B) of the kinds has, uses and reads between two different top modules of
 # src/ (COMP-2, CORE-1). An edge of src/runtime into a type of the core that tea_runtime_past_update
@@ -12,7 +15,7 @@
 # seam and of the queries, but a model that a query gives) does not count (CORE-3), nor a call
 # into `core::app::query` while each of its functions is a query of `&App` and the module has no
 # constant and no static: the door through which the runtime reads the model.
-graph_cross_edges = 1050
+graph_cross_edges = 1060
 
 # The same between two different components of src/core, without `shared` (COMP-2). An edge by which
 # a parent delegates to its child does not count (COMP-5, COMP-7): has or uses into the model of the
@@ -36,13 +39,13 @@ graph_cross_edges = 1050
 # on the value of a call of a view or a query of the child or on a part of it, also through a name
 # bound to it, is a delegation where that value is a fact as above; a read of a borrow, of a copy of
 # a type that a model of the child holds, of a plain value that another method gives, or by any
-# other component counts (#254). A known limit: the graph does not expand macros (#251), so a type
-# that a macro declares with the name of a fact of std passes as that fact.
-graph_core_cross_edges = 711
+# other component counts (#254). A known limit: the graph does not expand a macro of the program
+# (#251), so a type that a macro declares with the name of a fact of std passes as that fact.
+graph_core_cross_edges = 715
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
-graph_split_structs = 61
+graph_split_structs = 56
 
 # Distinct pairs (A, B) of the kind reads across two top modules, or across two components of
 # src/core without `shared` (COMP-2). A call of `update` on a model of a component is the delegation
@@ -62,7 +65,7 @@ graph_split_structs = 61
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 560
+graph_foreign_reads = 585
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
@@ -87,7 +90,7 @@ tea_components_without_shape = 19
 # COMP-8). An edge from an ancestor into a type of a component under it that a message or a command
 # of the ancestor, or of a component under it, wraps does not count: the ancestor builds a message
 # that goes down its tree. A message of a parent or of a sibling always counts.
-tea_edges_past_the_parent = 340
+tea_edges_past_the_parent = 343
 
 # Variants of the `Msg` and the `Cmd` of a parent that wrap no message of a child (COMP-5), without
 # the variants that [tea_flat_messages_kept] names. A variant wraps a child when one field carries,

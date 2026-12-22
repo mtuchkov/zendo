@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use syn::visit::Visit;
 
 use super::lcom::Method;
+use super::macros;
 use super::nodes::{Index, Kind, Source, inner_path, walk};
 use super::origins::{Method as Origin, Values};
 use super::reads::Reads;
@@ -65,8 +66,9 @@ struct Body<'a> {
     block: Option<&'a syn::Block>,
 }
 
-/// Each path that a part of the code names, with its line; a macro gives the paths of its tokens
-/// (`a :: b`, and a name with a capital letter alone).
+/// Each path that a part of the code names, with its line; a common macro of std gives the paths
+/// of its expressions (`macros.rs`), another macro the paths of its tokens (`a :: b`, and a name
+/// with a capital letter alone).
 #[derive(Default)]
 pub struct Paths(pub Vec<(Vec<String>, usize)>);
 
@@ -83,14 +85,18 @@ impl<'ast> Visit<'ast> for Paths {
         visit::visit_path(self, path);
     }
 
+    // A common macro of std gives the paths of its expressions (`macros.rs`), another macro the
+    // paths of its tokens.
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        let line = mac
-            .path
-            .segments
-            .first()
-            .map_or(0, |s| s.ident.span().start().line);
-        let paths = macro_paths(mac.tokens.clone());
-        self.0.extend(paths.into_iter().map(|path| (path, line)));
+        if !macros::visit(self, mac) {
+            let line = mac
+                .path
+                .segments
+                .first()
+                .map_or(0, |s| s.ident.span().start().line);
+            let paths = macro_paths(mac.tokens.clone());
+            self.0.extend(paths.into_iter().map(|path| (path, line)));
+        }
         visit::visit_macro(self, mac);
     }
 
@@ -450,7 +456,7 @@ pub fn params_of(
     params.collect()
 }
 
-/// The names that the patterns of a function bind.
+/// The names that the patterns of a function bind, also in a common macro of std.
 #[derive(Default)]
 pub struct Locals(pub BTreeSet<String>);
 
@@ -458,6 +464,11 @@ impl<'ast> Visit<'ast> for Locals {
     fn visit_pat_ident(&mut self, pat: &'ast syn::PatIdent) {
         self.0.insert(pat.ident.to_string());
         visit::visit_pat_ident(self, pat);
+    }
+
+    fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+        macros::visit(self, mac);
+        visit::visit_macro(self, mac);
     }
 }
 

@@ -257,8 +257,11 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   the callee needs no more. A struct of the child that its view or its query takes as a fact is a
   part of the delegation interface (step 4), so the view needs no loose plain parameters in its
   place to drop the edge of its parent.
-- `graph_split_structs` does not see a read inside a macro (`vec![self.a]`): a read that moves out
-  of a macro changes the count with no change of the design. Say so in the pull request (#251).
+- The graph sees a read, a call and a name inside a common macro of std (`vec!`, the format
+  family, `write!`, the asserts, `matches!`) as outside it, but not inside a macro of the program
+  or of another crate (#251): a read that moves into or out of such a macro changes
+  `graph_split_structs` and the other keys with no change of the design. Say so in the pull
+  request.
 - `tea_edges_through_the_root` (#301) does not see a route of the root in these forms: the value
   of an `update` bound by a `let` before the `if` or the `match` that decides
   (`let used = fonts_msg(..); if !used {..}`); a local name bound to `app` or to a field
@@ -266,7 +269,7 @@ rejects a lower count that comes from such code. Each of these came up in a revi
   through a field (`app.machine.x()`) or a method called by its path (`App::m(app)`,
   `Self::m(..)`); an assignment to a public field of the model of B (`app.b.x = ..`); a free
   function of B that takes `&mut` its model (`b::f(&mut app.b)`); a call inside a macro
-  (`matches!`); a direct call that becomes a variant of the root `Msg` that the root routes by
+  of the program; a direct call that becomes a variant of the root `Msg` that the root routes by
   its content, where that variant carries no message of B, or a helper that moves into
   `core::app::step` with a parameter of the root `Msg` and that `step::update` reaches by its
   calls; the value of an `update` given back through a `&mut` parameter, or through a helper that

@@ -30,6 +30,10 @@ mod facts;
 mod failure;
 #[path = "app_graph/lcom.rs"]
 mod lcom;
+#[path = "app_graph/macros.rs"]
+mod macros;
+#[path = "app_graph/macros_tests.rs"]
+mod macros_tests;
 #[path = "app_graph/nodes.rs"]
 mod nodes;
 #[path = "app_graph/nodes_tests.rs"]

@@ -287,7 +287,7 @@ const LAMP: &str = "pub struct C;\n\
 
 /// The pairs of `graph_foreign_reads` and of `graph_core_cross_edges` of the tree where the root
 /// holds `a` and `b`, and `b` holds `c`, with `code` added to `module`.
-fn family(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
+pub(super) fn family(module: &str, code: &str) -> (Vec<String>, Vec<String>) {
     let texts = [
         ("core::app", APP),
         ("core::a", VIEWED),
