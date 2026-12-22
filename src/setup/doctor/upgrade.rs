@@ -1,9 +1,12 @@
 //! Versions and upgrades: from GitHub or from a local clone.
-use super::{BTreeMap, Build, HTTPS_REPO, Out, Path, PathBuf, SSH_REPO, UPDATE_EVERY, after_upgrade, config, run};
 use super::version::{built_dirty, installed_commit, local_clone, version_line};
+use super::{
+    BTreeMap, Build, HTTPS_REPO, Out, Path, PathBuf, SSH_REPO, UPDATE_EVERY, after_upgrade, config,
+    run,
+};
 use crate::setup::exe;
-use std::{env, fs, process};
 use std::time::{SystemTime, UNIX_EPOCH};
+use std::{env, fs, process};
 
 /// A program of the upgrade starts in the data folder of zendo: git and cargo take settings from
 /// the folder where they start, and the folder of the user can be one that the user does not
@@ -19,13 +22,32 @@ pub(super) fn in_data_dir(mut c: process::Command) -> process::Command {
 pub(super) fn ls_remote(repo: &str) -> Vec<String> {
     let dir = config::data_dir();
     let _ = fs::create_dir_all(&dir);
-    ["-C", &dir.display().to_string(), "ls-remote", repo, "refs/heads/main"].map(str::to_string).to_vec()
+    [
+        "-C",
+        &dir.display().to_string(),
+        "ls-remote",
+        repo,
+        "refs/heads/main",
+    ]
+    .map(str::to_string)
+    .to_vec()
 }
 
-pub(super) async fn remote_head(repo: &str, env: &BTreeMap<String, String>, secs: u64) -> Option<String> {
+pub(super) async fn remote_head(
+    repo: &str,
+    env: &BTreeMap<String, String>,
+    secs: u64,
+) -> Option<String> {
     let args = ls_remote(repo);
-    let (ok, out) = run("git", &args.iter().map(String::as_str).collect::<Vec<_>>(), env, secs).await?;
-    ok.then(|| out.split_whitespace().next().map(str::to_string)).flatten()
+    let (ok, out) = run(
+        "git",
+        &args.iter().map(String::as_str).collect::<Vec<_>>(),
+        env,
+        secs,
+    )
+    .await?;
+    ok.then(|| out.split_whitespace().next().map(str::to_string))
+        .flatten()
 }
 
 pub(super) fn same_commit(a: &str, b: &str) -> bool {
@@ -42,23 +64,40 @@ pub(super) fn repos() -> Vec<String> {
 /// Git and cargo settings for builds from GitHub: no prompts, a kept build folder.
 pub(super) fn git_env() -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
-    env.insert("CARGO_NET_GIT_FETCH_WITH_CLI".to_string(), "true".to_string());
+    env.insert(
+        "CARGO_NET_GIT_FETCH_WITH_CLI".to_string(),
+        "true".to_string(),
+    );
     if env::var("CARGO_TARGET_DIR").is_err() {
-        env.insert("CARGO_TARGET_DIR".into(), config::build_dir().display().to_string());
+        env.insert(
+            "CARGO_TARGET_DIR".into(),
+            config::build_dir().display().to_string(),
+        );
     }
     env.insert("GIT_TERMINAL_PROMPT".to_string(), "0".to_string());
     if env::var("GIT_SSH_COMMAND").is_err() {
         // No new host key without the user (ADR 0023): an unknown GitHub host fails, and HTTPS goes
         // first anyway.
-        env.insert("GIT_SSH_COMMAND".into(), "ssh -o BatchMode=yes -o ConnectTimeout=5".into());
+        env.insert(
+            "GIT_SSH_COMMAND".into(),
+            "ssh -o BatchMode=yes -o ConnectTimeout=5".into(),
+        );
     }
     env
 }
 
 /// For a build from your clone: the clone has `head` and it is in the history of the build.
 pub(super) fn clone_has(src: &Path, head: &str, built: &str) -> bool {
-    let ok = |args: &[&str]| process::Command::new("git").arg("-C").arg(src).args(args).output().is_ok_and(|o| o.status.success());
-    ok(&["cat-file", "-e", &format!("{head}^{{commit}}")]) && ok(&["merge-base", "--is-ancestor", head, built])
+    let ok = |args: &[&str]| {
+        process::Command::new("git")
+            .arg("-C")
+            .arg(src)
+            .args(args)
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    ok(&["cat-file", "-e", &format!("{head}^{{commit}}")])
+        && ok(&["merge-base", "--is-ancestor", head, built])
 }
 
 /// The answer of the last check while it is younger than `UPDATE_EVERY`: the head of main, or
@@ -98,7 +137,11 @@ pub async fn update_available() -> Option<String> {
         None => {
             let fresh = github_head().await;
             let _ = fs::create_dir_all(config::data_dir());
-            let _ = fs::write(&cache, serde_json::json!({ "checked": now, "head": fresh.clone().unwrap_or_default() }).to_string());
+            let _ = fs::write(
+                &cache,
+                serde_json::json!({ "checked": now, "head": fresh.clone().unwrap_or_default() })
+                    .to_string(),
+            );
             fresh?
         }
     };
@@ -107,9 +150,10 @@ pub async fn update_available() -> Option<String> {
     }
     // Built from your clone, and main is already in it (you may be ahead): nothing to suggest.
     if let Some(src) = local_clone()
-        && clone_has(&src, &head, &mine) {
-            return None;
-        }
+        && clone_has(&src, &head, &mine)
+    {
+        return None;
+    }
     Some(head[..7.min(head.len())].to_string())
 }
 
@@ -120,14 +164,23 @@ pub(super) const AFTER_UPGRADE: [&str; 2] = ["doctor", "--fix"];
 pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &mut Out) -> bool {
     let exe = exe::exe().unwrap_or_else(|| PathBuf::from("zendo"));
     let env = git_env();
-    let git = |args: &[&str]| process::Command::new("git").arg("-C").arg(src).args(args).envs(&env).output();
+    let git = |args: &[&str]| {
+        process::Command::new("git")
+            .arg("-C")
+            .arg(src)
+            .args(args)
+            .envs(&env)
+            .output()
+    };
     o.ok("clone", src.display().to_string());
     match git(&["pull", "--ff-only", "--quiet"]) {
         Ok(out) if out.status.success() => {}
         Ok(out) => {
             o.fail("pull", "git pull --ff-only did not work in your clone");
             o.more(String::from_utf8_lossy(&out.stderr).trim());
-            o.hint("Commit or stash your changes, or pull by hand; then run `zendo upgrade` again.");
+            o.hint(
+                "Commit or stash your changes, or pull by hand; then run `zendo upgrade` again.",
+            );
             return false;
         }
         Err(e) => {
@@ -135,11 +188,21 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &m
             return false;
         }
     }
-    let head = git(&["rev-parse", "HEAD"]).ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).is_ok_and(|o| !o.stdout.is_empty());
+    let head = git(&["rev-parse", "HEAD"])
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let dirty =
+        git(&["status", "--porcelain", "--untracked-files=no"]).is_ok_and(|o| !o.stdout.is_empty());
     let built = installed_commit().unwrap_or_default();
     if !force && !dirty && !built_dirty() && same_commit(&built, &head) {
-        o.ok("latest", format!("your clone is at {} and zendo is built from it", &head[..7.min(head.len())]));
+        o.ok(
+            "latest",
+            format!(
+                "your clone is at {} and zendo is built from it",
+                &head[..7.min(head.len())]
+            ),
+        );
         return true;
     }
     println!("  building your clone… (a few minutes the first time, faster after that)\n");
@@ -155,9 +218,15 @@ pub(super) async fn upgrade_clone(src: &Path, force: bool, terminal: bool, o: &m
         return false;
     }
     let _ = fs::remove_file(config::data_dir().join("update.json"));
-    let new = process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let new = process::Command::new(&exe)
+        .arg("--version")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
     o.ok("upgraded", new);
-    after_upgrade(&exe, terminal).status().is_ok_and(|s| s.success())
+    after_upgrade(&exe, terminal)
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 /// `zendo upgrade`: build the latest `main` from GitHub when it is newer, then run `zendo doctor --fix`.
@@ -195,7 +264,10 @@ pub async fn upgrade(force: bool, build: Build, terminal: bool) -> bool {
     };
     let mine = installed_commit();
     if !force && mine.as_deref().is_some_and(|m| same_commit(m, &head)) {
-        o.ok("latest", format!("you have the newest main ({})", &head[..7.min(head.len())]));
+        o.ok(
+            "latest",
+            format!("you have the newest main ({})", &head[..7.min(head.len())]),
+        );
         return true;
     }
     o.ok("main", format!("{} · {}", &head[..7.min(head.len())], repo));
@@ -219,8 +291,21 @@ pub async fn upgrade(force: bool, build: Build, terminal: bool) -> bool {
         }
     }
     // The new binary has the same path; let it check the rest.
-    let new = process::Command::new(&exe).arg("--version").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+    let new = process::Command::new(&exe)
+        .arg("--version")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
     let _ = fs::remove_file(config::data_dir().join("update.json"));
-    o.ok("upgraded", format!("zendo {} → {}", env!("CARGO_PKG_VERSION"), new.trim_start_matches("zendo ")));
-    after_upgrade(&exe, terminal).status().is_ok_and(|s| s.success())
+    o.ok(
+        "upgraded",
+        format!(
+            "zendo {} → {}",
+            env!("CARGO_PKG_VERSION"),
+            new.trim_start_matches("zendo ")
+        ),
+    );
+    after_upgrade(&exe, terminal)
+        .status()
+        .is_ok_and(|s| s.success())
 }

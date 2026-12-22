@@ -4,8 +4,8 @@
 use super::{BTreeMap, Out, Path, PathBuf, agent_var};
 use crate::setup::answers::{Answers, CODEX_TRUST};
 use crate::setup::codex_trust;
-use std::{fs, io};
 use std::io::{BufRead, Write};
+use std::{fs, io};
 
 /// What `--fix` may do: nothing (no `--fix`), ask the user with `Ask`, or nothing as no one can
 /// answer.
@@ -18,7 +18,13 @@ pub enum Fix<'a> {
 /// Report the trust of the hooks of zendo in the Codex config of the agents `env`, and repair it
 /// with `fix`. An answer in `answers` for the same state counts in place of a question (CMD-32).
 /// Without a Codex home there is no line.
-pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers: &Answers, fix: Fix, o: &mut Out) {
+pub(super) fn codex_hooks(
+    env: &BTreeMap<String, String>,
+    locks: &Path,
+    answers: &Answers,
+    fix: Fix,
+    o: &mut Out,
+) {
     let process = PathBuf::from(agent_var(env, "HOME").unwrap_or_default());
     let codex = agent_var(env, "CODEX_HOME").map_or_else(|| process.join(".codex"), PathBuf::from);
     if !codex.is_dir() {
@@ -42,17 +48,32 @@ pub(super) fn codex_hooks(env: &BTreeMap<String, String>, locks: &Path, answers:
         // A no is kept, and it answers the mark of the question (CMD-32, CMD-33).
         let _ = answers.remember(CODEX_TRUST, &state, false);
         let _ = answers.drop_retry(CODEX_TRUST);
-        return o.warn("Codex hooks", "Codex does not trust the hooks of zendo: not recorded");
+        return o.warn(
+            "Codex hooks",
+            "Codex does not trust the hooks of zendo: not recorded",
+        );
     }
     match codex_trust::record(locks, &config) {
         Ok(()) => {
             let _ = answers.drop_retry(CODEX_TRUST);
-            o.ok("Codex hooks", format!("recorded the trust of the hooks of zendo in {}", config.display()));
+            o.ok(
+                "Codex hooks",
+                format!(
+                    "recorded the trust of the hooks of zendo in {}",
+                    config.display()
+                ),
+            );
         }
         Err(e) => {
             // The yes did not persist: zendo asks again at its next start (CMD-33).
             let _ = answers.mark_retry(CODEX_TRUST);
-            o.fail("Codex hooks", format!("could not record the trust of the hooks of zendo in {}: {e}", config.display()));
+            o.fail(
+                "Codex hooks",
+                format!(
+                    "could not record the trust of the hooks of zendo in {}: {e}",
+                    config.display()
+                ),
+            );
         }
     }
 }
@@ -65,7 +86,10 @@ pub fn ask_in_terminal() -> bool {
 
 /// Ask on `out`, and read the answer from `input`.
 fn ask(input: &mut dyn BufRead, out: &mut dyn Write) -> bool {
-    let _ = write!(out, "  Trust the hooks of zendo in Codex? They report the state of Codex and its new conversations. [y/N] ");
+    let _ = write!(
+        out,
+        "  Trust the hooks of zendo in Codex? They report the state of Codex and its new conversations. [y/N] "
+    );
     let _ = out.flush();
     let mut line = String::new();
     input.read_line(&mut line).is_ok() && matches!(line.trim(), "y" | "Y" | "yes")

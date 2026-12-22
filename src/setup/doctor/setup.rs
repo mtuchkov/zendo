@@ -1,10 +1,14 @@
 //! `zendo setup`: install the agent adapter, check the login, set the notes repo.
-use super::{BTreeMap, Duration, Out, Path, PathBuf, Paths, SYSTEM_CA, UserConfig, apply, checks, config, fonts, is_tls_error, lsp, move_notes, npm_errors, run, tls_hints, user_changes, user_files, with_system_ca};
 use super::settings::{agent_plan, save_settings, set_notes_repo, start_settings};
+use super::{
+    BTreeMap, Duration, Out, Path, PathBuf, Paths, SYSTEM_CA, UserConfig, apply, checks, config,
+    fonts, is_tls_error, lsp, move_notes, npm_errors, run, tls_hints, user_changes, user_files,
+    with_system_ca,
+};
 use crate::repo;
 use crate::setup::sync;
-use std::{env, fs, io};
 use std::io::Write;
+use std::{env, fs, io};
 
 pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option<String>) -> bool {
     let mut o = Out::new();
@@ -13,7 +17,14 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     // (CMD-17, CMD-19).
     let mut cfg = start_settings(paths, &config::config_path());
     let before = cfg.copy();
-    let Some(turned_on) = set_notes_repo(&mut cfg, notes_repo.as_deref(), paths.settings != config::config_path(), &mut o) else { return false };
+    let Some(turned_on) = set_notes_repo(
+        &mut cfg,
+        notes_repo.as_deref(),
+        paths.settings != config::config_path(),
+        &mut o,
+    ) else {
+        return false;
+    };
 
     // 1. Node and npm.
     let env = paths.env.vars.clone();
@@ -25,14 +36,22 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
             return false;
         }
     }
-    let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
+    let system_ca = matches!(
+        run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await,
+        Some((true, _))
+    );
 
     let (profile, agent) = agent_plan(paths, &config::config_path(), &cfg, agent_flag.as_deref());
     match profile {
         None => {}
         // 2. The adapter zendo needs is there: no network.
-        Some(profile) if config::profile::installed(profile) => o.ok("adapter", format!("{}@{} is installed", profile.package, profile.version)),
-        Some(profile) if !install_adapter(profile, &env, system_ca, &mut cfg, &mut o).await => return false,
+        Some(profile) if config::profile::installed(profile) => o.ok(
+            "adapter",
+            format!("{}@{} is installed", profile.package, profile.version),
+        ),
+        Some(profile) if !install_adapter(profile, &env, system_ca, &mut cfg, &mut o).await => {
+            return false;
+        }
         Some(_) => {}
     }
     cfg.agent = agent;
@@ -50,7 +69,11 @@ pub async fn setup(paths: &Paths, agent_flag: Option<String>, notes_repo: Option
     let ok = checks(paths, None, false, true, &lsp::Place::of(paths), &mut o).await;
     // 5. The notes repo is new: Claude moves the notes of this repo into it.
     let mut moved = true;
-    if ok && turned_on && repo::is_repo(&paths.root) && !sync::notes_in(&paths.repo_notes).is_empty() {
+    if ok
+        && turned_on
+        && repo::is_repo(&paths.root)
+        && !sync::notes_in(&paths.repo_notes).is_empty()
+    {
         let n = cfg.notes_repo().cloned().expect("set above");
         moved = move_notes(paths, None, &n, &mut o).await;
     }
@@ -70,19 +93,37 @@ pub(super) async fn fix_adapter(paths: &Paths, o: &mut Out) -> bool {
     let mut cfg = settings_of(paths, &config::config_path());
     let before = cfg.copy();
     // A command of the user in the config is not a profile: zendo installs nothing for it.
-    let Some(profile) = cfg.agent.as_deref().map_or(Some(&config::CLAUDE), config::Profile::by_id) else { return true };
+    let Some(profile) = cfg
+        .agent
+        .as_deref()
+        .map_or(Some(&config::CLAUDE), config::Profile::by_id)
+    else {
+        return true;
+    };
     let env = paths.env.vars.clone();
     // Without Node.js the checks report it, with the fix.
-    if config::profile::installed(profile) || !matches!(run("node", &["--version"], &env, 20).await, Some((true, _))) {
+    if config::profile::installed(profile)
+        || !matches!(run("node", &["--version"], &env, 20).await, Some((true, _)))
+    {
         return true;
     }
-    let system_ca = matches!(run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await, Some((true, _)));
-    install_adapter(profile, &env, system_ca, &mut cfg, o).await && save_settings(paths, &config::config_path(), (&before, &cfg), o)
+    let system_ca = matches!(
+        run("node", &[SYSTEM_CA, "-e", "0"], &BTreeMap::new(), 20).await,
+        Some((true, _))
+    );
+    install_adapter(profile, &env, system_ca, &mut cfg, o).await
+        && save_settings(paths, &config::config_path(), (&before, &cfg), o)
 }
 
 /// Step 2: install the adapter once, pinned, outside the repo. No `npm ping`: some company
 /// registries do not answer it, but install works through them.
-async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, String>, system_ca: bool, cfg: &mut UserConfig, o: &mut Out) -> bool {
+async fn install_adapter(
+    profile: &config::Profile,
+    env: &BTreeMap<String, String>,
+    system_ca: bool,
+    cfg: &mut UserConfig,
+    o: &mut Out,
+) -> bool {
     let dir = config::profile::install_dir(profile);
     let _ = fs::create_dir_all(&dir);
     let pkg = format!("{}@{}", profile.package, profile.version);
@@ -90,7 +131,24 @@ async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, Strin
     let install = |env: BTreeMap<String, String>| {
         let dir_s = dir_s.clone();
         let pkg = pkg.clone();
-        async move { run("npm", &["install", "--prefix", &dir_s, "--no-fund", "--no-audit", "--omit=dev", "--loglevel=error", &pkg], &env, 600).await }
+        async move {
+            run(
+                "npm",
+                &[
+                    "install",
+                    "--prefix",
+                    &dir_s,
+                    "--no-fund",
+                    "--no-audit",
+                    "--omit=dev",
+                    "--loglevel=error",
+                    &pkg,
+                ],
+                &env,
+                600,
+            )
+            .await
+        }
     };
     if o.color {
         print!("  … {:<11}installing {pkg}", "adapter");
@@ -108,7 +166,10 @@ async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, Strin
             if o.color {
                 print!("\r\x1b[2K");
             }
-            o.ok("registry", format!("works with NODE_OPTIONS={SYSTEM_CA}; saved for zendo"));
+            o.ok(
+                "registry",
+                format!("works with NODE_OPTIONS={SYSTEM_CA}; saved for zendo"),
+            );
         }
         r = again;
     }
@@ -120,7 +181,13 @@ async fn install_adapter(profile: &config::Profile, env: &BTreeMap<String, Strin
 
 /// What setup says about the result `r` of the install of the adapter `profile`, the package `pkg`
 /// into the folder `dir`: true when the adapter is there.
-fn installed(r: Option<(bool, String)>, profile: &config::Profile, (pkg, dir): (&str, &Path), system_ca: bool, o: &mut Out) -> bool {
+fn installed(
+    r: Option<(bool, String)>,
+    profile: &config::Profile,
+    (pkg, dir): (&str, &Path),
+    system_ca: bool,
+    o: &mut Out,
+) -> bool {
     match r {
         Some((true, _)) if config::profile::entry_path(profile).exists() => {
             o.ok("adapter", format!("{pkg} in {}", dir.display()));
@@ -128,7 +195,10 @@ fn installed(r: Option<(bool, String)>, profile: &config::Profile, (pkg, dir): (
         }
         Some((_, out)) => {
             if is_tls_error(&out) {
-                o.fail("adapter", "npm does not trust the certificate of your network");
+                o.fail(
+                    "adapter",
+                    "npm does not trust the certificate of your network",
+                );
                 o.more(npm_errors(&out));
                 tls_hints(o, system_ca);
             } else {
@@ -148,29 +218,51 @@ fn installed(r: Option<(bool, String)>, profile: &config::Profile, (pkg, dir): (
 }
 
 /// The notes repo from a folder with a clone, or from a git URL (cloned into the data folder).
-pub(super) fn use_notes_repo(spec: &str, old: Option<&config::NotesRepo>) -> Result<config::NotesRepo, String> {
-    let url = spec.contains("://") || (spec.contains('@') && spec.contains(':') && !Path::new(spec).exists());
+pub(super) fn use_notes_repo(
+    spec: &str,
+    old: Option<&config::NotesRepo>,
+) -> Result<config::NotesRepo, String> {
+    let url = spec.contains("://")
+        || (spec.contains('@') && spec.contains(':') && !Path::new(spec).exists());
     let path = if url {
         let dest = config::data_dir().join("notes");
         if !repo::is_repo(&dest) {
             let _ = fs::create_dir_all(config::data_dir());
             let d = dest.display().to_string();
-            sync::git(&config::data_dir(), &["clone", "-q", spec, &d], Duration::from_secs(300)).map_err(|e| format!("cannot clone {spec}: {e}"))?;
+            sync::git(
+                &config::data_dir(),
+                &["clone", "-q", spec, &d],
+                Duration::from_secs(300),
+            )
+            .map_err(|e| format!("cannot clone {spec}: {e}"))?;
         } else if sync::origin_of(&dest).as_deref() != Some(&sync::normalize_origin(spec)) {
-            return Err(format!("{} holds another repo; move it away or give its folder", dest.display()));
+            return Err(format!(
+                "{} holds another repo; move it away or give its folder",
+                dest.display()
+            ));
         }
         dest
     } else {
-        let p = spec.strip_prefix("~/").map(|r| PathBuf::from(env::var("HOME").unwrap_or_default()).join(r)).unwrap_or_else(|| PathBuf::from(spec));
-        let p = p.canonicalize().map_err(|_| format!("{spec} does not exist"))?;
+        let p = spec
+            .strip_prefix("~/")
+            .map(|r| PathBuf::from(env::var("HOME").unwrap_or_default()).join(r))
+            .unwrap_or_else(|| PathBuf::from(spec));
+        let p = p
+            .canonicalize()
+            .map_err(|_| format!("{spec} does not exist"))?;
         if !sync::is_work_tree(&p) {
-            return Err(format!("{} is not a git repository (git init, or clone your notes repo there)", p.display()));
+            return Err(format!(
+                "{} is not a git repository (git init, or clone your notes repo there)",
+                p.display()
+            ));
         }
         p
     };
     Ok(config::NotesRepo {
         path,
-        machine: old.map(|o| o.machine.clone()).unwrap_or_else(sync::machine_name),
+        machine: old
+            .map(|o| o.machine.clone())
+            .unwrap_or_else(sync::machine_name),
         sync_seconds: old.map_or(config::NotesRepo::DEFAULT_SYNC_SECONDS, |o| o.sync_seconds),
     })
 }

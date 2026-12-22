@@ -1,9 +1,9 @@
 //! Fixes by the agent: the project structure file.
 use super::{Out, Path, Paths, claude_task, config};
 use crate::atomic;
-use crate::docs::{delta, structure};
 use crate::core::shared::structure::Structure;
 use crate::docs::structure::{FIX_PROMPT, FORMAT, Issue};
+use crate::docs::{delta, structure};
 use std::fs;
 
 const FILE: &str = Structure::FILE;
@@ -17,13 +17,20 @@ pub enum Problem {
 
 pub(super) fn counts(st: &Structure) -> String {
     let n = |k: usize, one: &str, many: &str| format!("{k} {}", if k == 1 { one } else { many });
-    format!("{}, {}", n(st.entries.len(), "entry", "entries"), n(st.main().count(), "main material", "main materials"))
+    format!(
+        "{}, {}",
+        n(st.entries.len(), "entry", "entries"),
+        n(st.main().count(), "main material", "main materials")
+    )
 }
 
 pub fn structure_problem(root: &Path) -> Option<Problem> {
     let path = root.join(Structure::FILE);
     let Ok(text) = fs::read_to_string(&path) else {
-        return root.join("project-structure.md").exists().then_some(Problem::Missing);
+        return root
+            .join("project-structure.md")
+            .exists()
+            .then_some(Problem::Missing);
     };
     let r = structure::check(&text, root);
     match r.parsed {
@@ -37,13 +44,20 @@ pub(super) fn problem_text(p: &Problem) -> String {
     match p {
         Problem::Missing => "The file does not exist yet.".into(),
         Problem::Parse(e) => format!("The file does not parse as TOML:\n{e}"),
-        Problem::Issues(list) => list.iter().map(|i| format!("- {}: {}", i.at, i.what)).collect::<Vec<_>>().join("\n"),
+        Problem::Issues(list) => list
+            .iter()
+            .map(|i| format!("- {}: {}", i.at, i.what))
+            .collect::<Vec<_>>()
+            .join("\n"),
     }
 }
 
 /// Same file, also when one of the paths does not exist yet.
 pub(super) fn same_file(a: &Path, b: &Path) -> bool {
-    let canon = |p: &Path| match (p.parent().and_then(|d| d.canonicalize().ok()), p.file_name()) {
+    let canon = |p: &Path| match (
+        p.parent().and_then(|d| d.canonicalize().ok()),
+        p.file_name(),
+    ) {
         (Some(d), Some(n)) => d.join(n),
         _ => p.to_path_buf(),
     };
@@ -52,7 +66,13 @@ pub(super) fn same_file(a: &Path, b: &Path) -> bool {
 
 /// Fix the structure file: by zendo when no judgement is needed, else by Claude when `claude` is
 /// set (STRUCT-2). Claude may edit only the structure file; zendo refuses everything else.
-pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, problem: Problem, claude: bool, o: &mut Out) -> bool {
+pub(super) async fn fix_structure(
+    paths: &Paths,
+    agent_flag: Option<String>,
+    problem: Problem,
+    claude: bool,
+    o: &mut Out,
+) -> bool {
     let target = paths.root.join(Structure::FILE);
     let before = fs::read_to_string(&target).ok();
     let quick = before.as_deref().and_then(structure::quick_fix);
@@ -66,8 +86,16 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
     if let Some(text) = &before {
         let dir = config::data_dir().join("backups");
         let _ = fs::create_dir_all(&dir);
-        let name = paths.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "repo".into());
-        let copy = dir.join(format!("{name}-{}-{}", chrono::Local::now().format("%Y%m%d-%H%M%S"), FILE));
+        let name = paths
+            .root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "repo".into());
+        let copy = dir.join(format!(
+            "{name}-{}-{}",
+            chrono::Local::now().format("%Y%m%d-%H%M%S"),
+            FILE
+        ));
         if atomic::write(&copy, text).is_ok() {
             o.ok("copy", copy.display().to_string());
         }
@@ -106,7 +134,17 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
 
     let only = |p: &Path| same_file(p, &target);
     let rule = format!("only {} may change", FILE);
-    let Some(answer) = claude_task(paths, agent_flag, "doctor-fix", prompt, &only, (&rule, "is fixing the file…"), o).await else {
+    let Some(answer) = claude_task(
+        paths,
+        agent_flag,
+        "doctor-fix",
+        prompt,
+        &only,
+        (&rule, "is fixing the file…"),
+        o,
+    )
+    .await
+    else {
         return false;
     };
     report_fix(paths, before.as_deref(), Some(answer.trim()), o)
@@ -115,20 +153,50 @@ pub(super) async fn fix_structure(paths: &Paths, agent_flag: Option<String>, pro
 /// Writes the quick fix `fixed` of the structure file `target` in place under its lock in `locks`
 /// (WRITE-17). The fix is of the text `read` that zendo read: a text that changed in the meantime
 /// stays, and the message gives the step (FAIL-6, A3R-11).
-fn write_quick_fix(locks: &Path, target: &Path, read: Option<&str>, (fixed, changed): (String, Vec<String>), o: &mut Out) {
+fn write_quick_fix(
+    locks: &Path,
+    target: &Path,
+    read: Option<&str>,
+    (fixed, changed): (String, Vec<String>),
+    o: &mut Out,
+) {
     let read = read.map(str::as_bytes);
-    match atomic::update(locks, target, |now| if now == read { Ok(Some(fixed.into_bytes())) } else { Err(()) }) {
+    match atomic::update(locks, target, |now| {
+        if now == read {
+            Ok(Some(fixed.into_bytes()))
+        } else {
+            Err(())
+        }
+    }) {
         Ok(Ok(())) => {
-            o.ok("zendo fixed", format!("{} thing{}", changed.len(), if changed.len() == 1 { "" } else { "s" }));
+            o.ok(
+                "zendo fixed",
+                format!(
+                    "{} thing{}",
+                    changed.len(),
+                    if changed.len() == 1 { "" } else { "s" }
+                ),
+            );
             o.more(changed.join("\n"));
         }
-        Ok(Err(())) => o.fail("zendo fixed", format!("cannot write {}: it changed while zendo read it: run the command again", target.display())),
+        Ok(Err(())) => o.fail(
+            "zendo fixed",
+            format!(
+                "cannot write {}: it changed while zendo read it: run the command again",
+                target.display()
+            ),
+        ),
         Err(e) => o.fail("zendo fixed", config::failure(locks, target, &e)),
     }
 }
 
 /// Show what changed, what Claude said, and check the file again.
-pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&str>, o: &mut Out) -> bool {
+pub(super) fn report_fix(
+    paths: &Paths,
+    before: Option<&str>,
+    answer: Option<&str>,
+    o: &mut Out,
+) -> bool {
     let after = fs::read_to_string(paths.root.join(Structure::FILE)).ok();
     if let Some(a) = answer.filter(|a| !a.is_empty()) {
         o.line("›", "36", "claude", a.lines().next().unwrap_or(""));
@@ -139,7 +207,14 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
             let d = delta::unified(b, a, FILE);
             let lines: Vec<&str> = d.lines().skip(2).collect();
             o.ok("changed", format!("{} lines in the diff", lines.len()));
-            o.more(lines.iter().take(30).copied().collect::<Vec<_>>().join("\n"));
+            o.more(
+                lines
+                    .iter()
+                    .take(30)
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
             if lines.len() > 30 {
                 o.more(format!("… and {} more lines", lines.len() - 30));
             }
@@ -154,7 +229,10 @@ pub(super) fn report_fix(paths: &Paths, before: Option<&str>, answer: Option<&st
     match structure_problem(&paths.root) {
         None => {
             if let Some(Ok(st)) = structure::load(&paths.root) {
-                o.ok("structure", format!("zendo understands it now · {}", counts(&st)));
+                o.ok(
+                    "structure",
+                    format!("zendo understands it now · {}", counts(&st)),
+                );
             }
             true
         }
