@@ -205,16 +205,29 @@ fn the_parts_of_a_let_chain_after_the_let_belong_to_the_arm() {
     );
 }
 
-// COMP-8 (issue #301): a guard of a let-chain is a part of the condition, not of the branches that
-// the condition decides, as a guard of a `match` arm decides nothing of its own work: a guard that
-// calls the `update` of `a` and changes `b` is no route from `a` to `b`.
+// COMP-8 (issue #301): each part of a let-chain is decided by the parts before it, never by itself:
+// a guard that calls the `update` of `a` and changes `b` is no route from `a` to `b`, and a guard
+// after a `let` on the value of the `update` of `a` that changes `b` is one.
 #[test]
-fn a_guard_of_a_let_chain_does_not_decide_its_own_work() {
+fn a_part_of_a_let_chain_is_decided_by_the_parts_before_it() {
     let route = "fn both(app: &mut App) -> bool { app.a.update(crate::core::a::Msg::Go); \
                  app.b.put(); true }\n\
                  pub fn route(app: &mut App, x: Option<u8>) {\n\
                  if let Some(_) = x && both(app) {} }\n";
     assert_eq!(routed(route), Vec::<String>::new());
+    // A part is decided by the update values of the parts before it, as a nested `if` and a
+    // `match` guard are: the value of `a` in the first `let` decides a guard or a later `let`.
+    let decided = ["put_ok(app)", "let Some(_) = put_some(app)"];
+    for part in decided {
+        let route = format!(
+            "fn put_ok(app: &mut App) -> bool {{ app.b.put(); true }}\n\
+             fn put_some(app: &mut App) -> Option<u8> {{ app.b.put(); None }}\n\
+             pub fn route(app: &mut App) {{\n\
+             if let Some(_) = app.a.update(crate::core::a::Msg::Go).pop() && {part} {{}} }}\n"
+        );
+        let expected = vec!["src/core/app.rs:7 core/a → core/b".to_string()];
+        assert_eq!(routed(&route), expected, "{part}");
+    }
 }
 
 // COMP-8 (issue #301): an arm on an out-message of `a` that only messages `a`, and an `if` on a

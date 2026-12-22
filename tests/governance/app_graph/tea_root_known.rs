@@ -141,3 +141,27 @@ pub fn ups(graph: &Graph) -> BTreeMap<String, String> {
     let found = found.filter_map(|(c, child)| Some((c, child?)));
     found.filter(|(_, child)| under.contains(child)).collect()
 }
+
+/// The parts of a condition in their order, through a chain of `&&`.
+pub fn chain<'e>(e: &'e syn::Expr, parts: &mut Vec<&'e syn::Expr>) {
+    match e {
+        syn::Expr::Binary(b) if matches!(b.op, syn::BinOp::And(_)) => {
+            chain(&b.left, parts);
+            chain(&b.right, parts);
+        }
+        other => parts.push(other),
+    }
+}
+
+/// The value of a part of a condition: of a `let` its value, else the part itself.
+pub fn value_of(e: &syn::Expr) -> &syn::Expr {
+    as_let(e).map_or(e, |l| &*l.expr)
+}
+
+/// The `let` that a part of a condition is.
+pub fn as_let(e: &syn::Expr) -> Option<&syn::ExprLet> {
+    match e {
+        syn::Expr::Let(binding) => Some(binding),
+        _ => None,
+    }
+}
