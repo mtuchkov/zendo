@@ -347,6 +347,11 @@ digraph app {
     label="core::app::code_nav::search";
     "core::app::code_nav::search::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::app::codenav" {
+    label="core::app::codenav";
+    "core::app::codenav::Taken" [label="Taken"];
+    "core::app::codenav::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::app::commands" {
     label="core::app::commands";
     "core::app::commands::Commands" [label="Commands"];
@@ -502,7 +507,6 @@ digraph app {
   subgraph "cluster_core::app::lsp" {
     label="core::app::lsp";
     "core::app::lsp::fn" [label="fn", shape=note];
-    "core::app::lsp::Asked" [label="Asked"];
   }
   subgraph "cluster_core::app::modes" {
     label="core::app::modes";
@@ -879,6 +883,23 @@ digraph app {
     "core::chat_input::window::Msg" [label="Msg"];
     "core::chat_input::window::Out" [label="Out"];
     "core::chat_input::window::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::codenav" {
+    label="core::codenav";
+    "core::codenav::CodeNav" [label="CodeNav"];
+    "core::codenav::View" [label="View"];
+    "core::codenav::Route" [label="Route"];
+  }
+  subgraph "cluster_core::codenav::msgs" {
+    label="core::codenav::msgs";
+    "core::codenav::msgs::Msg" [label="Msg"];
+    "core::codenav::msgs::fn" [label="fn", shape=note];
+  }
+  subgraph "cluster_core::codenav::outs" {
+    label="core::codenav::outs";
+    "core::codenav::outs::Cmd" [label="Cmd"];
+    "core::codenav::outs::Sub" [label="Sub"];
+    "core::codenav::outs::Out" [label="Out"];
   }
   subgraph "cluster_core::codex_trust" {
     label="core::codex_trust";
@@ -1395,7 +1416,6 @@ digraph app {
   subgraph "cluster_core::lsp::shows" {
     label="core::lsp::shows";
     "core::lsp::shows::View" [label="View"];
-    "core::lsp::shows::Shows" [label="Shows"];
     "core::lsp::shows::fn" [label="fn", shape=note];
   }
   subgraph "cluster_core::lsp::sync" {
@@ -1449,14 +1469,9 @@ digraph app {
   }
   subgraph "cluster_core::nav::hover" {
     label="core::nav::hover";
-    "core::nav::hover::Spot" [label="Spot"];
-    "core::nav::hover::Focused" [label="Focused"];
     "core::nav::hover::fn" [label="fn", shape=note];
-    "core::nav::hover::Name" [label="Name"];
-    "core::nav::hover::Here" [label="Here"];
     "core::nav::hover::Rest" [label="Rest"];
     "core::nav::hover::Asked" [label="Asked"];
-    "core::nav::hover::Shown" [label="Shown"];
     "core::nav::hover::Showing" [label="Showing"];
     "core::nav::hover::Hover" [label="Hover"];
     "core::nav::hover::Msg" [label="Msg"];
@@ -1465,8 +1480,6 @@ digraph app {
   subgraph "cluster_core::nav::occ" {
     label="core::nav::occ";
     "core::nav::occ::fn" [label="fn", shape=note];
-    "core::nav::occ::At" [label="At"];
-    "core::nav::occ::Mark" [label="Mark"];
     "core::nav::occ::Rest" [label="Rest"];
     "core::nav::occ::Occ" [label="Occ"];
     "core::nav::occ::Msg" [label="Msg"];
@@ -1747,6 +1760,11 @@ digraph app {
     "core::shared::lsp::position::Encoding" [label="Encoding"];
     "core::shared::lsp::position::fn" [label="fn", shape=note];
   }
+  subgraph "cluster_core::shared::lsp::shows" {
+    label="core::shared::lsp::shows";
+    "core::shared::lsp::shows::Shows" [label="Shows"];
+    "core::shared::lsp::shows::fn" [label="fn", shape=note];
+  }
   subgraph "cluster_core::shared::lsp::values" {
     label="core::shared::lsp::values";
     "core::shared::lsp::values::Place" [label="Place"];
@@ -1756,6 +1774,15 @@ digraph app {
     "core::shared::lsp::values::Symbol" [label="Symbol"];
     "core::shared::lsp::values::Progress" [label="Progress"];
     "core::shared::lsp::values::Token" [label="Token"];
+  }
+  subgraph "cluster_core::shared::nav" {
+    label="core::shared::nav";
+    "core::shared::nav::Spot" [label="Spot"];
+    "core::shared::nav::Name" [label="Name"];
+    "core::shared::nav::Here" [label="Here"];
+    "core::shared::nav::Shown" [label="Shown"];
+    "core::shared::nav::At" [label="At"];
+    "core::shared::nav::Mark" [label="Mark"];
   }
   subgraph "cluster_core::shared::note" {
     label="core::shared::note";
@@ -5058,6 +5085,7 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::app::task::Task" [label="uses"];
   "core::app::cmd::Cmd" -> "core::base_pick::git::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::chat_input::cmd::Cmd" [label="uses"];
+  "core::app::cmd::Cmd" -> "core::codenav::outs::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::codex_trust::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::copies::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::docs::cmd::Cmd" [label="has"];
@@ -5068,7 +5096,6 @@ digraph app {
   "core::app::cmd::Cmd" -> "core::link_open::Cmd" [label="uses"];
   "core::app::cmd::Cmd" -> "core::look::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::look::Cmd" [label="uses"];
-  "core::app::cmd::Cmd" -> "core::lsp::msgs::LspCmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::pointer::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="has"];
   "core::app::cmd::Cmd" -> "core::rekey::msg::Cmd" [label="uses"];
@@ -5097,15 +5124,17 @@ digraph app {
   "core::app::cmd::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::app::code_nav::comments::ScreenCells" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::app::code_nav::comments::ScreenCells" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::cursor_map::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::App" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::app::read::large::fn" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::app::code_nav::comments::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::editor::geometry::Geometry" [label="reads"];
@@ -5117,14 +5146,6 @@ digraph app {
   "core::app::code_nav::comments::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::code_nav::comments::fn" -> "core::lsp::msgs::Other" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::lsp::Lsp" [label="reads"];
-  "core::app::code_nav::comments::fn" -> "core::nav::comments::Seen" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::nav::comments::Msg" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::nav::comments::Out" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::nav::Msg" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::nav::Out" [label="uses"];
-  "core::app::code_nav::comments::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::comments::fn" -> "core::ui::screen::ScreenLayout" [label="reads"];
   "core::app::code_nav::comments::fn" -> "core::ui::screen::fn" [label="uses"];
@@ -5134,20 +5155,23 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::code_nav::hover::lay::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::code_nav::fn" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::app::codenav::Taken" [label="reads"];
+  "core::app::code_nav::hover::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::cursor_map::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::fit::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::link_open::fn" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::App" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::overlays::Overlays" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::app::pointer::fn" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Target" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Pointed" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::app::target::Pointed" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::app::write_rows::fn" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::codenav::CodeNav" [label="reads"];
+  "core::app::code_nav::hover::fn" -> "core::codenav::View" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::editor::geometry::Geometry" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::editor::geometry::column::Column" [label="reads"];
@@ -5155,22 +5179,11 @@ digraph app {
   "core::app::code_nav::hover::fn" -> "core::editor::reader::Reader" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::lsp::Want" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Spot" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Name" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Here" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Here" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Shown" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Hover" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Msg" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::hover::Out" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::Nav" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::nav::View" [label="reads"];
-  "core::app::code_nav::hover::fn" -> "core::nav::Msg" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::nav::Out" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::pointer::msg::Msg" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
-  "core::app::code_nav::hover::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::nav::Spot" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::nav::Name" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="reads"];
+  "core::app::code_nav::hover::fn" -> "core::shared::nav::Here" [label="uses"];
+  "core::app::code_nav::hover::fn" -> "core::shared::nav::Shown" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::hover::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::hover::fn" -> "core::sound::Sound" [label="reads"];
@@ -5189,8 +5202,10 @@ digraph app {
   "core::app::code_nav::hover::lay::fn" -> "text::markdown::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
-  "core::app::code_nav::fn" -> "core::app::code_nav::occurrences::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::code_nav::search::fn" [label="uses"];
+  "core::app::code_nav::fn" -> "core::app::codenav::Taken" [label="reads"];
+  "core::app::code_nav::fn" -> "core::app::codenav::Taken" [label="uses"];
+  "core::app::code_nav::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::count::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::files::fn" [label="uses"];
@@ -5201,14 +5216,14 @@ digraph app {
   "core::app::code_nav::fn" -> "core::app::jumps::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::link_open::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::lsp::fn" [label="uses"];
-  "core::app::code_nav::fn" -> "core::app::lsp::Asked" [label="reads"];
-  "core::app::code_nav::fn" -> "core::app::lsp::Asked" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::App" [label="reads"];
   "core::app::code_nav::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::code_nav::fn" -> "core::app::read::large::fn" [label="uses"];
   "core::app::code_nav::fn" -> "core::app::write_large::fn" [label="uses"];
+  "core::app::code_nav::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::app::code_nav::fn" -> "core::codenav::CodeNav" [label="reads"];
   "core::app::code_nav::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::fn" -> "core::docs::Msg" [label="uses"];
   "core::app::code_nav::fn" -> "core::editor::geometry::Geometry" [label="reads"];
@@ -5220,24 +5235,15 @@ digraph app {
   "core::app::code_nav::fn" -> "core::editor::Msg" [label="uses"];
   "core::app::code_nav::fn" -> "core::library::view::View" [label="reads"];
   "core::app::code_nav::fn" -> "core::link_open::NoLink" [label="uses"];
-  "core::app::code_nav::fn" -> "core::lsp::msgs::Other" [label="uses"];
-  "core::app::code_nav::fn" -> "core::lsp::Want" [label="uses"];
-  "core::app::code_nav::fn" -> "core::lsp::Lsp" [label="reads"];
-  "core::app::code_nav::fn" -> "core::nav::hover::Spot" [label="uses"];
-  "core::app::code_nav::fn" -> "core::nav::hover::Focused" [label="uses"];
-  "core::app::code_nav::fn" -> "core::nav::Nav" [label="reads"];
-  "core::app::code_nav::fn" -> "core::nav::Landed" [label="reads"];
-  "core::app::code_nav::fn" -> "core::nav::Landed" [label="uses"];
-  "core::app::code_nav::fn" -> "core::nav::Msg" [label="uses"];
-  "core::app::code_nav::fn" -> "core::nav::Out" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::lsp::values::Place" [label="reads"];
   "core::app::code_nav::fn" -> "core::shared::lsp::values::Place" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::lsp::values::Symbol" [label="reads"];
   "core::app::code_nav::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::nav::Spot" [label="uses"];
   "core::app::code_nav::fn" -> "core::shared::place::Place" [label="uses"];
-  "core::app::code_nav::fn" -> "core::shared::Focus" [label="uses"];
+  "core::app::code_nav::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::fn" -> "core::ui::write::WritePlan" [label="reads"];
   "core::app::code_nav::fn" -> "core::ui::write::write_shown::WriteRows" [label="reads"];
   "core::app::code_nav::fn" -> "keys::Keymap" [label="reads"];
@@ -5248,6 +5254,8 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::agent::Agent" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::code_nav::fn" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::app::codenav::Taken" [label="reads"];
+  "core::app::code_nav::occurrences::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::cursor_map::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::fit::fn" [label="uses"];
@@ -5259,6 +5267,9 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::app::overlays::Overlays" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::app::write_rows::RowSpan" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::app::write_rows::fn" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::codenav::CodeNav" [label="reads"];
+  "core::app::code_nav::occurrences::fn" -> "core::codenav::View" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::editor::geometry::Geometry" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::editor::kinds::Mode" [label="uses"];
@@ -5266,23 +5277,14 @@ digraph app {
   "core::app::code_nav::occurrences::fn" -> "core::editor::reader::Reader" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "core::lsp::Want" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::occ::At" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::occ::At" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::occ::Occ" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::occ::Msg" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::occ::Out" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::Nav" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::View" [label="reads"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::Msg" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::nav::Out" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
-  "core::app::code_nav::occurrences::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "core::app::code_nav::occurrences::fn" -> "core::shared::nav::At" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::Focus" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "core::shared::At" [label="reads"];
   "core::app::code_nav::occurrences::fn" -> "core::ui::read_plan::fn" [label="uses"];
   "core::app::code_nav::occurrences::fn" -> "text::editor::Editor" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::app::code_nav::fn" [label="uses"];
+  "core::app::code_nav::search::fn" -> "core::app::codenav::Taken" [label="reads"];
+  "core::app::code_nav::search::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::find::fn" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::info::fn" [label="uses"];
@@ -5291,11 +5293,10 @@ digraph app {
   "core::app::code_nav::search::fn" -> "core::app::App" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::overlays::Overlay" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::app::overlays::Overlays" [label="reads"];
+  "core::app::code_nav::search::fn" -> "core::codenav::msgs::Msg" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::find::view::View" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::code_nav::search::fn" -> "core::lsp::msgs::Other" [label="uses"];
-  "core::app::code_nav::search::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::shared::lsp::client::Answer" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::shared::lsp::values::Place" [label="reads"];
@@ -5303,6 +5304,22 @@ digraph app {
   "core::app::code_nav::search::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
   "core::app::code_nav::search::fn" -> "core::shared::state::State" [label="reads"];
   "core::app::code_nav::search::fn" -> "core::shared::Focus" [label="uses"];
+  "core::app::code_nav::search::fn" -> "core::shared::At" [label="reads"];
+  "core::app::codenav::fn" -> "core::app::cmd::Cmd" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::code_nav::fn" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::code_nav::search::fn" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::codenav::Taken" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::commands::Commands" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::info::fn" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::App" [label="reads"];
+  "core::app::codenav::fn" -> "core::app::App" [label="uses"];
+  "core::app::codenav::fn" -> "core::app::pointer::fn" [label="uses"];
+  "core::app::codenav::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::app::codenav::fn" -> "core::codenav::outs::Out" [label="uses"];
+  "core::app::codenav::fn" -> "core::pointer::msg::Msg" [label="uses"];
+  "core::app::codenav::fn" -> "core::shared::At" [label="reads"];
   "core::app::cli::codex_hooks::fn" -> "core::agent::Msg" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::app::cli::fn" [label="uses"];
   "core::app::cli::codex_hooks::fn" -> "core::app::cmd::Cmd" [label="uses"];
@@ -5726,7 +5743,6 @@ digraph app {
   "core::app::find::fn" -> "core::app::files_apply::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::info::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::jumps::fn" [label="uses"];
-  "core::app::find::fn" -> "core::app::lsp::fn" [label="uses"];
   "core::app::find::fn" -> "core::app::App" [label="reads"];
   "core::app::find::fn" -> "core::app::App" [label="uses"];
   "core::app::find::fn" -> "core::app::fn" [label="uses"];
@@ -5755,7 +5771,6 @@ digraph app {
   "core::app::find::fn" -> "core::library::view::View" [label="reads"];
   "core::app::find::fn" -> "core::look::Look" [label="reads"];
   "core::app::find::fn" -> "core::look::Msg" [label="uses"];
-  "core::app::find::fn" -> "core::lsp::Want" [label="uses"];
   "core::app::find::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
   "core::app::find::fn" -> "core::shared::find_rules::FindRules" [label="uses"];
   "core::app::find::fn" -> "core::shared::lsp::values::Symbol" [label="uses"];
@@ -6294,37 +6309,26 @@ digraph app {
   "core::app::link_open::fn" -> "keys::pane::Pane" [label="uses"];
   "core::app::link_open::fn" -> "text::editor::Editor" [label="reads"];
   "core::app::lsp::fn" -> "core::app::app_config::Config" [label="reads"];
-  "core::app::lsp::fn" -> "core::app::cmd::Cmd" [label="uses"];
   "core::app::lsp::fn" -> "core::app::code_nav::comments::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::code_nav::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::code_nav::occurrences::fn" [label="uses"];
+  "core::app::lsp::fn" -> "core::app::codenav::Taken" [label="reads"];
+  "core::app::lsp::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::commands::Commands" [label="uses"];
-  "core::app::lsp::fn" -> "core::app::info::fn" [label="uses"];
-  "core::app::lsp::fn" -> "core::app::lsp::Asked" [label="uses"];
   "core::app::lsp::fn" -> "core::app::App" [label="reads"];
   "core::app::lsp::fn" -> "core::app::App" [label="uses"];
   "core::app::lsp::fn" -> "core::app::new::fn" [label="uses"];
   "core::app::lsp::fn" -> "core::app::sub::Sub" [label="uses"];
+  "core::app::lsp::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::app::lsp::fn" -> "core::codenav::CodeNav" [label="reads"];
+  "core::app::lsp::fn" -> "core::codenav::CodeNav" [label="uses"];
   "core::app::lsp::fn" -> "core::docs::Docs" [label="reads"];
   "core::app::lsp::fn" -> "core::editor::writer::Writer" [label="reads"];
   "core::app::lsp::fn" -> "core::library::view::View" [label="reads"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::News" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::Seen" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::Held" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::Msg" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::Other" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::msgs::Out" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::shows::View" [label="reads"];
-  "core::app::lsp::fn" -> "core::lsp::shows::Shows" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::Key" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::State" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::Want" [label="uses"];
-  "core::app::lsp::fn" -> "core::lsp::Lsp" [label="reads"];
-  "core::app::lsp::fn" -> "core::lsp::Lsp" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::agent_env::AgentEnv" [label="reads"];
-  "core::app::lsp::fn" -> "core::shared::lsp::client::Kind" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::lsp::entry::fn" [label="uses"];
+  "core::app::lsp::fn" -> "core::shared::lsp::shows::Shows" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::settings::Settings" [label="reads"];
   "core::app::lsp::fn" -> "core::shared::settings::Settings" [label="uses"];
   "core::app::lsp::fn" -> "core::shared::state::State" [label="reads"];
@@ -6340,6 +6344,7 @@ digraph app {
   "core::app::App" -> "core::app::tab::model::TabRun" [label="has"];
   "core::app::App" -> "core::app::wake::Wakes" [label="has"];
   "core::app::App" -> "core::base_pick::BasePick" [label="has"];
+  "core::app::App" -> "core::codenav::CodeNav" [label="has"];
   "core::app::App" -> "core::copies::Copies" [label="has"];
   "core::app::App" -> "core::docs::Docs" [label="has"];
   "core::app::App" -> "core::help::KeyHelp" [label="has"];
@@ -6347,8 +6352,6 @@ digraph app {
   "core::app::App" -> "core::leaving::Leaving" [label="has"];
   "core::app::App" -> "core::link_open::LinkOpen" [label="has"];
   "core::app::App" -> "core::look::Look" [label="has"];
-  "core::app::App" -> "core::lsp::Lsp" [label="has"];
-  "core::app::App" -> "core::nav::Nav" [label="has"];
   "core::app::App" -> "core::pointer::Pointer" [label="has"];
   "core::app::App" -> "core::rekey::Rekey" [label="has"];
   "core::app::App" -> "core::shared::state::State" [label="has"];
@@ -6483,6 +6486,8 @@ digraph app {
   "core::app::msg::Msg" -> "core::app::new::Saved" [label="has"];
   "core::app::msg::Msg" -> "core::app::target::Pointed" [label="has"];
   "core::app::msg::Msg" -> "core::base_pick::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::codenav::msgs::Msg" [label="has"];
+  "core::app::msg::Msg" -> "core::codenav::msgs::Msg" [label="uses"];
   "core::app::msg::Msg" -> "core::codex_trust::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::copies::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::docs::News" [label="has"];
@@ -6492,7 +6497,6 @@ digraph app {
   "core::app::msg::Msg" -> "core::link_open::News" [label="has"];
   "core::app::msg::Msg" -> "core::look::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::look::Msg" [label="uses"];
-  "core::app::msg::Msg" -> "core::lsp::msgs::News" [label="has"];
   "core::app::msg::Msg" -> "core::pointer::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::rekey::msg::Msg" [label="has"];
   "core::app::msg::Msg" -> "core::shared::file_op::FileOp" [label="has"];
@@ -6692,6 +6696,7 @@ digraph app {
   "core::app::query::fn" -> "core::app::new::Facts" [label="uses"];
   "core::app::query::fn" -> "core::app::overlays::Overlays" [label="uses"];
   "core::app::query::fn" -> "core::app::tab::model::TabRun" [label="uses"];
+  "core::app::query::fn" -> "core::codenav::CodeNav" [label="uses"];
   "core::app::query::fn" -> "core::docs::Docs" [label="uses"];
   "core::app::query::fn" -> "core::help::KeyHelp" [label="reads"];
   "core::app::query::fn" -> "core::help::KeyHelp" [label="uses"];
@@ -7038,6 +7043,7 @@ digraph app {
   "core::app::step::fn" -> "core::app::cmd::Own" [label="uses"];
   "core::app::step::fn" -> "core::app::cmd::setting::Setting" [label="uses"];
   "core::app::step::fn" -> "core::app::code_nav::hover::fn" [label="uses"];
+  "core::app::step::fn" -> "core::app::codenav::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::cli::codex_hooks::fn" [label="uses"];
   "core::app::step::fn" -> "core::app::commands::Commands" [label="uses"];
   "core::app::step::fn" -> "core::app::count::fn" [label="uses"];
@@ -7138,7 +7144,7 @@ digraph app {
   "core::app::steps::model::StepMsg" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::steps::model::StepOut" -> "core::shared::latest::Ticket" [label="has"];
   "core::app::sub::Sub" -> "core::board_link::BoardWatch" [label="has"];
-  "core::app::sub::Sub" -> "core::lsp::Wanted" [label="has"];
+  "core::app::sub::Sub" -> "core::codenav::outs::Sub" [label="has"];
   "core::app::sub::Sub" -> "core::shared::disk::Look" [label="has"];
   "core::app::sub::Sub" -> "core::shared::tree::scan::Scan" [label="has"];
   "core::app::sub::fn" -> "core::agent::Agent" [label="reads"];
@@ -8042,6 +8048,82 @@ digraph app {
   "core::chat_input::fn" -> "core::chat_input::EditMsg" [label="uses"];
   "core::chat_input::fn" -> "core::chat_input::EditOut" [label="uses"];
   "core::chat_input::fn" -> "core::shared::At" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::codenav::msgs::fn" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::News" [label="has"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::News" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::Seen" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::Held" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::Msg" [label="has"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::Msg" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::lsp::msgs::Other" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::lsp::Want" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::nav::comments::Seen" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::nav::comments::Msg" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::nav::hover::Msg" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::nav::occ::Msg" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::nav::Landed" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::nav::Msg" [label="has"];
+  "core::codenav::msgs::Msg" -> "core::nav::Msg" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::codenav::msgs::Msg" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::shared::lsp::values::Place" [label="reads"];
+  "core::codenav::msgs::Msg" -> "core::shared::lsp::values::Symbol" [label="reads"];
+  "core::codenav::msgs::Msg" -> "core::shared::lsp::values::Symbol" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::shared::nav::Name" [label="has"];
+  "core::codenav::msgs::Msg" -> "core::shared::nav::Name" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::shared::nav::Here" [label="has"];
+  "core::codenav::msgs::Msg" -> "core::shared::nav::Here" [label="uses"];
+  "core::codenav::msgs::Msg" -> "core::shared::nav::At" [label="uses"];
+  "core::codenav::msgs::fn" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::codenav::msgs::fn" -> "core::nav::hover::Msg" [label="uses"];
+  "core::codenav::msgs::fn" -> "core::nav::Msg" [label="uses"];
+  "core::codenav::outs::Cmd" -> "core::lsp::msgs::LspCmd" [label="has"];
+  "core::codenav::outs::Sub" -> "core::lsp::Wanted" [label="has"];
+  "core::codenav::outs::Out" -> "core::codenav::outs::Cmd" [label="has"];
+  "core::codenav::outs::Out" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::codenav::outs::Out" -> "core::shared::lsp::client::Answer" [label="has"];
+  "core::codenav::CodeNav" -> "core::codenav::msgs::Msg" [label="uses"];
+  "core::codenav::CodeNav" -> "core::codenav::outs::Cmd" [label="uses"];
+  "core::codenav::CodeNav" -> "core::codenav::outs::Sub" [label="uses"];
+  "core::codenav::CodeNav" -> "core::codenav::outs::Out" [label="uses"];
+  "core::codenav::CodeNav" -> "core::codenav::View" [label="uses"];
+  "core::codenav::CodeNav" -> "core::codenav::Route" [label="reads"];
+  "core::codenav::CodeNav" -> "core::codenav::Route" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::msgs::Msg" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::msgs::Other" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::msgs::Out" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::shows::View" [label="reads"];
+  "core::codenav::CodeNav" -> "core::lsp::Key" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::State" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::Want" [label="uses"];
+  "core::codenav::CodeNav" -> "core::lsp::Lsp" [label="has"];
+  "core::codenav::CodeNav" -> "core::lsp::Lsp" [label="reads"];
+  "core::codenav::CodeNav" -> "core::lsp::Lsp" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::comments::Msg" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::comments::Out" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::hover::Msg" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::hover::Out" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::occ::Msg" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::occ::Out" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::Nav" [label="has"];
+  "core::codenav::CodeNav" -> "core::nav::Nav" [label="reads"];
+  "core::codenav::CodeNav" -> "core::nav::Nav" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::View" [label="reads"];
+  "core::codenav::CodeNav" -> "core::nav::Msg" [label="uses"];
+  "core::codenav::CodeNav" -> "core::nav::Out" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::lsp::client::Kind" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::lsp::client::Answer" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::lsp::entry::Language" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::lsp::shows::Shows" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::nav::Spot" [label="reads"];
+  "core::codenav::CodeNav" -> "core::shared::nav::Spot" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::nav::Name" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::nav::Here" [label="uses"];
+  "core::codenav::CodeNav" -> "core::shared::nav::At" [label="reads"];
+  "core::codenav::View" -> "core::shared::nav::Shown" [label="has"];
+  "core::codenav::View" -> "core::shared::nav::Mark" [label="has"];
+  "core::codenav::Route" -> "core::codenav::outs::Out" [label="has"];
+  "core::codenav::Route" -> "core::shared::nav::Spot" [label="has"];
   "core::codex_trust::Cmd" -> "core::codex_trust::Question" [label="has"];
   "core::codex_trust::Msg" -> "core::codex_trust::Told" [label="has"];
   "core::codex_trust::Msg" -> "core::codex_trust::Answer" [label="has"];
@@ -9142,7 +9224,7 @@ digraph app {
   "core::lsp::msgs::Out" -> "core::lsp::msgs::LspCmd" [label="has"];
   "core::lsp::msgs::Out" -> "core::lsp::Want" [label="has"];
   "core::lsp::msgs::Out" -> "core::shared::lsp::client::Answer" [label="has"];
-  "core::lsp::shows::View" -> "core::lsp::shows::Shows" [label="has"];
+  "core::lsp::shows::View" -> "core::shared::lsp::shows::Shows" [label="has"];
   "core::lsp::shows::fn" -> "core::shared::lsp::entry::Language" [label="reads"];
   "core::lsp::shows::fn" -> "core::shared::lsp::entry::Language" [label="uses"];
   "core::lsp::sync::fn" -> "core::lsp::State" [label="uses"];
@@ -9170,7 +9252,6 @@ digraph app {
   "core::lsp::Lsp" -> "core::lsp::msgs::Other" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::msgs::Out" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::shows::View" [label="uses"];
-  "core::lsp::Lsp" -> "core::lsp::shows::Shows" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::shows::fn" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::sync::fn" [label="uses"];
   "core::lsp::Lsp" -> "core::lsp::fn" [label="uses"];
@@ -9194,6 +9275,8 @@ digraph app {
   "core::lsp::Lsp" -> "core::shared::lsp::entry::Language" [label="has"];
   "core::lsp::Lsp" -> "core::shared::lsp::entry::Language" [label="uses"];
   "core::lsp::Lsp" -> "core::shared::lsp::entry::fn" [label="uses"];
+  "core::lsp::Lsp" -> "core::shared::lsp::shows::Shows" [label="uses"];
+  "core::lsp::Lsp" -> "core::shared::lsp::shows::fn" [label="uses"];
   "core::meta::fn" -> "core::meta::Out" [label="uses"];
   "core::meta::fn" -> "core::meta::Meta" [label="reads"];
   "core::meta::fn" -> "core::meta::Meta" [label="uses"];
@@ -9224,37 +9307,31 @@ digraph app {
   "core::nav::comments::Comments" -> "core::nav::comments::Seen" [label="uses"];
   "core::nav::comments::Comments" -> "core::nav::comments::Msg" [label="uses"];
   "core::nav::comments::Comments" -> "core::nav::comments::Out" [label="uses"];
-  "core::nav::hover::Spot" -> "core::nav::hover::Focused" [label="has"];
-  "core::nav::hover::Here" -> "core::nav::hover::Spot" [label="has"];
-  "core::nav::hover::Rest" -> "core::nav::hover::Name" [label="has"];
-  "core::nav::hover::Rest" -> "core::nav::hover::Here" [label="has"];
-  "core::nav::hover::Asked" -> "core::nav::hover::Name" [label="has"];
-  "core::nav::hover::Asked" -> "core::nav::hover::Here" [label="has"];
-  "core::nav::hover::Shown" -> "text::ink::Row" [label="has"];
-  "core::nav::hover::Showing" -> "core::nav::hover::Name" [label="has"];
-  "core::nav::hover::Showing" -> "core::nav::hover::Here" [label="has"];
-  "core::nav::hover::Showing" -> "core::nav::hover::Shown" [label="has"];
+  "core::nav::hover::Rest" -> "core::shared::nav::Name" [label="has"];
+  "core::nav::hover::Rest" -> "core::shared::nav::Here" [label="has"];
+  "core::nav::hover::Asked" -> "core::shared::nav::Name" [label="has"];
+  "core::nav::hover::Asked" -> "core::shared::nav::Here" [label="has"];
+  "core::nav::hover::Showing" -> "core::shared::nav::Name" [label="has"];
+  "core::nav::hover::Showing" -> "core::shared::nav::Here" [label="has"];
+  "core::nav::hover::Showing" -> "core::shared::nav::Shown" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::fn" [label="uses"];
-  "core::nav::hover::Hover" -> "core::nav::hover::Name" [label="uses"];
-  "core::nav::hover::Hover" -> "core::nav::hover::Here" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Rest" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::Rest" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Asked" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::Asked" [label="uses"];
-  "core::nav::hover::Hover" -> "core::nav::hover::Shown" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Showing" [label="has"];
   "core::nav::hover::Hover" -> "core::nav::hover::Showing" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Msg" [label="uses"];
   "core::nav::hover::Hover" -> "core::nav::hover::Out" [label="uses"];
-  "core::nav::hover::Msg" -> "core::nav::hover::Name" [label="has"];
-  "core::nav::hover::Msg" -> "core::nav::hover::Here" [label="has"];
-  "core::nav::hover::Out" -> "core::nav::hover::Name" [label="has"];
-  "core::nav::occ::Rest" -> "core::nav::occ::At" [label="has"];
+  "core::nav::hover::Hover" -> "core::shared::nav::Name" [label="uses"];
+  "core::nav::hover::Hover" -> "core::shared::nav::Here" [label="uses"];
+  "core::nav::hover::Hover" -> "core::shared::nav::Shown" [label="uses"];
+  "core::nav::hover::Msg" -> "core::shared::nav::Name" [label="has"];
+  "core::nav::hover::Msg" -> "core::shared::nav::Here" [label="has"];
+  "core::nav::hover::Out" -> "core::shared::nav::Name" [label="has"];
+  "core::nav::hover::Out" -> "core::shared::nav::Here" [label="has"];
+  "core::nav::occ::Rest" -> "core::shared::nav::At" [label="has"];
   "core::nav::occ::Occ" -> "core::nav::occ::fn" [label="uses"];
-  "core::nav::occ::Occ" -> "core::nav::occ::At" [label="has"];
-  "core::nav::occ::Occ" -> "core::nav::occ::At" [label="uses"];
-  "core::nav::occ::Occ" -> "core::nav::occ::Mark" [label="has"];
-  "core::nav::occ::Occ" -> "core::nav::occ::Mark" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Rest" [label="has"];
   "core::nav::occ::Occ" -> "core::nav::occ::Rest" [label="uses"];
   "core::nav::occ::Occ" -> "core::nav::occ::Msg" [label="uses"];
@@ -9262,17 +9339,18 @@ digraph app {
   "core::nav::occ::Occ" -> "core::shared::lsp::values::Access" [label="uses"];
   "core::nav::occ::Occ" -> "core::shared::lsp::values::Occurrence" [label="reads"];
   "core::nav::occ::Occ" -> "core::shared::lsp::values::Occurrence" [label="uses"];
-  "core::nav::occ::Msg" -> "core::nav::occ::At" [label="has"];
+  "core::nav::occ::Occ" -> "core::shared::nav::At" [label="has"];
+  "core::nav::occ::Occ" -> "core::shared::nav::At" [label="uses"];
+  "core::nav::occ::Occ" -> "core::shared::nav::Mark" [label="has"];
+  "core::nav::occ::Occ" -> "core::shared::nav::Mark" [label="uses"];
   "core::nav::occ::Msg" -> "core::shared::lsp::values::Occurrence" [label="has"];
-  "core::nav::occ::Out" -> "core::nav::occ::At" [label="has"];
+  "core::nav::occ::Msg" -> "core::shared::nav::At" [label="has"];
+  "core::nav::occ::Out" -> "core::shared::nav::At" [label="has"];
   "core::nav::Nav" -> "core::nav::comments::Comments" [label="has"];
-  "core::nav::Nav" -> "core::nav::hover::Spot" [label="uses"];
   "core::nav::Nav" -> "core::nav::hover::Hover" [label="has"];
   "core::nav::Nav" -> "core::nav::hover::Hover" [label="reads"];
-  "core::nav::Nav" -> "core::nav::hover::Hover" [label="uses"];
   "core::nav::Nav" -> "core::nav::occ::Occ" [label="has"];
   "core::nav::Nav" -> "core::nav::occ::Occ" [label="reads"];
-  "core::nav::Nav" -> "core::nav::occ::Occ" [label="uses"];
   "core::nav::Nav" -> "core::nav::View" [label="uses"];
   "core::nav::Nav" -> "core::nav::Asked" [label="has"];
   "core::nav::Nav" -> "core::nav::Asked" [label="uses"];
@@ -9280,13 +9358,13 @@ digraph app {
   "core::nav::Nav" -> "core::nav::Msg" [label="uses"];
   "core::nav::Nav" -> "core::nav::Out" [label="uses"];
   "core::nav::Nav" -> "core::shared::lsp::client::Kind" [label="uses"];
-  "core::nav::View" -> "core::nav::hover::Shown" [label="has"];
-  "core::nav::View" -> "core::nav::occ::Mark" [label="has"];
-  "core::nav::Asked" -> "core::nav::hover::Spot" [label="has"];
+  "core::nav::Nav" -> "core::shared::nav::Spot" [label="uses"];
+  "core::nav::View" -> "core::shared::nav::Shown" [label="has"];
+  "core::nav::View" -> "core::shared::nav::Mark" [label="has"];
   "core::nav::Asked" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::nav::Asked" -> "core::shared::nav::Spot" [label="has"];
   "core::nav::Landed" -> "core::shared::lsp::values::CallItem" [label="has"];
   "core::nav::Msg" -> "core::nav::comments::Msg" [label="has"];
-  "core::nav::Msg" -> "core::nav::hover::Spot" [label="has"];
   "core::nav::Msg" -> "core::nav::hover::Msg" [label="has"];
   "core::nav::Msg" -> "core::nav::occ::Msg" [label="has"];
   "core::nav::Msg" -> "core::nav::Landed" [label="has"];
@@ -9294,8 +9372,8 @@ digraph app {
   "core::nav::Out" -> "core::nav::comments::Out" [label="has"];
   "core::nav::Out" -> "core::nav::hover::Out" [label="has"];
   "core::nav::Out" -> "core::nav::occ::Out" [label="has"];
-  "core::nav::Out" -> "core::nav::Landed" [label="has"];
   "core::nav::Out" -> "core::shared::lsp::client::Kind" [label="has"];
+  "core::nav::Out" -> "core::shared::lsp::values::CallItem" [label="has"];
   "core::picker::ThemePicker" -> "core::picker::Shown" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Msg" [label="uses"];
   "core::picker::ThemePicker" -> "core::picker::Key" [label="uses"];
@@ -9548,6 +9626,9 @@ digraph app {
   "core::shared::lsp::values::Occurrence" -> "core::shared::lsp::values::Access" [label="has"];
   "core::shared::lsp::values::Symbol" -> "core::shared::lsp::values::Place" [label="has"];
   "core::shared::lsp::values::Symbol" -> "core::shared::lsp::values::CallItem" [label="has"];
+  "core::shared::nav::Spot" -> "core::shared::Focus" [label="has"];
+  "core::shared::nav::Here" -> "core::shared::nav::Spot" [label="has"];
+  "core::shared::nav::Shown" -> "text::ink::Row" [label="has"];
   "core::shared::note::sums::Facts" -> "core::shared::note::sums::TextKey" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="has"];
   "core::shared::note::Note" -> "core::shared::note::sums::TextHash" [label="reads"];
@@ -10852,7 +10933,7 @@ digraph app {
   "core::ui::tab_row::fn" -> "core::app::App" [label="uses"];
   "core::ui::tab_row::fn" -> "core::app::note_tabs::fn" [label="uses"];
   "core::ui::tab_row::fn" -> "core::app::note_tabs::colors::fn" [label="uses"];
-  "core::ui::tab_row::fn" -> "core::lsp::shows::Shows" [label="uses"];
+  "core::ui::tab_row::fn" -> "core::shared::lsp::shows::Shows" [label="uses"];
   "core::ui::tab_row::fn" -> "core::shared::Focus" [label="uses"];
   "core::ui::tab_row::fn" -> "core::shared::At" [label="reads"];
   "core::ui::tab_row::fn" -> "core::tabs::whose::Whose" [label="uses"];
@@ -11903,6 +11984,7 @@ digraph app {
   "runtime::lsp_client::fn" -> "lsp::start::Start" [label="uses"];
   "runtime::lsp_client::fn" -> "runtime::lsp_client::Server" [label="uses"];
   "runtime::lsp_servers::Servers" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::lsp_servers::Servers" -> "core::codenav::outs::Sub" [label="uses"];
   "runtime::lsp_servers::Servers" -> "core::lsp::msgs::News" [label="has"];
   "runtime::lsp_servers::Servers" -> "core::lsp::msgs::News" [label="uses"];
   "runtime::lsp_servers::Servers" -> "core::lsp::Key" [label="reads"];
@@ -12088,6 +12170,7 @@ digraph app {
   "runtime::perform::fn" -> "core::background::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::chat_input::cmd::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::chat_input::cmd::News" [label="uses"];
+  "runtime::perform::fn" -> "core::codenav::outs::Cmd" [label="uses"];
   "runtime::perform::fn" -> "core::codex_trust::Msg" [label="uses"];
   "runtime::perform::fn" -> "core::conflicts::News" [label="uses"];
   "runtime::perform::fn" -> "core::copies::Msg" [label="uses"];
@@ -12308,6 +12391,7 @@ digraph app {
   "runtime::services::Services" -> "core::app::msg::Msg" [label="has"];
   "runtime::services::Services" -> "core::app::msg::Msg" [label="uses"];
   "runtime::services::Services" -> "core::app::sub::Sub" [label="uses"];
+  "runtime::services::Services" -> "core::codenav::outs::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::docs::cmd::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::find::cmd::Cmd" [label="uses"];
   "runtime::services::Services" -> "core::find::cmd::WorkerCmd" [label="uses"];

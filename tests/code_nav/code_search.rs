@@ -22,8 +22,9 @@ use zendo::core::app::{Focus, Mode, info, jumps, lsp as app_lsp, wake};
 use zendo::core::find::FindMode;
 use zendo::core::lsp::{LspCmd, SETTLE};
 use zendo::core::shared::lsp::client;
+use zendo::core::shared::lsp::shows::Shows;
 use zendo::core::ui::theme::Theme;
-use zendo::core::{app, lsp as core_lsp, ui};
+use zendo::core::{app, codenav, lsp as core_lsp, ui};
 use zendo::docs::delta;
 use zendo::runtime::Driver as App;
 
@@ -570,13 +571,13 @@ async fn while_the_server_reads_the_code_no_occurrence_shows_and_the_tab_says_so
         .filter(|cmd| {
             matches!(
                 cmd,
-                app::Cmd::Lsp(LspCmd::Send(
+                app::Cmd::Code(codenav::Cmd::Lsp(LspCmd::Send(
                     _,
                     client::Cmd::Ask {
                         kind: client::Kind::Highlights,
                         ..
                     }
-                ))
+                )))
             )
         })
         .count();
@@ -790,8 +791,7 @@ async fn a_check_after_the_first_indexing_holds_no_request_back() {
     let checking = |a: &App| matches!(rust(a, &query::cfg(a).root), State::Reading { title: Some(t), .. } if t == "cargo check");
     until(&mut a, "the check of the server", checking).await;
     assert!(
-        matches!(app_lsp::shows(&a), Some(core_lsp::Shows::Reading { .. }))
-            && indexing(&a).is_none(),
+        matches!(app_lsp::shows(&a), Some(Shows::Reading { .. })) && indexing(&a).is_none(),
         "the tab row shows the check, which is no first indexing"
     );
     click_on(&mut a, "Store::new", 2, KeyModifiers::NONE);

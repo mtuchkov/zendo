@@ -36,7 +36,7 @@ impl Cmd {
             | Cmd::Agent(agent::Cmd::Forks(_))
             | Cmd::Base(_) => false,
             // The journal worker of the board does its asks in their order (ADR 0021).
-            Cmd::Lsp(_)
+            Cmd::Code(_)
             | Cmd::Agent(agent::Cmd::Term(_))
             | Cmd::Tips { .. }
             | Cmd::Sound(_)

@@ -276,7 +276,7 @@ mod life;
 mod msgs;
 pub use msgs::{Held, Looked, LspCmd, Msg, News, Other, Out, Seen};
 mod shows;
-pub use shows::{Shows, View, server_name};
+pub use shows::{View, server_name};
 mod sync;
 
 #[cfg(test)]

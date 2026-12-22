@@ -4,7 +4,7 @@
 use super::{FileOp, KeyEvent, Own, PasteInto, PathBuf, Pointed, Refusal, Saved, Setting, Why};
 use crate::core::app::rekey::Active;
 use crate::core::{
-    agent, base_pick, codex_trust, copies, docs, leaving, link_open, look, lsp, pointer, rekey,
+    agent, base_pick, codenav, codex_trust, copies, docs, leaving, link_open, look, pointer, rekey,
     sound, status, syntax_ask, tips, version, watch_limit,
 };
 
@@ -143,8 +143,9 @@ pub enum Msg {
         setting: Setting,
         failure: Option<String>,
     },
-    /// The languages of a checkout, or an event of a language server (ADR 0037).
-    Lsp(lsp::News),
+    /// A message of the code group, which the root passes on to it (COMP-5): the languages of a
+    /// checkout, or an event of a language server (ADR 0037).
+    Code(codenav::Msg),
 }
 
 impl Msg {
@@ -177,6 +178,12 @@ impl Msg {
     /// (COMP-5). The root names only its child, the group (COMP-2).
     pub fn sound(msg: impl Into<sound::Msg>) -> Self {
         Msg::Sound(msg.into())
+    }
+
+    /// The message of the root for the code group: the news of the language servers (COMP-5).
+    /// The root names only its child, the group (COMP-2).
+    pub fn code(msg: impl Into<codenav::Msg>) -> Self {
+        Msg::Code(msg.into())
     }
 }
 

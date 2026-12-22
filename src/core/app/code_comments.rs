@@ -4,28 +4,24 @@
 //! the modifier `documentation` that start their line go to the document of the note pane, which
 //! renders them as markdown, if its text is still the one that the server read (FILES-119,
 //! FILES-120). While the server does not run, every comment shows as it is. The screen holds to the
-//! text of its top row when the places come (FILES-124).
-use super::{Answer, App, Commands, Mode, NavMsg, NavOut, Pass};
+//! text of its top row when the places come (FILES-124). The code group asks the server for the
+//! tokens (`core::codenav`).
+use super::{App, Commands, Mode, Pass};
+use crate::core::app::codenav::code_msg;
 use crate::core::app::read::large;
-use crate::core::app::{cursor_map, files_apply, fit, info, lsp as app_lsp};
+use crate::core::app::{cursor_map, files_apply, fit, info};
+use crate::core::codenav::Msg;
 use crate::core::editor::Comments;
-use crate::core::nav::comments::{Msg, Out, Seen};
-use crate::core::{docs, editor, lsp as core_lsp, ui};
+use crate::core::{docs, editor, ui};
 use crate::text::{code, link_ref, select};
 use std::ops::Range;
-
-/// A message of the comments, through navigation, which holds them.
-fn update(app: &mut App, msg: Msg) -> Out {
-    match app.nav.update(NavMsg::Comments(msg)) {
-        NavOut::Comments(out) => out,
-        _ => Out::Done,
-    }
-}
+use std::path::PathBuf;
 
 /// What the note pane shows: a code file in read mode whose text it holds and whose rows the
 /// document has, with no float, no version of another session and no plain rows of a large file
 /// over it: the places that come apply to that document.
-fn seen(app: &App) -> Seen {
+fn seen(app: &App) -> Msg {
+    let none = Msg::comments(None, (false, false), None, false);
     let (files, writer) = (app.docs.library_view(), app.docs.writer());
     let plain = writer.float().is_none()
         && files.opening.is_none()
@@ -37,83 +33,55 @@ fn seen(app: &App) -> Seen {
             && files.current.is_some_and(|c| c == p)
             && code::is_code(p)
     }) else {
-        return Seen::default();
+        return none;
     };
     let Some((lines, has)) = writer
         .document()
         .filter(|d| d.path() == path && d.version() == Some(editor.version()))
         .map(|d| d.kept().comments())
     else {
-        return Seen::default();
+        return none;
     };
-    let served = app.lsp.serves(path);
-    Seen {
-        doc: Some((path.to_path_buf(), editor.version())),
-        served,
-        ready: served && app.lsp.ready(path),
-        has,
-        shows: !lines.is_empty(),
-    }
+    let served = app.codenav.serves(path);
+    let ready = served && app.codenav.ready(path);
+    let doc = Some((path.to_path_buf(), editor.version()));
+    Msg::comments(doc, (served, ready), has, !lines.is_empty())
 }
 
 /// The end of each step: a text whose places the document lacks is asked for, once, while its
 /// server is ready; while its server does not run, the comments show as they are (FILES-120).
 pub(crate) fn follow(app: &mut App, cmds: &mut Commands) {
-    let out = update(app, Msg::Follow(seen(app)));
-    route(app, cmds, out);
-}
-
-/// What the comments ask: the tokens of a text from its server, or lines for the document.
-fn route(app: &mut App, cmds: &mut Commands, out: Out) {
-    match out {
-        Out::Ask(text) => {
-            if app_lsp::other(app, cmds, text.0.clone(), core_lsp::Other::Tokens).is_some() {
-                update(app, Msg::Asked(text));
-            }
-        }
-        Out::Clear(path) => give(
-            app,
-            cmds,
-            Comments {
-                path,
-                version: None,
-                lines: Vec::new(),
-                rows: window(app),
-            },
-        ),
-        Out::Give((path, version), lines) => give(
-            app,
-            cmds,
-            Comments {
-                path,
-                version: Some(version),
-                lines,
-                rows: window(app),
-            },
-        ),
-        Out::Done => {}
-    }
+    let seen = seen(app);
+    code_msg(app, cmds, seen);
 }
 
 /// The answer of the server: the lines of the comments of the text that it was asked for go to
 /// the document, which takes them only for that text (FILES-119). An error of the server, as while
 /// it reads the code, shows nothing: the comments stay as they are, and the text is asked again
 /// once (FILES-120).
-pub(crate) fn answered(app: &mut App, cmds: &mut Commands, answer: Answer) {
-    let lines = match answer {
-        Answer::Comments(lines) => Some(lines),
-        _ => None,
-    };
+pub(crate) fn answered(app: &mut App, cmds: &mut Commands, lines: Option<Vec<Range<usize>>>) {
     let held = app
         .docs
         .writer()
         .held()
         .map(|(p, editor)| (p.to_path_buf(), editor.version()));
-    let out = update(app, Msg::Answer { lines, held });
-    route(app, cmds, out);
+    code_msg(app, cmds, Msg::tokens(lines, held));
 }
 
-fn give(app: &mut App, cmds: &mut Commands, comments: Comments) {
+/// The lines of the comments of the text `path` at `version` go to the document; with no version,
+/// its comments show as they are (FILES-119, FILES-120).
+pub(crate) fn give(
+    app: &mut App,
+    cmds: &mut Commands,
+    (path, version): (PathBuf, Option<u64>),
+    lines: Vec<Range<usize>>,
+) {
+    let comments = Comments {
+        path,
+        version,
+        lines,
+        rows: window(app),
+    };
     let msg = editor::Msg::Comments(Box::new(comments));
     files_apply::docs_msg(app, cmds, docs::Msg::Editor(msg));
 }
@@ -122,7 +90,7 @@ fn give(app: &mut App, cmds: &mut Commands, comments: Comments) {
 /// rendered comment of a file whose server runs (FILES-122).
 pub(crate) fn name_link(app: &App, line: usize, text: &str, col: usize) -> Option<usize> {
     let d = app.docs.writer().document()?;
-    let shown = d.kept().shows_comment(line) && app.lsp.serves(d.path());
+    let shown = d.kept().shows_comment(line) && app.codenav.serves(d.path());
     link_ref::name_at(text, col).filter(|_| shown)
 }
 

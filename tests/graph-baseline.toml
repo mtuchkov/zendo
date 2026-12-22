@@ -37,7 +37,7 @@ graph_cross_edges = 1042
 # child holds, of a plain value that another method gives, or by any other component counts (#254).
 # A known limit: the graph does not expand macros (#251), so a type that a macro declares with the
 # name of a fact of std passes as that fact.
-graph_core_cross_edges = 808
+graph_core_cross_edges = 803
 
 # Structs with LCOM4 > 1: their methods fall into parts that share no field of `self` and call
 # no method of each other (COMP-1).
@@ -61,7 +61,7 @@ graph_split_structs = 61
 # through a view or a query of its child, or on the plain value of that call, as
 # graph_core_cross_edges defines it, is no foreign read; a read of a grandchild past the child, of a
 # sibling or of the parent counts.
-graph_foreign_reads = 638
+graph_foreign_reads = 635
 
 # Distinct pairs (A, B) of any kind from src/core into the modules that do IO: runtime, docs,
 # lsp, agent, setup, session, board, procs, telemetry, atomic, repo, test_folder,
@@ -137,7 +137,7 @@ tea_tests_past_update = 0
 # the `Msg` of the root does, and a call of `step::update` or of a function of `core::app::step`
 # that takes that `Msg` and that `step::update` reaches (the update of the root entered again),
 # count for no route of the code around them. The pull requests of the groups of #301 lower it.
-tea_edges_through_the_root = 72
+tea_edges_through_the_root = 62
 
 # The number of the exceptions of the checks of tests/governance/ (issue #229): the items of the
 # tables of each baseline tests/*-baseline.toml, the items of [numbers] too. It is no exception

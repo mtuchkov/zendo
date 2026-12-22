@@ -5,8 +5,8 @@
 use super::{ALL_KEY, App, Cmd, Commands, SafeCmd, Focus, KeyCode, KeyEvent, Mode, Overlay, Pass, Path, PathBuf, Place, overlays};
 use crate::core::find::{FromCode, Msg as FindMsg, Out as FindOut};
 use crate::keys;
-use crate::core::{agent, docs, editor, hold, lsp as core_lsp, look, shared, ui};
-use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, lsp as app_lsp, modes, note_tabs, pointer, selection, version};
+use crate::core::{agent, docs, editor, hold, look, shared, ui};
+use crate::core::app::{Task, ViewMsg, chat, cmd, events, field_keys, files, files_apply, info, jumps, modes, note_tabs, pointer, selection, version};
 use crate::core::app::code_nav::search;
 use crate::core::docs::FieldAt;
 use crate::core::terms_io;
@@ -204,7 +204,7 @@ pub(crate) fn find_said(app: &mut App, cmds: &mut Commands, out: FindOut) {
         FindOut::Cancel(ticket) => cmds.push(Cmd::Safe(SafeCmd::Cancel(Task::Preview, ticket))),
         FindOut::Back => {
             // The symbols of the project that the Symbols tab waits for are not wanted any more.
-            app_lsp::cancel(app, cmds, core_lsp::Want::Symbols);
+            search::cancel(app, cmds);
             let (focus, view) = app.find_back.take().unwrap_or((app.focus, None));
             app.focus = focus;
             events::agent_msg(app, cmds, agent::Msg::Terms(terms_io::Msg::View(view)));

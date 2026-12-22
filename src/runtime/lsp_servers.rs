@@ -1,5 +1,5 @@
 //! The language servers of the runtime (ADR 0037): a long-lived service that runs the server of
-//! each `Sub::Lsp` of the core, gives it the commands of the core, and tells its events as
+//! each `Sub::Code` of the core, gives it the commands of the core, and tells its events as
 //! messages (SUB-2, SUB-3). A new start of a server is a new subscription; a subscription that is
 //! gone drops the handle of its server, which stops it. The look for the languages of a checkout
 //! is a command that runs away from the loop (`look`). The events of the servers go through the
@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::sink::Sink;
 use crate::core::app::Sub;
+use crate::core::codenav;
 use crate::core::lsp::{Looked, LspCmd, News, Run, Wanted};
 use crate::core::shared::lsp::{Language, client};
 use crate::lsp::Start;
@@ -29,10 +30,10 @@ impl Servers {
         Servers { sink, on: BTreeMap::new() }
     }
 
-    /// Start the server of each new `Sub::Lsp` of `wanted`, and stop the one of each that is gone
+    /// Start the server of each new `Sub::Code` of `wanted`, and stop the one of each that is gone
     /// (SUB-2). Without a runtime of tokio no server starts: a step of a test with no runtime.
     pub fn sync(&mut self, wanted: &[Sub]) {
-        let now: BTreeMap<&Run, &Wanted> = wanted.iter().filter_map(|sub| if let Sub::Lsp(w) = sub { Some((&w.run, w)) } else { None }).collect();
+        let now: BTreeMap<&Run, &Wanted> = wanted.iter().filter_map(|sub| if let Sub::Code(codenav::Sub::Server(w)) = sub { Some((&w.run, w)) } else { None }).collect();
         self.on.retain(|run, _| now.contains_key(run));
         if Handle::try_current().is_err() {
             return;

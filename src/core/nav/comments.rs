@@ -1,7 +1,8 @@
 //! The model of the comments of documentation of a code file (docs/zendo/files/files-code-comments.md,
 //! FILES-119, FILES-120): the text of the file whose semantic tokens the server was asked for, so
 //! that one text is asked once, and that its answer goes only to that text. The root reads the note
-//! pane, asks the server and gives the places to the document (`code_comments.rs`).
+//! pane and gives the places to the document (`code_comments.rs`); the code group asks the server
+//! (`core::codenav`).
 use std::ops::Range;
 use std::path::PathBuf;
 

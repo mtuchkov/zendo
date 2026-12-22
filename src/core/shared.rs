@@ -56,6 +56,7 @@ pub mod file_op;
 pub mod find_grep;
 pub mod find_rules;
 pub mod lsp;
+pub mod nav;
 pub use file_op::{FileOp, FileRequest, Refusal};
 pub mod other;
 pub use other::Other;

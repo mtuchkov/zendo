@@ -2,6 +2,7 @@
 //! LSP-16), the server in its first indexing that the list of the Symbols tab names (NAV-35), and
 //! the time of the next timed change.
 use super::{Duration, IDLE, Instant, Key, Language, Lsp, MEASURE_EVERY, Path, State};
+use crate::core::shared::lsp::shows::{Shows, seconds};
 
 /// What the screen draws of the servers (VIEW-1).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -11,42 +12,6 @@ pub struct View {
     /// The name of the server in its first indexing that the list of the Symbols tab names
     /// (NAV-35).
     pub indexing: Option<String>,
-}
-
-/// What the right end of the tab row shows of the servers of the active checkout.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Shows {
-    /// The server reads the code, since `since` (NAV-4).
-    Reading { name: String, percent: Option<u32>, since: Instant },
-    /// The server starts again at `next` (LSP-16).
-    Waits { name: String, next: Instant },
-}
-
-impl Shows {
-    /// The text at `now`, without the animation: `rust-analyzer 42%`, `rust-analyzer: starts
-    /// again in 42 s`.
-    pub fn text(&self, now: Instant) -> String {
-        match self {
-            Shows::Reading { name, percent: Some(p), .. } => format!("{name} {p}%"),
-            Shows::Reading { name, percent: None, .. } => name.clone(),
-            Shows::Waits { name, next } => format!("{name}: starts again in {} s", seconds(next.saturating_duration_since(now))),
-        }
-    }
-
-    /// The short text at `now` for a narrow tab row: `42%`, `↻ 42 s`.
-    pub fn short(&self, now: Instant) -> String {
-        match self {
-            Shows::Reading { percent, .. } => percent.map(|p| format!("{p}%")).unwrap_or_default(),
-            Shows::Waits { next, .. } => {
-                format!("↻ {} s", seconds(next.saturating_duration_since(now)))
-            }
-        }
-    }
-}
-
-/// The whole seconds of `d`, rounded up.
-fn seconds(d: Duration) -> u64 {
-    d.as_millis().div_ceil(1000) as u64
 }
 
 /// The name of the server of `lang`: the file name of its program.

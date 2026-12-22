@@ -1,61 +1,13 @@
 //! The model of the hover in code (docs/zendo/panes/code-hover.md, NAV-11 to NAV-17): where the
 //! mouse pointer rests and since when, the request of the hover that waits, and the hover that
-//! shows. The root reads the screen and asks the server (`code_hover.rs`); the view draws the
-//! hover (`ui/code_hover.rs`).
+//! shows. The root reads the screen (`code_hover.rs`), the code group asks the server
+//! (`core::codenav`), and the view draws the hover (`ui/code_hover.rs`).
+use crate::core::shared::nav::{Here, Name, Shown};
 use crate::text::ink::Row;
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
-
-/// Where the user is and what takes the keys: the agent session, the document on the screen,
-/// write mode or read mode of the note pane, the float of a new note, the pane in focus, and in
-/// write mode the version of the text. A hover, and a request of navigation that waits, count only
-/// while it stays (NAV-7, NAV-14).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Spot {
-    pub session: usize,
-    pub doc: Option<PathBuf>,
-    /// The note pane is in write mode.
-    pub writes: bool,
-    pub float: bool,
-    /// The find panel is open: a place that comes would open under it (NAV-7).
-    pub find: bool,
-    pub focus: Focused,
-    /// The version of the text of the editor in write mode: an edit ends the request, whose place
-    /// counts in the text before it.
-    pub version: Option<u64>,
-}
-
-/// The pane in focus.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Focused {
-    Tree,
-    Note,
-    Delta,
-    Claude,
-}
 
 /// How long the pointer rests on a name before its hover is asked (NAV-11).
 pub const PAUSE: Duration = Duration::from_millis(500);
-
-/// A name on the screen: its source line, its chars `from..to` in the line, and where it starts on
-/// the screen: the row of the rows of the mode, and the cell of the text column.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Name {
-    pub line: usize,
-    pub from: usize,
-    pub to: usize,
-    pub row: usize,
-    pub x: u16,
-}
-
-/// Where the user is: the place of code navigation, the scroll and the width of the text. A
-/// change moves the names on the screen, so the hover goes (NAV-14).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Here {
-    pub spot: Spot,
-    pub scroll: usize,
-    pub width: usize,
-}
 
 /// The pointer rests on a name since `since`; `asked`: its pause is over, and the hover is asked
 /// or will not be.
@@ -78,18 +30,6 @@ struct Asked {
 
 /// The rows of a hover with no theme, and the cells of its widest row (MODEL-7).
 pub type Laid = (Vec<Row>, usize);
-
-/// The hover that shows, as the screen draws it, under or over its name: where its name starts on
-/// the screen, the row of the rows of the mode and the cell of the text column; its rows, the cells
-/// of its widest row, and the first row that shows (NAV-11, NAV-13).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Shown {
-    pub row: usize,
-    pub x: u16,
-    pub rows: Vec<Row>,
-    pub width: usize,
-    pub scroll: usize,
-}
 
 /// The hover that shows, with its name and where it was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -147,8 +87,9 @@ pub enum Out {
     /// The hover needs where the user is: the parent answers with `Follow` or `Close` (a step), or
     /// with `Moved` or `Off` (a move of the pointer), and computes it only on this out (BUDGET-1).
     Locate,
-    /// The pause on this name is over: ask its hover at this line and char.
-    Ask(Name, (usize, usize)),
+    /// The pause on this name is over: ask its hover at this line and char, where the user is
+    /// (NAV-11); the user is there still, or the pause went with `Follow`.
+    Ask(Name, (usize, usize), Here),
     /// The request that waited is not wanted any more: the parent cancels it at its server.
     Cancelled,
     /// The hover that showed went (NAV-14); `cancelled`: the request that waited as well.
@@ -222,7 +163,7 @@ impl Hover {
         match self.rest.as_mut().filter(|r| !r.asked && now >= r.since + PAUSE) {
             Some(rest) => {
                 rest.asked = true;
-                Out::Ask(rest.name.clone(), (rest.name.line, rest.column))
+                Out::Ask(rest.name.clone(), (rest.name.line, rest.column), rest.at.clone())
             }
             None => Out::Done,
         }
